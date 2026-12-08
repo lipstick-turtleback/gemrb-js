@@ -14,10 +14,10 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
+import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isIWD1 } from "./GameCheck.js";
 import {
 	getClassRowName,
 	getKitIndex,
@@ -87,11 +87,18 @@ const OFFSETS = {
  * stars" law (:251–261): level-up reads the actor, chargen and dual-class start
  * at zero (a ranger always gets 2 points in two-weapon style), and sorcerer
  * borrows the mage column (:236–238). */
-function buildRows(pc, gameData, className, proftype, tables = null) {
+function buildRows(
+	pc,
+	gameData,
+	className,
+	proftype,
+	tables = null,
+	offset = BG2_PROFS_TABLE_OFFSET,
+	svc = null,
+) {
 	const table = gameData.loadTable("weapprof");
 	if (!table) return null;
-	const offset = BG2_PROFS_TABLE_OFFSET;
-	const column = profsColumnOf(pc, gameData, className, proftype, tables, table);
+	const column = profsColumnOf(pc, gameData, className, proftype, tables, table, svc);
 	const twoWeaponIndex = table.getRowIndex("2WEAPON");
 	const rows = [];
 	for (let i = offset; i < table.getRowCount(); i++) {
@@ -122,26 +129,24 @@ function buildRows(pc, gameData, className, proftype, tables = null) {
 
 /**
  * ProfsColumn (LUProfsSelection.py:228–241): which weapprof column caps this PC's
- * proficiencies. On BG2/EE `ClassWeaponsTable` is always None (:169–173 loads
- * clasweap only for IWD1/BG1), so the kit branch is the live one: a kitted,
- * single-classed, non-dual-class PC is capped by the kit's own column —
- * kitlist.2da `PROFICIENCY` (column 5 in the C++ reader's numbering), a column
- * *index* into weapprof — instead of its base class's. Kitted PCs used to get the
- * base class's per-weapon ceiling and assignable budget.
+ * proficiencies.
+ *
+ * `ClassWeaponsTable` is set by `SetupProfsWindow` itself, and only for IWD1/BG1
+ * (`:167–173`). The port used to gate this branch on the *game data* carrying a `clasweap.2da`
+ * instead, so a BG2/EE install that ships or mods one took the pre-IWD2 path and a kitted PC got
+ * its base class's per-weapon ceiling and assignable budget instead of the kit's (wave-17 S6-13).
+ * With the table, upstream's column is clasweap's **row ordinal** for the class — the two tables
+ * are class-ordered, and the ordinal indexes weapprof (`:231–232`). Without it, a kitted,
+ * single-classed, non-dual-class PC is capped by the kit's own column — kitlist.2da `PROFICIENCY`
+ * (column 5 in the C++ reader's numbering), a column *index* into weapprof.
  */
-function profsColumnOf(pc, gameData, className, proftype, tables, weapprof) {
+export function profsColumnOf(pc, gameData, className, proftype, tables, weapprof, svc = null) {
 	const classColumn = weapprof.getColumnIndex(className === "SORCERER" ? "MAGE" : className);
-	if (gameData.loadTable("clasweap")) {
-		// IWD1/BG1 only (:171): clasweap.2da is row-per-class and column-per-proficiency.
-		const row = gameData.loadTable("clasweap").getRowIndex(className);
-		if (row >= 0) {
-			Log(
-				LogLevel.WARNING,
-				"LUProfsSelection",
-				"ProfsColumn: the clasweap.2da branch (IWD1/BG1) is not ported yet",
-			);
-		}
-		return classColumn;
+	// :167–173, then :231–232 — the branch exists only on the two pre-IWD2 games, and its column
+	// is the class's clasweap row.
+	if (isIWD1(svc) || isBG1(svc)) {
+		const classWeapons = gameData.loadTable("clasweap");
+		if (classWeapons) return classWeapons.getRowIndex(className);
 	}
 	const kit = getKitIndex(pc, tables);
 	if (!kit) return classColumn;
@@ -171,7 +176,10 @@ function profsColumnOf(pc, gameData, className, proftype, tables, weapprof) {
  * caller redraws and saves through ProfsSave (:429–451).
  * @param {number[]} level1 current levels, @param {number[]} level2 target levels
  * @param {number} classid dual-class target class id (0 = the actor's own class)
+ * @param {boolean} scroll wire the scrollbar (:86,109,122,137,149,160); non-EE callers pass false
+ * @param {number} profTableOffset first weapprof row (:73); 8 for BG2/EE, 0 for the rest
  * @returns selection state or null (logged refusal, rule 12)
+ * — the `scroll`/`profTableOffset` parameters verified, unit-tested (r1908-profs-offset.test.js)
  */
 export function setupProfsWindow(
 	pc,
@@ -181,6 +189,8 @@ export function setupProfsWindow(
 	level1 = [0, 0, 0],
 	level2 = [1, 1, 1],
 	classid = 0,
+	scroll = true,
+	profTableOffset = BG2_PROFS_TABLE_OFFSET,
 	svc = {},
 ) {
 	const { gameData, getString } = svc;
@@ -195,14 +205,17 @@ export function setupProfsWindow(
 		);
 		return null;
 	}
-	profsTableOffset = BG2_PROFS_TABLE_OFFSET;
+	// :73 — every row lookup below (and ProfsNullify) starts at this offset.
+	profsTableOffset = profTableOffset;
 	if (proftype === LUPROFS_TYPE_CHARGEN) {
 		const charGenWindow = getWindow(0, "GUICG");
 		if (charGenWindow) positionCharGenWin(window, charGenWindow);
 		else Log(LogLevel.WARNING, "LUProfsSelection", "chargen main GUICG window 0 is unavailable");
 		window.getControl(offsets.textarea)?.setText(getString(9588));
 	}
-	const classTables = svc.classTables ?? null;
+	// CommonTables.py:41–54 — the shared 2DA cache is the module's own globals; the helpers
+	// resolve it themselves when the bag is omitted (r2090).
+	const classTables = null;
 	// Class name (:176–184): a dual-class window cannot read the class being
 	// switched to, so the caller passes classid.
 	const className = classid
@@ -212,7 +225,7 @@ export function setupProfsWindow(
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: no class row for the actor");
 		return null;
 	}
-	const rows = buildRows(pc, gameData, className, proftype, classTables);
+	const rows = buildRows(pc, gameData, className, proftype, classTables, profTableOffset, svc);
 	if (!rows) {
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: weapprof.2da is missing");
 		return null;
@@ -260,12 +273,6 @@ export function setupProfsWindow(
 	const invalidCount = rows.filter((r) => !r.valid).length;
 	const profCount = rows.length - num - invalidCount;
 
-	// Star.SetSprites("GUIPFC", 0,0,0,0,0) (ProfsRedraw :365): one frame for
-	// every button state (GUIScript.cpp:2386–2414 loads the BAM).
-	const starBam = svc.getAnimationFactory?.("GUIPFC") ?? null;
-	if (!starBam)
-		Log(LogLevel.WARNING, "LUProfsSelection", "GUIPFC star BAM not found; stars stay flag-only");
-
 	let topIndex = 0;
 	const area = window.getControl(offsets.textarea);
 	/** ProfsRedraw (:339–373): disable/no-image on unusable rows, labels, stars,
@@ -292,13 +299,10 @@ export function setupProfsWindow(
 			window.getControl(0x10000000 + offsets.label + i)?.setText(r?.valid ? getString(r.name) : "");
 			for (let j = 0; j < 5; j++) {
 				const star = window.getControl(i * 5 + j + offsets.star);
-				if (star && starBam) {
-					const frame = starBam.getFrame?.(0, 0) ?? null;
-					star.setImage(ButtonImage.Unpressed, frame);
-					star.setImage(ButtonImage.Pressed, frame);
-					star.setImage(ButtonImage.Selected, frame);
-					star.setImage(ButtonImage.Disabled, frame);
-				}
+				// Star.SetSprites("GUIPFC", 0,0,0,0,0) (:365) — one GUIPFC frame for every
+				// button state, re-set on each redraw (GemRB.Button_SetSprites,
+				// GUIScript.cpp:2386–2419; it logs its own missing-BAM error).
+				setSprites(svc, star, "GUIPFC", 0, 0, 0, 0, 0);
 				star?.setFlags(ButtonFlags.NO_IMAGE, r && r.current > j ? BitOp.NAND : BitOp.OR);
 			}
 		}
@@ -346,7 +350,9 @@ export function setupProfsWindow(
 
 	// Scrollbar (:306–312): OnChange → ProfsRedraw, the proxy over the press
 	// column, then the top-index range.
-	const sb = window.getControl(offsets.scrollbar);
+	// :86–160 — the `if (scroll)` guards only decide whether ProfsScrollBar exists; without it
+	// the press column still works and only the bar is skipped.
+	const sb = scroll ? window.getControl(offsets.scrollbar) : null;
 	if (sb?.bindDictVariable) {
 		sb.setAction(ControlAction.ValueChange, () => {
 			topIndex = Math.max(0, Math.min(profCount, sb.value));
@@ -401,9 +407,18 @@ export function setupProfsWindow(
 }
 
 /** Allocation state for a caller that wires its own controls (kept for the
- * LevelUp window until it moves onto setupProfsWindow). */
-export function setupProfsSelection(pc, gameData, className, profPoints) {
-	const rows = buildRows(pc, gameData, className, LUPROFS_TYPE_LEVELUP);
+ * LevelUp window until it moves onto setupProfsWindow). `svc` is optional and only names the game
+ * (the clasweap branch is IWD1/BG1-only). */
+export function setupProfsSelection(pc, gameData, className, profPoints, svc = null) {
+	const rows = buildRows(
+		pc,
+		gameData,
+		className,
+		LUPROFS_TYPE_LEVELUP,
+		null,
+		BG2_PROFS_TABLE_OFFSET,
+		svc,
+	);
 	if (!rows) return null;
 	let pointsLeft = profPoints;
 	return {

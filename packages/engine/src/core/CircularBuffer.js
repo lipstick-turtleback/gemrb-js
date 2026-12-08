@@ -21,7 +21,7 @@ export class CircularBuffer {
 		this._none = defaultValue;
 	}
 
-	/** Append (CircularBuffer.h:27–41). */
+	/** Append (CircularBuffer.h:28–42). */
 	append(item, unique = true) {
 		if (unique) {
 			const it = this._cache.indexOf(item);

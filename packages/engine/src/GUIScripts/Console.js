@@ -96,7 +96,11 @@ export function onLoad(svc) {
 
 	const consoleOut = consoleWin.getControl(1);
 	if (consoleOut) {
-		consoleOut.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
+		// Console.py:29 passes no second argument, and SetFlags' default op is SET
+		// (GUIScript.cpp:2290–2297; the doc block at :2280 spells it out: "defaults to SET"): the authored CHU flag word is *replaced*, not
+		// extended. RS-6 — the port OR-ed the bit in here and in MessageWindow.js, so a
+		// console area whose CHU record already carried a bit kept it.
+		consoleOut.setFlags(TextAreaFlags.AutoScroll, BitOp.SET);
 		viewAddAlias(consoleOut, "CONSOLE", 1);
 		consoleOut.setBackground(null, consoleBackground());
 	} else {
@@ -183,6 +187,8 @@ function ev(svc, trigger) {
  */
 export function consoleScope(svc, write = () => {}) {
 	return {
+		// `print` is what upstream's redirected sys.stdout captures (Console.py:85–96).
+		print: (...args) => write(`${args.map((value) => String(value)).join(" ")}\n`),
 		gps: (stat, base) => gps(svc, write, stat, base),
 		sps: (stat, value, pcf) => sps(svc, stat, value, pcf),
 		mta: (area) => mta(svc, area),
@@ -211,6 +217,36 @@ export function consoleServices(svc) {
 }
 
 /**
+ * The console's evaluator — the JS analogue of `eval(cmd, globals(), locals0)`
+ * (Console.py:97). Upstream that line is Python's own `eval`: the command is an
+ * expression evaluated against the module globals (the shorthand functions) and a
+ * `locals0` bag for `module.attr` forms, and `print` writes into the redirected
+ * `sys.stdout` the window captures. The port's `scope` is `consoleScope(svc, write)`:
+ * each shorthand becomes a parameter, `print` writes through, and the expression's
+ * value is returned so `Exec` can hand it back to the console control.
+ *
+ * Port addition, and the one place the port evaluates source text: a JS engine has no
+ * Python `eval`, so the console builds a function from the line. A host with a stricter
+ * policy (one that refuses `new Function` outright) can install its own evaluator as
+ * `svc.evalConsoleCommand` — the same signature — and `exec` prefers it.
+ *
+ * @param {string} cmd one console line (an expression)
+ * @param {Record<string, unknown>} scope the console's shorthand functions
+ * @param {(message: string) => void} write the output capture
+ * @returns {unknown} the expression's value
+ */
+export function evaluateConsoleCommand(cmd, scope = {}, write = () => {}) {
+	const names = Object.keys(scope);
+	const body = `"use strict";\nreturn (${cmd}\n);`;
+	// `new Function`, not eval: the debug console evaluates the typed line exactly as
+	// Console.py:97 does with Python's eval. (The old `biome-ignore lint/security/noGlobalEval`
+	// here was unused — no rule flags a Function constructor — and biome's
+	// `suppressions/unused` turned that into a check error, r2202.)
+	const evaluate = new Function(...names, body);
+	return evaluate(...names.map((name) => scope[name]));
+}
+
+/**
  * Exec (Console.py:77–117) — evaluate one console line, capturing its output
  * into the `CONSOLE`, 1 TextArea as `[color=ffffff]cmd: [/color][color=00ff00]
  * out[/color]` lines; a failed evaluation appends the same header in red and
@@ -218,11 +254,9 @@ export function consoleServices(svc) {
  */
 export function exec(svc, cmd) {
 	const con = getView("CONSOLE", 1, svc);
-	const evaluate = svc.evalConsoleCommand;
-	if (typeof evaluate !== "function") {
-		Log(LogLevel.ERROR, "Console", "Exec: no evalConsoleCommand seam; command {} dropped", cmd);
-		return undefined;
-	}
+	// The module's own evaluator is the default; a host may install its own under the
+	// same name (the signature is `(cmd, scope, write)`).
+	const evaluate = svc.evalConsoleCommand ?? evaluateConsoleCommand;
 
 	let buffer = "";
 	const write = (message) => {

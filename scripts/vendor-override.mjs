@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Regenerate the vendored GemRB `override/<gameType>/` data.
  *
@@ -36,6 +37,16 @@ const OUT = "packages/engine/src/data/override";
 const DIRS = [
 	["bg2ee", "OVERRIDE_BG2EE"],
 	["bg2", "OVERRIDE_BG2"],
+	// Phase 7 item 1 (r1961): IWD2 is being ported now, so its engine tables join —
+	// efftext.2da (the 3ED effect-text table) and skillrac.2da (the skill/race map) are
+	// what the game itself lacks, plus the empty drmtxt2.2da placeholder.
+	//
+	// The fourth upstream file, `41parena.bcs`, is 781 KB of *compiled bytecode* — 3/4 of
+	// the whole vendored payload and the least reviewable bytes in the repo — and no
+	// engine code anywhere names it (it is the IWD2 arena's script, loaded by resref).
+	// It is allowlisted out for repo weight; add `"41parena.bcs"` to this row's list to
+	// vendor it whole (see decisions.md, r1961).
+	["iwd2", "OVERRIDE_IWD2", ["drmtxt2.2da", "efftext.2da", "skillrac.2da"]],
 	["shared", "OVERRIDE_SHARED"],
 ];
 // .bcs and .vvc stay binary: these copies are compiled/binary despite the
@@ -60,10 +71,11 @@ export const ${name} = Object.freeze({
 `;
 
 let totalBytes = 0;
-for (const [dir, name] of DIRS) {
+for (const [dir, name, allowlist] of DIRS) {
 	const srcDir = join(SRC, dir);
 	const entries = readdirSync(srcDir)
 		.filter((f) => f !== ".DS_Store")
+		.filter((f) => !allowlist || allowlist.includes(f))
 		.sort((a, b) => a.localeCompare(b));
 	const parts = [HEADER(name, dir)];
 	for (const file of entries) {
@@ -105,6 +117,7 @@ writeFileSync(
 
 export { OVERRIDE_BG2EE } from "./bg2ee.js";
 export { OVERRIDE_BG2 } from "./bg2.js";
+export { OVERRIDE_IWD2 } from "./iwd2.js";
 export { OVERRIDE_SHARED } from "./shared.js";
 `,
 );

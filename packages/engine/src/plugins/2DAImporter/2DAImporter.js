@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/2DAImporter/2DAImporter.cpp plugins/2DAImporter/2DAImporter.h
 // Purpose: 2DAImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -307,6 +307,7 @@ export function parse2da(text, name = "<memory>") {
 
 	// :38–43 — NextLine tests the RAW first char for '#' / '/' comments.
 	const nextLine = () => {
+		// bound: readLine() returns null at EOF.
 		for (;;) {
 			const l = readLine();
 			if (l === null) return null;
@@ -328,6 +329,7 @@ export function parse2da(text, name = "<memory>") {
 	const rows = new Map();
 	/** @type {[string, string[]][]} */
 	const orderedRows = [];
+	// bound: nextLine() returns null at EOF.
 	for (;;) {
 		const l = nextLine();
 		if (l === null) break;

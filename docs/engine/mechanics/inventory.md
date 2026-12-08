@@ -20,8 +20,8 @@ to a caller-supplied cap and appends the remainder as a new entry.
 Without a cap it appends the entry as supplied. Store purchases
 pass the cap. Native capacity, item expiry, and all of GemRB's
 item sanitization rules need further work.
-[Stack operations](../../../packages/sim/src/inventory.js) ·
-[Stack tests](../../../packages/sim/test/inventory.test.js)
+[Stack operations](../../../_archive_/sim/src/inventory.js) ·
+[Stack tests](../../../_archive_/sim/test/inventory.test.js)
 
 Two slots can point at the same saved item record. The CRE
 importer makes one owned instance per occupied slot. Check
@@ -81,5 +81,5 @@ selects an applicable header, respects target mode, and handles
 charges, projectiles, and aura according to that header. The
 current shortcut covers self-use and leaves those broader
 item-use cases open. `core/Scriptable/Actor.cpp:9827–10028`.
-[Browser item-use handler](../../../apps/web/main.js#L985) ·
-[Item effect entry point](../../../packages/sim/src/spells.js#L1548)
+[Browser item-use handler](../../../_archive_/web-ui/main.js#L985) ·
+[Item effect entry point](../../../_archive_/sim/src/spells.js#L1548)

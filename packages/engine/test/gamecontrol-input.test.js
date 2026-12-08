@@ -172,7 +172,7 @@ test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor",
 	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_DOOR);
 	gc.services.cursorAt = (index) => index;
 	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_DOOR);
-	// the pressed frame (+1) comes from the LIVE EventMgr::MouseDown (GameControl.cpp:1288)
+	// the pressed frame (+1) comes from the LIVE EventMgr::MouseDown (GameControl.cpp:1289)
 	const mgr = new EventMgr();
 	mgr.services.windowManager = { dispatchEvent: () => false };
 	assert.equal(mouseDown(), false);

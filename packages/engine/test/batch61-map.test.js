@@ -22,7 +22,7 @@ const mkActor = (o = {}) => ({
 	...o,
 });
 
-test("HasActor / GetActorByResource (Map.cpp:250–323)", () => {
+test("HasActor (Map.cpp:2578) / GetActorByResource (Map.cpp:2174)", () => {
 	const m = new AreaMap("test");
 	const a = mkActor({ scriptName: "guard01" });
 	m.actors.push(a);
@@ -208,7 +208,7 @@ test("GetHeight / GetLighting convert world pixels to searchmap cells (Map.cpp:2
 
 // ── actor queries (round 524) ───────────────────────────────────────────────
 
-test("GetActorCount/GetActorByGlobalID/GetActorByScriptName (Map.cpp:488–522)", () => {
+test("GetActorCount (Map.cpp:1987) / GetActorByGlobalID (Map.cpp:1859) / GetActorByScriptName (Map.cpp:2184)", () => {
 	const m = new AreaMap("test");
 	const a1 = {
 		getGlobalID: () => 10,

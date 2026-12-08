@@ -22,7 +22,7 @@ import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
-/** TileOverlay (TileOverlay.h:14–39). */
+/** TileOverlay (TileOverlay.h:16–36). */
 export class TileOverlay {
 	constructor(size, options = {}) {
 		this.size = size; // TileOverlay.h:16
@@ -41,12 +41,12 @@ export class TileOverlay {
 		this._videoDriver = v;
 	}
 
-	/** AddTile (TileOverlay.cpp:13–16). */
+	/** AddTile (TileOverlay.cpp:16–19). */
 	addTile(tile) {
 		this.tiles.push(tile);
 	}
 
-	/** Draw (TileOverlay.cpp:18–57). */
+	/** Draw (TileOverlay.cpp:21–60). */
 	draw(viewport, overlays, flags) {
 		// :20–23 — the visible tile range (64px tiles).
 		const sx = Math.max(Math.trunc(viewport.x / 64), 0);
@@ -77,13 +77,13 @@ export class TileOverlay {
 		}
 	}
 
-	/** DrawOverlay (TileOverlay.cpp:59–95). */
+	/** DrawOverlay (TileOverlay.cpp:63–96). */
 	drawOverlay(tile, overlay, mask, p, tintCol, flags) {
 		if (!overlay || overlay.tiles.length === 0) return;
 		const ovTile = overlay.tiles[0]; // :64 — only 1x1 tiles now
 		if (!(tile.om & mask)) return;
 
-		// :68 — half transparent except for BG1.
+		// :75 — half transparent except for BG1.
 		const layered = this.hasFeature(GFFlags.LAYERED_WATER_TILES);
 		const transFlag = layered ? BlitFlags.HALFTRANS : BlitFlags.NONE;
 		this.videoDriver?.blitGameSprite(

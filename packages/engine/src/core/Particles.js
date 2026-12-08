@@ -29,7 +29,7 @@ import { RAND } from "./RNG.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
-// Phase (Particles.h:28–30).
+// P_GROW / P_FADE / P_EMPTY (Particles.h:29–31).
 export const P_GROW = 0;
 export const P_FADE = 1;
 export const P_EMPTY = 2;
@@ -59,7 +59,7 @@ const sparkcolors = Array.from({ length: MAX_SPARK_COLOR }, () =>
 );
 let inited = false;
 
-/** TranslateColor (Particles.cpp:16–25) — "RGB(r,g,b)" or a packed dword. */
+/** TranslateColor (Particles.cpp:21–30) — "RGB(r,g,b)" or a packed dword. */
 function translateColor(value, color) {
 	if (value.slice(0, 4).toUpperCase() !== "RGB(") {
 		const c = strtounsigned(value, 32).val;
@@ -76,7 +76,7 @@ function translateColor(value, color) {
 	}
 }
 
-/** InitSparks (Particles.cpp:27–49) — load sprklclr.2da. */
+/** InitSparks (Particles.cpp:32–54) — load sprklclr.2da. */
 function initSparks(loadTable) {
 	const tab = loadTable?.("sprklclr");
 	if (!tab) return;
@@ -101,7 +101,7 @@ function rollDice(dice, size, bonus) {
 	return sum;
 }
 
-/** Element (Particles.h:18–21). */
+/** Element (Particles.h:34–37). */
 class Element {
 	constructor() {
 		this.state = -1;
@@ -109,7 +109,7 @@ class Element {
 	}
 }
 
-/** Particles (Particles.h:23–135). */
+/** Particles (Particles.h:78). */
 export class Particles {
 	constructor(s, options = {}) {
 		this.getMilliseconds = options.getMilliseconds ?? (() => Date.now());
@@ -185,7 +185,7 @@ export class Particles {
 		this.timetolive = ttl;
 	}
 
-	/** SetColorIndex (Particles.cpp:69–73). */
+	/** SetColorIndex (Particles.cpp:71–75). */
 	setColorIndex(c) {
 		this.colorIdx = c;
 		this.color = new Color();
@@ -203,7 +203,7 @@ export class Particles {
 		return this.pos.y + this.pos.h;
 	}
 
-	/** AddNew (Particles.cpp:79–121) — true when no free slot remains. */
+	/** AddNew (Particles.cpp:82–124) — true when no free slot remains. */
 	addNew(point) {
 		let st;
 		switch (this.path) {
@@ -244,7 +244,7 @@ export class Particles {
 		return true;
 	}
 
-	/** AddParticles (Particles.cpp:188–218). */
+	/** AddParticles (Particles.cpp:206–235). */
 	addParticles(count) {
 		let remaining = count; // local; upstream mutates the parameter
 		while (remaining--) {
@@ -276,7 +276,7 @@ export class Particles {
 		}
 	}
 
-	/** Update (Particles.cpp:220–329) — true if anything was drawn. */
+	/** Update (Particles.cpp:237–328) — true if anything was drawn. */
 	update() {
 		let drawn = false;
 		if (this.phase === P_EMPTY) return drawn;

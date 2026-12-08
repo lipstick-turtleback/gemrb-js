@@ -1,6 +1,6 @@
 // Real-disc pin for ChangeAnimationCore (GSUtils.cpp:982–1000): replaces the actor with
 // the new creature at the old spot, copies HP + orientation, and DestroySelf()s the old
-// actor — which only flags IF_CLEANUP (Actor.cpp:5778); Map's update loop removes it later.
+// actor — DestroySelf (Actor.cpp:5778) only flags IF_CLEANUP; Map's update loop removes it later.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

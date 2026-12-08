@@ -445,12 +445,19 @@ export function createCanvasVideo(canvas, opts = {}) {
 		setFullscreenMode: (on) => setCanvasFullscreen(canvas, on),
 		captureMouse: canvasMouseCapture(canvas), // Video.h:135 → pointer capture
 		newVideoBuffer: (r, fmt) => new CanvasVideoBuffer(r, fmt),
-		createDriverDisplay: () => {
+		/** CreateDriverDisplay (SDLVideo.cpp:33–39; SDL20Video.cpp:140 `SDL_CreateWindow`)
+		 * builds the window at the screen size — and its title is the third thing SDL takes
+		 * from us. The browser's window title is the document title, so it goes through
+		 * SetWindowTitle (Video.h:121; Emscripten_SetWindowTitle). An empty title leaves the
+		 * stage alone: this driver builds its surface at construction, before
+		 * Interface::CreateDisplay knows LoadGemRBINI's `WindowTitle`. */
+		createDriverDisplay: (title) => {
 			video.display = new CanvasVideoBuffer(
 				new Region(0, 0, video.screenSize.w, video.screenSize.h),
 				BufferFormat.DISPLAY,
 				canvas,
 			);
+			if (title) video.setWindowTitle(String(title));
 			return 0;
 		},
 		// CreateSprite (SDLVideo.cpp:340–366): the surface pitch follows the format's

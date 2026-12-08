@@ -37,7 +37,7 @@ export class FogMapData {
 	}
 }
 
-// Size of the fog-of-war shadow tile (FogRenderer.h:82).
+// Size of the fog-of-war shadow tile (FogRenderer.h:88).
 export const CELL_SIZE = 32;
 
 /** FogPoint (FogRenderer.h:44–60) — a fog cell coordinate. Built from (x, y),
@@ -58,13 +58,13 @@ export class FogPoint extends BasePoint {
 		return new FogPoint(p);
 	}
 
-	/** operator+ (FogRenderer.h:55–58). */
+	/** operator+ (FogRenderer.h:56–59). */
 	add(p) {
 		return new FogPoint(this.x + p.x, this.y + p.y);
 	}
 }
 
-/** Direction (FogRenderer.h:71–83) — a compass bitmask. */
+/** Direction (FogRenderer.h:74–85) — a compass bitmask. */
 export const FogDirection = Object.freeze({
 	O: 0,
 	N: 1,
@@ -78,7 +78,7 @@ export const FogDirection = Object.freeze({
 	count: 13,
 });
 
-/** BAM_FLAGS (FogRenderer.cpp:15, FogRenderer.h:84–89) — per-direction mirror. */
+/** BAM_FLAGS (FogRenderer.cpp:15, FogRenderer.h:89–94) — per-direction mirror. */
 export const BAM_FLAGS = Object.freeze([
 	BlitFlags.NONE,
 	BlitFlags.NONE,
@@ -95,8 +95,8 @@ export const BAM_FLAGS = Object.freeze([
 	BlitFlags.MIRRORX | BlitFlags.MIRRORY,
 ]);
 
-export const OPAQUE_FOG = BlitFlags.NONE; // FogRenderer.h:91
-export const TRANSPARENT_FOG = BlitFlags.HALFTRANS | BlitFlags.BLENDED; // FogRenderer.h:92
+export const OPAQUE_FOG = BlitFlags.NONE; // FogRenderer.h:96
+export const TRANSPARENT_FOG = BlitFlags.HALFTRANS | BlitFlags.BLENDED; // FogRenderer.h:97
 
 /** FogRenderer (FogRenderer.h:62–120) — the coordinate/mask slice. */
 export class FogRenderer {
@@ -287,7 +287,7 @@ export class FogRenderer {
 		}
 	}
 
-	/** DrawVPBorders (FogRenderer.cpp:343–387) — verified, unit-tested. */
+	/** DrawVPBorders (FogRenderer.cpp:343–387) — verified, unit-tested (r1829-fog-borders.test.js). */
 	drawVPBorders() {
 		const { vp, mapSize, p0 } = this;
 		const needsBorder = vp.y < 0 || vp.y + vp.h > mapSize.h || vp.x < 0 || vp.x + vp.w > mapSize.w;
@@ -369,7 +369,7 @@ export class FogRenderer {
 		return true;
 	}
 
-	/** DrawFogCellByDirection (FogRenderer.cpp:280–289) — geometry takes any direction set; else the BAM pairs. Port addition (rule 12): with neither renderer it logs and returns false so the caller fills. — verified, unit-tested. */
+	/** DrawFogCellByDirection (FogRenderer.cpp:280–289) — geometry takes any direction set; else the BAM pairs. Port addition (rule 12): with neither renderer it logs and returns false so the caller fills. — verified, unit-tested (fog-vertices.test.js). */
 	drawFogCellByDirection(p, direction, flags) {
 		if (this.videoCanRenderGeometry) {
 			// accepts any adjacent-direction setup in one call (FogRenderer.cpp:282–285)
@@ -392,7 +392,7 @@ export class FogRenderer {
 		return this.drawFogCellByDirectionBAMs(p, direction, flags);
 	}
 
-	/** DrawFogCellByDirectionBAMs (FogRenderer.cpp:291–332) — single edges/corners and the six opposite pairs blit; anything else is filled by the caller. — verified, unit-tested. */
+	/** DrawFogCellByDirectionBAMs (FogRenderer.cpp:291–332) — single edges/corners and the six opposite pairs blit; anything else is filled by the caller. — verified, unit-tested (fog-vertices.test.js). */
 	drawFogCellByDirectionBAMs(p, direction, flags) {
 		const D = FogDirection;
 		switch (direction & 0xf) {
@@ -446,7 +446,7 @@ export class FogRenderer {
 		return true;
 	}
 
-	/** DrawFogCellVertices (FogRenderer.cpp:191–232) — per-side fill bits, center vertices halved unless all outer vertices fill (0xDB6), HALFTRANS halves the base alpha. — verified, unit-tested. */
+	/** DrawFogCellVertices (FogRenderer.cpp:191–232) — per-side fill bits, center vertices halved unless all outer vertices fill (0xDB6), HALFTRANS halves the base alpha. — verified, unit-tested (fog-vertices.test.js). */
 	drawFogCellVertices(p, direction, flags) {
 		this.setFogVerticesByOrigin(p);
 		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
@@ -474,7 +474,7 @@ export class FogRenderer {
 		return this.renderFogGeometry();
 	}
 
-	/** DrawFogSmoothing (FogRenderer.cpp:234–278) — darken only the corner pairs not already covered by the adjacent pass. — verified, unit-tested. */
+	/** DrawFogSmoothing (FogRenderer.cpp:234–278) — darken only the corner pairs not already covered by the adjacent pass. — verified, unit-tested (fog-vertices.test.js). */
 	drawFogSmoothing(p, direction, flags, adjacentDir) {
 		this.setFogVerticesByOrigin(p);
 		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
@@ -495,7 +495,7 @@ export class FogRenderer {
 		return this.renderFogGeometry();
 	}
 
-	/** DrawVPBorder (FogRenderer.cpp:334–341) — opaque geometry cell, or the clipped direction sprite. — verified, unit-tested. */
+	/** DrawVPBorder (FogRenderer.cpp:334–341) — opaque geometry cell, or the clipped direction sprite. — verified, unit-tested (fog-vertices.test.js). */
 	drawVPBorder(p, direction, r, flags) {
 		if (this.videoCanRenderGeometry) {
 			this.drawFogCellVertices(p, direction, OPAQUE_FOG);
@@ -518,7 +518,7 @@ export class FogRenderer {
 		else this.services.blitSprite(spr, p, r, flags);
 	}
 
-	/** LoadFogSprites (FogRenderer.cpp:17–35) — fogowar frames 0/1/2 as N/W/NW, the rest mirrored. — verified, unit-tested. */
+	/** LoadFogSprites (FogRenderer.cpp:17–35) — fogowar frames 0/1/2 as N/W/NW, the rest mirrored. — verified, unit-tested (fog-bam.test.js). */
 	loadFogSprites() {
 		const getResource = this.services.getFactoryResource;
 		// Port addition (rule 12): an unavailable BAM factory logs and yields no sprites instead of dereferencing the upstream resource (FogRenderer.cpp:17–35).
@@ -544,7 +544,7 @@ export class FogRenderer {
 		return sprites;
 	}
 
-	/** SetFogVerticesByOrigin (FogRenderer.cpp:402–428) — four-triangle fan around the cell center. — verified, unit-tested. */
+	/** SetFogVerticesByOrigin (FogRenderer.cpp:402–428) — four-triangle fan around the cell center. — verified, unit-tested (fog-vertices.test.js). */
 	setFogVerticesByOrigin(p) {
 		this.fogVertices ??= new Array(24);
 		const v = this.fogVertices;

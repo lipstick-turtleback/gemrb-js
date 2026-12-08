@@ -13,6 +13,7 @@
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { SPL_FLAGS } from "../core/Spell.js";
 import {
 	IE_IWD2_SPELL_DOMAIN,
 	IE_IWD2_SPELL_WIZARD,
@@ -30,10 +31,48 @@ import {
 	LSR_STAT,
 } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
+import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, getKitIndex } from "./GUICommon.js";
+import { getKitIndex as getWindowKitIndex } from "./GUICommonWindows.js";
 import { RES } from "./ieRestype.js";
+
+/**
+ * The Python `GemRB.GetSpell` dictionary (GUIScript.cpp:8352–8380) for one spell, plus the
+ * per-list annotations every spellbook getter adds. Upstream returns the *whole* Spell dict and
+ * then overrides a handful of keys; the port's cached `Spell` carries the same data under the
+ * engine's own names, so this is the one translation table — GetUsableMemorizedSpells
+ * (Spellbook.py:32–73) and GetKnownSpells (:75–91) both use it, and the action bar's disable
+ * law (`Spell['HeaderFlags']`, `Spell['SpellType']`, :291–320) reads the keys it produces.
+ * @param {object} spell the cached engine Spell (`gameData.getSpell(ref, true)`)
+ * @param {string} resref the resref the caller looks the spell up by
+ * @param {number} bookType the book index the getter was asked for
+ * @param {number} spellIndex `SpellIndex` — the memorization index, or the book base
+ */
+function pythonSpellDict(spell, resref, bookType, spellIndex) {
+	return {
+		...spell,
+		SpellType: spell.SpellType,
+		SpellName: spell.SpellName,
+		SpellDesc: spell.SpellDesc,
+		SpellbookIcon: spell.SpellbookIcon,
+		SpellExclusion: spell.ExclusionSchool ?? spell.SpellExclusion ?? 0,
+		SpellDivine: spell.PriestType ?? 0,
+		SpellSchool: spell.PrimaryType,
+		SpellSecondary: spell.SecondaryType ?? 0,
+		SpellLevel: spell.SpellLevel,
+		Completion: spell.CompletionSound ?? "",
+		SpellTargetType: spell.ext_headers?.[0]?.Target ?? 0,
+		SpellLocation: spell.ext_headers?.[0]?.Location ?? 0,
+		HeaderFlags: spell.Flags,
+		// GUIScript.cpp:8379 — !(Flags & SF_HOSTILE) && !spell->ContainsDamageOpcode()
+		NonHostile: !(spell.Flags & SPL_FLAGS.HOSTILE) && !spell.containsDamageOpcode?.({}) ? 1 : 0,
+		BookType: bookType, // :51 — just another sorting key
+		SpellResRef: resref, // :52 — unify to the lowercased key
+		SpellIndex: spellIndex, // :57
+	};
+}
 
 /**
  * GetKnownSpells (Spellbook.py:75–91) — the deduplicated known spells of one book,
@@ -41,6 +80,10 @@ import { RES } from "./ieRestype.js";
  * (GUIScript.cpp:8352–8380); the engine Spell carries the same SpellName and
  * SpellLevel fields the dictionary exposes. Unreadable spells are logged and
  * skipped (rule 12 port addition; GetSpell raises upstream).
+ *
+ * The entry is the whole Python spell dict with `BookType`, `MemoCount = 0` and
+ * `SpellIndex = 1000 * (1 << BookType)` overridden — the UAW_ALLMAGE row reads its
+ * HeaderFlags/SpellType (`Spellbook.py:299–320`) as well as its name.
  */
 export function getKnownSpells(pc, bookType, svc) {
 	const knownSpells = [];
@@ -61,15 +104,47 @@ export function getKnownSpells(pc, bookType, svc) {
 				Log(LogLevel.WARNING, "Spellbook", "GetKnownSpells: {} is unavailable", spell0.SpellResRef);
 				continue;
 			}
-			knownSpells.push({
-				SpellResRef: spell0.SpellResRef,
-				SpellName: spell.SpellName,
-				SpellLevel: spell.SpellLevel,
-				BookType: bookType, // just another sorting key
-				MemoCount: 0,
-				SpellIndex: (1000 * 1) << bookType, // this gets assigned properly later
-			});
+			// :88 — `SpellIndex = 1000 * 1<<BookType` "gets assigned properly later" (the
+			// caller adds the row index on the UAW_ALLMAGE row, Spellbook.py:306–309).
+			const entry = pythonSpellDict(spell, spell0.SpellResRef, bookType, 1000 * (1 << bookType));
+			entry.MemoCount = 0; // :87
+			knownSpells.push(entry);
 		}
+	}
+	return knownSpells;
+}
+
+/**
+ * GetKnownSpellsLevel (Spellbook.py:105–119) — one book type at one level, deduplicated by resref
+ * in slot order. Used by the IWD2 spellbook window's right column (GUISPL.py:258–259).
+ * `svc.getSpell` stands in for GemRB.GetSpell (GUIScript.cpp:8352–8380); a spell the game data
+ * cannot resolve is logged and skipped, where GetSpell raises upstream (rule 12 port addition).
+ */
+export function getKnownSpellsLevel(pc, bookType, level, svc) {
+	const knownSpells = [];
+	const spellResRefs = [];
+	const book = pc?.spellbook;
+	if (!book) {
+		Log(LogLevel.ERROR, "Spellbook", "GetKnownSpellsLevel: actor has no spellbook");
+		return knownSpells;
+	}
+	const spellCount = book.getKnownSpellsCount(bookType, level);
+	for (let i = 0; i < spellCount; i++) {
+		const spell0 = book.getKnownSpell(bookType, level, i);
+		if (!spell0 || spellResRefs.includes(spell0.SpellResRef)) continue;
+		spellResRefs.push(spell0.SpellResRef);
+		const spell = svc?.getSpell?.(spell0.SpellResRef);
+		if (!spell) {
+			Log(
+				LogLevel.WARNING,
+				"Spellbook",
+				"GetKnownSpellsLevel: {} is unavailable",
+				spell0.SpellResRef,
+			);
+			continue;
+		}
+		// :116–117 — `Spell['BookType'] = BookType` is "just another sorting key" upstream.
+		knownSpells.push({ ...spell, SpellResRef: spell0.SpellResRef, BookType: bookType });
 	}
 	return knownSpells;
 }
@@ -121,7 +196,7 @@ export function hasSpell(pc, spellType, level, ref) {
 	return -1;
 }
 
-/** LearnSpell (Spellbook.py:858–878): learn once, then memorize extra copies. */
+/** LearnSpell (Spellbook.py:860–880): learn once, then memorize extra copies. */
 export function learnSpellCopies(pc, ref, type, level, count, flags = 0) {
 	let index = hasSpell(pc, type, level, ref);
 	let copies = count;
@@ -161,9 +236,39 @@ export function cannotLearnSlotSpell(svc, pc, spellRef) {
 	// core+ difficulties need enough intelligence for this level of spell
 	const intelligence = pc.getStat(IE.IE_INT);
 	const hard = (svc.gs?.getVar?.("Difficulty Level") ?? 0) >= 3;
-	if (hard && level > pc.getAbilityBonus(IE.IE_INT, 1, intelligence)) return LSR_LEVEL;
+	// GemRB.GetAbilityBonus (Spellbook.py:722, :729 → GUIScript.cpp:10373–10415 → Interface.cpp:3974–3980):
+	// the intmod table's column, NOT `Actor.getAbilityBonus`, which is the AD&D `stat/2-5` modifier and
+	// ignores the column — reading it here answered -5/-4 for every intelligence, so `known >= -4` was
+	// always true and every scroll reported "spellbook full" (r2208, R20-MAGIC-01).
+	const intBonus = (column) => intelligenceBonus(svc, column, intelligence);
+	if (hard && level > intBonus(1)) return LSR_LEVEL;
 	const known = pc.spellbook?.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, level - 1) ?? 0;
-	if (known >= pc.getAbilityBonus(IE.IE_INT, 2, intelligence)) return LSR_FULL;
+	if (known >= intBonus(2)) return LSR_FULL;
+	return 0;
+}
+
+/**
+ * `GemRB.GetAbilityBonus(IE_INT, column, value)` — the `intmod` table (GUIScript.cpp:10373–10415,
+ * `core->GetIntelligenceBonus`, Interface.cpp:3974–3980). A headless facade may carry only the
+ * table (`gameData.getIntelligenceBonus`), which is the same law one layer down; a caller that has
+ * neither is a wiring bug and is logged (rule 12) rather than silently answering 0.
+ * @param {object} svc GUIScript service bag
+ * @param {number} column intmod column
+ * @param {number} value the INT stat
+ * @returns {number}
+ */
+function intelligenceBonus(svc, column, value) {
+	const fromBinding = svc.GetAbilityBonus?.(IE.IE_INT, column, value);
+	if (typeof fromBinding === "number") return fromBinding;
+	const fromTable = svc.gameData?.getIntelligenceBonus?.(column, value);
+	if (typeof fromTable === "number") return fromTable;
+	Log(
+		LogLevel.WARNING,
+		"Spellbook",
+		"CannotLearnSlotSpell: no intelligence-bonus source for column {} (INT {})",
+		column,
+		value,
+	);
 	return 0;
 }
 
@@ -174,7 +279,7 @@ export function learnFromScroll(svc, pc, slot, itemResRef, spellRef) {
 	const ret = pc.learnSpell(spellRef, LS_STATS | LS_ADDXP, -1);
 	pc.inventory.removeItem(slot, 1);
 	if (String(itemResRef).toLowerCase() === "ttscrl01") {
-		svc.setGlobal?.("TutorialLesson", "GLOBAL", 20);
+		svc.SetGlobal?.("TutorialLesson", "GLOBAL", 20);
 	}
 	return ret;
 }
@@ -229,9 +334,112 @@ export function setupSpellLevels(pc, tableName, type, level, svc) {
 	return count;
 }
 
-/** GetMageSpells (Spellbook.py:515–552), the classic/EE arcane spell walk. */
-export function getMageSpells(kit, alignment, level, svc) {
+/**
+ * UnsetupSpellLevels (Spellbook.py:664–674) — zero every memorisable slot of a book.
+ *
+ * The EE/Tweaks fallback is followed first (`:666–669`): if the requested table resolves to the
+ * shared priest table, that table is what gets zeroed, and the recursion stops there.
+ */
+export function unsetupSpellLevels(pc, tableName, type, level, svc) {
+	const tmp = getPriestSpellTable(tableName, svc); // :666
+	if (tmp !== tableName) {
+		// :667–669 — zero the table the fallback picked instead
+		unsetupSpellLevels(pc, tmp, type, level, svc);
+		return;
+	}
+	const table = svc.gameData?.loadTable?.(tableName);
+	if (!table) {
+		Log(LogLevel.ERROR, "Spellbook", "UnsetupSpellLevels: missing table {}", tableName);
+		return;
+	}
+	for (let i = 0; i < table.getColumnCount(); i++) {
+		pc.spellbook.setMemorizableSpellsCount(0, type, i); // :673
+	}
+}
+
+/**
+ * GetIWD2Spells (Spellbook.py:464–513) — IWD2's spell-list walk, in `listspll` order.
+ *
+ * The `baseClass` argument is a **CLASSID** (1-based), converted twice: the class row above it
+ * names the class, and that class's `SPLTYPE` column is the one `listspll` is indexed by (`:471–472`).
+ * Only wizards carry school exclusions, so every other class drops the kit (`:483–485`), and the
+ * school bits are compared one past the school index (`1 << (school + 5)`, `:504–509`).
+ * The answer is `[resref, type]` pairs — 0 excluded by alignment/usability or by the wizard's
+ * excluded school, 2 the specialist's own school, 1 everything else.
+ *
+ * `ms['SpellSchool']` upstream is `Spell::PrimaryType` (GUIScript.cpp:8372), not a field of that name.
+ */
+export function getIWD2Spells(kit, usability, level, baseClass = -1, svc) {
+	const spells = [];
+	if (baseClass === -1) {
+		// :466–468 — "Error, didn't pass a base class in iwd2!"
+		Log(LogLevel.ERROR, "Spellbook", "GetIWD2Spells: no base class given");
+		return spells;
+	}
+	const tables = getCommonTables();
+	const rowName = tables?.Classes?.getRowName?.(baseClass - 1) ?? null; // :471
+	const classColumn = tableGetValue(tables?.ClassSkills, rowName, "SPLTYPE", GTV.INT); // :472
+	if (!(classColumn >= 0)) {
+		Log(LogLevel.ERROR, "Spellbook", "GetIWD2Spells: no SPLTYPE column for class {}", rowName);
+		return spells;
+	}
+	// :474–485 — only wizards have school exclusions and specialists
+	let badSchools = 0;
+	let kitMask = kit;
+	if (rowName === "WIZARD") {
+		const exclusionTable = svc.gameData?.loadTable?.("magesch");
+		if (!exclusionTable) {
+			Log(LogLevel.ERROR, "Spellbook", "GetIWD2Spells: magesch is missing");
+		} else {
+			const kitRow = exclusionTable.findTableValue?.("KIT", kit) ?? -1;
+			const kitRowName = exclusionTable.getRowName?.(kitRow) ?? null;
+			badSchools = tableGetValue(exclusionTable, kitRowName, "EXCLUSION", GTV.INT); // :480
+			if (badSchools === -1) badSchools = 0;
+		}
+	} else {
+		kitMask = 0;
+	}
+
+	const spellsTable = svc.gameData?.loadTable?.("listspll"); // :487
+	if (!spellsTable) {
+		Log(LogLevel.ERROR, "Spellbook", "GetIWD2Spells: listspll is missing");
+		return spells;
+	}
+	for (let i = 0; i < spellsTable.getRowCount(); i++) {
+		// :491 — the level the spell is *given* at
+		if (spellsTable.queryFieldSigned(i, classColumn) !== level) continue;
+		const spellRow = spellsTable.getRowName(i);
+		const spellName = tableGetValue(spellsTable, spellRow, "SPELL_RES_REF", GTV.STR); // :496
+		const ms = svc.getSpell
+			? svc.getSpell(spellName, true)
+			: svc.gameData?.getSpell?.(spellName, true);
+		if (!ms) continue; // :498–499
+		// :500–509 — usability and the excluded school zero it; the specialist's school marks it 2
+		let spellType = 1;
+		if (usability & ms.ExclusionSchool) spellType = 0;
+		else if (badSchools & (1 << (ms.PrimaryType + 5))) spellType = 0;
+		else if (kitMask & (1 << (ms.PrimaryType + 5))) spellType = 2;
+		spells.push([spellName, spellType]);
+	}
+	return spells;
+}
+
+/**
+ * GetMageSpells (Spellbook.py:515–552) — the arcane spell walk.
+ *
+ * IWD2 has no `spells.2da` list at all: `:522–523` hands the whole walk to `GetIWD2Spells`, whose
+ * answer is `[resref, type]` pairs. The port normalizes them to the same `{ref, spell, type}`
+ * records the classic limb returns, so the picker has one shape to read whichever game it is in.
+ */
+export function getMageSpells(kit, alignment, level, svc, baseClass = -1) {
 	const usability = kit | spellAlignmentMask(alignment);
+	if (isIWD2(svc)) {
+		return getIWD2Spells(kit, usability, level, baseClass, svc).map(([ref, type]) => ({
+			ref,
+			spell: svc.getSpell ? svc.getSpell(ref, true) : svc.gameData?.getSpell?.(ref, true),
+			type,
+		}));
+	}
 	const spells = svc.gameData.loadTable("spells", true);
 	const hidden = svc.gameData.loadTable("hidespl", true);
 	if (!spells && !hidden) Log(LogLevel.WARNING, "Spellbook", "GetMageSpells: spells table missing");
@@ -282,12 +490,22 @@ export function getSpellLearningTable(table) {
 /** GetLearnablePriestSpells (Spellbook.py:590–623) — the SPPR resrefs learnable at
  * a spell level: the alignment usability bits (aligns col3 → col5) must not hit the
  * spell's exclusion schools, and the divine class mask must not hit SpellDivine
- * (PriestType, GUIScript.cpp:8371). IWD2 domain spells (:597–602) await their tables. */
-export function getLearnablePriestSpells(classFlag, alignment, level, svc) {
+ * (PriestType, GUIScript.cpp:8371). On IWD2 the fourth argument is the *book type* and
+ * the walk goes through `listspll` instead (`:597–604`). */
+export function getLearnablePriestSpells(classFlag, alignment, level, svc, booktype = 0) {
 	const learnable = [];
 	const usability = spellAlignmentMask(alignment);
 	if (isIWD2(svc)) {
-		Log(LogLevel.WARNING, "Spellbook", "IWD2 domain spell walk pending; treating as non-IWD2");
+		// :597–604 — the IWD2 branch: the book type names a class-skills row, whose CLASSID is the
+		// class the spell list is walked for
+		const tables = getCommonTables();
+		const row = tables?.ClassSkills?.findTableValue?.("SPLTYPE", booktype) ?? -1;
+		const rowName = tables?.ClassSkills?.getRowName?.(row) ?? null;
+		const classId = tableGetValue(tables?.ClassText, rowName, "CLASSID", GTV.INT);
+		// :601–603 — disallowed spells (type 0) are dropped
+		return getIWD2Spells(0, usability, level, classId, svc)
+			.filter(([, type]) => type)
+			.map(([ref]) => ref);
 	}
 	const spellsTable = svc.gameData?.loadTable?.("spells");
 	const hideTable = svc.gameData?.loadTable?.("hidespl", true);
@@ -305,22 +523,111 @@ export function getLearnablePriestSpells(classFlag, alignment, level, svc) {
 	return learnable;
 }
 
-/** LearnPriestSpells (Spellbook.py:749–768): learn every priest spell up to the
- * casting level the character just reached. Mask is the cleric/druid class flag. */
-export function learnPriestSpells(pc, level, mask, svc) {
-	const booktype = IE_SPELL_TYPE_PRIEST;
-	// IWD2 keeps domain books (IE_IWD2_SPELL_DOMAIN masks); its walk is pending.
-	const castingLevel = isIWD2(svc) ? Math.min(9, level) : Math.min(7, level);
+/**
+ * LearnPriestSpell (Spellbook.py:738–748) — one priest spell into the book it belongs to.
+ *
+ * IWD2 always names the book, and a domain spell is also pinned to its level, because IWD2
+ * cleric schools grant some spells at a different level than `listspll` lists them at. The
+ * classic form passes every default (`GemRB.LearnSpell(pc, spell)`), and the binding turns a
+ * book type of -1 into the all-books mask -1 (GUIScript.cpp:6005–6030), so the classic call
+ * keeps that mask rather than a 0 that would mean "no book".
+ */
+export function learnPriestSpell(pc, spell, bookType, level, svc) {
+	if (isIWD2(svc)) {
+		if (bookType === IE_IWD2_SPELL_DOMAIN) return pc.learnSpell(spell, 0, 1 << bookType, 0, level);
+		return pc.learnSpell(spell, 0, 1 << bookType);
+	}
+	return pc.learnSpell(spell, 0, -1);
+}
+
+/**
+ * LearnPriestSpells (Spellbook.py:749–768) — learn every priest spell up to the casting level the
+ * character just reached.
+ *
+ * The third parameter is overloaded, and that is upstream's shape: in a classic game it is the
+ * cleric/druid **class flag** and the book is `IE_SPELL_TYPE_PRIEST`; on IWD2 it is the **book
+ * type** itself (`booktype = mask`) and the class-flag mask is dropped to 0, because IWD2's books
+ * are per book type rather than per cleric/druid flag (`:756–760`). `IE_IWD2_SPELL_DOMAIN` books
+ * are filled from `listdomn` instead of the priest tables (`:762–766`). A classic game stops at
+ * level 7, IWD2 at level 9.
+ */
+export function learnPriestSpells(pc, level, mask, svc, baseClassName = -1) {
+	// :756–760 — the IWD2 branch swaps the two meanings
+	let booktype = IE_SPELL_TYPE_PRIEST;
+	let classFlag = mask;
+	let castingLevel;
+	if (isIWD2(svc)) {
+		castingLevel = Math.min(9, level);
+		booktype = mask;
+		classFlag = 0; // "no classflags restrictions like in others"
+	} else {
+		castingLevel = Math.min(7, level);
+	}
 	const alignment = pc.getStat(IE.IE_ALIGNMENT);
 	for (let i = 0; i < castingLevel; i++) {
-		const learnable = getLearnablePriestSpells(mask, alignment, i + 1, svc);
+		// :762–766 — domains come from their own table
+		const learnable =
+			booktype === IE_IWD2_SPELL_DOMAIN
+				? getLearnableDomainSpells(pc, i + 1, baseClassName, svc)
+				: getLearnablePriestSpells(classFlag, alignment, i + 1, svc, booktype);
 		for (const spell of learnable) {
-			// LearnPriestSpell (:738–748) → GemRB.LearnSpell(pc, spell) plain form.
+			// :770–773 — learn only what is not known yet
 			if (hasSpell(pc, booktype, i, spell) < 0) {
-				pc.learnSpell(spell, 0, -1);
+				learnPriestSpell(pc, spell, booktype, i, svc);
 			}
 		}
 	}
+}
+
+/**
+ * GetLearnableDomainSpells (Spellbook.py:562–588) — the domain spells one cleric kit gains at a
+ * level.
+ *
+ * `listdomn`'s columns follow the cleric kits in `classes.2da` order, so the kit's absolute row
+ * index is offset by the first cleric kit (`:578`). A kit that cannot be determined is upstream's
+ * "bailing out" print (`:575`), logged here (rule 12).
+ */
+export function getLearnableDomainSpells(pc, level, baseClassName = -1, svc) {
+	const tables = getCommonTables();
+	const className = baseClassName === -1 ? getClassRowName(pc, -1, tables) : baseClassName; // :569–570
+	const baseClassIndex = tables?.Classes?.getRowIndex?.(className) ?? -1; // :571
+	if (baseClassIndex < 0) {
+		Log(LogLevel.ERROR, "Spellbook", "GetLearnableDomainSpells: no class row for {}", className);
+		return [];
+	}
+	// :573 — columns correspond to kits in the same order
+	const kitIndex = getWindowKitIndex(pc, baseClassIndex);
+	if (!kitIndex) {
+		Log(LogLevel.WARNING, "Spellbook", "GetLearnableDomainSpells: couldn't determine the kit");
+		return [];
+	}
+	// :578 — the offset from the first cleric kit
+	const firstClericKit = tables?.Classes?.findTableValue?.("CLASS", baseClassIndex + 1) ?? -1;
+	const column = kitIndex - firstClericKit;
+	if (column < 0) {
+		Log(
+			LogLevel.WARNING,
+			"Spellbook",
+			"GetLearnableDomainSpells: kit {} is before the first cleric kit ({})",
+			kitIndex,
+			firstClericKit,
+		);
+		return [];
+	}
+	const domainTable = svc.gameData?.loadTable?.("listdomn");
+	if (!domainTable) {
+		Log(LogLevel.ERROR, "Spellbook", "GetLearnableDomainSpells: listdomn is missing");
+		return [];
+	}
+	const learnable = [];
+	for (let i = 0; i < domainTable.getRowCount(); i++) {
+		// :582–586 — the cell is the level the row belongs to
+		if (domainTable.queryFieldSigned(i, column) !== level) continue;
+		const rowName = domainTable.getRowName(i);
+		const resref = tableGetValue(domainTable, rowName, "DOMAIN_RESREF", GTV.STR);
+		if (resref) learnable.push(resref);
+	}
+	return learnable;
 }
 
 /** RemoveKnownSpells (Spellbook.py:778–856), with one-based spell levels. */
@@ -407,7 +714,7 @@ export function getMemorizedSpells(pc, bookType, level, svc) {
 			Log(LogLevel.WARNING, "Spellbook", "GetMemorizedSpells: {} unavailable", ms.SpellResRef);
 			continue;
 		}
-		// GemRB.GetSpell exposes Spell::Name as SpellResRef (GUIScript.cpp:8365–8382).
+		// GemRB.GetSpell exposes Spell::Name as SpellResRef (GemRB.GetSpell, GUIScript.cpp:8349–8382).
 		// The port reads the cached Spell directly, so supply that dictionary field
 		// with the counters on a fresh object. Use lowercase for the exclusions.
 		const spell = {
@@ -421,4 +728,77 @@ export function getMemorizedSpells(pc, bookType, level, svc) {
 		memoSpells.push(spell);
 	}
 	return memoSpells;
+}
+
+/**
+ * GetUsableMemorizedSpells (Spellbook.py:32–73) — every *non-depleted* memorized spell of
+ * one book, deduplicated by lowercased resref and annotated the way the Python dict is:
+ * `BookType`, the lowercased `SpellResRef`, `SpellIndex` (`GetSpelldataIndex` +
+ * `1000 * (1 << BookType)`, :53–57) and `MemoCount` (how many copies were memorized,
+ * :68). The action bar and PST's float menu both read this one list; it is the port's
+ * single implementation (`ActionsWindow.js` still carries a private copy — found-issues
+ * row `r2037-FM-1`).
+ *
+ * Two port additions (rule 12): an unresolvable spell resource and a memorized spell the
+ * book has no spellinfo row for are both logged (upstream's `GetSpell` answers None and
+ * `GetSpelldataIndex` logs the second case itself).
+ *
+ * @param {object} gs the game-script facade (`gameData` reaches the SPL cache)
+ * @param {object} actor the caster
+ * @param {number} bookType 0 mage, 1 priest, 2 innate, 3 song (`1 << bookType` is the mask)
+ * @returns {object[]} the Python-shaped spell dicts, in memorization order
+ */
+export function getUsableMemorizedSpells(gs, actor, bookType) {
+	const book = actor?.spellbook;
+	if (!book) return [];
+	const spellResRefs = []; // :34 — a multiset: duplicates are appended, not skipped
+	const memorizedSpells = [];
+	// :35 — "Saradas NPC teaches you a level 14 special", so the walk is not 9 levels
+	for (let level = 0; level < 20; level++) {
+		for (const ms of book.spells?.[bookType]?.[level]?.memorizedSpells ?? []) {
+			if (!ms.Flags) continue; // :39–41 — depleted
+			const resref = String(ms.SpellResRef ?? "").toLowerCase();
+			spellResRefs.push(resref);
+			// :43–46 — a second copy only bumps the count; the first one already made the entry
+			let seen = 0;
+			for (const r of spellResRefs) if (r === resref) seen++;
+			if (seen > 1) continue;
+			const spell = gs?.gameData?.getSpell?.(resref, true);
+			if (!spell) {
+				Log(LogLevel.WARNING, "Spellbook", "GetUsableMemorizedSpells: {} unavailable", resref);
+				continue; // :49–50
+			}
+			// :53 — GemRB.GetSpelldataIndex (GUIScript.cpp:8435–8448) = FindSpellInfo - 1
+			const index = book.findSpellInfoByName(resref, 1 << bookType).index - 1;
+			if (index === -1) {
+				Log(
+					LogLevel.ERROR,
+					"Spellbook",
+					"GetUsableMemorizedSpells: {} memorized but has no spellinfo row for type {}",
+					resref,
+					1 << bookType,
+				);
+				continue; // :54–56
+			}
+			memorizedSpells.push(
+				pythonSpellDict(spell, resref, bookType, index + 1000 * (1 << bookType)),
+			);
+		}
+	}
+	if (!memorizedSpells.length) return []; // :60–61
+
+	// :63–71 — count the copies, then drop every trace of the resref before moving on
+	const usable = [];
+	for (const spell of memorizedSpells) {
+		const resref = spell.SpellResRef.toLowerCase();
+		let count = 0;
+		for (const r of spellResRefs) if (r === resref) count++;
+		if (!count) continue;
+		spell.MemoCount = count;
+		for (let i = spellResRefs.length - 1; i >= 0; i--) {
+			if (spellResRefs[i] === resref) spellResRefs.splice(i, 1);
+		}
+		usable.push(spell);
+	}
+	return usable;
 }

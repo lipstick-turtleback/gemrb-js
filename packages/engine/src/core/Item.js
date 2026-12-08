@@ -91,7 +91,7 @@ export const ITEM_TARGET = Object.freeze({
 // --- charge depletion flags (Item.h:92–95) ---
 export const CHG = Object.freeze({ NONE: 0, BREAK: 1, NOSOUND: 2, DAY: 3 });
 
-/** ITMExtHeader (Item.h:104–146) — the 56-byte extended header record. */
+/** ITMExtHeader (Item.h:113) — the 56-byte extended header record. */
 export class ITMExtHeader {
 	constructor() {
 		this.AttackType = 0;
@@ -122,7 +122,7 @@ export class ITMExtHeader {
 	}
 }
 
-/** Item (Item.h:152–253). */
+/** Item (Item.h:156). */
 /** miscrule.2da ITEM_CASTERLEVEL's own default (unhardcoded/shared.js carries 10). */
 const DEFAULT_ITEM_CASTERLEVEL = 10;
 
@@ -234,7 +234,7 @@ export class Item {
 		this.ItemExcl = 0; // mutually-exclusive equip flag
 	}
 
-	/** GetItemName (Item.cpp:18–28) — signed strref fallback. */
+	/** GetItemName (Item.cpp:19–29) — signed strref fallback. */
 	getItemName(identified) {
 		if (identified) {
 			if ((this.ItemNameIdentified | 0) >= 0) return this.ItemNameIdentified;
@@ -244,7 +244,7 @@ export class Item {
 		return this.ItemNameIdentified;
 	}
 
-	/** GetItemDesc (Item.cpp:30–40). */
+	/** GetItemDesc (Item.cpp:31–41). */
 	getItemDesc(identified) {
 		if (identified) {
 			if ((this.ItemDescIdentified | 0) >= 0) return this.ItemDescIdentified;
@@ -259,7 +259,7 @@ export class Item {
 		return this.WieldColor;
 	}
 
-	/** GetDamagePotential (Item.cpp:107–115) — average damage, int division. */
+	/** GetDamagePotential (Item.cpp:110–118) — average damage, int division. */
 	getDamagePotential(ranged) {
 		const header = this.getWeaponHeader(ranged);
 		if (header) {
@@ -268,7 +268,7 @@ export class Item {
 		return -1;
 	}
 
-	/** GetWeaponHeaderNumber (Item.cpp:117–138) — 0xffff when none. */
+	/** GetWeaponHeaderNumber (Item.cpp:119–140) — 0xffff when none. */
 	getWeaponHeaderNumber(ranged) {
 		for (let ehc = 0; ehc < this.extHeaders.length; ehc++) {
 			const eh = this.extHeaders[ehc];
@@ -282,7 +282,7 @@ export class Item {
 		return 0xffff;
 	}
 
-	/** GetEquipmentHeaderNumber (Item.cpp:140–158) — cnt-th magic equipment header. */
+	/** GetEquipmentHeaderNumber (Item.cpp:141–159) — cnt-th magic equipment header. */
 	getEquipmentHeaderNumber(cnt) {
 		let remaining = cnt;
 		for (let ehc = 0; ehc < this.extHeaders.length; ehc++) {
@@ -298,12 +298,12 @@ export class Item {
 		return 0xffff;
 	}
 
-	/** GetWeaponHeader (Item.cpp:160–164). */
+	/** GetWeaponHeader (Item.cpp:161–165). */
 	getWeaponHeader(ranged) {
 		return this.getExtHeader(this.getWeaponHeaderNumber(ranged));
 	}
 
-	/** GetExtHeader (Item.cpp:166–175) — -1 melee, -2 ranged; null out of range. */
+	/** GetExtHeader (Item.cpp:169–178) — -1 melee, -2 ranged; null out of range. */
 	getExtHeader(which) {
 		if (which < 0) return this.getWeaponHeader(which === -2);
 		if (this.extHeaders.length <= which) return null;
@@ -315,7 +315,7 @@ export class Item {
 	}
 
 	/**
-	 * UseCharge (Item.cpp:177–204) — charge depletion law. charges is a
+	 * UseCharge (Item.cpp:179–206) — charge depletion law. charges is a
 	 * CHARGE_COUNTERS array (mutated). header out of range or stacked → 0.
 	 */
 	useCharge(charges, header, expend) {
@@ -336,7 +336,7 @@ export class Item {
 		return type;
 	}
 
-	/** GetCastingDistance (Item.cpp:243–252) — the header Range, 0 if missing. */
+	/** GetCastingDistance (Item.cpp:245–254) — the header Range, 0 if missing. */
 	getCastingDistance(idx) {
 		const seh = this.getExtHeader(idx);
 		if (!seh) {
@@ -354,7 +354,7 @@ export class Item {
 	}
 
 	/**
-	 * GetEffectBlock (Item.cpp:42–101) — stamp + split the feature block.
+	 * GetEffectBlock (Item.cpp:45–104) — stamp + split the feature block.
 	 * usage -1 → equipping features; else the usage-th header's features.
 	 * `services` injects the global-core reads: { casterLevel (miscrule
 	 * ITEM_CASTERLEVEL), overrideTarget(fx), applyEffectQueue(q, target, self),
@@ -438,7 +438,7 @@ export class Item {
 	}
 
 	/**
-	 * GetProjectile (Item.cpp:206–228) — `services.getProjectileByIndex(idx)`
+	 * GetProjectile (Item.cpp:209–231) — `services.getProjectileByIndex(idx)`
 	 * stands in for ProjectileServer (wave 6); the returned projectile gets
 	 * Range/form and (unless miss) the effect block.
 	 */
@@ -472,7 +472,7 @@ export class Item {
 	}
 
 	/**
-	 * BuildGlowEffect (Item.cpp:230–241) — PST weapon glow: PAL32 entry 16 →
+	 * BuildGlowEffect (Item.cpp:232–243) — PST weapon glow: PAL32 entry 16 →
 	 * RGB, Color:PulseRGB (op 9), speed 128<<16, INSTANT_WHILE_EQUIPPED.
 	 * `services.getPalette32(gradient)` + `services.createEffect(opcode, p1, p2, timing)`.
 	 */
@@ -503,7 +503,7 @@ export class Item {
 	}
 
 	/**
-	 * GetDamageOpcodesDetails (Item.cpp:254–289) — fx_damage (op 12) features
+	 * GetDamageOpcodesDetails (Item.cpp:257–292) — fx_damage (op 12) features
 	 * with the damage type taken from Parameter2 >> 16 (dmgtype.ids shifted two
 	 * bytes). `services.resolveEffect(name)`, `services.damageInfo()`
 	 * (the dmginfo.2da Map, damage type → {strref}), `services.getString(strref)`.

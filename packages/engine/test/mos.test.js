@@ -41,7 +41,7 @@ test("decodes the AR0100 area bitmap (ar0100.mos, MOSCV1 → MOS V1)", async () 
 	assert.ok(varying, "first block row should not be a single flat color");
 });
 
-test("MOS V1 keeps the palette's R,G,B order and keys out pure green (MOSImporter.cpp:137–140,164–170)", async () => {
+test("MOS V1 keeps the palette's R,G,B order and keys out the green WORD (MOSImporter.cpp:154,164–170)", async () => {
 	const bytes = new Uint8Array(24 + 1024 + 4 + 3);
 	bytes.set(Buffer.from("MOS V1  "));
 	const header = new DataView(bytes.buffer);
@@ -51,12 +51,17 @@ test("MOS V1 keeps the palette's R,G,B order and keys out pure green (MOSImporte
 	header.setUint16(14, 1, true);
 	header.setUint32(16, 64, true);
 	header.setUint32(20, 24, true);
-	bytes.set([0, 255, 0, 255, 0, 254, 0, 0, 107, 41, 20, 0], 24);
+	// entry 0 (0,255,0,a=0) IS the key; entry 1 has the same RGB with a non-zero alpha byte
+	// and therefore is NOT; entry 2 is an ordinary colour.
+	bytes.set([0, 255, 0, 0, 0, 255, 0, 255, 107, 41, 20, 0], 24);
 	bytes.set([0, 1, 2], bytes.length - 3);
 	const mos = await parseMos({ name: "keyed", bytes });
 	// Palette entry 2 is (r=107, g=41, b=20): the decoded pixel must keep that order — the
 	// former `Palette.fromBGRA` read it as (b,g,r) and tinted every V1 area page (S2-01).
-	assert.deepEqual([...mos.decode().rgba], [0, 255, 0, 0, 0, 254, 0, 255, 107, 41, 20, 255]);
+	// The alpha byte is upstream's `ReadRGBA` arithmetic, not `Col.a`: the whole pixel word
+	// (Col.a included) is compared with the key, exactly as `pixel == format.ColorKey` does
+	// on a format with amask 0 (Video/Pixels.cpp:193–201, MOSImporter.cpp:167).
+	assert.deepEqual([...mos.decode().rgba], [0, 255, 0, 0, 0, 255, 0, 255, 107, 41, 20, 255]);
 });
 
 function mosV2(width, height, blocks) {
@@ -175,7 +180,7 @@ test("a compressed MOSCV1 opens through the installed zlib codec, with no servic
 	header.setUint16(14, 1, true); // rows
 	header.setUint32(16, 64, true); // block size
 	header.setUint32(20, 24, true); // palette offset
-	plain.set([0, 255, 0, 255, 0, 254, 0, 0, 107, 41, 20, 0], 24);
+	plain.set([0, 255, 0, 0, 0, 255, 0, 255, 107, 41, 20, 0], 24);
 	plain.set([0, 1, 2], plain.length - 3);
 
 	// MOSCV1 = signature + 4-byte length word + zlib(MOS V1)
@@ -188,7 +193,7 @@ test("a compressed MOSCV1 opens through the installed zlib codec, with no servic
 	// boot installs the platform codec (game-sources.js:125 setZLibCodec)
 	setZLibCodec({ inflateSync: (b) => new Uint8Array(inflateSync(b)) });
 	const mos = await parseMos({ name: "mos-cv1", bytes: container });
-	assert.deepEqual([...mos.decode().rgba], [0, 255, 0, 0, 0, 254, 0, 255, 107, 41, 20, 255]);
+	assert.deepEqual([...mos.decode().rgba], [0, 255, 0, 0, 0, 255, 0, 255, 107, 41, 20, 255]);
 
 	// an explicit CompressionService still wins
 	const withService = await parseMos({ name: "mos-cv1", bytes: container }, { compression });

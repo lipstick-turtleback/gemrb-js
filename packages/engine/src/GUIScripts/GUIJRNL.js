@@ -88,10 +88,10 @@ export function getGameTime(time, svc) {
 	const days = Math.trunc(hours / 24);
 	const year = String(startYear + Math.trunc(days / 365));
 	const dayandmonth = Math.trunc(startTime + (days % 365));
-	svc.setToken?.("GAMEDAYS", String(days)); // Other IE games use "GAMEDAY"
-	svc.setToken?.("HOUR", String(hours % 24));
+	svc.SetToken?.("GAMEDAYS", String(days)); // Other IE games use "GAMEDAY"
+	svc.SetToken?.("HOUR", String(hours % 24));
 	svc.setVar?.("DAYANDMONTH", dayandmonth);
-	svc.setToken?.("YEAR", year);
+	svc.SetToken?.("YEAR", year);
 	return svc.getString(15980);
 }
 
@@ -152,7 +152,7 @@ export function initJournalWindow(journalWindow, svc) {
 	setTextRef(orderButton, 4627, svc);
 	orderButton?.setAction(ControlAction.Click, () => toggleOrderWindow(svc));
 
-	chapter = svc.getGameVar?.("chapter") ?? 0;
+	chapter = svc.GetGameVar?.("chapter") ?? 0;
 	if (chapter > 65535) chapter = 0;
 
 	updateLogWindow(journalWindow, svc);
@@ -190,7 +190,7 @@ export function updateLogWindow(journalWindow, svc) {
 	}
 
 	section = svc.getVar?.("Section") ?? 0;
-	svc.setToken?.("CurrentChapter", String(chapter));
+	svc.SetToken?.("CurrentChapter", String(chapter));
 
 	const chapterLabel = win.getControl(5);
 	setTextRef(chapterLabel, 15873, svc);
@@ -208,9 +208,9 @@ export function updateLogWindow(journalWindow, svc) {
 	text?.clearSelectOptions();
 	text?.clearText();
 	const entryList = [];
-	const size = svc.getJournalSize?.(chapter, section) ?? 0;
+	const size = svc.GetJournalSize?.(chapter, section) ?? 0;
 	for (let i = 0; i < size; i++) {
-		const je = svc.getJournalEntry?.(chapter, i, section);
+		const je = svc.GetJournalEntry?.(chapter, i, section);
 		if (je) entryList.push(je);
 	}
 
@@ -246,32 +246,24 @@ export function updateLogWindow(journalWindow, svc) {
 		actionButton?.setTooltip(sortLabel.queryText());
 	}
 
-	if (section === 0 && text && entryList.length) {
-		// GUIJRNL.py:220–222 describes selecting a note to edit it. Use the
-		// TextArea's list selector (TextArea.cpp:687–714) for the notes.
-		text.setColor(text.colors.normal, COLOR_TYPE.OPTIONS);
-		text.setColor(new Color(0x003d00ff), COLOR_TYPE.HOVER);
-		text.setSelectOptions(
-			entryList.map((entry, value) => ({
-				value,
-				text: `${getGameTime(entry.GameTime, svc)}\n${svc.getString(entry.Text).trimEnd()}\n\n`,
-			})),
-		);
-		text.setAction(ControlAction.CustomAction, (area) => {
-			const entry = entryList[area.getValue()];
-			area.selectAvailableOption(-1);
-			if (entry) addUserEntry(svc, entry);
-		});
-		return;
-	}
-
-	// GUIJRNL.py:227–230 — the player journal uses a different title color.
+	// GUIJRNL.py:229–244 — one loop, with the user-notes branch inside it. The port used to
+	// install a TextArea option list for Section 0 and return, so the "User" page of the
+	// journal rendered EMPTY where upstream prints every note under its date (r2210,
+	// R20-TEST-05). Upstream's "too annoying to implement" note (:218–220) is about
+	// click-to-edit, not about drawing the page.
 	const color = section === 4 ? "003d00" : "800000";
 	for (const je of entryList) {
 		const entryTime = getGameTime(je.GameTime, svc);
+		if (section === 0) {
+			// User notes use the date as the title and the note itself as the body (:233–236).
+			text?.appendText(
+				`\n[color=003d00]${entryTime}[/color]\n${svc.getString(je.Text).trimEnd()}\n`,
+			);
+			continue;
+		}
 		const lines = svc.getString(je.Text).split(/\n(.*)/s);
 		const journalTitle = `\n[color=${color}]${lines[0]}[/color]\n${entryTime}`;
-		// A BG1-style entry without a title line break prints no body.
+		// A BG1-style entry without a title line break prints no body (:240–244).
 		const journalText = lines.length === 1 ? "" : `\n${lines[1].trimEnd()}\n`;
 		text?.appendText(journalTitle + journalText);
 	}
@@ -280,7 +272,7 @@ export function updateLogWindow(journalWindow, svc) {
 /** SaveEntry (GUIJRNL.py:118–122) — commit the editor text as a journal entry
  * in the current section/chapter, then refresh the list. */
 export function saveEntry(window, text, svc) {
-	if (text) svc.setJournalEntry?.(text, section, chapter, 61434);
+	if (text) svc.SetJournalEntry?.(text, section, chapter, 61434);
 	window.close();
 	updateLogWindow(null, svc);
 }
@@ -298,7 +290,7 @@ export function deleteEntry(window, svc, entry = null) {
 		return;
 	}
 	const confirmDeleteEntry = () => {
-		if (entry) svc.setJournalEntry(entry.Text, -1, entry.Chapter, 25301);
+		if (entry) svc.SetJournalEntry(entry.Text, -1, entry.Chapter, 25301);
 		confirmWindow.close();
 		window.close();
 		if (entry) updateLogWindow(null, svc);
@@ -348,7 +340,7 @@ export function addUserEntry(svc, entry = null) {
 
 	// title: the current date
 	const title = window.getControl(0x10000005);
-	if (title) title.setText(getGameTime(entry?.GameTime ?? svc.getGameTime?.() ?? 0, svc));
+	if (title) title.setText(getGameTime(entry?.GameTime ?? svc.GetGameTime?.() ?? 0, svc));
 	else Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: editor title control missing");
 
 	const done = window.getControl(1);
@@ -395,7 +387,7 @@ export function prevChapterPress(svc) {
 
 /** NextChapterPress (GUIJRNL.py:270–276). */
 export function nextChapterPress(svc) {
-	if (chapter < (svc.getGameVar?.("chapter") ?? 0)) {
+	if (chapter < (svc.GetGameVar?.("chapter") ?? 0)) {
 		chapter += 1;
 		updateLogWindow(null, svc);
 	}

@@ -29,7 +29,7 @@ function logOnce(owner, msg) {
 	Log(LogLevel.DEBUG, owner, msg);
 }
 
-/** SpatialMonitor (SpatialMonitor.h:16–31, SpatialMonitor.cpp).
+/** SpatialMonitor (SpatialMonitor.h:19–31, SpatialMonitor.cpp).
  * @param {{ game?: () => any }} [services] DI seam for core->GetGame() */
 export class SpatialMonitor {
 	constructor(services = {}) {
@@ -60,7 +60,8 @@ export class SpatialMonitor {
 	}
 
 	/** UpdateSoundEffects (cpp:43–54) — called from Map::ExploreMapChunk
-	 * (:3080), Map::UpdateFog (:3113) and GameControl::MoveViewportTo (:1791). */
+	 * (Map.cpp:3080), Map::UpdateFog (Map.cpp:3113) and GameControl::MoveViewportTo
+	 * (GUI/GameControl.cpp:1791). */
 	updateSoundEffects() {
 		if (!this.active) {
 			logOnce("SpatialMonitor", "updateSoundEffects: occlusion inactive (:45–47)");

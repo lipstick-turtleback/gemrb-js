@@ -12,6 +12,7 @@ import { ScrollBar } from "../core/GUI/ScrollBar.js";
 import { TextArea } from "../core/GUI/TextArea.js";
 import { View } from "../core/GUI/View.js";
 import { WorldMapControl } from "../core/GUI/WorldMapControl.js";
+import { getFont } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
@@ -32,12 +33,36 @@ export const ViewType = Object.freeze({
 	VIEW: 254,
 });
 
-/** BG2 and BG2:EE's shared SBGLOB template (GUIClasses.py:15–41, Main.py:44–50). */
-export function createScrollbarTemplate(getAnimationFactory) {
-	const factory = getAnimationFactory("GUISCRCW");
-	if (!factory) return null;
-	// GUIScript.cpp:2021–2042 reads the six indices from the factory's cycle zero.
-	const frames = [0, 1, 2, 3, 5, 4].map((index) => factory.getFrame(index));
+/**
+ * The SBGLOB scrollbar template (GUIClasses.py:15–41, Main.py:44–50): the game's own default
+ * scrollbar BAM and its frame order, then the six indices from the factory's cycle zero
+ * (GUIScript.cpp:2021–2042).
+ *
+ * `svc` selects the game through `DefaultScrollbars`; it used to be omitted and the BG2/EE pair
+ * hardcoded, so every non-BG2 game drew BG2's `GUISCRCW` art while `createScrollbarArgs` below
+ * held the correct table (r2208, R20-S6-02). A caller that passes no `svc` falls back to the
+ * table's own unknown-game row (`scrlbar1`, GUIClasses.py's demo entry).
+ * @param {(ref: string) => object|null} getAnimationFactory
+ * @param {{gameType?: string}|null} [svc]
+ */
+export function createScrollbarTemplate(getAnimationFactory, svc = null) {
+	// A caller that does not know the game (a bare resource cache, a unit fixture) keeps the
+	// BG2/EE template this function used to hardcode; every real session knows its gameType and
+	// gets its own row of the table.
+	const game = svc?.gameType ? svc : { gameType: "bg2" };
+	const { bam, frames: order } = createScrollbarArgs(game);
+	const factory = getAnimationFactory(bam);
+	if (!factory) {
+		Log(
+			LogLevel.WARNING,
+			"GUIClasses",
+			"CreateScrollbarTemplate: no BAM {} for {}",
+			bam,
+			game.gameType,
+		);
+		return null;
+	}
+	const frames = order.map((index) => factory.getFrame(index));
 	return frames.every(Boolean) ? new ScrollBar(new Region(), frames) : null;
 }
 
@@ -196,6 +221,31 @@ export function createButton(window, control, x, y, w, h, services = {}) {
 	return createSubview(window, control, ViewType.BUTTON, new Region(x, y, w, h), services);
 }
 
+/** GView.SetSize (GUIClasses.py:112–116) — resize the view, keep its position. */
+export function setSize(view, w, h) {
+	const f = view.frame;
+	view.setFrame(new Region(f.x, f.y, w, h));
+	return view;
+}
+
+/**
+ * Port addition — put a 2DA cell on a control. Upstream hands the cell straight to
+ * `SetText`, which takes a **strref** and resolves it while drawing; the port draws text
+ * that is already resolved, so a numeric cell is looked up in the TLK here and a textual
+ * one (a `LOWER`/`NAME` label, or the `*` default marker) is used as it is. Every chargen
+ * page that fills buttons from a table goes through this one helper.
+ *
+ * @param {object} view the control to label
+ * @param {string|number|null|undefined} value the table cell
+ * @param {(ref: number) => string} getString the facade's TLK lookup
+ * @returns {object|null} the view
+ */
+export function setCellText(view, value, getString) {
+	const text = typeof value === "number" ? (getString?.(value) ?? "") : String(value ?? "");
+	view?.setText?.(text);
+	return view;
+}
+
 /** GView.SetPos (GUIClasses.py:118–122) — move the view, keep its size. */
 export function setPos(view, x, y) {
 	const f = view.frame;
@@ -237,13 +287,28 @@ export function reparentSubview(window, view, newParent) {
 /**
  * GWindow.CreateLabel (GUIClasses.py:171–173): a label child at an explicit
  * frame, `(id, x, y, w, h, font, text, alignment)`.
+ *
+ * `font` is what the GUIScripts pass — a fonts.2da **resref** like `"REALMS"`/`"FONTDLG"`, which the
+ * C binding resolves itself (`Case IE_GUI_LABEL: … new Label(rgn, core->GetFont(ResRefFromPy(font)), …)`,
+ * GUIScript.cpp:2008–2019). An already-resolved Font is accepted too, so callers that thunk one are not
+ * forced to change; a resref that is not in the map is logged and leaves the label font-less rather than
+ * throwing (rule 12).
  */
 export function createWindowLabel(window, labelId, x, y, w, h, font, text, align) {
-	const label = new Label(new Region(x, y, w, h), font, text);
+	const resolved = typeof font === "string" ? resolveFont(font) : (font ?? null);
+	const label = new Label(new Region(x, y, w, h), resolved, text);
 	label.controlId = labelId;
 	label.setAlignment(align);
 	window.addSubview(label);
 	return label;
+}
+
+/** Interface::GetFont (Interface.cpp:1665–1672) with a named miss (rule 12). */
+function resolveFont(resref) {
+	const font = getFont(resref);
+	if (!font)
+		Log(LogLevel.WARNING, "GUIClasses", "CreateLabel: font {} is not in fonts.2da", resref);
+	return font;
 }
 
 /**

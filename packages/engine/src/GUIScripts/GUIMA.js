@@ -28,19 +28,17 @@ import { Color } from "../core/RGBAColor.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { createView, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
-import { moveToNewArea } from "./GUIMACommon.js";
+import { getWorldMapControl, moveToNewArea, setWorldMapControl } from "./GUIMACommon.js";
 
-/** GUIMA.py:16–17 — MapWindow / WorldMapControl module globals. */
+/** GUIMA.py:16 — the MapWindow module global. */
 let mapWindow = null;
-let worldMapControl = null;
 
 /** GUIDefines.py:71 ColorWhitish — the IWD2 note editor's normal text color. */
 const ColorWhitish = new Color(215, 215, 215, 255);
 
-/** GUIMACommon.py:14 reads GUIMA.WorldMapControl; exported as a live getter. */
-export function getWorldMapControl() {
-	return worldMapControl;
-}
+// GUIMACommon.py:14 reads GUIMA.WorldMapControl through the game's own module; the port
+// stores that one slot in GUIMACommon so both variants (bg2/IWD and pst) share it (MA-1).
+export { getWorldMapControl } from "./GUIMACommon.js";
 
 function isFlag(svc, name) {
 	const flag = svc?.[name];
@@ -57,7 +55,7 @@ export function revealMap(svc) {
 	const posX = svc.getVar?.("MapControlX") ?? 0;
 	const posY = svc.getVar?.("MapControlY") ?? 0;
 
-	if (svc.revealArea) svc.revealArea(posX, posY, 30, 1);
+	if (svc.RevealArea) svc.RevealArea(posX, posY, 30, 1);
 	else Log(LogLevel.ERROR, "GUIMA", "RevealMap: no RevealArea seam");
 	svc.gamePause?.(0, 0);
 
@@ -137,8 +135,9 @@ export function initMapWindow(window, svc) {
 export function initWorldMapWindow(window, svc) {
 	window.setFlags(WindowFlags.AlphaChannel, BitOp.NAND);
 
+	let control = null;
 	if (isFlag(svc, "isBG2OrEE")) {
-		worldMapControl = replaceSubview(window, 4, (id, frame) =>
+		control = replaceSubview(window, 4, (id, frame) =>
 			createView(id, ViewType.WORLDMAP, frame, svc, {
 				font: svc.getFont?.("floattxt") ?? null,
 				anim: "WMDAG",
@@ -146,7 +145,7 @@ export function initWorldMapWindow(window, svc) {
 		);
 	} else if (isFlag(svc, "isBG1")) {
 		// GUIMA.py:104–108 — BG1's tool font and palette
-		worldMapControl = replaceSubview(window, 4, (id, frame) =>
+		control = replaceSubview(window, 4, (id, frame) =>
 			createView(id, ViewType.WORLDMAP, frame, svc, {
 				font: svc.getFont?.("toolfont") ?? null,
 				anim: "WMDAG",
@@ -156,20 +155,21 @@ export function initWorldMapWindow(window, svc) {
 			}),
 		);
 	} else {
-		worldMapControl = replaceSubview(window, 4, (id, frame) =>
+		control = replaceSubview(window, 4, (id, frame) =>
 			createView(id, ViewType.WORLDMAP, frame, svc, {
 				font: svc.getFont?.("infofont") ?? null,
 				anim: "WMDAG",
 			}),
 		);
 	}
-	if (!worldMapControl) {
+	setWorldMapControl(control);
+	if (!control) {
 		Log(LogLevel.ERROR, "GUIMA", "InitWorldMapWindow: no control 4 to replace with the world map");
 		return null;
 	}
 
-	worldMapControl.setAction(ControlAction.Click, () => moveToNewArea(svc));
-	worldMapControl.setAction(ControlAction.HoverBegin, () => changeTooltip(svc));
+	control.setAction(ControlAction.Click, () => moveToNewArea(svc));
+	control.setAction(ControlAction.HoverBegin, () => changeTooltip(svc));
 	// center on current area
 	mapC();
 
@@ -204,7 +204,7 @@ export function initWorldMapWindow(window, svc) {
 	const done = window.getControl(0);
 	done?.setState(ButtonState.UNPRESSED);
 	done?.setAction(ControlAction.Click, () => openMapWindow(svc));
-	return worldMapControl;
+	return control;
 }
 
 /** ToggleMapWindow (GUIMA.py:170) — GUIMAP:2, toggling. The pressed option
@@ -231,7 +231,7 @@ export function openMapWindow(svc, button = null) {
 	)(button);
 }
 
-/** OpenTravelMapWindow (GUIMA.py:173–174) — GUIWMAP:0 (GUIWMAP:2 on IWD2). */
+/** OpenTravelMapWindow (GUIMA.py:177–178) — GUIWMAP:0 (GUIWMAP:2 on IWD2). */
 export function openTravelMapWindow(svc) {
 	const wid = isFlag(svc, "isIWD2") ? 2 : 0;
 	return createTopWinLoader(
@@ -249,7 +249,7 @@ export function openTravelWindow(travel, svc) {
 	// GUIMA.py:178 WorldMapControl.SetVarAssoc("Travel", Travel): None becomes
 	// INVALID_VALUE (GUIScript.cpp:1865–1875).
 	const value = typeof travel === "number" ? travel >>> 0 : 0xffffffff;
-	worldMapControl?.bindDictVariable("Travel", value);
+	getWorldMapControl()?.bindDictVariable("Travel", value);
 
 	if (travel !== null && travel !== undefined) {
 		window?.getControl(0)?.setState(ButtonState.DISABLED);
@@ -323,7 +323,7 @@ export function addNoteWindow(svc) {
 		const posX = svc.getVar?.("MapControlX") ?? 0;
 		const posY = svc.getVar?.("MapControlY") ?? 0;
 		const color = svc.getVar?.("Color") ?? 0;
-		if (svc.setMapnote) svc.setMapnote(posX, posY, color, noteText);
+		if (svc.SetMapnote) svc.SetMapnote(posX, posY, color, noteText);
 		else Log(LogLevel.ERROR, "GUIMA", "SetMapNote: no SetMapnote seam");
 		noteWindow.close();
 	};
@@ -354,7 +354,7 @@ export function addNoteWindow(svc) {
 
 /** ChangeTooltip (GUIMA.py:254–265) — the travel-time tooltip on hover. */
 export function changeTooltip(svc) {
-	const control = worldMapControl;
+	const control = getWorldMapControl();
 	if (!control) return;
 	let tt = "";
 	const area = control.getDestinationArea(false);
@@ -369,29 +369,29 @@ export function changeTooltip(svc) {
 
 /** The eight scroll buttons (GUIMA.py:267–301) — 10-pixel deltas; MapC recenters. */
 export function mapN() {
-	worldMapControl?.scrollDelta(new Point(0, -10));
+	getWorldMapControl()?.scrollDelta(new Point(0, -10));
 }
 export function mapNE() {
-	worldMapControl?.scrollDelta(new Point(10, -10));
+	getWorldMapControl()?.scrollDelta(new Point(10, -10));
 }
 export function mapE() {
-	worldMapControl?.scrollDelta(new Point(10, 0));
+	getWorldMapControl()?.scrollDelta(new Point(10, 0));
 }
 export function mapSE() {
-	worldMapControl?.scrollDelta(new Point(10, 10));
+	getWorldMapControl()?.scrollDelta(new Point(10, 10));
 }
 export function mapS() {
-	worldMapControl?.scrollDelta(new Point(0, 10));
+	getWorldMapControl()?.scrollDelta(new Point(0, 10));
 }
 export function mapSW() {
-	worldMapControl?.scrollDelta(new Point(-10, 10));
+	getWorldMapControl()?.scrollDelta(new Point(-10, 10));
 }
 export function mapW() {
-	worldMapControl?.scrollDelta(new Point(-10, 0));
+	getWorldMapControl()?.scrollDelta(new Point(-10, 0));
 }
 export function mapNW() {
-	worldMapControl?.scrollDelta(new Point(-10, -10));
+	getWorldMapControl()?.scrollDelta(new Point(-10, -10));
 }
 export function mapC() {
-	worldMapControl?.scrollTo(new Point(0, 0));
+	getWorldMapControl()?.scrollTo(new Point(0, 0));
 }

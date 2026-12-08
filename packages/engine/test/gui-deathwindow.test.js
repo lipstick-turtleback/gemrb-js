@@ -9,7 +9,7 @@ import { Label } from "../src/core/GUI/Label.js";
 import { ModalShadow, WindowPosition } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { Region } from "../src/core/Region.js";
-import { DeathWindow, DeathWindowEnd } from "../src/GUIScripts/GUIWORLD.js";
+import { DeathWindow, DeathWindowEnd, LoadPress } from "../src/GUIScripts/GUIWORLD.js";
 import { GS } from "../src/GUIScripts/MessageWindow.js";
 
 function deathSvc(extra = {}) {
@@ -94,4 +94,19 @@ test("IWD1 swaps the movie for the theme music; a missing window is a logged ref
 	svc.trace.length = 0;
 	assert.equal(DeathWindowEnd(svc), null);
 	assert.deepEqual(svc.trace, [["pause", 1, 3]], "no deathand movie in IWD1");
+});
+
+test("LoadPress: quit the dead session, then hand over to GUILOAD (GUIWORLD.py:149–152)", () => {
+	const trace = [];
+	// Upstream is `GemRB.QuitGame (); GemRB.SetNextScript ("GUILOAD")`. The facade has no
+	// `openLoadWindow` — the getter throws, so an invented read cannot pass silently (r2092).
+	const svc = {
+		quitGame: () => trace.push("quit"),
+		setNextScript: (name) => trace.push(`next:${name}`),
+		get openLoadWindow() {
+			throw new Error("svc.openLoadWindow is not an upstream name");
+		},
+	};
+	LoadPress(svc);
+	assert.deepEqual(trace, ["quit", "next:GUILOAD"], "QuitGame first, then QF_CHANGESCRIPT");
 });

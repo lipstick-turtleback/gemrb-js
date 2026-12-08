@@ -35,7 +35,7 @@ test("Projectile defaults (Projectile.h:227–303, .cpp:36–43)", () => {
 	assert.deepEqual([p.Pos.x, p.Pos.y], [-1, -1]);
 });
 
-test("SetCaster / GetCaster / SetIdentifiers (Projectile.cpp:794,2044)", () => {
+test("SetCaster (Projectile.cpp:794) / GetCaster / SetIdentifiers (Projectile.cpp:2044)", () => {
 	const p = new Projectile();
 	p.setCaster(42, 7);
 	assert.equal(p.getCaster(), 42);
@@ -444,7 +444,7 @@ test("GetNextExplosionState no-extension / delay countdown (Projectile.cpp:1363�
 	assert.equal(p.extensionDelay, 1);
 });
 
-test("GetNextExplosionState EXPLODING→EXPLODING_AGAIN→BURNING_DOWN (Projectile.cpp:1400–1430)", () => {
+test("GetNextExplosionState (Projectile.cpp:1715–1806): EXPLODING→EXPLODING_AGAIN→BURNING_DOWN", () => {
 	const p = new Projectile();
 	p.Extension = new ProjectileExtension();
 	p.Extension.Delay = 0; // no delay re-arm

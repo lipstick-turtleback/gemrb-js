@@ -1,6 +1,6 @@
 // Round 655 (Batch 278): EffectQueue detrimental removal + effect iteration.
 // Faithful pins for RemoveAllDetrimentalEffects (both overloads,
-// EffectQueue.cpp:1535–1566) and GetNextEffect (EffectQueue.cpp:2199–2208).
+// EffectQueue.cpp:1535–1566) and GetNextEffect (EffectQueue.cpp:2205–2214).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

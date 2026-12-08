@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 92% (partial) / 85% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -122,7 +122,7 @@ export class CREMemorizedSpell {
 	}
 }
 
-/** CRESpellMemorization (Spellbook.h:69–76) — one spell page. */
+/** CRESpellMemorization (Spellbook.h:85–94) — one spell page. */
 export class CRESpellMemorization {
 	constructor(type = 0, level = 0) {
 		this.Level = level;
@@ -136,7 +136,7 @@ export class CRESpellMemorization {
 	}
 }
 
-/** SpellExtHeader (Spellbook.h:77–92) — a resolved memorized-spell entry. */
+/** SpellExtHeader (Spellbook.h:95–112) — a resolved memorized-spell entry. */
 export class SpellExtHeader {
 	constructor() {
 		this.level = 0;
@@ -154,6 +154,29 @@ export class SpellExtHeader {
 		this.spellName = "";
 		this.strref = 0;
 	}
+}
+
+/**
+ * The `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` seam (Spellbook.cpp:470).
+ *
+ * Upstream fetches the CRE importer from PluginMgr by class id and asks it for the IWD2 book
+ * type. The port cannot import `plugins/CREImporter/CREImporter.js` from here: that module
+ * imports `Scriptable/Actor.js`, which builds its `booksiwd2` table out of this file's
+ * `IE_IWD2_SPELL_*` constants at module scope, so the edge closes a cycle that leaves those
+ * constants in their TDZ. Same shape as EffectQueueFactory.js ("one leaf module both sides can
+ * import", r1686 W10-FXA-10): the importer registers its resolver here when it loads, and this
+ * file reads the registered one — W19-S3-01.
+ */
+let findSpellTypeResolver = null;
+
+/** Register the ActorMgr spell-book resolver (called by CREImporter.js at load). */
+export function setFindSpellTypeResolver(fn) {
+	findSpellTypeResolver = fn;
+}
+
+/** The registered resolver, or null when the CRE importer has not been loaded. */
+export function getFindSpellTypeResolver() {
+	return findSpellTypeResolver;
 }
 
 export class Spellbook {
@@ -195,10 +218,12 @@ export class Spellbook {
 		SBInitialized = false;
 	}
 
+	/** GetTypes (Spellbook.cpp:303–306). */
 	getTypes() {
 		return NUM_BOOK_TYPES;
 	}
 
+	/** IsIWDSpellBook (Spellbook.cpp:308–311) — the book-type style latch. */
 	isIWDSpellBook() {
 		return IWD2Style;
 	}
@@ -231,7 +256,9 @@ export class Spellbook {
 		return total;
 	}
 
-	/** GetMemorizedSpellsCount(type, real) (Spellbook.cpp:563–577). */
+	/** GetMemorizedSpellsCount — the three overloads share one body: (type, real)
+	 * (Spellbook.cpp:563–577), (type, page) `Spellbook.cpp:579–592` and
+	 * (type, page, slot) `Spellbook.cpp:594–617`. */
 	getMemorizedSpellsCount(type, levelOrReal, maybeReal) {
 		// (type, real) overload
 		if (typeof levelOrReal === "boolean" || levelOrReal === undefined) {
@@ -449,13 +476,13 @@ export class Spellbook {
 	}
 
 	/**
-	 * DepleteSpell (Spellbook.cpp:873–892,950–958) — record and type overloads
+	 * DepleteSpell (Spellbook.cpp:873–892, Spellbook.cpp:950–958) — record and type overloads
 	 * merged by first-arg type. The record form depletes a charged spell
 	 * (Flags→0, clearSpellInfo). The type form depletes the highest-level charged
 	 * spell of that book type (scanning levels downward), and for sorcerer types
 	 * also runs DepleteLevel. Returns true when a spell was depleted. Caller:
 	 * fx_drain_spells (FXOpcodes.cpp:6989–6999, op 0xf4).
-	 * The unused (type,page,slot) overload (:907–928) is deferred — it indexes
+	 * The unused (type,page,slot) overload (Spellbook.cpp:907–929) is deferred — it indexes
 	 * spells[page][type], swapped vs its own bounds check (see spec).
 	 */
 	depleteSpell(splOrType) {
@@ -501,7 +528,7 @@ export class Spellbook {
 	// --- charging / sorcerer memory (round 656, Batch 279) ---
 
 	/**
-	 * ChargeSpell (Spellbook.cpp:931–948) — both overloads merged by first-arg
+	 * ChargeSpell (Spellbook.cpp:938–943, Spellbook.cpp:938–948) — both overloads merged by first-arg
 	 * type. A CREMemorizedSpell is marked usable (Flags=1) and the spellinfo
 	 * cache cleared; a resref+type charges the first matching memorized spell
 	 * on each page of that type (the inner break leaves other pages scanned).
@@ -631,8 +658,17 @@ export class Spellbook {
 		return false;
 	}
 
-	/** LearnSpell (Spellbook.cpp:459–501). The IWD2 FindSpellType lookup is
-	 * injected; the non-IWD2 spelltypes mapping is ported. */
+	/**
+	 * LearnSpell (Spellbook.cpp:459–501). The IWD2 book type comes from the CRE importer's
+	 * `FindSpellType` — `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` (:470), which the port asks
+	 * for through the resolver the CRE importer registers (PluginMgr itself is not populated
+	 * by boot; see the registry above). A services `findSpellType` still wins, so a host/test
+	 * can inject the resolver.
+	 *
+	 * W19-S3-01: the miss used to be `?? 0`, and 0 is `IE_IWD2_SPELL_BARD` — a *valid*
+	 * answer, so every multi-bit learn landed on the bard page with nothing reported. Now a
+	 * resolver that cannot answer logs and the book keeps a class-derived type instead.
+	 */
 	learnSpell(spell, memo = 0, clsmsk = 0, kit = 0, level = -1) {
 		const spl = new CREKnownSpell(spell.Name, 0, 0);
 		if (IWD2Style) {
@@ -643,7 +679,36 @@ export class Spellbook {
 			if (clsmsk !== 0 && (clsmsk & (clsmsk - 1)) === 0) {
 				spl.Type = Math.log2(clsmsk);
 			} else {
-				spl.Type = this.services.findSpellType?.(spell.Name, spl.Level, clsmsk, kit) ?? 0;
+				// ActorMgr.h:19 — `FindSpellType(name, level, clsMask, kit)`, with `level` an
+				// out-parameter (Spellbook.cpp:476 passes `spl->Level` by reference and reads it
+				// back), so the answer travels as { type, level }.
+				const finder =
+					typeof this.services.findSpellType === "function"
+						? this.services.findSpellType
+						: getFindSpellTypeResolver();
+				let resolved = null;
+				if (typeof finder === "function") {
+					const answer = finder(spell.Name, spl.Level, clsmsk, kit, this.services);
+					// the injected form answers the type alone, the registered ActorMgr the pair
+					resolved = typeof answer === "number" ? { type: answer, level: spl.Level } : answer;
+				}
+				if (resolved && Number.isInteger(resolved.type) && resolved.type >= 0) {
+					spl.Type = resolved.type;
+					spl.Level = resolved.level;
+				} else {
+					// The lowest set book bit is the caster's first book in mask order — derived
+					// from the class, not from the bard page's default (rule 12: say it out loud).
+					spl.Type = clsmsk ? Math.log2(clsmsk & -clsmsk) : spl.Type;
+					Log(
+						LogLevel.ERROR,
+						"Spellbook",
+						"LearnSpell: no FindSpellType resolver for {} (mask {}, kit {}) — keeping book type {}",
+						spell.Name,
+						clsmsk,
+						kit,
+						spl.Type,
+					);
+				}
 			}
 			// idempotent: only memo if already known at this level/type.
 			if (this.knowSpell(spl.SpellResRef, spl.Type, lvl)) {
@@ -789,16 +854,27 @@ export class Spellbook {
 		for (let book = 0; book < bookcount; book++) this.removeSpellIdType(id, ALLTYPES[idx][book]);
 	}
 
-	/** RemoveSpell(spellid, type) (Spellbook.cpp:413–427). */
+	/**
+	 * RemoveSpell(spellid, type) (Spellbook.cpp:413–426) — drop every known spell
+	 * of the book type whose resref parses to `spellid` (`atoi(resref + 4)`), and
+	 * for each hit the memorized copies **of that same resref**, then clear the
+	 * spellinfo cache (`:418–422`). Keying the memorization sweep by the parsed id
+	 * instead would also erase a different spell that shares the number
+	 * (`SPWI304` vs `SPPR304`), and skipping the cache clear would leave
+	 * `GetSpellInfoSize`/`FindSpellInfo` answering from a stale vector.
+	 */
 	removeSpellIdType(spellid, type) {
 		for (let j = 0; j < this.getSpellLevelCount(type); j++) {
 			const sm = this.spells[type][j];
-			sm.knownSpells = sm.knownSpells.filter(
-				(ks) => Number.parseInt(ks.SpellResRef.slice(4), 10) !== spellid,
+			// C `atoi("")` is 0, so a resref shorter than 5 chars reads as id 0
+			const matched = sm.knownSpells.filter(
+				(ks) => (Number.parseInt(ks.SpellResRef.slice(4), 10) || 0) === spellid,
 			);
-			sm.memorizedSpells = sm.memorizedSpells.filter(
-				(ms) => Number.parseInt(ms.SpellResRef.slice(4), 10) !== spellid,
-			);
+			for (const ks of matched) {
+				sm.knownSpells = sm.knownSpells.filter((k) => k !== ks);
+				this.removeMemorization(sm, ks.SpellResRef); // :420
+				this.clearSpellInfo(); // :421
+			}
 		}
 	}
 
@@ -874,6 +950,16 @@ export class Spellbook {
 		seh.Projectile = eh.ProjectileAnimation;
 		seh.CastingTime = eh.CastingTime & 0xffff; // ieWord (Spellbook.cpp:1071)
 		seh.strref = spl.SpellName;
+		// gamedata->FreeSpell(spl, spellname, false) (Spellbook.cpp:1079) — release the
+		// reference GetSpell took at :1040. Upstream frees only on this creating path:
+		// the two early returns and the `seh->count++` return above leak there, so the
+		// port matches it line for line rather than "fixing" upstream. `false` keeps the
+		// resource resident and drops the count, exactly like Inventory's #releaseItem
+		// (r2196). Two limbs: the bag's own freeSpell is the twin of its getSpell, and
+		// the actor bag's gameData carries one today (Actor.js's GetClabSpellType spells
+		// the same upstream call this way).
+		if (this.services.freeSpell) this.services.freeSpell(spl, spellname, false);
+		else this.services.gameData?.freeSpell?.(spl, spellname, false);
 	}
 
 	/** GenerateSpellInfo (Spellbook.cpp:1109–1124) — from memorized spells. */
@@ -890,7 +976,7 @@ export class Spellbook {
 		}
 	}
 
-	/** GetSpellInfo (Spellbook.cpp:964–983) — iterate by type mask. */
+	/** GetSpellInfo (Spellbook.cpp:965–982) — iterate by type mask. */
 	getSpellInfo(type, startindex = 0) {
 		if (this.spellinfo.length === 0) this.generateSpellInfo();
 		let skip = startindex;
@@ -905,7 +991,7 @@ export class Spellbook {
 		return null;
 	}
 
-	/** GetSpellInfoSize (Spellbook.cpp:984–1004). */
+	/** GetSpellInfoSize (Spellbook.cpp:986–1003). */
 	getSpellInfoSize(type = 0) {
 		if (this.spellinfo.length === 0) this.generateSpellInfo();
 		if (!type) return this.spellinfo.length;

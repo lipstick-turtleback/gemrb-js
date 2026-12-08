@@ -183,13 +183,15 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   two switches, implemented in `combat.js` `defenseModVsDamageType`:
   header 1→piercing (5), 3→slashing (6), 4→missile (4), 0/2/default→
   crushing (3); stun 5 and crushing-missile 9 contribute nothing (no
-  `GetDefense` case / IWD2-only). Deviations: headers 6/7/8 flip between two
-  classes by the victim's `getResistance` (`:4756–4771`) — resistances are
-  unported, so they take their initial conversion (crushing/slashing/
-  crushing); weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
+  `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
+  the victim's `getResistance` (`:4756–4771`), and resistances are ported —
+  the same `getResistance` is the port's own (`Actor.js:4672`), so the flip
+  is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
   `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
-  (`:7272–7299`) are unported. Bare fists are piercing (`FIST.damageType
-= 1`), matching claws.
+  (`:7272–7299`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
+  (`:4749–4790`); the style block is live on BG2:EE (`stylbonu.2da` answers
+  +1 AC at one single-weapon star, measured). Bare fists are piercing
+  (`FIST.damageType = 1`), matching claws.
 * `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield
   or a two-handed weapon is equipped) — **not ported**; no disc equipping
   record uses it.
@@ -242,7 +244,10 @@ record as `fx._nextHeal` and the PERCENT points as `fx._regenPoints`
 extension the classic 48-byte record lacks, and writes the converted
 points back into `fx->Parameter1` — we never mutate parsed item records).
 `target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
-the portrait icon (`:3535`) are unported: no spawn timers, no icons.
+the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
+engine state and is consumed by the effect pass (`Actor.js:3929`), and
+`addPortraitIcon` is what the FXOpcodes handlers call on
+`ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:591,:613`).
 
 ### Constitution regen (`Actor::RefreshPCStats`, `Actor.cpp:3118–3127`)
 
@@ -262,7 +267,8 @@ the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
 (the banter precedent); the loader misses silently (upstream fails the
 game-type load, Interface.cpp:112–114). The rest fast-forward consumer
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
-add-per-hour) is unported: no rest loop in the sim. The PST TNO branch
+add-per-hour) is ported with `Game.restParty` (`core/Game.js:945`,
+pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 (`:3161–3162`) is dead data on BG2.
 
 ## 7. Not ported, and how the port says so
@@ -466,9 +472,9 @@ rings, proven end-to-end (equip → RESISTPOISON 100 → 0 poison damage) by
 `poison-real-disc.test.js`. Opcode 25 and 11 have **zero users** in the
 demo, so the tick law is synthetic-record proven (`poison.test.js`).
 
-Deviations: the poisoned portrait icon (`:1940` third arg) and
-`Timers.checkHP`-style spawn suppression are unported (no icons, no spawn
-timers — as in §6); `FX_ABORT` has no sim-level channel, so PERCENT
+Ported, as in §6: the poisoned portrait icon (`:1940` third arg,
+`addPortraitIcon` in the poison handlers) and `Timers.checkHP`-style spawn
+suppression (`Actor.js:3929`); `FX_ABORT` has no sim-level channel, so PERCENT
 exhaustion and ENVENOM self-removal return the new `FX_RESULT.REMOVE`,
 which `_applyStep` maps to the upstream unconditional tombstone; the
 `STAT_SET(IE_HELD)`/`STATE_SET` pairs write the sim's stat stack and

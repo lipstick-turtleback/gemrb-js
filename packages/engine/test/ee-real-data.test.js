@@ -264,7 +264,9 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 		[89, 64, -2],
 	]) {
 		const bar = bars.find((c) => c.controlId === barId);
-		const area = bar.textarea;
+		// The bar↔area link is the CHU record, resolved at import (CHUImporter.cpp:274–288):
+		// read the area by its own control id, not through a bar back-pointer (W18-S5-08).
+		const area = win.getControl(textId);
 		assert.equal(area.controlId, textId);
 		assert.equal(area.scrollbar, bar);
 		assert.ok(area.font.LineHeight > 0);
@@ -386,6 +388,10 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		game,
 		gameData,
 		time: { defaultTicksPerSec: 15 },
+		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides ticks by defaultTicksPerSec; GemRB.SetToken publishes
+		// the GAMEDAYS/HOUR the information page's date label is composed from (:3909–3922).
+		GetGameTime: () => Math.trunc(game.gameTime / 15),
+		SetToken: (name, value) => tokens.set(name, String(value)),
 		loadWindow: (id) =>
 			createWindowFromChu(
 				chu,
@@ -427,7 +433,12 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.ok(getString(10233).length > 500);
 	assert.equal(biography.getControl(0).text, getString(10233));
 	assert.equal(biography.focusedView(), biography.getControl(0));
-	assert.equal(biography.getControl(1).textarea, biography.getControl(0));
+	// The old pin here was `bar.textarea === TextArea` — a field upstream never had
+	// (core/GUI/ScrollBar.h declares no back-pointer). TextArea::SetScrollbar
+	// (TextArea.cpp:652–660) wires the bar into the TextArea's ScrollView, so that is
+	// the link to pin (and the operands stay scalars: comparing engine objects is what
+	// grew a test process past 1.2 GiB, see scripts/test-assert-bounds.mjs).
+	assert.equal(biography.getControl(0).scrollview.vscroll, biography.getControl(1));
 	click(biography.getControl(2));
 	assert.equal(manager.getFocusWindow(), modal);
 	click(done);
@@ -502,7 +513,16 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		// r1744 (wave-13 S6-02): FollowPath (action 37) is unbound in GemRB too — IESDP marks
 		// it `unknown: true` and Actions.cpp has no entry, so a BG2:EE script that issues it
 		// logs the same line upstream. Recorded in docs/engine/known-issues.md.
+		// The line prints through printFunction (GameScript.cpp:1323–1331), which prints the
+		// IDS symbol whole — the fmt field's width equals the paren index, so it never truncates
+		// (W17-S6-09; r1773 had wrongly cut the parameter list off).
 		"WARN [GameScript] Couldn't assign function to action: 37 followpath()",
+		// r1773 (rule 12 port addition): GemRB's unhardcoded/shared/gemact.ids declares two
+		// override actions with no Actions.cpp handler (93 LeaveAreaName, 399 ApplySpellPointRes);
+		// upstream's SetupOverrideActions builds the message and drops it without logging
+		// (GameScript.cpp:1610–1615, the same silent shape), the port reports them.
+		"WARN [GameScript] Couldn't assign function to override action: 93 leaveareaname(o:target*)",
+		"WARN [GameScript] Couldn't assign function to override action: 399 applyspellpointres(p:target*,s:spellname*)",
 		// r1757 (wave-14 S2-06): upstream mounts config.CustomFontPath with no RM_SILENT
 		// (Interface.cpp:425), so a host whose default font directory is absent logs this.
 		"WARN [ResourceManager] Invalid path given: /usr/share/fonts/TTF (CustomFonts)",
@@ -849,7 +869,7 @@ test("playDefaultSound resolves DS_* indices through defsound.2da and plays the 
 	assert.ok(played[0] > 0);
 });
 
-test("DisplayStringCoreVC: strref → console text; no strref → soundset WAV (GSUtils.cpp:434–466)", {
+test("DisplayStringCoreVC (GSUtils.cpp:434–466): strref → console text; no strref → the soundset's WAV", {
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
@@ -997,7 +1017,7 @@ test("an EE area floor composes with no compression service passed (PVRZ pages v
 	skip,
 }, async () => {
 	// AR0600's tileset is nine zlib-deflated PVRZ pages (DXT5). Upstream's PVRZImporter decompresses
-	// them through DecompressStream → ZLibManager (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
+	// them through DecompressStream → the ZLibManager plugin (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
 	// compressor is an engine plugin, not a per-call service. Boot installs the platform codec
 	// (game-sources.js:125), so composeAreaView must paint the authored floor with `compression`
 	// left out; before r1510 every page failed with "unsupported file format" and the floor

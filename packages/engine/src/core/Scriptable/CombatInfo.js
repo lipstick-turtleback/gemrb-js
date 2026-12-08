@@ -33,7 +33,7 @@ function reverseToHit(actor) {
 }
 
 /**
- * SetBonusInternal (CombatInfo.cpp:20–61) — the shared bonus-fold law.
+ * SetBonusInternal (CombatInfo.cpp:21–62) — the shared bonus-fold law.
  * mod 0: cumulative on 2ed (or when `cumulative`); on 3ed non-cumulative bonuses
  *   DON'T stack — with the extra sign logic so an opposite-signed bonus first
  *   cancels the current one out.

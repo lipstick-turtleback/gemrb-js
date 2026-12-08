@@ -172,3 +172,32 @@ test("a fresh ScriptRuntime rolls for StartRandomTimer / SetGlobalRandom (S6-04)
 	const values = new Set(timers.map(([, value]) => value));
 	assert.ok(values.size > 1, "the roll is not a constant");
 });
+
+test("SetGlobalRandom picks the dice limb or the randomNumValue residue (Actions.cpp:113–125)", () => {
+	const handler = Object.fromEntries(variableActionLinks).setglobalrandom;
+	const calls = [];
+	const runtime = (extra) => ({
+		variables: {
+			setVariable(...args) {
+				calls.push(args);
+			},
+		},
+		...extra,
+	});
+	const act = (o) => ({ string0Parameter: "v", resref1Parameter: "R", ...o });
+
+	// int2 != 0 → Roll(int0, int1, int2) ("dice" limb).
+	const rolled = runtime({ roll: (a, b, c) => 1000 + a * 100 + b * 10 + c });
+	handler(null, act({ int0Parameter: 1, int1Parameter: 6, int2Parameter: 3 }), rolled);
+	assert.deepEqual(calls.pop(), [null, "v", 1163, "R"], "roll args in (dice, size, add) order");
+
+	// int2 == 0 → (randomNumValue % max) + int0.
+	const residue = runtime({ randomNumValue: 7, roll: () => assert.fail("no dice limb") });
+	handler(null, act({ int0Parameter: 1, int1Parameter: 6, int2Parameter: 0 }), residue);
+	assert.deepEqual(calls.pop(), [null, "v", 2, "R"], "7 % 6 = 1, + 1");
+
+	// max <= 0 with no dice limb writes 0 rather than a negative residue.
+	const empty = runtime({ randomNumValue: 5, roll: () => assert.fail("no dice limb") });
+	handler(null, act({ int0Parameter: 9, int1Parameter: 3, int2Parameter: 0 }), empty);
+	assert.deepEqual(calls.pop(), [null, "v", 0, "R"]);
+});

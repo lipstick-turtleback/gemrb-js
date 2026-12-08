@@ -326,7 +326,7 @@ function clear_block(block) {
 	block.fill(0);
 }
 
-/** PUT2x2 (BIKPlayer.cpp:1058–1062) — the 16x16 (scaled) block pixel quad. */
+/** PUT2x2 (BIKPlayer.cpp:1072–1076) — the 16x16 (scaled) block pixel quad. */
 function put2x2(pixels, off, stride, x, y, pix) {
 	const base = off + x * 2 + y * 2 * stride;
 	pixels[base] = pix;
@@ -2225,7 +2225,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 }
 
-/** DC_START_BITS (BIKPlayer.cpp:1009) — bits used to store the first DC value. */
+/** DC_START_BITS (BIKPlayer.cpp:1010) — bits used to store the first DC value. */
 const DC_START_BITS = 11;
 
 /**

@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GUIColors } from "../src/core/DisplayMessage.js";
+import { getDictionary, getTokenDictionary, resetDictionaries } from "../src/core/Interface.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
@@ -92,14 +93,14 @@ test("RollSaves pre-rolls dice once per IF_USEDSAVE cycle (Actor.cpp:3233–3242
 	a.rollSaves();
 	assert.deepEqual(a.lastSave.savingThrow, [7, 7, 7, 7, 7]);
 	// 10 rolls: the Scriptable ctor arms IF_USEDSAVE for ST_ACTOR (Scriptable.cpp:52),
-	// so Actor's ctor RollSaves (Actor.cpp:285) consumed 5 dice before this re-arm.
+	// so Actor's ctor RollSaves (Actor.cpp:3233–3242) consumed 5 dice before this re-arm.
 	assert.equal(n, 10);
 	assert.ok(!(a.InternalFlags & IF.USEDSAVE), "flag cleared");
 	a.rollSaves(); // no re-roll without the flag
 	assert.equal(n, 10);
 });
 
-test("GetSavingThrow 2ed: roll+mod+luck vs stat DC (Actor.cpp:3287–3312)", () => {
+test("GetSavingThrow 2ed (Actor.cpp:3279–3399): roll+mod+luck vs stat DC", () => {
 	// save vs spells (type 0) DC = IE_SAVEVSSPELL
 	const a = mkActor({ rand: (lo) => lo }, { [IE.IE_SAVEVSSPELL]: 10, [IE.IE_LUCK]: 0 });
 	a.lastSave.savingThrow[0] = 12;
@@ -119,7 +120,7 @@ test("GetSavingThrow 2ed: roll+mod+luck vs stat DC (Actor.cpp:3287–3312)", () 
 	assert.ok(!a.getSavingThrow(0, 0, fx({})));
 });
 
-test("GetSavingThrow 2ed: luck + SaveVsSchoolModifier (Actor.cpp:3289–3296)", () => {
+test("GetSavingThrow 2ed (Actor.cpp:3279–3399): luck + SaveVsSchoolModifier", () => {
 	const a = mkActor({ rand: (lo) => lo }, { [IE.IE_SAVEVSSPELL]: 10, [IE.IE_LUCK]: 3 });
 	a.lastSave.savingThrow[0] = 6;
 	// 6 + 0 + 3 luck = 9 < 10 → fail
@@ -219,8 +220,8 @@ test("CheckSaves: save → NOT_APPLIED, save-for-half → half damage (EffectQue
 
 test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (EffectQueue.cpp:1044–1059)", () => {
 	const messages = [];
-	const dictionaries = [];
 	const spellCalls = [];
+	resetDictionaries(); // the token dictionary is process-wide (Interface.h)
 	const saver = mkActor({ rand: (lo) => lo, getThiefLevel: () => 2 }, { [IE.IE_SAVEVSSPELL]: 0 });
 	saver.lastSave.savingThrow = [20, 20, 20, 20, 20];
 	const q = new EffectQueue({
@@ -235,7 +236,6 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 			assert.equal(strref, 1234);
 			return "Named Spell";
 		},
-		setDictionaryValue: (key, value) => dictionaries.push([key, value]),
 	});
 	const sourced = fx({
 		Opcode: 12,
@@ -248,7 +248,10 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 	assert.equal(q.checkSaves(saver, sourced), FX_RESULT.NOT_APPLIED);
 	assert.equal(sourced.Parameter1, 0);
 	assert.deepEqual(messages, [[HCStrings.Evaded1, GUIColors.WHITE, saver]]);
-	assert.deepEqual(dictionaries, [["RESOURCE", "Named Spell"]]);
+	// EffectQueue.cpp:1056 writes `core->GetTokenDictionary()` (Interface.cpp:2016–2019), not
+	// the GetVar/SetVar dictionary a script reads (W19-S4-03).
+	assert.equal(getTokenDictionary().get("RESOURCE"), "Named Spell", "the RESOURCE token");
+	assert.equal(getDictionary().has("RESOURCE"), false, "…and not the GUI dictionary");
 	assert.deepEqual(spellCalls, [["SPWI999", true]]);
 
 	const noSource = fx({

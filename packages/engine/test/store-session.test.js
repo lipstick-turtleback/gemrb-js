@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // StoreSession: buy/sell/steal/identify/store services over synthetic stores
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -158,7 +159,7 @@ test("SellSum counts an unidentified (SHOP_ID) item as 1 gold (GUISTORE.py:1226�
 	assert.equal(t.game.partyGold, 1001);
 });
 
-test("sell: only accepted categories at the buy markup; identify and rooms/drinks/cures charge gold", () => {
+test("sell: only accepted categories at the buy markup; rooms/drinks/cures charge gold", () => {
 	const stocked = make(); // two copies held: 50% - 2 x 10% depreciation
 	stocked.slots.push({ ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: IE_INV_ITEM.DESTRUCTIBLE });
 	assert.equal(stocked.sess.sell(stocked.pc, 0).gain, 30);
@@ -174,11 +175,15 @@ test("sell: only accepted categories at the buy markup; identify and rooms/drink
 	other.slots.push({ ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: IE_INV_ITEM.DESTRUCTIBLE });
 	assert.deepEqual(other.sess.sell(other.pc, 0), { ok: false, reason: "unsellable" });
 	assert.equal(other.slots.length, 1);
-	// identify: ID price once, refused when known or too poor
+	// identify: the session marks the item and moves NO gold — the aggregate charge is
+	// the GUI script's (GUISTORE.py:1458–1483, `GameSetPartyGold (EndGold)` in the loop;
+	// r2121/ST-21). The old assertion here pinned the divergent per-item debit.
 	const id = make();
 	id.slots.push({ ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: 0 });
-	assert.equal(id.sess.identify(id.pc, 0).cost, 30);
+	const before = id.game.partyGold;
+	assert.equal(id.sess.identify(id.pc, 0).ok, true);
 	assert.equal(id.slots[0].Flags & IE_INV_ITEM.IDENTIFIED, 1);
+	assert.equal(id.game.partyGold, before, "ChangeStoreItem(..., ID) takes no gold");
 	assert.equal(id.sess.identify(id.pc, 0).reason, "identified");
 	// inn rooms / tavern drinks / temple cures
 	const inn = make({ type: 2, roomFlags: 0b0011 });

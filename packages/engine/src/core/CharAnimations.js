@@ -190,7 +190,7 @@ export function setupGlobalRGBModification(src, mod) {
  * SetupRGBModification (CharAnimations.cpp:2855–2908) — apply the per-part
  * ColorMods (8 RGBModifiers per PaletteType) across the palette's gradient ranges,
  * copying the transparency/shadow (0–3) and 0xA8–0xAF blocks unchanged.
- * — verified, unit-tested.
+ * — verified, unit-tested (charanimations-palette-verify.test.js).
  */
 export function setupRGBModification(src, mods, type) {
 	const pal = new Palette();
@@ -230,7 +230,7 @@ export function setupRGBModification(src, mods, type) {
  * leather/armor/hair) selected by a type-dependent byte shift, then the 8-color
  * minor/major/metal/leather/skin blocks copied into their palette slots, and the
  * shadow color. getPalette16 is the injected gradient lookup (core->GetPalette16).
- * — verified, unit-tested.
+ * — verified, unit-tested (charanimations-palette-verify.test.js).
  */
 export function setupPaperdollColours(colors, type, getPalette16) {
 	const s = Math.min(Math.max(8 * type, 0), 31); // Clamp(8*type, 0, 8*sizeof(ieDword)-1)
@@ -277,7 +277,7 @@ export const AV = Object.freeze({
 
 export const MAX_ANIMS = 19; // CharAnimations.h:29
 
-/** IE_ANI_* stance IDs (CharAnimations.h:31–50). RUN aliases HIDE (PST has no hide). */
+/** the IE_ANI_* stance IDs — CharAnimations.h:31–50. RUN aliases HIDE (PST has no hide). */
 export const IE_ANI = Object.freeze({
 	ATTACK: 0,
 	AWAKE: 1,
@@ -369,7 +369,7 @@ export const PSTCode = Object.freeze({
 	ANIMATION_3: 60,
 });
 
-// Stance IDs (CharAnimations.h:31–49).
+// the stance IDs — CharAnimations.h:31–49.
 export const Stance = Object.freeze({
 	ATTACK: 0,
 	AWAKE: 1,
@@ -412,7 +412,7 @@ export const RangedType = Object.freeze({ RANGED_BOW: 0, RANGED_XBOW: 1, RANGED_
 export const AV_NO_BODY_HEAT = 1;
 export const AV_BUFFET_IMMUNITY = 0x1000;
 
-/** PaletteType (CharAnimations.h:100–111). */
+/** PaletteType (CharAnimations.h:121). */
 export const PaletteType = Object.freeze({
 	MAIN: 0,
 	MAIN_2: 1,
@@ -426,7 +426,7 @@ export const PaletteType = Object.freeze({
 	count: 8,
 });
 
-/** AvatarStruct (CharAnimations.h:113–143) — one avatars.2da row. */
+/** AvatarStruct (CharAnimations.h:118) — one avatars.2da row. */
 export class AvatarStruct {
 	constructor() {
 		this.AnimID = 0;
@@ -506,7 +506,7 @@ export const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0,
 // NINE_FRAMES_PALETTE (CharAnimations.cpp:460): dragons pick a palette per stance.
 const ninePalette = (stance) => StancePrefix[stance].charCodeAt(0) - 49;
 
-/** CharAnimations (CharAnimations.h:148–305) — the avatar accessor slice. The
+/** CharAnimations (CharAnimations.h:150) — the avatar accessor slice. The
  * animation loading / palette setup / drawing are later stages (host raster). */
 export class CharAnimations {
 	constructor(services = {}) {
@@ -1065,7 +1065,7 @@ export class CharAnimations {
 		this.Anims = newAnimTable();
 	}
 
-	/** AddFF2Suffix (CharAnimations.cpp:1704–1764) — verified r1332 (demogorgon 4-part). Returns {dest, cycle}. */
+	/** AddFF2Suffix (CharAnimations.cpp:1704–1764) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addFF2Suffix(dest, stance, cycle, orient, part) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1111,7 +1111,7 @@ export class CharAnimations {
 				c += 27;
 				break;
 			default:
-				error("CharAnimations", `Four frames 2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `Four frames 2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		// change the placeholder 0 to a part number
 		const idx = d.length - 2;
@@ -1119,7 +1119,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddFFSuffix (CharAnimations.cpp:1640–1702) — verified r1332. Returns {dest, cycle}. */
+	/** AddFFSuffix (CharAnimations.cpp:1640–1702) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addFFSuffix(dest, stance, cycle, orient, part) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1168,13 +1168,13 @@ export class CharAnimations {
 				c += 64;
 				break;
 			default:
-				error("CharAnimations", `Four frames Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `Four frames Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		d += String.fromCharCode(part + 49); // '1'
 		return { dest: d, cycle: c };
 	}
 
-	/** AddHLSuffix (CharAnimations.cpp:2662–2721) — verified r1332. Returns {dest, cycle}. */
+	/** AddHLSuffix (CharAnimations.cpp:2662–2721) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addHLSuffix(dest, stance, cycle, orient) {
 		// even orientations in 'h', odd in 'l'; WALK (fewer orientations) is first in h,
 		// so all other stances in that file are offset by those cycles
@@ -1215,14 +1215,14 @@ export class CharAnimations {
 				c = 32 + offset + h;
 				break;
 			default:
-				error("CharAnimations", `HL Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `HL Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		let d = dest + (offset ? "hg1" : "lg1");
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLR2Suffix (CharAnimations.cpp:1966–2013) — verified r1332. Returns {dest, cycle}. */
+	/** AddLR2Suffix (CharAnimations.cpp:1966–2013) — verified, unit-tested (charanimations-lrsuffix.test.js, r1859-charanimations-refs-and-lr2.test.js). Returns {dest, cycle}. */
 	addLR2Suffix(dest, stance, cycle, orient) {
 		const o = Math.floor(orient / 2);
 		let c = cycle;
@@ -1258,13 +1258,13 @@ export class CharAnimations {
 				c = 32 + o;
 				break;
 			default:
-				error("CharAnimations", `LR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `LR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		d += o >= 4 ? "g1e" : "g1";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLR3Suffix (CharAnimations.cpp:2447–2510) — verified r1332 (ogre MOGR). Returns {dest, cycle}. */
+	/** AddLR3Suffix (CharAnimations.cpp:2447–2510) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addLR3Suffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1317,13 +1317,13 @@ export class CharAnimations {
 				c = 24 + h;
 				break;
 			default:
-				error("CharAnimations", `LR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `LR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLRSuffix (CharAnimations.cpp:2369–2436) — verified r1332. Returns {dest, cycle, equipData}. */
+	/** AddLRSuffix (CharAnimations.cpp:2369–2436) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
 	addLRSuffix(dest, stance, cycle, orient, equipData) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1386,7 +1386,7 @@ export class CharAnimations {
 				c = 40 + h;
 				break;
 			default:
-				error("CharAnimations", `LR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `LR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) {
 			d += "e";
@@ -1396,7 +1396,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — verified r1332. Returns {dest, cycle, equipData}. */
+	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — verified, unit-tested (r1858-charanimations-suffix2.test.js). Returns {dest, cycle, equipData}. */
 	addLRSuffix2(dest, stance, cycle, orient, equipData) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1455,7 +1455,7 @@ export class CharAnimations {
 				c = 40 + h;
 				break;
 			default:
-				error("CharAnimations", `LRSuffix2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `LRSuffix2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) {
 			d += "e";
@@ -1465,7 +1465,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMHRSuffix (CharAnimations.cpp:2015–2128) — verified r1332. Returns {dest, cycle, equipData}. */
+	/** AddMHRSuffix (CharAnimations.cpp:2015–2128) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
 	addMHRSuffix(dest, stance, cycle, orient, equipData) {
 		const SlashPrefix = ["a1", "a2", "a7"];
 		const BackPrefix = ["a3", "a4", "a8"];
@@ -1553,7 +1553,7 @@ export class CharAnimations {
 				c = o;
 				break;
 			default:
-				error("CharAnimations", `MHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `MHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (o >= 5) {
 			d += "e";
@@ -1563,7 +1563,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — verified r1332. Returns {dest, cycle}. */
+	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — verified, unit-tested (r1858-charanimations-suffix2.test.js). Returns {dest, cycle}. */
 	addMMR2Suffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1620,13 +1620,13 @@ export class CharAnimations {
 				c = h;
 				break;
 			default:
-				error("CharAnimations", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddMMRSuffix (CharAnimations.cpp:2585–2660) — verified r1332. Returns {dest, cycle}. */
+	/** AddMMRSuffix (CharAnimations.cpp:2585–2660) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addMMRSuffix(dest, stance, cycle, orient, mirror) {
 		const c = mirror ? SixteenToFive[orient] : Math.floor(orient / 2);
 		let d = dest;
@@ -1678,13 +1678,13 @@ export class CharAnimations {
 				d += "wk";
 				break;
 			default:
-				error("CharAnimations", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (!mirror && orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — verified r1332 (dragon 9-frame). Returns {dest, cycle}. */
+	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — verified, unit-tested (r1674-wave10-lowbatch2.test.js). Returns {dest, cycle}. */
 	addNFSuffix(dest, stance, cycle, orient, part) {
 		// StancePrefix / CyclePrefix / CycleOffset: module tables (CharAnimations.cpp:455–457).
 		let c = SixteenToNine[orient];
@@ -1695,7 +1695,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddPSTSuffix (CharAnimations.cpp:1406–1488) — verified r1332. Returns {dest, cycle}. */
+	/** AddPSTSuffix (CharAnimations.cpp:1406–1488) — verified, unit-tested (r1455-parity-log-gaps.test.js). Returns {dest, cycle}. */
 	addPSTSuffix(dest, stance, cycle, orient) {
 		const prefixes = ["sf2", "sf1"];
 		const flip = this.services.randomFlip?.() ?? 0;
@@ -1776,7 +1776,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddSixSuffix (CharAnimations.cpp:1900–1964) — verified r1332. Returns {dest, cycle}. */
+	/** AddSixSuffix (CharAnimations.cpp:1900–1964) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addSixSuffix(dest, stance, cycle, orient) {
 		let c = cycle;
 		let d = dest;
@@ -1827,13 +1827,13 @@ export class CharAnimations {
 				c = 64 + orient;
 				break;
 			default:
-				error("CharAnimations", `Six Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `Six Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoFileSuffix (CharAnimations.cpp:2143–2174) — verified r1332. Returns {dest, cycle}. */
+	/** AddTwoFileSuffix (CharAnimations.cpp:2143–2174) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addTwoFileSuffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c;
@@ -1866,7 +1866,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoFiles5Suffix (CharAnimations.cpp:2176–2244) — verified r1332. Returns {dest, cycle}. */
+	/** AddTwoFiles5Suffix (CharAnimations.cpp:2176–2244) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addTwoFiles5Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1928,7 +1928,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoPieceSuffix (CharAnimations.cpp:2311–2367) — verified r1332 (ankheg). Returns {dest, cycle}. */
+	/** AddTwoPieceSuffix (CharAnimations.cpp:2311–2367) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addTwoPieceSuffix(dest, stance, cycle, orient, part) {
 		let d = dest;
 		if (part === 1) d += "d";
@@ -1978,13 +1978,13 @@ export class CharAnimations {
 				c = 8 + h;
 				break;
 			default:
-				error("CharAnimations", `Two-piece Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `Two-piece Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHR2Suffix (CharAnimations.cpp:1490–1566) — verified r1332. Returns {dest, cycle}. */
+	/** AddVHR2Suffix (CharAnimations.cpp:1490–1566) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addVHR2Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -2045,12 +2045,12 @@ export class CharAnimations {
 				d += "g22";
 				break;
 			default:
-				error("CharAnimations", `VHR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `VHR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHR3Suffix (CharAnimations.cpp:1568–1638) — verified r1332. Returns {dest, cycle}. */
+	/** AddVHR3Suffix (CharAnimations.cpp:1568–1638) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addVHR3Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -2106,12 +2106,12 @@ export class CharAnimations {
 				d += "g11";
 				break;
 			default:
-				error("CharAnimations", `VHR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `VHR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHRSuffix (CharAnimations.cpp:1779–1885) — verified r1332. Returns {dest, cycle, equipData}. */
+	/** AddVHRSuffix (CharAnimations.cpp:1779–1885) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
 	addVHRSuffix(dest, stance, cycle, orient, equipData) {
 		const SlashPrefix = ["a1", "a2", "a7"];
 		const BackPrefix = ["a3", "a4", "a8"];
@@ -2202,7 +2202,7 @@ export class CharAnimations {
 				ed.Suffix = "g1";
 				break;
 			default:
-				error("CharAnimations", `VHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
+				error("CharAnimation", `VHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -2211,7 +2211,7 @@ export class CharAnimations {
 	// The CharAnimations constructor is ported as `constructor` above; the
 	// round-650 generator emitted a `Class::Class` duplicate stub (removed r659).
 
-	/** GetAnimResRef (CharAnimations.cpp:1244–1367) — verified r1332. Returns {dest, cycle, equipData}. */
+	/** GetAnimResRef (CharAnimations.cpp:1244–1367) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
 	getAnimResRef(stance, orient, newResRef, cycle, part, equipData) {
 		let d = newResRef;
 		let c = cycle;
@@ -2318,17 +2318,17 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** GetAvatarStruct (CharAnimations.cpp:224–227) — verified r1332 (avatars.2da row). */
+	/** GetAvatarStruct (CharAnimations.cpp:224–227) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getAvatarStruct(rowNum) {
 		return this.services.getAvatarStruct?.(rowNum) ?? this.AvatarTable[rowNum] ?? null;
 	}
 
-	/** GetAvatarsCount (CharAnimations.cpp:219–222) — verified r1332. */
+	/** GetAvatarsCount (CharAnimations.cpp:219–222) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getAvatarsCount() {
 		return this.services.getAvatarsCount?.() ?? this.AvatarTable.length;
 	}
 
-	/** GetEquipmentResRef (CharAnimations.cpp:1369–1387) — verified r1332. Returns {dest, cycle}. */
+	/** GetEquipmentResRef (CharAnimations.cpp:1369–1387) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	getEquipmentResRef(equipRef, offhand, dest, cycle, equip) {
 		switch (this.getAnimType()) {
 			case AnimCode.FOUR_FILES:
@@ -2343,14 +2343,14 @@ export class CharAnimations {
 		}
 	}
 
-	/** GetLREquipmentRef (CharAnimations.cpp:2438–2445) — verified r1332. Returns {dest, cycle}. */
+	/** GetLREquipmentRef (CharAnimations.cpp:2438–2445) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	getLREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		const d = `${this.ResRefBase}${equipRef}${equip.Suffix}`;
 		return { dest: d, cycle: c };
 	}
 
-	/** GetMHREquipmentRef (CharAnimations.cpp:2130–2141) — verified r1332. Returns {dest, cycle}. */
+	/** GetMHREquipmentRef (CharAnimations.cpp:2130–2141) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	getMHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		// no offhand stuff for bg1; use the bg2 equivalent
@@ -2360,7 +2360,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** GetPartPalette (CharAnimations.cpp:585–608) — verified r1332. */
+	/** GetPartPalette (CharAnimations.cpp:585–608) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getPartPalette(part) {
 		const actorPartCount = this.getActorPartCount?.() ?? 0;
 		let type = PaletteType.MAIN;
@@ -2386,7 +2386,7 @@ export class CharAnimations {
 		return this.PartPalettes[type];
 	}
 
-	/** GetShadowAnimation (CharAnimations.cpp:1152–1242) — verified r1332 (host BAM factory). */
+	/** GetShadowAnimation (CharAnimations.cpp:1152–1242) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getShadowAnimation(stance, orientation) {
 		if (this.getTotalPartCount() <= 0 || this.getAnimType() !== AnimCode.TWENTYTWO) return null;
 		const newStanceID = this.maybeOverrideStance(stance);
@@ -2462,12 +2462,12 @@ export class CharAnimations {
 		return this.shadowAnimations[newStanceID][half];
 	}
 
-	/** GetShadowPalette (CharAnimations.cpp:610–613) — verified r1332. */
+	/** GetShadowPalette (CharAnimations.cpp:610–613) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getShadowPalette() {
 		return this.shadowPalette ?? null;
 	}
 
-	/** GetVHREquipmentRef (CharAnimations.cpp:1887–1898) — verified r1332. Returns {dest, cycle}. */
+	/** GetVHREquipmentRef (CharAnimations.cpp:1887–1898) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	getVHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		let d = `wq${this.getSize()}${equipRef}`;
@@ -2496,7 +2496,7 @@ export class CharAnimations {
 
 	/** LockPalette (CharAnimations.cpp:439–452) — PST anims never lock; forces
 	 * color+animation init; locks only once a MAIN palette exists. —
-	 * verified, unit-tested. */
+	 * verified, unit-tested (charanimations-palette-verify.test.js). */
 	lockPalette(gradients) {
 		if (this.paletteLocked) return;
 		// cannot lock colors for PST animations
@@ -2508,7 +2508,7 @@ export class CharAnimations {
 		if (this.PartPalettes[PaletteType.MAIN]) this.paletteLocked = true;
 	}
 
-	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — verified r1332 (Arundel/FFG/fire giants). */
+	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	maybeUpdateMainPalette(anim) {
 		if (this.previousStanceID !== this.stanceID && this.getAnimType() !== AnimCode.TWO_PIECE) {
 			// test if the palette in question is actually different to the one loaded
@@ -2563,7 +2563,7 @@ export class CharAnimations {
 		this.lastModUpdate += inc * 40;
 	}
 
-	/** SetHelmetRef (CharAnimations.cpp:407–417) — verified r1332. */
+	/** SetHelmetRef (CharAnimations.cpp:407–417) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
 	setHelmetRef(ref) {
 		this.HelmetRef = ref;
 		// only drop helmet anims? (doesn't happen often, not a bottleneck)
@@ -2574,7 +2574,7 @@ export class CharAnimations {
 		this.ModPartPalettes[PaletteType.HELMET] = null;
 	}
 
-	/** SetOffhandRef (CharAnimations.cpp:429–437) — verified r1332. */
+	/** SetOffhandRef (CharAnimations.cpp:429–437) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
 	setOffhandRef(ref) {
 		this.OffhandRef = ref;
 		// TODO: only drop shield/offhand anims?
@@ -2585,7 +2585,7 @@ export class CharAnimations {
 		this.ModPartPalettes[PaletteType.OFFHAND] = null;
 	}
 
-	/** SetWeaponRef (CharAnimations.cpp:419–427) — verified r1332. */
+	/** SetWeaponRef (CharAnimations.cpp:419–427) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
 	setWeaponRef(ref) {
 		this.WeaponRef = ref;
 		// TODO: only drop weapon anims?

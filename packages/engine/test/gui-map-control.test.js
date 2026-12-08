@@ -169,7 +169,7 @@ test("WillDraw centers the MOS in the frame and toggles the linked label (MapCon
 	);
 });
 
-test("ConvertPointToGame/FromGame round-trip through the centered MOS (MapControl.cpp:70–93)", () => {
+test("ConvertPointToGame (MapControl.cpp:70–93) round-trip through the centered MOS", () => {
 	const { control } = setup();
 	control.willDraw(null, control.frame, new Region(0, 0, 1000, 1000)); // mosRgn 0,0,100,50
 	const game = control.convertPointToGame(new Point(50, 25));
@@ -281,7 +281,7 @@ test("DrawSelf note fallbacks: colored ellipse, NO_NOTES hides, unexplored skipp
 	assert.equal(video.calls.filter((c) => c.op === "ellipse").length, 0);
 });
 
-test("DrawSelf with no area only fills black; the fog debug flag skips DrawFog (MapControl.cpp:143–152)", () => {
+test("DrawSelf with no area only fills black; the fog debug flag skips DrawFog (MapControl.cpp:45–68)", () => {
 	const { control, game, map } = setup();
 	game.currentArea = null;
 	control.updateMap();

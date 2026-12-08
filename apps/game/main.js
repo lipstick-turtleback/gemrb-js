@@ -29,6 +29,7 @@ import {
 	getWindowPack,
 	getWorldMapNames,
 	HCStrings,
+	hasWideScreenMod,
 	IE,
 	isBG2OrEE,
 	LOG_LEVEL,
@@ -564,6 +565,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		getMilliseconds: gameClock,
 		...createCharacterExportServices(saves),
 	});
+	// The debug handle exists as soon as the engine does: the pre-game phase (campaign menu →
+	// chargen) is the host's DEFAULT screen and never reaches the world-boot assignment far below,
+	// so a tool waiting on `__grbBoot` (scripts/shot.mjs) reported "boot never happened" on a
+	// perfectly healthy boot (r2208, R20-CO-04).
+	window.__grbBoot = eng;
 	// Rule 12 (r1702 J4): a failed TLK prefetch is reported, never swallowed into an empty
 	// string that then reads like real (empty) game text.
 	const prefetchOrEmpty = (ref) =>
@@ -895,6 +901,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		height: canvas.height,
 		isAnyEE: eng.isEE,
 		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
+		// GUICommon.py:44 — upstream asks GameCheck.HasWideScreenMod() itself; the engine
+		// facade answers it from weidu.log through boot's readTextFile seam (wave-17 S6-10),
+		// so the host computes no policy of its own.
+		hasWideScreenMod: hasWideScreenMod(eng.guiScriptSvc()),
 	});
 	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
 
@@ -1235,7 +1245,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		gameVideo.core = {
 			config: eng.config ?? {},
 			getGameControl: () => gc,
-			getMoviePlayer: () => null, // movies are skipped (boot-plan)
+			// GetMoviePlayer (SDLVideo.cpp:135) — `core->`'s answer is the Interface's live player
+			// (Interface.h:358), so the driver's `PlayingMovie()` gate blocks compositing and events
+			// while the movie the web factory is playing runs. It was `() => null`, which made the gate
+			// permanently false and left the ported MoviePlayer law unreachable (wave-17 S1-01).
+			getMoviePlayer: () => eng.getMoviePlayer?.() ?? null,
 			askAndExit: () => eng.askAndExit(),
 			setPause: (on) => eng.setPause(on),
 			// SDL20Video.cpp:973–978 core->GetMusicLoop().Pause()/Resume()
@@ -1438,17 +1452,18 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	/** GUISTORE.py:166–260 on the HUD canvas: the engine store pane is the only
 	 * store path (rule 13 — the DOM barter stand-in is deleted with r1079). */
-	const openEngineStore = (ref, actor = null, fromInventory = false) => {
+	const openEngineStore = (ref, actor = null) => {
 		if (!hudCanvas) {
 			mainLogger.warning(
 				"GUI",
 				"OpenStoreWindow: the HUD canvas is not mounted for store '{}'",
 				ref,
 			);
-			if (fromInventory) menuActions.inventory?.();
 			return;
 		}
-		void hudCanvas.openStore(ref, actor, fromInventory);
+		// GUISTORE.py reads the inventory state off the WIN_INV view itself, so the
+		// projection passes the store and the actor — nothing more (no host flag).
+		void hudCanvas.openStore(ref, actor);
 	};
 	eng.onStoreOpen = (ref) => openEngineStore(ref); // StartStore / EF_OPENSTORE
 	eng.onStoreClose = () => {
@@ -1459,7 +1474,7 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	// r1019: OptionsWin + PortraitWin are engine-drawn on the game canvas
 	// through one WindowManager + EventMgr (openHudCanvas); the bottom panel
-	// (12 + modal 3, MessageWindow.py:22–47) stays the DOM mirror until its round.
+	// (12 + modal 3, MessageWindow.py:25–47) stays the DOM mirror until its round.
 	const menuActions = {
 		game() {
 			hudCanvas?.closeTop();
@@ -1619,14 +1634,14 @@ async function boot(gameFilesystem, label, source = {}) {
 				hud,
 				saves,
 				saveOperation,
-				// GameControl (GameControl.cpp:116–118) registers its MouseMove/KeyDown
+				// GameControl (GameControl.cpp:121–123) registers its MouseMove/KeyDown
 				// event taps on the HUD's EventMgr; the host feeds the rest of its
 				// handlers only when the window manager reports an event unconsumed.
 				gameControl: gc,
 				// WindowManager::ScreenSize() (WindowManager.h:141) anchors
 				// Window::SetPosition (Window.cpp:262–280).
 				getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
-				// MessageWindow.py:22–47 — the authored bottom pane (12) and action bar
+				// MessageWindow.py:25–47 — the authored bottom pane (12) and action bar
 				// (3) are part of the same window stack; NOT_DLG gates the bar.
 				bottom: {
 					canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
@@ -1634,15 +1649,14 @@ async function boot(gameFilesystem, label, source = {}) {
 				},
 				// GUIOPT.py:32–75's Load/Save/Quit buttons are the engine's own now
 				// (r1659 W10-GUISB-4); only the slot-level load and the config save stay
-				// host seams, because they write browser storage.
+				// host seams, because they write browser storage. There is no campaign-exit
+				// seam: returning to Start is the engine's QuitGame + SetNextScript pair
+				// (GUICommonWindows.returnToStart, r2086/FA-47).
 				onLoadGame: loadFromSlot,
-				onQuitGame: returnToCampaign,
 				saveConfig: saveGameplayConfig,
 				// GUIREC.py:46: the level-up refresh; the .chr export now runs through
 				// Interface::WriteCharacter (boot writeCharacterFile seam).
 				onLevelUp: (pc) => void eng.levelUp(pc).then(() => hudCanvas?.refresh()),
-				// InventoryCommon.openBag — a container opens the authored store pane.
-				onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
 			},
 			preparedHud,
 		);
@@ -1651,7 +1665,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
-		// Video::SetEventMgr (Video.cpp:165–170, Interface.cpp:1086–1092): the driver's
+		// Video::SetEventMgr (Video.cpp:166–171, Interface.cpp:1086–1092): the driver's
 		// ProcessEvent dispatches to the HUD's EventMgr from now on.
 		if (sdlInput) gameVideo.setEventMgr(hudCanvas.events);
 		window.__grbHud = hudCanvas; // debug handle
@@ -1667,7 +1681,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	})().catch((error) =>
 		mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message),
 	);
-	// WindowManager::GetScreenshotPreview (WindowManager.cpp:734–762) captures the
+	// WindowManager::GetScreenshotPreview (WindowManager.cpp:757–762) captures the
 	// game window alone at one fifth the original dimensions — through the driver
 	// seam (SDL20Video.cpp:732–754), not a raw canvas read.
 	const screenshotPreview = () => {
@@ -1827,7 +1841,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		// (rule 13: the host projects, it never owns the law). `gc` is the real
 		// GameControl instance (eng.control); eng.gameControl is the boot facade.
 		if (highlightEl) highlightEl.checked = gc.revealDetails;
-		// GameControl::DrawSelf (GameControl.cpp:560–606) is the engine's whole control
+		// GameControl::DrawSelf (GameControl.cpp:577–623) is the engine's whole control
 		// layer: the outline passes, the fog-updating map, the tracking arrows, the
 		// lastActor marker, the selection rect and the on-screen text countdown. The host
 		// used to re-implement all of that here and never call the method, so the arrows and
@@ -2475,6 +2489,13 @@ function offerImport(label) {
 			);
 			importButton.hidden = true;
 		} catch (err) {
+			// rule 12: the status bar is not the dev console — a failed copy names its cause there
+			// too, or the only trace is a message the user cannot copy out of the page.
+			mainLogger.error(
+				"Import",
+				"Copying the game into browser storage failed: {}",
+				err?.message ?? err,
+			);
 			setStatus(`copy failed: ${err.message}`);
 		} finally {
 			importButton.disabled = false;

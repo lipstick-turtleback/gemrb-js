@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: gemrb/override/bg2/ — GemRB engine-distribution data, vendored verbatim
 // (GPL-2.0-or-later)
 // `override/bg2/` of the pinned upstream checkout (commit

@@ -696,11 +696,14 @@ test("stuffglobalrandom stamps RandomNumValue % (int0+1) and always returns true
 	assert.equal(store[1][1], 7, "wraparound max keeps the raw value");
 });
 
-// --- reserved/reserved1–3 (GameScript.cpp:413–416, 898) ---
+// --- reserved/reserved1–3 (GameScript.cpp:413–416) ---
 
-test("reserved link entries dispatch as always-false no-ops", () => {
+test("reserved link entries are bound to null, as upstream's nullptr (wave-16 W16-S6-05)", () => {
+	// ScriptRuntime.evaluateTrigger warns "Unhandled trigger code" once and swaps in False
+	// (GameScript.cpp:2078–2083); the old always-false stand-ins hid that line.
 	for (const name of ["reserved", "reserved1", "reserved2", "reserved3"]) {
-		assert.equal(handlers[name](null, trig(), rt(null)), 0);
+		assert.ok(name in handlers, `${name} is still a link entry`);
+		assert.equal(handlers[name], null);
 	}
 });
 
@@ -801,4 +804,11 @@ test("pcinstore mirrors core->GetCurrentStore()", () => {
 	assert.equal(handlers.pcinstore(null, trig(), rt(null, {}, { getCurrentStore: () => ({}) })), 1);
 	assert.equal(handlers.pcinstore(null, trig(), rt(null, {}, { getCurrentStore: () => null })), 0);
 	assert.equal(handlers.pcinstore(null, trig(), rt(null)), 0);
+});
+
+// --- HasDLC (Triggers.cpp:4319–4322) ---
+
+test("hasdlc is unconditionally true, with or without a runtime", () => {
+	assert.equal(handlers.hasdlc(null, trig(), rt(null)), 1);
+	assert.equal(handlers.hasdlc(null, trig(), undefined), 1);
 });

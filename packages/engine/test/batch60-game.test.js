@@ -71,7 +71,7 @@ test("GetXPFromCR moncrate lookup (Game.cpp:1553–1571)", () => {
 	assert.equal(g.getXPFromCR(0), 50, "cr clamped to 1");
 });
 
-test("ShareXP divide among alive PCs (Game.cpp:1573–1605)", () => {
+test("ShareXP (Game.cpp:1228–1271) divide among alive PCs", () => {
 	const g = new Game();
 	const a = mkPC();
 	const b = mkPC();
@@ -104,7 +104,7 @@ test("GetSelectedPCSingle alive filter (Game.cpp:1503–1513)", () => {
 
 // ── party management (round 498) ────────────────────────────────────────────
 
-test("DelPC removes by slot, deselecting through Game::SelectActor (Game.cpp:259–274)", () => {
+test("DelPC removes by slot, deselecting through Game::SelectActor (Game.cpp:575–646)", () => {
 	const g = new Game();
 	const a = mkActor(1);
 	const b = mkActor(2);
@@ -154,7 +154,7 @@ test("SelectPCSingle sets the selection and raises EF_SELECTION (Game.cpp:535–
 
 // ── join/leave party (round 503) ────────────────────────────────────────────
 
-test("JoinParty adds actor and assigns InParty (Game.cpp:433–508)", () => {
+test("JoinParty adds actor and assigns InParty (Game.cpp:249–257)", () => {
 	const g = new Game();
 	const a = mkActor(0);
 	const slot = g.joinParty(a, 0);
@@ -226,7 +226,7 @@ test("GetDream area dream + area-type fallback (Game.cpp:1772–1781)", () => {
 
 // ── journal delegation (round 515) ──────────────────────────────────────────
 
-test("Game journal methods delegate to Journal (Game.cpp:1783–1864)", () => {
+test("Game::GetJournalEntry / AddJournalEntry / DeleteJournalEntry (Game.cpp:1009–1130)", () => {
 	const g = new Game();
 	assert.equal(g.getJournalCount(), 0);
 	assert.equal(g.addJournalEntry(100, JournalSection.Unsolved, 0), true);

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Batch 64 — TileProps elevation/lighting channels (round 529).
 // Pins QueryElevation/QueryLighting/SetTileProp/GetSize/queryTileProp
 // (TileProps.cpp).

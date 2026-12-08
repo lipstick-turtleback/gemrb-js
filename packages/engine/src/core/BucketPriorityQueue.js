@@ -31,28 +31,28 @@ const bucketOf = (cost) => Math.min(cost >>> BPQ_COST_SHIFT, BUCKETS_COUNT - 1);
 
 export class BucketPriorityQueue {
 	constructor() {
-		this.bucketHead = new Int32Array(BUCKETS_COUNT).fill(-1); // :303
-		this.occupancy = new OccupancyBitmap(BUCKETS_COUNT); // :310
+		this.bucketHead = new Int32Array(BUCKETS_COUNT).fill(-1); // :301
+		this.occupancy = new OccupancyBitmap(BUCKETS_COUNT); // :309
 		this.costs = new Uint32Array(0);
 		this.entryPointX = new Int32Array(0);
 		this.entryPointY = new Int32Array(0);
 		this.entryCell = new Uint32Array(0);
-		this.chunkNext = new Int32Array(0); // :286 — chain link or free-list link
-		this.chunkFill = new Uint8Array(0); // :287
+		this.chunkNext = new Int32Array(0); // :290 — chain link or free-list link
+		this.chunkFill = new Uint8Array(0); // :291
 		this.chunkPoolSize = 0;
-		this.chunkBump = 0; // :291
-		this.chunkFree = -1; // :292
+		this.chunkBump = 0; // :293
+		this.chunkFree = -1; // :294
 		this.cellStateGen = new Uint32Array(0);
 		this.cellStateSlot = new Int32Array(0);
 		this.cells = 0;
 		this.searchGen = 0; // :298 — gen 0 is never live (Clear pre-increments)
-		this.dirtyLo = BUCKETS_COUNT; // :307 — [dirtyLo, dirtyHi] touched buckets
+		this.dirtyLo = BUCKETS_COUNT; // :305 — [dirtyLo, dirtyHi] touched buckets
 		this.dirtyHi = -1;
-		this.minBucket = BUCKETS_COUNT; // :312
+		this.minBucket = BUCKETS_COUNT; // :311
 		this.count = 0;
 	}
 
-	/** Reserve (BucketPriorityQueue.h:46–77) — size the pool for `cellCount`
+	/** Reserve (BucketPriorityQueue.h:48–79) — size the pool for `cellCount`
 	 * searchmap tiles; a no-op when unchanged. */
 	reserve(cellCount) {
 		if (cellCount === this.cells) return; // :50
@@ -74,7 +74,7 @@ export class BucketPriorityQueue {
 		this.clear();
 	}
 
-	/** Push (BucketPriorityQueue.h:83–106) — enqueue `point` at `cost`; an
+	/** Push (BucketPriorityQueue.h:90–113) — enqueue `point` at `cost`; an
 	 * already queued cell MOVES (its cost may only fall, invariant 2). */
 	push(point, cell, cost) {
 		if (cell >= this.cells) {
@@ -102,7 +102,7 @@ export class BucketPriorityQueue {
 		if (bucketIdx < this.minBucket) this.minBucket = bucketIdx; // :105
 	}
 
-	/** Pop (BucketPriorityQueue.h:110–139) — the cheapest queued point, exactly. */
+	/** Pop (BucketPriorityQueue.h:117–146) — the cheapest queued point, exactly. */
 	pop() {
 		this.count--;
 		this.minBucket = this.occupancy.nextSetFrom(this.minBucket);
@@ -142,12 +142,12 @@ export class BucketPriorityQueue {
 		return new SearchmapPoint(px, py);
 	}
 
-	/** IsEmpty (BucketPriorityQueue.h:142–145). */
+	/** IsEmpty (BucketPriorityQueue.h:150–153). */
 	isEmpty() {
 		return this.count <= 0;
 	}
 
-	/** Clear (BucketPriorityQueue.h:148–177). */
+	/** Clear (BucketPriorityQueue.h:155–184). */
 	clear() {
 		this.count = 0;
 		this.minBucket = BUCKETS_COUNT;
@@ -158,12 +158,12 @@ export class BucketPriorityQueue {
 			this.cellStateSlot.fill(-1);
 			this.searchGen = 1;
 		}
-		// The chunk pool is a bump pointer plus a free list (:160–162).
+		// The chunk pool is a bump pointer plus a free list (:168).
 		this.chunkBump = 0;
 		this.chunkFree = -1;
 		if (this.dirtyLo <= this.dirtyHi) {
-			this.bucketHead.fill(-1, this.dirtyLo, this.dirtyHi + 1); // 0xFF = -1 (:165–166)
-			this.occupancy.clearRange(this.dirtyLo, this.dirtyHi); // :167
+			this.bucketHead.fill(-1, this.dirtyLo, this.dirtyHi + 1); // 0xFF = -1 (:173–175)
+			this.occupancy.clearRange(this.dirtyLo, this.dirtyHi); // :176
 		}
 		this.dirtyLo = BUCKETS_COUNT;
 		this.dirtyHi = -1;
@@ -218,7 +218,7 @@ export class BucketPriorityQueue {
 		return slot;
 	}
 
-	/** Detach (BucketPriorityQueue.h:258–277) — remove `slot` by moving the
+	/** Detach (BucketPriorityQueue.h:264–283) — remove `slot` by moving the
 	 * bucket's last entry (always in the head chunk, the only partial one)
 	 * into the hole; a emptied head chunk returns to the pool. */
 	detach(slot, bucketIdx) {

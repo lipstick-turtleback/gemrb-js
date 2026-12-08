@@ -14,7 +14,7 @@ import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
-import { KeyDownMask } from "./EventMgr.js";
+import { EventMgr, KeyDownMask } from "./EventMgr.js";
 import { ScrollView } from "./ScrollView.js";
 import { IE_FONT_ALIGN_RIGHT } from "./TextSystem/Font.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
@@ -53,7 +53,7 @@ const COLOR_KEY = {
  * option spans (dialog replies / listbox rows). Each option is a TextContainer;
  * hover and selection recolor the span, and selecting reports the option's value
  * back to the TextArea (UpdateStateWithSelection → the bound dictionary variable). */
-/** OptSpan (TextArea.h:58–71) — an option's TextContainer: preset colors, never
+/** OptSpan (TextArea.h:59–72) — an option's TextContainer: preset colors, never
  * editable, and a mouse-leave forwards to the selector as MouseOver. */
 class OptSpan extends TextContainer {
 	constructor(frame, font, fg, bg) {
@@ -112,7 +112,10 @@ export class SpanSelector extends ContentContainer {
 			selOption.appendContent(new TextSpan(opts[i], null, null, flexFrame)); // :50
 			this.addSubviewInFrontOfView(selOption);
 			this.spans.push(selOption);
-			if (ta.events?.touchInputEnabled) {
+			// EventMgr::TouchInputEnabled is a CLASS STATIC upstream (EventMgr.cpp:49), not a
+			// property of a window's event manager; reading `ta.events` — assigned by nothing —
+			// made the touch spacing unreachable (r2208, R20-TXT-01).
+			if (EventMgr.TouchInputEnabled) {
 				// keeping the options spaced out (for touch screens) (:53–56)
 				r.y += ta.lineHeight();
 			}
@@ -142,7 +145,7 @@ export class SpanSelector extends ContentContainer {
 		}
 	}
 
-	/** SpanSelector::SizeChanged (TextArea.cpp:78–95) — after a resize, re-lay the
+	/** SpanSelector::SizeChanged (TextArea.cpp:78–100) — after a resize, re-lay the
 	 * option rows inside the margins and grow the selector to cover them. The
 	 * rows stack from the margin origin (`SetFrame(r)` with h=0 lets each OptSpan
 	 * re-wrap to its content), exactly like the ctor (:26–57). */
@@ -156,7 +159,8 @@ export class SpanSelector extends ContentContainer {
 		// rows may not exist yet: ContentContainer's ctor runs SizeChanged first
 		for (const span of this.spans ?? []) {
 			span.setFrame(r);
-			if (this.ta.events?.touchInputEnabled) r.y += this.ta.lineHeight();
+			// EventMgr::TouchInputEnabled, the class static (EventMgr.cpp:49, :88–91).
+			if (EventMgr.TouchInputEnabled) r.y += this.ta.lineHeight();
 			r.y += span.frame.h;
 		}
 		this.frame.h = Math.max(this.frame.h, r.y + margin.bottom);
@@ -166,11 +170,14 @@ export class SpanSelector extends ContentContainer {
 		return this.size;
 	}
 
-	/** OptionContext (TextArea.h:37–55) — selector identity + selected index. */
+	/** OptionContext (TextArea.h:43–61) — selector identity + selected index. */
 	context() {
 		return { id: this.id, selected: this.selected };
 	}
 
+	/** TextAtIndex (TextArea.cpp:160–169) — upstream walks `subViews.rbegin()`, and the
+	 * options go in with AddSubviewInFrontOfView (:50), so subViews is back-to-front and
+	 * `spans` (option order) is the same list read the other way. Out of range is NULL. */
 	textAtIndex(idx) {
 		return idx >= 0 && idx < this.spans.length ? this.spans[idx] : null;
 	}
@@ -213,12 +220,12 @@ export class SpanSelector extends ContentContainer {
 		return true;
 	}
 
-	/** TextAtPoint (TextArea.cpp:159–163) — the span under a selector-local point. */
+	/** TextAtPoint (TextArea.cpp:154–158) — the span under a selector-local point. */
 	textAtPoint(p) {
 		return this.subviewAt(p, true, false);
 	}
 
-	/** OnMouseOver (TextArea.cpp:165–178) — hover recolors the span under the
+	/** OnMouseOver (TextArea.cpp:171–185) — hover recolors the span under the
 	 * pointer; the selector-local point arrives already converted by the window. */
 	onMouseOver(point) {
 		const span = this.textAtPoint(point);
@@ -231,14 +238,17 @@ export class SpanSelector extends ContentContainer {
 		return true;
 	}
 
-	/** OnMouseUp (TextArea.cpp:180–195) — release over a span selects it. */
+	/** OnMouseUp (TextArea.cpp:187–202) — release over a span selects it. Upstream derives the
+	 * index by walking `subViews.rbegin()` until it meets the span (:193–197), which is the
+	 * same number as `spans.indexOf(span)`; a miss would run off the end upstream, so the port
+	 * simply skips the selection. This is why the row reads SHALLOW: 16 upstream lines, 4 here. */
 	onMouseUp(point) {
 		const span = this.textAtPoint(point);
 		if (span) this.makeSelection(this.spans.indexOf(span));
 		return true;
 	}
 
-	/** OnMouseLeave (TextArea.cpp:197–201). */
+	/** OnMouseLeave (TextArea.cpp:204–208). */
 	onMouseLeave() {
 		this.clearHover();
 		return super.onMouseLeave?.() ?? false;
@@ -286,7 +296,7 @@ export class TextArea extends Control {
 		this.historyTimer = null;
 		this.scrollbar = null;
 		this.selectable = false;
-		// TextArea.cpp:245–260 — speaker portrait (PST dialogue scrolls).
+		// TextArea.cpp:245–265 — speaker portrait (PST dialogue scrolls).
 		this.speakerPic = null;
 		// TextArea.h:182 — dialog scroll target (-1 = derive from the dialog node).
 		this.dialogScrollTarget = -1;
@@ -296,7 +306,6 @@ export class TextArea extends Control {
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
 		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
-		this.scrollview.vscroll?.setTextarea(this);
 		this.scrollview.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		super.addSubviewInFrontOfView(this.scrollview); // TextArea.cpp:227 — the base attach, not the override
 		this.margins = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -310,7 +319,7 @@ export class TextArea extends Control {
 		return this.textContainer.text();
 	}
 
-	/** QueryText (TextArea.cpp:623–636) — with options installed the answer is the
+	/** QueryText (TextArea.cpp:623–637) — with options installed the answer is the
 	 * selected span's text (console history recall); no selection logs and yields "". */
 	queryText() {
 		if (this.selectOptions) {
@@ -321,7 +330,7 @@ export class TextArea extends Control {
 		return this.text;
 	}
 
-	/** SetText (TextArea.cpp:381–389) — clear, append, and park the caret at the
+	/** SetText (TextArea.cpp:382–389) — clear, append, and park the caret at the
 	 * end when the area is editable. */
 	setText(text) {
 		this.clearText();
@@ -334,7 +343,7 @@ export class TextArea extends Control {
 		return (this.flags & TextAreaFlags.Editable) !== 0;
 	}
 
-	/** ClearText (TextArea.cpp:729–750) — drop the text container, reset the
+	/** ClearText (TextArea.cpp:729–751) — drop the text container, reset the
 	 * markup parser, rebuild the container and re-wire margins, colors, callback
 	 * and event proxies, then scroll home. */
 	clearText() {
@@ -358,12 +367,12 @@ export class TextArea extends Control {
 		this.scrollview.scrollTo(new Point());
 	}
 
-	/** TextChanged (TextArea.cpp:722–725) — a text edit fires Action::Change. */
+	/** TextChanged (TextArea.cpp:724–727) — a text edit fires Action::Change. */
 	textChanged() {
 		this.performAction(ControlAction.ValueChange);
 	}
 
-	/** GetMargins / SetMargins (TextArea.cpp:266–277). */
+	/** GetMargins / SetMargins (TextArea.cpp:272–282). */
 	getMargins() {
 		return { ...this.margins };
 	}
@@ -373,7 +382,7 @@ export class TextArea extends Control {
 		this.textContainer?.setMargin(this.margins);
 	}
 
-	/** MarkDialogStart / ClearDialogStart (TextArea.cpp:604–607, TextArea.h:167) —
+	/** MarkDialogStart (TextArea.cpp:604–607) / ClearDialogStart (TextArea.h:167) —
 	 * the dialog scroll target is the text container's height. */
 	markDialogStart() {
 		this.dialogScrollTarget = this.textContainer ? this.textContainer.frame.h : 0;
@@ -383,7 +392,7 @@ export class TextArea extends Control {
 		this.dialogScrollTarget = -1;
 	}
 
-	/** SetFont (TextArea.cpp:405–416) — which != 0 swaps the cap font. Existing
+	/** SetFont (TextArea.cpp:408–417) — which != 0 swaps the cap font. Existing
 	 * text keeps its font; only the markup parser follows the new one. */
 	setFont(newFont, which = 0) {
 		if (which) this.capsFont = newFont;
@@ -402,7 +411,7 @@ export class TextArea extends Control {
 		);
 	}
 
-	/** UpdateScrollview (TextArea.cpp:311–348) — the dialog scroll law. With
+	/** UpdateScrollview (TextArea.cpp:311–358) — the dialog scroll law. With
 	 * AutoScroll and a dialog node, the options sit below the text, the node is
 	 * scrolled to the top less a blank line, and on games with
 	 * GFFlags::DIALOGUE_SCROLLS (`dialogueScrolls` seam — PST-only; BG2 leaves
@@ -492,10 +501,10 @@ export class TextArea extends Control {
 		return new Region(0, 0, cr.w + cr.x, 0);
 	}
 
-	/** SetSpeakerPicture (TextArea.cpp:252–261) — PST's DIALOGUE_SCROLLS gate
+	/** SetSpeakerPicture (TextArea.cpp:252–265) — PST's DIALOGUE_SCROLLS gate
 	 * returns early; wired to the `dialogueScrolls` seam. */
 	setSpeakerPicture(pic) {
-		if (this.dialogueScrolls) return; // TextArea.cpp:253–257
+		if (this.dialogueScrolls) return; // TextArea.cpp:254–258
 		this.speakerPic = pic;
 		this.updateTextFrame();
 		this.markDirty();
@@ -508,32 +517,34 @@ export class TextArea extends Control {
 		}
 	}
 
-	/** LineHeight / TextHeight / OptionsHeight / ContentHeight
-	 * (TextArea.cpp:520–530,614–621). */
+	/** LineHeight (TextArea.cpp:520–523). */
 	lineHeight() {
 		return this.font?.LineHeight ?? 1;
 	}
 
+	/** TextHeight (TextArea.cpp:609–612) — `Dimensions().h` is frame.h. */
 	textHeight() {
 		return this.textContainer ? this.textContainer.frame.h : 0;
 	}
 
+	/** OptionsHeight (TextArea.cpp:613–616). */
 	optionsHeight() {
 		return this.selectOptions ? this.selectOptions.frame.h : 0;
 	}
 
+	/** ContentHeight (TextArea.cpp:618–621) — text + options. */
 	contentHeight() {
 		return this.textHeight() + this.optionsHeight();
 	}
 
-	/** TrimHistory (TextArea.cpp:425–444) — drop the top exclusion band. Dialog
+	/** TrimHistory (TextArea.cpp:427–444) — drop the top exclusion band. Dialog
 	 * history is never trimmed (dialogBeginNode), so the whole conversation stays
 	 * addressable while options are installed. :443 clears the pending timer. */
 	trimHistory(lines) {
 		if (this.dialogBeginNode) return;
 		const height = this.lineHeight() * lines;
 		this.scrollview.scrollDelta(new Point(0, height));
-		// DeleteContentsInRect (TextContainer.cpp:588–610): every content whose
+		// DeleteContentsInRect (TextContainer.cpp:618–641): every content whose
 		// layout region intersects the top band is dropped, then everything
 		// relayouts — the container shrinks back through RESIZE_* flags.
 		this.textContainer.deleteContentsInRect(new Region(0, 0, this.frame.w, height));
@@ -541,7 +552,7 @@ export class TextArea extends Control {
 		this.clearHistoryTimer(); // :443
 	}
 
-	/** ClearHistoryTimer (TextArea.cpp:419–424). */
+	/** ClearHistoryTimer (TextArea.cpp:419–425). */
 	clearHistoryTimer() {
 		if (this.historyTimer) {
 			this.historyTimer.invalidate();
@@ -549,7 +560,7 @@ export class TextArea extends Control {
 		}
 	}
 
-	/** AppendText (TextArea.cpp:446–515). Markup (`[color]`/`[cap]`/`[p]`) is
+	/** AppendText (TextArea.cpp:446–510). Markup (`[color]`/`[cap]`/`[p]`) is
 	 * parsed into colored spans; plain text appends as one run. The 100-line
 	 * history trim is deferred through the canonical Interface::SetTimer at 500ms
 	 * (:449–462) — it fires on the main-loop timer sweep. */
@@ -606,7 +617,7 @@ export class TextArea extends Control {
 		super.setFrame(frame);
 	}
 
-	/** SetColor (TextArea.cpp:391–397) — recolor one palette slot, then refresh
+	/** SetColor (TextArea.cpp:399–405) — recolor one palette slot, then refresh
 	 * the markup parser's base attributes and the text container's colors.
 	 * `attr` is a COLOR_TYPE index (the GUIScript's TA_COLOR_* value). The C++
 	 * asserts the index; the port logs and refuses instead (rule 12). */
@@ -630,14 +641,14 @@ export class TextArea extends Control {
 		this.textContainer.setColors(this.colors.normal, this.colors.background);
 	}
 
-	/** LineCount (TextArea.cpp:279–287) — content height rounded up to line height. */
+	/** LineCount (TextArea.cpp:279–286) — content height rounded up to line height. */
 	lineCount() {
 		const rowHeight = this.lineHeight();
 		if (rowHeight > 0) return Math.ceil(this.contentHeight() / rowHeight);
 		return 0;
 	}
 
-	/** SetSelectOptions (TextArea.cpp:687–714) — install selectable dialog/listbox
+	/** SetSelectOptions (TextArea.cpp:680–715) — install selectable dialog/listbox
 	 * options. The margin follows the content: below dialog text it is the dialog
 	 * margin, an empty area (console/listbox) uses the list margin and keeps the
 	 * current value as the initial selection. `opts` are {value, text} pairs;
@@ -680,11 +691,11 @@ export class TextArea extends Control {
 		this.markDirty();
 	}
 
-	/** ClearSelectOptions (TextArea.cpp:637–650) — drop the option stack, its
+	/** ClearSelectOptions (TextArea.cpp:639–650) — drop the option stack, its
 	 * values and the selection context. */
 	clearSelectOptions() {
 		this.values = [];
-		// TextArea.cpp:637–650 — the selector's EventMgr monitor is unregistered
+		// TextArea.cpp:639–650 — the selector's EventMgr monitor is unregistered
 		// before the view goes away (UnRegisterEventMonitor, EventMgr.cpp).
 		if (this.selectOptions?.id >= 0) {
 			this.selectOptions.events?.unRegisterEventMonitor(this.selectOptions.id);
@@ -702,7 +713,7 @@ export class TextArea extends Control {
 		this.selectOptions?.makeSelection(idx);
 	}
 
-	/** UpdateState (TextArea.cpp:539–570) — a bound variable or a selection reports
+	/** UpdateState (TextArea.cpp:541–570) — a bound variable or a selection reports
 	 * a value: recolor+select its option and fire the Select action. The previous
 	 * (id, idx) is remembered first because handlers may reenter here. */
 	updateState(opt) {
@@ -737,7 +748,7 @@ export class TextArea extends Control {
 		}
 	}
 
-	/** UpdateStateWithSelection (TextArea.cpp:573–581) — span index → value. */
+	/** UpdateStateWithSelection (TextArea.cpp:572–580) — span index → value. */
 	updateStateWithSelection(idx) {
 		if (!this.selectOptions) {
 			Log(
@@ -754,20 +765,21 @@ export class TextArea extends Control {
 		}
 	}
 
-	/** SetScrollbar (TextArea.cpp:652–678) expands the text frame and installs the bar. */
+	/** SetScrollbar (TextArea.cpp:652–678) expands the text frame and installs the bar.
+	 * Upstream dereferences `sb` on its first line (:654 `sb->Frame()`), so a null bar is a caller
+	 * bug there; the port refuses it with a log (rule 12) instead of throwing, and models no
+	 * detach — upstream neither re-points a previous area's bar nor calls back into it. */
 	setScrollbar(sb) {
-		if (this.scrollbar === sb) return;
-		this.scrollbar?.setTextarea(null);
-		this.scrollbar = sb;
 		if (!sb) {
-			this.scrollview.setVScroll(null);
-			this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
-			this.scrollview.vscroll?.setTextarea(this);
-			this.updateTextFrame();
+			Log(
+				LogLevel.ERROR,
+				"GUI",
+				"SetScrollbar(null): upstream requires a scrollbar (TextArea.cpp:654)",
+			);
 			return;
 		}
-		if (sb.textarea) sb.textarea.setScrollbar(null);
-		// Upstream (TextArea.cpp:652–678) treats the scrollbar frame as window-space
+		this.scrollbar = sb;
+		// upstream (TextArea.cpp:652–678) treats the scrollbar frame as window-space
 		// (a sibling of the area on the window); an attached bar converts through its
 		// superview chain, a detached one is already window-space.
 		let barOrigin = new Point(sb.frame.x, sb.frame.y);
@@ -784,26 +796,31 @@ export class TextArea extends Control {
 		this.setFrame(combined);
 		this.textContainer.setMargin(this.margins);
 		sb.setFrameOrigin(barOrigin.sub(combined.origin));
-		sb.setTextarea(this);
+		// The bar holds no back-reference to this area (ScrollBar.h:32–104 has no such
+		// member): the CHU record's link is resolved at import (CHUImporter.cpp:274–288)
+		// and the ScrollView parent (`setVScroll`, TextArea.cpp:678) is the live one.
 		sb.stepIncrement = this.font?.LineHeight ?? 1;
 		this.scrollview.setVScroll(sb); // TextArea.cpp:678 — end of SetScrollbar
 	}
 
-	/** ScrollDelta / ScrollTo / ScrollToY (TextArea.cpp:525–545). */
+	/** ScrollDelta (TextArea.cpp:525–528). */
 	scrollDelta(point) {
 		this.scrollview.scrollDelta(point);
 	}
 
+	/** ScrollTo (TextArea.cpp:530–533). */
 	scrollTo(point) {
 		this.scrollview.scrollTo(point);
 	}
 
+	/** ScrollToY (TextArea.cpp:536–539) — vertical scroll over `duration` ms. */
 	scrollToY(y, duration = 0) {
 		this.scrollview.scrollTo(new Point(0, y), duration);
 	}
 
-	/** DidFocus / DidUnFocus (TextArea.cpp:582–594) — editable areas forward the
-	 * focus to their text container (caret blink). */
+	/** DidFocus (TextArea.cpp:582–587) / DidUnFocus (TextArea.cpp:589–594) — editable areas
+	 * forward the focus to their text container (caret blink). Both ranges are written with the
+	 * file name because the census's cite parser reads a bare `+ 589–594` as no cite at all. */
 	didFocus() {
 		if (this.isEditable()) this.textContainer?.didFocus();
 	}
@@ -819,7 +836,7 @@ export class TextArea extends Control {
 	}
 
 	flagsChanged(oldFlags) {
-		// TextArea::FlagsChanged (TextArea.cpp:354–379) — propagate IgnoreEvents
+		// TextArea::FlagsChanged (TextArea.cpp:360–385) — propagate IgnoreEvents
 		// and switch the event proxy with the Editable flag.
 		this.scrollview.setFlags(
 			ViewFlags.IgnoreEvents,

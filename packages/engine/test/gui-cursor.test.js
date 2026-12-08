@@ -195,7 +195,7 @@ test("DrawCursor: gamewin cursor trumps the hover window and the default pair (W
 	);
 });
 
-test("DrawCursor: a held button picks CursorMouseDown, released picks CursorMouseUp (WindowManager.cpp:516)", () => {
+test("DrawCursor: a held button picks CursorMouseDown, released picks CursorMouseUp (WindowManager.cpp:518)", () => {
 	const { manager, tooltip, video } = makeEnv();
 	tooltip.setText("");
 	manager.hoverWin = null;
@@ -247,7 +247,7 @@ test("DrawCursor: without any cursor art it refuses and logs, and never blits (W
 	}
 });
 
-// ─── Interface::LoadSprites (Interface.cpp:1192–1224) ─────────────────────────
+// ─── Interface::LoadSprites (Interface.cpp:1193–1225) ─────────────────────────
 
 test("LoadSprites: a BAM cursor pack gives one sprite per cycle and sets the standard pair (Interface.cpp:1196–1204, 1222–1223)", () => {
 	const frames = [];

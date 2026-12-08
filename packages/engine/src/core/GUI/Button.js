@@ -159,7 +159,7 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** SetAnchor (Button.cpp) — anchor point for ANCHOR buttons. */
+	/** SetAnchor (Button.cpp:680–683) — anchor point for ANCHOR buttons. */
 	setAnchor(x, y) {
 		this.anchor = { x, y };
 	}
@@ -212,12 +212,12 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** GetDictOp (Button.cpp:560–571) — a checkbox XORs its bit, everything else SETs. */
+	/** GetDictOp (Button.cpp:564–575) — a checkbox XORs its bit, everything else SETs. */
 	getDictOp() {
 		return this.flags & ButtonFlags.CHECKBOX ? BitOp.XOR : BitOp.SET;
 	}
 
-	/** UpdateState (Button.cpp:573–590) — radio: exact value match; checkbox: bit test. */
+	/** UpdateState (Button.cpp:574–591) — radio: exact value match; checkbox: bit test. */
 	updateState(sum) {
 		if (this.isDisabled()) return; // upstream FIXME kept: disabled wins over state
 		if (this.flags & ButtonFlags.RADIOBUTTON) {
@@ -653,13 +653,13 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** EnablePulsating (Button.cpp:151–158). */
+	/** EnablePulsating (Button.h:130). */
 	enablePulsating(pulse) {
 		this.pulseBorder = pulse;
 	}
 
 	/** SetAnimation (Button.cpp:616–627). DEVIATION: upstream stores a
-	 * "{ControlID}_ANIM" key in the core dictionary for GUIScript (Button.cpp:621–625);
+	 * "{ControlID}_ANIM" key in the core dictionary (Button.cpp:621–625);
 	 * the port has no dictionary seam, GUI scripts read button.animation directly. */
 	setAnimation(anim) {
 		this.animation = anim;

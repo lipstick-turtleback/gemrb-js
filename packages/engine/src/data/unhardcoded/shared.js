@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: unhardcoded/shared/ (vendored GemRB engine tables, not game data)
 // Vendored verbatim from GemRB (GPL-2.0-or-later)
 // `unhardcoded/shared/` of the pinned upstream checkout (commit

@@ -54,7 +54,7 @@ test("detachGameControl removes the GameControl, drops its alias and hides the w
 	detachGameControl();
 
 	assert.equal(win.subViews.includes(gc), false, ":832 RemoveSubview(gamectrl)");
-	assert.equal(gc.cleared, 1, "~View → ClearScriptingRefs (View.cpp:37)");
+	assert.equal(gc.cleared, 1, "~View → ClearScriptingRefs (View.cpp:920–930)");
 	assert.equal(getGameControl(), null, ":833 gamectrl = nullptr");
 	assert.equal(win.isVisible(), false, ":835 gamewin->SetVisible(false)");
 });

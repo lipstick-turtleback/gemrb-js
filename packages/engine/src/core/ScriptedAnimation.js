@@ -40,8 +40,8 @@ import { BlitFlags } from "./Sprite2D.js";
 import { GEM_CURRENT_POS } from "./Streams/DataStream.js";
 import { VideoDriver } from "./Video/Video.js";
 
-// TranslucentShadows (ScriptedAnimation.cpp:41) — the global "Translucent
-// Shadows" dictionary setting, read by the VVC constructor.
+// TranslucentShadows (ScriptedAnimation.cpp:52) — the file-static "Translucent
+// Shadows" dictionary setting, read by the VVC constructor (:304).
 let translucentShadows = 0;
 export function setTranslucentShadows(value) {
 	translucentShadows = value;
@@ -91,7 +91,7 @@ export const IE_VVC_FACE = Object.freeze({
 	FIXED: 0x00000008,
 });
 
-// CycleType (ScriptedAnimation.cpp:11–20).
+// CycleType (ScriptedAnimation.cpp:22–32).
 const CycleType = Object.freeze({
 	Illegal: 0,
 	One: 1,
@@ -123,7 +123,7 @@ const cTypes = [
 	CycleType.Three | CycleType.Five,
 ];
 
-/** ScriptedAnimation (ScriptedAnimation.h:86–179). */
+/** ScriptedAnimation (ScriptedAnimation.h:87). */
 export class ScriptedAnimation {
 	constructor(options = {}) {
 		// Injected platform/services (upstream reads core globals).
@@ -167,6 +167,8 @@ export class ScriptedAnimation {
 		this.effect_owned = false;
 		this.soundHandle = null;
 		this.starttime = 0;
+		this.audioSeamWarned = false; // rule 12: one line per animation when a harness injects no audio
+		this.paletteSkipWarned = false; // rule 12: same, for a phase frame with no palette
 	}
 
 	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
@@ -178,7 +180,7 @@ export class ScriptedAnimation {
 		this._videoDriver = v;
 	}
 
-	/** PrepareAnimation (ScriptedAnimation.cpp:43–66). */
+	/** PrepareAnimation (ScriptedAnimation.cpp:54–76) — verified, unit-tested (r1867-scriptedanimation-unmentioned.test.js). */
 	prepareAnimation(af, cycle, i, loop = false) {
 		let c = cycle;
 		if (this.NumOrientations === 16 || this.OrientationFlags & IE_VVC_FACE.FIXED) {
@@ -190,6 +192,8 @@ export class ScriptedAnimation {
 		}
 		const anim = af.getCycle(c);
 		if (anim) {
+			// port addition: upstream's Animation owns no clock; the JS Animation asks the
+			// owning VVC for the current time, so the callback is bound here.
 			anim.getMilliseconds = this.getMilliseconds;
 			anim.mirrorAnimation(this.Transparency & (BlitFlags.MIRRORX | BlitFlags.MIRRORY));
 			anim.frameIdx = 0; // vvcs always start on 0
@@ -200,7 +204,7 @@ export class ScriptedAnimation {
 		return anim;
 	}
 
-	/** LoadAnimationFactory (ScriptedAnimation.cpp:69–171) — BAM expansion. */
+	/** LoadAnimationFactory (ScriptedAnimation.cpp:83–183) — BAM expansion. — verified, unit-tested (r1869-scriptedanimation-factory.test.js). */
 	loadAnimationFactory(af, gettwin = 0) {
 		let twinMode = gettwin; // local copy; upstream mutates the parameter
 		this.ResName = af.resRef;
@@ -254,6 +258,8 @@ export class ScriptedAnimation {
 			}
 			this.anims[p] = af.getCycle(c);
 			if (this.anims[p]) {
+				// port addition: the JS Animation asks its owner for the clock (upstream's
+				// Animation has none); same binding as prepareAnimation does.
 				this.anims[p].getMilliseconds = this.getMilliseconds;
 				this.anims[p].frameIdx = 0;
 				this.anims[p].mirrorAnimation(mirrorFlags);
@@ -410,7 +416,8 @@ export class ScriptedAnimation {
 	}
 
 	/** ScriptedAnimation(DataStream*) — the VVC V1.0 parser
-	 * (ScriptedAnimation.cpp:196–312). Returns false on a bad signature. */
+	 * (ScriptedAnimation.cpp:191–307). Returns false on a bad signature.
+	 * — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	loadVVC(stream) {
 		if (!stream) return false;
 		const sig = stream.read(8);
@@ -493,7 +500,9 @@ export class ScriptedAnimation {
 		return true;
 	}
 
-	/** UpdatePhase (ScriptedAnimation.cpp:434–505) — the phase timing machine. */
+	/** UpdatePhase (ScriptedAnimation.cpp:435–516) — the phase timing machine. `Delay` is measured in
+	 * FRAMES, not milliseconds (it is subtracted with the frame count `inc`, :456).
+	 * — verified, unit-tested (r1868-scriptedanimation-bodies.test.js). */
 	updatePhase() {
 		const game = this.game;
 		if (this.justCreated) {
@@ -521,7 +530,7 @@ export class ScriptedAnimation {
 			if (this.Duration !== 0xffffffff) this.Duration = (this.Duration + game.gameTime) >>> 0;
 			this.justCreated = false;
 		}
-		// :470 — looping forever and bumped by an effect.
+		// :471–472 — looping forever and bumped by an effect.
 		if (
 			this.effect_owned &&
 			this.SequenceFlags & IE_VVC.LOOP &&
@@ -531,6 +540,7 @@ export class ScriptedAnimation {
 			this.playOnce();
 		}
 		// the upstream `goto retry` loop.
+		// bound: incrementPhase() raises Phase and the walk returns past P_RELEASE (upstream's `goto retry`, :473–480).
 		for (;;) {
 			if (this.Phase > P_RELEASE) return true;
 			const anim = this.anims[this.Phase * MAX_ORIENT + this.Orientation];
@@ -559,7 +569,7 @@ export class ScriptedAnimation {
 		}
 	}
 
-	/** IncrementPhase (ScriptedAnimation.cpp:540–548). */
+	/** IncrementPhase (ScriptedAnimation.cpp:553–560) — verified, unit-tested (r1867-scriptedanimation-unmentioned.test.js). */
 	incrementPhase() {
 		if (this.Phase === P_HOLD && this.soundHandle && this.SequenceFlags & IE_VVC.LOOP) {
 			this.soundHandle.stopLooping();
@@ -567,7 +577,7 @@ export class ScriptedAnimation {
 		this.Phase++;
 	}
 
-	/** UpdateDrawingState (ScriptedAnimation.cpp:550–568). */
+	/** UpdateDrawingState (ScriptedAnimation.cpp:562–586) — verified, unit-tested (r1868-scriptedanimation-bodies.test.js). */
 	updateDrawingState(orientation) {
 		if (!(this.OrientationFlags & IE_VVC_FACE.FIXED)) this.setOrientation(orientation);
 		if (this.twin) this.twin.updateDrawingState(orientation);
@@ -577,7 +587,8 @@ export class ScriptedAnimation {
 		return false;
 	}
 
-	/** Draw (ScriptedAnimation.cpp:570–649) — through the injected video driver. */
+	/** Draw (ScriptedAnimation.cpp:588–649) — through the injected video driver.
+	 * — verified, unit-tested (r1868-scriptedanimation-bodies.test.js). */
 	draw(vp, tint, height, flags) {
 		// ScriptedAnimation.cpp:588 takes `Color tint` BY VALUE, so the COLOR_MOD step
 		// below only modifies this entry's copy. The port mutated the caller's object,
@@ -633,7 +644,22 @@ export class ScriptedAnimation {
 			this.videoDriver?.blitGameSprite(this.light, p, bf | BlitFlags.BLENDED, useTint);
 	}
 
-	/** StopSound (ScriptedAnimation.cpp:507–513). */
+	/**
+	 * Port addition (rule 12). Upstream's core->GetAudioPlayback() always exists and boot
+	 * always injects it (boot.js:1730). A harness without the seam plays nothing, the way
+	 * AudioPlayback does with no driver, and says so once per animation instead of silently.
+	 */
+	#noAudioSeam() {
+		if (this.audioSeamWarned) return;
+		this.audioSeamWarned = true;
+		Log(
+			LogLevel.WARNING,
+			"ScriptedAnimation",
+			"no audio playback seam; VVC onset/hold/release sounds are silent",
+		);
+	}
+
+	/** StopSound (ScriptedAnimation.cpp:518–524) — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	stopSound() {
 		if (this.soundHandle) {
 			this.soundHandle.stop();
@@ -641,15 +667,21 @@ export class ScriptedAnimation {
 		}
 	}
 
-	/** UpdateSound (ScriptedAnimation.cpp:515–538) — through the injected audio. */
+	/** UpdateSound (ScriptedAnimation.cpp:526–551) — through the injected audio.
+	 * — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	updateSound() {
 		if (this.Delay > 0 || this.SoundPhase > P_RELEASE) return;
-		if (!this.audio) return; // audio layer not injected
+		if (!this.audio) {
+			this.#noAudioSeam();
+			return;
+		}
 		const currentSoundPos = new Point(this.Pos.x + this.XOffset, this.Pos.y + this.YOffset);
 		if (!this.soundHandle?.isPlaying()) {
 			while (this.SoundPhase <= P_RELEASE && this.sounds[this.SoundPhase] === "") this.SoundPhase++;
 			if (this.SoundPhase <= P_RELEASE) {
-				const loop = this.SoundPhase === P_HOLD && this.SequenceFlags & IE_VVC.LOOP;
+				// upstream declares `bool loop` (:539), so the flag is coerced rather than
+				// stored as the raw mask bit — a PlaybackConfig.loop of 1 is not a bool (SA-3).
+				const loop = this.SoundPhase === P_HOLD && (this.SequenceFlags & IE_VVC.LOOP) !== 0;
 				const config = this.audio.settings.configPresetByChannel(SFX_CHANNEL_HITS, currentSoundPos);
 				config.loop = loop;
 				this.soundHandle = this.audio.playback.play(this.sounds[this.SoundPhase], config);
@@ -662,7 +694,7 @@ export class ScriptedAnimation {
 		}
 	}
 
-	/** GetPaletteCopy (ScriptedAnimation.cpp:704–718). */
+	/** GetPaletteCopy (ScriptedAnimation.cpp:704–719) — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	getPaletteCopy() {
 		if (this.palette) return;
 		// the first position may not hold a resource, hence the cycle.
@@ -671,26 +703,41 @@ export class ScriptedAnimation {
 			const spr = anim.getFrame(0);
 			if (!spr) continue;
 			const sprPal = spr.getPalette();
-			if (!sprPal) continue;
+			if (!sprPal) {
+				// Upstream dereferences it (`*spr->GetPalette()`, :716) and would crash; a
+				// frame with no palette just leaves the animation's own palette unset, and
+				// says so once (rule 12).
+				if (!this.paletteSkipWarned) {
+					this.paletteSkipWarned = true;
+					Log(
+						LogLevel.WARNING,
+						"ScriptedAnimation",
+						"GetPaletteCopy: a phase frame has no palette; the copy stays unset",
+					);
+				}
+				continue;
+			}
 			this.palette = sprPal.copy();
 			this.palette.translucentShadowColor(translucentShadows);
 			break;
 		}
 	}
 
-	/** SetFullPalette(ResRef) (ScriptedAnimation.cpp:349–355). */
+	/** SetFullPalette(ResRef) (ScriptedAnimation.cpp:349–355) — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	setFullPalette(paletteResRef) {
 		this.palette = this.getPalette(paletteResRef);
 		if (this.twin) this.twin.setFullPalette(paletteResRef);
 	}
 
-	/** SetFullPalette(int) (ScriptedAnimation.cpp:357–363) — own name + index. */
+	/** SetFullPalette(int) (ScriptedAnimation.cpp:357–363) — own name + index.
+	 * — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	setFullPaletteIdx(idx) {
 		// Format("{:.7}{}", ResName, idx) — first 7 chars of ResName + idx.
 		this.setFullPalette(`${this.ResName.slice(0, 7)}${idx}`);
 	}
 
-	/** SetPalette (ScriptedAnimation.cpp:365–383) — gradient slot. */
+	/** SetPalette (ScriptedAnimation.cpp:365–383) — gradient slot.
+	 * — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	setPalette(gradient, start = -1) {
 		this.getPaletteCopy();
 		if (!this.palette) return;
@@ -701,7 +748,7 @@ export class ScriptedAnimation {
 		if (this.twin) this.twin.setPalette(gradient, start);
 	}
 
-	/** AlterPalette (ScriptedAnimation.cpp:720–731). */
+	/** AlterPalette (ScriptedAnimation.cpp:722–731) — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	alterPalette(mod) {
 		this.getPaletteCopy();
 		if (!this.palette) return;

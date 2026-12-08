@@ -48,6 +48,7 @@ import { createClockButton } from "./Clock.js";
 import { isGameGUIHidden, setGameGUIHidden } from "./CommonWindow.js";
 import { isBG2, isBG2OrEE, isGemRBDemo, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
+import { gameControlView } from "./GUICommon.js";
 import { createButtonLabel, setEncumbranceLabels, updateInventorySlot } from "./InventoryCommon.js";
 
 /** WINDOW_BOTTOM | WINDOW_HCENTER (GUIDefines.py) — the loot window's anchor. */
@@ -230,7 +231,7 @@ export function openContainerWindow(svc = boundSvc) {
 		getView(svc, "MSGWIN")?.setVisible(false);
 		getView(svc, "ACTWIN")?.setVisible(false);
 	}
-	window.setEventProxy?.(svc.gameControl ?? null);
+	window.setEventProxy?.(gameControlView() ?? null); // Container.py:128 GUICommon.GameControl
 
 	// fix wrong height in the guiw10.chu and reposition (Container.py:130–136)
 	if (isBG2(svc) && (svc.getSystemVariable?.(SV_HEIGHT) ?? 0) >= 768) {
@@ -257,7 +258,8 @@ export function openContainerWindow(svc = boundSvc) {
 		button.bindDictVariable("LeftIndex", i);
 		button.setAction(ControlAction.Click, () => takeItemContainer());
 		if (pst) {
-			button.font = svc.getFont("NUMBER");
+			// Container.py:156/165 — Button.SetFont ("NUMBER").
+			svc.Control_SetFont?.(button, "NUMBER");
 			button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
 		}
 	}
@@ -269,7 +271,8 @@ export function openContainerWindow(svc = boundSvc) {
 		button.bindDictVariable("RightIndex", i);
 		button.setAction(ControlAction.Click, () => dropItemContainer());
 		if (pst) {
-			button.font = svc.getFont("NUMBER");
+			// Container.py:165 — Button.SetFont ("NUMBER").
+			svc.Control_SetFont?.(button, "NUMBER");
 			button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
 		}
 	}
@@ -287,7 +290,8 @@ export function openContainerWindow(svc = boundSvc) {
 	const icon = window.getControl(54);
 	if (icon) {
 		if (pst) {
-			icon.font = svc.getFont("NUMBER");
+			// Container.py:183 — Button.SetFont ("NUMBER").
+			svc.Control_SetFont?.(icon, "NUMBER");
 			icon.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 		}
 		createButtonLabel(
@@ -396,7 +400,7 @@ export function closeContainerWindow(svc = boundSvc) {
 	return null;
 }
 
-/** LeaveContainer (Container.py:244–247) — informs the core, which closes the
+/** LeaveContainer (Container.py:247–250) — informs the core, which closes the
  * window through the HandleGUIBehaviour container block. */
 export function leaveContainerAction(svc = boundSvc) {
 	if (!svc) return unbound("LeaveContainer");
@@ -433,7 +437,7 @@ export function takeItemContainer(svc = boundSvc) {
 	return null;
 }
 
-/** SetItemButton (Container.py:274–300) — the PST container slot override. */
+/** SetItemButton (Container.py:275–301) — the PST container slot override. */
 export function setItemButton(svc, button, slot, pressHandler, rightPressHandler) {
 	if (!button) return;
 	if (slot) {
@@ -453,7 +457,8 @@ export function setItemButton(svc, button, slot, pressHandler, rightPressHandler
 		}
 
 		// OnPress / OnRightPress (Container.py:291–292); the JS alias of the packed
-		// key (Click, 0, GEM_MB_MENU, 1) is ControlAction.RightClick (GUIClasses.py:269–273).
+		// key (Click, 0, GEM_MB_MENU, 1) is the port's ControlAction.RightClick —
+		// OnPress (GUIClasses.py:269–273) is its plain-click counterpart.
 		button.setAction(ControlAction.Click, pressHandler);
 		button.setAction(ControlAction.RightClick, rightPressHandler);
 	} else {

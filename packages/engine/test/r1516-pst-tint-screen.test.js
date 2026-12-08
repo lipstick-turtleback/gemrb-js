@@ -40,7 +40,7 @@ const makeCtx = ({
 			rec.fadesFrom.push([count, factor]);
 			rec.calls.push(`from ${count} ${factor}`);
 		},
-		defaultTicksPerSec: () => ticks,
+		defaultTicksPerSec: ticks,
 		playScreenAction: () => {
 			rec.sounds++;
 		},

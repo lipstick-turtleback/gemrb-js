@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Batch 65 — Container ground piles and locked containers (round 530).
 // Pins lock flags/GetCursor/TryPickLock/AddItem/CanDetectTrap (Container.cpp).
 import assert from "node:assert/strict";

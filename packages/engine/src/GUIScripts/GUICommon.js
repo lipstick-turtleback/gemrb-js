@@ -2,7 +2,12 @@
 // GemRB port: GUIScripts/GUICommon.py — the shared window-pack picker, the
 // class/kit/race row helpers over CommonTables and the date tokens.
 
+import { initActorTables } from "../core/CharGen.js";
+import { canDualClass as coreCanDualClass } from "../core/DualClass.js";
+import { ButtonFlags } from "../core/GUI/Button.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
+import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
+import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
@@ -10,8 +15,9 @@ import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG1, isBG2OrEE, isHOW, isIWD2, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isHOW, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { RES } from "./ieRestype.js";
+import { getRace as getIwd2RaceRow } from "./iwd2/IDLUCommon.js";
 import { learnSpellCopies } from "./Spellbook.js";
 
 /** MC_WAS_ANY_CLASS (GUIScripts/ie_stats.py:45) — engine flag MC_WAS_ANY. */
@@ -27,16 +33,46 @@ function resolveTables(tables) {
 }
 
 /**
+ * SetSaveDir (GUICommon.py:723–729) — choose the `SaveDir` token the save/load windows and
+ * `SaveGame` use. Both IWD games always save to `mpsave` (they are multiplayer-first), BG1 does
+ * the same in its multiplayer play mode (`PlayMode == 1`), and every other game uses `save`.
+ * @param {object} svc the GUI-script facade (`GemRB` in the Python original)
+ */
+export function setSaveDir(svc) {
+	if (isIWD1(svc) || isIWD2(svc)) {
+		svc.SetToken("SaveDir", "mpsave");
+	} else if (isBG1(svc) && svc.getVar("PlayMode") === 1) {
+		svc.SetToken("SaveDir", "mpsave");
+	} else {
+		svc.SetToken("SaveDir", "save");
+	}
+}
+
+/**
  * GetWindowPack (GUICommon.py:21–71) — pick the GUIW* CHU window pack by screen
  * size and resource presence. GemRB reads SV_WIDTH/SV_HEIGHT from the video
  * driver (GUIScript.cpp:7481–7494 → VideoDriver::GetWidth/Height); our engine
  * has no video driver, so the host passes its screen dimensions through the
  * `width`/`height` params (port seam, docs/engine/decisions.md). `hasChu` is
  * the HasResource("GUIW##", RES_CHU, 1) seam — GameData::exists silent
- * (ResourceManager.cpp:120–163). PST/BG1 (GUICommon.py:25–28) and the
+ * (ResourceManager.cpp:120–163). PST/BG1's pack choice in GetWindowPack
+ * (GUICommon.py:20–48) and the
  * widescreen-mod branch (:42–46) are ported but boot only supports BG2, so
  * the game checks arrive as flags the host derives from the game type.
  */
+/**
+ * GetAbilityBonus (GUICommon.py:95–97) — the AD&D ability modifier: `Ability // 2 - 5`.
+ * Called by IWD2's feat innates (IDLUCommon.py:264) and the level-up paths.
+ * @param {object} svc the GUI-script facade
+ * @param {number} actor the actor global id
+ * @param {number} stat the IE_* ability stat
+ * @returns {number} the modifier, negative below 10
+ */
+export function getAbilityBonus(svc, actor, stat) {
+	const ability = svc.GetPlayerStat?.(actor, stat) ?? 0;
+	return Math.trunc(ability / 2) - 5; // integer division upstream
+}
+
 export function getWindowPack({
 	width,
 	height,
@@ -90,7 +126,7 @@ export function locationPressed(svc) {
 }
 
 /**
- * OpenFloatMenuWindow (GUICommon.py:85–89) — PST's radial float menu; every other game
+ * OpenFloatMenuWindow (GUICommon.py:88–92) — PST's radial float menu; every other game
  * only clears the target mode. GameControl.cpp:2176 calls it on a right click when
  * `HAS_FLOAT_MENU` is set (a PST feature), so BG2/IWD2 reach the else branch.
  * @param {{x: number, y: number}} _point the click point (PST's `**point` keywords)
@@ -98,13 +134,20 @@ export function locationPressed(svc) {
  */
 export function openFloatMenuWindow(_point, svc) {
 	if (isPST(svc)) {
-		// FloatMenuWindow.py is PST-only and not ported (the BG2:EE target has no
-		// HAS_FLOAT_MENU); name the refusal instead of "not available" from the dispatcher.
-		Log(
-			LogLevel.WARNING,
-			"GUICommon",
-			"OpenFloatMenuWindow: FloatMenuWindow (PST) is not ported yet",
-		);
+		// GUICommon.py:87 — `FloatMenuWindow.OpenFloatMenuWindow(**point)`. The module is
+		// PST-only (HAS_FLOAT_MENU), so the facade carries the hook the pst module registers
+		// itself on; a facade without it names the refusal (rule 12) instead of silently
+		// doing nothing.
+		const open = svc.openFloatMenuWindow;
+		if (typeof open !== "function") {
+			Log(
+				LogLevel.WARNING,
+				"GUICommon",
+				"OpenFloatMenuWindow: no FloatMenuWindow hook on the facade",
+			);
+			return;
+		}
+		open(_point?.x ?? 0, _point?.y ?? 0);
 		return;
 	}
 	// GemRB.GameControlSetTargetMode (TARGET_MODE_NONE) — clears the armed mode with the
@@ -113,14 +156,21 @@ export function openFloatMenuWindow(_point, svc) {
 }
 
 /** GetRaceRowName (GUICommon.py:249–261) — racetext row for an actor/race id. */
-export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = false) {
+export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = false, svc = null) {
 	const t = resolveTables(tables);
 	if (!t?.Races) return null;
 	if (race === -1 && isIWD2Game) {
-		// upstream imports IDLUCommon.GetRace; that module is not ported yet
-		// (deviation, docs/engine/decisions.md r1051).
-		Log(LogLevel.WARNING, "GUICommon", "IWD2 race lookup needs IDLUCommon (unported)");
-		return null;
+		// GUICommon.py:256 — the IWD2 branch asks IDLUCommon.GetRace, which packs the subrace
+		// into the id (`iwd2/IDLUCommon.py:41–46`, ported r1976). The import is static and
+		// therefore circular (IDLUCommon imports GetClassRowName from here), which is safe
+		// because both sides only touch the binding inside a function body — the same shape
+		// as upstream's function-local `import IDLUCommon`.
+		if (!svc) {
+			Log(LogLevel.ERROR, "GUICommon", "IWD2 race lookup needs the GemRB facade");
+			return null;
+		}
+		const raceIndex = getIwd2RaceRow(svc, actor, t);
+		return raceIndex === null ? null : (t.Races.getRowName(raceIndex) ?? null);
 	}
 	// GUICommon.py:256 — GetPlayerStat(actor, IE_RACE, 1): the BASE stat, not modified
 	const raceId = race !== -1 ? race : (actor.Base?.[IE.IE_RACE] ?? actor.getStat(IE.IE_RACE));
@@ -129,9 +179,45 @@ export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = fal
 	return t.Races.getRowName(raceIndex);
 }
 
+/**
+ * CanDualClass (GUICommon.py:545–642) — a GUICommon _module_ function, not a `GemRB.*`
+ * binding, so the port keeps it here and lets the rule live once in `core/DualClass.js`
+ * (the Actor/GUICommon shared home). It needs the actor table set `initActorTables` builds
+ * (`id2ClassName`, the same map `Actor.cpp` reads); that set is expensive and upstream
+ * builds its `CommonTables` globals once, so build it once per game data.
+ * @param {object} actor the Scriptable
+ * @param {object} gameData GameData (the tables + the feature-set questions)
+ * @param {object} [tables] a prebuilt actor table set (tests, boot's own `classTables`)
+ * @returns {{can: boolean, choices?: string[], reason?: string}}
+ */
+const classTablesCache = new WeakMap();
+export function classTablesFor(gameData) {
+	if (classTablesCache.has(gameData)) return classTablesCache.get(gameData);
+	// Asset.cpp: a missing classes.2da is FATAL upstream; a host that hands the records
+	// window no game data gets a logged refusal instead of taking the boot down (rule 12).
+	if (!gameData?.loadTable?.("classes", true)) {
+		Log(LogLevel.WARNING, "GUICommon", "classTablesFor: no classes.2da for this game data");
+		classTablesCache.set(gameData, null);
+		return null;
+	}
+	const tables = initActorTables(gameData);
+	classTablesCache.set(gameData, tables);
+	return tables;
+}
+
+export function canDualClass(actor, gameData, tables = null) {
+	if (!actor || !gameData) {
+		Log(LogLevel.ERROR, "GUICommon", "CanDualClass: no actor or game data");
+		return { can: false, reason: "no-data" };
+	}
+	const set = tables ?? classTablesFor(gameData);
+	if (!set) return { can: false, reason: "no-tables" };
+	return coreCanDualClass(actor, gameData, set);
+}
+
 /** GetACStyleBonus (GUICommon.py:778–793): the stylbonu.2da AC bonus for the
  * current combat style. The combat-details seam comes from the host-facing
- * report (`boot.js` combatDetails), mirroring GemRB's GetCombatDetails(pc, 0). */
+ * report, mirroring GemRB's GetCombatDetails(pc, 0) (GUIScript.cpp:12089–12179). */
 const W_STYLE_ROWS = {
 	[IE.IE_PROFICIENCY2WEAPON]: "TWOWEAPON",
 	[IE.IE_PROFICIENCY2HANDED]: "TWOHANDED",
@@ -139,8 +225,8 @@ const W_STYLE_ROWS = {
 	[IE.IE_PROFICIENCYSWORDANDSHIELD]: "SWORDANDSHIELD",
 };
 
-export function getACStyleBonus(actor, gameData, combatDetails) {
-	const cd = combatDetails?.(actor, 0) ?? null;
+export function getACStyleBonus(actor, gameData, getCombatDetails) {
+	const cd = getCombatDetails?.(actor, 0) ?? null;
 	// GetCombatDetails returns an empty report for dead actors (CombatDetails.js).
 	if (!cd || Object.keys(cd).length === 0) return 0;
 	const stat = cd.Style % 1000;
@@ -159,13 +245,13 @@ export function displayAC(actor, window, labelId, svc) {
 	if (!label) return;
 	label.setText(
 		String(
-			actor.getStat(IE.IE_ARMORCLASS) + getACStyleBonus(actor, svc.gameData, svc.combatDetails),
+			actor.getStat(IE.IE_ARMORCLASS) + getACStyleBonus(actor, svc.gameData, svc.GetCombatDetails),
 		),
 	);
 	label.setTooltip(svc.getString(17183));
 }
 
-/** GetClassRowName (GUICommon.py:316–331) — (base) class row from clastext. */
+/** GetClassRowName (GUICommon.py:342–357) — (base) class row from clastext. */
 export function getClassRowName(value, which = -1, tables = null) {
 	const t = resolveTables(tables);
 	// only the "index" method is iwd2-ready (GUICommon.py:313)
@@ -183,7 +269,7 @@ export function getClassRowName(value, which = -1, tables = null) {
 	return t.ClassText.getRowName(classIndex);
 }
 
-/** HasMultiClassBits (GUICommon.py:333–341) — classes.2da MULTI mask. */
+/** HasMultiClassBits (GUICommon.py:359–367) — classes.2da MULTI mask. */
 export function hasMultiClassBits(actor, tables = null) {
 	const t = resolveTables(tables);
 	if (!t?.Classes) return 0;
@@ -213,7 +299,7 @@ export function getKitIndex(actor, tables = null) {
 	return kitIndex;
 }
 
-/** GetKitRowName (GUICommon.py:305–314) — plaintext kit name, class row when unkitted. */
+/** GetKitRowName (GUICommon.py:327–339) — plaintext kit name, class row when unkitted. */
 export function getKitRowName(pc, extraCheck = true, idx = -1, tables = null) {
 	const t = resolveTables(tables);
 	const kitIndex = idx === -1 ? getKitIndex(pc, t) : idx;
@@ -224,7 +310,7 @@ export function getKitRowName(pc, extraCheck = true, idx = -1, tables = null) {
 	return getClassRowName(pc, -1, t);
 }
 
-/** UpdateMageSchool (GUICommon.py:673–680) — select the TLK MAGESCHOOL row. */
+/** UpdateMageSchool (GUICommon.py:674–681) — select the TLK MAGESCHOOL row. */
 export function updateMageSchool(pc, svc) {
 	svc.setVar?.("MAGESCHOOL", 0);
 	if (!pc) return;
@@ -238,13 +324,13 @@ export function updateMageSchool(pc, svc) {
 	svc.setVar?.("MAGESCHOOL", table.getRowIndex(getKitRowName(pc, true, kit)));
 }
 
-/** IsDualClassed (GUICommon.py:343–344). */
+/** IsDualClassed (GUICommon.py:368–370). */
 export function isDualClassed(actor, tables = null) {
 	return isDualClassedDetailed(actor, false, tables)[0] > 0;
 }
 
 /**
- * IsDualClassedDetailed (GUICommon.py:346–431) — [status, oldClass, newClass,
+ * IsDualClassedDetailed (GUICommon.py:371–430) — [status, oldClass, newClass,
  * kitName, null, kitRowName]; status 1 = old class kitted, 3 = new class
  * kitted, 2 otherwise, 0 = not dual-classed.
  */
@@ -322,7 +408,7 @@ export function isDualSwap(actor, override = null, tables = null) {
 }
 
 /**
- * IsMultiClassed (GUICommon.py:469–522) — [numClasses, id1, id2, id3];
+ * IsMultiClassed (GUICommon.py:471–524) — [numClasses, id1, id2, id3];
  * verbose 0 leaves only [0]. IWD2 has its own class model, so nothing here.
  */
 export function isMultiClassed(actor, verbose = 1, tables = null, isIWD2Game = false) {
@@ -365,13 +451,13 @@ export function isMultiClassed(actor, verbose = 1, tables = null, isIWD2Game = f
 	return [numClasses, classes[0], classes[1], classes[2]];
 }
 
-/** IsNamelessOne (GUICommon.py:524–533) — PST TNO detection. */
+/** IsNamelessOne (GUICommon.py:526–535) — PST TNO detection. */
 export function isNamelessOne(actor, isPST = false) {
 	if (!isPST) return false;
 	return actor.getStat(IE.IE_SPECIFIC) === 2;
 }
 
-/** NamelessOneClass (GUICommon.py:535–541) — TNO's class row, else null. */
+/** NamelessOneClass (GUICommon.py:537–543) — TNO's class row, else null. */
 export function namelessOneClass(actor, isPST = false, tables = null) {
 	if (!isNamelessOne(actor, isPST)) return null;
 	return getClassRowName(actor, -1, tables);
@@ -419,24 +505,45 @@ export function getActorClassTitle(actor, gameData, getString, tables = null) {
 	return getString(classTextRef(className));
 }
 
-/** SetCurrentDateTokens / SetFullDateTokens (GUICommon.py:682–722). */
-export function setCurrentDateTokens(stats, game, time, getString, plural = false) {
-	// GUIScript.cpp:4775–4781 converts the game clock to seconds.
-	const seconds = Math.floor(game.gameTime / time.defaultTicksPerSec);
-	const partyTime = seconds - Math.floor((stats.JoinDate - stats.AwayTime) / 15);
+/**
+ * SetCurrentDateTokens (GUICommon.py:682–700) — `stat`'s party-time day/hour, published
+ * as GAMEDAYS/HOUR and returned as the composed label; `plural` sets the tokens alone.
+ *
+ * `svc` is the `GemRB` global the Python original reaches for: `GetGameTime()` is SECONDS
+ * (`GUIScript.cpp:4775–4782`), while `JoinDate`/`AwayTime` are in script ticks, which is why
+ * upstream divides them by 15 (:689–691) and counts 7200 seconds a day with five minutes an
+ * hour (:683–687).
+ *
+ * @param {object} svc the GUI-script facade
+ * @param {object} stats the PC's PCStats (`JoinDate`/`AwayTime`)
+ * @param {boolean} [plural] set the tokens only, return nothing
+ * @returns {string|undefined} the label, or undefined in the plural arm
+ */
+export function setCurrentDateTokens(svc, stats, plural = false) {
+	if (typeof svc?.GetGameTime !== "function" || typeof svc?.SetToken !== "function") {
+		// Port addition (rule 12): upstream would raise on the missing `GemRB` global.
+		Log(
+			LogLevel.ERROR,
+			"GUICommon",
+			"SetCurrentDateTokens: the facade has no GetGameTime/SetToken",
+		);
+		return plural ? undefined : "";
+	}
+	const currentTime = Math.floor(Number(svc.GetGameTime() ?? 0));
+	const joinTime = (stats?.JoinDate ?? 0) - (stats?.AwayTime ?? 0);
+	const partyTime = currentTime - Math.floor(joinTime / 15);
 	const days = Math.floor(partyTime / 7200);
 	const hours = Math.floor((partyTime - days * 7200) / 300);
-	const tokens = game.services.getTokenDictionary();
-	tokens.set("GAMEDAYS", String(days));
-	tokens.set("HOUR", String(hours));
+	svc.SetToken("GAMEDAYS", String(days));
+	svc.SetToken("HOUR", String(hours));
 	if (plural) return undefined; // SetCurrentDateTokens(stat, plural=True) only sets tokens
-	const hourText = getString(hours === 1 ? 10701 : 10700);
-	if (!days) return hourText;
-	return [getString(days === 1 ? 10698 : 10697), getString(10699), hourText].join(" ");
+	return fullDateTokens(svc, days, hours, true);
 }
 
-/** SetFullDateTokens (GUICommon.py:703–716) — folded helper for the DURATION tokens. */
-function fullDateTokens(days, hours, getString, anded) {
+/** SetFullDateTokens (GUICommon.py:703–716) — `~<GAMEDAYS> days~, ~<HOUR> hours~` through
+ * the TLK (10697/10698 day forms, 10699 "and", 10700/10701 hour forms). */
+function fullDateTokens(svc, days, hours, anded) {
+	const getString = (ref) => svc.getString?.(ref) ?? "";
 	let time = getString(days === 1 ? 10698 : 10697) + " ";
 	if (anded) time += getString(10699) + " ";
 	if (days === 0) time = ""; // only display hours
@@ -444,24 +551,34 @@ function fullDateTokens(days, hours, getString, anded) {
 	return time;
 }
 
-/** SetGamedaysAndHourToken (GUICommon.py:115–131) — all seven date tokens from
- * `GemRB.GetGameTime()`, which is SECONDS (`game->GameTime / core->Time.defaultTicksPerSec`,
- * GUIScript.cpp:4782), not the raw tick counter: with ticks the whole calendar read 15×
- * too large (W10-GUISC3-2). The host's clock seam (gui-window.js) calls this (w6-guiopt F7). */
-export function setGamedaysAndHourToken(game, getString) {
-	const ticksPerSec = game.time?.defaultTicksPerSec ?? 15;
-	const currentTime = Math.trunc((game.gameTime >>> 0) / ticksPerSec);
-	const days = Math.trunc(currentTime / 7200);
-	const hours = Math.trunc((currentTime % 7200) / 300);
-	const tokens = game.services.getTokenDictionary();
-	tokens.set("GAMEDAY", String(days));
-	tokens.set("GAMEDAYS", String(days));
-	tokens.set("HOUR", String(hours));
+/**
+ * SetGamedaysAndHourToken (GUICommon.py:118–132) — all seven date tokens from
+ * `GemRB.GetGameTime()`: GAMEDAY, GAMEDAYS, HOUR, and the three EE extras (DAY, MINUTE,
+ * DURATION, DURATIONNOAND). The clock dial refreshes it before refetching its tooltip,
+ * because the tokens live inside the TLK string (`Clock.py:48–51`).
+ *
+ * @param {object} svc the GUI-script facade
+ */
+export function setGamedaysAndHourToken(svc) {
+	if (typeof svc?.GetGameTime !== "function" || typeof svc?.SetToken !== "function") {
+		Log(
+			LogLevel.ERROR,
+			"GUICommon",
+			"SetGamedaysAndHourToken: the facade has no GetGameTime/SetToken",
+		);
+		return;
+	}
+	const currentTime = Math.floor(Number(svc.GetGameTime() ?? 0));
+	const days = Math.floor(currentTime / 7200);
+	const hours = Math.floor((currentTime % 7200) / 300);
+	svc.SetToken("GAMEDAY", String(days));
+	svc.SetToken("GAMEDAYS", String(days));
+	svc.SetToken("HOUR", String(hours));
 	// ee extras
-	tokens.set("DAY", String(days));
-	tokens.set("MINUTE", String(Math.trunc(currentTime / 60) % 60));
-	tokens.set("DURATION", fullDateTokens(days, hours, getString, true));
-	tokens.set("DURATIONNOAND", fullDateTokens(days, hours, getString, false));
+	svc.SetToken("DAY", String(days));
+	svc.SetToken("MINUTE", String(Math.floor(currentTime / 60) % 60));
+	svc.SetToken("DURATION", fullDateTokens(svc, days, hours, true));
+	svc.SetToken("DURATIONNOAND", fullDateTokens(svc, days, hours, false));
 }
 
 /** SelectAllOnPress (GUICommon.py:92–94) — `GemRB.GameSelectPC(0, 1)`: every party
@@ -534,7 +651,7 @@ export function isWarrior(actor, svc, tables = null) {
 /** Gain (GUICommon.py:132–134) — announce a new special ability. ColorWhite is
  * upstream's own FIXME colour. */
 export function gain(infostr, ability, svc) {
-	svc.setToken?.("SPECIALABILITYNAME", svc.getString(Number.parseInt(ability, 10) >>> 0));
+	svc.SetToken?.("SPECIALABILITYNAME", svc.getString(Number.parseInt(ability, 10) >>> 0));
 	if (!svc.displayString) {
 		Log(LogLevel.ERROR, "GUICommon", "Gain: no DisplayString service for {}", infostr);
 		return;
@@ -594,7 +711,8 @@ export function addClassAbility(pc, ability, svc) {
 	const kind = ab.slice(0, 3);
 	const ref = ab.slice(3);
 	if (kind === "AP_") {
-		if (svc?.applySpell) svc.applySpell(pc, ref);
+		if (svc?.ApplySpell)
+			svc.ApplySpell(pc, ref); // GUICommon.py:197
 		else Log(LogLevel.ERROR, "GUICommon", "AddClassAbility: no ApplySpell service for {}", ref);
 	} else if (kind === "GA_") {
 		learnSpellCopies(pc, ref, IE_SPELL_TYPE_INNATE, 0, 1, LS_MEMO);
@@ -628,4 +746,36 @@ export function overrideDefaultVoiceSet(svc, gender, charSound) {
 		else if (isBG2OrEE(svc)) sound = ["", "male005", "female4"][gender] ?? "";
 	}
 	return sound;
+}
+
+/** SV_TOUCH (GUIScript.h:22) — is the host in touch-input mode, read through
+ * GemRB.GetSystemVariable (GUIScript.cpp:9657–9696). */
+const SV_TOUCH = 4;
+
+/** UsingTouchInput (GUICommon.py:741–742) — `GetSystemVariable(SV_TOUCH) != 0`. */
+export function usingTouchInput(svc) {
+	return (svc?.getSystemVariable?.(SV_TOUCH) ?? 0) !== 0;
+}
+
+/**
+ * SetButtonAnchor (GUICommon.py:813–817) — mark a button ANCHOR and give it the
+ * bottom-right inset; PST pulls the inventory inset to y=1 (`:816`).
+ * @param {object} svc the GUI-script facade (the game check needs it)
+ * @param {object} button the control
+ * @param {number} [x] the horizontal inset
+ * @param {number} [y] the vertical inset
+ */
+export function setButtonAnchor(svc, button, x = 4, y = 4) {
+	button.setFlags(ButtonFlags.ANCHOR, BitOp.OR);
+	button.setAnchor(x, isPST(svc) ? 1 : y);
+}
+
+/**
+ * GUICommon.py:770 — `GameControl = GUIClasses.GView (ID=0, SCRIPT_GROUP="GC")`. The Python
+ * module builds that wrapper once at import; the port resolves the same view through the
+ * scripting registry, where `Interface::StartGameControl` aliases the control as "GC"
+ * (Interface.cpp:707). Container.py:128 hands it to the window as the event proxy.
+ */
+export function gameControlView() {
+	return getScriptingView("GC", 0);
 }

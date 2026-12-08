@@ -71,7 +71,7 @@ test("Map.AddAnimation: inserts in height order (Map.cpp:1588–1600)", () => {
 	);
 });
 
-test("CreateStats / SetActionButtonRow / InitButtons (Actor.cpp:6522,9081,9978)", () => {
+test("CreateStats (Actor.cpp:6522) / SetActionButtonRow (Actor.cpp:9081) / InitButtons (Actor.cpp:9978)", () => {
 	const a = new Actor({});
 	a.createStats();
 	assert.ok(a.PCStats, "CreateStats allocates PCStats");

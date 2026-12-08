@@ -48,7 +48,7 @@ export class RCCache {
 		return null;
 	}
 
-	/** SetAt (Cache.h:53–64) — emplace, never overwrites; { value, inserted }. */
+	/** SetAt (Cache.h:54–65) — emplace, never overwrites; { value, inserted }. */
 	setAt(key, value) {
 		const k = this.key(key);
 		if (this.map.has(k)) {

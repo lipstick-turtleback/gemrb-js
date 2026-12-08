@@ -52,19 +52,26 @@ export class Sprite2D {
 		this.pitch = pitch; // Sprite2D.h:68
 	}
 
-	/** copy (Sprite2D.h:94) — value copy (Frame cloned, renderFlags carried). */
+	/** copy (Sprite2D.h:94) — value copy through the copy constructor
+	 * (Sprite2D.cpp:45–49): the Frame is cloned, the *format* is a copy of its own
+	 * (`PixelFormat::copy`), the pixel buffer is shared and the copy does not own it
+	 * (`freePixels = false`). The palette Holder stays shared, so `SetPalette` on the
+	 * copy (`Sprite2D.cpp:100–112`) assigns into the copy's format and leaves the
+	 * source untouched — sharing the format object instead leaked recolours into the
+	 * cached sprite. */
 	copy() {
 		const c = new Sprite2D(
 			new Region(this.Frame.x, this.Frame.y, this.Frame.w, this.Frame.h),
 			this.pixels,
-			this.format,
+			this.format?.copy?.() ?? this.format,
 			this.pitch,
 		);
 		c.renderFlags = this.renderFlags;
+		c.freePixels = false;
 		return c;
 	}
 
-	/** GetPitch (Sprite2D.h:103). */
+	/** GetPitch (Sprite2D.h:99). */
 	getPitch() {
 		return this.pitch;
 	}
@@ -74,7 +81,7 @@ export class Sprite2D {
 		return this.format?.palette ?? null;
 	}
 
-	/** GetIterator (Sprite2D.cpp:13–37) — mirror flags flip the iterator direction. */
+	/** GetIterator (Sprite2D.cpp:31–55) — mirror flags flip the iterator direction. */
 	getIterator(xdir = Direction.Forward, ydir = Direction.Forward, clip = null) {
 		// Host drawing surfaces supply no engine-readable pixel buffer.
 		if (!this.format || !ArrayBuffer.isView(this.pixels)) return null;
@@ -111,7 +118,7 @@ export class Sprite2D {
 		return false;
 	}
 
-	/** LockSprite (Sprite2D.cpp:87–95). */
+	/** LockSprite (Sprite2D.cpp:95–103). */
 	lockSprite() {
 		return this.pixels;
 	}
@@ -122,7 +129,7 @@ export class Sprite2D {
 	/** UpdateColorKey (Sprite2D.h:82) — virtual no-op, host raster override. */
 	updateColorKey() {}
 
-	/** SetPalette (Sprite2D.cpp:98–112). */
+	/** SetPalette (Sprite2D.cpp:100–114). */
 	setPalette(pal) {
 		if (this.format.Bpp !== 1 || !pal) return; // assert
 		if (pal === this.format.palette) return;
@@ -131,13 +138,13 @@ export class Sprite2D {
 		this.updatePalette();
 	}
 
-	/** SetColorKey (Sprite2D.cpp:114–118). */
+	/** SetColorKey (Sprite2D.cpp:117–121). */
 	setColorKey(key) {
 		this.format.ColorKey = key;
 		this.updateColorKey();
 	}
 
-	/** ConvertFormatTo (Sprite2D.cpp:120–137) — RLE → paletted decode. */
+	/** ConvertFormatTo (Sprite2D.cpp:123–140) — RLE → paletted decode. */
 	convertFormatTo(newfmt) {
 		if (this.format.RLE && !newfmt.RLE && newfmt.Bpp === 1) {
 			this.pixels = decodeRLEData(this.pixels, this.Frame.size, this.format.ColorKey);

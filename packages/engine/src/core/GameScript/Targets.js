@@ -8,7 +8,8 @@
 
 // Faithful 1:1 port of GemRB core/GameScript/Targets.{h,cpp} (round 337, wave 4).
 // The distance-sorted target list every targeting script action builds and then
-// iterates/filters. SPDX-License-Identifier: GPL-2.0-or-later
+// iterates/filters.
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Upstream keeps a std::list<targettype> and hands *iterators* back to callers
 // through reference params so a walk can erase in place
@@ -36,7 +37,7 @@ export class Targets {
 		return this.objects.length;
 	}
 
-	/** Pop (Targets.h:29) — drop the nearest target. */
+	/** Pop (Targets.h:30) — drop the nearest target. */
 	Pop() {
 		this.objects.shift();
 	}

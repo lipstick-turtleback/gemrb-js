@@ -78,6 +78,16 @@ export class PathFinderScheduler {
 	#snapshots = new Map();
 	#workers = [];
 	#started = false;
+	/** `lastRequestFrameNumber` (PathFinderScheduler.cpp:52,68) — the frame RequestPath last ran. */
+	#lastRequestFrame = 0;
+	/** `lastCacheUpdateFrameNumber` (:53,642) — the frame the snapshots were last refreshed. */
+	#lastCacheUpdateFrame = 0;
+	/**
+	 * `cancelledQueue` (:35, :87–90, :127–131, :520–547) — the ids a RequestPath/CancelPath
+	 * superseded, applied at the next Sync rather than in place. The entry stays in `#scheduled`
+	 * until then, which is what keeps `isRequestLive` honest for that window.
+	 */
+	#cancelled = [];
 
 	/**
 	 * @param {{ mode?: "immediate" | "queued", workerCount?: number,
@@ -112,9 +122,13 @@ export class PathFinderScheduler {
 		const workers = this.#workers;
 		this.#workers = [];
 		for (const slot of workers) slot.worker.stop();
+		// PathFinderScheduler.cpp:270–272 — the counters restart with the scheduler.
 		this.#frame = 0;
+		this.#lastRequestFrame = 0;
+		this.#lastCacheUpdateFrame = 0;
 		this.#incoming.clear();
 		for (const queue of this.#scheduled) queue.clear();
+		this.#cancelled.length = 0; // :259 cancelledQueue.clear()
 		this.#found.clear();
 		this.#published = [];
 		this.#snapshots.clear();
@@ -123,9 +137,20 @@ export class PathFinderScheduler {
 
 	/** RequestPath (PathFinderScheduler.cpp:65–109). */
 	requestPath(request) {
-		for (const queue of [this.#incoming, ...this.#scheduled]) {
+		// :68 — "lastRequestFrameNumber = currentSyncFrameNumber": the trigger the Sync cache gate
+		// reads (:475).
+		this.#lastRequestFrame = this.#frame;
+		// :71–77 — a pending request from this instigator is dropped here.
+		for (const [id, entry] of this.#incoming) {
+			if (entry.request.instigatorIdentity === request.instigatorIdentity)
+				this.#incoming.delete(id);
+		}
+		// :79–91 — one already in a scheduled queue is only *queued* for cancellation: Sync's
+		// 1.2–1.4 limb erases it (:520–547), so until then the id is still live.
+		for (const queue of this.#scheduled) {
 			for (const [id, entry] of queue) {
-				if (entry.request.instigatorIdentity === request.instigatorIdentity) queue.delete(id);
+				if (entry.request.instigatorIdentity === request.instigatorIdentity)
+					this.#cancelled.push(id);
 			}
 		}
 
@@ -149,8 +174,13 @@ export class PathFinderScheduler {
 
 	/** CancelPath, IsRequestLive and result ownership (PathFinderScheduler.cpp:112–179). */
 	cancelPath(id) {
-		this.#incoming.delete(id);
-		for (const queue of this.#scheduled) queue.delete(id);
+		// :113–135 — incoming goes now; a scheduled request is only queued for the next Sync (the
+		// worker may be computing it), and a delivered result is dropped here.
+		if (this.#incoming.delete(id)) return;
+		if (this.#scheduled.some((queue) => queue.has(id))) {
+			this.#cancelled.push(id);
+			return;
+		}
 		this.#found.delete(id);
 	}
 
@@ -238,6 +268,33 @@ export class PathFinderScheduler {
 				queue.clear();
 			}
 		}
+
+		// 0. Update every map's traversability cache outside the locks (:470–482). The gate is
+		// upstream's comparison, not "a request is pending": `lastRequestFrameNumber >=
+		// lastCacheUpdateFrameNumber` means "a request arrived at or after the last refresh", which
+		// is also true on the first Sync (0 >= 0) and for the frame after traffic stops. Those two
+		// frames refresh a cache the port used to leave one frame stale.
+		const shouldSyncCache = this.#lastRequestFrame >= this.#lastCacheUpdateFrame;
+		const wasTravUpdated = shouldSyncCache
+			? maps.map((map) => {
+					if (!map?.updateTraversabilityCache) return false;
+					return Boolean(map.updateTraversabilityCache());
+				})
+			: [];
+
+		// 1. Apply the cancellations RequestPath/CancelPath queued instead of erasing in place
+		// (:520–547): 1.2/1.3 drop the id from every scheduled queue, 1.4 also drops a result that
+		// arrived in the meantime.
+		if (this.#cancelled.length) {
+			for (const id of this.#cancelled) {
+				for (const queue of this.#scheduled) queue.delete(id);
+				this.#found.delete(id);
+			}
+			this.#cancelled.length = 0;
+		}
+
+		// 2.1 — expire stale scheduled requests (:601–616); unchanged, and deliberately after the
+		// cancellations so a cancelled id cannot be published as an empty path.
 		for (const queue of this.#scheduled) {
 			for (const [id, { request, frame }] of queue) {
 				if (this.#frame - frame < expirationFrames) continue;
@@ -246,42 +303,46 @@ export class PathFinderScheduler {
 			}
 		}
 
-		if (this.#incoming.size) {
-			// PathFinderScheduler.cpp:470–482 (step 0) — the scheduler drives the caches itself,
-			// once per request-bearing frame, and remembers which maps actually changed so the
-			// snapshots below can skip the expensive re-copy (4.1).
-			const wasTravUpdated = maps.map((map) => {
-				if (!map?.updateTraversabilityCache) return false;
-				return Boolean(map.updateTraversabilityCache());
-			});
-			this.#captureSnapshots(maps, wasTravUpdated);
-			for (const [id, entry] of this.#incoming) {
-				entry.frame = this.#frame;
-				this.#scheduled[entry.request.priority].set(id, entry);
-			}
-			this.#incoming.clear();
+		// 3.1 — hand the incoming requests to their priority queues (:617–625). Unconditional:
+		// a request frame need not be a cache-refresh frame, and vice versa.
+		for (const [id, entry] of this.#incoming) {
+			entry.frame = this.#frame;
+			this.#scheduled[entry.request.priority].set(id, entry);
 		}
+		this.#incoming.clear();
+
+		// 4.1/4.2 — refresh the snapshots on a shouldSyncCache frame only (:640–689).
+		if (shouldSyncCache) {
+			this.#lastCacheUpdateFrame = this.#frame; // :642
+			this.#captureSnapshots(maps, wasTravUpdated);
+		}
+		// 4.3 — stale map removal is not gated on shouldSyncCache (:683–702).
+		this.#dropStaleSnapshots(maps);
 
 		for (const slot of this.#workers) this.#dispatchNext(slot);
+	}
+
+	/** 4.3 (:683–702) — a map that no longer exists loses its snapshot, every frame. */
+	#dropStaleSnapshots(maps) {
+		const live = new Set(maps);
+		for (const map of this.#snapshots.keys()) if (!live.has(map)) this.#snapshots.delete(map);
 	}
 
 	/**
 	 * Update the snapshot handles at frame boundaries (PathFinderScheduler.cpp:640–689).
 	 *
-	 * The three halves of step 4 are not the same law, and collapsing them is what the port did:
+	 * The two halves of step 4 are not the same law, and collapsing them is what the port did:
 	 * - 4.1 traversability: re-copied **only** for maps whose cache changed this frame. Upstream
 	 *   bumps the snapshot version instead of copying, so a request that claims the map later
 	 *   re-takes the data once for everyone; here the copy is taken now, gated the same way.
-	 * - 4.2 terrain + actors: rebuilt for **every** map on any frame a request arrived — that is
+	 * - 4.2 terrain + actors: rebuilt for **every** map on any shouldSyncCache frame — that is
 	 *   the expensive half upstream too, and it is deliberate: a worker must see the map and the
 	 *   world as they are at dispatch time, not as they were when the cache last changed.
-	 * - 4.3 maps that no longer exist lose their snapshot.
+	 * 4.3 (maps that no longer exist) is `#dropStaleSnapshots`, outside this gate (:683).
 	 * @param {object[]} maps every live map
 	 * @param {boolean[]} wasTravUpdated per-map "the traversability cache changed this frame"
 	 */
 	#captureSnapshots(maps, wasTravUpdated = []) {
-		const live = new Set(maps);
-		for (const map of this.#snapshots.keys()) if (!live.has(map)) this.#snapshots.delete(map);
 		for (const [index, map] of maps.entries()) {
 			const tileProps = map?.tileProps;
 			if (!tileProps) continue;

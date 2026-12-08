@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Unit tests for TextArea/TextContainer/SpanSelector raster law (round 1102).
 // Pins: (1) ContentContainer::WillDraw narrows the clip by the margins and
 // TextContainer::DrawSelf prints inside that narrowed band — the pen carries

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/MoviePlayer.cpp core/MoviePlayer.h
 // Purpose: MoviePlayer implementation for core engine behavior.
-// Readiness: 100% (verified)
+// Readiness: 100% (ported)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -36,7 +36,7 @@ import { BufferFormat } from "./Video/Video.js";
 export const IE_FONT_ALIGN_CENTER = 0x01;
 export const IE_FONT_ALIGN_MIDDLE = 0x20;
 
-/** SubtitleSet (MoviePlayer.h:40–65) — subtitle frames rendered over the movie.
+/** SubtitleSet (MoviePlayer.h:45–70) — subtitle frames rendered over the movie.
  * The font/buffer are the host raster seam; subclasses provide the frames. */
 export class SubtitleSet {
 	constructor(font, col = new Color(255, 255, 255, 255)) {
@@ -265,7 +265,7 @@ export class MoviePlayer {
 	}
 }
 
-/** MoviePlayerControls (MoviePlayer.h:104–122, MoviePlayer.cpp:128–141) — the View
+/** MoviePlayerControls (MoviePlayer.h:120–122, MoviePlayer.cpp:128–141) — the View
  * `MoviePlayer::Play` puts in front of the movie window (`:44–45`, removed at `:94`).
  * It paints nothing (MoviePlayer.h:110–111 `DrawSelf` is empty): its whole job is the
  * two input handlers — 's' toggles the subtitles, any other key and any mouse press
@@ -277,7 +277,7 @@ export class MoviePlayerControls extends View {
 		this.player = player;
 	}
 
-	/** DrawSelf (MoviePlayer.h:110–111) — no controls to paint yet. */
+	/** DrawSelf (MoviePlayer.h:109) — no controls to paint yet. */
 	drawSelf(_drawFrame, _clip) {}
 
 	/** OnKeyPress (MoviePlayer.cpp:128–141) — `KeyboardKey keycode = Key.keycode`. */
@@ -290,7 +290,7 @@ export class MoviePlayerControls extends View {
 		return true;
 	}
 
-	/** OnMouseDown (MoviePlayer.h:116–120) — a click anywhere over the movie stops it. */
+	/** OnMouseDown (MoviePlayer.h:113–117) — a click anywhere over the movie stops it. */
 	onMouseDown(_point, _event) {
 		this.player.stop();
 		return true;

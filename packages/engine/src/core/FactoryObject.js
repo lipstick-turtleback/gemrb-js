@@ -13,7 +13,7 @@
 // ID it belongs to. GemRB derives concrete factory objects from this; the JS
 // port keeps the two public fields and the (name, superClassID) constructor.
 
-/** FactoryObject (FactoryObject.h:16–23). */
+/** FactoryObject (FactoryObject.h:20–27). */
 export class FactoryObject {
 	constructor(name, superClassID) {
 		this.SuperClassID = superClassID; // FactoryObject.h:18 (SClass_ID)

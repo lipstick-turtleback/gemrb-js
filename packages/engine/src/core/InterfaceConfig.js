@@ -24,13 +24,13 @@
 // (true). GemRBPath (GemDataPath()) is host-resolved.
 
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { flushLogs, log as Log } from "./Logging/Logging.js";
 import { StringMap } from "./Strings/StringMap.js";
 
 // MAX_CD (InterfaceConfig.h:24).
 export const MAX_CD = 6;
 
-/** CoreInitializationException (InterfaceConfig.h:13–16). */
+/** CoreInitializationException (InterfaceConfig.h:28–31). */
 export class CoreInitializationException extends Error {
 	constructor(message) {
 		super(message);
@@ -38,7 +38,30 @@ export class CoreInitializationException extends Error {
 	}
 }
 
-/** CoreSettings (InterfaceConfig.h:26–104). */
+/** GEMRB_STRING (InterfaceConfig.h:20) — the window-title prefix `LoadGemRBINI` compares
+ * against and appends " running <WindowTitle>" to (Interface.cpp:1546–1553). GemRB's own
+ * define carries the version (`"GemRB v" VERSION_GEMRB`); the port keeps the bare name and
+ * lets the host append its version. */
+export const GEMRB_STRING = "GemRB";
+
+/**
+ * VERSION_GEMRB (InterfaceConfig.h:18) — the stamp of the pinned upstream checkout the port
+ * mirrors (`_blobs_/gemrb-master`, the committed oracle backup). `GEMRB_STRING` is
+ * `"GemRB v" VERSION_GEMRB` upstream (:20); the port keeps the two apart because its own
+ * `GEMRB_STRING` is the bare name (see above) and only the version label needs the stamp.
+ */
+export const VERSION_GEMRB = "0.9.5-git";
+
+/**
+ * GEMRB_VERSION — the module constant `GemRB_v` publishes for the GUI scripts
+ * (GUIScript.cpp:13204 `PyModule_AddStringConstant(pGemRB, "GEMRB_VERSION", GEMRB_STRING)`).
+ * Note the upstream mismatch this round records (FA-45): every script that shows the engine
+ * version reads `GemRB.Version`, a name the module does not define, so upstream raises
+ * AttributeError and its version labels stay empty. The port reads this constant instead.
+ */
+export const GEMRB_VERSION = `GemRB v${VERSION_GEMRB}`;
+
+/** CoreSettings (InterfaceConfig.h:37–117) — the struct opens after `variables_t` (:35) and closes at :117; the old `26–104` began at `namespace GemRB {` and stopped inside the field list (W19-S1-03). */
 export class CoreSettings {
 	constructor() {
 		this.GamePath = ".";
@@ -64,7 +87,7 @@ export class CoreSettings {
 		this.GUIScriptsPath = "";
 		this.CaseSensitive = true; // non-WIN32 default
 
-		this.GameName = "GemRB"; // GEMRB_STRING (version appended by host)
+		this.GameName = GEMRB_STRING; // InterfaceConfig.h:20,65 (version appended by the host)
 		this.GameProfile = "gemrb";
 		this.GameType = "auto";
 		this.Encoding = "default";
@@ -90,7 +113,7 @@ export class CoreSettings {
 		this.debugMode = 0;
 		this.Logging = true;
 		this.LogColor = -1; // -1 = auto-determine
-		this.MaxPartySize = 6;
+		this.MaxPartySize = 6; // InterfaceConfig.h:92
 		this.GUIEnhancements = 23;
 		this.CheatFlag = true; // InterfaceConfig.h:91
 
@@ -117,15 +140,31 @@ export class CoreSettings {
 	}
 }
 
-/** LoadFromDictionary (InterfaceConfig.cpp:154–360) — map config keys onto
+/**
+ * LoadFromDictionary (InterfaceConfig.cpp:154–360) — map config keys onto
  * CoreSettings. The filesystem helpers (fileExists/pathJoin/resolveFilePath/
- * detectPathfinderThreadsCount) and the path-list separator are injected. */
+ * detectPathfinderThreadsCount) and the path-list separator are injected.
+ * `hardwareConcurrency` is `std::thread::hardware_concurrency()`: it lives on the host
+ * (rule 14), answers 0 when the count is unknown exactly like the C++ call, and is what
+ * DetectPathfinderThreadsCount (:28–36) derives its worker count from (W19-S1-05).
+ */
 export function loadFromDictionary(cfg, services = {}) {
 	const config = new CoreSettings();
 	const fileExists = services.fileExists ?? (() => false);
 	const pathJoin = services.pathJoin ?? ((...p) => p.join("/"));
 	const resolveFilePath = services.resolveFilePath ?? ((p) => p);
-	const detectThreads = services.detectPathfinderThreadsCount ?? (() => 1);
+	const hardwareConcurrency = services.hardwareConcurrency ?? (() => 0);
+	const detectThreads =
+		services.detectPathfinderThreadsCount ??
+		(() => {
+			// DetectPathfinderThreadsCount (:28–36): one worker fewer than the hardware threads so
+			// the main thread keeps a core, then Clamp(workerThreads, 2, 8) — the floor of 2 is
+			// upstream's own ("a single worker can fall behind in NPC-heavy scenes", :24), and the
+			// ceiling of 8 covers a full party plus nearby NPCs.
+			const hardware = hardwareConcurrency();
+			const workers = hardware > 0 ? hardware - 1 : 0;
+			return Math.min(8, Math.max(2, workers));
+		});
 	const pathListSeparator = services.pathListSeparator ?? ":";
 
 	const configInt = (key, field) => {
@@ -159,8 +198,8 @@ export function loadFromDictionary(cfg, services = {}) {
 	configInt("GUIEnhancements", "GUIEnhancements");
 	configInt("Height", "Height");
 	configInt("KeepCache", "KeepCache");
-	configInt("MaxPartySize", "MaxPartySize");
-	config.MaxPartySize = Math.min(Math.max(1, config.MaxPartySize), 10); // :175
+	configInt("MaxPartySize", "MaxPartySize"); // :178
+	config.MaxPartySize = Math.min(Math.max(1, config.MaxPartySize), 10); // :179
 	configInt("MouseFeedback", "MouseFeedback");
 	configInt("MultipleQuickSaves", "MultipleQuickSaves");
 	configInt("UseAsLibrary", "UseAsLibrary");
@@ -197,11 +236,11 @@ export function loadFromDictionary(cfg, services = {}) {
 	configPath("GUIScriptsPath", "GUIScriptsPath", config.GemRBPath);
 	configPath("GamePath", "GamePath");
 
-	// :249–281 — guess GamePath from chitin.key if the configured one is bad.
+	// :252–284 — guess GamePath from chitin.key if the configured one is bad.
 	let gameFound = true;
 	let testPath = pathJoin(config.GamePath, "chitin.key");
 	if (!fileExists(testPath)) {
-		// :254–257 — the invalid configured path is reported before guessing
+		// :255–257 — the invalid configured path is reported before guessing
 		Log(
 			LogLevel.WARNING,
 			"Interface",
@@ -218,7 +257,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		}
 	}
 	if (!gameFound) {
-		Log(LogLevel.WARNING, "Interface", "Invalid GamePath detected, looking for the GemRB demo!"); // :270
+		Log(LogLevel.WARNING, "Interface", "Invalid GamePath detected, looking for the GemRB demo!"); // :272
 		testPath = pathJoin("..", "demo", "chitin.key");
 		if (fileExists(testPath)) {
 			config.GamePath = pathJoin("..", "demo");
@@ -245,8 +284,28 @@ export function loadFromDictionary(cfg, services = {}) {
 	configString("ScaleQuality", "ScaleQuality");
 
 	configInt("PathfinderThreadsCount", "PathfinderThreadsCount");
-	if (config.PathfinderThreadsCount < 0) config.PathfinderThreadsCount = detectThreads();
-	if (config.PathfinderThreadsCount > 65535) config.PathfinderThreadsCount = 65535;
+	// any negative value asks us to pick (:305–311)
+	if (config.PathfinderThreadsCount < 0) {
+		config.PathfinderThreadsCount = detectThreads();
+		Log(
+			LogLevel.MESSAGE,
+			"Config",
+			"Detected {} hardware thread(s), using {} pathfinder worker threads.",
+			hardwareConcurrency(),
+			config.PathfinderThreadsCount,
+		); // :309–310
+	}
+	const maxPathfinderThreadsCount = 65535; // std::numeric_limits<uint16_t>::max()
+	if (config.PathfinderThreadsCount > maxPathfinderThreadsCount) {
+		Log(
+			LogLevel.WARNING,
+			"Config",
+			"PathfinderThreadsCount={} is above the maximum of {}, clamping it down.",
+			config.PathfinderThreadsCount,
+			maxPathfinderThreadsCount,
+		); // :314–316
+		config.PathfinderThreadsCount = maxPathfinderThreadsCount;
+	}
 	configString("PathfinderMainThreadMode", "PathfinderMainThreadMode");
 	if (
 		config.PathfinderMainThreadMode !== "immediate" &&
@@ -255,7 +314,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		config.PathfinderMainThreadMode = "immediate";
 	}
 
-	// :328–353 — ModPath + CD1..CD6 (Get does not erase, so these also fall
+	// :329–352 — ModPath + CD1..CD6 (Get does not erase, so these also fall
 	// through into vars below — kept verbatim).
 	const modValue = cfg.getOr("ModPath", "");
 	if (modValue.length) config.ModPath = modValue.split(pathListSeparator).map(resolveFilePath);
@@ -270,29 +329,49 @@ export function loadFromDictionary(cfg, services = {}) {
 		}
 	}
 
-	// :355–358 — everything remaining becomes a game variable.
+	// :354–357 — everything remaining becomes a game variable.
 	for (const [key, val] of cfg) config.vars.set(key, Number.parseInt(val, 10) || 0);
 	return config;
 }
 
-/** LoadFromStream (InterfaceConfig.cpp:41–70) — parse "key = value" CFG lines,
- * skipping blanks and # comments. */
+/**
+ * LoadFromStream (InterfaceConfig.cpp:42–73) — parse "key = value" CFG lines, skipping blanks
+ * and # comments. A line without `=` is upstream's `parts.size() < 2` branch: it is dropped with
+ * a WARNING that names the line (and its number), not silently (W19-S1-04, :58–62).
+ */
 export function loadFromStream(text) {
 	const settings = new StringMap();
+	let lineno = 0;
 	for (const line of text.split(/\r?\n/)) {
+		lineno++;
 		const pos = line.search(/\S/);
 		if (pos === -1 || line[pos] === "#") continue;
 		const eq = line.indexOf("=");
-		if (eq === -1) continue; // invalid line (< 2 parts)
+		if (eq === -1) {
+			Log(LogLevel.WARNING, "Config", "Invalid line {}: {}", lineno, line); // :60–61
+			continue;
+		}
 		settings.set(line.slice(0, eq).trim(), line.slice(eq + 1).trim());
 	}
 	return settings;
 }
 
-/** LoadFromCFG (InterfaceConfig.cpp:406–414) — read a CFG file (injected). */
+/**
+ * LoadFromCFG (InterfaceConfig.cpp:406–414) — read a CFG file. Upstream opens a FileStream and
+ * throws CIE("File not found: " + file) when Open fails, after `FlushLogs()` (:409–411); the port
+ * injects the reader, so a *missing seam* and a *missing file* are different failures and now say
+ * so (W19-S1-04): the seam gap is a wiring defect (rule 12), the empty read is upstream's throw.
+ * @param {string} file
+ * @param {{ readFile?: (file: string) => string|null, flushLogs?: () => void }} services
+ */
 export function loadFromCFG(file, services = {}) {
-	const text = services.readFile?.(file);
+	if (typeof services.readFile !== "function") {
+		Log(LogLevel.ERROR, "Config", "LoadFromCFG: no readFile seam is wired; cannot read {}", file);
+		throw new CoreInitializationException(`LoadFromCFG: no readFile seam for ${file}`);
+	}
+	const text = services.readFile(file);
 	if (text == null) {
+		(services.flushLogs ?? flushLogs)(); // :409 — before the throw
 		throw new CoreInitializationException(`File not found: ${file}`);
 	}
 	return loadFromStream(text);

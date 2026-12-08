@@ -3,7 +3,8 @@
 // (Actor.cpp:7548–7666) → UseItem attack projectile (Actor.cpp:9498+) → projectile
 // travel/payload → fx_damage → Actor.damage → death — plus a rule-12 sweep asserting
 // the combat path logs no silent ERRORs. Mirrors boot-combat.test.js (demo) with the
-// EE game folder. SPDX-License-Identifier: GPL-2.0-or-later
+// EE game folder.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@grb/engine";
@@ -108,7 +109,7 @@ test("r1340 EE: full hit chain — attack roll → projectile → fx_damage → 
 	seedInstance(42);
 	const errors = [];
 	const { eng, map, tick } = await arenaEE(errors);
-	// the GUIOPT "To-Hit Rolls" checkbox: Effect Text Level |= FT_TOHIT (GUIOPT.py:360)
+	// the GUIOPT "To-Hit Rolls" checkbox: Effect Text Level |= FT_TOHIT (Interface.h:244)
 	const effectText = (getDictionary().get("Effect Text Level") ?? 0) | FT.TOHIT;
 	getDictionary().set("Effect Text Level", effectText);
 	setFeedbackLevel(effectText); // Actor::UpdateActorConfig (Actor.cpp:1574–1575)

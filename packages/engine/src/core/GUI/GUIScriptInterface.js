@@ -15,7 +15,7 @@ import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { ScriptEngine, ScriptingRef, scriptingRefCast } from "../ScriptEngine.js";
 
-/** ViewScriptingRef (GUIScriptInterface.h:14–26) — a View alias for one group.
+/** ViewScriptingRef (GUIScriptInterface.h:19–31) — a View alias for one group.
  * Deviation: ScriptingClass() (the Python proxy class id) is not ported; our
  * GUIScripts are JS modules with no proxy classes. */
 export class ViewScriptingRef extends ScriptingRef {
@@ -25,13 +25,13 @@ export class ViewScriptingRef extends ScriptingRef {
 		this.scope = view.manager ?? view.window?.manager;
 	}
 
-	/** ScriptingGroup (ScriptEngine.h:34) — the group this alias was registered under. */
+	/** ScriptingGroup (ScriptEngine.h:35) — the group this alias was registered under. */
 	scriptingGroup() {
 		return this._group;
 	}
 }
 
-/** WindowScriptingRef (GUIScriptInterface.h:41–65) — the Window flavor, created
+/** WindowScriptingRef (GUIScriptInterface.h:45–69) — the Window flavor, created
  * by Window::CreateScriptingRef (Window.cpp:707–710). Deviation: the ScriptingClass()
  * and Clone() overrides are not ported; our JS virtual createScriptingRef keeps
  * the ref subclass through ReplaceScriptingRef without a C++ clone virtual. */
@@ -42,7 +42,7 @@ export class WindowScriptingRef extends ViewScriptingRef {
 	}
 }
 
-/** ControlScriptingRef (GUIScriptInterface.h:66–120) — the Control flavor, created
+/** ControlScriptingRef (GUIScriptInterface.h:70–124) — the Control flavor, created
  * by Control::CreateScriptingRef (Control.cpp:347–350). Deviation: ScriptingClass()
  * is the Python proxy selector only, not ported (JS GUIScripts need no proxies). */
 export class ControlScriptingRef extends ViewScriptingRef {
@@ -59,7 +59,7 @@ export class ControlScriptingRef extends ViewScriptingRef {
 // a private Map until one is installed.
 let guiDictionary = new Map();
 
-// Port seam for core->HasFeature (Interface.cpp:1408, Label.cpp:39,61): the live feature
+// Port seam for core->HasFeature (Interface.cpp:1397–1400, Label.cpp:39,61): the live feature
 // table every control can reach, even before it is parented to a window. The host installs
 // it from the active WindowManager (Interface.setWindowManager), the same shape as the GUI
 // dictionary seam below.
@@ -80,7 +80,7 @@ export function setGuiDictionary(map) {
 	guiDictionary = map ?? new Map();
 }
 
-/** Interface::GetDictionary (Interface.cpp:2009–2013). */
+/** Interface::GetDictionary (Interface.cpp:2010–2014). */
 export function getGuiDictionary() {
 	return guiDictionary;
 }
@@ -170,7 +170,7 @@ export function getControlRef(id, win) {
 	return ScriptEngine.getScriptingRef(group, key, win?.firstScriptingRef()?.scope);
 }
 
-/** GetControl (GUIScriptInterface.cpp:38–42). */
+/** GetControl (GUIScriptInterface.cpp:33–37). */
 export function getControl(id, win) {
 	return scriptingRefCast(getControlRef(id, win));
 }

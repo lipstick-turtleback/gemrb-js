@@ -14,6 +14,7 @@ import { GUIColors } from "../src/core/DisplayMessage.js";
 import { TargetMode } from "../src/core/GUI/GameControl.js";
 import { GFFlags } from "../src/core/globals.js";
 import { IE_INV_ITEM, Inventory } from "../src/core/Inventory.js";
+import { actionQWeaponPressed } from "../src/GUIScripts/ActionsWindow.js";
 import { GA } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { getQuickWeapon, setEquippedQuickSlot } from "../src/plugins/GUIScript/GUIScript.js";
@@ -160,16 +161,20 @@ test("the action bar follows PC quickslot mapping, refuses a cursed switch, and 
 	eng.onDisplayString = (text) => messages.push(text);
 	const curseText = await eng.getHCStringAsync(HCStrings.Cursed);
 	assert.ok(curseText);
-	assert.equal(eng.pressQuickWeapon(fighter, 3), false);
-	assert.equal(inv.getEquippedSlot(), first);
+	// ActionsWindow.ActionQWeaponPressed (ActionsWindow.py:549–567) on the real facade.
+	const svc = eng.guiScriptSvc();
+	actionQWeaponPressed(svc, fighter, 3);
+	assert.equal(inv.getEquippedSlot(), first, "a cursed set is refused (GUIScript.cpp:10952)");
 	assert.deepEqual(messages, [curseText]);
 	cursed.Flags &= ~IE_INV_ITEM.CURSED;
-	assert.equal(eng.pressQuickWeapon(fighter, 3), true);
+	actionQWeaponPressed(svc, fighter, 3);
 	assert.equal(inv.getEquippedSlot(), third);
 	assert.equal(eng.control.getTargetMode(), TargetMode.None);
-	assert.equal(eng.pressQuickWeapon(fighter, 3), true);
+	// pressing the set that is already equipped arms attack targeting (:558–560)
+	actionQWeaponPressed(svc, fighter, 3);
 	assert.equal(eng.control.getTargetMode(), TargetMode.Attack);
 	assert.equal(eng.control.targetTypes, TargetMode.Attack | GA.NO_DEAD | GA.NO_SELF | GA.NO_HIDDEN);
-	assert.equal(eng.pressQuickWeapon(fighter, 3), true);
+	// and pressing it again clears the mode before re-equipping (:562–564)
+	actionQWeaponPressed(svc, fighter, 3);
 	assert.equal(eng.control.getTargetMode(), TargetMode.None);
 });

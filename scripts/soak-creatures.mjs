@@ -87,6 +87,10 @@ let done = 0;
 for (const ref of cres) {
 	cur = ref;
 	try {
+		// A creature's script can pause the game (dialog/modal), and a paused game runs no
+		// Map::Update — so nothing is cleaned up and every spawned actor accumulates until the
+		// heap dies (measured: `all` OOM'd at 1 GB with 302 actors left on the map; unpaused, 5).
+		eng.setPause?.(false, { forced: true });
 		await eng.cache.prefetchCreature(ref);
 		const c = eng.gameData.getCreature(ref);
 		if (!c) {

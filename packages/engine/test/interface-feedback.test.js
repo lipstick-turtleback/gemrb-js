@@ -1,4 +1,4 @@
-// Interface::FeedbackLevel/SetFeedbackLevel/HasFeedback (Interface.cpp:3034–3043,
+// Interface::FeedbackLevel/SetFeedbackLevel/HasFeedback (Interface.cpp:3040–3049,
 // Interface.h:697) driven by Actor::UpdateActorConfig (Actor.cpp:1574–1575), plus
 // GameControl::SetCutSceneMode's cursor feedback through the canonical WindowManager.
 // SPDX-License-Identifier: GPL-2.0-or-later

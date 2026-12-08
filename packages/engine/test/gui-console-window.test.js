@@ -190,12 +190,19 @@ test("Exec logs a failed evaluation in red text (Console.py:111–115)", () => {
 	assert.ok(out.queryText().includes("bogus command"));
 });
 
-test("Exec without the evaluation seam drops the command (marked port addition)", () => {
+test("Exec evaluates with the engine's own evaluator when the bag has none (Console.py:97)", () => {
 	resetScripting();
-	const { win } = makeConsoleWindow();
+	const { win, out } = makeConsoleWindow();
 	const svc = makeSvc(win);
 	onLoad(svc);
-	assert.equal(exec(svc, "gps(IE_AC)"), undefined);
+	// `eval(cmd, globals(), locals0)`: the expression's value comes back to the console
+	// control, and `print` writes into the captured stream.
+	assert.equal(exec(svc, "1 + 1"), 2);
+	assert.equal(exec(svc, "print('hi')"), undefined);
+	assert.ok(out.queryText().includes("hi\n"), out.queryText());
+	// A bad line takes upstream's except branch: red text, and the error logged.
+	assert.equal(exec(svc, "1 +"), undefined);
+	assert.ok(out.queryText().includes("SyntaxError"), "the failure reaches the window");
 });
 
 test("consoleServices routes Console.Exec through the module and rejects other names", () => {

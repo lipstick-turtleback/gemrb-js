@@ -1,4 +1,4 @@
-// GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11194–11427) arming GameControl's cast
+// GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11347–11426) arming GameControl's cast
 // target mode, and the click that resolves it (TryToCast, GameControl.cpp:1853–1976).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -60,7 +60,12 @@ function setup() {
 		},
 	});
 	const applied = [];
-	const gs = { gameControl: gc, applySpell: (...args) => applied.push(args) };
+	// `gs.log` is the facade's GUIScript trace line (GUIScript.cpp:11238-11245), now unguarded.
+	const gs = {
+		gameControl: gc,
+		applySpell: (...args) => applied.push(args),
+		log: () => {},
+	};
 	return { gc, gs, generated, applied };
 }
 

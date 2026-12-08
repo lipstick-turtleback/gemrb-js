@@ -130,7 +130,7 @@ export function seekRLEState(data, colorKey, pixelIndex) {
 	return { dataPos, transQueue, runHeader };
 }
 
-/** RLEIterator (RLE.h:56–135) — RLE-aware pixel navigation. The PixelIterator base
+/** RLEIterator (RLE.h:60–136) — RLE-aware pixel navigation. The PixelIterator base
  * fields (pos/size/xdir/ydir/pixel) are inlined so this file stays free of the
  * Pixels.js import (no cycle: Pixels.js imports the decoders from here).
  *
@@ -186,7 +186,7 @@ export class RLEIterator {
 		}
 	}
 
-	/** Clone (RLE.h:62–65). */
+	/** Clone (RLE.h:64–67). */
 	clone() {
 		const it = new RLEIterator(
 			this.data,
@@ -225,7 +225,7 @@ export class RLEIterator {
 		this.#normalize();
 	}
 
-	/** Advance (RLE.h:66–124) — the pixel-position math, then a walk bounded by the
+	/** Advance (RLE.h:69–127) — the pixel-position math, then a walk bounded by the
 	 * number of pixels crossed. */
 	advance(dx) {
 		if (dx === 0 || this.size.w <= 0 || this.size.h <= 0) return;
@@ -270,7 +270,7 @@ export class RLEIterator {
 		this.pixel = this.transQueue > 0 ? this.runHeader : this.dataPos;
 	}
 
-	/** Position (RLE.h:126–129). */
+	/** Position (RLE.h:127–130). */
 	position() {
 		return this.pos;
 	}

@@ -113,7 +113,6 @@ test("W10-GUISB-5: the farsight map binds ShowMapNotes to REVEAL_MAP, the journa
 		getSystemVariable: () => 0,
 		getPartySize: () => 0,
 		gameGetSelectedPCSingle: () => null,
-		setGamedaysAndHourToken() {},
 		gs: { getGame: () => ({ controlStatus: 0 }) },
 		game: { controlStatus: 0, setControlStatus() {} },
 	};

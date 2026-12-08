@@ -248,7 +248,7 @@ test("AddItem stack-merge law (Store.cpp:270–313)", () => {
 	assert.equal(pot.AmountInStock, 9, "4 + 5/1");
 });
 
-test("RemoveItem / RemoveItemByName (Store.cpp:315–336)", () => {
+test("RemoveItem (Store.cpp:326–336) / RemoveItemByName (Store.cpp:337)", () => {
 	const s = new Store();
 	s.items = [
 		sto({ ItemResRef: "A", AmountInStock: 5 }),

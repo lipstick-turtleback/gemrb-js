@@ -15,7 +15,8 @@
 
 import { Plugin } from "./Plugin.js";
 
-/** StringBlock (StringMgr.h:27–37) — a string plus its optional sound. */
+/** StringBlock (StringMgr.h:27–38) — a string plus its optional sound. The span opens on the
+ * `struct` line (:27); both constructors are inside it (:31 defaulted, :33 text+sound). */
 export class StringBlock {
 	constructor(text = "", soundRef = "") {
 		this.text = text; // StringMgr.h:28
@@ -34,7 +35,7 @@ export const STRING_FLAGS = Object.freeze({
 	STRREFOFF: 256,
 });
 
-/** StringMgr (StringMgr.h:55–66). */
+/** StringMgr (StringMgr.h:56–66). */
 export class StringMgr extends Plugin {
 	/** OpenAux (StringMgr.h:58). */
 	openAux() {

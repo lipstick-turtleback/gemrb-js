@@ -44,7 +44,7 @@ export class PixelFormat {
 		this.palette = null;
 	}
 
-	/** Paletted8Bit (Pixels.h:52–62). */
+	/** Paletted8Bit (Pixels.h:55–65). */
 	static paletted8Bit(pal, hasColorKey = false, key = 0) {
 		const f = new PixelFormat(1, 0, 0, 0, 0);
 		f.Depth = 8;
@@ -54,14 +54,14 @@ export class PixelFormat {
 		return f;
 	}
 
-	/** RLE8Bit (Pixels.h:64–74). */
+	/** RLE8Bit (Pixels.h:67–77). */
 	static rle8Bit(pal, key) {
 		const f = PixelFormat.paletted8Bit(pal, true, key);
 		f.RLE = true;
 		return f;
 	}
 
-	/** ARGB32Bit (Pixels.h:76–81). */
+	/** ARGB32Bit (Pixels.h:79–84). */
 	static argb32Bit() {
 		const f = new PixelFormat(4, 0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000);
 		f.Rshift = 16;
@@ -69,6 +69,31 @@ export class PixelFormat {
 		f.Bshift = 0;
 		f.Ashift = 24;
 		f.Depth = 32;
+		return f;
+	}
+
+	/**
+	 * The implicit copy constructor (Pixels.h:20–86) — every field by value, the
+	 * `Holder<Palette>` shared, exactly as C++ copies `PixelFormat` into `Sprite2D`'s
+	 * copy constructor (Sprite2D.cpp:45–49). `Sprite2D.copy()` needs it: sharing the
+	 * *format object* himself would make `SetPalette` on a copy rewrite the source
+	 * (Sprite2D.cpp:100–112 assigns into the copy's own format).
+	 */
+	copy() {
+		const f = new PixelFormat(this.Bpp, this.Rmask, this.Gmask, this.Bmask, this.Amask);
+		f.Rloss = this.Rloss;
+		f.Gloss = this.Gloss;
+		f.Bloss = this.Bloss;
+		f.Aloss = this.Aloss;
+		f.Rshift = this.Rshift;
+		f.Gshift = this.Gshift;
+		f.Bshift = this.Bshift;
+		f.Ashift = this.Ashift;
+		f.Depth = this.Depth;
+		f.ColorKey = this.ColorKey;
+		f.HasColorKey = this.HasColorKey;
+		f.RLE = this.RLE;
+		f.palette = this.palette; // a shared Holder<Palette>, not a copy
 		return f;
 	}
 
@@ -105,7 +130,7 @@ export class Pixel24Bit {
 	}
 }
 
-/** PixelIterator (Pixels.h:322–404) — raster pixel navigation over a byte
+/** PixelIterator (Pixels.h:336–418) — raster pixel navigation over a byte
  * buffer. The template <PIXEL> collapses to a bytes-per-pixel argument; the
  * void* pixel becomes a byte index (dataPos). */
 export class PixelIterator {
@@ -123,14 +148,14 @@ export class PixelIterator {
 		};
 	}
 
-	/** Channel (Pixels.h:352–355) — (current pixel & mask) >> shift. */
+	/** Channel (Pixels.h:354–357) — (current pixel & mask) >> shift. */
 	channel(mask, shift) {
 		let pixel = 0;
 		for (let i = 0; i < this.bpp; i++) pixel |= this.data[this.dataPos + i] << (8 * i);
 		return ((pixel & mask) >>> shift) & 0xff;
 	}
 
-	/** Clone (Pixels.h:357–360). */
+	/** Clone (Pixels.h:359–362). */
 	clone() {
 		const it = new PixelIterator(this.data, this.xdir, this.ydir, this.size, this.pitch, this.bpp);
 		it.dataPos = this.dataPos;
@@ -138,7 +163,7 @@ export class PixelIterator {
 		return it;
 	}
 
-	/** Advance (Pixels.h:362–398). */
+	/** Advance (Pixels.h:364–400). */
 	advance(dx) {
 		if (dx === 0 || this.size.w <= 0 || this.size.h <= 0) return;
 		const pixelsToAdvance = this.xdir * dx;
@@ -171,7 +196,7 @@ export class PixelIterator {
 	}
 }
 
-/** PixelFormatIterator (Pixels.cpp:13–239) — reads and writes RGBA via the format. */
+/** PixelFormatIterator (Pixels.h:406) — reads and writes RGBA via the format. */
 export class PixelFormatIterator {
 	constructor(data, pitch, format, clip, xdir = 1, ydir = 1) {
 		this.data = data;
@@ -232,7 +257,7 @@ export class PixelFormatIterator {
 		return it;
 	}
 
-	/** ReadRGBA (Pixels.cpp:150–204). */
+	/** ReadRGBA (Pixels.cpp:157–211). */
 	readRGBA() {
 		const format = this.format;
 		const { data } = this.imp;
@@ -282,7 +307,7 @@ export class PixelFormatIterator {
 		this.imp.advance(amt);
 	}
 
-	/** Position (Pixels.cpp:233–236). */
+	/** Position (Pixels.cpp:234–237). */
 	position() {
 		return this.imp.position();
 	}
@@ -308,7 +333,7 @@ export function shaderGreyscale(c) {
 	c.b = avg;
 }
 
-/** ShaderSepia (Pixels.h:135–143). */
+/** ShaderSepia (Pixels.h:136–144). */
 export function shaderSepia(c) {
 	c.r >>= 2;
 	c.g >>= 2;
@@ -319,10 +344,10 @@ export function shaderSepia(c) {
 	c.b = avg < 32 ? 0 : avg - 32;
 }
 
-// DIV255 (Pixels.h:149) — fast approximation of division by 255.
+// DIV255 (Pixels.h:152) — fast approximation of division by 255.
 const DIV255 = (x) => (x + 1 + (x >> 8)) >> 8;
 
-/** ShaderBlend (Pixels.h:146–158). */
+/** ShaderBlend (Pixels.h:148–160). */
 export function shaderBlend(src, dst, alpha = true) {
 	dst.r = DIV255(src.a * src.r) + DIV255((255 - src.a) * dst.r);
 	dst.g = DIV255(src.a * src.g) + DIV255((255 - src.a) * dst.g);
@@ -330,7 +355,7 @@ export function shaderBlend(src, dst, alpha = true) {
 	if (alpha) dst.a = src.a + DIV255((255 - src.a) * dst.a);
 }
 
-/** ShaderAdditive (Pixels.h:160–167). */
+/** ShaderAdditive (Pixels.h:161–168). */
 export function shaderAdditive(src, dst) {
 	dst.r = (src.r + dst.r) & 0xff;
 	dst.g = (src.g + dst.g) & 0xff;
@@ -367,7 +392,7 @@ export function srcRGBA(c, dst, mask, masked = false) {
 	if (masked) maskedAlpha(c, dst, mask);
 }
 
-/** RGBBlendingPipeline (Pixels.h:215–285) — shader + blender composition. */
+/** RGBBlendingPipeline (Pixels.h:230–300) — shader + blender composition. */
 export class RGBBlendingPipeline {
 	constructor(tint = null, blender = null, shade = SHADER.NONE, srcalpha = true) {
 		this.tint = tint ?? new Color(1, 1, 1, 0xff);

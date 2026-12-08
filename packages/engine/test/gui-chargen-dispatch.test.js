@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Interface::HandleFlags CHANGESCRIPT (Interface.cpp:889–893) runs the ported
 // chargen scripts by name: SetNextScript → LoadScript → RunFunction(OnLoad).
+//
+// This file is ONE `test()` per edition on purpose: it is the single span the
+// ledger's `R20-TEST-04` asked for — `setNextScript("CharGen")` (what Start2.py's
+// NewSingle does) → every GUICG chooser window → `CharGenEnd` →
+// `assert.ok(getQuitFlag() & QuitFlags.ENTERGAME)` → the export-only branch →
+// `ExportFile`. Do not split it into per-screen tests: the value is that no
+// screen can start passing while a later one silently stops being reached
+// (r2226 verified the span and recorded it, `docs/engine/found-issues.md`).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -352,7 +360,7 @@ for (const [edition, install, env] of [
 		assert.equal(tokens.get("BIO"), "A tale from Candlekeep");
 		assert.deepEqual(loaded.splice(0), ["GUICG:0"]);
 
-		// CharGenEnd (CharGenEnd.py:18–150): reputation, saves, THAC0, lore, HP,
+		// CharGenEnd.py:18–150: reputation, saves, THAC0, lore, HP,
 		// abilities, gold, EA, identity, then GemRB.EnterGame raises QF_ENTERGAME.
 		loaded.splice(0);
 		pc.setBase(IE.IE_ALIGNMENT, 0x11);

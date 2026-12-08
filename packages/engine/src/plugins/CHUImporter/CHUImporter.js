@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/CHUImporter/CHUImporter.cpp plugins/CHUImporter/CHUImporter.h
 // Purpose: CHUImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -143,7 +143,7 @@ function readControlBody(s, type) {
 				anchorY2: s.readByte(), // 0x1f
 			};
 		case CHU_CONTROL.PROGRESSBAR:
-			// GetProgressbar (CHUImporter.cpp:118–166) sequential reads.
+			// GetProgressbar (CHUImporter.cpp:119–167) sequential reads.
 			return {
 				mosFile: readResRef(s), // 0x0e
 				mosFile2: readResRef(s), // 0x16
@@ -374,7 +374,7 @@ export function parseChu(input, name = "<memory>") {
 function getButton(c, frame, noImage, services, location) {
 	const button = new Button(frame);
 	// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24): CHU carries a font
-	// only for TEXTEDIT (CHUImporter.cpp:250) and TEXTAREA (:278), so the engine's
+	// only for the TEXTEDIT branch (CHUImporter.cpp:248–252) and TEXTAREA (:278), so the engine's
 	// button font is injected by the creator (DI seam; no global core).
 	button.font = services.getButtonFont?.() ?? null;
 	button.setImages({
@@ -422,13 +422,13 @@ function getButton(c, frame, noImage, services, location) {
 	return button;
 }
 
-/** GetProgressbar (CHUImporter.cpp:118–166) — a GemRB-specific CHU control. */
+/** GetProgressbar (CHUImporter.cpp:119–167) — a GemRB-specific CHU control. */
 function getProgressbar(c, frame, services) {
 	const pbar = new Progressbar(frame, c.knobStepsCount ?? 0);
 	pbar.setSliderPos(new Point(c.knobX ?? 0, c.knobY ?? 0), new Point(c.capX ?? 0, c.capY ?? 0));
 
 	// MOS1 is the control background (View::SetBackground, :158), MOS2 fills the
-	// bar; both lookups are skipped for empty ResRefs (CHUImporter.cpp:143, :147).
+	// bar; both lookups are skipped when the BAM ResRef is empty (CHUImporter.cpp:143, :147).
 	pbar.setBackground(c.mosFile ? (services.getBackgroundSprite?.(c.mosFile) ?? null) : null);
 	const fill = c.mosFile2 ? (services.getBackgroundSprite?.(c.mosFile2) ?? null) : null;
 	let cap = null;
@@ -463,7 +463,7 @@ function getSlider(c, frame, services) {
 	);
 	// CHUImporter.cpp:190 — the background MOS lookup is unconditional.
 	slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
-	// :193 — the knob BAM lookup is unconditional too (a miss just resets state).
+	// :194 — the knob BAM lookup is unconditional too (a miss just resets state).
 	const bam = services.getAnimationFactory?.(c.knobImage) ?? null;
 	if (bam) {
 		// CHUImporter.cpp:194–199 always selects cycle zero.
@@ -512,7 +512,9 @@ function getScrollbar(c, frame, services) {
 		trough: frameTrough,
 		slider: frameSlider,
 	});
-	bar.textareaId = c.textareaId;
+	// ScrollBar carries no textarea id of its own (ScrollBar.h:32–104): the record's
+	// `textareaId` is consumed by getLinkedControl below, which is where upstream resolves
+	// the link (CHUImporter.cpp:274–288).
 	return bar;
 }
 
@@ -715,7 +717,7 @@ export class CHUImporter extends GUIFactory {
 		return true;
 	}
 
-	/** GetWindowsCount (CHUImporter.cpp:477). */
+	/** GetWindowsCount (CHUImporter.cpp:473–476). */
 	getWindowsCount() {
 		return this.chu?.windows?.length ?? 0;
 	}

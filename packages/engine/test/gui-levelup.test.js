@@ -295,7 +295,7 @@ test("Level Up news reports the prepared ability gains and actual pick budgets i
 	const old = { hp: 10, thaco: 20, lore: 1, saves: [11, 10, 10, 10, 10] };
 	const spells = { deltaD: 1, newD: [1], oldD: [0] };
 	const tokens = new Map();
-	const svc = { gameData: { loadTable }, setToken: (key, value) => tokens.set(key, value) };
+	const svc = { gameData: { loadTable }, SetToken: (key, value) => tokens.set(key, value) };
 	const gains = {
 		classes: [
 			{ name: "THIEF", level: 2, newLevel: 3 },
@@ -386,7 +386,7 @@ for (const [edition, install, env] of [
 		bindRecordsWindow(records, pc, {
 			loadWindow,
 			getString: eng.getString,
-			getTokenDictionary: () => eng.getTokenDictionary(),
+			SetToken: (name, value) => eng.getTokenDictionary().set(name, value),
 			gameData: eng.gameData,
 			gameType: eng.gameType,
 			canLevelUp: eng.canLevelUp,
@@ -464,7 +464,7 @@ for (const [edition, install, env] of [
 		// `DoneButton.MakeEscape()`, and `Button::SetHotKey` (Button.cpp:690–711) starts with
 		// `UnregisterHotKey()` — so the ESC binding *replaces* the RETURN one and the button
 		// keeps a single hotkey slot. ESC therefore runs Done (commit + close) instead of
-		// Window::OnKeyPress's Close (Window.cpp:681–683) — that is the anti-stacking guard
+		// `Window::OnKeyPress`'s `Close()` (Window.cpp:673–684) — that is the anti-stacking guard
 		// ("so we don't stack upgrades"), and RETURN no longer closes the window at all.
 		lu.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.ESCAPE, mod: 0 });
 		lu.dispatchEvent({ type: EventType.KeyUp, keycode: GEM_KEY.ESCAPE, mod: 0 });
@@ -665,7 +665,7 @@ for (const [edition, install, env] of [
 			gameType: eng.gameType,
 			prepareLevelUp: (a) => eng.prepareLevelUp(a),
 			getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
-			setToken: (name, value) => eng.getTokenDictionary?.().set(name, value),
+			SetToken: (name, value) => eng.getTokenDictionary?.().set(name, value),
 		});
 		const lu = manager.modalWindow();
 		const news = lu.getControl(110).queryText();
@@ -750,7 +750,7 @@ test("BG2 EE Level Up commits spell progression, reactivation and high-level abi
 	const services = {
 		loadWindow,
 		getString: eng.getString,
-		getTokenDictionary: () => eng.getTokenDictionary(),
+		SetToken: (name, value) => eng.getTokenDictionary().set(name, value),
 		gameData: eng.gameData,
 		gameType: eng.gameType,
 		prepareLevelUp: (actor) => eng.prepareLevelUp(actor),

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Orientation law — the one place the 16-direction compass is defined.
 //
 // GemRB's `orient_t` (core/Orientation.h:16–45) is the storage convention for

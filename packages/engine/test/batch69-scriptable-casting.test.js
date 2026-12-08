@@ -161,7 +161,7 @@ test("ResetCastingState initial law (Scriptable.cpp:60,930–939)", () => {
 	assert.equal(s.InterruptCasting, false);
 });
 
-test("ResetCastingState clears state + surge mods, keeps InterruptCasting (Scriptable.cpp:930–939)", () => {
+test("ResetCastingState (Scriptable.cpp:930–939) clears state + surge mods, keeps InterruptCasting", () => {
 	const s = new Scriptable(ScriptableType.ST_GLOBAL);
 	s.SpellHeader = 2;
 	s.SpellResRef = "SPWI112";

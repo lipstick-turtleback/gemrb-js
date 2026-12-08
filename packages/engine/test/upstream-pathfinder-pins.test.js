@@ -341,7 +341,7 @@ test("Test_PathFinder.cpp:731 — a big actor cannot use the one-tile slit a sma
 
 test("Test_PathFinder.cpp:860 — minDistance ends the route short of the goal, and only then", () => {
 	// minDistance is in navmap pixels; upstream's tests measure it in tiles of
-	// SEARCHMAP_TILE_DIAGONAL (SearchMapBuilder.h:529).
+	// SEARCHMAP_TILE_DIAGONAL (SearchMapBuilder.h:531).
 	const rows = ["#####################", "#S.................E#", "#####################"];
 	const onto = route(rows, "S", "E", 1);
 	assert.equal(onto.length, 1);

@@ -1,4 +1,4 @@
-// Real-disc verification for Map::Shout (Map.cpp:3290–3313): heard/help triggers
+// Real-disc verification for Map::Shout (Map.cpp:1623–1642): heard/help triggers
 // propagate to listeners (all, if global), skipping the shouter. Skipped unless the
 // BG2 demo data is present and enabled:
 //

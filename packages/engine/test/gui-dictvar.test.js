@@ -116,7 +116,7 @@ test("Slider writes pos*value to the dictionary and UpdateState divides back", (
 	assert.equal(
 		getGuiDictionary().get("Volume"),
 		2,
-		"SetPosition writes pos * GetValue (Slider.cpp:50)",
+		"SetPosition writes pos * GetValue (Slider.cpp:51)",
 	);
 
 	assert.equal(slider.getPosition(), 2);

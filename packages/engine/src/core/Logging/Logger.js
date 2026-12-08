@@ -18,8 +18,8 @@
 // variable); JS is single-threaded, so the queue is processed synchronously
 // (the observable level-filtered dispatch is identical). LOG_FMT (fmt::
 // text_style) becomes a plain style descriptor — terminal styling is
-// presentation. The behavioral law is also ported in @grb/core/logging.js
-// (the sim's logger); this is the engine-tree structural counterpart.
+// presentation. This module is the single home of the logger law (the former
+// @grb/core copy was deleted with that package, AGENTS.md rule 4).
 
 import { diagnosticSnapshot } from "../Strings/Format.js";
 
@@ -35,7 +35,7 @@ export const LogLevel = Object.freeze({
 	count: 6,
 });
 
-/** Logger::LogMessage (Logger.h:49–57). `data` is a port addition: an
+/** Logger::LogMessage (Logger.h:55–63). `data` is a port addition: an
  * optional structured payload (JSON-friendly) riding beside the formatted
  * message for the host's filterable console (specs/logging.md). */
 export class LogMessage {
@@ -48,7 +48,7 @@ export class LogMessage {
 	}
 }
 
-/** Logger::LogWriter (Logger.h:59–73) — a level-filtered sink. */
+/** Logger::LogWriter (Logger.h:63–77) — a level-filtered sink. */
 export class LogWriter {
 	constructor(level) {
 		this.level = level; // Logger.h:61
@@ -86,7 +86,7 @@ export class Logger {
 		this.messageQueue = []; // Logger.h:86
 	}
 
-	/** AddLogWriter (Logger.cpp:38–46). */
+	/** AddLogWriter (Logger.cpp:46–54). */
 	addLogWriter(writer) {
 		this.writers.push(writer);
 	}
@@ -104,7 +104,7 @@ export class Logger {
 		return true;
 	}
 
-	/** LogMsg (Logger.cpp:66–84) — FATAL now, else queue + process. */
+	/** LogMsg (Logger.cpp:76–94) — FATAL now, else queue + process. */
 	logMsg(levelOrMsg, owner, message, format) {
 		const msg =
 			levelOrMsg instanceof LogMessage
@@ -122,7 +122,7 @@ export class Logger {
 		}
 	}
 
-	/** ProcessMessages (Logger.cpp:48–60) — dispatch the queue, then flush. */
+	/** ProcessMessages (Logger.cpp:57–69) — dispatch the queue, then flush. */
 	processMessages() {
 		while (this.messageQueue.length > 0) {
 			const msg = this.messageQueue.shift();
@@ -131,7 +131,7 @@ export class Logger {
 		for (const writer of this.writers) writer.flush();
 	}
 
-	/** Flush (Logger.cpp:86–92). */
+	/** Flush (Logger.cpp:92–98). */
 	flush() {
 		for (const writer of this.writers) writer.flush();
 	}

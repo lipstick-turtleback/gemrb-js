@@ -17,9 +17,11 @@ import {
 	returnToStart,
 	toggleWindow,
 } from "./GUICommonWindows.js";
+import * as GUIMOVIE from "./GUIMOVIE.js";
 import {
 	optButton,
 	optCheckbox,
+	optHelpText,
 	optRadio,
 	optSlider,
 	showOptionsDialog,
@@ -86,10 +88,18 @@ export function bindOptionsWindow(window, svc) {
 	// Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and the flag pump
 	// loads+runs it (Interface.cpp:889–893). W10-GUISB-4.
 	optButton(window, svc, 5, 13729, () => {
-		if (svc.openLoadWindow) svc.openLoadWindow();
-		else svc.setNextScript?.("GUILOAD");
+		// LoadGamePress (GUIOPT.py:454–456) is the bare hand-off — `GemRB.SetNextScript
+		// ("GUILOAD")`. Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and
+		// the flag pump loads+runs the script (Interface.cpp:889–893), so the engine's
+		// own GUILOAD window opens; an interim revision instead read an invented
+		// `svc.openLoadWindow` host member (r2092).
+		if (typeof svc.setNextScript !== "function") {
+			Log(LogLevel.ERROR, "GUIOPT", "LoadGamePress: GemRB.SetNextScript is not available");
+			return;
+		}
+		svc.setNextScript("GUILOAD");
 	});
-	// OpenSaveMsgWindow (GUIOPT.py:450–453) — a plain save: clear the quit-after arm,
+	// OpenSaveMsgWindow (GUIOPT.py:446–451) — a plain save: clear the quit-after arm,
 	// then open the ported GUISAVE window itself.
 	optButton(window, svc, 6, 13730, () => {
 		svc.gs?.setVar?.("QuitAfterSave", 0);
@@ -151,7 +161,7 @@ export function openOptionsWindow(svc, button = null) {
 	)(button);
 }
 
-/** OpenQuitMsgWindow (GUIOPT.py:241–273, called via RunFunction from
+/** OpenQuitMsgWindow (GUIOPT.py:480–516, called via RunFunction from
  * Interface::AskAndExit, Interface.cpp:1102): Save / Quit / Cancel confirmation. */
 export function openQuitMsgWindow(svc) {
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
@@ -194,15 +204,34 @@ export function openQuitMsgWindow(svc) {
 	window.displayModal(ModalShadow.Gray);
 }
 
+/**
+ * ^OptHelpText per page — GUIOPT.py's first statement after LoadWindow (`:138`, `:214`,
+ * `:248`, `:300`, `:349`, `:386`): it registers the OPTHELP alias on the page's own help
+ * textarea and writes the page's default strref into it. The control helpers then read the
+ * alias (`GemRB.GetView("OPTHELP")`, GUIOPTControls.py:36,88,159), which is how the
+ * sub-pages find the textarea without being told a control id.
+ * @param {object} svc the GUI-script facade
+ * @param {object} window the page's loaded window
+ * @param {number} textId the page's help textarea control id
+ * @param {number} strref the page's default help strref
+ * @returns {object} `svc`, for the helpers that still take the facade bag
+ */
+function optHelp(svc, window, textId, strref) {
+	optHelpText(window, svc, textId, strref);
+	return svc;
+}
+
 /** OpenHotkeyOptionsWindow (GUIOPT.py:528–531) remains an authored button and a logged TODO. */
 function openHotkeyOptions() {
 	Log(LogLevel.WARNING, "GUIOPT", "OpenHotkeyOptionsWindow is not implemented (GUIOPT.py:528–531)");
 }
 
-/** OpenGameplayOptionsWindow (GUIOPT.py:286–338). Changes take effect as controls move. */
+/** OpenGameplayOptionsWindow (GUIOPT.py:292–344). Changes take effect as controls move. */
 export function openGameplayOptions(svc) {
 	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
-	const controls = { ...svc, helpControl: 40 };
+	// GUIOPT.py:300 — OptHelpText(40, 18042) registers the OPTHELP alias and seeds the text;
+	// the helpers below read it back through GemRB.GetView, as upstream does (:138,:159).
+	const controls = optHelp(svc, window, 40, 18042);
 	// The sliders' OnChange actions (GUIOPTControls.py:40–45). DisplayHelpTooltipDelay
 	// (GUIOPT.py:330–333) shows the help text and then calls
 	// GemRB.UpdateTooltipDelay (GUIScript.cpp:11494–11499) →
@@ -291,7 +320,7 @@ export function openGameplayOptions(svc) {
  * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
 export function openVideoOptions(svc) {
 	const window = svc.loadWindow(6, "GUIOPT"); // GUIOPT.py:134
-	const controls = { ...svc, helpControl: 33 };
+	const controls = optHelp(svc, window, 33, 18038); // GUIOPT.py:138
 	if (!svc.isEE) {
 		optSlider(window, controls, {
 			id: 3,
@@ -393,7 +422,7 @@ export function openVideoOptions(svc) {
  * sources and music stream when their slider values change. */
 export function openAudioOptions(svc) {
 	const window = svc.loadWindow(7, "GUIOPT"); // GUIOPT.py:211
-	const controls = { ...svc, helpControl: 14 };
+	const controls = optHelp(svc, window, 14, 18040); // GUIOPT.py:214
 	for (const [id, label, name, help, variable, liveVolume] of [
 		[1, 16, 16514, 18008, "Volume Ambients", 2],
 		[2, 17, 16515, 18009, "Volume SFX"],
@@ -440,7 +469,7 @@ export function openAudioOptions(svc) {
 /** OpenCharacterSoundsWindow (GUIOPT.py:242–282). */
 export function openCharacterSoundsWindow(svc) {
 	const window = svc.loadWindow(12, "GUIOPT"); // GUIOPT.py:245
-	const controls = { ...svc, helpControl: 16 };
+	const controls = optHelp(svc, window, 16, 18041); // GUIOPT.py:248
 	for (const [id, label, name, help, variable] of [
 		[5, 20, 17138, 18015, "Subtitles"],
 		[6, 18, 17139, 18013, "Attack Sounds"],
@@ -481,7 +510,7 @@ export function openCharacterSoundsWindow(svc) {
 /** OpenFeedbackOptionsWindow (GUIOPT.py:342–371): Effect Text Level bits + feedback sliders. */
 export function openFeedbackOptions(svc) {
 	const window = svc.loadWindow(9, "GUIOPT"); // GUIOPT.py:345
-	const controls = { ...svc, helpControl: 28 };
+	const controls = optHelp(svc, window, 28, 18043); // GUIOPT.py:349
 	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
 	const circleFeedback = "Circle Feedback";
 	getGuiDictionary().set(circleFeedback, (svc.getOption("GUI Feedback Level") ?? 1) - 1);
@@ -528,7 +557,7 @@ export function openFeedbackOptions(svc) {
  * (control 6) and through RunFunction, like the other option pages. */
 export function openAutopauseOptions(svc) {
 	const window = svc.loadWindow(10, "GUIOPT"); // GUIOPT.py:382
-	const controls = { ...svc, helpControl: 15 };
+	const controls = optHelp(svc, window, 15, 18044); // GUIOPT.py:386
 	const pauseRow = ([id, label, name, help, flag]) =>
 		optCheckbox(window, controls, {
 			id,
@@ -569,4 +598,22 @@ export function openAutopauseOptions(svc) {
 		});
 	}
 	showOptionsDialog(window, controls, { done: 11, cancel: 14, help: 18044 });
+}
+
+/**
+ * OpenMovieWindow (GUIOPT.py:422–449) — the movies page. Upstream *duplicates* the whole
+ * GUIMOVIE body here; the port keeps one canonical home (GUIMOVIE.onLoad) and this opener
+ * is only the name the options windows call.
+ */
+export function openMovieWindow(svc) {
+	return GUIMOVIE.onLoad(svc);
+}
+
+/**
+ * OpenHotkeyOptionsWindow (GUIOPT.py:528–531) — upstream's own stub: `print("TODO:
+ * implement OpenHotkeyOptionsWindow!")` and return. The port logs the same TODO instead
+ * of inventing a keyboard-mapping window (rule 11).
+ */
+export function openHotkeyOptionsWindow() {
+	Log(LogLevel.MESSAGE, "GUIOPT", "TODO: OpenHotkeyOptionsWindow is not implemented upstream");
 }

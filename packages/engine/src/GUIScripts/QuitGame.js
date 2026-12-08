@@ -7,7 +7,7 @@
 // (bg2/DemoEnd.py) or back to the main menu, keyed by the `QuitGame3` var.
 
 /**
- * OnLoad (QuitGame.py:10–17).
+ * OnLoad (QuitGame.py:14–21).
  * @param {object} svc the GUI-script facade (`GemRB` in the Python original)
  */
 export function onLoad(svc) {

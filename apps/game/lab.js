@@ -5,6 +5,8 @@
 // read from the resource cache), so effects/spells/creatures resolve even though nothing preloaded them.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { mainLogger } from "@grb/engine";
+
 /** @type {Array<{ group: string, label: string, action: string }>} {x}/{y} = a point beside the actor. */
 export const LAB_PRESETS = [
 	{
@@ -129,7 +131,11 @@ export function mountLab({ eng, getActor, setStatus, root = document, signal }) 
 			actor.addAction(action, eng.scriptRuntime);
 			setStatus(`Lab: ${text} → ${actor.getName?.() || actor.getScriptName?.() || "actor"}`);
 		} catch (err) {
-			if (!signal?.aborted) setStatus(`Lab: ${err?.message ?? err}`);
+			// rule 12: the status line is for the reader of the panel; the console keeps the
+			// failure with its cause (an aborted run is a teardown, not a failure).
+			if (signal?.aborted) return;
+			mainLogger.error("Lab", "{} failed: {}", text, err?.message ?? err);
+			setStatus(`Lab: ${err?.message ?? err}`);
 		}
 	}
 

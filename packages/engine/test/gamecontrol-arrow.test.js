@@ -1,4 +1,4 @@
-// GameControl::DrawArrowMarker (GameControl.cpp:301–315): HUD lock, inside-viewport
+// GameControl::DrawArrowMarker (GameControl.cpp:302–316): HUD lock, inside-viewport
 // skip, direction from the viewport center, blit at the edge intercept minus origin.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

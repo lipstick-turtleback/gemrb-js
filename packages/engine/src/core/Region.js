@@ -61,12 +61,12 @@ export class BasePoint {
 		return this.x <= p.x && this.y <= p.y;
 	}
 
-	/** IsZero (Region.h:41) */
+	/** IsZero (Region.h:43–43) */
 	isZero() {
 		return this.x === 0 && this.y === 0;
 	}
 
-	/** IsInvalid (Region.h:42) */
+	/** IsInvalid (Region.h:44–44) */
 	isInvalid() {
 		return this.x === -1 && this.y === -1;
 	}
@@ -77,7 +77,7 @@ export class BasePoint {
 		this.y = 0;
 	}
 
-	/** Invalidate (Region.h:49–52) */
+	/** Invalidate (Region.h:51–54) */
 	invalidate() {
 		this.x = -1;
 		this.y = -1;
@@ -206,7 +206,7 @@ export class Size {
 		return !this.equals(s);
 	}
 
-	/** Center (Region.h:130) — int division. */
+	/** Center (Region.h:134) — int division. */
 	center() {
 		return new Point(Math.trunc(this.w / 2) | 0, Math.trunc(this.h / 2) | 0);
 	}
@@ -219,12 +219,12 @@ export class Size {
 		return this.w === 0 && this.h === 0;
 	}
 
-	/** IsInvalid (Region.h:133) — non-positive, not just negative. */
+	/** IsInvalid (Region.h:137–137) — non-positive, not just negative. */
 	isInvalid() {
 		return this.w <= 0 || this.h <= 0;
 	}
 
-	/** PointInside (Region.h:135) — half-open [0,w)×[0,h). */
+	/** PointInside (Region.h:139–139) — half-open [0,w)×[0,h). */
 	pointInside(p) {
 		return p.x < this.w && p.y < this.h && p.x >= 0 && p.y >= 0;
 	}
@@ -315,12 +315,12 @@ export class Region {
 		return new Region(ix1, iy1, ix2 - ix1, iy2 - iy1);
 	}
 
-	/** Center (Region.h:175) — int division on w/h. */
+	/** Center (Region.h:176) — int division on w/h. */
 	center() {
 		return new Point(this.x + (Math.trunc(this.w / 2) | 0), this.y + (Math.trunc(this.h / 2) | 0));
 	}
 
-	/** Maximum (Region.h:176) */
+	/** Maximum (Region.h:177–177) */
 	maximum() {
 		return new Point(this.x + this.w, this.y + this.h);
 	}
@@ -413,7 +413,7 @@ export class Region {
 	}
 
 	/**
-	 * RegionEnclosingRegions (Region.h:184–211) — both overloads: two regions,
+	 * RegionEnclosingRegions (Region.h:187–214) — both overloads: two regions,
 	 * or an iterable of regions (empty → default Region).
 	 */
 	static regionEnclosingRegions(r1, r2) {
@@ -431,7 +431,7 @@ export class Region {
 		return Region.regionFromPoints(new Point(minX, minY), new Point(maxX, maxY));
 	}
 
-	/** RegionFromPoints (Region.h:213–225) — order-independent corners. */
+	/** RegionFromPoints (Region.h:215–227) — order-independent corners. */
 	static regionFromPoints(p1, p2) {
 		const dx = p2.x - p1.x;
 		const dy = p2.y - p1.y;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: core/Interface.cpp:347–360 (override/<GameType> + override/shared above the game files)
 /**
  * Vendored GemRB override/<gameType>/ engine data (see sibling files for
@@ -10,4 +11,5 @@
 
 export { OVERRIDE_BG2 } from "./bg2.js";
 export { OVERRIDE_BG2EE } from "./bg2ee.js";
+export { OVERRIDE_IWD2 } from "./iwd2.js";
 export { OVERRIDE_SHARED } from "./shared.js";

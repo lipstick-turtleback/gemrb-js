@@ -43,7 +43,7 @@ export const WMP_ENTRY = Object.freeze({
 	PASSABLE: 0x1 | 0x4 | 0x8,
 });
 
-/** WMPAreaEntry (WorldMap.h:52–83). */
+/** WMPAreaEntry (WorldMap.h:55–86). */
 export class WMPAreaEntry {
 	constructor() {
 		this.AreaStatus = 0;
@@ -141,7 +141,7 @@ export class WMPAreaEntry {
 	}
 }
 
-/** WMPAreaLink (WorldMap.h:89–96). */
+/** WMPAreaLink (WorldMap.h:93–100). */
 export class WMPAreaLink {
 	constructor() {
 		this.AreaIndex = 0;
@@ -153,7 +153,7 @@ export class WMPAreaLink {
 	}
 }
 
-/** WorldMap (WorldMap.h:103–163). */
+/** WorldMap (WorldMap.h:108–177). */
 export class WorldMap {
 	constructor(services = {}) {
 		this.services = services;
@@ -209,7 +209,7 @@ export class WorldMap {
 		return this.area_links[index];
 	}
 
-	/** AddAreaEntry / AddAreaLink (WorldMap.cpp:89–97). */
+	/** AddAreaEntry / AddAreaLink (WorldMap.cpp:94–102). */
 	addAreaEntry(ae) {
 		this.area_entries.push(ae);
 	}
@@ -262,7 +262,7 @@ export class WorldMap {
 		else this.area_links.push(arealink);
 	}
 
-	/** GetArea (WorldMap.cpp:159–203) — AreaName, AreaResRef, FLEXIBLE_WMAP rounded. */
+	/** GetArea (WorldMap.cpp:171–215) — AreaName, AreaResRef, FLEXIBLE_WMAP rounded. */
 	getArea(areaName) {
 		const { hasFeature } = this.svc();
 		const key = areaName.toLowerCase();
@@ -301,6 +301,7 @@ export class WorldMap {
 	findNearestEntry(areaName) {
 		let value = parseInt(areaName.slice(2, 6), 10) || 0;
 		const prefix = areaName.slice(0, 2);
+		// bound: value decreases and the sweep stops at the first multiple of 1000 (GetArea's name walk).
 		for (;;) {
 			const tmp = prefix + String(value).padStart(4, "0");
 			const ret = this.getArea(tmp);
@@ -579,7 +580,7 @@ export class WorldMap {
 	}
 }
 
-/** WorldMapArray (WorldMap.h:165–184). */
+/** WorldMapArray (WorldMap.h:179–198). */
 export class WorldMapArray {
 	constructor(count, services = {}) {
 		this.maps = Array.from({ length: count }, () => new WorldMap(services));

@@ -14,12 +14,12 @@ Fresh game / area travel, upstream order:
    `Game::InitActorPos` (`Game.cpp:393–441`) and the start tables.
    A restored game uses its saved actor state. Named travel uses the ARE
    entrance law in [area-placement.md](area-placement.md).
-2. **`Game::GetMap`** (`core/Game/Game.cpp:676`) → **`Map::LoadMap`** parses
+2. **`Game::GetMap`** (`core/Game.cpp:677`) → **`Map::LoadMap`** parses
    ARE/AREV32: the **entrances** (`VEF` entries), **exits** (ST_TRAVEL regions),
    **spawn areas**, actors (CRE headers), regions (ST_TRIGGER/ST_PROXIMITY/…)
    and the area-script slots. Entrance **destination** fields decide where the
    party lands when arriving _through_ an exit.
-3. **`GameControl::ChangeMap`** (`core/Game/GameControl.cpp:2726+`): ends any
+3. **`GameControl::ChangeMap`** (`core/GUI/GameControl.cpp:2726+`): ends any
    dialog (`EndDialog`), inserts the party via `Map::AddActor` for each PC,
    centers the viewport on the PC (`CenterOnActor` + `MoveViewportTo(pc->Pos)`).
    `Map::AddActor` stamps the actor's position (`Map.cpp:1722–1742`).
@@ -47,7 +47,7 @@ ARE entrance for explicit preview when one exists.
 
 ## 2. The per-tick gate — `Map::UpdateScripts` (the whole answer to "global?")
 
-`core/Map/Map.cpp:424–` runs once per tick per loaded map, in this order:
+`core/Map.cpp:424–` runs once per tick per loaded map, in this order:
 
 1. `traversabilityCache.MarkNewFrame()` (:426).
 2. **`has_pcs` scan** (:428–434): any `actor->InParty` on this map?
@@ -69,7 +69,7 @@ ARE entrance for explicit preview when one exists.
 the engine's actual design, but the mechanism is not a radius partition:
 
 - **Area-level**: one boolean — a party member anywhere in the area (§2.4).
-- **Actor-level hibernation** (`Map::SetPriority` `core/Map/Map.cpp:2395–2430`,
+- **Actor-level hibernation** (`Map::SetPriority` `core/Map.cpp:2395–2430`,
   called from `GenerateQueues` :2457): an actor whose `IF_ACTIVE` flag is **not**
   set runs scripts only when `scheduled && (IsVisible(actor->Pos) ||
 ForceScriptCheck())` (:2418–2420) — when its fog tile is visible
@@ -126,9 +126,9 @@ tick one. The next script pass follows the map's phase. See
 | Actor scripts                         | RunScripts queue per §3, gated by DF_FREEZE_SCRIPTS                                                                                                                                                                                                                                                                                                                                                                                                                           | :475+                               |
 | **Fights (NPC→PC)**                   | `AttackedBy`/`HitBy`/`Heard` triggers matched by `Scriptable::MatchTrigger` (`Scriptable.cpp:672`); the attacker is recorded (`lastAttacker`, `objects.LastMarked` for AttackedBy `Triggers.cpp:3395–3401`) and matched through `MatchActor` (`Matching.cpp:393–456`)                                                                                                                                                                                                         | actor script                        |
 | **NPC↔NPC fights**                    | same triggers — but the _conditions scripts write_ (`See(LeaderOf(...))` etc.) must evaluate true; unfollowed town NPCs never match (§5)                                                                                                                                                                                                                                                                                                                                      | actor script                        |
-| Dialogs started by scripts            | `Dialogue`/`StartDialogueNoSet` actions → `BeginDialog` (`GSUtils.cpp:1109–1363`); a started dialog sets **DF_IN_DIALOG** (`GameControl::SetDialogueFlags` `core/Game/GameControl.cpp:2784–2787` → IgnoreEvents) and usually **DF_FREEZE_SCRIPTS** (only if `dlg.flags & 7` — DialogHandler::InitDialog), and **pans the viewport** to the speakers                                                                                                                           | dialog.js / banter.js               |
+| Dialogs started by scripts            | `Dialogue`/`StartDialogueNoSet` actions → `BeginDialog` (`GSUtils.cpp:1109–1363`); a started dialog sets **DF_IN_DIALOG** (`GameControl::SetDialogueFlags` `core/GUI/GameControl.cpp:2784–2787` → IgnoreEvents) and usually **DF_FREEZE_SCRIPTS** (only if `dlg.flags & 7` — DialogHandler::InitDialog), and **pans the viewport** to the speakers                                                                                                                            | dialog.js / banter.js               |
 | Player-initiated dialog               | clicking the actor → `Actor::Interact(I_INTERACT=0)` → `VerbalConstant` → `BeginDialog` (banter.md)                                                                                                                                                                                                                                                                                                                                                                           | host → sim                          |
-| **Banters** (party chatter)           | **Game-level tick timer, not the map loop**: `Game::Update` counts down and `CheckPartyBanter` (`core/Game/Game.cpp:2496–2543`) walks the `bantmain/banter`/`interact` tables; area scripts _mute_ it via `BanterBlock` (see `docs/engine/specs/banter.md`)                                                                                                                                                                                                                   | Game clock                          |
+| **Banters** (party chatter)           | **Game-level tick timer, not the map loop**: `Game::Update` counts down and `CheckPartyBanter` (`core/Game.cpp:2496–2543`) walks the `bantmain/banter`/`interact` tables; area scripts _mute_ it via `BanterBlock` (see `docs/engine/specs/banter.md`)                                                                                                                                                                                                                        | Game clock                          |
 | **Area comments**                     | same Game clock, `CheckAreaComment` (`Game.cpp:2545–2576`)                                                                                                                                                                                                                                                                                                                                                                                                                    | Game clock                          |
 | **Trades** (stores)                   | player-initiated (`StartStore` action, `Actions.cpp:5428`, ported round 131); no world-clock activation                                                                                                                                                                                                                                                                                                                                                                       | future                              |
 | **Traps & scripted regions**          | ARE regions owned by the map/InfoPoint/Scriptable — `ST_PROXIMITY` regions check `Entered()` **every tick regardless of what the camera sees** (`InfoPoint.cpp`, e.g. `TrapCheck`); `ST_TRIGGER` regions are their own `Scriptable`s; `ST_TRAVEL` are exits. They fire on **actor position**, not visibility — only the §2.4 area gate and §3 hibernate stop them. **Entering the region is the trigger**; a trap's dialog/fight starts with its owner's script/region action | `docs/engine/specs/are-entities.md` |
@@ -193,7 +193,7 @@ swap law and resurrected the phantom dialog; killed with this port.
   seeded **28** by CRE import (`CREImporter.cpp:827` ←
   `Scriptable::VOODOO_VISUAL_RANGE`, `Scriptable.cpp:34`; the PST-only 34
   override, `Interface.cpp:1593–1595`, never applies to BG2).
-- `WithinRange` (`core/Game/Core.cpp:201–204`) is an **ellipse** in searchmap
+- `WithinRange` (`core/Core.cpp:201–204`) is an **ellipse** in searchmap
   pixels via `Feet2Pixels` (`:175–181`): `(dx/16)² + (dy/12)² ≤ feet²`.
   `CanSee`'s final limb `Map::IsVisibleLOS` (line-of-sight, `GSUtils.cpp:596`)
   landed in round 93 (audit P08): `seeCore` consults

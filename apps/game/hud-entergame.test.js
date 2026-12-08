@@ -17,6 +17,7 @@ import {
 	GEM_MOD,
 	getAudioPlayback,
 	getDraggedItem,
+	getSaveGameIterator,
 	getScriptingView,
 	IE_INV_ITEM,
 	Inventory,
@@ -27,7 +28,11 @@ import {
 	SLOT,
 	Sprite2D,
 } from "@grb/engine";
-import { setTimerClock, updateTimers } from "../../packages/engine/src/core/Interface.js";
+import {
+	getNextScript,
+	setTimerClock,
+	updateTimers,
+} from "../../packages/engine/src/core/Interface.js";
 import { MemoryFilesystem } from "../../packages/engine/src/core/Resources/memory-fs.js";
 import { SCR } from "../../packages/engine/src/core/Scriptable/Scriptable.js";
 import { IE } from "../../packages/engine/src/includes/ie_stats.js";
@@ -189,6 +194,13 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		},
 	});
 	setVideoDriver(video);
+	// The campaign exit is engine law (GUICommonWindows.returnToStart runs
+	// GemRB.QuitGame + GemRB.SetNextScript("Start"), GUIOPT.py:475–476), so the host has no
+	// seam to watch for it: the assertion reads the engine's own next-script field
+	// (Interface.h:344). Each phase clears it first so a stale value cannot pass.
+	const rootSvc = () => eng.guiScriptSvc();
+	const clearExit = () => rootSvc().setNextScript("");
+	const exitTarget = () => getNextScript();
 	await loadGameFonts({
 		loadTable: (name) => eng.gameData.loadTable(name),
 		loadBam: eng.cache.peekBamFont,
@@ -212,7 +224,6 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	let navigation = Promise.withResolvers();
 	const savedNames = [];
 	let saveOutcome = Promise.withResolvers();
-	let exits = 0;
 	const previewSprite = new Sprite2D(new Region(0, 0, 4, 2));
 	let captures = 0;
 	eng.saveGame = (name, _slot, preview) => {
@@ -232,7 +243,6 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 			write();
 			return saveOutcome.promise;
 		},
-		onQuitGame: () => exits++,
 		onLoadGame: (slot) => {
 			loadRequests.push(slot);
 			return navigation.promise;
@@ -757,11 +767,9 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		"sort caption does not overprint the chapter",
 	);
 	click(journal, 9);
-	const noteRows = (page) => page.getControl(1).selectOptions.spans;
-	const notes = (page) =>
-		noteRows(page)
-			.map((row) => row.text())
-			.join("\n");
+	// r2210 (R20-TEST-05): the User page is TEXT — GUIJRNL.py:233–236 prints each note under
+	// its date — not a TextArea option list, which is what the port used to install here.
+	const notes = (page) => page.getControl(1).text;
 	// Game::AddJournalEntry stamps every entry's chapter from the CHAPTER global
 	// (Game.cpp:1042–1045,1057–1060) and GemRB.GetJournalSize pages by that field
 	// (GUIScript.cpp:5013–5017), so the note written while chapter two was current shows on
@@ -771,8 +779,8 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.match(notes(journal), /Chapter two user note/);
 	key(GEM_KEY.LEFT);
 	assert.equal(
-		journal.getControl(1).selectOptions,
-		null,
+		journal.getControl(1).text.trim(),
+		"",
 		"chapter one holds no entries: both notes carry the campaign chapter",
 	);
 	click(journal, 4);
@@ -849,39 +857,24 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const reopenedJournal = getScriptingView("GUIJRNL", 2);
 	assert.equal(reopenedJournal.getControl(9).state, ButtonState.SELECTED);
 	assert.match(notes(reopenedJournal), /Temporary journal entr!y/);
-	const clickNote = (caption) => {
-		const row = noteRows(reopenedJournal).find((note) => note.text().includes(caption));
-		assert.ok(row, "saved note is present in the authored list");
-		clickPoint(row.convertPointToScreen(new Point(8, Math.floor(row.frame.h / 2))));
-	};
-	const savedSnapshot = { ...savedEntry };
-	clickNote("Temporary journal entr!y");
-	const edit = hud.manager.modalWindow();
-	assert.equal(edit?.windowId, 9);
-	assert.equal(edit.getControl(0).queryText(), "Temporary journal entr!y");
-	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " more" } });
-	click(edit, 3);
+	// r2210 (R20-TEST-05): the User page renders upstream's text — date title + note body
+	// (`GUIJRNL.py:229–244`) — instead of the port's TextArea option list. The list was also
+	// the only way to re-open a saved note for editing; upstream cannot edit a saved note at
+	// all ("too annoying to implement", :218–220), and the engine-side capability stays
+	// available as `addUserEntry(svc, entry)` / `updateJournalNote` (pinned in
+	// `packages/engine/test/gui-journal.test.js`).
 	assert.equal(
-		edit.getControl(0).queryText(),
-		"Temporary journal entr!y",
-		"Revert reloads saved text",
+		reopenedJournal.getControl(1).selectOptions,
+		null,
+		"no option list is installed on the user page",
 	);
-	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " revised" } });
-	click(edit, 1);
-	assert.deepEqual(savedEntry, savedSnapshot, "editing retains the reference, date and chapter");
-	assert.match(notes(reopenedJournal), /Temporary journal entr!y revised/);
-	clickNote("Temporary journal entr!y revised");
-	const deleteEditor = hud.manager.modalWindow();
-	click(deleteEditor, 4);
-	click(hud.manager.modalWindow(), 1);
-	assert.equal(hud.manager.modalWindow(), deleteEditor);
-	assert.equal(eng.game.getJournalCount(), journalCount + 2);
-	click(deleteEditor, 4);
-	click(hud.manager.modalWindow(), 0);
-	assert.equal(hud.manager.modalWindow(), null);
-	assert.equal(eng.game.getJournalCount(), journalCount + 1);
-	assert.match(notes(reopenedJournal), /Chapter two user note/);
-	assert.doesNotMatch(notes(reopenedJournal), /Temporary journal entr!y/);
+	// The authored date string (strref 15980) titles each note, then the note text follows.
+	assert.match(
+		reopenedJournal.getControl(1).text,
+		/Day \d+, Hour \d+ \(\d+ \w+, \d+\)\nChapter two user note/u,
+		"the note prints under its date",
+	);
+	hud.closeTop();
 	hud.closeTop();
 
 	await eng.cache.prefetchArea("AR0601");
@@ -1091,7 +1084,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	};
 	click(openSaveAndQuit(), 34);
 	assert.equal(eng.guiScript.getVar("QuitAfterSave"), 0, "cancel disarms Save and Quit");
-	assert.equal(exits, 0);
+	assert.notEqual(exitTarget(), "Start", "cancelling Save and Quit leaves the campaign");
 	key(GEM_KEY.ESCAPE);
 	const confirmSaveAndQuit = (name) => {
 		click(openSaveAndQuit(), 26);
@@ -1100,27 +1093,30 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		click(confirm, 7);
 	};
 	confirmSaveAndQuit("Before exiting");
-	assert.equal(exits, 0, "the running session remains until the save commits");
+	assert.notEqual(exitTarget(), "Start", "the running session remains until the save commits");
 	saveOutcome.resolve(false);
 	await saveOutcome.promise;
-	assert.equal(exits, 0, "a failed write keeps the session open");
+	assert.notEqual(exitTarget(), "Start", "a failed write keeps the session open");
 	saveOutcome = Promise.withResolvers();
 	confirmSaveAndQuit("After retry");
 	assert.deepEqual(savedNames, ["Before exiting", "After retry"]);
 	assert.equal(captures, 3, "the Options path captures a preview when the list opens");
+	clearExit();
 	saveOutcome.resolve(true);
 	await saveOutcome.promise;
-	assert.equal(exits, 1, "successful Save and Quit returns to the start screen");
+	assert.equal(exitTarget(), "Start", "successful Save and Quit returns to the start screen");
 
 	click(hud.menuWin, 7);
 	const quitOptions = getScriptingView("GUIOPT", 2);
+	clearExit();
 	click(quitOptions, 10);
 	key(GEM_KEY.ESCAPE);
 	assert.equal(hud.manager.modalWindow(), null);
-	assert.equal(exits, 1, "Escape cancels the Quit confirmation");
+	assert.notEqual(exitTarget(), "Start", "Escape cancels the Quit confirmation");
+	clearExit();
 	click(quitOptions, 10);
 	key(GEM_KEY.RETURN);
-	assert.equal(exits, 2, "Enter confirms Quit without writing a save");
+	assert.equal(exitTarget(), "Start", "Enter confirms Quit without writing a save");
 	assert.equal(savedNames.length, 2);
 
 	const loadSlots = ["Older save", "Selected save"].map((name) => ({
@@ -1129,7 +1125,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		getPreview: () => null,
 		getPortrait: () => null,
 	}));
-	eng.getSaveGames = () => loadSlots;
+	// GemRB.GetSaveGames reads the game's SaveGameIterator (Game::GetSaveGameIterator,
+	// GUIScript.cpp binding), so the fixture feeds the iterator itself — the load window the
+	// engine opens (GUILOAD.OnLoad) fills its rows from that same list.
+	getSaveGameIterator().getSaveGames = () => loadSlots;
 	const loadList = hud.openLoadWindow();
 	click(loadList, 27);
 	const loadPrompt = hud.manager.modalWindow();
@@ -1145,13 +1144,20 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	click(hud.menuWin, 7);
 	const options = getScriptingView("GUIOPT", 2);
 	click(options, 5);
+	// GUIOPT.py:453–455 sets the next script; QF_CHANGESCRIPT is drained by Interface::HandleFlags
+	// on the next Main frame (Interface.cpp:889–893), so the frame is what runs GUILOAD.OnLoad.
+	eng.updateGameLoop();
 	const fromOptions = getScriptingView("GUILOAD", 0);
 	assert.ok(fromOptions, "the Options button opens the original Load list");
 	assert.equal(hud.getTopPage(), "load");
+	// Escape closes the authored list (its Cancel carries MakeEscape, GUILOAD.py:25–27).
 	key(GEM_KEY.ESCAPE);
-	assert.equal(hud.getTopPage(), "options", "canceling Load returns to Options");
-	click(options, 5);
-	click(getScriptingView("GUILOAD", 0), 27);
+	assert.equal(getScriptingView("GUILOAD", 0), null, "Escape closes the authored load list");
+	// The retry half drives the host's own load boundary (it replaces the session at
+	// navigation), which keeps the old campaign alive under the prompt.
+	const retryList = hud.openLoadWindow();
+	assert.ok(retryList, "the host load boundary opens its own list");
+	click(retryList, 27);
 	const retryPrompt = hud.manager.modalWindow();
 	retryPrompt.setFocused(retryPrompt.getControl(1));
 	key(GEM_KEY.RETURN);
@@ -1175,6 +1181,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 
 	retryPrompt.close();
 	key(GEM_KEY.ESCAPE);
+	assert.equal(hud.getTopPage(), null, "canceling Load releases the suspended game loop");
 	hud.closeTop();
 	eng.setPause(false, { quiet: true, forced: true });
 	eng.game.setProtagonistMode(ProtagonistMode.Yes);
@@ -1187,23 +1194,15 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(eng.isPaused(), true);
 
 	click(gameOver, 1);
-	const recovery = hud.manager.modalWindow();
-	assert.ok(recovery && recovery === getScriptingView("GUILOAD", 0), "Load opens over game over");
+	// GUIWORLD.py:149–152 — the death window's Load button quits the dead session and hands
+	// the next script over. One Main frame drains QF_QUITGAME (close-all + QuitGame,
+	// Interface.cpp:824–838) and then QF_CHANGESCRIPT (:889–893), which runs GUILOAD.OnLoad:
+	// the authored list opens over the closed stack, exactly as upstream leaves it.
+	eng.updateGameLoop();
+	const recovery = getScriptingView("GUILOAD", 0);
+	assert.ok(recovery, "Load opens the authored list after quitting the dead session");
+	assert.equal(hud.getTopPage(), "load");
 	key(GEM_KEY.ESCAPE);
-	assert.equal(hud.manager.modalWindow(), gameOver, "Cancel returns to the game-over choices");
-	click(gameOver, 1);
-	navigation = Promise.withResolvers();
-	const retryLoad = hud.manager.modalWindow();
-	click(retryLoad, 27);
-	assert.equal(hud.manager.modalWindow(), retryLoad, "the ended campaign skips the abandon prompt");
-	assert.equal(loadRequests.at(-1), loadSlots[1]);
-	assert.equal(loadRequests.length, 3);
-	click(retryLoad, 27);
-	assert.equal(loadRequests.length, 3, "one navigation is requested while loading");
-	navigation.resolve(false);
-	await navigation.promise;
-	assert.equal(retryLoad.getControl(27).isDisabled(), false);
-	key(GEM_KEY.ESCAPE);
-	click(gameOver, 2);
-	assert.equal(exits, 3, "Quit on the game-over window returns to Start");
+	assert.equal(getScriptingView("GUILOAD", 0), null, "Escape closes the authored list");
+	clearExit();
 });

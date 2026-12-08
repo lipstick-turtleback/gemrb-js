@@ -58,9 +58,12 @@ function skillRule(table, row, column) {
 }
 
 /**
- * SetupSkillsWindow (LUSkillsSelection.py:48–198). Mirrors the offset branches;
- * the window is NOT shown here — the caller reads the returned pointsLeft
- * (upstream GemRB.GetVar("SkillPointsLeft"), :33, :46).
+ * SetupSkillsWindow (LUSkillsSelection.py:50–200). Mirrors the offset branches;
+ * the window is NOT shown here. The dictionary copy of the budget is the module's public
+ * output — upstream writes `GemRB.SetVar("SkillPointsLeft", …)` at the reset (`:66`), after the
+ * cap (`:296`) and on both press handlers (`:389`, `:409–411`), and every caller reads it back
+ * with `GetVar` (`DualClass.py:569,604`; `bg2/GUICG6.py:19,41`). The returned handle carries the
+ * same number for the port's own use.
  *
  * Port deviation: upstream uses Window.AliasControls("PLUSBTN"/"MINUSBTN") so
  * other scripts can resolve the pairs by name; our scripting refs are numeric,
@@ -68,6 +71,7 @@ function skillRule(table, row, column) {
  * for cross-module access inside the same window, rule 12 log below).
  *
  * @returns {object | null} handle with redraw/save for the owning window script
+ * — the `SkillPointsLeft` publication verified, unit-tested (gui-chargen-skills.test.js, r1909)
  */
 export function setupSkillsWindow(
 	pc,
@@ -94,6 +98,10 @@ export function setupSkillsWindow(
 		);
 		return null;
 	}
+
+	// :65–66 — the dictionary copy is the module's public output: every caller reads
+	// `GetVar("SkillPointsLeft")`, never the returned object (`:48` says so explicitly).
+	services.setVar?.("SkillPointsLeft", 0);
 
 	// Offset branches and aliases (LUSkillsSelection.py:74–147).
 	const ee = isAnyEE(services);
@@ -306,6 +314,8 @@ export function setupSkillsWindow(
 		}
 		// Cap against what can actually be assigned (:291–294).
 		if (pointsLeft > totalAssignable) pointsLeft = totalAssignable;
+		// :296 — publish the capped budget.
+		services.setVar?.("SkillPointsLeft", pointsLeft);
 	} else {
 		// Ranger / bard special skills (:300–316): values come from the class table
 		// at the new level, not from actor stats.
@@ -446,7 +456,7 @@ export function setupSkillsWindow(
 		clickCount = 0;
 	}
 
-	/** SkillsHide (:435–447). */
+	/** SkillsHide (LUSkillsSelection.py:435–445 — the file's last function). */
 	function hideSkill(i) {
 		window.getControl(0x10000000 + offsets.name + i)?.setText("");
 		const [plus, minus] = buttons[i];
@@ -472,6 +482,7 @@ export function setupSkillsWindow(
 		if ((skillValues[pos] ?? 0) >= LUSKILLS_MAX) return;
 		skillValues[pos]++;
 		pointsLeft--;
+		services.setVar?.("SkillPointsLeft", pointsLeft); // :409–411
 		redraw(1);
 		callback();
 	}
@@ -485,6 +496,7 @@ export function setupSkillsWindow(
 		if (act <= 0 || act <= skillBase[pos]) return;
 		skillValues[pos]--;
 		pointsLeft++;
+		services.setVar?.("SkillPointsLeft", pointsLeft); // :389
 		redraw(2);
 		callback();
 	}

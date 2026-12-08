@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * mem-watchdog.test.js — pins the standing rule-22 enforcer (scripts/mem-watchdog.mjs).
  *

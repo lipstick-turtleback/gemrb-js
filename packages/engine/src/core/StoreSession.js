@@ -60,7 +60,7 @@ export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) 
 		...d,
 		Price: d.price,
 		DrinkName: d.nameStrRef,
-		Strength: d.strength, // STODrink::Strength (Store.h:103) — GulpDrink law
+		Strength: d.strength, // STODrink::Strength (Store.h:105) — GulpDrink law
 	}));
 	s.cures = rec.cures.map((c) => ({ CureResRef: c.resref, Price: c.price }));
 	s.DrinksCount = s.drinks.length;
@@ -74,7 +74,7 @@ export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) 
 		}
 		const it = new STOItem();
 		if (itemServices) {
-			// STOImporter::GetItem (STOImporter.cpp:152–170): core->ReadItem into a temporary
+			// STOImporter::GetItem (STOImporter.cpp:153–171): core->ReadItem into a temporary
 			// CREItem (random treasure, SanitizeItem), fix it up, then CopyCREItem
 			const tmp = new CREItem();
 			tmp.ItemResRef = si.resref;
@@ -160,6 +160,35 @@ export class StoreSession {
 		this.sv = services;
 	}
 
+	/** Store.cpp:59 — the trigger's shopper is `game->GetSelectedPCSingle(false)`, a global
+	 * upstream. Wave 18 W18-S4-02: every one of these call sites passed no bag at all, so the
+	 * conditional items evaluated against null. */
+	get stockServices() {
+		return { game: this.game };
+	}
+
+	/** The bag a bag-deposit refusal reads. `Store::GetBagDepositRefusal` checks the stock
+	 * size (Store.cpp:65–77 ⇒ :59's shopper, so it needs the Game) and hands the same bag to
+	 * `AcceptableItemType` for `hasFeature` (:84–142) — both, hence the merge. W19-S4-04:
+	 * `this.sv` alone carries no `game`, the same defect wave 18 fixed on the stock paths. */
+	get depositServices() {
+		return { ...this.stockServices, hasFeature: this.sv.hasFeature };
+	}
+
+	/** The bag `Store::AddItem` reads (Store.cpp:280–324): `AddItem` calls `IdentifyItem`
+	 * (:263–278, needs `getItem`), `ReChargeItem` (:246–261, needs `getItem` + `hasFeature`)
+	 * and `FindItemExact` → `IsItemAvailable` (:50–63, needs the Game for the shopper), so a
+	 * deposit bag without the Game makes a trigger-carrying store warn on every deposit
+	 * (W19-S4-07: the four `addItem` call sites here and the script action passed no bag, a
+	 * `{ getItem }` bag, or `this.sv` — none of them carried `game`). */
+	get storeServices() {
+		return {
+			...this.stockServices,
+			getItem: this.sv.getItem,
+			hasFeature: this.sv.hasFeature,
+		};
+	}
+
 	get store() {
 		// GameData::SaveStore evicts its object. Reopen the cached copy after a save.
 		return this.sv.getStore?.(this.initialStore.Name) ?? this.initialStore;
@@ -169,9 +198,9 @@ export class StoreSession {
 	 * GetItem(slot, true); infinite supply counts 0 (depreciation-free), not the sum
 	 * over duplicate entries. */
 	stock(ref) {
-		const slot = this.store.findItem(ref, false);
+		const slot = this.store.findItem(ref, false, this.stockServices);
 		if (slot === -1) return 0;
-		const si = this.store.getItem(slot, true);
+		const si = this.store.getItem(slot, true, this.stockServices);
 		if (!si || si.InfiniteSupply === -1) return 0;
 		return si.AmountInStock;
 	}
@@ -223,7 +252,7 @@ export class StoreSession {
 		}
 		const F = StoreActionFlags;
 		if (this.store.isBag()) {
-			return this.store.getBagDepositRefusal(creItem, it.ItemType, pc, this.sv)
+			return this.store.getBagDepositRefusal(creItem, it.ItemType, pc, this.depositServices)
 				? StoreActionFlags.None
 				: F.Sell;
 		}
@@ -244,7 +273,10 @@ export class StoreSession {
 		if (resRefEquals(creItem.ItemResRef, this.store.Name)) ret &= ~F.Sell; // :7256–7258
 		if (creItem.Flags & IE_INV_ITEM.SELECTED) ret |= F.Select; // :7260–7262
 		// don't allow overstuffing bags
-		if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+		if (
+			this.store.Capacity &&
+			this.store.Capacity <= this.store.getRealStockSize(this.stockServices)
+		) {
 			ret = (ret | F.Capacity) & ~F.Sell; // :7264–7267
 		}
 		if (rhstore && type !== ITEM_PC) {
@@ -254,18 +286,18 @@ export class StoreSession {
 			});
 			if (!(accept & F.Sell)) ret &= ~F.Buy;
 			if (!(accept & F.Buy)) ret &= ~F.Sell;
-			if (rhstore.Capacity && rhstore.Capacity <= rhstore.getRealStockSize()) {
+			if (rhstore.Capacity && rhstore.Capacity <= rhstore.getRealStockSize(this.stockServices)) {
 				ret = (ret | F.Capacity) & ~F.Buy;
 			}
 		}
 		return ret;
 	}
 
-	/** SelectBuy (GUISTORE.py:1033–1039) prices an entire stock entry's charge/stack count. */
+	/** SelectBuy (GUISTORE.py:1034–1040) prices an entire stock entry's charge/stack count.
+	 * GetRealPrice itself has no bag arm (GUISTORE.py:1747–1801): a container store prices its
+	 * rows like any other, which is what lets the pane quote and enable them. */
 	purchasePrice(entry, pc = null) {
-		return this.store.isBag()
-			? 0
-			: this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags, pc);
+		return this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags, pc);
 	}
 
 	/** Party buys `qty` of store entry `index`. */
@@ -355,7 +387,7 @@ export class StoreSession {
 		ci.Flags &= ~IE_INV_ITEM.SELECTED;
 		if (action === StoreActionFlags.Steal) ci.Flags |= IE_INV_ITEM.STOLEN;
 		while (si.PurchasedAmount) {
-			if (dest.Capacity && dest.Capacity <= dest.getRealStockSize()) {
+			if (dest.Capacity && dest.Capacity <= dest.getRealStockSize(this.stockServices)) {
 				Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
 				return ASI.FAILED;
 			}
@@ -364,7 +396,7 @@ export class StoreSession {
 				si.AmountInStock = (si.AmountInStock - 1) >>> 0; // GUIScript.cpp:7406 — ieDword
 			}
 			si.PurchasedAmount = (si.PurchasedAmount - 1) & 0xffff; // :7408 — ieWord, unguarded, wraps at 0
-			dest.addItem(ci, { getItem: this.sv.getItem });
+			dest.addItem(ci, this.storeServices);
 		}
 		return ASI.SUCCESS;
 	}
@@ -380,7 +412,7 @@ export class StoreSession {
 		switch (action) {
 			case F.Buy:
 			case F.Steal: {
-				const si = this.store.getItem(slot, true);
+				const si = this.store.getItem(slot, true, this.stockServices);
 				if (!si) return this.#missing("Store item not found!");
 				si.Flags ^= IE_INV_ITEM.SELECTED;
 				si.PurchasedAmount = si.Flags & IE_INV_ITEM.SELECTED ? 1 : 0;
@@ -393,7 +425,7 @@ export class StoreSession {
 					if (!si) return this.#missing("Item not found!");
 					si.Flags ^= IE_INV_ITEM.SELECTED;
 				} else {
-					const si = rhstore.getItem(slot, true);
+					const si = rhstore.getItem(slot, true, this.stockServices);
 					if (!si) return this.#missing("Bag item not found!");
 					si.Flags ^= IE_INV_ITEM.SELECTED;
 					si.PurchasedAmount = si.Flags & IE_INV_ITEM.SELECTED ? 1 : 0;
@@ -417,7 +449,7 @@ export class StoreSession {
 		switch (action) {
 			case F.Steal:
 			case F.Buy: {
-				const si = this.store.getItem(slot, true);
+				const si = this.store.getItem(slot, true, this.stockServices);
 				if (!si) return this.#missing("Store item not found!");
 				// always stealing only one item (GUIScript.cpp:7502–7504)
 				if (action === F.Steal) si.PurchasedAmount = 1;
@@ -444,7 +476,7 @@ export class StoreSession {
 					if (!si) return this.#missing("Item not found!");
 					si.Flags |= IE_INV_ITEM.IDENTIFIED;
 				} else {
-					const si = rhstore.getItem(slot, true);
+					const si = rhstore.getItem(slot, true, this.stockServices);
 					if (!si) return this.#missing("Bag item not found!");
 					si.Flags |= IE_INV_ITEM.IDENTIFIED;
 				}
@@ -452,12 +484,15 @@ export class StoreSession {
 			}
 			case F.Sell: {
 				// store/bag is at full capacity (:7562–7566)
-				if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+				if (
+					this.store.Capacity &&
+					this.store.Capacity <= this.store.getRealStockSize(this.stockServices)
+				) {
 					Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
 					return ASI.FAILED;
 				}
 				if (rhstore) {
-					const si = rhstore.getItem(slot, true);
+					const si = rhstore.getItem(slot, true, this.stockServices);
 					if (!si) return this.#missing("Bag item not found!");
 					const res = this.sellBetweenStores(si, action, this.store);
 					// if no item remained, remove it (:7584–7590)
@@ -470,7 +505,7 @@ export class StoreSession {
 				if (!si) return this.#missing("Item not found!");
 				if (!si.Expired && si.Flags & IE_INV_ITEM.RESELLABLE) {
 					si.Flags &= ~IE_INV_ITEM.SELECTED;
-					this.store.addItem(si);
+					this.store.addItem(si, this.storeServices);
 				}
 				return ASI.SUCCESS;
 			}
@@ -546,9 +581,7 @@ export class StoreSession {
 	}
 
 	salePrice(item, pc = null) {
-		return this.store.isBag()
-			? 0
-			: this.price("buy", item.ItemResRef, item.Usages[0], item.Flags, pc);
+		return this.price("buy", item.ItemResRef, item.Usages[0], item.Flags, pc);
 	}
 
 	/** One item's share of SellSum (RedrawStoreShoppingWindow, GUISTORE.py:1215–1228): the
@@ -556,6 +589,10 @@ export class StoreSession {
 	 * SellPressed credits SellSum (:1131), so that is the payout; the row label still shows
 	 * the full price (SetupItems :1688). */
 	saleQuote(pc, item) {
+		// DEVIATION (recorded r1920): upstream's SellSum pays `GetRealPrice("buy")` even for a
+		// container store (`GUISTORE.py:1227–1231,1131`), i.e. stuffing an item into a bag mints
+		// its price in gold. The row's price/label still follow that law (salePrice, no bag arm),
+		// but the payout stays 0 here — the exploit is not worth the parity.
 		if (this.store.isBag()) return 0;
 		if (this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.ID) return 1;
 		return this.salePrice(item, pc);
@@ -564,7 +601,10 @@ export class StoreSession {
 	#sell(pc, slotIndex, quote) {
 		// store/bag is at full capacity (GUIScript.cpp:7563–7567) — checked before anything
 		// leaves the inventory, exactly upstream; the refusal is logged (rule 12, upstream log)
-		if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+		if (
+			this.store.Capacity &&
+			this.store.Capacity <= this.store.getRealStockSize(this.stockServices)
+		) {
 			Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
 			return { ok: false, reason: "full" };
 		}
@@ -572,12 +612,12 @@ export class StoreSession {
 		if (!item) return { ok: false, reason: "missing" };
 		if (this.store.isBag()) {
 			const type = this.sv.getItem(item.ItemResRef)?.ItemType ?? -1;
-			const reason = this.store.getBagDepositRefusal(item, type, pc, this.sv);
+			const reason = this.store.getBagDepositRefusal(item, type, pc, this.depositServices);
 			if (reason) return { ok: false, reason };
 			const taken = pc.inventory.removeItem(slotIndex);
 			if (!taken) return { ok: false, reason: "missing" };
 			taken.Flags &= ~IE_INV_ITEM.SELECTED;
-			this.store.addItem(taken, this.sv);
+			this.store.addItem(taken, this.storeServices);
 			return { ok: true, gain: 0 };
 		}
 		if (!(this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.Sell))
@@ -590,22 +630,28 @@ export class StoreSession {
 		// vanish!!!"); the gold is still paid via SellSum in SellPressed.
 		if (!taken.Expired && taken.Flags & IE_INV_ITEM.RESELLABLE) {
 			taken.Flags &= ~IE_INV_ITEM.SELECTED;
-			this.store.addItem(taken, { getItem: this.sv.getItem });
+			this.store.addItem(taken, this.storeServices);
 		}
 		return { ok: true, gain };
 	}
 
-	/** Pay the store's ID price to identify a pc item. */
+	/**
+	 * Mark a pc item identified — `ChangeStoreItem(..., StoreActionFlags::ID)`
+	 * (`GUIScript.cpp:7541–7552`: `si->Flags |= IE_INV_ITEM_IDENTIFIED; res = ASI_SUCCESS`).
+	 * **No gold moves here.** Upstream's charge lives one layer up in the GUI script:
+	 * `IdentifyPressed` (GUISTORE.py:1458–1483) computes `EndGold = gold - IDPrice *
+	 * len(toID)` before the loop and assigns that absolute total every iteration
+	 * (`GemRB.GameSetPartyGold (EndGold)`), so a refused identify is still paid for
+	 * (ST-21). The port charged per item here and the GUI skipped failures, which made
+	 * a failing transfer free.
+	 */
 	identify(pc, slotIndex) {
 		const item = pc.inventory.getSlotItem(slotIndex);
 		if (!item) return { ok: false, reason: "missing" };
 		if (item.Flags & IE_INV_ITEM.IDENTIFIED) return { ok: false, reason: "identified" };
 		if (!(this.store.Flags & StoreActionFlags.ID)) return { ok: false, reason: "no-identify" };
-		const cost = this.store.IDPrice;
-		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
-		this.game.addGold(-cost);
 		item.Flags |= IE_INV_ITEM.IDENTIFIED;
-		return { ok: true, cost };
+		return { ok: true };
 	}
 
 	/** GUIScript.cpp:7134–7145 — unavailable room tiers have no price. */

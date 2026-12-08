@@ -30,24 +30,24 @@ const ctzIndex = [
 	15, 34, 20, 31, 10, 25, 14, 19, 9, 13, 8, 7, 6,
 ];
 
-/** Bit (OccupancyBitmap.h:118). */
+/** Bit (OccupancyBitmap.h:121–121). */
 function bit(n) {
 	return 1n << BigInt(n);
 }
 
-/** MaskFrom (OccupancyBitmap.h:120–124) — bits at or above p (64-bit). */
+/** MaskFrom (OccupancyBitmap.h:124–128) — bits at or above p (64-bit). */
 function maskFrom(p) {
 	return p >= WORD_BITS ? 0n : (MASK64 << BigInt(p)) & MASK64;
 }
 
-/** CountTrailingZeros (OccupancyBitmap.h:140–176) — de Bruijn fallback. */
+/** CountTrailingZeros (OccupancyBitmap.h:141–177) — de Bruijn fallback. */
 function countTrailingZeros(v) {
 	const isolated = v & -v; // lowest set bit
 	const key = Number(((isolated * deBruijn) & MASK64) >> BigInt(WORD_BITS - WORD_SHIFT));
 	return ctzIndex[key];
 }
 
-/** OccupancyBitmap (OccupancyBitmap.h:13–177). */
+/** OccupancyBitmap (OccupancyBitmap.h:28–179). */
 export class OccupancyBitmap {
 	constructor(slots) {
 		this.SLOTS = slots;
@@ -58,14 +58,14 @@ export class OccupancyBitmap {
 		this.l3 = 0n;
 	}
 
-	/** Clear (OccupancyBitmap.h:27–32). */
+	/** Clear (OccupancyBitmap.h:41–46). */
 	clear() {
 		this.l1.fill(0n);
 		this.l2.fill(0n);
 		this.l3 = 0n;
 	}
 
-	/** ClearRange (OccupancyBitmap.h:34–42). */
+	/** ClearRange (OccupancyBitmap.h:58–66). */
 	clearRange(lo, hi) {
 		const loWord = lo >> WORD_SHIFT;
 		const hiWord = hi >> WORD_SHIFT;
@@ -74,7 +74,7 @@ export class OccupancyBitmap {
 		this.l3 = 0n;
 	}
 
-	/** Set (OccupancyBitmap.h:44–51). */
+	/** Set (OccupancyBitmap.h:68–75). */
 	set(slot) {
 		const w1 = slot >> WORD_SHIFT;
 		this.l1[w1] |= bit(slot & WORD_MASK);
@@ -82,7 +82,7 @@ export class OccupancyBitmap {
 		this.l3 |= bit(w1 >> WORD_SHIFT);
 	}
 
-	/** Reset (OccupancyBitmap.h:53–66). */
+	/** Reset (OccupancyBitmap.h:77–89). */
 	reset(slot) {
 		const w1 = slot >> WORD_SHIFT;
 		this.l1[w1] &= ~bit(slot & WORD_MASK);
@@ -93,12 +93,12 @@ export class OccupancyBitmap {
 		this.l3 &= ~bit(w2);
 	}
 
-	/** Test (OccupancyBitmap.h:68–73). */
+	/** Test (OccupancyBitmap.h:91–95). */
 	test(slot) {
 		return (this.l1[slot >> WORD_SHIFT] & bit(slot & WORD_MASK)) !== 0n;
 	}
 
-	/** NextSetFrom (OccupancyBitmap.h:75–98). */
+	/** NextSetFrom (OccupancyBitmap.h:98–118). */
 	nextSetFrom(from) {
 		if (from >= this.SLOTS) return this.SLOTS;
 		const w1 = from >> WORD_SHIFT;

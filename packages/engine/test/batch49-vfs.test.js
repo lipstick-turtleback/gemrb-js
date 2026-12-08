@@ -37,7 +37,7 @@ test("PathAppend delimiter handling (VFS.cpp:285–296)", () => {
 	assert.equal(pathAppend("a", ""), "a");
 });
 
-test("PathJoin / PathJoinExt (VFS.h:68–98)", () => {
+test("PathJoin (VFS.h:83–98) / PathJoinExt (VFS.h:101–112)", () => {
 	assert.equal(pathJoin("a", "b", "c"), "a/b/c");
 	assert.equal(pathJoinExt("/game", "BALDUR", "gam"), "/game/BALDUR.gam");
 	assert.equal(pathJoinExt("/game", "BALDUR", ""), "/game/BALDUR");

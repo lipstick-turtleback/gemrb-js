@@ -17,6 +17,7 @@ import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
 import { isBG1, isBG2Demo, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
+	canDualClass,
 	displayAC,
 	getActorClassTitle,
 	getClassRowName,
@@ -115,7 +116,7 @@ function openInformationWindow(actor, services) {
 	set(0x10000000, actor.getLongName());
 	set(0x10000018, getActorClassTitle(actor, gameData, text));
 	set(0x10000005, text(stats.BestKilledName));
-	set(0x10000006, setCurrentDateTokens(stats, game, time, text));
+	set(0x10000006, setCurrentDateTokens(services, stats)); // GUIREC.py:700 SetCurrentDateTokens(stat)
 	const spell = favouriteResource(stats.FavouriteSpells);
 	const weapon = favouriteResource(stats.FavouriteWeapons);
 	set(0x10000007, spell ? text(gameData.getSpell(spell, true)?.SpellName) : "");
@@ -215,7 +216,7 @@ function capability(fn, actor) {
 export function bindRecordsWindow(window, actor, services) {
 	const { getString } = services;
 	// GUIREC.py:691 and the customization/level-up scripts resolve the PC when pressed.
-	const selectedPC = () => services.getPC?.() ?? actor;
+	const selectedPC = () => services.GameGetSelectedPCSingle?.() ?? actor;
 	const button = (id, label, onClick, enabled = true) => {
 		const ctrl = window.getControl(id);
 		if (!ctrl) return;
@@ -265,7 +266,7 @@ let recordsLastPC = null;
 /** UpdateRecordsWindow (GUIREC.py:88–215): button eligibility, portrait, labels,
  * stat colours, race/alignment/gender, and the description on PC change. */
 export function updateRecordsWindow(window, svc) {
-	const pc = svc.getPC?.();
+	const pc = svc.GameGetSelectedPCSingle?.();
 	if (!pc) {
 		// Upstream GetSelectedPCSingle returns 0 and the labels crash; rule 12 names it.
 		Log(LogLevel.WARNING, "GUIScript", "Records window has no selected PC");
@@ -274,8 +275,14 @@ export function updateRecordsWindow(window, svc) {
 	const enable = (id, on) =>
 		window.getControl(id)?.setState(on ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 	enable(36, exportable(pc));
-	enable(0, capability(svc.canDualClass, pc));
-	enable(37, capability(svc.canLevelUp, pc));
+	// GUIREC.py:101 — `GUICommon.CanDualClass (pc)`, a module call, so the rule is the module's
+	// (the invented `svc.canDualClass` was never bound and the button stayed DISABLED, r2098).
+	enable(
+		0,
+		capability((actor) => canDualClass(actor, svc.gameData), pc),
+	);
+	// GUIREC.py:108 — LUCommon.CanLevelUp(pc) is a bool.
+	enable(37, svc.canLevelUp?.(pc) === true);
 
 	window.getControl(0x1000000e)?.setText(pc.getName());
 
@@ -310,7 +317,8 @@ export function updateRecordsWindow(window, svc) {
 		hpMax.setTooltip(svc.getString(17378));
 	}
 
-	// Stats (GUIREC.py:139–171): the 18/xx strength form, coloured by base delta.
+	// the stats block (GUIREC.py:142–184): the 18/xx strength form (:146–147),
+	// coloured by base delta.
 	const str = pc.getStat(IE.IE_STR);
 	const strExtra = pc.getStat(IE.IE_STREXTRA);
 	const setStat = (id, text, stat) => {
@@ -344,7 +352,7 @@ export function updateRecordsWindow(window, svc) {
 	}
 	window.getControl(0x1000000f)?.setText(raceName < 0 ? "" : svc.getString(raceName));
 
-	// Alignment (GUIREC.py:184–187): aligns column 3 holds the alignment value.
+	// the alignment block (GUIREC.py:197–200): Aligns column 3 holds the value.
 	const aligns = tables?.Aligns;
 	if (aligns) {
 		let row = -1;
@@ -361,7 +369,7 @@ export function updateRecordsWindow(window, svc) {
 		Log(LogLevel.WARNING, "GUIScript", "Records window: aligns table is not loaded");
 	}
 
-	// Gender (GUIREC.py:189–193): 7198 male, 7199 female.
+	// the gender block (GUIREC.py:203–208): 7198 male, 7199 female.
 	window.getControl(0x10000011)?.setText(svc.getString(pc.getStat(IE.IE_SEX) === 1 ? 7198 : 7199));
 
 	if (recordsLastPC !== pc.InParty) {
@@ -370,7 +378,7 @@ export function updateRecordsWindow(window, svc) {
 	}
 }
 
-/** ToggleRecordsWindow (GUIREC.py:218) — top window 2, pausing; the pressed
+/** ToggleRecordsWindow (GUIREC.py:223) — top window 2, pausing; the pressed
  * menu button arrives through the keymap seam (GUIScript.cpp passes it). */
 export function toggleRecordsWindow(svc, button = null) {
 	return createTopWinLoader(
@@ -399,7 +407,7 @@ export function openRecordsWindow(svc, button = null) {
 
 /** InitRecordsWindow (GUIREC.py:33–74): bind the buttons, then the description. */
 function initRecordsWindow(window, svc) {
-	const pc = svc.getPC?.();
+	const pc = svc.GameGetSelectedPCSingle?.();
 	if (!pc) {
 		Log(LogLevel.WARNING, "GUIScript", "Records window has no selected PC");
 		return;
@@ -411,14 +419,15 @@ function initRecordsWindow(window, svc) {
 }
 
 /** GetClassTitles (GUIREC.py:283–397): the class/level/XP header of the record
- * sheet, for multi-, dual- and single-classed characters. Tokens CLASS/LEVEL/
- * EXPERIENCE/NEXTLEVEL resolve through the TLK dictionary (:1114). */
+ * sheet, for multi-, dual- and single-classed characters. The token writes are
+ * upstream's `GemRB.SetToken` calls (`GUIREC.py:291,316–323,346–354,364–390`); the
+ * strings that carry `<CLASS>`/`<LEVEL>` are fetched from the TLK afterwards, where
+ * `Interface::GetString` substitutes from the same dictionary. */
 function getClassTitles(pc, levelDiff, svc, tables) {
 	const getString = (ref) => svc.getString?.(ref) ?? "";
-	const tokens = svc.getTokenDictionary?.();
 	const stats = [];
 	const classTitle = getActorClassTitle(pc, svc.gameData, getString, tables);
-	tokens?.set("CLASS", classTitle);
+	svc.SetToken?.("CLASS", classTitle);
 	const cls = getClassRowName(pc, -1, tables);
 	const dual = isDualClassedDetailed(pc, true, tables);
 	const multi = isMultiClassed(pc, 1, tables, isIWD2(svc));
@@ -444,17 +453,17 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 				kit !== "0" && kitClass === classId
 					? mixedTitle(tables?.KitList, kit)
 					: mixedTitle(tables?.ClassText, classRow); // GUIREC.py:307–315
-			tokens?.set("CLASS", title);
-			tokens?.set(
+			svc.SetToken?.("CLASS", title);
+			svc.SetToken?.(
 				"LEVEL",
 				String(levels[i] + (levelDiff[i] ?? 0) - Math.floor(levelDrain / multi[0])),
 			);
-			tokens?.set("EXPERIENCE", String(Math.floor(xp / multi[0])));
+			svc.SetToken?.("EXPERIENCE", String(Math.floor(xp / multi[0])));
 			if (levelDrain) {
 				stats.push([getString(19720), 1, "d"]);
 				stats.push([getString(57435), 1, "d"]); // LEVEL DRAINED
 			} else {
-				tokens?.set(
+				svc.SetToken?.(
 					"NEXTLEVEL",
 					String(getNextLevelExp(levels[i] + (levelDiff[i] ?? 0), classRow, tables)),
 				);
@@ -471,14 +480,14 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		const oldLevel = levels[swapped ? 0 : 1];
 		const newTitle =
 			status === 3 ? mixedTitle(tables?.KitList, kit) : mixedTitle(tables?.ClassText, newClass);
-		tokens?.set("CLASS", newTitle);
-		tokens?.set("LEVEL", String(newLevel - levelDrain));
-		tokens?.set("EXPERIENCE", String(xp));
+		svc.SetToken?.("CLASS", newTitle);
+		svc.SetToken?.("LEVEL", String(newLevel - levelDrain));
+		svc.SetToken?.("EXPERIENCE", String(xp));
 		if (levelDrain) {
 			stats.push([getString(19720), 1, "d"]);
 			stats.push([getString(57435), 1, "d"]);
 		} else {
-			tokens?.set("NEXTLEVEL", String(getNextLevelExp(newLevel, newClass, tables)));
+			svc.SetToken?.("NEXTLEVEL", String(getNextLevelExp(newLevel, newClass, tables)));
 			stats.push([getString(16480), "", "d"]);
 		}
 		stats.push("\n");
@@ -486,23 +495,23 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		// the original class, shown second (GUIREC.py:358–380)
 		const oldTitle =
 			status === 1 ? mixedTitle(tables?.KitList, kit) : mixedTitle(tables?.ClassText, oldClass);
-		tokens?.set("CLASS", oldTitle);
-		tokens?.set("LEVEL", String(oldLevel));
+		svc.SetToken?.("CLASS", oldTitle);
+		svc.SetToken?.("LEVEL", String(oldLevel));
 		// the XP table holds classes only; the first class' XP is its level minimum (:370–374)
 		const xpEntry = tables?.NextLevel?.queryField(oldClass, String(oldLevel)) ?? "0";
 		const { ok, val } = validSignedNumber(xpEntry, 54); // GetValue's automatic type, GUIScript.cpp:660–671
-		tokens?.set("EXPERIENCE", ok ? String(val) : xpEntry);
+		svc.SetToken?.("EXPERIENCE", ok ? String(val) : xpEntry);
 		stats.push([newLevel <= oldLevel ? 19719 : 19720, 1, "c"]); // inactive / active
 		stats.push("\n");
 	} else {
 		const level = pc.getStat(IE.IE_LEVEL) + (levelDiff[0] ?? 0);
-		tokens?.set("LEVEL", String(level - levelDrain));
-		tokens?.set("EXPERIENCE", String(xp));
+		svc.SetToken?.("LEVEL", String(level - levelDrain));
+		svc.SetToken?.("EXPERIENCE", String(xp));
 		if (levelDrain) {
 			stats.push([19720, 1, "c"]);
 			stats.push([57435, 1, "c"]); // LEVEL DRAINED
 		} else {
-			tokens?.set("NEXTLEVEL", String(getNextLevelExp(level, cls, tables)));
+			svc.SetToken?.("NEXTLEVEL", String(getNextLevelExp(level, cls, tables)));
 			stats.push([16480, 1, "c"]);
 		}
 		stats.push("\n");
@@ -550,7 +559,8 @@ function getProficiencies(pc, cdet, svc) {
 		stats.push([61932, tohit.Base, "0"]); // base THAC0
 		if (pc.isDualWielding?.()) {
 			stats.push([56911, tohit.Total, "0"]); // main hand
-			const off = svc.combatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
+			// GemRB.GetCombatDetails(pc, hand) (GUIScript.cpp:12089–12179).
+			const off = svc.GetCombatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
 			stats.push([56910, off.Total, "0"]); // off-hand
 		} else {
 			stats.push([9457, tohit.Total, "0"]);
@@ -753,7 +763,7 @@ function getWeaponStyleBonuses(pc, cdet, svc) {
  * post-level-up preview (LevelUpInfoPress :449–451). */
 export function getStatOverview(pc, levelDiff = [0, 0, 0], svc) {
 	const tables = getCommonTables();
-	const cdet = svc.combatDetails?.(pc, 0) ?? null;
+	const cdet = svc.GetCombatDetails?.(pc, 0) ?? null; // GemRB.GetCombatDetails (GUIScript.cpp:12089)
 	let text = getClassTitles(pc, levelDiff, svc, tables);
 	text += getEffectIcons(pc, levelDiff, svc);
 	if (cdet && Object.keys(cdet).length) text += getProficiencies(pc, cdet, svc);

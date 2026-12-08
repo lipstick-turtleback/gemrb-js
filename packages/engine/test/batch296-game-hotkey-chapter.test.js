@@ -1,5 +1,5 @@
 // Round 673 (Batch 296): Game SendHotKey + IncrementChapter.
-// Faithful pins for SendHotKey (Game.cpp:1333–1340) and IncrementChapter
+// Faithful pins for SendHotKey (Game.cpp:526–533) and IncrementChapter
 // (Game.cpp:1378–1388).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -60,7 +60,7 @@ test("IncrementChapter: creates CHAPTER when absent (Game.cpp:1381)", () => {
 	assert.equal(g.locals.find("CHAPTER").value, 1, "created at 1");
 });
 
-test("IncrementChapter: NO_NEW_VARIABLES does not create CHAPTER (Game.cpp:1381)", () => {
+test("IncrementChapter (Game.cpp:1378–1389): NO_NEW_VARIABLES does not create CHAPTER", () => {
 	const g = new Game({ hasFeature: (f) => f === 60 /* GFFlags.NO_NEW_VARIABLES */ });
 	g.pcs = [];
 	g.incrementChapter();

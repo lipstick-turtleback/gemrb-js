@@ -30,6 +30,7 @@ import {
 import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { Button } from "../src/core/GUI/Button.js";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import {
@@ -41,7 +42,7 @@ import {
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
-// Mouse release toggles the bound variable before Button runs OnPress (Button.cpp:501–505).
+// Mouse release toggles the bound variable in Button::OnMouseUp (Button.cpp:481–506).
 function pressOption(button) {
 	if (button.isDictBound()) button.doToggle();
 	return button.performAction(ControlAction.Click);
@@ -94,6 +95,11 @@ test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrow
 	assert.deepEqual(changes, [4]);
 });
 
+// GemRB.GetView (GUIScript.cpp:1129–1160) — the ported helpers read the page's help textarea
+// back through its OPTHELP alias (GUIOPTControls.py:36,88,159), so every fake facade needs
+// the binding the real one installs.
+const GetView = (name, id = 0) => getScriptingView(name, id);
+
 test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hotkeys", () => {
 	const manager = new WindowManager();
 	const window = manager.createWindow(8, new Region(0, 0, 640, 480));
@@ -123,6 +129,7 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 		gameType: "bg2",
 		loadWindow: () => window,
 		getString: (ref) => `[${ref}]`,
+		GetView,
 		gs: { gameData: { getFactoryResource: () => factory } },
 		getOption: (name) => options[name],
 		setOption: (name, value) => {
@@ -197,6 +204,7 @@ test("Audio Options opens Character Sounds with authored checkboxes, radios, hel
 	const svc = {
 		loadWindow: (id) => (id === 7 ? audio : sounds),
 		getString: (ref) => `[${ref}]`,
+		GetView,
 		gs: { gameData: { getFactoryResource: () => factory } },
 		getOption: (name) => options[name],
 		setOption: (name, value) => {
@@ -322,6 +330,8 @@ for (const [edition, install, env] of [
 			gameType: eng.gameType,
 			loadWindow,
 			getString: eng.getString,
+			// The opened pages read their OPTHELP/OPTWIN aliases back through GemRB.GetView.
+			GetView: (name, id = 0) => eng.guiScriptSvc().getView(name, id),
 			gs: eng.guiScript,
 			getOption: ref,
 			setOption: (name, value) => eng.setGameplayOption(name, value),
@@ -522,6 +532,7 @@ for (const [edition, install, env] of [
 		openFeedbackOptions({
 			loadWindow,
 			gs: eng.guiScript,
+			GetView: (name, id = 0) => eng.guiScriptSvc().getView(name, id),
 			getString: eng.getString,
 			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 			setOption: (name, value) => eng.setGameplayOption(name, value),
@@ -595,6 +606,7 @@ for (const [edition, install, env] of [
 		openAudioOptions({
 			loadWindow,
 			gs: eng.guiScript,
+			GetView: (name, id = 0) => eng.guiScriptSvc().getView(name, id),
 			getString: eng.getString,
 			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 			setOption: (name, value) => eng.setGameplayOption(name, value),
@@ -702,6 +714,7 @@ for (const [edition, install, env, isEE] of [
 		openVideoOptions({
 			loadWindow,
 			gs: eng.guiScript,
+			GetView: (name, id = 0) => eng.guiScriptSvc().getView(name, id),
 			isEE,
 			getString: eng.getString,
 			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
@@ -828,6 +841,9 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => views[name] ?? null,
+		// The opened pages read their OPTHELP alias through GemRB.GetView — the real
+		// registry, not this HUD-only map (GUIOPTControls.py:36,88,159).
+		GetView,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIOPT", pos),
 		gamePause,
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],

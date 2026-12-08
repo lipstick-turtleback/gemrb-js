@@ -70,7 +70,7 @@ test("AddParticles spawns sparks (Particles.cpp:188–218)", () => {
 
 // ── Update ──────────────────────────────────────────────────────────────────
 
-test("Update gates at 30 FPS (Particles.cpp:227–229)", () => {
+test("Update (Particles.cpp:237–328) gates at 30 FPS", () => {
 	let now = 0;
 	const p = make(3, { now: 0, getMilliseconds: () => now });
 	p.setRegion(0, 0, 100, 100);
@@ -98,7 +98,7 @@ test("Update with no sparks goes P_EMPTY (Particles.cpp:325–327)", () => {
 	assert.equal(p.getPhase(), P_EMPTY);
 });
 
-test("Update FULL spawn fills then switches to NONE (Particles.cpp:241–244)", () => {
+test("Update (Particles.cpp:237–328): FULL spawn fills then switches to SP_SPAWN_NONE", () => {
 	seedInstance(2);
 	const p = make(10, { now: 1000 });
 	p.setRegion(0, 0, 100, 100);

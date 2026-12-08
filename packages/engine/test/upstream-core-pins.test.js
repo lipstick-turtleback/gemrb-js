@@ -31,13 +31,13 @@ test("tests/core/Test_Palette.cpp — SetColor/CopyColors store colours and the 
 	// Constructor
 	assert.equal(new Palette().isNamed(), false);
 
-	// SetAndGetColor (Palette.cpp:58–62)
+	// SetColor (Palette.cpp:56–60)
 	const c = new Color(0x12, 0x34, 0x56, 0);
 	const direct = new Palette();
 	direct.setColor(17, c);
 	assert.deepEqual(asRGBA(direct.getColorAt(17)), [0x12, 0x34, 0x56, 0]);
 
-	// CopyColors (Palette.h:55–62) — offset 1, the rest of the palette
+	// CopyColors (Palette.h:57–64) — offset 1, the rest of the palette
 	const buffer = Array.from({ length: 256 }, (_, i) => new Color(i, 1, 2, 3));
 	const copied = new Palette();
 	copied.copyColors(1, buffer.slice(1));

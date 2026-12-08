@@ -41,7 +41,7 @@ const mkFormat = (opts = {}) => ({
 	}),
 });
 
-test("HasTransparency (Sprite2D.cpp:73–76)", () => {
+test("HasTransparency (Sprite2D.cpp:77–80)", () => {
 	assert.equal(
 		new Sprite2D(new Region(0, 0, 2, 2), null, mkFormat({ colorKey: true })).hasTransparency(),
 		true,
@@ -172,7 +172,7 @@ test("SetPalette copies for non-RLE, references for RLE (Sprite2D.cpp:98–112)"
 	assert.equal(rle.format.palette, pal, "RLE references");
 });
 
-test("SetColorKey (Sprite2D.cpp:114–118)", () => {
+test("SetColorKey (Sprite2D.cpp:117–121)", () => {
 	const s = new Sprite2D(new Region(0, 0, 1, 1), null, PixelFormat.paletted8Bit(null));
 	s.setColorKey(7);
 	assert.equal(s.format.ColorKey, 7);

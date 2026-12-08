@@ -54,7 +54,7 @@ function messageDouble({ messageTextArea = true } = {}) {
 	return { dm: new DisplayMessage(services), ta0, markup, seen, services };
 }
 
-test("displayStringRef resolves a GUIColors enum through GetColor (DisplayMessage.cpp:262–265)", () => {
+test("displayStringRef resolves a GUIColors enum through GetColor (DisplayMessage.cpp:257–260)", () => {
 	const { dm, markup, seen } = messageDouble();
 	// Actions.cpp:305 — the shape every script uses.
 	assert.doesNotThrow(() => dm.displayStringRef(42, GUIColors.WHITE, 2 /* SOUND */));

@@ -2,6 +2,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BitOp } from "../src/core/globals.js";
+import {
+	closeCurrentStore,
+	EventFlags,
+	getCurrentStore,
+	getEventFlag,
+	resetEventFlag,
+} from "../src/core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
 import {
 	LSR_FULL,
@@ -46,6 +53,9 @@ function loadMageTables() {
 
 function fakeItem(resref, extHeaders, slots, extra = {}) {
 	return {
+		// A real engine Item carries its own resref as `Name` (Item.js:195); `ItemResRef` is
+		// the slot field (FA-58).
+		Name: resref,
 		ItemResRef: resref,
 		extHeaders,
 		ItemType: extra.ItemType ?? 0,
@@ -123,7 +133,6 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 	const base = (level, knownCount, intelligence, difficulty) => ({
 		pc: {
 			getStat: (stat) => (stat === IE.IE_INT ? intelligence : 0),
-			getAbilityBonus: (_stat, bonus, value) => (bonus === 1 ? (value >= 18 ? 2 : 1) : 2),
 			spellbook: {
 				getKnownSpellsCount: () => knownCount,
 				getKnownSpell: () => null,
@@ -132,6 +141,11 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 		svc: {
 			getSpell: () => ({ SpellLevel: level }),
 			gs: { getVar: (name) => (name === "Difficulty Level" ? difficulty : 0) },
+			// GemRB.GetAbilityBonus (GUIScript.cpp:10373–10415) — the intmod columns. The old
+			// shape read `pc.getAbilityBonus` (Actor::GetAbilityBonus, `stat/2-5`), which answered
+			// -5/-4 for every intelligence and made every scroll "spellbook full" (r2208,
+			// R20-MAGIC-01); the actor no longer carries the seam at all.
+			GetAbilityBonus: (_stat, column, value) => (column === 1 ? (value >= 13 ? 3 : 1) : 2),
 		},
 	});
 
@@ -146,7 +160,6 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 			getKnownSpell: () => ({ SpellResRef: "spcl301" }),
 		},
 		getStat: () => 18,
-		getAbilityBonus: () => 2,
 	};
 	assert.equal(cannotLearnSlotSpell(base(3, 0, 18, 1).svc, knownPc, "spcl301"), LSR_KNOWN);
 	// core+ difficulty: level above the intelligence bonus (LSR_LEVEL)
@@ -169,7 +182,7 @@ test("LearnFromScroll learns with the stats flags, consumes one scroll, fires th
 		inventory: { removeItem: (slot, count) => calls.push({ slot, count }) },
 	};
 	const globals = [];
-	const svc = { setGlobal: (name, area, value) => globals.push({ name, area, value }) };
+	const svc = { SetGlobal: (name, area, value) => globals.push({ name, area, value }) };
 	assert.equal(learnFromScroll(svc, pc, 12, "scr01", "spcl701"), LSR_OK);
 	assert.equal(calls[0].ref, "spcl701");
 	assert.equal(calls[0].flags, 4 | 1); // LS_STATS | LS_ADDXP
@@ -201,6 +214,7 @@ test("The item description window dispatches special uses in the upstream order 
 				this.flags = f;
 			},
 			setPicture() {},
+			setColor() {}, // :410–413 recolours the description's initials on BG2/EE
 			makeDefault() {},
 			setAction(_a, fn) {
 				this.fn = fn;
@@ -222,7 +236,7 @@ test("The item description window dispatches special uses in the upstream order 
 			resolveEffect: (ref) => (ref === "Spell:Learn" ? LEARN_OPCODE : -1),
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		loadWindow: (id, pack) => {
 			packs.push([id, pack]);
 			const win = {
@@ -242,22 +256,25 @@ test("The item description window dispatches special uses in the upstream order 
 		},
 		getString: (ref) => `str${ref}`,
 		getSpell: () => ({ SpellLevel: 3 }),
+		// GemRB.GetAbilityBonus (GUIScript.cpp:10373–10415): the intmod columns for INT 18.
+		GetAbilityBonus: (_stat, column) => (column === 1 ? 11 : 18),
 		refresh: () => {},
-		useItem: (_actor, slot) => {
+		UseItem: (_actor, slot) => {
 			press.use = slot;
-		},
-		openBag: (ref) => {
-			press.bag = ref;
 		},
 		playSound: (ref) => {
 			press.sound = ref;
 		},
-		executeStringForActor: (actor, text) => {
+		// InventoryCommon.py:960–968 — `GemRB.ExecuteString (text, pc)`; the sender is the
+		// second argument (an actor object, GUIScript.cpp:7878–7899). The invented
+		// `executeStringForActor` never existed on any facade (r2097).
+		executeString: (text, actor) => {
 			press.dialog = text;
+			press.dialogActor = actor;
 			return 1;
 		},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
-		setGlobal: () => {},
+		SetGlobal: () => {},
 	};
 	const scrollItem = fakeItem(
 		"scr01",
@@ -285,7 +302,7 @@ test("The item description window dispatches special uses in the upstream order 
 	// InventoryCommon.py:370 — the info window comes from the GUIINV pack, not the
 	// main window pack.
 	assert.deepEqual(packs.at(-1), [5, "GUIINV"]);
-	// control 9 carries the Read strref (17104), and pressing closes then reads
+	// control 9 carries the Read strref (17104); ItemPress (:363–368) reads, then closes
 	const use = windows[5].getControl(9);
 	assert.equal(use.text, "str17104");
 	use.fn();
@@ -294,9 +311,10 @@ test("The item description window dispatches special uses in the upstream order 
 	assert.equal(windows[7].getControl(3).text, "str10830");
 	assert.equal(windows[7].getControl(0).text, "str11973");
 
-	// a full book answers the BG2 "full" strref and the failure sound
+	// a full book answers the BG2 "full" strref and the failure sound. The limit is the intmod
+	// column (GemRB.GetAbilityBonus, GUIScript.cpp:10373–10415), not an actor method (r2208).
 	pc.spellbook.getKnownSpellsCount = () => 2;
-	pc.getAbilityBonus = () => 1;
+	svc.GetAbilityBonus = () => 1;
 	openItemInfoWindow(svc, { value: 4 }, false);
 	windows[5].getControl(9).fn();
 	assert.equal(press.sound, "EFF_M10");
@@ -316,6 +334,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 			setState() {},
 			setFlags() {},
 			setPicture() {},
+			setColor() {}, // :410–413 recolours the description's initials on BG2/EE
 			makeDefault() {},
 			setAction(_a, fn) {
 				this.fn = fn;
@@ -333,7 +352,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 			resolveEffect: () => -1,
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		loadWindow: (id) => {
 			const win = {
 				getControl: (id2) => {
@@ -351,11 +370,12 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 		},
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
-		useItem: (_actor, slot) => {
+		UseItem: (_actor, slot) => {
 			press.use = slot;
 		},
-		executeStringForActor: (_actor, text) => {
+		executeString: (text, actor) => {
 			press.dialog = text;
+			press.dialogActor = actor;
 			return 1;
 		},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
@@ -381,6 +401,11 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 	assert.equal(windows[5].getControl(9).text, "str1234"); // 'talk to item' uses DialogName
 	windows[5].getControl(9).fn();
 	assert.equal(press.dialog, 'StartDialogOverride("dlg01",Myself,0,0,1)');
+	assert.equal(
+		press.dialogActor,
+		pc,
+		"the PC is ExecuteString's sender, so `Myself` is that actor",
+	);
 
 	openItemInfoWindow(svc, { value: 4 }, false);
 	assert.equal(windows[5].getControl(9).text, "str4373"); // Release Familiar
@@ -409,6 +434,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 			},
 			setFlags() {},
 			setPicture() {},
+			setColor() {}, // :410–413 recolours the description's initials on BG2/EE
 			makeDefault() {},
 			makeEscape() {},
 			setAction(_a, fn) {
@@ -445,6 +471,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 			findItem: (ref) => (ref === "sw01" ? 20 : -1),
 		},
 		spellbook: { haveSpell: (ref) => ref === "SPCL462" },
+		// actor method (Actor::UseItem), not the GUI facade binding
 		useItem: () => true,
 	};
 	const svc = {
@@ -464,12 +491,12 @@ test("The identify chain marks items identified through spell or scroll (Invento
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 			getVar: () => 0,
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 		loadWindow: makeWindow,
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
-		useItem: () => {},
-		playDefaultSound: (index) => {
+		UseItem: () => {},
+		PlaySound: (index) => {
 			press.default = index;
 		},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
@@ -529,7 +556,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 			getVar: (name) => (name === "GUIEnhancements" ? 2 : 0), // GE_TRY_IDENTIFY_ON_TRANSFER
 		},
-		getPC: () => pc,
+		GameGetSelectedPCSingle: () => pc,
 	};
 	bindItemSlotActions(svc, button, 4, "inventory");
 	assert.ok(entry.Flags & IE_INV_ITEM.IDENTIFIED, "the transfer bit auto-identifies");
@@ -538,7 +565,6 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 	const bagEntry = makeSlotEntry("bag01", IE_INV_ITEM.IDENTIFIED);
 	const bagItem = fakeItem("bag01", [{ features: [] }], [SLOT.BAG]);
 	const closed = [];
-	const opened = [];
 	const svc2 = {
 		gs: {
 			itemTypes: { checkItemType: (it, slot) => it._slots.includes(slot), canUseItemType: () => 1 },
@@ -546,12 +572,14 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 				getItem: () => bagItem,
 				exists: () => true,
 				getAnySprite: () => null,
+				// OpenItemWindow is GemRB.EnterStore(ResRef) (:953–958) → SetCurrentStore.
+				getStore: (ref) => ({ Name: ref }),
 			},
 			resolveEffect: () => -1,
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 			getVar: (name) => (name === "GUIEnhancements" ? 4 : 0),
 		},
-		getPC: () => ({
+		GameGetSelectedPCSingle: () => ({
 			getStat: () => 20,
 			inventory: { getSlotItem: () => bagEntry, changeItemFlag: () => {} },
 		}),
@@ -571,8 +599,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 		},
 		getString: (ref) => `str${ref}`,
 		refresh: () => {},
-		openBag: (ref) => opened.push(ref),
-		useItem: () => {},
+		UseItem: () => {},
 		gameType: "bg2", // GameCheck reads GemRB.GameType
 	};
 	function control() {
@@ -584,11 +611,15 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 			setState() {},
 			setFlags() {},
 			setPicture() {},
+			setColor() {}, // :410–413 recolours the description's initials on BG2/EE
 			makeDefault() {},
 			setAction() {},
 		};
 	}
 	openItemInfoWindow(svc2, { value: 4 }, false);
-	assert.deepEqual(opened, ["bag01"]);
+	assert.equal(getCurrentStore()?.Name, "bag01", "the bag became the current store");
+	assert.ok(getEventFlag() & EventFlags.OPENSTORE, "EF_OPENSTORE armed");
 	assert.deepEqual(closed, [true]);
+	resetEventFlag(EventFlags.OPENSTORE);
+	closeCurrentStore();
 });

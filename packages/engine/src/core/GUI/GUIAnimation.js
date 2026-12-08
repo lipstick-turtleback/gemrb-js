@@ -53,9 +53,9 @@ export class GUIAnimation {
 	}
 }
 
-/** ColorCycle (GUIAnimation.h:74–86, GUIAnimation.cpp:14–27) — the 8-step "selected" shimmer. */
+/** ColorCycle (GUIAnimation.h:80–92, GUIAnimation.cpp:10–27) — the 8-step "selected" shimmer. */
 export class ColorCycle {
-	/** ColorCycleSteps (GUIAnimation.cpp:14): "so far everything we need uses this cycle". */
+	/** ColorCycleSteps (GUIAnimation.cpp:10): "so far everything we need uses this cycle". */
 	static steps = [6, 4, 2, 0, 2, 4, 6, 8];
 
 	constructor(speed) {
@@ -63,7 +63,7 @@ export class ColorCycle {
 		this.speed = speed ?? 0; // GUIAnimation.h:76
 	}
 
-	/** AdvanceTime (GUIAnimation.cpp:16–19). tick_t is `unsigned long`
+	/** AdvanceTime (GUIAnimation.cpp:13–16). tick_t is `unsigned long`
 	 * (globals.h:160) — 64-bit on LP64, NOT 32-bit, so this is an unsigned 64-bit
 	 * shift: `Math.floor(time / 2**speed)` keeps every millisecond the host clock
 	 * reports instead of truncating to 2^32. A negative operand (ColorAnimation
@@ -75,7 +75,7 @@ export class ColorCycle {
 		this.step = ColorCycle.steps[(Math.floor(time / 2 ** this.speed) & 7) >>> 0];
 	}
 
-	/** Blend (GUIAnimation.cpp:21–27) — weighted mix; "we dont waste our time with the alpha". */
+	/** Blend (GUIAnimation.cpp:18–27) — weighted mix; "we dont waste our time with the alpha". */
 	blend(c1, c2) {
 		const step = this.step;
 		return new Color(
@@ -86,14 +86,14 @@ export class ColorCycle {
 		);
 	}
 
-	/** Step (GUIAnimation.h:84). */
+	/** Step (GUIAnimation.h:86–89). */
 	stepValue() {
 		return this.step;
 	}
 }
 
 /**
- * GlobalColorCycle (GUIAnimation.cpp:17) — "used to synchronize the various
+ * GlobalColorCycle (GUIAnimation.cpp:11) — "used to synchronize the various
  * 'selected' Actor color animations" (GUIAnimation.h:88–89). Upstream advances it
  * once per frame from the main loop (Interface.cpp:1061 `GlobalColorCycle.AdvanceTime(time)`);
  * consumers: Button::DrawSelf pulsating border (Button.cpp:234),
@@ -101,7 +101,7 @@ export class ColorCycle {
  */
 export const globalColorCycle = new ColorCycle(7);
 
-/** PointAnimation (GUIAnimation.h:55–72, GUIAnimation.cpp:29–53) — linear lerp of a Point. */
+/** PointAnimation (GUIAnimation.h:64–81, GUIAnimation.cpp:29–53) — linear lerp of a Point. */
 export class PointAnimation extends GUIAnimation {
 	constructor(begin, end, duration, now = 0) {
 		super(now); // GUIAnimation() default: begintime = GetMilliseconds() — injected
@@ -116,7 +116,7 @@ export class PointAnimation extends GUIAnimation {
 		return this.current?.equals?.(this.end) ?? false;
 	}
 
-	/** GenerateNext (GUIAnimation.cpp:34–53) — lerp; truncation at the Point assignment kept. */
+	/** GenerateNext (GUIAnimation.cpp:34–48) — lerp; truncation at the Point assignment kept. */
 	generateNext(curTime) {
 		if (curTime < this.endtime) {
 			const deltax = this.end.x - this.begin.x;
@@ -133,7 +133,7 @@ export class PointAnimation extends GUIAnimation {
 }
 
 /**
- * ColorAnimation (GUIAnimation.h:91–112, GUIAnimation.cpp:55–67) — "fast optionally
+ * ColorAnimation (GUIAnimation.h:97–112, GUIAnimation.cpp:50–59) — "fast optionally
  * infinitely repeating transition between 2 colors" via the 7-speed ColorCycle.
  * Default-constructed (no args) mirrors `ColorAnimation() = default` (GUIAnimation.h:100):
  * ended immediately (current == end == Color()), so Button's default overlayAnim
@@ -165,25 +165,25 @@ export class ColorAnimation extends GUIAnimation {
 		this.timeOffset = (Math.floor(now / 128) & 7) >>> 0;
 	}
 
-	/** GenerateNext (GUIAnimation.cpp:55–58) — note the reversed Blend(end, begin). */
+	/** GenerateNext (GUIAnimation.cpp:50–54) — note the reversed Blend(end, begin). */
 	generateNext(time) {
 		this.cycle.advanceTime(time - this.timeOffset);
 		return this.cycle.blend(this.end, this.begin);
 	}
 
-	/** HasEnded (GUIAnimation.cpp:60–63). */
+	/** HasEnded (GUIAnimation.cpp:56–59) — repeating never ends. */
 	hasEnded() {
 		return this.repeat ? false : (this.current?.equals?.(this.end) ?? false);
 	}
 }
 
-/** SpriteAnimation (GUIAnimation.h:114–127, GUIAnimation.cpp:69–85) — a BAM Animation wrapper. */
+/** SpriteAnimation (GUIAnimation.h:124, GUIAnimation.cpp:61–82) — a BAM Animation wrapper. */
 export class SpriteAnimation extends GUIAnimation {
 	constructor(anim) {
-		super(0); // GUIAnimation(/*anim->starttime*/ 0) — GUIAnimation.cpp:70
-		if (!anim) throw new Error("SpriteAnimation: null animation (GUIAnimation.cpp:72 assert)");
+		super(0); // GUIAnimation(/*anim->starttime*/ 0) — GUIAnimation.cpp:62
+		if (!anim) throw new Error("SpriteAnimation: null animation (GUIAnimation.cpp:64 assert)");
 		this.anim = anim;
-		this.current = anim.currentFrame(); // GUIAnimation.cpp:73
+		this.current = anim.currentFrame(); // GUIAnimation.cpp:65
 	}
 
 	/** Animation::Flags& flags + gameAnimation reference members (GUIAnimation.h:125–126) — getters. */
@@ -194,7 +194,7 @@ export class SpriteAnimation extends GUIAnimation {
 		return this.anim.gameAnimation;
 	}
 
-	/** GenerateNext (GUIAnimation.cpp:76–80): null frame keeps the current sprite. */
+	/** GenerateNext (GUIAnimation.cpp:68–72): null frame keeps the current sprite. */
 	generateNext(_time) {
 		const frame = this.anim.nextFrame();
 		return frame ?? this.current;

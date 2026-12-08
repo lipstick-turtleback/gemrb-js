@@ -8,7 +8,7 @@ import test from "node:test";
 
 import { OccupancyBitmap } from "../src/index.js";
 
-test("Set / Test (OccupancyBitmap.h:44–73)", () => {
+test("Set (OccupancyBitmap.h:68–75) / Test (OccupancyBitmap.h:91–95)", () => {
 	const b = new OccupancyBitmap(200);
 	b.set(0);
 	b.set(5);
@@ -81,7 +81,7 @@ test("ClearRange clears a span (OccupancyBitmap.h:34–42)", () => {
 	assert.equal(b.test(200), true);
 });
 
-test("NextSetFrom at/above SLOTS returns SLOTS (OccupancyBitmap.h:76)", () => {
+test("NextSetFrom (OccupancyBitmap.h:98–118) at/above SLOTS returns SLOTS", () => {
 	const b = new OccupancyBitmap(100);
 	b.set(99);
 	assert.equal(b.nextSetFrom(100), 100);

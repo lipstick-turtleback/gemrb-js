@@ -54,7 +54,7 @@ test("TranslateKeycode: named keys, F-keys and plain ASCII", () => {
 	assert.equal(seen[4].character, 106, "character comes from SDL_GetKeyFromScancode");
 });
 
-test("numpad digits only become digits with NumLock (SDLVideo.cpp:184–212)", () => {
+test("numpad digits only become digits while NumLock is held (SDLVideo.cpp:184–212)", () => {
 	const { SDL, video, seen, key } = driver();
 	key(SDL.SDL_KEYDOWN, SDL.SDLK_KP_8);
 	video.pollEvents();
@@ -164,7 +164,7 @@ test("window leave/enter toggle GameControl only with GUIEnhancements bit 8", ()
 	assert.equal(on.flags.length, 2, "DisableGameControl(true) then (false)");
 });
 
-test("PollEvents without an EventMgr stops with GEM_ERROR (SDLVideo.cpp:151–152)", () => {
+test("PollEvents without an EventMgr stops with GEM_ERROR (SDLVideo.cpp:146)", () => {
 	const { SDL, video } = driver();
 	video.setEventMgr(null);
 	SDL.SDL_PushEvent({ type: SDL.SDL_MOUSEMOTION, motion: { which: 0, x: 0, y: 0 } });

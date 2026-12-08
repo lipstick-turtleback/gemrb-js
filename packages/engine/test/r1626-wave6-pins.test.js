@@ -169,12 +169,13 @@ test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game sec
 	// (W10-GUISC3-2, r1655).
 	const tokens = new Map();
 	const SECONDS = 2 * 7200 + 3 * 300 + 10;
-	const game = {
-		gameTime: SECONDS * 15,
-		services: { getTokenDictionary: () => tokens },
-	};
-	const getString = (ref) => `#${ref}`;
-	setGamedaysAndHourToken(game, getString);
+	// the facade shape: GemRB.GetGameTime is SECONDS and GemRB.SetToken writes the dictionary
+	const svc = (seconds) => ({
+		GetGameTime: () => seconds,
+		SetToken: (name, value) => tokens.set(name, String(value)),
+		getString: (ref) => `#${ref}`,
+	});
+	setGamedaysAndHourToken(svc(SECONDS));
 	assert.equal(tokens.get("GAMEDAY"), "2");
 	assert.equal(tokens.get("GAMEDAYS"), "2");
 	assert.equal(tokens.get("HOUR"), "3");
@@ -184,7 +185,7 @@ test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game sec
 	assert.equal(tokens.get("DURATIONNOAND"), "#10697 #10700");
 	// days == 0 → hours only
 	tokens.clear();
-	setGamedaysAndHourToken({ gameTime: 300 * 15, services: game.services }, getString);
+	setGamedaysAndHourToken(svc(300));
 	assert.equal(tokens.get("DURATION"), "#10701", "one hour, no days");
 });
 

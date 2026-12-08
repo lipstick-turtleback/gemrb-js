@@ -83,7 +83,7 @@ test("SearchmapPoint conversion truncates negatives; navmap origin/center (Regio
 	assert.equal(SEARCHMAP_TILE_HEIGHT, 12);
 });
 
-test("Size center truncation, IsInvalid non-positive, half-open PointInside (Region.h:119–137)", () => {
+test("Size center truncation, IsInvalid non-positive, half-open PointInside (Region.h:139)", () => {
 	const s = new Size(7, 5);
 	assert.ok(s.center().equals(new Point(3, 2)));
 	assert.equal(s.area(), 35);

@@ -133,30 +133,30 @@ export function onLoad(svc) {
 	return myChar;
 }
 
-/** CustomizeChar (CharGenEnd.py:100–118) — name, portraits and biography. */
+/** CustomizeChar (CharGenEnd.py:95–111) — name, portraits and biography. */
 export function customizeChar(myChar, svc) {
 	// save the name and starting xp (can level right away in game) — GemRB.SetPlayerName
 	// (GUIScript.cpp:5497–5510)
-	myChar.setName(svc.getToken?.("CHARNAME") ?? "", 0);
+	myChar.setName(svc.GetToken?.("CHARNAME") ?? "", 0);
 	myChar.setMCFlag(IE.MC_EXPORTABLE, BitOp.OR);
 
 	// does all the rest
-	const largePortrait = svc.getToken?.("LargePortrait") ?? null;
-	const smallPortrait = svc.getToken?.("SmallPortrait") ?? null;
+	const largePortrait = svc.GetToken?.("LargePortrait") ?? null;
+	const smallPortrait = svc.GetToken?.("SmallPortrait") ?? null;
 	call(svc, "fillPlayerInfo", myChar, largePortrait, smallPortrait);
 
 	// biography
-	const bio = svc.getToken?.("BIO");
+	const bio = svc.GetToken?.("BIO");
 	let bioStrRef = 33347;
 	if (bio) {
 		bioStrRef = 62016;
 		call(svc, "createString", bioStrRef, bio);
 	}
-	// GemRB.SetPlayerString (GUIScript.cpp:5548–5568): StrRefs[74]
+	// GemRB.SetPlayerString (GUIScript.cpp:5552–5572): StrRefs[74]
 	myChar.StrRefs[Verbal.Bio] = bioStrRef;
 }
 
-/** RunGame (CharGenEnd.py:120–150). */
+/** RunGame (CharGenEnd.py:112–148). */
 export function runGame(myChar, svc) {
 	// will also add the starting inventory for tob
 	if (isTOB(svc)) call(svc, "gameSetExpansion", 4);
@@ -183,7 +183,7 @@ export function runGame(myChar, svc) {
 		call(svc, "setTimedEvent", postSetup, 1);
 	} else {
 		// when export is done, go to start
-		svc.setToken?.("NextScript", hasTOB(svc) ? "Start2" : "Start");
+		svc.SetToken?.("NextScript", hasTOB(svc) ? "Start2" : "Start");
 		svc.setNextScript("ExportFile"); // export
 	}
 }

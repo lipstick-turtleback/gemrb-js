@@ -66,10 +66,10 @@ test("MoviePlayer::Play installs the control overlay and removes it afterwards (
 	assert.equal(win.focusedView(), null, "removing the focused subtree clears the window focus");
 });
 
-test("'s' toggles the subtitles and any other key stops the movie from inside Play (MoviePlayer.cpp:128–141)", () => {
+test("'s' toggles the subtitles and any other key stops the movie from inside Play (MoviePlayer.cpp:41–94)", () => {
 	const win = new Window(new Region(0, 0, 320, 200));
 	const mp = new CountingMovie({ video: { drawingBuffer: {} } }, 99);
-	mp.setSubtitles({}); // SubtitlesEnabled() also needs a SubtitleSet (MoviePlayer.cpp:31–34)
+	mp.setSubtitles({}); // SubtitlesEnabled() also needs SetSubtitles (MoviePlayer.cpp:21)
 	let stillPlaying = null;
 	mp.services.video.swapBuffers = () => {
 		if (mp.frames === 1) win.dispatchEvent(key(115)); // 's'

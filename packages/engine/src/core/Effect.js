@@ -80,7 +80,7 @@ export const SF = Object.freeze({
  */
 export const FX_VARIABLE_STORE_LOCAL = 0xbb;
 
-/** Effect (Effect.h:73–178). */
+/** Effect (Effect.h:87). */
 export class Effect {
 	constructor() {
 		this.Opcode = 0;
@@ -105,7 +105,7 @@ export class Effect {
 		this.SavingThrowType = 0;
 		this.SavingThrowBonus = 0;
 		// IsVariable is the EE "Special" field; in PST: personalized critical
-		// type / onset-delay override for DELAY_LIMITED (Effect.h:124–127)
+		// type / onset-delay override for FX_DURATION_DELAY_LIMITED (Effect.h:36, :116–117)
 		this.IsVariable = 0;
 		this.IsSaveForHalfDamage = 0;
 		// EFF V2.0 fields
@@ -266,7 +266,7 @@ export class Effect {
 	}
 
 	/**
-	 * Persistent (Effect.cpp:157–183) — must this effect be saved?
+	 * Persistent (Effect.cpp:150–178) — must this effect be saved?
 	 * Variable:StoreLocalVariable always persists (local-variable effects
 	 * self-destruct when processed, but unprocessed ones on global actors must
 	 * survive). Equipped/delay-unsaved/permanent-unsaved/just-expired do not.
@@ -292,7 +292,7 @@ export class Effect {
 	}
 
 	/**
-	 * PrepareDuration (Effect.cpp:180–184) — "we add +1 so we can handle
+	 * PrepareDuration (Effect.cpp:181–185) — "we add +1 so we can handle
 	 * effects with 0 duration (apply once only)". Seconds → ticks via
 	 * defaultTicksPerSec (15), then absolute against gameTime.
 	 */

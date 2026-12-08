@@ -24,8 +24,8 @@ import { LUSKILLS_TYPE_CHARGEN, setupSkillsWindow } from "./LUSkillsSelection.js
  * registry; the Slot actor lookup arrives through the explicit pc argument.
  */
 export function openSkillsWindow(pc, services) {
-	const { loadWindow, getString, setVar, setNextScript } = services ?? {};
-	if (!pc || !loadWindow || !getString || !setVar || !setNextScript) {
+	const { loadWindow, getString, getVar, setNextScript } = services ?? {};
+	if (!pc || !loadWindow || !getString || !getVar || !setNextScript) {
 		Log(
 			LogLevel.ERROR,
 			"GUICG6",
@@ -45,15 +45,13 @@ export function openSkillsWindow(pc, services) {
 	}
 	positionCharGenWin(window, charGenWindow);
 
-	// SetupSkillsWindow resets this before testing the class (:56–67).
-	setVar("SkillPointsLeft", 0);
 	const levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((stat) => pc.getStat(stat));
 	let selection = null;
 	let done = null;
 	/** RedrawSkills (GUICG6.py:18–24) — Done unlocks only at zero points. */
 	const redrawSkills = () => {
-		const pointsLeft = selection?.pointsLeft ?? 0;
-		setVar("SkillPointsLeft", pointsLeft);
+		// GUICG6.py:19 — RedrawSkills reads the dictionary, it does not write it.
+		const pointsLeft = getVar("SkillPointsLeft") ?? 0;
 		done?.setState(pointsLeft === 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 	};
 
@@ -66,15 +64,16 @@ export function openSkillsWindow(pc, services) {
 		levels,
 		services,
 	);
-	setVar("SkillPointsLeft", selection?.pointsLeft ?? 0);
 	if (!selection) {
 		Log(LogLevel.ERROR, "GUICG6", "OnLoad refused: skill allocation setup failed");
 		window.close();
 		return null;
 	}
 
-	// No assignable class skills: skip this step (:40–45).
-	if (selection.pointsLeft === 0) {
+	// No assignable class skills: skip this step (:40–45). The dictionary is authoritative —
+	// upstream's comment warns it "can't be moved earlier as this var will be set in the setup
+	// call above".
+	if (!getVar("SkillPointsLeft")) {
 		window.close();
 		setNextScript("GUICG9");
 		return { window, selection, redrawSkills };
@@ -106,7 +105,7 @@ export function openSkillsWindow(pc, services) {
 	return { window, selection, redrawSkills };
 }
 
-/** OnLoad (GUICG6.py:18) by script name: the Slot actor from the shared services. */
+/** OnLoad (bg2/GUICG6.py:26–61) by script name: the Slot actor from the shared services. */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG6");
 	return pc ? openSkillsWindow(pc, svc) : null;

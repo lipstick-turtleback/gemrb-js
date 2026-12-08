@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Container.cpp core/Scriptable/Container.h
 // Purpose: Container implementation for world entities and their state.
-// Readiness: 82% (partial) / 85% (partial)
+// Readiness: 100% (ported)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,7 @@
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { FT } from "../DisplayMessage.js";
+import { TargetMode } from "../GUI/GameControlDefs.js";
 import { GFFlags } from "../globals.js";
 import { ASI, Inventory, ieInventoryType } from "../Inventory.js";
 import { ieStrRef } from "../ie_types.js";
@@ -30,7 +31,7 @@ export const CONT_DISABLED = 32 | 128; // bg2 and pst use different, non-overlap
 export const IE_CONTAINER_PILE = 4;
 
 export class Container extends Highlightable {
-	/** Container (Container.cpp:23–27, Container.h:22–25) — verified, unit-tested. */
+	/** Container (Container.cpp:23–27, Container.h:22–25) — verified, unit-tested (batch65-container.test.js). */
 	constructor(services = {}) {
 		super(5, services); // ST_CONTAINER (Core.js:42)
 		this.toOpen = new Point(0, 0); // Container.h:52 — Point's default ctor (Region.h:31)
@@ -52,14 +53,14 @@ export class Container extends Highlightable {
 		return this.Flags & CONT_RESET;
 	}
 
-	/** CanDetectTrap (Container.cpp). */
+	/** CanDetectTrap (Container.cpp:175–178). */
 	canDetectTrap() {
 		return Boolean(
 			this.Trapped && (this.svc().hasFeature(GFFlags.RULES_3ED) || this.TrapDetectionDiff !== 0),
 		);
 	}
 
-	/** SetContainerLocked (Container.cpp). */
+	/** SetContainerLocked (Container.cpp:83–90). */
 	setContainerLocked(lock) {
 		if (lock) this.Flags |= CONT_LOCKED;
 		else this.Flags &= ~CONT_LOCKED;
@@ -77,7 +78,7 @@ export class Container extends Highlightable {
 		return ASI.SUCCESS; // Container.cpp:112 (was 0 = ASI_FAILED in the port)
 	}
 
-	/** RemoveItem (Container.cpp). */
+	/** RemoveItem (Container.cpp:93–101). */
 	removeItem(idx, count) {
 		const ret = this.inventory.removeItem(idx, count);
 		if (this.containerType === IE_CONTAINER_PILE && idx < MAX_GROUND_ICON_DRAWN) {
@@ -86,8 +87,9 @@ export class Container extends Highlightable {
 		return ret;
 	}
 
-	/** RefreshGroundIcons (Container.cpp:115–131) — verified, unit-tested. */
-	/** RefreshGroundIcons (Container.cpp:117–134) — verified, unit-tested (r1610-container-groundicons.test.js). */
+	/** RefreshGroundIcons (Container.cpp:115–131) — verified, unit-tested
+	 * (r1610-container-groundicons.test.js). Two docs used to sit here (a prepended
+	 * annotation, the r1821 lessons rule); the survivor carried a drifted span. */
 	refreshGroundIcons() {
 		const gd = this.services.gameData;
 		if (!gd) {
@@ -115,11 +117,10 @@ export class Container extends Highlightable {
 		}
 	}
 
-	/** GetCursor (Container.cpp:64–81) — verified, unit-tested. */
+	/** GetCursor (Container.cpp:64–81) — verified, unit-tested (batch65-container.test.js). */
 	getCursor(targetMode, lastCursor) {
 		if (this.Flags & CONT_DISABLED) return lastCursor;
-		if (targetMode === 5) {
-			// TargetMode::Pick
+		if (targetMode === TargetMode.Pick) {
 			if (this.visibleTrap(false)) return IE_CURSOR.IE_CURSOR_TRAP;
 			if (this.Flags & CONT_LOCKED) return IE_CURSOR.IE_CURSOR_LOCK2;
 			return IE_CURSOR.IE_CURSOR_STEALTH | IE_CURSOR.IE_CURSOR_GRAY;
@@ -127,7 +128,7 @@ export class Container extends Highlightable {
 		return IE_CURSOR.IE_CURSOR_TAKE;
 	}
 
-	/** DrawingRegion (Container.cpp:29–43) — verified, unit-tested. */
+	/** DrawingRegion (Container.cpp:29–43) — verified, unit-tested (batch65-container.test.js). */
 	drawingRegion() {
 		const r = new Region(this.Pos.x, this.Pos.y, 0, 0);
 		for (const icon of this.groundicons) {
@@ -149,7 +150,7 @@ export class Container extends Highlightable {
 	}
 
 	/** TryBashLock (Container.cpp:140–146) — HCStrings constants; bash unlocks
-	 * (no broken flag — containers stay reusable). — verified, unit-tested. */
+	 * (no broken flag — containers stay reusable). — verified, unit-tested (batch63-highlightable.test.js). */
 	tryBashLock(actor) {
 		if (!super.tryBashLock(actor, this.LockDifficulty, HCStrings.ContBashFail)) return;
 		const s = this.svc();
@@ -161,12 +162,14 @@ export class Container extends Highlightable {
 		this.setContainerLocked(false);
 	}
 
-	/** TryUnlock (Container.cpp:168) — verified, unit-tested. */
+	/** TryUnlock (Container.cpp:168–173) — an unlocked container is always usable;
+	 * otherwise the Highlightable check runs with `removeLock = false` — verified,
+	 * unit-tested (batch65-container.test.js). */
 	tryUnlock(actor) {
 		return !this.isLocked() || super.tryUnlock(actor, false);
 	}
 
-	/** dump (Container.cpp:148–166) — verified, unit-tested. */
+	/** dump (Container.cpp:148–166) — verified, unit-tested (batch65-container.test.js). */
 	dump() {
 		const yesNo = (value) => (value ? "Yes" : "No");
 		const script = this.Scripts[0]?.getName?.() ?? "NONE";
@@ -183,7 +186,7 @@ export class Container extends Highlightable {
 		return buffer;
 	}
 
-	/** Draw (Container.cpp:45–62) — verified, unit-tested (host blit). */
+	/** Draw (Container.cpp:45–62) — verified, unit-tested (batch65-container.test.js). */
 	draw(highlight, vp, tint, flags) {
 		for (const icon of this.groundicons ?? []) {
 			if (!icon) continue;

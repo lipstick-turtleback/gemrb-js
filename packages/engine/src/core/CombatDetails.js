@@ -82,7 +82,17 @@ export function getCombatDetailsReport(actor, leftOrRight = 0) {
 		);
 		return report;
 	}
-	report.DamageOpcodes = wi.item.getDamageOpcodesDetails(header, actor.services);
+	// GUIScript.cpp:12170–12178 — the tuple of per-damage-opcode dicts. The C++ struct field is
+	// `DiceThrown` (Item.cpp:284), but the dict key the scripts read is `NumDice` (`:12176`):
+	// `iwd2/GUIREC.py:607–633` prints `dos["NumDice"]`, so a port that published `DiceThrown`
+	// here would make every damage row read `undefined` and print `undefined+1d6` (FA-3).
+	report.DamageOpcodes = wi.item.getDamageOpcodesDetails(header, actor.services).map((dos) => ({
+		TypeName: dos.TypeName,
+		NumDice: dos.DiceThrown,
+		DiceSides: dos.DiceSides,
+		DiceBonus: dos.DiceBonus,
+		Chance: dos.Chance,
+	}));
 	return report; // r1687 W10-ITEM-13
 }
 

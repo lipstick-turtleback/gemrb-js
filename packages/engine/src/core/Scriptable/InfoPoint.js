@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/InfoPoint.cpp core/Scriptable/InfoPoint.h
 // Purpose: InfoPoint implementation for world entities and their state.
-// Readiness: 90% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,7 @@
 import { SClassID } from "../../includes/SClassID.js";
 import { personalDistance, ScriptableType } from "../Core.js";
 import { ENP } from "../Game.js";
+import { TargetMode } from "../GUI/GameControlDefs.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -47,6 +48,7 @@ const ARE_TYPES = [
 const toPoint = (p) => new Point(p?.x ?? -1, p?.y ?? -1);
 
 export class InfoPoint extends Highlightable {
+	/** InfoPoint (InfoPoint.cpp:24–40). */
 	constructor(services = {}) {
 		super(ScriptableType.ST_TRIGGER, services);
 		this.Flags = 0;
@@ -132,14 +134,15 @@ export class InfoPoint extends Highlightable {
 		if (this.services.gameData?.exists(name, SClassID.IE_WAV_CLASS_ID, true)) this.EnterWav = name;
 	}
 
+	/** GetUsePoint (InfoPoint.cpp:54–57). */
 	getUsePoint() {
 		return this.Flags & this.usePointFlag;
 	}
 
-	/** TryBashLock (InfoPoint.h:32) — regions have no lock, so this is an intentional no-op. — verified, unit-tested. */
+	/** TryBashLock (InfoPoint.h:32) — regions have no lock, so this is an intentional no-op. — verified, unit-tested (info-point.test.js). */
 	tryBashLock(_actor) {}
 
-	/** TryPickLock (InfoPoint.h:33) — regions have no lock, so this is an intentional no-op. — verified, unit-tested. */
+	/** TryPickLock (InfoPoint.h:33) — regions have no lock, so this is an intentional no-op. — verified, unit-tested (info-point.test.js). */
 	tryPickLock(_actor) {}
 
 	/** CheckTravel (InfoPoint.cpp:62–87). */
@@ -168,14 +171,17 @@ export class InfoPoint extends Highlightable {
 		return this.Flags & TRAP.RESET;
 	}
 
+	/** CanDetectTrap (InfoPoint.cpp:96–101). */
 	canDetectTrap() {
 		return Boolean(this.Flags & TRAP.DETECTABLE) && !(this.Flags & TRAP.DEACTIVATED);
 	}
 
+	/** PossibleToSeeTrap (InfoPoint.cpp:90–94) — only a detectable proximity region. */
 	possibleToSeeTrap() {
-		return this.Type === ScriptableType.ST_PROXIMITY && this.canDetectTrap();
+		return this.canDetectTrap() && this.Type === ScriptableType.ST_PROXIMITY;
 	}
 
+	/** IsPortal (InfoPoint.cpp:105–110). */
 	isPortal() {
 		return (
 			this.Type === ScriptableType.ST_TRAVEL &&
@@ -184,18 +190,33 @@ export class InfoPoint extends Highlightable {
 		);
 	}
 
+	/** GetCursor (InfoPoint.cpp:113–127) — Pick mode only asks whether a trap is visible
+	 * (GameControlDefs.h:37–44); every other mode shows Walk over a trap region and the
+	 * authored cursor otherwise. SHALLOW because upstream's three `if`s collapse to two
+	 * ternaries after the Pick case is taken out. */
 	getCursor(targetMode) {
-		if (targetMode === 5) return this.visibleTrap() ? Cursor.Trap : Cursor.Stealth | Cursor.Gray; // GameControlDefs.h:37–44
-		return this.Type === ScriptableType.ST_PROXIMITY ? Cursor.Walk : this.Cursor;
+		if (targetMode === TargetMode.Pick) {
+			return this.visibleTrap() ? Cursor.Trap : Cursor.Stealth | Cursor.Gray;
+		}
+		if (this.Type === ScriptableType.ST_PROXIMITY) return Cursor.Walk;
+		return this.Cursor;
 	}
 
-	/** TriggerTrap (InfoPoint.cpp:131–149). */
+	/** TriggerTrap (InfoPoint.cpp:130–149) — a non-proximity infopoint is always "triggered";
+	 * an untrapped one sends `harmlessentered`, never `entered` (upstream's comment: "while
+	 * only pst has this trigger, sending the normal trigger_entered in other games breaks
+	 * them — see git history for three attempts"). */
 	triggerTrap(skill, actorID) {
 		if (this.Type !== ScriptableType.ST_PROXIMITY) return true;
 		if (this.Flags & TRAP.DEACTIVATED) return false;
-		if (this.Trapped) return super.triggerTrap(skill, actorID);
-		this.addTrigger(new TriggerEntry(TRIGGER.harmlessentered, actorID));
-		return true;
+		if (!this.Trapped) {
+			// we have to set Entered somewhere, here seems best.. (upstream FIXME)
+			this.addTrigger(new TriggerEntry(TRIGGER.harmlessentered, actorID));
+			return true;
+		} else if (super.triggerTrap(skill, actorID)) {
+			return true;
+		}
+		return false;
 	}
 
 	/** Entered (InfoPoint.cpp:151–211). */
@@ -233,7 +254,7 @@ export class InfoPoint extends Highlightable {
 		return true;
 	}
 
-	/** dump (InfoPoint.cpp:213–256) — verified, unit-tested. */
+	/** dump (InfoPoint.cpp:213–256) — verified, unit-tested (info-point.test.js). */
 	dump() {
 		const yesNo = (value) => (value ? "Yes" : "No");
 		const point = (p) => `(${p.x}, ${p.y})`; // Region.h:259–262 Point formatter

@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 
 import {
 	Actor,
@@ -33,7 +33,7 @@ import {
 const sto = (o) => Object.assign(new STOItem(), o);
 const cre = (o) => Object.assign(new CREItem(), o);
 
-/** SaveStore writes <name>.sto into CachePath (GameData.cpp:378–400). */
+/** SaveStore (GameData.cpp:378–400) writes <name>.sto into CachePath. */
 function mkStoreGameData(stores) {
 	cacheDirectory.clear();
 	const saved = [];
@@ -41,7 +41,7 @@ function mkStoreGameData(stores) {
 	const save = gd.saveStore.bind(gd);
 	gd.saveStore = (store) => {
 		save(store);
-		if (cacheDirectory.has(`Cache/${store.Name}.sto`)) saved.push(store.Name);
+		if (cacheDirectory.has(`${CachePath}/${store.Name}.sto`)) saved.push(store.Name);
 	};
 	return { gd, saved };
 }

@@ -156,6 +156,22 @@ test("displaystringwait: blocks, hijacks int2, releases after the deadline", () 
 	assert.equal(a2.int2Parameter, 200, "uses GetWait when positive");
 });
 
+test("displaystringwait reads int2Parameter alone, never the sender's GetWait (Actions.cpp:1770–1781)", () => {
+	// The first call computes the deadline from the *target*'s wait and stores it in int2.
+	const sender = mkActor();
+	const r = rt({ time: 500 });
+	const a = act({ int0Parameter: 9, int1Parameter: 0, int2Parameter: 0 });
+	handlers.displaystringwait(sender, a, r);
+	assert.equal(a.int2Parameter, 500 + r.timeStruct.round_size);
+	assert.equal(a.int1Parameter, 0, "int1Parameter is not this action's storage");
+	// A sender whose own wait is much longer than the deadline must not stretch it: upstream
+	// reads only int2Parameter on the second tick.
+	sender.setWait(9999);
+	r.matching.game.gameTime = a.int2Parameter;
+	handlers.displaystringwait(sender, a, r);
+	assert.equal(sender.released, 1, "the stored deadline releases the action");
+});
+
 // --- orientation ---
 
 test("face: sets orientation, waits 1, releases; -1 is random", () => {
@@ -352,7 +368,7 @@ test("ChangeEnemyAlly/General/Race/Class/Specifics/Gender/Alignment/Faction/Team
 	assert.equal(a.getStat(IE.IE_EA), 200, "sender unchanged");
 });
 
-test("SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)", () => {
+test("SetTeamBit (Actions.cpp:517) / ChangeStat (Actions.cpp:371) / ChangeStatGlobal (Actions.cpp:393)", () => {
 	const a = mkActor({ [IE.IE_TEAM]: 0b0010 });
 	const r = rt({});
 	// set bit 0b0100
@@ -379,7 +395,7 @@ test("SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)", () => {
 	assert.equal(a.getBase(IE.IE_STR), 15);
 });
 
-test("SetHPPercent/AddHP (Actions.cpp:466,485)", () => {
+test("SetHPPercent (Actions.cpp:466) / AddHP (Actions.cpp:485)", () => {
 	const a = mkActor({ [IE.IE_MAXHITPOINTS]: 40 });
 	a.setBase(IE.IE_HITPOINTS, 10);
 	const r = rt({});

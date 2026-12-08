@@ -27,7 +27,7 @@ test("CompressSave writes a new campaign with an empty ARE extractor", (t) => {
 	});
 	cacheDirectory.clear();
 	fs.makeDirectorySync("slot");
-	cacheDirectory.set("Cache/AR0602.are", encode("fresh area"));
+	cacheDirectory.set(`${CachePath}/AR0602.are`, encode("fresh area"));
 	assert.equal(
 		compressSave("slot", false, {
 			gameNameResRef: "BALDUR",
@@ -107,7 +107,10 @@ test("SaveAllStores writes every cached store into CachePath and evicts it", (t)
 	gd.getStore("SHOP2");
 	gd.saveAllStores();
 	assert.equal(gd.stores.size, 0);
-	assert.deepEqual([...cacheDirectory.keys()].sort(), ["Cache/SHOP1.sto", "Cache/SHOP2.sto"]);
+	assert.deepEqual([...cacheDirectory.keys()].sort(), [
+		`${CachePath}/SHOP1.sto`,
+		`${CachePath}/SHOP2.sto`,
+	]);
 });
 
 function worldMaps(count) {
@@ -152,7 +155,7 @@ test("WriteWorldMap splits a non-single array into two files, or writes the cach
 		writeWorldMap(CachePath, { worldmap: worldMaps(1), worldMapName: ["worldmap", ""] }),
 		0,
 	);
-	assert.equal(parseWmp({ bytes: cacheDirectory.get("Cache/worldmap.wmp") }).maps.length, 1);
+	assert.equal(parseWmp({ bytes: cacheDirectory.get(`${CachePath}/worldmap.wmp`) }).maps.length, 1);
 	assert.equal(writeWorldMap("slot", { worldmap: null, worldMapName: ["worldmap", ""] }), -1);
 });
 
@@ -165,10 +168,10 @@ test("CompressSave copies retained AREs first and packs TOH last", async (t) => 
 	});
 	cacheDirectory.clear();
 	fs.makeDirectorySync("slot");
-	cacheDirectory.set("Cache/AR0602.are", encode("new area"));
-	cacheDirectory.set("Cache/DEFAULT.TOH", encode("talk"));
-	cacheDirectory.set("Cache/SHOP.sto", encode("store"));
-	cacheDirectory.set("Cache/AREA060A.bif", encode("not saved"));
+	cacheDirectory.set(`${CachePath}/AR0602.are`, encode("new area"));
+	cacheDirectory.set(`${CachePath}/DEFAULT.TOH`, encode("talk"));
+	cacheDirectory.set(`${CachePath}/SHOP.sto`, encode("store"));
+	cacheDirectory.set(`${CachePath}/AREA060A.bif`, encode("not saved"));
 	const old = new Map([
 		["ar0602.are", "old area"],
 		["ar0601.are", "kept area"],
@@ -222,7 +225,7 @@ test("CompressSave overriding the running save copies ares.blb raw and rebases t
 	});
 	cacheDirectory.clear();
 	fs.makeDirectorySync("slot");
-	cacheDirectory.set("Cache/AR0602.are", encode("new area"));
+	cacheDirectory.set(`${CachePath}/AR0602.are`, encode("new area"));
 
 	const old = new Map([
 		["ar0602.are", "old area"],

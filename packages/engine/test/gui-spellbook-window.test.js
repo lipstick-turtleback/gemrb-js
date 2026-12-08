@@ -66,7 +66,7 @@ function makeControl(id) {
 		setAction(action, handler) {
 			this.actions.set(action, handler);
 		},
-		// View::SetFlags (View.cpp:346–352) through the port's BitOp.
+		// View::SetFlags (View.cpp:634) through the port's BitOp.
 		setFlags(flag, op) {
 			if (op === BitOp.SET) this.flags = flag;
 			else if (op === BitOp.OR) this.flags |= flag;
@@ -199,7 +199,7 @@ function makeSvc({ gameType = "bg2", pc = null, strings = {} } = {}) {
 		pc,
 		getVar: (name) => vars.get(name) ?? null,
 		setVar: (name, value) => vars.set(name, value),
-		setToken: (name, value) => tokens.set(name, value),
+		SetToken: (name, value) => tokens.set(name, value),
 		getString,
 		playSound: (resref) => sounds.push(resref),
 		loadWindow: (id, pack) => {
@@ -754,7 +754,6 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		getScriptingView,
 		parseChu,
 		selectionChanged,
-		setCurrentDateTokens,
 		SV_HEIGHT,
 		SV_WIDTH,
 		togglePriestWindow,
@@ -869,7 +868,6 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			getString: (ref) => eng.getString(ref),
 			gc: eng.control,
 			vars: eng.dictionary,
-			pressQuickWeapon: () => false,
 			spellCast: () => false,
 			useItem: () => false,
 			playSound: () => false,
@@ -890,7 +888,7 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			isEE: true,
 			getVar: (name) => eng.guiScript.getVar(name),
 			setVar: (name, value) => eng.guiScript.setVar(name, value),
-			setToken: (name, value) => eng.guiScript.setToken(name, value),
+			SetToken: (name, value) => eng.guiScript.setToken(name, value),
 			getString: (ref) => eng.getString(ref),
 			getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
 			getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
@@ -905,12 +903,6 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			},
 			getSingleSelection,
 			getGameTime: () => eng.game.gameTime,
-			setGamedaysAndHourToken() {
-				const pc = getSingleSelection();
-				if (!pc?.PCStats) return false;
-				setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
-				return true;
-			},
 			updatePortraitWindow: () => false,
 			closeContainerWindow: () => false,
 			playSound: () => false,
@@ -1025,8 +1017,9 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.equal(actions.isVisible(), true);
 		assert.equal(messages.isVisible(), true);
 		assert.equal(mageButton.state, ButtonState.UNPRESSED);
-		assert.ok(eng.getTokenDictionary().has("GAMEDAYS"));
-		assert.ok(eng.getTokenDictionary().has("HOUR"));
+		// The date tokens are no longer a side effect of the host's window refresh: they come
+		// from the ported GUICommon.SetGamedaysAndHourToken through Clock.js's UpdateClock
+		// (Clock.py:48–51), pinned by r2077-clock-date-tokens.test.js.
 
 		const cleric = eng.createPartyMember({ classId: 5, level: 5, name: "CLERIC" });
 		cleric.spellbook.addKnownSpell(new CREKnownSpell("SPPR103", 0, IE_SPELL_TYPE_PRIEST));

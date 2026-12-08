@@ -47,7 +47,7 @@ test("PixelFormat Paletted8Bit / RLE8Bit (Pixels.h:52–74)", () => {
 	assert.equal(r.ColorKey, 3);
 });
 
-test("PixelFormat ARGB32Bit (Pixels.h:76–81)", () => {
+test("PixelFormat ARGB32Bit (Pixels.h:79–84)", () => {
 	const f = PixelFormat.argb32Bit();
 	assert.equal(f.Bpp, 4);
 	assert.equal(f.Depth, 32);
@@ -108,7 +108,7 @@ test("PixelIterator clone copies state (Pixels.h:357–360)", () => {
 
 // ── stage 3: PixelFormatIterator ────────────────────────────────────────────
 
-test("PixelFormatIterator ARGB32 ReadRGBA (Pixels.cpp:150–204)", () => {
+test("PixelFormatIterator ARGB32 ReadRGBA (Pixels.cpp:157–211)", () => {
 	const fmt = PixelFormat.argb32Bit();
 	// little-endian: byte0=B, byte1=G, byte2=R, byte3=A
 	const data = Uint8Array.from([0x33, 0x22, 0x11, 0xff]);
@@ -172,7 +172,7 @@ test("ShaderBlend alpha compositing (Pixels.h:146–158)", () => {
 	assert.ok(dst2.r > 100 && dst2.r < 160, "half-alpha blend");
 });
 
-test("ShaderAdditive (Pixels.h:160–167)", () => {
+test("ShaderAdditive (Pixels.h:161–168)", () => {
 	const dst = new Color(100, 100, 100, 255);
 	shaderAdditive(new Color(50, 60, 70, 255), dst);
 	assert.equal(dst.r, 150);

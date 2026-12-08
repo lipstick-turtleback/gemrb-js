@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/SDLVideo/SDLVideo.cpp plugins/SDLVideo/SDLVideo.h
 // Purpose: SDLVideo implementation for resource or engine plugin behavior.
-// Readiness: 90% (partial) / 100% (verified)
+// Readiness: 90% (partial)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -18,7 +18,7 @@
 // GetDictionary, IsFreezed, IsConsoleWindowOpen, GetMouseScrollSpeed) are Interface.js.
 //
 // GamepadControl (SDLVideo.h:73) is ported and driven by ProcessControllerEvent
-// (SDL20Video.cpp:777–860) plus ProcessAxisMotion (SDLVideo.cpp:273–341), called
+// (SDL20Video.cpp:777–860) plus ProcessAxisMotion (SDLVideo.cpp:274–342), called
 // from pollEvents when SDL_NumJoysticks() > 0 (:45–47).
 
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
@@ -171,12 +171,12 @@ export class SDLVideoDriver extends Video {
 		return this.core?.config ?? {};
 	}
 
-	/** core->InCutSceneMode (Interface.cpp:1817–1824). */
+	/** core->InCutSceneMode (Interface.cpp:2452–2463). */
 	InCutSceneMode(checkDialog = true) {
 		return inCutSceneMode(() => this.coreCall("getGameControl"), checkDialog);
 	}
 
-	/** core->DisableGameControl (Interface.cpp:3786–3792). */
+	/** core->DisableGameControl (Interface.cpp:3625–3629). */
 	DisableGameControl(disable) {
 		disableGameControl(disable, {
 			gameControl: this.coreCall("getGameControl"),
@@ -185,7 +185,7 @@ export class SDLVideoDriver extends Video {
 	}
 
 	/**
-	 * BlocksEvents (SDLVideo.cpp:131–147) — in cutscenes: disable everything but cursor
+	 * BlocksEvents (SDLVideo.cpp:130–141) — in cutscenes: disable everything but cursor
 	 * moves, cheats and console interaction, and make sure textscreens still work.
 	 */
 	blocksEvents(event, modState) {
@@ -242,7 +242,7 @@ export class SDLVideoDriver extends Video {
 		return ret;
 	}
 
-	/** ProcessAxisMotion (SDLVideo.cpp:273–341) — held stick axes become cursor
+	/** ProcessAxisMotion (SDLVideo.cpp:274–342) — held stick axes become cursor
 	 * motion (left stick) and scroll key press/release transitions (right stick). */
 	processAxisMotion() {
 		const gp = this.gamepadControl;
@@ -430,22 +430,22 @@ export class SDLVideoDriver extends Video {
 		SDL.SDL_Delay(w);
 	}
 
-	/** GetDisplayRefreshRate (SDLVideo.h:58). */
+	/** GetDisplayRefreshRate (SDLVideo.h:59–59). */
 	getDisplayRefreshRate() {
 		return this.refreshRate;
 	}
 
-	/** GetVirtualRefreshCap (SDLVideo.h:59). */
+	/** GetVirtualRefreshCap (SDLVideo.h:60–60). */
 	getVirtualRefreshCap() {
 		return 0;
 	}
 
-	/** ConfigurePointer (SDLVideo.cpp:333–336) — gamepad pointer settings, kept. */
+	/** ConfigurePointer (SDLVideo.cpp:346–349) — gamepad pointer settings, kept. */
 	configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR) {
 		this.pointerConfig = { pointerSpeed, pointerAccel, deadZoneL, deadZoneR };
 	}
 
-	/** CreateSprite (SDLVideo.cpp:338–353), SDL 2: RLE is decoded first. */
+	/** CreateSprite (SDLVideo.cpp:351–366), SDL 2: RLE is decoded first. */
 	createSprite(rgn, pixels, fmt) {
 		if (fmt.RLE) {
 			// SDL2 should not allow RLE sprites so convert it
@@ -457,33 +457,33 @@ export class SDLVideoDriver extends Video {
 		return new SDLTextureSprite2D(rgn, pixels, fmt);
 	}
 
-	/** CurrentRenderClip (SDLVideo.cpp:370–374). */
+	/** CurrentRenderClip (SDLVideo.cpp:384–388). */
 	currentRenderClip() {
 		const bufferRegion = new Region(new Point(), this.drawingBuffer.size());
 		return this.screenClip.intersect(bufferRegion);
 	}
 
-	/** DrawEllipseImp (SDLVideo.cpp:380–384). */
+	/** DrawEllipseImp (SDLVideo.cpp:394–398). */
 	drawEllipseImp(rect, color, flags) {
 		const points = plotEllipse(rect);
 		this.drawPoints(points, color, flags);
 	}
 
-	/** DrawCircleImp (SDLVideo.cpp:386–390). */
+	/** DrawCircleImp (SDLVideo.cpp:400–404). */
 	drawCircleImp(origin, r, color, flags) {
 		const points = plotCircle(origin, r, 0xff);
 		this.drawPoints(points, color, flags);
 	}
 
-	/** BlitSpriteClipped (SDLVideo.cpp:392–480), SDL 2 branch. */
+	/** BlitSpriteClipped (SDLVideo.cpp:406–483), SDL 2 branch. */
 	blitSpriteClipped(engineSprite, srcIn, dst, flagsIn, tint) {
 		// the native sprite upstream's CreateSprite would have made (SDLSurfaceSprite2D.js header)
 		const spr = SDLTextureSprite2D.forSprite(engineSprite);
 		if (!spr) return;
 		let src = new Region(srcIn);
 		let flags = flagsIn;
-		// in SDL2 SDL_RenderCopyEx will flip the src rect internally … lets just not worry
-		// about clipping on SDL2 (SDLVideo.cpp:395–404)
+		// in SDL2 SDL_RenderCopyEx will flip the src rect internally … upstream's SDL2
+		// BlitSpriteClipped does not clip either (SDLVideo.cpp:406–483)
 		const originalSrc = new Region(src);
 		// FIXME?: srect isn't verified
 		let dclipped = this.clippedDrawingRect(dst);

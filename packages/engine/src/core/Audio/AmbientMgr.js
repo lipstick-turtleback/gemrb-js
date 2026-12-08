@@ -52,7 +52,7 @@ import { AudioBufferCache } from "./BufferCache.js";
 
 const TICK_MAX = Number.MAX_SAFE_INTEGER; // std::numeric_limits<tick_t>::max (:201)
 
-/** AmbientSource (AmbientMgr.h:57–85, AmbientMgr.cpp:197–343). */
+/** AmbientSource (AmbientMgr.h:59–87, AmbientMgr.cpp:197–343). */
 export class AmbientSource {
 	constructor(ambient, bufferCache, services) {
 		this.ambient = ambient; // :72
@@ -282,7 +282,7 @@ export class AmbientMgr {
 		);
 	}
 
-	/** SetAmbients (AmbientMgr.cpp:93–101). */
+	/** SetAmbients (AmbientMgr.cpp:94–102). */
 	setAmbients(a) {
 		this.ambients = a; // :97
 		this.#ambientsSet(this.ambients); // :98

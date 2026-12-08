@@ -104,10 +104,21 @@ export class GlobalTimer {
 		);
 	}
 
+	/**
+	 * `currentVP = gc->Viewport()` — a Region **copy** (Region's copy ctor,
+	 * Region.cpp:110–112). JS must copy explicitly: `gc.viewport` hands back the live
+	 * Region, and keeping the reference made `currentVP.origin` track the camera instead
+	 * of snapshotting it, so DoStep's own `moveViewportTo(currentVP.origin, false)` was
+	 * always a no-op (`differs` false) and took the "clamped" limb below.
+	 */
+	snapshotViewport(gameControl) {
+		return new Region(gameControl.viewport());
+	}
+
 	/** SetMoveViewPort (GlobalTimer.cpp:43–60). */
 	setMoveViewPort(p, spd, center) {
 		const { gameControl } = this.svc();
-		this.currentVP = gameControl.viewport();
+		this.currentVP = this.snapshotViewport(gameControl);
 		const target = new Point(p.x, p.y);
 		if (center) {
 			target.x -= Math.trunc(this.currentVP.w / 2);
@@ -118,11 +129,11 @@ export class GlobalTimer {
 		this.speed = spd;
 		if (this.speed === 0) {
 			gameControl.moveViewportTo(this.goal, false);
-			this.currentVP = gameControl.viewport();
+			this.currentVP = this.snapshotViewport(gameControl);
 		}
 	}
 
-	/** DoStep (GlobalTimer.cpp:62–104) — pan + shake interpolation. */
+	/** DoStep (GlobalTimer.cpp:63–105) — pan + shake interpolation. */
 	doStep(count) {
 		if (!this.viewportIsMoving()) {
 			this.goal.invalidate();
@@ -142,13 +153,28 @@ export class GlobalTimer {
 			}
 		}
 		if (!gameControl.moveViewportTo(p, false)) {
-			this.goal = gameControl.viewport().origin;
+			// we have moved as close to the goal as possible
+			// something must have set a goal beyond the map
+			// update the goal just in case we are in a shake
+			//
+			// `goal = gc->Viewport().origin` (GlobalTimer.cpp:88) is a Point **copy** in
+			// C++. Assigning the Region's live origin made `goal` an alias of the camera
+			// position, so the `goal.Invalidate()` at the top of the next DoStep wrote the
+			// invalid sentinel (-1,-1) straight into the viewport: the world raster drew
+			// nothing (black screen) until something re-centred the camera. A critical hit
+			// is enough to reach it — its shake sends `MoveViewportTo(p == origin)` here.
+			const v = gameControl.viewport().origin;
+			this.goal = new Point(v.x, v.y);
 		}
 		// shake is unbounded by map boundaries, additive to the pan
 		if (this.shakeCounter > 0) {
 			this.shakeCounter = Math.max(0, this.shakeCounter - count);
 			if (this.shakeCounter) {
-				const shakeP = gameControl.viewport().origin;
+				// `Point shakeP = gc->Viewport().origin` (GlobalTimer.cpp:99) — a copy. The
+				// port mutated the live origin in place, which moved the camera outside
+				// MoveViewportUnlockedTo (no listener update, and `currentVP` saw it move).
+				const o = gameControl.viewport().origin;
+				const shakeP = new Point(o.x, o.y);
 				const rnd = RandomPoint(
 					-this.shakeVec.x,
 					this.shakeVec.x,
@@ -160,10 +186,10 @@ export class GlobalTimer {
 				gameControl.moveViewportUnlockedTo(shakeP, false);
 			}
 		}
-		this.currentVP = gameControl.viewport();
+		this.currentVP = this.snapshotViewport(gameControl);
 	}
 
-	/** UpdateViewport (GlobalTimer.cpp:106–117). */
+	/** UpdateViewport (GlobalTimer.cpp:108–119). */
 	updateViewport(thisTime) {
 		const { time } = this.svc();
 		const advance = thisTime - this.startTime;
@@ -175,7 +201,7 @@ export class GlobalTimer {
 		return true;
 	}
 
-	/** Update (GlobalTimer.cpp:119–184) — the real-time game tick. */
+	/** Update (GlobalTimer.cpp:122–187) — the real-time game tick. */
 	update() {
 		const { getMilliseconds, gameControl, game, time } = this.svc();
 		const thisTime = getMilliseconds();
@@ -227,7 +253,7 @@ export class GlobalTimer {
 		return true;
 	}
 
-	/** DoFadeStep (GlobalTimer.cpp:186–227). */
+	/** DoFadeStep (GlobalTimer.cpp:193–234). */
 	doFadeStep(count) {
 		const { windowManager } = this.svc();
 		if (this.fadeOutFallback > 0) {
@@ -268,7 +294,7 @@ export class GlobalTimer {
 		}
 	}
 
-	/** SetFadeToColor (GlobalTimer.cpp:229–243) — 0 reuses last duration. */
+	/** SetFadeToColor (GlobalTimer.cpp:236–250) — 0 reuses last duration. */
 	setFadeToColor(count, factor = 1) {
 		const { time } = this.svc();
 		let c = count;
@@ -282,7 +308,7 @@ export class GlobalTimer {
 		this.fadeToFactor = factor;
 	}
 
-	/** SetFadeFromColor (GlobalTimer.cpp:245–256). */
+	/** SetFadeFromColor (GlobalTimer.cpp:253–264). */
 	setFadeFromColor(count, factor = 1) {
 		let c = count;
 		if (c) this.lastFadeDuration = c;
@@ -293,14 +319,17 @@ export class GlobalTimer {
 		this.fadeFromFactor = factor;
 	}
 
-	/** SetScreenShake (GlobalTimer.cpp:258–270). */
+	/** SetScreenShake (GlobalTimer.cpp:266–278). */
 	setScreenShake(shake, count) {
 		this.shakeVec.x = Math.abs(shake.x);
 		this.shakeVec.y = Math.abs(shake.y);
 		this.shakeCounter = Math.max(0, count + 1);
 		if (this.goal.isInvalid()) {
 			const { gameControl } = this.svc();
-			this.currentVP = gameControl.viewport();
+			// `currentVP = gc->Viewport(); goal = currentVP.origin;` (GlobalTimer.cpp:266–268)
+			// — both copies upstream; the goal is a Point off the snapshot, never the
+			// camera's own origin object (see snapshotViewport).
+			this.currentVP = this.snapshotViewport(gameControl);
 			this.goal = new Point(this.currentVP.origin.x, this.currentVP.origin.y);
 			this.speed = 1000;
 		}

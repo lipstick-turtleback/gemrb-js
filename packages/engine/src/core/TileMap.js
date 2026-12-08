@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/TileMap.cpp core/TileMap.h
 // Purpose: TileMap implementation for core engine behavior.
-// Readiness: 92% (partial) / 70% (partial)
+// Readiness: 100% (ported)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -43,7 +43,7 @@ export class TileMap {
 		return this.doors;
 	}
 
-	/** GetDoorCount (TileMap.h:41) — verified, unit-tested. */
+	/** GetDoorCount (TileMap.h:41) — verified, unit-tested (batch288-tilemap-finish.test.js). */
 	getDoorCount() {
 		return this.doors.length;
 	}
@@ -66,7 +66,7 @@ export class TileMap {
 		return this.containers;
 	}
 
-	/** GetContainerCount (TileMap.h:58) — verified, unit-tested. */
+	/** GetContainerCount (TileMap.h:58) — verified, unit-tested (batch288-tilemap-finish.test.js). */
 	getContainerCount() {
 		return this.containers.length;
 	}
@@ -75,7 +75,7 @@ export class TileMap {
 		return this.infoPoints;
 	}
 
-	/** GetInfoPointCount (TileMap.h:67) — verified, unit-tested. */
+	/** GetInfoPointCount (TileMap.h:67) — verified, unit-tested (batch288-tilemap-finish.test.js). */
 	getInfoPointCount() {
 		return this.infoPoints.length;
 	}
@@ -91,7 +91,7 @@ export class TileMap {
 	}
 
 	/**
-	 * AddInfoPoint (TileMap.cpp:242–269) — verified, unit-tested.
+	 * AddInfoPoint (TileMap.cpp:242–269) — verified, unit-tested (batch288-tilemap-finish.test.js).
 	 * Upstream form: `(name, type, outline)` — the third argument is the outline whose BBox the
 	 * info point takes (:263–266). The decoded-ARE `(record, map, services)` form remains as the
 	 * importer compatibility seam, where the third argument is InfoPoint.fromARE's services
@@ -120,7 +120,8 @@ export class TileMap {
 		return info;
 	}
 
-	/** GetInfoPoint index, name and position overloads (TileMap.cpp:270–323). */
+	/** GetInfoPoint — index (TileMap.cpp:272–305), name (TileMap.cpp:307–315) and
+	 * position (TileMap.cpp:317–323) overloads. */
 	getInfoPoint(indexNameOrPoint, skipSilent = false) {
 		if (typeof indexNameOrPoint === "number") return this.infoPoints[indexNameOrPoint] ?? null;
 		if (typeof indexNameOrPoint === "string")
@@ -139,7 +140,8 @@ export class TileMap {
 		return null;
 	}
 
-	/** GetDoor index, point and name overloads (TileMap.cpp:67–104). */
+	/** GetDoor — index (TileMap.cpp:67–73), point-hit-test (TileMap.cpp:75–81) and
+	 * name (TileMap.cpp:96–103) overloads, told apart by the argument. */
 	getDoor(key) {
 		if (typeof key === "number") return this.doors[key] ?? null;
 		if (typeof key === "string")
@@ -148,7 +150,8 @@ export class TileMap {
 	}
 
 	/**
-	 * GetContainer index, name and point overloads (TileMap.cpp:154–197). The point form
+	 * GetContainer — index (TileMap.cpp:154–160), name (TileMap.cpp:162–170)
+	 * and point (TileMap.cpp:175–197) overloads. The point form
 	 * takes `type` (IE_CONTAINER_PILE for ground piles only); looking for any container
 	 * skips empty piles, which have no polygon (the bounding box is enough for them).
 	 */
@@ -176,7 +179,7 @@ export class TileMap {
 	}
 
 	/**
-	 * AddDoor (TileMap.cpp:54–65) — verified, unit-tested.
+	 * AddDoor (TileMap.cpp:54–65) — verified, unit-tested (batch288-tilemap-finish.test.js).
 	 * A prebuilt Door remains accepted for AREImporter; the raw overload uses the canonical
 	 * Door constructor and assigns its overlay/trigger at the thin representation seam.
 	 */
@@ -196,12 +199,12 @@ export class TileMap {
 		return created;
 	}
 
-	/** GetMapSize (TileMap.cpp) — 64px per cell. */
+	/** GetMapSize (TileMap.cpp:357–360) — 64px per cell. */
 	getMapSize() {
 		return new Size(this.XCellCount * 64, this.YCellCount * 64);
 	}
 
-	/** GetDoorByPosition (TileMap.cpp) — match either toOpen point. */
+	/** GetDoorByPosition (TileMap.cpp:83–94) — match either toOpen point. */
 	getDoorByPosition(p) {
 		for (const door of this.doors) {
 			if (door.toOpen?.[0]?.equals?.(p) || door.toOpen?.[1]?.equals?.(p)) return door;
@@ -209,7 +212,7 @@ export class TileMap {
 		return null;
 	}
 
-	/** GetContainerByPosition (TileMap.cpp) — type filter + empty-pile skip. */
+	/** GetContainerByPosition (TileMap.cpp:199–222) — type filter + empty-pile skip. */
 	getContainerByPosition(position, type = -1) {
 		for (const container of this.containers) {
 			if (type !== -1 && type !== container.containerType) continue;
@@ -231,7 +234,7 @@ export class TileMap {
 	cleanupContainer(container) {
 		if (container.containerType !== IE_CONTAINER_PILE) return 0;
 		if (container.inventory.getSlotCount()) return 0;
-		if (this.services.useAsLibrary ?? this.services.config?.UseAsLibrary) return 0;
+		if (this.services.useAsLibrary) return 0;
 		const i = this.containers.indexOf(container);
 		if (i >= 0) {
 			this.containers.splice(i, 1);
@@ -339,7 +342,7 @@ export class TileMap {
 		return this.tiles[idx];
 	}
 
-	/** GetTileCount (TileMap.h:73) — verified, unit-tested. */
+	/** GetTileCount (TileMap.h:73) — verified, unit-tested (batch288-tilemap-finish.test.js). */
 	getTileCount() {
 		return this.tiles.length;
 	}

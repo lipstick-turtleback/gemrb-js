@@ -88,7 +88,7 @@ async function loadFromCampaignMenu(eng, { tob = false, name }) {
 		click(confirmation, 0);
 		// AbandonGame (GUILOAD.py:112–114) quits the running game and defers LoadGamePress to a
 		// timer, so the load starts on the next frame's sweep — Interface::Main runs
-		// updateTimers before HandleFlags (Interface.cpp:1029–1043).
+		// updateTimers before HandleFlags (Interface.cpp:816–894).
 		assert.equal(entry, null, "EnterGame waits for save restoration");
 		for (let attempt = 0; attempt < 200 && !entry; attempt++) {
 			await nextTurn();
@@ -132,7 +132,7 @@ test("demo stores and the world map survive load + write", { skip }, async () =>
 		if (!bytes) continue;
 		const before = parseSto({ bytes, name: ref });
 		const after = parseSto({ bytes: putStore(storeFromRecord(before, ref)), name: ref });
-		// GetItem fixes an empty stock to 1, and CopyCREItem clears PurchasedAmount (STOImporter.cpp:152–200)
+		// GetItem fixes an empty stock to 1, and CopyCREItem clears PurchasedAmount (STOImporter.cpp:320)
 		const loaded = before.saleItems.map((item) => ({
 			...item,
 			stock: item.stock || 1,

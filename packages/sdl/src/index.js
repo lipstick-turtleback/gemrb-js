@@ -61,6 +61,10 @@ export const SDL_WINDOW_RESIZABLE = 0x20;
 export const SDL_WINDOW_FULLSCREEN_DESKTOP = SDL_WINDOW_FULLSCREEN | 0x1000;
 export const SDL_WINDOWPOS_CENTERED = 0x2fff0000;
 
+/** SDL_SYSWM_TYPE (SDL_syswm.h:136–152) — the ABI-ordered enum, with MIR kept for compatibility. */
+export const SDL_SYSWM_UNKNOWN = 0;
+export const SDL_SYSWM_KMSDRM = 13;
+
 export const SDL_QUERY = -1;
 export const SDL_DISABLE = 0;
 export const SDL_ENABLE = 1;
@@ -262,6 +266,8 @@ export function createSDL(opts = {}) {
 		SDL_WINDOW_RESIZABLE,
 		SDL_WINDOW_FULLSCREEN_DESKTOP,
 		SDL_WINDOWPOS_CENTERED,
+		SDL_SYSWM_UNKNOWN,
+		SDL_SYSWM_KMSDRM,
 		SDL_QUERY,
 		SDL_PRESSED,
 		SDL_RELEASED,
@@ -358,8 +364,20 @@ export function createSDL(opts = {}) {
 				return error.SDL_SetError("The host refused the mouse capture change");
 			return 0;
 		},
-		/** SDL_GetWindowWMInfo — no system window manager info (never KMSDRM). */
-		SDL_GetWindowWMInfo: (_window, _info) => 0,
+		/**
+		 * SDL_GetWindowWMInfo — SDL returns SDL_TRUE only for a backend it knows, filling
+		 * `info.subsystem` (SDL_syswm.h:154–161). A canvas host has no system window manager, so the
+		 * default is SDL_FALSE; a host that does (a Node/SDL build on Linux TTY, say) supplies
+		 * `getWindowWMInfo()` and the proxy reports its subsystem, which is what makes GemRB's KMSDRM
+		 * soft-fullscreen probe reachable (SDL20Video.cpp:154–166).
+		 */
+		SDL_GetWindowWMInfo(_window, info) {
+			if (typeof opts.getWindowWMInfo !== "function") return 0;
+			const subsystem = opts.getWindowWMInfo();
+			if (subsystem === undefined || subsystem === null) return 0;
+			info.subsystem = subsystem;
+			return 1;
+		},
 		SDL_GetNumVideoDisplays: () => 1,
 		/** SDL_GetCurrentDisplayMode(index, mode) — fills the struct. */
 		SDL_GetCurrentDisplayMode(_index, mode) {

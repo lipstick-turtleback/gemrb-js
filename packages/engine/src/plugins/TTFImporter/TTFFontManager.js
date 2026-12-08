@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/TTFImporter/TTFFontManager.cpp plugins/TTFImporter/TTFFontManager.h
 // Purpose: TTFFontManager implementation for resource or engine plugin behavior.
-// Readiness: 75% (partial) / seam
+// Readiness: 99% (partial)
 // Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -16,6 +16,8 @@
 // Everything above that seam is engine law and is ported literally: the two-color palette
 // with its alpha ramp (:87–110), the size dispatch and the `TTFFont` assembly (:112–151).
 
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { Palette } from "../../core/Palette.js";
 import { ColorBlack, ColorWhite } from "../../core/RGBAColor.js";
 import { TTFFont } from "./TTFFont.js";
@@ -40,7 +42,7 @@ export function ttfPalette() {
 }
 
 /**
- * TTFFontManager (TTFFontManager.cpp:14–153) — the FontManager for a `.ttf` resource.
+ * TTFFontManager (TTFFontManager.cpp:32–35) — the FontManager for a `.ttf` resource.
  * Upstream keeps the stream (`Import`), the face (`Close`) and builds one font per
  * `GetFont(pxSize, style, background)` call; `style` and `background` are unused by the
  * implementation (upstream comments the parameters out at :87), so a TTF font is always
@@ -60,9 +62,18 @@ export class TTFFontManager {
 		this.face = null;
 	}
 
-	/** Import (TTFFontManager.cpp:37–76) — Close(), then open the resource stream.
-	 * The port stores the bytes; the face itself is opened lazily in `getFont` because
-	 * FreeType's `FT_Set_Pixel_Sizes` needs the point size. @returns {boolean} */
+	/**
+	 * Import (TTFFontManager.cpp:37–76) — Close(), then take the resource: upstream clones the stream,
+	 * installs the FT_Stream callbacks and `FT_Open_Face`s it, returning false (after logging) when the
+	 * face will not open.
+	 *
+	 * DEVIATION (decisions.md r1824): the port stores the bytes and opens the face in `getFont`, because
+	 * the platform face seam (`loadFace(bytes, pxSize)`) is created at one size — FreeType's own two
+	 * phases (`FT_Open_Face`, then `FT_Set_Pixel_Sizes`) collapse into one host call. What that costs: a
+	 * font that cannot be opened fails at `getFont` (null font, logged) instead of at `Import`; the
+	 * resource manager's open/close contract is unchanged.
+	 * @returns {boolean}
+	 */
 	import(bytes) {
 		this.close();
 		if (!bytes) return false;
@@ -70,7 +81,9 @@ export class TTFFontManager {
 		return true;
 	}
 
-	/** Close (TTFFontManager.cpp:79–84) — drop the face (FT_Done_Face) and the stream. */
+	/** Close (TTFFontManager.cpp:79–84) — drop the face (FT_Done_Face) and the stream. The face is the
+	 * seam's object, so dropping the reference is the whole lifetime; upstream's `~TTFFontManager`
+	 * (:32–35) is the same call. */
 	close() {
 		this.face = null;
 		this.bytes = null;
@@ -80,6 +93,11 @@ export class TTFFontManager {
 	 * GetFont (TTFFontManager.cpp:87–151) — palette, size dispatch, metrics, font.
 	 * `style` and `background` are accepted for the interface and ignored, exactly as
 	 * upstream's unnamed parameters are.
+	 *
+	 * DEVIATION (decisions.md r1824): each call opens its own face, so a font stays at the size it was
+	 * asked for. Upstream keeps one `FT_Face` on the manager and `FT_Set_Pixel_Sizes` mutates it per call
+	 * (`:114`, `:130–147`), so a second `GetFont` silently retargets glyphs the first font has not
+	 * rasterized yet. That is upstream's face sharing, not a law worth reproducing.
 	 * @param {number} pxSize
 	 * @param {number} [style]
 	 * @param {boolean} [background]
@@ -93,15 +111,33 @@ export class TTFFontManager {
 		let size = pxSize & 0xffff; // ieWord pxSize
 		const face = await this.loadFace(this.bytes, size);
 		if (!face) return null;
+		let lineHeight = face.lineHeight ?? 0;
+		const baseline = face.baseline ?? 0;
 		// Non-scalable faces: ptsize selects the family/series entry, not a point size
-		// (TTFFontManager.cpp:132–146). A scalable face takes the point size directly.
+		// (TTFFontManager.cpp:127–147). Upstream clamps the index, then calls
+		// FT_Set_Pixel_Sizes(face, available_sizes[i].height, available_sizes[i].width) and
+		// takes the line height from that entry. The face seam mirrors that call: the strike's
+		// height and width, never the index (wave-16 W16-S5-08). A scalable face takes the
+		// point size directly.
 		if (face.scalable === false && Number.isInteger(face.numFixedSizes)) {
-			size = Math.min(size, face.numFixedSizes - 1);
-			await face.setPixelSize?.(size);
+			if (size >= face.numFixedSizes) size = face.numFixedSizes - 1; // :132–133
+			const strike = face.availableSizes?.[size];
+			if (!strike) {
+				Log(LogLevel.ERROR, "TTFFontManager", "Non-scalable face has no fixed size {}", size);
+			} else {
+				const error = await face.setPixelSizes?.(strike.height, strike.width); // :135–137
+				if (typeof face.setPixelSizes !== "function")
+					Log(
+						LogLevel.WARNING,
+						"TTFFontManager",
+						"face has no setPixelSizes seam; strike {} unset",
+						size,
+					);
+				else if (error) Log(LogLevel.ERROR, "TTFFontManager", "FT_Set_Pixel_Sizes: {}", error); // :139–141 LogFTError
+				lineHeight = strike.height; // :148
+			}
 		}
 		this.face = face;
-		const lineHeight = face.lineHeight ?? 0;
-		const baseline = face.baseline ?? 0;
 		return new TTFFont(palette, face, lineHeight, baseline, this.zeroSpace);
 	}
 }

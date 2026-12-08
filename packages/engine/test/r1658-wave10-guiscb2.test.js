@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The quit dialog sets the GUI dictionary's QuitAfterSave (GUIOPT.py:461).
+// The quit dialog sets the GUI dictionary's QuitAfterSave (GUIOPT.py:462).
 // The save window consumes it and returns to Start after the successful write
 // (GUISAVE.py:197,315–317).
 
@@ -58,7 +58,7 @@ function openWith(vars) {
 			setVar: (name, value) => vars.set(name, value),
 		},
 		// the game-globals store: deliberately 0 — reading this one was the bug
-		getGameVar: () => 0,
+		GetGameVar: () => 0,
 		quitGame: () => {
 			calls.quit++;
 		},
@@ -123,7 +123,7 @@ test("W10-GUISB-7: the quit dialog returns to Start after the native save succee
 			getVar: (name) => vars.get(name) ?? null,
 			setVar: (name, value) => vars.set(name, value),
 		},
-		getGameVar: () => 0,
+		GetGameVar: () => 0,
 		saveGame: (_slot, name) => {
 			calls.saves.push(name);
 			return write.promise;

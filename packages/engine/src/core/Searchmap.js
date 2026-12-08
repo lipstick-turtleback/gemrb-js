@@ -23,7 +23,7 @@ import { log as Log } from "./Logging/Logging.js";
 // (TileProps.h:25-40 PathMapFlags; AREImporter.cpp:59-77 PathFinderCosts).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Searchmap tile geometry lives in Region (Region.h:88–90); re-exported for callers.
+// Searchmap tile geometry (SEARCHMAP_TILE_WIDTH (Region.h:88–90)); re-exported for callers.
 export { SEARCHMAP_TILE_DIAGONAL, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "./Region.js";
 
 /** PathMapFlags bits (TileProps.h:25-40). IMPASSABLE is the *absence* of PASSABLE. */

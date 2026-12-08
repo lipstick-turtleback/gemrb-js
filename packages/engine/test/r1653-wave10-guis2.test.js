@@ -32,8 +32,17 @@ import {
 	WindowPosition,
 } from "@grb/engine";
 import { SLOT } from "../src/core/Inventory.js";
-import { mouseEnterGround, mouseLeaveGround } from "../src/GUIScripts/InventoryCommon.js";
-import { dragItem, getSlotItem, isDraggingItem } from "../src/plugins/GUIScript/GUIScript.js";
+import {
+	mouseEnterGround,
+	mouseEnterSlot,
+	mouseLeaveGround,
+} from "../src/GUIScripts/InventoryCommon.js";
+import {
+	dragItem,
+	getSlotItem,
+	getSlotType,
+	isDraggingItem,
+} from "../src/plugins/GUIScript/GUIScript.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 
@@ -132,14 +141,19 @@ test("BG2:EE GUIINV binds the colour pickers, the drag hovers and the close hook
 		getView: (name) => views[name] ?? null,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIINV", pos),
 		gamePause,
-		getPC: () => eng.game.getSelectedPCSingle(),
-		vars: eng.dictionary,
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
+		// bg2/GUIINV.py:100,115,195 — the real bindings; the port's invented `vars` bag is
+		// gone (r2087/FA-48) and GUIINV must not read it back.
+		SetVar: (name, value) => eng.dictionary.set(name, value),
+		GetVar: (name) => eng.dictionary.get(name) ?? null,
 		getWindow: () => getScriptingView("WIN_INV", 0),
 		refresh: () => {
 			const win = getScriptingView("WIN_INV", 0);
 			if (win) updateInventoryWindow(win, svc);
 		},
-		inCombat: () => false,
+		// InventoryCommon.py:92 — the armour-switch refusal asks this trigger through
+		// GemRB.EvaluateString, never a facade `inCombat` (r2095).
+		evaluateString: (text) => text === "ActuallyInCombat()" && false,
 		updatePortraitWindow: () => false,
 		closeContainerWindow: () => false,
 		playSound: () => false,
@@ -187,6 +201,30 @@ test("BG2:EE GUIINV binds the colour pickers, the drag hovers and the close hook
 	);
 	ground.performAction(ControlAction.HoverEnd);
 	assert.equal(ground.state, ButtonState.FAKEPRESSED, "MouseLeaveGround restores the drag state");
+
+	// A slot hover re-runs UpdateSlot and then reports whether the dragged item fits:
+	// SELECTED when it does, ENABLED for a plain hover (InventoryCommon.py:214–228).
+	// GUIINV binds each slot button with `value = slot + 1` (GUIINV.js:121), and
+	// MouseLeaveSlot/UpdateSlot read `Button.Value - 1` back as the slot-table row.
+	const rowType = getSlotType(eng.guiScript, backpackRow, fighter);
+	const slotButton = page.getControl(rowType.ID);
+	assert.ok(slotButton, `the backpack slot's control ${rowType.ID} exists`);
+	assert.equal(slotButton.value, backpackRow, "the bound slot carries its row");
+	mouseEnterSlot(svc, slotButton);
+	assert.equal(slotButton.state, ButtonState.SELECTED, "a fitting slot highlights the drop");
+	// Converse: a slot whose type refuses the item is only a plain hover. The refusal is
+	// injected through the svc's gs so the real binding stays untouched.
+	mouseEnterSlot(
+		{
+			...svc,
+			gs: {
+				...eng.guiScript,
+				itemTypes: { ...eng.guiScript.itemTypes, canUseItemType: () => 0 },
+			},
+		},
+		slotButton,
+	);
+	assert.equal(slotButton.state, ButtonState.ENABLED, "a refusing slot is a plain hover");
 
 	// -9: a focus pass runs UpdateInventoryWindow, which is what re-registers the
 	// close hook upstream (GUICommonWindows.py:190–195); closing the window then

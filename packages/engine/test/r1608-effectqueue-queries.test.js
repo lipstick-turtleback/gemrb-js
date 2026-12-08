@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1608 — EffectQueue query laws, audited 1:1 this round and pinned (ported but
 // untested):
-//   - MaxParam1 (EffectQueue.cpp:1936–1952): over live effects with a matching
+//   - MaxParam1 (EffectQueue.cpp:1963–1977): over live effects with a matching
 //     opcode, returns the max signed Parameter1 (positive=true) or min
 //     (positive=false); dead timing modes are skipped (MATCH_LIVE_FX).
-//   - HasOpcodeWithResource (EffectQueue.cpp:2296–2307): first live effect with
+//   - HasOpcodeWithResource (EffectQueue.cpp:2069–2079): first live effect with
 //     the opcode AND Resource match, else null.
-//   - ModifyAllEffectSources (EffectQueue.cpp:2324–2329): sets Source on every
+//   - ModifyAllEffectSources (EffectQueue.cpp:349–354): sets Source on every
 //     effect, live or not.
 
 import assert from "node:assert/strict";

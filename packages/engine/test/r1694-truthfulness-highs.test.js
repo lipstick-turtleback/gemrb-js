@@ -40,6 +40,7 @@ import { StoreType } from "../src/core/Store.js";
 import {
 	bindStoreHealWindow,
 	bindStoreIdentifyWindow,
+	bindStoreSession,
 	bindStoreShoppingWindow,
 } from "../src/GUIScripts/GUISTORE.js";
 import { bindItemSlotActions } from "../src/GUIScripts/InventoryCommon.js";
@@ -152,7 +153,7 @@ test("r1694 W11-WORLD-P0-1: the day/night tint resolves the hour through core->T
 
 // ---------- 3. GameControl controller buttons (GameControl.cpp:2491–2504) ----------
 
-test("r1694 P0-3: BACK sets the action flag, and Y/X/A/START delegate like View (GameControl.cpp:2491–2504)", () => {
+test("r1694 P0-3: BACK sets the action flag, and Y/X/A/START delegate like GameControl::OnControllerButtonDown (GameControl.cpp:2491–2504)", () => {
 	const gc = new GameControl();
 	const flags = [];
 	gc.services = { setEventFlag: (f) => flags.push(f) };
@@ -190,7 +191,7 @@ test("r1694 P0-4d: ButtonState.ENABLED is the GUIDefines alias, and an invalid s
 
 test("r1694 P0-5b: slot 0 (helmet) gets its press/right/shift handlers", () => {
 	const gs = { gameData: {} };
-	const svc = { gs, getPC: () => null };
+	const svc = { gs, GameGetSelectedPCSingle: () => null };
 	const helmet = new Button(new Region(0, 0, 20, 20));
 	bindItemSlotActions(svc, helmet, 0, "inventory", true);
 	for (const action of [
@@ -276,12 +277,17 @@ function mkSvc(vars = new Map()) {
 		vars,
 		isEE: true,
 		getString: String,
-		getPC: () => pc,
-		getBackpack: () => [],
+		GameGetSelectedPCSingle: () => pc,
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 		getFont: () => null,
 		playDefaultSound: () => {},
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
+		SetToken: () => {},
 		gs: {
 			gameData: {
 				getItem: (ref) => ({
@@ -298,14 +304,13 @@ function mkSvc(vars = new Map()) {
 			},
 			setVar: (name, value) => vars.set(name, value),
 			getVar: (name) => vars.get(name) ?? 0,
-			setToken: () => {},
 			itemTypes: { checkItemType: () => false, canUseItemType: () => SLOT.ANY },
 		},
 		loadWindow: () => null,
 	};
 }
 
-test("r1694 P0-4a: shopping rows carry LeftIndex/RightIndex (GUISTORE.py:346,355)", () => {
+test("r1694 P0-4a: shopping rows carry LeftIndex (GUISTORE.py:346) / RightIndex (GUISTORE.py:355)", () => {
 	const windows = new WindowManager();
 	const win = mkShoppingWindow(windows);
 	const session = {
@@ -317,7 +322,8 @@ test("r1694 P0-4a: shopping rows carry LeftIndex/RightIndex (GUISTORE.py:346,355
 		saleQuote: () => 5,
 		isValidStoreItem: () => 3,
 	};
-	bindStoreShoppingWindow(win, null, { ...mkSvc(), session });
+	bindStoreSession(session); // GUISTORE.py:195 — the store is the module global (r2101)
+	bindStoreShoppingWindow(win, null, mkSvc());
 	for (let i = 0; i < 6; i++) {
 		assert.equal(win.getControl(5 + i).varName, "LeftIndex", `LBTN${i} binds LeftIndex`);
 		assert.equal(win.getControl(5 + i).value, i, `LBTN${i} carries its row index`);
@@ -328,7 +334,7 @@ test("r1694 P0-4a: shopping rows carry LeftIndex/RightIndex (GUISTORE.py:346,355
 	assert.equal(win.getControl(13 + 3).value, 3);
 });
 
-test("r1694 P0-4c: the store scrollbars bind LeftTopIndex/RightTopIndex (GUISTORE.py:104–109,446,455)", () => {
+test("r1694 P0-4c: the store scrollbars bind LeftTopIndex (GUISTORE.py:446) / RightTopIndex (GUISTORE.py:455)", () => {
 	const windows = new WindowManager();
 	const win = mkShoppingWindow(windows);
 	const vars = new Map();
@@ -341,7 +347,8 @@ test("r1694 P0-4c: the store scrollbars bind LeftTopIndex/RightTopIndex (GUISTOR
 		saleQuote: () => 5,
 		isValidStoreItem: () => 3,
 	};
-	const svc = { ...mkSvc(vars), session };
+	bindStoreSession(session); // GUISTORE.py:195 — the store is the module global (r2101)
+	const svc = mkSvc(vars);
 	bindStoreShoppingWindow(win, null, svc);
 	const left = win.getControl(11);
 	const right = win.getControl(12);
@@ -369,12 +376,16 @@ test("r1694 P0-4c: the identify window's scrollbar binds TopIndex (GUISTORE.py:5
 		sv: { getItem: () => null },
 		isValidStoreItem: () => 0,
 	};
+	bindStoreSession(session); // GUISTORE.py:195 — the store is the module global (r2101)
 	const pc = { inventory: { getSlotItem: () => ({ ItemResRef: "SW1H01" }) } };
 	const svc = {
 		...mkSvc(vars),
-		session,
-		getPC: () => pc,
-		getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+		GameGetSelectedPCSingle: () => pc,
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 	};
 	bindStoreIdentifyWindow(win, null, svc);
 	const bar = win.getControl(7);
@@ -401,7 +412,8 @@ test("r1694 P0-4b: the heal window's scrollbar keeps its TopIndex sync (GUISTORE
 		getCure: () => null,
 	};
 	const session = { store, game: { partyGold: 100 }, sv: { getItem: () => null } };
-	bindStoreHealWindow(win, null, { ...mkSvc(vars), session });
+	bindStoreSession(session); // GUISTORE.py:195 — the store is the module global (r2101)
+	bindStoreHealWindow(win, null, mkSvc(vars));
 	const bar = win.getControl(7);
 	assert.equal(bar.varName, "TopIndex");
 	bar.setValue(3);

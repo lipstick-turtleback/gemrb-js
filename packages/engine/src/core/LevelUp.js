@@ -320,10 +320,11 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 }
 
 /**
- * ReactivateBaseClass (LevelUp.py:506–601) — once the new class overtakes the old one, the
+ * ReactivateBaseClass (LevelUp.py:515–610) — once the new class overtakes the old one, the
  * base class's abilities come back: the profs stored in the hi-bits of each proficiency stat,
  * the better THAC0 and saves, and the old class's spell slots (plus its re-learnable priest
  * spells).
+ * — verified, unit-tested (r1689-wave10-effects-tail.test.js, r1895-levelup-reactivate.test.js).
  *
  * r1689 W10-ITEM-8: this law existed only in the authored Level Up window
  * (`GUIScripts/LevelUp.js`), so `eng.levelUp` (`levelUpActor`) computed `reactivatedClass` and
@@ -332,6 +333,9 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
  * The GUIScripts-only helpers (GameCheck's game family, GUIScript's ApplyEffect, Spellbook's
  * `GetPriestSpellTable`/`GetClassFlag`/`LearnPriestSpells`) are injected, like every other
  * `core/` → `GUIScripts/` boundary (rule 14); a missing one is reported, never silent.
+ * `isBG2OrEE` is read the same way: absent is neither true nor false — a caller that reports
+ * `isBG1` has answered it, and otherwise the proficiency limb is refused with a log
+ * (LevelUp.py:532–533 asks `GameCheck.IsBG2OrEE()` unconditionally; W18-S3-02).
  * @param {{name: string, level: number}} reactivated the class to restore
  * @param {{isBG2OrEE?: boolean, isBG1?: boolean, applyNamedEffect?: Function,
  *   getPriestSpellTable?: Function, getClassFlag?: Function, learnPriestSpells?: Function}} [opts]
@@ -340,7 +344,16 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 export function reactivateBaseClass(actor, gameData, tables, reactivated, opts = {}) {
 	if (!reactivated?.name) return null;
 	const { name, level } = reactivated;
-	const isBG2OrEE = opts.isBG2OrEE === true;
+	// LevelUp.py:532–533, :545–548 — upstream asks `GameCheck.IsBG2OrEE()` (bg2 | bg2ee,
+	// GameCheck.py:39–40) itself. core/ cannot import GUIScripts/GameCheck.js (rule 14), so
+	// the module's answer arrives as `opts.isBG2OrEE`; GameCheck's families are disjoint
+	// (`IsBG1` is exactly "bg1", :30–31), so a caller that reports BG1 has answered this too.
+	// Silence is *not* an answer: `=== true` used to turn an absent flag into "BG1", which
+	// walked the eight bg1-only weapprof rows and wrote them with setBase instead of
+	// ApplyEffect on BG2 — the wrong law, by the wrong mechanism, with no trace
+	// (wave-18 W18-S3-02). `null` means "the game type is unknown" and refuses the limb below.
+	let isBG2OrEE = typeof opts.isBG2OrEE === "boolean" ? opts.isBG2OrEE : null;
+	if (isBG2OrEE === null && opts.isBG1 === true) isBG2OrEE = false;
 	// LevelUp.py:524–527 — force the fact PCF to run, so the action bar rebuilds
 	const classId = actor.getStat(IE.IE_CLASS);
 	actor.setBaseNoPCF(IE.IE_CLASS, 0);
@@ -349,8 +362,18 @@ export function reactivateBaseClass(actor, gameData, tables, reactivated, opts =
 	// LevelUp.py:529–550 — the stored proficiencies live in the hi three bits (level/2 picks)
 	const profs = gameData.loadTable("weapprof", true);
 	if (!profs) Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: weapprof is unavailable.");
-	const offset = isBG2OrEE ? 8 : 0; // skip bg1 weapprof.2da rows
-	const rowCount = profs?.getRowCount() ?? 0;
+	const offset = isBG2OrEE ? 8 : 0; // LevelUp.py:532–533 — skip bg1 weapprof.2da rows
+	// Neither upstream limb may run on a guess: with no game-family answer the rows stay
+	// stored (the same observable outcome as the ApplyEffect seam's absence below) and the
+	// refusal is logged, where the silent BG1 arm used to be (rule 12, W18-S3-02).
+	if (isBG2OrEE === null)
+		Log(
+			LogLevel.ERROR,
+			"LevelUp",
+			"ReactivateBaseClass: no GameCheck.IsBG2OrEE answer for {} (isBG1 is not true either); the base class's proficiencies stay stored only",
+			name,
+		);
+	const rowCount = isBG2OrEE === null ? 0 : (profs?.getRowCount() ?? 0);
 	for (let row = offset; row < rowCount; row++) {
 		const stat =
 			profs.queryFieldSigned(row, 0) + (opts.isBG1 === true ? IE.IE_PROFICIENCYBASTARDSWORD : 0);

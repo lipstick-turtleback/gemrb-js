@@ -77,7 +77,10 @@ function makeActor(over = {}) {
 		clearActions() {
 			actor.acts.push("ClearActions");
 		},
-		addAction(text) {
+		// GameControl.cpp:990/1033 call the STRING overload (`AddAction("LeaveParty()")`),
+		// i.e. Scriptable.cpp:371–375 — compiled before it reaches the queue. Stubbing the
+		// record limb here is what let a raw command string crash the tick loop (2026-12-07).
+		addActionString(text) {
 			actor.acts.push(text);
 		},
 		getNextAnimation() {
@@ -392,7 +395,7 @@ test("the live GameControl runs the ported ctrl-key law, gated by config.CheatFl
 		eng.game.joinParty(pc);
 		area.addActor(pc, true);
 	}
-	// ReversePCs (Game.cpp:1626–1632) renumbers InParty: pc.InParty = size - InParty + 1
+	// ReversePCs (Game.cpp:153–159) renumbers InParty: pc.InParty = size - InParty + 1
 	const slots = () => eng.game.pcs.map((pc) => `${pc.getShortName()}:${pc.InParty}`);
 	const order = slots();
 	assert.equal(order.length, 2);

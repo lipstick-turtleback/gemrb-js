@@ -33,12 +33,12 @@ export class SlicedStream extends DataStream {
 		this.str.seek(startPos, GEM_STREAM_START);
 	}
 
-	/** Clone (SlicedStream.cpp:28–31). */
+	/** Clone (SlicedStream.cpp:29–32). */
 	clone() {
 		return new SlicedStream(this.str, this.startpos, this.size);
 	}
 
-	/** Read (SlicedStream.cpp:33–50) — parent transport, decrypt if flagged. */
+	/** Read (SlicedStream.cpp:34–51) — parent transport, decrypt if flagged. */
 	read(length) {
 		if (this.Pos + length > this.size) return StreamError;
 		const dest = this.str.read(length);
@@ -48,12 +48,12 @@ export class SlicedStream extends DataStream {
 		return dest;
 	}
 
-	/** Write (SlicedStream.cpp:52–55) — upstream errors out; not implemented. */
+	/** Write (SlicedStream.cpp:54–57) — upstream errors out; not implemented. */
 	write() {
 		throw new Error("SlicedStream: Attempted to use unimplemented SlicedStream::Write method!");
 	}
 
-	/** Seek (SlicedStream.cpp:57–79) — CURRENT/START only; parent follows. */
+	/** Seek (SlicedStream.cpp:59–81) — CURRENT/START only; parent follows. */
 	seek(newpos, type) {
 		switch (type) {
 			case GEM_CURRENT_POS:

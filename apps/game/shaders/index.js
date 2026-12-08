@@ -5,7 +5,8 @@
 // works without the dropdown. Multi-pass shaders (e.g. AMD FSR = EASU + RCAS) list
 // several sources in `sources`; they run as chained passes over ping-pong FBOs.
 // Every entry was compile-tested in a real browser via harness/shader.html before
-// vendoring. SPDX-License-Identifier: GPL-2.0-or-later
+// vendoring.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 import xbrz5 from "./5xbrz.glsl.js";
 import crtGeom from "./crt-geom.glsl.js";

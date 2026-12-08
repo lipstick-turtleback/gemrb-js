@@ -66,7 +66,7 @@ export function OpenDialogButton(id, svc) {
 	return win;
 }
 
-/** DialogStarted (GUIWORLD.py:49–56): force-close any top/container window,
+/** DialogStarted (GUIWORLD.py:44–56): force-close any top/container window,
  * reveal the GUI, mark the screen as dialog, and open the continue button.
  * Side columns are DISABLED by DialogHandler::BeginDialog
  * (DialogHandler.cpp:112 — ToggleViewsEnabled(false, "NOT_DLG")), the upstream
@@ -208,13 +208,12 @@ export function QuitPress(svc) {
 
 /** LoadPress (GUIWORLD.py:149–152). */
 export function LoadPress(svc) {
-	// GUIWORLD.py:149–152 opens the load list after quitting the dead session.
-	// A host replacing the session at navigation can keep this prompt
-	// beneath the list until the player chooses a save.
-	if (svc.openLoadWindow) {
-		svc.openLoadWindow({ afterGameOver: true });
-		return;
-	}
+	// GUIWORLD.py:149–152 — the death window's Load button leaves the dead session and
+	// hands the next GUI script over: `GemRB.QuitGame ()` then
+	// `GemRB.SetNextScript ("GUILOAD")`. The pair is the campaign exit r2086 established
+	// (QuitFlag = QF_QUITGAME; SetNextScript raises QF_CHANGESCRIPT, Interface.cpp:821–838,
+	// :889–893). An interim revision instead read an invented `svc.openLoadWindow` host
+	// member and never quit the session at all (r2092).
 	call(svc, "quitGame");
 	call(svc, "setNextScript", "GUILOAD");
 }

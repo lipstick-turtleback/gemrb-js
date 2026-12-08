@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/AREImporter/AREImporter.cpp plugins/AREImporter/AREImporter.h
 // Purpose: Decode area geometry, entities, encounters, and persistent exploration.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (ported)
 // Priority: wave 1; target packages/engine/src/plugins/AREImporter/AREFormat.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,7 +22,7 @@ import {
 	IE_AMBI_NOSAVE,
 } from "../../core/Audio/Ambient.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
-import { GFFlags } from "../../core/globals.js";
+import { BitOp, GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -259,25 +259,32 @@ export function importArea(record, deps = {}) {
 	if (reverbID === 0) reverbID = EFX_PROFILE_REVERB_INVALID;
 	map.setAmbients?.(map.ambients, reverbID);
 
-	// (Object order follows GemRB GetMap: script, regions, containers, doors, actors, animations,
-	// entrances, variables, notes, door state — AREImporter.cpp:1505–1636.)
-	// The area's own script runs from the last slot (AREImporter.cpp:1507–1512).
-	if (
-		map.services.scriptRuntime &&
-		header.scriptName &&
-		header.scriptName.toUpperCase() !== "NONE"
-	) {
-		map.setScript(header.scriptName, 7 /* MAX_SCRIPTS - 1 */);
+	// The object order is GemRB's GetMap order (AREImporter.cpp:1529–1636): infoPoints (:1531),
+	// containers (:1536), doors (:1541), spawnpoints (:1546), actors (:1555), animations (:1562),
+	// entrances (:1569), variables (:1586), ambients (:1598), automap notes (:1604), traps (:1609),
+	// tiles (:1616), the explored bitmap (:1621), wallgroups (:1627) and the authored door state
+	// (:1629) last, "so actors can be bumped if needed". Three families are folded into the Map
+	// constructor instead of a mount call here, because they arrive on the loaded record:
+	// spawnpoints (Map.js:381), the explored bitmap (Map.js:394–399) and the ambients
+	// (`services.ambients`, set at :262 above); wallgroups come from the WED through
+	// Map.setWallGeometry (Map.js:2026). Tiles stay where upstream mounts them (:1616, after the
+	// traps), not first: the order is the law even where the lists are disjoint.
+	// AREImporter.cpp:1499–1505 — an IWD2 area with an empty Script field gets its own resource
+	// name as the script name ("this works only in the iwd branch of the games"), unless the area
+	// is being loaded as a library. Then the script runs from the last slot (:1507–1512).
+	// The "NONE" test is a port addition: GemRB would build a GameScript for the literal resref,
+	// which neither loads nor runs; the port keeps the empty-script outcome instead of logging a
+	// failed resource open for every such area (rule 12 would otherwise fire once per area).
+	let areaScript = header.scriptName ?? "";
+	const useAsLibrary = map.services.useAsLibrary ?? map.services.config?.UseAsLibrary ?? false;
+	if (!areaScript && hasFeature?.(GFFlags.FORCE_AREA_SCRIPT) && !useAsLibrary) areaScript = name;
+	if (map.services.scriptRuntime && areaScript && areaScript.toUpperCase() !== "NONE") {
+		map.setScript(areaScript, 7 /* MAX_SCRIPTS - 1 */);
 	}
 
 	// AREImporter.cpp:615–699: regions are live scriptables, not just host
 	// polygons. Mount before doors so Door::UpdateDoor can link its region.
 	for (const e of entities.infoPoints ?? []) tileMap?.addInfoPoint(e, map);
-
-	// AREImporter.cpp:1616–1619/1427 — tiled objects (AddTile with null tile indices)
-	for (const t of entities.tiles ?? []) {
-		tileMap?.addTile(t.tileset, t.name, t.flags, null, 0, null, 0);
-	}
 
 	// AREImporter.cpp:703–800: containers are scriptables with their own
 	// inventory. The host projects this same inventory for its temporary loot UI.
@@ -435,6 +442,33 @@ export function importArea(record, deps = {}) {
 			actor.ignoredFields.origScriptName = ent.name;
 			actor.setScriptName(ent.name);
 		}
+		// AREImporter.cpp:1137–1161 — IWD2 specific hacks (RULES_3ED): MC flags from the entry's
+		// area flags, EA_EVILCUTOFF + MC_ENABLED for an enabled actor, and the difficulty margin
+		// that destroys every variant the area's AreaDifficulty does not select (r1962 pins it).
+		// W16-S2-01 filed this block as unported against the r1763 snapshot and was right at
+		// the time: it landed in r1766, the archive row's own answer (`found-issues-archive.md`,
+		// "fixed r1766"; `git log -S AF_SEEN_PARTY` returns that commit alone). Wave-17 S2-02
+		// corrected the round number; wave-18 S2-05 dropped the "stale" that contradicted it.
+		if (hasFeature?.(GFFlags.RULES_3ED)) {
+			if (ent.flags & 2 /* AF_SEEN_PARTY, Map.h:100 */) actor.setMCFlag(IE.MC_SEENPARTY, BitOp.OR);
+			if (ent.flags & 4 /* AF_INVULNERABLE */) actor.setMCFlag(IE.MC_INVULNERABLE, BitOp.OR);
+			const difficultyMargin = ent.difficultyMargin ?? 0;
+			if (ent.flags & 8 /* AF_ENABLED */) {
+				actor.BaseStats[IE.IE_EA] = IE.EA_EVILCUTOFF;
+				actor.setMCFlag(IE.MC_ENABLED, BitOp.OR);
+			} else if (difficultyMargin && !(difficultyMargin & map.AreaDifficulty)) {
+				// only enable actors that are difficult enough vs the area difficulty (1/2/4)
+				actor.destroySelf();
+			}
+			// "temporary hack while ar6104 causes pathfinding problems" (:1157–1160); ieVariable
+			// and ResRef compare case-insensitively (strnicmp)
+			if (
+				actor.getScriptName().toLowerCase() === "troll_11" &&
+				map.getScriptName().toLowerCase() === "ar6104"
+			) {
+				actor.destroySelf();
+			}
+		}
 		actor.setOrientation(clampToOrientation(ent.orientation), false);
 		actor.TalkCount = ent.talkCount ?? actor.TalkCount;
 		if (ent.removalTime !== undefined) actor.Timers.removalTime = ent.removalTime;
@@ -552,6 +586,12 @@ export function importArea(record, deps = {}) {
 		map.addProjectile(projectile, pos, pos);
 	}
 
+	// AREImporter.cpp:1616–1619/1427 — tiled objects (AddTile with null tile indices), mounted
+	// twelfth as upstream does, after the traps and before the explored bitmap (:1621).
+	for (const t of entities.tiles ?? []) {
+		tileMap?.addTile(t.tileset, t.name, t.flags, null, 0, null, 0);
+	}
+
 	// AREImporter.cpp:1632–1636: apply the authored door state only after every actor exists
 	// ("so actors can be bumped if needed"); locked doors stay locked and the searchmap
 	// footprint is painted here, not at door creation.
@@ -572,9 +612,9 @@ const bbox = (r) => ({ x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0 })
  * as the record serializeAre lays out, so the ARE layout stays in one writer.
  *
  * The port mounts some area data only on the loaded record the Map keeps
- * (services.area / services.areaEntities): weather, songs, the rest header,
- * ambients (GetSongs/Ambient objects are not ported) and the area script name
- * without a script runtime. Those come from that record; everything the game
+ * (services.area / services.areaEntities): weather, songs, the rest header, the
+ * ambients (read live by the ported ambient path, AREImporter.cpp:483–520, and written back
+ * from the same record) and the area script name without a script runtime. Those come from that record; everything the game
  * changes at runtime comes from the live objects. Writing tiled objects is pending.
  * @param {import("../../core/Map.js").AreaMap} map
  * @param {{ game?: object, hasFeature?: Function, putActor?: Function }} [services]
@@ -734,6 +774,11 @@ export function exportArea(map, services = {}) {
 		keyResRef: ip.KeyResRef ?? "",
 		script: scriptName(ip, 0),
 		usePoint: point(ip.UsePoint),
+		// PutInfoPoint's IWD2 tail (:2150–2153) — AlternatePoint travels only for the games that
+		// set IWD2_SCRIPTNAME, and only as two dwords before 28 reserved bytes. The record carried
+		// it from the reader into the InfoPoint but never back out, so every save wrote 0,0
+		// (wave-17 S2-01).
+		altPoint: point(ip.AltPoint),
 		// PutArea's INFOPOINT_DIALOGS tail (:2149–2160).
 		talkPos: point(ip.TalkPos),
 		dialogName: ip.DialogName >>> 0,
@@ -882,6 +927,10 @@ export function exportArea(map, services = {}) {
 		version: header.version ?? "AREAV1.0",
 		hasAutomapIni: hasFeature(GFFlags.AUTOMAP_INI),
 		hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
+		// PutInfoPoint's AlternatePoint half (:2150–2153) — the feature the *reader* already used
+		// to place the two dwords, so the writer needs the same flag or an IWD2 area round-trips
+		// its info points through 0,0 (wave-17 S2-01).
+		hasIwd2Scriptname: hasFeature(GFFlags.IWD2_SCRIPTNAME),
 		wedResRef: header.wedResRef ?? map.WEDResRef ?? "",
 		// AREImporter.cpp:1812 — UseAsLibrary keeps the area's own stamp; a game save
 		// stamps the current GameTime.
@@ -916,7 +965,7 @@ export function exportArea(map, services = {}) {
 				: new Uint8Array(),
 			doors: doorRecords,
 			animations,
-			// PutTiles (AREImporter.cpp:2492–2506) — every tiled object of the area's
+			// PutTiles (AREImporter.cpp:2493–2507) — every tiled object of the area's
 			// TileMap, in registry order. The two tile-index dwords are written as 0
 			// (:2498,2501 "can't write tiles"), so only the counts travel.
 			tiles: Array.from({ length: tileMap?.getTileCount?.() ?? 0 }, (_, i) => tileMap.getTile(i))

@@ -18,7 +18,7 @@ const mk = (hour, areaType) => ({
 	weatherBits: 0,
 });
 const OUTDN = AREA_TYPE.OUTDOOR | AREA_TYPE.DAYNIGHT;
-/** NightTint/DuskTint (Game.cpp:2200–2207) — the Color RGBA the port returns. */
+/** NightTint (Game.cpp:2194) / DuskTint (Game.cpp:2195) — the Color RGBA the port returns. */
 const pick = (color) => [color?.r, color?.g, color?.b, color?.a];
 
 test("GetGlobalTint: night/dusk tinted, midday clear, indoor clear", () => {

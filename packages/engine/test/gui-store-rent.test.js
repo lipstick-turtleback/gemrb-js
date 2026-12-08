@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindStoreRentWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreRentWindow, bindStoreSession } from "../src/GUIScripts/GUISTORE.js";
 import { Button, ButtonState, ControlAction, Label, Region, WindowManager } from "../src/index.js";
 
 function add(window, id, control) {
@@ -51,9 +51,10 @@ function mkSvc() {
 			return store.RoomPrices[tier] ?? 0;
 		},
 	};
+	// GUISTORE.py:195 — the store is the module's global now (r2101).
+	bindStoreSession(session);
 	return {
 		vars,
-		session,
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, value) => vars.set(name, value),
 		getString: String,

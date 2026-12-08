@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * test-memory-probe.mjs — per-test memory accounting for the whole suite (AGENTS.md
  * rule 22: "no Node process may exceed 4 GB", and rule 21: hunt leaks, do not hide
@@ -33,6 +34,7 @@ import { afterEach } from "node:test";
 import {
 	CEILING_MB,
 	jumpVerdict,
+	rssCeilingMbFromEnv,
 	summaryWorthReporting,
 	thresholdsFromEnv,
 } from "./test-memory-policy.mjs";
@@ -41,6 +43,9 @@ const MB = 1024 * 1024;
 const MAX_RECORDS = 32; // only noteworthy jumps are kept, and only this many
 const TOP = 5;
 const thresholds = thresholdsFromEnv();
+const hardMb = rssCeilingMbFromEnv();
+/** How often the in-process ceiling samples RSS; cheap (`process.memoryUsage.rss()`). */
+const CEILING_SAMPLE_MS = 100;
 
 const file = basename(process.argv[1] ?? "unknown");
 const startedAt = snapshot();
@@ -74,6 +79,34 @@ function report(name, now, before) {
 
 function signed(bytes) {
 	return `${bytes >= 0 ? "+" : "-"}${mb(Math.abs(bytes))}M`;
+}
+
+// ── In-process RSS ceiling (rule 22) ───────────────────────────────────────────
+// The wrapper guard samples the process tree from outside every 250 ms and is the
+// only defence against a *synchronous* spin; this sampler is the defence that
+// travels with the process. It catches the common case (per-tick retention: a test
+// that leaks a View/animation/array every iteration while yielding), so a leak dies
+// at a named ceiling inside the process even if the wrapper was bypassed.
+if (hardMb > 0) {
+	const sampler = setInterval(() => {
+		try {
+			const rssMb = Math.round(process.memoryUsage.rss() / MB);
+			if (rssMb < hardMb) return;
+			const heapMb = mb(process.memoryUsage().heapUsed);
+			log(
+				`[mem][ceiling] ${file}: RSS ${rssMb}M ≥ in-process ceiling ${hardMb}M ` +
+					`(heap ${heapMb}M) — killing this process (rule 22; GRB_TEST_MEM_HARD_MB). ` +
+					`A leak this fast is a loop retaining per iteration: find it, do not raise the cap.`,
+			);
+			process.exit(137);
+		} catch (err) {
+			log(`[mem] ceiling sampler failed: ${err.message}`);
+		}
+	}, CEILING_SAMPLE_MS);
+	// Never keep a finished test file alive; it still fires while tests run.
+	sampler.unref?.();
+} else {
+	log("[mem] in-process RSS ceiling DISABLED by GRB_TEST_MEM_HARD_MB=0 (rule 22 violation)");
 }
 
 try {

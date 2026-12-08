@@ -42,7 +42,7 @@ function buildMenu(saves, callbacks) {
 	bindSaveWindow(window, {
 		saves,
 		getString: String,
-		// GetSaveTime (GUISAVE.py:88–98) dispatches on GameCheck: only BG2/EE prefix
+		// GetSaveTime (GUISAVE.py:95–105) dispatches on GameCheck: only BG2/EE prefix
 		// the chapter name, so the probe must say which game this is.
 		chapter: 0x80000001,
 		gameType: "bg2",
@@ -300,7 +300,7 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => (name === "GAMEWIN" ? manager.gameWin : name === "OPTWIN" ? menu : null),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISAVE", pos),
-		getGameVar: (name) => eng.guiScript.getGameVar(name),
+		GetGameVar: (name) => eng.guiScript.getGameVar(name),
 		gamePreview: () => {
 			previewCalls++;
 			previewInputStates.push(manager.gameWin.isDisabled());

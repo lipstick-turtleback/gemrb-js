@@ -132,7 +132,7 @@ export const bink_tree_lens = [
 	]),
 ];
 
-/** The 16 8x8 scan patterns used by RUN_BLOCK (binkdata.h:108). */
+/** The 16 8x8 scan patterns (binkdata.h:108) used by RUN_BLOCK (BIKPlayer.h:88). */
 export const bink_patterns = [
 	new Uint8Array([
 		0x00, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38, 0x39, 0x31, 0x29, 0x21, 0x19, 0x11, 0x09, 0x01,

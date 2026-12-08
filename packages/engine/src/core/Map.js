@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 90% (partial) / 68% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -55,6 +55,7 @@ import {
 	getBlockedTile,
 	isVisibleLOS,
 	isWalkableTo,
+	logDebugPathfinder,
 	PF,
 } from "./PathFinder.js";
 import { FindPathRequest, FindPathRequestType } from "./PathFinderRequest.js";
@@ -101,6 +102,7 @@ import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { SPF, Spawn } from "./Spawn.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { STRING_FLAGS } from "./StringMgr.js";
+import { TileProperty } from "./TileProps.js";
 import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
 import { AREVersion } from "./versions.js";
@@ -108,7 +110,9 @@ import { WMPDirection } from "./WorldMap.js";
 
 // ieVariable comparison (ie_types.h:103): no case, 32 characters
 const sameName = variableEquals;
-const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
+/** MustSave (Map.cpp:178–186) — a non-party actor that did not come from the GAM
+ * (Actor.cpp:6332–6337). */
+const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME);
 const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
 export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTER: 16 }); // Map.h:105–109
 // sparkle types (Map.h:115–118)
@@ -118,7 +122,7 @@ export const SPARKLE_SHOWER = 3;
 const immediatePathFinder = new PathFinderScheduler();
 const WAITING_SPAWN = SPF.NOSPAWN | SPF.WAIT;
 const SPAWN_RANGE = 400; // Map.h:47
-// DebugFlags (Map.h:229–245)
+// the MAP_DEBUG_FLAGS bits (Map.h:228–245), read through GameControl::DebugFlags
 const DEBUG_SHOW_INFOPOINTS = 0x01;
 const DEBUG_SHOW_CONTAINERS = 0x02;
 const DEBUG_SHOW_DOORS = 0x04;
@@ -158,6 +162,50 @@ export const MapDebugFlags = Object.freeze({
 });
 const AF_DREAM = 8; // Map.h:60
 const ANI_PRI_BACKGROUND = -9999; // AreaAnimation.h:18
+/**
+ * DrawDebugOverlay's debug palettes (Map.cpp:1467–1516) — upstream builds them once in a
+ * function-static, so the port does the same lazily. Three quirks are kept: the searchmap
+ * loop writes the SIDEWALL *index* (`buffer[uint8_t(SIDEWALL)]`, not `buffer[i]`), the
+ * material palette copies only its 16 real entries, and the height ramp stops at 254.
+ */
+let debugPalettes = null;
+function debugPalettesFor() {
+	if (debugPalettes) return debugPalettes;
+	const clear = () => new Color(0, 0, 0, 0);
+	const searchMap = Array.from({ length: 256 }, clear);
+	searchMap[0] = new Color(128, 64, 64, 128); // index 0 is the blocked tile, red-ish
+	for (let i = 1; i < 255; i++) {
+		if (i & PATH_MAP_FLAGS.SIDEWALL) {
+			searchMap[PATH_MAP_FLAGS.SIDEWALL] = new Color(64, 64, 128, 128); // blues-ish
+		} else if (i & PATH_MAP_FLAGS.ACTOR) {
+			searchMap[i] = new Color(128, 64, 128, 128); // actor, purple-ish
+		} else if ((i & PATH_MAP_FLAGS.PASSABLE) === 0) {
+			searchMap[i] = ColorGray; // anything else that is not PASSABLE
+		}
+	}
+	const materialMap = Array.from({ length: 256 }, clear);
+	materialMap[0] = ColorBlack; // impassable, light blocking
+	materialMap[1] = new Color(0xb9, 0xab, 0x79, 128); // sand
+	materialMap[2] = new Color(0x6c, 0x4d, 0x2e, 128); // wood
+	materialMap[3] = new Color(0x6c, 0x4d, 0x2e, 128); // wood
+	materialMap[4] = new Color(0x84, 0x86, 0x80, 128); // stone
+	materialMap[5] = new Color(0, 0xff, 0, 128); // grass
+	materialMap[6] = ColorBlue; // water
+	materialMap[7] = new Color(0x84, 0x86, 0x80, 128); // stone
+	materialMap[8] = ColorWhite; // obstacle, non light blocking
+	materialMap[9] = new Color(0x6c, 0x4d, 0x2e, 128); // wood
+	materialMap[10] = ColorGray; // wall, impassable
+	materialMap[11] = ColorBlue; // water
+	materialMap[12] = ColorBlueDark; // water, impassable
+	materialMap[13] = new Color(0xff, 0x00, 0xff, 128); // roof
+	materialMap[14] = new Color(128, 0, 128, 128); // exit
+	materialMap[15] = new Color(0, 0xff, 0, 128); // grass
+	const heightMap = Array.from({ length: 256 }, clear);
+	for (let i = 0; i < 255; i++) heightMap[i] = new Color(i, i, i, 128);
+	debugPalettes = { searchMap, materialMap, heightMap };
+	return debugPalettes;
+}
+
 const WF_BASELINE = 1; // Polygon.h:53
 const WF_DITHER = 2; // Polygon.h:54
 const WF_COVERANIMS = 8; // Polygon.h:58
@@ -260,6 +308,20 @@ export class MapNote {
 	getColor() {
 		return MAP_NOTE_COLORS[this.color];
 	}
+}
+
+/** Reported once per map object: a map whose tile grid has not been mounted yet (port addition,
+ * `Map.cpp:691–694` — upstream's Map never exists without its TileProps). */
+const noTileGridWarned = new WeakSet();
+
+function warnNoTileGrid(map) {
+	if (noTileGridWarned.has(map)) return;
+	noTileGridWarned.add(map);
+	log(
+		LogLevel.WARNING,
+		"Map",
+		`UpdateTraversabilityCache: area ${map.getScriptRef?.() ?? ""} has no tile properties; the cache reports "not updated"`,
+	);
 }
 
 export class AreaMap extends Scriptable {
@@ -379,16 +441,16 @@ export class AreaMap extends Scriptable {
 		const actor = this.actors[idx];
 		if (actor) {
 			const game = this.game ?? this.services.game;
-			actor.stop(); // :1777 just in case
-			// game->LeaveParty(actor): a PC is demoted to NPC (:1778–1780)
+			actor.stop(); // Map.cpp:1777 just in case
+			// game->LeaveParty(actor): a PC is demoted to NPC (Map.cpp:1778–1780)
 			(this.services.leaveParty ?? ((a, g) => g?.leaveParty(a)))(actor, game);
-			this.clearSearchMapFor(actor); // :1782 frees the feet-circle slot
-			actor.setMap(null); // :1784 remove the area reference
-			actor.AreaName = ""; // :1785 ResRef::Reset
-			this.objectStencils.delete(actor); // :1786
-			// :1788–1790: a store-held actor must survive for the save (JS: GC)
+			this.clearSearchMapFor(actor); // Map.cpp:1782 frees the feet-circle slot
+			actor.setMap(null); // Map.cpp:1784 remove the area reference
+			actor.AreaName = ""; // Map.cpp:1785 ResRef::Reset
+			this.objectStencils.delete(actor); // Map.cpp:1786
+			// Map.cpp:1788–1790: a store-held actor must survive for the save (JS: GC)
 		}
-		this.actors.splice(idx, 1); // :1793 remove from the area's list
+		this.actors.splice(idx, 1); // Map.cpp:1793 remove from the area's list
 	}
 
 	/** CountSummons (Map.cpp:1644–1657). */
@@ -401,7 +463,7 @@ export class AreaMap extends Scriptable {
 		return count;
 	}
 
-	/** GetProjectileCount (Map.cpp:891–895) — iterator to begin, count returned. — verified, unit-tested. */
+	/** GetProjectileCount (Map.cpp:891–895) — iterator to begin, count returned. — verified, unit-tested (map-verify.test.js). */
 	getProjectileCount(iter) {
 		if (iter && typeof iter === "object") {
 			if ("value" in iter) iter.value = 0;
@@ -485,22 +547,22 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** GetAllActors (Map.h:363) — the live actor vector, no filtering. */
+	/** GetAllActors (Map.h:446) — the live actor vector, no filtering. */
 	getAllActors() {
 		return this.actors;
 	}
 
-	/** GetAmbients (Map.h:392) — the live ambient list. */
+	/** GetAmbients (Map.h:561) — the live ambient list. */
 	getAmbients() {
 		return this.ambients;
 	}
 
-	/** GetAnimationCount (Map.h:417). */
+	/** GetAnimationCount (Map.h:412). */
 	getAnimationCount() {
 		return this.animations.length;
 	}
 
-	/** GetFirstAnimation (Map.h:425) — iterator cursor over animations; JS mirrors
+	/** GetFirstAnimation (Map.h:395) — iterator cursor over animations; JS mirrors
 	 * the C++ iterator with an index cursor object consumed by getNextAnimation. */
 	getFirstAnimation() {
 		return { i: 0 };
@@ -630,7 +692,7 @@ export class AreaMap extends Scriptable {
 		const center = smPos.toNavmapCenter();
 		let container = this.tileMap?.getContainerByPosition(center, IE_CONTAINER_PILE);
 		if (!container) {
-			// upstream calls the map's own AddContainer (Map.cpp:3247), not a seam
+			// upstream calls the map's own AddContainer (Map.cpp:3262–3275), not a seam
 			container = this.addContainer(pileName, IE_CONTAINER_PILE, null);
 			if (!container) return null;
 			container.setPos?.(center);
@@ -746,13 +808,14 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetLinePath / GetLineEnd (Map.cpp:2701–2709). */
+	/** GetLinePath (Map.cpp:2701–2704) / GetLineEnd (Map.cpp:2706–2709). */
 	getLinePath(start, dest, speed, orientation, flags) {
 		return this.tileProps
 			? calculateLinePath(this.tileProps, start, dest, speed, orientation, flags)
 			: [];
 	}
 
+	/** GetLineEnd (Map.cpp:2706–2709). */
 	getLineEnd(point, steps, orientation) {
 		return this.tileProps ? calculateLineEnd(this.tileProps, point, steps, orientation) : null;
 	}
@@ -851,8 +914,6 @@ export class AreaMap extends Scriptable {
 	#hostilesNew = false;
 
 	// one-time rule-12 reports for host seams that are absent (r1332)
-	#debugOverlayWarned = false;
-	#wallRasterWarned = false;
 	#iniSpawnWarned = false;
 	#searchMapWarned = false;
 	#fogWarned = false;
@@ -880,6 +941,7 @@ export class AreaMap extends Scriptable {
 		this.hostilesVisible = this.#hostilesNew;
 	}
 
+	/** SortQueues (Map.cpp:2465–2472) — by descending Y; JS keeps insertion order for ties. */
 	sortQueues() {
 		const descendingY = (a, b) => b.Pos.y - a.Pos.y;
 		this.runQueue.sort(descendingY);
@@ -911,7 +973,18 @@ export class AreaMap extends Scriptable {
 	#updateMovement(actor, time, game, control) {
 		if (actor.getRandomBackoff()) {
 			actor.decreaseBackoff();
-			if (!actor.getRandomBackoff() && actor.getSpeed() > 0) this.#newPath(actor);
+			if (!actor.getRandomBackoff() && actor.getSpeed() > 0) {
+				// Map.cpp:532–536 — the backoff expiry is reported before the re-path so a
+				// pathfinder debug build shows why the actor moved again.
+				logDebugPathfinder(
+					"Map::UpdateScripts",
+					"{}: backoff expired at {}, re-pathing to {}",
+					actor.getScriptName(),
+					`${actor.Pos.x}.${actor.Pos.y}`,
+					`${actor.Destination.x}.${actor.Destination.y}`,
+				);
+				this.#newPath(actor);
+			}
 			return;
 		}
 		if (actor.inMove() && actor.getSpeed()) {
@@ -1040,13 +1113,13 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** GetEntrance (Map.cpp:2568–2576) + Map.h:505 index overload — names compare
-	 * case-insensitively (ieVariable ==). — verified, unit-tested. */
+	 * case-insensitively (ieVariable ==). — verified, unit-tested (map-verify.test.js). */
 	getEntrance(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.entrances[nameOrIndex] ?? null;
 		return this.entrances.find((entrance) => sameName(entrance.name, nameOrIndex)) ?? null;
 	}
 
-	/** GetEntranceCount (Map.h:506) — verified, unit-tested. */
+	/** GetEntranceCount (Map.h:506) — verified, unit-tested (map-verify.test.js). */
 	getEntranceCount() {
 		return this.entrances.length;
 	}
@@ -1155,7 +1228,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** ClearTrap (Map.cpp:3386–3397). A bbox-only region clears on the next actor-state pass. */
+	/** ClearTrap (Map.cpp:3387–3398). A bbox-only region clears on the next actor-state pass. */
 	clearTrap(actor, index) {
 		const trap = this.tileMap?.getInfoPoints()[index];
 		if (!trap?.outline?.pointIn(actor.Pos)) actor.setInTrap(0);
@@ -1239,6 +1312,7 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
+	/** ClearSearchMapFor (Map.cpp:706–709). */
 	clearSearchMapFor(actor) {
 		if (!this.tileProps) return this.#noTileProps("ClearSearchMapFor");
 		clearSearchMapFor(this.tileProps, this.actors, actor, this.game);
@@ -1249,6 +1323,7 @@ export class AreaMap extends Scriptable {
 		blockSearchMapFor(this.tileProps, actor);
 	}
 
+	/** AdjustPosition (Map.cpp:2680–2683) — nudge a blocked goal to the nearest free tile. */
 	adjustPosition(point, radius = new Size(), size = -1) {
 		if (this.tileProps)
 			adjustPosition(this.tileProps, point, radius, size, this.services.randomFlip);
@@ -1260,10 +1335,12 @@ export class AreaMap extends Scriptable {
 		return this.getBlockedTile(new SearchmapPoint(point));
 	}
 
+	/** GetBlockedTile (Map.cpp:2302–2305). */
 	getBlockedTile(point) {
 		return this.tileProps ? getBlockedTile(this.tileProps, point) : PATH_MAP_FLAGS.IMPASSABLE;
 	}
 
+	/** GetBlockedInRadius (Map.cpp:2308–2311). */
 	getBlockedInRadius(point, size, stopOnImpassable = true) {
 		return this.tileProps
 			? getBlockedInRadiusTile(this.tileProps, new SearchmapPoint(point), size, stopOnImpassable)
@@ -1431,7 +1508,7 @@ export class AreaMap extends Scriptable {
 		return w && h ? new Size(w + Number(this.largeFog), h + Number(this.largeFog)) : null;
 	}
 
-	/** IsVisible and IsExplored (Map.cpp:720–725,2711–2719). */
+	/** IsVisible and IsExplored (Map.cpp:2716–2719,2711–2719). */
 	isVisible(pos) {
 		return Boolean(
 			this.services.getDebugFlags?.() & DEBUG_SHOW_FOG_INVISIBLE ||
@@ -1439,6 +1516,7 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
+	/** IsExplored (Map.cpp:2716–2719) — the fog bit, or always true under the debug flag. */
 	isExplored(pos) {
 		return Boolean(
 			this.services.getDebugFlags?.() & DEBUG_SHOW_FOG_UNEXPLORED ||
@@ -1446,12 +1524,12 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
-	/** FillExplored and ExploreTile (Map.cpp:3012–3030). */
+	/** FillExplored (Map.cpp:3012–3015) / ExploreTile (Map.cpp:3017–3030). */
 	fillExplored(explored) {
 		this.exploredBitmap?.fill(explored ? 0xff : 0);
 	}
 
-	/** AutoLockDoors (Map.cpp) — delegate to the tilemap. */
+	/** AutoLockDoors (Map.cpp:253–256) — delegate to the tilemap. */
 	autoLockDoors(svc = {}) {
 		this.tileMap?.autoLockDoors(svc);
 	}
@@ -1719,7 +1797,7 @@ export class AreaMap extends Scriptable {
 		return 0;
 	}
 
-	/** SpawnsAlive and UpdateSpawns (Map.cpp:2210–2219,2915–2932). */
+	/** SpawnsAlive and UpdateSpawns (Map.cpp:2915–2932,2915–2932). */
 	updateSpawns(game = this.game) {
 		if (!game || !this.spawns.length) return;
 		const living = GA.NO_DEAD | GA.NO_UNSCHEDULED;
@@ -1736,13 +1814,13 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetSpawn (Map.cpp:3121–3129) — name scan, case-insensitive (ieVariable ==). — verified, unit-tested. */
+	/** GetSpawn (Map.cpp:3121–3129) — name scan, case-insensitive (ieVariable ==). — verified, unit-tested (map-verify.test.js). */
 	getSpawn(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.spawns[nameOrIndex] ?? null;
 		return this.spawns.find((spawn) => sameName(spawn.name, nameOrIndex)) ?? null;
 	}
 
-	/** GetSpawnCount (Map.h:587) — verified, unit-tested. */
+	/** GetSpawnCount (Map.h:587) — verified, unit-tested (map-verify.test.js). */
 	getSpawnCount() {
 		return this.spawns.length;
 	}
@@ -1752,13 +1830,14 @@ export class AreaMap extends Scriptable {
 		return this.spawns.find((spawn) => distance(pos, spawn.pos) < radius) ?? null;
 	}
 
+	/** IsVisibleLOS (Map.cpp:2314–2317, 2319–2322) — the Point and the SearchmapPoint overloads. */
 	isVisibleLOS(from, to) {
 		return this.tileProps
 			? isVisibleLOS(this.tileProps, from, to)
 			: (this.services.isVisibleLOS?.(from, to) ?? false);
 	}
 
-	/** IsWalkableTo (Map.cpp:2324–2335). */
+	/** IsWalkableTo (Map.cpp:2325–2328, 2330–2334) — the Point and the SearchmapPoint overloads. */
 	isWalkableTo(from, to, actorsAreBlocking, caller) {
 		return Boolean(
 			this.tileProps &&
@@ -1883,7 +1962,7 @@ export class AreaMap extends Scriptable {
 	 * overloads construct a MapNote and delegate here.)
 	 */
 	addMapNote(point, noteOrColor, textOrStrref, readonly = false, unknowns = null) {
-		// Overloads (Map.cpp:2770–2785): (point, MapNote) | (point, color, strref|text, readonly[, unknowns]).
+		// the two AddMapNote overloads — Map.cpp:2770–2785: (point, MapNote) | (point, color, strref|text, readonly[, unknowns]).
 		// fx_set_map_note (FXOpcodes.cpp:7118) uses the (point, color, strref) form.
 		let note;
 		if (typeof noteOrColor === "object" && noteOrColor !== null) {
@@ -1924,7 +2003,7 @@ export class AreaMap extends Scriptable {
 		return sp;
 	}
 
-	/** AddVVCell (Map.cpp:2525–2536) — verified (insert in height order). */
+	/** AddVVCell (Map.cpp:2525–2528, 2530–2536) — verified (insert in height order). */
 	addVVCell(vvc) {
 		this.vvcCells ??= [];
 		let i = 0;
@@ -1932,7 +2011,7 @@ export class AreaMap extends Scriptable {
 		this.vvcCells.splice(i, 0, vvc);
 	}
 
-	/** DrawMap's scripted animation expiry (Map.cpp:1100–1106) — verified, unit-tested. */
+	/** DrawMap's scripted animation expiry (Map.cpp:1100–1106) — verified, unit-tested (fx-play-vvc.test.js). */
 	updateVVCells() {
 		const cells = this.vvcCells;
 		if (!cells) return;
@@ -2002,7 +2081,7 @@ export class AreaMap extends Scriptable {
 		return itemcount;
 	}
 
-	// DeleteActor lives as the public method near HasActor (Map.cpp:1773–1795,
+	// DeleteActor lives as the public method near HasActor (Map.cpp:2578–2586,
 	// canonical r1182); the round-650 duplicate stub was removed (r659).
 
 	/** DisplayTrackString (Map.cpp:3406–3431) — the tracking skill check and its feedback. */
@@ -2038,20 +2117,62 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** DrawDebugOverlay (Map.cpp:1464–1599) — reviewed r1332: host debug raster seam
-	 * (developer-only flags, never set in normal play). The call-site gate in drawMap
-	 * now matches Map.cpp:1155–1157; a missing hook is reported once (rule 12). */
-	drawDebugOverlay(vp, dFlags) {
-		if (typeof this.services.drawDebugOverlay === "function") {
-			this.services.drawDebugOverlay(this, vp, dFlags);
-		} else if (!this.#debugOverlayWarned) {
-			this.#debugOverlayWarned = true;
-			log(
-				LogLevel.WARNING,
-				"Map",
-				"DrawDebugOverlay: debug flags {:#x} set but no host raster seam",
-				dFlags,
-			);
+	/**
+	 * DrawDebugOverlay (Map.cpp:1464–1584) — the tile-colour debug raster plus the
+	 * pathfinder waypoints when the searchmap flag is on. Developer-only flags, never set
+	 * in normal play, but it draws through the video driver like every other map layer
+	 * (rule 13: no host stand-in).
+	 */
+	drawDebugOverlay(viewport, dFlags) {
+		const vp = viewport;
+		const { searchMap, materialMap, heightMap } = debugPalettesFor();
+		const video = this.videoDriver();
+		const props = this.tileProps;
+		const block = new Region(0, 0, SEARCHMAP_TILE_WIDTH, SEARCHMAP_TILE_HEIGHT);
+		const w = Math.trunc(vp.w / SEARCHMAP_TILE_WIDTH) + 2;
+		const h = Math.trunc(vp.h / SEARCHMAP_TILE_HEIGHT) + 2;
+		let flags = BlitFlags.BLENDED;
+		if (dFlags & DEBUG_SHOW_LIGHTMAP) flags |= BlitFlags.HALFTRANS;
+		const origin = new SearchmapPoint({ x: vp.x, y: vp.y });
+		for (let x = 0; x < w; x++) {
+			for (let y = 0; y < h; y++) {
+				block.x = x * SEARCHMAP_TILE_WIDTH - (vp.x % SEARCHMAP_TILE_WIDTH);
+				block.y = y * SEARCHMAP_TILE_HEIGHT - (vp.y % SEARCHMAP_TILE_HEIGHT);
+				const p = new SearchmapPoint(x, y).add(origin);
+				let col = new Color(0, 0, 0, 0);
+				if (dFlags & DEBUG_SHOW_SEARCHMAP) {
+					col = searchMap[props?.queryTileProp?.(p, TileProperty.SEARCH_MAP) ?? 0];
+				} else if (dFlags & DEBUG_SHOW_MATERIALMAP) {
+					col = materialMap[props?.queryTileProp?.(p, TileProperty.MATERIAL) ?? 0];
+				} else if (dFlags & DEBUG_SHOW_HEIGHTMAP) {
+					col = heightMap[props?.queryTileProp?.(p, TileProperty.ELEVATION) ?? 0];
+				} else if (dFlags & DEBUG_SHOW_LIGHTMAP) {
+					col = props?.queryLighting?.(p) ?? new Color(0, 0, 0, 0);
+				}
+				video.drawRect(block, col, true, flags);
+			}
+		}
+		if (!(dFlags & DEBUG_SHOW_SEARCHMAP)) return;
+		// draw the pathfinding waypoints of the selection (Map.cpp:1533–1552)
+		const game = this.services.game;
+		const drawWaypoints = (act) => {
+			if (!act) return;
+			const path = act.getPath?.();
+			if (!path?.length) return;
+			const waypoint = new Color(0, 64 * (act.getGlobalID() % 4), 128, 128); // darker blue-ish
+			block.w = 8;
+			block.h = 6;
+			for (const step of path) {
+				block.x = step.point.x - vp.x;
+				block.y = step.point.y - vp.y;
+				video.drawRect(block, waypoint);
+			}
+		};
+		const selected = game?.selected ?? [];
+		if (selected.length === (game?.getPartySize?.(true) ?? -1)) {
+			for (const actor of this.actors) drawWaypoints(actor);
+		} else {
+			drawWaypoints(game?.getFirstSelectedActor?.());
 		}
 	}
 
@@ -2543,7 +2664,7 @@ export class AreaMap extends Scriptable {
 			...(tileMap?.getInfoPoints?.() ?? []),
 			...(tileMap?.getContainers?.() ?? []),
 			...(tileMap?.getDoors?.() ?? []),
-			...this.actors.toReversed(), // :1197–1199 count-- walks in reverse
+			...this.actors.toReversed(), // Map.cpp:1197–1199 count-- walks in reverse
 		]) {
 			owner.overHead?.draw();
 		}
@@ -2553,7 +2674,7 @@ export class AreaMap extends Scriptable {
 	 * alive: unless a cell there still has more than 15 ticks left, add a blended play-once
 	 * VVC exactly at the portal, ZOffset = the remaining time (time order, not height). The
 	 * disabled branch does nothing upstream. Replaces a host drawPortal hook (rule 13).
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (map-accessors.test.js). */
 	drawPortal(ip, enable) {
 		const gotPortal = this.hasVVCCell(PORTAL_RESREF, ip.Pos);
 		if (!enable) return;
@@ -2571,19 +2692,42 @@ export class AreaMap extends Scriptable {
 		this.addVVCell(sca);
 	}
 
-	/** DrawWallPolygons (Map.cpp:1203–1235) — reviewed r1332: the call-site gate is
-	 * faithful (Map.js drawMap, Map.cpp:1178–1180); the raster itself is a host debug
-	 * seam (developer-only flags). A missing hook is reported once (rule 12). */
+	/**
+	 * DrawWallPolygons (Map.cpp:1203–1236) — the wall debug raster: disabled walls in
+	 * half-transparent grey, live walls in yellow (the red and green channels drop by
+	 * 0x80 when the wall covers animations), plus the magenta baseline of a WF_BASELINE
+	 * wall. Developer-only flags, drawn through the video driver (rule 13).
+	 */
 	drawWallPolygons(viewport) {
-		if (typeof this.services.drawWallPolygons === "function") {
-			this.services.drawWallPolygons(this, viewport);
-		} else if (!this.#wallRasterWarned) {
-			this.#wallRasterWarned = true;
-			log(
-				LogLevel.WARNING,
-				"Map",
-				"DrawWallPolygons: wall debug flags set but no host raster seam",
-			);
+		const vd = this.videoDriver();
+		const flags = BlitFlags.BLENDED | BlitFlags.HALFTRANS;
+		const { first } = this.wallsIntersectingRegion(viewport, true);
+		for (const poly of first ?? []) {
+			const origin = new Point(poly.BBox.x - viewport.x, poly.BBox.y - viewport.y);
+			if (poly.wallFlag & WF_DISABLED) {
+				if (this.debugFlags & DEBUG_SHOW_DOORS_DISABLED) {
+					vd.drawPolygon(poly, origin, ColorGray, true, flags);
+				}
+				continue;
+			}
+			if ((this.debugFlags & (DEBUG_SHOW_WALLS | DEBUG_SHOW_WALLS_ANIM_COVER)) === 0) continue;
+			let c = ColorYellow;
+			if (this.debugFlags & DEBUG_SHOW_WALLS_ANIM_COVER) {
+				if (poly.wallFlag & WF_COVERANIMS) {
+					// darker yellow for walls with WF_COVERANIMS
+					c = new Color(c.r - 0x80, c.g - 0x80, c.b, c.a);
+				}
+			} else if ((this.debugFlags & DEBUG_SHOW_WALLS) === 0) {
+				continue;
+			}
+			vd.drawPolygon(poly, origin, c, true, flags);
+			if (poly.wallFlag & WF_BASELINE) {
+				vd.drawLine(
+					new Point(poly.base0.x - viewport.x, poly.base0.y - viewport.y),
+					new Point(poly.base1.x - viewport.x, poly.base1.y - viewport.y),
+					ColorMagenta,
+				);
+			}
 		}
 	}
 
@@ -2645,11 +2789,12 @@ export class AreaMap extends Scriptable {
 	/** GetNextActor (Map.cpp:790–809) — Display queue newest-first, then RunScripts, then null.
 	 * Returns {actor, q, index} for the int&/size_t& out-params; upstream's exhausted index wraps
 	 * (size_t post-decrement) where ours stays 0, unobservable because q = -1 always yields null.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (map-accessors.test.js). */
 	getNextActor(q, index) {
 		const queue = [this.runQueue, this.displayQueue];
 		let qq = q;
 		let i = index;
+		// bound: each pass returns, or decrements qq through the two priority buckets.
 		while (true) {
 			switch (qq) {
 				case Priority.RunScripts:
@@ -2678,6 +2823,7 @@ export class AreaMap extends Scriptable {
 	getNextAreaAnimation(iter, gametime) {
 		let i = iter;
 		const anims = this.animations ?? [];
+		// bound: i advances to anims.length, where the walk returns.
 		while (true) {
 			if (i >= anims.length) return { animation: null, iter: i };
 			const a = anims[i++];
@@ -2770,6 +2916,7 @@ export class AreaMap extends Scriptable {
 	getTrapCount(iter) {
 		let cnt = 0;
 		let i = 0; // iter = projectiles.begin()
+		// bound: getNextTrap answers the next index, so the walk advances; no trap ends it.
 		while (true) {
 			const r = this.getNextTrap(i, 0);
 			if (!r.trap) break;
@@ -2779,7 +2926,7 @@ export class AreaMap extends Scriptable {
 		return cnt;
 	}
 
-	/** GetTraversabilityCacheData (Map.cpp:696–699) — verified, unit-tested. */
+	/** GetTraversabilityCacheData (Map.cpp:696–699) — verified, unit-tested (map-reverb.test.js). */
 	getTraversabilityCacheData() {
 		return this.traversabilityCache.getData();
 	}
@@ -2788,7 +2935,7 @@ export class AreaMap extends Scriptable {
 	getWeather() {
 		const roll = () => (this.services.roll ?? coreRoll)(1, 100, 0); // core->Roll (was a constant 50)
 		if ((this.Rain ?? 0) >= roll()) {
-			// :3306–3308 — a rare-lightning day rides on top of the rain type.
+			// Map.cpp:3306–3308 — a rare-lightning day rides on top of the rain type.
 			if ((this.Lightning ?? 0) >= roll()) return WB.RARELIGHTNING | WB.RAIN;
 			return WB.RAIN;
 		}
@@ -2974,7 +3121,7 @@ export class AreaMap extends Scriptable {
 
 	/** PlayAreaSong (Map.cpp:2222–2281) — -2 picks the day/night song, -1 continues the last master
 	 * area's, unresolvable areas go silent process-wide, Battle arms CombatCounter. The music
-	 * manager is a skipped audio seam (boot plan). — verified, unit-tested. */
+	 * manager is a skipped audio seam (boot plan). — verified, unit-tested (map-music.test.js). */
 	playAreaSong(songType, restart = true, hard = false) {
 		const musicMgr = this.services.musicMgr;
 		const scriptName = this.getScriptName();
@@ -3072,7 +3219,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** RandomWalk (Map.cpp:2696–2699) — delegates CalculateRandomWalkPoint with game step time (gamedata->GetStepTime via DI seam). — verified, unit-tested. */
+	/** RandomWalk (Map.cpp:2696–2699) — delegates CalculateRandomWalkPoint with game step time (gamedata->GetStepTime via DI seam). — verified, unit-tested (map-verify.test.js). */
 	randomWalk(s, size, radius, caller, outStep) {
 		const step = calculateRandomWalkPoint(
 			this.tileProps,
@@ -3087,10 +3234,10 @@ export class AreaMap extends Scriptable {
 		return true;
 	}
 
-	/** Dump (Map.cpp:2640–2669) — DEBUG one-shot area state: scripts list, global
+	/** the debug dump of area state — Map.cpp:2640–2669: scripts list, global
 	 * id, outdoor/daynight/extended-night/weather flags, city|forest|dungeon
 	 * subtype, rest availability, projectile count, and (when asked) live actors.
-	 * Point renders as x,y (fmt parity). — verified, unit-tested. */
+	 * Point renders as x,y (fmt parity). — verified, unit-tested (map-verify.test.js). */
 	dump(showActors = false, game = this.services?.game ?? this.game) {
 		const yesNo = (value) => (value ? "Yes" : "No");
 		let buffer = `Debugdump of Area ${this.getScriptName()}:\nScripts:`;
@@ -3167,7 +3314,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** SetAmbients (Map.cpp:2747–2761) — drop the old ambients from the manager, adopt the new set and build the reverb from the id, or from the WED ref when invalid. — verified, unit-tested. */
+	/** SetAmbients (Map.cpp:2747–2761) — drop the old ambients from the manager, adopt the new set and build the reverb from the id, or from the WED ref when invalid. — verified, unit-tested (map-accessors.test.js). */
 	setAmbients(ambs, id = EFX_PROFILE_REVERB_INVALID) {
 		this.services.ambientMgr?.removeAmbients?.(this.ambients);
 		this.ambients = ambs;
@@ -3180,7 +3327,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** SetBackground (Map.cpp:3484–3490) — the ImageMgr sprite and its duration. Upstream
-	 * dereferences a missing image; the port logs it (rule 12). — verified, unit-tested. */
+	 * dereferences a missing image; the port logs it (rule 12). — verified, unit-tested (map-accessors.test.js). */
 	setBackground(bgResRef, duration) {
 		const bmp = this.services.getImageMgr?.(bgResRef);
 		if (!bmp) log(LogLevel.ERROR, "Map", "SetBackground: image {} unavailable", bgResRef);
@@ -3191,7 +3338,7 @@ export class AreaMap extends Scriptable {
 	// SetPriority is ported as the private #setPriority above (private upstream);
 	// the round-650 public duplicate stub was removed (r659).
 
-	/** SetTileMapProps (Map.cpp:239–242). — verified, unit-tested. */
+	/** SetTileMapProps (Map.cpp:239–242). — verified, unit-tested (map-accessors.test.js). */
 	setTileMapProps(props) {
 		this.tileProps = props;
 	}
@@ -3205,7 +3352,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** SetupAmbients (Map.cpp:2763–2768) — Reset, then hand over this map's ambients.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (map-accessors.test.js). */
 	setupAmbients() {
 		const ambim = this.services.ambientMgr;
 		ambim?.reset?.();
@@ -3310,14 +3457,25 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** UpdateTraversabilityCache (Map.cpp:691–694) — verified, unit-tested. */
+	/** UpdateTraversabilityCache (Map.cpp:691–694) — verified, unit-tested (batch68-traversability.test.js).
+	 * Port addition: upstream's Map is only constructed together with its TileProps, while our Map exists
+	 * from `new AreaMap(area, new TileMap(), …)` before any WED is loaded (`tileProps` null until
+	 * `setTileMap`). The scheduler now walks *every* map on the frame a request arrives
+	 * (PathFinderScheduler.cpp:477–481), so an authored map with no tile grid must log and report "not
+	 * updated" instead of dereferencing the missing grid (rule 12). */
 	updateTraversabilityCache() {
+		if (!this.tileProps) {
+			// module-level (not `#noTileProps`) so the guard also answers for the delegation the
+			// `batch68-traversability` pin drives through `AreaMap.prototype … .call(map)`.
+			warnNoTileGrid(this);
+			return false;
+		}
 		return this.traversabilityCache.update();
 	}
 
 	/** WallsIntersectingRegion (Map.cpp:1238–1288) — 640×480 wall-group buckets; negative origins clip
 	 * (a fully off-map region then fails IntersectsRegion, as upstream's unsigned span does); with loc,
-	 * walls the point is behind go first. — verified, unit-tested. */
+	 * walls the point is behind go first. — verified, unit-tested (map-accessors.test.js). */
 	wallsIntersectingRegion(r, includeDisabled, loc) {
 		if (!this.wallGroups && this.wed) this.setWallGeometry(this.wed);
 		// WallGroups: collections of wall polygons intersecting a 640x480 region

@@ -8,7 +8,7 @@ import { EffectQueue } from "../src/core/EffectQueue.js";
 import { Projectile } from "../src/core/Projectile.js";
 import { Point } from "../src/core/Region.js";
 
-test("AddWeaponEffects: copies live matching effects as PRESET (EffectQueue.cpp:2255)", () => {
+test("AddWeaponEffects: copies live matching effects as PRESET (EffectQueue.cpp:2337)", () => {
 	const added = [];
 	const eq = new EffectQueue({
 		resolveEffect: () => 5,

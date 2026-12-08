@@ -105,6 +105,25 @@ test('r1641 maximumHP: the levels come from GetVar("Maximum HP"), not a constant
 	assert.equal(below, 10);
 });
 
+test("W17-S3-03: the level-up HP write adds to MODIFIED hp, base max (LUCommon.py:455–456)", () => {
+	const gameData = makeGameData(makeTables({ sides: 10, rolls: 1, bonus: 0 }));
+	const actor = makeActor();
+	// an item/familiar bonus: base 10, modified 14 (the two totals SetPlayerStat must reconcile)
+	actor.BaseStats[IE.IE_HITPOINTS] = 10;
+	actor.Modified[IE.IE_HITPOINTS] = 14;
+	actor.BaseStats[IE.IE_MAXHITPOINTS] = 10;
+	const gained = setupHP(actor, gameData, null, {
+		getVar: (name) => ({ "Maximum HP": 1, "Difficulty Level": 3 })[name] ?? 0,
+		classes: ONE_LEVEL,
+	});
+	assert.equal(gained, 10);
+	// MAXHITPOINTS reads BASE (OldHP at :381) …
+	assert.equal(actor.getBase(IE.IE_MAXHITPOINTS), 10 + gained);
+	// … while the current-HP arm reads GetPlayerStat with no base flag, i.e. MODIFIED,
+	// and writes the sum through SetPlayerStat (base).
+	assert.equal(actor.getBase(IE.IE_HITPOINTS), 14 + gained);
+});
+
 test("r1641 maximumHP: an explicit option still wins over getVar", () => {
 	const gameData = makeGameData(makeTables());
 	const gained = setupHP(makeActor(), gameData, null, {

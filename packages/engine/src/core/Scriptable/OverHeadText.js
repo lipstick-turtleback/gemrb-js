@@ -29,7 +29,7 @@ const maxDelay = 6000; // OverHeadMsg::Draw, OverHeadText.cpp:133
 // OverHeadText.cpp:191 — the translucent background layer's colour
 const TranslucentBlack = new Color(0x00, 0x00, 0x00, 0x9f);
 
-/** OverHeadMsg (OverHeadText.h:18–26) — one queued floating message. */
+/** OverHeadMsg (OverHeadText.h:15–26) — one queued floating message. */
 export class OverHeadMsg {
 	constructor() {
 		this.pos = new Point(-1, -1);
@@ -106,7 +106,7 @@ export class OverHeadMsg {
 	}
 }
 
-/** OverHeadText (OverHeadText.h:28–46). */
+/** OverHeadText (OverHeadText.h:35–50). */
 export class OverHeadText {
 	constructor(owner, services = {}) {
 		this.owner = owner;
@@ -152,12 +152,12 @@ export class OverHeadText {
 		return this.messages[idx].text;
 	}
 
-	/** Empty (OverHeadText.h:36). */
+	/** Empty (OverHeadText.h:39–39). */
 	empty(idx = 0) {
 		return this.messages[idx].text === "";
 	}
 
-	/** IsDisplaying (OverHeadText.h:37). */
+	/** IsDisplaying (OverHeadText.h:40–40). */
 	isDisplaying() {
 		return this.displaying; // GemRB member isDisplaying
 	}

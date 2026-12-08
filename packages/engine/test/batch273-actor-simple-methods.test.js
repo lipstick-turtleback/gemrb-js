@@ -23,7 +23,7 @@ const mk = (_cls, services = {}) =>
 		...services,
 	});
 
-test("HasPlayerClass / IsMultiClassed (Actor.cpp:11742,10649)", () => {
+test("HasPlayerClass (Actor.cpp:11742) / IsMultiClassed (Actor.cpp:10649)", () => {
 	const fighter = mk(2);
 	fighter.BaseStats[IE.IE_CLASS] = 2;
 	assert.equal(fighter.hasPlayerClass(), true);

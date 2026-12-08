@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r1669 — wave-10 WORLD-6: TileProps has ONE representation, the packed prop buffer.
 //
 // Oracle: core/TileProps.h:42–127 (propPtr + size + propImage are the whole state; the API is

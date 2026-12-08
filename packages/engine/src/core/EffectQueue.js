@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 95% (partial) / 87% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 1; target packages/engine/src/core/OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -38,6 +38,7 @@ import { setEffectQueueFactory } from "./EffectQueueFactory.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { GFFlags } from "./globals.js";
+import { getTokenDictionary } from "./Interface.js"; // core->GetTokenDictionary (Interface.cpp:2016–2019)
 import { DiffMode, ieStrRef, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log, error as logError } from "./Logging/Logging.js";
@@ -98,7 +99,7 @@ const IDS_STATS = [
 	IE.IE_ALIGNMENT,
 ];
 
-// --- FX_RESULT (EffectQueue.h:33–42) ---
+// --- the FX_* result defines (EffectQueue.h:31–40) ---
 export const FX_RESULT = Object.freeze({
 	ABORT: 0, // stop adding any other effect
 	APPLIED: 1, // always sticks around (permanent/duration)
@@ -244,11 +245,13 @@ export function isRemovable(timingmode) {
 	if (timingmode >= MAX_TIMING_MODE) return true;
 	return fx_removable[timingmode];
 }
+/** IsLive (EffectQueue.cpp:1300–1304) — the fx_live row, masked to ieByte (line 21). */
 export function isLive(timingmode) {
 	const t = timingmode & 0xff;
 	if (t >= MAX_TIMING_MODE) return false;
 	return fx_live[t];
 }
+/** TriggeredEffect (EffectQueue.cpp:301–305) — the fx_triggered row, masked to ieByte. */
 export function triggeredEffect(timingmode) {
 	const t = timingmode & 0xff;
 	if (t >= MAX_TIMING_MODE) return false;
@@ -320,7 +323,7 @@ export function matchIds(target, table, value) {
 	return target.getStat(stat) === value;
 }
 
-/** EffectQueue (EffectQueue.h:225–387). */
+/** EffectQueue (EffectQueue.h:228). */
 // static EffectQueue::CreateEffect(opcode, …) lives in Effect.js (import-cycle note there).
 export { createEffect };
 
@@ -439,7 +442,8 @@ export class EffectQueue {
 		return createEffect(op, param1, param2, timing);
 	}
 
-	/** CreateEffectCopy (EffectQueue.cpp:369–379), including EffectRef overload. */
+	/** CreateEffectCopy (EffectQueue.cpp:369–379,381–388) — the second span is the
+	 * EffectRef overload. */
 	createEffectCopy(oldfx, opcode, param1, param2) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op === 0xffffffff || op < 0) return null;
@@ -457,7 +461,8 @@ export class EffectQueue {
 
 	// --- query family (MATCH_OPCODE + MATCH_LIVE_FX [+ params]) ---
 
-	/** HasOpcode (EffectQueue.cpp:1731–1740). */
+	/** HasOpcode (EffectQueue.cpp:1731–1740,1751–1760) — the const and non-const twins are
+	 * the same scan; JS has no const overload, so one body serves both. */
 	hasOpcode(opcode) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -467,7 +472,8 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasEffect (EffectQueue.cpp:1742–1749) — EffectRef or opcode. */
+	/** HasEffect (EffectQueue.cpp:1742–1749,1762–1769) — EffectRef or opcode (const and
+	 * non-const twins share this body). */
 	hasEffect(ref) {
 		const opcode = this.svc().resolveEffect(ref);
 		if (opcode < 0) return null;
@@ -485,13 +491,15 @@ export class EffectQueue {
 		return null;
 	}
 
+	/** HasEffectWithParam (EffectQueue.cpp:1784–1791) — resolve the ref, then
+	 * hasOpcodeWithParam (delegation upstream does too). */
 	hasEffectWithParam(ref, param2) {
 		const opcode = this.svc().resolveEffect(ref);
 		if (opcode < 0) return null;
 		return this.hasOpcodeWithParam(opcode, param2);
 	}
 
-	/** HasOpcodeWithParamPair (EffectQueue.cpp:1795–1809) — param1 0 wildcard. */
+	/** HasOpcodeWithParamPair (EffectQueue.cpp:1796–1810) — param1 0 wildcard. */
 	hasOpcodeWithParamPair(opcode, param1, param2) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -511,7 +519,7 @@ export class EffectQueue {
 	}
 
 	/** HasEffectWithResource (EffectQueue.cpp:2081). */
-	/** HasOpcodeWithResource (EffectQueue.cpp:2296–2307) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
+	/** HasOpcodeWithResource (EffectQueue.cpp:2069–2079) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
 	hasOpcodeWithResource(opcode, resource) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -571,7 +579,7 @@ export class EffectQueue {
 		return this.hasOpcodeWithSource(this.svc().resolveEffect(ref), resource);
 	}
 
-	/** HasHostileEffects (EffectQueue.cpp:2145–2155). */
+	/** HasHostileEffects (EffectQueue.cpp:2340–2352). */
 	hasHostileEffects() {
 		for (const fx of this.effects) {
 			if (fx.SourceFlags & 0x400) return true; // SF_HOSTILE
@@ -579,7 +587,7 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** HasAnyDispellableEffect (EffectQueue.cpp:2157–2165). */
+	/** HasAnyDispellableEffect (EffectQueue.cpp:2145–2153). */
 	hasAnyDispellableEffect() {
 		for (const fx of this.effects) {
 			if (fx.Resistance & 1) return true; // FX_CAN_DISPEL
@@ -664,7 +672,7 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** GetEffectOrder (EffectQueue.cpp:2250–2261) — 1-based position of fx2. */
+	/** GetEffectOrder (EffectQueue.cpp:2229–2241) — 1-based position of fx2. */
 	getEffectOrder(ref, fx2) {
 		let cnt = 1;
 		const opcode = this.svc().resolveEffect(ref);
@@ -677,7 +685,7 @@ export class EffectQueue {
 		return cnt;
 	}
 
-	/** DecreaseParam1OfEffect (EffectQueue.cpp:2263–2280). */
+	/** DecreaseParam1OfEffect (EffectQueue.cpp:1823–1848). */
 	decreaseParam1OfEffect(opcode, amount) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return false;
@@ -696,7 +704,7 @@ export class EffectQueue {
 		return found;
 	}
 
-	/** DecreaseParam3OfEffect (EffectQueue.cpp:1850–1883) — damage left after absorption. */
+	/** DecreaseParam3OfEffect (EffectQueue.cpp:1852–1885) — damage left after absorption. */
 	decreaseParam3OfEffect(effectReference, amount, param2) {
 		const opcode =
 			typeof effectReference === "number"
@@ -853,7 +861,7 @@ export class EffectQueue {
 		return diffCore(stat, val, rel);
 	}
 
-	/** HackColorEffects (EffectQueue.cpp:2472–2482) — off-hand gradient fixup. */
+	/** HackColorEffects (EffectQueue.cpp:2173–2183) — off-hand gradient fixup. */
 	hackColorEffects(owner, fx) {
 		const inventory = owner.inventory ?? this.svc().inventory;
 		if (fx.InventorySlot !== inventory?.getShieldSlot?.()) return;
@@ -865,15 +873,22 @@ export class EffectQueue {
 		}
 	}
 
-	/** CountEffects (EffectQueue.cpp:2211–2234) — EffectRef overload and wildcards. */
+	/** CountEffects (EffectQueue.cpp:326–335,2211–2227) — wildcard parameters and
+	 * resource/source filters; the first span is the EffectRef overload. */
 	countEffects(opcode, param1 = 0xffffffff, param2 = 0xffffffff, resource = "", source = "") {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;
+		// The C++ parameters are ieDword, so a caller's literal -1 arrives as 0xffffffff
+		// ("any"). JS keeps -1 negative, which made every `CountEffects(ref, -1, -1)`
+		// count zero (FX-16, r1806); the unsigned conversion happens at this boundary
+		// exactly as the C++ call does.
+		const p1 = param1 >>> 0;
+		const p2 = param2 >>> 0;
 		let cnt = 0;
 		for (const fx of this.effects) {
 			if (op !== 0xffffffff && fx.Opcode !== op) continue;
-			if (param1 !== 0xffffffff && fx.Parameter1 !== param1) continue;
-			if (param2 !== 0xffffffff && fx.Parameter2 !== param2) continue;
+			if (p1 !== 0xffffffff && fx.Parameter1 !== p1) continue;
+			if (p2 !== 0xffffffff && fx.Parameter2 !== p2) continue;
 			if (resource !== "" && !resRefEquals(fx.Resource, resource)) continue;
 			if (source !== "" && !resRefEquals(fx.SourceRef, source)) continue;
 			cnt++;
@@ -899,7 +914,7 @@ export class EffectQueue {
 	 * effects from a source, then undo the source spell's INSTANT_PERMANENT
 	 * SPECIAL_UNDO effects by applying the reverse (Parameter1 = ~Parameter1), so
 	 * permanent stat mods from a removed clab are reverted (e.g. the Oozemaster
-	 * druid kit's charisma degradation) — verified, unit-tested.
+	 * druid kit's charisma degradation) — verified, unit-tested (effectqueue.test.js).
 	 */
 	removeAllEffectsBySource(removed) {
 		for (const fx of this.effects) {
@@ -1188,7 +1203,7 @@ export class EffectQueue {
 		if (fx.Opcode >= MAX_EFFECTS) return res;
 		const ed = s.getOpcodeDesc(fx.Opcode);
 		if (!ed) {
-			// unknown opcode → ABORT (EffectQueue.cpp:1231–1234, silent upstream because
+			// unknown opcode → FX_ABORT (EffectQueue.cpp:1226), silent upstream because
 			// GemRB registers every opcode). Port addition: in this port a missing
 			// descriptor means an unported opcode, so it is reported once per opcode.
 			this._unportedOpcodes ??= new Set();
@@ -1278,7 +1293,7 @@ export class EffectQueue {
 
 	// --- resistance pipeline (EffectQueue.cpp:736–1115) ---
 
-	/** CheckProbability (EffectQueue.cpp:736–744) — d100 in [Min, Max]. */
+	/** CheckProbability (EffectQueue.cpp:737–745) — d100 in [Min, Max]. */
 	checkProbability(fx) {
 		return !(fx.RandomValue < fx.ProbabilityRangeMin || fx.RandomValue > fx.ProbabilityRangeMax);
 	}
@@ -1466,7 +1481,7 @@ export class EffectQueue {
 				((actor.getThiefLevel && actor.getThiefLevel() > 1) || actor.getMonkLevel?.())
 			) {
 				fx.Parameter1 = 0; // evasion: no damage
-				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — verified, unit-tested. */
+				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — verified, unit-tested (r1828-effectqueue-evasion-feedback.test.js). */
 				if (!fx.SourceRef || fx.SourceType !== 2) {
 					s.displayConstantStringName(HCStrings.Evaded2, GUIColors.WHITE, actor);
 				} else {
@@ -1480,8 +1495,11 @@ export class EffectQueue {
 						);
 					} else {
 						const resourceName = s.getString?.(spell.SpellName) ?? "";
-						if (s.setDictionaryValue) s.setDictionaryValue("RESOURCE", resourceName);
-						else s.setDictionary?.({ RESOURCE: resourceName });
+						// EffectQueue.cpp:1056 — `core->GetTokenDictionary()["RESOURCE"] =
+						// core->GetString(spl->SpellName)`: the *token* dictionary, the one
+						// <TOKEN> tags resolve through, which is not `core->GetDictionary()`
+						// (the GetVar/SetVar store this used to write — W19-S4-03).
+						getTokenDictionary().set("RESOURCE", resourceName);
 						s.displayConstantStringName(HCStrings.Evaded1, GUIColors.WHITE, actor);
 					}
 				}
@@ -1509,7 +1527,8 @@ export class EffectQueue {
 		return -1;
 	}
 
-	/** BonusForParam2 (EffectQueue.cpp:1942–1952) — sum Parameter1 of matching live effects. */
+	/** BonusForParam2 (EffectQueue.cpp:1942–1952,1954–1961) — sum Parameter1 of the
+	 * matching live effects; the second span is the EffectRef overload. */
 	bonusForParam2(opcode, param2) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;
@@ -1526,7 +1545,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * MaxParam1 (EffectQueue.cpp:1963–1977 / 1979–1986) — extreme signed Parameter1 of the
+	 * MaxParam1 (EffectQueue.cpp:1963–1977,1979–1986) — extreme signed Parameter1 of the
 	 * matching live effects; the EffectRef overload resolves the reference then delegates.
 	 * Verified, unit-tested (r1608-effectqueue-queries.test.js).
 	 */
@@ -1543,7 +1562,8 @@ export class EffectQueue {
 		return max;
 	}
 
-	/** BonusAgainstCreature (EffectQueue.cpp:1890–1930) — ids-targeted bonus sum. */
+	/** BonusAgainstCreature (EffectQueue.cpp:1890–1931,1933–1940) — ids-targeted bonus
+	 * sum; the second span is the EffectRef overload. */
 	bonusAgainstCreature(opcode, actor) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;
@@ -1613,7 +1633,7 @@ export class EffectQueue {
 			fx.CasterID = this.Owner.getGlobalID();
 			fx.setSourcePosition(this.Owner.Pos);
 		}
-		/** AddEffect caster-level fallback (EffectQueue.cpp:478–486) — verified, unit-tested. */
+		/** AddEffect caster-level fallback (EffectQueue.cpp:478–486) — verified, unit-tested (effectqueue-resist.test.js). */
 		if (!fx.CasterLevel) {
 			const caster = s.getCasterObject?.(fx);
 			if (caster?.getAnyActiveCasterLevel) fx.CasterLevel = caster.getAnyActiveCasterLevel();
@@ -1880,7 +1900,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * GetNextEffect (EffectQueue.cpp:2199–2208) — the upstream iterator accessor
+	 * GetNextEffect (EffectQueue.cpp:2205–2214) — the upstream iterator accessor
 	 * (`return &(*f++)`) becomes an index-based step, matching getNextSavedEffect:
 	 * returns `{ effect, next }` or null at the end. JS `for…of` covers most
 	 * upstream call sites; this keeps the stepped-scan contract available.
@@ -1963,7 +1983,7 @@ export class EffectQueue {
 			q.hasEffectWithParamPair({ name: "Protection:SpellLevel", opcode: -1 }, fx.Power, 0) &&
 			!self
 		) {
-			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity"); // :790
+			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity"); // :787
 			return 0;
 		}
 		// source immunity (spell name); unspecified source is never resisted

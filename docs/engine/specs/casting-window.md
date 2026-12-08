@@ -1,5 +1,13 @@
 # Spec: spellbook casting window (option B — ported round 261)
 
+> **Historical design record (annotated r2212).** This page documents a round-261 decision about the
+> deleted `@grb/sim` package, so the identifiers below — `castSpellNow`, `sim.game.worldTick`,
+> `spells.js` line numbers — belonged to that package and exist nowhere in `packages/engine`. The
+> engine's window is `Scriptable.spellCast` (`core/Scriptable/Scriptable.js:1219`+): it computes the
+> casting time, starts the countdown and returns the delivery duration; the GUI binds it through
+> `svc.SpellCast`/`PrepareSpontaneousCast`. Read the option analysis for the reasoning, not as a map
+> of the current tree.
+
 Oracle: `core/GameScript/GSUtils.cpp` (SpellCore), `core/Scriptable/Scriptable.cpp`
 (CastSpell / HandleCastingStance / casting time), `core/Scriptable/Actor.cpp`
 (GetHit / CheckSpellDisruption). Status: **ported round 261 (option B)** — the host

@@ -41,7 +41,7 @@ export const AutoresizeFlags = Object.freeze({
 	RESIZE_HEIGHT: 1 << 26,
 });
 
-/** ViewFlags (View.h:56–60). */
+/** ViewFlags (View.h:61–65). */
 export const ViewFlags = Object.freeze({
 	Invisible: 1 << 30,
 	Disabled: 1 << 29,
@@ -74,13 +74,14 @@ export class DragOp {
 		this.cursor = cursor; // View.h:223 — Holder<Sprite2D> cursor
 	}
 
-	/** ~DragOp (View.cpp:25–28) — the source is always notified that the drag ended. */
+	/** ~DragOp (View.cpp:26–29) — the source is always notified that the drag ended. */
 	dispose() {
 		this.dragView?.completeDragOperation?.(this);
 	}
 }
 
 export class View {
+	/** View (View.cpp:35–37) — a frame, no flags, no parent. */
 	constructor(frame = new Region()) {
 		this.frame = new Region(frame);
 		this.flags = 0;
@@ -88,7 +89,7 @@ export class View {
 		this.subViews = [];
 		this.superView = null;
 		this.window = null;
-		// Responder::responderStack (ViewInterfaces.h:57–64, :91) — live response
+		// Responder::responderStack (ViewInterfaces.h:69, :91) — live response
 		// callbacks, guarding reentrant Focus events.
 		this.responderStack = [];
 		this.eventProxy = null;
@@ -147,6 +148,7 @@ export class View {
 		return this.flags !== old;
 	}
 
+	/** SetAutoResizeFlags (View.cpp:653–656). */
 	setAutoResizeFlags(argFlags, opcode) {
 		this.autoResizeFlags = setBits(this.autoResizeFlags, argFlags, opcode);
 	}
@@ -187,9 +189,11 @@ export class View {
 	}
 
 	/** IsDisabledCursor (View.cpp:145–151) — only the debug VIEWS mode reports the
-	 * disabled state; the port has no DebugMode switch (host debug flags live in
-	 * the host), so the base view never does. */
+	 * disabled state to the cursor; every other build answers false. The mode lives
+	 * in Debug.js as the DebugModes word the port does have (r1931: the earlier note
+	 * that "the port has no DebugMode switch" was stale — that was the missing arm). */
 	isDisabledCursor() {
+		if (inDebugMode(DebugMode.VIEWS)) return this.isDisabled();
 		return false;
 	}
 
@@ -206,7 +210,7 @@ export class View {
 		this.eventProxy = target;
 	}
 
-	/** KeyPress and KeyRelease (View.cpp:686–699) dispatch straight to the proxy or view. */
+	/** KeyPress and KeyRelease (View.cpp:694–707) dispatch straight to the proxy or view. */
 	keyPress(key, mod) {
 		return (this.eventProxy ?? this).onKeyPress?.(key, mod) ?? false;
 	}
@@ -214,7 +218,7 @@ export class View {
 		return (this.eventProxy ?? this).onKeyRelease?.(key, mod) ?? false;
 	}
 
-	/** HandleEvent (View.cpp:667–684): a proxy consumes the event; otherwise the
+	/** HandleEvent (View.cpp:668–685): a proxy consumes the event; otherwise the
 	 * On<Event> hook runs when the view takes events, and an unhandled event
 	 * bubbles into the superview's entry point with the same (window-space)
 	 * event — each view converts the position for its own handlers. */
@@ -231,15 +235,19 @@ export class View {
 
 	/** Mouse entry points (View.cpp:729–747). Events arrive in window space;
 	 * handlers receive (view-local point, event) like the window dispatch path. */
+	/** MouseOver (View.cpp:730–732). */
 	mouseOver(me) {
 		this.#enter("MouseOver", this.#mouseArgs(me), () => this.superView?.mouseOver(me));
 	}
+	/** MouseDrag (View.cpp:734–737). */
 	mouseDrag(me) {
 		this.#enter("MouseDrag", this.#mouseArgs(me), () => this.superView?.mouseDrag(me));
 	}
+	/** MouseDown (View.cpp:739–742). */
 	mouseDown(me, mod = 0) {
 		this.#enter("MouseDown", this.#mouseArgs(me, mod), () => this.superView?.mouseDown(me, mod));
 	}
+	/** MouseUp (View.cpp:744–747). */
 	mouseUp(me, mod = 0) {
 		this.#enter("MouseUp", this.#mouseArgs(me, mod), () => this.superView?.mouseUp(me, mod));
 	}
@@ -258,11 +266,13 @@ export class View {
 			this.superView?.touchDown(te, mod),
 		);
 	}
+	/** TouchUp (View.cpp:778–781). */
 	touchUp(te, mod = 0) {
 		this.#enter("TouchUp", [this.#localEvent(te, te.pos), mod], () =>
 			this.superView?.touchUp(te, mod),
 		);
 	}
+	/** TouchGesture (View.cpp:783–786). */
 	touchGesture(gesture) {
 		this.#enter("TouchGesture", [this.#localEvent(gesture, gesture.pos)], () =>
 			this.superView?.touchGesture(gesture),
@@ -293,9 +303,11 @@ export class View {
 	controllerAxis(ce) {
 		this.#enter("ControllerAxis", [ce], () => this.superView?.controllerAxis(ce));
 	}
+	/** ControllerButtonDown (View.cpp:793–796). */
 	controllerButtonDown(ce) {
 		this.#enter("ControllerButtonDown", [ce], () => this.superView?.controllerButtonDown(ce));
 	}
+	/** ControllerButtonUp (View.cpp:798–801). */
 	controllerButtonUp(ce) {
 		this.#enter("ControllerButtonUp", [ce], () => this.superView?.controllerButtonUp(ce));
 	}
@@ -314,7 +326,7 @@ export class View {
 		return this.onMouseUp?.(me.pos, me) ?? false;
 	}
 
-	/** OnTouchGesture (View.cpp:822–833) — one finger drags, two scroll. */
+	/** OnTouchGesture (View.cpp:824–835) — one finger drags, two scroll. */
 	onTouchGesture(gesture) {
 		if (gesture.numFingers === 1) {
 			return this.onMouseDrag(mouseEventFromTouch(gesture, true));
@@ -327,7 +339,7 @@ export class View {
 		return false;
 	}
 
-	/** OnControllerAxis (View.cpp:835–844) — a held mapped button drags, else hovers. */
+	/** OnControllerAxis (View.cpp:837–846) — a held mapped button drags, else hovers. */
 	onControllerAxis(ce) {
 		const me = mouseEventFromController(ce, true);
 		me.pos = this.convertPointFromWindow(me.pos);
@@ -365,6 +377,7 @@ export class View {
 		const ke = this.#localKeyEvent(keyEventFromController(ce));
 		return this.onKeyPress?.(ke, 0) ?? false;
 	}
+	/** OnControllerButtonUp (View.cpp:875–892) — a pad button is a menu click. */
 	onControllerButtonUp(ce) {
 		const btn = ce.button;
 		if (
@@ -392,7 +405,7 @@ export class View {
 		(this.eventProxy ?? this).onTextInput?.(te);
 	}
 
-	/** DidFocus / DidUnFocus (View.h:220–221) — focus-change hooks. */
+	/** DidFocus / DidUnFocus (View.h:221–222) — focus-change hooks. */
 	didFocus() {}
 	didUnFocus() {}
 	/** View::OnMouseDrag (View.h:141) — the default drag handler keeps the
@@ -416,7 +429,7 @@ export class View {
 		return this.tooltip;
 	}
 
-	/** Cursor / SetCursor (View.h:216–217, View.cpp:57–60) — an optional per-view
+	/** Cursor / SetCursor (View.h:254–254, View.cpp:57–60) — an optional per-view
 	 * cursor sprite that overrides the standard one; the base returns it as-is. */
 	cursor() {
 		return this.cursorSprite;
@@ -437,7 +450,7 @@ export class View {
 	}
 	completeDragOperation(_dop) {}
 
-	/** MouseEnter / MouseLeave (View.cpp:710–727) fire the OnMouse* hooks; the live
+	/** MouseEnter / MouseLeave (View.cpp:719–736) fire the OnMouse* hooks; the live
 	 * drag operation (null outside a drag) rides along so a hover can see what is
 	 * being dragged over it. The debug VIEWS overlay marks the hovered view. */
 	mouseEnter(event, drag = null) {
@@ -466,7 +479,7 @@ export class View {
 		if (this.backgroundColor?.a > 0) video.drawRect(frame, this.backgroundColor, true);
 		if (!this.background) return;
 		const sprite = this.background;
-		// Upstream BlitSprite(background, dp) carries BlitFlags::NONE (Video.h:150);
+		// Upstream BlitSprite(background, dp) carries BlitFlags::NONE (Video.h:151);
 		// a missing flags argument would blend (or skip) the background — the ghost
 		// trails this fixed were visible under scrolling text (deviation: we still
 		// pass the drawing frame as the clip).
@@ -494,7 +507,7 @@ export class View {
 		return true;
 	}
 
-	/** SubviewAt (View.cpp) — topmost (reverse order) hit, optionally recursive. */
+	/** SubviewAt (View.cpp:517–532) — topmost (reverse order) hit, optionally recursive. */
 	subviewAt(p, ignoreTransparency = false, recursive = false) {
 		for (let i = this.subViews.length - 1; i >= 0; i--) {
 			let v = this.subViews[i];
@@ -542,10 +555,29 @@ export class View {
 		this.addSubviewInFrontOfView(v, null);
 	}
 
-	/** RemoveSubview (View.cpp). */
+	/** RemoveSubview (View.cpp:431–456). Upstream refuses a view that is not this
+	 * view's child (`view->superView != this`) *before* touching the list, so a
+	 * stale superView pointer cannot silently unlink a sibling; the refusal is
+	 * logged (rule 12 — upstream returns NULL silently). */
 	removeSubview(v) {
+		if (!v || v.superView !== this) {
+			if (v) {
+				Log(
+					LogLevel.WARNING,
+					"View",
+					"removeSubview: view's superView is not this view (sup {})",
+					v.superView ? (v.superView.constructor?.name ?? "view") : "null",
+				);
+			}
+			return null;
+		}
 		const i = this.subViews.indexOf(v);
-		if (i < 0) return null;
+		if (i < 0) {
+			// superView points here but the list does not hold it — upstream only
+			// asserts (View.cpp:443), which a release build turns into UB.
+			Log(LogLevel.ERROR, "View", "removeSubview: child list does not hold the view");
+			return null;
+		}
 		this.subViews.splice(i, 1);
 		v.superView = null;
 		v.removedFromView(this);
@@ -557,14 +589,24 @@ export class View {
 		return v;
 	}
 
+	/** RemoveFromSuperview (View.cpp:458–465) — ask the parent to drop this view. */
 	removeFromSuperview() {
 		return this.superView ? this.superView.removeSubview(this) : null;
 	}
 
-	/** ContainsView (View.cpp) — recursive membership. */
+	/** ContainsView (View.cpp:534–553) — recursive membership, null refused. */
+	/**
+	 * ContainsView (View.cpp:534–553) — is `view` this view or one of its descendants?
+	 * The two leading tests are the oracle's own order: a null view is refused before the
+	 * identity test (:536–538), and a direct child matches before the recursion (:545–547),
+	 * so asking about a child never descends into it. The port had neither, and answered
+	 * correctly only because the recursion bottomed out (found-issues GUI-15).
+	 */
 	containsView(view) {
-		if (this === view) return true;
+		if (view === null || view === undefined) return false; // :536–538
+		if (this === view) return true; // :540–542
 		for (const s of this.subViews) {
+			if (s === view) return true; // :545–547
 			if (s.containsView(view)) return true;
 		}
 		return false;
@@ -594,18 +636,20 @@ export class View {
 		return this.superView?.getWindow?.() ?? null;
 	}
 
-	subviewAdded(_view, _parent) {}
-	subviewRemoved(_view, _parent) {}
+	subviewAdded(_view, _parent) {} // View.cpp:475–484 hook, base empty
+	subviewRemoved(_view, _parent) {} // View.cpp:486–494 hook, base empty
 
-	/** ConvertPointToSuper/FromSuper (View.cpp). */
+	/** ConvertPointToSuper (View.cpp:310–313) — a child point plus the frame origin. */
 	convertPointToSuper(p) {
 		return new Point(p.x + this.frame.x, p.y + this.frame.y);
 	}
+	/** ConvertPointFromSuper (View.cpp:315–318) — the inverse. */
 	convertPointFromSuper(p) {
 		return new Point(p.x - this.frame.x, p.y - this.frame.y);
 	}
 
-	/** ToWindow/FromWindow (View.cpp:310–338): the chain ends at the null
+	/** ConvertPointToWindow (View.cpp:320–327) / ConvertPointFromWindow (View.cpp:329–336):
+	 * the chain ends at the null
 	 * superView, so a Window root's coordinates stay window-local; upstream
 	 * applies the window position at composition through the window's back
 	 * buffer (Window::WillDraw → backBuffer->SetOrigin, Window.cpp:170–179). */
@@ -617,7 +661,7 @@ export class View {
 		if (this.superView) return this.convertPointFromSuper(this.superView.convertPointFromWindow(p));
 		return this.convertPointFromSuper(p); // NULL superView is the window/screen origin
 	}
-	/** ConvertRegionToWindow/FromWindow (View.cpp:379–390). */
+	/** ConvertRegionToWindow (View.cpp:370–374) / ConvertRegionFromWindow (View.cpp:376–380). */
 	convertRegionToWindow(r) {
 		const origin = this.convertPointToWindow(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
@@ -626,7 +670,7 @@ export class View {
 		const origin = this.convertPointFromWindow(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
 	}
-	/** ConvertRegionToScreen/FromScreen (View.cpp:382–390). */
+	/** ConvertRegionToScreen (View.cpp:382–386) / ConvertRegionFromScreen (View.cpp:388–392). */
 	convertRegionToScreen(r) {
 		const origin = this.convertPointToScreen(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
@@ -645,31 +689,49 @@ export class View {
 		const n = this.convertPointToSuper(p);
 		return this.superView ? this.superView.convertPointToScreen(n) : n;
 	}
+	/** ConvertPointFromScreen (View.cpp:348–356) — the inverse, root frame included. */
 	convertPointFromScreen(p) {
 		const n = this.convertPointFromSuper(p);
 		return this.superView ? this.superView.convertPointFromScreen(n) : n;
 	}
 
-	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
+	/** SetFrame (View.cpp:604–608) — upstream's two steps, in its order:
+	 * SetFrameOrigin(r.origin) then SetFrameSize(r.size). Kept as two calls because
+	 * each step has its own early-return and its own dirty rule. */
 	setFrame(r) {
-		const oldSize = new Size(this.frame.w, this.frame.h);
-		// View.cpp:626–627 — frame.w/h are clamped with std::max(0, …)
-		this.frame = new Region(r.x, r.y, Math.max(0, r.w), Math.max(0, r.h));
-		if (!oldSize.equals(this.frame.size)) {
-			this.resizeSubviews(oldSize);
-			// View::SetFrameSize (View.cpp:621–632): ResizeSubviews then the
-			// virtual SizeChanged hook, which subclasses use to relayout content
-			// their autoresize flags cannot express (SpanSelector, TextArea.cpp:78–95).
-			this.sizeChanged(oldSize);
-		}
-		this.markDirty();
+		this.setFrameOrigin(new Point(r.x, r.y));
+		this.setFrameSize(new Size(r.w, r.h));
 	}
+
+	/** SetFrameOrigin (View.cpp:610–619) — an unchanged origin is a no-op (no
+	 * MarkDirty, no OriginChanged); otherwise move, MarkDirty, then the
+	 * OriginChanged hook. */
 	setFrameOrigin(p) {
-		this.setFrame(new Region(p.x, p.y, this.frame.w, this.frame.h));
+		if (this.frame.x === p.x && this.frame.y === p.y) return; // :612
+		const oldP = new Point(this.frame.x, this.frame.y);
+		this.frame = new Region(p.x, p.y, this.frame.w, this.frame.h); // :615
+		this.markDirty(); // :617
+		this.originChanged(oldP); // :618
 	}
+
+	/** SetFrameSize (View.cpp:621–632) — the early return compares upstream's raw
+	 * (unclamped) size (:623), then the frame is clamped with std::max(0, …)
+	 * (:626–627), ResizeSubviews runs — which ends with MarkDirty (:601), so any
+	 * size change dirties the view even with no subviews — and the virtual
+	 * SizeChanged hook fires (:631). */
 	setFrameSize(s) {
-		this.setFrame(new Region(this.frame.x, this.frame.y, s.w, s.h));
+		const oldSize = new Size(this.frame.w, this.frame.h);
+		if (oldSize.equals(s)) return; // :623
+		this.frame = new Region(this.frame.x, this.frame.y, Math.max(0, s.w), Math.max(0, s.h)); // :626–627
+		this.resizeSubviews(oldSize); // :629 (ends with MarkDirty, :601)
+		// View::SizeChanged (View.cpp:631): subclasses relayout content their
+		// autoresize flags cannot express (SpanSelector, TextArea.cpp:78–95).
+		this.sizeChanged(oldSize);
 	}
+
+	/** OriginChanged (View.h:116) — a virtual hook with no overrides anywhere in
+	 * GemRB; kept so `setFrameOrigin` mirrors upstream's call order (rule 11). */
+	originChanged(_oldP) {}
 
 	/** SizeChanged (View.h — virtual) — fired by SetFrameSize after ResizeSubviews
 	 * (View.cpp:631). The base does nothing; content-relaying views override it. */
@@ -698,6 +760,11 @@ export class View {
 			}
 			sub.setFrame(f);
 		}
+		// View.cpp:601 — ResizeSubviews marks the parent dirty itself, which is the
+		// only repaint request when a caller assigns the frame directly instead of
+		// going through SetFrame (ContentContainer::SizeChanged does exactly that,
+		// TextContainer.cpp:580–585).
+		this.markDirty();
 	}
 
 	markDirty(_rgn = null) {
@@ -714,7 +781,7 @@ export class View {
 		}
 	}
 
-	/** ConvertRegionToSuper/FromSuper (View.cpp:358–370). */
+	/** ConvertRegionToSuper (View.cpp:358–362) / ConvertRegionFromSuper (View.cpp:364–368). */
 	convertRegionToSuper(r) {
 		const origin = this.convertPointToSuper(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
@@ -788,13 +855,13 @@ export class View {
 		return this.dirty || this.isAnimated();
 	}
 
-	/** DrawingFrame (View.cpp:190–193) — the frame in window/screen coordinates. */
+	/** DrawingFrame (View.cpp:194–197) — the frame in window/screen coordinates. */
 	drawingFrame() {
 		const p = this.convertPointToWindow(new Point());
 		return new Region(p.x, p.y, this.frame.w, this.frame.h);
 	}
 
-	/** HasBackground (View.cpp:198–201). */
+	/** HasBackground (View.cpp:199–202). */
 	hasBackground() {
 		return (this.backgroundColor?.a ?? 0) > 0 || Boolean(this.background);
 	}
@@ -806,7 +873,7 @@ export class View {
 		}
 	}
 
-	/** WillDraw / DidDraw (View.h:97–98) — subclass notification hooks.
+	/** WillDraw / DidDraw (View.h:121–121) — subclass notification hooks.
 	 * ScrollView::ContentView clips here (ScrollView.cpp:72–91). */
 	willDraw(video, drawFrame, clip) {}
 	didDraw(video, drawFrame, clip) {}
@@ -980,12 +1047,12 @@ export class View {
 		this.scriptingRefs.length = 0;
 	}
 
-	/** GetScriptingRef (View.cpp:962–967) no-arg overload — the first alias. */
+	/** GetScriptingRef (View.cpp:958–964) no-arg overload — the first alias. */
 	firstScriptingRef() {
 		return this.scriptingRefs[0] ?? null;
 	}
 
-	/** GetScriptingRef (View.cpp:948–960) — find our alias by id + group. */
+	/** GetScriptingRef (View.cpp:958–967) — find our alias by id + group. */
 	getScriptingRef(id, group) {
 		return this.scriptingRefs.find((r) => r.Id === id && r.scriptingGroup() === group) ?? null;
 	}

@@ -1,4 +1,4 @@
-// VLCPlayer (plugins/VLCPlayer/VLCPlayer.cpp:13–161) — the libVLC-backed movie player, the
+// VLCPlayer (plugins/VLCPlayer/VLCPlayer.cpp:18–162) — the libVLC-backed movie player, the
 // BG2:EE `.wbm` path. The native library is the injected media-backend seam, so every test
 // drives a fake backend object and no media file: the plugin's state machine, format
 // negotiation, plane buffers, frame handoff, clock handoff, refusals and the movie-player

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 import { expect, test } from "@playwright/test";
 
 test("HUD selects the party and stops only selected interruptible orders @smoke", async ({

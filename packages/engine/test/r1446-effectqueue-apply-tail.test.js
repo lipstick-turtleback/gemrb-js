@@ -106,7 +106,7 @@ test("r1446 targetless opcode without NO_ACTOR logs MESSAGE and returns NOT_APPL
 	);
 });
 
-test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT expires on INSERT/PERMANENT; unknown result ERRORs (EffectQueue.cpp:1256–1280)", () => {
+test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT expires on INSERT/PERMANENT; unknown result is logged (EffectQueue.cpp:1256–1280)", () => {
 	const target = {
 		fxqueue: { hasOpcodeWithSource: () => false, hasEffectWithParamPair: () => null },
 	};

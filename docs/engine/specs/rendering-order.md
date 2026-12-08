@@ -51,8 +51,8 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
      (`ScriptedAnimation.h:110`) — e.g. `ZOffset = -1` puts an effect under
      an actor, `ZOffset = height` over it (`Scriptable/Actor.cpp:1347`,
      `2325`), `circleSize*20` for ground-sized glows
-     (`Scriptable/Actions.cpp:7378`), the PST `±9999` twins force a strict
-     under/over pair (`Scriptable/PSTOpcodes.cpp:267–279`).
+     (`core/GameScript/Actions.cpp:7378`), the PST `±9999` twins force a strict
+     under/over pair (`plugins/PSTOpcodes/PSTOpcodes.cpp:267–279`).
    - Projectile / particle key = `GetHeight()` (`Map.cpp:107–118`);
      projectiles are inserted into the list already sorted by height
      (`Map.cpp:2473–2480`).

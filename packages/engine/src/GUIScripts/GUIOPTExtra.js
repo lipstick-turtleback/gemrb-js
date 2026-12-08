@@ -41,7 +41,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
-import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import {
 	createButton,
@@ -59,7 +59,7 @@ export const SV_INICONF = 6;
 
 /** ColorWhitish (GUIDefines.py:71), the editable value color. */
 const ColorWhitish = new Color(215, 215, 215, 255);
-/** TA_COLOR_NORMAL (GUIDefines.py:139) — TextArea color slot 0. */
+/** TA_COLOR_NORMAL (GUIDefines.py:63) — TextArea color slot 0. */
 const TA_COLOR_NORMAL = 0;
 
 /** The id the extras button takes (GUIOPTExtra.py:45) — 50 in both branches. */
@@ -174,7 +174,7 @@ function subWindow(svc) {
 }
 
 /**
- * AddGemRBOptionsButton (GUIOPTExtra.py:45–67) — the extras entry the main
+ * AddGemRBOptionsButton (GUIOPTExtra.py:53–75) — the extras entry the main
  * options window gains. The BG2:EE case reparents the new button into the
  * window's control 12 (GUIOSTCL's own placement, "can't do this in the caller")
  * and carries the wider "GemRB   options" caption.
@@ -257,14 +257,14 @@ export function openGemRBOptionsWindow(svc = {}) {
 	return window;
 }
 
-/** CloseConfigWindow (GUIOPTExtra.py:69–72). */
+/** CloseConfigWindow (GUIOPTExtra.py:74–76). */
 export function closeConfigWindow(svc = {}) {
 	subWindow(svc)?.close();
 	svc.saveConfig?.();
 }
 
 /**
- * PrepareBlankWindow (GUIOPTExtra.py:74–103) — reuse the autopause window as a
+ * PrepareBlankWindow (GUIOPTExtra.py:78–107) — reuse the autopause window as a
  * full-screen host: black 180-alpha background, borderless, aliased as
  * SUB_WIN:1, title label across the top, help/done/cancel wired, then every
  * unused control (1..39, both the plain and the 0x10000000-prefixed id) deleted.
@@ -284,7 +284,7 @@ export function prepareBlankWindow(title, introText, usedControls, usedPSTContro
 		);
 		return null;
 	}
-	window.setBackground?.(new Color(0, 0, 0, 180));
+	viewSetBackground(window, new Color(0, 0, 0, 180)); // GUIOPTExtra.py:80 — a colour dict
 	window.setFrame(new Region(0, 0, screenW, screenH));
 	window.setFlags(WindowFlags.Borderless, BitOp.OR);
 	viewAddAlias(window, "SUB_WIN", 1, true);
@@ -304,13 +304,20 @@ export function prepareBlankWindow(title, introText, usedControls, usedPSTContro
 	}
 	// GUIOPTExtra.py:76–79 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
 	// plain Window.Close, so tearing the window down must not write the config (r1702 H4).
-	showOptionsDialog(window, svc, {
-		done: ids.done,
-		cancel: ids.cancel,
-		help: introText,
-		onClose: () => closeConfigWindow(svc),
-		onCancel: () => {},
-	});
+	// The help text is already set above (OptHelpText, :88); upstream's OptDone/OptCancel
+	// never touch it, so no help is passed. `helpControl` names the OPTHELP textarea the
+	// shared GUIOPTControls helpers write to (GemRB.GetView("OPTHELP")).
+	showOptionsDialog(
+		window,
+		{ ...svc, helpControl: ids.help },
+		{
+			done: ids.done,
+			cancel: ids.cancel,
+			help: null,
+			onClose: () => closeConfigWindow(svc),
+			onCancel: () => {},
+		},
+	);
 
 	// GUIOPTExtra.py:87–100 — the unused-control sweep.
 	for (let cid = 1; cid < 40; cid++) {
@@ -391,7 +398,7 @@ const INI_DESCS = Object.freeze({
 });
 
 /**
- * PrepareINIKeyList (GUIOPTExtra.py:105–146): the inimeta.2da rows first, in
+ * PrepareINIKeyList (GUIOPTExtra.py:107–148): the inimeta.2da rows first, in
  * table order, then every other key the ini carries (section order), skipping the
  * ignored sections. Each row is `[cleanKey, controlType, value, desc]`.
  * @returns {Array<[string, string, string, string]>}
@@ -442,7 +449,7 @@ export function prepareINIKeyList(svc = {}) {
 	return coolKeys;
 }
 
-/** GuessControlType (GUIOPTExtra.py:148–161). */
+/** GuessControlType (GUIOPTExtra.py:169–181). */
 export function guessControlType(keyData) {
 	const [key, controlType, value] = keyData;
 	if (controlType !== "") return controlType;
@@ -463,7 +470,7 @@ export function guessControlType(keyData) {
 }
 
 /**
- * AddKeyControls (GUIOPTExtra.py:165–205) — one ini key's row: a right-aligned
+ * AddKeyControls (GUIOPTExtra.py:185–221) — one ini key's row: a right-aligned
  * label button that shows the key and its help on click, plus the value control
  * (checkbox, or a text area standing in for a TextEdit).
  */
@@ -548,7 +555,7 @@ export function addKeyControls(window, keyData, position, offset, introText, svc
 		secondCtrl.setFlags(TextAreaFlags.Editable, BitOp.OR); // IE_GUI_TEXTAREA_EDITABLE
 		secondCtrl.setColor(ColorWhitish, TA_COLOR_NORMAL);
 		secondCtrl.setText(value ?? "");
-		// OnChange (GUIOPTExtra.py:193–195): the text becomes the ini value
+		// OnChange (GUIOPTExtra.py:216–216): the text becomes the ini value
 		secondCtrl.setAction(ControlAction.ValueChange, () => {
 			svc.setVar?.(key, Math.trunc(Number(secondCtrl.queryText()) || 0));
 		});
@@ -565,7 +572,7 @@ export function addKeyControls(window, keyData, position, offset, introText, svc
 }
 
 /**
- * OpenINIConfigWindow (GUIOPTExtra.py:207–273) — the "Hidden options" window: a
+ * OpenINIConfigWindow (GUIOPTExtra.py:224–284) — the "Hidden options" window: a
  * full-screen two-column list of ini keys built out of the reused autopause
  * window, with the help area moved to the top.
  */
@@ -662,17 +669,20 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		viewAddAlias(help, "OPTHELP", 0, true);
 		help.setValue(intro);
 	}
-	showOptionsDialog(window, svc, {
+	// The intro is already set above (OptHelpText); OptDone/OptCancel never touch it.
+	// The option helpers write their help to the OPTHELP textarea (GemRB.GetView("OPTHELP")).
+	const page = { ...svc, helpControl: ids.help };
+	showOptionsDialog(window, page, {
 		done: ids.done,
 		cancel: ids.cancel,
-		help: intro,
+		help: null,
 		onClose: () => closeConfigWindow(svc),
 		onCancel: () => {}, // GUIOPTExtra.py:76–79 — Cancel never saves the config
 	});
 
 	const rows = ["1", "2", "3", "4", "5", "6", "7"];
 	for (const [index, row] of rows.entries()) {
-		optCheckbox(window, svc, {
+		optCheckbox(window, page, {
 			id: ids[row],
 			label: ids[`${row}t`],
 			name: null,

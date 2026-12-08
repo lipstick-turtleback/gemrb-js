@@ -28,7 +28,7 @@ test("F3: fseek before the start fails (EINVAL) and keeps the position (PosixFil
 	setPlatformFilesystem(null);
 });
 
-test("F4: Length seeks back to 0 like PosixFile::Length (PosixFile.cpp:38–45)", () => {
+test("F4: Length seeks back to 0 like PosixFile::Length (PosixFile.cpp:33–40)", () => {
 	withFs({ "b.bin": new Uint8Array([9, 8, 7]) });
 	const f = new PosixFile();
 	f.openRO("b.bin");

@@ -391,6 +391,7 @@ export {
 	getItemTypeTable,
 	getListFrom2DA,
 	getListFrom2DAInternal,
+	getMoviePlayer,
 	getMusicLoop,
 	getMusicMgr,
 	getPalette16,
@@ -428,9 +429,11 @@ export {
 	initializeSearchPath,
 	initVideo,
 	isAvailable,
+	isPlayingMovie,
 	loadEncoding,
 	loadPlugins,
 	mainLoopFrame,
+	playingMovie,
 	playMovie,
 	protectedExtension,
 	querySlot,
@@ -854,6 +857,7 @@ export {
 export { DEFAULT_TERRAIN_FLAGS, PATH_MAP_FLAGS, parseSearchmap } from "./core/Searchmap.js";
 export { SoundMgr } from "./core/SoundMgr.js";
 export {
+	buildSpellTables,
 	getSpellDistance,
 	IE_SPL,
 	NUM_SPELL_TYPES,
@@ -1035,12 +1039,16 @@ export {
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 export {
+	actionQWeaponPressed,
 	bindActionsWindow,
 	setActionLevel,
 	updateActionsWindow,
 } from "./GUIScripts/ActionsWindow.js";
 export { onLoad as charGenOnLoad } from "./GUIScripts/CharGen.js";
-export { openCharGenSkillsOverview } from "./GUIScripts/CharGen6.js";
+export {
+	openCharGenSkillsOverview,
+	resetCharGenSkillPicks,
+} from "./GUIScripts/CharGen6.js";
 export {
 	backPress as charGenBackPress,
 	cancelPress as charGenCancelPress,
@@ -1294,7 +1302,11 @@ export {
 	OpenDialogButton,
 	OpenEndMessageWindow,
 } from "./GUIScripts/GUIWORLD.js";
-export { GUI_ENHANCEMENTS, onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+export {
+	GUI_ENHANCEMENTS,
+	onDropItemToPC,
+	setInventoryRefreshHandler,
+} from "./GUIScripts/InventoryCommon.js";
 export { RES } from "./GUIScripts/ieRestype.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
 export { StartLoadScreen } from "./GUIScripts/LoadScreen.js";

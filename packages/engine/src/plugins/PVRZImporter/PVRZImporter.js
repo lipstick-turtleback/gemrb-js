@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PVRZImporter/PVRZImporter.cpp plugins/PVRZImporter/PVRZImporter.h
 // Purpose: PVRZImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -50,6 +50,7 @@ export function parsePvrz(data, opts = {}) {
 	let decompressed = false;
 	let r = new MemoryStream("pvrz", bytes);
 	let bigEndian = false;
+	// bound: the walk re-enters only after inflating the payload, so it runs at most twice.
 	for (;;) {
 		const signature = r.readDword();
 		if (signature === 0x50565203) {
@@ -71,23 +72,45 @@ export function parsePvrz(data, opts = {}) {
 	}
 	const u32 = () => (bigEndian ? readU32BE(r) : r.readDword());
 	r.seek(r.Pos + 4, GEM_STREAM_START); // flags
-	// rawFormat is one BE u64 read (PVRZImporter.cpp:37–47): in big-endian mode the
-	// low 32 bits are bytes 4–7, so hi comes first.
-	const fmtHi = bigEndian ? u32() : 0;
-	const fmtLo = u32();
-	if (!bigEndian) r.seek(r.Pos + 4, GEM_STREAM_START); // skip the LE u64 high half
+	// rawFormat is ONE u64 read in the stream's own endianness (PVRZImporter.cpp:34–36):
+	// under big-endianness the high half is the first four bytes, under little-endianness it
+	// is the second four. The LE path used to hard-code the high half to 0, so a file whose
+	// upper 32 bits are non-zero decoded as DXT1/DXT5 where upstream refuses — its comment is
+	// explicit: "if upper 4B are non-zero, it's some customization; ignored" (:38–40).
+	let fmtHi;
+	let fmtLo;
+	if (bigEndian) {
+		fmtHi = u32();
+		fmtLo = u32();
+	} else {
+		fmtLo = u32();
+		fmtHi = u32();
+	}
 	let format = PVRZFormat.UNSUPPORTED;
 	if (fmtHi === 0) {
 		if (fmtLo === 7) format = PVRZFormat.DXT1;
 		else if (fmtLo === 11) format = PVRZFormat.DXT5;
 	}
-	if (format === PVRZFormat.UNSUPPORTED)
+	if (format === PVRZFormat.UNSUPPORTED) {
+		// PVRZImporter.cpp:46–49 — Log(ERROR, "PVRZImporter", "Unsupported texture format");
+		// return false. The message carries the refusal; the importer's callers log it with the
+		// page name (core/Resources/tilesets.js:99–110).
 		throw new BinaryFormatError("pvrz: unsupported texture format");
+	}
 	r.seek(r.Pos + 4, GEM_STREAM_START); // color space
 	if (u32() !== 0) throw new BinaryFormatError("pvrz: unsupported channel access type");
 	const height = u32() | 0; // h is stored before w
 	const width = u32() | 0;
-	if (height < 0 || width < 0) throw new BinaryFormatError("pvrz: negative dimension");
+	if (height < 0 || width < 0) {
+		// PVRZImporter.cpp:76–78 logs ERROR and CARRIES ON (the decode's own bounds check is
+		// the real guard). DELIBERATE DEVIATION, marked per AGENTS.md rule 1 (W18-S5-07): the
+		// two reads are an `int` view of an `ieDword`, so 0xFFFFFFFF arrives as -1, and the very
+		// next `new Uint32Array(w * h)` in decodePvrz throws an unlogged RangeError — or, for a
+		// merely huge value, allocates until the heap dies (rule 21). Refusing here is the same
+		// refusal upstream's GetSprite2D makes one layer later, with a message the caller logs
+		// (core/Resources/tilesets.js:99–110). Goes in docs/engine/decisions.md.
+		throw new BinaryFormatError("pvrz: negative dimension");
+	}
 	for (let i = 0; i < 4; i++) {
 		if (u32() !== 1) throw new BinaryFormatError("pvrz: depth/faces/surfaces/mipmaps != 1");
 	}
@@ -97,7 +120,7 @@ export function parsePvrz(data, opts = {}) {
 }
 
 /**
- * The `DecompressStream` half of PVRZImporter::Import (Plugin.h:46–57): inflate the payload that
+ * The `DecompressStream` (Plugin.h:46) half of `PVRZImporter::Import`: inflate the payload that
  * follows the consumed signature dword. A caller may hand us a CompressionService (or a raw
  * `inflate`), but the engine also owns the compressor plugin, installed once at boot
  * (`setZLibCodec`), exactly like `parseBamSync`. Returns null when nothing can inflate.
@@ -145,7 +168,7 @@ function extractPalette(data, offset) {
 	return { color1, color2, colors };
 }
 
-/** GetBlockPixelMask (PVRZImporter.cpp:141–205) — 4x4 bitmap of in-region pixels. */
+/** GetBlockPixelMask (PVRZImporter.cpp:143–207) — 4x4 bitmap of in-region pixels. */
 export function getBlockPixelMask(region, grid, x, y) {
 	let pixelMask = 0xffff;
 	if (y === grid.y) {

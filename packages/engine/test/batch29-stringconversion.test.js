@@ -31,7 +31,7 @@ test("stringFromUtf8 decodes UTF-8 (StringConversion.cpp:83–91)", () => {
 	assert.equal(stringFromUtf8(new Uint8Array(0)), "");
 });
 
-test("stringFromASCII decodes ASCII (StringConversion.cpp:60–64)", () => {
+test("stringFromASCII decodes ASCII (StringConversion.cpp:64–68)", () => {
 	assert.equal(stringFromASCII(Uint8Array.from([72, 105])), "Hi");
 });
 

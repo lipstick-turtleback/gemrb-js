@@ -70,7 +70,7 @@ function flashResRef(svc) {
 
 const SPELL_TYPE = IE_SPELL_TYPE_PRIEST;
 
-/** View_SetText (GUIScript.cpp:1391–1397) — a number is a StrRef, a string is
+/** GemRB_Control_SetText (GUIScript.cpp:1332–1357) — a number is a StrRef, a string is
  * literal text (GetPlayerName(pc, 0) already resolved its name). */
 function setTextRef(control, ref, svc) {
 	if (!control) return;
@@ -149,10 +149,10 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 	// the page caption (:86–93)
 	const caption = win?.getControl(0x10000032);
 	if (isBG2OrEE(svc)) {
-		svc.setToken?.("SPELLLEVEL", String(level + 1));
+		svc.SetToken?.("SPELLLEVEL", String(level + 1));
 		setTextRef(caption, 10345, svc);
 	} else {
-		svc.setToken?.("LEVEL", String(level + 1));
+		svc.SetToken?.("LEVEL", String(level + 1));
 		setTextRef(caption, 12137, svc);
 	}
 
@@ -265,7 +265,7 @@ export function openPriestWindow(btn, svc) {
 	)(btn);
 }
 
-/** PriestPrevLevelPress / PriestNextLevelPress (GUIPR.py:171–187). */
+/** PriestPrevLevelPress / PriestNextLevelPress (GUIPR.py:180–196). */
 export function priestPrevLevelPress(svc) {
 	if (priestSpellLevel > 0) {
 		priestSpellLevel -= 1;
@@ -307,7 +307,8 @@ export function openPriestSpellInfoWindow(spell, svc) {
 	setTextRef(label, spell?.SpellName, svc);
 
 	const icon = win.getControl(2);
-	// GetSpell supplies SpellResRef from Spell::Name (GUIScript.cpp:8380).
+	// GetSpell supplies SpellResRef from Spell::Name (Spell.h:95); the binding reads it at
+	// GUIScript.cpp:8380.
 	if (icon) setSpellIcon(svc.gs, icon, spell?.SpellResRef ?? spell?.Name, 1);
 	const text = win.getControl(3);
 	if (text) {
@@ -324,7 +325,7 @@ export function onPriestMemorizeSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
 	const level = priestSpellLevel;
-	const win = btn.getWindow(); // btn.Window (GUIPR.py:227)
+	const win = btn.getWindow(); // btn.Window (GUIPR.py:234)
 
 	const complete = () => {
 		const memCnt = getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false);

@@ -14,7 +14,7 @@
 //  - Store.getBagDepositRefusal: no expired/resellable/cursed refusal on the bag path
 //    (SellBetweenStores → Store::AddItem, GUIScript.cpp:7388–7411 + Store.cpp:270–313).
 //  - Highlightable.detectTrap: C++ trunc-toward-zero division (Math.trunc) for a
-//    negative modified IE_TRAPS (Highlightable.cpp:231).
+//    negative modified IE_TRAPS (Highlightable.cpp:274).
 //  - pcf_hitpoint: signed ieDword 3× multiply wraps (Math.imul) (Actor.cpp:1161–1163).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

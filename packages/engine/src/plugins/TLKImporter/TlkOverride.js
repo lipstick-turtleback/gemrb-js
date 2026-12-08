@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/TLKImporter/TlkOverride.cpp plugins/TLKImporter/TlkOverride.h
 // Purpose: TlkOverride implementation for resource or engine plugin behavior.
-// Readiness: 97% (partial) / 100% (verified)
+// Readiness: 97% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -26,13 +26,25 @@ const INVALID_OFFSET = 0xffffffff;
 
 /** Save-local talk table. TlkOverride.cpp:19–285. */
 export class TlkOverride {
-	// TODO(unverified): ClaimFreeSegment, ReleaseSegment and GetAuxHdr remain file-stream seams; compact snapshots own allocation and boot supplies bytes (TlkOverride.cpp:163–203,287–309). The GetAuxTlk size validation IS ported (see `init`).
+	/**
+	 * DEVIATION (decisions.md r1823, recorded against TlkOverride.cpp:163–203,287–337): the port keeps
+	 * the live strings in memory and rewrites the TOT **compact** on save (`serializeAux`), instead of
+	 * mutating a cache TOT in place through the segment free list. Why the law is preserved: every
+	 * reader here follows a live entry's next-pointers only, exactly like `GetLength`/`GetString`
+	 * (`:56–109`), and a released segment never sits on a live chain — so a compact file is legal input
+	 * and a GemRB-written file reads identically (free segments are simply never visited). The free-list
+	 * head stays in the TOT's first dword (`:186–187`), INVALID_OFFSET when the file is compact, which
+	 * is what `ClaimFreeSegment` leaves behind when the list is empty. What differs is storage:
+	 * a GemRB cache TOT keeps holes, ours never grows one, and an override lives in memory until the
+	 * save archive is written instead of being flushed to the cache directory (`GetAuxHdr`/`GetAuxTlk`,
+	 * `:287–337` — boot reads the archive's `default.toh`/`default.tot` bytes and Init validates them).
+	 */
 	constructor(toh, tot, { encoding = "windows-1252", combined = false } = {}) {
 		/** `bool CTlkOverride::Init()` result — false leaves an unusable empty table. */
 		this.initialized = this.init(toh, tot, { encoding, combined });
 	}
 
-	/** Init (TlkOverride.cpp:19–48) — verified, unit-tested. */
+	/** Init (TlkOverride.cpp:19–48) — verified, unit-tested (tlk-override.test.js). */
 	init(toh, tot, { encoding = "windows-1252", combined = false } = {}) {
 		this.version = combined ? 2 : 0;
 		this.language = 0;
@@ -121,7 +133,7 @@ export class TlkOverride {
 		return true;
 	}
 
-	/** CloseResources (TlkOverride.cpp:50–54) — verified, unit-tested. */
+	/** CloseResources (TlkOverride.cpp:50–54) — verified, unit-tested (tlk-override.test.js). */
 	closeResources() {
 		this.data = null;
 		this.entries.clear();
@@ -131,12 +143,12 @@ export class TlkOverride {
 		return this.version === 2;
 	}
 
-	/** LocateString (TlkOverride.cpp:251–266) — verified, unit-tested. */
+	/** LocateString (TlkOverride.cpp:251–266) — verified, unit-tested (tlk-override.test.js). */
 	locateString(ref) {
 		return this.entries.get(ref)?.offset ?? INVALID_OFFSET;
 	}
 
-	/** GetLength (TlkOverride.cpp:57–81) — verified, unit-tested. */
+	/** GetLength (TlkOverride.cpp:57–81) — verified, unit-tested (tlk-override.test.js). */
 	getLength(offset) {
 		if (!this.data) {
 			Log(
@@ -152,7 +164,7 @@ export class TlkOverride {
 		return bytes?.length ?? 0;
 	}
 
-	/** GetString (TlkOverride.cpp:84–109) — verified, unit-tested. */
+	/** GetString (TlkOverride.cpp:84–109) — verified, unit-tested (tlk-override.test.js). */
 	getString(offset) {
 		if (!this.data) {
 			Log(
@@ -224,7 +236,7 @@ export class TlkOverride {
 		return result.build();
 	}
 
-	/** GetNextStrRef (TlkOverride.cpp:205–225) — verified, unit-tested. */
+	/** GetNextStrRef (TlkOverride.cpp:205–225) — verified, unit-tested (tlk-override.test.js). */
 	getNextStrRef() {
 		if (this.nextStrRef === null) {
 			let last = 0;
@@ -236,7 +248,7 @@ export class TlkOverride {
 		return this.nextStrRef++;
 	}
 
-	/** GetNewStrRef (TlkOverride.cpp:227–249) — verified, unit-tested. */
+	/** GetNewStrRef (TlkOverride.cpp:227–249) — verified, unit-tested (tlk-override.test.js). */
 	getNewStrRef(strref) {
 		const ref =
 			strref >= ieStrRef.BIO_START && strref <= ieStrRef.BIO_END ? strref : this.getNextStrRef();

@@ -16,13 +16,13 @@ import { IE } from "../includes/ie_stats.js";
 import { slotActor } from "./CharGenCommon.js";
 import { LUPROFS_TYPE_CHARGEN, setupProfsWindow } from "./LUProfsSelection.js";
 
-/** RedrawSkills (GUICG9.py:15–18) — Done unlocks only when no points remain. */
+/** RedrawSkills (GUICG9.py:17–20) — Done unlocks only when no points remain. */
 function redrawSkills(done, getVar, selection) {
 	const pointsLeft = getVar("ProfsPointsLeft") ?? selection?.pointsLeft ?? 0;
 	done?.setState(pointsLeft > 0 ? ButtonState.DISABLED : ButtonState.UNPRESSED);
 }
 
-/** OnLoad (GUICG9.py:20–42) — open the authored proficiency window and wire navigation. */
+/** OnLoad (GUICG9.py:25–47) — open the authored proficiency window and wire navigation. */
 export function openProfsWindow(pc, services) {
 	const { loadWindow, getString, getVar, setVar, setNextScript } = services ?? {};
 	if (!pc || !loadWindow || !getString || !getVar || !setVar || !setNextScript) {
@@ -49,6 +49,8 @@ export function openProfsWindow(pc, services) {
 		[0, 0, 0],
 		levels,
 		0,
+		true, // bg2/GUICG9.py:27–28 passes the defaults: scrollbar on, weapprof from row 8
+		8,
 		services,
 	);
 	if (!selection) {
@@ -83,7 +85,7 @@ export function openProfsWindow(pc, services) {
 	return { window, selection };
 }
 
-/** OnLoad (GUICG9.py:17) by script name: the Slot actor from the shared services. */
+/** OnLoad (bg2/GUICG9.py:20–43) by script name: the Slot actor from the shared services. */
 export function onLoad(svc) {
 	const pc = slotActor(svc, "GUICG9");
 	return pc ? openProfsWindow(pc, svc) : null;

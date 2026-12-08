@@ -14,7 +14,7 @@
 // pure. The single-day-month quirk (days[i] != 1 to increment the month
 // counter) is kept.
 
-/** Calendar (Calendar.h:18–32). */
+/** Calendar (Calendar.h:15–27). */
 export class Calendar {
 	/** Calendar() (Calendar.cpp:14–30) — `services.loadTable("months")` returns
 	 * rows of { days, name } (QueryFieldSigned col0, QueryFieldAsStrRef col1). */
@@ -33,7 +33,7 @@ export class Calendar {
 	}
 
 	/**
-	 * GetMonthName (Calendar.cpp:32–49) — sets DAY/MONTHNAME/MONTH tokens.
+	 * GetMonthName (Calendar.cpp:29–44) — sets DAY/MONTHNAME/MONTH tokens.
 	 * `services.setToken(key, value)` + `services.getString(strref)`.
 	 */
 	getMonthName(dayAndMonth, services = {}) {

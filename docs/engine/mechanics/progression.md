@@ -22,7 +22,7 @@ and a solved transition can replace an existing group. The
 browser projects the journal, a current objective, and a
 completion cue. These displays follow the authored records.
 `core/Game.cpp:1029–1100`.
-[Journal tests](../../../packages/sim/test/journal.test.js) ·
+[Journal tests](../../../_archive_/sim/test/journal.test.js) ·
 [Opening quest integration](../specs/feature-audit.md#integrated-dungeon-encounter)
 
 ## Companions and party scripts
@@ -75,7 +75,7 @@ live Proficiency effect per nonzero non-dual allocation; dual-class saves keep
 the back-bit/no-effect branch. Authored classic/EE tests cover the window,
 spell progression, reactivation and high-level abilities.
 [Level-up tests](../../../packages/engine/test/gui-levelup.test.js) ·
-[Quest action tests](../../../packages/sim/test/quest-actions.test.js) ·
+[Quest action tests](../../../_archive_/sim/test/quest-actions.test.js) ·
 [Starting stats](character-creation.md#starting-xp-level-and-derived-stats)
 
 **IWD2 challenge-rating XP (round 669).** `Game::LoadCRTable`
@@ -107,9 +107,13 @@ modifiers for actions such as attacking or killing innocents.
 `core/GameScript/Triggers.cpp:111–140`,
 `core/Scriptable/Actor.cpp:4485,5705–5710`.
 
-The sim starts at 100, accepts scripted Set/Inc and comparison
-triggers, and uses reputation in merchant buys and donations.
-Automatic crime consequences, full reaction and companion
-responses, and persistence of the live reputation value are
-still open. [Store reputation and donations](commerce.md) ·
+The party reputation is real game state: scripted Set/Inc and comparison
+triggers write it, merchant buys and donations read it, `GetReaction`
+(`core/GameScript/GSUtils.js:297`, pinned by `batch71-reaction.test.js`)
+applies the charisma/reputation reaction with upstream's own clamped
+`rmodchr` quirk, and the value rides the GAM in both directions
+(`plugins/GAMImporter/GAMImporter.js:142,:351`) — a save round-trips it and
+the paladin-fall check reacts to it. What stays outside the engine is
+data/script territory: automatic crime consequences and companion barks,
+which the game's own scripts drive. [Store reputation and donations](commerce.md) ·
 [Save state](persistence.md#state-that-survives-reload)

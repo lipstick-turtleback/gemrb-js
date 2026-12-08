@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.h core/Map.cpp
 // Purpose: Area spawn records and authored creature groups.
-// Readiness: 68% (partial) / 90% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -33,6 +33,10 @@ export function readSpawnGroups(table) {
 	if (!table) return groups;
 	for (let col = table.getColNamesCount() - 1; col >= 0; col--) {
 		let last = table.getRowCount() - 1;
+		// Map.cpp:56–84 — upstream's `while (j--)` walks an *unsigned* j past 0 when the whole
+		// column is the default value, reading row 0xffffffff. The guard is the port's (a
+		// deviation: upstream is undefined there), and it skips such a column instead of
+		// indexing out of bounds.
 		while (last > 0 && table.queryField(last, col) === table.queryDefault()) last--;
 		if (last <= 0) continue;
 		// The upstream vector has one slot per row, including the level row.

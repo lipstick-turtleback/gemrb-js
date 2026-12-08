@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB.GetGUIFlags / GemRB.GameSetScreenFlags (GUIScript.cpp:3989–3994,
-// 3136–3143) over Game::ControlStatus (Game.cpp:1405–1412) — the GS_ screen bits
+// GemRB.GetGUIFlags (GUIScript.cpp:3989–3994) / GemRB.GameSetScreenFlags
+// (GUIScript.cpp:3136–3143) over Game::ControlStatus (Game.cpp:1405–1412) — the GS_ screen bits
 // the party-AI toggle (MenuWindow.py:290) and the portrait-pane probes
 // (CommonWindow.py:14,36) read. Nothing supplied either before r1494, so the AI
 // button always read "off" and the portrait-pane flag was never set.

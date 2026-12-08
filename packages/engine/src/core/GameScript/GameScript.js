@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GameScript.cpp core/GameScript/GameScript.h
 // Purpose: GameScript implementation for game script evaluation and dispatch.
-// Readiness: 91% (partial) / 92% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -62,13 +62,14 @@ const QUIET_ACTIONS = new Set([
 	"cutsceneid",
 ]);
 
-/** ScriptDebugLog (GameScript.h:342–348) — a DEBUG "GameScript" line gated by a DebugMode bit. */
-export function scriptDebugLog(bit, message, ...args) {
-	if (!inDebugMode(bit)) return;
-	Log(LogLevel.DEBUG, "GameScript", message, ...args);
-}
+// ScriptDebugLog lives in its own leaf module so `Scriptable` can use it without
+// closing an import cycle through this file (see ScriptDebugLog.js). Imported for
+// local use as well: a bare re-export creates no binding here.
+import { scriptDebugLog } from "./ScriptDebugLog.js";
 
-/** Object (GameScript.h:121–139) — verified, unit-tested. */
+export { scriptDebugLog };
+
+/** Object (GameScript.h:121–139) — verified, unit-tested (game-script.test.js). */
 export function makeObject() {
 	const object = {
 		objectFields: Array(MAX_OBJECT_FIELDS).fill(0),
@@ -91,7 +92,7 @@ export function makeObject() {
 	return object;
 }
 
-/** Trigger (GameScript.h:141–168) — verified, unit-tested. */
+/** Trigger (GameScript.h:143–170) — verified, unit-tested (game-script.test.js). */
 export function makeTrigger() {
 	return defineStringUnion({
 		triggerID: 0,
@@ -106,7 +107,7 @@ export function makeTrigger() {
 	});
 }
 
-/** Action::MakeAction (GameScript.cpp:2377–2381) — verified, unit-tested. */
+/** Action::MakeAction (GameScript.cpp:2377–2381) — verified, unit-tested (game-script.test.js). */
 export function makeAction() {
 	return defineStringUnion({
 		actionID: 0,
@@ -122,7 +123,7 @@ export function makeAction() {
 }
 
 // TODO(unverified): Canary::AssertCanary calls (GameScript.cpp:2319,2360,2384) have no JS lifetime analogue.
-/** Object::dump (GameScript.cpp:2318–2339) — verified, unit-tested. */
+/** Object::dump (GameScript.cpp:2318–2339) — verified, unit-tested (game-script.test.js). */
 export function dumpObject(object, print = true) {
 	let buffer;
 	if (object.objectName?.[0]) {
@@ -136,7 +137,7 @@ export function dumpObject(object, print = true) {
 	return buffer;
 }
 
-/** Object::isNull (GameScript.cpp:2342–2356) — verified, unit-tested. */
+/** Object::isNull (GameScript.cpp:2342–2356) — verified, unit-tested (game-script.test.js). */
 export function objectIsNull(object, objectFieldsCount = 7) {
 	if (object.objectName?.[0]) return false;
 	if (object.objectFilters[0]) return false;
@@ -146,7 +147,7 @@ export function objectIsNull(object, objectFieldsCount = 7) {
 	return true;
 }
 
-/** Trigger::dump (GameScript.cpp:2358–2375) — verified, unit-tested. */
+/** Trigger::dump (GameScript.cpp:2358–2375) — verified, unit-tested (game-script.test.js). */
 export function dumpTrigger(trigger) {
 	const point = trigger.pointParameter;
 	let buffer = `Trigger: ${trigger.triggerID}\n`;
@@ -160,7 +161,7 @@ export function dumpTrigger(trigger) {
 	return buffer;
 }
 
-/** Action::dump (GameScript.cpp:2383–2402) — verified, unit-tested. */
+/** Action::dump (GameScript.cpp:2383–2402) — verified, unit-tested (game-script.test.js). */
 export function dumpAction(action) {
 	const point = action.pointParameter;
 	let buffer = `Int0: ${action.int0Parameter}, Int1: ${action.int1Parameter}, Int2: ${action.int2Parameter}\n`;
@@ -266,7 +267,6 @@ export class ScriptRuntime {
 		// the target + flags, then hand off to the host. DisplayStringCore's
 		// subtitle/console/sound policy lives in the host, not the engine.
 		displayString = () => {},
-		resolveSpeech,
 		getCurrentContainer,
 		setCurrentContainer,
 		onDebugEvent = () => {},
@@ -328,7 +328,6 @@ export class ScriptRuntime {
 		this.getString = getString;
 		this.tlkEncoding = tlkEncoding;
 		this.displayString = displayString;
-		this.resolveSpeech = resolveSpeech;
 		this.getCurrentContainer = getCurrentContainer;
 		this.setCurrentContainer = setCurrentContainer;
 		this.onDebugEvent = onDebugEvent;
@@ -378,7 +377,7 @@ export class ScriptRuntime {
 		return Boolean(this.triggerFlags[id] & TF_SAVED);
 	}
 
-	/** CacheScript (GameScript.cpp:1816–1849) — verified, unit-tested. */
+	/** CacheScript (GameScript.cpp:1816–1849) — verified, unit-tested (script-tick.test.js). */
 	cacheScript(name, ai = false) {
 		// ResRef comparison folds case, and the cache key excludes the resource type.
 		const key = name.toLowerCase();
@@ -397,7 +396,7 @@ export class ScriptRuntime {
 		return script;
 	}
 
-	/** createScript (GameScript.cpp:1804–1809) — verified, unit-tested. */
+	/** createScript (GameScript.cpp:1804–1809) — verified, unit-tested (script-tick.test.js). */
 	createScript(name, owner, level = 0, ai = false) {
 		const key = name.toLowerCase();
 		const script = this.cacheScript(name, ai);
@@ -486,7 +485,11 @@ export class ScriptRuntime {
 		return 0;
 	}
 
-	/** Response::Execute (GameScript.cpp:2142–2173). */
+	/** Response::Execute (GameScript.cpp:2142–2173) — the three action-flow limbs. Deviation
+	 * (r1955): upstream caches `static bool startActive = core->HasFeature(GFFlags::START_ACTIVE)`
+	 * on the first call (:2144); the port asks per action. Behaviour is identical while the
+	 * feature table is fixed for a boot, and it avoids a process-global latch that would leak a
+	 * first game's flag into a second — the same reasoning as `CFGCache.currentGameType` (AC-1). */
 	executeResponse(response, sender) {
 		const { actions } = response;
 		if (!actions.length) return 0;
@@ -666,7 +669,7 @@ export class ScriptRuntime {
 }
 
 export class GameScript {
-	/** GameScript (GameScript.cpp:1804–1809) — verified, unit-tested. */
+	/** GameScript (GameScript.cpp:1811–1816) — verified, unit-tested (game-script.test.js). */
 	constructor(name, owner, script, runtime, scriptLevel = 0) {
 		this.name = name;
 		this.owner = owner;

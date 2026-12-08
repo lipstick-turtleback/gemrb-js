@@ -40,12 +40,23 @@ import {
 	updateInventorySlot,
 	updateSlot,
 } from "./InventoryCommon.js";
-import { selectPickerColor, updatePaperDoll } from "./PaperDoll.js";
+import { selectPickerColor, setStanceAnim, updatePaperDoll } from "./PaperDoll.js";
 
-/** Ground slots: 5, plus 3 on the EEs (GUIINV.py:41). */
+// bg2/GUIINV.py:22 — `PaperDoll.StanceAnim = "G11"`: the pack installs the paperdoll
+// suffix when it is imported (the sibling packs use "WK" for the demo, "G11" for the
+// rest). Only GetActorPaperDoll's demo/IWD2 arms read it (PaperDoll.py:82,113).
+setStanceAnim("G11");
+
+/** Ground slots: 5, plus 3 on the enhanced editions (GUIINV.py:41). */
 const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
 
-/** InitInventoryWindow (GUIINV.py:23–103). */
+/**
+ * InitInventoryWindow (bg2/GUIINV.py:24–102): alias the window, route feedback to
+ * MsgSys:1 (control 64 on the EEs, the 0x1000003f label otherwise), bind the ground
+ * slots, the two colour pickers, the auto-equip portrait, the encumbrance labels and
+ * every slot button (`SetVarAssoc("ItemButton", slot+1)`), then reset TopIndex.
+ * — verified, unit-tested (r1893-guiinv-refresh.test.js, r1653-wave10-guis2.test.js).
+ */
 export function initInventoryWindow(window, svc) {
 	// GUIINV.py:27 — the inventory window's scripting alias.
 	viewAddAlias(window, "WIN_INV", 0, true);
@@ -79,7 +90,9 @@ export function initInventoryWindow(window, svc) {
 		setSprites(svc.gs, button, "INVBUT", 0, 0, 1, 0, 0);
 		button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
 		// PaperDoll.py:330–334 reads the single selected PC inside SelectPickerColor.
-		button.setAction(ControlAction.Click, () => selectPickerColor(svc, stat, svc.getPC()));
+		button.setAction(ControlAction.Click, () =>
+			selectPickerColor(svc, stat, svc.GameGetSelectedPCSingle()),
+		);
 		setViewTooltip(svc.gs, button, tip);
 	}
 	// portrait: the paperdoll is a drop target for auto-equip
@@ -125,16 +138,24 @@ export function initInventoryWindow(window, svc) {
 		// keeping 2 in the original place, because it is how the gui resource has it
 		setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, 4, 3);
 	}
-	svc.vars.set("TopIndex", 0);
+	// bg2/GUIINV.py:100 — `GemRB.SetVar ("TopIndex", 0)`. The binding, not a facade bag:
+	// upstream keeps TopIndex in the GUIScript dictionary every `bindDictVariable` mirrors
+	// (GUIScript.cpp:3971–3978, 4053–4074).
+	svc.SetVar("TopIndex", 0);
 }
 
-/** UpdateInventoryWindow (GUIINV.py:105–127): ground scroll range, then every slot. */
+/**
+ * UpdateInventoryWindow (bg2/GUIINV.py:104–122): register InventoryClosed, clamp the
+ * ground scrollbar's TopIndex to `max(0, ItemCount - 4)` (:107–116 — a dead character
+ * gets the empty range), refresh, then repopulate every slot control.
+ * — verified, unit-tested (r1893-guiinv-refresh.test.js, r1653-wave10-guis2.test.js).
+ */
 export function updateInventoryWindow(window, svc) {
 	// bg2/GUIINV.py:106 — Window.OnClose(InventoryCommon.InventoryClosed): the
 	// close hook drops a cursor-held item back into the inventory (then on the
 	// ground) before TopWindowClosed runs.
 	window.setEventHandler(WindowAction.Closed, () => inventoryClosed(svc, window));
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) {
 		Log(LogLevel.WARNING, "GUIScript", "Inventory window has no selected PC");
 		return;
@@ -146,7 +167,9 @@ export function updateInventoryWindow(window, svc) {
 	}
 	const scrollBar = window.getControl(66);
 	// bg2/GUIINV.py:107–116 — initialize the thumb and clamp TopIndex to the current pile.
-	scrollBar?.bindDictVariable("TopIndex", svc.vars.get("TopIndex") ?? 0, [0, count]);
+	// bg2/GUIINV.py:115 — `GemRB.GetVar ("TopIndex")`; GetVar answers None for a missing
+	// key (GUIScript.cpp:4060–4066), which is why the 0 fallback is here and not in the binding.
+	scrollBar?.bindDictVariable("TopIndex", svc.GetVar("TopIndex") ?? 0, [0, count]);
 	refreshInventoryWindow(window, svc);
 	// populate inventory slot controls
 	const slotCount = getSlotType(svc.gs, -1).Count;
@@ -187,9 +210,16 @@ export function openInventoryWindow(svc, button = null) {
 	)(button);
 }
 
-/** RefreshInventoryWindow (GUIINV.py:132–226): labels and the ground pile, keeping TopIndex. */
+/**
+ * RefreshInventoryWindow (bg2/GUIINV.py:127–225): partial redraw without resetting
+ * TopIndex — name, class title, paper doll, encumbrance, armour class, hp pair (with
+ * their 17184/17378 tooltips, re-set here *and* in Init), gold, the two BASE-stat colour
+ * swatches, the dead/unselectable shading (:191–193, :224) and the ground pile's states,
+ * values and press handlers (:196–221).
+ * — verified, unit-tested (r1893-guiinv-refresh.test.js, r1653-wave10-guis2.test.js).
+ */
 export function refreshInventoryWindow(window, svc) {
-	const pc = svc.getPC();
+	const pc = svc.GameGetSelectedPCSingle();
 	if (!pc) return;
 	const set = (id, text) => window.getControl(id)?.setText(String(text));
 	set(0x10000032, pc.getName()); // GetPlayerName(pc, 0)
@@ -200,6 +230,10 @@ export function refreshInventoryWindow(window, svc) {
 	displayAC(pc, window, 0x10000038, svc); // bg2/GUIINV.py:164–165
 	set(0x10000039, pc.getStat(IE.IE_HITPOINTS));
 	set(0x1000003a, pc.getStat(IE.IE_MAXHITPOINTS));
+	// :170/:176 — the refresh re-sets both hp tooltips, not just InitInventoryWindow
+	// (:77/:81); a pack whose refresh path runs before the init hook still gets them.
+	setViewTooltip(svc.gs, window.getControl(0x10000039), 17184); // hp current
+	setViewTooltip(svc.gs, window.getControl(0x1000003a), 17378); // hp max
 	set(0x10000040, svc.gs.getGame().partyGold); // party gold
 	// bg2/GUIINV.py:182–188 — the colour swatches read the BASE stat (& 0xFF).
 	for (const [id, stat] of [
@@ -213,7 +247,7 @@ export function refreshInventoryWindow(window, svc) {
 		window.setDisabled(true);
 		return;
 	}
-	const topIndex = svc.vars.get("TopIndex") ?? 0;
+	const topIndex = svc.GetVar("TopIndex") ?? 0; // bg2/GUIINV.py:195
 	for (let i = 0; i < groundSlots(svc); i++) {
 		const button = window.getControl(i + 68);
 		if (!button) continue;

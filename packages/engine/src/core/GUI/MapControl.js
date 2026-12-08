@@ -181,7 +181,7 @@ export class MapControl extends Control {
 		return vp;
 	}
 
-	/** DrawSelf (MapControl.cpp:138–197). */
+	/** DrawSelf (MapControl.cpp:139–198). */
 	drawSelf(video, drawFrame, _clip) {
 		video.drawRect(drawFrame, ColorBlack, true);
 
@@ -306,7 +306,7 @@ export class MapControl extends Control {
 		return this.MyMap.mapNoteAtPoint(gamePoint, radius);
 	}
 
-	/** OnMouseDown (MapControl.cpp:251–271) — a press centers the view (unless
+	/** OnMouseDown (MapControl.cpp:252–272) — a press centers the view (unless
 	 * the click is on a note in view mode). */
 	onMouseDown(point, event) {
 		if (this.MyMap === null) return false;
@@ -324,7 +324,7 @@ export class MapControl extends Control {
 		return true;
 	}
 
-	/** OnMouseOver (MapControl.cpp:273–308) — show the hovered note's text. */
+	/** OnMouseOver (MapControl.cpp:274–309) — show the hovered note's text. */
 	onMouseOver(point, _event) {
 		if (this.MyMap === null) return false;
 
@@ -360,7 +360,7 @@ export class MapControl extends Control {
 		return true;
 	}
 
-	/** OnMouseUp (MapControl.cpp:320–362) — the note state machine. */
+	/** OnMouseUp (MapControl.cpp:321–363) — the note state machine. */
 	onMouseUp(point, event) {
 		switch (this.getValue()) {
 			case MapNoteState.EDIT_NOTE:

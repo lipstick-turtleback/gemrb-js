@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/TLKImporter/TLKImporter.cpp plugins/TLKImporter/TLKImporter.h
 // Purpose: TLKImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,6 +22,7 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { STRING_FLAGS as SF, StringBlock } from "../../core/StringMgr.js";
+import { stringFromEncodedData } from "../../core/Strings/StringConversion.js";
 import { IE } from "../../includes/ie_stats.js";
 import { TlkOverride } from "./TlkOverride.js";
 
@@ -72,7 +73,7 @@ export class Tlk {
 		this.count = header.count;
 		this.stringsOffset = header.stringsOffset;
 		this.language = header.language;
-		// GemRB LoadEncoding (Interface.cpp:1606–1612): EEs ship UTF-8 TLKs; the
+		// GemRB LoadEncoding (Interface.cpp:1607–1613): EEs ship UTF-8 TLKs; the
 		// classic games use the windows-1252 codepage. The caller selects it.
 		this.encoding = header.encoding ?? "windows-1252";
 	}
@@ -104,7 +105,10 @@ export class Tlk {
 		const entry = this.getEntrySync(strref);
 		if (!entry || entry.length === 0 || !(entry.flags & TLK_FLAG_PRESENT)) return "";
 		const text = this.file.readSync(this.stringsOffset + entry.offset, entry.length);
-		return new TextDecoder(this.encoding).decode(text);
+		// StringFromEncodedData (StringConversion.cpp:14–50) — the one decoder home: it maps
+		// GemRB's table names onto decoder labels and logs a charset it cannot read (r2055).
+		// Building a TextDecoder here crashed on korean.ini's "EUCKR".
+		return stringFromEncodedData(text, this.encoding);
 	}
 
 	async getEntry(strref) {
@@ -209,7 +213,7 @@ export class TLKImporter {
 		this.tokenTable = undefined; // ExternalToken's function-static AutoTable
 	}
 
-	/** OpenAux (TLKImporter.cpp:57–69) after the save archive entries are available in memory. */
+	/** OpenAux (TLKImporter.cpp:62–74) after the save archive entries are available in memory. */
 	openAux(toh, tot, options = this.services.auxOptions) {
 		if (!toh) {
 			// upstream's owner casing is "TlkImporter" here (TLKImporter.cpp:68)

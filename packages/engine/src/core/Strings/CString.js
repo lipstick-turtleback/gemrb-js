@@ -23,7 +23,7 @@
 
 import { formatToN } from "./Format.js";
 
-/** C-locale ASCII tolower (CString.h:31–34). */
+/** C-locale ASCII tolower (CString.h:51–54). */
 function asciiToLower(c) {
 	return c >= 65 && c <= 90 ? c + 32 : c;
 }
@@ -56,12 +56,12 @@ export function strncmp(a, b, n) {
 	return 0;
 }
 
-/** NoTransform (CString.h:11–14). */
+/** NoTransform (CString.h:33–36). */
 export function noTransform(c) {
 	return c;
 }
 
-/** CstrHash (CString.h:16–25) — nHash = (nHash << 5) ^ TRANS(c). */
+/** CstrHash (CString.h:39) — nHash = (nHash << 5) ^ TRANS(c). */
 export function cstrHash(str, transform = noTransform) {
 	let nHash = 0;
 	for (let i = 0; i < str.length; i++) {
@@ -70,12 +70,12 @@ export function cstrHash(str, transform = noTransform) {
 	return nHash;
 }
 
-/** CstrHashCI (CString.h:36). */
+/** CstrHashCI (CString.h:56). */
 export function cstrHashCI(str) {
 	return cstrHash(str, asciiToLower);
 }
 
-/** CstrLess (CString.h:38–50) — min-length compare, then length tiebreak. */
+/** CstrLess (CString.h:59) — min-length compare, then length tiebreak. */
 export function cstrLess(lhs, rhs, cmp = strncmp) {
 	const len = Math.min(lhs.length, rhs.length);
 	const ret = cmp(lhs, rhs, len);
@@ -83,36 +83,36 @@ export function cstrLess(lhs, rhs, cmp = strncmp) {
 	return ret < 0;
 }
 
-/** CstrLessCI (CString.h:52). */
+/** CstrLessCI (CString.h:72). */
 export function cstrLessCI(lhs, rhs) {
 	return cstrLess(lhs, rhs, strnicmp);
 }
 
-/** CstrEq (CString.h:54–62) — length match + compare == 0. */
+/** CstrEq (CString.h:75) — length match + compare == 0. */
 export function cstrEq(lhs, rhs, cmp = strncmp) {
 	if (lhs.length !== rhs.length) return false;
 	return cmp(lhs, rhs, lhs.length) === 0;
 }
 
-/** CstrEqCI (CString.h:64). */
+/** CstrEqCI (CString.h:84). */
 export function cstrEqCI(lhs, rhs) {
 	return cstrEq(lhs, rhs, strnicmp);
 }
 
-/** FixedSizeString (CString.h:66–308) — a null-padded fixed-width string.
+/** FixedSizeString (CString.h:87–305) — a null-padded fixed-width string.
  * @param value initial string @param size LEN @param cmp compare function */
 export class FixedSizeString {
 	/** static constexpr size_type npos = size_type(-1) (CString.h:115). */
 	static npos = -1;
 
 	constructor(value = "", size, cmp = strncmp) {
-		this.size = size; // static Size (CString.h:90)
+		this.size = size; // static Size (CString.h:114)
 		this.cmp = cmp;
 		this.buf = "\0".repeat(size);
 		this.assign(value);
 	}
 
-	/** CopyFrom (CString.h:71–84) — copy min(srcLen, LEN), null-pad the rest. */
+	/** CopyFrom (CString.h:93–106) — copy min(srcLen, LEN), null-pad the rest. */
 	assign(value) {
 		const s = value == null ? "" : String(value);
 		const n = Math.min(s.length, this.size);
@@ -140,7 +140,7 @@ export class FixedSizeString {
 		return this.cStr();
 	}
 
-	/** clear / Reset (CString.h:221–229). */
+	/** clear / Reset (CString.h:226–234). */
 	clear() {
 		this.buf = "\0".repeat(this.size);
 	}
@@ -149,7 +149,7 @@ export class FixedSizeString {
 		this.clear();
 	}
 
-	/** erase (CString.h:142–148) — null-fill len chars from pos. */
+	/** erase (CString.h:147–153) — null-fill len chars from pos. */
 	erase(pos, len = this.size) {
 		const count = Math.min(len, this.size - pos);
 		this.buf = this.buf.slice(0, pos) + "\0".repeat(count) + this.buf.slice(pos + count);
@@ -198,7 +198,7 @@ export class FixedSizeString {
 		return this.cmp(this.buf, s, max) < 0;
 	}
 
-	/** BeginsWith (CString.h:198–204). */
+	/** BeginsWith (CString.h:203–209). */
 	beginsWith(sv) {
 		const s = sv instanceof FixedSizeString ? sv.cStr() : String(sv);
 		if (s.length > this.size) return false;
@@ -216,18 +216,18 @@ export class FixedSizeString {
 		return this.buf.charCodeAt(0) !== 0;
 	}
 
-	/** explicit operator std::string (CString.h:247–250) — only the bytes before
+	/** explicit operator std::string (CString.h:246–249) — only the bytes before
 	 * the terminator; toString() is the same value for JS callers. */
 	toStdString() {
 		return this.cStr();
 	}
 
-	/** begin (CString.h:252–255) — index of the first character. */
+	/** begin (CString.h:251–254) — index of the first character. */
 	begin() {
 		return 0;
 	}
 
-	/** end (CString.h:257–259) — index one past the last character (length()). */
+	/** end (CString.h:256–259) — index one past the last character (length()). */
 	end() {
 		return this.length;
 	}
@@ -243,7 +243,7 @@ export class FixedSizeString {
 		for (let i = 0; i < this.length; i++) yield this.buf[i];
 	}
 
-	/** IsASCII (CString.h:300–303) — no high-bit (signed char < 0) bytes. */
+	/** IsASCII (CString.h:301–304) — no high-bit (signed char < 0) bytes. */
 	isASCII() {
 		for (let i = 0; i < this.length; i++) {
 			if (this.buf.charCodeAt(i) > 127) return false;

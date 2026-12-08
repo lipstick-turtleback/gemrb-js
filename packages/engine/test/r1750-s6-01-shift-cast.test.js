@@ -32,7 +32,8 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, g
 /** clskills.2da as GemRB's spontaneous-casting games carry it: the class row names its
  * SPONCAST table. The replacement column for a level-1 priest spell is Cure Light Wounds. */
 const CLSKILLS = new Table("2DA V1.0\n*\n\tSPONCAST\nCLERIC\tsponcast\n");
-/** clastext.2da: CLASSID 3 (cleric) lives on the row named CLERIC (GUICommon.py:313). */
+/** clastext.2da: CLASSID 3 (cleric) lives on the row named CLERIC; the class skills table is keyed
+ * by that row (GUICommon.py:105–106). */
 const CLASTEXT = new Table("2DA V1.0\n*\n\tCLASSID\nCLERIC\t3\n");
 const SPONCAST = new Table("2DA V1.0\n*\n\t0\t1\n0\tSPPR103\tSPPR313\n1\tSPPR104\tSPPR319\n");
 const EMPTY = new Table("2DA V1.0\n*\n\tVALUE\nROW\t0\n");
@@ -112,16 +113,15 @@ async function openClericBar() {
 		getFont: eng.cache.peekBamFont,
 		gc: eng.control,
 		vars: eng.dictionary,
-		pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 		spellCast: (a, t, s) => {
 			casts.push([t, s]);
 			return eng.spellCast(a, t, s);
 		},
-		useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+		UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 		playSound: () => {},
 		// GemRB.PrepareSpontaneousCast (GUIScript.cpp:11148–11168) — the port answers the
 		// replacement's spellinfo index; capture the arguments the bar hands it.
-		prepareSpontaneousCast: (_pc, ref, type, level, replacement) => {
+		PrepareSpontaneousCast: (_pc, ref, type, level, replacement) => {
 			spontaneous.push({ ref, type, level, replacement });
 			return 0;
 		},
@@ -152,7 +152,7 @@ test("the shift-cast hands PrepareSpontaneousCast the book-type index, not the m
 		assert.equal(win.getControl(0), spellButton, "Bless (SPPR101) occupies the first slot");
 		spellButton.performAction(ControlAction.ShiftClick);
 
-		assert.equal(spontaneous.length, 1, "the arm reached svc.prepareSpontaneousCast");
+		assert.equal(spontaneous.length, 1, "the arm reached svc.PrepareSpontaneousCast");
 		const call = spontaneous[0];
 		assert.equal(call.ref.toUpperCase(), "SPPR101", "the memorized spell's resref");
 		// GUIScript.cpp:11161–11167 shifts the type itself, so an *index* must arrive.

@@ -146,7 +146,7 @@ test("W10-GUISB-4: a second quit (AskAndExit armed) leaves GemRB instead", () =>
 	const { win, calls, vars } = quitDialog();
 	vars.set("AskAndExit", 1); // Interface::AskAndExit, Interface.cpp:1988–2007
 	win.getControl(1).performAction(ControlAction.Click);
-	assert.equal(calls.quit, 1, "GemRB.Quit → QF_EXITGAME (GUIOPT.py:467–469)");
+	assert.equal(calls.quit, 1, "GemRB.Quit (GUIOPT.py:468–470) → QF_EXITGAME");
 	assert.equal(calls.quitGame, 0, "the session-level quit is skipped");
 	assert.deepEqual(calls.next, [], "and no script change");
 });

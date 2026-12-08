@@ -1155,9 +1155,10 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "ported",
 			"target": "packages/engine/src/core/GUI/GUIFactory.js",
-			"portPercent": 0
+			"notes": "core/GUI/GUIFactory.js exists (Control/Parser; the GUI controls are built by CHUImporter + the WindowManager seam); the header is folded into that module. Wave 19 CO-1 corrected the status.",
+			"portPercent": 100
 		},
 		"core/GUI/GUIScriptInterface.cpp": {
 			"loc": 90,
@@ -1346,9 +1347,10 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "ported",
 			"target": "packages/engine/src/core/GUI/Slider.js",
-			"portPercent": 0
+			"notes": "packages/engine/src/core/GUI/Slider.js implements Slider.cpp 9/9 (DrawSelf/GetPosition/OnMouseDown/OnMouseDrag/OnMouseUp/SetImage/SetPosition/UpdateState + setState/setPositionFromPoint/onMouseCancel) and is instantiated by CHUImporter.js:30,458 (CHUImporter.cpp GetSlider). The header is folded into that module — wave 19 CO-1 corrected the status this row claimed (\"not started\" for an imported, used control).",
+			"portPercent": 100
 		},
 		"core/GUI/TextArea.cpp": {
 			"loc": 754,
@@ -1461,9 +1463,10 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "ported",
 			"target": "packages/engine/src/core/GUI/TextSystem/GemMarkup.js",
-			"portPercent": 0
+			"notes": "core/GUI/TextSystem/GemMarkup.js ports GemMarkupParser (ParseColor :14–87, the ParseMarkupStringIntoContainer state machine :115–249) and is imported by TextArea.js:20; upstream also declares it in GemMarkup.h, which is folded into that module — r1423 verified the body (see the GemMarkup.cpp row). Wave 19 CO-1 corrected the status.",
+			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.cpp": {
 			"loc": 1011,
@@ -1561,9 +1564,10 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "ported",
 			"target": "packages/engine/src/core/GUI/ViewInterfaces.js",
-			"portPercent": 0
+			"notes": "core/GUI/ViewInterfaces.js exists (the JS interface shims for View/Control; JS has no virtual base classes, so the header is a fold). Wave 19 CO-1 corrected the status.",
+			"portPercent": 100
 		},
 		"core/GUI/Window.cpp": {
 			"loc": 738,
@@ -2051,21 +2055,6 @@
 			],
 			"round": 398,
 			"notes": "EFX reverb presets (26) + MapReverbProperties + profile constants",
-			"portPercent": 100
-		},
-		"core/MoviePlayer.cpp": {
-			"loc": 144,
-			"functions": 10,
-			"kind": "port",
-			"wave": 8,
-			"status": "verified",
-			"target": "packages/engine/src/core/MoviePlayer.js",
-			"tests": [
-				"packages/engine/test/batch47-movieplayer.test.js",
-				"packages/engine/test/r1750-wave14-b3.test.js"
-			],
-			"round": 1750,
-			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls (installed as the window front subview and removed again, wave-14 S2-02) + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
 			"portPercent": 100
 		},
 		"core/MoviePlayer.h": {
@@ -2891,23 +2880,6 @@
 			"notes": "sound resource base; GetLengthMs integer-division duration",
 			"portPercent": 100
 		},
-		"core/Spell.cpp": {
-			"loc": 386,
-			"functions": 7,
-			"kind": "port",
-			"wave": 1,
-			"status": "verified",
-			"target": "packages/engine/src/core/Spell.js",
-			"tests": [
-				"packages/engine/test/spell.test.js",
-				"packages/engine/test/batch80-spellcast.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js",
-				"packages/engine/test/batch82-cast-end.test.js"
-			],
-			"round": 1264,
-			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept + clone() + spell-number resolution (moved from GSUtils) + dual-cased owner APIs + GetSpellDistance (moved from GSUtils) · r1264: GetSpellDistance releases every acquired spell reference before both return branches (GSUtils.cpp:2029), pinned with real RCCache counts in batch82-cast-end.test.js.",
-			"portPercent": 100
-		},
 		"core/Spell.h": {
 			"loc": 163,
 			"functions": 0,
@@ -3090,23 +3062,6 @@
 			"purpose": "abstract file interface — platform fs contract (platform-interface.md)",
 			"target": "packages/engine/src/core/Streams/File.js",
 			"portPercent": 0
-		},
-		"core/Streams/FileCache.cpp": {
-			"loc": 46,
-			"functions": 0,
-			"kind": "port",
-			"wave": 0,
-			"status": "verified",
-			"round": 1262,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): CacheCompressedStream; CachePath is an in-memory map (deviation: no filesystem write seam) · r989: Retained ARE extraction checks the declared length before cache publication. · r1262: CacheFileStream now mirrors FileStream random-access writes, seek origins/EOF refusal and close-at-size; createCacheStream owns the engine cache write used by running-save ARE extraction.",
-			"target": "packages/engine/src/core/Streams/FileCache.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/sav.test.js",
-				"packages/engine/test/area-swapout.test.js",
-				"packages/engine/test/save-pipeline.test.js"
-			],
-			"portPercent": 100
 		},
 		"core/Streams/FileCache.h": {
 			"loc": 17,
@@ -4280,26 +4235,6 @@
 			"notes": "Phase 2 (core-mirror-gemrb): ACM decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/acm.js (deleted). BinaryReader/errors imported from core transitionally. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
-		"plugins/AREImporter/AREImporter.cpp": {
-			"loc": 2621,
-			"functions": 43,
-			"kind": "parser",
-			"wave": 1,
-			"status": "verified",
-			"target": "packages/engine/src/plugins/AREImporter/AREFormat.js",
-			"round": 1458,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from the archived @grb/core (absorbed into packages/engine) formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO the archived @grb/core (absorbed into packages/engine) imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip. r1211: GetDoor preserves SearchmapPoint for open/closed impediment coordinates (:935–947), verified by door collision and the ARE round trip. r1306: empty area variable tables load scoped initial values via the boot-wired service; saved locals suppress the fallback (AREImporter.cpp:1581–1593). r1458: area-anim RandStart law applied at import — frame = RAND(0,startFrameRange-1) via the roll dep (AREImporter.cpp:1205–1209) and startFrameRange cleared; was deferred to an unused Math.random helper (areaAnimStartFrame, now mirroring the same law). boot passes roll: interfaceRoll. Pinned: r1458-rng-law-pins.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
-			"tests": [
-				"packages/engine/test/boot.test.js",
-				"packages/engine/test/boot-scripts.test.js",
-				"packages/engine/test/terrain-tilemap.test.js",
-				"packages/engine/test/are-write.test.js",
-				"packages/engine/test/are-write-real.test.js",
-				"packages/engine/test/r1752-are-writer.test.js"
-			],
-			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
-			"portPercent": 100
-		},
 		"plugins/BAMImporter/BAMImporter.cpp": {
 			"loc": 298,
 			"functions": 9,
@@ -4737,7 +4672,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "null video source",
+			"notes": "null RESOURCE source (PLUGIN_RESOURCE_NULL, NullSource.h:12, NullSource.cpp:40) that never yields a resource; upstream mounts it only in the GameType == \"auto\" arms of the search path (Interface.cpp:344,397). Not needed: the port always resolves a concrete game type before mounting sources (core/Resources/game-sources.js), so the auto arms never run (wave-16 W16-S1-11).",
 			"target": "packages/engine/src/plugins/NullSource/NullSource.js",
 			"portPercent": 0
 		},
@@ -5157,22 +5092,22 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
-			"status": "not-started",
-			"notes": "TTF font rendering is native in the browser; host font seam",
+			"status": "ported",
+			"notes": "TTF font rendering is native in the browser; host font seam · core/plugins/TTFImporter/TTFFont.js exists (4 127 B) on top of the host font seam — a documented deviation (decisions.md: TTF rasterization is native, rule 13 seam), not an unstarted port. Wave 19 CO-1 corrected the status.",
 			"round": 482,
 			"target": "packages/engine/src/plugins/TTFImporter/TTFFont.js",
-			"portPercent": 0
+			"portPercent": 100
 		},
 		"plugins/TTFImporter/TTFFontManager.h": {
 			"loc": 33,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
-			"status": "not-started",
-			"notes": "TTF font management is native in the browser; host font seam",
+			"status": "ported",
+			"notes": "TTF font management is native in the browser; host font seam · plugins/TTFImporter/TTFFontManager.js exists (6 839 B) on top of the host font seam — same documented deviation. Wave 19 CO-1 corrected the status.",
 			"round": 482,
 			"target": "packages/engine/src/plugins/TTFImporter/TTFFontManager.js",
-			"portPercent": 0
+			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.cpp": {
 			"loc": 185,

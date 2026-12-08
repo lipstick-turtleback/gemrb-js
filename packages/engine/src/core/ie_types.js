@@ -120,25 +120,25 @@ export class ieVarsMap {
 		this.data.get(ieVarsMap.fold(key)).value = value >>> 0;
 	}
 
-	/** Create (ie_types.h:152–156) — unconditional order push (quirk kept). */
+	/** Create (ie_types.h:156–160) — unconditional order push (quirk kept). */
 	create(key, value = 0) {
 		this.data.set(ieVarsMap.fold(key), { key, value: value >>> 0 });
 		this.order.push(key);
 	}
 
-	/** CreateIfNew (ie_types.h:157–163). */
+	/** CreateIfNew (ie_types.h:161–167). */
 	createIfNew(key, value) {
 		if (!this.data.has(ieVarsMap.fold(key))) this.create(key, value);
 	}
 
-	/** UpdateOrCreate (ie_types.h:164–172). */
+	/** UpdateOrCreate (ie_types.h:168–176). */
 	updateOrCreate(key, value, noCreate = false) {
 		const entry = this.data.get(ieVarsMap.fold(key));
 		if (entry) entry.value = value >>> 0;
 		else if (!noCreate) this.create(key, value);
 	}
 
-	/** IncrementOrCreate (ie_types.h:173–181). */
+	/** IncrementOrCreate (ie_types.h:177–185). */
 	incrementOrCreate(key, value, noCreate = false) {
 		const entry = this.data.get(ieVarsMap.fold(key));
 		if (entry) entry.value = (entry.value + value) >>> 0;
@@ -176,13 +176,13 @@ export function variableEquals(a, b) {
 	);
 }
 
-/** IsStar (ie_types.h:188–192). */
+/** IsStar (ie_types.h:193–196). */
 export function isStar(str) {
 	return str[0] === "*";
 }
 
 /**
- * MakeVariable (ie_types.h:194–207) — the originals ignored whitespace too:
+ * MakeVariable (ie_types.h:198–211) — the originals ignored whitespace too:
  * consume at most 32 SOURCE characters (whitespace counts against the budget,
  * the quirk is the count-- per source char), skipping isspace chars.
  */

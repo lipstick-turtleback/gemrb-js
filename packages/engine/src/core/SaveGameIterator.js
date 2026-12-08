@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/SaveGameIterator.cpp core/SaveGameIterator.h
 // Purpose: SaveGameIterator implementation for core engine behavior.
-// Readiness: 100% (verified) / seam
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -50,7 +50,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad2 = (value) => String(value).padStart(2, "0");
 
-/** SaveGame date, fmt "{:%a %Od %b %T %EY}" (SaveGameIterator.cpp:113–126) — verified, unit-tested. */
+/** SaveGame date, fmt "{:%a %Od %b %T %EY}" (SaveGameIterator.cpp:113–126) — verified, unit-tested (r1849-savegame-slot-date.test.js). */
 export function formatSaveDate(time) {
 	const year = time.tm_year + 1900;
 	return `${WEEKDAYS[time.tm_wday]} ${pad2(time.tm_mday)} ${MONTHS[time.tm_mon]} ${pad2(time.tm_hour)}:${pad2(time.tm_min)}:${pad2(time.tm_sec)} ${String(year).padStart(4, "0")}`;
@@ -117,7 +117,7 @@ const CAN_SAVE_REASONS = Object.freeze({
 	10: "active area-of-effect projectile",
 });
 
-/** CanSave (SaveGameIterator.cpp:451–545), with feedback in the original check order. */
+/** CanSave (SaveGameIterator.cpp:453–547), with feedback in the original check order. */
 export function canSave({ gameControl, game, currentStore, displayMessage, actionFlags }) {
 	const reject = (result, ref = HCStrings.CantSave) => {
 		// Port addition (debugging aid): GemRB only shows the centered string.
@@ -184,15 +184,46 @@ export function canSave({ gameControl, game, currentStore, displayMessage, actio
 }
 
 export class SaveGameIterator {
+	#savePathWarned = false;
+
 	constructor(services) {
 		this.services = services;
 		this.saveSlots = [];
 	}
 
-	/** RescanSaveGames (SaveGameIterator.cpp:262–299) — verified, unit-tested. */
+	/**
+	 * The save root every slot path hangs from (SaveGameIterator.cpp:267, 323, 345, 553, 674):
+	 * `PathJoin(core->config.SavePath, SaveDir())`. `SavePath` is a config path, computed by
+	 * `CONFIG_PATH("SavePath", config.SavePath, config.GamePath)` (InterfaceConfig.cpp:297 /
+	 * InterfaceConfig.js:262), and it reaches this class on the `savePath` service key — one
+	 * seam, four callers, so the join cannot drift between them again (w19 S2-01).
+	 *
+	 * Rule 12: a bag without `savePath` used to fall through `?? ""` and write every slot under
+	 * the host's root, which is only the right directory when `SavePath == GamePath` (the
+	 * default). That is a silently ignored `Save Path=` setting, so the miss is logged — once per
+	 * iterator, not once per slot, because a boot rescan would otherwise repeat it per save.
+	 */
+	#saveRoot() {
+		const dir = saveDir(this.services.tokens);
+		const { savePath } = this.services;
+		if (savePath === undefined || savePath === null || savePath === "") {
+			if (!this.#savePathWarned) {
+				this.#savePathWarned = true;
+				Log(
+					LogLevel.WARNING,
+					"SaveGameIterator",
+					"No config SavePath supplied (services.savePath) — resolving save slots under the host root instead of the configured Save Path= (SaveGameIterator.cpp:267)",
+				);
+			}
+			return pathJoin("", dir);
+		}
+		return pathJoin(savePath, dir);
+	}
+
+	/** RescanSaveGames (SaveGameIterator.cpp:262–299) — verified, unit-tested (save-writing.test.js). */
 	#rescanSaveGames() {
 		this.saveSlots = [];
-		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
+		const root = this.#saveRoot(); // SaveGameIterator.cpp:267
 		if (!dirExists(root) && !makeDirectories(root)) {
 			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", root);
 			return false;
@@ -222,7 +253,7 @@ export class SaveGameIterator {
 		return true;
 	}
 
-	/** GetSaveGames (SaveGameIterator.cpp:301–306) — verified, unit-tested. */
+	/** GetSaveGames (SaveGameIterator.cpp:301–306) — verified, unit-tested (save-writing.test.js). */
 	getSaveGames() {
 		this.#rescanSaveGames();
 		return this.saveSlots;
@@ -299,7 +330,7 @@ export class SaveGameIterator {
 		const oldest = history.at(-1).getSaveID();
 		if (oldest >= 0x7fffffff) return false;
 
-		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
+		const root = this.#saveRoot(); // SaveGameIterator.cpp:345 (FormatQuickSavePath)
 		const slotPath = (age) => pathJoin(root, slotDirName(age, slotname));
 		const hole = getHole(oldest);
 		const pruned = hole < history.length ? history.splice(hole, 1)[0] : null;
@@ -386,7 +417,7 @@ export class SaveGameIterator {
 				if (save2.getSaveID() >= index) index = save2.getSaveID() + 1;
 			}
 			// normal and expansion saves could share a name; skip taken folders
-			const basePath = pathJoin(services.savePath ?? "", saveDir(services.tokens));
+			const basePath = this.#saveRoot(); // SaveGameIterator.cpp:674
 			let path = basePath;
 			if (!makeDirectory(basePath)) {
 				Log(
@@ -441,13 +472,16 @@ export class SaveGameIterator {
 	}
 
 	#saveFailed() {
+		// rule 12: exempt — every caller names the slot and the reason before falling through
+		// to here (`Saving '{}' failed`, `CreateSavePath`'s directory failure), so this is the
+		// user-facing tail of a failure that is already on the console, not a silent one.
 		this.services.displayMsgCentered?.(HCStrings.CantSave);
 		return GEM_ERROR;
 	}
 
-	/** CreateSavePath (SaveGameIterator.cpp:547–566) — a fresh, empty slot folder. */
+	/** CreateSavePath (SaveGameIterator.cpp:551–570) — a fresh, empty slot folder. */
 	createSavePath(index, slotname) {
-		let path = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
+		let path = this.#saveRoot(); // SaveGameIterator.cpp:553
 		if (!makeDirectory(path)) {
 			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", path); // SaveGameIterator.cpp:557
 			return null;
@@ -473,7 +507,7 @@ export class SaveGameIterator {
 		return deleted;
 	}
 
-	/** BuildSaveGame (SaveGameIterator.cpp:319–340) — verified, unit-tested. */
+	/** BuildSaveGame (SaveGameIterator.cpp:319–340) — verified, unit-tested (save-writing.test.js). */
 	#buildSaveGame({ path, slotname, name, id }) {
 		if (!dirExists(path)) {
 			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to open save slot '{}'", path);
@@ -521,8 +555,9 @@ export class SaveGameIterator {
 	}
 }
 
-/** IsSaveGameSlot (SaveGameIterator.cpp:214–260) — verified, unit-tested. */
-function isSaveGameSlot(root, slotname, services) {
+/** IsSaveGameSlot (SaveGameIterator.cpp:214–260) — verified, unit-tested (r1849-savegame-slot-date.test.js)
+ * (r1849-savegame-slot-date.test.js). Exported as a test seam (rule 8). */
+export function isSaveGameSlot(root, slotname, services) {
 	if (slotname.startsWith(".")) return false;
 	const match = saveSlotMatch(slotname);
 	if (!match) {
@@ -583,8 +618,9 @@ function saveSlotId(slotname) {
 	return Number(saveSlotMatch(slotname)[1]);
 }
 
-/** IsQuickSaveSlot (SaveGameIterator.cpp:197–209) — verified, unit-tested. */
-function isQuickSaveSlot(match, slotname) {
+/** IsQuickSaveSlot (SaveGameIterator.cpp:197–209) — verified, unit-tested (r1849-savegame-slot-date.test.js)
+ * (r1849-savegame-slot-date.test.js). Exported as a test seam (rule 8). */
+export function isQuickSaveSlot(match, slotname) {
 	const parsed = saveSlotMatch(slotname);
 	if (!parsed || !sameSlotName(parsed[2], match)) return 0;
 	return Number(parsed[1]);
@@ -599,7 +635,7 @@ function numberedSlot(saves, index) {
 	return saves.find((save) => save.getSaveID() === index) ?? null;
 }
 
-/** GetHole (SaveGameIterator.cpp:181–193) returns the first zero bit. */
+/** GetHole (SaveGameIterator.cpp:183–195) returns the first zero bit. */
 function getHole(age) {
 	let mask = 1;
 	let hole = 0;
@@ -626,7 +662,7 @@ function slotDirName(index, slotname) {
 }
 
 /**
- * DoSaveGame (SaveGameIterator.cpp:385–446). The live-state writers are services:
+ * DoSaveGame (SaveGameIterator.cpp:387–448). The live-state writers are services:
  * swapoutArea (Interface::SwapoutArea), saveAllStores, writeWorldMap, compressSave,
  * writeGame — each returns true on failure, like the C++ int results.
  * @param {{ game: object, hasEEEffects?: boolean, cachePath?: string, gameNameResRef: string,

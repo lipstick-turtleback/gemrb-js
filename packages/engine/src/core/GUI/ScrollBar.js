@@ -32,12 +32,13 @@ export const SLIDER_HORIZONTAL = 0x1000;
 
 /** ScrollBar (ScrollBar.cpp) — vertical scroll control with an optional TextArea. */
 export class ScrollBar extends Control {
+	/** ScrollBar (ScrollBar.cpp:18–22) — the image set goes straight to Init
+	 * (ScrollBar.h:70–83); the copy ctor at :18–20 has no JS twin because a
+	 * scrollbar is never copied here. */
 	constructor(frame, frames = []) {
 		super(frame);
 		this.ControlType = ControlType.SCROLLBAR;
 		this.images = null; // { bam, cycle, upUnpressed, upPressed, downUnpressed, downPressed, trough, slider }
-		this.textareaId = 0xffff;
-		this.textarea = null;
 		this.frames = frames;
 		this.stepIncrement = 1;
 		this.state = 0;
@@ -59,11 +60,6 @@ export class ScrollBar extends Control {
 		bar.stepIncrement = this.stepIncrement;
 		bar.setValueRange(this.min, this.max);
 		return bar;
-	}
-
-	/** Retain the authored TextArea reference alongside the ScrollView parent. */
-	setTextarea(ta) {
-		this.textarea = ta;
 	}
 
 	/** TracksMouseDown (ScrollBar.h:61). */
@@ -111,24 +107,29 @@ export class ScrollBar extends Control {
 		this.setValue(Math.round(fraction * (this.max - this.min) + this.min));
 	}
 
-	/** Y component of AxisPosFromValue (ScrollBar.cpp:71–84). */
+	/** AxisPosFromValue (ScrollBar.cpp:71–84) — a Point with the selected axis set:
+	 * x for a horizontal bar (`State & SLIDER_HORIZONTAL`), y otherwise. Callers that read
+	 * `.y` unconditionally are upstream's own FIXME (:144, :162). */
 	axisPosFromValue() {
-		if (this.max <= this.min) return 0;
-		return Math.round((this.sliderPxRange() / (this.max - this.min)) * this.value);
+		if (this.max <= this.min) return new Point();
+		const xy = Math.round((this.sliderPxRange() / (this.max - this.min)) * this.value);
+		return this.state & SLIDER_HORIZONTAL ? new Point(xy, 0) : new Point(0, xy);
 	}
 
 	/**
 	 * ScrollDelta (ScrollBar.cpp:47–58). The early-out reads the *selected* axis
-	 * (`State & SLIDER_HORIZONTAL ? p.x : p.y`) while the flip and the ScrollTo always use
-	 * p.y — upstream's own "FIXME: horizontal broken" (:59). Reading only p.y skipped a
-	 * horizontal bar's zero-x deltas and vice versa.
+	 * (`State & SLIDER_HORIZONTAL ? p.x : p.y`) while the thumb flip and `ScrollTo`
+	 * always use p.y — upstream's own "FIXME: horizontal broken" (`:60`, and the clamp at
+	 * `:64` is on p.y). `ScrollTo(p + AxisPosFromValue())` is a Point add, so a horizontal
+	 * bar's x delta does reach the point even though ScrollTo then ignores it.
 	 */
 	scrollDelta(delta) {
-		const p = { x: -delta.x, y: -delta.y };
-		const xy = this.flags & SLIDER_HORIZONTAL ? p.x : p.y;
+		const p = new Point(-delta.x, -delta.y);
+		const xy = this.state & SLIDER_HORIZONTAL ? p.x : p.y;
 		if (!xy) return;
 		if (p.y > 0) p.y += this.getFrameHeight(ScrollBarImage.Thumb);
-		this.scrollTo({ y: p.y + this.axisPosFromValue() });
+		const axis = this.axisPosFromValue();
+		this.scrollTo(new Point(p.x + axis.x, p.y + axis.y));
 	}
 
 	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102) — verified, unit-tested (r1614-scrollbar-steps.test.js). */
@@ -136,10 +137,12 @@ export class ScrollBar extends Control {
 		this.setValue(this.value + steps * this.stepIncrement);
 	}
 
+	/** ScrollUp (ScrollBar.cpp:94–97) — up is -1 step. */
 	scrollUp() {
 		this.scrollBySteps(-1);
 	}
 
+	/** ScrollDown (ScrollBar.cpp:99–102) — down is +1 step. */
 	scrollDown() {
 		this.scrollBySteps(1);
 	}
@@ -198,9 +201,9 @@ export class ScrollBar extends Control {
 			const slider = this.frames[Thumb];
 			if (slider) {
 				const slx = Math.trunc((this.frame.w - slider.Frame.w - 1) / 2);
-				// FIXME (upstream): "doesn't respect SLIDER_HORIZONTAL" — AxisPosFromValue
-				// always returns a y offset.
-				const sly = this.axisPosFromValue();
+				// FIXME (upstream, ScrollBar.cpp:144): "doesn't respect SLIDER_HORIZONTAL" —
+				// the draw reads AxisPosFromValue().y unconditionally.
+				const sly = this.axisPosFromValue().y;
 				const p = new Point(drawFrame.x + slider.Frame.x, drawFrame.y + slider.Frame.y);
 				p.x += slx;
 				p.y += upMy + sly;
@@ -236,7 +239,8 @@ export class ScrollBar extends Control {
 		}
 
 		this.state |= SLIDER_GRAB;
-		const thumbY = upHeight + this.axisPosFromValue();
+		// ScrollBar.cpp:162 — the same upstream FIXME: this reads .y unconditionally.
+		const thumbY = upHeight + this.axisPosFromValue().y;
 		const thumbHeight = this.getFrameHeight(ScrollBarImage.Thumb);
 		if (point.y >= thumbY && point.y <= thumbY + thumbHeight) {
 			// ScrollBar.cpp:184–186 mutates the shared sprite anchor. Keep the drag offset local.

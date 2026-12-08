@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Streams/FileCache.cpp core/Streams/FileCache.h
 // Purpose: FileCache implementation for binary resource stream I/O.
-// Readiness: 100% (verified)
+// Readiness: 100% (ported)
 // Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -44,6 +44,21 @@ let cacheBytes = 0;
  * answer null for files that were still reachable (wave-15 W15-06). Clearing resets it.
  */
 class CacheDirectory extends Map {
+	/** Every insertion counts its bytes; a replaced entry's bytes leave the total first. The
+	 * directory is exported, so callers that delete straight out of it (`Interface.cpp:2530`
+	 * LoadGame, `:3767–3772` SwapoutArea) must not leave the counter counting gone bytes
+	 * (wave-16 W16-S1-01, the `delete` sibling of W15-06). */
+	set(key, bytes) {
+		if (super.has(key)) cacheBytes -= super.get(key)?.length ?? 0;
+		cacheBytes += bytes?.length ?? 0;
+		return super.set(key, bytes);
+	}
+
+	delete(key) {
+		if (super.has(key)) cacheBytes -= super.get(key)?.length ?? 0;
+		return super.delete(key);
+	}
+
 	clear() {
 		super.clear();
 		cacheBytes = 0;
@@ -65,15 +80,42 @@ export function cacheByteCount() {
 function evictCacheBytes() {
 	while (cacheBytes > CACHE_BYTE_BUDGET && cacheDirectory.size > 1) {
 		const oldest = cacheDirectory.keys().next().value;
-		cacheBytes -= cacheDirectory.get(oldest)?.length ?? 0;
 		cacheDirectory.delete(oldest);
 	}
 }
 
-/** config.CachePath stand-in (Interface.cpp: CachePath defaults to "<home>/Cache"). */
-export const CachePath = "Cache";
+/**
+ * `config.CachePath` (InterfaceConfig.h:48 — `path_t CachePath = "./Cache2"`). It names the
+ * prefix every cache entry carries; the bytes themselves live in `cacheDirectory` (this file's
+ * header), so the value is the path law, not a real directory. Upstream takes it from the
+ * config (Interface.cpp:281) and clears the directory at startup unless KeepCache is set
+ * (:305–312); `boot` feeds the host's value in through `setCachePath` for the same reason a
+ * host-supplied `GamePath` reaches the VFS.
+ */
+export let CachePath = "./Cache2";
 
-/** FileExists/ResolveCase (FileCache.cpp:24–25): a cache filename is case-insensitive. */
+/**
+ * Set the cache prefix from the parsed config. An empty value keeps upstream's default rather
+ * than silently writing entries under a bare "/" (rule 12).
+ * @param {string} [value]
+ * @returns {boolean} whether the value was taken
+ */
+export function setCachePath(value) {
+	const next = String(value ?? "").trim();
+	if (next === "") {
+		Log(
+			LogLevel.WARNING,
+			"FileCache",
+			"setCachePath: refusing an empty CachePath, keeping {}",
+			CachePath,
+		);
+		return false;
+	}
+	CachePath = next.replace(/\/+$/, "");
+	return true;
+}
+
+/** A cache filename is case-insensitive: FileExists (FileCache.cpp:25) / ResolveCase (System/VFS.cpp:349). */
 function cacheKey(path) {
 	if (cacheDirectory.has(path)) return path;
 	const folded = path.toLowerCase();
@@ -165,12 +207,8 @@ export class CacheFileStream extends DataStream {
 		// a differently cased area name must replace the same cache file.
 		const folded = this.path.toLowerCase();
 		for (const key of cacheDirectory.keys())
-			if (key.toLowerCase() === folded) {
-				cacheBytes -= cacheDirectory.get(key)?.length ?? 0;
-				cacheDirectory.delete(key);
-			}
+			if (key.toLowerCase() === folded) cacheDirectory.delete(key);
 		cacheDirectory.set(this.path, all);
-		cacheBytes += all.length;
 		evictCacheBytes();
 		this.data = new Uint8Array(0);
 		return all;

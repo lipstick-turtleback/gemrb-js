@@ -132,8 +132,8 @@ for (const [edition, install, env] of [
 			getString: eng.getString,
 			getVar: (name) => vars.get(name),
 			setVar: (name, value) => vars.set(name, value),
-			getToken: (name) => tokens.get(name),
-			setToken: (name, value) => tokens.set(name, value),
+			GetToken: (name) => tokens.get(name),
+			SetToken: (name, value) => tokens.set(name, value),
 			setNextScript: (name) => scripts.push(name),
 			hasResource: (ref, type, silent) => eng.gameData.exists(ref, type, silent),
 			getPicture: (ref) => {

@@ -117,7 +117,7 @@ test("r1665: the return key on the confirmation goes through the same abandon pa
 	assert.equal(calls.at(-1), "hardEndPL");
 });
 
-test("r1665: not ingame → no confirmation and no QuitGame (GUILOAD.py:135–138)", () => {
+test("r1665: not ingame → no confirmation and no GemRB.QuitGame (GUILOAD.py:113)", () => {
 	const { windows, root, modal } = mkLoadWindow();
 	const { calls, services } = mkServices({ modal, ingame: false });
 	bindLoadWindow(root, services);

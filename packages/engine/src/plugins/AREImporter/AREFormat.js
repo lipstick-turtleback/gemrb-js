@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/AREImporter/AREImporter.cpp
 // Purpose: Decode area geometry, entities, encounters, and persistent exploration.
-// Readiness: 100% (verified)
+// Readiness: 100% (ported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -234,7 +234,8 @@ export function parseAre(resource, options = {}) {
 		// AREImporter.cpp:301–320 — V9.1's `OrigAreaDifficulty` is a real header field: it
 		// selects which of an area's per-difficulty actors/spawns are live (`AreaDifficulty`
 		// 1/2/4 is derived from it against the average party level, and IniSpawn.2da /
-		// AreaCheck read the result). The port dropped the dword as "phase C".
+		// AreaCheck read the result). Read here and carried on the header (an earlier port
+		// skipped it; restored — wave-16 W16-S2-04 retired the stale "dropped" note).
 		header.origAreaDifficulty = reader.readDword();
 		reader.seek(0x54 + 16, GEM_STREAM_START); // AREVersion::V9_1 = 16
 	}
@@ -411,10 +412,21 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef();
 		const usePoint = { x: rd.readWordSigned(), y: rd.readWordSigned() }; // TransitionWalkTo
+		// AREImporter.cpp:592–600 — the iwds ("all iwds have the alt point") store the
+		// AlternatePoint as two scalars right after UsePoint and then skip only 26 bytes;
+		// every other game skips the whole 36-byte tail. The stride stays 0xC4 either way,
+		// so the two layouts only disagree about where the INFOPOINT_DIALOGS fields start
+		// (which no iwd game sets). ReadScalar is a dword: AlternatePoint is a Point, not a
+		// word pair, so its x/y are full ieDwords here.
+		let altPoint;
+		if (hasFeature(GFFlags.IWD2_SCRIPTNAME)) {
+			altPoint = { x: rd.readDwordSigned(), y: rd.readDwordSigned() };
+			rd.seek(rd.Pos + 26, GEM_STREAM_START);
+		}
 		// AREImporter.cpp:603–612 — bg2 seeks the 36 reserved bytes FIRST, then reads the
 		// four INFOPOINT_DIALOGS fields (PST and, per its gemrb.ini, BG2:EE) at 0xAC–0xC4,
 		// the LAST 24 bytes of the 60-byte tail. The record stride is 0xC4 either way.
-		rd.seek(rd.Pos + 36, GEM_STREAM_START);
+		if (!hasFeature(GFFlags.IWD2_SCRIPTNAME)) rd.seek(rd.Pos + 36, GEM_STREAM_START);
 		let enterWav;
 		let talkPos;
 		let dialogName;
@@ -469,6 +481,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			keyResRef,
 			script,
 			usePoint,
+			// Present only with IWD2_SCRIPTNAME (AREImporter.cpp:594–597); the writer emits
+			// it again at :2150–2153.
+			...(altPoint ? { altPoint } : {}),
 			// Present only with INFOPOINT_DIALOGS (AREImporter.cpp:607–612, 686–695).
 			...(talkPos ? { enterWav, talkPos, dialogName, dialog } : {}),
 		};
@@ -606,7 +621,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		// (Door.cpp:91–98, TileMap.cpp:307–315).
 		const nameStrRef = rd.readDword(); // trigger name
 		const dialog = rd.readResRef();
-		if (automapIni) rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, :888
+		if (automapIni) rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, :885–886
 		// Open/closed polygons are world-coordinate vertices of the shared
 		// pool (Gem_Polygon, :900–920); the impeded blocks index the same
 		// pool but hold SearchmapPoint CELL coordinates stamped onto the
@@ -1002,6 +1017,12 @@ export function serializeAre(input) {
 	// set the feature (PST, BG2:EE); the caller passes it in (top-level or under entities).
 	const writeInfopointDialogs =
 		input.hasInfopointDialogs === true || e.hasInfopointDialogs === true;
+	// PutInfoPoint's IWD2 tail (AREImporter.cpp:2150–2153): the game writes the AlternatePoint
+	// back as two dwords plus 28 reserved bytes instead of the 36-byte fill. Note what upstream
+	// does NOT do: the reader skips 26 bytes there (:594–597) while the writer emits 28, so an
+	// iwd area's INFOPOINT_DIALOGS tail would sit two bytes early — no iwd game sets that
+	// feature, and the port reproduces both halves rather than reconciling them.
+	const writeIwd2InfoPoint = input.hasIwd2Scriptname === true || e.hasIwd2Scriptname === true;
 	// PutDoors' linkedInfo variant is AUTOMAP_INI-only on the writer side
 	// (AREImporter.cpp:885–891 — the reader also admits V9_1, the writer does not).
 	const writeAutomapIni = input.hasAutomapIni === true;
@@ -1061,7 +1082,7 @@ export function serializeAre(input) {
 	off.variable = place(e.variables.length * ARE_VARIABLE_SIZE);
 	const exploredBitmap = e.exploredBitmap ?? new Uint8Array();
 	off.explored = place(exploredBitmap.length);
-	// PutEffects and PutTraps (AREImporter.cpp:1699–1713,2575–2586).
+	// PutEffects (AREImporter.cpp:2413–2443) / PutTraps (AREImporter.cpp:2445–2485).
 	const trapEffects = traps.map(({ effects }) => {
 		const size = effects.length * CRE_EFFECT_V2_SIZE;
 		if (size > 0xffff || effects.some((effect) => effect.length !== CRE_EFFECT_V2_SIZE))
@@ -1206,9 +1227,15 @@ export function serializeAre(input) {
 		w.i16(ip.infoLaunchPoint?.x ?? 0).i16(ip.infoLaunchPoint?.y ?? 0);
 		w.resRef(ip.keyResRef ?? "").resRef(ip.script ?? "");
 		w.i16(ip.usePoint?.x ?? 0).i16(ip.usePoint?.y ?? 0);
-		// PutInfoPoint (AREImporter.cpp:2149–2160): WriteFilling(36) FIRST, then with
+		// PutRegions (AREImporter.cpp:2149–2163): WriteFilling(36) FIRST, then with
 		// INFOPOINT_DIALOGS the wav/talkPos/dialogName/dialog fields, else WriteFilling(24).
-		w.pad(36);
+		if (writeIwd2InfoPoint) {
+			w.u32(ip.altPoint?.x ?? 0)
+				.u32(ip.altPoint?.y ?? 0)
+				.pad(28);
+		} else {
+			w.pad(36);
+		}
 		if (writeInfopointDialogs) {
 			w.resRef(ip.enterWav ?? "")
 				.i16(ip.talkPos?.x ?? 0)
@@ -1372,7 +1399,7 @@ export function serializeAre(input) {
 	}
 	at("tiles", off.tiles);
 	for (const t of e.tiles ?? []) {
-		// PutTiles (AREImporter.cpp:2492–2506) — 0x6c/108-byte tile object (upstream's
+		// PutTiles (AREImporter.cpp:2493–2507) — 0x6c/108-byte tile object (upstream's
 		// all-dword writer layout; the disc/reader stride is 0x68, see the reader above).
 		fixed(w, t.name ?? "", 32); // WriteVariable: 32-byte name
 		w.resRef(t.tileset ?? "");
@@ -1386,11 +1413,13 @@ export function serializeAre(input) {
 		w.pad(48);
 	}
 	at("songs", off.song);
-	// PutMapAmbients (AREImporter.cpp:2520–2536): song list, day/night ambients,
-	// reverb dword (0 when invalid), 60 B fill — always written (SongHeader != 0)
+	// PutArea songs (AREImporter.cpp:2566–2569) then PutMapAmbients (:2520–2536): song list,
+	// day/night ambients, reverb dword (0 when invalid), 60 B fill — always written. A missing
+	// entry is 0: `std::array<ieDword, MAX_RESCOUNT> SongList {}` is zero-initialised
+	// (Map.h:470); the old 0xffffffff filler invented a value (wave-16 W16-S2-03).
 	{
 		const songs = e.songs ?? {};
-		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(songs.songList?.[i] ?? 0xffffffff);
+		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(songs.songList?.[i] ?? 0);
 		for (const amb of [songs.dayAmbients, songs.nightAmbients]) {
 			w.resRef(amb?.ambient1 ?? "")
 				.resRef(amb?.ambient2 ?? "")

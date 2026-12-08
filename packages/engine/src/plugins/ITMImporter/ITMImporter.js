@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/ITMImporter/ITMImporter.cpp plugins/ITMImporter/ITMImporter.h
 // Purpose: ITMImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -59,6 +59,10 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 		pa = 78; // HACK: use invtrav so the effects still apply on the attack target
 	}
 	eh.ProjectileAnimation = pa;
+	// :314–316 — the three MeleeAnimation words (slash/backslash/jab percentages). They were
+	// decoded but never copied, so every header kept ITMExtHeader's [0,0,0] and
+	// Movable::SetAttackMoveChances (Movable.cpp:112–115) always picked the JAB (wave-16 W16-S4-01).
+	eh.MeleeAnimation = [...(h.meleeAnimation ?? [0, 0, 0])];
 	// :316–333 — ProjectileQualifier from the arrow/xbow/bullet words + hacks
 	let pq = 0;
 	if (h.arrow) pq |= PROJ.ARROW;
@@ -79,7 +83,7 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 let proficiencyRows = [];
 let proficiencyLoader = null;
 
-/** GetProficiency (ITMImporter.cpp:63–73) — lazy proftype.2da fallback; verified, unit-tested. */
+/** GetProficiency (ITMImporter.cpp:63–73) — lazy proftype.2da fallback; verified, unit-tested (itm-decode.test.js). */
 function getProficiency(itemType, loadTable) {
 	if (proficiencyRows.length === 0 || proficiencyLoader !== loadTable) {
 		proficiencyLoader = loadTable;
@@ -210,7 +214,7 @@ function stampSources(features, name) {
 	}
 }
 
-/** GetItem (ITMImporter.cpp:130–235) — build an engine Item from a parsed ITM; verified, unit-tested. */
+/** GetItem (ITMImporter.cpp:130–235) — build an engine Item from a parsed ITM; verified, unit-tested (itm-decode.test.js). */
 export function importItem(
 	parsed,
 	{
@@ -362,7 +366,7 @@ export function importItem(
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-/** ReadRTrimString (DataStream.h:142–146) over a fixed-width byte field; verified, unit-tested. */
+/** ReadRTrimString (DataStream.h:142–146) over a fixed-width byte field; verified, unit-tested (itm-decode.test.js). */
 function readRTrimString(ms, length) {
 	const bytes = ms.read(length);
 	let end = bytes.indexOf(0);

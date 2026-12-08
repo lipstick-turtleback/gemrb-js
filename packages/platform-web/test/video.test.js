@@ -227,3 +227,96 @@ test("measureRefreshRate: median rAF interval, 0 when rAF is missing or stalls",
 		console.warn = warn;
 	}
 });
+
+/** A canvas whose document makes <video> elements a recording EventTarget (as above). */
+function movieCanvas() {
+	const elements = [];
+	const ownerDocument = new EventTarget();
+	ownerDocument.createElement = () =>
+		Object.assign(new EventTarget(), {
+			style: {},
+			focus() {},
+			play: async () => {},
+			pause() {},
+			load() {},
+			removeAttribute() {
+				this.src = "";
+			},
+			remove() {
+				this.removed = true;
+			},
+		});
+	const canvas = { ownerDocument, parentElement: { append: (el) => elements.push(el) } };
+	return { canvas, elements };
+}
+
+test("the browser movie player is a MoviePlayer: IsPlaying tracks playback (MoviePlayer.cpp:36–39,56)", async () => {
+	const { canvas, elements } = movieCanvas();
+	const player = createWebMovieFactory(
+		canvas,
+		{ mediaUrl: () => "/game/movies/intro.wbm" },
+		new AbortController().signal,
+		() => 50,
+	)("INTRO");
+	const { MoviePlayer } = await import("@grb/engine");
+	assert.ok(player instanceof MoviePlayer, "the codec seam is the ported class, not a bare object");
+	assert.equal(player.isPlayingNow(), false); // MoviePlayer.h:68
+	const playback = player.play();
+	assert.equal(player.isPlayingNow(), true); // :56 — Interface::PlayingMovie (:4278) answers true
+	elements[0].dispatchEvent(new Event("ended"));
+	assert.equal(await playback, true);
+	assert.equal(player.isPlayingNow(), false); // the loop exited
+});
+
+test("Stop aborts the element and counts as a played movie (MoviePlayer.cpp:96–101, Interface.cpp:1994)", async () => {
+	const { canvas, elements } = movieCanvas();
+	const player = createWebMovieFactory(
+		canvas,
+		{ mediaUrl: () => "/game/movies/intro.wbm" },
+		new AbortController().signal,
+		() => 50,
+	)("INTRO");
+	const playback = player.play();
+	player.stop(); // Interface::StopMovie (:1994)
+	assert.equal(await playback, true, "a skipped movie is not a failed one (:2244)");
+	assert.equal(player.isPlayingNow(), false);
+	assert.equal(elements[0].removed, true);
+});
+
+test("movie controls: 's' toggles subtitles, any other key or a press stops (MoviePlayer.cpp:128–141)", async () => {
+	const { canvas, elements } = movieCanvas();
+	const player = createWebMovieFactory(
+		canvas,
+		{ mediaUrl: () => "/game/movies/intro.wbm" },
+		new AbortController().signal,
+		() => 50,
+	)("INTRO");
+	player.setSubtitles({ renderInBuffer() {} });
+	const playback = player.play();
+	const video = elements[0];
+	const doc = canvas.ownerDocument;
+	const press = (k) =>
+		doc.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: k }));
+	press("s"); // subtitles on
+	assert.equal(player.subtitlesEnabled(), true);
+	press("s"); // and off
+	assert.equal(player.subtitlesEnabled(), false);
+	press("x"); // any other key stops the movie
+	assert.equal(await playback, true);
+	assert.equal(player.isPlayingNow(), false);
+	assert.equal(video.removed, true);
+});
+
+test("a press on the picture stops the movie (MoviePlayer.h:116–120)", async () => {
+	const { canvas, elements } = movieCanvas();
+	const player = createWebMovieFactory(
+		canvas,
+		{ mediaUrl: () => "/game/movies/intro.wbm" },
+		new AbortController().signal,
+		() => 50,
+	)("INTRO");
+	const playback = player.play();
+	elements[0].dispatchEvent(new Event("pointerdown", { cancelable: true }));
+	assert.equal(await playback, true);
+	assert.equal(player.isPlayingNow(), false);
+});

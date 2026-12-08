@@ -10,17 +10,17 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { GS } from "./MessageWindow.js";
 
-/** SetGameGUIHidden (CommonWindow.py:8–10). */
+/** SetGameGUIHidden (CommonWindow.py:9–11). */
 export function setGameGUIHidden(game, hide) {
 	game.setControlStatus(GS.HIDEGUI, hide ? BitOp.OR : BitOp.NAND);
 }
 
-/** IsGameGUIHidden (CommonWindow.py:12–13) — the masked flag, not a boolean. */
+/** IsGameGUIHidden (CommonWindow.py:13–14) — the masked flag, not a boolean. */
 export function isGameGUIHidden(game) {
 	return game.controlStatus & GS.HIDEGUI;
 }
 
-/** ToggleGUIHidden (CommonWindow.py:15–17) — the Hide_Interface keymap row. */
+/** ToggleGUIHidden (CommonWindow.py:17–19) — the Hide_Interface keymap row. */
 export function toggleGUIHidden(game) {
 	setGameGUIHidden(game, !isGameGUIHidden(game));
 }
@@ -34,7 +34,7 @@ export function portraitPanePress(game) {
 /** AddScrollbarProxy.proxyID (CommonWindow.py:32) — unique view ids from 1000. */
 let proxyID = 1000;
 
-/** AddScrollbarProxy (CommonWindow.py:19–30) — an invisible view spanning from
+/** AddScrollbarProxy (CommonWindow.py:20–31) — an invisible view spanning from
  * the column's left control to its scrollbar; it forwards wheel input to the
  * bar (View.cpp:749–770). Upstream adds it in front of control 99 ("just
  * something behind all the buttons and labels"); a missing sibling asserts

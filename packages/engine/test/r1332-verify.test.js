@@ -177,24 +177,29 @@ const nullVideo = {
 	blitSprite() {},
 };
 
-test("DrawMap calls the debug-overlay seam between weather and fog when map flags are set (Map.cpp:1155–1157)", () => {
+test("DrawMap draws the debug overlay between weather and fog when map flags are set (Map.cpp:1155–1157)", () => {
 	const order = [];
-	const map = mapWith(nullVideo, {
-		drawDebugOverlay: (m, vp, flags) => order.push(["overlay", flags]),
-	});
+	const video = { ...nullVideo, drawRect: () => order.push("rect") };
+	const map = mapWith(video);
 	map.services.game.drawWeather = () => order.push("weather");
 	const fog = { drawFog: () => order.push("fog") };
 	map.drawMap(new Region(0, 0, 640, 480), fog, MapDebugFlags.SHOW_SEARCHMAP);
-	assert.deepEqual(order, ["weather", ["overlay", MapDebugFlags.SHOW_SEARCHMAP], "fog"]);
+	// r1817: the overlay is engine code now (Map.cpp:1464–1584), so its tiles are real
+	// drawRect calls between the weather and the fog pass.
+	assert.equal(order[0], "weather");
+	assert.equal(order.at(-1), "fog");
+	assert.ok(order.includes("rect"), "the debug tiles reached the video driver");
 	// without the flags the gate stays shut
 	order.length = 0;
 	map.drawMap(new Region(0, 0, 640, 480), fog, 0);
 	assert.deepEqual(order, ["weather", "fog"]);
 });
 
-test("DrawMap wall-polygon gate calls the seam only with wall debug flags (Map.cpp:1178–1180)", () => {
+test("DrawMap wall-polygon gate calls the raster only with wall debug flags (Map.cpp:1178–1180)", () => {
 	const calls = [];
-	const map = mapWith(nullVideo, { drawWallPolygons: (m, vp) => calls.push(vp) });
+	const map = mapWith(nullVideo);
+	// r1817: the raster is engine code; the gate is what this test owns.
+	map.drawWallPolygons = () => calls.push(true);
 	const fog = { drawFog: () => {} };
 	map.drawMap(new Region(0, 0, 640, 480), fog, 0);
 	assert.equal(calls.length, 0);
@@ -205,35 +210,26 @@ test("DrawMap wall-polygon gate calls the seam only with wall debug flags (Map.c
 test("missing host seams are reported once, not silently dropped (rule 12)", () => {
 	const map = mapWith(nullVideo);
 	const { lines } = captureLogs(() => {
-		map.drawDebugOverlay(new Region(0, 0, 640, 480), MapDebugFlags.SHOW_LIGHTMAP);
-		map.drawDebugOverlay(new Region(0, 0, 640, 480), MapDebugFlags.SHOW_LIGHTMAP);
-		map.drawWallPolygons(new Region(0, 0, 640, 480));
+		// r1817: the two debug rasters are engine code now — this is the remaining
+		// host seam on the draw path (Map.cpp:2809–2817).
 		map.loadIniSpawn();
 		map.loadIniSpawn();
 	});
-	const overlay = lines.filter((l) => l.includes("DrawDebugOverlay"));
-	const walls = lines.filter((l) => l.includes("DrawWallPolygons"));
 	const ini = lines.filter((l) => l.includes("LoadIniSpawn"));
-	assert.equal(overlay.length, 1, "warned once per seam");
-	assert.equal(walls.length, 1);
 	assert.equal(ini.length, 1, "PST/IWD-only seam still visible when reached");
 });
 
 test("present host seams are called without logging", () => {
 	const seen = [];
 	const map = mapWith(nullVideo, {
-		drawDebugOverlay: () => seen.push("overlay"),
-		drawWallPolygons: () => seen.push("walls"),
 		// r1708: LoadIniSpawn is engine code (Map.cpp:2809–2817); its services bundle,
 		// not a host hook, drives it — openIni is the first thing IniSpawn asks for.
 		iniSpawnServices: { openIni: () => (seen.push("ini"), null) },
 	});
 	const { lines } = captureLogs(() => {
-		map.drawDebugOverlay(new Region(0, 0, 640, 480), MapDebugFlags.SHOW_MAPS_ALL);
-		map.drawWallPolygons(new Region(0, 0, 640, 480));
 		map.loadIniSpawn();
 	});
-	assert.deepEqual(seen, ["overlay", "walls", "ini"]);
+	assert.deepEqual(seen, ["ini"]);
 	assert.equal(
 		lines.filter((l) => l.includes("no host") || l.includes("no IniSpawn services")).length,
 		0,

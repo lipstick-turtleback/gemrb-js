@@ -38,7 +38,7 @@ export class StreamLogWriter extends LogWriter {
 		this.color = color;
 	}
 
-	/** WriteLogMessage (Stdio.cpp:88–124). */
+	/** WriteLogMessage (Stdio.cpp:77–112). */
 	writeLogMessage(msg) {
 		const lvlTxt = LogLevelText[msg.level] ?? "";
 		// F_STRING "[{}{:/>{}}{}]: {}\n" — owner, level label, message.
@@ -51,13 +51,13 @@ export class StreamLogWriter extends LogWriter {
 		this.sink(line);
 	}
 
-	/** Flush (Stdio.cpp:20–23). */
+	/** Flush (Stdio.cpp:27–30). */
 	flush() {
 		this.sink.flush?.();
 	}
 }
 
-/** createStreamLogWriter (Stdio.cpp:126–133). */
+/** createStreamLogWriter (Stdio.cpp:115–121). */
 export function createStreamLogWriter(sink, color = ANSIColor.None) {
 	return sink ? new StreamLogWriter(LogLevel.DEBUG, sink, color) : null;
 }

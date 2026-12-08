@@ -9,7 +9,7 @@
 
 import { displayOverview } from "./CharGenCommon.js";
 
-/** OnLoad (CharGen7.py:7–9). */
+/** OnLoad (CharGen7.py:8–10). */
 export function onLoad(svc) {
 	return displayOverview(7, svc);
 }

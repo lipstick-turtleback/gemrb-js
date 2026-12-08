@@ -19,6 +19,8 @@ import { CHARGE_COUNTERS, GFFlags } from "./globals.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 import { IE_ITEM_RECHARGE } from "./Item.js";
 import { ieStrRef, resRefEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 /** StoreType (Store.h:30–38). */
 export const StoreType = Object.freeze({
@@ -81,7 +83,7 @@ export class STOItem {
 		if (creItem) this.copyCREItem(creItem);
 	}
 
-	/** CopyCREItem (Store.cpp:24–33). */
+	/** CopyCREItem (Store.cpp:25–34). */
 	copyCREItem(item) {
 		this.ItemResRef = item.ItemResRef;
 		this.PurchasedAmount = 0; // Expired in STOItem
@@ -95,7 +97,7 @@ export class STOItem {
 	}
 }
 
-/** STODrink (Store.h:99–104). */
+/** STODrink (Store.h:101). */
 export class STODrink {
 	constructor() {
 		this.RumourResRef = "";
@@ -105,7 +107,7 @@ export class STODrink {
 	}
 }
 
-/** STOCure (Store.h:110–113). */
+/** STOCure (Store.h:114). */
 export class STOCure {
 	constructor() {
 		this.CureResRef = "";
@@ -113,7 +115,7 @@ export class STOCure {
 	}
 }
 
-/** Store (Store.h:119–201). */
+/** Store (Store.h:124). */
 export class Store {
 	constructor() {
 		this.items = []; // STOItem[]
@@ -157,17 +159,32 @@ export class Store {
 
 	/**
 	 * IsItemAvailable (Store.cpp:50–63) — infinite/conditional stock: triggers
-	 * evaluate against the selected PC. Upstream: `game->GetSelectedPCSingle(false)`
-	 * (Store.cpp:59) — resolved through the engine Game (services.game), with the
-	 * GUIScript-side getPC/getSelectedPC accessors as fallbacks for GUI callers.
+	 * evaluate against the selected PC, `game->GetSelectedPCSingle(false)` (Store.cpp:59).
+	 * That is the whole supplier: a global `core->GetGame()`, with no fallback chain — so
+	 * the bag carries the engine Game and nothing else. W19-S4-05: the port used to try
+	 * `services.GameGetSelectedPCSingle`/`getSelectedPC`/`getPC` after it; no caller in the
+	 * tree ever passed any of them (the facade-aliased binding lives on the *host* object,
+	 * not on a store bag), so all three were dead arms.
+	 *
+	 * Every caller must hand in that bag: wave 18 W18-S4-02 found all twelve of them passing
+	 * none, so `Evaluate(nullptr)` ran for every conditional item and a PST-style trigger
+	 * stock counted its item out of the pane. A bag with no *resolved* Game is a wiring bug,
+	 * not a game state, so it logs (rule 12) instead of quietly evaluating against null — and
+	 * `{ game: null }`, the shape a facade without a Game produces, is a miss as well
+	 * (W19-S4-04: a key's presence is not a provider; the method has to exist).
 	 */
 	isItemAvailable(item, services = {}) {
 		if (item.triggers) {
-			const shopper =
-				services.game?.getSelectedPCSingle?.(false) ??
-				services.getSelectedPC?.() ??
-				services.getPC?.() ??
-				null;
+			const game = services.game;
+			const shopper = game?.getSelectedPCSingle?.(false) ?? null;
+			if (typeof game?.getSelectedPCSingle !== "function") {
+				Log(
+					LogLevel.WARNING,
+					"Store",
+					"IsItemAvailable: no shopper services — conditional item {} evaluated against null (Store.cpp:59 reads game->GetSelectedPCSingle)",
+					item.ItemResRef,
+				);
+			}
 			return item.triggers.evaluate(shopper) !== 0;
 		}
 		return true;
@@ -224,7 +241,7 @@ export class Store {
 	 * Store.cpp:280–324), which has NO expired/resellable/cursed refusal — the vanish
 	 * rule exists only in the pc→store Sell branch (:7588–7593), so bags accept them. */
 	getBagDepositRefusal(item, type, pc, services) {
-		if (this.Capacity && this.Capacity <= this.getRealStockSize()) return "bag-full";
+		if (this.Capacity && this.Capacity <= this.getRealStockSize(services)) return "bag-full";
 		const accepts = this.acceptableItemType(type, item.Flags, pc, services);
 		if (resRefEquals(item.ItemResRef, this.Name) || !(accepts & StoreActionFlags.Sell)) {
 			return "unsellable";

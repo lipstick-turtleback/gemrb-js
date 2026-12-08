@@ -69,7 +69,7 @@ export function saveLayout(svc) {
 	return LAYOUT_BG2;
 }
 
-/** GetSaveTime (GUISAVE.py:88–98) — BG2/EE prefix the chapter name, BG1 the chapter
+/** GetSaveTime (GUISAVE.py:95–105) — BG2/EE prefix the chapter name, BG1 the chapter
  * title from the CHAPTER0 token, everyone else shows the plain game date. */
 export function saveTime(svc, save, { getString, getGameVar, getToken }) {
 	const date = save.getGameDate();
@@ -269,8 +269,8 @@ export function openSaveWindow(svc) {
 		preview,
 		layout,
 		gameType: svc.gameType,
-		getGameVar: (name) => svc.getGameVar?.(name) ?? 0,
-		getToken: (name) => svc.getToken?.(name) ?? null,
+		getGameVar: (name) => svc.GetGameVar?.(name) ?? 0,
+		getToken: (name) => svc.GetToken?.(name) ?? null,
 		async onSave(slot, name, screenshot) {
 			// ConfirmedSaveGame (GUISAVE.py:187–197): close the Options top window
 			// before saving. TopWindowClosed then restores pause and gameplay input.

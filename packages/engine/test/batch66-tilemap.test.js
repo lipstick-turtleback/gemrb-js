@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Batch 66 — TileMap registries and position lookups (round 531).
 // Pins AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/
 // CleanupContainer (TileMap.cpp).
@@ -54,4 +55,12 @@ test("TileMap GetContainerByPosition + CleanupContainer (TileMap.cpp)", () => {
 	);
 	assert.equal(tm.cleanupContainer(c), 1, "cleanup removes empty pile");
 	assert.equal(tm.getContainers().length, 0);
+
+	// core->config.UseAsLibrary (TileMap.cpp:228) — a library area keeps its emptied pile
+	const library = new TileMap({ services: { useAsLibrary: true } });
+	const kept = new Container();
+	kept.containerType = IE_CONTAINER_PILE;
+	library.addContainer(kept);
+	assert.equal(library.cleanupContainer(kept), 0);
+	assert.equal(library.getContainers().length, 1);
 });

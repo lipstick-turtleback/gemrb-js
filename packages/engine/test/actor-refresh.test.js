@@ -309,7 +309,7 @@ function overlaySvc(made = []) {
 	};
 }
 
-test("loadOverlayTables reads overlay.2da: bam, UNDER → hcLocations, FLAGS (Actor.cpp:1805–1814)", () => {
+test("loadOverlayTables reads overlay.2da: bam, UNDER → hcLocations, FLAGS — InitActorTables (Actor.cpp:1805–1814)", () => {
 	const { hcOverlays, hcLocations } = overlaySvc();
 	assert.equal(OVERLAY_COUNT, 32, "overlays.h:14");
 	assert.equal(hcOverlays[0].bam, "SANCTRY");

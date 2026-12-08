@@ -12,9 +12,11 @@
 // spawn-point selection; SpawnEntry groups critters with a respawn interval; VariableSpec is a
 // name/value condition pair.
 //
-// The class is complete, not staged: `readCreature` (:422, ReadCreature IniSpawn.cpp:132–190),
-// `spawnGroup` (:578), `spawnCreature` (:591), `initialSpawn` (:598), `exitSpawn` (:616) and
-// `checkSpawn` (:621) all run against the injected Map/Actor/DataFileMgr services. (The old
+// The class is complete, not staged: `readCreature` (IniSpawn.js:430, oracle ReadCreature
+// IniSpawn.cpp:357), `spawnGroup` (IniSpawn.js:586, oracle :787), `spawnCreature` (IniSpawn.js:635,
+// oracle :628), `initialSpawn` (IniSpawn.js:606, oracle :817), `exitSpawn` (IniSpawn.js:624, oracle
+// :837) and `checkSpawn` (IniSpawn.js:629, oracle :843) all run against the injected
+// Map/Actor/DataFileMgr services. (The old
 // "stage 2/4, needs the DataFileMgr" header outlived the port — W10-WORLD-14.)
 
 import { IE } from "../includes/ie_stats.js";
@@ -27,7 +29,7 @@ import { clampToOrientation } from "./Orientation.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
 
-/** CritterEntry (IniSpawn.h:18–56). */
+/** CritterEntry (IniSpawn.h:52–86). */
 export class CritterEntry {
 	constructor() {
 		this.CreFile = []; // spawn one of these creatures
@@ -66,7 +68,7 @@ export class CritterEntry {
 	}
 }
 
-/** SpawnEntry (IniSpawn.h:58–65). */
+/** SpawnEntry (IniSpawn.h:91–97). */
 export class SpawnEntry {
 	constructor() {
 		this.interval = 0;
@@ -76,7 +78,7 @@ export class SpawnEntry {
 	}
 }
 
-/** VariableSpec (IniSpawn.h:68–75). */
+/** VariableSpec (IniSpawn.h:104–111). */
 export class VariableSpec {
 	constructor(name = "", value = 0) {
 		this.Name = name;
@@ -202,6 +204,7 @@ function parseSpecList(s) {
 	if (!s.startsWith("[")) return null;
 	let i = 1;
 	const bytes = [];
+	// bound: the index advances by one token each pass (upstream's Explode walk).
 	for (;;) {
 		while (i < s.length && (s[i] === " " || s[i] === "\t" || s[i] === "\n" || s[i] === "\r")) i++;
 		const m = /^\d+/.exec(s.slice(i));
@@ -234,7 +237,7 @@ export function parsePointDef(pointString) {
 	};
 }
 
-/** IniSpawn (IniSpawn.h:77–120) — the whole class: the INI read (ReadCreature), the spawn
+/** IniSpawn (IniSpawn.h:113–149) — the whole class: the INI read (ReadCreature), the spawn
  * pipeline (SpawnCreature/SpawnGroup/InitialSpawn/CheckSpawn/ExitSpawn), GetDiffMode and
  * SelectSpawnPoint, all over the injected services. */
 export class IniSpawn {
@@ -566,7 +569,7 @@ export class IniSpawn {
 		return critter;
 	}
 
-	/** ReadSpawnEntry (IniSpawn.cpp:526–545) — interval + critter list. */
+	/** ReadSpawnEntry (IniSpawn.cpp:534–553) — interval + critter list. */
 	readSpawnEntry(inifile, entryname, entry) {
 		entry.name = entryname;
 		entry.interval = inifile.getKeyAsInt(entryname, "interval", 0);

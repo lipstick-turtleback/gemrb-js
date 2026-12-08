@@ -122,8 +122,15 @@ test("Thieving mode clicks a neutral creature and transfers gold through PickPoc
 		return cursor;
 	};
 	assert.notEqual(click(pc), IE_CURSOR.IE_CURSOR_PICK);
-	assert.equal(gc.getTargetMode(), TargetMode.Pick, "a self-click does not spend Thieving mode");
-	assert.equal(pc.getNextAction(), null);
+	// GameControl.cpp:2353–2355 — PerformSelectedAction's lookup passes no checker, so the main
+	// selected actor IS a click target; PerformActionOn then spends the mode (:2585
+	// ResetTargetMode, before the switch) and TryToPick queues PickPockets([-1]) on the source
+	// (:1819–1841). r2059: the old pin asserted the opposite ("a self-click does not spend
+	// Thieving mode") — the oracle does not have that guard, and the port has never had one.
+	assert.equal(gc.getTargetMode(), TargetMode.None, "a self-click spends the mode (:2585)");
+	assert.ok(pc.getNextAction(), "the self-click queues PickPockets([-1]) too (:1826)");
+	pc.clearActions?.();
+	gc.setTargetMode(TargetMode.Pick);
 	assert.equal(click(victim), IE_CURSOR.IE_CURSOR_PICK);
 	assert.equal(gc.getTargetMode(), TargetMode.None);
 	assert.ok(pc.getNextAction(), "click queues the thieving action");
@@ -846,7 +853,8 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("EFF_M20")'), eng.scriptRuntime);
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("NOSUCHSD")'), eng.scriptRuntime);
 	for (let i = 0; i < 5; i++) eng.game.updateScripts();
-	// AudioPlayback::Play → SDLAudioBackend::LoadSound → Mix_PlayChannel (SDLAudio.cpp:99–123)
+	// AudioPlayback::Play → SDLAudioBackend::LoadSound (SDLAudio.cpp:371–402) → Mix_PlayChannel
+	// (ChannelManager.cpp:44)
 	assert.equal(played.length, 1, "the existing sound reaches a mixer channel");
 	assert.ok(played[0].bytes > 1000, "with its decoded PCM");
 	const miss = warnings.filter(([mod]) => mod === "ResourceManager");

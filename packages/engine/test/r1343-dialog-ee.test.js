@@ -3,7 +3,8 @@
 // options are offered, and walking the choices to the natural end has observable
 // consequences — reply lines, journal entries, Imoen joining the party (InParty),
 // and a clean DF_IN_DIALOG teardown. Mirrors boot-dialog.test.js (demo) with the EE
-// game folder. SPDX-License-Identifier: GPL-2.0-or-later
+// game folder.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -111,13 +112,21 @@ async function bootDialogArenaEE(errors) {
 	const actions = manager.loadWindow(3, "GUIW10", WindowPosition.Bottom | WindowPosition.Hmid);
 	pane.setFrameOrigin(new Point(pane.frame.x, pane.frame.y - actions.frame.h));
 	pane.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
-	const messageBinding = bindMessageWindow(pane, {
-		game: eng.game,
-		pack: "GUIW10",
-		isAnyEE: true,
-		getBackgroundSprite: eng.cache.peekMosSprite,
-		actionsWin: actions,
-	});
+	// MWinBG's two engine calls come from the real facade (MessageWindow.py:108,118):
+	// HasResource(bg, RES_MOS) and GetSprite's size dictionary.
+	const facade = eng.guiScriptSvc();
+	const messageBinding = bindMessageWindow(
+		pane,
+		{
+			game: eng.game,
+			hasResource: facade.hasResource,
+			getImage: facade.getImage,
+			getSprite: (...args) => facade.getSprite(...args),
+			isAnyEE: true,
+			getWindowPack: () => "GUIW10",
+		},
+		{ actions },
+	);
 	const pump = (ticks = 60) => {
 		for (let t = 0; t < ticks; t++) {
 			clock += 66;

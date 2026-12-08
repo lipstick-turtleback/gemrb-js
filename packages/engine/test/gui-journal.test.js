@@ -17,6 +17,7 @@ import { ieStrRef } from "../src/core/ie_types.js";
 import { Journal } from "../src/core/Journal.js";
 import { Region } from "../src/core/Region.js";
 import {
+	addUserEntry,
 	deleteEntry,
 	initJournalWindow,
 	nextChapterPress,
@@ -75,14 +76,14 @@ function makeSvc({ game, strings, font, loadWindow }) {
 			}
 			return strings.get(ref) ?? `(${ref})`;
 		},
-		getGameVar: (name) => game.getGlobal(String(name).toUpperCase(), 0),
-		getGameTime: () => game.gameTime,
-		setToken: (name, value) => tokens.set(name, value),
+		GetGameVar: (name) => game.getGlobal(String(name).toUpperCase(), 0),
+		GetGameTime: () => game.gameTime,
+		SetToken: (name, value) => tokens.set(name, value),
 		getVar: (name) => dict.get(name) ?? null,
 		setVar: (name, value) => dict.set(name, value),
-		getJournalSize: (chapter, section) => getJournalSize(game, chapter, section),
-		getJournalEntry: (chapter, index, section) => getJournalEntry(game, chapter, index, section),
-		setJournalEntry: (text, section, chapter, feedback) => {
+		GetJournalSize: (chapter, section) => getJournalSize(game, chapter, section),
+		GetJournalEntry: (chapter, index, section) => getJournalEntry(game, chapter, index, section),
+		SetJournalEntry: (text, section, chapter, feedback) => {
 			calls.push({ text, section, chapter, feedback });
 			setJournalEntry(game, text, section, chapter, feedback, (t) => {
 				const ref = 500 + calls.length - 1;
@@ -90,6 +91,19 @@ function makeSvc({ game, strings, font, loadWindow }) {
 				return ref;
 			});
 		},
+		// The port-only note edit (decisions 2026-12-06): the same engine law the facade's
+		// `updateJournalNote` binding runs, over this fixture's string table.
+		updateJournalNote: (ref, chapter, text) =>
+			updateJournalNote(game, ref, chapter, text, (strRef, content) => {
+				// A real override table updates the ref it owns and allocates for INVALID
+				// (GUIScript.cpp:5104–5108); the fake keeps the same contract.
+				const next =
+					strRef >>> 0 !== ieStrRef.INVALID && strRef >>> 0 >= ieStrRef.OVERRIDE_START
+						? strRef
+						: 500 + calls.length + 1;
+				strings.set(next, content);
+				return next;
+			}),
 		getFont: () => font,
 		loadWindow: (id) => loadWindow?.(id) ?? null,
 		getView: (group) => (group === "WIN_JRNL" ? svc.journalWindow : null),
@@ -295,7 +309,23 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	win.getControl(9).performAction(ControlAction.Click);
 	assert.equal(win.getControl(10).text, "(45488)");
 	assert.equal(win.getControl(0x1000000a).text, "");
-	assert.ok(win.getControl(1).selectOptions.spans[0].text().includes("User note"));
+	// R20-TEST-05 / r2210 — the User page is TEXT, not an option list: GUIJRNL.py:233–236
+	// prints each note under its date in the player-journal colour. The port's selector path
+	// rendered the page empty, which is what this assertion now guards.
+	const userPage = win.getControl(1).text;
+	assert.ok(userPage.includes("User note"), "the note's text prints");
+	assert.ok(userPage.includes("User body"), "the note's body prints");
+	// The date is the note's title (GUIJRNL.py:233–235): it prints first, then the note body.
+	assert.ok(
+		userPage.startsWith("\n10 days, hour 0, year 1368"),
+		`the date titles the note; text=${JSON.stringify(userPage.slice(0, 80))}`,
+	);
+	assert.ok(userPage.indexOf("User note") < userPage.indexOf("User body"));
+	assert.equal(
+		win.getControl(1).selectOptions?.spans?.length ?? 0,
+		0,
+		"no option list is installed on the user page",
+	);
 
 	game.gameTime = 4500 * 24 * 10; // the editor title prints the current date
 	win.getControl(10).performAction(ControlAction.Click);
@@ -321,10 +351,23 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(added.section, 0);
 	assert.equal(added.chapter, 2);
 	assert.equal(strings.get(500), "My note");
-	assert.ok(
-		win.getControl(1).selectOptions.spans.some((span) => span.text().includes("My note")),
-		"the list refreshed after saving",
-	);
+	assert.ok(win.getControl(1).text.includes("My note"), "the page refreshed after saving");
+
+	// Re-selecting a saved note opens the editor on it (the port extension upstream's
+	// own Python leaves as a TODO, GUIJRNL.py:220–222) and Done writes the new text
+	// through updateJournalNote, then closes (r2096).
+	const note = game.journal.findJournalEntry(500);
+	// The editor takes GetJournalEntry's view of the note (GUIJRNL.py:201–204).
+	addUserEntry(svc, { Text: 500, Chapter: 2, GameTime: 0 });
+	// The replaced subview is the Text.Focus'ed area (GUIJRNL.py:150–154).
+	const editArea = editor.focusedView();
+	assert.equal(editArea.queryText(), "My note", "the editor seeds the saved text");
+	assert.equal(editor.getControl(3).isDisabled(), false, "revert is live while editing");
+	editArea.setText("My renamed note");
+	editor.getControl(1).performAction(ControlAction.Click);
+	assert.equal(editor.firstScriptingRef(), null, "Done closes the editor instead of refusing");
+	assert.equal(strings.get(note.strRef), "My renamed note");
+	assert.ok(win.getControl(1).text.includes("My renamed note"), "the page shows the edited note");
 
 	// DeleteEntry opens the authored draft-discard confirmation.
 	win.getControl(10).performAction(ControlAction.Click);
@@ -335,7 +378,13 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(confirmWin.getControl(1).text, "(13727)");
 	assert.equal(confirmWin.getControl(3).text, "(57669)");
 	confirmWin.getControl(0).performAction(ControlAction.Click);
-	assert.equal(game.journal.findJournalEntry(500), added, "discard leaves the saved note intact");
+	// The edit rewrote the note's text through a fresh override ref (SetJournalEntry's own
+	// allocation), so the discard check follows the ref the journal now carries.
+	assert.equal(
+		game.journal.findJournalEntry(note.strRef),
+		note,
+		"discard leaves the saved note intact",
+	);
 	win.clearScriptingRefs();
 });
 
@@ -351,7 +400,6 @@ test("BG2:EE stock GUIJRNL opens from the authored menu button and restores the 
 		getScriptingView,
 		parseChu,
 		selectionChanged,
-		setCurrentDateTokens,
 		SV_HEIGHT,
 		SV_WIDTH,
 		toggleJournalWindow,
@@ -452,18 +500,18 @@ test("BG2:EE stock GUIJRNL opens from the authored menu button and restores the 
 		isTOB: false,
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
-		setToken: (name, value) => eng.guiScript.setToken(name, value),
-		getGameVar: (name) => eng.guiScript.getGameVar(name),
-		getGameTime: () => eng.game.gameTime,
+		SetToken: (name, value) => eng.guiScript.setToken(name, value),
+		GetGameVar: (name) => eng.guiScript.getGameVar(name),
+		GetGameTime: () => eng.game.gameTime,
 		getString: (ref) => eng.getString(ref),
 		getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => views[name] ?? null,
 		loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
-		getJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
-		getJournalEntry: (chapter, index, section) =>
+		GetJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
+		GetJournalEntry: (chapter, index, section) =>
 			eng.guiScript.getJournalEntry(chapter, index, section),
-		setJournalEntry: (refOrText, section, chapter, feedback) =>
+		SetJournalEntry: (refOrText, section, chapter, feedback) =>
 			eng.guiScript.setJournalEntry(refOrText, section, chapter, feedback),
 		gamePause,
 		gameControl: eng.control,

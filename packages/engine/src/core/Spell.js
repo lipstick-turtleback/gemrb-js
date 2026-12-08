@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spell.cpp core/Spell.h
 // Purpose: Spell implementation for core engine behavior.
-// Readiness: 100% (verified)
+// Readiness: 100% (ported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -67,7 +67,7 @@ export const NUM_SPELL_TYPES = 6; // not the book types (3 or 11)
  * CreateContingency 234, Sequencer:Store 256, Sequencer:Create 257. */
 export const TAMING_OPCODES = new Set([32, 192, 214, 232, 234, 256, 257]);
 
-/** SPLExtHeader (Spell.h:55–80). */
+/** SPLExtHeader (Spell.h:56). */
 export class SPLExtHeader {
 	constructor() {
 		this.SpellForm = 0;
@@ -236,7 +236,7 @@ export class Spell {
 		return copy;
 	}
 
-	/** GetExtHeader (Spell.h:127–137) — simplified duration always header 0. */
+	/** GetExtHeader (Spell.h:136–146) — simplified duration always header 0. */
 	getExtHeader(which) {
 		let idx = which;
 		if (this.Flags & SPL_FLAGS.SIMPLIFIED_DURATION) idx = 0;
@@ -573,12 +573,90 @@ function adjustPSTDurations(spl, fx, ignoreFx, spldurat) {
 	}
 }
 
+/**
+ * SpellTables::Get() (Spell.cpp:28–68) — the once-per-core statics `GetEffectBlock` reads: the
+ * `Damage` EffectRef, the PST state-flags feature, the `splfocus` save-bonus matrix (built once in
+ * the C++ constructor from `gamedata->LoadTable("splfocus")`, :45–58) and the `spldurat` row lookup
+ * (`AdjustPSTDurations`, :140 — upstream loads that table on every call and answers nothing when it
+ * or the row is missing).
+ *
+ * Every `getEffectBlock` call site injects this bag: boot's `fxServices`, the per-actor services the
+ * cfb path in `Scriptable::CastSpell` spreads, and the two IWD2 opcode contexts. None of them
+ * supplied `spellfocus`/`spldurat`, and the actor bag had no `pstflags` either, so PST's only
+ * duration/onset override and IWD2's spell-school save bonus were unreachable while every percentage
+ * called the file verified (wave-17 S4-02).
+ *
+ * @param {object} [opts]
+ * @param {object|null} [opts.gameData] the engine's GameData (`loadTable`)
+ * @param {(flag: number) => boolean} [opts.hasFeature] `core->HasFeature`
+ * @param {(name: string) => number} [opts.resolveEffect] `EffectQueue::ResolveEffect`
+ * @param {(raw: string) => number} [opts.translateStat] `core->TranslateStat`
+ * @returns {{damageOpcode: number, pstflags: boolean, spellfocus: {stat: number, val1: number, val2: number}[], spldurat: (name: string) => object|null}}
+ */
+export function buildSpellTables({
+	gameData = null,
+	hasFeature = () => false,
+	resolveEffect = () => -1,
+	translateStat = () => 0,
+} = {}) {
+	const damageOpcode = resolveEffect("Damage"); // :43–44
+	const pstflags = Boolean(hasFeature(GFFlags.PST_STATE_FLAGS)); // :45
+
+	const spellfocus = [];
+	const focusTable = gameData?.loadTable?.("splfocus", true) ?? null;
+	if (focusTable) {
+		const rows = focusTable.getRowCount();
+		for (let i = 0; i < rows; i++) {
+			spellfocus.push({
+				stat: translateStat(focusTable.queryField(i, 0)), // :54
+				val1: focusTable.queryFieldUnsigned(i, 1), // :55
+				val2: focusTable.queryFieldUnsigned(i, 2), // :56
+			});
+		}
+	} else {
+		// `gamedata->LoadTable("splfocus", true)` — the silent flag is upstream's own (:46), because
+		// the table is PST/IWD2-only. Rule 12 keeps the miss visible at debug level instead.
+		Log(LogLevel.DEBUG, "Spell", "splfocus is unavailable; spell-school save bonuses are off");
+	}
+
+	// :140 — `AdjustPSTDurations` loads `spldurat` per call and answers the row it needs.
+	let durationTableWarned = false;
+	const spldurat = (name) => {
+		const table = gameData?.loadTable?.("spldurat", true) ?? null; // :140
+		if (!table) {
+			if (!durationTableWarned) {
+				durationTableWarned = true;
+				// also `LoadTable(..., true)` upstream (:140): PST-only, silent by design.
+				Log(
+					LogLevel.DEBUG,
+					"Spell",
+					"spldurat is unavailable; PST duration/onset overrides are off",
+				);
+			}
+			return null;
+		}
+		const row = table.getRowIndex(name); // :141
+		if (row < 0) return null;
+		return {
+			duration: table.queryFieldUnsigned(row, 0), // :147
+			perLevel: table.queryFieldUnsigned(row, 1), // :148
+			skipFx: table.queryFieldUnsigned(row, 2), // :145
+			special: table.queryFieldUnsigned(row, 3, 16), // :156 — ieWord onset override
+			maxDuration: table.queryFieldUnsigned(row, 4), // :150
+		};
+	};
+
+	return { damageOpcode, pstflags, spellfocus, spldurat };
+}
+
 // AddSpellFocusBonus (Spell.cpp:163–182) — splfocus.2da stat → save bonus.
 function addSpellFocusBonus(fx, caster, spellfocus) {
 	if (fx.PrimaryType >= spellfocus.length) return;
 	const { stat, val1, val2 } = spellfocus[fx.PrimaryType];
 	if (stat === 0) return;
-	switch (caster.Modified[stat]) {
+	// Spell.cpp:175 — `Modified` is a stat-indexed array, so an untouched school stat reads 0 and
+	// falls into the `case 0` arm. A sparse stand-in (a plain object) must read the same way.
+	switch (caster.Modified?.[stat] ?? 0) {
 		case 0:
 			break;
 		case 1:

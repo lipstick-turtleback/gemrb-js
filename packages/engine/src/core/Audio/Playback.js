@@ -70,7 +70,7 @@ export class PlaybackHandle {
 	}
 }
 
-/** AudioPlayback (Playback.h:36–57, Playback.cpp).
+/** AudioPlayback (Playback.h:40–57, Playback.cpp).
  * @param {string[]} defaultSounds defaultSoundsRes (Playback.h:55, gamedata->defaultSounds)
  * @param {{ loadSoundResource?: (ref: string) => any, currentAreaName?: () => string, spatialMonitor?: any }} [services] gamedata SoundMgr load + area/game DI seams */
 export class AudioPlayback {

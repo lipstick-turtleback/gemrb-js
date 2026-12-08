@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1607 — two small ported-but-untested laws, audited 1:1 this round and pinned:
-//   - Scriptable::LeftDialog (Scriptable.cpp:1338–1341): adds the
+//   - Scriptable::LeftDialog (Scriptable.cpp:577–580): adds the
 //     trigger_wasindialog (0xa5) trigger entry.
 //   - Inventory::TryEquipAll (Inventory.cpp:658–675): walks SLOT_INV..LAST_INV,
 //     nulls each occupied slot, moves the first item that fits the target slot

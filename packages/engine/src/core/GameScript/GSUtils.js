@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 100% (ported) / 100% (verified)
+// Readiness: 100% (ported)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -74,7 +74,7 @@ export function setMarkedSpell(sender, spellID) {
 	actor.objects.LastMarkedSpell = spellID;
 }
 
-/** CreateMovementEffect (GSUtils.cpp:1363–1379, Interface.cpp:3679–3721). */
+/** CreateMovementEffect (GSUtils.cpp:1365–1381, Interface.cpp:3679–3721). */
 export function createMovementEffect(game, actor, area, position, face) {
 	const apply = prepareMovementEffect(game, actor, area, face);
 	if (!apply) return false;
@@ -115,7 +115,8 @@ function prepareMovementEffect(game, actor, area, face) {
 	};
 }
 
-/** Async resource seam for synchronous GetMap in GSUtils.cpp:1382–1395. */
+/** Async resource seam for synchronous GetMap in GSUtils.cpp:1382–1395 — verified,
+ * unit-tested (r1854-gsutils-travel-dialog.test.js). */
 export function scriptTravelPending(game, actor, area) {
 	return Boolean(
 		area &&
@@ -130,7 +131,7 @@ export function scriptTravelPending(game, actor, area) {
  * Port seam for Actions.cpp:732–743,2671–2684,3194–3235. GemRB can load the
  * direct destination synchronously (GSUtils.cpp:1382–1395). A host resource cache
  * miss holds the action and its followers until the destination is prepared.
- * Returns true only for a successful direct move.
+ * Returns true only for a successful direct move. — verified, unit-tested (r1854-gsutils-travel-dialog.test.js).
  */
 export function moveActorWithTravelEffect(
 	game,
@@ -153,6 +154,18 @@ export function moveActorWithTravelEffect(
 
 /** MoveBetweenAreasCore (GSUtils.cpp:1382–1417). A failed load keeps the source intact. */
 export function moveBetweenAreasCore(game, actor, area, position, face, adjust) {
+	// GSUtils.cpp:1384–1386 — the unconditional entry log, before the map switch (and before
+	// any of the failure paths below, which upstream also traverses after logging).
+	Log(
+		LogLevel.MESSAGE,
+		"GameScript",
+		"MoveBetweenAreas: {} to {} [{}.{}] face: {}",
+		actor.getShortName?.() ?? actor.getScriptName?.(),
+		area,
+		position.x,
+		position.y,
+		face,
+	);
 	const source = actor.getCurrentArea();
 	const destination = area.slice(0, RESREF_SIZE).toLowerCase();
 	if (destination && destination !== source?.getScriptRef().toLowerCase()) {
@@ -193,10 +206,10 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 	return true;
 }
 
-/** MIC (GSUtils.h:54–60) — verified, unit-tested. */
+/** MIC (GSUtils.h:54–60) — verified, unit-tested (batch82-cast-end.test.js). */
 export const MIC = Object.freeze({ Invalid: -2, Full: -1, NoItem: 0, GotItem: 1 });
 
-/** MNT (GSUtils.h:62–67) — verified, unit-tested. */
+/** MNT (GSUtils.h:62–67) — verified, unit-tested (move-nearer.test.js). */
 export const MNT = Object.freeze({ None: 0, NoRelease: 1, FinalDistance: 2 });
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
@@ -260,7 +273,7 @@ export function removeStoreItem(storeName, itemName, gameData, count = 0, log = 
 	return true;
 }
 
-/** IsInObjectRect (GSUtils.cpp:1684–1708). */
+/** IsInObjectRect (GSUtils.cpp:1690–1714). */
 export function isInObjectRect(pos, rect, hasAdditionalRect, third) {
 	if (!hasAdditionalRect || !rect || rect.x < 0 || rect.y < 0 || rect.w <= 0) return true;
 	if (third && !rect.origin.isZero()) return false;
@@ -350,7 +363,7 @@ export function getHPPercent(sender) {
 // without importing GSUtils, which would close an import cycle via Movable).
 export { resolveSpellName, resolveSpellNameFromNumber, resolveSpellNumber } from "../Spell.js";
 
-/** GetSpellDistance (GSUtils.cpp:2019–2046) — verified, unit-tested. */
+/** GetSpellDistance (GSUtils.cpp:2019–2046) — verified, unit-tested (spell-distance.test.js). */
 export function getSpellDistance(
 	spellRes,
 	sender,
@@ -377,7 +390,7 @@ export const ENEMY_SEES_ORIGIN = 1;
 export const ORIGIN_SEES_ENEMY = 2;
 
 /**
- * GetNearestEnemyOf (GSUtils.cpp:1930–1974) — nearest actor of the opposing
+ * GetNearestEnemyOf (GSUtils.cpp:1931–1975) — nearest actor of the opposing
  * allegiance group; neutral origins have no enemies. Quirk kept: BOTH
  * whoseeswho arms call CanSee in the same direction (candidate sees origin) —
  * upstream never swaps sender/target for ORIGIN_SEES_ENEMY.
@@ -522,7 +535,7 @@ export function seeCore(sender, trigger, extraFlags, runtime) {
 }
 
 /**
- * ParamCopyNoOverride (GSUtils.cpp:1737–1751) — verified, unit-tested. A new
+ * ParamCopyNoOverride (GSUtils.cpp:1737–1751) — verified, unit-tested (gsutils-cores.test.js). A new
  * action starts with zero flags; objects[0] (the override target) is dropped.
  * The string parameters are C++ unions with the resref/variable views, so the
  * copy must carry the defineStringUnion aliases too — a plain literal would
@@ -553,7 +566,7 @@ export function paramCopyNoOverride(action) {
 }
 
 /**
- * CreateItemCore (GSUtils.cpp:1485–1509) — verified, unit-tested: fill a CREItem from a resref with
+ * CreateItemCore (GSUtils.cpp:1485–1509) — verified, unit-tested (r1538-action-addstoreitem.test.js): fill a CREItem from a resref with
  * charge counts (a=-1 uses the item defaults); explicit charges and expiry are
  * unsigned 16-bit casts, while random-item resolution and sanitization ride seams.
  */
@@ -581,12 +594,12 @@ export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 	return true;
 }
 
-/** HandleBitMod (GSUtils.cpp:139–142) — verified, unit-tested: pure SetBits pass-through. */
+/** HandleBitMod (GSUtils.cpp:139–142) — verified, unit-tested (gsutils-cores.test.js): pure SetBits pass-through. */
 export function handleBitMod(value1, value2, opcode) {
 	return setBits(value1, value2, opcode);
 }
 
-/** StoreCountItems (GSUtils.cpp:205–215) — verified, unit-tested. */
+/** StoreCountItems (GSUtils.cpp:205–215) — verified, unit-tested (gsutils-cores.test.js). */
 export function storeCountItems(storeName, itemName, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storeName);
 	if (!store) {
@@ -598,7 +611,7 @@ export function storeCountItems(storeName, itemName, gameData, log = storeOpenLo
 
 /**
  * GetEntryPoint (GSUtils.cpp:2005–2015) — entries.2da "x.y" lookup; verified,
- * unit-tested. sscanf("%d.%d") partial conversion: leading whitespace/sign ok,
+ * unit-tested (gsutils-cores.test.js). sscanf("%d.%d") partial conversion: leading whitespace/sign ok,
  * a missing or non-numeric component stays at the Point default 0
  * (Region.h:60–61); a missing table yields the default Point, not an error.
  */
@@ -611,7 +624,7 @@ export function getEntryPoint(areaname, entryname, gameData) {
 }
 
 /**
- * NumItemsCore (GSUtils.cpp:2551–2569) — verified, unit-tested. Counts stacks
+ * NumItemsCore (GSUtils.cpp:2551–2569) — verified, unit-tested (gsutils-cores.test.js). Counts stacks
  * (CountItems' second arg). resref0Parameter is the 8-char ResRef view of the
  * string0 union (GameScript.h:152–156); the actor inventory fallback to
  * services.inventory is the JS harness seam (upstream: value member).
@@ -631,7 +644,7 @@ export function numItemsCore(sender, parameters, matching) {
 }
 
 /**
- * GetTalkPositionFromScriptable (GSUtils.cpp:1044–1073) — verified, unit-tested.
+ * GetTalkPositionFromScriptable (GSUtils.cpp:1044–1073) — verified, unit-tested (gsutils-cores.test.js).
  * InfoPoints without a use point talk from TalkPos (NOT TrapLaunch — that is the
  * GetPositionFromScriptable fallthrough below). The upstream default limb leaves
  * the caller's Point untouched; its only caller (BeginDialog, :1184) passes a
@@ -658,7 +671,7 @@ export function getTalkPositionFromScriptable(scr) {
 }
 
 /**
- * GetPositionFromScriptable (GSUtils.cpp:1075–1108) — verified, unit-tested.
+ * GetPositionFromScriptable (GSUtils.cpp:1075–1108) — verified, unit-tested (gsutils-cores.test.js).
  * dest=true differs from the talk variant: an InfoPoint without a use point
  * falls through to the door/container TrapLaunch limb (upstream intentional
  * fallthrough). No upstream caller passes dest=true today (:1632 comment).
@@ -685,7 +698,7 @@ export function getPositionFromScriptable(scr, dest = false) {
 }
 
 /**
- * NumBouncingSpellLevelCore (GSUtils.cpp:2573–2592) — verified, unit-tested.
+ * NumBouncingSpellLevelCore (GSUtils.cpp:2573–2592) — verified, unit-tested (gsutils-cores.test.js).
  * The fxqueue null guard is the JS harness seam (upstream: value member).
  */
 export function numBouncingSpellLevelCore(sender, parameters, matching) {
@@ -698,7 +711,7 @@ export function numBouncingSpellLevelCore(sender, parameters, matching) {
 	return fx ? fx.Parameter1 : 0;
 }
 
-/** NumImmuneToSpellLevelCore (GSUtils.cpp:2596–2615) — verified, unit-tested. */
+/** NumImmuneToSpellLevelCore (GSUtils.cpp:2596–2615) — verified, unit-tested (gsutils-cores.test.js). */
 export function numImmuneToSpellLevelCore(sender, parameters, matching) {
 	const actor = asActor(matching.getScriptableFromObject(sender, parameters));
 	if (!actor?.fxqueue) return 0;
@@ -710,7 +723,7 @@ export function numImmuneToSpellLevelCore(sender, parameters, matching) {
 }
 
 /**
- * ObjectCopy (GSUtils.cpp:1710–1719) — verified, unit-tested. Copies the four
+ * ObjectCopy (GSUtils.cpp:1710–1719) — verified, unit-tested (gsutils-cores.test.js). Copies the four
  * Object members; the spread also carries objectNameVar, the JS view of the
  * objectName union storage (GameScript.h:121–131).
  */
@@ -733,7 +746,7 @@ export function objectCopy(object) {
 }
 
 /**
- * ParamCopy (GSUtils.cpp:1721–1735) — verified, unit-tested. Copies all three
+ * ParamCopy (GSUtils.cpp:1721–1735) — verified, unit-tested (gsutils-cores.test.js). Copies all three
  * objects incl. the override; flags reset to the MakeAction default (0). The
  * string parameters are unions with the resref/variable views — the copy keeps
  * the defineStringUnion aliases (see paramCopyNoOverride).
@@ -761,7 +774,7 @@ export function paramCopy(action) {
 	});
 }
 
-/** GetVVCEffect (GSUtils.cpp:933–950) — verified, unit-tested. */
+/** GetVVCEffect (GSUtils.cpp:933–950) — verified, unit-tested (gsutils-cores.test.js). */
 export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = () => {}) {
 	if (!effect) return null;
 	const vvc = gameData.getScriptedAnimation(effect, false);
@@ -833,7 +846,7 @@ export function createVisualEffectCorePoint(sender, position, effect, iterations
 	}
 }
 
-/** StoreGetItemCore (GSUtils.cpp:234–261) — pull an item out of a (bag) store; verified, unit-tested. */
+/** StoreGetItemCore (GSUtils.cpp:234–261) — pull an item out of a (bag) store; verified, unit-tested (gsutils-cores.test.js). */
 export function storeGetItemCore(item, storename, itemname, count, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storename);
 	if (!store) {
@@ -855,7 +868,7 @@ export function storeGetItemCore(item, storename, itemname, count, gameData, log
 	return true;
 }
 
-/** GetItemContainer (GSUtils.cpp:411–433) — search bags for an item; verified, unit-tested. */
+/** GetItemContainer (GSUtils.cpp:411–433) — search bags for an item; verified, unit-tested (gsutils-cores.test.js). */
 export function getItemContainer(itemslot2, inventory, itemname, count, gameData, checkItemType) {
 	let i = inventory.getSlotCount();
 	while (i--) {
@@ -872,7 +885,7 @@ export function getItemContainer(itemslot2, inventory, itemname, count, gameData
 	return false;
 }
 
-// DisplayStringCore / DisplayStringCoreVC (GSUtils.cpp:468–557, 434–466).
+// DisplayStringCore (GSUtils.cpp:468–557) / DisplayStringCoreVC (:434–466).
 // svc seams (the platform boundary stays outside): dictionary ("Subtitles"),
 // hasFeature, getStringBlock(strref) → StringBlock,
 // displaymsg, audio {settings, playback}, time {defaultTicksPerSec},
@@ -1031,7 +1044,8 @@ export function clickCore(sender, me, speed, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** PlaySequenceCore (GSUtils.cpp:294–349) — verified: target/animation arm, AWAKE↔EMERGE
+/** PlaySequenceCore (GSUtils.cpp:294–349) — verified, unit-tested (r1853-gsutils-tail.test.js):
+ * target/animation arm, AWAKE↔EMERGE
  * swap, stance set, then the blocking-duration tail (:338–349). */
 export function playSequenceCore(sender, action, value, runtime) {
 	let tar;
@@ -1098,7 +1112,7 @@ export function transformItemCore(actor, action, onlyone) {
 	}
 }
 
-/** MoveItemCore (GSUtils.cpp:646–730) — verified, unit-tested: MIC Invalid=-2/Full=-1/NoItem=0/
+/** MoveItemCore (GSUtils.cpp:646–730) — verified, unit-tested (move-item.test.js): MIC Invalid=-2/Full=-1/NoItem=0/
  * GotItem=1; reverse-slot actor/container removal, carried-bag fallback, familiar
  * retarget, setflag, drop-at-feet on full, lost/got feedback. Pinned by move-item.test.js. */
 export function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
@@ -1205,8 +1219,9 @@ export function inspectEdges(vp, currentStep, offset, runtime) {
 	}
 }
 
-/** FindOffScreenPoint (GSUtils.cpp:790–847) — verified: 640x480 centered viewport,
- * random edge walk, passable + walkable-to-goal, phase fallback to center. */
+/** FindOffScreenPoint (GSUtils.cpp:790–847) — verified, unit-tested (r1854-gsutils-travel-dialog.test.js):
+ * 640x480 centered viewport, random edge walk,
+ * passable + walkable-to-goal, phase fallback to center. */
 export function findOffScreenPoint(sender, flags, phase, runtime) {
 	const vp0 = runtime.gameControl?.getViewport?.() ?? { x: 0, y: 0, w: 640, h: 480 };
 	// aim for 640x480 so large viewports interfere less with scripting
@@ -1289,7 +1304,7 @@ export function createCreatureCore(sender, action, flags, runtime) {
 			// absolute point, but -1,-1 means AtFeet
 			pnt = action.pointParameter;
 			if (pnt && !(pnt.isInvalid?.() ?? (pnt.x === -1 && pnt.y === -1))) break;
-			// only trap regions launch from TrapLaunch (GSUtils.cpp:897–901); doors use Pos
+			// only trap regions launch from the InfoPoint's TrapLaunch (GSUtils.cpp:901–902); doors use Pos
 			pnt =
 				origin.Type === ScriptableType.ST_PROXIMITY || origin.Type === ScriptableType.ST_TRIGGER
 					? origin.TrapLaunch
@@ -1585,8 +1600,8 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 }
 
 /** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — verified: walkTo with
- * NORETICLE|RUNNING, NoRelease guard, release when unable to move. Pinned by
- * attack-approach.test.js. Returns the MNT result (GSUtils.cpp:1666–1681):
+ * NORETICLE|RUNNING, NoRelease guard, release when unable to move. — verified,
+ * unit-tested (r1853-gsutils-tail.test.js). Returns the MNT result (GSUtils.cpp:1666–1681):
  * the passed flags when the actor cannot move and NoRelease was asked,
  * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1014). */
 export function moveNearerToPoint(sender, p, distance, flags, runtime) {
@@ -1660,7 +1675,7 @@ export function setupWishCore(sender, column, picks, runtime) {
 	}
 }
 
-/** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified (2026-11-20 sweep). */
+/** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified, unit-tested (r1853-gsutils-tail.test.js). */
 export function ambientActivateCore(sender, action, flag, runtime) {
 	const map = sender.getCurrentArea();
 	let anim = map?.getAnimation(action.variable0Parameter);
@@ -1679,7 +1694,7 @@ export function ambientActivateCore(sender, action, flag, runtime) {
 	}
 }
 
-/** GetItemDistance (GSUtils.cpp:2050–2067) — verified, unit-tested: cache item released before return. */
+/** GetItemDistance (GSUtils.cpp:2050–2067) — verified, unit-tested (move-item.test.js): cache item released before return. */
 export function getItemDistance(itemres, header, angle, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const itm = gameData?.getItem(itemres);
@@ -1694,7 +1709,8 @@ export function getItemDistance(itemres, header, angle, runtime) {
 	return feet2Pixels(dist, angle);
 }
 
-/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — verified: hit disruption +
+/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — verified, unit-tested (r1853-gsutils-tail.test.js):
+ * hit disruption +
  * dead/petrified/frozen target abort unless the spell targets the dead. */
 export function interruptSpellcasting(sender, runtime) {
 	const caster = asActor(sender);
@@ -1729,6 +1745,7 @@ export function interruptSpellcasting(sender, runtime) {
 		}
 		const seh = spl.getExtHeader(0);
 		const invalidTarget = seh && seh.Target !== 3 /* TARGET_DEAD */;
+		gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2226
 		if (!invalidTarget) return false;
 		if (caster.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, caster);
 		caster.setStance(IE_ANI.READY);
@@ -2213,7 +2230,7 @@ export class ScriptVariables {
 		return vars ? (vars.find(key)?.value ?? 0) >>> 0 : null;
 	}
 
-	/** SetPointVariable / CheckPointVariable (GSUtils.cpp:1798–1801,1856–1860). */
+	/** SetPointVariable (GSUtils.cpp:1798–1801) / CheckPointVariable (:1856–1860). */
 	setPointVariable(sender, name, point, context) {
 		this.setVariable(sender, name, ((point.y & 0xffff) << 16) | (point.x & 0xffff), context);
 	}
@@ -2225,7 +2242,7 @@ export class ScriptVariables {
 		return value === null ? new Point(0, 0) : new Point(value & 0xffff, value >>> 16);
 	}
 
-	/** VariableExists (GSUtils.cpp:1862–1888). Uses the literal name in every scope. */
+	/** VariableExists (GSUtils.cpp:1863–1889). Uses the literal name in every scope. */
 	variableExists(sender, name, context = "") {
 		const key = name.slice(0, IE_VARIABLE_SIZE);
 		return Boolean(
@@ -2244,7 +2261,7 @@ export class ScriptVariables {
 // hangs one bounded 10-slot array off the owning GameData in a WeakMap instead, so a
 // second game booted in the same process cannot read the first game's polygons and
 // the cache is collected with its GameData (w10 GS-12; rule 21 — one slot per index,
-// no growth). — verified, unit-tested.
+// no growth). — verified, unit-tested (r1674-wave10-lowbatch2.test.js).
 const MAX_ISLAND_POLYGONS = 10;
 const islandPolygonCaches = new WeakMap();
 function islandPolygonCache(gameData) {
@@ -2319,7 +2336,9 @@ function face(actor, other) {
 	return true;
 }
 
-/** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action. */
+/** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action.
+ * The refusal arms and the end-to-end flow are pinned by r1854-gsutils-travel-dialog.test.js
+ * and dialog-links.test.js. — verified, unit-tested (r1854-gsutils-travel-dialog.test.js). */
 export function beginDialog(sender, action, flags, runtime) {
 	const handler = runtime.dialogHandler;
 	const gameControl = handler?.gameControl;

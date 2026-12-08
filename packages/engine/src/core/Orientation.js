@@ -17,7 +17,7 @@ import { angleFromPoints } from "./Geometry.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
 
-/** orient_t (Orientation.h:18–47). */
+/** orient_t (Orientation.h:16–50). */
 export const Orient = Object.freeze({
 	S: 0,
 	SSW: 1,
@@ -67,7 +67,7 @@ export function prevOrientation(orient, step = 1) {
 	return clampToOrientation(orient - step);
 }
 
-/** GetOrient (Orientation.h:107–120) — facing from→to.
+/** GetOrient (Orientation.h:99–112) — facing from→to.
  *
  * Upstream's locals are `float_t` (C `<math.h>`: single precision, since
  * FLT_EVAL_METHOD is 0 on every host we target) and the wrapping uses
@@ -88,7 +88,7 @@ export function getOrient(from, to) {
 	return prevOrientation(Orient.E, Math.trunc(f(segment / M_PI_8)));
 }
 
-/** OrientedOffset (Orientation.h:122–141). */
+/** OrientedOffset (Orientation.h:114–134). */
 export function orientedOffset(face, offset) {
 	let x;
 	let y;
@@ -101,7 +101,7 @@ export function orientedOffset(face, offset) {
 	return new Point(x * offset, y * offset);
 }
 
-/** GetNextFace (Orientation.h:143–153) — slow turning one step toward next. */
+/** GetNextFace (Orientation.h:136–147) — slow turning one step toward next. */
 export function getNextFace(old, next) {
 	let o = old;
 	if (o !== next) {

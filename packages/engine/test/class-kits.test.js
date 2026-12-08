@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // class2kits (Actor.cpp:1689–1761, 2113–2131), GetIWD2KitIndex (623–652), GetClab (714–731)
 import assert from "node:assert/strict";
 import test from "node:test";

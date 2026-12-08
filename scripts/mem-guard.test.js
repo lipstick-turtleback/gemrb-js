@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * mem-guard.test.js — pins the rule-22 memory guard (scripts/mem-guard.mjs).
  *
@@ -18,8 +19,11 @@ const GUARD = fileURLToPath(new URL("./mem-guard.mjs", import.meta.url));
 const NODE = process.execPath;
 // Exercise RSS using retained Buffers. Even a disabled guard can only leave
 // 320 MiB of fixture allocations alive for five seconds.
+// Allocate in one tick, not on a timer: under a loaded machine (two suites, four
+// workers) a 10 ms interval stretched far enough that the breach test was killed
+// by its own wall-clock bound before the guard ever saw 300 MiB (r2059 flake).
 const HOG =
-	"const a=[]; const timer=setInterval(()=>{a.push(Buffer.alloc(8*1024*1024,1));if(a.length===40)clearInterval(timer);},10);setTimeout(()=>process.exit(0),5000);";
+	"const a=[]; for (let i=0;i<40;i++) a.push(Buffer.alloc(8*1024*1024,1)); setTimeout(()=>process.exit(0),5000);";
 
 /** Run the guard with `args` and a hard wall-clock bound (rule 21: no hanging test). */
 function guard(args, env = process.env) {
@@ -138,7 +142,12 @@ test("guard kills the whole tree on a ceiling breach and exits 137", () => {
 });
 
 test("guard kills worker-shaped grandchildren too, leaving no survivors", () => {
-	const outer = `const {spawn}=require("node:child_process");spawn(${JSON.stringify(NODE)},["-e",${JSON.stringify(HOG)}],{stdio:"ignore"});setTimeout(()=>process.exit(0),7000);`;
+	// The hog allocates its 320 MiB in one tick, so the 300M ceiling is breached as
+	// soon as the guard's next snapshot runs. The leader still has to outlive that
+	// snapshot: 10 s is comfortably longer than a loaded machine needs for one 50 ms
+	// sampling pass, and the guard's own kill ends the run, so the worst case is the
+	// test failing after 30 s (the helper's bound) rather than passing wrongly.
+	const outer = `const {spawn}=require("node:child_process");spawn(${JSON.stringify(NODE)},["-e",${JSON.stringify(HOG)}],{stdio:"ignore"});setTimeout(()=>process.exit(0),10000);`;
 	const { code } = guard([
 		"--limit",
 		"300M",

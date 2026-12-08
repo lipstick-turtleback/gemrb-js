@@ -16,7 +16,7 @@
 
 import { stricmp, strnicmp } from "../Strings/CString.js";
 
-/** ExtFilter (FileFilters.h:11–24) — matches the file extension. */
+/** ExtFilter (FileFilters.h:15–28) — matches the file extension. */
 export class ExtFilter {
 	constructor(ext) {
 		this.extension = ext;
@@ -31,7 +31,7 @@ export class ExtFilter {
 	}
 }
 
-/** EndsWithFilter (FileFilters.h:25–52) — matches a suffix, ignoring the
+/** EndsWithFilter (FileFilters.h:32–59) — matches a suffix, ignoring the
  * extension. The index math is kept verbatim from upstream. */
 export class EndsWithFilter {
 	constructor(endString) {
@@ -57,7 +57,7 @@ export class EndsWithFilter {
 	}
 }
 
-/** OrPredicate (includes/Predicates.h:55–62) — true when either predicate matches.
+/** OrPredicate (includes/Predicates.h:56–63) — true when either predicate matches.
  * (r1683 W10-SVC-24: the comment cited FileFilters.h, where the type does not live.) */
 export class OrPredicate {
 	constructor(a, b) {

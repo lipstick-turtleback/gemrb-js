@@ -41,7 +41,7 @@ import { IE } from "../../includes/ie_stats.js";
 /** IMM_GUARDIAN (EffectQueue.h:77) — the PST-only guardian-mantle bit in IE_IMMUNITY. */
 const IMM_GUARDIAN = 0x80000000;
 
-/** fx_bless (PSTOpcodes.cpp:1027–1048) — the PST-modified Bless. */
+/** fx_bless (PSTOpcodes.cpp:1027–1047) — the PST-modified Bless. */
 function fx_bless(_owner, target, fx) {
 	if (target.stateGet(IE.STATE_BLESS)) return FX_RESULT.NOT_APPLIED; // non-cumulative
 	target.setColorMod?.(255, RGBModifier.ADD, 0x18, new Color(0xc8, 0xc8, 0xc8, 0));
@@ -55,7 +55,7 @@ function fx_bless(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_curse (PSTOpcodes.cpp:1050–1071). */
+/** fx_curse (PSTOpcodes.cpp:1050–1067). */
 function fx_curse(_owner, target, fx) {
 	if (target.stateGet(IE.STATE_PST_CURSE)) return FX_RESULT.NOT_APPLIED; // non-cumulative
 	target.stateSet(IE.STATE_PST_CURSE);
@@ -68,7 +68,7 @@ function fx_curse(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_embalm (PSTOpcodes.cpp:1119–1141) — PST healing with an AC bonus. */
+/** fx_embalm (PSTOpcodes.cpp:1119–1140) — PST healing with an AC bonus. */
 function fx_embalm(_owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_EMBALM)) return FX_RESULT.NOT_APPLIED; // non-cumulative
 	target.stateSet(IE.STATE_EMBALM);
@@ -81,7 +81,7 @@ function fx_embalm(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_iron_fist (PSTOpcodes.cpp:1156–1168). */
+/** fx_iron_fist (PSTOpcodes.cpp:1156–1167). */
 function fx_iron_fist(_owner, target, fx) {
 	let toHitBonus = 3;
 	let damageBonus = 6;
@@ -94,7 +94,7 @@ function fx_iron_fist(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_set_status (PSTOpcodes.cpp:119–137). */
+/** fx_set_status (PSTOpcodes.cpp:119–136). */
 function fx_set_status(_owner, target, fx) {
 	if (fx.Parameter1) {
 		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(fx.Parameter2);
@@ -107,7 +107,7 @@ function fx_set_status(_owner, target, fx) {
 	return FX_RESULT.PERMANENT;
 }
 
-/** fx_move_view (PSTOpcodes.cpp:1143–1151) — viewport scroll, timer injected. */
+/** fx_move_view (PSTOpcodes.cpp:1108–1116) — viewport scroll, timer injected. */
 function fx_move_view(_owner, _target, fx, ctx) {
 	// PSTOpcodes.cpp:1111 — core->GetGame()->GetCurrentArea(); the game is the live Game
 	// seam, so the map is read off it instead of a second, unsupplied seam (r1648 W10-OPC-12).
@@ -126,7 +126,7 @@ function fx_move_view(_owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_stop_all_action (PSTOpcodes.cpp:1142–1150) — time stop, game injected. */
+/** fx_stop_all_action (PSTOpcodes.cpp:1144–1152) — time stop, game injected. */
 function fx_stop_all_action(_owner, _target, fx, ctx) {
 	// PSTOpcodes.cpp:1146–1150 — core->GetGame()->TimeStop(nullptr, Parameter2 ? 0 : 0xffffffff).
 	// Game::timeStop is the ported law (Game.cpp:2137), so it is called on the game rather
@@ -135,7 +135,7 @@ function fx_stop_all_action(_owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_retreat_from (PSTOpcodes.cpp:88–113) — run/walk away from the owner. */
+/** fx_retreat_from (PSTOpcodes.cpp:88–116) — run/walk away from the owner. */
 function fx_retreat_from(owner, target, fx) {
 	if (!owner) return FX_RESULT.NOT_APPLIED;
 	if (!fx.Parameter3) fx.Parameter3 = 100; // distance to run
@@ -190,7 +190,7 @@ function fx_transfer_hp(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_flash_screen (PSTOpcodes.cpp:375–384) — window-manager fade, injected. */
+/** fx_flash_screen (PSTOpcodes.cpp:378–387) — window-manager fade, injected. */
 function fx_flash_screen(_owner, _target, fx, ctx) {
 	const p1 = fx.Parameter1 >>> 0;
 	const c = new Color(p1 & 0xff, (p1 >>> 8) & 0xff, (p1 >>> 16) & 0xff, 0xff);
@@ -212,7 +212,7 @@ function colorBoundInfringed(cur, tintMin, tintMax) {
 }
 
 /**
- * fx_tint_screen (PSTOpcodes.cpp:447–597, opcode 0xc3 "TintScreen", EFFECT_NO_ACTOR) — PST's
+ * fx_tint_screen (PSTOpcodes.cpp:447–598, opcode 0xc3 "TintScreen", EFFECT_NO_ACTOR) — PST's
  * screen-fade machine. It never tints actors despite the name: it walks the window manager's
  * FadeColor toward Parameter1 in constant steps, then drives GlobalTimer's two fade counters per
  * Parameter2 mode. Upstream only ever used modes 1 and 5 (the c3 user list at :390–428).
@@ -274,7 +274,7 @@ function fx_tint_screen(_owner, _target, fx, ctx) {
 	}
 	if (fx.FirstApply) ctx.playScreenAction?.(fx.Resource);
 	// Only some types actually use the duration, the rest are permanent.
-	const fromTime = ctx.defaultTicksPerSec();
+	const fromTime = ctx.defaultTicksPerSec;
 	const toTime = fromTime;
 	const fadeTo = (count, factor = 1) => ctx.setFadeToColor?.(count, factor);
 	const fadeFrom = (count, factor = 1) => ctx.setFadeFromColor?.(count, factor);
@@ -313,8 +313,8 @@ function fx_tint_screen(_owner, _target, fx, ctx) {
 			return FX_RESULT.NOT_APPLIED;
 		case 9: // very fast light→black→light: instant inverted RGB for the effect's duration
 			ctx.setFadeColor(ColorBlack);
-			fadeTo(Math.trunc(ctx.defaultTicksPerSec() / 2));
-			fadeFrom(Math.trunc(ctx.defaultTicksPerSec() / 2));
+			fadeTo(Math.trunc(ctx.defaultTicksPerSec / 2));
+			fadeFrom(Math.trunc(ctx.defaultTicksPerSec / 2));
 			return FX_RESULT.NOT_APPLIED;
 		case 10: // instant black for the effect's duration, then instant light
 			ctx.setFadeColor(ColorBlack);
@@ -331,7 +331,7 @@ function fx_tint_screen(_owner, _target, fx, ctx) {
 				return FX_RESULT.NOT_APPLIED;
 			}
 			// about to expire
-			if (fx.Duration === ctx.getGameTime()) fadeFrom(ctx.defaultTicksPerSec());
+			if (fx.Duration === ctx.getGameTime()) fadeFrom(ctx.defaultTicksPerSec);
 			break;
 		case 200: // meant to fade back to the starting lighting, but just kills it
 			fadeTo(1);
@@ -351,7 +351,7 @@ function fx_tint_screen(_owner, _target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_special_effect (PSTOpcodes.cpp:602–625) — cast a special projectile spell. */
+/** fx_special_effect (PSTOpcodes.cpp:602–631) — cast a special projectile spell. */
 function fx_special_effect(owner, target, fx) {
 	switch (fx.Parameter2) {
 		case 0:
@@ -371,7 +371,7 @@ function fx_special_effect(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_prayer (PSTOpcodes.cpp:573–600) — bless/curse all in range by alignment. */
+/** fx_prayer (PSTOpcodes.cpp:1073–1105) — bless/curse all in range by alignment. */
 function fx_prayer(owner, target, fx, ctx) {
 	let ea = target.getStat(IE.IE_EA);
 	let type;
@@ -405,7 +405,7 @@ function fx_hostile_image(_owner, _target, _fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_jumble_curse (PSTOpcodes.cpp:660–686) — hiccup + spell failure. */
+/** fx_jumble_curse (PSTOpcodes.cpp:1206–1232) — hiccup + spell failure. */
 function fx_jumble_curse(_owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	const game = ctx.getGame();
@@ -426,7 +426,7 @@ function fx_jumble_curse(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_speak_with_dead (PSTOpcodes.cpp:688–700). */
+/** fx_speak_with_dead (PSTOpcodes.cpp:1237–1250). */
 function fx_speak_with_dead(_owner, target, fx, ctx) {
 	if (!target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	if (fx.FirstApply) fx.Parameter4 = fx.Duration - ctx.getGame().gameTime;
@@ -435,7 +435,7 @@ function fx_speak_with_dead(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_detect_evil (PSTOpcodes.cpp:702–727) — periodic color pulse in range. */
+/** fx_detect_evil (PSTOpcodes.cpp:1177–1203) — periodic color pulse in range. */
 function fx_detect_evil(owner, target, fx, ctx) {
 	if (fx.FirstApply) {
 		// fix duration (50 + 25/level, max 5 min), hardcoded in the original.
@@ -490,7 +490,7 @@ function setRGBMod(color, sca) {
 	sca.alterPalette(rgb);
 }
 
-/** fx_play_bam_blended (PSTOpcodes.cpp:148–190) — blended BAM VVC. */
+/** fx_play_bam_blended (PSTOpcodes.cpp:151–208) — blended BAM VVC. */
 function fx_play_bam_blended(owner, target, fx, ctx) {
 	const src = owner || target;
 	if (!src) return FX_RESULT.NOT_APPLIED;
@@ -508,7 +508,7 @@ function fx_play_bam_blended(owner, target, fx, ctx) {
 		// PSTOpcodes.cpp:181–183 — the "sticky" bit means a fixed four-cycle life measured
 		// by the sequence itself (milliseconds from defaultTicksPerSec), not by Duration.
 		// The port only implemented the Duration arm, which upstream never reaches here.
-		sca.setDefaultDuration(sca.getSequenceDuration(ctx.defaultTicksPerSec()));
+		sca.setDefaultDuration(sca.getSequenceDuration(ctx.defaultTicksPerSec));
 	} else {
 		sca.setDefaultDuration(fx.Duration - ctx.getGame().Ticks);
 	}
@@ -525,7 +525,7 @@ function fx_play_bam_blended(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_play_bam_not_blended (PSTOpcodes.cpp:192–273) — non-blended BAM VVC. */
+/** fx_play_bam_not_blended (PSTOpcodes.cpp:218–318) — non-blended BAM VVC. */
 function fx_play_bam_not_blended(owner, target, fx, ctx) {
 	const src = owner || target;
 	if (!src) return FX_RESULT.NOT_APPLIED;
@@ -602,7 +602,7 @@ function fx_change_background(_owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_multiple_vvc (PSTOpcodes.cpp:628–656) — gemrb-specific VEF overlay. */
+/** fx_multiple_vvc (PSTOpcodes.cpp:635–672) — gemrb-specific VEF overlay. */
 function fx_multiple_vvc(owner, _target, fx, ctx) {
 	const area = owner.getCurrentArea();
 	if (!area) return FX_RESULT.NOT_APPLIED;
@@ -618,7 +618,7 @@ function fx_multiple_vvc(owner, _target, fx, ctx) {
 
 function convertTiming(fx, duration, ctx) {
 	// GameTime is added by the EffectQueue, not here.
-	fx.Duration = (duration ? duration * ctx.defaultTicksPerSec() : 1) >>> 0;
+	fx.Duration = (duration ? duration * ctx.defaultTicksPerSec : 1) >>> 0;
 	if (fx.TimingMode === FX_DURATION.ABSOLUTE) fx.Duration = (fx.Duration + ctx.getGameTime()) >>> 0;
 	fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
 }
@@ -657,7 +657,7 @@ function damageLastHitter(fx, target, param1, param2, ctx) {
  * the last hitter, the guardian-mantle immunity bit, the duplication state, the antimagic shell's
  * second VVC).
  *
- * Colour refs are the `*Global` family (PSTOpcodes.cpp:695–697): the overlay recolours through
+ * Colour refs are the `*Global` family (PSTOpcodes.cpp:745–1020): the overlay recolours through
  * `Color:PulseRGBGlobal`/`Color:SetRGBGlobal` (and `Color:BriefRGB` for the flame-walk flash), not
  * the slot-local `Color:PulseRGB`/`Color:SetRGB` — a scope, not a spelling (r1702 P0-1).
  *
@@ -681,7 +681,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				break;
 			case 1: // shield
 				convertTiming(fx, 25 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 3, 16);
+				target.applyEffectCopy(fx, "ACVsDamageTypeModifier", owner, 3, 16);
 				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 1, 0);
 				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 1, 0);
 				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 1, 0);
@@ -696,7 +696,7 @@ function fx_overlay(owner, target, fx, ctx) {
 				target.fxqueue.removeAllEffectsWithProjectile(tmp);
 				fx.Projectile = tmp;
 				convertTiming(fx, RAND(10, 30), ctx);
-				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "ACVsDamageTypeModifier", owner, 2, 0);
 				fx.Parameter3 = 0xffffffff;
 				break;
 			}
@@ -713,13 +713,13 @@ function fx_overlay(owner, target, fx, ctx) {
 				// (unhardcoded in sshadow.spl with 10s as the flat bonus instead of rolling)
 				break;
 			case 6: // duplication
-				ctx.playSound?.("magic02", target);
+				ctx.playSound?.("magic02", target?.Pos, "spatial", "magic");
 				break;
 			case 7: {
 				// armor
 				target.applyEffectCopy(fx, "Color:SetRGBGlobal", owner, 0x825a2800, 0xffffffff);
 				// timing is permanent, so the AC effect has to be fixed up by hand
-				const newfx = ctx.createEffectCopy(fx, "ArmorClassModifier", 6, 16);
+				const newfx = ctx.createEffectCopy(fx, "ACVsDamageTypeModifier", 6, 16);
 				if (newfx) {
 					newfx.TimingMode = FX_DURATION.INSTANT_LIMITED;
 					newfx.Duration = 0xffff; // just something big to mimic permanence
@@ -765,7 +765,7 @@ function fx_overlay(owner, target, fx, ctx) {
 			}
 			case 12: // protection from evil
 				convertTiming(fx, 10 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "ACVsDamageTypeModifier", owner, 2, 0);
 				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 2, 0);
 				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 2, 0);
 				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 2, 0);
@@ -786,7 +786,7 @@ function fx_overlay(owner, target, fx, ctx) {
 			case 15: // submerge the will
 				tint = 0x538d90;
 				convertTiming(fx, 12 * fx.CasterLevel, ctx);
-				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 16);
+				target.applyEffectCopy(fx, "ACVsDamageTypeModifier", owner, 2, 16);
 				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 1, 0);
 				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 1, 0);
 				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 1, 0);
@@ -929,7 +929,7 @@ export function buildPstOpcodes(ctx = {}) {
 		addFadeColor: () => {},
 		setFadeToColor: () => {},
 		setFadeFromColor: () => {},
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15, // core->Time.defaultTicksPerSec (a value, not a call)
 		playScreenAction: () => {},
 		getGameTime: () => 0,
 		// fx_overlay's effect-copy seams (EffectQueue::CreateEffect(Copy) + core->ApplyEffect).

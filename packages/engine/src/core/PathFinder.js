@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/PathFinder.cpp core/PathFinder.h
 // Purpose: PathFinder implementation for core engine behavior.
-// Readiness: 85% (partial) / 80% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,7 @@
 import { GA } from "../includes/ie_stats.js";
 import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
 import { distance, withinRange } from "./Core.js";
+import { DebugMode, inDebugMode } from "./Debug.js";
 import { area2, squaredDistance } from "./Geometry.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log, logData } from "./Logging/Logging.js";
@@ -34,6 +35,18 @@ import { RAND, RandomFlip } from "./RNG.js";
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
 
+/**
+ * LogDebugPathfinder (PathFinder.h:33–40) — a DEBUG line gated on the PATHFINDER
+ * debug bit, shared by the pathfinder and its scheduler so neither spams a plain
+ * debug build with per-request output. `owner` names the caller ("Actor::NewPath",
+ * "FindPath"), `message` is the format string, and the remaining arguments are the
+ * values it interpolates (the port's `log` takes them variadic, as upstream's
+ * template does).
+ */
+export function logDebugPathfinder(owner, message, ...args) {
+	if (inDebugMode(DebugMode.PATHFINDER)) log(LogLevel.DEBUG, owner, message, ...args);
+}
+
 /** Interface.h:194 — `#define MAX_CIRCLE_SIZE 3` (ground-circle slots), NOT
  * TileProps.h's MAX_CIRCLESIZE (8, the searchmap paint radius cap). ClearSearchMapFor
  * measures its neighbour-restore radius in MAX_CIRCLE_SIZE feet (PathFinder.cpp:660, 686). */
@@ -48,7 +61,7 @@ import {
 
 export const PF = Object.freeze({ SIGHT: 1, BACKAWAY: 2, ACTORS_ARE_BLOCKING: 4 }); // PathFinder.h:150–154
 
-/** LineActorBlockingData (PathFinder.cpp:273–287) — verified, unit-tested. */
+/** LineActorBlockingData (PathFinder.cpp:274) — verified, unit-tested (batch74-line-queries.test.js). */
 export class LineActorBlockingData {
 	constructor(
 		cache,
@@ -64,6 +77,7 @@ export class LineActorBlockingData {
 		this.mapWidth = mapWidth;
 	}
 
+	/** ActorSearchMapData::blocks (PathFinder.cpp:281–286) — the per-actor block test. */
 	blocks(point) {
 		const cell = this.cache[point.y * this.mapWidth + point.x];
 		return (
@@ -125,15 +139,26 @@ const randomY = [
 ];
 export const GL = Object.freeze({ NORMAL: 0, PASS: 1, REBOUND: 2 }); // Map.h:111–114
 
-/** ScaleDeltas (PathFinder.cpp:612–622) — verified, unit-tested. */
+/** STEP_RADIUS (PathFinder.cpp:613) — navmap pixels along x, an eighth of a tile. */
+const STEP_RADIUS = 2.0;
+
+/**
+ * ScaleDeltas (PathFinder.cpp:612–622) — verified, unit-tested (r1828-pathfinder-helpers.test.js).
+ *
+ * `Math.hypot` is deliberate and upstream's own: this function measures in tile space with
+ * `std::hypotf` (:623–624) because the navmap is anisotropic (16 px wide, 12 tall). Do **not**
+ * "unify" it with the `Math.sqrt` in `fixedDistance` above — upstream keeps `std::hypotf` out of
+ * the cost path on purpose (the `getHeuristic` comment at :414–417 explains why) while using it
+ * here. Two square roots, two laws.
+ */
 export function scaleDeltas(dx, dy, factor = 1) {
 	if (!dx && !dy) return [dx, dy];
 	const length = f(Math.hypot(f(dx / SEARCHMAP_TILE_WIDTH), f(dy / SEARCHMAP_TILE_HEIGHT)));
-	const scale = Math.min(f(f(2 / SEARCHMAP_TILE_WIDTH / length) * factor), 1);
+	const scale = Math.min(f(f(STEP_RADIUS / SEARCHMAP_TILE_WIDTH / length) * factor), 1);
 	return [f(dx * scale), f(dy * scale)];
 }
 
-/** NormalizeDeltas (PathFinder.cpp:633–638) — verified, unit-tested. */
+/** NormalizeDeltas (PathFinder.cpp:633–638) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function normalizeDeltas(dx, dy, factor = 1) {
 	return scaleDeltas(dx, dy, factor).map((value) => Math.sign(value) * Math.ceil(Math.abs(value)));
 }
@@ -281,7 +306,8 @@ export function calculateLinePath(
 	return path;
 }
 
-/** CalculateLineEnd (PathFinder.cpp:261–272). */
+/** CalculateLineEnd (PathFinder.cpp:262–272) — the far end of a straight run from
+ * `source` along `orientation`, `steps` tiles out. */
 export function calculateLineEnd(tileProps, source, steps, orientation) {
 	const length = steps * SEARCHMAP_TILE_DIAGONAL;
 	const point = clampLinePoint(
@@ -293,6 +319,12 @@ export function calculateLineEnd(tileProps, source, steps, orientation) {
 	);
 	return pathNode(point, getOrient(source, point));
 }
+
+/** The A* heuristic weight (PathFinder.cpp:390 `constexpr float_t HEURISTIC_WEIGHT = 1.5`).
+ * Named rather than inlined because it is the one number in the search that is a *choice*:
+ * weight 1 makes A* optimal, 1.5 makes it cheaper and slightly suboptimal, which is what
+ * upstream ships. */
+const HEURISTIC_WEIGHT = 1.5;
 
 function fixedDistance(a, b, weight = 1) {
 	const dx = a.x - b.x;
@@ -370,6 +402,15 @@ export function findPath(
 	{ randomFlip, getMilliseconds } = {},
 ) {
 	const { circleSize, selfBumpable = true } = actorContext;
+	logDebugPathfinder(
+		"FindPath",
+		"caller = {}, source = {}, destination = {}, dist = {}, actorCircleSize = {}",
+		actorContext.scriptName,
+		source,
+		destination,
+		minDistance,
+		circleSize,
+	);
 	const actorsBlock = Boolean(flags & PF.ACTORS_ARE_BLOCKING);
 	const threshold = actorsBlock ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
 	const selfToken = selfBumpable ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
@@ -392,8 +433,10 @@ export function findPath(
 	if (
 		minDistance < circleSize &&
 		!(getBlockedInRadiusTile(tileProps, goal, circleSize) & (PASSABLE | ACTOR))
-	)
+	) {
+		logDebugPathfinder("FindPath", "{} can't fit in destination", actorContext.scriptName);
 		return [];
+	}
 
 	const { w, h } = tileProps.size;
 	const footprint = computeActorFootprint(src, circleSize, w, h);
@@ -432,7 +475,7 @@ export function findPath(
 	if (!state.open) state.open = new BucketPriorityQueue();
 	const open = state.open;
 	open.clear(); // PathFinder.cpp:370–376
-	open.reserve(cells); // BucketPriorityQueue.h:46–77 — no-op when unchanged
+	open.reserve(cells); // BucketPriorityQueue.h:48–79 — no-op when unchanged
 	let searchGen = (state.searchGen + 1) >>> 0;
 	if (searchGen === 0) {
 		// The wrap: stale stamps could otherwise masquerade as current (:370–376).
@@ -527,9 +570,14 @@ export function findPath(
 			closed[childIndex] = 0;
 			parents[childIndex] = bestParent;
 			distances[childIndex] = bestDistance;
-			open.push(child, childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);
+			open.push(
+				child,
+				childIndex,
+				(bestDistance + fixedDistance(child, goal, HEURISTIC_WEIGHT)) >>> 0,
+			);
 		}
 	}
+	logDebugPathfinder("FindPath", "Pathing failed for {}", actorContext.scriptName);
 	return [];
 }
 
@@ -554,7 +602,7 @@ const fixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	return flags & DOOR_OPAQUE ? SIDEWALL : flags;
 });
 
-/** RadiusFixupEntry (PathFinder.h:194–218) — composed onto SearchMapFixupEntry. */
+/** RadiusFixupEntry (PathFinder.h:200–224) — composed onto SearchMapFixupEntry. */
 const radiusFixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	let flags = fixup[raw];
 	if (flags & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) flags &= ~PASSABLE;
@@ -562,13 +610,13 @@ const radiusFixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	return flags;
 });
 
-/** GetChildBlockedStatusForBigSize (PathFinder.h:245–251) — verified, unit-tested. */
+/** GetChildBlockedStatusForBigSize (PathFinder.h:245–251) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function getChildBlockedStatusForBigSize(tileProps, smptChild, size) {
 	if (size <= 2) return radiusFixup[tileProps.querySearchMap(smptChild)];
 	return getBlockedInRadiusTile(tileProps, smptChild, size);
 }
 
-/** GetChildBlockedStatusForSmallSize (PathFinder.h:253–256) — verified, unit-tested. */
+/** GetChildBlockedStatusForSmallSize (PathFinder.h:253–256) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function getChildBlockedStatusForSmallSize(tileProps, smptChild, _size) {
 	return getBlockedTile(tileProps, smptChild);
 }
@@ -582,6 +630,16 @@ export function getBlockedTile(tileProps, point, size = -1) {
 export function getBlockedInRadiusTile(tileProps, point, size, stopOnImpassable = true) {
 	const radius = Math.min(MAX_CIRCLESIZE, Math.max(2, size & 0xffff)) - 2;
 	let result = IMPASSABLE;
+	// A radius-0 circle is the tile itself (PathFinder.cpp:721–728). Mirrored as its
+	// own branch, not left to `circleSpans(…, 0)` — PlotCircle at r=0 emits the same
+	// point in all eight octants, so the generic path would read the one tile four
+	// times on the pathfinder's hottest query.
+	if (radius === 0) {
+		const flags = getBlockedTile(tileProps, point);
+		if (stopOnImpassable && flags === IMPASSABLE) return IMPASSABLE;
+		result |= flags;
+		return postProcessRadiusFlags(result);
+	}
 	const sample = new SearchmapPoint();
 	for (const { y, start, end } of circleSpans(point, radius)) {
 		sample.y = y;
@@ -592,13 +650,19 @@ export function getBlockedInRadiusTile(tileProps, point, size, stopOnImpassable 
 			result |= flags;
 		}
 	}
-	if (result & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) result &= ~PASSABLE;
-	if (result & DOOR_OPAQUE) result = SIDEWALL;
-	return result;
+	return postProcessRadiusFlags(result);
+}
+
+/** The radius scan's tail (PathFinder.cpp:753–759) — shared by the r=0 short path. */
+function postProcessRadiusFlags(result) {
+	let ret = result;
+	if (ret & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) ret &= ~PASSABLE;
+	if (ret & DOOR_OPAQUE) ret = SIDEWALL;
+	return ret;
 }
 
 /**
- * GridRayCast (PathFinder.h:370–437, PathFinder.cpp:774–795): skip the source tile and take
+ * GridRayCast (PathFinder.h:370–434, PathFinder.cpp:766–794): skip the source tile and take
  * both axes at exact corners. — the tile sequence from `from` to `to`.
  *
  * Upstream's `GridRayCast::Current()` hands out `const SearchmapPoint&` to ONE `current`
@@ -658,7 +722,8 @@ export function* gridRayCast(from, to, out = null) {
 	}
 }
 
-/** IsVisibleLOS (PathFinder.cpp:826–834). */
+/** IsVisibleLOS — the pixel overload (PathFinder.cpp:826–829) and the search-map
+ * overload (PathFinder.cpp:831–834): a SIDEWALL anywhere on the ray blocks sight. */
 export function isVisibleLOS(tileProps, from, to) {
 	// one reused point per walk, like GridRayCast::Current() (w10 WORLD-16)
 	const scratch = new SearchmapPoint(0, 0);
@@ -693,7 +758,9 @@ function accumulateAlongTheLine(
 	return ret;
 }
 
-/** GetBlockedInLine (PathFinder.cpp:796–814) — pixel or search-map endpoints. */
+/** GetBlockedInLine — the caller overload (PathFinder.cpp:796–799) and the explicit
+ * circle-size overload (PathFinder.cpp:801–804) share this body; pixel or
+ * search-map endpoints are told apart by the point type. */
 export function getBlockedInLine(tileProps, s, d, stopOnImpassable, callerOrSize = 0) {
 	const circleSize =
 		typeof callerOrSize === "object" && callerOrSize !== null
@@ -708,7 +775,8 @@ export function getBlockedInLine(tileProps, s, d, stopOnImpassable, callerOrSize
 	);
 }
 
-/** GetBlockedInLineTile (PathFinder.cpp:806–814) — searchmap-point endpoints. */
+/** GetBlockedInLineTile — the caller overload (PathFinder.cpp:806–809) and the
+ * circle-size overload (PathFinder.cpp:811–814); searchmap-point endpoints. */
 export function getBlockedInLineTile(tileProps, s, d, stopOnImpassable, circleSize = 0) {
 	return getBlockedInLine(tileProps, s, d, stopOnImpassable, circleSize);
 }
@@ -725,13 +793,14 @@ export function isLineWalkable(accumulatedFlags, areActorsBlocking) {
 	return Boolean(accumulatedFlags & mask);
 }
 
-/** IsWalkableTo (PathFinder.cpp:851–867) — accumulate the line, then judge it. */
+/** IsWalkableTo — the three overloads (PathFinder.cpp:851–855, PathFinder.cpp:857–861,
+ * PathFinder.cpp:863–867): accumulate the line, then judge it. */
 export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize = 0) {
 	const flags = getBlockedInLine(tileProps, from, to, true, circleSize);
 	return isLineWalkable(flags, actorsAreBlocking);
 }
 
-/** ActorSearchMapData (PathFinder.h:40–51) — verified, unit-tested. */
+/** ActorSearchMapData (PathFinder.h:44–51) — verified, unit-tested (search-map-runtime.test.js). */
 export class ActorSearchMapData {
 	constructor() {
 		this.identity = null;
@@ -743,12 +812,12 @@ export class ActorSearchMapData {
 	}
 }
 
-/** BlockSearchMapFor (PathFinder.cpp:640–644) — verified, unit-tested. */
+/** BlockSearchMapFor (PathFinder.cpp:640–644) — verified, unit-tested (search-map-runtime.test.js). */
 export function blockSearchMapFor(tileProps, actor) {
 	tileProps.paintSearchMap(actor.SMPos, actor.circleSize, actor.isPC() ? PC : NPC);
 }
 
-/** ClearSearchMapFor overloads (PathFinder.cpp:647–700) — verified, unit-tested. */
+/** ClearSearchMapFor overloads (PathFinder.cpp:647–700) — verified, unit-tested (search-map-runtime.test.js, upstream-pathfinder-pins.test.js). */
 export function clearSearchMapFor(
 	tileProps,
 	actors,
@@ -788,7 +857,7 @@ export function clearSearchMapFor(
 	}
 }
 
-/** AdjustPositionX (PathFinder.cpp:869–905) — verified, unit-tested. */
+/** AdjustPositionX (PathFinder.cpp:869–905) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function adjustPositionX(tileProps, goal, radius, size = -1) {
 	const { w, h } = tileProps.size;
 	const minx = goal.x > radius.w ? goal.x - radius.w : 0;
@@ -812,7 +881,7 @@ export function adjustPositionX(tileProps, goal, radius, size = -1) {
 	return false;
 }
 
-/** AdjustPositionY (PathFinder.cpp:903–933) — verified, unit-tested. */
+/** AdjustPositionY (PathFinder.cpp:903–933) — verified, unit-tested (r1828-pathfinder-helpers.test.js). */
 export function adjustPositionY(tileProps, goal, radius, size = -1) {
 	const { w, h } = tileProps.size;
 	const miny = goal.y > radius.h ? goal.y - radius.h : 0;

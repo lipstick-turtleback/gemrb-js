@@ -2,13 +2,14 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GameScript.cpp
 // Purpose: Build BCS action, trigger, and object dispatch from IDS tables.
-// Readiness: 91% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // GameScript.cpp:1284–1801. Resource loading is supplied by the caller.
 
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { GFFlags } from "../globals.js";
 import { error } from "../Logging/Logging.js";
 import { TABLE_NPOS } from "../Table.js";
@@ -41,7 +42,7 @@ import { statTriggerLinks } from "./StatTriggerLinks.js";
 import { travelActionLinks } from "./TravelLinks.js";
 import { variableActionLinks, variableTriggerLinks } from "./VariableLinks.js";
 
-/** FindLink (GameScript.cpp:1284–1298) compares a prefix up to the opening paren.
+/** FindLink (GameScript.cpp:1285–1299) compares a prefix up to the opening paren.
  * The upstream table lists shorter/exact names before longer ones (e.g. setname before
  * setnamelessclass, floatmessage before floatmessagefixed), so an exact match is preferred
  * first to reproduce that ordering regardless of link-array registration order. */
@@ -49,6 +50,16 @@ function findLink(symbol, links) {
 	const name = symbol.toLowerCase().split("(")[0];
 	if (!name) return undefined;
 	return links.find(([link]) => link === name) ?? links.find(([link]) => link.startsWith(name));
+}
+
+/** printFunction (GameScript.cpp:1323–1331) — the diagnostic symbol format:
+ * `AppendFormat("{} {:*^{}}", value, str, len)` with `len = str.find_first_of('(')`, or
+ * `"{} {}"` when there is no paren. A fmt field narrower than its text does **not**
+ * truncate (it only pads a shorter one), and `str` always carries that `(` at `len`, so
+ * both branches print the symbol **whole** — `Left space(foo)`. The port used to slice at
+ * the paren, dropping every parameter list from the setup diagnostics (W17-S6-09). */
+export function printFunction(symbol, value) {
+	return `${value} ${symbol}`;
 }
 
 // GameScript.cpp:588,663,849,949–952,974,1105–1108: these names
@@ -135,22 +146,41 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 					handlers[id] = link[1];
 					flags[id] = metadata(symbol, value, link[2] ?? 0);
 					log("message", `${symbol} supersedes RestParty at ${kind} ${id} (EE)`);
-				} else log("warning", `${symbol} collides at ${kind} ${id}`);
+				} else {
+					// "{} is in collision with " + printFunction(…, i): the trigger block names the
+					// **existing** symbol (poi->Name, :1404), the action and object blocks name the
+					// new one (:1464, :1521) — the two spellings differ when their prototypes do.
+					log(
+						"warning",
+						`${symbol} is in collision with ${printFunction(isTrigger ? link[0] : symbol, id)}`,
+					);
+				}
+			} else if (inDebugMode(isTrigger ? DebugMode.TRIGGERS : DebugMode.ACTIONS)) {
+				// :1407–1411,:1467–1471,:1524–1528 — the synonym DEBUG line the port dropped
+				log("debug", `${symbol} is a synonym of ${printFunction(symbol, id)}`);
 			}
 		} else if (link) {
 			handlers[id] = link[1];
 			if (kind !== "object") flags[id] = metadata(symbol, value, link[2] ?? 0);
 		} else {
-			missing.push({ id, symbol });
+			// `value` rides along for the retry pass: upstream re-reads the row by index
+			// (`table->GetValueIndex(j)`, unmasked) in the "Couldn't assign" line.
+			missing.push({ id, symbol, value });
 		}
 	}
-	for (const { id, symbol } of missing) {
+	for (const { id, symbol, value } of missing) {
 		const existing = handlers[id];
 		if (existing) {
-			const link = links.find(([, handler]) => handler === existing);
-			log("message", `${symbol} is a synonym of ${link[0]}`);
+			// CheckSynonym (GameScript.cpp:1373–1381, called at :1438/:1494/:1546) is a plain
+			// two-string Log — `"{} is a synonym of {}"` with the symbol and the *link table's*
+			// name for the shared handler (`names[i].Name`), never printFunction(name, i).
+			const linkName = links.find(([, fn]) => fn === existing)?.[0];
+			log("message", `${symbol} is a synonym of ${linkName ?? symbol}`);
 		} else {
-			log("warning", `Couldn't assign function to ${kind}: ${id} ${symbol}`);
+			// GameScript.cpp:1443,1498,1550 — printFunction(table, j) prints
+			// `table->GetValueIndex(j)` **unmasked** (:1333–1341), so a condition trigger
+			// shows 16774 where the port printed the masked 14470… (:1334 vs opcode()).
+			log("warning", `Couldn't assign function to ${kind}: ${printFunction(symbol, value)}`);
 		}
 	}
 	return { handlers, flags, metadata, opcode, symbols, links, kind, limit };
@@ -176,7 +206,16 @@ function applyOverrides(table, overrides, log) {
 			nextTriggerObjectID = id;
 		}
 		const link = findLink(symbol, table.links);
-		if (!link) continue;
+		if (!link) {
+			// GameScript.cpp:1610–1615 builds "Couldn't assign function to override
+			// trigger: " and then `continue`s without logging it. Port addition
+			// (rule 12): a dropped override must reach the console.
+			log(
+				"warning",
+				`Couldn't assign function to override ${table.kind}: ${printFunction(symbol, id)}`,
+			);
+			continue;
+		}
 		const [, handler, defaults = 0] = link;
 		const flags = table.metadata(symbol, value, defaults);
 		if (!table.handlers[id]) {
@@ -186,7 +225,10 @@ function applyOverrides(table, overrides, log) {
 				? table.flags[id] !== (defaults | (value & 0x4000 ? TF_CONDITION : 0))
 				: (table.flags[id] & AF_FILE_MASK) !== (defaults & AF_FILE_MASK);
 			if (table.handlers[id] !== handler || differs) {
-				log("message", `${symbol} overrides existing ${table.kind} ${id}`);
+				// GameScript.cpp:1575–1577,1620–1624 — "{} overrides existing action "
+				// + printFunction(existing table row); the port has no symbol index
+				// lookup here, so it prints the incoming symbol as upstream's else-limb does.
+				log("message", `${symbol} overrides existing ${table.kind} ${printFunction(symbol, id)}`);
 			}
 		}
 		table.handlers[id] = handler;
@@ -195,7 +237,7 @@ function applyOverrides(table, overrides, log) {
 	return nextTriggerObjectID;
 }
 
-/** LoadActionFlags / SetupSavedTriggers (GameScript.cpp:1341–1370,1637–1664). */
+/** LoadActionFlags (GameScript.cpp:1341–1370) / SetupSavedTriggers (:1637–1664). */
 function applyFlags(table, symbols, name, flag, log) {
 	for (const { value, symbol } of symbols.entries.toReversed()) {
 		const id = table.opcode(value);
@@ -239,7 +281,7 @@ function readObjectLayouts(table, links, log) {
 	const dialogIDSOrder = dialogIDSTableNames.map((_, i) =>
 		orderRow === TABLE_NPOS ? i : table.queryFieldSigned(orderRow, i + 1) - 1,
 	);
-	/** Layout counts (GameScript.cpp:1695–1732) -- verified, unit-tested. */
+	/** Layout counts (GameScript.cpp:1695–1732) -- verified, unit-tested (script-tables.test.js). */
 	const dialogObjectIDSCount = dialogIDSTableNames.length;
 	const objectFieldsCount = objectIDSCount - extraParametersCount;
 	const idTargets = objectIDSTableNames.map((name) => {

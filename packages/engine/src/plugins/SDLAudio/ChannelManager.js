@@ -22,7 +22,7 @@ let initialized = false; // ChannelManager.h:35
 /** @type {Map<number, number>} channel → source id (ChannelManager.h:36) */
 const channelMap = new Map();
 
-/** ChannelManager (ChannelManager.h:19–37) — static-only, like upstream. */
+/** ChannelManager (ChannelManager.h:21) — static-only, like upstream. */
 export class ChannelManager {
 	/** Init (ChannelManager.cpp:19–37). */
 	static init(sdl, numChannels, numReserved) {
@@ -52,12 +52,12 @@ export class ChannelManager {
 		return nextChannel;
 	}
 
-	/** IsMyChannel (ChannelManager.cpp:53–58). */
+	/** IsMyChannel (ChannelManager.cpp:54–59). */
 	static isMyChannel(source, channel) {
 		return channelMap.has(channel) && channelMap.get(channel) === source.getID();
 	}
 
-	/** finishedCallback (ChannelManager.cpp:60–64). */
+	/** finishedCallback (ChannelManager.cpp:61–65). */
 	static finishedCallback(channel) {
 		channelMap.delete(channel);
 	}

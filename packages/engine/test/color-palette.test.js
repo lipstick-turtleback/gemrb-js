@@ -30,7 +30,7 @@ test("Color packed ctor + Packed round-trip (RGBAColor.h:21–24,69–72)", () =
 	assert.ok(new Color(1, 2, 3, 4).equals(new Color(0x01020304)));
 });
 
-test("Color FromBGRA/ARGB/ABGR (RGBAColor.h:74–87)", () => {
+test("Color FromBGRA/ARGB/ABGR (RGBAColor.h:83–96)", () => {
 	const px = 0xaabbccdd;
 	// FromBGRA: Color(px>>8, px>>16, px>>24, px) → uchar truncation per channel
 	assert.ok(Color.fromBGRA(px).equals(new Color(0xcc, 0xbb, 0xaa, 0xdd)));

@@ -43,7 +43,7 @@ export const MVE_OC_PALETTE_COMPRESSED = 0x0d;
 export const MVE_OC_CODE_MAP = 0x0f;
 export const MVE_OC_VIDEO_DATA = 0x11;
 
-/* Audio flags (mve.h:39–41), read in InitializeAudio (MVEPlayer.cpp:148–155). */
+/* Audio flags (mve.h:39–41), read in InitializeAudio (MVEPlayer.cpp:114–145). */
 export const MVE_AUDIO_STEREO = 0x0001;
 export const MVE_AUDIO_16BIT = 0x0002;
 export const MVE_AUDIO_COMPRESSED = 0x0004;

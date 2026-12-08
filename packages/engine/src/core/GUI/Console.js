@@ -95,7 +95,7 @@ export class Console extends TextEdit {
 		this.textArea.setSelectOptions(options, false);
 	}
 
-	/** Execute (Console.cpp:60–70) — run the command through the script engine;
+	/** Execute (Console.cpp:64–74) — run the command through the script engine;
 	 * the history gets the line whether or not it succeeded. */
 	execute(text) {
 		let success = false;
@@ -116,7 +116,7 @@ export class Console extends TextEdit {
 		return success;
 	}
 
-	/** OnKeyPress (Console.cpp:73–84) — Up/Down walk the history. */
+	/** OnKeyPress (Console.cpp:76–87) — Up/Down walk the history. */
 	onKeyPress(key, mod = 0) {
 		if (key.keycode === GEM_KEY.UP) {
 			this.historyBack();
@@ -129,7 +129,7 @@ export class Console extends TextEdit {
 		return super.onKeyPress(key, mod);
 	}
 
-	/** HistorySetPos (Console.cpp:85–95) — clamp, then either clear the input or
+	/** HistorySetPos (Console.cpp:91–101) — clamp, then either clear the input or
 	 * recall the entry; the linked textarea mirrors the position as a selection. */
 	historySetPos(pos) {
 		const size = this.History.size();
@@ -145,18 +145,18 @@ export class Console extends TextEdit {
 		}
 	}
 
-	/** HistoryBack (Console.cpp:97–103). */
+	/** HistoryBack (Console.cpp:107–114) — at the freshest slot wrap to 0, else step back. */
 	historyBack() {
 		if (this.HistPos === this.History.size()) this.historySetPos(0);
 		else this.historySetPos(this.HistPos + 1);
 	}
 
-	/** HistoryForward (Console.cpp:105–108) — 0 wraps to the fresh line. */
+	/** HistoryForward (Console.cpp:116–119) — 0 wraps to the fresh line. */
 	historyForward() {
 		this.historySetPos(this.HistPos - 1);
 	}
 
-	/** HistoryAdd (Console.cpp:120–128) — force appends an empty line (Loading).
+	/** HistoryAdd (Console.cpp:121–129) — force appends an empty line (Loading).
 	 * The entry is the edit field's text (QueryText), not the executed argument:
 	 * the ALT-recall path executes the span text but records what is typed. */
 	historyAdd(force = false) {
@@ -173,7 +173,7 @@ export class Console extends TextEdit {
 		return pathJoin(this.services.gamePath ?? ".", HISTORY_FILE);
 	}
 
-	/** LoadHistory (Console.cpp:139–152) — read the saved commands, oldest first.
+	/** LoadHistory (Console.cpp:150–163) — read the saved commands, oldest first.
 	 * ReadLine yields byte chars; StringFromUtf8 decodes them as upstream. */
 	loadHistory() {
 		const histFile = FileStream.openFile(this.historyPath());
@@ -192,7 +192,7 @@ export class Console extends TextEdit {
 		this.updateTextArea();
 	}
 
-	/** SaveHistory (Console.cpp:130–137) — dump the last HistoryMaxSize commands
+	/** SaveHistory (Console.cpp:132–139) — dump the last HistoryMaxSize commands
 	 * in file order (Retrieve(size-1)..Retrieve(0) = oldest first), so the file
 	 * reads chronologically and LoadHistory restores the same order. Called by
 	 * the owner when the console window is destroyed. */

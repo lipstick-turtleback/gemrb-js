@@ -14,6 +14,7 @@ import {
 	cacheCompressedStream,
 	cacheDirectory,
 	openCacheFile,
+	setCachePath,
 } from "../src/core/Streams/FileCache.js";
 import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
@@ -34,11 +35,15 @@ test("cache extraction and swapout replace the same case-insensitive file", (t) 
 	const packed = nodeCompression.deflateSync(data);
 	const input = new MemoryStream("saved", packed);
 	assert.ok(cacheCompressedStream(input, "ar0602.are", packed.length, true, data.length));
-	const output = new CacheFileStream("Cache/AR0602.are");
+	const output = new CacheFileStream(`${CachePath}/AR0602.are`);
 	output.write(new TextEncoder().encode("updated area"));
 	output.close();
-	assert.deepEqual([...cacheDirectory.keys()], ["Cache/AR0602.are"]);
-	const reopened = openCacheFile("cache/ar0602.ARE");
+	assert.deepEqual(
+		[...cacheDirectory.keys()],
+		[`${CachePath}/AR0602.are`],
+		"one entry, the later writer's case",
+	);
+	const reopened = openCacheFile(`${CachePath}/ar0602.ARE`);
 	assert.equal(new TextDecoder().decode(reopened.read(reopened.size)), "updated area");
 	const ignored = new MemoryStream("saved", packed);
 	const kept = cacheCompressedStream(ignored, "ar0602.are", packed.length, false, data.length);
@@ -46,14 +51,35 @@ test("cache extraction and swapout replace the same case-insensitive file", (t) 
 	assert.equal(new TextDecoder().decode(kept.read(kept.size)), "updated area");
 	const bad = new MemoryStream("bad", Uint8Array.of(1, 2, 3));
 	assert.equal(cacheCompressedStream(bad, "ar0602.are", 3, true), null);
-	const stillKept = openCacheFile("CACHE/AR0602.ARE");
+	const stillKept = openCacheFile(`${CachePath.toUpperCase()}/AR0602.ARE`);
 	assert.equal(new TextDecoder().decode(stillKept.read(stillKept.size)), "updated area");
+});
+
+test("CachePath is the config's value, not a hard-coded folder (InterfaceConfig.h:48)", (t) => {
+	cacheDirectory.clear();
+	t.after(() => {
+		setCachePath("./Cache2"); // the InterfaceConfig.h default, restored for the other tests
+		cacheDirectory.clear();
+	});
+	assert.equal(CachePath, "./Cache2", "the upstream default");
+	assert.equal(setCachePath("/tmp/gemcache/"), true);
+	assert.equal(CachePath, "/tmp/gemcache", "a trailing separator is dropped");
+	const out = new CacheFileStream(`${CachePath}/AR0602.are`);
+	out.write(Uint8Array.of(1));
+	out.close();
+	assert.deepEqual(
+		[...cacheDirectory.keys()],
+		["/tmp/gemcache/AR0602.are"],
+		"entries follow the host's path",
+	);
+	assert.equal(setCachePath(""), false, "an empty value is refused (rule 12)");
+	assert.equal(CachePath, "/tmp/gemcache", "and the previous value stands");
 });
 
 test("CacheFileStream preserves FileStream overwrite, length and seek laws", (t) => {
 	cacheDirectory.clear();
 	t.after(() => cacheDirectory.clear());
-	const out = new CacheFileStream("Cache/rewrite.are");
+	const out = new CacheFileStream(`${CachePath}/rewrite.are`);
 	out.write(new TextEncoder().encode("abcdef"));
 	assert.equal(out.seek(out.size + 1, GEM_STREAM_START), StreamError, "past EOF is rejected");
 	assert.equal(out.seek(0, 99), StreamError, "unknown seek origins are rejected");

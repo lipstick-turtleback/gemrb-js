@@ -1,5 +1,5 @@
 // r1531 — verify the spell-cast action cluster in ActionLinks.js against upstream:
-// Spell/SpellPoint (Actions.cpp:2687–2696), the ForceSpell/ReallyForceSpell family
+// Spell/SpellPoint (Actions.cpp:2693–2702), the ForceSpell/ReallyForceSpell family
 // (:2719–2764) — pinned through the observable spellCore/spellPointCore arguments
 // (deplete/instant/nointerrupt/level map straight from the SC_* flags, GSUtils.cpp:
 // 2236–2405) — plus the AF_ALIVE flag law on the link entries

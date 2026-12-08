@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1616 — ScrollView laws pinned (ScrollView.cpp:126–217, ported but untested):
-//   - CanScroll (ScrollView.cpp:126–131): content bigger than the content
+// r1616 — ScrollView laws pinned (ScrollView.cpp:294–402, ported but untested):
+//   - CanScroll (ScrollView.cpp:294–299): content bigger than the content
 //     region (which shrinks by visible scrollbars) plus the delta, both axes.
 //   - ToggleScrollbar (:154–176): no-op when already in state; hide zeroes the
 //     frame dimension (saving it in savedSBSize), show restores it.
@@ -48,7 +48,7 @@ const mkBar = () => {
 	return bar;
 };
 
-test("r1616 CanScroll: both axes must exceed viewport + delta (ScrollView.cpp:126–131)", () => {
+test("r1616 CanScroll: both axes must exceed viewport + delta (ScrollView.cpp:294–299)", () => {
 	const sv = mk();
 	assert.equal(sv.canScroll(new Point(0, 0)), true, "120>100 && 150>100");
 	assert.equal(sv.canScroll(new Point(0, 50)), false, "150 > 100+50 is false");

@@ -28,7 +28,6 @@ import {
 	Modal,
 	parseChu,
 	restPress,
-	SClassID,
 	SELECT_REPLACE,
 	TargetMode,
 	TextArea,
@@ -39,7 +38,7 @@ import {
 } from "@grb/engine";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { BitOp } from "../src/core/globals.js";
-import { updateTimers } from "../src/core/Interface.js";
+import { getGuiScriptEngine, updateTimers } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
 import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
@@ -130,7 +129,6 @@ for (const [edition, install, env, packs] of [
 
 		const invoked = [];
 		const picked = [];
-		const openedInv = [];
 		const selected = new Set();
 		const active = null;
 		const paused = false;
@@ -151,10 +149,15 @@ for (const [edition, install, env, packs] of [
 			game: eng.game,
 			isBG2OrEE: true,
 			isEE: eng.isEE,
+			// MenuWindow.py:81 — `Gears` is SetupMenuWindowControls' own parameter; the
+			// ported script must not read a facade member of that name any more (r2099).
+			get gears() {
+				throw new Error("SetupMenuWindowControls reads its Gears parameter, not svc.gears");
+			},
 			getFont: eng.cache.peekBamFont,
 			getAnimation: eng.cache.peekBamFactory,
 			getHours: () => hours,
-			getGameTime: () => hours * 300,
+			GetGameTime: () => hours * 300,
 			isPaused: () => paused,
 			getView: (name) => (name === "OPTWIN" ? menu : name === "PORTWIN" ? portraits : null),
 			getPartySize: () => eng.game.getPartySize(false),
@@ -182,7 +185,6 @@ for (const [edition, install, env, packs] of [
 			gameIsPCSelected: (pcID) => selected.has(pcID),
 			getTargetMode: () => target ?? 0,
 			actOnPC: (pcID) => picked.push(["act", pcID]),
-			openInventoryWindow: () => openedInv.push("window"),
 			swapPortraits: (from, to) => swaps.push([from, to]),
 			dropItemToPC: (pcID) => drops.push(pcID),
 			// the shared module-level DragButton handlers (GUICommonWindows.py:303–329)
@@ -194,6 +196,15 @@ for (const [edition, install, env, packs] of [
 			setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
 			getGUIFlags: () => eng.game.controlStatus,
 			gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
+		};
+		// Interface::RunFunction is the port's sys.path resolution (the boot's GUI script
+		// engine); record what the script bodies dispatch through it.
+		const runCalls = [];
+		const guiEngine = getGuiScriptEngine();
+		const realRunFunction = guiEngine.runFunction.bind(guiEngine);
+		guiEngine.runFunction = (mod, fn, params) => {
+			runCalls.push([mod, fn]);
+			return realRunFunction(mod, fn, params);
 		};
 		// The keymap rows the authored buttons/hotkeys resolve (keymap.2da): the
 		// host's RunFunction seam maps them onto its window actions.
@@ -439,7 +450,14 @@ for (const [edition, install, env, packs] of [
 			[1, true, undefined],
 			[1, true, SELECT_REPLACE],
 		]);
-		assert.deepEqual(openedInv, ["window"]);
+		// GUICommonWindows.py:288–291 is `import GUIINV; GUIINV.OpenInventoryWindow ()` — the
+		// game's own module, resolved the way Python's sys.path resolves it, i.e. through
+		// RunFunction (Interface.cpp:1959–1967); there is no facade member behind it.
+		assert.deepEqual(
+			runCalls.filter(([mod, fn]) => mod === "GUIINV" && fn === "OpenInventoryWindow"),
+			[["GUIINV", "OpenInventoryWindow"]],
+			"the right-click dispatched GUIINV.OpenInventoryWindow",
+		);
 
 		// PortraitWindow.py:218–220 — the global digit hotkeys select the PC
 		// (GetPortraitButtons :92 + the per-PC binding share 0x31+slot upstream).
@@ -464,16 +482,21 @@ for (const [edition, install, env, packs] of [
 			true,
 			"a second selected PC is marked too",
 		);
-		assert.equal(portraits.getControl(1).portrait.target, true);
-		// selection/target now ride engine Button borders (SetupButtonBorders)
+		// The target frame is authored but never enabled: EnablePortrait sets border 0 only, and the
+		// C++ enables border 0 for the hover pulse (GameControl.cpp:1317) — nothing in GemRB ever
+		// lights border 1 (PW-4, r1877). The port used to, for the current target.
 		assert.equal(b0.borders[0].enabled, true);
 		assert.equal(b0.borders[1].enabled, false);
+		assert.equal(
+			[0, 1, 2, 3, 4, 5].some((i) => portraits.getControl(i)?.borders?.[1]?.enabled),
+			false,
+			"no portrait ever shows the yellow target frame",
+		);
 		assert.equal(
 			portraits.getControl(1).borders[0].enabled,
 			true,
 			"the green frame is per PC, not per single selection",
 		);
-		assert.equal(portraits.getControl(1).borders[1].enabled, true);
 		assert.equal(portraits.getControl(2).borders[0].enabled, false, "unselected PCs stay unmarked");
 		// A top window's handler narrows the frame to the single selection (:387).
 		setSelectionChangeHandler(() => {}, svc);
@@ -519,7 +542,7 @@ for (const [edition, install, env, packs] of [
 		assert.equal(refused2.Cutscene, false);
 		assert.equal(typeof refused2.ErrorMsg, "number");
 		assert.ok(refused2.ErrorMsg > 0, "strings.2da resolves the refusal StrRef");
-		// GemRB.DisplayString (GUIScript.cpp:12033–12064) → the feedback sink
+		// GemRB.DisplayString (GUIScript.cpp:12052–12067) → the feedback sink
 		const shown = [];
 		eng.onDisplayString = (text) => shown.push(text);
 		eng.guiScript.displayString(refused2.ErrorMsg, ColorRed);
@@ -580,12 +603,15 @@ for (const [edition, install, env, packs] of [
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,
-			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
 			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
 			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
 			openSpellbook: (type) => opened.push(["spells", type]),
 			openEquipment: () => opened.push(["equipment"]),
 			playSound: (ref) => sounds.push(ref),
+			// The bar dispatches a modal press through GemRB.SetModalState (ActionsWindow.py:791–879,
+			// r2208), so the fake carries the engine's own binding.
+			SetModalState: (...args) => eng.guiScriptSvc().SetModalState(...args),
+			ClearActions: (...args) => eng.guiScriptSvc().ClearActions(...args),
 			getView: (name) => (name === "ACTWIN" ? win : null),
 			gamePause: (mode, flags) => pauseRequests.push([mode, flags]),
 			isBG2OrEE: true,
@@ -800,17 +826,24 @@ for (const [edition, install, env, packs] of [
 		const authoredWidth = msg.frame.w;
 		const contractX = msg.getControl(3).frame.x;
 		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND);
-		const binding = bindMessageWindow(msg, {
-			game: eng.game,
-			pack,
-			getBackgroundSprite: eng.cache.peekMosSprite,
-			// MWinBG's HasResource(bg, RES_MOS) probe (MessageWindow.py:112).
-			hasResource: (name) => Boolean(eng.gameData?.exists?.(name, SClassID.IE_MOS_CLASS_ID, true)),
-			isAnyEE: edition === "EE",
-			optionsWin: options,
-			portraitWin: portraits,
-			actionsWin: actions,
-		});
+		// MWinBG's two GemRB calls come from the real facade: HasResource(bg, RES_MOS)
+		// (MessageWindow.py:108) and GetSprite(bg, -1, 0, 0, 1) (":118) — the size flag is
+		// part of the binding, so a fake returning a sprite would report no height at all.
+		const facade = eng.guiScriptSvc();
+		const binding = bindMessageWindow(
+			msg,
+			{
+				game: eng.game,
+				getWindowPack: () => pack, // GUICommon.GetWindowPack() for this harness
+				hasResource: facade.hasResource,
+				getImage: facade.getImage,
+				getSprite: (...args) => facade.getSprite(...args),
+				isAnyEE: edition === "EE",
+			},
+			// The panes MessageWindow.py:44–63 creates; the harness mounts them and hands
+			// them in (the interim-UI deviation, decisions.md r2082).
+			{ options, portrait: portraits, actions },
+		);
 		const area = msg.getControl(1);
 		assert.ok(area.flags & TextAreaFlags.AutoScroll);
 		assert.ok(area.flags & TextAreaFlags.ClearHistory);

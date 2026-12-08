@@ -299,6 +299,7 @@ export class ParseBCS {
 		const actions = [];
 		if (!line.startsWith("AC", end)) return { weight, actions };
 
+		// bound: readLine() returns null at EOF, and a truncated response ends the walk (see below).
 		while (true) {
 			const actionLine = stream.readLine(1024);
 			// The native loop can keep reusing a stale line at EOF on a

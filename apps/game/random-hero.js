@@ -18,7 +18,7 @@ import {
 	IE,
 	loadCommonTables,
 	mainLogger,
-	openCharGenSkillsOverview,
+	resetCharGenSkillPicks,
 	setCreatureStat,
 	tableGetValue,
 } from "@grb/engine";
@@ -150,8 +150,9 @@ export async function createRandomHero(eng, { rand = Math.random } = {}) {
 		set(tables.Ability.queryFieldSigned(i, 3), rolled.abilities[order[i]]);
 	set(IE.IE_STREXTRA, rolled.strextra);
 
-	// CharGen6: reset skills/profs/spells and build the spell slots.
-	openCharGenSkillsOverview(pc, { ...svc, displayOverview: () => null });
+	// CharGen6: reset skills/profs/spells and build the spell slots — the engine's own
+	// picks law, without the GUICG overview the GUI flow would open next (CharGen6.py:97).
+	resetCharGenSkillPicks(pc, svc);
 
 	// Racial enemy (GUICG15) for classes with a HATERACE table.
 	const hateTableName = tables.ClassSkills.queryField(getClassRowName(pc, -1, tables), "HATERACE");

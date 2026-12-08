@@ -41,7 +41,7 @@ let services = null;
 /** Kit buttons 0–3 are controls 1–4, the rest 9+ (GUICG22.py:49–53). */
 const kitButton = (i) => KitWindow.getControl(i < 4 ? i + 1 : i + 5);
 
-/** OnLoad (GUICG22.py:29–114). */
+/** OnLoad (GUICG22.py:30–115). */
 export function onLoad(svc) {
 	MyChar = slotActor(svc, "GUICG22");
 	const tables = getCommonTables();
@@ -223,7 +223,7 @@ function redrawKits() {
 	}
 }
 
-/** KitPress (GUICG22.py:183–216). */
+/** KitPress (bg2/GUICG22.py:175–206). */
 function kitPress() {
 	const tables = getCommonTables();
 	const vars = getGuiDictionary();

@@ -39,11 +39,15 @@ import {
 } from "../src/plugins/GUIScript/GUIScript.js";
 
 const arm = "2DA V1.0\n0\n        A       B\nROW1    1       2\nROW2    3       4\n";
+// `getImage` is the SpriteFromPy ImageMgr seam (PythonConversions.cpp:94–107): a resref
+// argument resolves to the sprite this map answers with, exactly as a game resource does.
+const images = { fallback: { Frame: { x: 0, y: 0, w: 1, h: 1 }, ref: "fallback" } };
 const facade = (extra = {}) =>
 	installPythonBindings({
 		loadWindow() {},
 		getView() {},
 		gameControlGetTargetMode: () => 0,
+		getImage: (ref) => images[ref] ?? null,
 		...extra,
 	});
 
@@ -203,12 +207,13 @@ test("Button bindings forward with upstream's coercions", () => {
 		["setHotKey", 0, 0, false],
 		["setHotKey", "i".charCodeAt(0), 1, true],
 	]);
-	// SetPicture falls back to the default sprite, else clears and logs (:3371–3399)
+	// SetPicture falls back to the default sprite, else clears and logs (:3371–3399);
+	// both arguments go through SpriteFromPy, so a resref is resolved (SFB-1, r1968)
 	btn.calls.length = 0;
 	svc.Button_SetPicture(btn, null, "fallback");
 	svc.Button_SetPicture(btn, null, null);
 	assert.deepEqual(btn.calls, [
-		["setPicture", "fallback"],
+		["setPicture", images.fallback],
 		["setPicture", null],
 	]);
 });
@@ -589,14 +594,14 @@ test("the flow/modal/debug bindings keep upstream's guards", () => {
 	const idle = {
 		getInternalFlag: () => 0,
 		hasMovementInProgress: () => false,
-		modal: { State: 0 },
+		Modal: { State: 0 },
 		objects: {},
 		stop: () => logs.push("stop"),
 	};
 	const busy = {
 		getInternalFlag: () => 0,
 		hasMovementInProgress: () => true,
-		modal: { State: 0 },
+		Modal: { State: 0 },
 		objects: {},
 		stop: () => logs.push("stop"),
 		setModal: (m) => logs.push(["modal", m]),
@@ -607,17 +612,17 @@ test("the flow/modal/debug bindings keep upstream's guards", () => {
 	assert.deepEqual(logs, ["stop", ["modal", 0]]);
 	// Get/SetModalState ride Actor::Modal
 	const modalActor = {
-		modal: { State: 2, Spell: "SPWISH01" },
-		setModal: (s) => (modalActor.modal.State = s),
-		setModalSpell: (s, spell) => (modalActor.modal.Spell = spell),
+		Modal: { State: 2, Spell: "SPWISH01" },
+		setModal: (s) => (modalActor.Modal.State = s),
+		setModalSpell: (s, spell) => (modalActor.Modal.Spell = spell),
 		modalSpellSkillCheck: () => false,
 		applyModal: () => logs.push("applied"),
 	};
 	const svc2 = facade({ game: { findPC: () => modalActor, getActorByGlobalID: () => modalActor } });
 	assert.equal(svc2.GetModalState(1), 2);
 	svc2.SetModalState(1, 3, "SPDETECT");
-	assert.equal(modalActor.modal.State, 3);
-	assert.equal(modalActor.modal.Spell, "SPDETECT");
+	assert.equal(modalActor.Modal.State, 3);
+	assert.equal(modalActor.Modal.Spell, "SPDETECT");
 	// AddGameTypeHint keeps the heaviest hint
 	svc2.AddGameTypeHint("bg2", 10);
 	svc2.AddGameTypeHint("iwd2", 5);
@@ -653,7 +658,9 @@ test("game-state, slot and exploration bindings forward to the engine law", () =
 			calls.push(["controlStatus", bits, op]);
 			return true;
 		},
-		currentArea: area,
+		// `Game::CurrentArea` is the resref (Game.h:266); the Map is GetCurrentArea().
+		currentArea: "AR0602",
+		getCurrentArea: () => area,
 	};
 	const gameControl = {
 		last: undefined,
@@ -950,7 +957,7 @@ test("the area setters reach the map's doors, exits, regions and notes", () => {
 		removeMapNote: (p) => notes.push(["remove", p.x, p.y]),
 		addAnimation: (a) => animations.push(a),
 	};
-	const svc = facade({ game: { currentArea: map } });
+	const svc = facade({ game: { currentArea: "AR0602", getCurrentArea: () => map } });
 
 	svc.SetMapDoor("door01", 1);
 	assert.equal(door.open, 1);
@@ -1147,6 +1154,9 @@ test("SaveGame_* readers and GetPCStats expose the slot and PCStats data", () =>
 	assert.equal(stats.QuickSpellsBookType[0], 1, "the C++ key is QuickSpellsBookType");
 	assert.deepEqual(stats.QuickWeaponSlots, [4, 0xffff]);
 	assert.equal(installed.GetPCStats(9), null, "a missing PC reads as None");
+	// r2040: the scripting side carries actor handles where upstream's Python carries the
+	// party slot, so the binding accepts either.
+	assert.equal(installed.GetPCStats(pc).KillsTotalCount, 9, "an actor handle resolves too");
 	assert.equal(installed.GetMultiClassPenalty(1), 0, "a single-class actor has no xp penalty");
 });
 

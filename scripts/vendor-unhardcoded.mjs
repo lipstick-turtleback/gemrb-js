@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Regenerate the vendored GemRB `unhardcoded/` engine tables.
  *
@@ -32,10 +33,21 @@ const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 const DIRS = [
 	["bg2ee", "UNHARDCODED_BG2EE"],
 	["bg2", "UNHARDCODED_BG2"],
+	// Phase 7 item 1 (r1961): the IWD2 set, 474 files. Same licence exception as
+	// the two above — GemRB's own engine-distribution tables, never game bytes.
+	["iwd2", "UNHARDCODED_IWD2"],
+	// Phase 8 item 1 (r2020): the PST set, 305 files — the tables PST's install lacks
+	// (the 3ED-ish `efftext`/`drmtxt2` pair, the PS-specific `pst*` tables and the
+	// `MPALETTE.bmp` the games share). Mounted for `GameType=pst` only (rule 15).
+	["pst", "UNHARDCODED_PST"],
 	["shared", "UNHARDCODED_SHARED"],
 ];
 
-const HEADER = (name, srcDir) => `// Vendored verbatim from GemRB (GPL-2.0-or-later)
+const HEADER = (
+	name,
+	srcDir,
+) => `// Upstream: unhardcoded/${srcDir}/ (vendored GemRB engine tables, not game data)
+// Vendored verbatim from GemRB (GPL-2.0-or-later)
 // \`unhardcoded/${srcDir}/\` of the pinned upstream checkout (commit
 // cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
@@ -50,7 +62,16 @@ export const ${name} = Object.freeze({
 let totalBytes = 0;
 for (const [dir, name, allowlist] of DIRS) {
 	const srcDir = join(SRC, dir);
-	const entries = readdirSync(srcDir)
+	const entries = readdirSync(srcDir, { withFileTypes: true })
+		// Only files are mountable resources; upstream keeps a few subdirectories beside the
+		// tables (e.g. `unhardcoded/pst/source/baldur.baf`, the script's own source), and a
+		// directory entry is not something ResourceManager can open by resref.
+		.filter((entry) => {
+			if (entry.isFile()) return true;
+			console.warn(`vendor-unhardcoded: skipping non-file ${dir}/${entry.name}`);
+			return false;
+		})
+		.map((entry) => entry.name)
 		.filter((f) => f !== ".DS_Store")
 		.filter((f) => !allowlist || allowlist.includes(f))
 		.sort((a, b) => a.localeCompare(b));
@@ -83,7 +104,8 @@ for (const [dir, name, allowlist] of DIRS) {
 
 writeFileSync(
 	join(OUT, "index.js"),
-	`/**
+	`// Upstream: unhardcoded/ (vendored GemRB engine tables, not game data)
+/**
  * Vendored GemRB unhardcoded/ engine tables (see sibling files for
  * provenance; scripts/vendor-unhardcoded.mjs regenerates them).
  * Mounted as lowest-priority resource sources by createGameSources().
@@ -93,6 +115,7 @@ writeFileSync(
 
 export { UNHARDCODED_BG2EE } from "./bg2ee.js";
 export { UNHARDCODED_BG2 } from "./bg2.js";
+export { UNHARDCODED_IWD2 } from "./iwd2.js";
 export { UNHARDCODED_SHARED } from "./shared.js";
 `,
 );

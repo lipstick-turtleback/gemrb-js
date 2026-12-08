@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Highlightable.cpp core/Scriptable/Highlightable.h
 // Purpose: Highlightable implementation for world entities and their state.
-// Readiness: 87% (partial) / 90% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -81,7 +81,7 @@ export class Highlightable extends Scriptable {
 	EnterWav = "";
 	OriginalName = "";
 
-	/** IsOver / SetCursor (Highlightable.cpp:18–25,47–50). */
+	/** IsOver / SetCursor (Highlightable.cpp:47–50,47–50). */
 	isOver(point) {
 		return this.outline?.pointIn(point) ?? false;
 	}
@@ -91,7 +91,7 @@ export class Highlightable extends Scriptable {
 		return false;
 	}
 
-	/** GetOriginalName (Highlightable.h:30) — verified, unit-tested. */
+	/** GetOriginalName (Highlightable.h:58–58) — verified, unit-tested (batch63-highlightable.test.js). */
 	getOriginalName() {
 		return this.OriginalName;
 	}
@@ -110,6 +110,7 @@ export class Highlightable extends Scriptable {
 		Log(LogLevel.ERROR, "Highlightable", `Missing displaymsg.${method}; message dropped`);
 	}
 
+	/** SetCursor (Highlightable.cpp:47–50). */
 	setCursor(index) {
 		this.Cursor = index & 0xff;
 	}
@@ -118,6 +119,7 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
+	/** PossibleToSeeTrap (Highlightable.cpp:240–243). */
 	possibleToSeeTrap() {
 		return this.canDetectTrap();
 	}
@@ -143,16 +145,25 @@ export class Highlightable extends Scriptable {
 		);
 	}
 
+	/** SetTrapDetected (Highlightable.cpp:259–268) — a change to 1 plays the found-secret
+	 * sound and asks for the TRAP autopause; 1 → 0 is silent. Upstream's
+	 * `core->Autopause(AUTOPAUSE::TRAP, this)` is the injected `autopauseTrap` seam
+	 * (boot wires it); a host without it gets a log instead of a silent no-pause (rule 12). */
 	setTrapDetected(detected) {
 		if (this.TrapDetected === detected) return;
 		this.TrapDetected = detected;
-		if (detected) {
-			playFoundSecret();
-			this.services.autopauseTrap?.(this);
-		}
+		if (!detected) return;
+		playFoundSecret();
+		if (this.services.autopauseTrap) this.services.autopauseTrap(this);
+		else
+			Log(
+				LogLevel.DEBUG,
+				"Highlightable",
+				"SetTrapDetected: no autopauseTrap seam; TRAP autopause skipped",
+			);
 	}
 
-	/** DetectTrap (Highlightable.cpp:215–238) — verified, unit-tested. */
+	/** DetectTrap (Highlightable.cpp:215–238) — verified, unit-tested (batch63-highlightable.test.js). */
 	detectTrap(skill, actorID) {
 		if (!this.canDetectTrap() || this.TrapDetected || !this.Scripts[0]) return;
 		let sk = skill;
@@ -201,7 +212,7 @@ export class Highlightable extends Scriptable {
 		}
 	}
 
-	/** TryBashLock (Highlightable.cpp:134–169) — verified, unit-tested. */
+	/** TryBashLock (Highlightable.cpp:134–169) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryBashLock(actor, lockDifficulty, failStr) {
 		const s = this.services;
 		let bonus;
@@ -237,7 +248,7 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
-	/** TryPickLock (Highlightable.cpp:171–210) — verified, unit-tested. */
+	/** TryPickLock (Highlightable.cpp:171–210) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryPickLock(actor, lockDifficulty, customFailStr, failStr) {
 		const s = this.services;
 		if (lockDifficulty === 100) {
@@ -295,12 +306,12 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
-	/** TryUnlock (Highlightable.cpp:81–132) — verified, unit-tested. */
+	/** TryUnlock (Highlightable.cpp:81–132) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryUnlock(actor, removeKey = false) {
 		if (!this.KeyResRef) return false;
 		const s = this.svc();
 		const gameData = s.gameData ?? s.game?.services?.gameData;
-		// core->CheckItemType (Highlightable.cpp:118) is a core global; its canonical
+		// core->CheckItemType (Highlightable.cpp:121–123) is a core global; its canonical
 		// home is Interface's item-type table, exactly as GSUtils::HasItemCore reads it.
 		// Highlightables are not Actors, so no map/door/container services bundle ever
 		// carried the seam: in the live game the key check always refused (r1710 —
@@ -351,7 +362,7 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
-	/** TryDisarm (Highlightable.cpp:274–317) — verified, unit-tested. */
+	/** TryDisarm (Highlightable.cpp:274–317) — verified, unit-tested (batch63-highlightable.test.js). */
 	tryDisarm(actor) {
 		if (!this.Trapped || !this.TrapDetected) return;
 		const s = this.services;
@@ -411,7 +422,7 @@ export class Highlightable extends Scriptable {
 		this.immediateEvent();
 	}
 
-	/** DrawOutline (Highlightable.cpp:26–44) — verified, unit-tested (host polygon). */
+	/** DrawOutline (Highlightable.cpp:26–44) — verified, unit-tested (batch63-highlightable.test.js). */
 	drawOutline(origin) {
 		if (!this.outline) return;
 		const o = new Point(

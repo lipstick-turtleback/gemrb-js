@@ -66,7 +66,7 @@ test("setGame/getGame is the canonical core->GetGame() home (Interface.h:478–4
 	assert.equal(getGame(), null);
 });
 
-// --- GetPartyINI/GetBeastsINI/GetQuestsINI (Interface.h:461–472) ------------------------
+// --- GetPartyINI/GetBeastsINI/GetQuestsINI (Interface.h:469–480) ------------------------
 
 test("party/beasts/quests INI getters default to null (BG2 ships none; Interface.cpp:572–606)", () => {
 	assert.equal(getPartyIni(), null);
@@ -95,7 +95,7 @@ test("setIniResdata/getIniResdata round trip (Interface::INIresdata)", () => {
 	assert.equal(getIniResdata(), null);
 });
 
-// --- SetEventFlag/ResetEventFlag (Interface.h:714–720) — already canonical, pinned here --
+// --- SetEventFlag/ResetEventFlag (Interface.h:719–725) — already canonical, pinned here --
 
 test("event flag inline accessors set/reset bits (Interface.h:714–720)", () => {
 	setEventFlagValue(0);

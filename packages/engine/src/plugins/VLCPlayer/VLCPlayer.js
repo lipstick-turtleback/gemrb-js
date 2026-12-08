@@ -118,7 +118,7 @@ export class VLCPlayer extends MoviePlayer {
 	static ID = new TypeID("VLCPlayer");
 
 	/**
-	 * VLCPlayer (VLCPlayer.cpp:13–16) — `libvlc = libvlc_new(0, nullptr)`.
+	 * VLCPlayer (VLCPlayer.cpp:18–21) — `libvlc = libvlc_new(0, nullptr)`.
 	 * A missing backend is a refusal with a log line, never a silent no-op: a native
 	 * library with no adapter is an SDL driver without the capability (AGENTS.md 23, rule 12).
 	 * @param {VLCMediaBackend|null} [backend] the host's libvlc stand-in

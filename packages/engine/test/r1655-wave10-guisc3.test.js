@@ -55,10 +55,10 @@ test("GemRB.GetGameTime is seconds, and the clock dial reads it as such", async 
 		isIWD2: false,
 		isBG2OrEE: true,
 		gs: eng.guiScript,
-		getGameTime: () => eng.guiScript.getGameTime(),
+		GetGameTime: () => eng.guiScript.getGameTime(),
+		SetToken: (name, value) => eng.getTokenDictionary().set(name, String(value)),
 		getView: (name) =>
 			name === "ACTWIN" ? { getControl: (id) => (id === 62 ? dial : null) } : null,
-		setGamedaysAndHourToken: () => setGamedaysAndHourToken(eng.game, (ref) => eng.getString(ref)),
 		getString: (ref) => eng.getString(ref),
 	};
 	assert.equal(updateClock(svc), true, "the dial refresh finds the action-bar clock");
@@ -84,7 +84,11 @@ test("the date tokens are seconds-based, so a 3-day game says 3 days", async () 
 	// 3 days + 5 hours of game time, in ticks.
 	const seconds = 3 * 7200 + 5 * 300;
 	eng.game.gameTime = seconds * ticksPerSec;
-	setGamedaysAndHourToken(eng.game, (ref) => eng.getString(ref));
+	setGamedaysAndHourToken({
+		GetGameTime: () => Math.trunc(eng.game.gameTime / ticksPerSec),
+		SetToken: (name, value) => eng.getTokenDictionary().set(name, String(value)),
+		getString: (ref) => eng.getString(ref),
+	});
 	const tokens = eng.getTokenDictionary();
 	assert.equal(tokens.get("GAMEDAY"), "3", "GAMEDAY");
 	assert.equal(tokens.get("GAMEDAYS"), "3", "GAMEDAYS");

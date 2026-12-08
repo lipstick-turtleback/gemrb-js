@@ -26,6 +26,7 @@ import {
 } from "../src/GUIScripts/CommonTables.js";
 import { openSkillsWindow } from "../src/GUIScripts/GUICG6.js";
 import { getClassRowName } from "../src/GUIScripts/GUICommon.js";
+import { LUSKILLS_TYPE_CHARGEN, setupSkillsWindow } from "../src/GUIScripts/LUSkillsSelection.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 let captureSink = null;
@@ -130,6 +131,7 @@ function makeHarness({
 		gameData: { loadTable },
 		getString: (ref) => `String ${ref}`,
 		setVar: (name, value) => vars.set(name, value),
+		getVar: (name) => vars.get(name) ?? null, // GUICG6 reads SkillPointsLeft (r1909)
 		setNextScript: (name) => scripts.push(name),
 		loadWindow: (id, pack) => {
 			loads.push([id, pack]);
@@ -231,6 +233,48 @@ test("BG2 chargen skills skips classes without points directly to GUICG9", (t) =
 	assert.deepEqual(h.scripts, ["GUICG9"]);
 });
 
+test("SkillPointsLeft is published by the skills module itself (r1909)", (t) => {
+	const h = makeHarness({ gameType: "bg2" });
+	t.after(() => {
+		h.close();
+		resetCommonTables();
+	});
+	// The callback writes nothing on purpose: before r1909 the only writer was the caller's
+	// RedrawSkills, so a callback-free setup left the dictionary unset and every
+	// `GetVar("SkillPointsLeft")` reader saw nothing (LUSkillsSelection.py:48, :66, :296).
+	const writes = [];
+	const services = {
+		...h.services,
+		setVar: (name, value) => {
+			writes.push([name, value]);
+			h.vars.set(name, value);
+		},
+	};
+	const sel = setupSkillsWindow(
+		h.pc,
+		LUSKILLS_TYPE_CHARGEN,
+		h.skills,
+		() => {},
+		[0, 0, 0],
+		[1, 1, 1],
+		services,
+	);
+	assert.ok(sel, "the thief grid is built");
+	assert.deepEqual(
+		writes,
+		[
+			["SkillPointsLeft", 0],
+			["SkillPointsLeft", 2],
+		],
+		"reset first (:65–66), then the capped budget (:296)",
+	);
+
+	h.plus.performAction(ControlAction.Click);
+	assert.equal(h.vars.get("SkillPointsLeft"), 1, "the + press republishes (:409–411)");
+	h.skills.getControl(12).performAction(ControlAction.Click);
+	assert.equal(h.vars.get("SkillPointsLeft"), 2, "the − press republishes (:389)");
+});
+
 test("GUICG6 logs missing windows, services and controls instead of refusing silently", (t) => {
 	t.after(resetCommonTables);
 	const logs = [];
@@ -316,6 +360,7 @@ for (const [edition, install, env] of [
 			gameData: eng.gameData,
 			getString: eng.getString,
 			setVar: (name, value) => vars.set(name, value),
+			getVar: (name) => vars.get(name) ?? null, // GUICG6 reads SkillPointsLeft (r1909)
 			setNextScript: (name) => scripts.push(name),
 			loadWindow: (id, pack) => {
 				assert.equal(pack, "GUICG");

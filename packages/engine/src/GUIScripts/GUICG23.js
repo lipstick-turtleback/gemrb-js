@@ -19,8 +19,8 @@ export function onLoad(svc) {
 		!overview ||
 		!svc?.loadWindow ||
 		!svc.getString ||
-		!svc.getToken ||
-		!svc.setToken ||
+		!svc.GetToken ||
+		!svc.SetToken ||
 		!svc.setNextScript
 	) {
 		Log(LogLevel.ERROR, "GUICG23", "OnLoad requires the chargen overview and script services");
@@ -50,14 +50,14 @@ export function onLoad(svc) {
 	viewAddAlias(area, "BIO");
 	area.setFlags(TextAreaFlags.Editable, BitOp.OR);
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIDefines.py:71
-	area.setText(svc.getToken("BIO") || svc.getString(15882));
+	area.setText(svc.GetToken("BIO") || svc.getString(15882));
 	const backToReview = () => {
 		window.close();
 		svc.setNextScript("CharGen9");
 	};
 	done.setText(svc.getString(11973));
 	done.setAction(ControlAction.Click, () => {
-		svc.setToken("BIO", area.queryText()); // GUICG23.py:52–62
+		svc.SetToken("BIO", area.queryText()); // GUICG23.py:52–62
 		backToReview();
 	});
 	clear.setText(svc.getString(34881));

@@ -52,8 +52,8 @@ function captureLogs(fn) {
 	}
 }
 
-// A stub area must point to itself like GemRB's real Map (Map.cpp:197);
-// SetMap guards on GetCurrentArea (Scriptable.cpp:110).
+// A stub area must point to itself like GemRB's real Map (Map.cpp:201);
+// SetMap guards on GetCurrentArea (Scriptable.cpp:102–106).
 const stubMap = (o = {}) => {
 	o.getCurrentArea = () => o;
 	return o;
@@ -750,7 +750,7 @@ test("nearestmygroupoftype wiring + fourth/fifth/eighth EnemyOfType quirk (GameS
 	]);
 });
 
-test("stored-object selectors resolve StoredObjects IDs (Objects.cpp:156–458)", () => {
+test("LastTrigger .. LastProtectee (Objects.cpp:156–458): stored-object selectors resolve actor global IDs", () => {
 	const pc = actor("pc", 0, IE.EA_PC);
 	const other = actor("other", 16, IE.EA_PC);
 	const { game } = scene([pc, other]);
@@ -896,7 +896,7 @@ test("party ranking selectors: StrongestOf/WeakestOf/BestAC/WorstAC/damaged (Obj
 	assert.notEqual(run("strongestof"), outsider);
 });
 
-test("PlayerN/PlayerNFill/PartySlotN + Nothing + NearestPC (Objects.cpp:460–631,1011–1039,1194)", () => {
+test("Player1/Player6Fill (Objects.cpp:482–631) + Nothing (Objects.cpp:1194) + NearestPC (Objects.cpp:1011–1039)", () => {
 	const area = {
 		getCurrentArea() {
 			return this;
@@ -1016,4 +1016,17 @@ test("Gabber/Protagonist: dialog speaker + party fallbacks (Objects.cpp:99–154
 	assert.equal(run("protagonist", both, s2).GetTarget(0, ST_ANY), pc0);
 	// no speaker, non-3ed → nearest party member (pc0 at 0)
 	assert.equal(run("protagonist", gab, s2).GetTarget(0, ST_ANY), pc0);
+});
+
+test("a global-ID target whose area is not loaded answers null with a WARNING (rule 12, Matching.cpp:180)", () => {
+	const sender = actor("sender", 0);
+	const { game } = scene([sender]);
+	game.getMap = () => null;
+	const m = new Matching({ game });
+	const { lines, result } = captureLogs(() => m.getScriptableFromObject(sender, ids(-1, 12345)));
+	assert.equal(result, null);
+	assert.ok(
+		lines.some((l) => l.includes("global ID 12345") && l.includes("ar0001")),
+		`missing guard log in ${JSON.stringify(lines)}`,
+	);
 });

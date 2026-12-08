@@ -29,7 +29,7 @@ function loadOptional(svc, name) {
 	return loadRequired(svc, name);
 }
 
-/** Load (CommonTables.py:16–56) — load every table once per process. */
+/** Load (CommonTables.py:17–57) — load every table once per process. */
 export function loadCommonTables(svc) {
 	if (state?.loaded) return state;
 

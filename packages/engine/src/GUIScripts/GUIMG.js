@@ -81,7 +81,7 @@ function flashResRef(svc) {
 
 const SPELL_TYPE = IE_SPELL_TYPE_WIZARD;
 
-/** View_SetText (GUIScript.cpp:1391–1397) — a number is a StrRef, a string is
+/** GemRB_Control_SetText (GUIScript.cpp:1332–1357) — a number is a StrRef, a string is
  * literal text (GetPlayerName(pc, 0) already resolved its name). */
 function setTextRef(control, ref, svc) {
 	if (!control) return;
@@ -228,10 +228,10 @@ export function updateMageWindow(win = mageWindow, svc) {
 	// the page caption (:151–157)
 	const caption = win?.getControl(0x10000032);
 	if (isBG2OrEE(svc)) {
-		svc.setToken?.("SPELLLEVEL", String(level + 1));
+		svc.SetToken?.("SPELLLEVEL", String(level + 1));
 		setTextRef(caption, 10345, svc);
 	} else {
-		svc.setToken?.("LEVEL", String(level + 1));
+		svc.SetToken?.("LEVEL", String(level + 1));
 		setTextRef(caption, 12137, svc);
 	}
 
@@ -394,7 +394,7 @@ export function openSorcererWindow(btn, svc) {
 	)(btn);
 }
 
-/** MagePrevLevelPress / MageNextLevelPress (GUIMG.py:255–271). */
+/** MagePrevLevelPress / MageNextLevelPress (GUIMG.py:264–280). */
 export function magePrevLevelPress(svc) {
 	if (mageSpellLevel > 0) {
 		mageSpellLevel -= 1;
@@ -468,7 +468,7 @@ export function onMageMemorizeSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
 	const level = mageSpellLevel;
-	const win = btn.getWindow(); // btn.Window (GUIMG.py:318)
+	const win = btn.getWindow(); // btn.Window (GUIMG.py:325)
 
 	const complete = () => {
 		const memCnt = getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false);
@@ -774,7 +774,7 @@ function updateSpellList(svc) {
 	const gs = svc.gs;
 	const type = Number(svc.getVar?.("SpellType") ?? 0) ? IE_SPELL_TYPE_PRIEST : IE_SPELL_TYPE_WIZARD;
 	const label = win.getControl(0x1000001d);
-	svc.setToken?.("LEVEL", String(seqLevel));
+	svc.SetToken?.("LEVEL", String(seqLevel));
 	setTextRef(label, 12137, svc);
 
 	buildSpellList(svc, type, seqLevel - 1);
@@ -928,7 +928,7 @@ function deleteSpell3(svc) {
 	updateSpellList(svc);
 }
 
-/** ContingencyHelpCondition / ContingencyHelpTarget (GUIMG.py:725–733). */
+/** ContingencyHelpCondition / ContingencyHelpTarget (GUIMG.py:730–738). */
 function contingencyHelpCondition(svc) {
 	const i = Number(svc.getVar?.("ContCond") ?? 0);
 	setTextRef(contingencyTextArea, contCond?.[i]?.[1] ?? 0, svc);
@@ -938,7 +938,7 @@ function contingencyHelpTarget(svc) {
 	setTextRef(contingencyTextArea, contTarg?.[i]?.[1] ?? 0, svc);
 }
 
-/** LevelIncrease / LevelDecrease (GUIMG.py:752–766) — clamp to [1, MaxLevel]. */
+/** LevelIncrease / LevelDecrease (GUIMG.py:760–774) — clamp to [1, MaxLevel]. */
 function levelIncrease(svc) {
 	if (seqLevel < seqMaxLevel) seqLevel++;
 	updateSpellList(svc);

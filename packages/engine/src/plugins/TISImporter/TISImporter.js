@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/TISImporter/TISImporter.cpp plugins/TISImporter/TISImporter.h
 // Purpose: TISImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -104,14 +104,45 @@ export class Tis {
 
 	/**
 	 * PVRZ resource name for a page (TISImporter.cpp:112–121): the first char of the TIS name,
-	 * then four chars from index 2, then the zero-padded page. Upstream takes five chars there
-	 * (`ResRef suffix(&str->filename[2], 5)`), drops a trailing '.' when the name is seven chars
-	 * long, and then formats with `{:.4}` — i.e. the night marker is truncated away, so
-	 * `AR2600N.TIS` and `AR2600.TIS` both ask for `A260002`. r1704: this comment used to claim
-	 * the 'N' was kept, which the code (and upstream) does not do.
+	 * the four digits of the area code, the optional 'N' from a night tileset, then the
+	 * zero-padded page. Upstream takes five chars from index 2
+	 * (`ResRef suffix(&str->filename[2], 5)`), drops a trailing '.' when the name is eight chars
+	 * long, and formats with `{:.4}` — whose precision **truncates the night suffix away** even
+	 * though upstream's own comment (`:112–115`) says the suffix is "the four digits of the area
+	 * code, the optional 'N' from night tilesets".
+	 *
+	 * DELIBERATE DEVIATION (r2208, decisions.md): the 'N' is kept. The BG2:EE install ships
+	 * `A0300N00…` beside `A030000…`, so truncating makes every outdoor night tileset read the DAY
+	 * page: 5 229 of AR0300N's 5 324 tiles decoded from the wrong image and 95 asked for a region
+	 * outside it (measured, grb-tmp/review20/coord/probe-night-pages.mjs). 31/31 night tilesets in
+	 * the key carry `…N`-style pages, so there is no game where the truncated name is right. The
+	 * day page remains the fallback when a night page is absent (that IS upstream's behaviour),
+	 * logged by `resolveTilesetPages`.
+	 *
+	 * r1704: this comment used to claim the code kept the 'N'; it did not.
 	 * @param {number} page
 	 */
 	pvrzName(page) {
+		const base = this.name.toUpperCase().replace(/\.TIS$/, "");
+		return `${base[0]}${base.slice(2, 6)}${this.nightSuffix()}${String(page).padStart(2, "0")}`;
+	}
+
+	/**
+	 * The night marker upstream's comment names but its format string drops: a tileset resref is
+	 * `AR` + 4 digits + an optional trailing `N` (TISImporter.cpp:112–115).
+	 * @returns {string} "N" for a night tileset, "" otherwise
+	 */
+	nightSuffix() {
+		const base = this.name.toUpperCase().replace(/\.TIS$/, "");
+		return base.length === 7 && base[6] === "N" ? "N" : "";
+	}
+
+	/**
+	 * The page name with the night marker forced away — upstream's literal `{:.4}` result, used only
+	 * as the fallback when the install ships no night page for this tileset.
+	 * @param {number} page
+	 */
+	pvrzDayName(page) {
 		const base = this.name.toUpperCase().replace(/\.TIS$/, "");
 		return `${base[0]}${base.slice(2, 6)}${String(page).padStart(2, "0")}`;
 	}
@@ -317,10 +348,18 @@ export function parseTis(resource, options = {}) {
 	if (tilesSectionLen === 0xc) {
 		return new Tis(name, tileCount, headerShift, bytes, { tileSize });
 	}
+	// TISImporter.cpp:39–41 reads TilesSectionLen only to detect the PVR variant (0xc); every
+	// other value is a paletted file, strided by 1024 + 4096 (GetTilePaletted, :144). The port
+	// used to refuse a non-0x1400 length upstream loads (wave-16 W16-S2-05); it now loads it and
+	// names the odd header (port addition, rule 12).
 	if (tilesSectionLen !== TILE_PALLETED_SECTION) {
-		throw new BinaryFormatError(`Unexpected TIS tile section length ${tilesSectionLen}`, {
-			file: name,
-		});
+		Log(
+			LogLevel.WARNING,
+			"TISImporter",
+			"{}: TilesSectionLen {} is not 0x1400; reading paletted tiles anyway",
+			name,
+			tilesSectionLen,
+		);
 	}
 	return new Tis(name, tileCount, headerShift, bytes);
 }

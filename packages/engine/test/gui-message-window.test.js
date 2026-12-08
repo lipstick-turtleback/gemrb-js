@@ -1,5 +1,5 @@
 // Pins for the bottom HUD window law: GUICommon.GetWindowPack (GUICommon.py:21–71)
-// and TextArea::SetColor (TextArea.cpp:391–397), the two MessageWindow.py OnLoad
+// and TextArea::SetColor (TextArea.cpp:399–405), the two MessageWindow.py OnLoad
 // color calls (MessageWindow.py:34–35, ColorRed/ColorWhite GUIDefines.py:70,72).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -41,8 +41,11 @@ test("SetMWSize resizes the authored views without forcing scroll positions", ()
 	const sprite = { Frame: { w: 400, h: 160 } };
 	const binding = bindMessageWindow(win, {
 		game,
-		pack: "GUIW",
-		getBackgroundSprite: () => sprite,
+		getWindowPack: () => "GUIW",
+		// MessageWindow.py:108,118 — HasResource(bg, RES_MOS) and the size flag of
+		// GetSprite, whose dict carries WinSizes[size] (GUIScript.cpp:3533–3541).
+		getImage: () => sprite,
+		getSprite: () => ({ w: sprite.Frame.w, h: sprite.Frame.h }),
 		hasResource: () => true,
 	});
 	const calls = [];

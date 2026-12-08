@@ -43,7 +43,10 @@ test("loadBamFont: NORMAL font glyphs + string width", { skip }, async () => {
 	const fnt = loadBamFont(bam, "NORMAL");
 	assert.ok(fnt, "font built");
 	assert.ok(fnt.LineHeight > 0, "line height");
-	assert.ok(fnt.glyphs.size > 0, "glyphs present");
+	// The BAM atlas loads into the engine's one `Font` (core/GUI/TextSystem/Font.js): the glyph
+	// table is reached through getGlyph, not a raw `glyphs` map (r2059 re-pin).
+	assert.ok(fnt.Atlas.length > 0, "atlas pages present");
+	assert.ok(fnt.getGlyph(65), "glyph table present");
 	assert.ok(fnt.stringSizeWidth("Hello") > 0, "string has width");
 	const factory = eng.cache.peekBamFactory("NORMAL");
 	const cached = eng.cache.peekBamFont("NORMAL");

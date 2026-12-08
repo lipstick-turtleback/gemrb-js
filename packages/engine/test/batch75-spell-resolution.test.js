@@ -1,6 +1,6 @@
 // Batch 75 — spell/item name resolution (round 542).
 // Pins ResolveSpellName (both overloads), ResolveSpellNumber and
-// ResolveItemName (GSUtils.cpp:147–204), including the case-insensitive
+// ResolveItemName (GSUtils.cpp:195–203), including the case-insensitive
 // ResRef prefix match and the type>4 fold-vs-fail asymmetry.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

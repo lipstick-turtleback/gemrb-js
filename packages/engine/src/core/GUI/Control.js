@@ -63,7 +63,7 @@ export const ControlAction = Object.freeze({
 /** Control::INVALID_VALUE (Control.h:118) — unsigned value_t(-1). */
 export const INVALID_VALUE = 0xffffffff;
 
-/** ControlActionKey::BuildKeyValue (Control.h:170–182) — type, mod, button and
+/** ControlActionKey::BuildKeyValue (Control.h:176–188) — type, mod, button and
  * count packed 8 bits each into the 32-bit ActionKey ("more than enough"). */
 export function controlActionKey(type, mod = 0, button = 0, count = 0) {
 	return (
@@ -110,7 +110,7 @@ function toActionKey(key) {
 }
 
 /**
- * Control::ControlDragOp (Control.h:82–115) — a drag that started on a Control.
+ * Control::ControlDragOp (Control.h:83–116) — a drag that started on a Control.
  * The cursor sprite comes from the source control (Control::DragCursor), and the
  * destructor is the drop protocol: `srckey = Action::DragDropSource`,
  * `dstkey = Action::DragDropDest`, and **only when a destination accepted the
@@ -126,7 +126,7 @@ export class ControlDragOp extends DragOp {
 		super(control, control.dragCursor());
 	}
 
-	/** Source / Destination (Control.h:86–92) — the typed accessors. */
+	/** Source / Destination (Control.h:91–97) — the typed accessors. */
 	source() {
 		return this.dragView;
 	}
@@ -134,7 +134,7 @@ export class ControlDragOp extends DragOp {
 		return this.dropView;
 	}
 
-	/** ~ControlDragOp (Control.h:94–115). */
+	/** ~ControlDragOp (Control.h:96–117). */
 	dispose() {
 		const src = this.source();
 		const dst = this.destination();
@@ -203,7 +203,7 @@ export class Control extends View {
 		return this.value;
 	}
 
-	/** SetValueRange (Control.cpp:134–146) — clamp the current value to the new bounds;
+	/** SetValueRange (Control.cpp:143–155) — clamp the current value to the new bounds;
 	 * an unset (INVALID_VALUE) control stays unset (":140 if (Value != INVALID_VALUE)"). */
 	setValueRange(min, max = INVALID_VALUE) {
 		this.min = min;
@@ -249,6 +249,7 @@ export class Control extends View {
 		if (current !== undefined) this.updateStateForVar(this.varName, current);
 	}
 
+	/** IsDictBound (Control.cpp:202–205) — every control with a var name is bound. */
 	isDictBound() {
 		return this.varName !== null;
 	}
@@ -294,14 +295,16 @@ export class Control extends View {
 		return "";
 	}
 
-	/** Control.cpp:52–55 — retime the live timer to the new interval. */
+	/** SetActionInterval (Control.cpp:57–63) — retime the live timer to the new interval. */
 	setActionInterval(interval) {
 		this.repeatDelay = interval;
 		if (this.actionTimer) this.actionTimer.setInterval(this.repeatDelay);
 	}
+	/** SupportsAction (Control.cpp:65–68) — is an action registered for this key. */
 	supportsAction(key) {
 		return this.actions.has(toActionKey(key));
 	}
+	/** PerformAction (Control.cpp:75–97) — the no-arg overload is the default key. */
 	performAction(key = ACTION_DEFAULT_KEY) {
 		if (this.isDisabled()) return false;
 		const h = this.actions.get(toActionKey(key));
@@ -325,7 +328,7 @@ export class Control extends View {
 		return true;
 	}
 
-	/** ClearActionTimer / StartActionTimer (Control.cpp:215–232). */
+	/** ClearActionTimer (Control.cpp:207–213) / StartActionTimer (Control.cpp:215–230). */
 	clearActionTimer() {
 		if (this.actionTimer) this.actionTimer.invalidate();
 		this.actionTimer = null;
@@ -341,7 +344,7 @@ export class Control extends View {
 		this.actionTimer = setTimer(handler, delay || Control.ActionRepeatDelay);
 	}
 
-	/** FlagsChanged (Control.cpp:98–103) — disabling a control drops its timer. */
+	/** FlagsChanged (Control.cpp:94–99) — disabling a control drops its timer. */
 	flagsChanged(_oldFlags) {
 		if (this.actionTimer && this.flags & ViewFlags.Disabled) this.clearActionTimer();
 	}
@@ -366,7 +369,7 @@ export class Control extends View {
 				"DragOperation: scheduling DragDropCreate on {}",
 				this.varName ?? this.controlId,
 			);
-			this.actionTimer = setTimer(() => handler(this), 0, 0); // Control.cpp:246 — keep the handle so the guard at :354 can see it
+			this.actionTimer = setTimer(() => handler(this), 0, 0); // Control.cpp:246 — keep the handle so ClearActionTimer's guard (Control.cpp:207–212) can see it
 		}
 		return new ControlDragOp(this);
 	}
@@ -409,7 +412,7 @@ export class Control extends View {
 		return Boolean(this.actionTimer);
 	}
 
-	/** OnMouseUp (Control.cpp:270–284) — keyed (Click, mod, button, repeats); a
+	/** OnMouseUp (Control.cpp:271–285) — keyed (Click, mod, button, repeats); a
 	 * multiple-click without its own handler falls back to a single click. */
 	onMouseUp(_point, event) {
 		const key = controlActionKey(
@@ -429,7 +432,7 @@ export class Control extends View {
 		return true; // always handled
 	}
 
-	/** OnMouseDown (Control.cpp:286–294) — a held key starts the repeat timer. */
+	/** OnMouseDown (Control.cpp:287–295) — a held key starts the repeat timer. */
 	onMouseDown(_point, event) {
 		const key = controlActionKey(
 			ControlAction.Click,
@@ -461,13 +464,14 @@ export class Control extends View {
 		}
 		return false; // touch was already handled as a long press
 	}
+	/** HandleTouchActionTimer (Control.cpp:335–345) — the long press as a MENU click. */
 	handleTouchActionTimer() {
 		this.clearActionTimer();
 		const key = controlActionKey(ControlAction.Click, 0, GEM_MB.MENU, 1);
 		this.performAction(key);
 	}
 
-	/** SetFocus / IsFocused (Control.cpp:108–115). */
+	/** SetFocus / IsFocused (Control.cpp:114–121). */
 	setFocus() {
 		this.window?.setFocused(this);
 		this.markDirty();
@@ -476,7 +480,7 @@ export class Control extends View {
 		return this.window?.focusedView() === this;
 	}
 
-	/** OnMouseEnter / OnMouseLeave (Control.cpp:296–304) fire the screen-event actions. */
+	/** OnMouseEnter / OnMouseLeave (Control.cpp:301–309) fire the screen-event actions. */
 	onMouseEnter() {
 		this.performAction(ControlAction.HoverBegin);
 	}

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Equipment slot effects — the ITM equipping feature block, applied to the
 // wearer's fx queue *while and only while* the item is equipped. This is how
 // armor AC, ring bonuses and the like reach gameplay stats in GemRB.

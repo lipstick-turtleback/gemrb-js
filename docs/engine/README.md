@@ -1,18 +1,20 @@
 # Engine documentation
 
-| Question                                     | Open                                                                                             |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| What is done, pending, and prioritized?      | [Port status](port-status.md)                                                                    |
-| How much of a specific GemRB file is ported? | [GemRB file index](port-files.md)                                                                |
-| Why do we port in this order?                | [Roadmap](full-port-roadmap.md) and [port conventions](full-port-plan.md)                        |
-| Which remaining methods should I port next?  | [Remaining port plan](remaining-port-plan.md)                                                    |
-| How does a subsystem behave?                 | [Engine overview and spec index](overview.md#spec-index) and [BG2 mechanics](mechanics/index.md) |
-| Where do host responsibilities begin?        | [Platform interface](platform-interface.md)                                                      |
-| How do I verify a rule or cite?              | [Reference sources](reference-sources.md) and [parity audit method](parity-recheck-plan.md)      |
-| Why was a decision made?                     | [Decision log](decisions.md) and [archive](archive/README.md)                                    |
-| Is this console warning already known?       | [Known & accepted issues](known-issues.md) — audited boot log lines, check before re-digging     |
-| What did the last whole-engine audit find?   | [Parity verification wave 13](audit-parity-2026-12-05.md) — 97 findings, six slices, batch plan  |
-| How do I see what a CHU window draws?        | [CHU window audit harness](chu-window-audit-harness.md) — renders every window record to PNG     |
+| Question                                         | Open                                                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| What is done, pending, and prioritized?          | [Port status](port-status.md)                                                                       |
+| How much of a specific GemRB file is ported?     | [GemRB file index](port-files.md)                                                                   |
+| Why do we port in this order?                    | [Roadmap](full-port-roadmap.md) and [port conventions](full-port-plan.md)                           |
+| Which remaining methods should I port next?      | [Remaining port plan](remaining-port-plan.md)                                                       |
+| What is still missing, and in what order?        | [Remaining parts plan](remaining-parts-plan.md)                                                     |
+| How does a subsystem behave?                     | [Engine overview and spec index](overview.md#spec-index) and [BG2 mechanics](mechanics/index.md)    |
+| Where do host responsibilities begin?            | [Platform interface](platform-interface.md)                                                         |
+| How do I verify a rule or cite?                  | [Reference sources](reference-sources.md) and [parity audit method](parity-recheck-plan.md)         |
+| How much does the oracle's own test suite cover? | [GemRB test-suite audit](gemrb-test-suite-audit.md) — opt-in, 233 cases, parsers + pathfinding only |
+| Why was a decision made?                         | [Decision log](decisions.md) and [archive](archive/README.md)                                       |
+| Is this console warning already known?           | [Known & accepted issues](known-issues.md) — audited boot log lines, check before re-digging        |
+| What did the last whole-engine audit find?       | [Parity verification wave 16](audit-parity-wave16-2026-12-06.md) — 48 rows, six slices, batch plan  |
+| How do I see what a CHU window draws?            | [CHU window audit harness](chu-window-audit-harness.md) — renders every window record to PNG        |
 
 ## JavaScript counterparts
 

@@ -2,7 +2,8 @@
 // :122–141 OrientedOffset, :143–153 GetNextFace/GetPrevFace) that the manifest listed as
 // ported-unverified. GetOrient: zero deltaX folds to S/N by deltaY sign; otherwise the
 // angle segment (16 sectors of PI/8 starting half a sector in) maps through
-// PrevOrientation(E, segment). SPDX-License-Identifier: GPL-2.0-or-later
+// PrevOrientation(E, segment).
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import {

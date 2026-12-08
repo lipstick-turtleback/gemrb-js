@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Batch 68 — TraversabilityCache per-frame token grid (round 533).
 // Pins ValidateTraversabilityCacheSize/Update/getCell (TraversabilityCache.cpp).
 import assert from "node:assert/strict";
@@ -270,7 +271,7 @@ test("cell tokens retain uint8_t wrap on addition and subtraction (h:53–56, cp
 
 test("Map traversability accessors delegate to the canonical cache (Map.cpp:691–699)", () => {
 	const cache = new TraversabilityCache(mkMap(4, 3), {});
-	const map = { traversabilityCache: cache };
+	const map = { traversabilityCache: cache, tileProps: cache.map.tileProps };
 	assert.equal(AreaMap.prototype.getTraversabilityCacheData.call(map), cache.getData());
 	assert.equal(AreaMap.prototype.updateTraversabilityCache.call(map), false);
 });

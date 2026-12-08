@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// r1963 — the CRE version is derived from the stored signature, and a signature the decoder does
+// not carry is refused by name. Pins the invariant that docs/engine/specs/cre-v22.md depends on:
+// the writer switches layout on `Actor.creVersion`, so a future V2.2 (IWD2) or V9.0 (IWD) body must
+// never be reported as V1.0/V1.1.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { UnsupportedFormatError } from "../src/core/errors.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
+import { CREVersion } from "../src/core/versions.js";
+import {
+	creVersionFromSignature,
+	importCreature,
+	parseCre,
+} from "../src/plugins/CREImporter/CREImporter.js";
+
+/** Collect the engine log lines a case produces. */
+function captureLogs(fn) {
+	const lines = [];
+	const writer = {
+		writeLogMessage(m) {
+			if (typeof m === "string") lines.push({ level: null, channel: null, message: m });
+			else lines.push({ level: m.level, channel: m.owner ?? m.channel, message: m.message ?? "" });
+		},
+		flush() {},
+	};
+	addLogWriter(writer);
+	try {
+		fn();
+	} finally {
+		removeLogWriter(writer);
+	}
+	return lines;
+}
+
+test("r1963 a V1.0 signature maps to V1.0, and TotSCEFF promotes it to BG2's V1.1 (:861–868)", () => {
+	assert.equal(creVersionFromSignature("CRE V1.0", 0), CREVersion.V1_0);
+	assert.equal(creVersionFromSignature("CRE V1.0", 1), CREVersion.V1_1);
+	// the flag defaults to 0, so a caller that omits it gets BG1's layout
+	assert.equal(creVersionFromSignature("CRE V1.0"), CREVersion.V1_0);
+});
+
+test("r1963 an undecoded signature is refused by name, not silently claimed as V1.0", () => {
+	for (const signature of ["CRE V1.2", "CRE V2.2", "CRE V9.0", "CRE V0.0"]) {
+		const lines = captureLogs(() => {
+			assert.throws(
+				() => creVersionFromSignature(signature, 1),
+				(error) => {
+					assert.ok(error instanceof UnsupportedFormatError, `${signature} throws the port's type`);
+					assert.match(error.message, /No decoded CRE layout/);
+					return true;
+				},
+			);
+		});
+		assert.equal(lines.length, 1, `${signature} logs exactly one line (rule 12)`);
+		assert.equal(lines[0].level, LogLevel.ERROR);
+		assert.match(lines[0].message, /has no decoded layout/);
+	}
+});
+
+test("r1963 parseCre still refuses a non-V1.0 body with a logged, named error", () => {
+	// a CRE V2.2 signature and nothing else: the refusal must happen on the signature, before any
+	// field is read (it is the IWD2 layout this port does not decode yet)
+	const bytes = new TextEncoder().encode("CRE V2.2");
+	const lines = captureLogs(() => {
+		assert.throws(
+			() => parseCre({ name: "IWDTEST", bytes }),
+			(error) => error instanceof UnsupportedFormatError && /CRE V2\.2/.test(error.message),
+		);
+	});
+	assert.equal(lines.length, 1);
+	assert.match(lines[0].message, /only 'CRE V1\.0' is decoded/);
+});
+
+test("r1963 importCreature reports the parsed body's own version (writer layout input)", () => {
+	const actor = importCreature({
+		version: "CRE V1.0",
+		totSceff: 0,
+		strength: 10,
+		hp: 5,
+		maxHp: 5,
+		ea: 128,
+		animId: 0x6000,
+		scripts: [],
+	});
+	assert.equal(actor.creVersion, CREVersion.V1_0);
+	const ee = importCreature({
+		version: "CRE V1.0",
+		totSceff: 1,
+		strength: 10,
+		hp: 5,
+		maxHp: 5,
+		ea: 128,
+		animId: 0x6000,
+		scripts: [],
+	});
+	assert.equal(ee.creVersion, CREVersion.V1_1, "BG2's fake V1.1 keeps its large-effect layout");
+});

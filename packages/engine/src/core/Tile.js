@@ -14,7 +14,7 @@
 // animation, falling back to slot 0; the indexed overload returns a specific
 // slot. tileIndex selects the active slot; om is the overlay mask.
 
-/** Tile (Tile.h:14–53). */
+/** Tile (Tile.h:23–56). */
 export class Tile {
 	constructor(a1, a2 = null) {
 		this.anim = [a1, a2]; // Tile.h:51 (unique_ptr<Animation>[2])
@@ -22,7 +22,7 @@ export class Tile {
 		this.om = 0; // Tile.h:48
 	}
 
-	/** GetAnimation (Tile.h:28–38) — the no-arg fallback and the indexed
+	/** GetAnimation (Tile.h:41–51) — the no-arg fallback and the indexed
 	 * overload collapse to one method (idx omitted → tileIndex selection). */
 	getAnimation(idx) {
 		if (idx === undefined) {

@@ -101,7 +101,7 @@ test("log formats {} placeholders and dispatches when enabled (Logging.h:30–36
 	assert.equal(w.messages[0].owner, "Vars");
 });
 
-test("main log level gate is msg.level >= LL (Logging.cpp:80)", () => {
+test("main log level gate is msg.level >= LL (Logging.cpp:24)", () => {
 	const w = new CapturingWriter();
 	toggleLogging(true);
 	addLogWriter(w);

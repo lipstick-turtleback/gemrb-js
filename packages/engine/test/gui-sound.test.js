@@ -46,7 +46,7 @@ test("the sound page lists sets, preselects the current one, and applies on Done
 		};
 		let played = null;
 		const svc = {
-			getPC: () => pc,
+			GameGetSelectedPCSingle: () => pc,
 			getString: (ref) => `[${ref}]`,
 			loadWindow: () => win,
 			gs: {

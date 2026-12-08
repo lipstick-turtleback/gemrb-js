@@ -31,7 +31,7 @@ test("the console shorthands reach engine seams instead of dropping", async () =
 	eng.game.selectActor(pc, true, 1);
 	const svc = eng.guiScriptSvc();
 
-	// gps -> GemRB.GetPlayerStat (GUIScript.cpp:6118–6147).
+	// gps -> GemRB.GetPlayerStat (GUIScript.cpp:6122–6151).
 	assert.equal(svc.getPlayerStat(pc, IE.IE_HITPOINTS), pc.getStat(IE.IE_HITPOINTS));
 	assert.equal(svc.getPlayerStat(pc, IE.IE_HITPOINTS, 1), pc.getBase(IE.IE_HITPOINTS));
 	// the base/modified distinction survives: an unmodified actor's base equals current

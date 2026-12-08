@@ -2,7 +2,7 @@
 // Pins for the HIDE_CUT law: the scripting-alias layer (View.cpp:895–966,
 // GUIScriptInterface.cpp:39–87), the group toggles (Interface.cpp:1832–1853) and
 // the EF_CONTROL slice of Interface::HandleEvents (Interface.cpp:746–755) that
-// keeps them in sync with Game.ControlStatus / CS_HIDEGUI (Interface.h:73).
+// keeps them in sync with Game.ControlStatus / CS_HIDEGUI (Game.h:73).
 // GUIDict is process-static (ScriptEngine.cpp:11), so every test here uses its
 // own group name; the shared HIDE_CUT ids are tested through the toggle only.
 
@@ -31,7 +31,7 @@ import { Region } from "../src/core/Region.js";
 
 const frame = (w = 10, h = 10) => new Region(0, 0, w, h);
 
-/** Game stub: Game::SetControlStatus (Game.cpp:500–510) minus the EF_CONTROL
+/** Game stub: Game::SetControlStatus (Game.cpp:1405–1412) minus the EF_CONTROL
  * raise (the host supplies that through services in the real game). */
 function makeGame(controlStatus = 0) {
 	return {

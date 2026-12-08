@@ -107,7 +107,7 @@ function stubFont(lineHeight = 8) {
 			metrics.numLines = 1;
 			return { w: fit * 5, h: lineHeight, numChars: fit, numLines: 1 };
 		},
-		/** StringSizeWidth (Font.cpp:136–145) — the advance of a whole string. */
+		/** StringSizeWidth (Font.cpp:539) — the advance of a whole string. */
 		stringSizeWidth(text) {
 			return text.length * 5;
 		},
@@ -506,7 +506,7 @@ test("Window.draw draws buffer-local; the screen origin rides on the back buffer
 
 test("a view background blits opaque (BlitFlags::NONE), so scrolling erases the old glyphs", () => {
 	// View::DrawBackground (View.cpp:204–235) → BlitSprite(background, dp) with no
-	// flags = BlitFlags::NONE (Video.h:150). A blended/undefined flag leaves ghost
+	// flags = BlitFlags::NONE (Video.h:151). A blended/undefined flag leaves ghost
 	// trails of previously scrolled text under the window background.
 	const video = fakeVideo();
 	const win = new Window(new Region(0, 0, 40, 30));

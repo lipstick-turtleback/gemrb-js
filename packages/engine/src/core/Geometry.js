@@ -81,7 +81,7 @@ export function rotatePoint(p, angle) {
 }
 
 /**
- * Distance (Geometry.h:24–38) — sqrt(x²+y²), deliberately NOT hypot (the
+ * Distance (Geometry.h:22–37) — sqrt(x²+y²), deliberately NOT hypot (the
  * upstream comment: exact-integer range at IE map scales, single instruction).
  * Returns the truncated unsigned result.
  */

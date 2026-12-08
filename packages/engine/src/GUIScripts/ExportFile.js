@@ -45,7 +45,7 @@ export function onLoad(svc) {
 
 	const close = () => {
 		window.close();
-		const next = svc.getToken("NextScript");
+		const next = svc.GetToken("NextScript");
 		if (next) svc.setNextScript(next);
 		else Log(LogLevel.ERROR, "ExportFile", "No return script in NextScript");
 	};

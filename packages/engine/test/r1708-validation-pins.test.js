@@ -101,7 +101,7 @@ test("V12-5: BG1 load slots prefix the chapter title (GUILOAD.py:75–78); BG2 k
 	const strings = { 16204: "Chapter 2" };
 	const svc = (gameType) => ({
 		gameType,
-		getToken: (name) => (name === "CHAPTER0" ? "2" : null),
+		GetToken: (name) => (name === "CHAPTER0" ? "2" : null),
 		getString: (ref) => strings[ref] ?? `#${ref}`,
 	});
 	assert.equal(loadSlotDate(svc("bg1"), "Day 3, 10 hours"), "Chapter 2. Day 3, 10 hours");
@@ -223,10 +223,16 @@ test("row 11: a GUIW10 pane on the classic demo falls back to the GUIW08 backgro
 	};
 	const binding = bindMessageWindow(win, {
 		game,
-		pack: "GUIW10",
+		getWindowPack: () => "GUIW10",
 		isBG2OrEE: true,
 		isAnyEE: false,
-		getBackgroundSprite: sprite,
+		getImage: sprite,
+		// MWinBG's height probe (MessageWindow.py:118) — the size flag answers {w,h}.
+		getSprite: (name, _palidx, _cycle, _frame, size) => {
+			const pic = sprite(name);
+			if (!size) return pic;
+			return pic ? { w: pic.Frame.w, h: pic.Frame.h } : { w: 0, h: 0 };
+		},
 		hasResource: (name) => demoMos.has(name.toUpperCase()),
 	});
 	const lines = captureLogs(() => binding.setMWSize(GS.MEDIUMDIALOG, 0));
@@ -314,7 +320,7 @@ test("V12-7: EffectQueue.createEffect resolves an effect name like the EffectRef
 	assert.equal(queue.createEffect(42, 1, 2, 0)?.Opcode, 42, "the ieDword overload is unchanged");
 });
 
-test("r1708: IniSpawn reads the player's Detail Level from the dictionary Map (IniSpawn.cpp:48)", async () => {
+test("r1708: IniSpawn reads the player's Detail Level from the dictionary variable (IniSpawn.cpp:48)", async () => {
 	const { IniSpawn } = await import("../src/core/IniSpawn.js");
 	const dictionary = new Map([["Detail Level", 2]]);
 	assert.equal(new IniSpawn(null, "AR0100", { getDictionary: () => dictionary }).detail_level, 2);
@@ -342,7 +348,7 @@ test("r1708: the right-hand store is GUIScript.cpp:100's one rhstore — GetPC a
 	assert.equal(getRighthandStore(), null);
 	// CloseStoreWindow (GUISTORE.py:117–121) closes an open bag with the store.
 	loadRighthandStore(svc, "BAG01");
-	closeStoreWindow({ ...svc, leaveStore() {}, gamePause() {}, inventoryMode: false }, null);
+	closeStoreWindow({ ...svc, leaveStore() {}, gamePause() {} }, null);
 	assert.equal(getRighthandStore(), null);
 	assert.deepEqual(saved, ["BAG01", "BAG02", "BAG01"]);
 });
@@ -391,7 +397,7 @@ test("r1708: IWD2 AddBonusSpells gives each class its casting stat's bonus in it
 	assert.deepEqual(calls, [[IE_IWD2_SPELL_WIZARD, 17]], "only the levelled wizard book, at INT");
 });
 
-test("r1708: Map.loadIniSpawn builds the engine IniSpawn from the WED ref and runs InitialSpawn (Map.cpp:2809–2817, IniSpawn.cpp:119)", async () => {
+test("r1708: Map.loadIniSpawn builds the engine IniSpawn from the WED ref and runs InitialSpawn (IniSpawn.cpp:817–835)", async () => {
 	const { AreaMap } = await import("../src/index.js");
 	const { IniSpawn } = await import("../src/core/IniSpawn.js");
 	const opened = [];
@@ -434,7 +440,7 @@ test("r1708: PST RealRestPress opens rest-error window 25 with the message (Menu
 	const loads = [];
 	realRestPress({
 		isPST: true,
-		restParty: () => ({ Error: 1, ErrorMsg: "You cannot rest here." }),
+		RestParty: () => ({ Error: 1, ErrorMsg: "You cannot rest here." }),
 		getWindowPack: () => "GUIWIN",
 		loadWindow: (id, pack, pos) => (loads.push([id, pack, pos]), win),
 		getString: (ref) => (ref === 1403 ? "Done" : ""),

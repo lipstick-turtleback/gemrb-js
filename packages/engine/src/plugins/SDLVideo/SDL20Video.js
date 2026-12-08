@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/SDLVideo/SDL20Video.cpp plugins/SDLVideo/SDL20Video.h
 // Purpose: SDL20Video implementation for resource or engine plugin behavior.
-// Readiness: 90% (partial) / 100% (verified)
+// Readiness: 90% (partial)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,9 +15,12 @@
 // the injected SDL API (./SDL.js) exactly where upstream calls libSDL2.
 //
 // Deviations:
-// - Window icon (BAKE_ICON) and the KMSDRM soft-fullscreen probe (SDL20Video.cpp:139–169)
-//   are omitted: no baked icon, and SDL_GetWindowWMInfo never reports KMSDRM here, so the
-//   probe is dead code (audit-sdl-proxy-2026-12-02.md).
+// - Window icon (BAKE_ICON, SDL20Video.cpp:20–36) is omitted: the icon array is generated at
+//   configure time from gemrb.png, an asset this port does not carry, and the host owns the
+//   window/page icon. The KMSDRM soft-fullscreen probe (SDL20Video.cpp:150–166) IS ported: the
+//   proxy's SDL_GetWindowWMInfo reports a subsystem when the host supplies `getWindowWMInfo`, so a
+//   KMSDRM host gets upstream's measure-then-window behaviour and a canvas host skips it exactly as
+//   SDL_FALSE does (r1826).
 // - Input: ProcessEvent is ported; ProcessControllerEvent (r1337) handles controller
 //   device/axis/button events when config.GamepadSupport is on, incl. the d-pad soft
 //   keyboard during text input. The touch/gesture branches are ported too (r1338:
@@ -31,7 +34,7 @@ import { EventMgr, FINGER_MAX, fingerState, GEM_KEY } from "../../core/GUI/Event
 import { getMouseScrollSpeed } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { Point, Region } from "../../core/Region.js";
+import { Point, Region, Size } from "../../core/Region.js";
 import { Color } from "../../core/RGBAColor.js";
 import { BlitFlags } from "../../core/Sprite2D.js";
 import { PixelFormat } from "../../core/Video/Pixels.js";
@@ -217,13 +220,13 @@ export class SDLTextureVideoBuffer extends VideoBuffer {
 		}
 	}
 
-	/** GetTexture (SDL20Video.h:195–198). */
+	/** GetTexture (SDL20Video.h:201–204). */
 	getTexture() {
 		return this.texture;
 	}
 }
 
-/** SDL20VideoDriver (SDL20Video.h:202–296). */
+/** SDL20VideoDriver (SDL20Video.h:207). */
 export class SDL20VideoDriver extends SDLVideoDriver {
 	/** `static bool unitIsPixels` of ProcessEvent's wheel heuristic (SDL20Video.cpp:907). */
 	static unitIsPixels = false;
@@ -278,9 +281,11 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 
 		this.gameController = null; // SDL20Video.h:218 SDL_GameController*
 		this.dPadSoftKeyboard = new DPadSoftKeyboard(); // SDL20Video.h:219
+		/** SDL20Video.h:224 `Size customFullscreenSize` — invalid until CalculateCustomFullscreen runs. */
+		this.customFullscreenSize = new Size();
 	}
 
-	/** ~SDL20VideoDriver (SDL20Video.cpp:68–84). */
+	/** ~SDL20VideoDriver (SDL20Video.cpp:69–85). */
 	dispose() {
 		// we must release all buffers before SDL_DestroyRenderer
 		this.scratchBuffer = null;
@@ -316,12 +321,12 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return ret;
 	}
 
-	/** SetWindowTitle (SDL20Video.h:228). */
+	/** SetWindowTitle (SDL20Video.h:232–232). */
 	setWindowTitle(title) {
 		SDL.SDL_SetWindowTitle(this.window, title);
 	}
 
-	/** CreateSDLDisplay (SDL20Video.cpp:108–255), OPENGL_BACKEND=None. */
+	/** CreateSDLDisplay (SDL20Video.cpp:114–261), OPENGL_BACKEND=None. */
 	createSDLDisplay(title, vsync) {
 		Log(LogLevel.MESSAGE, "SDL 2 Driver", "Creating display");
 		SDL.SDL_SetHint(SDL.SDL_HINT_RENDER_SCALE_QUALITY, this.coreConfig().ScaleQuality);
@@ -345,6 +350,33 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			return GEM_ERROR;
 		}
 
+		// SDL20Video.cpp:150–166 — the KMSDRM soft-fullscreen probe. On a slow device launched from a
+		// TTY, SDL2 does EGL + KMS and a true fullscreen can be painfully slow at high resolutions, so
+		// upstream measures the display once (a fullscreen attempt is what makes SDL learn its size)
+		// and keeps a window at the same aspect instead. That needs `SDL_GetWindowWMInfo` to name the
+		// backend: the SDL proxy reports a subsystem only when the host supplies `getWindowWMInfo`
+		// (packages/sdl/src/index.js), so on the web this block is skipped exactly as SDL's own
+		// SDL_FALSE would skip it.
+		if (this.sdl2_runtime_version >= SDL.SDL_VERSIONNUM(2, 0, 16)) {
+			const wmInfo = { subsystem: SDL.SDL_SYSWM_UNKNOWN };
+			const infoResult = SDL.SDL_GetWindowWMInfo(this.window, wmInfo);
+			if (infoResult && wmInfo.subsystem === SDL.SDL_SYSWM_KMSDRM) {
+				const currentMode = {};
+
+				// SDL won't know the display size until it has tried
+				this.setFullscreenMode(true);
+				if (SDL.SDL_GetCurrentDisplayMode(0, currentMode) === 0) {
+					this.calculateCustomFullscreen(currentMode);
+					Log(
+						LogLevel.MESSAGE,
+						"SDL2",
+						`Will perform a soft-fullscreen to ${this.customFullscreenSize.w}x${this.customFullscreenSize.h}`,
+					);
+				}
+				this.setFullscreenMode(false);
+			}
+		}
+
 		let rendererFlags = SDL.SDL_RENDERER_TARGETTEXTURE | SDL.SDL_RENDERER_ACCELERATED;
 		if (vsync) {
 			rendererFlags |= SDL.SDL_RENDERER_PRESENTVSYNC;
@@ -352,6 +384,10 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 
 		this.renderer = SDL.SDL_CreateRenderer(this.window, -1, rendererFlags);
 
+		// Deviation, ordering only (rule 12): upstream calls SDL_RenderSetLogicalSize and
+		// SDL_GetRendererInfo *before* its null check (SDL20Video.cpp:197–207), which dereferences a
+		// null renderer on failure. The port checks the renderer first and then does the same two
+		// calls, so the successful path is identical and the failing one is a logged error.
 		if (this.renderer === null) {
 			Log(LogLevel.ERROR, "SDL 2 Driver", `couldnt create renderer: ${SDL.SDL_GetError()}`);
 			return GEM_ERROR;
@@ -433,22 +469,22 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return SDL.SDL_GetTicks64();
 	}
 
-	/** ScratchBuffer (SDL20Video.cpp:331–335). */
+	/** ScratchBuffer (SDL20Video.cpp:326–330). */
 	ScratchBuffer() {
 		return this.scratchBuffer.getTexture();
 	}
 
-	/** CurrentRenderBuffer (SDL20Video.cpp:337–341). */
+	/** CurrentRenderBuffer (SDL20Video.cpp:332–336). */
 	CurrentRenderBuffer() {
 		return this.drawingBuffer.getTexture();
 	}
 
-	/** CurrentStencilBuffer (SDL20Video.cpp:343–347). */
+	/** CurrentStencilBuffer (SDL20Video.cpp:338–342). */
 	CurrentStencilBuffer() {
 		return this.stencilBuffer.getTexture();
 	}
 
-	/** UpdateRenderTarget (SDL20Video.cpp:349–382). */
+	/** UpdateRenderTarget (SDL20Video.cpp:344–378). */
 	updateRenderTarget(color = null, flags = BlitFlags.NONE) {
 		// TODO: add support for BlitFlags::HALFTRANS, BlitFlags::COLOR_MOD, and others (no use for them ATM)
 
@@ -753,7 +789,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return screenshot;
 	}
 
-	/** ProcessControllerEvent (SDL20Video.cpp:777–860) — ported r1337. Handles the
+	/** ProcessControllerEvent (SDL20Video.cpp:780–863) — ported r1337. Handles the
 	 * controller device add/remove, axis motion through gamepadControl, and the
 	 * d-pad soft keyboard while text input is active; other buttons dispatch a
 	 * ControllerButton event. Returns whether the event was consumed. */
@@ -851,7 +887,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return numf;
 	}
 
-	/** ProcessEvent (SDL20Video.cpp:829–1018). */
+	/** ProcessEvent (SDL20Video.cpp:856–1035). */
 	processEvent(event) {
 		const modstate = GetModState(SDL.SDL_GetModState()); // :831
 		let e;
@@ -869,8 +905,11 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			case SDL.SDL_CONTROLLERBUTTONUP:
 				// ignore, handled in ProcessControllerEvent when needed (:866–872)
 				break;
+			// FINGERDOWN shares FINGERUP's body (SDL20Video.cpp:876); the two labels are
+			// adjacent, so this is a label pair, not a fallthrough clause — the suppression
+			// comment this code carried was unused, and biome reports an unused suppression
+			// as an error (r2202).
 			case SDL.SDL_FINGERDOWN:
-			// biome-ignore lint/suspicious/noFallthroughSwitchClause: FINGERDOWN falls through to FINGERUP (SDL20Video.cpp:876)
 			case SDL.SDL_FINGERUP: {
 				// :876–888
 				const fingers = [{}];
@@ -1035,59 +1074,90 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return GEM_OK;
 	}
 
-	/** StopTextInput (SDL20Video.cpp:1020–1024) — no D-pad soft keyboard. */
+	/** StopTextInput (SDL20Video.cpp:1037–1041) — stops the D-pad soft keyboard too. */
 	stopTextInput() {
 		SDL.SDL_StopTextInput();
 	}
 
-	/** StartTextInput (SDL20Video.cpp:1026–1032). */
+	/** StartTextInput (SDL20Video.cpp:1043–1049). */
 	startTextInput() {
 		SDL.SDL_StartTextInput();
 	}
 
-	/** InTextInput (SDL20Video.cpp:1034–1037). */
+	/** InTextInput (SDL20Video.cpp:1051–1054). */
 	inTextInput() {
 		return Boolean(SDL.SDL_IsTextInputActive());
 	}
 
-	/** TouchInputEnabled (SDL20Video.cpp:1039–1043). */
+	/** TouchInputEnabled (SDL20Video.cpp:1056–1060). */
 	touchInputEnabled() {
 		return SDL.SDL_GetNumTouchDevices() > 0;
 	}
 
-	/** CanDrawRawGeometry (SDL20Video.cpp:1045–1052). */
+	/** CanDrawRawGeometry (SDL20Video.cpp:1062–1069). */
 	canDrawRawGeometry() {
 		return SDL.SDL_VERSION_ATLEAST(2, 0, 18);
 	}
 
-	/** SetGamma (SDL20Video.cpp:1054–1059) — consumed only by the GL shader upstream. */
+	/** SetGamma (SDL20Video.cpp:1071–1076) — consumed only by the GL shader upstream. */
 	setGamma(newBrightness, newContrast) {
 		// Steps chosen empirically to give ranges close to originals.
 		this.brightness = 1.0 + newBrightness * 0.0015;
 		this.contrast = 1.0 + newContrast * 0.05;
 	}
 
-	/** SetFullscreenMode (SDL20Video.cpp:1061–1086) — no custom fullscreen size. */
-	setFullscreenMode(set) {
-		let flags = 0;
-		if (set) {
-			flags = SDL.SDL_WINDOW_FULLSCREEN_DESKTOP | SDL.SDL_WINDOW_BORDERLESS;
-		}
-		if (SDL.SDL_SetWindowFullscreen(this.window, flags) === GEM_OK) {
-			this.fullscreen = set;
-			return true;
-		}
-		return false;
+	/**
+	 * CalculateCustomFullscreen (SDL20Video.cpp:259–277) — the KMSDRM soft-fullscreen size: keep the
+	 * game's height and take the width the display's aspect ratio implies, rounded up to an even number.
+	 * Upstream calls it from CreateSDLDisplay's KMSDRM probe (:154–166), which this port cannot reach
+	 * (the SDL proxy's `SDL_GetWindowWMInfo` never reports KMSDRM), but the arithmetic and the
+	 * `SetFullscreenMode` branch it feeds are ported so a host that does report it behaves identically.
+	 * @param {{w: number, h: number}} mode the current display mode
+	 */
+	calculateCustomFullscreen(mode) {
+		// Only cover the case when screen is larger than the actual game window
+		if (!(mode.w >= this.screenSize.w && mode.h >= this.screenSize.h)) return;
+		// Only cover the case when width and height have the same alignment in both cases
+		if (!(Math.trunc(mode.w / mode.h) > 0 && Math.trunc(this.screenSize.w / this.screenSize.h) > 0))
+			return;
+		// e.g. display is 1920x1080, game is 1024x768 -> fullscreen window 1366x768
+		let width = Math.trunc((mode.w * this.screenSize.h) / mode.h); // C int division
+		if (width % 2 !== 0) width += 1;
+		this.customFullscreenSize = new Size(width, this.screenSize.h);
 	}
 
-	/** ToggleGrabInput (SDL20Video.cpp:1088–1093). */
+	/** SetFullscreenMode (SDL20Video.cpp:1078–1104) — desktop fullscreen, or the custom soft-fullscreen
+	 * size once CalculateCustomFullscreen has set one. */
+	setFullscreenMode(set) {
+		if (this.customFullscreenSize.isInvalid()) {
+			let flags = 0;
+			if (set) {
+				flags = SDL.SDL_WINDOW_FULLSCREEN_DESKTOP | SDL.SDL_WINDOW_BORDERLESS;
+			}
+			if (SDL.SDL_SetWindowFullscreen(this.window, flags) === GEM_OK) {
+				this.fullscreen = set;
+				return true;
+			}
+			return false;
+		}
+		SDL.SDL_SetWindowFullscreen(this.window, 0);
+		if (set) {
+			SDL.SDL_SetWindowSize(this.window, this.customFullscreenSize.w, this.customFullscreenSize.h);
+		} else {
+			SDL.SDL_SetWindowSize(this.window, this.screenSize.w, this.screenSize.h);
+		}
+		this.fullscreen = set;
+		return true;
+	}
+
+	/** ToggleGrabInput (SDL20Video.cpp:1105–1110). */
 	toggleGrabInput() {
 		const isGrabbed = SDL.SDL_GetWindowGrab(this.window);
 		SDL.SDL_SetWindowGrab(this.window, !isGrabbed);
 		return isGrabbed !== SDL.SDL_GetWindowGrab(this.window);
 	}
 
-	/** CaptureMouse (SDL20Video.cpp:1095–1098). */
+	/** CaptureMouse (SDL20Video.cpp:1112–1115). */
 	captureMouse(enabled) {
 		SDL.SDL_CaptureMouse(Boolean(enabled));
 	}

@@ -71,7 +71,7 @@ test("GetCastingDistance: min(Range, visual), TARGET_DEAD infinite (Spell.cpp:28
 	assert.equal(s.getCastingDistance(actor), 50, "level 6 → header 1");
 });
 
-test("ContainsDamageOpcode / ContainsTamingOpcode (Spell.cpp:315–341)", () => {
+test("ContainsDamageOpcode (Spell.cpp:357) / ContainsTamingOpcode (Spell.cpp:373)", () => {
 	const s = new Spell();
 	s.ext_headers = [hdr({ features: [fx({ Opcode: 12 })] })];
 	assert.ok(s.containsDamageOpcode());
@@ -161,13 +161,20 @@ test("GetEffectBlock: duration modifier stats + spell focus bonus", () => {
 	});
 	const f = s.ext_headers[0].features[0];
 	assert.equal(f.Duration, 150, "100 × 150 / 100");
-	// caster.Modified[99] undefined → switch default → val2
-	assert.equal(f.SavingThrowBonus, 4);
+	// Spell.cpp:175 — Modified is a stat-indexed *array*, so an untouched school stat is 0 and the
+	// `case 0` arm adds nothing (wave-17 S4-02: this pin used to read a sparse stand-in's `undefined`
+	// as "any other value" and expect val2).
+	assert.equal(f.SavingThrowBonus, 0, "an unset school stat adds nothing");
 	caster.Modified[99] = 1;
 	s.getEffectBlock(caster, new Point(0, 0), 0, 1, 0, {
 		spellfocus: [{ stat: 0 }, { stat: 99, val1: 2, val2: 4 }],
 	});
-	assert.equal(f.SavingThrowBonus, 6, "4 + 2 (val1)");
+	assert.equal(f.SavingThrowBonus, 2, "specialist → val1");
+	caster.Modified[99] = 2;
+	s.getEffectBlock(caster, new Point(0, 0), 0, 1, 0, {
+		spellfocus: [{ stat: 0 }, { stat: 99, val1: 2, val2: 4 }],
+	});
+	assert.equal(f.SavingThrowBonus, 6, "any other non-zero → val2 (2 + 4)");
 });
 
 test("GetEffectBlock: the IE_SPELL_TYPE_SONG=3 quirk fires for PSION", () => {

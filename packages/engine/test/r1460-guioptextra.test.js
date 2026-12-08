@@ -109,7 +109,6 @@ function optionsSvc(pack, gameType, { vars = new Map(), iniText = null } = {}) {
 		gameType,
 		opened,
 		vars,
-		helpControl: 15,
 		loadWindow: (id) => {
 			opened.push(id);
 			return pack(id);
@@ -368,6 +367,18 @@ test("r1460 prepareBlankWindow keeps only the named controls and retitles the wi
 	assert.equal(window.getControl(12), null);
 	assert.equal(window.getControl(12 + 0x10000000), null);
 	assert.equal(window.getControl(15).text, "intro");
+	// GUIOPTExtra.py:80 — the colour dict is a flat fill (GUIScript.cpp:2254–2256), not
+	// a sprite: a Color stored as the background sprite threw on draw (no Frame).
+	assert.equal(window.background, null);
+	assert.deepEqual(
+		[
+			window.backgroundColor.r,
+			window.backgroundColor.g,
+			window.backgroundColor.b,
+			window.backgroundColor.a,
+		],
+		[0, 0, 0, 180],
+	);
 });
 
 test("r1460 the hidden-options window builds one row per ini key at the authored positions (GUIOPTExtra.py:207–273)", () => {

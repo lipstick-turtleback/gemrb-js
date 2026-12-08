@@ -20,7 +20,7 @@ import { getQuickLoadSlot, quickLoadPressed, StartLoadScreen } from "../src/inde
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, event() {}, getLevel: () => 0 };
 
-/** A SaveGame stand-in: GUILOAD only asks GetSaveID (SaveGame.h:26–33). */
+/** A SaveGame stand-in: GUILOAD only asks GetSaveID (SaveGame.h:30–37). */
 const save = (id) => ({ getSaveID: () => id, name: `save-${id}` });
 
 function capture(fn) {

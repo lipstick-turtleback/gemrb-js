@@ -1,5 +1,5 @@
 // Pins for the GUIMA/GUIMACommon/GUIClasses port: the GUIClass createView
-// factory and ReplaceSubview (GUIScript.cpp:1984–2116, GUIClasses.py:145–158),
+// factory (GUIScript.cpp:1984–2116) and ReplaceSubview (GUIClasses.py:145),
 // WorldMapControl.GetDestinationArea (GUIScript.cpp:2849–2929), the GUIMAP
 // window (GUIMA.py:19–252) and the GUIWMAP travel window + MoveToNewArea
 // (GUIMA.py:97–301, GUIMACommon.py:12–57).
@@ -106,7 +106,7 @@ function makeSvc({ game = makeGame(), worldmap = makeWorldMap(), ...flags } = {}
 	setGuiDictionary(dict);
 	const calls = {
 		loads: [],
-		revealArea: [],
+		RevealArea: [],
 		pauses: [],
 		mapnotes: [],
 		tokens: new Map(),
@@ -148,11 +148,15 @@ function makeSvc({ game = makeGame(), worldmap = makeWorldMap(), ...flags } = {}
 			return svc.loaders?.(id, pack) ?? null;
 		},
 		getView: (group) => svc.views?.[group] ?? null,
-		revealArea: (...args) => calls.revealArea.push(args),
+		RevealArea: (...args) => calls.RevealArea.push(args),
 		gamePause: (...args) => calls.pauses.push(args),
-		setMapnote: (...args) => calls.mapnotes.push(args),
-		setToken: (name, value) => calls.tokens.set(name, value),
-		createMovement: (...args) => calls.movements.push(args),
+		SetMapnote: (...args) => calls.mapnotes.push(args),
+		SetToken: (name, value) => calls.tokens.set(name, value),
+		// The GemRB binding name the ported script reads (GUIMACommon.py:34).
+		CreateMovement: (...args) => {
+			calls.movements.push(args);
+			return true;
+		},
 		executeString: (...args) => calls.exec.push(args),
 		displayString: (...args) => calls.display.push(args),
 		...flags,
@@ -557,7 +561,7 @@ test("ShowMap locks the note buttons, clears the label and reveals on click", ()
 
 	const map = win.getControl(2);
 	map.performAction();
-	assert.deepEqual(svc.calls.revealArea, [[7, 9, 30, 1]]); // RevealArea(x, y, 30, 1)
+	assert.deepEqual(svc.calls.RevealArea, [[7, 9, 30, 1]]); // RevealArea(x, y, 30, 1)
 	assert.ok(svc.calls.pauses.length >= 2);
 	assert.deepEqual(win.manager.closed, [win]);
 });
@@ -932,7 +936,7 @@ test("MoveToNewArea advances time after a prepared destination succeeds", async 
 	});
 
 	const { promise, resolve } = Promise.withResolvers();
-	svc.createMovement = () => promise;
+	svc.CreateMovement = () => promise;
 	const travel = moveToNewArea(svc);
 	assert.deepEqual(svc.calls.exec, [], "loading does not advance game time");
 	assert.deepEqual(svc.calls.display, []);
@@ -941,7 +945,7 @@ test("MoveToNewArea advances time after a prepared destination succeeds", async 
 	assert.deepEqual(svc.calls.exec, [["AdvanceTime(600)", 1]]);
 	assert.deepEqual(svc.calls.display, [[10689, ColorWhite]]);
 
-	svc.createMovement = () => Promise.resolve(false);
+	svc.CreateMovement = () => Promise.resolve(false);
 	await moveToNewArea(svc);
 	assert.equal(svc.calls.exec.length, 1, "failed preparation does not consume travel time");
 	assert.equal(svc.calls.display.length, 1);
@@ -1031,7 +1035,7 @@ test("MoveToNewArea: the PST map window closes and unpauses on travel", () => {
 test("MoveToNewArea without a CreateMovement seam logs and stops", () => {
 	resetScripting();
 	const svc = makeSvc();
-	delete svc.createMovement;
+	delete svc.CreateMovement;
 	setupTravel(svc, {
 		Target: "AR0700",
 		Destination: "AR0700",
@@ -1058,7 +1062,6 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 		parseChu,
 		Point,
 		selectionChanged,
-		setCurrentDateTokens,
 		SV_HEIGHT,
 		SV_WIDTH,
 		SearchmapPoint,
@@ -1160,7 +1163,7 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 		isEE: true,
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
-		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		SetToken: (name, value) => eng.guiScript.setToken(name, value),
 		getString: (ref) => eng.getString(ref),
 		getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
@@ -1169,13 +1172,7 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 		gameControl: eng.control,
 		gamePause,
 		getGameTime: () => eng.game.gameTime,
-		setGamedaysAndHourToken() {
-			const pc = eng.game.getSelectedPCSingle();
-			if (!pc?.PCStats) return false;
-			setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
-			return true;
-		},
-		revealArea: (x, y, radius, flags) => {
+		RevealArea: (x, y, radius, flags) => {
 			const map = eng.game.getCurrentArea();
 			if (!map) return false;
 			map.exploreMapChunk(new SearchmapPoint(new Point(x, y)), radius, Boolean(flags));
@@ -1309,7 +1306,7 @@ test("BG2:EE GUIW10 opens the authored GUIWMAP and travels on a destination clic
 		isPST: false,
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
-		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		SetToken: (name, value) => eng.guiScript.setToken(name, value),
 		getString: (ref) => eng.getString(ref),
 		getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
@@ -1317,9 +1314,10 @@ test("BG2:EE GUIW10 opens the authored GUIWMAP and travels on a destination clic
 		loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
 		gameControl: eng.control,
 		gamePause: () => 0,
-		// GemRB.GetWorldMap/CreateMovement/ExecuteString (GUIScript.cpp:2773–2789).
+		// GemRB.CreateMovement (GUIScript.cpp:2773) and ExecuteString (GUIScript.cpp:7880).
 		getWorldMap: (area) => eng.getWorldMap(area),
-		createMovement: (area, entrance, direction) => eng.createMovement(area, entrance, direction),
+		CreateMovement: (area, entrance, direction) =>
+			eng.guiScriptSvc().CreateMovement(area, entrance, direction),
 		executeString: () => 0,
 	};
 

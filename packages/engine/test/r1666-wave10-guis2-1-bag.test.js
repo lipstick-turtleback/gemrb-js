@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SLOT } from "../src/core/Inventory.js";
 import { StoreType } from "../src/core/Store.js";
-import { bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreSession, bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonFlags,
@@ -71,24 +71,26 @@ function mkSession(store, { containerItem = null } = {}) {
 		store,
 		game: { partyGold: 100 },
 		sv: {
+			// Every real ITM carries its extended headers — the Function word reads them.
 			getItem: (ref) =>
 				ref === containerItem?.Name
 					? containerItem
-					: { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10, Flags: 0 },
+					: { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10, Flags: 0, extHeaders: [] },
 		},
 		purchasePrice: () => 10,
 		salePrice: () => 5,
 		saleQuote: () => 5,
 		// IsValidStoreItem (GUIScript.cpp:7245–7285) returns the sell flags of the item, so a
 		// `1` is not "sellable": `1 & F.Sell` is 0, which leaves every right-column row
-		// DISABLED (GUISTORE.py:1687–1689) and its press refused. Return the whole mask.
+		// IE_GUI_BUTTON_DISABLED (GUISTORE.py:1703) and its press refused. Return the whole mask.
 		isValidStoreItem: () => 0xffff,
 		buy: () => ({ ok: true }),
 		sellSelected: () => ({ ok: true }),
 	};
 }
 
-/** The encumbrance labels read two stats off the PC (InventoryCommon.py:1154–1194). */
+/** The encumbrance labels read two stats off the selected pc — SetEncumbranceLabels
+ * (InventoryCommon.py:1154–1194). */
 function mkPc(ref = "SW1H01") {
 	return {
 		inventory: { getSlotItem: () => ({ ItemResRef: ref, Usages: [1], Flags: 0 }) },
@@ -98,23 +100,36 @@ function mkPc(ref = "SW1H01") {
 	};
 }
 
+/** One stable Actor instance: GameGetSelectedPCSingle never invents a new one. */
+const defaultPC = mkPc();
+
 function mkSvc(session, extra = {}) {
 	const vars = new Map();
 	const calls = [];
+	// GUISTORE.py:195 — the store session is the module global now (r2101).
+	bindStoreSession(session);
 	const svc = {
-		session,
 		calls,
 		vars,
+		// The whole pin is the BG2/EE CHU pack's: control 50's redraw sits inside
+		// `GameCheck.IsBG2OrEE ()` (GUISTORE.py:1266), so the harness has to say which
+		// family it is instead of relying on `isEE` alone (r1919).
+		gameType: "bg2ee",
 		isEE: true,
 		getString: String,
 		setVar: (name, value) => vars.set(name, value),
 		getVar: (name) => vars.get(name) ?? 0,
-		getPC: () => mkPc(),
-		getBackpack: () => [0, 1, 2, 3],
+		GameGetSelectedPCSingle: () => defaultPC,
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[0, 1, 2, 3].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 		getFont: () => null,
 		playDefaultSound: () => {},
+		SetToken: () => {},
 		gs: {
-			// SetItemIcon (GUIScript.cpp:8247–8290) reads the item + its icon through gs.gameData
+			// SetItemIcon (GUIScript.cpp:6513–6590) reads the item + its icon through gs.gameData
 			gameData: {
 				getItem: (ref) => ({
 					Name: ref,
@@ -122,6 +137,8 @@ function mkSvc(session, extra = {}) {
 					DescriptionIcon: ref,
 					MaxStackAmount: 1,
 					UsabilityBitmask: 0,
+					// the Function word reads the extended headers (GUIScript.cpp:9164–9196)
+					extHeaders: [],
 					getItemName: () => 100,
 				}),
 				getAnySprite: () => null,
@@ -130,7 +147,6 @@ function mkSvc(session, extra = {}) {
 			},
 			setVar: (name, value) => vars.set(name, value),
 			getVar: (name) => vars.get(name) ?? 0,
-			setToken: () => {},
 			itemTypes: {
 				// ITM_F_CONTAINER = SLOT_BAG membership (GUIScript.cpp:9199–9204)
 				checkItemType: (item, slot) => Boolean(item.IsBag && slot === SLOT.BAG),
@@ -148,7 +164,7 @@ test("r1666: control 50 is bound as the close-container button, dead outside a c
 	const win = mkWindow(windows);
 	const svc = mkSvc(mkSession(mkStore()));
 	let closed = 0;
-	svc.leaveStore = () => closed++;
+	svc.LeaveStore = () => closed++; // GUISTORE.py:123 — the binding, not a bag member
 	bindStoreShoppingWindow(win, null, svc);
 	const close = win.getControl(50);
 	// InitStoreShoppingWindow sets DISABLED + text 24892 (:403–405); the redraw that runs at
@@ -174,7 +190,7 @@ test("r1666: the close-container button lights up exactly while a container is o
 	// pressing it runs CloseBag: the four indices reset, the righthand store closes, the
 	// pane goes away
 	let exited = 0;
-	svc.leaveStore = () => exited++;
+	svc.LeaveStore = () => exited++; // GUISTORE.py:123 — `GemRB.LeaveStore ()`
 	assert.equal(close.performAction(ControlAction.Click), true);
 	assert.equal(exited, 1, "leaves the inventory-opened bag");
 	assert.equal(win.isVisible(), false);
@@ -187,7 +203,7 @@ test("r1666: CloseBag is a no-op outside a container (GUISTORE.py:1159–1160)",
 	const win = mkWindow(windows);
 	const svc = mkSvc(mkSession(mkStore()));
 	let closed = 0;
-	svc.leaveStore = () => closed++;
+	svc.LeaveStore = () => closed++; // GUISTORE.py:123 — the binding
 	bindStoreShoppingWindow(win, null, svc);
 	win.getControl(50).performAction(ControlAction.Click);
 	assert.equal(closed, 0, "no righthand store to close");
@@ -213,17 +229,59 @@ test("r1666: inside a container the double press sets the take amount (GUISTORE.
 	assert.equal(amountWindow?.id, 16, "OpenItemAmountWindow is GUISTORE:16");
 });
 
+test("r1666: the amount window follows the game type (GUISTORE.py:1302–1310)", () => {
+	const amountWindowId = (gameType) => {
+		const windows = new WindowManager();
+		const win = mkWindow(windows);
+		const svc = mkSvc(mkSession(mkStore({ bag: true })), {
+			gameType,
+			isEE: gameType.endsWith("ee"),
+		});
+		const ids = [];
+		svc.loadWindow = (id) => {
+			ids.push(id);
+			const w = windows.createWindow(id, new Region(0, 0, 200, 100));
+			for (const cid of [0, 1, 2, 3, 4, 6]) {
+				const b = add(w, cid, new Button(new Region(0, cid, 10, 10)));
+				if (cid === 6) b.queryText = () => "1";
+			}
+			return w;
+		};
+		bindStoreShoppingWindow(win, null, svc);
+		win.getControl(5).performAction(ControlAction.DoubleClick);
+		return ids[ids.length - 1];
+	};
+	assert.equal(amountWindowId("iwd2"), 20, "IWD2 uses GUISTORE:20");
+	assert.equal(amountWindowId("iwd"), 20, "IWD1 uses GUISTORE:20");
+	assert.equal(amountWindowId("bg2ee"), 16, "BG2/EE keep GUISTORE:16");
+	assert.equal(amountWindowId("pst"), undefined, "no amount window for the other game types");
+});
+
 test("r1666: a container item in the pack becomes the righthand store (GUISTORE.py:1144–1156)", () => {
 	const windows = new WindowManager();
 	const win = mkWindow(windows);
 	// the PC's backpack holds a bag item
-	const bagItem = { Name: "BAG03", ItemType: 30, MaxStackAmount: 1, Price: 0, IsBag: true };
+	const bagItem = {
+		Name: "BAG03",
+		ItemResRef: "BAG03", // a real ITM carries its resref; GetItem's CAN_STUFF asks for its .sto
+		ItemType: 30,
+		MaxStackAmount: 1,
+		Price: 0,
+		IsBag: true,
+		extHeaders: [],
+	};
 	const session = mkSession(mkStore(), { containerItem: bagItem });
 	session.sv.getItem = (ref) =>
-		ref === bagItem.Name ? bagItem : { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10 };
+		ref === bagItem.Name
+			? bagItem
+			: { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10, extHeaders: [] };
 	session.isValidStoreItem = () => 0xffff;
-	const svc = mkSvc(session, { storeExists: (ref) => ref === "BAG03" });
-	svc.getPC = () => mkPc("BAG03");
+	const svc = mkSvc(session);
+	// CAN_STUFF = SLOT_BAG *and* an existing .sto (GUIScript.cpp:9197–9206).
+	svc.gs.gameData.exists = (ref, type) => type === 0x3f6 && ref === "BAG03";
+	const bagPC = mkPc("BAG03");
+	// one stable Actor: the PC-change law compares identity (GUISTORE.py:995)
+	svc.GameGetSelectedPCSingle = () => bagPC;
 	const bagStore = mkStore({ bag: true });
 	const saved = [];
 	svc.gameData = {
@@ -248,7 +306,7 @@ test("r1666: a container item in the pack becomes the righthand store (GUISTORE.
 test("r1666: a non-container pack item opens nothing (GUISTORE.py:1148)", () => {
 	const windows = new WindowManager();
 	const win = mkWindow(windows);
-	const svc = mkSvc(mkSession(mkStore()), { storeExists: () => false });
+	const svc = mkSvc(mkSession(mkStore()));
 	let loaded = null;
 	svc.gameData = { getStore: (ref) => (loaded = ref) };
 	bindStoreShoppingWindow(win, null, svc);
@@ -260,10 +318,11 @@ test("r1666: a non-container pack item opens nothing (GUISTORE.py:1148)", () => 
 test("r1666: temples get no double-press bag opening (GUISTORE.py:360–363)", () => {
 	const windows = new WindowManager();
 	const win = mkWindow(windows);
-	const bagItem = { Name: "BAG03", ItemType: 30, IsBag: true };
+	const bagItem = { Name: "BAG03", ItemResRef: "BAG03", ItemType: 30, IsBag: true, extHeaders: [] };
 	const session = mkSession(mkStore({ type: StoreType.Temple }), { containerItem: bagItem });
-	const svc = mkSvc(session, { storeExists: () => true });
-	svc.getPC = () => mkPc("BAG03");
+	const svc = mkSvc(session);
+	svc.gs.gameData.exists = (_ref, type) => type === 0x3f6;
+	svc.GameGetSelectedPCSingle = () => mkPc("BAG03");
 	let loaded = null;
 	svc.gameData = { getStore: (ref) => (loaded = ref) };
 	bindStoreShoppingWindow(win, null, svc);

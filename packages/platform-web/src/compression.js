@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Browser CompressionService adapter. `DecompressionStream("deflate")` is
  * zlib RFC 1950 — the wrapper GemRB's compression plugin uses for BIF/MOSCV1

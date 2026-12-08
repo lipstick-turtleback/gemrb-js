@@ -7,7 +7,23 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { ColorWhite } from "../core/RGBAColor.js";
 import { closeTopWindow } from "./GUICommonWindows.js";
-import { getWorldMapControl } from "./GUIMA.js";
+
+// GUIMACommon.py reads the *game's own* GUIMA module for `WorldMapControl` (`import GUIMA`
+// resolves per GameType through sys.path, :12–57). The port keeps that one live slot here,
+// where both GUIMA variants install their control, instead of importing one of them — the
+// old static `./GUIMA.js` import meant a PST travel click read the BG2 module's
+// always-null global (MA-1, r2030).
+let worldMapControl = null;
+
+/** Install the open page's world-map control (GUIMA.WorldMapControl / pst's same global). */
+export function setWorldMapControl(control) {
+	worldMapControl = control ?? null;
+}
+
+/** The current game's world-map control, or null when no travel pane is open. */
+export function getWorldMapControl() {
+	return worldMapControl;
+}
 
 /** GUIDefines.py:311 STR_AREANAME — GemRB.GetGameString index (GUIScript.cpp:289). */
 const STR_AREANAME = 1;
@@ -18,7 +34,7 @@ const LOG_MESSAGE = LogLevel.MESSAGE;
  * MoveToNewArea (GUIMACommon.py:12–57) — port patch: the Python module imports
  * GUIMA lazily for `WorldMapControl`; here the live getter keeps the same link.
  * svc needs: getGameString(STR_AREANAME) (or `game.currentArea`), getView,
- * gamePause, createMovement, executeString, setToken, displayString.
+ * gamePause, CreateMovement, ExecuteString, SetToken, DisplayString.
  */
 export function moveToNewArea(svc) {
 	const control = getWorldMapControl();
@@ -49,7 +65,7 @@ export function moveToNewArea(svc) {
 
 	// pst drops you off in the center (GUIMACommon.py:30–34)
 	const entrance = travel.Entrance || "FROMMAP";
-	if (!svc.createMovement) {
+	if (!svc.CreateMovement) {
 		Log(
 			LogLevel.ERROR,
 			"GUIMACommon",
@@ -58,7 +74,7 @@ export function moveToNewArea(svc) {
 		);
 		return;
 	}
-	const movement = svc.createMovement(travel.Destination, entrance, travel.Direction ?? 0);
+	const movement = svc.CreateMovement(travel.Destination, entrance, travel.Direction ?? 0);
 	// GUIMACommon.py:35–40 runs after synchronous CreateMovement. The
 	// asynchronous loading seam retains that order for an uncached destination.
 	if (movement?.then) return movement.then((moved) => describeJourney(moved, hours, svc));
@@ -81,9 +97,9 @@ function describeJourney(moved, hours, svc) {
 		);
 	} else {
 		let time = "";
-		svc.setToken?.("HOUR", String(hours));
+		svc.SetToken?.("HOUR", String(hours));
 		time = svc.getString(hours > 1 ? 10700 : 10701);
-		svc.setToken?.("DURATION", time);
+		svc.SetToken?.("DURATION", time);
 		svc.displayString?.(10689, ColorWhite);
 	}
 }

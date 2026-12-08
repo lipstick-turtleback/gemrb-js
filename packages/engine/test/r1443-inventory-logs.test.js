@@ -3,7 +3,8 @@
 // rephrased lowercase); cacheWeaponInfo's missing-weapon WARNING now carries upstream's
 // owner "Actor" and text "Missing or invalid weapon item: {}!" (Inventory.cpp:1439,
 // was an ERROR owned "Inventory"); addSlotItemRes's no-area ERROR keeps upstream's
-// "argh, " (Inventory.cpp:1650). SPDX-License-Identifier: GPL-2.0-or-later
+// "argh, " (Inventory.cpp:1650).
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Inventory } from "../src/core/Inventory.js";

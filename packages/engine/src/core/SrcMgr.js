@@ -66,7 +66,7 @@ export class SrcVector {
 		}
 	}
 
-	/** IsEmpty (SrcMgr.h:27). */
+	/** IsEmpty (SrcMgr.h:33). */
 	isEmpty() {
 		return this.strings.length === 0;
 	}
@@ -88,7 +88,7 @@ export class SrcVector {
 	}
 }
 
-/** SrcMgr (SrcMgr.h:30–35). */
+/** SrcMgr (SrcMgr.h:36). */
 export class SrcMgr {
 	constructor(services = {}) {
 		this.services = services;

@@ -368,7 +368,7 @@ export class BIFImporter {
 		this.stream = null;
 	}
 
-	/** DecompressBIFC (BIFImporter.cpp:23–61). */
+	/** DecompressBIFC (BIFImporter.cpp:26–64). */
 	static decompressBIFC(compressed, path) {
 		const comp = new ZLibManager();
 		const unCompBifSize = compressed.readDword();
@@ -425,7 +425,12 @@ export class BIFImporter {
 		this.stream = openCacheFile(cachePath);
 		if (!this.stream) {
 			const file = FileStream.openFile(path);
-			if (!file) return GEM_ERROR;
+			if (!file) {
+				// rule 12 port addition (BIFImporter.cpp:76–135 is silent here): every resource
+				// in this archive is unreachable, so the path has to reach the console.
+				Log(LogLevel.ERROR, "BIFImporter", "OpenArchive: cannot open '{}'", path);
+				return GEM_ERROR;
+			}
 			const sig = signatureOf(file.read(8));
 			if (sig === BIF_COMPRESSED_SIGNATURE) {
 				this.stream = BIFImporter.decompressBIF(file, cachePath);
@@ -435,11 +440,37 @@ export class BIFImporter {
 				file.seek(0, GEM_STREAM_START);
 				this.stream = file;
 			} else {
+				// rule 12 port addition: the archive's signature names the format it is not.
+				Log(
+					LogLevel.ERROR,
+					"BIFImporter",
+					"OpenArchive: '{}' carries the unknown signature '{}'",
+					path,
+					sig,
+				);
 				return GEM_ERROR;
 			}
 		}
-		if (!this.stream) return GEM_ERROR;
-		if (signatureOf(this.stream.read(8)) !== BIF_SIGNATURE) return GEM_ERROR;
+		if (!this.stream) {
+			// rule 12 port addition: a decompression that reported success but produced no stream.
+			Log(
+				LogLevel.ERROR,
+				"BIFImporter",
+				"OpenArchive: decompressing '{}' produced no stream",
+				path,
+			);
+			return GEM_ERROR;
+		}
+		if (signatureOf(this.stream.read(8)) !== BIF_SIGNATURE) {
+			// rule 12 port addition: the decompressed bytes are not a BIF.
+			Log(
+				LogLevel.ERROR,
+				"BIFImporter",
+				"OpenArchive: '{}' decompressed to a non-BIF stream",
+				path,
+			);
+			return GEM_ERROR;
+		}
 		return this.readBIF();
 	}
 
@@ -470,9 +501,29 @@ export class BIFImporter {
 		this.tentcount = s.readDword();
 		const foffset = s.readDword();
 		s.seek(foffset, GEM_STREAM_START);
-		if (this.fentcount === 0 && this.tentcount === 0) return GEM_ERROR;
+		if (this.fentcount === 0 && this.tentcount === 0) {
+			// rule 12 port addition (BIFImporter.cpp:159–188 is silent here): an index with no
+			// entries is a valid header for an archive holding nothing.
+			Log(
+				LogLevel.ERROR,
+				"BIFImporter",
+				"ReadBIF: '{}' indexes no files and no tiles",
+				this.stream?.filename ?? "",
+			);
+			return GEM_ERROR;
+		}
 		const table = s.read(this.fentcount * 16 + this.tentcount * 20);
-		if (table === StreamError) return GEM_ERROR;
+		if (table === StreamError) {
+			// rule 12 port addition: the entry table is past the end of the archive.
+			Log(
+				LogLevel.ERROR,
+				"BIFImporter",
+				"ReadBIF: entry table unreadable ({} files, {} tiles)",
+				this.fentcount,
+				this.tentcount,
+			);
+			return GEM_ERROR;
+		}
 		const dv = new DataView(table.buffer, table.byteOffset, table.byteLength);
 		let o = 0;
 		this.fentries = [];

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Map::InitActors / JumpActors / SelectActors (Map.cpp:1718–1728,2001–2022).
+// Map::InitActors (Map.cpp:1718) / JumpActors (Map.cpp:2001) / SelectActors (Map.cpp:2015).
 
 import assert from "node:assert/strict";
 import test from "node:test";

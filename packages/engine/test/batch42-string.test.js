@@ -28,7 +28,7 @@ test("FindFirstOf / FindFirstNotOf (String.h:30–62)", () => {
 	assert.equal(findFirstNotOf("   ", " "), -1);
 });
 
-test("FindLastNotOf (String.h:64–79)", () => {
+test("FindLastNotOf (String.h:73–88)", () => {
 	assert.equal(findLastNotOf("hi  ", " "), 1);
 	assert.equal(findLastNotOf("  hi  ", " ", 2, true), 3, "reverse from pos");
 	assert.equal(findLastNotOf("   ", " "), -1);

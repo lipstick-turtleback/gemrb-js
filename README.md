@@ -21,6 +21,45 @@ patches, no platform-specific binaries, nothing to re-buy or lose when a store
 closes. Classic gems keep running on modern hardware, indefinitely; we can show our
 kids — and theirs — what they missed, and just press Play.
 
+### Why not just keep the C++ alive? — preservation is a promise to maintain, not to archive
+
+Because the game has to outlive the people who currently understand it. GemRB is a
+twenty-year volunteer reimplementation — ~172k lines of C++ in `core` + `plugins`, 47
+plugins — and it is the only reason this project is possible at all. But the pool of people
+who can read that C++ and hold the Infinity Engine's behavior in their heads together is
+small, aging, and shrinking; the pool who can read plain ES modules with JSDoc types is
+enormous and renewed every year. Preserving a game for the next generation means handing it
+to whoever is around in 2045, not to whoever is around now.
+
+That hand-over is what the C++ cannot do, and the reason is its verification model, not its
+syntax. Its tests are opt-in (`USE_TESTS`, default **off**), date from 2023, and cover
+pathfinding, strings, the VFS, the format parsers and an audio ring buffer — nothing for
+actors, combat, effects, scripting or the GUI; the CI's real end-to-end check is booting the
+demo game, which immediately quits. What carried the project instead was the original games
+in the hands of players who had them memorized, comparing frame by frame. That worked, and
+it is a genuine achievement — but it is _people_, and knowledge that only lives in people
+retires with them. A newcomer inheriting that tree has no way to change behavior and know
+they did not break a dozen areas: there is no red test to point at, only the memory of
+someone who has since moved on.
+
+So the rewrite is not only "old tech → new tech". It is **engine + its law, in a form the
+next maintainer can pick up without the current ones**: every ported behavior pinned
+headlessly (AGENTS.md rule 8) — 2,321 test files today — every test run capped by a memory
+guard, and the things humans forget (cite freshness, refusal logs, loop bounds) checked
+mechanically in `npm run check`. A test suite is the part of a maintainer's judgment that
+survives them. That, more than performance or tooling, is what "modern" means here.
+
+The same clock is running on the oracle itself. GemRB is a _derived_ reading of the original;
+the ground truth is the game's own executables on the hardware and operating systems of 2000, in
+front of someone who remembers how it felt — and none of those three survive indefinitely either.
+A re-release is no substitute: where classic and EE disagree, EE cannot say what the original
+did. So a question the original settles is written down in the same session, as a literal in a
+test and a line in a spec, because the chance to ask again is a one-time resource. The tests are
+not only how the next maintainer inherits the engine — they are the only part of the oracle that
+keeps.
+
+Findings, counts and citations: [GemRB test-suite audit](docs/engine/gemrb-test-suite-audit.md).
+
 See [`AGENTS.md`](AGENTS.md) for the working rules (parity law, verify chain,
 rendering-layer split, links), and [`_plan_/plan.md`](_plan_/plan.md) for the original
 architecture specification. This README tracks what is actually built.

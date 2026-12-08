@@ -55,15 +55,17 @@ test("r1675 W10-SCR-5: an unhandled stance logs a FATAL line before throwing (Ch
 		stop();
 	}
 	assert.ok(thrown instanceof Error, "still aborts like upstream's error()");
-	assert.match(thrown.message, /^CharAnimations: HL Animation: unhandled stance: d 99$/);
-	assert.deepEqual(lines, ["FATAL [CharAnimations] HL Animation: unhandled stance: d 99"]);
+	// The owner is a log-filter key and upstream's spelling is "CharAnimation" for the FATAL
+	// stance sites (CharAnimations.cpp:2711) — W18-S5-09 corrected the port's rename.
+	assert.match(thrown.message, /^CharAnimation: HL Animation: unhandled stance: d 99$/);
+	assert.deepEqual(lines, ["FATAL [CharAnimation] HL Animation: unhandled stance: d 99"]);
 });
 
 test("r1675 W10-SCR-5: no raw `throw new Error` is left in CharAnimations", async () => {
 	const { readFileSync } = await import("node:fs");
 	const src = readFileSync(new URL("../src/core/CharAnimations.js", import.meta.url), "utf8");
 	assert.equal(src.match(/throw new Error\(/g), null, "every FATAL goes through error()");
-	assert.ok(src.includes('error("CharAnimations"'), "and names the module as the owner");
+	assert.ok(src.includes('error("CharAnimation"'), "and names the module as upstream does");
 });
 
 // ── W10-SCR-8: the action loop is bounded ──────────────────────────────────

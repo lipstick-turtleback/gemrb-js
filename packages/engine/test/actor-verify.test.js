@@ -22,7 +22,7 @@ function mkActor(stats = {}, services = {}) {
 	return a;
 }
 
-// --- VVCSort / AddVVCell (Actor.cpp:9246–9249, 9280–9294) ---
+// --- VVCSort (Actor.cpp:9246–9249) / AddVVCell (Actor.cpp:9280–9294) ---
 
 test("vvcSort orders by YOffset (Actor.cpp:9246–9249)", () => {
 	assert.equal(vvcSort({ YOffset: 3 }, { YOffset: 5 }), true);
@@ -72,7 +72,7 @@ test("addVVCell: positions the cell, groups the dict by ResRef, keeps the multis
 
 test("rollSaves: ctor pre-rolls, re-rolls only with IF_USEDSAVE, clears the flag", () => {
 	// Scriptable.cpp:52 gives new actors IF_VISIBLE | IF_USEDSAVE, so the Actor
-	// constructor's RollSaves (Actor.cpp:287) rolls the initial throws.
+	// constructor's RollSaves (Actor.cpp:3233–3242) rolls the initial throws.
 	let next = 0;
 	const rand = (lo, hi) => {
 		next++;

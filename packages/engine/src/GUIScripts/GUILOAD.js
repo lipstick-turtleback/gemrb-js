@@ -268,7 +268,7 @@ function openLoadMsgWindow(window, save, getString, loadSlot) {
  * (string 16202 + CHAPTER0 token) and ". "; every other game shows the plain date. */
 export function loadSlotDate(svc, date) {
 	if (!isBG1(svc)) return date;
-	const chapter = Math.trunc(Number(svc.getToken?.("CHAPTER0") ?? 0)) || 0;
+	const chapter = Math.trunc(Number(svc.GetToken?.("CHAPTER0") ?? 0)) || 0;
 	return `${svc.getString(16202 + chapter)}. ${date}`;
 }
 
@@ -276,20 +276,23 @@ export function loadSlotDate(svc, date) {
  * upstream loads the pack window directly (LoadWindow = GemRB.LoadWindow(0,
  * "GUILOAD")), like GUISAVE.py. */
 export function openLoadWindow(svc, { afterGameOver = false } = {}) {
-	svc.setToken?.("SaveDir", "save"); // GUICommon.py:723–729
+	svc.SetToken?.("SaveDir", "save"); // GUICommon.py:723–729
 	const window = svc.loadWindow(0, "GUILOAD");
 	if (!window) {
 		Log(LogLevel.ERROR, "GUIScript", "OpenLoadWindow: the GUILOAD pack is unavailable");
 		return null;
 	}
+	// GUILOAD.py:133–137 — "are we ingame?" is `GemRB.GetView ("GC")`, the same probe
+	// LoadGamePress uses for its abandon confirmation; the host boolean that stood in
+	// for it is gone (rule 13).
+	const inGame = Boolean(svc.getView?.("GC"));
 	bindLoadWindow(window, {
 		saves: svc.getSaveGames?.() ?? [],
 		getString: svc.getString,
 		// LoadGamePress's abandon confirmation (GUILOAD.py:107–133): GUIOPT:4.
-		loadConfirmation:
-			!afterGameOver && svc.getView?.("GC") ? () => svc.loadWindow(4, "GUIOPT") : null,
+		loadConfirmation: !afterGameOver && inGame ? () => svc.loadWindow(4, "GUIOPT") : null,
 		onLoad: svc.loadGame,
-		loadReplacesSession: svc.loadReplacesSession,
+		loadReplacesSession: inGame,
 		// AbandonGame's GemRB.QuitGame (GUILOAD.py:113) — only reachable when ingame.
 		quitGame: svc.quitGame,
 		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:177–192,200–217): GemRB.DeleteSaveGame
@@ -363,7 +366,7 @@ export function onLoad(svc) {
 					// LoadGamePress (GUILOAD.py:135–151). IWD1 skips the load screen and
 					// hands the party formation to a script; every other game starts the
 					// load screen, enters the game (HandleFlags closes the windows the load
-					// screen opened, :355–359) and hard-ends the old playlist — all three
+					// screen opened, Interface.cpp:852–854) and hard-ends the old playlist — all three
 					// were missing here, so no load screen appeared on the from-ingame
 					// path and the previous campaign's music played into the new one.
 					if (isIWD1(svc)) svc.setNextScript?.("PartyFormation");

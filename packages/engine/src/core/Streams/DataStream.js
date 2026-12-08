@@ -130,7 +130,7 @@ export class DataStream {
 		);
 	}
 
-	/** WriteString (DataStream.h:150–154) — the string bytes, no terminator
+	/** WriteString (DataStream.h:157–161) — the string bytes, no terminator
 	 * (the upstream writes end-begin; a ResRef's end is its strlen). */
 	writeString(str) {
 		const bytes = new Uint8Array(str.length);
@@ -139,7 +139,7 @@ export class DataStream {
 	}
 
 	/** WriteFilling (DataStream.cpp:62–74) — write len zero bytes in 256-byte
-	 * chunks (save-file padding). verified, unit-tested. */
+	 * chunks (save-file padding). verified, unit-tested (streams.test.js). */
 	writeFilling(len) {
 		const zerobuf = new Uint8Array(256);
 		let ret = 0;
@@ -191,6 +191,13 @@ export class DataStream {
 		return new Point(x, y);
 	}
 
+	/** WritePoint (DataStream.cpp:84–90) — the symmetric writer: two ieWordSigned coords
+	 * (wave-16 W16-S1-08; the law had no home, callers wrote two words by hand). Returns the
+	 * byte count like upstream's summed strret_t. */
+	writePoint(p) {
+		return this.writeWord(p.x) + this.writeWord(p.y);
+	}
+
 	/** ReadSize — two ieWord (unsigned). */
 	readSize() {
 		const w = this.readWord();
@@ -199,7 +206,7 @@ export class DataStream {
 		return new Size(w, h);
 	}
 
-	/** ReadRegion (DataStream.cpp:96–105) — asPoints: size is the max coord. */
+	/** ReadRegion (DataStream.cpp:99–108) — asPoints: size is the max coord. */
 	readRegion(asPoints = false) {
 		const origin = this.readPoint();
 		const size = this.readSize();
@@ -297,7 +304,7 @@ export class DataStream {
 	}
 
 	/** NeedEndianSwap (DataStream.cpp:13–16) — host byte order differs from the
-	 * data's declared order. verified, unit-tested. */
+	 * data's declared order. verified, unit-tested (streams.test.js). */
 	needEndianSwap() {
 		return isBigEndian() !== this.IsDataBigEndian;
 	}

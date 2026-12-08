@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
-import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { ScrollBar, SLIDER_HORIZONTAL } from "../src/core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
@@ -77,18 +77,26 @@ test("TextEdit: truncates to maxLength", () => {
 	assert.equal(e.queryText(), "abcd");
 });
 
-test("TextArea links its current scrollbar and uses the regular font's line step", () => {
+test("TextArea links its scrollbar and uses the regular font's line step (TextArea.cpp:652–678)", () => {
 	const ta = new TextArea(new Region(), { LineHeight: 11 });
 	const sb = new ScrollBar(new Region());
 	ta.setScrollbar(sb);
 	assert.equal(ta.scrollbar, sb);
-	assert.equal(sb.textarea, ta);
+	assert.equal(ta.scrollview.vscroll, sb);
+	// The bar keeps no back-reference (ScrollBar.h:32–104 — W18-S5-08 deleted the invented
+	// `textarea`/`textareaId`/`setTextarea` trio); the live link is the area's own fields.
+	assert.equal("textarea" in sb, false, "no invented textarea member");
 	assert.equal(sb.stepIncrement, 11);
+	// upstream has no detach path: a second area adopts the bar and the first keeps its reference
 	const next = new TextArea(new Region(), { LineHeight: 13 });
 	next.setScrollbar(sb);
-	assert.equal(ta.scrollbar, null);
-	assert.equal(sb.textarea, next);
+	assert.equal(ta.scrollbar, sb, "the previous area is not detached");
+	assert.equal(next.scrollbar, sb);
+	assert.equal(ta.scrollbar, sb, "the first area keeps its own reference");
 	assert.equal(sb.stepIncrement, 13);
+	// a null bar is upstream's dereference; the port refuses it and leaves the link alone
+	next.setScrollbar(null);
+	assert.equal(next.scrollbar, sb);
 });
 
 test("TextArea wraps plain text and resets scrolling when the text is replaced", () => {
@@ -181,7 +189,23 @@ test("ScrollBar draws both arrows and clips its tiled trough between them", () =
 	// pxRange itself, so percent = 1 and SetValue(round(-pxRange)) is clamped by
 	// Control::SetValue (Control.cpp:119–124, Clamp(val, 0, pxRange) → lo = 0).
 	assert.equal(short.value, 0);
-	assert.equal(short.axisPosFromValue(), 0); // range.second <= range.first → Point()
+	assert.deepEqual(short.axisPosFromValue(), new Point()); // range.second <= range.first → Point()
+});
+
+test("ScrollBar::AxisPosFromValue sets the selected axis from State (ScrollBar.cpp:71–84)", () => {
+	const bar = new ScrollBar(new Region(0, 0, 7, 40), scrollBarFrames());
+	bar.setValueRange(0, 10);
+	bar.setValue(5);
+	// A vertical bar: the offset lives in y, and the x stays zero.
+	assert.deepEqual(bar.axisPosFromValue(), new Point(0, Math.round(bar.sliderPxRange() / 2)));
+	// The horizontal bit is what upstream reads (State), so the same value lands in x.
+	bar.state |= SLIDER_HORIZONTAL;
+	assert.deepEqual(bar.axisPosFromValue(), new Point(Math.round(bar.sliderPxRange() / 2), 0));
+	// A delta whose *selected* axis is zero returns early; the other axis is ignored.
+	bar.setValue(5);
+	const before = bar.value;
+	bar.scrollDelta({ x: 7, y: 0 }); // horizontal bar: -x = -7 is the selected axis
+	assert.notEqual(bar.value, before, "the selected axis moves the value");
 });
 
 test("ScrollBar steps, jumps and drags with independent state for shared sprites", () => {
@@ -244,4 +268,20 @@ test("Label reads LOWER_LABEL_TEXT from the live feature source, not only a pare
 	const plain = new Label(new Region(0, 0, 40, 30), font, "Hello THERE");
 	plain.setAlignment(IE_FONT_ALIGN_CENTER);
 	assert.equal(plain.text, "Hello THERE", "no feature source and no window → unchanged");
+});
+
+test("Slider::OnMouseUp repaints only when the knob changes state (Slider.cpp:134–141)", () => {
+	const slider = new Slider(new Region(0, 0, 60, 10), new Point(), 6, 8);
+	// A grabbed knob -> mouse-up releases it: that is a state change, so one repaint.
+	slider.setState(SliderImage.GrabbedKnob);
+	slider.dirty = false;
+	assert.equal(slider.onMouseUp(), true);
+	assert.equal(slider.state, SliderImage.Knob, "the state is the released knob");
+	assert.equal(slider.dirty, true, "leaving another state repaints");
+
+	// Already released (a second mouse-up with no drag): upstream's `if` is false,
+	// so nothing is marked — the earlier port marked dirty on every release.
+	slider.dirty = false;
+	assert.equal(slider.onMouseUp(), true);
+	assert.equal(slider.dirty, false, "no repaint when the state is already the knob");
 });

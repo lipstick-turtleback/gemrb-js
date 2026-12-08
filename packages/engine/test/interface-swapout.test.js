@@ -7,12 +7,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { swapoutArea } from "../src/core/Interface.js";
-import { cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 
-const cacheKey = (name) => `${name}`;
+const cacheKey = (name) => `${CachePath}/${name}`;
 
 test("AF_NOSAVE area is refused and removed from cache (:3747–3752)", () => {
-	cacheDirectory.set(cacheKey("cache/ar0002.are"), new Uint8Array([1]));
+	cacheDirectory.set(cacheKey("ar0002.are"), new Uint8Array([1]));
 	const logs = [];
 	const map = {
 		isNoSave: () => true,
@@ -21,8 +21,8 @@ test("AF_NOSAVE area is refused and removed from cache (:3747–3752)", () => {
 	};
 	assert.equal(swapoutArea(map, { log: (_l, _o, m) => logs.push(m) }), 0);
 	assert.equal(logs[0], "Not saving area AR0002");
-	assert.equal(cacheDirectory.has(cacheKey("cache/ar0002.are")), false);
-	cacheDirectory.delete(cacheKey("cache/ar0002.are"));
+	assert.equal(cacheDirectory.has(cacheKey("ar0002.are")), false);
+	cacheDirectory.delete(cacheKey("ar0002.are"));
 });
 
 test("failed PutArea warns and removes the cache entry (:3762–3765)", () => {

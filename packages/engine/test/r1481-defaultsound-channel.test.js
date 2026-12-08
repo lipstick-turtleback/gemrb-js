@@ -147,7 +147,7 @@ test("a booted engine's default-sound seam forwards the channel", { skip }, asyn
 		logger: quiet,
 	});
 	const rt = eng.scriptRuntime;
-	// the seam forwards the caller's channel into AudioPlayback (Playback.cpp:124–127)
+	// the seam forwards the caller's channel into AudioPlayback (Playback.cpp:57–81)
 	const seen = [];
 	const orig = rt.audioPlayback.playDefaultSound;
 	rt.audioPlayback.playDefaultSound = (index, channel) => {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: unhardcoded/ (vendored GemRB engine tables, not game data)
 /**
  * Vendored GemRB unhardcoded/ engine tables (see sibling files for
@@ -9,4 +10,6 @@
 
 export { UNHARDCODED_BG2 } from "./bg2.js";
 export { UNHARDCODED_BG2EE } from "./bg2ee.js";
+export { UNHARDCODED_IWD2 } from "./iwd2.js";
+export { UNHARDCODED_PST } from "./pst.js";
 export { UNHARDCODED_SHARED } from "./shared.js";

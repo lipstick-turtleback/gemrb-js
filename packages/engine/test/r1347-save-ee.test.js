@@ -4,7 +4,8 @@
 // restores party gold, the PC, the current area, an area local and the actor from the
 // SAV — then saves again from the loaded game. Mirrors save-pipeline-real.test.js
 // (demo) with the EE game folder, symlink-mounted into a temp root so _blobs_ stays
-// pristine. SPDX-License-Identifier: GPL-2.0-or-later
+// pristine.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Real-disc spot checks for the ARE decoder. Skipped unless the (gitignored,
 // never-committed) BG2 demo data is present and explicitly enabled:
 //

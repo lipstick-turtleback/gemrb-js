@@ -1,6 +1,7 @@
 // Shader harness: animated 2D canvas + the host post-processing chain, so any vendored
 // libretro shader can be tried without game data. View/harness only — the engine is not
-// involved. SPDX-License-Identifier: GPL-2.0-or-later
+// involved.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 import { createShaderPost } from "../shader-post.js";
 import { resolveShader, shaderRegistry } from "../shaders/index.js";

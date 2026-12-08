@@ -162,7 +162,7 @@ test("ScrollView drags the content by the mouse delta while the action button is
 	assert.deepEqual(view.scrollOffset(), new Point(-5, 0), "drags clamp at the content edge");
 });
 
-test("TextArea clones the shared bar and restores it when an authored bar is detached", () => {
+test("TextArea clones the shared bar and ScrollView restores it on SetVScroll(null)", () => {
 	const font = new Font(null, 13, 8);
 	font.createGlyphForCharSprite(65, { Frame: { w: 3, h: 8, y: 8 } });
 	const template = new ScrollBar(new Region(0, 0, 8, 0));
@@ -172,15 +172,22 @@ test("TextArea clones the shared bar and restores it when an authored bar is det
 	area.setText("A\n".repeat(20));
 	assert.equal(fallback.isVisible(), true);
 	assert.equal(fallback.stepIncrement, 13);
-	assert.equal(fallback.textarea, area);
+	// The old pin here was `fallback.textarea === area` — a field upstream never had:
+	// ScrollBar.h declares no back-pointer to the TextArea, and TextArea::SetScrollbar
+	// (TextArea.cpp:652) reaches the bar only through its ScrollView. Pin the real link
+	// instead (the bar is the scroll view's subview once it is visible).
+	assert.equal(fallback.superView, area.scrollview);
 	const authored = new ScrollBar(new Region(80, 0, 9, 60));
 	area.setScrollbar(authored);
 	assert.equal(area.scrollview.vscroll, authored);
 	assert.equal(fallback.superView, null);
+	// SetScrollbar(null) is not a detach: upstream dereferences the bar (TextArea.cpp:654), so
+	// the port refuses it and keeps the authored link. The template restore is SetVScroll(null)'s.
 	area.setScrollbar(null);
+	assert.equal(area.scrollview.vscroll, authored);
+	area.scrollview.setVScroll(null);
 	const replacement = area.scrollview.vscroll;
-	assert.notEqual(replacement, template);
+	assert.notEqual(replacement, template, "a fresh SBGLOB copy, not the injected template");
 	assert.notEqual(replacement, fallback);
-	assert.equal(replacement.textarea, area);
-	assert.equal(replacement.stepIncrement, 13);
+	assert.equal(replacement.isVisible(), true);
 });

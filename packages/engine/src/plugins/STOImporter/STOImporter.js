@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/STOImporter/STOImporter.cpp plugins/STOImporter/STOImporter.h
 // Purpose: STOImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -67,7 +67,7 @@ function readFixed(s, length) {
 	return bytes === StreamError ? new Uint8Array(length) : new Uint8Array(bytes);
 }
 
-/** STOImporter::Open (STOImporter.cpp:38–155) — the header + section decode.
+/** STOImporter::Open (STOImporter.cpp:22–46) + GetStore (STOImporter.cpp:48–152) — the header + section decode.
  * @param {{ bytes: Uint8Array, name?: string }} source @returns {Store} */
 export function parseSto({ bytes, name = "sto" }) {
 	const s = new MemoryStream(name, bytes);
@@ -213,14 +213,14 @@ export function putStore(store) {
 	w.u32(store.AvailableRooms);
 	for (let i = 0; i < 4; i++) w.u32(store.RoomPrices[i] ?? 0);
 	w.u32(store.CuresOffset).u32(store.CuresCount);
-	// PutHeader (STOImporter.cpp:315–321): unknown3 is the 36-byte padding ("use these as
+	// PutHeader (STOImporter.cpp:264–314, tail :308–313): unknown3 is the 36-byte padding ("use these as
 	// padding") and, for version 90 only, the capacity dword plus the 80 original fillers.
 	w.bytes((store.unknown3 ?? new Uint8Array(80)).subarray(0, 36));
 	if (version === 90) {
 		w.u32(store.Capacity >>> 0);
 		w.bytes(store.unknown3 ?? new Uint8Array(80));
 	}
-	// PutDrinks, PutCures, PutPurchasedCategories, PutItems (:316–353)
+	// PutDrinks, PutCures, PutPurchasedCategories, PutItems (:344–352, :336–342, :257–262, :316–334)
 	for (const d of store.drinks) {
 		w.resRef(d.RumourResRef ?? d.rumour ?? "");
 		w.u32((d.DrinkName ?? d.nameStrRef) >>> 0)
@@ -233,7 +233,7 @@ export function putStore(store) {
 		w.resRef(it.ItemResRef).u16(it.PurchasedAmount);
 		for (let i = 0; i < 3; i++) w.u16(it.Usages[i] ?? 0);
 		w.u32(it.Flags >>> 0).u32(it.AmountInStock);
-		// PutItems (STOImporter.cpp:340–353): version 11 writes InfiniteSupply twice
+		// PutItems (STOImporter.cpp:316–334, :326–332): version 11 writes InfiniteSupply twice
 		// (upstream's own double-write) plus the 56 B unknown2 tail; others write it once
 		if (version === 11) {
 			w.u32(it.InfiniteSupply >>> 0).u32(it.InfiniteSupply >>> 0);

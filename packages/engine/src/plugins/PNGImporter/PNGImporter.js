@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PNGImporter/PNGImporter.cpp plugins/PNGImporter/PNGImporter.h
 // Purpose: PNGImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -540,7 +540,7 @@ export function decodePng(resource, opts = {}) {
 }
 
 /**
- * PNGImporter (PNGImporter.cpp:31–202) — the ImageMgr the PluginMgr hands out for
+ * PNGImporter (PNGImporter.cpp:38–203) — the ImageMgr the PluginMgr hands out for
  * `IE_PNG_CLASS_ID`. `import` mirrors the bool-returning Import, the getters mirror
  * GetSprite2D/GetPalette.
  */

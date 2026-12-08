@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/SPLImporter/SPLImporter.cpp plugins/SPLImporter/SPLImporter.h
 // Purpose: SPLImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -169,7 +169,7 @@ export function importSpell(parsed, gameData = null, options = {}) {
  *   0≡1 then minus one if nonzero) and the effect-block slicing
  *   `FeatureBlockOffset + 48 * eh.FeatureOffset` (:227);
  * - effect records follow the 48-byte V1 layout of
- *   EFFImporter::GetEffectV1 (plugins/EFFImporter/EFFImporter.cpp:76–112).
+ *   EFFImporter::GetEffectV1 (plugins/EFFImporter/EFFImporter.cpp:77–113).
  *
  * The V2 ("SPL V2.0") and EE ("SPL V3") formats are rejected: nothing on
  * the supported discs uses them and GemRB's v1→v2 conversion has no

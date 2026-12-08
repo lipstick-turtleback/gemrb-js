@@ -112,7 +112,7 @@ test("loadVVC rejects a bad signature (ScriptedAnimation.cpp:201)", () => {
 
 // ── UpdatePhase ─────────────────────────────────────────────────────────────
 
-test("UpdatePhase expires when Phase > P_RELEASE (ScriptedAnimation.cpp:475)", () => {
+test("UpdatePhase (ScriptedAnimation.cpp:435–516) expires when Phase > P_RELEASE", () => {
 	const sa = new ScriptedAnimation({ game: game(), getMilliseconds: () => 0 });
 	sa.justCreated = false;
 	sa.Phase = P_RELEASE + 1;

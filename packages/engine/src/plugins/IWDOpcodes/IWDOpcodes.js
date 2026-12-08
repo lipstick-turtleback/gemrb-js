@@ -34,6 +34,7 @@ import {
 import { SevenEyes } from "../../core/GameData.js";
 import { idAlignment } from "../../core/GameScript/StatTriggerLinks.js";
 import { GFFlags } from "../../core/globals.js";
+import { getTokenDictionary } from "../../core/Interface.js"; // core->GetTokenDictionary (Interface.cpp:2016–2019)
 import { ieStrRef, isStar } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log } from "../../core/Logging/Logging.js";
@@ -104,7 +105,7 @@ function fx_recitation_bad(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_draw_upon_holy_might (IWDOpcodes.cpp:416–424) — iwd2. */
+/** fx_draw_upon_holy_might (IWDOpcodes.cpp:416–425) — iwd2. */
 function fx_draw_upon_holy_might(_owner, target, fx) {
 	if (target.setSpellState(OpcodeParams.SS_HOLYMIGHT)) return FX_RESULT.NOT_APPLIED;
 	STAT_ADD(target, IE.IE_STR, fx.Parameter1);
@@ -113,7 +114,7 @@ function fx_draw_upon_holy_might(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_ironskins (IWDOpcodes.cpp:430–456) — ironskins / stoneskins (iwd2). */
+/** fx_ironskins (IWDOpcodes.cpp:430–459) — ironskins / stoneskins (iwd2). */
 function fx_ironskins(_owner, target, fx) {
 	if (fx.Parameter2) {
 		// ironskins
@@ -162,7 +163,7 @@ function fx_crushing_damage(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_vampiric_touch (IWDOpcodes.cpp:552–580) — damage donor, heal receiver. */
+/** fx_vampiric_touch (IWDOpcodes.cpp:552–582) — damage donor, heal receiver. */
 function fx_vampiric_touch(owner, target, fx) {
 	if (!owner || owner === target) return FX_RESULT.NOT_APPLIED;
 	let receiver;
@@ -188,7 +189,7 @@ function fx_vampiric_touch(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_chill_touch (IWDOpcodes.cpp:480–487) — cold damage + undead panic. */
+/** fx_chill_touch (IWDOpcodes.cpp:485–492) — cold damage + undead panic. */
 function fx_chill_touch(owner, target, fx) {
 	target.damage(
 		fx.Parameter1,
@@ -204,7 +205,7 @@ function fx_chill_touch(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_chill_touch_panic (IWDOpcodes.cpp:489–507) — iwd2 helpless/stun or panic. */
+/** fx_chill_touch_panic (IWDOpcodes.cpp:496–515) — iwd2 helpless/stun or panic. */
 function fx_chill_touch_panic(_owner, target, fx, ctx) {
 	const state = fx.Parameter2 ? IE.STATE_HELPLESS | IE.STATE_STUNNED : IE.STATE_PANIC;
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(state);
@@ -228,14 +229,14 @@ function fx_remove_effects(_owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_fade_rgb (IWDOpcodes.cpp:458–465). */
+/** fx_fade_rgb (IWDOpcodes.cpp:462–471). */
 function fx_fade_rgb(_owner, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
 	target.setColorMod(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), speed);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_lich_touch (IWDOpcodes.cpp:782–798) — cold dice damage + hold conversion. */
+/** fx_lich_touch (IWDOpcodes.cpp:784–799) — cold dice damage + hold conversion. */
 function fx_lich_touch(owner, target, fx, ctx) {
 	if (target.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD) return FX_RESULT.NOT_APPLIED;
 	const damage = ctx.roll(fx.DiceThrown, fx.DiceSides, 0); // DICE_ROLL(0)
@@ -248,14 +249,14 @@ function fx_lich_touch(owner, target, fx, ctx) {
 		fx.SavingThrowType,
 	);
 	// convert to hold creature.
-	fx.Opcode = ctx.resolveEffect("HoldCreature");
+	fx.Opcode = ctx.resolveEffect("State:Hold");
 	fx.Duration = fx.Parameter1;
 	fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
 	fx.prepareDuration?.(ctx.getGameTime?.());
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_blinding_orb (IWDOpcodes.cpp:803–832) — fire damage + blind on failed save. */
+/** fx_blinding_orb (IWDOpcodes.cpp:803–831) — fire damage + blind on failed save. */
 function fx_blinding_orb(owner, target, fx, ctx) {
 	let damage = fx.Parameter1;
 	if (target.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD) damage *= 2;
@@ -290,7 +291,7 @@ function fx_blinding_orb(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_ac_vs_damage_type_modifier_iwd2 (IWDOpcodes.cpp:371–404) — AC by type. */
+/** fx_ac_vs_damage_type_modifier_iwd2 (IWDOpcodes.cpp:374–410) — AC by type. */
 function fx_ac_vs_damage_type_modifier_iwd2(_owner, target, fx, ctx) {
 	const type = fx.Parameter2; // a bitmask, but handled as discrete cases
 	switch (type) {
@@ -377,7 +378,7 @@ const EAM_DEFAULT = 5; // Interface.h:202
 
 const eamods = [EAM_DEFAULT, EAM_SOURCEALLY, EAM_SOURCEENEMY]; // IWDOpcodes.cpp:1035
 
-/** fx_animate_dead (IWDOpcodes.cpp:587–613). */
+/** fx_animate_dead (IWDOpcodes.cpp:588–613). */
 function fx_animate_dead(owner, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
 	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
@@ -398,7 +399,7 @@ function fx_summon_monster2(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_iwd_monster_summoning (IWDOpcodes.cpp:526–543). */
+/** fx_iwd_monster_summoning (IWDOpcodes.cpp:532–549). */
 function fx_iwd_monster_summoning(owner, target, fx, ctx) {
 	if (fx.Parameter2 >= IWD_MSC) fx.Parameter2 = 0;
 	const [monster, , areahit] = ctx.getResRefFrom2DA(iwd_monster_2da[fx.Parameter2]);
@@ -407,7 +408,7 @@ function fx_iwd_monster_summoning(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_summon_shadow_monster (IWDOpcodes.cpp:730–747). */
+/** fx_summon_shadow_monster (IWDOpcodes.cpp:731–748). */
 function fx_summon_shadow_monster(owner, target, fx, ctx) {
 	if (fx.Parameter2 >= IWD_SSM) fx.Parameter2 = 0;
 	const [monster, , areahit] = ctx.getResRefFrom2DA(summon_shadow_monster_2da[fx.Parameter2]);
@@ -416,7 +417,7 @@ function fx_summon_shadow_monster(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_burning_blood (IWDOpcodes.cpp:672–690) — iwd fire/ice blood damage. */
+/** fx_burning_blood (IWDOpcodes.cpp:673–693) — iwd fire/ice blood damage. */
 function fx_burning_blood(owner, target, fx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
@@ -426,7 +427,7 @@ function fx_burning_blood(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_burning_blood2 (IWDOpcodes.cpp:692–720) — how/iwd2 counter-based. */
+/** fx_burning_blood2 (IWDOpcodes.cpp:695–724) — how/iwd2 counter-based. */
 function fx_burning_blood2(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
@@ -446,7 +447,7 @@ function fx_burning_blood2(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_salamander_aura (IWDOpcodes.cpp:853–905) — periodic area damage aura. */
+/** fx_salamander_aura (IWDOpcodes.cpp:854–914) — periodic area damage aura. */
 function fx_salamander_aura(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
@@ -496,7 +497,7 @@ function fx_salamander_aura(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_umberhulk_gaze (IWDOpcodes.cpp:907–950) — confusion gaze. */
+/** fx_umberhulk_gaze (IWDOpcodes.cpp:920–972) — confusion gaze. */
 function fx_umberhulk_gaze(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
@@ -527,7 +528,7 @@ function fx_umberhulk_gaze(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_zombielord_aura (IWDOpcodes.cpp:952–1000) — fear aura, eye-of-mind dispel. */
+/** fx_zombielord_aura (IWDOpcodes.cpp:976–1030) — fear aura, eye-of-mind dispel. */
 function fx_zombielord_aura(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
@@ -564,7 +565,7 @@ function fx_zombielord_aura(owner, target, fx, ctx) {
 /** fx_avatar_removal (IWDOpcodes.cpp:1071–1076). */
 function fx_avatar_removal(_owner, target, _fx, ctx) {
 	BASE_SET(target, IE.IE_AVATARREMOVAL, 1);
-	if (ctx.useAsLibrary()) return FX_RESULT.APPLIED; // avoid expiry in resave tests
+	if (ctx.useAsLibrary) return FX_RESULT.APPLIED; // IWDOpcodes.cpp:1074 — a bool, not a call
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -584,41 +585,79 @@ const eyeHandler = (spellState, extState, eyeIndex) => (_owner, target, fx) => {
 	return FX_RESULT.APPLIED;
 };
 
+/** fx_eye_of_the_mind (IWDOpcodes.cpp:1249–1259) — ported from the upstream handler. */
 const fx_eye_of_the_mind = eyeHandler(OpcodeParams.SS_EYEMIND, IE.EXTSTATE_EYE_MIND, 0);
 
+/** fx_eye_of_the_sword (IWDOpcodes.cpp:1261–1271) — ported from the upstream handler. */
 const fx_eye_of_the_sword = eyeHandler(OpcodeParams.SS_EYESWORD, IE.EXTSTATE_EYE_SWORD, 1);
 
+/** fx_eye_of_the_mage (IWDOpcodes.cpp:1274–1284) — ported from the upstream handler. */
 const fx_eye_of_the_mage = eyeHandler(OpcodeParams.SS_EYEMAGE, IE.EXTSTATE_EYE_MAGE, 2);
 
+/** fx_eye_of_venom (IWDOpcodes.cpp:1287–1297) — ported from the upstream handler. */
 const fx_eye_of_venom = eyeHandler(OpcodeParams.SS_EYEVENOM, IE.EXTSTATE_EYE_VENOM, 3);
 
+/** fx_eye_of_the_spirit (IWDOpcodes.cpp:1300–1310) — ported from the upstream handler. */
 const fx_eye_of_the_spirit = eyeHandler(OpcodeParams.SS_EYESPIRIT, IE.EXTSTATE_EYE_SPIRIT, 4);
 
+/** fx_eye_of_fortitude (IWDOpcodes.cpp:1313–1323) — ported from the upstream handler. */
 const fx_eye_of_fortitude = eyeHandler(OpcodeParams.SS_EYEFORTITUDE, IE.EXTSTATE_EYE_FORT, 5);
 
+/** fx_eye_of_stone (IWDOpcodes.cpp:1326–1336) — ported from the upstream handler. */
 const fx_eye_of_stone = eyeHandler(OpcodeParams.SS_EYESTONE, IE.EXTSTATE_EYE_STONE, 6);
 
-// The IWD2 skill modifiers are uniform (IWDOpcodes.cpp:1149–1247): STAT_MOD.
-const skillHandler = (stat) => (_owner, target, fx) => {
-	STAT_MOD(target, stat, fx);
+// The IWD2 skill modifiers are eight separate upstream handlers
+// (IWDOpcodes.cpp:1943–2006), each a five-line STAT_MOD body. Written out one by
+// one, in upstream order, so every handler carries its own cite; the shared
+// `skillHandler` factory this replaces cited a stale span (1149–1247) and hid
+// the per-opcode identity from the depth census.
+/** IWD2 UseMagicDevice — IWDOpcodes.cpp:1943–1948. */
+function fx_use_magic_device_modifier(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_MAGICDEVICE, fx);
 	return FX_RESULT.APPLIED;
-};
+}
 
-const fx_use_magic_device_modifier = skillHandler(IE.IE_MAGICDEVICE);
+/** IWD2 AnimalEmpathy (GemRB extension) — IWDOpcodes.cpp:1953–1958. */
+function fx_animal_empathy_modifier(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_ANIMALS, fx);
+	return FX_RESULT.APPLIED;
+}
 
-const fx_animal_empathy_modifier = skillHandler(IE.IE_ANIMALS);
+/** IWD2 Bluff (GemRB extension) — IWDOpcodes.cpp:1961–1966. */
+function fx_bluff_modifier(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_BLUFF, fx);
+	return FX_RESULT.APPLIED;
+}
 
-const fx_bluff_modifier = skillHandler(IE.IE_BLUFF);
+/** IWD2 Concentration (GemRB extension) — IWDOpcodes.cpp:1969–1974. */
+function fx_concentration_modifier(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_CONCENTRATION, fx);
+	return FX_RESULT.APPLIED;
+}
 
-const fx_concentration_modifier = skillHandler(IE.IE_CONCENTRATION);
+/** IWD2 Diplomacy (GemRB extension) — IWDOpcodes.cpp:1977–1982. */
+function fx_diplomacy_modifier(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_DIPLOMACY, fx);
+	return FX_RESULT.APPLIED;
+}
 
-const fx_diplomacy_modifier = skillHandler(IE.IE_DIPLOMACY);
+/** IWD2 Intimidate (GemRB extension) — IWDOpcodes.cpp:1985–1990. */
+function fx_intimidate_modifier(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_INTIMIDATE, fx);
+	return FX_RESULT.APPLIED;
+}
 
-const fx_intimidate_modifier = skillHandler(IE.IE_INTIMIDATE);
+/** IWD2 Search (GemRB extension) — IWDOpcodes.cpp:1993–1998. */
+function fx_search_modifier(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_SEARCH, fx);
+	return FX_RESULT.APPLIED;
+}
 
-const fx_search_modifier = skillHandler(IE.IE_SEARCH);
-
-const fx_spellcraft_modifier = skillHandler(IE.IE_SPELLCRAFT);
+/** IWD2 Spellcraft (GemRB extension) — IWDOpcodes.cpp:2001–2006. */
+function fx_spellcraft_modifier(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_SPELLCRAFT, fx);
+	return FX_RESULT.APPLIED;
+}
 
 /** fx_turn_undead2 (IWDOpcodes.cpp:1566–1642) — verified, unit-tested (r1590-iwdopcodes-turnundead.test.js). */
 function fx_turn_undead2(owner, target, fx, ctx) {
@@ -644,7 +683,10 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 		);
 		const levelSum = target.getStat(IE.IE_CLASSLEVELSUM);
 		if (maxTurnableLevel < levelSum) {
-			ctx.setDictionary?.({ RESOURCE: fx.SourceRef });
+			// IWDOpcodes.cpp:1583–1584 — `core->GetTokenDictionary()["RESOURCE"] = StringFromASCII(
+			// fx->SourceRef)`: the *token* store `<RESOURCE>` expands from, not the GUI dictionary
+			// (wave 19 W19-S4-06; the same law as W19-S4-03 in EffectQueue/FXOpcodes).
+			getTokenDictionary().set("RESOURCE", String(fx.SourceRef ?? ""));
 			ctx.displayConstantStringName(HCStrings.ResResisted, GUIColors.WHITE, target);
 			return FX_RESULT.NOT_APPLIED;
 		}
@@ -768,9 +810,7 @@ function fx_area_effect(owner, target, fx, ctx) {
 	const map = target ? target.getCurrentArea() : game?.getCurrentArea?.();
 	if (!map) return fx.Parameter2 & AE_REPEAT ? FX_RESULT.APPLIED : FX_RESULT.NOT_APPLIED;
 	if (fx.FirstApply) {
-		fx.Parameter3 = fx.Parameter3
-			? fx.Parameter3 * ctx.defaultTicksPerSec()
-			: ctx.defaultTicksPerSec();
+		fx.Parameter3 = fx.Parameter3 ? fx.Parameter3 * ctx.defaultTicksPerSec : ctx.defaultTicksPerSec;
 		fx.Parameter4 = 0;
 	}
 	const gameTime = game?.gameTime ?? ctx.getGameTime();
@@ -868,7 +908,7 @@ function fx_suppress_hp(_owner, target, _fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_hopelessness (IWDOpcodes.cpp:2013–2024). */
+/** fx_hopelessness (IWDOpcodes.cpp:2013–2025). */
 function fx_hopelessness(_owner, target, _fx) {
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
 	if (target.setSpellState(OpcodeParams.SS_HOPELESSNESS)) return FX_RESULT.NOT_APPLIED;
@@ -877,7 +917,7 @@ function fx_hopelessness(_owner, target, _fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_nausea (IWDOpcodes.cpp:2071–2091). */
+/** fx_nausea (IWDOpcodes.cpp:2071–2089). */
 function fx_nausea(owner, target, fx, ctx) {
 	// create the helpless effect only once (upstream FIXME: unsure part).
 	if (!fx.Parameter3 && owner) {
@@ -900,7 +940,7 @@ function fx_enfeeblement(_owner, target, _fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_fireshield (IWDOpcodes.cpp:2102–2127) — fire/ice shield + hit payload. */
+/** fx_fireshield (IWDOpcodes.cpp:2103–2126) — fire/ice shield + hit payload. */
 function fx_fireshield(_owner, target, fx, ctx) {
 	if (fx.Parameter2) {
 		if (target.setSpellState(OpcodeParams.SS_ICESHIELD)) return FX_RESULT.APPLIED;
@@ -922,14 +962,14 @@ function fx_fireshield(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_death_ward (IWDOpcodes.cpp:2129–2135). */
+/** fx_death_ward (IWDOpcodes.cpp:2129–2136). */
 function fx_death_ward(_owner, target, _fx) {
 	if (target.setSpellState(OpcodeParams.SS_DEATHWARD)) return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.DEATHWARD);
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_barkskin (IWDOpcodes.cpp:2216–2236) — level-scaled AC bonus. */
+/** fx_barkskin (IWDOpcodes.cpp:2358–2380) — level-scaled AC bonus. */
 function fx_barkskin(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_BARKSKIN)) return FX_RESULT.APPLIED;
 	let bonus;
@@ -943,7 +983,7 @@ function fx_barkskin(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_free_action_iwd2 (IWDOpcodes.cpp:2255–2272). */
+/** fx_free_action_iwd2 (IWDOpcodes.cpp:2479–2496). */
 function fx_free_action_iwd2(_owner, target, _fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.APPLIED;
 	// immunity to entangle/web/grease/hold/slow/movement is coded in those effects.
@@ -954,7 +994,7 @@ function fx_free_action_iwd2(_owner, target, _fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_holy_power (IWDOpcodes.cpp:2152–2163). */
+/** fx_holy_power (IWDOpcodes.cpp:2139–2150). */
 function fx_holy_power(_owner, target, _fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_HOLYPOWER)) return FX_RESULT.APPLIED;
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
@@ -965,7 +1005,7 @@ function fx_holy_power(_owner, target, _fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_righteous_wrath (IWDOpcodes.cpp:2165–2183). */
+/** fx_righteous_wrath (IWDOpcodes.cpp:2153–2168). */
 function fx_righteous_wrath(_owner, target, fx, ctx) {
 	if (fx.Parameter2) {
 		if (target.setSpellState(OpcodeParams.SS_RIGHTEOUS2)) return FX_RESULT.APPLIED;
@@ -977,13 +1017,13 @@ function fx_righteous_wrath(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_slippery_mind (IWDOpcodes.cpp:2540–2545) — dispel charm. */
+/** fx_slippery_mind (IWDOpcodes.cpp:3008–3013) — dispel charm. */
 function fx_slippery_mind(_owner, target, _fx) {
 	target.fxqueue.removeAllEffects("Charm");
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_bane (IWDOpcodes.cpp:2680–2697) — the reverse of bless. */
+/** fx_bane (IWDOpcodes.cpp:3178–3194) — the reverse of bless. */
 function fx_bane(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_BANE)) return FX_RESULT.NOT_APPLIED;
 	if (fx.FirstApply) target.fxqueue.removeAllEffects("BlessNonCumulative");
@@ -997,7 +1037,7 @@ function fx_bane(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_lower_resistance (IWDOpcodes.cpp:2640–2678) — magic resistance drain. */
+/** fx_lower_resistance (IWDOpcodes.cpp:3140–3174) — magic resistance drain. */
 function fx_lower_resistance(_owner, target, fx) {
 	let modifier;
 	switch (fx.Parameter2) {
@@ -1022,7 +1062,7 @@ function fx_lower_resistance(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_smite_evil (IWDOpcodes.cpp:2547–2558) — paladin CHR to-hit + level damage. */
+/** fx_smite_evil (IWDOpcodes.cpp:3016–3026) — paladin CHR to-hit + level damage. */
 function fx_smite_evil(_owner, target, fx) {
 	target.setSpellState(OpcodeParams.SS_SMITEEVIL);
 	const chrmod = target.getAbilityBonus(IE.IE_CHR);
@@ -1032,7 +1072,7 @@ function fx_smite_evil(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_unconsciousness (IWDOpcodes.cpp:2274–2287). */
+/** fx_unconsciousness (IWDOpcodes.cpp:2500–2512). */
 function fx_unconsciousness(_owner, target, fx, ctx) {
 	target.stateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP);
 	if (fx.Parameter2) target.setSpellState(OpcodeParams.SS_NOAWAKE);
@@ -1040,7 +1080,7 @@ function fx_unconsciousness(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_bleeding_wounds (IWDOpcodes.cpp:2383–2414) — periodic poison damage. */
+/** fx_bleeding_wounds (IWDOpcodes.cpp:2383–2417) — periodic poison damage. */
 function fx_bleeding_wounds(owner, target, fx, ctx) {
 	let damage = fx.Parameter1;
 	let tmp;
@@ -1060,7 +1100,7 @@ function fx_bleeding_wounds(owner, target, fx, ctx) {
 			log(LogLevel.ERROR, "IWDOpcodes", "Unknown type in fx_bleeding_wounds: {}!", fx.Parameter2); // IWDOpcodes.cpp:2405
 			break;
 	}
-	tmp *= ctx.defaultTicksPerSec();
+	tmp *= ctx.defaultTicksPerSec;
 	if (tmp && ctx.getGameTime() % tmp) return FX_RESULT.APPLIED;
 	target.damage(
 		damage,
@@ -1074,14 +1114,14 @@ function fx_bleeding_wounds(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_cutscene (IWDOpcodes.cpp:1735–1741) — set the GEM_ACTIVE local. */
+/** fx_cutscene (IWDOpcodes.cpp:1801–1807) — set the GEM_ACTIVE local. */
 function fx_cutscene(_owner, _target, _fx, ctx) {
 	const game = ctx.getGame();
 	game.locals.GEM_ACTIVE = 1;
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_protection_from_evil (IWDOpcodes.cpp:1990–2001). */
+/** fx_protection_from_evil (IWDOpcodes.cpp:2028–2040). */
 function fx_protection_from_evil(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_PROTFROMEVIL)) return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.PROTFROMEVIL);
@@ -1091,7 +1131,7 @@ function fx_protection_from_evil(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_armor_of_faith (IWDOpcodes.cpp:2026–2058) — all-type damage resistance. */
+/** fx_armor_of_faith (IWDOpcodes.cpp:2043–2067) — all-type damage resistance. */
 function fx_armor_of_faith(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_ARMOROFFAITH)) return FX_RESULT.APPLIED;
 	if (!fx.Parameter1) fx.Parameter1 = 1;
@@ -1119,7 +1159,7 @@ function undepleteSourceInnate(target, fx) {
 	target.spellbook.chargeSpell(fx.SourceRef, IE_IWD2_SPELL_INNATE);
 }
 
-/** fx_power_attack (IWDOpcodes.cpp:453) — IWD2 modal PowerAttack feat.
+/** fx_power_attack (IWDOpcodes.cpp:3203–3228) — IWD2 modal PowerAttack feat.
  * Reviewed against upstream r1455. */
 
 function fx_power_attack(_owner, target, fx, ctx) {
@@ -1154,7 +1194,7 @@ function fx_power_attack(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_expertise (IWDOpcodes.cpp:454) — IWD2 modal Expertise feat (base attack
+/** fx_expertise (IWDOpcodes.cpp:3231–3261) — IWD2 modal Expertise feat (base attack
  * bonus → dodge AC). Reviewed against upstream r1455. */
 
 function fx_expertise(_owner, target, fx, ctx) {
@@ -1190,7 +1230,7 @@ function fx_expertise(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_rapid_shot (IWDOpcodes.cpp:457) — IWD2 modal RapidShot feat (-2 to hit).
+/** fx_rapid_shot (IWDOpcodes.cpp:3338–3366) — IWD2 modal RapidShot feat (-2 to hit).
  * Reviewed against upstream r1455. */
 
 function fx_rapid_shot(_owner, target, fx, ctx) {
@@ -1225,7 +1265,7 @@ function fx_rapid_shot(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_arterial_strike (IWDOpcodes.cpp:455) — IWD2 modal ArterialStrike feat
+/** fx_arterial_strike (IWDOpcodes.cpp:3265–3298) — IWD2 modal ArterialStrike feat
  * (sets the backstab spell). Reviewed against upstream r1455. */
 
 function fx_arterial_strike(_owner, target, fx, ctx) {
@@ -1263,7 +1303,7 @@ function fx_arterial_strike(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_hamstring (IWDOpcodes.cpp:456) — IWD2 modal HamString feat (sets the
+/** fx_hamstring (IWDOpcodes.cpp:3302–3335) — IWD2 modal HamString feat (sets the
  * backstab spell). Reviewed against upstream r1455. */
 
 function fx_hamstring(_owner, target, fx, ctx) {
@@ -1301,7 +1341,7 @@ function fx_hamstring(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_damage_reduction (IWDOpcodes.cpp:436) — generic effect consumed by
+/** fx_damage_reduction (IWDOpcodes.cpp:2844–2850) — generic effect consumed by
  * Actor::GetDamageReduction; default the reduction amount (5/+N formula).
  * Reviewed against upstream r1455. */
 
@@ -1311,7 +1351,7 @@ function fx_damage_reduction(_owner, _target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_missile_damage_reduction (IWDOpcodes.cpp:443) — as fx_damage_reduction,
+/** fx_missile_damage_reduction (IWDOpcodes.cpp:2968–2974) — as fx_damage_reduction,
  * for missiles. Reviewed against upstream r1455. */
 
 function fx_missile_damage_reduction(_owner, _target, fx) {
@@ -1319,7 +1359,7 @@ function fx_missile_damage_reduction(_owner, _target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_heroic_inspiration (IWDOpcodes.cpp:438) — while below half HP, +1 to hit /
+/** fx_heroic_inspiration (IWDOpcodes.cpp:2882–2896) — while below half HP, +1 to hit /
  * damage / all saves and the heroic icon. Reviewed against upstream r1455. */
 
 function fx_heroic_inspiration(_owner, target, fx, ctx) {
@@ -1334,7 +1374,7 @@ function fx_heroic_inspiration(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_blink (IWDOpcodes.cpp:433) — pulsating translucence (like invisibility),
+/** fx_blink (IWDOpcodes.cpp:2741–2776) — pulsating translucence (like invisibility),
  * mage spell failure + etherealness, blink/emptybody icon. Reviewed against upstream r1455. */
 
 function fx_blink(_owner, target, fx) {
@@ -1362,7 +1402,7 @@ function fx_blink(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_disguise (IWDOpcodes.cpp:437) — set/restore the avatar animation id.
+/** fx_disguise (IWDOpcodes.cpp:2854–2879) — set/restore the avatar animation id.
  * Reviewed against upstream r1455. */
 
 function fx_disguise(_owner, target, fx) {
@@ -1387,7 +1427,7 @@ function fx_disguise(_owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_prayer (IWDOpcodes.cpp:614–634) — IWD2 Prayer2: ±1 to hit and all saves,
+/** fx_prayer (IWDOpcodes.cpp:615–635) — IWD2 Prayer2: ±1 to hit and all saves,
  * good/bad prayer extended state. Reviewed against upstream r1455. */
 
 function fx_prayer(_owner, target, fx, ctx) {
@@ -1407,7 +1447,7 @@ function fx_prayer(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_curse (IWDOpcodes.cpp:636–646) — IWD2 Curse2: −1 to hit and all saves,
+/** fx_curse (IWDOpcodes.cpp:637–646) — IWD2 Curse2: −1 to hit and all saves,
  * bad-prayer extended state. Reviewed against upstream r1455. */
 
 function fx_curse(_owner, target, fx, ctx) {
@@ -1419,7 +1459,7 @@ function fx_curse(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_tenser_transformation (IWDOpcodes.cpp) — IWD2 Tenser's Transformation:
+/** fx_tenser_transformation (IWDOpcodes.cpp:2977–3004) — IWD2 Tenser's Transformation:
  * temporary HP, +4 AC, caster-level/2 to hit, +5 fortitude, +str/con. Reviewed
  * against upstream r1456. */
 
@@ -1448,7 +1488,7 @@ function fx_tenser_transformation(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_globe_invulnerability (IWDOpcodes.cpp) — IWD2 minor/major globe of
+/** fx_globe_invulnerability (IWDOpcodes.cpp:3107–3134) — IWD2 minor/major globe of
  * invulnerability (spell-state + minor-globe stat + overlay/icon). Reviewed
  * against upstream r1456. */
 
@@ -1477,7 +1517,7 @@ function fx_globe_invulnerability(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_storm_shell (IWDOpcodes.cpp) — IWD2 Storm Shell: +15 fire/cold/electricity
+/** fx_storm_shell (IWDOpcodes.cpp:2539–2551) — IWD2 Storm Shell: +15 fire/cold/electricity
  * resistance. Reviewed against upstream r1455. */
 
 function fx_storm_shell(_owner, target, _fx, ctx) {
@@ -1491,7 +1531,7 @@ function fx_storm_shell(_owner, target, _fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_tortoise_shell (IWDOpcodes.cpp) — IWD2 Tortoise Shell: immobility (held +
+/** fx_tortoise_shell (IWDOpcodes.cpp:2720–2738) — IWD2 Tortoise Shell: immobility (held +
  * helpless) unless Parameter2 opts out. Reviewed against upstream r1455. */
 
 function fx_tortoise_shell(_owner, target, fx, ctx) {
@@ -1509,7 +1549,7 @@ function fx_tortoise_shell(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_aegis (IWDOpcodes.cpp) — IWD2 Aegis: physical/elemental/magic resistance,
+/** fx_aegis (IWDOpcodes.cpp:2576–2624) — IWD2 Aegis: physical/elemental/magic resistance,
  * +2 saves, stoneskins floor. Reviewed against upstream r1455. */
 
 function fx_aegis(_owner, target, fx, ctx) {
@@ -1538,7 +1578,7 @@ function fx_aegis(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_resilient_sphere (IWDOpcodes.cpp) — IWD2 Resilient Sphere: held + helpless
+/** fx_resilient_sphere (IWDOpcodes.cpp:2345–2355) — IWD2 Resilient Sphere: held + helpless
  * (the combined SS_HELD|SS_RESILIENT spell-state value is kept verbatim). Reviewed
  * against upstream r1456. */
 
@@ -1552,7 +1592,7 @@ function fx_resilient_sphere(_owner, target, _fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_protection_from_elements (IWDOpcodes.cpp) — IWD2 Protection From Elements:
+/** fx_protection_from_elements (IWDOpcodes.cpp:2554–2571) — IWD2 Protection From Elements:
  * +15 fire/cold/acid/electricity (+2ed magic fire/cold) resistance. Reviewed
  * against upstream r1456. */
 
@@ -1572,7 +1612,7 @@ function fx_protection_from_elements(_owner, target, _fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_energy_drain (IWDOpcodes.cpp) — IWD2 Energy Drain: −5 HP/level, level drain,
+/** fx_energy_drain (IWDOpcodes.cpp:2699–2717) — IWD2 Energy Drain: −5 HP/level, level drain,
  * −param1 to all saves, −5 max HP/level. Reviewed against upstream r1455. */
 
 function fx_energy_drain(_owner, target, fx, ctx) {
@@ -1589,7 +1629,7 @@ function fx_energy_drain(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_executioner_eyes (IWDOpcodes.cpp) — IWD2 Executioner's Eyes: +4 critical-hit
+/** fx_executioner_eyes (IWDOpcodes.cpp:2627–2640) — IWD2 Executioner's Eyes: +4 critical-hit
  * bonus and +4 to hit. Reviewed against upstream r1455. */
 
 function fx_executioner_eyes(_owner, target, fx, ctx) {
@@ -1603,7 +1643,7 @@ function fx_executioner_eyes(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_alicorn_lance (IWDOpcodes.cpp) — IWD2 Alicorn Lance: −2 AC, color glow.
+/** fx_alicorn_lance (IWDOpcodes.cpp:3052–3063) — IWD2 Alicorn Lance: −2 AC, color glow.
  * Reviewed against upstream r1455. */
 
 function fx_alicorn_lance(_owner, target, fx, ctx) {
@@ -1617,7 +1657,7 @@ function fx_alicorn_lance(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_entropy_shield (IWDOpcodes.cpp) — IWD2 Entropy Shield: projectile immunity
+/** fx_entropy_shield (IWDOpcodes.cpp:2517–2536) — IWD2 Entropy Shield: projectile immunity
  * list from a 2DA. Reviewed against upstream r1455. */
 
 function fx_entropy_shield(_owner, target, fx, ctx) {
@@ -1637,7 +1677,7 @@ function fx_entropy_shield(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_beholder_dispel_magic (IWDOpcodes.cpp) — beholder dispel gaze: cast the
+/** fx_beholder_dispel_magic (IWDOpcodes.cpp:1851–1876) — beholder dispel gaze: cast the
  * dispel spell on nearby actors. Reviewed against upstream r1455. */
 
 function fx_beholder_dispel_magic(owner, target, fx, ctx) {
@@ -1658,7 +1698,7 @@ function fx_beholder_dispel_magic(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_jackalwere_gaze (IWDOpcodes.cpp) — jackalwere gaze: cast the spell on nearby
+/** fx_jackalwere_gaze (IWDOpcodes.cpp:1913–1938) — jackalwere gaze: cast the spell on nearby
  * actors. Reviewed against upstream r1455. */
 
 function fx_jackalwere_gaze(owner, target, fx, ctx) {
@@ -1679,7 +1719,7 @@ function fx_jackalwere_gaze(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_summon_ally (IWDOpcodes.cpp) — summon the resource creature as an ally.
+/** fx_summon_ally (IWDOpcodes.cpp:2171–2176) — summon the resource creature as an ally.
  * Reviewed against upstream r1455. */
 
 function fx_summon_ally(owner, target, fx, ctx) {
@@ -1688,7 +1728,7 @@ function fx_summon_ally(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_summon_enemy (IWDOpcodes.cpp) — summon the resource creature as an enemy.
+/** fx_summon_enemy (IWDOpcodes.cpp:2179–2184) — summon the resource creature as an enemy.
  * Reviewed against upstream r1455. */
 
 function fx_summon_enemy(owner, target, fx, ctx) {
@@ -1697,7 +1737,7 @@ function fx_summon_enemy(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_overlay_iwd (IWDOpcodes.cpp) — IWD1 Overlay2: set the overlay by mode
+/** fx_overlay_iwd (IWDOpcodes.cpp:2286–2342) — IWD1 Overlay2: set the overlay by mode
  * (mode 0 also sets the minor-globe stat). Reviewed against upstream r1455. */
 
 function fx_overlay_iwd(_owner, target, fx) {
@@ -1756,7 +1796,7 @@ function fx_overlay_iwd(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_visual_effect_iwd2 (IWDOpcodes.cpp) — IWD2 visual effect: set the overlay by
+/** fx_visual_effect_iwd2 (IWDOpcodes.cpp:2235–2282) — IWD2 visual effect: set the overlay by
  * type, bit-oring the matching entangle/globe/grease/web stat. Reviewed
  * against upstream r1456. */
 
@@ -1807,7 +1847,7 @@ function fx_visual_effect_iwd2(_owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_persistent_use_effect_list (IWDOpcodes.cpp) — cast the resource spell on the
+/** fx_persistent_use_effect_list (IWDOpcodes.cpp:2779–2789) — cast the resource spell on the
  * target every Parameter1 ticks. Reviewed against upstream r1455. */
 
 function fx_persistent_use_effect_list(owner, target, fx, ctx) {
@@ -1820,7 +1860,7 @@ function fx_persistent_use_effect_list(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_summon_creature2 (IWDOpcodes.cpp) — summon Parameter1 copies of the resource
+/** fx_summon_creature2 (IWDOpcodes.cpp:1037–1068) — summon Parameter1 copies of the resource
  * creature, alignment mode from Parameter2 (3 = at source). Reviewed against upstream r1455. */
 
 function fx_summon_creature2(owner, target, fx, ctx) {
@@ -1830,7 +1870,21 @@ function fx_summon_creature2(owner, target, fx, ctx) {
 	let eamod = EAM_DEFAULT;
 	if (fx.Parameter2 < 3) eamod = eamods[fx.Parameter2];
 	let pos = target.Pos;
-	while (fx.Parameter1--) {
+	// IWDOpcodes.cpp:1058 — `while (fx->Parameter1--)`: upstream trusts the field, and a corrupt
+	// value would spawn actors until the process dies. IWD2 data asks for one or two summons, so
+	// the port clamps (rule 21) and says so; the field still ends at 0xFFFFFFFF like upstream's
+	// terminating post-decrement, because it is persisted with the effect.
+	const asked = fx.Parameter1 >>> 0;
+	const count = Math.min(asked, MAX_SUMMON_CREATURE2);
+	if (asked > count)
+		log(
+			LogLevel.WARNING,
+			"IwdOpcodes",
+			"fx_summon_creature2: Parameter1 {} exceeds the {} summons one effect may make; clamped (rule 21)",
+			asked,
+			MAX_SUMMON_CREATURE2,
+		);
+	for (let n = 0; n < count; n++) {
 		if (fx.Parameter2 === 3) {
 			// summon at source
 			pos = owner.Pos;
@@ -1840,10 +1894,15 @@ function fx_summon_creature2(owner, target, fx, ctx) {
 		const newfx = ctx.createUnsummonEffect(fx);
 		ctx.summonCreature(fx.Resource, fx.Resource2, owner, target, pos, eamod, 0, newfx);
 	}
+	if (asked) fx.Parameter1 = 0xffffffff; // the final `while (fx->Parameter1--)` test
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_restoration (IWDOpcodes.cpp) — IWD2 Restoration: strip the diseased states and
+/** Rule-21 ceiling for `fx_summon_creature2`: enough for every authored IWD2 summon, far below a
+ * value that could exhaust memory if a corrupt Parameter1 reaches the handler. */
+const MAX_SUMMON_CREATURE2 = 64;
+
+/** fx_restoration (IWDOpcodes.cpp:3029–3049) — IWD2 Restoration: strip the diseased states and
  * detrimental ability-score modifiers. Reviewed against upstream r1455. */
 
 function fx_restoration(_owner, target, _fx, ctx) {
@@ -1860,8 +1919,10 @@ function fx_restoration(_owner, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_barbarian_rage (IWDOpcodes.cpp) — IWD2 Barbarian Rage: tireless at level 20,
- * otherwise apply the FATIGUE malus spell just before expiry. Reviewed against upstream r1455. */
+/** fx_barbarian_rage (IWDOpcodes.cpp:2904–2919) — IWD2 Barbarian Rage: tireless at level 20,
+ * otherwise apply the FATIGUE malus spell just before expiry. Reviewed against upstream r1455.
+ * The `FATIGUE` resref is a file-scope static above the handler (IWDOpcodes.cpp:2903), which is
+ * why the body cite sits one line outside this function's span. */
 
 function fx_barbarian_rage(_owner, target, fx, ctx) {
 	// tireless rage (no fatigue)
@@ -1889,9 +1950,15 @@ function applyDamageNearby(owner, target, fx, damagetype, ctx) {
 		// not sure if this is needed
 		if (target === victim) continue;
 		if (personalDistance(target, victim) < 20) {
-			const newfx = ctx.createEffectCopy(fx, "Damage", fx.Parameter1, damagetype << 16);
+			// CreateEffect, not CreateEffectCopy (IWDOpcodes.cpp:331) — a fresh Effect
+			// (EffectQueue.cpp:307–323), so Resistance/SourceRef/PrimaryType stay 0.
+			const newfx = ctx.createEffect(
+				"Damage",
+				fx.Parameter1,
+				damagetype << 16,
+				FX_DURATION.INSTANT_PERMANENT,
+			);
 			newfx.Target = FX_TARGET.PRESET;
-			newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 			newfx.Power = fx.Power;
 			newfx.DiceThrown = fx.DiceThrown;
 			newfx.DiceSides = fx.DiceSides;
@@ -1902,7 +1969,7 @@ function applyDamageNearby(owner, target, fx, damagetype, ctx) {
 	}
 }
 
-/** fx_vitriolic_sphere (IWDOpcodes.cpp) — IWD2 Vitriolic Sphere: periodic acid damage
+/** fx_vitriolic_sphere (IWDOpcodes.cpp:1703–1718) — IWD2 Vitriolic Sphere: periodic acid damage
  * to the target and nearby actors, decrementing the dice charges. Reviewed
  * against upstream r1456. */
 
@@ -1924,7 +1991,7 @@ function fx_vitriolic_sphere(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_shroud_of_flame (IWDOpcodes.cpp) — IWD2/HOW Shroud of Flame: color mod, then
+/** fx_shroud_of_flame (IWDOpcodes.cpp:1408–1459) — IWD2/HOW Shroud of Flame: color mod, then
  * periodic fire damage to the target and nearby actors. Reviewed against upstream r1456. */
 
 function fx_shroud_of_flame(_owner, target, fx, ctx) {
@@ -1968,8 +2035,10 @@ function fx_shroud_of_flame(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_shroud_of_flame2 (IWDOpcodes.cpp) — IWD2 Shroud of Flame (spell-state variant):
- * color mod, then periodic effsof1/effsof2 spell casts. Reviewed against upstream r1456. */
+/** fx_shroud_of_flame2 (IWDOpcodes.cpp:1467–1505) — IWD2 Shroud of Flame (spell-state variant):
+ * color mod, then periodic effsof1/effsof2 spell casts. Reviewed against upstream r1456.
+ * The `effsof1`/`effsof2` resrefs are file-scope statics above the handler
+ * (IWDOpcodes.cpp:1460–1464), which is why the body cite sits outside this function's span. */
 
 function fx_shroud_of_flame2(_owner, target, fx, ctx) {
 	// if the target is dead, this effect ceases to exist
@@ -1991,7 +2060,7 @@ function fx_shroud_of_flame2(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_rod_of_smithing (IWDOpcodes.cpp) — IWD2 Rod of Smithing: 5% chance of instant
+/** fx_rod_of_smithing (IWDOpcodes.cpp:1813–1845) — IWD2 Rod of Smithing: 5% chance of instant
  * death (golems) or 8d3 damage (outsiders), else 1d8+3 to golems. Reviewed
  * against upstream r1456. */
 
@@ -2013,19 +2082,19 @@ function fx_rod_of_smithing(owner, target, fx, ctx) {
 	if (damage) {
 		let newfx;
 		if (damage < 0) {
-			// create death effect (chunked death)
-			newfx = ctx.createEffectCopy(fx, "Death", 0, 8);
+			// create death effect (chunked death) — CreateEffect, not a copy
+			// (IWDOpcodes.cpp:1835): fresh Effect, Resistance/SourceRef/PrimaryType 0.
+			newfx = ctx.createEffect("Death", 0, 8, FX_DURATION.INSTANT_PERMANENT);
 		} else {
-			// create damage effect (blunt)
-			newfx = ctx.createEffectCopy(fx, "Damage", damage, 0);
+			// create damage effect (blunt) (IWDOpcodes.cpp:1838)
+			newfx = ctx.createEffect("Damage", damage, 0, FX_DURATION.INSTANT_PERMANENT);
 		}
-		newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 		ctx.applyEffect(newfx, target, owner);
 	}
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_mace_of_disruption (IWDOpcodes.cpp) — IWD2 Mace of Disruption: race/level-based
+/** fx_mace_of_disruption (IWDOpcodes.cpp:1732–1792) — IWD2 Mace of Disruption: race/level-based
  * chance to destroy undead / outer-planar creatures. Reviewed against upstream r1456. */
 
 function fx_mace_of_disruption(owner, target, fx, ctx) {
@@ -2071,20 +2140,19 @@ function fx_mace_of_disruption(owner, target, fx, ctx) {
 			break;
 	}
 	if (chance < ctx.roll(1, 100, 0)) return FX_RESULT.NOT_APPLIED;
-	let newfx = ctx.createEffectCopy(fx, "IWDVisualSpellHit", 0, 8);
+	// both effects are CreateEffect, not copies (IWDOpcodes.cpp:1779/1785).
+	let newfx = ctx.createEffect("IWDVisualSpellHit", 0, 8, FX_DURATION.INSTANT_PERMANENT);
 	newfx.Target = FX_TARGET.PRESET;
 	newfx.Power = fx.Power;
-	newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 	ctx.applyEffect(newfx, target, owner);
-	newfx = ctx.createEffectCopy(fx, "Death", 0, 8);
+	newfx = ctx.createEffect("Death", 0, 8, FX_DURATION.INSTANT_PERMANENT);
 	newfx.Target = FX_TARGET.PRESET;
 	newfx.Power = fx.Power;
-	newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 	ctx.applyEffect(newfx, target, owner);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_harpy_wail (IWDOpcodes.cpp) — harpy wail: play the wail sound, then cast the
+/** fx_harpy_wail (IWDOpcodes.cpp:1880–1909) — harpy wail: play the wail sound, then cast the
  * spell on nearby actors. Reviewed against upstream r1456. */
 
 function fx_harpy_wail(owner, target, fx, ctx) {
@@ -2094,7 +2162,7 @@ function fx_harpy_wail(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
 	// GetAudioPlayback().Play(Resource2, AudioPreset::Spatial, SFXChannel::Monster, Pos)
-	ctx.playSound(fx.Resource2, target.Pos);
+	ctx.playSound(fx.Resource2, target.Pos, "spatial", "monster");
 	const area = target.getCurrentArea();
 	if (!area) return FX_RESULT.NOT_APPLIED;
 	let i = area.getActorCount(true);
@@ -2108,7 +2176,7 @@ function fx_harpy_wail(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_summon_pomab (IWDOpcodes.cpp) — summon the pomab (protection from magic) table
+/** fx_summon_pomab (IWDOpcodes.cpp:1081–1119) — summon the pomab (protection from magic) table
  * creatures at the listed positions. Reviewed against upstream r1456. */
 
 function fx_summon_pomab(owner, target, fx, ctx) {
@@ -2138,7 +2206,7 @@ function fx_summon_pomab(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_call_lightning (IWDOpcodes.cpp) — IWD2/HOW Call Lightning: periodically strike a
+/** fx_call_lightning (IWDOpcodes.cpp:3066–3104) — IWD2/HOW Call Lightning: periodically strike a
  * random seen enemy with the resource spell or electricity dice. Reviewed
  * against upstream r1456. */
 
@@ -2182,7 +2250,7 @@ const AT_DAYNIGHT = 2; // Map.h:70
 
 const AT_EXTENDED_NIGHT = 0x40; // Map.h:75
 
-/** fx_day_blindness (IWDOpcodes.cpp) — IWD2 Day Blindness: daylight penalties for
+/** fx_day_blindness (IWDOpcodes.cpp:2793–2841) — IWD2 Day Blindness: daylight penalties for
  * dark elves / duergar. Reviewed against upstream r1456. */
 
 function fx_day_blindness(owner, target, fx, ctx) {
@@ -2218,7 +2286,7 @@ function fx_day_blindness(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_soul_eater (IWDOpcodes.cpp) — IWD2 Soul Eater: soul damage; on a kill summon a
+/** fx_soul_eater (IWDOpcodes.cpp:1355–1405) — IWD2 Soul Eater: soul damage; on a kill summon a
  * souleatr and grant the caster +1 str/dex/con for a turn. Reviewed against upstream r1456. */
 
 function fx_soul_eater(owner, target, fx, ctx) {
@@ -2260,8 +2328,8 @@ function fx_soul_eater(owner, target, fx, ctx) {
 		const actor = owner instanceof Actor ? owner : null;
 		if (actor) {
 			for (const ref of ["StrengthModifier", "DexterityModifier", "ConstitutionModifier"]) {
-				const bonus = ctx.createEffectCopy(fx, ref, 1, MOD_TYPE.ADDITIVE);
-				bonus.TimingMode = FX_DURATION.INSTANT_LIMITED;
+				// CreateEffect per stat, not a copy (IWDOpcodes.cpp:1391/1395/1399).
+				const bonus = ctx.createEffect(ref, 1, MOD_TYPE.ADDITIVE, FX_DURATION.INSTANT_LIMITED);
 				bonus.Duration = ctx.turnSec();
 				ctx.applyEffect(bonus, actor, owner);
 			}
@@ -2270,7 +2338,7 @@ function fx_soul_eater(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_cloak_of_fear (IWDOpcodes.cpp) — IWD2/HOW Cloak of Fear: periodic fear gaze on
+/** fx_cloak_of_fear (IWDOpcodes.cpp:1196–1243) — IWD2/HOW Cloak of Fear: periodic fear gaze on
  * nearby actors (or the resource spell). Reviewed against upstream r1456. */
 
 function fx_cloak_of_fear(owner, target, fx, ctx) {
@@ -2287,7 +2355,7 @@ function fx_cloak_of_fear(owner, target, fx, ctx) {
 	// timing (set up next fire)
 	fx.TimingMode = FX_DURATION.DELAY_PERMANENT;
 	// not rounds, that's the total duration!
-	fx.Duration = ctx.getGameTime() + 3 * ctx.defaultTicksPerSec();
+	fx.Duration = ctx.getGameTime() + 3 * ctx.defaultTicksPerSec;
 	fx.Parameter1--;
 	// iwd2 style
 	if (fx.Resource) {
@@ -2302,10 +2370,10 @@ function fx_cloak_of_fear(owner, target, fx, ctx) {
 		const victim = area.getActor(i, true);
 		if (target === victim) continue;
 		if (personalDistance(target, victim) < 20) {
-			// how style (probably better would be to provide effcof.spl)
-			const newfx = ctx.createEffectCopy(fx, "UmberHulkGaze", 0, 8);
+			// how style (probably better would be to provide effcof.spl) — CreateEffect,
+			// not a copy (IWDOpcodes.cpp:1236).
+			const newfx = ctx.createEffect("UmberHulkGaze", 0, 8, FX_DURATION.INSTANT_PERMANENT);
 			newfx.Power = fx.Power;
-			newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
 			// upstream applies to the target, not the victim (kept verbatim)
 			ctx.applyEffect(newfx, target, owner);
 		}
@@ -2313,7 +2381,7 @@ function fx_cloak_of_fear(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_effects_on_struck (IWDOpcodes.cpp) — when struck, cast the resource spell back at
+/** fx_effects_on_struck (IWDOpcodes.cpp:2645–2663) — when struck, cast the resource spell back at
  * the last hitter if a hitby trigger matches and it is in spell range. Reviewed
  * against upstream r1456. */
 
@@ -2332,7 +2400,7 @@ function fx_effects_on_struck(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_animal_rage (IWDOpcodes.cpp) — IWD2 Animal Rage: spell-state mode, or the
+/** fx_animal_rage (IWDOpcodes.cpp:1508–1563) — IWD2 Animal Rage: spell-state mode, or the
  * berserk check + attack the first enemy in sight. Reviewed against upstream r1456. */
 
 function fx_animal_rage(_owner, target, fx, ctx) {
@@ -2365,7 +2433,7 @@ function fx_animal_rage(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_cleave (IWDOpcodes.cpp) — IWD2 Cleave feat: on kill, redirect the attack count to
+/** fx_cleave (IWDOpcodes.cpp:2924–2965) — IWD2 Cleave feat: on kill, redirect the attack count to
  * a nearby enemy and swing again. Reviewed against upstream r1456. */
 
 function fx_cleave(_owner, target, fx, ctx) {
@@ -2403,7 +2471,7 @@ function fx_cleave(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_control_undead (IWDOpcodes.cpp) — IWD2 Control Undead: charm/dominate an undead
+/** fx_control_undead (IWDOpcodes.cpp:1124–1192) — IWD2 Control Undead: charm/dominate an undead
  * creature (blood rage / prot-from-evil immune). Reviewed against upstream r1456. */
 
 function fx_control_undead(owner, target, fx, ctx) {
@@ -2461,7 +2529,7 @@ function fx_control_undead(owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
-/** fx_control (IWDOpcodes.cpp) — IWD2 Control (charm): prot-from-evil deflects,
+/** fx_control (IWDOpcodes.cpp:2188–2230) — IWD2 Control (charm): prot-from-evil deflects,
  * slippery-mind save, then charm with the caster's EA alignment. Reviewed
  * against upstream r1456. */
 
@@ -2513,12 +2581,12 @@ export function buildIwdOpcodes(ctx = {}) {
 		summonCreature: () => {},
 		roundSec: () => 6,
 		turnSec: () => 60,
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15, // core->Time.defaultTicksPerSec (a value, not a call)
 		createEffect: () => ({}),
 		applyEffect: () => {},
 		checkIWDTargeting: () => false,
 		createEffectCopy: () => ({}),
-		useAsLibrary: () => false,
+		useAsLibrary: false, // core->config.UseAsLibrary is a bool (IWDOpcodes.cpp:1074)
 		displayConstantStringNameString: () => {},
 		displayConstantStringName: () => {},
 		getListFrom2DA: () => [],

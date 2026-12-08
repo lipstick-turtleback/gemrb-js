@@ -69,7 +69,7 @@ export const SClassID = Object.freeze({
 // !!! Update PLUGIN_BASE_VERSION if the list below is reordered !!!
 export const PLUGIN_BASE_VERSION = 0x1000 * 0xabce;
 
-/** Plugin IDs (SClassID.h:80–91) — sequential from PLUGIN_BASE_VERSION+1. */
+/** Plugin IDs: PLUGIN_OPCODES_CORE (SClassID.h:79–89) — sequential from PLUGIN_BASE_VERSION+1. */
 export const PLUGIN = Object.freeze({
 	PLUGIN_OPCODES_CORE: PLUGIN_BASE_VERSION + 1,
 	PLUGIN_OPCODES_ICEWIND: PLUGIN_BASE_VERSION + 2,

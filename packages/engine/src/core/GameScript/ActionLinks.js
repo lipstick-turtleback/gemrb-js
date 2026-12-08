@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 100% (ported) / 91% (partial)
+// Readiness: 100% (ported) / 99% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -293,7 +293,7 @@ function setSpawnPoint(sender, action, enabled, trigger = false) {
 	if (trigger) area.triggerSpawn(spawn);
 }
 
-/** RestParty, RestPartyEx and RestUntilHealed (Actions.cpp:5520–5537,5565–5570). */
+/** RestParty (Actions.cpp:5520–5527), RestPartyEx (Actions.cpp:5529–5537), RestUntilHealed (Actions.cpp:5566–5570). */
 function restParty(sender, runtime, dream, hp, fee = 0) {
 	const game = runtime.matching.game;
 	if (game) {
@@ -316,8 +316,8 @@ function restActor(sender, restoreSpells) {
 	actor.setBase(IE.IE_FATIGUE, 0);
 }
 
-/** Attack / Backstab (Actions.cpp:5295–5316) — verified: actor/target-type/STOPATTACK
- * guards then AttackCore. */
+/** Attack (Actions.cpp:5295–5316) serves both the `attack` and the `backstab` action rows
+ * (GameScript.cpp:530) — verified: actor/target-type/STOPATTACK guards then AttackCore. */
 /**
  * The core->/gamedata-> reach of CreateItemCore (GSUtils.cpp:1485–1512): ResolveRandomItem,
  * GetItem (default charges) and SanitizeItem. Wired into every CreateItem* call site since r1455;
@@ -640,7 +640,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisplayStringNoNameHead (Actions.cpp:1639–1648)
+	// DisplayStringNoNameHead (Actions.cpp:1640–1649)
 	[
 		"displaystringnonamehead",
 		(sender, action, runtime) => {
@@ -663,23 +663,21 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const gt = (runtime.matching.game?.gameTime ?? sender.svc().getGameTime()) >>> 0;
 			if (sender.CurrentActionState) {
-				// The speech wait lands asynchronously (resolveSpeech); once set, honor
-				// the audio length from the action start instead of the round fallback.
-				const wait = sender.getWait();
-				const deadline =
-					wait > 0 ? (action.int1Parameter >>> 0) + wait : action.int2Parameter >>> 0;
-				if (gt >= deadline) sender.releaseCurrentAction();
+				// Actions.cpp:1770–1774 — the deadline is int2Parameter, where the first call
+				// stored `gt + wait`; upstream never reads GetWait here (that is the target's)
+				// and never touches int1Parameter (wave-17 S6-04).
+				if (gt >= action.int2Parameter >>> 0) sender.releaseCurrentAction();
 				return;
 			}
 			const target = displayTarget(sender, action, runtime);
 			const flags = DSF.CONSOLE | DSF.WAIT | DSF.SPEECH | DSF.HEAD;
+			// Actions.cpp:1780 — ONE DisplayStringCore call: it plays the voice (channel law +
+			// spatial preset) and sets the wait (GSUtils.cpp:521–556). A second boot-side speech
+			// limb re-played the line with a fixed preset (wave-16 W16-S1-02); deleted.
 			runtime.displayString(target, action.int0Parameter, flags);
-			// GSUtils.cpp:524–557 — play the voice and set the wait from its length.
-			runtime.resolveSpeech?.(target, action.int0Parameter, flags);
 			sender.CurrentActionState = 1;
-			// int1Parameter stores the start tick; int2Parameter the provisional deadline
-			// (one round so strings without audio still have time to display).
-			action.int1Parameter = gt;
+			// Actions.cpp:1777–1781 — int2Parameter holds the deadline (one round, so a string
+			// without audio still has time to display); int1Parameter is not used by this action.
 			const waitCounter = target.getWait();
 			action.int2Parameter = gt + (waitCounter > 0 ? waitCounter : runtime.timeStruct.round_size);
 		},
@@ -804,7 +802,8 @@ export const actionLinksBatch = [
 	],
 	// EE-only actions GemRB leaves as TODO stubs (Actions.cpp:7884–7890,7947–7952: no function is
 	// bound, so its action table logs "Couldn't assign function"). We bind them so EE area/script
-	// loading is warning-free — the documented deviation in docs/engine/decisions.md (r1744
+	// loading is warning-free — the documented deviation in
+	// docs/engine/archive/decisions-2026-12-03-to-2026-12-06.md (r1744
 	// S6-02). FollowPath (action 37, IESDP `unknown: true`) is NOT bound: upstream has no
 	// implementation and neither do we, so it keeps upstream's unbound warning instead of
 	// silently swallowing the action.
@@ -827,29 +826,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetFaction / SetTeam / SetHP (Actions.cpp:438,501,452) — objects[1] or self.
-	[
-		"setfaction",
-		(sender, action, runtime) => {
-			statTarget(sender, action, runtime)?.setBase(IE.IE_FACTION, action.int0Parameter);
-		},
-		0,
-	],
-	[
-		"setteam",
-		(sender, action, runtime) => {
-			statTarget(sender, action, runtime)?.setBase(IE.IE_TEAM, action.int0Parameter);
-		},
-		0,
-	],
-	[
-		"sethp",
-		(sender, action, runtime) => {
-			statTarget(sender, action, runtime)?.setBase(IE.IE_HITPOINTS, action.int0Parameter);
-		},
-		0,
-	],
-	// SetSavedLocation (Actions.cpp:981–998) — iwd2 (zero point) vs pst.
+	// SetSavedLocation (Actions.cpp:988–1005) — iwd2 (zero point) vs pst.
 	[
 		"setsavedlocation",
 		(sender, action) => {
@@ -891,7 +868,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:840–848).
+	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:845–853).
 	["startcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(true), 0],
 	["endcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(false), 0],
 	// GivePartyGold (Actions.cpp:2884–2898) — sender contributes up to its own gold.
@@ -959,7 +936,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// SetTokenObject (Actions.cpp:3292–3302) — the target's short name into a token.
+	// SetTokenObject (Actions.cpp:3293–3303) — the target's short name into a token.
 	[
 		"settokenobject",
 		(sender, action, runtime) => {
@@ -985,6 +962,8 @@ export const actionLinksBatch = [
 		["changespecifics", IE.IE_SPECIFIC],
 		["changegender", IE.IE_SEX],
 		["changealignment", IE.IE_ALIGNMENT],
+		// SetFaction / SetTeam / SetHP (Actions.cpp:452–464,501,452) — objects[1] or self. The single
+		// home: a second explicit copy registered first shadowed these (wave-16 W16-S6-04).
 		["setfaction", IE.IE_FACTION],
 		["changefaction", IE.IE_FACTION], // pst alias
 		["setteam", IE.IE_TEAM],
@@ -1250,7 +1229,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetAreaRestFlag → AllowAreaResting (Actions.cpp:55–64) — verified (2026-11-20 sweep):
+	// SetAreaRestFlag (Actions.cpp:55–64) — the allowarearesting row — verified (2026-11-20 sweep):
 	[
 		"allowarearesting",
 		(sender, action) => {
@@ -1608,7 +1587,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// RunningAttack (Actions.cpp:5229–5249) — verified (2026-11-20 sweep):
+	// RunningAttack (Actions.cpp:5273–5293) — verified (2026-11-20 sweep):
 	[
 		"runningattack",
 		(sender, action, runtime) => {
@@ -1752,7 +1731,15 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			while (n--) store.addItem(itm); // AddItem handles stacking
+			// Actions.cpp:7833 — `store->AddItem(item)`: upstream's Store reads the global Game for
+			// a conditional-stock merge (Store.cpp:280–324 ⇒ :59), so the port hands the same bag
+			// its session paths do (wave 19 W19-S4-07).
+			const shopperBag = {
+				game: runtime.matching?.game ?? runtime.game ?? null,
+				getItem: (ref) => gameData?.getItem?.(ref) ?? null,
+				hasFeature: (flag) => Boolean(runtime.matching?.game?.services?.hasFeature?.(flag)),
+			};
+			while (n--) store.addItem(itm, shopperBag); // AddItem handles stacking
 			gameData.saveStore(store); // store changed, save it
 		},
 		0,
@@ -2233,7 +2220,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureCopyPoint (Actions.cpp:806–809) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureCopyPoint (Actions.cpp:807–810) — verified (2026-11-20 sweep, flags checked against upstream):
 	[
 		"createcreaturecopypoint",
 		(sender, action, runtime) =>
@@ -2245,7 +2232,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureObjectOffset (Actions.cpp:811–814) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureObjectOffset (Actions.cpp:815–818) — verified (2026-11-20 sweep, flags checked against upstream):
 	[
 		"createcreatureobjectoffset",
 		(sender, action, runtime) =>
@@ -2257,7 +2244,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureObjectOffScreen (Actions.cpp:816–819) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureObjectOffScreen (Actions.cpp:820–823) — verified (2026-11-20 sweep, flags checked against upstream):
 	[
 		"createcreatureobjectoffscreen",
 		(sender, action, runtime) =>
@@ -2632,7 +2619,7 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// GlobalBAnd (Actions.cpp:3511–3517) — registered as "globalband"
-	// (GameScript.cpp:730); bitwise AND with int0. — verified, unit-tested.
+	// (GameScript.cpp:730); bitwise AND with int0. — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"globalband",
 		(sender, action, runtime) => {
@@ -2643,7 +2630,7 @@ export const actionLinksBatch = [
 	],
 	// BitGlobal (Actions.cpp:3765–3770) — HandleBitMod/SetBits on int0 with the
 	// int1 BitOp; unknown op leaves the value unchanged (SetVariable still
-	// writes it). — verified, unit-tested.
+	// writes it). — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"bitglobal",
 		(sender, action, runtime) => {
@@ -2656,7 +2643,7 @@ export const actionLinksBatch = [
 	],
 	// GlobalBitGlobal (Actions.cpp:3772–3778) — HandleBitMod/SetBits on str0's
 	// value with str1's value as the operand and int1 as the BitOp.
-	// — verified, unit-tested.
+	// — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"globalbitglobal",
 		(sender, action, runtime) => {
@@ -4114,7 +4101,7 @@ export const actionLinksBatch = [
 				return;
 			}
 			const point = action.pointParameter.x === -1 ? sender.Pos : action.pointParameter;
-			// Distance(point, Sender) (:4524): centre to point, not the personal distance
+			// Distance(point, Sender) (:4525): centre to point, not the personal distance
 			if (distance(point, sender) > 10) {
 				moveNearerToPoint(sender, point, 10, 0 /* MNT.None */, runtime);
 				return;
@@ -4633,7 +4620,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaObjectNoSee (Actions.cpp:6331–6356) — verified (2026-11-20 sweep):
+	// EscapeAreaObjectNoSee (Actions.cpp:6332–6357) — verified (2026-11-20 sweep):
 	[
 		"escapeareaobjectnosee",
 		(sender, action, runtime) => {
@@ -5627,7 +5614,7 @@ export const actionLinksBatch = [
 	],
 	// ForceMarkedSpell (Actions.cpp:5678–5685) — unconditional LastMarkedSpell
 	// stamp (no HaveSpell / already-set guard, unlike SetMarkedSpell).
-	// — verified, unit-tested.
+	// — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"forcemarkedspell",
 		(sender, action) => {
@@ -5637,7 +5624,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMarkedSpell (Actions.cpp:5687–5703) — verified, unit-tested.
+	// SetMarkedSpell (Actions.cpp:5687–5703) — verified, unit-tested (action-links-bit-verify.test.js).
 	["setmarkedspell", (sender, action) => setMarkedSpell(sender, action.int0Parameter), 0],
 	// MarkSpellAndObject (Actions.cpp:5611–5676) — MSO flags GameScript.h:44–49; verified (2026-11-20 sweep):
 	[
@@ -5676,7 +5663,7 @@ export const actionLinksBatch = [
 				let ok = true;
 				if (!(flags & MSO_IGNORE_HAVE) && !me.spellbook.haveSpellById(splnum, 0)) ok = false;
 				if (ok) {
-					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : distance(me, actor); // Distance(me, actor) (:5653)
+					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : distance(me, actor); // :5659–5665 — the MSO range arm
 					if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget(splnum, me, range))
 						ok = false;
 				}
@@ -6258,7 +6245,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ChangeAIType (Actions.cpp:1010–1053) — objectFields → base stats by object.ids names; verified (2026-11-20 sweep):
+	// ChangeAIType (Actions.cpp:7072–7115) — objectFields → base stats by object.ids names; verified (2026-11-20 sweep):
 	[
 		"changeaitype",
 		(sender, action, runtime) => {
@@ -7061,7 +7048,10 @@ export const actionLinksBatch = [
 	],
 	["playsong", (s, a, r) => lookupActionHandler("startsong")?.(s, a, r), 0],
 	["setcutscenelite", (s, a, r) => lookupActionHandler("setcursorstate")?.(s, a, r), 0],
-	["reserved", () => {}, 0],
+	// reserved (GameScript.cpp:898) is bound to nullptr upstream: the first execution logs
+	// "Unknown Action" and swaps in NoAction (:2285–2290). A null handler reproduces that
+	// through ScriptRuntime.executeAction instead of a silent no-op (wave-16 W16-S6-05).
+	["reserved", null, 0],
 	// QuitGame (Actions.cpp:4912–4920) — verified (2026-11-20 sweep):
 	[
 		"quitgame",
@@ -7633,10 +7623,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// deathmatchposition* are nullptr stubs in the actionnames table (GameScript.cpp:604–606): upstream warns "Unknown" once, then NoAction; verified (2026-11-21 sweep):
-	["deathmatchpositionarea", () => {}, 0],
-	["deathmatchpositionglobal", () => {}, 0],
-	["deathmatchpositionlocal", () => {}, 0],
+	// deathmatchposition* are nullptr stubs in the actionnames table (GameScript.cpp:604–606): upstream
+	// warns "Unknown" once, then NoAction — the null handler reproduces it (wave-16 W16-S6-05):
+	["deathmatchpositionarea", null, 0],
+	["deathmatchpositionglobal", null, 0],
+	["deathmatchpositionlocal", null, 0],
 	// SoundActivate (Actions.cpp:2056–2064) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"soundactivate",
@@ -7688,7 +7679,7 @@ export const actionLinksBatch = [
 	["addmapnotecolor", (s, a, r) => lookupActionHandler("addmapnote")?.(s, a, r), 0],
 	["buystuff", () => {}, 0],
 	["stopjoinrequests", () => {}, 0],
-	["resetjoinrequests", () => {}, 0],
+	["resetjoinrequests", null, 0], // GameScript.cpp:900 nullptr → "Unknown Action" once (W16-S6-05)
 	// ExportParty (Actions.cpp:6182–6192) — verified (2026-11-20 sweep):
 	[
 		"exportparty",

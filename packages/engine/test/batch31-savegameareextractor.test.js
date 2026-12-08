@@ -6,8 +6,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { GEM_OK, MemoryStream, SaveGameAREExtractor } from "../src/index.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
+import { GEM_ERROR, GEM_OK, MemoryStream, SaveGameAREExtractor } from "../src/index.js";
 
 const u32 = (arr, v) => arr.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
 
@@ -59,7 +65,7 @@ test("copyRetainedAREs rebuilds the SAV format (SaveGameAREExtractor.cpp:16–72
 	assert.equal(ex.newAreLocations.get("AR0100"), 15, "tracked offset");
 });
 
-test("copyRetainedAREs no save game → GEM_OK (SaveGameAREExtractor.cpp:18–20)", () => {
+test("copyRetainedAREs no save game → GEM_OK (SaveGameAREExtractor.cpp:18–22)", () => {
 	const ex = new SaveGameAREExtractor();
 	assert.equal(ex.copyRetainedAREs(new MemoryStream("d", new Uint8Array(8), 8)), GEM_OK);
 });
@@ -86,4 +92,56 @@ test("createCacheBlob uses injected cache stream (SaveGameAREExtractor.cpp:74–
 	assert.equal(ex.createCacheBlob(), 0, "empty registry → 0");
 	ex.registerLocation("AR0100", 0);
 	assert.equal(ex.createCacheBlob(), 1);
+});
+
+// --- rule 12 (r2156): the two refusals upstream reports with nothing on the console.
+
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
+
+test("copyRetainedAREs names the missing SAV stream (rule 12 port addition, :16–72)", () => {
+	const ex = new SaveGameAREExtractor({ getSave: () => null, getSaveID: () => 1 });
+	ex.registerLocation("AR0100", 0);
+	const { lines, result } = captureLogs(() =>
+		ex.copyRetainedAREs(new MemoryStream("d", new Uint8Array(16), 16)),
+	);
+	assert.equal(result, GEM_ERROR);
+	assert.match(
+		lines.join("\n"),
+		/copyRetainedAREs: the save game hands out no SAV stream \(1 retained areas\)/,
+	);
+});
+
+test("extractByEntry names the entry it cannot decompress (rule 12 port addition, :98–127)", () => {
+	const ex = new SaveGameAREExtractor(mockSaveGame(buildSav()), {
+		cacheCompressedStream: () => null,
+	});
+	ex.registerLocation("AR0100", 0);
+	const { lines, result } = captureLogs(() => ex.extractARE("AR0100"));
+	assert.equal(result, GEM_ERROR);
+	const text = lines.join("\n");
+	assert.match(
+		text,
+		/extractByEntry: entry 'AR0100' could not be decompressed \(complen 4, declen 100\)/,
+	);
+	assert.doesNotMatch(
+		text,
+		/extractByEntry: no SAV stream/,
+		"the stream was there; only the slice failed",
+	);
 });

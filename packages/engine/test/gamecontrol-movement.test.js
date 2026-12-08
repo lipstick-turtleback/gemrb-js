@@ -41,3 +41,33 @@ test("CreateMovement: append -> AddWayPoint command", () => {
 	assert.equal(cmd.s, "AddWayPoint([1.2])");
 	assert.deepEqual(actor.Destination, { x: 1, y: 2 });
 });
+
+// 2026-12-07: CommandSelectedMovement's travel limb is upstream's string overload
+// (`party[0]->AddAction("NIDSpecial2()")`, GameControl.cpp:2450), i.e. Scriptable.cpp:371–375
+// compiles the text first. Calling the record limb queued the bare string, and the next
+// ProcessActions died on `action.objects[0]` (GameScript.js:551).
+test("CommandSelectedMovement over a travel region queues a compiled NIDSpecial2", () => {
+	const seen = [];
+	const actor = {
+		isSelected: () => true,
+		InParty: true,
+		stop() {},
+		commandActor() {},
+		setInternalFlag() {},
+		getCurrentArea: () => ({ getCursor: () => 34 /* IE_CURSOR_TRAVEL */ }),
+		addAction: (a) => seen.push(["addAction", a]),
+		addActionString: (text) => seen.push(["addActionString", text]),
+	};
+	const game = { getPartySize: () => 1, findPC: () => actor, selected: [actor] };
+	const ctx = {
+		services: { game },
+		AlwaysRun: false,
+		isFormationRotation: false,
+		formationBaseAngle: 0,
+		shouldTriggerWorldMap: () => false,
+		getFormationPoints: () => [{ x: 1, y: 2 }],
+		createMovement() {},
+	};
+	GameControl.prototype.commandSelectedMovement.call(ctx, { x: 10, y: 10 }, false, false, false);
+	assert.deepEqual(seen, [["addActionString", "NIDSpecial2()"]]);
+});

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: 97% (partial) / 98% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -24,15 +24,18 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { ScriptableType } from "../Core.js";
+import { DebugMode } from "../Debug.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_TARGET } from "../Effect.js";
 import { SpecialSpell } from "../GameData.js";
+import { scriptDebugLog } from "../GameScript/ScriptDebugLog.js";
 import {
 	ACF_OVERRIDE,
 	AF_DLG_INSTANT,
 	AF_IWD2_OVERRIDE,
 	AF_SCR_INSTANT,
 	AF_SCRIPTLEVEL,
+	MAX_TRIGGERS,
 } from "../GameScript/ScriptFlags.js";
 import { DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
 import { GFFlags, setBits, strtosigned } from "../globals.js";
@@ -215,7 +218,7 @@ const AUTOPAUSE_SPELLCAST = 9; // Interface.h:180
 const IE_ANI_CONJURE = 3; // Movable.h — IE_ANI_CONJURE (local: Movable import cycle)
 const IE_ANI_READY = 7; // Movable.h — IE_ANI_READY
 
-/** TriggerEntry (Scriptable.h:194–204). */
+/** TriggerEntry (Scriptable.h:200–210). */
 export class TriggerEntry {
 	constructor(triggerID, param1 = 0, param2 = 0) {
 		this.triggerID = triggerID;
@@ -236,7 +239,7 @@ function cloneTrigger(entry) {
 	return copy;
 }
 
-/** StoredObjects (Scriptable.h:207–238). */
+/** StoredObjects (Scriptable.h:210). */
 export class StoredObjects {
 	constructor() {
 		this.LastAttacker = 0;
@@ -352,8 +355,14 @@ export class Scriptable {
 			// Interface::GetString(HCStrings) overload: HCStrings index → strings.2da strref → text.
 			getHCString: () => "",
 			displaymsg: null,
-			// SpellcraftCheck seams
-			getSpell: () => null,
+			// SpellcraftCheck/SpellCast seams. Upstream reaches the global gamedata
+			// (Scriptable.cpp:1348 `gamedata->GetSpell(SpellResRef)`) for EVERY scriptable
+			// type, so the default must be that global, not a null stub: with a null stub
+			// every non-actor cast (an InfoPoint's ForceSpellPoint) saw a missing spell —
+			// CanCast then refused the cast and SpellCast threw on the null (r1767). The
+			// injection seam still wins: a caller-supplied services.getSpell overrides it
+			// via the spread below (same convention as getSpecialSpell next to it).
+			getSpell: (ref, silent) => this.services.gameData?.getSpell(ref, silent) ?? null,
 			roll: (dice, _sides, adj) => (adj | 0) + dice,
 			// CanCast seam
 			getSpecialSpell: (ref) => this.services.gameData?.getSpecialSpell(ref) ?? 0,
@@ -380,6 +389,7 @@ export class Scriptable {
 	setScriptName(text) {
 		this.scriptName = makeVariable(text);
 	}
+	/** GetScriptName (Scriptable.cpp:90–93). */
 	getScriptName() {
 		return this.scriptName;
 	}
@@ -392,6 +402,7 @@ export class Scriptable {
 		return this.Dialog;
 	}
 
+	/** GetCurrentArea (Scriptable.cpp:102–106). */
 	getCurrentArea() {
 		return this.area;
 	}
@@ -404,7 +415,7 @@ export class Scriptable {
 		this.area = map;
 	}
 
-	/** SetScript (Scriptable.cpp:120–138) — running script gets dead, not reset; NONE inert unless library mode; ai only at AI_SCRIPT_LEVEL. — verified, unit-tested. */
+	/** SetScript (Scriptable.cpp:120–138) — running script gets dead, not reset; NONE inert unless library mode; ai only at AI_SCRIPT_LEVEL. — verified, unit-tested (movable-verify.test.js). */
 	setScript(name, index, ai = false) {
 		if (!Number.isInteger(index) || index < 0 || index >= MAX_SCRIPTS) {
 			// Scriptable.cpp:122–124: error() aborts. JS safety addition: a negative
@@ -435,10 +446,12 @@ export class Scriptable {
 		this.SpellResRef = resref;
 	}
 
+	/** DrawingRegion (Scriptable.cpp:145–148). */
 	drawingRegion() {
 		return this.BBox;
 	}
 
+	/** ImmediateEvent (Scriptable.cpp:150–153). */
 	immediateEvent() {
 		this.InternalFlags |= IF.FORCEUPDATE;
 	}
@@ -632,9 +645,11 @@ export class Scriptable {
 		if (actor) this.idleActions(this.CurrentAction !== null); // act->IdleActions (Scriptable.cpp:367)
 	}
 
+	/** SetWait (Scriptable.cpp:567–570). */
 	setWait(time) {
 		this.WaitCounter = time;
 	}
+	/** GetWait (Scriptable.cpp:572–575). */
 	getWait() {
 		return this.WaitCounter;
 	}
@@ -643,32 +658,41 @@ export class Scriptable {
 	leftDialog() {
 		this.addTrigger(new TriggerEntry(TRIGGER.wasindialog));
 	}
+	/** Hide (Scriptable.cpp:582–585). */
 	hide() {
 		this.InternalFlags &= ~IF.VISIBLE;
 	}
+	/** Unhide (Scriptable.cpp:587–590). */
 	unhide() {
 		this.InternalFlags |= IF.VISIBLE;
 	}
+	/** Interrupt (Scriptable.cpp:592–595). */
 	interrupt() {
 		this.InternalFlags &= ~IF.NOINT;
 	}
+	/** NoInterrupt (Scriptable.cpp:597–600). */
 	noInterrupt() {
 		this.InternalFlags |= IF.NOINT;
 	}
+	/** Deactivate (Scriptable.cpp:603–606). */
 	deactivate() {
 		this.InternalFlags &= ~(IF.ACTIVE | IF.IDLE);
 	}
+	/** Activate (Scriptable.cpp:608–612). */
 	activate() {
 		this.InternalFlags |= IF.ACTIVE;
 		this.InternalFlags &= ~IF.IDLE;
 	}
+	/** PartyRested (Scriptable.cpp:614–617). */
 	partyRested() {
 		this.addTrigger(new TriggerEntry(TRIGGER.partyrested));
 	}
 
+	/** GetInternalFlag (Scriptable.cpp:619–622). */
 	getInternalFlag() {
 		return this.InternalFlags;
 	}
+	/** SetInternalFlag (Scriptable.cpp:624–627). */
 	/** SetInternalFlag (Scriptable.h) — SetBits (globals.h:228–250) leaves the flags
 	 * untouched and returns false on an unknown mode; logged (rule 12). */
 	setInternalFlag(value, mode) {
@@ -692,12 +716,37 @@ export class Scriptable {
 		this.immediateEvent();
 		this.setLastTrigger(copy.triggerID, copy.param1);
 	}
+	/**
+	 * SetLastTrigger (Scriptable.cpp:642–657) — only triggers flagged `TF_SAVED`
+	 * record a last trigger, and the name of the scriptable is resolved for the
+	 * TRIGGERS debug line before the id is stored. Upstream asserts the id is
+	 * below MAX_TRIGGERS; a JS throw would turn a caller bug into a crash, so the
+	 * guard logs and refuses (rule 12).
+	 */
 	setLastTrigger(triggerID, scriptableID) {
-		const { triggerSaved } = this.svc();
-		if (triggerSaved(triggerID)) {
-			this.objects.LastTrigger = scriptableID;
+		if (triggerID >= MAX_TRIGGERS) {
+			log(LogLevel.ERROR, "Scriptable", `SetLastTrigger: trigger ${triggerID} is out of range`);
+			return;
 		}
+		const { triggerSaved } = this.svc();
+		if (!triggerSaved(triggerID)) return;
+		let name = "none";
+		const area = this.area;
+		if (area) {
+			const scr = area.getScriptableByGlobalID?.(scriptableID);
+			if (scr) name = scr.getScriptName();
+		}
+		scriptDebugLog(
+			DebugMode.TRIGGERS,
+			"{}: Added LastTrigger: {} ({}) for trigger {}",
+			this.scriptName,
+			scriptableID,
+			name,
+			triggerID,
+		);
+		this.objects.LastTrigger = scriptableID;
 	}
+	/** MatchTrigger (Scriptable.cpp:659–670). */
 	matchTrigger(id, param = 0) {
 		for (const trigger of this.triggers) {
 			if (trigger.triggerID !== id) continue;
@@ -718,6 +767,7 @@ export class Scriptable {
 		}
 		return false;
 	}
+	/** GetMatchingTrigger (Scriptable.cpp:684–693). */
 	getMatchingTrigger(id, notflags = 0) {
 		for (const trigger of this.triggers) {
 			if (trigger.triggerID !== id) continue;
@@ -745,23 +795,34 @@ export class Scriptable {
 	}
 
 	// --- action queue (Scriptable.cpp:371–505) ---
-	/** AddAction (Scriptable.cpp:377–411). */
-	/** AddAction(string) (Scriptable.cpp:371–375) — GenerateAction then AddAction(holder); seam failures logged (rule 12). — verified, unit-tested. */
-	addActionString(actStr) {
+	/** AddAction(string) (Scriptable.cpp:371–375) — GenerateAction then AddAction(holder); seam failures logged (rule 12). — verified, unit-tested (scriptable.test.js). */
+	addActionString(actStr, runtime = this.services.scriptRuntime) {
 		const s = this.svc();
-		const generateAction = s.generateAction ?? s.scriptRuntime?.generateAction;
+		const generateAction = s.generateAction ?? runtime?.generateAction;
 		if (typeof generateAction !== "function") {
 			log(LogLevel.ERROR, "Scriptable", `AddAction(${actStr}): missing GenerateAction seam`);
 			return;
 		}
 		try {
-			this.addAction(generateAction(actStr), s.scriptRuntime);
+			this.addAction(generateAction(actStr), runtime);
 		} catch (error) {
 			log(LogLevel.ERROR, "Scriptable", `AddAction(${actStr}) failed: ${error.message}`);
 		}
 	}
 
+	/** AddAction (Scriptable.cpp:377–411). Upstream declares the queue entry as two
+	 * overloads — `AddAction(std::string)` (:371–375, compile the text, then queue the
+	 * record) and `AddAction(Holder<Action>)` (:377–411). JS has one name, so the text
+	 * limb is resolved here: the GUI passes upstream's literal command strings
+	 * (GameControl.cpp:990 `LeaveParty()`, :1033 `JoinParty()`, :2093 `Dialogue([PC])`,
+	 * :2450 `NIDSpecial2()`), and a string that reached the queue as if it were a record
+	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:551) — the
+	 * travel-region click crash, repeating every tick once the poisoned entry was popped. */
 	addAction(aC, runtime = this.services.scriptRuntime) {
+		if (typeof aC === "string") {
+			this.addActionString(aC, runtime);
+			return;
+		}
 		if (!aC) {
 			runtime?.log("warning", `AA: NULL action encountered for ${this.scriptName}!`);
 			return;
@@ -798,12 +859,15 @@ export class Scriptable {
 	getCurrentAction() {
 		return this.CurrentAction;
 	}
+	/** GetNextAction (Scriptable.cpp:423–427). */
 	getNextAction() {
 		return this.actionQueue.length ? this.actionQueue[0] : null;
 	}
+	/** PopNextAction (Scriptable.cpp:429–436). */
 	popNextAction() {
 		return this.actionQueue.length ? this.actionQueue.shift() : null;
 	}
+	/** ReleaseCurrentAction (Scriptable.cpp:494–504). */
 	releaseCurrentAction() {
 		this.CurrentAction = null;
 		this.CurrentActionState = 0;
@@ -860,6 +924,7 @@ export class Scriptable {
 			this.noInterrupt();
 		}
 	}
+	/** Stop (Scriptable.cpp:489–492). */
 	stop(flags = 0) {
 		this.clearActions(flags);
 	}
@@ -877,6 +942,7 @@ export class Scriptable {
 		if (this.WaitCounter && --this.WaitCounter) return;
 		let lastAction = -1;
 		let executed = 0;
+		// bound: MAX_ACTIONS_PER_TICK — a rule-21 cap upstream does not have; the break below logs it.
 		while (true) {
 			if (++executed > MAX_ACTIONS_PER_TICK) {
 				log(
@@ -921,6 +987,7 @@ export class Scriptable {
 		if (t === undefined) return false;
 		return t > this.svc().getGameTime();
 	}
+	/** TimerExpired (Scriptable.cpp:1663–1675). */
 	timerExpired(ID) {
 		const t = this.scriptTimers.get(ID >>> 0);
 		if (t === undefined) return false;
@@ -930,6 +997,7 @@ export class Scriptable {
 		}
 		return false;
 	}
+	/** StartTimer (Scriptable.cpp:1677–1686). */
 	startTimer(ID, expiration) {
 		const { getGameTime, defaultTicksPerSec } = this.svc();
 		const newTime = (getGameTime() + Math.imul(expiration, defaultTicksPerSec)) >>> 0;
@@ -1151,6 +1219,18 @@ export class Scriptable {
 	spellCast(instant, target = null, level = 0) {
 		const { getSpell, getTime } = this.svc();
 		const splBase = getSpell(this.SpellResRef); // this was checked before we got here
+		// Port addition (rule 12, r1767): upstream copies `Spell spl(*splBase)`
+		// unconditionally (Scriptable.cpp:1348–1349) — a null there is UB/a crash in C++.
+		// A script can still name a spell this install lacks and reach SpellCast without
+		// CanCast (ForceSpellPoint sets NOINTERRUPT, Scriptable.cpp:1264–1296), so abort
+		// the cast loudly instead of throwing the whole action loop.
+		if (!splBase) {
+			log(LogLevel.ERROR, "Scriptable", `Spell ${this.SpellResRef} not found, aborting cast!`);
+			this.SpellResRef = "";
+			this.SpellHeader = -1;
+			if (this.Type === ScriptableType.ST_ACTOR) this.setStance(IE_ANI_READY);
+			return -1;
+		}
 		const spl = splBase?.clone?.() ?? splBase;
 		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		let casterLevel = level;
@@ -1162,6 +1242,20 @@ export class Scriptable {
 			this.SpellHeader = 0;
 		}
 		const header = spl.getExtHeader(this.SpellHeader);
+		// Port addition (rule 12, r1767): upstream dereferences the header pointer
+		// immediately (:1355–1356). A SPL with no extended header at that index (a
+		// display-only spell, or a level above the file's header count) would be UB there.
+		if (!header) {
+			log(
+				LogLevel.ERROR,
+				"Scriptable",
+				`Spell ${this.SpellResRef} has no extended header ${this.SpellHeader}, aborting cast!`,
+			);
+			this.SpellResRef = "";
+			this.SpellHeader = -1;
+			if (actor) actor.setStance(IE_ANI_READY);
+			return -1;
+		}
 		let castingTime = header.CastingTime;
 		if (actor) {
 			// mental speed shortens/lengthens; a special maximum may cap it
@@ -1739,6 +1833,10 @@ export class Scriptable {
 		);
 		if (this.checkWildSurge()) return -1;
 		const duration = this.spellCast(instant, null, level);
+		// Port addition (r1767): SpellCast's illegal-spell/header abort (-1) is a failed
+		// cast, but `duration` truthiness would run the success arms (spellcraft check +
+		// CureInvisibility) — upstream never returns -1 there, so guard the new limb.
+		if (duration === -1) return -1;
 		if (!instant && duration) {
 			this.spellcraftCheck(actor, this.SpellResRef);
 			actor?.cureInvisibility();
@@ -1803,6 +1901,8 @@ export class Scriptable {
 			return -1;
 		}
 		const duration = this.spellCast(instant, target, level);
+		// Port addition (r1767): see CastSpellPoint — SpellCast's -1 abort is a failure.
+		if (duration === -1) return -1;
 		if (!instant && duration) {
 			this.spellcraftCheck(actor, this.SpellResRef);
 			// self-targeted spells that are not hostile maintain invisibility
@@ -1845,7 +1945,7 @@ export class Scriptable {
 		this.SpellHeader = tmpHeader;
 	}
 
-	/** SetPos (Scriptable.h:330–334). */
+	/** SetPos (Scriptable.h:398–402). */
 	setPos(pos) {
 		this.Pos = new Point(pos.x, pos.y);
 		// SearchmapPoint(const Point&) needs a real Point — a plain {x,y} record

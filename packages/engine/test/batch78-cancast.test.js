@@ -195,7 +195,7 @@ test("ConcentrationCheck: gates and the d20 roll (Actor.cpp:11582–11619)", () 
 	// Combat Casting +4 turns 15 into 19 >= 18 → success, party logs ROLL3
 	const win = mk();
 	win.a.InParty = true;
-	win.a.hasFeat = (f) => f === Feat.CombatCasting; // HasFeat (Actor.cpp:4186)
+	win.a.hasFeat = (f) => f === Feat.CombatCasting; // HasFeat (Actor.cpp:10442–10451)
 	assert.equal(win.a.concentrationCheck(), true);
 	assert.deepEqual(win.calls[0], [ieStrRef.ROLL3, GUIColors.LIGHTGREY, win.a, 15, 18, 4]);
 	// no spell loaded → pass

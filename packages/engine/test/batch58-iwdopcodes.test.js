@@ -519,7 +519,8 @@ test("fx_avatar_removal sets the base stat (IWDOpcodes.cpp:1071–1076)", () => 
 	const t = mkTarget();
 	assert.equal(getDesc("AvatarRemoval").fn(null, t, {}), FX_RESULT.NOT_APPLIED);
 	assert.equal(t.getBase(IE.IE_AVATARREMOVAL), 1);
-	const descs = buildIwdOpcodes({ useAsLibrary: () => true });
+	// core->config.UseAsLibrary is a bool every reader tests as a value (r2060).
+	const descs = buildIwdOpcodes({ useAsLibrary: true });
 	assert.equal(
 		descs.find((d) => d.name === "AvatarRemoval").fn(null, mkTarget(), {}),
 		FX_RESULT.APPLIED,
@@ -563,7 +564,7 @@ test("eye handlers set state + learn spell (IWDOpcodes.cpp:1249–1338)", () => 
 
 // ── stage 14: IWD2 skill modifiers ──────────────────────────────────────────
 
-test("IWD2 skill modifiers call NewStat (IWDOpcodes.cpp:1149–1247)", () => {
+test("IWD2 skill modifiers — STAT_MOD(IE_DIPLOMACY) (IWDOpcodes.cpp:1980) and its siblings (1943–2006) — call the port's newStat seam", () => {
 	const calls = [];
 	const t = { newStat: (stat, mod, type) => calls.push([stat, mod, type]) };
 	const cases = [
@@ -771,7 +772,7 @@ test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
 	const descs = buildIwdOpcodes({
 		getGameTime: () => 90,
 		roundSec: () => 6,
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 	});
 	const bw = descs.find((d) => d.name === "BleedingWounds");
 	// mode 0: per round (6*15=90), GameTime 90 % 90 == 0 → damage
@@ -787,7 +788,7 @@ test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
 	const descs2 = buildIwdOpcodes({
 		getGameTime: () => 91,
 		roundSec: () => 6,
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 	});
 	const before = dmg.length;
 	descs2
@@ -798,14 +799,14 @@ test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
 
 // ── stage 20: cutscene / protection_from_evil / armor_of_faith ──────────────
 
-test("fx_cutscene sets GEM_ACTIVE (IWDOpcodes.cpp:1735–1741)", () => {
+test("fx_cutscene sets GEM_ACTIVE (IWDOpcodes.cpp:1805), in fx_cutscene (:1801–1807)", () => {
 	const game = { locals: {} };
 	const descs = buildIwdOpcodes({ getGame: () => game });
 	assert.equal(descs.find((d) => d.name === "CutScene").fn(null, null, {}), FX_RESULT.NOT_APPLIED);
 	assert.equal(game.locals.GEM_ACTIVE, 1);
 });
 
-test("fx_protection_from_evil +2 saves/AC (IWDOpcodes.cpp:1990–2001)", () => {
+test("fx_protection_from_evil +2 saves/AC — SetDeflectionBonus (IWDOpcodes.cpp:2036)", () => {
 	const defl = [];
 	const t = mkTarget();
 	t.AC = { SetDeflectionBonus: (b, m) => defl.push([b, m]) };

@@ -102,7 +102,7 @@ test("ResolveStatBonus: checkcol -1 selects by row name (Interface.cpp:4177–42
 	assert.equal(gd.resolveStatBonus(actor, "nope"), 0, "missing master table");
 });
 
-test("ResolveStatBonus: checkcol >= 0 uses FindTableValue (Interface.cpp:4199–4204)", () => {
+test("ResolveStatBonus (Interface.cpp:4177–4213): checkcol >= 0 uses FindTableValue", () => {
 	const master = new Table("2DA V1.0\n0\nSTAT CHECK READ\ndexmod DEX 0 1");
 	const dexmod = new Table("2DA V1.0\n0\nVALUE BONUS\n0 15 1\n1 16 2");
 	const actor = { getSafeStat: (stat) => (assert.equal(stat, IE.IE_DEX), 16) };
@@ -110,7 +110,7 @@ test("ResolveStatBonus: checkcol >= 0 uses FindTableValue (Interface.cpp:4199–
 	assert.equal(gd.resolveStatBonus(actor, "master"), 2, "findTableValue(col0, 16) → bonus 2");
 });
 
-test("ReadItemTable: row keys, prefix numbering, WeightOdds (Interface.cpp:3158–3183)", () => {
+test("ReadItemTable (Interface.cpp:3158–3184): row keys, prefix numbering, WeightOdds", () => {
 	const rt = new Table("2DA V1.0\n0\n2 3 4\nrowa SW1H01 SW1H02 SW1H03\nrowb AX1H01 AX1H02");
 	const gd = gdWith({ rt });
 	assert.equal(gd.readItemTable("rt", ""), true);

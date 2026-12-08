@@ -14,7 +14,7 @@ import { ColorBlack, ColorWhite } from "../../RGBAColor.js";
 import { BlitFlags, Sprite2D } from "../../Sprite2D.js";
 import { PixelFormat } from "../../Video/Pixels.js";
 
-/** FontStyle (Font.h:24–29). */
+/** FontStyle (Font.h:30–35). */
 export const FontStyle = Object.freeze({
 	NORMAL: 0x00,
 	BOLD: 0x01,
@@ -32,7 +32,7 @@ export const IE_FONT_ALIGN_MIDDLE = 0x20;
 export const IE_FONT_SINGLE_LINE = 0x40;
 export const IE_FONT_NO_CALC = 0x80;
 
-/** PrintColors (Font.h:82–88) — fg + bg colors for colored glyph draws. */
+/** PrintColors (Font.h:86–92) — fg + bg colors for colored glyph draws. */
 export class PrintColors {
 	constructor(fg, bg = null) {
 		this.fg = fg;
@@ -94,7 +94,7 @@ export function blitGlyphToCanvas(glyph, p, canvas, size) {
 }
 
 /**
- * GlyphAtlasPage (Font.cpp:36–181) — one 1024-wide packed page. `AddGlyph` copies a glyph
+ * GlyphAtlasPage (Font.cpp:59–66) — one 1024-wide packed page. `AddGlyph` copies a glyph
  * into `pageData` and records its sheet segment, `GlyphForChr` answers the page-local glyph,
  * and `Draw` blits the segment. Upstream keeps a paletted sheet when the font has a palette
  * and builds the inverted sheet from a flipped palette; the port's glyph sources are already
@@ -264,7 +264,7 @@ export class GlyphAtlasPage {
 	}
 }
 
-/** Glyph (Font.h:40–48) — one character's bitmap + placement. */
+/** Glyph (Font.h:48) — one character's bitmap + placement. */
 export class Glyph {
 	constructor(size, pos, pixels, pitch, bytesPerPx) {
 		this.size = size;
@@ -287,6 +287,8 @@ export class Glyph {
  * global VideoDriver. `GetGlyph`'s fallback walk is bounded (Font.cpp:235–244 has no bound).
  */
 export class Font {
+	/** Font (Font.cpp:178–180) — the ctor only stores palette/line height/baseline and
+	 * the background flag; every atlas field starts empty. */
 	constructor(palette, lineheight, baseline, background = false) {
 		this.palette = palette;
 		this.background = background;
@@ -294,7 +296,7 @@ export class Font {
 		this.Baseline = baseline;
 		this.Atlas = []; // GlyphAtlasPage[]
 		this.CurrentAtlasPage = null;
-		/** AtlasIndex (Font.h:96) — dense by char code; a hole is `undefined`. */
+		/** AtlasIndex (Font.h:142) — dense by char code; a hole is `undefined`. */
 		this.AtlasIndex = [];
 		this.kerning = new Map(); // "prev,cur" -> offset
 	}
@@ -340,7 +342,7 @@ export class Font {
 		this.Atlas[entry.pageIdx].mapSheetSegment(alias, entry.glyph.segment);
 	}
 
-	/** FindGlyph (Font.cpp:231–234). */
+	/** FindGlyph (Font.cpp:230–233). */
 	findGlyph(chr) {
 		return this.AtlasIndex[chr]?.glyph ?? null;
 	}
@@ -654,7 +656,7 @@ export class Font {
 	}
 
 	/**
-	 * Print (Font.cpp:491–537) — handle MIDDLE/BOTTOM vertical alignment, then
+	 * Print (Font.cpp:501–547) — handle MIDDLE/BOTTOM vertical alignment, then
 	 * RenderText. The C++ Point/PrintColors overloads collapse into optional
 	 * arguments. The negative-p.y adjustment for MIDDLE/BOTTOM must happen even
 	 * when it goes off-screen: some labels depend on it (BG2 GUIINV, Font.cpp:524).

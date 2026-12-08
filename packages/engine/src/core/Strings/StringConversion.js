@@ -29,13 +29,41 @@ export class EncodingStruct {
 	}
 }
 
-// TextDecoder has no "ASCII" label; windows-1252 is its superset.
+/**
+ * The GemRB encoding table names (`unhardcoded/shared/{chinese,japanese,korean}.ini`,
+ * `LoadEncoding`'s `[encoding] TLKEncoding`) mapped onto the labels the platform decoder
+ * knows. GemRB names an iconv charset; the port decodes through TextDecoder, whose labels are
+ * the WHATWG set: "EUCKR" is not one of them ("euc-kr" is), while GBK/BIG5/SJIS/UTF-8/
+ * ISO-8859-1 are accepted as-is (marked port addition — the charset name is the same bytes-
+ * to-text law either way). `StringConversion.cpp:28–47`.
+ */
+const DECODER_LABELS = Object.freeze({
+	EUCKR: "euc-kr",
+});
+
+/**
+ * TextDecoder has no "ASCII" label; windows-1252 is its superset. A charset outside the
+ * WHATWG set (an iconv-only name a host configured) is a logged refusal, not a silent empty
+ * string (rule 12).
+ */
 function decoderFor(encoding) {
-	const label = encoding.toUpperCase() === "ASCII" ? "windows-1252" : encoding;
-	return new TextDecoder(label);
+	const name = String(encoding ?? "").trim();
+	const upper = name.toUpperCase();
+	if (upper === "ASCII") return new TextDecoder("windows-1252");
+	const label = DECODER_LABELS[upper] ?? name;
+	try {
+		return new TextDecoder(label);
+	} catch (err) {
+		Log(
+			LogLevel.ERROR,
+			"StringConversion",
+			`unknown text encoding '${name}' (no decoder label); reading as windows-1252: ${err?.message ?? err}`,
+		);
+		return new TextDecoder("windows-1252");
+	}
 }
 
-/** StringFromEncodedData (StringConversion.cpp:11–47) — bytes → string. */
+/** StringFromEncodedData (StringConversion.cpp:14–50) — bytes → string. */
 export function stringFromEncodedData(bytes, encoding) {
 	if (!bytes || bytes.length === 0) return "";
 	try {
@@ -51,22 +79,22 @@ export function stringFromEncodedData(bytes, encoding) {
 	}
 }
 
-/** StringFromEncodedView (StringConversion.cpp:49–58). */
+/** StringFromEncodedView (StringConversion.cpp:59–68). */
 export function stringFromEncodedView(bytes, encoding) {
 	return stringFromEncodedData(bytes, encoding.encoding ?? encoding);
 }
 
-/** StringFromASCII (StringConversion.cpp:60–64). */
+/** StringFromASCII (StringConversion.cpp:64–68). */
 export function stringFromASCII(bytes) {
 	return stringFromEncodedData(bytes, "ASCII");
 }
 
-/** StringFromUtf8 (StringConversion.cpp:83–91). */
+/** StringFromUtf8 (StringConversion.cpp:89–97). */
 export function stringFromUtf8(bytes) {
 	return stringFromEncodedData(bytes, "UTF-8");
 }
 
-/** StringFromTLK (StringConversion.cpp:66–81) — TLK encoding injected. */
+/** StringFromTLK (StringConversion.cpp:70–85) — TLK encoding injected. */
 export function stringFromTLK(bytes, tlkEncoding) {
 	if (tlkEncoding.widechar) {
 		// wchar_t bytes → UTF-16 (platform LE).
@@ -75,7 +103,7 @@ export function stringFromTLK(bytes, tlkEncoding) {
 	return stringFromEncodedData(bytes, tlkEncoding.encoding);
 }
 
-/** MBStringFromString (StringConversion.cpp:138–148) — string → UTF-8 bytes,
+/** MBStringFromString (StringConversion.cpp:132–142) — string → UTF-8 bytes,
  * truncated at the first null. */
 export function mbStringFromString(str) {
 	const bytes = new TextEncoder().encode(str);
@@ -90,6 +118,28 @@ const CP1252_REVERSE = (() => {
 	for (let byte = 0x80; byte <= 0x9f; byte++) map.set(decoder.decode(Uint8Array.of(byte)), byte);
 	return map;
 })();
+
+/**
+ * The label `TextDecoder` actually decodes `label` with (WHATWG canonical name).
+ * The write side of every conversion must agree with the read side: `ISO-8859-1`
+ * and `latin1` both canonicalise to `windows-1252`, so a string written with the
+ * cp1252 table reads back unchanged. A label the platform does not know keeps its
+ * own spelling — the caller then reports the refusal once, in its own words
+ * (the unmappedEncodings line below, or stringFromEncodedData's error), so a
+ * broken encoding name is still never silent (rule 12) and never logged twice.
+ * @param {string} label
+ * @returns {string}
+ */
+export function canonicalDecoderLabel(label) {
+	try {
+		return new TextDecoder(label).encoding;
+	} catch {
+		// rule 12: exempt — this is the label lookup, not a failure path of its own: the
+		// caller reports the unknown encoding once (unmappedEncodings) so the same refusal
+		// is never logged twice.
+		return label;
+	}
+}
 
 export function windows1252Byte(character) {
 	const code = character.charCodeAt(0);
@@ -107,7 +157,7 @@ export function recodedStringFromString(str, encoding, encode = null) {
 	if (str.length === 0) return new Uint8Array(0);
 	if (encoding.toUpperCase() === "UTF-8") return new TextEncoder().encode(str);
 	if (encode) return encode(str, encoding);
-	if (encoding.toLowerCase() === "windows-1252") {
+	if (canonicalDecoderLabel(encoding) === "windows-1252") {
 		const bytes = new Uint8Array(str.length);
 		for (let i = 0; i < str.length; i++) {
 			const byte = windows1252Byte(str[i]);

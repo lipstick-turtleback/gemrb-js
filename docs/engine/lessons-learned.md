@@ -845,3 +845,461 @@ VideoDriver->CreateSprite(...)` (:126), `Sheet->LockSprite()` before the copy (:
 - **Same trap, other direction:** a headless-only divergence is a _harness_ fact, not a port law.
   Here the web was right (TTF for `fonts.2da FLAGS=0`) and Node was the fallback; verify font
   selection against `ResourceManager.cpp:194–213` before "fixing" the host that disagrees.
+
+## An annotation pass merges into the doc block — it never prepends a second `/** */`
+
+The r1609 verification sweep added its "verified, unit-tested" note by _prepending_ a fresh
+`/** TryToDefend (GameControl.cpp:2030–2034) — verified … */` line above the existing one. In JS the
+last comment block before a definition is its doc, so the old (correct) block was orphaned and the new
+one — with a span guessed from a nearby body — became the function's documentation. The same pass did
+it to `TryToPick`, `HandleDoor` and (differently) left the class doc stranded above `runGUIFunction`.
+Two consequences to check for in any file an annotation pass touched: `grep -B1 '^\s*/\*\*.*\*/$'` for
+a `/** */` line directly above another, and a doc whose span names a _different_ function.
+**Prevention.** Annotations edit the existing block (or append a `*` line inside it); before adding a
+span, confirm the span's owner is the function being annotated, and prefer the r1821 instrument
+(`port-depth --cite-outside`) over trusting a copied line number. `check-oracle-cites` cannot see this
+class: it proves the cited line exists, not that it belongs to the same body.
+
+## Marker grammar: the suite name must sit on the `unit-tested` line (r1835)
+
+`verify-status-core.countMarkers` reads `verified,\s+(?:[*/]+\s+)?unit-tested\s*\(([^)]*)\)` — the
+parenthesised suite may follow on the same line or after the comment's `*` prefix, but a marker written as
+
+```js
+// … then log and fail. — verified, unit-tested
+// (r1835-area-counter-triggers.test.js).
+```
+
+counts as **unpinned**, because the `//` between `unit-tested` and `(` is not part of the accepted
+separator. Two rules follow: put `— verified, unit-tested (<file>).` on one line (wrapped prose goes
+above it), and when a batch re-point reports fewer markers than expected, check that the edit did not
+wrap the suite onto a new comment line before assuming the law is unpinned.
+
+## Round refresh (r2083): a getter that answers an object is a live view — copy before you store
+
+One live-play bug, one generic family: **the C++ getter returned by value and the JS getter
+returns a reference**, so a snapshot became an alias and a later write-through hit the real
+object.
+
+`GlobalTimer` stored `gc->Viewport()` and `gc->Viewport().origin` as its pan/shake snapshots
+(`GlobalTimer.cpp:46,88,99,104,266`). In JS those are the camera's own `Region`/`Point`, so
+`goal` _was_ the camera: `DoStep`'s `goal.Invalidate()` wrote `(-1,-1)` into the viewport and
+the world drew black until a portrait click re-centred it (a critical hit's shake reaches that
+limb every time — `Projectile.cpp:413–416`).
+
+- **Prevention.** When porting an assignment from an upstream getter, ask what C++ _returns_:
+  a value type (copy it: `new Point(p.x, p.y)`, `new Region(r)`, the type's copy idiom) or a
+  pointer/reference it genuinely owns (alias it). Grep the receiver afterwards for mutators —
+  `invalidate()`, `+=`, `x =`, `scale()` — because the aliasing only bites on a write, and the
+  read-only version looks correct for months.
+- **Detection.** The failure shape is a _sentinel in the camera/state_: a coordinate of
+  `(-1,-1)`, a sprite losing its colorkey to index 0, a store reverting to the caller's object.
+  When a symptom looks like "state jumped to a value nothing assigns", search for the sentinel
+  writers (`invalidate()`, `reset()`, `Invalidate()`) before hunting for the mover.
+- **Verification.** Unit pins on the owner are necessary but not sufficient here: this bug was
+  invisible to every existing `GlobalTimer` test and only appeared in the real host. Reproduce
+  in the browser (`?game=/game&debug=1&area=…`, Playwright, wrap the camera setters) before
+  claiming a viewport/visual fix, and re-run it afterwards.
+
+## Round refresh (r2059–r2060): the seam-shape family — one flag, two shapes, every bag
+
+r2059 was a gate lesson, r2060 a seam lesson. Both are worth a pre-flight check.
+
+**1. A seam key with two shapes is worse than a missing key.** `core->config.UseAsLibrary` is a `bool`
+member upstream, tested as a value at a dozen sites. The port delivered it as a **function** on
+`fxServices` (`() => Boolean(config.UseAsLibrary)`), as **nothing** on `actorServices`, `mapServices` and
+the game-data bag, and as a `false` default in each consumer's own `svc()`. A function object is truthy,
+so the two `FXOpcodes` handlers that _test_ the key always took the library-mode arm (a same-resref
+`Protection:Spell2` could never `FX_ABORT`) while the sites that needed library mode _on_ always saw
+`false` (a resave rewrote charge counters). Both directions were silent.
+
+- **Prevention.** Before trusting a boolean seam, grep every read of it and check the **shape** at each
+  end: `rg 'useAsLibrary' -n` must show only value reads, and every bag a reader can see must carry the
+  key from one boot expression. A call form (`ctx.flag()`) next to value reads (`ctx.flag`) is the
+  smell; a `?? services.config?.…` fallback inside a consumer is the drift already happening. Pin it
+  with a scan test (no call form under `packages/engine/src`) plus a boot-level shape assertion on each
+  bag, not only a unit test of the law with a hand-passed value.
+
+**2. The classic gate is part of a text/string round, not just a final-commit chore.** r2055's encoding
+law was green on the EE-default suite and wrong on classic data (`ISO-8859-1` writer vs `windows-1252`
+reader): `œ` came back as `S` and `—` as `\x14`. `npm run test:data` caught it only because it was run
+at all. **Prevention:** a round that touches an encoding, a string table, a font or a text path runs
+`npm run test:data` in that round; a load-sensitive fixture (a guard pin that reports `143` instead of
+`137`) is a fixture bug — make the breach immediate instead of moving the bound.
+
+## Round refresh (r2053–r2058): a law with two homes, and the joint doc block
+
+Two families surfaced across six rounds, both worth a pre-flight check.
+
+**1. A law with two homes.** The ported mechanism exists, is cited and is pinned — and a second,
+convenient copy answers the same question somewhere else, usually shaped around BG2:EE because that
+is the target in front of us. r2053: `Video.createDisplay` had no production caller (the host built
+its own canvas), so `LoadGemRBINI`'s `WindowTitle` was inert. r2054: the vendored
+`unhardcoded/<GameType>/gemrb.ini` was selected by a `bg2ee ? … : bg2` ternary, so IWD2/PST booted on
+BG2's `[resources]`. r2055: `LoadEncoding` was ported, but boot froze a `bg2ee`-only encoding string
+and the TLK cache guessed from the file path. r2056: boot answered six `GameCheck.py` questions
+inline (`isAnyEE: gameType === "bg2ee"`), and `IsAnyEE` is bg2ee **or bgee or pstee**. r2057: the aux
+talk table's `combined` format was keyed off the type name while the identical EE question two lines
+below read `GFFlags.HAS_EE_EFFECTS`.
+
+- **Prevention.** When a flag or a census note says FEATURE-DROP, ask "is this a _missing_ law or a
+  _duplicated_ one?" — then `rg 'gameType\s*===\s*"|GameType\s*===\s*"'` and any literal family
+  test is a suspect. The ported home is the answer: `GUIScripts/GameCheck.js` for families,
+  `Interface::TLKEncoding` for text, each game's own `gemrb.ini` for setup, the engine's display seam
+  for windows. A deviation that a platform boundary does not force (rule 11) is a second home too —
+  state it at the seam or delete it.
+
+**2. The joint doc block credits only the first body.** One `/** A / B (File.cpp:54–59 + 61–66) */`
+above `a()` leaves `b()` with no doc of its own, and a range written as `/ :288–291` (or `+ 589–594`)
+after a file cite is unreadable to the cite parser. The census then reports UNCITED on a faithful
+body, which reads like a missing port and is not one. r2058 found the three that survived the earlier
+sweeps (`Window.focusGained`, `Window.unRegisterHotKeyCallback`, `ContentContainer.setMargin`).
+
+- **Prevention.** One doc block per body, with the full `File.cpp:NNNN` written again for the second
+  span; after any annotation pass, re-run `port-depth --all --seams --json` and require
+  `UNCITED: 0` (the instrument credits a block only when it names this body's span).
+
+## Round refresh (r1879–r1880): the store behind an accessor, and the view hierarchy a window hides
+
+Two verification rounds produced one wrong-law class and one fixture class worth a generic rule each.
+
+- **Lesson — the store behind a `GemRB.*` accessor is part of the port (r1880).** GemRB has two
+  int-returning dictionaries with near-identical names: `GetVar`/`SetVar` are the GUI dictionary
+  (`core->GetDictionary()`, GUIScript.cpp:4053–4065) and `GetGameVar`/`SetGlobal` are the game globals
+  (`game->GetGlobal`, GUIScript.cpp:4175–4182). Both answer a number for a missing key, so a port that
+  wires the wrong one has no failure signal at all — `UpdateAnimation` read `APPEARANCE` from the GUI
+  dictionary while `InventoryCommon` wrote it with `SetGlobal`, and the PST disguise branch was dead for
+  the whole life of the port. **Prevention:** before wiring a `GemRB.*` value seam, read the C++ the
+  Python name resolves to and match the _store_; then grep the writers (`SetGlobal`, `SetVar`, `SetMapVar`)
+  and confirm reader and writer agree. The GUIScripts' whole `GetGameVar` surface is three names
+  (`CHAPTER`, `completed`, `APPEARANCE`), so this audit is minutes, not hours.
+- **Lesson — a `Window` is a `ScrollView`: its children are the `ContentView`'s (r1879).** Upstream
+  forwards `AddSubviewInFrontOfView`/`RemoveSubview`/`SubviewAt` into the content view
+  (ScrollView.cpp:273–280), and the port's `ScrollView` does the same (`ScrollView.js:279–285`), so a
+  window's own `subViews` holds only the content view and the bars. A fixture asserting
+  `window.subViews.includes(child)` therefore fails against a _correct_ engine; use
+  `containsView`/`getControl`, and remember `removeSubview` on a window is a content-view removal.
+- **Lesson — an accessor may be a snapshot, not a live read (r1879).** `View.HasFocus` in GUIScript is a
+  bool written into the Python wrapper on every `GetView` (`GUIScript.cpp:13529`), not a method call, so
+  upstream's guard reads the focus state _at that GetView_. The port's live `hasFocus()` agrees only
+  because it asks the manager at the same moment. When a Python script reads an attribute that C++ fills
+  during object construction, check whether the port's equivalent is live or captured before "fixing" a
+  difference.
+- **Prevention for the pin-integrity class (r1875, r1879):** a fixture that builds its own scene can
+  encode the same misunderstanding as the bug it is meant to catch. Assert the _effect_ upstream names
+  (a window closes, a value reaches `setPlayerStat`, a pause call happens) and add the converse case
+  where the law says "must not" — both r1880's disguise pins and r1879's `null`-window pin only became
+  real evidence once the reverse case was asserted.
+- **Lesson — a doc-tweak one-liner can truncate the file it reads (r1895).** The pattern
+  `open(p, "w").write(open(p).read().replace(a, b))` opens the handle for writing **first**, which
+  truncates the file, and only then reads it — so the "edit" silently blanks the file. It happened to
+  `docs/engine/verification-baseline.json`, which then failed `npm run check` as an unparsable JSON
+  document while every other gate line looked normal. **Prevention:** in a single-shot edit, read into
+  a variable and reopen for writing (`s = open(p).read(); open(p, "w").write(s.replace(...))`), or use
+  the edit tool; after any scripted rewrite of a tracked file, run `git diff --stat` — a diff that shows
+  only deletions is a truncation, not an edit.
+- **Lesson — a fake that authors the name under test cannot see the bug (r2086–r2088, the FA-22 family).**
+  Every GUI-script defect this sweep found had the same hiding mechanism one layer down: the module's
+  own test built an `svc` fake that supplied exactly the name the module read (`vars`, `getWindow`,
+  `refresh`, `returnToStart`), so a name no script owner defines looked exercised. `FA-22` described the
+  fake's _value_ half; the census sees only names with no seam _at all_, and a bound name with the wrong
+  law is invisible to both.
+  **Prevention:** when a facade name's provenance is in question, make the fake's member a **throwing
+  getter** (`get vars() { throw ... }`) and let the positive assertion run through the real binding /
+  registry. A fake that answers the call quietly will pass either way — the throw is what proves the
+  production path never reads it.
+- **Lesson — the host is the only thing that can make an invented name look correct (r2086–r2088).**
+  `svc.returnToStart`, `svc.vars` and `svc.getWindow` all "worked" in the browser because `apps/game`
+  supplied them (a page reload, `eng.dictionary`, `getScriptingView("WIN_INV", 0)`) — the same value the
+  engine would have produced on its own, which is why nothing failed visibly. A host-side member that
+  re-implements or merely mirrors an engine call is not harmless: it hides the engine path from ever
+  running, so its bugs (the missing `UpdateActorConfig` in `SetVar`, the missing `WIN_INV` alias read)
+  stay latent.
+  **Prevention:** for every `svc.<name>` a script reads, ask which `.py` line it is; if upstream has a
+  binding / `GetView` / module helper for it, the host must not supply a substitute. Grep the host for
+  `name:` before trusting a green host test.
+
+## Round refresh (r2102–r2111): the name is not the type, and one literal can play two roles
+
+Ten rounds of one family — a _second home_ for an engine law — but the two shapes that hid it longest are
+worth a pre-flight check on any seam or census round.
+
+**1. A container's accessor name is not its type.** `Game::CurrentArea` is the area **resref**
+(`Game.h:266`); the `Map` is `GetCurrentArea ()`. The port spells the field `game.currentArea` (a string)
+and the accessor `game.getCurrentArea ()`, so ten bindings that read `gs.game?.currentArea` as if it were
+the map compiled, ran, and silently refused — every `?.` guard answered "no map"/"no sender". r2103 had
+already fixed one of them (`createMovement`) and left a comment saying exactly this; the other ten waited
+four hundred rounds because nothing forced a re-read. **Prevention:** when a binding (or any caller) needs
+a _behaviour_ from a value, check the upstream **field type** before choosing the port's member — `Game.h`'s
+`ResRef CurrentArea` next to `Map* GetCurrentArea ()` is the answer; a JS property named `currentArea` is
+not evidence of anything. **Detection:** a guard that is always taken (`if (!map)`, `?? ""`, `|| null`) on a
+value that "is" an object is the smell; in a live boot it shows up as a refused action with no error.
+**Test rule:** a fake must keep the field's real type (`currentArea: "AR0602"`) and add the accessor; a fake
+that models the defect (`currentArea: map`) pins the bug and hides the fix (`r1720`, `r2089`).
+
+**2. One object literal, two roles — a "duplicate" is only duplicate in one of them.** `hostWindowServices`
+is spread _under_ the engine facade for the scripts (`{ ...eng.guiScriptSvc (), ...host }`) **and** published
+raw as `guiHooks.windowServices`, the engine's hook bag. Its 32 name overlaps were real shadows in the first
+role and the _only_ supplier in the second, so the r2109 census is the right instrument and "delete every
+overlap" the wrong conclusion: `gs`/`game` had to stay, and a harness that bound the raw bag as a script bag
+(`gui-dualclass`) failed the moment a forward it relied on left (FA-81). **Prevention:** before deleting a
+member of any shared bag, list the roles the object plays (spread source? hook bag? test fixture?) and grep
+for each; the facade's own `guiHooks.windowServices?.X` lookups are the tell that a member is an injection
+point, not a duplicate. **Test rule:** a harness builds the bag production builds (`{ ...facade, ...host }`),
+never the hook bag.
+
+**3. A census parser must know the syntax it parses, and prove it is not vacuous.** The r2109 test extracts
+member names out of three sources with a brace/quote scanner. It reported `game` missing after that member
+became a getter (`get game ()`) — a false negative that failed the test loudly, which is the point; the fix
+was a second regex for accessor forms. **Prevention:** every source-parsing census asserts a floor on what it
+found (`facade.size > 80`, `pyBindings.size > 200` here) so "nothing matched" can never read as "nothing
+wrong", and its member grammar covers `name:`, `name (…)`, `get/set name`, and `...spread` it can resolve.
+
+## Round refresh (r2112–r2122): the instruments this port built can lie, and one of them was caught lying
+
+Eleven rounds spent giving the hard rules an instrument (rule 2's headers, rule 8's test floor, rule 12's catch
+census, rule 14's vocabulary, rule 18's ledger, rule 21's loops) plus three real fixes that those instruments
+surfaced. The recurring families are all **meta**: they are about the measuring and the recording, not the emulated
+law, and each one cost a round to learn.
+
+**1. A probe that "repairs" what it cannot parse destroys the thing it measures.** The license census read a
+600-byte window per file, so fourteen headers that merely straddled byte 600 looked truncated; the repair path then
+rewrote those whole lines and clobbered the prose of 121 files before it was reverted. The defect count was real
+(83 files had no identifier at all); the _repair_ count was the lie. **Prevention:** a census reads whole files —
+a byte window is a display convenience, never a parse input — and a repair tool may only **insert** where nothing
+exists. Rewriting an existing line requires an exact full-line match (prefix, value, suffix) and must skip
+everything else silently-but-logged. **Detection:** a repair count far above the census' defect count means the
+parser is inventing defects; stop and re-measure before writing anything.
+
+**2. A test can pin the bug.** `store-session.test.js` asserted `identify(...).cost === 30` and titled its test
+"identify and rooms/drinks/cures charge gold" — the divergence the ledger row called ST-21, encoded as a passing
+assertion. Fixing the law turned that test red, which is the only reason the pin was found. **Prevention:** when a
+row says "the port diverges at X", grep the tests for **X's diverged value** before writing the fix; the answer
+tells you which pins must move with it. A green suite is evidence that the port matches _its tests_, never that it
+matches the oracle. **Detection:** a fix commit that does not touch any test which mentions the old behavior is
+either untested or pinned-to-the-bug.
+
+**3. An instrument needs three parts, or it is decoration.** Every guard built this sweep needed the same shape, and
+the two that lacked it lied: the test-floor guard's first version resolved specifiers against the wrong base and
+reported **0 of 505** modules loaded — a vacuous pass that read as "everything is untested"; the ledger guard's
+first parser split cells positionally and mis-read ~100 rows because findings quote `a || b`. So: (a) a
+**non-vacuity floor** calibrated above the real count (`> 500 modules`, `> 2 000 files`, `> 1 200 tests`), which
+fails before a broken walk can report success; (b) a **stated limit** in the header — loading is not asserting, a
+`break` in an unreachable branch satisfies a loop scan, a read-out is not a proof; (c) a **mutation check** in the
+round that builds it, recorded in the doc, because "I added a guard" and "the guard fails when the defect returns"
+are different claims. **Detection:** a guard whose output is 0 problems on the first run is unproven, not clean. The same applies to a
+pin, and the mutation must be the **revert**: r2123's first `containsView` test asserted `false` for a null view,
+which the pre-fix code also answered — a vacuous pin that went green against the bug. Reverting the fix and watching
+the new test go red is the only version of this check that means anything; a child double that throws when it is
+descended into is how that one became real.
+
+**4. A source assertion must match the statement, not the formatting.** Two pins read a call straight out of a
+source file (the console pane's `setFlags`, the action bar's import) because the law sits behind a window factory
+whose fake would prove the fake — the right call, stated in the test. One of them then failed in the gate: biome had
+merged the new import into an existing one from the same module, and the regex demanded the line exactly. The gate
+caught it (8 120 passed, 1 failed), but the round before the gate did not. **Prevention:** run `check:fix` **before**
+the test run that certifies a source pin, and write source assertions on statement shape (`import \{[^}]*name[^}]*\}
+from "…"`), never on whitespace, ordering or line position. A source pin should also carry the one-line reason it
+exists — "this call is unreachable without the full control tree" — so the next reader can delete it the day the
+behaviour becomes reachable.
+
+## Round refresh (r2123–r2133): a reference is a claim about a _subject_, not just a range
+
+Eleven commits of citation work (the GUI-5 tracker: 1 017 → 455 rows) turned up one recurring error family in a
+shape this log had not named. Every case below was found by reading the cite against its body, never by a number
+being out of bounds.
+
+**1. A cite names a subject; the numbers only locate it.** The tracker started as a range check, which let a cite
+drift onto a neighbouring function and still pass (wave-16: six EffectQueue, four Table, three STO). The stricter
+version asks whether the _name_ appears in those lines — and immediately exposed a second family the range check
+could never see: **names that exist nowhere near, or nowhere at all**, with numbers that look perfectly plausible.
+`GetKnownSpell`/`GetMemorizedSpell` were cited at each other's lines (both valid line numbers, both wrong —
+r2133); `GUIFactory::LoadWindowPack` is pure virtual and the read happens in `CHUImporter` (r2133);
+`GameControlLocateActor` is a scripting binding, not a method on the class the cite named (r2133);
+`Interface::RunFunction` pointed at a `LoadProgress(100)` error return. **Prevention:** before trusting a cite you
+are re-reading anyway, ask _what is the thing, and which file actually does it?_ — `grep` the symbol name across
+the oracle once rather than accepting the file the comment already names. **Detection:** a checker that only
+compares ranges is decoration for this class; make it compare the **name** and report the nearest lines that do
+contain it.
+
+**2. A citation may name a type, an enumerator, a table row or a concept — each has its own truthful form.**
+Only one of those has a "definition" to brace-match, so bulk re-anchoring fails loudly on the rest and tempts a
+wrong fix. The forms that survived: a **type** is pinned at its declaration line (`struct CstrHash {`, `using
+AudioBufferCache = …`); an **enumerator** at its entry inside the `enum` header, not past it (`SV_TOUCH`,
+GUIScript.h:22; `InputAxis`, EventMgr.h:62); a **table row** is `{ "keyword", GameScript::Symbol, 0 }`, where the
+CamelCase spelling of the row can never match the lowercase string — write `keyword → Symbol (File:NNN)`; a
+**concept** (`SECONDS`, `TypeError`, `NUL`) must not sit in the name slot at all, or it reads as a claim that a
+symbol of that name exists. Reword so the concept is prose and the file cite stands beside it. **Prevention:** when
+the tool says "no definition or call line", do not nudge the number — classify the row first.
+
+**3. A multi-variant tree needs the variant in the path.** Five GUIScripts ship a `GUIJRNL.py` (bg1/bg2/iwd/iwd2/pst)
+and several ship a `LoadScreen.py`; an unqualified cite resolves to whichever the tool indexed first, so every
+number is silently read against _another game's_ file. `GUIJRNL.js` (the pst journal) and `boot.js`'s
+`LoadScreen.py` row were both "drift" that was really ambiguity — qualifying the path (`pst/GUIJRNL.py`,
+`bg2/LoadScreen.py`) made the existing numbers line up (r2132, r2133). **Prevention:** in a tree with per-game
+variants, the path is part of the reference; a bare basename is not shorter, it is a different file.
+**Detection:** "the name is nowhere in this file" on a GUIScript almost always means the wrong variant, not a
+renumber.
+
+**4. A grouped cite hides omissions.** `A / B (File:1–2)` is checked as _B_ at 1–2: the first name is not checked
+at all, and the pair reads as if one range covers both. Splitting every grouped pair into `A (File:x–y)` and
+`B (File:z–w)` found the second name's number was often absent or belonged to a sibling (r2129's trigger titles,
+r2133's `GetSpell / PlaySound`). **Prevention:** one name, one range, one row — the split costs a line and buys
+the check.
+
+**5. The tracker is code, and it drifts like code.** Two rounds changed the checker itself rather than the cites
+(a range inside the named symbol's own definition is a _sub-line pointer_, not drift; Python scopes are
+indentation-based, so span detection needs `def`/`class` dedent), and the honest backlog moved 1 017 → 829 → the
+number reported today. **Prevention:** when a tracker's count looks like a backlog, verify the instrument on a
+hand-checked sample before trusting it — an unverified count is a guess wearing a number. **Detection:** a fix
+commit that is "N citations re-anchored" with no reading pass behind it; bulk renumbering without opening the
+oracle file is how a wrong cite acquires a confident-looking line number.
+
+**6. Verify a span end-to-end before writing it, and say so in the round.** Every C++ span written in these rounds
+was read as three lines — signature, closing brace, blank line after — because brace matching on a file with
+strings and preprocessor blocks can end early (r2133's `SpawnChildren` enclosure, where a sub-line pointer had to
+be reworded rather than renumbered). A span whose end nobody looked at is the same class of error as a number
+nobody checked.
+
+## Lesson 49 — a cite's name slot is an identifier, and the identifier may live in another file (r2143–r2148)
+
+The cite sweep that took the tracker from 1 017 to 185 rows produced five recurring shapes,
+all of them cheap to prevent and all of them invisible to a range-only reading.
+
+**1. Prose in the name slot.** `Identifier (File:range)` is checked by the identifier, so
+whatever word sits before the parenthesis _is_ the citation's subject. Comments and test
+titles naturally put prose there — "extra slot IDs" → `IDs`, upstream's own "global phase"
+→ `Phase`, "30 FPS" → `FPS`, "switches to NONE" → `NONE`, "vs stat DC" → `DC`, "at/above
+SLOTS" → `SLOTS`, "does not create CHAPTER" → `CHAPTER`, "InfoPoint NAME" → `NAME`. The
+span can be perfectly right and the citation still wrong: it names something the file does
+not define. **Prevention:** a name slot holds only an identifier the cited file actually
+contains — put the prose before it (`IsTargeted (Game.cpp:2606–2619): PCs + controllable
+NPCs`) or name the real constant (`EFX_PROFILE_REVERB_INVALID`).
+
+**2. The identifier may not be in the cited file at all.** `ClearDialogStart` has no
+`TextArea.cpp` body (header inline, `TextArea.h:167`); `BundleDirectory` is an enum in
+`System/VFS.h`, while `VFS.cpp:139–151` is the `switch` that uses it; `RUN_BLOCK` is
+`BIKPlayer.h:88` though the table it reads is `binkdata.h:108`; `ResolveCase` is
+`System/VFS.cpp:349` and never appears in `FileCache.cpp`; `GetLighting` is `Map.cpp`,
+not `AREImporter.cpp`. **Prevention:** before writing a cite, grep the _identifier_ in the
+oracle tree — `File.cpp` may only be where the symbol is used.
+
+**3. The identifier may not exist upstream at all.** `SyncVersion`, `PutInfoPoint`,
+`SetVarAssoc`, `Interface::OpenStore`, `View_SetText`, `SetupSpellSlots`,
+`UpdateQuickSlots`, `MoveBetweenAreasEffect`: each was a port-local or remembered name that
+no oracle file defines, and each produced a cite that could never resolve. **Prevention:**
+if the grep in (2) finds nothing, the name is wrong — find the law (the enclosing function,
+the dispatch table, the renamed method) before writing a number.
+
+**4. A grouped name/range pair checks only the neighbour.** `A / B (File:1–2)` checks `B` at
+1–2; `A + B (File:1–2,3–4)` checks `B` at 1–2; `BumpAway + FindBumpSpot + IsOutOfTheWayOf
+(Movable.cpp:246–268)` was exactly `BumpAway`'s body with two other names riding along, and
+`GetActor and GetPCStats (GAMImporter.cpp:352–356,423–452,509–532)` had two ranges inside
+`GetActor` and one in `GetPCStats`. A test title is worse because it maps names onto numbers
+_positionally_: `SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)` pairs the
+checked name with the first number, which belongs to a different function. **Prevention:**
+one name, one file, one range — in comments and in test titles alike.
+
+**5. A span that starts on the line above, or ends in the next function.** The most common
+drift in the whole sweep: the cite points at the comment line above the symbol
+(`DC_START_BITS` 1009 → 1010, `CHARGE_COUNTERS` 134 → 135), at the declaration above the
+body (`GetPitch` 103 → 99), or at a range whose tail runs into the following function
+(`MBStringFromString` 138–148 stops inside `TLKStringFromString`). **Prevention:** write a
+span the way it will be read — signature line, closing brace, blank line after — and say in
+the round that the three lines were looked at.
+
+## Lesson 50 — a guard is only as good as the mutation that proves it, and the proof is cheap (r2149–r2157)
+
+The last nine rounds built three checkers (`check-catch-logs`, `check-refusal-logs`,
+`check-loop-bounds`) and refreshed one (`check-found-issues`). Two of the three passed on the
+first tree they were run against and were still **wrong**, in the same way: they were measuring
+something adjacent to the rule. Writing the defect back — deleting the log line, deleting the
+`bound:` line, reopening a fixed ledger row — took a minute each time and caught both.
+
+**1. An exemption marker must not be satisfiable by prose that cites the rule.** The catch guard
+first accepted `rule 12:` anywhere in the body. The fix for the very defect it existed for carried
+the comment `// rule 12: the status bar is not the dev console`, so the body exempted itself and
+the mutation came back green. The marker is `rule 12: exempt` now — the word is the contract.
+**Prevention:** an exemption is a deliberate act with a word of its own; if the marker's prefix can
+appear in ordinary discussion of the rule, the prefix is too weak.
+
+**2. Match the guard's granularity to the defect's.** The refusal guard first asked that the
+_function_ containing `return GEM_ERROR` log somewhere. `BIFImporter.openArchive` has six refusals
+and one log, so deleting the `cannot open '{}'` line still passed. The rule is branch-level now (the
+innermost block holding the return), and the tree still measures clean — granularity was free.
+**Prevention:** before shipping a checker, ask what the _smallest_ unit is that can be wrong (the
+branch, the loop, the line) and check that unit; then re-run the tree to see whether precision
+costs anything.
+
+**3. A window is a comment's neighbourhood, not its function.** The loop guard allowed the `bound:`
+line within three lines above the loop; a function's own doc comment ended three lines above and
+satisfied it, so the guard read the wrong comment. Two lines, and the doc comment cannot reach.
+**Prevention:** when a rule is enforced by a nearby comment, the test suite gets a case where the
+_wrong_ nearby comment is present and the guard must still fail.
+
+**4. A gate that never fails is not a gate — mutation-check it the same round it lands.** Each of
+the three guards ships with its own mutation in the commit message (`delete this line → fails at
+this line; restore → green`), because the next reader cannot re-derive that the tool ever worked.
+**Prevention:** the round that adds or changes a checker states the mutation and its result, in the
+commit body and in the found-issues row.
+
+**5. "Waits for data" is a claim about a name, and the name may be a binding.** ST-20 said its row
+waited on an IWD identify-row sprite port that did not exist; grepping the _name the note used_
+(`SetSprites`) across the whole tree found two live callers in a second — it was the
+`Button_SetSprites` binding, already wired. **Prevention:** one grep, using the note's own name,
+before believing any row that says it is blocked.
+
+## Lesson 51 — the oracle's test suite is not our coverage; a neighbour's green proves nothing (r2175)
+
+Recorded with the audit: [`gemrb-test-suite-audit.md`](gemrb-test-suite-audit.md).
+
+Upstream ships tests, but they are opt-in (`USE_TESTS`, default off), they date from 2023 onto a
+2003 codebase, and they cover 20 files / 233 cases of pathfinding, strings, VFS, importers and an
+audio buffer — nothing for `Actor`, combat, `FXOpcodes`, `GameScript`, `WindowManager` or fonts.
+So the tempting shortcut — "upstream already tests this, the pin can wait" — is false twice over:
+most of the engine has no upstream test, and where one exists, `Test_PathFinder` passing in C++
+says nothing about `packages/engine/src/core/PathFinder.js`. The two implementations are different
+code with different failure modes; a green upstream run is not evidence about ours.
+
+What upstream's suite _is_ good for: **case design**. `SearchMapBuilder.h`'s ASCII search maps,
+`Test_VFS`'s encoding fixtures and `Test_DataStream`'s encrypted-stream inputs are well-chosen
+edge cases we would otherwise have to invent. Take the input that made them think, then write the
+pin against our API (Lesson 21).
+
+**Prevention:** before deferring a pin on the grounds that "the oracle tests this", name the
+upstream test file and read its coverage; if it exists, borrow the case and write our own pin, and
+if it does not, the pin is ours with nothing borrowed. Either way the module is pinned in this
+repo before the round ends.
+
+**Why it is urgent rather than tidy:** the ground truth behind every one of these questions is the
+original binary on period hardware in front of someone who remembers the game — and that tier is
+expiring faster than the C++. A question deferred is not waiting for a cheaper moment; it is
+drifting towards unanswerable. See "The oracle is a depleting asset" in
+[`reference-sources.md`](reference-sources.md), and capture the observed value, not just the
+formula derived from it.
+
+## Lesson — a failing assertion on an engine object is a memory bomb
+
+**Observed (2026-12-08, r2202):** one stale pin asserted identity between `undefined` and a
+`TextArea`. `assert.equal` failed and then serialised the operand: the GUI graph (`Control` ↔ `View`
+↔ `ScrollView` ↔ `ScrollBar`, action closures, timer objects) is cyclic, and a full-depth inspect of
+one 20-line TextArea is **16 MB of text**. The diff/report built from it grew the process past
+**1.26 GiB in <250 ms**; two unguarded runs reached **75 GB** and **120 GB**. Nothing in the engine
+was leaking — the _failure message_ was.
+
+**Why it is a class, not an accident:** every engine object is a large cyclic graph, so _any_ failed
+`assert.*` that receives one as an operand can serialise it. The bigger the fixture (a booted
+`Game`, a `Map`, an `Actor`), the bigger the bomb — and it goes off only when the test is already
+failing, i.e. exactly when you least need a Gigabyte of diff.
+
+**Prevention (all now enforced, not remembered):**
+
+- Compare **scalars or identity of a named field** (`assert.equal(bar.superView, area.scrollview)`),
+  never a whole engine object. A pin that needs "the same object" wants `===` on one field.
+- `scripts/test-assert-bounds.mjs` (loaded by `npm test`) bounds such messages: a failure involving a
+  class instance reports ≤ ~1.4 KB of strings, with the class name and the first level of fields, and
+  never attaches the live operands.
+- The same rule applies to **debug logging**: `Log(\`${view}\`)` on an engine object is the same bomb
+  in the engine (rule 21's "giant strings built in a hot path"). Log ids, names, coordinates.
+- Do not try to fix it with `util.inspect.defaultOptions`: node's assert passes its own options and
+  ignores them (measured). The wrapper is the fix.

@@ -49,7 +49,7 @@ test("GetSlotAndIndex: an unknown quickslot is FATAL-logged then thrown (PCStatS
 	);
 });
 
-test("InvalidSlot is FATAL, not a plain ERROR (Inventory.cpp:45–49)", () => {
+test("InvalidSlot (Inventory.cpp:46–49) is FATAL, not a plain ERROR", () => {
 	const inv = new Inventory();
 	const captured = captureLogs(() =>
 		assert.throws(() => inv.getSlotItem(9999), /Invalid slot: 9999!/),

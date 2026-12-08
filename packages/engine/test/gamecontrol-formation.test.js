@@ -1,4 +1,4 @@
-// Synthetic pin for GameControl::GetFormationOffset (GameControl.cpp:130–135):
+// Synthetic pin for GameControl::GetFormationOffset (GameControl.cpp:131–136):
 // pos clamped to formation size-1; empty formation -> origin point.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

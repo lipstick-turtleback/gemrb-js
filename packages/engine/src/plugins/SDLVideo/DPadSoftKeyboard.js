@@ -30,7 +30,7 @@ export class DPadSoftKeyboard {
 		];
 	}
 
-	/** StartInput (DPadSoftKeyboard.cpp:12–19). */
+	/** StartInput (DPadSoftKeyboard.cpp:9–16). */
 	startInput() {
 		this.inputActive = true;
 		this.emptyInput = true;
@@ -39,17 +39,17 @@ export class DPadSoftKeyboard {
 		this.inputIndexes = [];
 	}
 
-	/** StopInput (DPadSoftKeyboard.cpp:21–24). */
+	/** StopInput (DPadSoftKeyboard.cpp:18–21). */
 	stopInput() {
 		this.inputActive = false;
 	}
 
-	/** IsInputActive (DPadSoftKeyboard.cpp:26–29). */
+	/** IsInputActive (DPadSoftKeyboard.cpp:23–26). */
 	isInputActive() {
 		return this.inputActive;
 	}
 
-	/** GetTextEvent (DPadSoftKeyboard.cpp:31–42) — uppercase shifts a–z by -32. */
+	/** GetTextEvent (DPadSoftKeyboard.cpp:28–38) — uppercase shifts a–z by -32. */
 	getTextEvent() {
 		let modKeyValue = this.dpadKeys[this.currentCharIndex];
 		if (this.currentUpper && modKeyValue >= 97 && modKeyValue <= 122) {
@@ -58,7 +58,7 @@ export class DPadSoftKeyboard {
 		return EventMgr.createTextEvent(String.fromCharCode(modKeyValue));
 	}
 
-	/** ToggleUppercase (DPadSoftKeyboard.cpp:44–52). */
+	/** ToggleUppercase (DPadSoftKeyboard.cpp:40–49). */
 	toggleUppercase() {
 		if (this.emptyInput) {
 			this.emptyInput = false;
@@ -68,7 +68,7 @@ export class DPadSoftKeyboard {
 		}
 	}
 
-	/** RemoveCharacter (DPadSoftKeyboard.cpp:54–66). */
+	/** RemoveCharacter (DPadSoftKeyboard.cpp:51–64). */
 	removeCharacter() {
 		if (this.inputIndexes.length === 0) {
 			this.emptyInput = true;

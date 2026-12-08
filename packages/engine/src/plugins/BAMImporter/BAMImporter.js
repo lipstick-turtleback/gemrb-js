@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/BAMImporter/BAMImporter.cpp plugins/BAMImporter/BAMImporter.h
 // Purpose: BAMImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -112,7 +112,7 @@ export class Bam {
 	/**
 	 * Decode one frame to palette indices. Takes a cycle-logical frame index
 	 * (as produced by `cycle.firstFrame + i`) and resolves it through the FLT,
-	 * mirroring AnimationFactory::GetFrame (AnimationFactory.cpp:42–57).
+	 * mirroring AnimationFactory::GetFrame (AnimationFactory.cpp:44–59).
 	 * @param {number} index
 	 * @returns {{w: number, h: number, x: number, y: number, indices: Uint8Array}}
 	 */
@@ -206,13 +206,13 @@ export class Bam {
 		return { w, h, x, y, rgba };
 	}
 
-	/** GetCycleCount (BAMImporter.h:47) — `cycles.size()`, used by BAMFontManager. */
+	/** GetCycleCount (BAMImporter.h:48–51) — `cycles.size()`, used by BAMFontManager. */
 	getCycleCount() {
 		return this.cycles.length;
 	}
 
 	/**
-	 * GetPalette (BAMImporter.cpp:278–289) — the debug accessor: 256 palette indices laid out
+	 * GetPalette (BAMImporter.cpp:279–290) — the debug accessor: 256 palette indices laid out
 	 * as a 16×16 paletted sprite (VideoDriver::CreateSprite becomes a Sprite2D, the video seam's
 	 * own container). Returns null when the file carries no V1 palette.
 	 * @returns {import("../../core/Sprite2D.js").Sprite2D|null}

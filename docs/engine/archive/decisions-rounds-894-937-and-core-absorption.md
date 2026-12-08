@@ -188,7 +188,7 @@ Owner redirected the goal: stop polishing the ledger for its own sake and get th
 start gameplay. The mechanical copy continues but is now **ordered by what boot needs**.
 Explicitly skipped for now: **movies** (entirely), **sounds** (no-op proxy seam now, must
 be implementable later), and rare/high-level spells / non-essential gameplay. New active
-plan: [boot-plan.md](boot-plan.md) (supersedes full-port-roadmap as the priority). Owner
+plan: [boot-plan.md](../boot-plan.md) (supersedes full-port-roadmap as the priority). Owner
 authorized archiving the old web UI + plans as reference; the web-UI archive lands once
 the new host foundation exists (so the build is never left without a host).
 
@@ -1107,7 +1107,7 @@ selecting AR0601 reloads into it with 12 actors, no page errors). Totals: unit
 **Systematic verification of the `unverified, mechanically translated` ports.**
 Owner directive: mine the archived web UI for hints (without overriding ported
 engine code), and test/fix/verify the mechanical warnings fired during initial
-load + gameplay. New doc [`archive-web-ui-hints.md`](archive-web-ui-hints.md)
+load + gameplay. New doc [`archive-web-ui-hints.md`](../archive-web-ui-hints.md)
 catalogs the archive (`_archive_/web-ui`) and maps the first-load warnings to
 upstream cites + existing specs. New tool `scripts/capture-warnings.mjs` boots
 AR0602 + a party and drives idle/attack/cast/item/move, collecting the unique
@@ -1150,7 +1150,7 @@ ResetState (8), EquipBestWeapon (6), Projectile.GetTarget/ProcessEffects (5),
 UpdateShieldAnimation/SetupQuickSlot/TryUsingMagicDevice (3), WeaponDamageBonus /
 AddWeaponEffects / CreateIteration (2), Map.InitActors / ProcessKillXP /
 SetEffectsCopy (1). Level-loading mechanics are already specified in
-[`specs/area-boot-sequence.md`](specs/area-boot-sequence.md) (boot order, per-tick
+[`specs/area-boot-sequence.md`](../specs/area-boot-sequence.md) (boot order, per-tick
 script gate, stagger, activation table, dialog freeze, persistent NPCs) +
 area-placement.md / area-spawns.md / savegame.md.
 
@@ -1201,7 +1201,7 @@ branches — to be cleared as those paths are reached.)
 The active game host was starting an invented three-character sandbox; the
 user directed that original new-game state and the opening scene become the
 normal path, with a separately invoked debug-party/area mode. The detailed
-work and acceptance criteria are in [authored-start-plan.md](authored-start-plan.md).
+work and acceptance criteria are in [authored-start-plan.md](../authored-start-plan.md).
 The archived web UI and `packages/sim` supply scenarios and hints, not proof
 that the active engine host runs the campaign.
 
@@ -1240,7 +1240,7 @@ for statically named cutscenes and creature resources because the engine's
 demo-disc run, AR0602 creates CSJon, runs `NEWGAME.bcs`, and reaches `IMOEN10`
 with a dialogue line and controls. It does not establish complete presentation,
 choice handling, or post-rescue gameplay; the host still has provisional doors,
-missing scene VFX and other gaps in [authored-start-plan.md](authored-start-plan.md).
+missing scene VFX and other gaps in [authored-start-plan.md](../authored-start-plan.md).
 
 ### Event-oriented developer diagnostics
 
@@ -1317,7 +1317,7 @@ matches upstream despite the bbox entry fallback (`AREImporter.cpp:615–635`).
 
 The opening dungeon now plays through its authored exits. The travel law is
 ported end to end and documented in
-[area-boot-sequence.md](specs/area-boot-sequence.md) § "Area travel":
+[area-boot-sequence.md](../specs/area-boot-sequence.md) § "Area travel":
 
 - **Click gate.** ST_TRAVEL regions fire only after the player clicks the exit:
   `GameControl::PerformSelectedAction` calls `Actor::UseExit(exitID)` on each

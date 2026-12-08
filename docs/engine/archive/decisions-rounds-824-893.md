@@ -604,7 +604,7 @@ comments/strings, i.e. registered-differently). Separately diff effect-opcode
 NAMEs — C++ `EffectDesc("Name", fx_…)` vs JS `makeEffectDesc("Name", …)` — since
 opcodes dispatch by number/name, not by fx_ function name. Results are stored in
 `port-manifest.json → meta.census`; the prioritized work is in `→ pending` and the
-regenerated [port-status.md](./port-status.md).
+regenerated [port-status.md](../port-status.md).
 
 Findings. 3647 functions: 3160 name-covered, 137 mentioned-only, 350 truly-absent.
 The truly-absent list is dominated by FALSE POSITIVES and host seams, not missing
@@ -654,7 +654,7 @@ Owner directive: the decision log stays append-only (never edit past entries),
 but it is archived from time to time once it grows past ~500–700 lines. The log
 had reached 3541 lines (rounds 574–863), so the older entries were relocated
 verbatim — not rewritten — into
-[archive/decisions-rounds-574-823.md](archive/decisions-rounds-574-823.md)
+[archive/decisions-rounds-574-823.md](decisions-rounds-574-823.md)
 (rounds 574–823, 251 entries). The living log now carries the "Decisions carried
 forward" preamble plus rounds 824–863 (42 entries, ~678 lines). Entry accounting
 is unchanged: 251 archived + 42 kept = the 293 dated entries that existed before

@@ -14,13 +14,14 @@
 //   gameGetFirstSelectedPC / gameIsPCSelected / gameSwapPCs / actOnPC
 //   gameControl.{getTargetMode}, gameControlSetScreenFlags, gameControlToggleAlwaysRun
 //   updatePortraitWindow, closeContainerWindow, getPartySize, getView
-//   openInventoryWindow, executeString, getSingleSelection
+//   executeString, getSingleSelection
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { getGuiScriptEngine } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
@@ -28,7 +29,7 @@ import { setActionLevel, updateActionsWindow } from "./ActionsWindow.js";
 import { updateClock } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isGameGUIHidden } from "./CommonWindow.js";
-import { updateMageSchool } from "./GUICommon.js";
+import { getRaceRowName, updateMageSchool } from "./GUICommon.js";
 import { updateMenuWindowControls } from "./MenuWindow.js";
 import { snapPortraitWindow as portraitSnapPortraitWindow } from "./PortraitWindow.js";
 
@@ -55,10 +56,10 @@ let selectionChangeHandler = null;
  * captured when a pausing top window opened (restored when it closes). */
 let pauseState = null;
 
-/** DragButton (GUICommonWindows.py:303) — the portrait press that began a drag. */
+/** DragButton (GUICommonWindows.py:305–305) — the portrait press that began a drag. */
 let dragButton = null;
 
-/** DiscWindow (GUICommonWindows.py:17) — the PST "insert disc" window. */
+/** DiscWindow (GUICommonWindows.py:19, opened at :365–386) — the PST "insert disc" window. */
 let discWindow = null;
 
 /** GetView (GUICommonWindows.py uses GemRB.GetView everywhere) — scripting
@@ -90,21 +91,39 @@ function tableIntSigned(table, row, col) {
 	return c < 0 ? 0 : (table.queryFieldSigned(row, c) ?? 0);
 }
 
-/** GetActorPortrait (GUICommonWindows.py:21–29) — PST only: the Pdolls column. */
+/** GetActorPortrait (GUICommonWindows.py:23–31) — PST only: the Pdolls column
+ * (CommonTables.Pdolls, keyed by the "0x%02X" one-byte animation id).
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function getActorPortrait(actor, which, svc) {
 	// only the lowest byte is meaningful here (OneByteAnimID)
 	const animId = (actor.getStat(IE.IE_ANIMATION_ID) ?? 0) & 255;
 	const row = `0x${animId.toString(16).toUpperCase().padStart(2, "0")}`;
 	const pdolls = svc.gameData?.loadTable?.("Pdolls") ?? null;
 	const index = pdolls?.getRowIndex?.(row) ?? -1;
-	// GUICommonWindows.py:29 — GetValue(row, which) returns the resref STRING cell
-	if (!pdolls || index < 0) return "";
+	// GUICommonWindows.py:29 — GetValue(row, which) returns the resref STRING cell.
+	// Port addition (rule 12): upstream would raise on a missing table/row instead of
+	// answering an empty resref, so both refusals name what was missing.
+	if (!pdolls || index < 0) {
+		Log(
+			LogLevel.DEBUG,
+			"GUICommonWindows",
+			"GetActorPortrait: no Pdolls row {} (which {})",
+			row,
+			which,
+		);
+		return "";
+	}
 	const c = pdolls.getColumnIndex(which);
-	return c < 0 ? "" : (pdolls.queryField(index, c) ?? "");
+	if (c < 0) {
+		Log(LogLevel.DEBUG, "GUICommonWindows", 'GetActorPortrait: Pdolls has no "{}" column', which);
+		return "";
+	}
+	return pdolls.queryField(index, c) ?? "";
 }
 
-/** UpdateAnimation (GUICommonWindows.py:31–65) — the EF_UPDATEANIM callback (PST):
- * recompute the actor's ANIMATION_ID from its quick-slot weapon and Specific. */
+/** UpdateAnimation (GUICommonWindows.py:32–66) — the EF_UPDATEANIM callback (PST):
+ * recompute the actor's ANIMATION_ID from its quick-slot weapon and Specific.
+ * — verified, unit-tested (r1880-updateanim.test.js). */
 export function updateAnimation(svc) {
 	if (!svc.hasResource?.("ANIMS", RES_2DA, true)) {
 		// FIXME upstream: make a simpler version for non-pst too
@@ -116,7 +135,12 @@ export function updateAnimation(svc) {
 		Log(LogLevel.WARNING, "GUICommonWindows", "UpdateAnimation without a single selection");
 		return;
 	}
-	const disguise = svc.getVar?.("APPEARANCE") ?? 0;
+	// GUICommonWindows.py:40 — GemRB.GetGameVar ("APPEARANCE"), i.e. the GAME
+	// GLOBAL dictionary (GemRB_GetGameVar → game->GetGlobal, GUIScript.cpp:4175–4182),
+	// not the GUI dictionary GetVar reads (GUIScript.cpp:4053–4065). The writers are
+	// GemRB.SetGlobal calls (InventoryCommon.py:111, 148), so a GetVar read here
+	// would never see a disguise at all.
+	const disguise = svc.GetGameVar?.("APPEARANCE") ?? 0;
 	let animId = "";
 	if (disguise === 2)
 		animId = "DR"; // dustman
@@ -133,13 +157,27 @@ export function updateAnimation(svc) {
 	const bios = svc.gameData?.loadTable?.("BIOS") ?? null;
 	const specific = pc.getStat(IE.IE_SPECIFIC) ?? 0;
 	const avatarName = bios?.getRowName?.(specific) ?? "";
+	const row = animId === "" ? "*" : animId; // :58–59 — an empty type is the "*" row
 	const anims = svc.gameData?.loadTable?.("ANIMS") ?? null;
-	if (!anims || !avatarName) return;
-	const row = animId === "" ? "*" : animId;
+	if (!anims || !avatarName) {
+		// Port addition (rule 12): upstream dereferences both tables unconditionally.
+		Log(
+			LogLevel.DEBUG,
+			"GUICommonWindows",
+			"UpdateAnimation: no ANIMS row for {} (avatar {})",
+			row,
+			avatarName,
+		);
+		return;
+	}
 	// GUICommonWindows.py:60 — GetValue(animid, AvatarName, GTV_INT): row=animid,
 	// col=AvatarName, SIGNED (the <0 refusal is real upstream)
 	const value = tableIntSigned(anims, anims.getRowIndex?.(row) ?? -1, avatarName);
-	if (value < 0) return;
+	if (value < 0) {
+		// :62–63 upstream is silent; a marked port addition (rule 12).
+		Log(LogLevel.DEBUG, "GUICommonWindows", "UpdateAnimation: no ANIMS value for {}", row);
+		return;
+	}
 	svc.setPlayerStat?.(pc, IE.IE_ANIMATION_ID, value);
 }
 
@@ -152,15 +190,20 @@ function commonTables(caller) {
 }
 
 /** GetActorRaceTitle (GUICommonWindows.py:68–72) — IWD2 race upper-case strref
- * from CommonTables.Races (racetext, CommonTables.py:28). */
+ * from CommonTables.Races (racetext, CommonTables.py:28).
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function getActorRaceTitle(actor, svc) {
-	const raceName = svc.getRaceRowName?.(actor) ?? "";
+	// GUICommonWindows.py:68 — `GUICommon.GetRaceRowName (actor)`, a module call, not a
+	// GemRB binding; the invented `svc.getRaceRowName` was never bound, so every IWD2 race
+	// title fell through to the empty-string row (r2095).
+	const raceName = getRaceRowName(actor, -1, null, Boolean(svc?.isIWD2), svc) ?? "";
 	const races = commonTables("GetActorRaceTitle")?.Races ?? null;
 	return tableInt(races, races?.getRowIndex?.(raceName) ?? -1, "UPPERCASE");
 }
 
 /** GetKitIndex (GUICommonWindows.py:75–93) — IWD2 kit row for a primary class,
- * over CommonTables.ClassText (= Classes on IWD2, CommonTables.py:50–53). */
+ * over CommonTables.ClassText (= Classes on IWD2, CommonTables.py:50–53).
+ * — verified, unit-tested (gui-common-classes.test.js). */
 export function getKitIndex(actor, classIndex) {
 	const kit = actor.getStat(IE.IE_KIT) ?? 0;
 	const tables = commonTables("GetKitIndex");
@@ -187,7 +230,8 @@ export function getKitIndex(actor, classIndex) {
 	return kitIndex === -1 ? 0 : kitIndex;
 }
 
-/** GetActorClassTitle (GUICommonWindows.py:95–110) — IWD2 class title. */
+/** GetActorClassTitle (GUICommonWindows.py:95–110) — IWD2 class title.
+ * — verified, unit-tested (gui-common-classes.test.js). */
 export function getActorClassTitle(actor, classIndex) {
 	const classTitle = actor.getStat(IE.IE_TITLE1) ?? 0;
 	if (classTitle) return classTitle;
@@ -206,7 +250,8 @@ export function getActorClassTitle(actor, classIndex) {
 /** SetSelectionChangeHandler (GUICommonWindows.py:112–128) — switching from a
  * walking to a non-walking environment keeps the first selected PC as the
  * single selection. (The upstream commented-out guard is a no-op condition;
- * the enabled line is the `not current and new` transition below.) */
+ * the enabled line is the `not current and new` transition below.)
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function setSelectionChangeHandler(handler, svc) {
 	if (!selectionChangeHandler && handler) {
 		const sel = svc.gameGetFirstSelectedPC?.();
@@ -216,7 +261,9 @@ export function setSelectionChangeHandler(handler, svc) {
 }
 
 /** CloseTopWindow (GUICommonWindows.py:130–135) — only the focused top window
- * may be closed; the pause dial is refreshed afterwards. */
+ * may be closed; the pause dial is refreshed afterwards.
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js) for the focus gate
+ * both ways (HasFocus is a per-GetView snapshot, GUIScript.cpp:13529). */
 export function closeTopWindow(svc) {
 	const window = getView("WIN_TOP", 0, svc);
 	if (window?.hasFocus?.()) {
@@ -225,12 +272,22 @@ export function closeTopWindow(svc) {
 	}
 }
 
-/** GUIOPT.py:475–476 and GUISAVE.py:315–317 — leave the running campaign. */
+/** GUIOPT.py:475–476, GUISAVE.py:315–317 and GUIWORLD.py:144–147 — leave the running
+ * campaign. Upstream inlines the same two calls in all three places, in this order:
+ *
+ *     GemRB.QuitGame ()
+ *     GemRB.SetNextScript ("Start")
+ *
+ * `QuitGame` assigns QuitFlag = QF_QUITGAME (GUIScript.cpp:377–381); `HandleFlags` then
+ * closes every window, runs Interface::QuitGame(exit=false) and detaches the game
+ * control, while `SetNextScript` raises QF_CHANGESCRIPT for the same pass to load and run
+ * the `Start` script (Interface.cpp:821–838, :889–893). Start is the campaign chooser, so
+ * the pair really does return the player to the start screen inside this process — the
+ * port needs no host to "go back". It must not delegate: an earlier revision consulted an
+ * invented `svc.returnToStart`, which the interim host filled with a page reload, so the
+ * upstream pair never ran (FA-47).
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js, r2086-exit-pair.test.js). */
 export function returnToStart(svc) {
-	if (svc.returnToStart) {
-		svc.returnToStart();
-		return;
-	}
 	if (!svc.quitGame || !svc.setNextScript) {
 		Log(LogLevel.ERROR, "GUICommonWindows", "Return to Start: campaign exit is unavailable");
 		return;
@@ -242,7 +299,11 @@ export function returnToStart(svc) {
 /** TopWindowClosed (GUICommonWindows.py:137–167) — the close half of the
  * top-window law: unpress the remembered option button, press Return-to-Game,
  * restore the pause state, re-enable GAMEWIN, show the action/message bars,
- * un-snap the portrait pane, drop the selection handler and refresh the HUD. */
+ * un-snap the portrait pane, drop the selection handler and refresh the HUD.
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js) for the IWD2
+ * MsgSys swap (:158–161), the IsGameGUIHidden gate (:155) and the pause restore
+ * (:163–165); the OPTBTN/Return-to-Game half is pinned by
+ * gui-common-windows.test.js. */
 export function topWindowClosed(window, svc) {
 	const optwin = getView("OPTWIN", 0, svc);
 	const btnId = svc.getVar?.("OPTBTN") ?? 0;
@@ -271,7 +332,8 @@ export function topWindowClosed(window, svc) {
 }
 
 /** DefaultWinPos (GUICommonWindows.py:169–174) — IWD2 and small PST screens
- * pin the top windows to the top center; everything else centers them. */
+ * pin the top windows to the top center; everything else centers them.
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function defaultWinPos(svc) {
 	if (svc.isIWD2) return WINDOW_TOP | WINDOW_HCENTER;
 	if (svc.isPST && (svc.getSystemVariable?.(SV_HEIGHT) ?? 0) < 480 + 73)
@@ -285,6 +347,11 @@ export function defaultWinPos(svc) {
  * closure takes the pressed option button (or null) and honors the top-window
  * focus guard, the WF_ALPHA_CHANNEL reset, the initer, the WIN_TOP alias, the
  * pause bookkeeping, the option-button pressed state and the HUD decluttering.
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js) for the
+ * setFlags→initer→selectionHandler→SetTopWindow order (:184–196), the OnFocus
+ * re-arm (:190–192) and the pause capture (:203–207); the option button, the
+ * GAMEWIN disable and the HUD declutter are pinned by
+ * gui-common-windows.test.js.
  */
 export function createTopWinLoader(
 	svc,
@@ -350,9 +417,12 @@ export function createTopWinLoader(
 	return ret;
 }
 
-/** SetTopWindow (GUICommonWindows.py:231–268) — make `window` the WIN_TOP,
+/** SetTopWindow (GUICommonWindows.py:224–252) — make `window` the WIN_TOP,
  * closing the previous one (which runs its TopWindowClosed), then alias, focus,
- * snap the portrait pane and install the selection handler. */
+ * snap the portrait pane and install the selection handler.
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js): the same-window
+ * no-op (:232–234), close-then-alias ordering, the first-selected single-select
+ * from SetSelectionChangeHandler's body (:121–124) and the preserved selection last (:248–250). */
 export function setTopWindow(window, selectionHandler = null, svc) {
 	const topwin = getView("WIN_TOP", 0, svc);
 	if (topwin === window) return;
@@ -381,8 +451,8 @@ export function setTopWindow(window, selectionHandler = null, svc) {
 	}
 }
 
-/** OpenWindowOnce (GUICommonWindows.py:270–277) — focus an already open window,
- * otherwise load it. */
+/** OpenWindowOnce (GUICommonWindows.py:254–260) — focus an already open window,
+ * otherwise load it. — verified, unit-tested (gui-common-windows.test.js). */
 export function openWindowOnce(id, pack, pos = WINDOW_CENTER, svc) {
 	const window = getView(pack, id, svc);
 	if (window) {
@@ -392,8 +462,9 @@ export function openWindowOnce(id, pack, pos = WINDOW_CENTER, svc) {
 	return svc.loadWindow?.(id, pack, pos) ?? null;
 }
 
-/** ToggleWindow (GUICommonWindows.py:279–291) — close the open window (refreshing
- * the pause dial), otherwise load it; a store blocks toggling anything else. */
+/** ToggleWindow (GUICommonWindows.py:262–273) — close the open window (refreshing
+ * the pause dial), otherwise load it; a store blocks toggling anything else.
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function toggleWindow(id, pack, pos = WINDOW_CENTER, svc) {
 	// do nothing while in a store
 	if (getView("WIN_STORE", 0, svc)) return null;
@@ -407,8 +478,10 @@ export function toggleWindow(id, pack, pos = WINDOW_CENTER, svc) {
 	return svc.loadWindow?.(id, pack, pos) ?? null;
 }
 
-/** SnapPortraitWindow (GUICommonWindows.py:293–304) — PST/IWD2 and <=800-px
- * screens never snap; the GUIEnhancements GE_SNAP_PORTWIN bit gates it on. */
+/** SnapPortraitWindow (GUICommonWindows.py:275–286) — PST/IWD2 and <=800-px
+ * screens never snap; the GUIEnhancements GE_SNAP_PORTWIN bit gates snapping
+ * (an unsnap always goes through).
+ * — verified, unit-tested (r1879-topwindow-lifecycle.test.js). */
 export function snapPortraitWindow(snap, svc) {
 	if (svc.isPST || svc.isIWD2) return; // not using a vertical window
 	if (((svc.getVar?.("GUIEnhancements") ?? 0) & GE_SNAP_PORTWIN) === 0 && snap) return;
@@ -416,21 +489,35 @@ export function snapPortraitWindow(snap, svc) {
 	portraitSnapPortraitWindow(snap, svc); // import PortraitWindow; PortraitWindow.SnapPortraitWindow (:285–286)
 }
 
-/** OpenInventoryWindowClick (GUICommonWindows.py:306–309). */
+/** OpenInventoryWindowClick (GUICommonWindows.py:288–291) — select the PC, then open
+ * the inventory window.
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function openInventoryWindowClick(btn, svc) {
 	svc.gameSelectPC?.(controlValue(btn), true, SELECT_REPLACE);
-	if (svc.openInventoryWindow) svc.openInventoryWindow();
-	else Log(LogLevel.WARNING, "GUICommonWindows", "OpenInventoryWindow is not wired");
+	// `import GUIINV; GUIINV.OpenInventoryWindow ()` — Python's `sys.path` order makes the
+	// game's OWN GUIINV win over the shared one (GUIScript.cpp:13245), so the module cannot
+	// be imported statically here: a plain `./GUIINV.js` would pin every game to BG2's
+	// window. RunFunction is that same resolution (Interface.cpp:1959–1967), so the call
+	// goes through it — an argument-less call passes the facade (GUIScript.cpp binding
+	// law). No host seam: an earlier revision consulted an invented
+	// `svc.openInventoryWindow`, which only the interim host ever filled.
+	const gui = getGuiScriptEngine(); // core->GetGUIScriptEngine()
+	if (!gui?.runFunction) {
+		Log(LogLevel.WARNING, "GUICommonWindows", "OpenInventoryWindowClick: no GUI script engine");
+		return;
+	}
+	gui.runFunction("GUIINV", "OpenInventoryWindow");
 }
 
-/** ButtonDragSourceHandler (GUICommonWindows.py:312–314). */
+/** ButtonDragSourceHandler (GUICommonWindows.py:295–297).
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function buttonDragSourceHandler(btn) {
 	dragButton = btn;
 }
 
-/** ButtonDragDestHandler (GUICommonWindows.py:315–329) — portrait-to-portrait
+/** ButtonDragDestHandler (GUICommonWindows.py:299–313) — portrait-to-portrait
  * drops swap party order; a drag with no source dropped on a portrait hands the
- * dragged item to that PC. */
+ * dragged item to that PC. — verified, unit-tested (gui-common-windows.test.js). */
 export function buttonDragDestHandler(btn, svc) {
 	const pcID = controlValue(btn);
 	// DragButton is null for item drags started by clicking (not dragging) an item
@@ -444,12 +531,20 @@ export function buttonDragDestHandler(btn, svc) {
 	dragButton = null;
 }
 
-/** PortraitButtonOnPress (GUICommonWindows.py:331–348) — with a target mode
+/** PortraitButtonOnPress (GUICommonWindows.py:315–329) — with a target mode
  * active the press acts on the PC; otherwise it selects (a top window's handler
- * narrows it to a single selection, and re-clicking centers the view). */
+ * narrows it to a single selection, and re-clicking centers the view).
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function portraitButtonOnPress(btn, svc) {
 	const pcID = controlValue(btn);
-	if ((svc.gameControl?.getTargetMode?.() ?? TARGET_MODE_NONE) !== TARGET_MODE_NONE) {
+	// GemRB.GameControlGetTargetMode () (GUICommonWindows.py:319, GUIScript.cpp:3231–3241).
+	// The old read was `svc.gameControl.getTargetMode()` — no facade defines `gameControl`,
+	// so the armed-target test was always false and a targeting press selected instead of
+	// acting (r2094).
+	if (typeof svc.gameControlGetTargetMode !== "function")
+		Log(LogLevel.ERROR, "GUICommonWindows", "PortraitButtonOnPress: no GameControlGetTargetMode");
+	const targetMode = svc.gameControlGetTargetMode?.() ?? TARGET_MODE_NONE;
+	if (targetMode !== TARGET_MODE_NONE) {
 		svc.actOnPC?.(pcID);
 		return;
 	}
@@ -461,8 +556,9 @@ export function portraitButtonOnPress(btn, svc) {
 	}
 }
 
-/** PortraitButtonOnShiftPress (GUICommonWindows.py:350–359) — shift-click
- * toggles the PC in the selection (single selection while a top window runs). */
+/** PortraitButtonOnShiftPress (GUICommonWindows.py:331–341) — shift-click
+ * toggles the PC in the selection (single selection while a top window runs).
+ * — verified, unit-tested (gui-common-windows.test.js). */
 export function portraitButtonOnShiftPress(btn, svc) {
 	const pcID = controlValue(btn);
 	if (!selectionChangeHandler) {
@@ -472,9 +568,12 @@ export function portraitButtonOnShiftPress(btn, svc) {
 	}
 }
 
-/** SelectionChanged (GUICommonWindows.py:361–379) — run by the Game class when
+/** SelectionChanged (GUICommonWindows.py:343–363) — run by the Game class when
  * the PC selection changes: reset the action bar, refresh the portraits, close
- * the container window, then the open top window's own handler and the menu. */
+ * the container window, then the open top window's own handler and the menu.
+ * — verified, unit-tested (gui-common-windows.test.js) for the branch split and
+ * the call order (the action bar and menu refreshes are module-level and have no
+ * harness-visible effect without an engine). */
 export function selectionChanged(svc) {
 	setActionLevel(UAW_STANDARD);
 	if (!selectionChangeHandler) {
@@ -503,8 +602,9 @@ export function selectionChanged(svc) {
 	updateMenuWindowControls(svc);
 }
 
-/** OpenWaitForDiscWindow (GUICommonWindows.py:381–402) — PST's insert-disc box
- * (a second call closes it). */
+/** OpenWaitForDiscWindow (GUICommonWindows.py:365–379) — PST's insert-disc box
+ * (a second call closes it).
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function openWaitForDiscWindow(discNum, svc) {
 	if (discWindow) {
 		discWindow.close();
@@ -522,13 +622,15 @@ export function openWaitForDiscWindow(discNum, svc) {
 	label?.setText?.(text);
 }
 
-/** ToggleAlwaysRun (GUICommonWindows.py:388–389). */
+/** ToggleAlwaysRun (GUICommonWindows.py:388–389).
+ * — verified, unit-tested (r1496-guicommon-bindings.test.js). */
 export function toggleAlwaysRun(svc) {
 	svc.gameControlToggleAlwaysRun?.();
 }
 
-/** OpenPSTDeathWindow (GUICommonWindows.py:391–407) — PST's finale death screen
- * reuses the main error window; the confirm button runs EndCredits(). */
+/** OpenPSTDeathWindow (GUICommonWindows.py:392–408) — PST's finale death screen
+ * reuses the main error window; the confirm button runs EndCredits().
+ * — verified, unit-tested (r1881-guicommonwindows-tail.test.js). */
 export function openPSTDeathWindow(svc) {
 	if (!svc.isPST) return;
 	const window = svc.loadWindow?.(25, svc.getWindowPack?.(), WINDOW_CENTER) ?? null;

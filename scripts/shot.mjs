@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Permanent dev tooling (AGENTS.md rule 16): the screenshot harness for visual CHU/UI
 // parity checks. Boots the real browser host (apps/game) against `npm run dev` and writes
 // a PNG, capturing console/page errors so a broken boot is visible instead of silent.

@@ -5,7 +5,7 @@ Behavioral law for the engine-drawn CHU controls that paint themselves via
 [gui-draw-chain.md](gui-draw-chain.md) for the `View::Draw` chain they plug
 into). Ported r1018; pinned by `packages/engine/test/gui-button-draw.test.js`.
 
-## GUIAnimation (GUIAnimation.cpp:14–95, .h:26–158)
+## GUIAnimation (core/GUI/GUIAnimation.cpp:14–84, GUIAnimation.h:18–90)
 
 - **`Next(time)`**: if `HasEnded() === false`, `current = GenerateNext(time)`;
   return `current`. Once ended, the animation is frozen — the class never

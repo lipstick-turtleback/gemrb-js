@@ -37,7 +37,7 @@ RGBModifier.BRIGHTEN = 3;
 
 export const PALETTE_SIZE = 256;
 
-/** Palette (Palette.h:33–82). */
+/** Palette (Palette.h:41–83). */
 export class Palette {
 	constructor(colorOrNamed = false, back = null) {
 		this.colors = Array.from({ length: PALETTE_SIZE }, () => new Color());
@@ -69,7 +69,7 @@ export class Palette {
 		return p;
 	}
 
-	/** HasAlpha (Palette.h:44) — always true ("Drop when SDL1 is gone"). */
+	/** HasAlpha (Palette.h:47) — always true ("Drop when SDL1 is gone"). */
 	hasAlpha() {
 		return true;
 	}
@@ -150,7 +150,7 @@ export class Palette {
 		return this.named;
 	}
 
-	/** TranslucentShadowColor (Palette.cpp:81–86) — index 1 alpha 128/255. */
+	/** TranslucentShadowColor (Palette.cpp:78–84) — index 1 alpha 128/255. */
 	translucentShadowColor(enable) {
 		// Palette.cpp:81–86 copies the entry to a local before SetColor.
 		const shadowColor = this.colors[1];

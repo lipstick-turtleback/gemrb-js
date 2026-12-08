@@ -96,7 +96,7 @@ test("r1630 w9-A1: AvatarStruct.Flags = bloodclr flags | wingbuff flags (CharAni
 	assert.equal(structFor(0x23).Flags, 0, "untouched row keeps Flags 0");
 });
 
-test("r1630 w9-A2: factory maps WalkScale/RunScale/Bestiary into AvatarStruct (CharAnimations.h:132–134)", () => {
+test("r1630 w9-A2: factory maps WalkScale/RunScale/Bestiary into AvatarStruct (CharAnimations.h:118)", () => {
 	const resdata = {
 		getKeyAsFloat: (tag, key, def) => (tag === "0" && key === "runscale" ? 4 : def),
 		getKeyAsInt: (tag, key, def) => (tag === "0" && key === "bestiary" ? 3 : def),

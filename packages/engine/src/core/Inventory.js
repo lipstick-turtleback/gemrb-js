@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Inventory.cpp core/Inventory.h
 // Purpose: Inventory implementation for core engine behavior.
-// Readiness: 68% (partial) / 57% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,9 +17,9 @@
 // (r1687 W10-ITEM-18: the header still described the record layer only, as if the
 // class were unported.)
 
-// --- AddSlotItem return values (Inventory.h:27–30) ---
+// --- AddSlotItem return values (Inventory.h:30–33) ---
 export const ASI = Object.freeze({ FAILED: 0, PARTIAL: 1, SUCCESS: 2, SWAPPED: 3 });
-// --- extra slot IDs (Inventory.h:33–34) ---
+// --- SLOT_AUTOEQUIP / SLOT_ONLYINVENTORY (Inventory.h:36–37) ---
 export const SLOT_AUTOEQUIP = -1;
 export const SLOT_ONLYINVENTORY = -3;
 
@@ -47,7 +47,7 @@ export const SLOT = Object.freeze({
 	UMD_MASK: 0x100000 - 1,
 });
 
-/** IW_NO_EQUIPPED (Inventory.h:58) — 1000 == not equipped. */
+/** IW_NO_EQUIPPED (Inventory.h:62) — 1000 == not equipped. */
 export const IW_NO_EQUIPPED = 1000;
 
 /** ieInventoryType (Inventory.h:61–64). */
@@ -187,7 +187,7 @@ export function sanitizeItem(item, svc) {
 /**
  * SanitizeCharges (Interface.cpp:3260–3292) — set charge counters for
  * non-rechargeable items whose charge is zero, and for items not using charges;
- * skipped entirely in library mode. — verified, unit-tested.
+ * skipped entirely in library mode. — verified, unit-tested (inventory-verify.test.js).
  */
 function sanitizeCharges(item, itm, useAsLibrary) {
 	if (useAsLibrary) return;
@@ -252,7 +252,7 @@ let SLOT_LEFT = -1;
 let SLOT_ARMOR = -1;
 let IWD2 = false;
 
-/** ItemExtHeader (Inventory.h:110–133) — the usable-item mash record. */
+/** ItemExtHeader (Inventory.h:116) — the usable-item mash record. */
 export class ItemExtHeader {
 	constructor() {
 		this.slot = 0;
@@ -285,9 +285,9 @@ export class ItemExtHeader {
 
 const _ITM_STEALING = IE_INV_ITEM.UNSTEALABLE | IE_INV_ITEM.MOVABLE | IE_INV_ITEM.EQUIPPED;
 
-/** InvalidSlot (Inventory.cpp:45–49) — `error("Inventory", "Invalid slot: {}!", slot)`,
+/** InvalidSlot (Inventory.cpp:46–49) — `error("Inventory", "Invalid slot: {}!", slot)`,
  * i.e. a FATAL log then exit(1) (Logging.h:39–43), mirrored as the port's FATAL log +
- * throw. — verified, unit-tested. */
+ * throw. — verified, unit-tested (r1500-error-sites.test.js). */
 function invalidSlot(slot) {
 	error("Inventory", "Invalid slot: {}!", slot);
 }
@@ -313,65 +313,84 @@ export class Inventory {
 		SLOT_LEFT = SLOT_ARMOR = -1;
 		IWD2 = hasFeature(GFFlags.HAS_WEAPON_SETS);
 	}
+	/** SetHeadSlot (Inventory.cpp:1166–1169). */
 	static setHeadSlot(arg) {
 		SLOT_HEAD = arg;
 	}
+	/** SetFistSlot (Inventory.cpp:1170–1173). */
 	static setFistSlot(arg) {
 		SLOT_FIST = arg;
 	}
+	/** SetMagicSlot (Inventory.cpp:1174–1177). */
 	static setMagicSlot(arg) {
 		SLOT_MAGIC = arg;
 	}
+	/** SetWeaponSlot (Inventory.cpp:1178–1184) — first set wins. */
 	static setWeaponSlot(arg) {
 		if (SLOT_MELEE === -1) SLOT_MELEE = arg;
 		LAST_MELEE = arg;
 	}
+	/** SetRangedSlot (Inventory.cpp:1187–1194). */
 	static setRangedSlot(arg) {
 		if (SLOT_RANGED === -1) SLOT_RANGED = arg;
 		LAST_RANGED = arg;
 	}
+	/** SetQuickSlot (Inventory.cpp:1196–1202). */
 	static setQuickSlot(arg) {
 		if (SLOT_QUICK === -1) SLOT_QUICK = arg;
 		LAST_QUICK = arg;
 	}
+	/** SetInventorySlot (Inventory.cpp:1204–1210). */
 	static setInventorySlot(arg) {
 		if (SLOT_INV === -1) SLOT_INV = arg;
 		LAST_INV = arg;
 	}
+	/** SetArmorSlot (Inventory.cpp:1212–1217). */
 	static setArmorSlot(arg) {
 		if (SLOT_ARMOR === -1) SLOT_ARMOR = arg;
 	}
+	/** SetShieldSlot (Inventory.cpp:1221–1228). */
 	static setShieldSlot(arg) {
 		if (SLOT_LEFT !== -1) return;
 		SLOT_LEFT = arg;
 	}
+	/** GetHeadSlot (Inventory.cpp:1230–1233). */
 	static getHeadSlot() {
 		return SLOT_HEAD;
 	}
+	/** GetFistSlot (Inventory.cpp:1235–1238). */
 	static getFistSlot() {
 		return SLOT_FIST;
 	}
+	/** GetMagicSlot (Inventory.cpp:1240–1243). */
 	static getMagicSlot() {
 		return SLOT_MAGIC;
 	}
+	/** GetWeaponSlot() (Inventory.cpp:1245–1248) — the base weapon slot. */
 	static getWeaponSlot() {
 		return SLOT_MELEE;
 	}
+	/** GetRangedSlot (Inventory.h:349) — declared upstream, never defined; the accessor is a port addition. */
 	static getRangedSlot() {
 		return SLOT_RANGED;
 	}
+	/** GetQuickSlot (Inventory.cpp:1263–1266). */
 	static getQuickSlot() {
 		return SLOT_QUICK;
 	}
+	/** GetInventorySlot (Inventory.cpp:1268–1271). */
 	static getInventorySlot() {
 		return SLOT_INV;
 	}
+	/** GetArmorSlot (Inventory.cpp:1273–1276). */
 	static getArmorSlot() {
 		return SLOT_ARMOR;
 	}
 	static getShieldSlotStatic() {
 		return SLOT_LEFT;
 	}
+	/** GetWeaponQuickSlot (Inventory.cpp:1250–1255) — IWD2 packs two weapon sets per
+	 * quick slot, so the offset halves before it is returned. */
 	static getWeaponQuickSlot(weaponslot) {
 		let slot = weaponslot - SLOT_MELEE;
 		if (IWD2 && slot >= 0 && slot <= 7) slot = Math.trunc(slot / 2);
@@ -435,12 +454,13 @@ export class Inventory {
 	 * flags are updated here (e.g. unmovable container items are set later).
 	 * Lives on Inventory (which owns CREItem/IE_INV_ITEM) rather than GameData to
 	 * avoid a GameData→Inventory→GSUtils→Scriptable import cycle.
-	 * — verified, unit-tested.
+	 * — verified, unit-tested (inventory-verify.test.js).
 	 */
 	sanitizeItem(item) {
 		sanitizeItem(item, this.svc());
 	}
 
+	/** SetInventoryType (Inventory.cpp:217–220). */
 	setInventoryType(arg) {
 		this.InventoryType = arg;
 	}
@@ -453,12 +473,15 @@ export class Inventory {
 	getWeight() {
 		return this.Weight;
 	}
+	/** GetEquipped (Inventory.cpp:1376–1379). */
 	getEquipped() {
 		return this.Equipped;
 	}
+	/** GetEquippedHeader (Inventory.cpp:1381–1384). */
 	getEquippedHeader() {
 		return this.EquippedHeader;
 	}
+	/** SetEquipped (Inventory.cpp:1399–1404) — `CacheAllWeaponInfo` runs at the callers. */
 	setEquipped(slot, header) {
 		this.Equipped = slot;
 		this.EquippedHeader = header;
@@ -555,7 +578,7 @@ export class Inventory {
 
 	/** CountItems (Inventory.cpp:263–296). */
 	countItems(resRef, stacks, checkBags = false) {
-		const { getItem, checkItemType, storeCountItems } = this.svc();
+		const { getItem, freeItem, checkItemType, storeCountItems } = this.svc();
 		const ref = resRef?.toLowerCase();
 		let count = 0;
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
@@ -578,13 +601,14 @@ export class Inventory {
 			if (checkItemType(itemStore, SLOT.BAG)) {
 				count += storeCountItems(item.ItemResRef, resRef);
 			}
+			freeItem(itemStore, item.ItemResRef, false); // Inventory.cpp:289
 		}
 		return count;
 	}
 
 	/** HasItem (Inventory.cpp:298–327). */
 	hasItem(resref, creFlags, flags = 0, negate = 0) {
-		const { getItem } = this.svc();
+		const { getItem, freeItem } = this.svc();
 		const ref = resref?.toLowerCase();
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
 			const item = this.Slots[slot];
@@ -598,6 +622,7 @@ export class Inventory {
 				if (!item2) continue;
 				match = (flags & item2.Flags) !== flags;
 				match = negate & 2 ? !match : match;
+				freeItem(item2, item.ItemResRef, false); // Inventory.cpp:319
 				if (match) continue;
 			}
 			return true;
@@ -625,7 +650,7 @@ export class Inventory {
 
 	/** KillSlot (Inventory.cpp:329–474) — vanishing item: quickslot refresh,
 	 * weight, slot-effect removal, quiver re-equip, helmet/armor resets. —
-	 * verified, unit-tested. */
+	 * verified, unit-tested (inventory-verify.test.js). */
 	killSlot(index) {
 		const {
 			querySlotEffects,
@@ -954,7 +979,7 @@ export class Inventory {
 		}
 	}
 
-	/** AddStoreItem (Inventory.cpp:677–711) — verified, unit-tested. */
+	/** AddStoreItem (Inventory.cpp:677–711) — verified, unit-tested (r1538-action-addstoreitem.test.js). */
 	addStoreItem(item, action) {
 		const { hasFeature } = this.svc();
 		let ret = -1;
@@ -1009,7 +1034,7 @@ export class Inventory {
 
 	/** DepleteItem (Inventory.cpp:730–766). */
 	depleteItem(flags) {
-		const { getItem, checkItemType } = this.svc();
+		const { getItem, freeItem, checkItemType } = this.svc();
 		for (const item of this.Slots) {
 			if (!item) continue;
 			if ((item.Flags & (IE_INV_ITEM.CRITICAL | IE_INV_DEPLETABLE)) !== IE_INV_DEPLETABLE) continue;
@@ -1021,6 +1046,7 @@ export class Inventory {
 				}
 				// usable in a weapon slot ⇒ a weapon (Inventory.cpp:752–753)
 				const weapon = checkItemType(itm, SLOT.WEAPON);
+				freeItem(itm, item.ItemResRef, false); // Inventory.cpp:754
 				if (weapon) continue;
 			}
 			item.Usages = [0, 0, 0];
@@ -1030,7 +1056,7 @@ export class Inventory {
 
 	/** ChargeAllItems (Inventory.cpp:2070–2091). */
 	chargeAllItems(hours) {
-		const { getItem } = this.svc();
+		const { getItem, freeItem } = this.svc();
 		for (const item of this.Slots) {
 			if (!item) continue;
 			const itm = getItem(item.ItemResRef);
@@ -1043,10 +1069,11 @@ export class Inventory {
 				// std::min<ieWord> (Inventory.cpp:2088): both args narrow to ieWord first
 				item.Usages[h] = Math.min((add + item.Usages[h]) & 0xffff, header.Charges & 0xffff);
 			}
+			freeItem(itm, item.ItemResRef, false); // Inventory.cpp:2090
 		}
 	}
 
-	/** FindCandidateSlot (Inventory.cpp ~1900). */
+	/** FindCandidateSlot (Inventory.cpp:1604–1636) — first empty or stackable slot. */
 	findCandidateSlot(slottype, first_slot, resref = "") {
 		const { querySlotType } = this.svc();
 		if (first_slot >= this.Slots.length) return -1;
@@ -1075,7 +1102,7 @@ export class Inventory {
 		return !this.isSlotEmpty(otherslot);
 	}
 
-	/** GetShieldSlot (Inventory.cpp:1278–1293). */
+	/** GetShieldSlot (Inventory.cpp:1279–1293) — IWD2 derives it from the equipped pair. */
 	getShieldSlot() {
 		if (IWD2) {
 			if (this.Equipped === IW_NO_EQUIPPED) return SLOT_MELEE + 1;
@@ -1153,9 +1180,11 @@ export class Inventory {
 	}
 
 	// --- equip-state queries + thieving/critical helpers (round 540) ---
-	// Upstream frees the loaded Item via gamedata->FreeItem after each read;
-	// that is RCCache plumbing — the engine cache owns the lifetime, so the
-	// port only loads (same convention as killSlot/countItems above).
+	// Every GetItemPointer/GetItem read is paired with gamedata->FreeItem upstream
+	// (Inventory.cpp:1107,1128,1159,1686,1702,1791,1819,1864,1882,1906,1979) — the
+	// refcount is what lets FreeItem(..., true) evict. The port releases through
+	// #releaseItem at each read site (r2190: the former note claimed the cache owned
+	// the lifetime and skipped every free, which left the eviction path dead).
 
 	/** FistsEquipped (Inventory.cpp:1546–1549). */
 	fistsEquipped() {
@@ -1182,13 +1211,25 @@ export class Inventory {
 		return { creItem, item };
 	}
 
+	/**
+	 * Release a GetItemPointer reference — every C++ caller follows the pointer
+	 * with `gamedata->FreeItem(itm, Slot->ItemResRef, false)`. `false` keeps the
+	 * resource resident and only drops the refcount, which is what makes
+	 * `freeItem(…, true)`'s eviction reachable (r2190, rule 21).
+	 */
+	#releaseItem(ptr) {
+		if (ptr) this.svc().freeItem(ptr.item, ptr.creItem.ItemResRef, false);
+	}
+
 	/** GetShieldItemType (Inventory.cpp:1674–1689) — 0xffff when absent. */
 	getShieldItemType() {
 		const slotNum = this.getShieldSlot();
 		if (slotNum < 0) return 0xffff;
 		const ptr = this.#getItemPointer(slotNum);
 		if (!ptr) return 0xffff;
-		return ptr.item.ItemType;
+		const type = ptr.item.ItemType;
+		this.#releaseItem(ptr); // Inventory.cpp:1686
+		return type;
 	}
 
 	/** GetArmorItemType (Inventory.cpp:1690–1705) — 0xffff when absent. */
@@ -1197,15 +1238,19 @@ export class Inventory {
 		if (slotNum < 0) return 0xffff;
 		const ptr = this.#getItemPointer(slotNum);
 		if (!ptr) return 0xffff;
-		return ptr.item.ItemType;
+		const type = ptr.item.ItemType;
+		this.#releaseItem(ptr); // Inventory.cpp:1702
+		return type;
 	}
 
-	/** GetEquipExclusion (Inventory.cpp:1896–1910). */
+	/** GetEquipExclusion (Inventory.cpp:1896–1909). */
 	getEquipExclusion(index) {
 		if (index < 0) return this.ItemExcl;
 		const ptr = this.#getItemPointer(index);
 		if (!ptr) return this.ItemExcl;
-		return this.ItemExcl & ~ptr.item.ItemExcl;
+		const excl = this.ItemExcl & ~ptr.item.ItemExcl;
+		this.#releaseItem(ptr); // Inventory.cpp:1906
+		return excl;
 	}
 
 	/**
@@ -1214,7 +1259,7 @@ export class Inventory {
 	 * aversion when worn on the head (togglesCrits ^ isHelmet).
 	 */
 	providesCriticalAversion() {
-		const { getItem } = this.svc();
+		const { getItem, freeItem } = this.svc();
 		const maxSlot = this.Slots.length;
 		for (let i = 0; i < maxSlot; i++) {
 			const item = this.Slots[i];
@@ -1227,6 +1272,7 @@ export class Inventory {
 			if (!itm) continue;
 			const togglesCrits = Boolean(itm.Flags & IE_ITEM.TOGGLE_CRITS);
 			const isHelmet = i === Inventory.getHeadSlot();
+			freeItem(itm, item.ItemResRef, false); // Inventory.cpp:2144
 			if (togglesCrits !== isHelmet) return true;
 		}
 		return false;
@@ -1237,7 +1283,7 @@ export class Inventory {
 	 * walk up or down (start odd → +1, even → -1) looking for a stealable
 	 * slot: non-empty, slot flag bit 1, not the wielded/shield weapon, and
 	 * flags MOVABLE without UNSTEALABLE/EQUIPPED (ITM_STEALING, :2094).
-	 * verified, unit-tested.
+	 * verified, unit-tested (inventory.test.js).
 	 */
 	findStealableItem() {
 		const { roll, querySlotFlags, querySlot } = this.svc();
@@ -1279,6 +1325,7 @@ export class Inventory {
 			if (!ptr) continue;
 			const extHeader = ptr.item.getExtHeader(0);
 			const weapontype = extHeader ? extHeader.ProjectileQualifier : 0;
+			this.#releaseItem(ptr); // Inventory.cpp:1107
 			if (weapontype & type) {
 				return i - SLOT_MELEE;
 			}
@@ -1300,6 +1347,7 @@ export class Inventory {
 		// always look for a ranged header when looking for a projectile/projector
 		const extHeader = ptr.item.getWeaponHeader(true);
 		const type = extHeader ? extHeader.ProjectileQualifier : 0;
+		this.#releaseItem(ptr); // Inventory.cpp:1128
 		return this.findTypedRangedWeapon(type);
 	}
 
@@ -1321,6 +1369,7 @@ export class Inventory {
 			) {
 				weapontype = extHeader.ProjectileQualifier;
 			}
+			this.#releaseItem(ptr); // Inventory.cpp:1159
 			if (weapontype & type) {
 				return i;
 			}
@@ -1348,11 +1397,12 @@ export class Inventory {
 		this.Owner?.addEffects?.(
 			itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0, this.services),
 		);
+		this.#releaseItem(ptr); // Inventory.cpp:195
 		// gui paperdoll animation changes
 		if (this.Owner?.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** RemoveSlotEffects (Inventory.cpp:203–212) — drop a slot's equipping effects. */
+	/** RemoveSlotEffects (Inventory.cpp:206–215) — drop a slot's equipping effects. */
 	removeSlotEffects(index) {
 		if (this.Owner?.fxqueue?.removeEquippingEffects(index)) {
 			this.Owner.refreshEffectsNow();
@@ -1482,6 +1532,7 @@ export class Inventory {
 				wi.prof = launcherItem.WeaProf;
 				wi.enchantment = Math.max(item.Enchantment, launcherItem.Enchantment);
 				if (launcherHeader.RechargeFlags & 0x20000 /* IE_ITEM_KEEN */) wi.critrange--;
+				this.svc().freeItem?.(launcherItem, launcher.ItemResRef, false); // Inventory.cpp:1500
 			}
 		} else {
 			wi.wflags = 1; // WEAPON_MELEE
@@ -1506,6 +1557,9 @@ export class Inventory {
 		if (hittingHeader.RechargeFlags & 0x20000 /* IE_ITEM_KEEN */) wi.critrange--;
 		if (hittingHeader.Location !== ITEM_LOC.WEAPON) return;
 		wi.extHeader = hittingHeader;
+		// Inventory.cpp:1522–1524 — "make sure we use 'false' in this FreeItem": wi.item keeps
+		// the pointer, the refcount is still dropped here.
+		this.svc().freeItem?.(item, weapon.ItemResRef, false);
 	}
 
 	/**
@@ -1527,9 +1581,12 @@ export class Inventory {
 			const { creItem: slot, item: itm } = ptr;
 			// cannot change equipment when holding a cursed weapon
 			if (slot.Flags & IE_INV_ITEM.CURSED) {
+				// port addition: upstream leaks the pointer on this path (:1774–1777)
+				this.#releaseItem(ptr);
 				return { maxDamage: md, bestSlot: SLOT_FIST, ok: false };
 			}
 			const damage = itm.getDamagePotential?.(true) ?? -1;
+			this.#releaseItem(ptr); // Inventory.cpp:1791
 			if (damage > md) {
 				bs = i;
 				md = damage;
@@ -1650,6 +1707,7 @@ export class Inventory {
 					true,
 				);
 			}
+			this.svc().freeItem?.(item, itm.ItemResRef, false); // Inventory.cpp:2200
 		}
 	}
 
@@ -1672,9 +1730,16 @@ export class Inventory {
 				const ptr = this.#getItemPointer(i);
 				if (!ptr) continue;
 				const { creItem: slot, item: itm } = ptr;
-				if (slot.Flags & IE_INV_ITEM.CURSED) return false;
-				if (slot.Flags & IE_INV_ITEM.BOW) continue;
+				if (slot.Flags & IE_INV_ITEM.CURSED) {
+					this.#releaseItem(ptr); // port addition: upstream returns without it (:1807)
+					return false;
+				}
+				if (slot.Flags & IE_INV_ITEM.BOW) {
+					this.#releaseItem(ptr); // port addition: upstream `continue`s without it (:1811)
+					continue;
+				}
 				const tmp = itm.getDamagePotential?.(false) ?? -1;
+				this.#releaseItem(ptr); // Inventory.cpp:1819
 				if (tmp > damage) {
 					bestSlot = i;
 					damage = tmp;
@@ -1800,6 +1865,7 @@ export class Inventory {
 		}
 		// final:
 		if (effect) this.addSlotEffects(s);
+		this.svc().freeItem?.(itm, item.ItemResRef, false); // Inventory.cpp:1062
 		return ret;
 	}
 
@@ -1832,7 +1898,10 @@ export class Inventory {
 				actual++;
 				if (actual <= startindex) continue;
 				// store the item, return if we can't store more
-				if (!remaining) return true;
+				if (!remaining) {
+					this.#releaseItem(ptr); // Inventory.cpp:1864
+					return true;
+				}
 				remaining--;
 				const entry = new ItemExtHeader();
 				entry.copyITMExtHeader(extHeader);
@@ -1848,6 +1917,7 @@ export class Inventory {
 				}
 				headerList.push(entry);
 			}
+			this.#releaseItem(ptr); // Inventory.cpp:1882
 		}
 		return false;
 	}
@@ -1862,7 +1932,9 @@ export class Inventory {
 		if (!creItem) return null;
 		const item = this.svc().getItem(creItem.ItemResRef);
 		if (!item) return null;
-		return item.getExtHeader(header);
+		const ext = item.getExtHeader(header);
+		this.svc().freeItem?.(item, creItem.ItemResRef, false); // Inventory.cpp:1395
+		return ext;
 	}
 
 	// GetItemPointer is private upstream (Inventory.h:364) and already ported
@@ -1969,7 +2041,7 @@ export class Inventory {
 
 	/** UpdateShieldAnimation (Inventory.cpp:1911–1934) — a weapon-type offhand item is 2W unless
 	 * its AnimationType is blank; SetUsedShield only on a changed ref or weapon type.
-	 * — verified, unit-tested. */
+	 * — verified, unit-tested (inventory-shield.test.js). */
 	updateShieldAnimation(it) {
 		let animationType = "";
 		let weaponType = 0; // IE_ANI_WEAPON_1H
@@ -2008,12 +2080,16 @@ export class Inventory {
 			const si = shieldSlot > 0 ? this.getSlotItem(shieldSlot) : null;
 			if (si) {
 				const it = this.svc().getItem(si.ItemResRef);
-				if (it && this.svc().checkItemType(it, SLOT.WEAPON)) weaponType = 2; // 2W
+				if (it) {
+					if (this.svc().checkItemType(it, SLOT.WEAPON)) weaponType = 2; // 2W
+					this.svc().freeItem(it, si.ItemResRef, false); // Inventory.cpp:1972
+				}
 			}
 			if (weaponType === 100) weaponType = 0; // 1H
 		}
 		const header = itm.getWeaponHeader?.(false);
 		if (header?.MeleeAnimation) meleeAnimation = header.MeleeAnimation;
+		this.#releaseItem(ptr); // Inventory.cpp:1979
 		this.Owner?.setUsedWeapon?.(animationType, meleeAnimation, weaponType);
 	}
 
@@ -2049,7 +2125,7 @@ export class Inventory {
 	}
 
 	/** dump (Inventory.cpp:1734–1752) — fmt formats the Usages std::array as "[a, b, c]"
-	 * (fmt/ranges.h, :24) and {:#x} as 0x-prefixed hex. — verified, unit-tested. */
+	 * (fmt/ranges.h, :24) and {:#x} as 0x-prefixed hex. — verified, unit-tested (inventory-shield.test.js). */
 	dump(print = true) {
 		let buffer = "INVENTORY:\n";
 		for (let i = 0; i < this.Slots.length; i++) {

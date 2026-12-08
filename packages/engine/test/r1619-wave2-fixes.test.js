@@ -206,7 +206,7 @@ test("r1738 S1-04: AudioBufferCache is the generic LRUCache, not a second implem
 });
 
 test("r1619 A7: AudioBufferCache lookup does not refresh recency; setAt evicts once, duplicate no-op", () => {
-	// BufferInUse (BufferCache.h:23–27) = handle->Disposable(); OpenALAudio.cpp:144–150:
+	// BufferInUse (BufferCache.h:25) = handle->Disposable(); OpenALAudio.cpp:144–150:
 	// Disposable() is true when alDeleteBuffers SUCCEEDS, i.e. the buffer is NOT
 	// attached to a playing source — so true = free = first eviction candidate.
 	const busy = { disposable: () => false }; // in use → protected

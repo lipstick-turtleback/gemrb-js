@@ -79,7 +79,7 @@ test("r1626 SD-1: 8-bit stereo WAV duration divides by channels exactly once (So
 	assert.equal(ms, 100, "oracle: samples=dataLength (8-bit), single /channels");
 });
 
-test("r1626 SD-2: channels=0 / rate=0 → 0, never Infinity (SoundMgr.h:31–33)", () => {
+test("r1626 SD-2: channels=0 / rate=0 → 0, never infinite (SoundMgr.h:31–33)", () => {
 	const fmt = new Uint8Array(16);
 	const v = new DataView(fmt.buffer);
 	v.setUint16(0, 1, true);

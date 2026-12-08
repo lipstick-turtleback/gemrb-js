@@ -1,6 +1,7 @@
 // STO v1 parser — synthetic fixture mirroring iesdp sto_v1.txt section
 // layout (header 0x9c, sale 28 B, drink 20 B, cure 12 B, purchased dwords),
-// plus signature gating. SPDX-License-Identifier: GPL-2.0-or-later
+// plus signature gating.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";

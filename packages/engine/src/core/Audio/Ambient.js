@@ -11,28 +11,28 @@
 
 import { RAND } from "../RNG.js";
 
-// Ambient flags (Ambient.h:13–17).
-export const IE_AMBI_ENABLED = 1; // :13
-export const IE_AMBI_LOOPING = 2; // :14 — "useless: if unset, the original looped the sound only when the game isn't paused" (:14 comment)
-export const IE_AMBI_MAIN = 4; // :15 — ignore origin/radius
-export const IE_AMBI_RANDOM = 8; // :16 — random selection instead of sequential
-export const IE_AMBI_HIMEM = 16; // :17 — skip on low-mem systems
-export const IE_AMBI_NOSAVE = 32; // :18 — GemRB internal flag: don't save to area
+// Ambient flags (Ambient.h:16–21).
+export const IE_AMBI_ENABLED = 1; // :16
+export const IE_AMBI_LOOPING = 2; // :14 — "useless: if unset, the original looped the sound only when the game isn't paused" (:17 comment)
+export const IE_AMBI_MAIN = 4; // :18 — ignore origin/radius
+export const IE_AMBI_RANDOM = 8; // :19 — random selection instead of sequential
+export const IE_AMBI_HIMEM = 16; // :20 — skip on low-mem systems
+export const IE_AMBI_NOSAVE = 32; // :21 — GemRB internal flag: don't save to area
 
-/** Ambient (Ambient.h:20–57). */
+/** Ambient (Ambient.h:23–60). */
 export class Ambient {
 	constructor() {
-		this.name = ""; // :43 ieVariable
-		this.origin = { x: 0, y: 0 }; // :44 Point
-		this.sounds = []; // :45
-		this.radius = 0; // :46
-		this.gain = 0; // :47 percent
-		this.gainVariance = 0; // :48
-		this.interval = 0; // :49 — no pauses if zero
-		this.intervalVariance = 0; // :50
-		this.pitchVariance = 0; // :51
-		this.appearance = 0; // :52
-		this.flags = 0; // :53
+		this.name = ""; // :49 ieVariable
+		this.origin = { x: 0, y: 0 }; // :50 Point
+		this.sounds = []; // :51
+		this.radius = 0; // :52
+		this.gain = 0; // :53 percent
+		this.gainVariance = 0; // :54
+		this.interval = 0; // :55 — no pauses if zero
+		this.intervalVariance = 0; // :56
+		this.pitchVariance = 0; // :57
+		this.appearance = 0; // :58
+		this.flags = 0; // :59
 	}
 
 	/** operator== (Ambient.h:26) — identity by origin VALUE + name (Point::operator==
@@ -42,19 +42,19 @@ export class Ambient {
 	}
 
 	getName() {
-		return this.name; // :24
+		return this.name; // :28
 	}
 
 	getOrigin() {
-		return this.origin; // :25
+		return this.origin; // :29
 	}
 
 	getRadius() {
-		return this.radius; // :26
+		return this.radius; // :30
 	}
 
 	getGain() {
-		return this.gain; // :27
+		return this.gain; // :31
 	}
 
 	/** GetTotalGain (Ambient.cpp:13–21) — returns ieWord, so the sum wraps mod 2^16
@@ -69,18 +69,18 @@ export class Ambient {
 		return g & 0xffff; // :20 — ieWord return wraps unsigned (Ambient.cpp:13)
 	}
 
-	/** GetSound (Ambient.h:28–32) — out of range returns the empty resref. */
+	/** GetSound (Ambient.h:33–37) — out of range returns the empty resref. */
 	getSound(i) {
-		if (i < this.sounds.length) return this.sounds[i]; // :29
-		return ""; // :31
+		if (i < this.sounds.length) return this.sounds[i]; // :35
+		return ""; // :36
 	}
 
 	getInterval() {
-		return this.interval; // :34
+		return this.interval; // :38
 	}
 
 	getIntervalVariance() {
-		return this.intervalVariance; // :35
+		return this.intervalVariance; // :39
 	}
 
 	/** GetTotalInterval (Ambient.cpp:23–31). */
@@ -106,11 +106,11 @@ export class Ambient {
 	}
 
 	getAppearance() {
-		return this.appearance; // :41
+		return this.appearance; // :42
 	}
 
 	getFlags() {
-		return this.flags; // :42
+		return this.flags; // :43
 	}
 
 	setActive() {

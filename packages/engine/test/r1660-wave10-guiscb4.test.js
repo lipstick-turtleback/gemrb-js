@@ -168,9 +168,9 @@ test("W10-GUISB-10: IWD video options add TranslucentBlt and StaticAnims", () =>
 	);
 	const { svc } = baseSvc({ 6: video }, "iwd2");
 	openVideoOptions(svc);
-	assert.equal(video.getControl(56).tooltip, "[14447]", "TranslucentBlt (GUIOPT.py:166)");
+	assert.equal(video.getControl(56).tooltip, "[14447]", "TranslucentBlt (GUIOPT.py:168)");
 	assert.equal(video.getControl(52).tooltip, "[14447]", "with buddy 52");
-	assert.equal(video.getControl(57).tooltip, "[14578]", "StaticAnims (GUIOPT.py:167)");
+	assert.equal(video.getControl(57).tooltip, "[14578]", "StaticAnims (GUIOPT.py:169)");
 	assert.equal(video.getControl(54).tooltip, "[14578]", "with buddy 54");
 	// the shared arm still ran
 	video.getControl(9).doToggle();

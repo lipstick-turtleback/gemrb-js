@@ -196,7 +196,7 @@ test("r1622 GC-10: IniSpawn ctor without INI uses dictionary defaults (IniSpawn.
 	assert.equal(ini.NamelessSpawnArea, "AR0602");
 });
 
-test("r1622 GC-10: IniSpawn ctor loads the area INI (IniSpawn.cpp:52–120)", () => {
+test("r1622 GC-10: IniSpawn::IniSpawn (IniSpawn.cpp:51–120) loads the area INI", () => {
 	const fakeIni = {
 		getKeyAsString: (tag, key, def) =>
 			({ "nameless.destare": "AR9999", "nameless.point": "[100.200]", "nameless.state": "35" })[

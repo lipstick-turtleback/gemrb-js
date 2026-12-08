@@ -6,7 +6,8 @@
 // changed (`PCStats->States != previousStates`, :2883–2887). The port had replaced
 // that with a `hasPCStats` service latch and an off-engine `Set`, so every status
 // icon (DRUNK/FATIGUE/PROJIMAGE/…) was dead and no portrait refresh was ever
-// requested. SPDX-License-Identifier: GPL-2.0-or-later
+// requested.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -29,7 +30,7 @@ function mkActor(services = {}) {
 
 test("r1635 w9-SCRIPTABLE-2: icons live in PCStats and a creature without one ignores them", () => {
 	const pc = mkActor();
-	pc.createStats(); // Actor::CreateStats (Actor.cpp:6521–6528)
+	pc.createStats(); // Actor::CreateStats (Actor.cpp:6522–6529)
 	pc.addPortraitIcon(PI.DRUNK);
 	assert.ok(hasIcon(pc, PI.DRUNK), "PCStats->States carries the icon");
 	// EnableState re-enables the same row instead of adding a second one (:250–262)

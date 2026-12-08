@@ -80,7 +80,7 @@ test("TileOverlay layered water uses HALFTRANS + slot-1 mask (TileOverlay.cpp:68
 	assert.ok(blits[2][2] & BlitFlags.BLENDED, "slot-1 mask blended");
 });
 
-test("TileOverlay global tint adds COLOR_MOD (TileOverlay.cpp:27–31)", () => {
+test("TileOverlay global tint adds COLOR_MOD (TileOverlay.cpp:31–34)", () => {
 	const { blits, videoDriver } = captureDriver();
 	const tint = new Color(10, 20, 30, 255);
 	const ov = new TileOverlay(new Size(1, 1), { videoDriver, game: { getGlobalTint: () => tint } });
@@ -107,7 +107,7 @@ const makeSheet = (videoDriver) => {
 	return new SpriteSheet(sprite, { videoDriver });
 };
 
-test("SpriteSheet operator[] default-inserts an empty Region (SpriteSheet.h:33–36)", () => {
+test("SpriteSheet operator[] default-inserts an empty Region (SpriteSheet.h:37–40)", () => {
 	const s = makeSheet();
 	const r = s.get("a");
 	assert.ok(r instanceof Region);

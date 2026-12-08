@@ -20,12 +20,12 @@ export function formatAs(e) {
 	return e;
 }
 
-/** EnumIndex (EnumIndex.h:19–27) — clamp to [0, count]. */
+/** EnumIndex (EnumIndex.h:27–35) — clamp to [0, count]. */
 export function enumIndex(val, count) {
 	return Math.min(Math.max(val, 0), count);
 }
 
-/** EnumIterator (EnumIndex.h:29–66) — iterate [begin, end). */
+/** EnumIterator (EnumIndex.h:38) — iterate [begin, end). */
 export class EnumIterator {
 	constructor(begin = 0, end = 0) {
 		this.val = begin;
@@ -47,7 +47,7 @@ export class EnumIterator {
 	}
 }
 
-/** EnumArray (EnumIndex.h:68–130) — a fixed-size array keyed by enum value. */
+/** EnumArray (EnumIndex.h:80) — a fixed-size array keyed by enum value. */
 export class EnumArray {
 	constructor(count, fill = 0) {
 		this.size = count;
@@ -63,7 +63,7 @@ export class EnumArray {
 		this.array[key] = value;
 	}
 
-	/** KeyIterator (EnumIndex.h:78). */
+	/** KeyIterator (EnumIndex.h:88–90). */
 	keyIterator() {
 		return new EnumIterator(0, this.size);
 	}

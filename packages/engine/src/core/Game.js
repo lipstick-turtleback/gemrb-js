@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 81% (partial) / 88% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -99,14 +99,24 @@ const AF_DEADMAGIC = 4;
 const PST_REST_PERM = 38587; // ie_types.h:53–54
 const PST_REST_NOT_HERE = 34601;
 const resref = (name) => name.slice(0, RESREF_SIZE).toLowerCase();
-const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD); // Game.cpp:145–151
+/** IsAlive (Game.cpp:145–151) — not dead (petrified counts as alive). */
+const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
 
-/** FindPC / FindNPC (Game.cpp:171–205). Party positions are one-based. */
+/**
+ * FindPC / FindNPC (Game.cpp:171–205). Party positions are one-based. A selector that is
+ * already a roster member is returned as-is: upstream has two `GetSelectedPCSingle`
+ * overloads — the party index (`Game.cpp:547–550`) and the Actor (`:552–561`) — and this
+ * port's getter mirrors the second, so the upstream-shaped call
+ * `game->FindPC(game->GetSelectedPCSingle())` (GUIScript.cpp:10373) hands this function an
+ * Actor. Without the branch it threw `selector.toLowerCase is not a function`
+ * (r2208, R20-MAGIC-06).
+ */
 function findRosterActor(actors, selector) {
+	if (selector && typeof selector === "object") return actors.includes(selector) ? selector : null;
 	const matches =
 		typeof selector === "number"
 			? (actor) => Number(actor.InParty) === selector
-			: (actor) => actor.getScriptName().toLowerCase() === selector.toLowerCase();
+			: (actor) => actor.getScriptName().toLowerCase() === String(selector).toLowerCase();
 	return actors.find(matches) ?? null;
 }
 
@@ -120,7 +130,15 @@ export const MAZE_DATA_SIZE = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE + MAZE_HEADER_S
 export const MAZE_DATA_SIZE_HARDCODED = 1720;
 
 export class Game extends Scriptable {
+	/**
+	 * The rest-until-healed marker. Upstream writes 99 into the shared dictionary and
+	 * restores it after the loop (`Game.cpp:1942`, `:1947`), so AdvanceTime's
+	 * `healOnly` (:1436) reads it from there. The port's `getDictionary` service is a
+	 * getter seam (key, default) with no writer, so the marker lives in this flag and
+	 * `advanceTime` consults both. Nothing else reads the key (only `:1436` does).
+	 */
 	#restHealOnly = false;
+	#dreamWithoutAreaWarned = false;
 
 	constructor(services = {}) {
 		super(ScriptableType.ST_GLOBAL, services);
@@ -175,14 +193,28 @@ export class Game extends Scriptable {
 		this.selected = []; // Game.h — selected actors
 		this.selectedSingle = 1; // Game.h:246 — SelectedSingle defaults to 1 (the first PC)
 		this.crtable = null; // Game.h — moncrate.2da
-		// Game.cpp:87–97 — the rest movie list by area type comes from restmov.2da
-		// column 0 (eight entries). The former `[]` left the law dead: GetDream always
-		// answered "" for an area without its own Dream block (r1707).
-		this.restmovies = [];
+		// Game.cpp:86–97 — restmov.2da fills three eight-entry tables at construction:
+		// restmovies (column 0), daymovies (1) and nightmovies (2). Every slot starts
+		// as "********" (upstream's std::fill), so a game without the table keeps the
+		// law well-formed instead of returning undefined.
+		this.restmovies = new Array(8).fill("********");
+		this.daymovies = new Array(8).fill("********");
+		this.nightmovies = new Array(8).fill("********");
 		{
 			const restmov =
 				services.gameData?.loadTable?.("restmov", true) ?? services.loadTable?.("restmov");
-			for (let i = 0; i < 8; i++) this.restmovies[i] = restmov?.queryField(i, 0) ?? "";
+			if (restmov) {
+				// Marked port decision: upstream loops all eight rows unconditionally, so a
+				// short table would write its `*` default into the remaining slots. Real
+				// restmov.2da always has eight rows; for a short or absent table the port
+				// keeps the inert "********" fill instead of the importer's placeholder.
+				const rows = Math.min(8, restmov.getRowCount());
+				for (let i = 0; i < rows; i++) {
+					this.restmovies[i] = restmov.queryField(i, 0);
+					this.daymovies[i] = restmov.queryField(i, 1);
+					this.nightmovies[i] = restmov.queryField(i, 2);
+				}
+			}
 		}
 		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)
 		this.savedpositions = []; // Game.h:219 — saved location entries (GAMLocationEntry)
@@ -236,11 +268,12 @@ export class Game extends Scriptable {
 		return this.pcs.findIndex((actor) => Number(actor.InParty) === partyID);
 	}
 
+	/** InStore (Game.cpp:239–247) — the NPC roster index, or -1. */
 	inStore(actor) {
 		return this.npcs.indexOf(actor);
 	}
 
-	/** AddNPC / DelNPC (Game.cpp:955–978,276–288). */
+	/** AddNPC (Game.cpp:955–978) / DelNPC (:276–290). */
 	addNPC(actor) {
 		const existing = this.inStore(actor);
 		if (existing >= 0) return existing;
@@ -258,6 +291,11 @@ export class Game extends Scriptable {
 		return index;
 	}
 
+	/** DelNPC (Game.cpp:276–290) — no selection pass, unlike DelPC. The bounds test folds into
+	 * the slot test (`!npcs[index]` covers `index >= size`), which is why this body is three
+	 * lines against upstream's twelve. Upstream's second parameter `autoFree` only chooses
+	 * whether to `delete` the Actor; JS has no delete, so `delPC` keeps it as `_autoFree` and
+	 * this one takes none. */
 	delNPC(index) {
 		if (!this.npcs[index]) return -1;
 		this.npcs.splice(index, 1);
@@ -285,6 +323,7 @@ export class Game extends Scriptable {
 		}
 	}
 
+	/** InParty (Game.cpp:249–257) — the party index, or -1. */
 	inParty(actor) {
 		return this.pcs.indexOf(actor);
 	}
@@ -305,6 +344,18 @@ export class Game extends Scriptable {
 	 * next living PC. (The 2026-12-02 sweep claimed the opposite; re-checked against
 	 * Game.cpp:229–236 and disproven — see found-issues W11-TS-P0-2.)
 	 */
+	/** GetPC (Game.cpp:222–237). `onlyAlive` is *not* a compaction of the roster:
+	 * upstream's loop decrements the counter on every pass (`if (IsAlive(pc) && !slot)
+	 * return pc; --slot;`), so a dead member still consumes its slot and the answer is
+	 * `pcs[slot]` when that member is alive, null otherwise. Reading it as "the slot-th
+	 * living member" is the trap — checked against the oracle at r1775, where the
+	 * port's array-index form was verified faithful. */
+	/**
+	 * GetPC (Game.cpp:222–237) — `onlyAlive` does *not* shift the index: upstream
+	 * decrements `slot` outside the `IsAlive` test (`:233`), so the slot is the array
+	 * position and a dead occupant yields null instead of the next living PC. Re-read
+	 * in r1818 (proposed fix GM-1 disproven); pinned in r1694-truthfulness-highs.test.js.
+	 */
 	getPC(slot, onlyAlive = false) {
 		if (!(slot >= 0) || slot >= this.pcs.length) return null;
 		const actor = this.pcs[slot];
@@ -316,6 +367,7 @@ export class Game extends Scriptable {
 		return onlyAlive ? this.pcs.filter(isAlive).length : this.pcs.length;
 	}
 
+	/** GetNPC (Game.cpp:981–987). */
 	getNPC(index) {
 		return this.npcs[index] ?? null;
 	}
@@ -342,7 +394,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** EveryoneStopped / EveryoneNearPoint (Game.cpp:1273–1327). */
+	/** EveryoneStopped / EveryoneNearPoint (Game.cpp:1282–1336). */
 	everyoneStopped() {
 		return this.pcs.every((actor) => !actor.inMove());
 	}
@@ -373,13 +425,16 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** GetGlobalActorByGlobalID / GetActorByGlobalID (Game.cpp:207–220,2413–2420). */
+	/** GetGlobalActorByGlobalID (Game.cpp:207–220) / GetActorByGlobalID (:2413–2420). The `>>> 0`
+	 * is the ieDword parameter: a JS caller can hand in a negative id and upstream's unsigned
+	 * compare would have wrapped it. */
 	getGlobalActorByGlobalID(id) {
 		const globalID = id >>> 0;
 		const matches = (actor) => actor.getGlobalID() === globalID;
 		return this.pcs.find(matches) ?? this.npcs.find(matches) ?? null;
 	}
 
+	/** GetActorByGlobalID (Game.cpp:2413–2420) — area actors first, then the rosters. */
 	getActorByGlobalID(id) {
 		const globalID = id >>> 0;
 		for (const map of this.maps) {
@@ -433,10 +488,12 @@ export class Game extends Scriptable {
 		return this.masterAreas.has(resref(name));
 	}
 
+	/** SetMasterArea (Game.cpp:727–731). */
 	setMasterArea(name) {
 		this.masterAreas.add(resref(name));
 	}
 
+	/** AddMap (Game.cpp:733–743) — a master area goes first and shifts the index. */
 	addMap(map) {
 		map.game = this;
 		if (this.masterArea(map.getScriptRef())) {
@@ -659,31 +716,35 @@ export class Game extends Scriptable {
 		this.eventHandler = handler;
 	}
 
+	/** SetProtagonistMode (Game.cpp:1679–1682). */
 	setProtagonistMode(mode) {
 		this.protagonistMode = mode;
 	}
 
+	/** SetPartySize (Game.cpp:1684–1691) — a negative size is ignored. */
 	setPartySize(size) {
 		if (size >= 0) this.partySizeLimit = size;
 	}
 
-	/** TimeStop / TimeStoppedFor (Game.cpp:2137–2152). The map clears the expired owner. */
+	/** TimeStop (Game.cpp:2137–2143). The map clears the expired owner. */
 	timeStop(owner, end) {
 		this.timestopper = owner;
 		this.timestopEnd = end >>> 0;
 	}
 
+	/** TimeStoppedFor (Game.cpp:2144–2153) — a null owner is no timestop at all. */
 	timeStoppedFor(target) {
 		return Boolean(
 			this.timestopper && target !== this.timestopper && !target.getStat(IE.IE_DISABLETIMESTOP),
 		);
 	}
 
-	/** RemainingTimestop / IsTimestopActive (Game.cpp:2431–2440). */
+	/** RemainingTimestop / IsTimestopActive (Game.cpp:2437–2446). */
 	remainingTimestop() {
 		return Math.max(0, (this.timestopEnd - this.gameTime) | 0);
 	}
 
+	/** IsTimestopActive (Game.cpp:2437–2440) — the end tick is live until time passes it. */
 	isTimestopActive() {
 		return this.timestopEnd > this.gameTime;
 	}
@@ -703,7 +764,7 @@ export class Game extends Scriptable {
 		return daynight >= 6 && daynight <= 20;
 	}
 
-	/** CanPartyRest (Game.cpp:1743–1846) — verified, unit-tested (r1594-game-rest-cluster.test.js). The optional error records the string key or strref. */
+	/** CanPartyRest (Game.cpp:1744–1847) — verified, unit-tested (r1594-game-rest-cluster.test.js). The optional error records the string key or strref. */
 	canPartyRest(checks, error = {}) {
 		if (!checks) return true;
 		const deny = (reason) => {
@@ -831,16 +892,14 @@ export class Game extends Scriptable {
 		return Boolean(legacy?.(this));
 	}
 
-	/** GetDream / restmov.2da (Game.cpp:86–97,1693–1703,1982–1989). */
+	/** The rest movie for one dream value (Game.cpp:1980–1986). Upstream holds the
+	 * three restmov columns as arrays on the Game and picks between them; an area
+	 * split (`dream == 0 || dream > 7`) goes through GetDream, everything else is a
+	 * direct `restmovies[dream]` read. */
 	getRestMovie(dream, map) {
 		if (dream < 0) return "";
-		const areaDependent = dream === 0 || dream > 7;
-		const areaMovie = areaDependent ? map?.dreams?.[Number(this.isDay())] : "";
-		if (areaMovie) return areaMovie;
-		const row = areaDependent ? ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3 : dream;
-		const table =
-			this.services.gameData?.loadTable?.("restmov", true) ?? this.services.loadTable?.("restmov");
-		return table?.queryField(row, 0) ?? "********";
+		if (dream === 0 || dream > 7) return this.getDream(map);
+		return this.restmovies[dream] ?? "********";
 	}
 
 	/** Day/night transition movie (Game.cpp:86–97,1504–1511) — restmov cols 1/2.
@@ -848,9 +907,8 @@ export class Game extends Scriptable {
 	 * night (Game.cpp:1508–1510) — kept verbatim, inversion included. */
 	getDayNightMovie(map, day) {
 		const areatype = ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3;
-		const table =
-			this.services.gameData?.loadTable?.("restmov", true) ?? this.services.loadTable?.("restmov");
-		return table?.queryField(areatype, day ? 2 : 1) ?? "********";
+		// Game.cpp:1507–1511 reads the constructor's arrays, not the table.
+		return (day ? this.nightmovies[areatype] : this.daymovies[areatype]) ?? "********";
 	}
 
 	/** The dream block of RestParty (Game.cpp:1969–1988): a player1d.bcs cutscene
@@ -890,7 +948,7 @@ export class Game extends Scriptable {
 		const first = this.#restPartyInternal(checks, hp);
 		if (first.slept !== 8) return false;
 		let hours = first.slept;
-		// core->GetDictionary().Get("Heal Party on Rest", 0) (:1927); was an unset service
+		// core->GetDictionary().Get("Heal Party on Rest", 0) (Game.cpp:1927); was an unset service
 		const repeat =
 			hp &&
 			this.services.getDictionary?.("Heal Party on Rest", 0) &&
@@ -908,7 +966,7 @@ export class Game extends Scriptable {
 			this.advanceTime(ticks);
 		}
 		const map = this.getCurrentArea();
-		// "Healing spells cast on rest[ until fully healed]" (:1936–1953); an unset service before
+		// "Healing spells cast on rest[ until fully healed]" (Game.cpp:1936–1953); an unset service before
 		if (!repeat || first.repeat) {
 			const idx = repeat ? HCStrings.HealingRestFull : HCStrings.HealingRest;
 			this.services.displaymsg?.displayConstantString(idx, GUIColors.WHITE);
@@ -975,7 +1033,10 @@ export class Game extends Scriptable {
 		return this.getLocal(key, fallback);
 	}
 
-	/** GetSelectedPCSingle (Game.cpp:552–561) — the selected actor. */
+	/** GetSelectedPCSingle (Game.cpp:552–566) — the selected actor. Upstream has two overloads:
+	 * `int GetSelectedPCSingle()` returning `SelectedSingle` (:547–550) and the Actor* one taking
+	 * `onlyAlive` (:552–561). The census sees the OVERLOAD merge and it is one: the index form is
+	 * the `selectedSingle` field itself, so the port keeps only the lookup. */
 	getSelectedPCSingle(onlyAlive = false) {
 		const pc = this.findPC(this.selectedSingle);
 		if (!pc) return null;
@@ -1049,7 +1110,7 @@ export class Game extends Scriptable {
 		const c = Math.min(Math.max(cr, 1), MAX_CRLEVEL);
 		Log(LogLevel.MESSAGE, "Game", "Challenge Rating: {}, party level: {}", c, level); // Game.cpp:1222
 		// average of averages; the original halved as a rebalancing tweak.
-		// `crtable[level - 1][c - 1]` (:1225) is a raw array read upstream: a party level past the
+		// `crtable[level - 1][c - 1]` (Game.cpp:1225) is a raw array read upstream: a party level past the
 		// table's own rows, or level 0, is UB there. JS throws instead, so the port clamps into
 		// the table it built (MatchCRTable already clamps every row/col, Game.cpp:1199–1205) and
 		// says so (rule 12, r1705).
@@ -1085,7 +1146,7 @@ export class Game extends Scriptable {
 		}
 		if (!individual) return;
 		// FT_MISC feedback (Game.cpp:1250–1261), skipped entirely when the share is 0
-		// HasFeedback(FT_MISC) — the FEEDBACK namespace, not GFFlags (Game.cpp:1250;
+		// HasFeedback(FT_MISC) — the FEEDBACK namespace, not the GFFlags feature enum (Game.cpp:1250;
 		// Interface.h:243–253: FT_MISC=32 is a bit of FeedbackLevel, while GFFlags bit 32
 		// is DEATH_ON_ZERO_STAT — a different concept)
 		if (this.svc().hasFeedback?.(FT.MISC)) {
@@ -1273,10 +1334,24 @@ export class Game extends Scriptable {
 
 	/** GetDream (Game.cpp:1694–1703) — the rest dream movie for an area. */
 	getDream(area) {
+		if (!area) {
+			// Port addition (rule 12): upstream dereferences the Map unconditionally, so a
+			// rest with no current area would crash there. Say what is missing and play no
+			// movie instead of throwing from `isDay()`/`dreams`.
+			if (!this.#dreamWithoutAreaWarned) {
+				this.#dreamWithoutAreaWarned = true;
+				Log(
+					LogLevel.WARNING,
+					"Game",
+					"GetDream: no current area to pick a rest dream (Game.cpp:1694)",
+				);
+			}
+			return "";
+		}
 		const daynight = Number(this.isDay());
 		if (area.dreams?.[daynight]) return area.dreams[daynight];
 		const dream = (area.AreaType & restMovieAreaMask) >> 3;
-		return this.restmovies[dream] ?? "";
+		return this.restmovies[dream] ?? "********";
 	}
 
 	/** GetGlobalTint (Game.cpp:2197–2224) — the day/night/weather tint color. */
@@ -1527,7 +1602,7 @@ export class Game extends Scriptable {
 	/** AllocateMazeData (Game.cpp:2422–2429) — a fresh MAZE_DATA_SIZE buffer; JS GC replaces
 	 * free/malloc. Upstream sizes it by the in-memory structs (Game.h:160–164), which the GAM
 	 * importer and the maze bindings index by MAZE_ENTRY_SIZE; 1720 is only the packed GAM
-	 * record (MAZE_DATA_SIZE_HARDCODED, GAMImporter.cpp:623,1155). — verified, unit-tested. */
+	 * record (MAZE_DATA_SIZE_HARDCODED, GAMImporter.cpp:623,1155). — verified, unit-tested (r1518-gam-pst-maze.test.js). */
 	allocateMazeData() {
 		this.mazedata = new Uint8Array(MAZE_DATA_SIZE);
 		return this.mazedata;
@@ -1662,7 +1737,7 @@ export class Game extends Scriptable {
 			const gameData = this.services.gameData;
 			const pos = gameData?.loadCreature?.(newcre, 0, false, act.creVersion) ?? -1;
 			if (pos < 0) {
-				// :937 error() is fatal upstream; the port logs and keeps the old NPC.
+				// Game.cpp:937 error() is fatal upstream; the port logs and keeps the old NPC.
 				Log(
 					LogLevel.ERROR,
 					"Game::CheckForReplacementActor",
@@ -1847,12 +1922,12 @@ export class Game extends Scriptable {
 		const start = gd?.loadTable?.("start");
 		const strta = gd?.loadTable?.("startpos");
 		if (!start || !strta) {
-			// :399–401 error() is fatal upstream; the port logs and leaves the actor.
+			// Game.cpp:399–401 error() is fatal upstream; the port logs and leaves the actor.
 			Log(LogLevel.ERROR, "Game", "Game is missing character start data.");
 			return;
 		}
 		// 0 - single player, 1 - tutorial, 2 - expansion; an unsigned ieDword, so the
-		// -1 pregenerate sometimes leaves behind falls back to 0 (:403–410)
+		// -1 pregenerate sometimes leaves behind falls back to 0 (Game.cpp:403–410)
 		let playmode = (this.services.getDictionary?.("PlayMode", 0) ?? 0) >>> 0;
 		if (playmode >= 3 /* PMODE_COUNT */) playmode = 0;
 		const mode = ["NORMAL", "TUTORIAL", "EXPANSION"];

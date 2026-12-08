@@ -111,7 +111,7 @@ test("SetDelay / SetDefaultDuration / SetOrientation (ScriptedAnimation.cpp:404�
 	assert.equal(sa.Orientation, Orient.S);
 });
 
-test("SetBlend / SetFade / SetPos / SetEffectOwned (ScriptedAnimation.cpp:673–702)", () => {
+test("SetBlend / SetFade / SetPos / SetEffectOwned (ScriptedAnimation.cpp:681–710)", () => {
 	const sa = new ScriptedAnimation();
 	sa.setBlend();
 	assert.ok(sa.Transparency & IE_VVC.BLENDED);

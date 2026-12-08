@@ -14,13 +14,16 @@ import {
 	IE_FONT_ALIGN_TOP,
 	IE_FONT_SINGLE_LINE,
 } from "../core/GUI/TextSystem/Font.js";
+import { ViewFlags } from "../core/GUI/View.js";
+import { WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
+import { Point, Region, Size } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
-import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { setBAM, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { SV_HEIGHT } from "./GameCheck.js";
 import { selectAllOnPress } from "./GUICommon.js";
 import {
 	buttonDragDestHandler,
@@ -39,25 +42,59 @@ const FRAME_PC_TARGET = 1;
 // GUIDefines.py:180 GS_PORTRAITPANE — the portrait-pane hide bit (GameScreen flags).
 const GS_PORTRAITPANE = 64;
 
-/** MinimizePortraits (PortraitWindow.py:239–240): BG2/EE hiding of the portrait
+/** MinimizePortraits (PortraitWindow.py:252–253): BG2/EE hiding of the portrait
  * pane via the GS_ screen flags. */
 export function minimizePortraits(svc) {
 	svc.setGUIFlags?.(GS_PORTRAITPANE, BitOp.OR);
 }
 
 /**
- * GetPortraitButtons (PortraitWindow.py:83–183): the authored slots, each with
+ * SetIcons' effect-glyph grouping (PortraitWindow.py:344–362) — the label text the States font
+ * draws over a portrait. Upstream opens the first row *before* the full ones (`states.append('\n')`
+ * runs on the first loop iteration, including when the count divides evenly), so a party member
+ * with exactly `columns` effect icons gets a leading blank row and the glyphs sit one row lower.
+ * `columns` is 4 for IWD2 and BG2:EE, 3 otherwise (:346).
+ * — verified, unit-tested (r1875-portrait-states.test.js).
+ */
+export function portraitStateText(states, columns) {
+	const rows = [];
+	if (!states) return "";
+	const extra = states.length % columns;
+	if (extra) {
+		rows.push(states.slice(0, extra));
+	} else {
+		rows.push(""); // :355 — the first full row is always opened with a newline
+	}
+	for (let i = extra; i < states.length; i += columns) rows.push(states.slice(i, i + columns));
+	return rows.join("\n");
+}
+
+/** PortraitWindow.py:16–19 — the States BAM font, per game family. */
+function statesFontRef(svc) {
+	return svc.isIWD1 || svc.isIWD2 ? "STATES" : "STATES2";
+}
+
+/**
+ * GetPortraitButtons (PortraitWindow.py:86–181): the authored slots, each with
  * its global hotkey and the `portrait` var association (which also sets the
  * control Value — Control::BindDictVariable, Control.cpp:179–203 — so Button.Value
  * is the party slot exactly like upstream). `extraSlots` widens the authored
  * count for the party-reform window (PortraitWindow.py:81).
  *
- * The generation path for parties larger than the authored slots (:104–183)
- * is unreachable with MAX_PARTY_SIZE = 6 — every call has PartySize > 6 return
- * at the MAX_PARTY_SIZE guard before the loop — so the port keeps the same
- * early-return order and logs the overflow instead of inventing layouts.
+ * The generation path (:104–181) exists for parties larger than the authored slots, and it is
+ * reachable whenever `MaxPartySize` is configured above 6: `MAX_PARTY_SIZE` is not a compile-time
+ * constant but `GemRB.GetVar("MaxPartySize")` (GameCheck.py:13), so the `PartySize > MAX_PARTY_SIZE`
+ * guard does not make it dead code (r1874 — the earlier version assumed a constant 6 and dropped the
+ * whole loop). `mode` is upstream's third argument: "vertical" for the gameplay panes, "horizontal"
+ * for party reform, and it only changes the generated placement.
+ *
+ * Deviations, both recorded: upstream's "not enough window space" case raises `SystemExit` (:139),
+ * which tears the GUI script down — the port logs the same numbers and returns the buttons it has;
+ * and `GetSystemVariable(SV_HEIGHT)` reads the platform screen height through the injected seam
+ * (upstream reads the global ScreenHeight).
+ * — verified, unit-tested (r1874-portrait-buttons.test.js).
  */
-export function getPortraitButtons(win, svc, extraSlots = 0) {
+export function getPortraitButtons(win, svc, extraSlots = 0, mode = "vertical") {
 	const maxPartySize = svc.maxPartySize ?? 6;
 	const oldSlotCount = 6 + extraSlots;
 	const list = [];
@@ -92,15 +129,105 @@ export function getPortraitButtons(win, svc, extraSlots = 0) {
 		Log(
 			LogLevel.WARNING,
 			"PortraitWindow",
-			"GetPortraitButtons: party size {} over the generated slots is not supported yet",
+			"GetPortraitButtons: party size {} exceeds MaxPartySize {}",
 			partySize,
+			maxPartySize,
 		);
 		return list;
+	}
+
+	// :108–148 — the generated-button geometry, taken from the first authored slot.
+	const first = list[0];
+	if (!first) {
+		Log(LogLevel.ERROR, "PortraitWindow", "GetPortraitButtons: no authored portrait slot");
+		return list;
+	}
+	const buttonWidth = first.frame.w;
+	let buttonHeight = first.frame.h;
+	let xOffset = first.frame.x;
+	const yOffset = first.frame.y;
+	const windowHeight = win.frame.h;
+	const windowWidth = win.frame.w;
+	let limit = 0;
+	let limitStep = 0;
+	let scale = 0;
+	let portraitGap = 0;
+	if (mode === "horizontal") {
+		// width of the other controls in party reform; the portraits go on the far side
+		xOffset += 3 * buttonWidth;
+		limit = windowWidth - xOffset;
+		limitStep = buttonWidth;
+	} else {
+		// reduce by the existing slots, plus half a slot of spacing for the controls below
+		let maxHeight = windowHeight - buttonHeight * partySize - Math.floor(buttonHeight / 2);
+		const screenHeight = svc.getSystemVariable?.(SV_HEIGHT) ?? 0;
+		if (windowHeight !== screenHeight) maxHeight += Math.floor(buttonHeight / 2);
+		limit = maxHeight;
+		// framed views (limited to 6) downscale the buttons and clip their portraits
+		if (maxHeight < buttonHeight) {
+			const unused = svc.isBG1 ? -40 : 20; // remaining space below the portraits
+			scale = 1;
+			portraitGap = buttonHeight;
+			buttonHeight = Math.floor((windowHeight + unused) / partySize);
+			if (portraitGap === buttonHeight) scale = 0; // idempotent, e.g. when called on click
+			portraitGap = portraitGap - buttonHeight - 2; // 2 for a quasi border
+			limit = windowHeight - buttonHeight * 6 + unused;
+			limitStep = buttonHeight;
+		}
+	}
+
+	// :150–170 — create the missing slots (an existing control with the id is reused as is).
+	for (let i = list.length; i < partySize; i++) {
+		if (limitStep > limit) {
+			// upstream raises SystemExit here, killing the script; log the same numbers instead.
+			Log(
+				LogLevel.ERROR,
+				"PortraitWindow",
+				"GetPortraitButtons: not enough window space for {} portraits ({} vs width/height of {}/{})",
+				partySize,
+				limit,
+				buttonWidth,
+				buttonHeight,
+			);
+			return list;
+		}
+		const nextID = 1000 + i;
+		const existing = win.getControl(nextID);
+		if (existing) {
+			list.push(existing);
+			continue;
+		}
+		const button =
+			mode === "horizontal"
+				? createButton(win, nextID, xOffset + i * buttonWidth, yOffset, buttonWidth, buttonHeight)
+				: createButton(
+						win,
+						nextID,
+						xOffset,
+						i * buttonHeight + yOffset + i * 2 * scale,
+						buttonWidth,
+						buttonHeight,
+					);
+		setupPortraitButton(button, i + 1, svc, statesFontRef(svc), 0);
+		setSprites(svc.gs, button, "GUIRSPOR", 0, 0, 1, 0, 0); // :167
+		list.push(button);
+		limit -= limitStep;
+	}
+
+	// :172–181 — move the shrunken buttons back up to reclaim the freed space.
+	if (scale) {
+		for (let i = 0; i < partySize - 1; i++) {
+			const button = list[i];
+			button.setFrameSize?.(new Size(buttonWidth, buttonHeight));
+			if (i === 0) continue; // the first portrait does not move
+			const rect = button.frame;
+			button.setFrameOrigin?.(new Point(rect.x, rect.y - portraitGap * i));
+		}
 	}
 	return list;
 }
 
-/** SetupButtonBorders (PortraitWindow.py:222–237): green selection, yellow target. */
+/** SetupButtonBorders (PortraitWindow.py:239–250): green selection, yellow target. */
 function setupButtonBorders(button, isIWD2) {
 	const yellow = new Color(255, 255, 0, 255);
 	const green = new Color(0, 255, 0, 255);
@@ -164,15 +291,17 @@ function addHPLabel(button, pcID, svc) {
 /**
  * SetIcons flag text (PortraitWindow.py:325–351): a blank slot plus the dialog
  * (154) / shopping (155) icon, then the level-up icon (255) with padding.
- * BARTER_PC is set by Interface::OpenStore (Interface.cpp:3514–3534); until that
- * slice lands the shopping icon simply never appears.
+ * BARTER_PC is set by SetCurrentStore (Interface.cpp:3517–3539, the write is
+ * :3534) and cleared by CloseCurrentStore (:3514); until that slice lands the
+ * shopping icon simply never appears.
  */
 function portraitFlagText(pcID, svc, views) {
 	const blank = svc.isBG2OrEE ? String.fromCharCode(238) : String.fromCharCode(32);
 	let flag = blank;
 	if (svc.getVar?.("DLG_SPEAKER") === pcID) flag = String.fromCharCode(154);
 	else if (svc.getVar?.("BARTER_PC") === pcID && !views.inventory) flag = String.fromCharCode(155);
-	const levelUp = svc.canLevelUp ? Boolean(svc.canLevelUp(svc.game?.findPC(pcID) ?? null)) : false;
+	// PortraitWindow.py:338 — LUCommon.CanLevelUp(pc) is a bool.
+	const levelUp = Boolean(svc.canLevelUp?.(svc.game?.findPC(pcID) ?? null));
 	if (levelUp)
 		return svc.isBG2OrEE ? flag + blank + String.fromCharCode(255) : String.fromCharCode(255);
 	return svc.isBG2OrEE ? flag + blank + blank : "";
@@ -227,9 +356,11 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 		// GetSprite, GUIClasses.py:343–344) clipped to `ratio`
 		const hpBar = button.window?.getControl(button.value - 1 + 50);
 		if (hpBar) {
-			const barAnim = svc.getAnimationFactory?.("GUIHITPT");
-			if (barAnim) hpBar.setPicture(barAnim.getFrame(band, 0));
-			else
+			// hpBar.SetBAM ("GUIHITPT", band, 0) — GUIHITPT has 5 frames, one per severity
+			// band; Button::SetBAM is SetPicture(GetSprite(resref, pal, cycle, frame))
+			// (GUIClasses.py:343–344), i.e. cycle = band, frame = 0.
+			setBAM(svc, hpBar, "GUIHITPT", band, 0);
+			if (!hpBar.picture)
 				Log(
 					LogLevel.WARNING,
 					"GUI",
@@ -274,7 +405,9 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 	const { locateActor } = svc;
 	button.bindDictVariable("portrait", pcID); // :187 (also sets Value)
-	button.font = svc.getFont(statesFont); // :188
+	// PortraitWindow.py:185 — Button.SetFont (StatesFont): the binding resolves the
+	// resref through core->GetFont (GUIScript.cpp:2552–2572), it never hands back a Font.
+	svc.Control_SetFont?.(button, statesFont);
 	button.setFlags(
 		ButtonFlags.PICTURE |
 			ButtonFlags.HORIZONTAL |
@@ -336,13 +469,19 @@ export function bindRevealDetails(win, svc) {
 }
 
 /**
- * OpenPortraitWindow (PortraitWindow.py:242–304) + UpdatePortraitWindow
+ * OpenPortraitWindow (PortraitWindow.py:255–314) + UpdatePortraitWindow
  * (PortraitWindow.py:316–397). `needcontrols` selects the main-game binding
  * (AI, Select All, rest/minimize) instead of the framed-view portrait list.
+ * — verified, unit-tested (r1876-portrait-branches.test.js) for the flags at :263 and the
+ * control-8/6/7 branches, and (r1877-portrait-visibility.test.js) for the refresh loop's
+ * visibility rules and the FRAME_PC_SELECTED-only border law.
  */
 export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	viewAddAlias(win, "PORTWIN"); // PortraitWindow.py:262
-	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getTarget, getSingleSelection } = svc;
+	// :263 — Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR): the pane draws no
+	// ornate frame and never takes events itself (its portrait buttons still do).
+	win.setFlags(ViewFlags.IgnoreEvents | WindowFlags.Borderless, BitOp.OR);
+	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getSingleSelection } = svc;
 	const statesFont = isIWD1 || isIWD2 ? "STATES" : "STATES2"; // :16–19
 
 	// :250–293 — the extra controls of the main game pane.
@@ -419,7 +558,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	function refresh() {
 		let changed = false;
 		const single = getSingleSelection();
-		const target = getTarget();
 		const size = partySize();
 		const views = windowViews();
 		for (const button of buttons) {
@@ -451,7 +589,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				: Boolean(
 						svc.gameIsPCSelected ? svc.gameIsPCSelected(pcID) : svc.game?.selected?.includes(actor),
 					);
-			const targetHere = target === actor;
 			// :325–351 SetIcons — the status-flag label (dialog / shopping / level-up).
 			const flag = portraitFlagText(pcID, svc, views);
 			const old = button.portrait;
@@ -467,7 +604,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				old.maxHP === maxHP &&
 				old.dead === dead &&
 				old.selected === selected &&
-				old.target === targetHere &&
 				old.states === states &&
 				old.name === name &&
 				old.flag === flag
@@ -477,10 +613,6 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			// :352–362 SetIcons — effect glyphs as the button label, in rows of four
 			// (BG2EE/IWD2) or three; DrawLabel prints them in the States font.
 			const columns = isIWD2 || isEE ? 4 : 3;
-			const rows = [];
-			const extra = states.length % columns;
-			if (extra) rows.push(states.slice(0, extra));
-			for (let i = extra; i < states.length; i += columns) rows.push(states.slice(i, i + columns));
 			button.portrait = {
 				actor,
 				ref: portrait,
@@ -488,18 +620,21 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				maxHP,
 				dead,
 				selected,
-				target: targetHere,
 				states,
 				name,
 				flag,
 			};
-			button.setText(rows.join("\n")); // Button.SetText (Button.cpp:549–557)
+			button.setText(portraitStateText(states, columns)); // Button.SetText (Button.cpp:549–557)
 			// :349–350 FlagLabel.SetText — the label carries the icon glyph string.
 			win.getControl(199 + pcID)?.setText(flag);
 			// EnablePortrait (:376–378): SetIcons, then SetupDamageInfo.
 			setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2);
+			// :386–391 — EnablePortrait sets FRAME_PC_SELECTED and nothing else. Border 1
+			// (FRAME_PC_TARGET) is only ever *SetBorder* in SetupButtonBorders, and neither the
+			// Python nor the C++ ever enables it on a portrait (GameControl.cpp:1317 enables
+			// border 0 for the hover pulse). The port used to light it for the current target —
+			// a yellow frame upstream never draws (PW-4, r1877).
 			button.enableBorder(FRAME_PC_SELECTED, selected);
-			button.enableBorder(FRAME_PC_TARGET, targetHere);
 			changed = true;
 		}
 		return changed;
@@ -532,6 +667,8 @@ let originalH;
  * it to the right border. Unsnapping before any snap is a no-op (the upstream NameError
  * catch). GUICommonWindows.SnapPortraitWindow applies the prerequisites (:275–286).
  * `svc`: { getSystemVariable(SV), getPartySize(), getView?(alias) }.
+ * — verified, unit-tested (r1875-portrait-states.test.js): the `max(6, partySize)` space
+ * reservation, the lift rule and the `//` floor in the restore.
  */
 export function snapPortraitWindow(snap, svc) {
 	const view = (alias) => getScriptingView(alias, 0) ?? svc?.getView?.(alias, 0) ?? null;

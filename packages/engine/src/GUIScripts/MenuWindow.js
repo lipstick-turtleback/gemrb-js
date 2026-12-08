@@ -14,6 +14,7 @@ import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScrip
 import { createClockButton, makeDialRefresher } from "./Clock.js";
 import { isIWD2, isPST } from "./GameCheck.js";
 import { cantUseSpellbookWindow, selectAllOnPress } from "./GUICommon.js";
+import { closeTopWindow } from "./GUICommonWindows.js";
 
 // Game.h:68 GS_PARTYAI — the party-AI game flag (the port maps GS_* onto the
 // game control-status bits, PortraitWindow.js:11).
@@ -185,8 +186,8 @@ export function initOptionButton(win, index, svc, hotKey = true) {
 /** RestPress (MenuWindow.py:307–313): close the top window and run party
  * pre-rest scripts. Schedule normal rest only when no script handled it. */
 export function restPress(svc) {
-	svc.closeTopWindow?.(); // GUICommonWindows.CloseTopWindow
-	if (!svc.runRestScripts?.()) {
+	closeTopWindow(svc); // GUICommonWindows.CloseTopWindow (:130–136)
+	if (!svc.RunRestScripts?.()) {
 		// MenuWindow.py:311–313 SetTimedEvent(RealRestPress, 2).
 		svc.setTimedEvent?.(() => realRestPress(svc), 2);
 	}
@@ -197,7 +198,8 @@ export function restPress(svc) {
 export function realRestPress(svc) {
 	// BG2/EE: dream = 0 (area rest movies), hp check = 1.
 	const bg2 = svc.isBG2OrEE ?? true;
-	const info = svc.restParty?.({ checks: 15, dream: bg2 ? 0 : 2, hp: 1 });
+	// MenuWindow.py:319 — GemRB.RestParty(15, dream, 1), positional.
+	const info = svc.RestParty?.(15, bg2 ? 0 : 2, 1);
 	if (!info?.Error) return;
 	if (svc.isPST) {
 		// MenuWindow.py:321–329 — PST opens window 25 of the window pack with the error
@@ -258,7 +260,7 @@ export function aiPress(toggle, svc) {
 		setViewTooltip(svc.gs, button, table.ai.Enable);
 		button?.setState(ButtonState.UNPRESSED);
 	}
-	if (isPST(svc)) svc.setGlobal?.("partyScriptsActive", "GLOBALS", ai);
+	if (isPST(svc)) svc.SetGlobal?.("partyScriptsActive", "GLOBALS", ai);
 	// MenuWindow.py:304 Button.SetVarAssoc("AI", GS_PARTYAI) — forces a redraw
 	// when a hotkey triggered the toggle.
 	button?.bindDictVariable("AI", GS_PARTY_AI);
@@ -298,18 +300,25 @@ export function updateMenuWindowControls(svc) {
  * DEVIATION: window-opening keymap functions run through the host's
  * guiHooks.runGUIFunction seam until those windows are engine-drawn.
  */
-export function setupMenuWindowControls(win, svc) {
+/**
+ * SetupMenuWindowControls (MenuWindow.py:81–…) — `gears` is upstream's `Gears`
+ * _parameter_ (the pause/clock block and the rest button's position); the port had
+ * flattened it onto the facade as `svc.gears`, so every call site got the `?? true`
+ * fallback instead of its own argument (PST, which passes nothing, grew the clock it
+ * must not have) — r2099.
+ * @param {boolean} [gears] upstream's `Gears`; only the two MessageWindow call sites pass it
+ */
+export function setupMenuWindowControls(win, svc, gears = false) {
 	const table = optionTables(svc);
 	const bg1 = Boolean(svc.isBG1);
 	const iwd1 = Boolean(svc.isIWD1);
 	const bg2 = svc.isBG2OrEE ?? true;
 	const iwd2 = Boolean(svc.isIWD2);
 	const pst = Boolean(svc.isPST);
-	const gears = svc.gears ?? true;
 
 	// MenuWindow.py:92–94 — the Escape button closes the top window.
 	const esc = createButton(win, 99, 0, 0, 0, 0);
-	esc.setAction(ControlAction.Click, () => svc.closeTopWindow?.());
+	esc.setAction(ControlAction.Click, () => closeTopWindow(svc));
 	esc.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape (GUIClasses.py:349–350)
 
 	if (iwd2) {
@@ -423,7 +432,7 @@ export function setupMenuWindowControls(win, svc) {
  * button states; SelectionChanged refreshes the rows), so nothing here polls it.
  */
 export function bindMenuWindow(win, svc) {
-	setupMenuWindowControls(win, svc);
+	setupMenuWindowControls(win, svc, true); // MessageWindow.py:60 — Gears = 1
 	const refreshDial = makeDialRefresher(svc);
 	// Clock.UpdateClock runs when the game hour changes (Game.cpp:1444) and on
 	// top-window open/close; the host repaint hook re-runs the dial check.

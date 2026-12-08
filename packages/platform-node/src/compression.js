@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * zlib inflate/deflate adapter. Node's zlib implements RFC 1950 (zlib
  * wrapper), which is what GemRB's compression plugin and our PNG encoder use.

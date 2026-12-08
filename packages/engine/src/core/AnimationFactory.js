@@ -75,12 +75,12 @@ export class AnimationFactory extends FactoryObject {
 		return this.frames[index] ?? null;
 	}
 
-	/** GetCycleCount (AnimationFactory.h:33). */
+	/** GetCycleCount (AnimationFactory.h:35). */
 	getCycleCount() {
 		return this.cycles.length;
 	}
 
-	/** GetFrameCount (AnimationFactory.h:34). */
+	/** GetFrameCount (AnimationFactory.h:36). */
 	getFrameCount() {
 		return this.frames.length;
 	}

@@ -1,7 +1,7 @@
 // DisplayStringCore's flags decide the limb — the opcode handlers must pass them.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Upstream (FXOpcodes.cpp:4539, 8415, 8420, 8423, 4553):
+// FXOpcodes.cpp:4539, 8415, 8420, 8423, 4553 — upstream:
 //
 //	DisplayStringCore(target, str, DS_HEAD);                 // fx_display_string / fx_float_text
 //	displaymsg->DisplayStringName(ref, GUIColors::WHITE, target,

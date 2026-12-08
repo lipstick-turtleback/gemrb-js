@@ -25,11 +25,15 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import {
 	fillPlayerInfo,
+	GTV,
 	getPlayerPortrait,
+	tableGetValue,
 	textAreaListResources,
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { isAnyEE, isBG1, isBG1OrEE, isBG2OrEE, isIWD1, isIWD2, usesBG2GUI } from "./GameCheck.js";
+// :80–82 — the IWD2 arm positions the page from the IWD2 chargen frame, not the shared one.
+import { positionCharGenWin as positionCharGenWinIwd2 } from "./iwd2/CharOverview.js";
 
 // GUIPortraitCommon.py:13–19 — the module globals.
 let CustomWindow = null;
@@ -102,7 +106,9 @@ function setPicture(button, pic, defaultPic) {
 
 /** The PC GetGender and the GUIREC paths read (GameGetSelectedPCSingle or Slot). */
 function currentPC(svc) {
-	return InGUIRECMode ? (svc.getPC?.() ?? null) : slotActor(svc, "GUIPortraitCommon");
+	return InGUIRECMode
+		? (svc.GameGetSelectedPCSingle?.() ?? null)
+		: slotActor(svc, "GUIPortraitCommon");
 }
 
 /** OnLoad (GUIPortraitCommon.py:47–136). */
@@ -135,7 +141,8 @@ function load(svc, portraitModification) {
 			positionCharGenWin(AppearanceWindow, undefined, -6);
 			AppearanceWindow.getControl(7)?.setText("");
 		} else if (isIWD2(svc)) {
-			Log(LogLevel.ERROR, "GUIPortraitCommon", "OnLoad: IWD2 CharOverview is not ported");
+			// :80–82 — IWD2's appearance page is positioned by the IWD2 chargen frame (CharOverview)
+			positionCharGenWinIwd2(AppearanceWindow);
 		}
 	}
 
@@ -232,6 +239,21 @@ export function findPortraitRow(table, portraitName, svc) {
 	return 0;
 }
 
+/**
+ * FindPortraitTableRowName (GUIPortraitCommon.py:156–161) — the row *name* of the portrait
+ * the file name lands on, and when that row is the wrong gender, the first row of the
+ * wanted one (`FindValue("GENDER", gender)`). The IWD2 chargen colour page seeds the
+ * paperdoll from this name, so it needs the name and not the index `FindPortraitRow`
+ * answers.
+ */
+export function findPortraitTableRowName(table, portraitName, genderToFind, svc) {
+	const position = findPortraitRow(table, portraitName, svc);
+	const rowName = table.getRowName(position);
+	if (tableGetValue(table, rowName, "GENDER", GTV.INT) !== genderToFind)
+		return table.getRowName(table.findTableValue("GENDER", genderToFind));
+	return rowName;
+}
+
 /** RandomPortrait (:162–175) — females follow the first GENDER 2 row. */
 function randomPortrait(svc) {
 	const portraitsStart = PortraitsTable.findTableValue(0, 2);
@@ -301,11 +323,16 @@ function saveCustomPortrait() {
 	const portraitLarge = PortraitList1?.queryText() ?? "";
 	const portraitSmall = PortraitList2?.queryText() ?? "";
 	if (InGUIRECMode) {
-		fillPlayerInfo(services.gs, services.getPC(), portraitLarge, portraitSmall);
+		fillPlayerInfo(
+			services.gs,
+			services.GameGetSelectedPCSingle?.() ?? null,
+			portraitLarge,
+			portraitSmall,
+		);
 		return undefined;
 	}
-	services.setToken?.("LargePortrait", portraitLarge);
-	services.setToken?.("SmallPortrait", portraitSmall);
+	services.SetToken?.("LargePortrait", portraitLarge);
+	services.SetToken?.("SmallPortrait", portraitSmall);
 	if (isIWD2(services) || usesBG2GUI(services)) services.setNextScript("CharGen2");
 	return portraitLarge;
 }
@@ -325,15 +352,15 @@ function portraitApplySelection() {
 	AppearanceWindow?.close();
 	const portraitName = PortraitsTable.getRowName(LastPortrait);
 	const suffix = portraitSuffix(services);
-	services.setToken?.("SmallPortrait", portraitName + suffix.small);
-	services.setToken?.("LargePortrait", portraitName + suffix.large);
+	services.SetToken?.("SmallPortrait", portraitName + suffix.small);
+	services.SetToken?.("LargePortrait", portraitName + suffix.large);
 	if (!InGUIRECMode && (isIWD2(services) || usesBG2GUI(services))) {
 		services.setNextScript("CharGen2"); // Before race
 	}
 	if (InGUIRECMode) {
 		fillPlayerInfo(
 			services.gs,
-			services.getPC(),
+			services.GameGetSelectedPCSingle?.() ?? null,
 			portraitName + suffix.large,
 			portraitName + suffix.small,
 		);

@@ -12,7 +12,7 @@
 import { intersectSegmentScanline, intersectSegments, left } from "./Geometry.js";
 import { Point, Region } from "./Region.js";
 
-/** RecalcBBox (Polygon.cpp:91–116). */
+/** RecalcBBox (Polygon.cpp:95–120). */
 function bounds(vertices) {
 	let minX = vertices[0].x;
 	let maxX = minX;
@@ -52,7 +52,7 @@ export class GemPolygon {
 		if (rasterize) this.#rasterize();
 	}
 
-	/** ComputeTrapezoids (Polygon.cpp:211–327). */
+	/** ComputeTrapezoids (Polygon.cpp:212–328). */
 	#computeTrapezoids() {
 		const edges = this.vertices.map((a, index, vertices) => ({
 			a,
@@ -117,7 +117,7 @@ export class GemPolygon {
 		for (const segments of this.rasterData) segments.sort((a, b) => a.start - b.start);
 	}
 
-	/** PointIn (Polygon.cpp:118–138). The first segment starting before x decides the result. */
+	/** PointIn (Polygon.cpp:119–139). The first segment starting before x decides the result. */
 	pointIn(pointOrX, y) {
 		const point = typeof pointOrX === "number" ? new Point(pointOrX, y) : pointOrX;
 		const relative = new Point(point.x - this.BBox.x, point.y - this.BBox.y);

@@ -521,6 +521,24 @@ port there.
       done"; and `GRB_MEM_GUARD=off` is for a debugged, justified single run only —
       it logs a violation warning naming the command (rule 12), it is never the way
       a commit's verification was produced.
+    - **In-process caps (round of 2026-12-08, after 75 GB then 120 GB in one night).**
+      The wrapper alone is not enough because it can be bypassed; three caps now live
+      _inside_ the process too, all loaded by `npm test`'s `--import` flags:
+      `scripts/test-env.mjs` **refuses to start** (exit 70, with the guarded command in
+      the message) unless `GRB_MEM_GUARDED=1` — set only by `scripts/mem-guard.mjs`, so
+      a bare `node --test` can no longer run at all; `scripts/test-memory-probe.mjs`
+      samples `process.memoryUsage.rss()` every 100 ms and kills the process (exit 137)
+      at an in-process ceiling (`GRB_TEST_MEM_HARD_MB`, default **1280 MB**); and
+      `scripts/test-assert-bounds.mjs` bounds the _message_ of a failing equality assert
+      when an operand is a class instance — that was the actual leak (see
+      [`lessons-learned.md`](docs/engine/lessons-learned.md), "a failing assertion is a
+      memory bomb"): one stale pin grew the process past 1.2 GiB in <250 ms by
+      inspecting a cyclic `Control` graph. What no in-process cap can cover: a
+      **synchronous** spin that allocates only external memory (typed arrays — V8 has no
+      cap for it; `--external-memory-accounted-in-global-limit` and `--max-heap-size`
+      were both measured ineffective). That one is why the wrapper stays mandatory, and
+      why its sampler now starts at 60 ms and switches to 40 ms once the tree passes 60%
+      of the ceiling.
 
 23. **The SDL proxy supplies the I/O; the ported driver stays untouched.** (owner
     directive, 2026-12-02) GemRB reaches the outside world through libSDL2, and nobody

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1611 — TextContainer cursor laws, audited 1:1 this round and pinned (ported
 // but untested):
-//   - CursorHome / CursorEnd (TextContainer.cpp:885–895): cursorPos = 0 / textLen
+//   - CursorHome / CursorEnd (TextContainer.cpp:936–949): cursorPos = 0 / textLen
 //     + MarkDirty.
-//   - AdvanceCursor (TextContainer.cpp:897–906): cursorPos += delta, clamped via
+//   - AdvanceCursor (TextContainer.cpp:943–953): cursorPos += delta, clamped via
 //     CursorHome when < 0 and CursorEnd when >= textLen, else MarkDirty.
-//   - FindContentForChar (TextContainer.cpp:909–924): the span holding char idx
+//   - FindContentForChar (TextContainer.cpp:955–969): the span holding char idx
 //     (`charCount + len >= idx` breaks) plus the running char count.
 
 import assert from "node:assert/strict";

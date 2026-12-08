@@ -84,10 +84,12 @@ name, appearance, import, biography and `CharGenEnd` are implemented.
 Authored classic and EE tests drive `GUICG:0` through every step, and a live
 BG2:EE probe reaches Accept, `CharGenEnd` and `QF_ENTERGAME` into AR0602.
 
-The remaining integration work is the composed New Game handoff and the
-post-chargen loading-screen seam, not missing character screens. The
-default non-chargen host path may still use its explicitly labelled
-provisional character; it must not be confused with the authored flow.
+The New Game handoff is composed: the authored Start menu's New Game row
+dispatches through the same path the rest of the menus use
+(`packages/engine/test/gui-start.test.js` clicks it for both BG2 and EE).
+What is _not_ the authored flow is the non-chargen host path, which may still
+supply its own explicitly labelled provisional character; it must not be
+confused with the authored chargen.
 
 ## Ability scores and exceptional Strength
 
@@ -246,7 +248,7 @@ The provisional host still generates its hero separately.
 [Proficiency engine law](../../../packages/engine/src/GUIScripts/GUICG9.js) ·
 [Proficiency allocator](../../../packages/engine/src/GUIScripts/LUProfsSelection.js) ·
 [Proficiency tests](../../../packages/engine/test/gui-chargen-profs.test.js) ·
-[Default hero implementation](../../../packages/sim/src/chargen.js)
+[Default hero implementation](../../../_archive_/sim/src/chargen.js)
 
 ## Starting area, position, and facing
 
@@ -268,5 +270,5 @@ and adjusts blocked landings. Travel keeps the same live hero and uses
 the exit's destination placement. Loading a save uses the saved area,
 coordinates, and party. The normal-start test is independent of travel
 and preview placement. [Placement law and vectors](../specs/area-placement.md) ·
-[Resolver tests](../../../packages/sim/test/entrance.test.js) ·
+[Resolver tests](../../../_archive_/sim/test/entrance.test.js) ·
 [Opening route](../specs/feature-audit.md#integrated-dungeon-encounter)

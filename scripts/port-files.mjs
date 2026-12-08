@@ -160,7 +160,16 @@ for (const [target, records] of targets) {
 		!splitTargets[target] && first.file.target && first.file.target !== target
 			? `; target ${first.file.target}`
 			: "";
-	const claims = [...new Set(records.map(({ file }) => readiness(file)))].join(" / ");
+	// The module's readiness is its IMPLEMENTATION's: a `.h` row describes declarations, so
+	// letting it speak for the module printed "100% (ported) / 100% (verified)" after wave 17
+	// demoted only the `.cpp` row of a file an open P2 disproved (Spell, MoviePlayer,
+	// FileCache, AREImporter). The implementation claim caps the header.
+	const implementation = records.filter(({ source }) => !source.endsWith(".h"));
+	const claims = [
+		...new Set(
+			(implementation.length ? implementation : records).map(({ file }) => readiness(file)),
+		),
+	].join(" / ");
 	// A bodyless module: `replaced`/`seam` is the honest answer, otherwise the code lives in
 	// the entry's target — name it instead of repeating the upstream file's percentage.
 	const bodyless = codeBody(body) === "";

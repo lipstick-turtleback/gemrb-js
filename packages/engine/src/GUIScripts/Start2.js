@@ -10,7 +10,7 @@ import { ModalShadow } from "../core/GUI/Window.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
-import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 
@@ -24,8 +24,11 @@ export function addVersionLabel(window, svc, y, width, x = 0) {
 		y,
 		width,
 		30,
-		svc.getFont?.("REALMS") ?? null,
-		svc.version ?? "",
+		// Upstream passes the fonts.2da resref here and the CreateLabel binding resolves it
+		// (GUIScript.cpp:2008–2019); the port used to thunk `svc.getFont`, which no facade publishes,
+		// so every version label was created font-less and drew nothing.
+		"REALMS",
+		svc.GEMRB_VERSION ?? "", // GemRB.Version upstream (FA-44); the constant exists
 		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
 	);
 }
@@ -51,7 +54,9 @@ export function onLoad(svc) {
 	}
 	viewAddAlias(window, "START2", 0, true);
 	if (hasTOB(svc) && svc.getVar("oldgame") === 1 && !isBG2EE(svc)) {
-		window.setBackground(svc.getMosaic("STARTOLD"));
+		// Start2.py:14 — SetBackground("STARTOLD"), a MOS; the binding resolves it
+		// through SpriteFromPy (SFB-1, r1968).
+		viewSetBackground(window, "STARTOLD", svc.gs ?? svc);
 	}
 	const logo = window.getControl(7);
 	if (logo) {
@@ -75,7 +80,7 @@ export function onLoad(svc) {
 	const back = hasTOB(svc);
 	button(window, svc, 5, back ? 15416 : 0, () => window.close())?.setDisabled(!back);
 	window.focus();
-	svc.setToken("SaveDir", "save");
+	svc.SetToken("SaveDir", "save");
 	return window;
 }
 

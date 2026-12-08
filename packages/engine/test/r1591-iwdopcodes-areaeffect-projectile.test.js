@@ -50,7 +50,7 @@ test("r1591: fx_area_effect — dead gate, map fallback, repeat timing, AffectAl
 	const map = { tag: "MAP" };
 	const ctx = {
 		getGame: () => game,
-		defaultTicksPerSec: () => 15,
+		defaultTicksPerSec: 15,
 		getGameTime: () => gameTime,
 		getSpell: (ref) => (ref === "ARSPL" ? spell : null),
 		makeQueue: () => ({}),

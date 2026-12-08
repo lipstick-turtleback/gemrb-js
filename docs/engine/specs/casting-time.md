@@ -3,7 +3,9 @@
 Oracle: `core/Scriptable/Scriptable.cpp` (`Scriptable::SpellCast`),
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_castingspeed_modifier`),
 `core/EffectQueue.h` (`STAT_MOD`). Status: ported round 238 (pass-3 recheck),
-pinned by `packages/sim/test/casting-time.test.js`.
+pinned by `packages/engine/test/batch80-spellcast.test.js` and
+`r1767-nonactor-cast-getspell.test.js`, and re-measured on the retail BG2:EE install at r2212:
+`round_size` = **90**, `attack_round_size` = **100**.
 
 ## The law (`Scriptable::SpellCast`, Scriptable.cpp:1346–1390)
 
@@ -26,8 +28,9 @@ if instant: duration = 0                                        # :1382
   casting time at `Parameter1` (a BGEE2 mechanic); on that branch mental speed is
   NOT subtracted. Classic BG2 ships no `param2==2` records, so the cap is latent
   on the demo but ported verbatim.
-- The clamp is `[0, 10]`; `round_size = 60` ticks (6 s × 10 Hz), so casting time
-  N → `N × 6` ticks.
+- The clamp is `[0, 10]`; `round_size` is the game's own ini value — **90** ticks on BG2:EE
+  (6 s × 15 Hz), so casting time
+  N → `N × 9` ticks.
 
 ## CastingSpeedModifier, op 189 (`0xbd`, effects.ids:191)
 

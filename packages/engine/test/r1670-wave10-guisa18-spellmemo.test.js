@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // r1670 — wave-10 GUISA-18: BG1 / IWD2 mage chargen learns first, then memorises.
 //
 // Oracle: GUIScripts/LUSpellSelection.py — OpenSpellsWindow lists the *learnable* spells for
@@ -10,6 +11,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WindowScriptingRef } from "../src/core/GUI/GUIScriptInterface.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { IE_SPELL_TYPE_WIZARD } from "../src/core/Spellbook.js";
 import { openSpellsWindow } from "../src/GUIScripts/LUSpellSelection.js";
@@ -21,6 +29,26 @@ const STR = {
 	11973: "Done",
 	10345: "Level SPELLLEVEL",
 };
+
+/** Capture the engine's own log lines (rule 12) for the steps a stub cannot show. */
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push({ level: m.level, message: m.message ?? "" });
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		fn();
+		return lines;
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
 
 const table = (rows) => ({
 	queryFieldSigned: (row, col) => rows?.[String(row)]?.[String(col)] ?? 0,
@@ -197,9 +225,16 @@ test("r1670: BG1 chargen learns the pick, then enters the memorisation pass (:24
 	again.get(2).handler(); // learn SPWI101
 	again.get(0).handler();
 	again.get(2).handler(); // memorise SPWI101
-	again.get(0).handler();
+	const lines = captureLogs(() => again.get(0).handler());
 	assert.equal(again.log.memorized.length, 1, "the learned spell memorises");
-	assert.equal(again.log.nextScript, "GUICG6", "and the chargen chain continues");
+	// :87–89 — bg1 does NOT set a next script: it closes the picker and calls its own
+	// CharGenCommon.next(), which the port has not ported, so the gap is logged (rule 12).
+	assert.equal(again.log.closed, true);
+	assert.equal(again.log.nextScript, undefined);
+	assert.ok(
+		lines.some((l) => l.message.includes("CharGenCommon.next is not ported")),
+		`got ${JSON.stringify(lines)}`,
+	);
 });
 
 test("r1670: BG2:EE chargen closes after the learn pass — no memorisation (:288)", () => {

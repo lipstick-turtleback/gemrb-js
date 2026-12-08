@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect opcode registration and name resolution.
-// Readiness: 95% (partial) / 87% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -24,7 +24,7 @@ import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { error, log as Log } from "./Logging/Logging.js";
 
-/** EffectDesc (EffectQueue.h:118–142). */
+/** EffectDesc (EffectQueue.h:120). */
 export function makeEffectDesc(name, fn, flags = 0, opcode = -1) {
 	return { name, fn, flags, opcode, strref: ieStrRef.INVALID };
 }
@@ -71,7 +71,8 @@ export class OpcodeRegistry {
 	}
 
 	/**
-	 * EffectQueue_RegisterOpcodes (EffectQueue.cpp:34–48) — append + sort by name
+	 * EffectQueue_RegisterOpcodes (EffectQueue.cpp:34–48, the Interface::RegisterOpcodes
+	 * forwarder at Interface.cpp:4103–4106) — append + sort by name
 	 * (case-insensitive), so findEffect can binary-search.
 	 */
 	registerOpcodes(descs) {
@@ -156,8 +157,9 @@ export class OpcodeRegistry {
 	}
 
 	/**
-	 * ResolveEffect — convenience: accept a name, an EffectRef, or a numeric
-	 * opcode; return the bound opcode (or -1/-2 when unresolvable).
+	 * ResolveEffect (EffectQueue.cpp:2265–2269) — resolve the reference in place and
+	 * return its opcode (-1/-2 when unresolvable). The port also accepts a bare name
+	 * or number so the opcode-dispatch callers can pass either.
 	 */
 	resolveEffect(ref) {
 		if (typeof ref === "number") return ref;
@@ -173,7 +175,7 @@ export class OpcodeRegistry {
 		return this.opcodes[opcode];
 	}
 
-	/** Opcodes[opcode].Flags (EffectQueue.cpp:1235) — 0 when unbound. */
+	/** Opcodes[opcode].Flags (EffectQueue.cpp:1236) — 0 when unbound. */
 	getOpcodeFlags(opcode) {
 		const d = this.getOpcodeDesc(opcode);
 		return d ? d.flags : 0;

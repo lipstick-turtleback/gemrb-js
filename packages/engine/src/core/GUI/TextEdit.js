@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextEdit.cpp core/GUI/TextEdit.h
 // Purpose: TextEdit implementation for game controls and interface behavior.
-// Readiness: 100% (verified) / seam
+// Readiness: 100% (verified)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,7 +22,7 @@ import {
 import { TextContainer } from "./TextSystem/TextContainer.js";
 
 /** TextEditBG (TextEdit.h:19–25) — background slots; only Normal is resolved by
- * GetTextEdit (CHUImporter.cpp:255–258). */
+ * GetTextEdit (CHUImporter.cpp:205–256). */
 export const TextEditBG = Object.freeze({ Normal: 0, Editing: 1, Over: 2 });
 
 /** TextEdit::TextEditFlags (TextEdit.h:61–65) — synchronous with GUIDefines.py. */

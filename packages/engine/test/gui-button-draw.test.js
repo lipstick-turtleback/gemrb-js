@@ -188,7 +188,7 @@ test("ColorAnimation: default = ended no-op; param ctor alpha/timeOffset/reverse
 	assert.equal(rep.hasEnded(), false);
 });
 
-test("SpriteAnimation: wraps a BAM Animation (GUIAnimation.cpp:61–82)", () => {
+test("SpriteAnimation: wraps a BAM Animation (GUIAnimation.cpp:62–83)", () => {
 	assert.throws(() => new SpriteAnimation(null), /null animation/);
 	const anim = new SpriteAnimation({
 		flags: AnimationFlags.Active | AnimationFlags.BlendBlack,
@@ -262,7 +262,7 @@ test("Button.drawSelf: disabled chrome via GREY feature vs SEPIA picture", () =>
 	draw(greyBtn, v1);
 	assert.equal(v1.blits[0].flags, BlitFlags.GREY);
 
-	// Without the feature the PICTURE gets SEPIA (Button.cpp:113–117, 175).
+	// Without the feature the PICTURE gets SEPIA (Button.cpp:175–179).
 	const sepiaBtn = makeButton(); // no feature
 	sepiaBtn.setFlags(ButtonFlags.PICTURE);
 	sepiaBtn.picture = sprite(10, 8, { x: 4, y: 3 });
@@ -393,7 +393,7 @@ test("Button.drawSelf: borders drawn after label, pulsating uses GlobalColorCycl
 	assert.equal(video.rects[0].fill, false);
 	assert.equal(video.rects[0].flags, BlitFlags.BLENDED);
 
-	// Pulsating (Button.cpp:234): GlobalColorCycle.Blend(ColorWhite, color) —
+	// EnablePulsating (Button.h:130): GlobalColorCycle.Blend(ColorWhite, color) —
 	// white is c1: at step 6, (255*6 + ch*2) >> 3 per channel.
 	button.enablePulsating(true);
 	globalColorCycle.advanceTime(0); // step 6

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PLTImporter/PLTImporter.cpp plugins/PLTImporter/PLTImporter.h
 // Purpose: PLTImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -54,18 +54,38 @@ export function parsePlt({ name, bytes }) {
 				for (let x = 0; x < width; x++) {
 					const src = 24 + ((height - 1 - y) * width + x) * 2;
 					const intensity = bytes[src];
-					if (intensity === 0xff) continue;
 					const color = palettes[bytes[src + 1]]?.colors[intensity];
-					if (!color || (color.r === 0 && color.g === 255 && color.b === 0)) continue;
-					pixels.set([color.r, color.g, color.b, 255], (y * width + x) * 4);
+					if (!color) continue;
+					// PLTImporter.cpp:50–56 — **every** pixel is written, with the
+					// palette colour untouched and the alpha byte the intensity alone
+					// decides: `if (intensity == 0xff) *dest++ = 0x00; else *dest++ = 0xff`.
+					// The old `color.r === 0 && color.g === 255 && color.b === 0` skip was a
+					// decoder-side colour key upstream does not have, and it zeroed the RGB
+					// where upstream keeps the palette colour (W19-S5-08).
+					pixels.set(
+						[color.r, color.g, color.b, intensity === 0xff ? 0 : 0xff],
+						(y * width + x) * 4,
+					);
 				}
 			}
-			return new Sprite2D(
-				new Region(0, 0, width, height),
-				pixels,
-				PixelFormat.rgba32Bit(),
-				width * 4,
-			);
+			// PLTImporter.cpp:63–67 — `PixelFormat fmt(4, red_mask 0x00ff0000, green_mask
+			// 0x0000ff00, blue_mask 0x000000ff, /*amask*/ 0); fmt.HasColorKey = true;
+			// fmt.ColorKey = green_mask;`. rgba32Bit(false) is that format in the port's
+			// r,g,b,a byte order: it swaps R and B (the GREEN mask is unchanged at
+			// 0x0000ff00, so deriving the key from the format reproduces upstream's word
+			// exactly rather than restating it) and, like upstream, carries **no alpha
+			// mask**. That is what makes the key live: `ReadRGBA` tests `format.Amask`
+			// first and falls through to `else if (format.HasColorKey && pixel ==
+			// format.ColorKey) a = 0;` (Video/Pixels.cpp:193–201 ↔ Pixels.js:283), so the
+			// key test belongs to the blit path — this decoder has no key of its own. In
+			// the buffer the keyed word needs a zero alpha byte to match at all, i.e. the
+			// only pixels it can zero are the `intensity == 0xff` ones above, which carry
+			// that already. Wave 18's `rgba32Bit()` default (Amask 0xff000000) silently
+			// killed the arm instead, which is why the decoder had grown a substitute.
+			const format = PixelFormat.rgba32Bit(false);
+			format.HasColorKey = true;
+			format.ColorKey = format.Gmask; // == green_mask 0x0000ff00
+			return new Sprite2D(new Region(0, 0, width, height), pixels, format, width * 4);
 		},
 	};
 }

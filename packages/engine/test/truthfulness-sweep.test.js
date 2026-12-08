@@ -155,7 +155,7 @@ test("PTF_COLOUR builds the paperdoll palette from the gradients (Projectile.cpp
 	assert.equal(p.palette.getColorAt(0x04).r, 1, "metal gradient at 0x04");
 });
 
-test("GameData::GetVEFObject: VEF, else 2DA, else a lone VVC (GameData.cpp:259–280)", async () => {
+test("GameData::GetVEFObject (GameData.cpp:259–280): VEF, else 2DA, else a lone VVC", async () => {
 	const { GameData } = await import("../src/core/GameData.js");
 	const { SClassID } = await import("../src/includes/SClassID.js");
 	const { Table } = await import("../src/core/Table.js");
@@ -214,7 +214,7 @@ test("SetupWall builds a real polygon the hit test can query (Projectile.cpp:115
 	assert.equal(p.Extension.wall.pointIn(new Point(900, 900)), false);
 });
 
-test("the CharAnimations avatar statics reach Actor and Projectile (CharAnimations.cpp:219–227)", async () => {
+test("the CharAnimations avatar statics reach the actor and projectile porters — GetAvatarsCount (CharAnimations.cpp:219–222)", async () => {
 	const { createCharAnimationsFactory } = await import("../src/boot.js");
 	const { avatarTablesFromUnhardcoded } = await import("../src/core/Avatars.js");
 	const f = createCharAnimationsFactory(avatarTablesFromUnhardcoded());
@@ -280,7 +280,7 @@ test("HandleAnkhegStance reads the animation type from the actor's anims (Movabl
 	assert.notEqual(stance, null, "was an unset getAnimationType service: ankhegs never emerged");
 });
 
-test("TryToHide: ref_lightness 43, unsigned light math, HideFailed disables Stealth (Actor.cpp:11036–11169)", async () => {
+test("TryToHide (Actor.cpp:11099–11168) calls HideFailed (Actor.cpp:11036–11064): ref_lightness 43, unsigned light math, stealth disabled on failure", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { IE } = await import("../src/includes/ie_stats.js");
 	const mk = (lightness, rollValue) => {
@@ -417,7 +417,7 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 	};
 	let loads = 0;
 	const { storeFromRecord } = await import("../src/core/StoreSession.js");
-	const { cacheDirectory } = await import("../src/core/Streams/FileCache.js");
+	const { CachePath, cacheDirectory } = await import("../src/core/Streams/FileCache.js");
 	const { parseSto } = await import("../src/plugins/STOImporter/STOImporter.js");
 	cacheDirectory.clear();
 	// boot's StoreMgr seam (STOImporter::GetStore): a Store from the parsed record, read
@@ -426,7 +426,7 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 		loadStore: (ref) => {
 			if (ref.toUpperCase() !== "BAG01") return null;
 			loads++;
-			const bytes = cacheDirectory.get("Cache/BAG01.sto");
+			const bytes = cacheDirectory.get(`${CachePath}/BAG01.sto`);
 			return storeFromRecord(bytes ? parseSto({ bytes, name: "BAG01" }) : rec, "BAG01");
 		},
 	});
@@ -439,7 +439,7 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 	assert.equal(
 		storeCountItems("BAG01", "POTN08", gd),
 		3,
-		"CountItems sums AmountInStock (Store.cpp:224), read back from the saved STO",
+		"CountItems (Store.cpp:224–233) sums AmountInStock, read back from the saved STO",
 	);
 	assert.equal(loads, 2, "SaveStore evicted the store; GetStore reread it");
 	removeStoreItem("BAG01", "POTN08", gd, 0);

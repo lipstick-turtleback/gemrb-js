@@ -140,8 +140,8 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 }, async () => {
 	seedInstance(42);
 	const { eng, tick } = await bootCombat();
-	// the GUIOPT "To-Hit Rolls" checkbox: Effect Text Level |= FT_TOHIT (GUIOPT.py:360,
-	// Interface.h:244). The unhardcoded default 126 leaves it off, as upstream.
+	// the GUIOPT "To-Hit Rolls" checkbox (GUIOPT.py:360) sets Effect Text Level |= FT_TOHIT
+	// (Interface.h:244). The unhardcoded default 126 leaves it off, as upstream.
 	const effectText = (getDictionary().get("Effect Text Level") ?? 0) | FT.TOHIT;
 	getDictionary().set("Effect Text Level", effectText);
 	setFeedbackLevel(effectText); // Actor::UpdateActorConfig (Actor.cpp:1574–1575)

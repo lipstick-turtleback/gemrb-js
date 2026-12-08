@@ -25,7 +25,7 @@ import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isBG1, isBG2OrEE } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBG2OrEE, isIWD1 } from "./GameCheck.js";
 import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
@@ -40,7 +40,19 @@ import {
 	learnPriestSpells,
 } from "./Spellbook.js";
 
-/** GetLevelUpNews (LevelUp.py:319–440) — stat improvements gained on level up. */
+/**
+ * GetLevelUpNews (LevelUp.py:319–440) — the "what you gained" text: the 5259 header (or
+ * 5261 for a reactivated base class), proficiency/skill points, the five saving throws
+ * (refs 5277/5278/5279 then **5282** for breath and **5292** for spell), THAC0, the two
+ * spell blocks (5373/5374 with one 61269 line per level that gained a slot, the LEVEL
+ * token set before each), backstab, lay on hands, hp and lore.
+ *
+ * Port note: upstream tests `Classes[i] == 4` on the class **id** it already holds; this
+ * port carries row names, so the thief test round-trips through `clastext.CLASSID`. That
+ * is equivalent only while CLASSID is unique per row — preferred future shape: hand the
+ * class id in the entry.
+ * — verified, unit-tested (r1894-levelup-news.test.js).
+ */
 export function getLevelUpNews(
 	pc,
 	old,
@@ -71,7 +83,7 @@ export function getLevelUpNews(
 		news += `${getString(5373)}\n`;
 		for (let i = 0; i < spells.newD.length; i++) {
 			if (spells.newD[i] - spells.oldD[i] === 0) continue;
-			services?.setToken?.("LEVEL", String(i + 1));
+			services?.SetToken?.("LEVEL", String(i + 1));
 			news += `${getString(61269)}: ${spells.newD[i] - spells.oldD[i]}\n`;
 		}
 		news += "\n";
@@ -80,7 +92,7 @@ export function getLevelUpNews(
 		news += `${getString(5374)}\n`;
 		for (let i = 0; i < spells.newW.length; i++) {
 			if (spells.newW[i] - spells.oldW[i] === 0) continue;
-			services?.setToken?.("LEVEL", String(i + 1));
+			services?.SetToken?.("LEVEL", String(i + 1));
 			news += `${getString(61269)}: ${spells.newW[i] - spells.oldW[i]}\n`;
 		}
 		news += "\n";
@@ -114,6 +126,67 @@ export function getLevelUpNews(
 	return news;
 }
 
+/**
+ * HideSkills (LevelUp.py:279–292) — blank row `i`'s label, disable and de-image both of its
+ * +/- buttons, then blank its value label. Used for the thief-skill rows a class has no
+ * points for.
+ * — verified, unit-tested (r1898-levelup-skills.test.js).
+ */
+export function hideSkills(window, i) {
+	window.getControl(0x10000000 + 32 + i)?.setText("");
+	for (const id of [i * 2 + 17, i * 2 + 18]) {
+		const button = window.getControl(id);
+		if (!button) continue;
+		button.setState(ButtonState.DISABLED);
+		button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+	}
+	window.getControl(0x10000000 + 43 + i)?.setText("");
+}
+
+/**
+ * RedrawSkills (LevelUp.py:294–316): the HLA button is disabled when no HLA picks are left,
+ * and Done unlocks only when the proficiency, skill and HLA budgets are all spent.
+ *
+ * Port seam: upstream reads the three budgets back out of the GUI dictionary
+ * (`GetVar("HLACount")`/`"ProfsPointsLeft"`/`"SkillPointsLeft"`), the pickers write them
+ * there, and the globals are the only channel back. The port's pickers return their remaining
+ * points, so they are handed in — same law, one less hidden channel.
+ * — verified, unit-tested (r1898-levelup-skills.test.js).
+ */
+export function redrawSkillsWindow(
+	window,
+	{ hlaCount = 0, profPointsLeft = 0, skillPointsLeft = 0 } = {},
+) {
+	// :302–307 — the HLA button is only ever DISABLED here, never re-enabled. That asymmetry is
+	// upstream's and it is the law: `LevelUpHLAPress` (:501–513) zeroes `HLACount`, calls this
+	// redraw (which disables the button) and only then restores the count, so pressing HLA
+	// retires the button for the rest of the level-up — the HLA window has no cancel, and a
+	// second press would stack extra picks.
+	if (hlaCount === 0) window.getControl(126)?.setState(ButtonState.DISABLED);
+	const spent = profPointsLeft === 0 && skillPointsLeft === 0 && hlaCount === 0;
+	window.getControl(0)?.setState(spent ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+}
+
+/**
+ * Which level-up controls this game family gets (LevelUp.py:65–70, 178–199, 262–267).
+ *
+ * Every branch in `OpenLevelUpWindow` keys off `IsBG2 () or IsAnyEE ()` — the same pair the profs
+ * and skills setups use — and the BG1/IWD1 stat labels are the only *third* family. Keeping the
+ * mapping in one function stops the next edit from wiring an EE-only control for every game, which
+ * is how the port had already drifted twice (r1912's Back button, r1915's HLA button).
+ * — verified, unit-tested (r1916-levelup-chrome.test.js).
+ */
+export function levelUpChrome(svc) {
+	const ee = isBG2(svc) || isAnyEE(svc);
+	return {
+		ee,
+		info: ee, // :65–70 — the 125 info button and its press
+		hideCharGenTitle: ee, // :70 — DeleteControl (0x1000007e)
+		textArea: ee ? 110 : 42, // :262–267 — news vs the stat overview
+		statLabels: isBG1(svc) || isIWD1(svc), // :185–199 — AC / HP / HP max
+	};
+}
+
 /** OpenLevelUpWindow (LevelUp.py:52–277) prepares the stat gains and picks.
  * The class levels are committed in LevelUpDonePress (:465–484). */
 export function openLevelUpWindow(pc, services) {
@@ -125,8 +198,9 @@ export function openLevelUpWindow(pc, services) {
 		Log(LogLevel.WARNING, "LevelUp", "GUIREC:3 is unavailable");
 		return;
 	}
-	// hide the "Character Generation" title (LevelUp.py:60–62, BG2/EE)
-	window.getControl(0x1000007e)?.removeFromSuperview();
+	const chrome = levelUpChrome(services);
+	// hide the "Character Generation" title (LevelUp.py:65–70, BG2/EE only)
+	if (chrome.hideCharGenTitle) window.getControl(0x1000007e)?.removeFromSuperview();
 	const old = {
 		hp: pc.getBase(IE.IE_MAXHITPOINTS),
 		thaco: pc.getBase(IE.IE_TOHIT),
@@ -149,6 +223,20 @@ export function openLevelUpWindow(pc, services) {
 	window.getControl(0x10000000 + 90)?.setText(pc.getShortName());
 	window.getControl(0x10000000 + 106)?.setText(getActorClassTitle(pc, gameData, getString));
 
+	// :185–199 — BG1/IWD1 only: the AC / current-HP / max-HP labels with their tooltips. BG2/EE
+	// ships those numbers inside the stat overview, so the controls do not exist there.
+	if (chrome.statLabels) {
+		const ac = window.getControl(0x10000057);
+		ac?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
+		ac?.setTooltip?.(17183);
+		const hpNow = window.getControl(0x10000058);
+		hpNow?.setText(String(pc.getStat(IE.IE_HITPOINTS)));
+		hpNow?.setTooltip?.(17184);
+		const hpMax = window.getControl(0x10000059);
+		hpMax?.setText(String(pc.getStat(IE.IE_MAXHITPOINTS)));
+		hpMax?.setTooltip?.(17378);
+	}
+
 	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
 	// carries both per class.
 	const classes = result?.classes ?? [{ name: "", level: 0, newLevel: 0 }];
@@ -160,32 +248,19 @@ export function openLevelUpWindow(pc, services) {
 	let hlaCount = getHLACount(pc, classes, services);
 	services.setVar?.("HLACount", hlaCount);
 	let skills = null;
-	/** HideSkills (LevelUp.py:279–292) — blank the label, disable and de-image both
-	 * +/- buttons of thief-skill row `i`, then blank its value label. */
-	function hideSkills(window, i) {
-		window.getControl(0x10000000 + 32 + i)?.setText("");
-		for (const id of [i * 2 + 17, i * 2 + 18]) {
-			const button = window.getControl(id);
-			if (!button) continue;
-			button.setState(ButtonState.DISABLED);
-			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-		}
-		window.getControl(0x10000000 + 43 + i)?.setText("");
-	}
-
-	/** RedrawSkills (LevelUp.py:294–316): Done unlocks when every pick is spent. */
-	const redrawSkills = () => {
-		hla?.setState(hlaCount > 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
-		if ((sel?.pointsLeft ?? 0) === 0 && (skills?.pointsLeft ?? 0) === 0 && hlaCount === 0) {
-			done?.setState(ButtonState.UNPRESSED);
-		} else {
-			done?.setState(ButtonState.DISABLED);
-		}
-	};
+	const redrawSkills = () =>
+		redrawSkillsWindow(window, {
+			hlaCount,
+			profPointsLeft: sel?.pointsLeft ?? 0,
+			skillPointsLeft: skills?.pointsLeft ?? 0,
+		});
 
 	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE levelup
 	// branch :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows,
 	// text area 110, scrollbar 108).
+	// LevelUp.py:247–250 — `IsBG2() or IsAnyEE()` gets the defaults; anything else passes
+	// `0, False, 0` (no scrollbar, weapprof from row 0).
+	const bg2OrEE = isBG2(services) || isAnyEE(services);
 	const sel = setupProfsWindow(
 		pc,
 		LUPROFS_TYPE_LEVELUP,
@@ -194,6 +269,8 @@ export function openLevelUpWindow(pc, services) {
 		level1,
 		level2,
 		0,
+		bg2OrEE,
+		bg2OrEE ? 8 : 0,
 		services,
 	);
 
@@ -210,12 +287,14 @@ export function openLevelUpWindow(pc, services) {
 	};
 	const profPoints = sel?.pointsLeft ?? 0; // LevelUp.py:247–264 reads the actual picker budget.
 	const getNews = () => getLevelUpNews(pc, old, getString, profPoints, spells, services, gains);
-	const area = window.getControl(110);
-	area?.setText(getNews());
+	// :262–267 — the news area is 110 on BG2/EE and 42 elsewhere, where the text is the stat
+	// overview instead of the level-up news.
+	const levelDiff = classes.map((entry) => entry.newLevel - entry.level);
+	const area = window.getControl(chrome.textArea);
+	area?.setText(chrome.ee ? getNews() : getStatOverview(pc, levelDiff, services));
 	// LevelUpInfoPress (:442–456) alternates the news and the post-level preview.
 	let infoCounter = 0;
-	const levelDiff = classes.map((entry) => entry.newLevel - entry.level);
-	const info = window.getControl(125);
+	const info = chrome.info ? window.getControl(125) : null;
 	info?.setText(getString(13707));
 	info?.setAction(ControlAction.Click, () => {
 		area?.setText(infoCounter % 2 ? getStatOverview(pc, levelDiff, services) : getNews());
@@ -244,8 +323,8 @@ export function openLevelUpWindow(pc, services) {
 	// LevelUp.py:79–80 — `DoneButton.MakeEscape()`: "also disable closing by ESC, so we
 	// don't stack upgrades". `Button::SetHotKey` (Button.cpp:690–711) starts with
 	// `UnregisterHotKey()`, so ESC *replaces* the RETURN binding and the button keeps one
-	// hotkey slot: ESC now runs Done (commit + close) instead of Window::OnKeyPress's
-	// Close (Window.cpp:681–683). RETURN still activates the focused control
+	// hotkey slot: ESC now runs Done (commit + close) instead of `Window::OnKeyPress`'s
+	// `Close()` (Window.cpp:673–684). RETURN still activates the focused control
 	// (Control.cpp:326–333), so Done stays keyboard-usable.
 	done?.makeEscape?.();
 	done?.setAction(ControlAction.Click, () => {
@@ -292,9 +371,16 @@ function reactivateBaseClass(pc, reactivated, svc) {
 	});
 }
 
-/** GetNewSpells (LevelUp.py:603–665): per-class slot counts at the new level vs the
- * start level, from the MXSPLxxx tables (mage adds +1 per level for specialists). */
-function getNewSpells(pc, classes, services) {
+/**
+ * GetNewSpells (LevelUp.py:603–665): per-class slot counts at the new level vs the start
+ * level, read from the MXSPLxxx tables by the wizard/priest branch order — **mage first**
+ * (`if MageTable != "*"`), then cleric, then druid *only while no cleric has been seen*
+ * (`HaveCleric`, :646–649), so a ranger/cleric multi keeps the cleric profile. Specialist
+ * mages add one slot per level, but only on levels that already grant one (:637–645), and
+ * a divine class always contributes its class flag for the later re-learn pass (:689–701).
+ * — verified, unit-tested (r1896-levelup-newspells.test.js).
+ */
+export function getNewSpells(pc, classes, services) {
 	const out = {
 		deltaW: 0,
 		deltaD: 0,
@@ -352,10 +438,19 @@ function getNewSpells(pc, classes, services) {
 	return out;
 }
 
-/** SaveNewSpells (LevelUp.py:648–700) on Done: set the new memorizable slot counts,
- * then — for divine casters whose level is castable — learn every priest spell the
- * character gained but does not know yet (LearnPriestSpells Spellbook.py:749–768). */
-function saveNewSpells(pc, spells, services) {
+/**
+ * SaveNewSpells (LevelUp.py:667–701) on Done: commit the new memorizable slot counts
+ * (wizard first, and only when that delta is positive), then — for each priest level the
+ * book can actually memorize (`GetMemorizableSpellsCount(…, 0)`, i.e. **bonus spells do not
+ * unlock a level**, :684–687) — learn what the character gained but does not know yet
+ * (`LearnPriestSpells`).
+ *
+ * Port shape: upstream re-walks `Classes` here to recompute each divine class flag; the port
+ * uses the `casterFlags` `getNewSpells` already collected for exactly those classes (same
+ * list, same order — `LevelUp.py:689–701`), so the two cannot drift.
+ * — verified, unit-tested (r1897-levelup-savespells.test.js).
+ */
+export function saveNewSpells(pc, spells, services) {
 	if (!spells) return;
 	const book = pc.spellbook;
 	if (!book) {

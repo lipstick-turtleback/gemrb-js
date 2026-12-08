@@ -62,7 +62,7 @@ entries until EOF:
 
 GemRB compresses every fresh file with zlib and copies retained compressed
 records from the previous save (`Interface.cpp:3904–3937`,
-`SAVImporter.cpp:83–132`, `ZLibManager.cpp:76–89`). Both the eager cache
+`plugins/SAVImporter/SAVImporter.cpp:83–128`, `ZLibManager.cpp:76–89`). Both the eager cache
 path and the lazy ARE extractor pass their records through the zlib
 decoder (`SAVImporter.cpp:44–55`, `SaveGameAREExtractor.cpp:112–118`,
 `FileCache.cpp:20–36`). Equal lengths are valid for a zlib stream.

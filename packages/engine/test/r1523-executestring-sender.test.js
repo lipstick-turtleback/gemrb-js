@@ -6,7 +6,8 @@
 // with `sender.addActionInFront of undefined` on a party wipe. Upstream resolves
 // the sender: Slot != 0 → FindPC / GetActorByGlobalID (>1000) with an
 // "Actor not found!" error; Slot == 0 → the GameControl's hover object, else the
-// current map. SPDX-License-Identifier: GPL-2.0-or-later
+// current map.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "../src/boot.js";

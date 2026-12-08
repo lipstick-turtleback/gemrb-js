@@ -1,5 +1,5 @@
 // r1528 — verify the reviewed item-transfer action cluster in ActionLinks.js
-// against upstream: TakePartyItem/TakePartyItemAll (Actions.cpp:4151–4176,
+// against upstream: TakePartyItem (Actions.cpp:4151–4189) / TakePartyItemAll (Actions.cpp:4190),
 // reverse party order, stop at first non-NoItem / drain all), TakeItemReplace
 // (:4334–4355, slot reuse, drop at sender's feet on failure), CreateItem
 // (:4209–4259, Player1 fallback for object ids 21–26, container vs actor,

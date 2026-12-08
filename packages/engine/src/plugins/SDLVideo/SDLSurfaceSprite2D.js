@@ -31,7 +31,7 @@ import { PixelFormatForSurface } from "./SDLPixelIterator.js";
 const versionOf = (pal) => pal?.getVersion?.()?.value ?? 0;
 const packed = (c) => c.packed();
 
-/** SDLVideoDriver::SetSurfacePalette (SDLVideo.cpp:486–498), SDL 2 branch. */
+/** SDLVideoDriver::SetSurfacePalette (SDLVideo.cpp:487–499), SDL 2 branch. */
 export function SetSurfacePalette(surf, pal, numcolors = 256) {
 	if (pal) {
 		return SDL.SDL_SetPaletteColors(surf.format.palette, pal, 0, numcolors) === 0;
@@ -353,7 +353,7 @@ const textureReaper =
 		? new FinalizationRegistry((texture) => SDL.SDL_DestroyTexture(texture))
 		: null;
 
-/** SDLTextureSprite2D (SDLSurfaceSprite2D.h:63–82, .cpp:283–326). */
+/** SDLTextureSprite2D (SDLSurfaceSprite2D.h:68–82, .cpp:283–326). */
 export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 	constructor(rgn, pixels, fmt) {
 		super(rgn, pixels, fmt);
@@ -431,7 +431,7 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 				return null;
 			}
 			if (fmt.RLE) {
-				// SDLVideoDriver::CreateSprite (SDLVideo.cpp:340–350): SDL2 decodes RLE first
+				// SDLVideoDriver::CreateSprite (SDLVideo.cpp:351–366): SDL2 decodes RLE first
 				const newfmt = Object.assign(Object.create(Object.getPrototypeOf(fmt)), fmt);
 				newfmt.RLE = false;
 				t = new SDLTextureSprite2D(

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Node.js GameFilesystem host adapter.
  *
@@ -459,7 +460,11 @@ export class NodeFilesystem {
 		return userProfilePathFromEnv(process.env, (p) => {
 			try {
 				return fsSync.statSync(p).isDirectory();
-			} catch {
+			} catch (err) {
+				// A missing folder is the probe's expected "no" (`VFS.cpp:523–560` walks four
+				// candidates), but an EACCES/EIO would be read as "absent" too — name the one that
+				// missed (rule 12, debug: the loader already logs which profile it settled on).
+				this.log?.("debug", `userProfilePath: ${p} is not a directory (${err?.message ?? err})`);
 				return false;
 			}
 		});

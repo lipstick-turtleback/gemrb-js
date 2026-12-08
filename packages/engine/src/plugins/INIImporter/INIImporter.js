@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/INIImporter/INIImporter.cpp plugins/INIImporter/INIImporter.h
 // Purpose: INIImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -25,7 +25,7 @@
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 
-/** KeyValueGroup (DataFileMgr.h:31–96) — one `[section]` of key/value pairs. */
+/** KeyValueGroup (DataFileMgr.h:40–105) — one `[section]` of key/value pairs. */
 export class KeyValueGroup {
 	/** @param {string} name */
 	constructor(name) {
@@ -125,7 +125,7 @@ export class IniFile {
 		this.name = ""; // the stream filename, for the Open diagnostics (INIImporter.cpp:39,53)
 	}
 
-	/** Open (INIImporter.cpp:6–52) — parse the whole text. */
+	/** Open (INIImporter.cpp:12–58) — parse the whole text. */
 	open(text, name = this.name) {
 		this.name = name;
 		let lastTag = null;
@@ -176,7 +176,7 @@ export class IniFile {
 		return this.tags.length;
 	}
 
-	/** find (INIImporter.cpp:60–65) — case-insensitive section lookup. */
+	/** find (INIImporter.cpp:71–76) — case-insensitive section lookup. */
 	find(tag) {
 		const lower = tag.toLowerCase();
 		return this.tags.find((t) => t.getName().toLowerCase() === lower) ?? null;

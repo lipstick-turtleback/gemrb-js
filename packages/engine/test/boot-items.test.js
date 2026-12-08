@@ -343,7 +343,7 @@ test("a silent GetItem probe logs nothing; a bad random item logs upstream's err
 	);
 });
 
-test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3510–3539, Actions.cpp:6408)", {
+test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3517–3546, Actions.cpp:6408)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
 	const { eng } = await bootItemArena();

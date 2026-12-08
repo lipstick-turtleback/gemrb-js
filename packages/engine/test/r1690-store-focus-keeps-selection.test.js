@@ -13,7 +13,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SLOT } from "../src/core/Inventory.js";
 import { StoreType } from "../src/core/Store.js";
-import { bindStoreShoppingWindow, bindStoreStealWindow } from "../src/GUIScripts/GUISTORE.js";
+import {
+	bindStoreSession,
+	bindStoreShoppingWindow,
+	bindStoreStealWindow,
+} from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonState,
@@ -97,10 +101,13 @@ function mkSession(store) {
 		sv: {
 			getItem: (ref) => ({
 				Name: ref,
+				ItemResRef: ref,
 				ItemType: 20,
 				MaxStackAmount: 1,
 				Price: 10,
 				Flags: 0,
+				// the Function word reads the extended headers (GUIScript.cpp:9164–9196)
+				extHeaders: [],
 				getItemName: () => 100,
 			}),
 		},
@@ -130,17 +137,28 @@ function mkPc() {
 	};
 }
 
+/** The default shopper, created ONCE: `GameGetSelectedPCSingle` answers the same
+ * Actor instance every call (the engine's Game does), so the port's PC-change
+ * law — `storePC` comparing identity, GUISTORE.py:995 — does not fire spuriously. */
+const defaultPC = mkPc();
+
 function mkSvc(session, extra = {}) {
 	const vars = new Map();
+	// GUISTORE.py:195 — the session is the module global now (r2101).
+	bindStoreSession(session);
 	return {
-		session,
 		vars,
 		isEE: true,
 		getString: String,
-		getPC: () => mkPc(),
-		getBackpack: () => [0, 1, 2, 3, 4, 5, 6, 7],
+		GameGetSelectedPCSingle: () => defaultPC,
+		GetSlots: (pc, _slotType, flag = 1) =>
+			[0, 1, 2, 3, 4, 5, 6, 7].filter((index) => {
+				const item = pc?.inventory?.getSlotItem?.(index) ?? null;
+				return flag === 0 ? true : flag > 0 ? Boolean(item) : !item;
+			}),
 		getFont: () => null,
 		playDefaultSound: () => {},
+		SetToken: () => {},
 		gs: {
 			gameData: {
 				getItem: (ref) => ({
@@ -157,7 +175,6 @@ function mkSvc(session, extra = {}) {
 			},
 			setVar: (name, value) => vars.set(name, value),
 			getVar: (name) => vars.get(name) ?? 0,
-			setToken: () => {},
 			itemTypes: {
 				checkItemType: () => false,
 				canUseItemType: () => SLOT.ANY,
@@ -214,7 +231,7 @@ test("r1690: SELL keeps the marked party row across the press's focus (GUISTORE.
 	// exactly like Inventory::GetSlotItem returns the same object every call
 	const potion = { ItemResRef: "POTN08", Usages: [1], Flags: 0x10 };
 	pc.inventory = { getSlotItem: (i) => (i === 0 ? potion : null) };
-	const svc = mkSvc(session, { getPC: () => pc });
+	const svc = mkSvc(session, { GameGetSelectedPCSingle: () => pc });
 	const bound = bindStoreShoppingWindow(win, null, svc);
 	const sell = win.getControl(3);
 	const price = win.getControl(0x1000002c);

@@ -21,6 +21,8 @@ export class Progressbar extends Control {
 	/** Progressbar::Action (Progressbar.h:34–38) — EndReached = ACTION_CUSTOM(0). */
 	static Action = Object.freeze({ EndReached: ControlAction.EndReached });
 
+	/** Progressbar (Progressbar.cpp:15–21) — the knob-step count is the only ctor state;
+	 * the value range is always (0, 100). */
 	constructor(frame, KnobStepsCount = 0) {
 		super(frame);
 		this.ControlType = ControlType.PROGRESSBAR;
@@ -88,7 +90,7 @@ export class Progressbar extends Control {
 		}
 	}
 
-	/** UpdateState (Progressbar.cpp:66–74) — EndReached when the bar hits 100. */
+	/** UpdateState (Progressbar.cpp:67–75) — EndReached when the bar hits 100. */
 	updateState(sum) {
 		if (sum === INVALID_VALUE) return;
 		if (this.value === 100) this.performAction(ControlAction.EndReached);
@@ -101,12 +103,12 @@ export class Progressbar extends Control {
 		this.markDirty();
 	}
 
-	/** SetAnimation (Progressbar.cpp:83–87). */
+	/** SetAnimation (Progressbar.cpp:84–88). */
 	setAnimation(arg) {
 		this.PBarAnim = arg;
 	}
 
-	/** SetSliderPos (Progressbar.cpp:88–93) — the MOS coordinates for filler/cap. */
+	/** SetSliderPos (Progressbar.cpp:89–94) — the MOS coordinates for filler/cap. */
 	setSliderPos(knob, cap) {
 		this.KnobPos = knob;
 		this.CapPos = cap;

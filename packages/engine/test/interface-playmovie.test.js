@@ -8,6 +8,8 @@ import test from "node:test";
 
 import {
 	getDictionary,
+	getMoviePlayer,
+	isPlayingMovie,
 	loadFonts,
 	playMovie,
 	resetDictionaries,
@@ -146,4 +148,43 @@ test("IESubtitles picks the frame's string, skipping palette rows (:2162–2191)
 	const sub = subs.subtitleAtFrame(2);
 	assert.equal(typeof sub, "string");
 	assert.equal(subs.nextSubtitleFrame(), 3); // :2183 upper_bound
+});
+
+test("GetMoviePlayer/PlayingMovie hold the player only while it plays (:358, :4278)", () => {
+	resetDictionaries();
+	let during = null;
+	let duringPlaying = null;
+	const player = {
+		isPlayingNow: () => true,
+		play() {
+			// Interface.h:358 — the Interface member is set before PlayMovie calls play().
+			during = getMoviePlayer();
+			duringPlaying = isPlayingMovie();
+		},
+	};
+	assert.equal(getMoviePlayer(), null);
+	assert.equal(isPlayingMovie(), false);
+	const { seams } = baseSeams({ player });
+	assert.equal(playMovie("MVE05", seams), 0);
+	assert.equal(during, player); // PlayingMovie (SDLVideo.cpp:135) — the driver's gate sees it
+	assert.equal(duringPlaying, true);
+	assert.equal(getMoviePlayer(), null); // :4039 — cleared once the movie ends
+	assert.equal(isPlayingMovie(), false);
+});
+
+test("an asynchronous movie keeps GetMoviePlayer set until the promise settles", async () => {
+	resetDictionaries();
+	let complete;
+	const waiting = new Promise((resolve) => {
+		complete = resolve;
+	});
+	const player = { isPlayingNow: () => true, play: () => waiting };
+	const { seams } = baseSeams({ player });
+	const pending = playMovie("MVE06", seams);
+	assert.equal(getMoviePlayer(), player);
+	assert.equal(isPlayingMovie(), true);
+	complete(false);
+	assert.equal(await pending, -1); // a failed movie still clears the member
+	assert.equal(getMoviePlayer(), null);
+	assert.equal(isPlayingMovie(), false);
 });

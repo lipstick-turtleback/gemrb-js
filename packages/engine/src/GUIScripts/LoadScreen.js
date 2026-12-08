@@ -7,7 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 //
-// Game::LoadMap runs StartLoadScreen then SetLoadScreen (Game.cpp:869–872), and
+// Game::LoadMap runs StartLoadScreen then SetLoadScreen (Game.cpp:856–859), and
 // Interface::LoadProgress drives the LOAD_PROG bar (Interface.cpp:3116–3133); at
 // 100 the bar's EndReached closes the window. `svc` seams: loadWindow,
 // loadTable, getVar, getString, getGameString, getPicture, gamePause, gs.
@@ -23,10 +23,10 @@ import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
 
 const STR_LOADMOS = 0; // GUIDefines.py:310
 
-/** SetLoadScreen (LoadScreen.py:13–14). */
+/** SetLoadScreen (LoadScreen.py:16–17). */
 export function SetLoadScreen() {}
 
-/** StartLoadScreen (LoadScreen.py:16–59). */
+/** StartLoadScreen (LoadScreen.py:24–67). */
 export function StartLoadScreen(svc) {
 	if (typeof svc?.loadWindow !== "function") {
 		Log(LogLevel.ERROR, "LoadScreen", "StartLoadScreen: GemRB.LoadWindow is not available");

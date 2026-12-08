@@ -35,7 +35,7 @@ function wideToLower(cp) {
 	return String.fromCodePoint(cp).toLowerCase().codePointAt(0);
 }
 
-/** UTF8_stricmp (UTF8Comparison.cpp:18–104). */
+/** UTF8_stricmp (UTF8Comparison.cpp:22–108). */
 export function utf8Stricmp(a, b) {
 	if (a == null || b == null) return a === b; // :24–26
 	const itA = encoder.encode(a);

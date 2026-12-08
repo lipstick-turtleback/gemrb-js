@@ -30,7 +30,7 @@ function logOnce(level, owner, msg) {
 	Log(level, owner, msg);
 }
 
-/** MusicLoop (MusicLoop.h:16–43). */
+/** MusicLoop (MusicLoop.h:17). */
 export class MusicLoop {
 	constructor() {
 		const audio = getAudioDrv(); // :17
@@ -47,13 +47,13 @@ export class MusicLoop {
 		this.lastFeedRefused = false; // r1626 MP-D5: set by #fillBuffers on ring-full
 	}
 
-	/** ~MusicLoop (MusicLoop.cpp:25–30). */
+	/** ~MusicLoop (MusicLoop.cpp:28–33). */
 	destructor() {
 		this.streamHandle?.stop?.(); // :27
 		this.loop = false; // :28
 	}
 
-	/** Load (MusicLoop.cpp:32–54). */
+	/** Load (MusicLoop.cpp:35–57). */
 	load(music) {
 		// :36–38 — "Enqueue remaining music to avoid hard cuts". Upstream's SDL Feed
 		// blocks until the ring has room (SDLAudio.cpp:247–252). A JS host cannot block:
@@ -90,30 +90,30 @@ export class MusicLoop {
 		this.loadBuffer = new Int16Array(loadBufferSize); // :49
 	}
 
-	/** UpdateVolume (MusicLoop.cpp:56–59). */
+	/** UpdateVolume (MusicLoop.cpp:61–64). */
 	updateVolume() {
 		// EA-D4 r1626: upstream default is 100 (AudioSettings.cpp:87 Get(name, 100))
 		this.streamHandle?.setVolume?.(getAudioSettings()?.getMusicVolume?.() ?? 100); // :57–58
 	}
 
-	/** Pause (MusicLoop.cpp:61–64). */
+	/** Pause (MusicLoop.cpp:66–69). */
 	pause() {
 		this.streamHandle?.pause?.(); // :62
 	}
 
-	/** Resume (MusicLoop.cpp:66–69). */
+	/** Resume (MusicLoop.cpp:71–74). */
 	resume() {
 		this.streamHandle?.resume?.(); // :67
 	}
 
-	/** Stop (MusicLoop.cpp:71–77). */
+	/** Stop (MusicLoop.cpp:76–82). */
 	stop() {
 		this.streamHandle?.stop?.(); // :73
 		this.currentMusic = null; // :74–76
 	}
 
 	/**
-	 * Loop (MusicLoop.cpp:83–111) — driven per frame instead of a thread.
+	 * Loop (MusicLoop.cpp:85–113) — driven per frame instead of a thread.
 	 * @param {number} now milliseconds (engine clock)
 	 */
 	tick(now) {
@@ -158,7 +158,7 @@ export class MusicLoop {
 	}
 
 	/**
-	 * FillBuffers (MusicLoop.cpp:113–137) — "false signals that the source
+	 * FillBuffers (MusicLoop.cpp:114–138) — "false signals that the source
 	 * has been exhausted".
 	 * @param {number} numBuffers8thSec
 	 */

@@ -1,7 +1,7 @@
 # Test-zone catalogue — which area to boot for what
 
 Owner directive: pick the zone by the thing under test, not by habit. Every row below is
-**measured from the shipped BG2:EE data** with [`scripts/area-census.mjs`](../scripts/area-census.mjs)
+**measured from the shipped BG2:EE data** with [`scripts/area-census.mjs`](../../scripts/area-census.mjs)
 (`npm run areas:census`), so the numbers can be re-derived instead of remembered. Re-run it after a
 data change or when adding a zone; correct this table, not a chat message.
 

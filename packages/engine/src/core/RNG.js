@@ -211,7 +211,7 @@ export function RAND(min = 0, max = 0x7ffffffe) {
 
 /**
  * Roll (Interface.cpp:2250–2265) — dice/size guards, the >100-dice shortcut,
- * then sum of RAND(1,size) — verified, unit-tested.
+ * then sum of RAND(1,size) — verified, unit-tested (rng.test.js).
  */
 export function roll(dice, size, add) {
 	if (dice < 1) return add;
@@ -226,14 +226,14 @@ export function roll(dice, size, add) {
 	return total;
 }
 
-/** RandomPoint (RNG.h:88–94) — x draw first, then y (order matters). */
+/** RandomPoint (RNG.h:82–88) — x draw first, then y (order matters). */
 export function RandomPoint(xmin = 0, xmax = 0x7ffffffe, ymin = 0, ymax = 0x7ffffffe) {
 	const x = RAND(xmin, xmax);
 	const y = RAND(ymin, ymax);
 	return { x, y };
 }
 
-/** RandomFlip (RNG.h:96–99) — rand(0,1). */
+/** RandomFlip (RNG.h:90–93) — rand(0,1). */
 export function RandomFlip() {
 	return getInstance().rand(0, 1);
 }

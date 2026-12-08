@@ -190,11 +190,12 @@ test("map eviction, cancellation and stop discard results from running jobs", as
 	const { worker, jobs } = controlledWorker();
 	const { scheduler, game, map } = setup(() => worker);
 	const actor = addActor(map, 1);
-	for (const cancel of [
+	const cancels = [
 		() => scheduler.cancelPath(actor.pathRequestId),
 		() => scheduler.onMapDeletion(map),
 		() => scheduler.stop(),
-	]) {
+	];
+	for (const cancel of cancels) {
 		actor.clearPath();
 		actor.walkTo(pixel(10));
 		const id = actor.pathRequestId;
@@ -203,8 +204,26 @@ test("map eviction, cancellation and stop discard results from running jobs", as
 		jobs.at(-1).complete();
 		await Promise.resolve();
 		scheduler.drainCompletedPathsEarly();
-		assert.equal(scheduler.isRequestLive(id), false);
-		assert.equal(scheduler.isPathCalculated(id), false);
+		// `CancelPath` only *queues* the cancel of a scheduled request
+		// (PathFinderScheduler.cpp:82–89) and `Sync` is what drains that queue (:520–534);
+		// `DrainCompletedPathsEarly` publishes the result but cannot touch the scheduled queues
+		// without the queue lock (:495–512). So after `cancelPath` the entry is still scheduled
+		// until the next Sync, while map deletion and `stop()` drop the whole queue at once
+		// (wave 19 W19-S2-05: the port applied the cancel eagerly).
+		if (cancel === cancels[0]) {
+			assert.equal(scheduler.isRequestLive(id), true, "a queued cancel is not an applied cancel");
+			scheduler.sync(game.maps);
+		}
+		assert.equal(
+			scheduler.isRequestLive(id),
+			false,
+			`live after drain, canceller #${cancels.indexOf(cancel)}`,
+		);
+		assert.equal(
+			scheduler.isPathCalculated(id),
+			false,
+			`calculated after drain, canceller #${cancels.indexOf(cancel)}`,
+		);
 	}
 	scheduler.start({ mode: "immediate" });
 	actor.clearPath();

@@ -5,11 +5,13 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
+import { getGuiDictionary, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
-import { controlSetVarAssoc, setSprites } from "../plugins/GUIScript/GUIScript.js";
-import { isPST } from "./GameCheck.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { controlSetVarAssoc, setBAM, setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { isIWD2, isPST } from "./GameCheck.js";
 
 /** OptButton (GUIOPTControls.py:101–107). */
 export function optButton(window, svc, id, strref, action) {
@@ -22,8 +24,8 @@ export function optButton(window, svc, id, strref, action) {
 
 /** OptHelpText / OptBuddyLabel (GUIOPTControls.py:133–164). */
 function bindHelp(window, svc, control, label, help, copyTooltip = true) {
-	const show = () =>
-		window.getControl(svc.helpControl).setText(help == null ? "" : svc.getString(help));
+	// :159 / :88 — the help textarea is the OPTHELP alias, not a control of this window.
+	const show = () => svc.GetView?.("OPTHELP")?.setText(help == null ? "" : svc.getString(help));
 	const buddy = window.getControl(label);
 	buddy.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 	buddy.setState(ButtonState.LOCKED);
@@ -117,7 +119,20 @@ export function showOptionsDialog(
 	svc,
 	{ done, cancel, help, onClose = null, onCancel = onClose },
 ) {
-	window.getControl(svc.helpControl).setText(svc.getString(help));
+	// OptHelpText (GUIOPTControls.py:133–140) for the GUIOPT pages; GUIOPTExtra's pages set
+	// their help themselves and pass none, as upstream's OptDone/OptCancel never touch it.
+	if (help != null) {
+		// :138 — GUIOPTControls.OptHelpText writes through GemRB.GetView("OPTHELP").
+		const helpText = svc.GetView?.("OPTHELP") ?? null;
+		if (helpText) helpText.setText(svc.getString(help));
+		else
+			Log(
+				LogLevel.ERROR,
+				"GUIOPTControls",
+				"showOptionsDialog: no OPTHELP view; help {} not shown",
+				help,
+			);
+	}
 	const doneAction = () => {
 		window.close();
 		onClose?.();
@@ -139,4 +154,75 @@ export function showOptionsDialog(
 	}
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(doneButton);
+}
+
+/** HasMouseOver (GUIOPTControls.py:170–171) — PST and IWD2 are hover-driven. */
+export function hasMouseOver(svc) {
+	return isPST(svc) || isIWD2(svc);
+}
+
+/**
+ * OptHelpText (GUIOPTControls.py:133–141) — the options pages' context-help textarea: it
+ * gets the page's default strref, is aliased `OPTHELP` (so the sub-pages can `GetView` it)
+ * and keeps that strref as its *value*, which is what the mouse-leave handlers restore.
+ * @param {object} window the page's window
+ * @param {object} svc the GUI-script facade
+ * @param {number} textId the help textarea's control id
+ * @param {number} strref the page's default help strref
+ * @returns {object|null} the textarea
+ */
+export function optHelpText(window, svc, textId, strref) {
+	const text = window.getControl(textId);
+	if (!text) {
+		Log(LogLevel.ERROR, "GUIOPTControls", "OptHelpText: control {} is missing", textId);
+		return null;
+	}
+	text.setText(svc.getString(strref));
+	viewAddAlias(text, "OPTHELP", 0, 1); // :139
+	text.setValue(strref); // :140 — `help_ta.Value` is the default the leaves restore
+	return text;
+}
+
+/**
+ * OptBuddyLabel (GUIOPTControls.py:143–164) — the name label next to a control becomes a
+ * locked, image-less hotspot that drives the help textarea. PST additionally paints it
+ * with `GPERBU10` and sets its text (:149–158), because only the drawn pixels take events.
+ * @param {object} window the page's window
+ * @param {object} svc the GUI-script facade
+ * @param {number|null} labelId the buddy label control (null = nothing to bind)
+ * @param {number|null} strref the label's own text strref (PST only)
+ * @param {string|null} focusedText what the help shows while hovered/pressed
+ * @param {string|null} defaultText what the help shows when the pointer leaves
+ */
+export function optBuddyLabel(
+	window,
+	svc,
+	labelId,
+	strref = null,
+	focusedText = null,
+	defaultText = null,
+) {
+	if (labelId == null) return null; // :144–145
+	const button = window.getControl(labelId);
+	if (!button) {
+		Log(LogLevel.ERROR, "GUIOPTControls", "OptBuddyLabel: control {} is missing", labelId);
+		return null;
+	}
+	if (isPST(svc)) setBAM(svc.gs, button, "GPERBU10", 0, 0); // :149–153
+	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET); // :155
+	button.setState(ButtonState.LOCKED); // :156
+	if (strref && isPST(svc)) button.setText(svc.getString(strref)); // :157–158
+	const help = svc.GetView?.("OPTHELP") ?? null; // :159 GemRB.GetView("OPTHELP")
+	if (!help) {
+		Log(LogLevel.WARNING, "GUIOPTControls", "OptBuddyLabel: no help textarea on the page");
+		return button;
+	}
+	if (hasMouseOver(svc)) {
+		// :161–162 — hover shows the focused text and restores the default on leave
+		button.setAction(ControlAction.HoverBegin, () => help.setText(String(focusedText ?? "")));
+		button.setAction(ControlAction.HoverEnd, () => help.setText(String(defaultText ?? "")));
+	} else {
+		button.setAction(ControlAction.Click, () => help.setText(String(focusedText ?? ""))); // :164
+	}
+	return button;
 }

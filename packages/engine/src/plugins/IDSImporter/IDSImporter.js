@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IDSImporter/IDSImporter.cpp plugins/IDSImporter/IDSImporter.h
 // Purpose: IDSImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -53,7 +53,7 @@ export class IdsTable {
 	 * @returns {number|undefined}
 	 */
 	valueOf(symbol) {
-		// IDSImporter::GetValue (IDSImporter.cpp:36–43): a plain case-insensitive
+		// IDSImporter::GetValue (IDSImporter.cpp:39–46): a plain case-insensitive
 		// forward scan over the stored symbols, first match wins, -1 on miss.
 		// No bare-name or trailing-'*' wildcard fallbacks exist upstream.
 		return this.symbolToValue.get(symbol.toUpperCase());
@@ -193,7 +193,12 @@ export function parseIds(text, name = "<memory>") {
 		if (i === 0 && lines[0][0] === "I") continue;
 		const line = lines[i].trim();
 		if (line === "" || line.startsWith("#")) continue;
-		const sep = line.search(/\s/);
+		// IDSImporter.cpp:26–29 — `Explode<std::string, std::string>(line, ' ', 1)`: the split
+		// is a single SPACE, not any whitespace. A tab-separated row (the vendored
+		// `unhardcoded/{iwd2,pst}/effects.ids` are tab-separated) therefore yields one part and
+		// is skipped, exactly as upstream skips it (wave-17 S4-03; this used to bind 370/215
+		// more rows than the C++ does).
+		const sep = line.indexOf(" ");
 		if (sep === -1) {
 			// GemRB tolerates value-only lines by ignoring them.
 			continue;

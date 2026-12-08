@@ -87,14 +87,8 @@ export const variableActionLinks = [
 		},
 		AF_MERGESTRINGS,
 	], // Actions.cpp:3403–3407
-	[
-		"incrementglobal",
-		(sender, action, { variables }) => {
-			const value = variables.checkVariable(sender, action.string0Parameter);
-			variables.setVariable(sender, action.string0Parameter, value + action.int0Parameter);
-		},
-		AF_MERGESTRINGS,
-	], // Actions.cpp:3428–3433
+	// IncrementGlobal (Actions.cpp:3428–3433) lives in ActionLinks.js only: this file's copy was
+	// registered second and never reached (wave-16 W16-S6-04).
 	["incrementglobalonce", incrementOnce, AF_MERGESTRINGS],
 	["incrementglobalonceex", incrementOnce, 0],
 	[
@@ -108,7 +102,7 @@ export const variableActionLinks = [
 		(sender, action, runtime) => writeTimer(sender, action, runtime, action.int0Parameter),
 		AF_MERGESTRINGS,
 	],
-	// SetGlobalRandom (Actions.cpp:113–125) — verified, unit-tested:
+	// SetGlobalRandom (Actions.cpp:113–125) — verified, unit-tested (r1336-gamescript-links-census.test.js):
 	// (kept in VariableLinks after setglobal: findLink is a startsWith prefix match, so a
 	//  setglobalrandom entry in an earlier array would shadow setglobal)
 	[
@@ -130,7 +124,7 @@ export const variableActionLinks = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// SetGlobalTint (Actions.cpp:5714–5718) — verified, unit-tested:
+	// SetGlobalTint (Actions.cpp:5714–5718) — verified, unit-tested (boot.test.js):
 	// (kept in VariableLinks after setglobal: findLink is a startsWith prefix match, so a
 	//  setglobaltint entry in an earlier array would shadow setglobal)
 	[

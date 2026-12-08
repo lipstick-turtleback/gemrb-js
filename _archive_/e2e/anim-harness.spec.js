@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 import { expect, test } from "@playwright/test";
 
 // Creature animation harness e2e (apps/web/anim-harness.{html,js}): boots the

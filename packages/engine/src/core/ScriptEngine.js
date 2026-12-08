@@ -19,7 +19,7 @@
 import { LogLevel } from "./Logging/Logger.js";
 import { log } from "./Logging/Logging.js";
 
-/** ScriptingRefBase (ScriptEngine.h:25–38). */
+/** ScriptingRefBase (ScriptEngine.h:29–42). */
 export class ScriptingRefBase {
 	constructor(id = 0) {
 		this.Id = id;
@@ -82,7 +82,7 @@ export class ScriptEngine {
 		return true;
 	}
 
-	/** UnregisterScriptingRef (ScriptEngine.cpp:29–37). */
+	/** UnregisterScriptingRef (ScriptEngine.cpp:26–35). */
 	static unregisterScriptingRef(ref) {
 		if (!ref) return false;
 		const group = ref.scriptingGroup().toLowerCase();
@@ -140,7 +140,7 @@ export class ScriptEngine {
 		);
 	}
 
-	/** Init (ScriptEngine.h:196) — host scripting engine init. */
+	/** Init (ScriptEngine.h:199–199) — host scripting engine init. */
 	init() {
 		if (typeof this.services.init !== "function") {
 			this.#missing("Init", "engine init");
@@ -149,7 +149,7 @@ export class ScriptEngine {
 		return this.services.init() ?? false;
 	}
 
-	/** LoadScript (ScriptEngine.h:197) — host scripting engine. */
+	/** LoadScript (ScriptEngine.h:201–201) — host scripting engine. */
 	loadScript(filename) {
 		if (typeof this.services.loadScript !== "function") {
 			this.#missing("LoadScript", filename);
@@ -158,7 +158,7 @@ export class ScriptEngine {
 		return this.services.loadScript(filename) ?? false;
 	}
 
-	/** ExecString (ScriptEngine.h:213) — host scripting engine. */
+	/** ExecString (ScriptEngine.h:215–215) — host scripting engine. */
 	execString(string, feedback = false) {
 		if (typeof this.services.execString !== "function") {
 			this.#missing("ExecString", String(string).slice(0, 40));
@@ -203,7 +203,7 @@ export class Parameter {
 		return this._null ? "void" : typeof this._value;
 	}
 
-	/** Swap (ScriptEngine.h:153–157). */
+	/** Swap (ScriptEngine.h:157–161). */
 	swap(rhs) {
 		const v = this._value;
 		const n = this._null;

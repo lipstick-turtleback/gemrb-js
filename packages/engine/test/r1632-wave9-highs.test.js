@@ -105,7 +105,7 @@ test("r1632 w9-UI-2: an unported row is still reported (rule 12) and reports unh
 
 // ── w9-SCRIPTABLE-1: the real IsInvisibleTo law is consulted ────────────────
 
-test("r1632 w9-SCRIPTABLE-1: GA_NO_HIDDEN consults the real IsInvisibleTo (Actor.cpp:6259–6261)", () => {
+test("r1632 w9-SCRIPTABLE-1: GA_NO_HIDDEN consults the real IsInvisibleTo (Actor.cpp:11482–11512)", () => {
 	const hidden = mkActor({}, { [IE.IE_STATE_ID]: IE.STATE_INVISIBLE });
 	assert.equal(hidden.validTarget(GA.NO_HIDDEN, null), false, "invisible target refused");
 	// a SEEINVISIBLE actor checker sees through it (:11494–11497)
@@ -187,7 +187,7 @@ function mkControl() {
 		setAction(type, fn) {
 			this.actions.set(type, fn);
 		},
-		// GButton.MakeDefault/MakeEscape (GUIClasses.py:346–350) are the REAL
+		// GButton.MakeDefault/MakeEscape (GUIClasses.py:349–353) are the REAL
 		// Button methods: the mock only records SetHotKey. A mock that defined
 		// makeEscape/makeDefault itself could not fail if Button lost them
 		// (W10-GUISB-2/-3, r1656).

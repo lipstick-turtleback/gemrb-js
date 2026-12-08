@@ -119,7 +119,7 @@ test("Records class overview resolves each class title, level and XP with its ow
 	const svc = {
 		gameType: "bg2ee",
 		gameData: { loadTable: table },
-		getTokenDictionary: () => tokens,
+		SetToken: (name, value) => tokens.set(name, value),
 		getString(ref) {
 			if (ref === 16480) return expand("CLASS", "LEVEL", "EXPERIENCE", "NEXTLEVEL");
 			if (ref === 19719 || ref === 19720)
@@ -271,6 +271,10 @@ test("Records opens Information as a modal with live party shares and closes by 
 		gameData,
 		time: { defaultTicksPerSec: 15 },
 		getString,
+		// GemRB.GetGameTime is SECONDS and GemRB.SetToken writes the token dictionary the
+		// information page's date label is composed from (GUIScript.cpp:4775–4782, 3909–3922)
+		GetGameTime: () => Math.trunc(game.gameTime / 15),
+		SetToken: (name, value) => tokens.set(name, String(value)),
 	});
 	assert.equal(records.getControl(1).text, "[11946]");
 	const click = (x, y) => {
@@ -714,6 +718,10 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
 	// A fresh PC has alignment 0 (no aligns row); the stock label needs a real value.
 	fighter.setBase(IE.IE_ALIGNMENT, 0x22);
+	// GUICommon.CanDualClass reads the base stats against abdcscrq/abdcdsrq (GUICommon.py:600–630);
+	// the harness PC is otherwise a blank sheet and could not dual-class at all.
+	for (const stat of [IE.IE_STR, IE.IE_DEX, IE.IE_CON, IE.IE_INT, IE.IE_WIS, IE.IE_CHR])
+		fighter.setBase(stat, 18);
 	eng.game.joinParty(fighter);
 	const thief = eng.createPartyMember({ classId: 4, level: 5, name: "THIEF" });
 	thief.setBase(IE.IE_LOCKPICKING, 67);
@@ -736,16 +744,17 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		getString: (ref) => eng.getString(ref),
-		getTokenDictionary: () => eng.getTokenDictionary(),
+		SetToken: (name, value) => eng.getTokenDictionary().set(name, value),
 		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => views[name] ?? null,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIREC", pos),
 		gamePause,
-		getPC: () => eng.game.getSelectedPCSingle(),
+		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
-		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
+		GetCombatDetails: (pc, hand) => eng.combatDetails(pc, hand),
+		// GUIREC.py:101 — GUICommon.CanDualClass: the script asks the module law itself now
+		// (r2098), so the harness supplies only the game data it reads.
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		updatePortraitWindow: () => false,
 		closeContainerWindow: () => false,
@@ -788,6 +797,12 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 		page.getControl(2).flags & 0x1,
 		"NO_IMAGE flag keeps the authored BIGBUTT frame hidden behind the picture",
 	);
+	// GUIREC.py:101 — the Dual Class button follows GUICommon.CanDualClass. The harness PC is a
+	// human fighter, so the law opens it; the invented facade member had left it DISABLED on every
+	// boot (r2098).
+	const dualCheck = eng.canDualClass(fighter);
+	assert.equal(dualCheck.can, true, "the harness PC may dual-class");
+	assert.equal(page.getControl(0).state, ButtonState.UNPRESSED, "Dual Class enabled");
 	assert.match(page.getControl(0x10000028)?.text ?? "", /^\d+$/, "AC label numeric");
 	assert.equal(page.getControl(0x10000029)?.text, String(fighter.getStat(IE.IE_HITPOINTS)));
 	assert.equal(page.getControl(0x1000002a)?.text, String(fighter.getStat(IE.IE_MAXHITPOINTS)));

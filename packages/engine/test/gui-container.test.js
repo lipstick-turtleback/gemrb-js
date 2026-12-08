@@ -10,6 +10,7 @@ import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { DF_IN_CONTAINER } from "../src/core/GUI/GameControlDefs.js";
+import { getScriptingView, viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { LabelFlags } from "../src/core/GUI/Label.js";
 import { COLOR_TYPE } from "../src/core/GUI/TextArea.js";
 import {
@@ -18,6 +19,7 @@ import {
 	IE_FONT_NO_CALC,
 	IE_FONT_SINGLE_LINE,
 } from "../src/core/GUI/TextSystem/Font.js";
+import { View } from "../src/core/GUI/View.js";
 import { WindowPosition } from "../src/core/GUI/Window.js";
 import { BitOp, GFFlags } from "../src/core/globals.js";
 import {
@@ -399,7 +401,6 @@ function makeContainerSvc(world, { gameType = "bg2", withIcon = false, screenHei
 		getSystemVariable: (id) => (id === SV_HEIGHT ? screenHeight : screenHeight * 2),
 		getFont: () => font,
 		getString: (ref) => `str:${ref}`,
-		gameControl: { name: "event proxy" },
 	};
 	return { svc, window, views, loads };
 }
@@ -504,7 +505,7 @@ test("ChangeContainerItem resolves a nonzero PartyID against that actor's ground
 	assert.equal(world.inventory.getSlotItem(30).ItemResRef, "A");
 });
 
-test("ChangeContainerItem refuses a full backpack and restores an item rejected by AddSlotItem (GUIScript.cpp:6940–6972)", () => {
+test("ChangeContainerItem refuses a full backpack and restores an item rejected by AddSlotItem (GUIScript.cpp:6977)", () => {
 	const packed = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [30 + i, `B${i}`]));
 	const world = makeWorld({ items: { A: makeItem("A") }, pileRefs: ["A"], packed });
 	changeContainerItem(world.gs, 0, 0, 1);
@@ -616,11 +617,18 @@ test("Container.py open wires the BG2 loot window, scroll ranges, slot actions, 
 		packed,
 	});
 	const { svc, window, views, loads } = makeContainerSvc(world);
+	// Interface::StartGameControl aliases the control as "GC" (Interface.cpp:701–710); alias a
+	// real View there so the proxy assertion below cannot pass on two nulls.
+	const gameControl = new View();
+	viewAddAlias(gameControl, "GC", 0);
 	bindContainer(svc);
 	try {
 		assert.equal(openContainerWindow(), window);
 		assert.deepEqual(loads, [[8, "PACK", WindowPosition.Bottom | WindowPosition.Hmid]]);
-		assert.equal(window.eventProxy, svc.gameControl);
+		// Container.py:128 — `ContainerWindow.SetEventProxy (GUICommon.GameControl)`, the module's
+		// GView over the "GC" scripting group (GUICommon.py:770, Interface.cpp:707).
+		assert.equal(window.eventProxy, gameControl);
+		assert.equal(window.eventProxy, getScriptingView("GC", 0));
 		assert.equal(views.MSGWIN.visible, false);
 		assert.equal(views.ACTWIN.visible, false);
 		assert.deepEqual([window.frame.w, window.frame.h, window.frame.y], [600, 90, 678]);
@@ -658,6 +666,7 @@ test("Container.py open wires the BG2 loot window, scroll ranges, slot actions, 
 	} finally {
 		closeContainerWindow(svc);
 		bindContainer(null);
+		gameControl.clearScriptingRefs?.();
 	}
 });
 

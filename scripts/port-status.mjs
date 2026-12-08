@@ -10,7 +10,9 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { disposition, LIVE, parseRows } from "./check-found-issues.mjs";
 import { loadManifest } from "./manifest-io.mjs";
+import { censusMethods } from "./port-methods.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const manifest = loadManifest();
@@ -18,6 +20,67 @@ const files = manifest.files ?? {};
 const entries = manifest.entries ?? [];
 const pending = manifest.pending ?? [];
 const meta = manifest.meta ?? {};
+
+/**
+ * The open verification findings, read from the ledger the audits write
+ * (`docs/engine/found-issues.md`, rule 18). `verified` in this report means "a named
+ * test exists" — never "no known divergence" — so the report has to carry the count
+ * itself: wave 17 filed 52 rows while every generated percentage still read "100%
+ * proven". A row is `| Id | Sev | port locations | oracle | finding | status |`, so the
+ * severity is the second cell, the ports are the third, and the disposition comes from
+ * the shared parser (the last cell).
+ * @returns {{ rows: number, bySeverity: Record<string, number>, files: number }}
+ */
+function openFindings() {
+	let text;
+	try {
+		text = readFileSync(join(ROOT, LIVE), "utf8");
+	} catch (error) {
+		console.error(`port-status: cannot read the found-issues ledger: ${error.message}`);
+		return { rows: 0, bySeverity: {}, files: 0 };
+	}
+	const lines = text.split("\n");
+	const open = parseRows(text).filter((row) => row.disposition === "open");
+	const bySeverity = {};
+	const paths = new Set();
+	for (const row of open) {
+		const cells = (lines[row.line - 1] ?? "").split("|").map((c) => c.trim());
+		// The severity cell carries prose (`P3 (blocks 2b)`, `P4 (measurement)`, `low`), so the
+		// bucket comes from the leading `Pn` and anything else lands in `other` — the buckets must
+		// always sum to the row count. r2208: the four off-vocabulary cells made the page print
+		// "7 rows (0 P0 · 0 P1 · 0 P2 · 3 P3)", a total contradicted by its own parts.
+		const severity = /^P\d/u.exec(cells[2] ?? "")?.[0] ?? "other";
+		bySeverity[severity] = (bySeverity[severity] ?? 0) + 1;
+		for (const m of (cells[3] ?? "").matchAll(/`([\w./-]+\.(?:js|mjs|cpp|h|py))(?::[^`]*)?`/g)) {
+			paths.add(m[1]);
+		}
+	}
+	return { rows: open.length, bySeverity, files: paths.size };
+}
+const openDebt = openFindings();
+
+/**
+ * The round the page reports: the highest `rNNNN` the append-only decision log names, or
+ * `meta.round` when the log cannot be read. The manifest field is hand-maintained and had drifted
+ * thirty rounds behind (r2177 while HEAD was r2207) — the header of the page AGENTS.md rule 7 calls
+ * the single source of truth stated a round no one had worked in (r2208, R20-CO-02).
+ * @returns {number|null}
+ */
+function latestRound() {
+	let fromLog = 0;
+	try {
+		const text = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
+		for (const m of text.matchAll(/\br(\d{3,5})\b/gu)) fromLog = Math.max(fromLog, Number(m[1]));
+	} catch (error) {
+		console.error(`port-status: cannot read the decision log: ${error.message}`);
+	}
+	return Math.max(fromLog, Number(meta.round ?? 0)) || null;
+}
+const round = latestRound();
+const severityBuckets = ["P0", "P1", "P2", "P3", "P4"]
+	.filter((s) => s !== "P4" || (openDebt.bySeverity.P4 ?? 0) > 0)
+	.concat((openDebt.bySeverity.other ?? 0) > 0 ? ["other"] : []);
+const severityLine = severityBuckets.map((s) => `${openDebt.bySeverity[s] ?? 0} ${s}`).join(" · ");
 
 // ---------------------------------------------------------------------------
 // Tallies
@@ -170,6 +233,11 @@ for (const e of entries) {
 	// engine incrementally (owner directive) — historical, but their paths must still
 	// exist: wave-15 W15-33 found 89 rows naming the deleted packages/sim|core.
 	if (e.status === "archived") archivedSimEntries++;
+	// `removed` records a deliberate deletion (r1629 deleted the area census); its
+	// `target` cell is the prose that explains why, so the path tokens inside it must
+	// not be checked for existence — that produced a permanent "missing target" warning
+	// on the single source of truth until wave 17.
+	if (e.status === "removed") continue;
 	for (const t of [e.target, ...(e.tests ?? [])]) {
 		if (!t) continue;
 		// targets/tests may join several paths with " + " and carry annotations;
@@ -256,7 +324,7 @@ L.push(``);
 L.push(`# Port status — single source of truth`);
 L.push(``);
 L.push(
-	`Round **${meta.round ?? "?"}** · ${meta.updated ?? meta.ledgerGenerated ?? ""} · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)`,
+	`Round **${round ?? "?"}** · ${meta.updated ?? meta.ledgerGenerated ?? ""} · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)`,
 );
 L.push(``);
 L.push(
@@ -276,6 +344,9 @@ L.push(
 	`- **Remaining structural work:** **${Math.round(realisticRemainingLoc).toLocaleString("en-US")} LOC** across ${partialRecs.length} partial files.`,
 );
 L.push(`- **Pending work queue:** ${pending.length} items (${queueSummary}).`);
+L.push(
+	`- **Open verification findings:** **${openDebt.rows} rows** (${severityLine}) across ${openDebt.files} files — \`verified\` means "a named test exists", never "no known divergence": see [\`found-issues.md\`](found-issues.md).`,
+);
 L.push(
 	`- **Method-name inventory:** \`npm run port:methods\` (\`--audit\` for every name) — the line-weight estimate above is a \`portPercent\` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).`,
 );
@@ -348,6 +419,60 @@ L.push(
 	`> **Important:** structural coverage means "has a ported body", not "works". The verification section below separates code-review and test-pinned law from unchecked transcription.`,
 );
 L.push(``);
+// Measured function-body depth (plan §3.1.4). The figure is produced by
+// port-depth.mjs (through port-ledger), never hand-written; this section only
+// renders it, lowest first, because low depth is where reading pays.
+const depthRows = Object.entries(files)
+	.filter(([, r]) => r.status === "partial" && r.depthPercent != null)
+	.sort((a, b) => a[1].depthPercent - b[1].depthPercent);
+if (depthRows.length) {
+	L.push(`### Measured depth (function-body census)`);
+	L.push(``);
+	L.push(
+		`How much of each upstream function body's *shape* the port carries: branch points, LOC and game-type checks per function, weighted by upstream size (\`npm run port:depth\`, produced by \`scripts/port-depth.mjs\` through \`npm run port:ledger\`). **Depth is not parity** — a port can reproduce a law with fewer branches by delegating or reading a table — so this column ranks reading; the hand \`portPercent\` stays the estimate until the census is reviewed function by function.`,
+	);
+	L.push(``);
+	L.push(`| Upstream file | Measured depth | Hand portPercent | LOC |`);
+	L.push(`| --- | --- | --- | --- |`);
+	for (const [rel, r] of depthRows) {
+		L.push(
+			`| ${sourceLink(rel)} | **${r.depthPercent}%** | ${r.portPercent ?? "—"}% | ${r.loc.toLocaleString("en-US")} |`,
+		);
+	}
+	L.push(``);
+	L.push(
+		`Clearing a \`SHALLOW\`/\`FEATURE-DROP\`/\`STUB\` flag is a branch-level read plus a pinning test, never a threshold change (plan §14).`,
+	);
+	L.push(``);
+}
+// Method presence (measured, r1928/LB-1). The census counts upstream method *names*
+// that resolve in the engine — a measurement, unlike the hand `portPercent`, which
+// assesses body fidelity. Both are published so the "remaining LOC" figure is read
+// with the fact that no method is absent.
+const methodRows = censusMethods();
+if (methodRows.length) {
+	const methodTotal = methodRows.reduce((s, r) => s + r.total, 0);
+	const methodPresent = methodRows.reduce((s, r) => s + r.present, 0);
+	const methodMissing = methodTotal - methodPresent;
+	L.push(`### Method presence (measured)`);
+	L.push(``);
+	L.push(
+		`Every upstream method name of the class-based partial files, resolved against the engine (\`npm run port:methods\`, \`scripts/port-methods.mjs\`): target file, a relocated sibling module, or a documented folded port. **This counts names, not bodies** — it answers "is anything absent?", not "is the body faithful?", which is what the hand \`portPercent\` above and the verification section below measure.`,
+	);
+	L.push(``);
+	L.push(`| Upstream file | Methods present | Hand portPercent | Missing |`);
+	L.push(`| --- | --- | --- | --- |`);
+	for (const r of [...methodRows].sort((a, b) => b.loc - a.loc)) {
+		L.push(
+			`| ${sourceLink(r.rel)} | ${r.present}/${r.total} (${r.methodPercent}%) | ${r.oldPercent ?? "—"}% | ${r.missing} |`,
+		);
+	}
+	L.push(``);
+	L.push(
+		`**Total: ${methodPresent}/${methodTotal} methods present, ${methodMissing} missing across ${methodRows.length} files.** Where a hand percentage sits far below its presence row, the note trail in the ledger is the arbiter — see \`LB-1\` in [\`found-issues.md\`](found-issues.md).`,
+	);
+	L.push(``);
+}
 L.push(`### Effect-queue opcode census (live)`);
 L.push(``);
 L.push(`- **Faithful engine** (\`@grb/engine\`): ${engineLine}`);
@@ -447,12 +572,24 @@ L.push(
 		.map(([k, v]) => `${v} ${k}`)
 		.join(
 			", ",
-		)}. These record the behavioral port milestones (rounds 1–${meta.round ?? "?"}); the mechanical ledger above records structural completeness. Full list: the \`entries\` arrays across the split ledger files (see \`scripts/manifest-io.mjs\`).`,
+		)}. These record the behavioral port milestones (rounds 1–${round ?? "?"}); the mechanical ledger above records structural completeness. Full list: the \`entries\` arrays across the split ledger files (see \`scripts/manifest-io.mjs\`).`,
 );
 L.push(``);
 if (archivedSimEntries) {
 	L.push(
 		`> ${archivedSimEntries} legacy \`@grb/sim\` entries are archived hints (\`_archive_/sim\`), re-mapped to \`@grb/engine\` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.`,
+	);
+	L.push(``);
+}
+if (openDebt.rows) {
+	L.push(`### Open verification findings`);
+	L.push(``);
+	L.push(
+		`**${openDebt.rows} open rows** (${severityLine}) across ${openDebt.files} files, filed by the parity-audit waves in [\`found-issues.md\`](found-issues.md).`,
+	);
+	L.push(``);
+	L.push(
+		`They are the difference between *transcribed* and *faithful*: a file can be \`ported\` (a body exists), \`verified\` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (\`${["core/MoviePlayer.cpp", "core/Streams/FileCache.cpp", "plugins/AREImporter/AREImporter.cpp", "core/Spell.cpp"].join("`, `")}\`) from \`verified\` back to \`ported\`. Read the ledger before trusting any percentage on this page.`,
 	);
 	L.push(``);
 }
