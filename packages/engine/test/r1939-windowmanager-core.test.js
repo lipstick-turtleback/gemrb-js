@@ -43,6 +43,20 @@ test("r1939 IsOpenWindow is an identity test; a closed window leaves the open li
 	assert.equal(manager.closedWindows.includes(win), false, "the queue was flushed");
 });
 
+test("closing a window abandons its drag instead of completing it (WindowManager.cpp:281–283)", () => {
+	const manager = mk();
+	const win = manager.makeWindow(new Region(0, 0, 10, 10));
+	let completed = 0;
+	win.trackingView = { onMouseCancel: () => {} };
+	win.drag = { dispose: () => completed++ };
+	manager.trackingWin = win;
+	manager.closeWindow(win);
+	assert.equal(manager.trackingWin, null, "the tracking window is forgotten");
+	// upstream never dispatches a release at close time, so no CompleteDragOperation (:281–283)
+	assert.equal(completed, 0, "a drag in flight is abandoned, not dropped");
+	assert.notEqual(win.drag, null, "…and the DragOp is left to the window teardown");
+});
+
 test("r1939 ModalWindow: only the front window can be modal, and an empty stack is not a crash (WindowManager.cpp:132–136)", () => {
 	const manager = mk();
 	assert.equal(manager.modalWindow(), null, "port addition: empty stack returns null");

@@ -762,19 +762,20 @@ export class TextArea extends Control {
 		}
 	}
 
-	/** SetScrollbar (TextArea.cpp:652–678) expands the text frame and installs the bar. */
+	/** SetScrollbar (TextArea.cpp:652–678) expands the text frame and installs the bar.
+	 * Upstream dereferences `sb` on its first line (:654 `sb->Frame()`), so a null bar is a caller
+	 * bug there; the port refuses it with a log (rule 12) instead of throwing, and models no
+	 * detach — upstream neither re-points a previous area's bar nor calls back into it. */
 	setScrollbar(sb) {
-		if (this.scrollbar === sb) return;
-		this.scrollbar?.setTextarea(null);
-		this.scrollbar = sb;
 		if (!sb) {
-			this.scrollview.setVScroll(null);
-			this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
-			this.scrollview.vscroll?.setTextarea(this);
-			this.updateTextFrame();
+			Log(
+				LogLevel.ERROR,
+				"GUI",
+				"SetScrollbar(null): upstream requires a scrollbar (TextArea.cpp:654)",
+			);
 			return;
 		}
-		if (sb.textarea) sb.textarea.setScrollbar(null);
+		this.scrollbar = sb;
 		// upstream (TextArea.cpp:652–678) treats the scrollbar frame as window-space
 		// (a sibling of the area on the window); an attached bar converts through its
 		// superview chain, a detached one is already window-space.

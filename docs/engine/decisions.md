@@ -10727,3 +10727,23 @@ through every test that had hard-coded `"Cache/…"` — those now use the `Cach
 is what a test should pin.
 
 Ledger 39 open rows, archive 357 (319 fixed); 32 wave-17 rows are still open, all P3.
+
+## 2026-12-08 — wave 17, ninth fix round: a drag that is not a drop, a detach upstream never had
+
+- **W17-S5-03 (closeWindow).** `WindowManager::CloseWindow` nulls `trackingWin` and nothing else
+  (WindowManager.cpp:281–283). The port routed that through its lost-capture helper
+  (`cancelPointerTracking` → `Window.#endDrag` → `DragOp.dispose`), so `CompleteDragOperation` —
+  a drop — ran when a window closed mid-drag. `closeWindow` now assigns `trackingWin = null`
+  exactly like upstream; the helper stays as the host lost-capture addition it was written as.
+- **W17-S5-04 (SetScrollbar).** Upstream dereferences the bar on its first line
+  (TextArea.cpp:652–654) and models no detach. The port had an early return, a previous-area
+  detach (`setScrollbar(null)` recursion over its own back-pointer) and a callback into the
+  previous bar. All three are gone; a null bar is a logged refusal (rule 12) and the template
+  restore is `SetVScroll(null)`'s sole property (ScrollView.cpp:111–146), which is where the pin
+  now points. The `ScrollBar.textarea` back-pointer stays as a reference only — nothing acts on
+  it — because the real-data pins read the area↔bar link through it.
+- **W17-S6-05 (restParty cite).** The comment had regressed to a self-overlapping `5566–5570,
+5565–5570` that named neither `RestParty` (:5520–5527) nor `RestPartyEx` (:5529–5537); it now
+  cites all three functions it ports.
+
+Ledger 36 open rows, archive 360 (322 fixed); 29 wave-17 rows remain, all P3.

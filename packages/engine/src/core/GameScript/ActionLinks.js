@@ -293,7 +293,7 @@ function setSpawnPoint(sender, action, enabled, trigger = false) {
 	if (trigger) area.triggerSpawn(spawn);
 }
 
-/** RestParty, RestPartyEx and RestUntilHealed (Actions.cpp:5566–5570,5565–5570). */
+/** RestParty, RestPartyEx and RestUntilHealed (Actions.cpp:5520–5527, 5529–5537, 5566–5571). */
 function restParty(sender, runtime, dream, hp, fee = 0) {
 	const game = runtime.matching.game;
 	if (game) {

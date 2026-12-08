@@ -802,6 +802,9 @@ export class WindowManager {
 		return window.dispatchEvent(event);
 	}
 
+	/** PORT ADDITION (r1705): the host lost pointer capture or hid the window. Upstream has no
+	 * such path — a window close only nulls `trackingWin` (WindowManager.cpp:281–283), which is
+	 * what `closeWindow` does — so a cancelled drag ends here rather than as a drop. */
 	cancelPointerTracking() {
 		const tracking = this.trackingWin;
 		this.trackingWin = null;
@@ -824,7 +827,10 @@ export class WindowManager {
 			Log(LogLevel.WARNING, "GUI", "CloseWindow refused: window {} is not open", win.windowId);
 			return;
 		}
-		if (win === this.trackingWin) this.cancelPointerTracking();
+		// WindowManager.cpp:281–283 — upstream only forgets the tracking window here; it never
+		// delivers a release, so a drag in flight is abandoned (its DragOp dies with the window),
+		// never completed as a drop. `cancelPointerTracking` is the host lost-capture addition.
+		if (win === this.trackingWin) this.trackingWin = null;
 		if (win === this.modalWindow()) {
 			if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
 				this.services.playDefaultSound?.(DS.DS_WINDOW_CLOSE, SFXChannel.GUI); // WindowManager.cpp:148

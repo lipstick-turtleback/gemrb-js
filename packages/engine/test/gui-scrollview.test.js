@@ -162,7 +162,7 @@ test("ScrollView drags the content by the mouse delta while the action button is
 	assert.deepEqual(view.scrollOffset(), new Point(-5, 0), "drags clamp at the content edge");
 });
 
-test("TextArea clones the shared bar and restores it when an authored bar is detached", () => {
+test("TextArea clones the shared bar and ScrollView restores it on SetVScroll(null)", () => {
 	const font = new Font(null, 13, 8);
 	font.createGlyphForCharSprite(65, { Frame: { w: 3, h: 8, y: 8 } });
 	const template = new ScrollBar(new Region(0, 0, 8, 0));
@@ -177,10 +177,13 @@ test("TextArea clones the shared bar and restores it when an authored bar is det
 	area.setScrollbar(authored);
 	assert.equal(area.scrollview.vscroll, authored);
 	assert.equal(fallback.superView, null);
+	// SetScrollbar(null) is not a detach: upstream dereferences the bar (TextArea.cpp:654), so
+	// the port refuses it and keeps the authored link. The template restore is SetVScroll(null)'s.
 	area.setScrollbar(null);
+	assert.equal(area.scrollview.vscroll, authored);
+	area.scrollview.setVScroll(null);
 	const replacement = area.scrollview.vscroll;
-	assert.notEqual(replacement, template);
+	assert.notEqual(replacement, template, "a fresh SBGLOB copy, not the injected template");
 	assert.notEqual(replacement, fallback);
-	assert.equal(replacement.textarea, area);
-	assert.equal(replacement.stepIncrement, 13);
+	assert.equal(replacement.isVisible(), true);
 });

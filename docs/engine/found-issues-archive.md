@@ -6,6 +6,29 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2187 — wave 17: a drag that is not a drop, a detach upstream never had
+
+Two GUI rows and one cite row, each a place where a host convenience had become the law.
+
+`WindowManager::CloseWindow` nulls `trackingWin` and nothing else (WindowManager.cpp:281–283); the
+port routed the close through its lost-capture helper, which ends the drag by disposing the
+`DragOp` — i.e. `CompleteDragOperation` fires at close time, so closing a window mid-drag delivered
+a drop. The close path now forgets the tracking window exactly like upstream, and the host
+lost-capture addition stays for what it was written for.
+
+`TextArea::SetScrollbar` dereferences its bar on the first line (TextArea.cpp:652–654) and models no
+detach; the port had grown an early return, a previous-area detach and a callback into the previous
+bar, all closed onto its own back-pointer. Those are gone: the function is upstream's five steps,
+and a null bar is a logged refusal instead of a crash (rule 12). The template restore that the
+detach path used to reach is `SetVScroll(null)`'s (ScrollView.cpp:111–146) and is pinned there.
+
+The `restParty` comment had regressed to a self-overlapping range that named neither `RestParty`
+nor `RestPartyEx`; it now cites the three functions it ports.
+
+| W17-S5-03 | P3 | `core/GUI/WindowManager.js:827` → `:805–809` → `core/GUI/Window.js:837–855` | `CloseWindow` ends an in-flight `DragOp` (firing `CompleteDragOperation` at close time) and cancels the tracked control where upstream only nulls `trackingWin` (`WindowManager.cpp:281–283`) | `fixed r2187`. `closeWindow` only nulls `trackingWin`, as upstream does; the lost-capture unwind (`cancelPointerTracking`, a host addition) is no longer on the close path, so a drag in flight is abandoned rather than completed as a drop. Pin: `r1939-windowmanager-core.test.js` (a stubbed `DragOp.dispose` is not called; the DragOp is left to the window teardown). |
+| W17-S5-04 | P3 | `core/GUI/TextArea.js:770–776` | `setScrollbar` grew a `!sb` detach branch where upstream dereferences `sb->Frame()` on line 1 (`TextArea.cpp:652–654`) | `fixed r2187`. `setScrollbar` follows TextArea.cpp:652–678: no early return, no detach of the previous area and no callback into the previous bar. A null bar — upstream's dereference on :654 — is refused with a logged ERROR (rule 12) instead of the invented detach branch. Pins: `gui-controls.test.js` (the link, a second area adopting the bar without detaching the first, the null refusal) and `gui-scrollview.test.js` (the template restore belongs to `SetVScroll(null)`, not to `SetScrollbar`). |
+| W17-S6-05 | P3 | `core/GameScript/ActionLinks.js:296` | the `restParty` cite **regressed in this window** from `5520–5537,5565–5570` to a self-overlapping `5566–5570,5565–5570`, dropping both `RestParty` and `RestPartyEx` (`Actions.cpp:5520–5527,5529–5537`) | `fixed r2187`. The `restParty` comment now cites the three functions it ports — `RestParty` at Actions.cpp:5520–5527, `RestPartyEx` at :5529–5537, `RestUntilHealed` at :5566–5571 — instead of the self-overlapping `5566–5570,5565–5570` that named none of them. Guard: `check-oracle-cites` (no stale cites). |
+
 ## 2026-12-08 · r2185 — wave 17: the save gate, the cache path and a bounded TLK memo
 
 Three P3 rows from the same spine slice, all "the mechanism exists and no supplier reaches it".

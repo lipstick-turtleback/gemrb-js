@@ -77,18 +77,24 @@ test("TextEdit: truncates to maxLength", () => {
 	assert.equal(e.queryText(), "abcd");
 });
 
-test("TextArea links its current scrollbar and uses the regular font's line step", () => {
+test("TextArea links its scrollbar and uses the regular font's line step (TextArea.cpp:652–678)", () => {
 	const ta = new TextArea(new Region(), { LineHeight: 11 });
 	const sb = new ScrollBar(new Region());
 	ta.setScrollbar(sb);
 	assert.equal(ta.scrollbar, sb);
+	assert.equal(ta.scrollview.vscroll, sb);
 	assert.equal(sb.textarea, ta);
 	assert.equal(sb.stepIncrement, 11);
+	// upstream has no detach path: a second area adopts the bar and the first keeps its reference
 	const next = new TextArea(new Region(), { LineHeight: 13 });
 	next.setScrollbar(sb);
-	assert.equal(ta.scrollbar, null);
+	assert.equal(ta.scrollbar, sb, "the previous area is not detached");
+	assert.equal(next.scrollbar, sb);
 	assert.equal(sb.textarea, next);
 	assert.equal(sb.stepIncrement, 13);
+	// a null bar is upstream's dereference; the port refuses it and leaves the link alone
+	next.setScrollbar(null);
+	assert.equal(next.scrollbar, sb);
 });
 
 test("TextArea wraps plain text and resets scrolling when the text is replaced", () => {
