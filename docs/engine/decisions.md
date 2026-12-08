@@ -8397,3 +8397,41 @@ logging an ERROR if the control has no toggle (rule 12).
 
 Census 2 → 0. FA-74, FA-75. Pins: `gui-console-window.test.js` (the engine evaluator evaluates `1 + 1`,
 captures `print`, and lands a syntax error in the window) and the census test's empty allowlist.
+
+## 2026-12-08 · r2109 — the host bags stop shadowing the facade
+
+Every GUI script in this port is bound with a service bag built as `{ ...eng.guiScriptSvc (), ...host }`
+(`apps/game/gui-window.js` for the two production bags, `boot.js` ~5943 for the facade and ~6618 for the
+module-seam `guiScript`). Spread order is the law here: the engine's bindings come first and the host's
+own members are laid over them, so **a host member named like a binding replaces the engine's behaviour
+for every script bound with that bag** — silently, because the member exists and calls something. That is
+exactly the r2097 defect (`executeString` fed the trigger evaluator) one layer out, and nothing was
+watching for it: the `svc.*` census that closed at r2108 asks *the script read a name nothing binds*, not
+*the script read a host member instead of the binding*.
+
+So r2109 turns it into a census rather than a hunt. `apps/game/host-facade-shadow.test.js` strips comments
+from `boot.js`, `apps/game/gui-window.js` and `plugins/GUIScript/GUIScript.js` (a quote-aware scanner, so
+`//` inside a string cannot truncate the file and a brace inside a string cannot end an object), extracts
+the member names of `const svc = {`, of `PY_BINDINGS`, of `const hostWindowServices = {` and of
+`const hudServices = hud && {`, and asserts that the intersection is exactly a **shrink-only** `SHADOWED`
+list — the same discipline the `svc.*` allowlist had, and it fails on the first new overlap. The parsers
+guard themselves (`facade.size > 80`, `pyBindings.size > 200`) so a matcher that stops matching cannot
+make the test vacuous.
+
+The census found 32 overlaps. Four were pure forwards to the very call the facade already makes —
+`gamePreview: () => manager.getScreenshotPreview (eng.video)`, `updateVolume: (type) =>
+eng.guiScriptSvc ().updateVolume (type)`, `getSaveGames: () => eng.getSaveGames ()`, `setGUIFlags: (value,
+mode) => eng.game.setControlStatus (value, mode)` — and are deleted; the facade's own binding (or the
+`guiHooks.windowServices?.gamePreview` lookup it already had as a fallback) is what scripts see now. The
+remaining 28 stay listed with the reason each has to exist: the four injection points the facade itself
+looks up (`loadWindow`, `gs`, `playSound`, `saveConfig`), and the members built on services the engine
+cannot own (filesystem reload, screen mode, the journal editor's repaint, the EE-only magnifier).
+
+The round's trap is worth keeping: the census first read the journal six (`GetJournalSize`,
+`GetJournalEntry`, `SetJournalEntry`, `updateJournalNote`, with `GetGameVar`/`SetGlobal` beside them) as
+more forwards and deleted them, and `hud-entergame.test.js:816` failed — the journal editor's stored entry
+vanished (actual 2, expected 3). They are not forwards: they go through `eng.guiScript` (the module seam,
+which is *not* `guiScriptSvc ()`) and carry the window refresh that keeps the page in step with
+`GemRB.SetJournalEntry` (`bg2/GUIJRNL.py:118–122`, `:179–260`). Restored, and recorded as FA-77
+(`disproven`) with the failing assertion as its evidence — a name is not a forward until its body says so.
+FA-76; pins `host-facade-shadow.test.js`, `hud-entergame.test.js`, `save-window.test.js`.

@@ -2656,3 +2656,23 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     called `svc.toggleRevealDetails`, implemented on `GameControl`; the facade exposes it now, logging when
     the control lacks it. Census **2 → 0 names / 2 → 0 sites** — `UNBOUND` is `[]` and the test fails on the
     first new name. FA-74, FA-75. Pins: `gui-console-window.test.js`, `r2066-svc-names.test.js`.
+
+56. **r2109 — the host bags shadowed the facade: a census, four deletions, and the journal six that are not forwards.**
+    `windowServices`/`hudServices` are `{ ...eng.guiScriptSvc (), ...host }` (`apps/game/gui-window.js`, `boot.js`
+    ~5943/6618), so a host member named like a facade binding or a `PY_BINDINGS` entry _replaces_ the engine's law
+    for every script bound with that bag — the r2097 `executeString` defect shape, one layer out. A new static
+    census (`apps/game/host-facade-shadow.test.js`, 177 lines, parses the three sources with a brace/quote scanner)
+    found **32 such names** against a 101-member facade and 285 `PY_BINDINGS`. Four were pure forwards to the very
+    call the facade already makes and are deleted: `gamePreview` (`manager.getScreenshotPreview (eng.video)`),
+    `updateVolume` (`eng.guiScriptSvc().updateVolume`), `getSaveGames` (`eng.getSaveGames ()`), `setGUIFlags`
+    (`eng.game.setControlStatus`). The other 28 — the four `guiHooks.windowServices?.X` injection points
+    (`loadWindow`, `gs`, `playSound`, `saveConfig`) and the members built on services the engine cannot own
+    (filesystem reload, screen mode, the journal editor's window refresh, the EE-only magnifier) — stay, listed in
+    the test's shrink-only `SHADOWED` allowlist, and each needs a body read before it can leave (FA-76).
+    **The trap:** the census first treated the journal six (`GetJournalSize`, `GetJournalEntry`, `SetJournalEntry`,
+    `updateJournalNote`, with `GetGameVar`/`SetGlobal` beside them) as redundant and deleted them, which broke
+    `hud-entergame.test.js:816` — the editor stores its entry through `SetJournalEntry` and the host member is what
+    repaints the page (`bg2/GUIJRNL.py:118–122`, `:179–260` against the module façade, not `guiScriptSvc ()`). They
+    are restored and recorded as FA-77 (`disproven`); a name is not a forward until its body says so. Pins:
+    `apps/game/host-facade-shadow.test.js` (the census fails on any new overlap), `hud-entergame.test.js`,
+    `save-window.test.js`.

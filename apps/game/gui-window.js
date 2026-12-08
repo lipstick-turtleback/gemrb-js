@@ -484,7 +484,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	});
 	const hostWindowServices = {
 		...createSaveWindowServices(eng, services.saves, services.saveOperation),
-		gamePreview: () => manager.getScreenshotPreview(eng.video),
 		// No `returnToStart` here: the campaign exit is engine law (GUICommonWindows'
 		// returnToStart runs GemRB.QuitGame + SetNextScript("Start"), GUIOPT.py:475–476).
 		// The browser host used to fill an invented member with a page reload, which kept
@@ -564,7 +563,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// already restored persisted values into eng.dictionary.
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 		setOption: (name, value) => eng.setGameplayOption(name, value),
-		updateVolume: (type) => eng.guiScriptSvc().updateVolume(type),
 		setFullScreen: (enabled) => eng.video.setFullscreenMode(enabled),
 		// GUIINV/InventoryCommon seams: the top window is the inventory window here.
 		getPC: () => eng.game.getSelectedPCSingle(),
@@ -583,7 +581,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		useItem: (pc, slot) => eng.useItem(pc, slot, 0, 5),
 		setGlobal: (name, _area, value) => eng.game.locals.set(name, value),
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
-		getSaveGames: () => eng.getSaveGames(),
 		openLoadWindow: openLoadList,
 		// GUILOAD.py:135–150 — the chosen slot reaches the host reload boundary.
 		loadGame: (slot) => {
@@ -735,7 +732,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getPartySize: () => eng.game.getPartySize?.(false) ?? 0,
 		// GameSetScreenFlags/GetGUIFlags (GS_* — Game::SetControlStatus, Game.cpp:1405)
 		// are the saved pane flags; GameControlSetScreenFlags (SF_*) is the view's.
-		setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
 		getGUIFlags: () => eng.game.controlStatus,
 		gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
