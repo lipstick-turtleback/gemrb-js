@@ -10206,3 +10206,25 @@ was pointing a reader at the wrong side of the line it argues about. The same fi
 drifted by sixteen lines (`desc0` `284`→`268`, `imageKnown` `286`→`271`, the whole
 `PopulateBeastsList` block `302–309`→`288–294`, `beastcount` `317`→`300`), which is why each file was
 re-read whole instead of patched where the guard pointed. Ratchet 89 → **76**.
+
+## 2026-12-08 — the guard was wrong about four of its own rows (r2169)
+
+`Scriptable/Actor.js` was the next family, and it produced two real findings — the `hitby` trigger is
+`Actor.cpp:4501`, not `4502`, and `InternalFlags |= IF_ACTIVE` is `:4539`, not `4538` — plus four
+false ones that were the gate's fault, which is the more important half.
+
+`BARE` matched `\d{1,4}`. `Actor.cpp` is 11 904 lines, so `(:11494–11497)` was read as the span
+`:1149` followed by a stray `4`: the range was **never checked**, and a cite into any file past 9 999
+lines was silently verified against a four-digit truncation of itself. Two "blank `:1149`" rows were
+that artefact. Separately, `fmt::format("0x{:4X}", …)` contains `:4X`, which matched as the cite `:4`
+— so a comment quoting a printf/fmt string was scored as a citation into line 4 of whatever file the
+module happened to name.
+
+Both are fixed in the parser (five digits, plus a `(?![A-Za-z0-9])` boundary so a format spec cannot
+pass) and pinned by two new cases. The consequences are visible in the numbers: seven of the 6 723
+"spans" never were cites (6 716 now), and the suspect count drops with them.
+
+The lesson is the one this sweep keeps re-learning: an instrument that mis-parses its population
+produces work orders as confidently as it produces findings, and the only defence is to read the
+parser when a row looks odd instead of patching the row. Four rows here pointed at the tool, not the
+port.

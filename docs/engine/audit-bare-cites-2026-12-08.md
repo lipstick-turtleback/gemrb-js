@@ -45,6 +45,7 @@ work.
 | after the MVE player fix            | 6 726 | **103** (23 overrun, 80 blank)              |
 | after the audio core fix            | 6 723 | **89** (20 overrun, 69 blank)               |
 | after the core modules fix          | 6 723 | **76** (19 overrun, 57 blank)               |
+| after the Actor.js fix + parser fix | 6 716 | **68** (20 overrun, 48 blank)               |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -147,7 +148,26 @@ the last being the three the guard flagged plus the twelve around them that the 
   for `288`–`294`, `beasts[0].length = 0` `:314–315` for `297–298`, and the journal day count
   `:359–365` for `349–351`.
 
-## The backlog (76 suspects, 40 files)
+## The seventh round: `Scriptable/Actor.js`, and a defect in this gate (r2169)
+
+Re-reading `core/Scriptable/Actor.js` produced only two real findings — the `hitby` trigger is
+`Actor.cpp:4501` (cited `4502`) and `InternalFlags |= IF_ACTIVE` is `:4539` (cited `4538`) — and four
+**false suspects that were the gate's own fault**:
+
+1. **A four-digit cap.** `BARE` matched `\d{1,4}`, so `(:11494–11497)` was read as `:1149` and then
+   followed by a stray `4`. Two Actor row appeared as "blank `:1149`" because of it, and — worse — any
+   cite into a file longer than 9 999 lines (`Actor.cpp` is 11 904, `Map.cpp` 3 517,
+   `Interface.cpp` 4 292) would have been **truncated** rather than checked: a span `:11494` was
+   silently verified against line 1149.
+2. **A format spec read as a cite.** `fmt::format("0x{:4X}", …)` contains `:4X`, which matched as
+   `:4`. Comments that quote a printf/fmt string were being scored as cites into line 4 of whatever
+   file the module named — the "blank `:4`" rows.
+
+Both are fixed in the parser (`\d{1,5}` plus a `(?![A-Za-z0-9])` boundary) and pinned by two new
+tests: a five-digit span must be read whole, and `"0x{:4X}"` / `"{:04d}"` must match nothing. The span
+total moves with it (6 723 → 6 716) because seven "cites" never were.
+
+## The backlog (68 suspects, 38 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -163,7 +183,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (76) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (68) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

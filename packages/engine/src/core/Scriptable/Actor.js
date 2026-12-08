@@ -4421,7 +4421,7 @@ export class Actor extends Movable {
 			this.getHit(damage, killed); // :4496 — stance, VB damage, sleep cure, spell disruption
 			this.LastDamage = damage; // :4499 — DamageTaken triggers read it
 			this.addTrigger(new TriggerEntry(TRIGGER.tookdamage, damage)); // :4500
-			this.addTrigger(new TriggerEntry(TRIGGER.hitby, this.objects.LastHitter, damagetype)); // :4502
+			this.addTrigger(new TriggerEntry(TRIGGER.hitby, this.objects.LastHitter, damagetype)); // :4501
 			// morale impact when the 50 % / 25 % hp thresholds are crossed (:4506–4515)
 			if (this.shouldModifyMorale()) {
 				const maxhp = this.BaseStats[IE.IE_MAXHITPOINTS] | 0;
@@ -4474,7 +4474,7 @@ export class Actor extends Movable {
 			if (damager && killed) damager.checkCleave();
 		}
 
-		this.InternalFlags = (this.InternalFlags | IF.ACTIVE) >>> 0; // :4538
+		this.InternalFlags = (this.InternalFlags | IF.ACTIVE) >>> 0; // :4539
 
 		// damage animation dispatch (:4540–4569) — damagelevel guesses the blood bam
 		let damagelevel;

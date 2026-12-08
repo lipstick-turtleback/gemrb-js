@@ -27,8 +27,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-/** Suspects measured on 2026-12-08, after r2163–r2168 corrected the iwd2 families, the two plugins, the audio core and three core modules. */
-export const CEILING = 76;
+/** Suspects measured on 2026-12-08, after r2163–r2169 corrected the iwd2 families, the two plugins and five core modules (the parser's own 4-digit truncation was fixed in r2169 too). */
+export const CEILING = 68;
 /** A scanner that stops finding cites must not report a clean tree. */
 export const FLOOR = 6000;
 export const SCAN_DIRS = ["packages/engine/src"];
@@ -37,7 +37,7 @@ const SKIP_DIRS = new Set(["dist", "node_modules", "_archive_", "grb-tmp"]);
 /** Any oracle file name, with or without a line (`GUIOPT.py's`, `LoadEncoding (Interface.cpp:1620)`). */
 export const MENTION = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids))\b/g;
 /** A bare span: `:179`, `:1620–1622`. The lookbehind leaves `File.cpp:12`, `1:2`, `http://` out. */
-export const BARE = /(?<![A-Za-z0-9_./]):(\d{1,4})(?:[–-](\d{1,4}))?/g;
+export const BARE = /(?<![A-Za-z0-9_./]):(\d{1,5})(?:[–-](\d{1,5}))?(?![A-Za-z0-9])/g;
 
 /** Index every oracle file under its bare name; a repeated name keeps all candidates. */
 export function indexOracle(dir, root = dir, out = new Map()) {

@@ -145,7 +145,20 @@ test("MENTION reads the file name and BARE ignores the file-qualified form", () 
 	);
 });
 
+test("a five-digit span is read whole, not truncated to four (the :11494–11497 shape)", () => {
+	const spans = [..."only As<Actor>(checker) gets it (:11494–11497)".matchAll(BARE)].map((m) => [
+		m[1],
+		m[2],
+	]);
+	assert.deepEqual(spans, [["11494", "11497"]]);
+});
+
+test("a format spec is not a cite (the `0x{:4X}` shape)", () => {
+	assert.deepEqual([...'fmt::format("0x{:4X}", id)'.matchAll(BARE)], []);
+	assert.deepEqual([...'printf("%d items in {:04d}")'.matchAll(BARE)], []);
+});
+
 test("the ratchet's numbers are the measured ones, and the floor is not vacuous", () => {
-	assert.equal(CEILING, 76, "ceiling must be lowered as families are fixed, never raised");
+	assert.equal(CEILING, 68, "ceiling must be lowered as families are fixed, never raised");
 	assert.ok(FLOOR > 5000, "the floor guards against a scanner that stops seeing cites");
 });
