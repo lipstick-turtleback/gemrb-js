@@ -98,7 +98,7 @@ const IDS_STATS = [
 	IE.IE_ALIGNMENT,
 ];
 
-// --- FX_RESULT (EffectQueue.h:33–42) ---
+// --- the FX_* result defines (EffectQueue.h:31–40) ---
 export const FX_RESULT = Object.freeze({
 	ABORT: 0, // stop adding any other effect
 	APPLIED: 1, // always sticks around (permanent/duration)
@@ -1202,7 +1202,7 @@ export class EffectQueue {
 		if (fx.Opcode >= MAX_EFFECTS) return res;
 		const ed = s.getOpcodeDesc(fx.Opcode);
 		if (!ed) {
-			// unknown opcode → ABORT (EffectQueue.cpp:1231–1234, silent upstream because
+			// unknown opcode → FX_ABORT (EffectQueue.cpp:1226), silent upstream because
 			// GemRB registers every opcode). Port addition: in this port a missing
 			// descriptor means an unported opcode, so it is reported once per opcode.
 			this._unportedOpcodes ??= new Set();

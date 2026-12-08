@@ -63,7 +63,7 @@ export class EnumArray {
 		this.array[key] = value;
 	}
 
-	/** KeyIterator (EnumIndex.h:78). */
+	/** KeyIterator (EnumIndex.h:88–90). */
 	keyIterator() {
 		return new EnumIterator(0, this.size);
 	}

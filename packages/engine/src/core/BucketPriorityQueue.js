@@ -142,7 +142,7 @@ export class BucketPriorityQueue {
 		return new SearchmapPoint(px, py);
 	}
 
-	/** IsEmpty (BucketPriorityQueue.h:142–145). */
+	/** IsEmpty (BucketPriorityQueue.h:150–153). */
 	isEmpty() {
 		return this.count <= 0;
 	}

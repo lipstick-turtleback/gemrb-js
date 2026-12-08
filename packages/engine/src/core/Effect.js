@@ -105,7 +105,7 @@ export class Effect {
 		this.SavingThrowType = 0;
 		this.SavingThrowBonus = 0;
 		// IsVariable is the EE "Special" field; in PST: personalized critical
-		// type / onset-delay override for DELAY_LIMITED (Effect.h:124–127)
+		// type / onset-delay override for FX_DURATION_DELAY_LIMITED (Effect.h:36, :116–117)
 		this.IsVariable = 0;
 		this.IsSaveForHalfDamage = 0;
 		// EFF V2.0 fields

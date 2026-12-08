@@ -317,7 +317,7 @@ export function bg2TimeStruct() {
 }
 
 /**
- * Schedule (Core.cpp:257–260) + SCHEDULE_MASK (globals.h:150) — hours are
+ * Schedule (Core.cpp:257–260) + SCHEDULE_MASK (globals.h:158) — hours are
  * offset by half an hour: bit 0 covers 00:30–01:29, bit 1 01:30–02:29, etc.
  */
 /** Schedule (Core.cpp:257–260) — verified, unit-tested (r1615-timestruct-schedule.test.js). */

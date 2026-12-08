@@ -98,7 +98,7 @@ export class SoundStreamSourceHandle {
 		throw new Error("SoundStreamSourceHandle.pause is abstract"); // :63
 	}
 	reclaim() {
-		/* for SDLAudio (AudioBackend.h:64) — default no-op */
+		/* for SDLAudio (AudioBackend.h:68) — default no-op */
 	}
 	resume() {
 		throw new Error("SoundStreamSourceHandle.resume is abstract"); // :65

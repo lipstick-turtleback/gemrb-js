@@ -33,7 +33,7 @@ export class Calendar {
 	}
 
 	/**
-	 * GetMonthName (Calendar.cpp:32–49) — sets DAY/MONTHNAME/MONTH tokens.
+	 * GetMonthName (Calendar.cpp:29–44) — sets DAY/MONTHNAME/MONTH tokens.
 	 * `services.setToken(key, value)` + `services.getString(strref)`.
 	 */
 	getMonthName(dayAndMonth, services = {}) {

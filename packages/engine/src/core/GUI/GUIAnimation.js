@@ -86,7 +86,7 @@ export class ColorCycle {
 		);
 	}
 
-	/** Step (GUIAnimation.h:84). */
+	/** Step (GUIAnimation.h:86–89). */
 	stepValue() {
 		return this.step;
 	}

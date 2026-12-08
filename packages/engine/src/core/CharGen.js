@@ -995,7 +995,8 @@ export function resolveClassAbilities(
 }
 
 /**
- * SetupSpellSlots (LevelUp.py:565–591) — the memorization slots each caster class gets at its level: wizard
+ * the memorization-slot block of the level-up path (LevelUp.py:565–591) — the slots each
+ * caster class gets at its level: wizard
  * from clskills MAGESPELL (MXSPLWIZ, row=level, col=spell level), priest from CLERICSPELL/DRUIDSPELL
  * (MXSPLPRS…). Only raises counts, never lowers.
  */

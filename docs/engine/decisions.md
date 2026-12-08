@@ -9422,3 +9422,27 @@ in miniature (the `GetFrame`/`GetFrameWithoutCycle` declarations one line above)
 `pst/QuitGame.js` wrote a three-number group `(QuitGame.py:19,21,27)` that matches neither the
 bg2 nor the pst variant; a plain qualified range (`pst/QuitGame.py:19–28`) is what the claim
 actually needs. Small files fail the same ways big ones do — they just fail one row at a time.
+
+## 2026-12-07 · r2143 — GUI-5: fourteen core files (18 rows); four names that are not things
+
+Fourteen core modules are clean (`AudioBackend`, `Avatars`, `BucketPriorityQueue`, `Calendar`,
+`CharAnimations`, `CharGen`, `Core`, `DisplayMessage`, `Effect`, `EffectQueue`, `EnumIndex`,
+`GUI/Button`, `GUI/GUIAnimation`, `GUI/GUIFactory`); the backlog is 290.
+
+Four rows named something that is not a symbol at all:
+
+- `FX_RESULT (EffectQueue.h:33–42)` — there is no such enum. The effect results are six
+  `#define`s (`FX_ABORT 0` … `FX_INSERT 4`) at `EffectQueue.h:31–40`, which the port's object
+  mirrors. Same for `FX_ABORT` itself, cited as "`ABORT`" at a `const EffectDesc&` line
+  (`:1226` is the definition).
+- `SetupSpellSlots` — not in any GUIScripts file. The port helper mirrors the *block* inside
+  `LevelUp` (`:565–591`), so the citation is a range, not a name.
+- `WindowManager::SetGUIFactory` — no such method: the factory is a **constructor argument**
+  (`WindowManager.h:106`), and the setter the port mirrors is `GUIFactory::SetWindowManager`
+  (`:30`). A cite can name the relationship it *assumes* instead of the code.
+- `IDs` (`CharAnimations.js`) — the literal word "IDs" from "stance IDs" landed in the slot;
+  `DELAY_LIMITED` was the middle of `FX_DURATION_DELAY_LIMITED`; `GUIScript` was the binding
+  that reads a key.
+
+One real *file* error: `EnablePulsating` has no `.cpp` body — it is a header inline
+(`Button.h:130`), so a cite into `Button.cpp:151–158` could never resolve.

@@ -277,7 +277,7 @@ export const AV = Object.freeze({
 
 export const MAX_ANIMS = 19; // CharAnimations.h:29
 
-/** IE_ANI_* stance IDs (CharAnimations.h:31–50). RUN aliases HIDE (PST has no hide). */
+/** the IE_ANI_* stance IDs — CharAnimations.h:31–50. RUN aliases HIDE (PST has no hide). */
 export const IE_ANI = Object.freeze({
 	ATTACK: 0,
 	AWAKE: 1,
@@ -369,7 +369,7 @@ export const PSTCode = Object.freeze({
 	ANIMATION_3: 60,
 });
 
-// Stance IDs (CharAnimations.h:31–49).
+// the stance IDs — CharAnimations.h:31–49.
 export const Stance = Object.freeze({
 	ATTACK: 0,
 	AWAKE: 1,

@@ -16,7 +16,8 @@
 
 import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
 import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
-// IE_ANI/MAX_ANIMS canonical home is CharAnimations (CharAnimations.h:29–50).
+// IE_ANI/MAX_ANIMS constants are CharAnimations.h:29–50; the owning class is
+// CharAnimations (CharAnimations.h:150).
 import { IE_ANI, MAX_ANIMS } from "./CharAnimations.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { error, log as Log } from "./Logging/Logging.js";

@@ -22,11 +22,12 @@ export class GUIFactory {
 	constructor() {
 		/** ResRef (ScriptingGroup) of the currently loaded window pack (GUIFactory.h:37). */
 		this.winPack = "";
-		/** WindowManager* — assigned by WindowManager::SetGUIFactory (GUIFactory.h:38). */
+		/** WindowManager* — assigned by SetWindowManager (GUIFactory.h:30); WindowManager
+		 * itself takes the factory in its ctor (WindowManager.h:106). */
 		this.winmgr = null;
 	}
 
-	/** SetWindowManager (GUIFactory.h:41). */
+	/** SetWindowManager (GUIFactory.h:30). */
 	setWindowManager(manager) {
 		this.winmgr = manager;
 	}

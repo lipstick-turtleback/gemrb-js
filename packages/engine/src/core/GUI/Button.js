@@ -653,13 +653,13 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** EnablePulsating (Button.cpp:151–158). */
+	/** EnablePulsating (Button.h:130). */
 	enablePulsating(pulse) {
 		this.pulseBorder = pulse;
 	}
 
 	/** SetAnimation (Button.cpp:616–627). DEVIATION: upstream stores a
-	 * "{ControlID}_ANIM" key in the core dictionary for GUIScript (Button.cpp:621–625);
+	 * "{ControlID}_ANIM" key in the core dictionary (Button.cpp:621–625);
 	 * the port has no dictionary seam, GUI scripts read button.animation directly. */
 	setAnimation(anim) {
 		this.animation = anim;

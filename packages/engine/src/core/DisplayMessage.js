@@ -89,7 +89,7 @@ export const formatNameString = (nameColor, name, textColor, text, value) =>
 	`[color=${hex(nameColor)}]${name} - [/color][p][color=${hex(textColor)}]${text}: ${value}[/color][/p]`;
 export const formatSimple = (text) => `[p]${text}[/p]`;
 
-/** StrRefs (DisplayMessage.h:52–62, DisplayMessage.cpp:30–137) — the HCStrings
+/** StrRefs (DisplayMessage.h:66–76, DisplayMessage.cpp:30–137) — the HCStrings
  * verbal-constant table, with PST personalized-string flags. */
 export class StrRefs {
 	constructor() {
