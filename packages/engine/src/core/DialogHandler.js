@@ -72,7 +72,7 @@ export class DialogHandler {
 		displayStringNameRef = () => {},
 		getString = () => "",
 		// GUIWORLD callbacks the pump and EndDialog run (Interface.cpp:1924–1955,
-		// DialogHandler.cpp:167): DialogStarted / NextDialogState / OpenContinue… /
+		// DialogHandler.cpp:168): DialogStarted / NextDialogState / OpenContinue… /
 		// DialogEnded.
 		runGUIScript = () => {},
 	}) {
@@ -193,7 +193,7 @@ export class DialogHandler {
 		this.ds = null;
 		this.dlg = null;
 		this.toggleViewsEnabled(true, "NOT_DLG");
-		// DialogHandler.cpp:167: GUIWORLD.DialogEnded closes the continue button.
+		// DialogHandler.cpp:168: GUIWORLD.DialogEnded closes the continue button.
 		this.runGUIScript("GUIWORLD", "DialogEnded");
 		this.emit({ type: "ended" });
 		this.game.setControlStatus(CS_DIALOG, BitOp.NAND);

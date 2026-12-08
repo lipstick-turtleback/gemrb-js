@@ -14,7 +14,7 @@ import { Dialog } from "../../core/Dialog.js";
 import { BinaryFormatError } from "./../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
 
-/** GetActionLength (DLGImporter.cpp:222–264). */
+/** GetActionLength (DLGImporter.cpp:222–257). */
 function getActionLength(text, start) {
 	let depth = 0;
 	let quoted = false;
@@ -170,7 +170,7 @@ export function importDialog(resource, runtime) {
  *
  * GemRB's version quirk: v1.0.0 is detected by `StatesOffset === 0x34` for
  * BG2 files carrying the extra Flags dword; anything else is treated as the
- * 48-byte v1.0 header (DLGImporter.cpp:100–110).
+ * 48-byte v1.0 header (DLGImporter.cpp:26–30).
  */
 
 /** Transition flags — GemRB `Dialog.h` IE_DLG_TR_* (BG2 EE-style bits). */

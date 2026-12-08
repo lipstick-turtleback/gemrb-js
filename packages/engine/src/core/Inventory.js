@@ -578,7 +578,7 @@ export class Inventory {
 
 	/** CountItems (Inventory.cpp:263–296). */
 	countItems(resRef, stacks, checkBags = false) {
-		const { getItem, checkItemType, storeCountItems } = this.svc();
+		const { getItem, freeItem, checkItemType, storeCountItems } = this.svc();
 		const ref = resRef?.toLowerCase();
 		let count = 0;
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
@@ -601,13 +601,14 @@ export class Inventory {
 			if (checkItemType(itemStore, SLOT.BAG)) {
 				count += storeCountItems(item.ItemResRef, resRef);
 			}
+			freeItem(itemStore, item.ItemResRef, false); // Inventory.cpp:289
 		}
 		return count;
 	}
 
 	/** HasItem (Inventory.cpp:298–327). */
 	hasItem(resref, creFlags, flags = 0, negate = 0) {
-		const { getItem } = this.svc();
+		const { getItem, freeItem } = this.svc();
 		const ref = resref?.toLowerCase();
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
 			const item = this.Slots[slot];
@@ -621,6 +622,7 @@ export class Inventory {
 				if (!item2) continue;
 				match = (flags & item2.Flags) !== flags;
 				match = negate & 2 ? !match : match;
+				freeItem(item2, item.ItemResRef, false); // Inventory.cpp:319
 				if (match) continue;
 			}
 			return true;
@@ -1176,9 +1178,11 @@ export class Inventory {
 	}
 
 	// --- equip-state queries + thieving/critical helpers (round 540) ---
-	// Upstream frees the loaded Item via gamedata->FreeItem after each read;
-	// that is RCCache plumbing — the engine cache owns the lifetime, so the
-	// port only loads (same convention as killSlot/countItems above).
+	// Every GetItemPointer/GetItem read is paired with gamedata->FreeItem upstream
+	// (Inventory.cpp:1107,1128,1159,1686,1702,1791,1819,1864,1882,1906,1979) — the
+	// refcount is what lets FreeItem(..., true) evict. The port releases through
+	// #releaseItem at each read site (r2190: the former note claimed the cache owned
+	// the lifetime and skipped every free, which left the eviction path dead).
 
 	/** FistsEquipped (Inventory.cpp:1546–1549). */
 	fistsEquipped() {
@@ -1205,13 +1209,25 @@ export class Inventory {
 		return { creItem, item };
 	}
 
+	/**
+	 * Release a GetItemPointer reference — every C++ caller follows the pointer
+	 * with `gamedata->FreeItem(itm, Slot->ItemResRef, false)`. `false` keeps the
+	 * resource resident and only drops the refcount, which is what makes
+	 * `freeItem(…, true)`'s eviction reachable (r2190, rule 21).
+	 */
+	#releaseItem(ptr) {
+		if (ptr) this.svc().freeItem(ptr.item, ptr.creItem.ItemResRef, false);
+	}
+
 	/** GetShieldItemType (Inventory.cpp:1674–1689) — 0xffff when absent. */
 	getShieldItemType() {
 		const slotNum = this.getShieldSlot();
 		if (slotNum < 0) return 0xffff;
 		const ptr = this.#getItemPointer(slotNum);
 		if (!ptr) return 0xffff;
-		return ptr.item.ItemType;
+		const type = ptr.item.ItemType;
+		this.#releaseItem(ptr); // Inventory.cpp:1686
+		return type;
 	}
 
 	/** GetArmorItemType (Inventory.cpp:1690–1705) — 0xffff when absent. */
@@ -1220,7 +1236,9 @@ export class Inventory {
 		if (slotNum < 0) return 0xffff;
 		const ptr = this.#getItemPointer(slotNum);
 		if (!ptr) return 0xffff;
-		return ptr.item.ItemType;
+		const type = ptr.item.ItemType;
+		this.#releaseItem(ptr); // Inventory.cpp:1702
+		return type;
 	}
 
 	/** GetEquipExclusion (Inventory.cpp:1896–1909). */
@@ -1228,7 +1246,9 @@ export class Inventory {
 		if (index < 0) return this.ItemExcl;
 		const ptr = this.#getItemPointer(index);
 		if (!ptr) return this.ItemExcl;
-		return this.ItemExcl & ~ptr.item.ItemExcl;
+		const excl = this.ItemExcl & ~ptr.item.ItemExcl;
+		this.#releaseItem(ptr); // Inventory.cpp:1906
+		return excl;
 	}
 
 	/**
@@ -1302,6 +1322,7 @@ export class Inventory {
 			if (!ptr) continue;
 			const extHeader = ptr.item.getExtHeader(0);
 			const weapontype = extHeader ? extHeader.ProjectileQualifier : 0;
+			this.#releaseItem(ptr); // Inventory.cpp:1107
 			if (weapontype & type) {
 				return i - SLOT_MELEE;
 			}
@@ -1323,6 +1344,7 @@ export class Inventory {
 		// always look for a ranged header when looking for a projectile/projector
 		const extHeader = ptr.item.getWeaponHeader(true);
 		const type = extHeader ? extHeader.ProjectileQualifier : 0;
+		this.#releaseItem(ptr); // Inventory.cpp:1128
 		return this.findTypedRangedWeapon(type);
 	}
 
@@ -1344,6 +1366,7 @@ export class Inventory {
 			) {
 				weapontype = extHeader.ProjectileQualifier;
 			}
+			this.#releaseItem(ptr); // Inventory.cpp:1159
 			if (weapontype & type) {
 				return i;
 			}
@@ -1371,6 +1394,7 @@ export class Inventory {
 		this.Owner?.addEffects?.(
 			itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0, this.services),
 		);
+		this.#releaseItem(ptr); // Inventory.cpp:195
 		// gui paperdoll animation changes
 		if (this.Owner?.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
@@ -1550,9 +1574,12 @@ export class Inventory {
 			const { creItem: slot, item: itm } = ptr;
 			// cannot change equipment when holding a cursed weapon
 			if (slot.Flags & IE_INV_ITEM.CURSED) {
+				// port addition: upstream leaks the pointer on this path (:1774–1777)
+				this.#releaseItem(ptr);
 				return { maxDamage: md, bestSlot: SLOT_FIST, ok: false };
 			}
 			const damage = itm.getDamagePotential?.(true) ?? -1;
+			this.#releaseItem(ptr); // Inventory.cpp:1791
 			if (damage > md) {
 				bs = i;
 				md = damage;
@@ -1695,9 +1722,16 @@ export class Inventory {
 				const ptr = this.#getItemPointer(i);
 				if (!ptr) continue;
 				const { creItem: slot, item: itm } = ptr;
-				if (slot.Flags & IE_INV_ITEM.CURSED) return false;
-				if (slot.Flags & IE_INV_ITEM.BOW) continue;
+				if (slot.Flags & IE_INV_ITEM.CURSED) {
+					this.#releaseItem(ptr); // port addition: upstream returns without it (:1807)
+					return false;
+				}
+				if (slot.Flags & IE_INV_ITEM.BOW) {
+					this.#releaseItem(ptr); // port addition: upstream `continue`s without it (:1811)
+					continue;
+				}
 				const tmp = itm.getDamagePotential?.(false) ?? -1;
+				this.#releaseItem(ptr); // Inventory.cpp:1819
 				if (tmp > damage) {
 					bestSlot = i;
 					damage = tmp;
@@ -1855,7 +1889,10 @@ export class Inventory {
 				actual++;
 				if (actual <= startindex) continue;
 				// store the item, return if we can't store more
-				if (!remaining) return true;
+				if (!remaining) {
+					this.#releaseItem(ptr); // Inventory.cpp:1864
+					return true;
+				}
 				remaining--;
 				const entry = new ItemExtHeader();
 				entry.copyITMExtHeader(extHeader);
@@ -1871,6 +1908,7 @@ export class Inventory {
 				}
 				headerList.push(entry);
 			}
+			this.#releaseItem(ptr); // Inventory.cpp:1882
 		}
 		return false;
 	}
@@ -2031,12 +2069,16 @@ export class Inventory {
 			const si = shieldSlot > 0 ? this.getSlotItem(shieldSlot) : null;
 			if (si) {
 				const it = this.svc().getItem(si.ItemResRef);
-				if (it && this.svc().checkItemType(it, SLOT.WEAPON)) weaponType = 2; // 2W
+				if (it) {
+					if (this.svc().checkItemType(it, SLOT.WEAPON)) weaponType = 2; // 2W
+					this.svc().freeItem(it, si.ItemResRef, false); // Inventory.cpp:1972
+				}
 			}
 			if (weaponType === 100) weaponType = 0; // 1H
 		}
 		const header = itm.getWeaponHeader?.(false);
 		if (header?.MeleeAnimation) meleeAnimation = header.MeleeAnimation;
+		this.#releaseItem(ptr); // Inventory.cpp:1979
 		this.Owner?.setUsedWeapon?.(animationType, meleeAnimation, weaponType);
 	}
 

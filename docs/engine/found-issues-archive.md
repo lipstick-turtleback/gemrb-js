@@ -6,6 +6,39 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-08 · r2190 — wave 17: the S3 stats rows, the item-refcount family and two record fixes
+
+Six rows. Two were live behaviour bugs on the character paths: `checkOnDeath` built its
+`${scriptName}_DEAD` global without `ieVariable`'s 32-character guard — the third site of the
+W16-S3-06 family, so a 33+-character name wrote a key upstream never produces, silently — and the
+level-up HP write added to **base** HP where `LUCommon.py:455–456` adds to the _modified_ current
+value and stores the sum as base. Two more were stat-source slips in the same file: the racial save
+table indexed by modified CON where the port's own `GUIScripts/LUCommon.js:183` copy already read
+base (`LUCommon.py:207`), and the `setupHP` pair read fine for `MAXHITPOINTS` but not for the HP
+line beside it.
+
+`Inventory.js` carried the largest row: 8 of the 9 `#getItemPointer` callers — plus
+`CountItems`/`HasItem`'s direct reads — never released the `GetItem` reference, so the RCCache
+refcount only ever rose and `FreeItem(…, true)` could never reach zero, i.e. the only eviction path
+was dead. The in-code note had recorded that as deliberate on a false premise ("the engine cache
+owns the lifetime"); it now names the upstream frees and the shared `#releaseItem` helper, and two
+port additions release on paths where upstream itself returns early and leaks. The remaining
+direct reads are filed as W17-S4-12 rather than folded in silently.
+
+Two record rows finish the batch: three cites pointed one block early (the DLG v1.0 quirk at
+`DLGImporter.cpp:26–30` for a cited `:100–110`, `GetActionLength` ending at `:222–257` for
+`:222–264`, and `DialogHandler.cpp:168` for `:167`), and the IDS reader split on any whitespace
+where `Explode(line, ' ', 1)` splits on one space. That last one is a decision, not a patch: the
+vendored `unhardcoded/{iwd2,pst}/effects.ids` are tab-separated, so GemRB binds **none** of their
+370/215 rows — the port now matches upstream instead of silently binding more.
+
+| W17-S3-01 | P3 | `core/Scriptable/Actor.js:5556–5558` | `checkOnDeath` builds `${scriptName}_DEAD` with no 32-char `ieVariable` guard and no log — the third site of the W16-S3-06 family; a 33+-char name writes a different key silently (`Actor.cpp:5867–5876`) | `fixed r2190`. The `_DEAD` key now goes through the same `deathVariable(text, name, suffix)` helper as `incrementDeathVariable` and the resurrect `deathVarOf`: `ieVariable`'s 32-character buffer (`CString.h:156–165`) plus upstream's `ERROR` line (`Actor.cpp:5871`). Pin: `wave17-s3-stats.test.js` (a 40-character name truncates to 32 and logs; the `checkOnDeath` call site is asserted to use the helper). |
+| W17-S3-02 | P3 | `core/CharGen.js:753` | the racial-save column uses **modified** CON where upstream reads **base** (`LUCommon.py:207` vs the port's own `GUIScripts/LUCommon.js:183`); reachable on every BG2 level-up | `fixed r2190`. `setupSavingThrows` reads `actor.getBase(IE_CON)`, matching `LUCommon.py:207` and the port's other copy. Pin: `wave17-s3-stats.test.js` (base CON 10 with a modified 16 selects the CON-10 column: 10 − 2, not the clamped 5). |
+| W17-S3-03 | P3 | `core/CharGen.js:952–953` | the level-up HP write adds to **base** HP where upstream adds to **modified** and stores it as base; the neighbouring `MAXHITPOINTS` line is correctly base (`LUCommon.py:455–456`) | `fixed r2190`. `setupHP` reads `actor.getStat(IE_HITPOINTS)` (modified) for the sum it stores as base, while `MAXHITPOINTS` keeps reading the base value. Pin: `r1641-levelup-hp.test.js` (base max 10, modified HP 14 → the level adds 10, landing at base max 20 / base HP 24). |
+| W17-S3-04 | P3 | `plugins/DLGImporter/DLGImporter.js:173`; `core/DialogHandler.js:75`, `:196` | the v1.0/v1.0.4 detection quirk is cited into `GetTransition` instead of `Import` (`DLGImporter.cpp:22–26` vs cited `:100–110`); `GetActionLength (…:222–264)` overruns to `:257`; `DialogHandler.cpp:167` is the comment line for the call at `:168` | `fixed r2190`. The three cites now name the lines they port: the version quirk `DLGImporter.cpp:26–30`, `GetActionLength` `:222–257`, and the `TalkEnded` block `DialogHandler.cpp:168` in both comments. Pin: `wave17-s3-stats.test.js` (source assertions: the corrected spans are present, the old ones gone). |
+| W17-S4-03 | P3 | `plugins/IDSImporter/IDSImporter.js:196` | the reader splits on any whitespace where upstream splits on `' '` only; the vendored `unhardcoded/{iwd2,pst}/effects.ids` hold **370 / 215** tab-separated data lines the port binds and upstream binds 0 of — needs a decision, not a silent patch (`IDSImporter.cpp:26–29`) | `fixed r2190`, decision recorded in `decisions.md`: match upstream. `parseIds` splits on `indexOf(" ")` — the literal `Explode<std::string, std::string>(line, ' ', 1)` — so tab-separated rows yield one part and are skipped, exactly as `IDSImporter.cpp:26–29` skips them. The vendored IWD2/PST tables therefore bind nothing through this reader, which is GemRB's own behaviour. Pin: `ids-decode.test.js` (a tab row binds no entry, the space row beside it binds). |
+| W17-S4-04 | P3 | `core/Inventory.js` (`#getItemPointer` callers) | 8 of 9 callers never `FreeItem`, so the item-cache refcount only rises and `free(true)`'s eviction path is dead; the in-code note records the choice on a false premise (`Inventory.cpp:1107,1685,1701,1904`) | `fixed r2190`. Added the shared `#releaseItem(ptr)` (`FreeItem(itm, resref, false)`) and released at every read site: `GetShieldItemType` (:1686), `GetArmorItemType` (:1702), `GetEquipExclusion` (:1906), `FindRangedProjectile` (:1107), `FindSlotRangedWeapon` (:1128), `FindTypedRangedWeapon` (:1159), `AddSlotEffects` (:195), `CanEquipRanged` (:1791), `EquipBestWeapon` (:1819, incl. the BOW `continue` and cursed return upstream leaks), `GetEquipmentInfo` (:1864, :1882) and `UpdateWeaponAnimation` (:1972, :1979), plus `CountItems` (:289) and `HasItem` (:319). The false-premise note is replaced by the upstream free list. The remaining direct `svc().getItem` reads are filed as W17-S4-12. Pin: `r2190-inventory-item-refcounts.test.js` (each public entry point's GetItem/FreeItem counts balance, every release is `free = false`). |
+
 ## 2026-12-08 · r2189 — wave 17: the S2 spine rows — one real gate, one writer offset, five records
 
 Seven rows from the area/world-map slice. Two were live wiring bugs: `TileMap.cleanupContainer`

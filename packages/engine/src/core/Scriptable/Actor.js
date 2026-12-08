@@ -3624,17 +3624,7 @@ export class Actor extends Movable {
 		// ieVariable::Format (FixedSizeString<32>, CString.h:156–165) fails on an over-long name:
 		// upstream logs both arms (Actor.cpp:5481, :5496) and keeps the truncated key, exactly
 		// like IncrementDeathVariable below (wave-16 W16-S3-06 — this path was silent).
-		const deathVarOf = (text, suffix) => {
-			if (text.length <= 32) return text;
-			Log(
-				LogLevel.ERROR,
-				"Actor",
-				`Scriptname {} (name: {}) is too long for generating death globals${suffix}!`,
-				name,
-				this.getName(),
-			);
-			return text.slice(0, 32);
-		};
+		const deathVarOf = (text, suffix) => this.deathVariable(text, name, suffix);
 		if (s.hasFeature(GFFlags.HAS_KAPUTZ) && this.AppearanceFlags & 16 /* APP_DEATHVAR */) {
 			const deathVar = deathVarOf(`${name}_DEAD`, "");
 			const value = game?.kaputz?.find(deathVar)?.value ?? 0;
@@ -5559,7 +5549,10 @@ export class Actor extends Movable {
 		}
 		this.incrementDeathVariable(game.locals, "{}", this.IncKillVar);
 		if (this.getScriptName() && this.SetDeathVar) {
-			const varname = `${this.getScriptName()}_DEAD`;
+			// Actor.cpp:5867–5876 — `ieVariable varname; varname.Format("{}_DEAD", scriptName)`
+			// logs the over-long-name ERROR and keeps the truncated 32-char key
+			// (CString.h:156–165). This was the third unguarded site of the family.
+			const varname = this.deathVariable(`${this.getScriptName()}_DEAD`);
 			this.updateOrCreateVariable(game.locals, varname, 1);
 			this.incrementDeathVariable(game.locals, "{}_KILL_CNT", this.getScriptName());
 		}
@@ -7589,19 +7582,29 @@ export class Actor extends Movable {
 	 * increments. — verified, unit-tested (actor-verify.test.js). */
 	incrementDeathVariable(vars, format, name) {
 		if (name) {
-			let varname = format.replace("{}", name); // ieVariable::Format
-			if (varname.length > 32) {
-				Log(
-					LogLevel.ERROR,
-					"Actor",
-					"Scriptname {} (name: {}) is too long for generating death globals!",
-					name,
-					this.getName(),
-				);
-				varname = varname.slice(0, 32);
-			}
+			const varname = this.deathVariable(format.replace("{}", name), name); // ieVariable::Format
 			this.incrementOrCreateVariable(vars, varname, 1);
 		}
+	}
+
+	/** ieVariable::Format over the fixed 32-character buffer (CString.h:156–165). Every death
+	 * global goes through here: an over-long name is logged (Actor.cpp:5481, :5496, :5871) and
+	 * truncated, never silently written under a key upstream would not produce.
+	 * @param {string} text the formatted variable
+	 * @param {string} [name] the name the message names (defaults to the script name)
+	 * @param {string} [suffix] appended to the resurrect-path message
+	 * @returns {string} at most 32 characters
+	 */
+	deathVariable(text, name = this.getScriptName(), suffix = "") {
+		if (text.length <= 32) return text;
+		Log(
+			LogLevel.ERROR,
+			"Actor",
+			`Scriptname {} (name: {}) is too long for generating death globals${suffix}!`,
+			name,
+			this.getName(),
+		);
+		return text.slice(0, 32);
 	}
 
 	/** UpdateOrCreateVariable / IncrementOrCreateVariable (Actor.cpp:5563–5571): the game's

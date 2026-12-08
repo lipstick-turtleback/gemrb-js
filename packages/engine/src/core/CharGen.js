@@ -750,7 +750,9 @@ export function setupSavingThrows(actor, gameData, tables, classes = actorClasse
 	}
 	// racial bonuses (small PCs): racedata SAVE → a con-indexed table
 	let raceSaveTable = null;
-	let con = actor.getStat(IE.IE_CON) - 1;
+	// LUCommon.py:207 — `GetPlayerStat(pc, IE_CON, 1)`, i.e. BASE constitution; the modified
+	// value carries item/familiar bonuses a racial save table must not index by (S3-02).
+	let con = actor.getBase(IE.IE_CON) - 1;
 	const raceData = gameData.loadTable("racedata", true);
 	const raceSaveName = raceData?.queryField(raceNameOf(actor, gameData), "SAVE");
 	if (raceSaveName && raceSaveName !== "-1" && raceSaveName !== "*") {
@@ -949,8 +951,11 @@ export function setupHP(actor, gameData, tables, opts = {}) {
 			currentHP += added;
 		}
 	}
+	// LUCommon.py:455–456 — MAXHITPOINTS is base + CurrentHP (OldHP is a base read, :381), but
+	// the current-HP arm reads GetPlayerStat(pc, IE_HITPOINTS) with NO base flag, i.e. the
+	// modified total, and the SetPlayerStat write still lands on base (S3-03).
 	actor.setBase(IE.IE_MAXHITPOINTS, actor.getBase(IE.IE_MAXHITPOINTS) + currentHP);
-	actor.setBase(IE.IE_HITPOINTS, actor.getBase(IE.IE_HITPOINTS) + currentHP);
+	actor.setBase(IE.IE_HITPOINTS, actor.getStat(IE.IE_HITPOINTS) + currentHP);
 	return currentHP;
 }
 

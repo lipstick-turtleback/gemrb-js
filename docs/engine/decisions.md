@@ -10791,3 +10791,54 @@ rows functionally: `batch66-tilemap.test.js` (pile kept in library mode) and
 derived table offset).
 
 Ledger 25 open rows, archive 371 (332 fixed); 18 wave-17 rows remain, all P3.
+
+## 2026-12-08 — wave 17, twelfth fix round: the S3 stats, the item refcounts, and a parse that bound what GemRB skips
+
+- **Death-variable guard (S3-01).** `checkOnDeath`'s `${scriptName}_DEAD` global was the third and
+  last site that built an `ieVariable` key without the 32-character buffer (CString.h:156–165) and
+  without upstream's `ERROR` (Actor.cpp:5871). All three now go through one `deathVariable(text,
+name, suffix)` helper on `Actor` — `incrementDeathVariable`, the resurrect `deathVarOf`, and
+  `checkOnDeath` — so the truncation and its log cannot drift apart again. Port shape, not
+  behaviour: the C++ uses the `ieVariable` type at each site; JS has no fixed-size string, so the
+  helper is where the type's contract lives.
+- **Stat sources on the level-up path (S3-02, S3-03).** The racial saving-throw column reads
+  `getBase(IE_CON)` (LUCommon.py:207 — the port's _other_ copy already did), and `setupHP` adds the
+  new hit points to the **modified** current HP (`getStat(IE_HITPOINTS)`) while storing the sum as
+  base; `MAXHITPOINTS` stays base, as upstream (LUCommon.py:455–456). Both were reachable on every
+  BG2 level-up: an item-boosted CON moved the save column, and a wounded character gained hit
+  points off the base value.
+- **IDS split (S4-03) — the decision the row asked for: match upstream.** `IDSImporter::Open`
+  splits with `Explode<std::string, std::string>(line, ' ', 1)` (IDSImporter.cpp:26–29), one
+  literal space. GemRB's own vendored `unhardcoded/{iwd2,pst}/effects.ids` are tab-separated, so
+  upstream binds **none** of their 370 / 215 rows. The port had been splitting on any whitespace
+  and thereby binding them. Two ways to read that: a GemRB data bug to fix, or the oracle to copy.
+  Rule 1/11 decides it — the reader mirrors the C++, so `parseIds` now uses `indexOf(" ")` and skips
+  a tab row. The consequence (IWD2/PST effect symbols do not resolve through this reader) is
+  upstream's own behaviour, and is recorded here rather than patched away; if GemRB changes the
+  separator, the port follows then.
+- **Item refcounts (S4-04).** Every `GetItemPointer`/`GetItem` read upstream is paired with
+  `gamedata->FreeItem(itm, resref, false)`; without the pair the RCCache refcount only rises and
+  `FreeItem(…, true)` — the sole eviction path — can never reach zero. Eight of nine
+  `#getItemPointer` callers skipped it, and the in-code note had rationalised that as "the engine
+  cache owns the lifetime". The note is gone; a private `#releaseItem(ptr)` now does the pair and
+  every read site releases before it returns, `continue`s or falls out of its loop: `GetShieldItemType`,
+  `GetArmorItemType`, `GetEquipExclusion`, `FindRangedProjectile`, `FindSlotRangedWeapon`,
+  `FindTypedRangedWeapon`, `AddSlotEffects`, `CanEquipRanged`, `EquipBestWeapon`, `GetEquipmentInfo`,
+  `UpdateWeaponAnimation`, plus `CountItems`/`HasItem`'s direct reads. Two are marked port additions
+  because upstream itself returns early and leaks there (the cursed paths in `CanEquipRanged`
+  :1774–1777 and `EquipBestWeapon` :1807, and the BOW `continue` at :1811). The seven remaining
+  direct reads (`depleteItem`, `equipItem`, `getEquippedExtHeader`, `cacheWeaponInfo`,
+  `chargeAllItems`, `providesCriticalAversion`, `enforceUsability`) are filed as **W17-S4-12**
+  instead of being folded into this round.
+- **Cites (S3-04).** `DLGImporter.cpp:26–30` (the v1.0/v1.0.4 quirk) and `:222–257`
+  (`GetActionLength`) replace `:100–110` / `:222–264`; `DialogHandler.cpp:168` replaces `:167` — the
+  comment line above the call.
+
+Pins: `wave17-s3-stats.test.js` (truncation + log + call-site; the base-CON save fixture; the cite
+assertions), `r1641-levelup-hp.test.js` (modified-HP sum, base max), `ids-decode.test.js` (tab row
+bind nothing, space row binds), `r2190-inventory-item-refcounts.test.js` (GetItem/FreeItem counts
+balance per public entry point, every release `free = false`). Also de-flaked a pre-existing
+`batch79-casting-helpers.test.js` assertion that capped `Timers.nextComment` at 350 while the
+constructor rolls `100 + RAND(0, 350)`.
+
+Ledger 13 open rows, archive 377; 7 wave-17 rows remain, all P3.

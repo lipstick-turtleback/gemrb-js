@@ -193,7 +193,12 @@ export function parseIds(text, name = "<memory>") {
 		if (i === 0 && lines[0][0] === "I") continue;
 		const line = lines[i].trim();
 		if (line === "" || line.startsWith("#")) continue;
-		const sep = line.search(/\s/);
+		// IDSImporter.cpp:26–29 — `Explode<std::string, std::string>(line, ' ', 1)`: the split
+		// is a single SPACE, not any whitespace. A tab-separated row (the vendored
+		// `unhardcoded/{iwd2,pst}/effects.ids` are tab-separated) therefore yields one part and
+		// is skipped, exactly as upstream skips it (wave-17 S4-03; this used to bind 370/215
+		// more rows than the C++ does).
+		const sep = line.indexOf(" ");
 		if (sep === -1) {
 			// GemRB tolerates value-only lines by ignoring them.
 			continue;

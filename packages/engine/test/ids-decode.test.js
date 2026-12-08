@@ -71,3 +71,14 @@ test("value tokens parse as base-0 strtol and garbage yields 0, never throws", (
 	assert.equal(ids.valueOf("GARBAGE"), 0);
 	assert.equal(ids.valueOf("DEC"), 42);
 });
+
+test("W17-S4-03: a tab-separated row binds nothing — the split is a single space", () => {
+	// IDSImporter.cpp:26–29 — `Explode<std::string, std::string>(line, ' ', 1)`:
+	// one SPACE, not any whitespace. The vendored `unhardcoded/{iwd2,pst}/effects.ids`
+	// are tab-separated, so upstream skips their rows; a `\s` split used to bind
+	// 370/215 rows the C++ never sees.
+	const ids = parseIds("4\n5\tFIVE\n6 SIX", "effects.ids");
+	assert.equal(ids.valueOf("FIVE"), undefined, "tab row → one part → skipped");
+	assert.equal(ids.size, 1, "only the space-separated row binds");
+	assert.equal(ids.valueOf("SIX"), 6);
+});

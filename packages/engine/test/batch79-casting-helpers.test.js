@@ -118,10 +118,14 @@ test("ResetCommentTime: boredom timer re-arm (Actor.cpp:11359–11368)", () => {
 		assert.equal(game.nextBored, 7, "timeout keeps party boredom");
 		assert.equal(b.Timers.nextComment, 1000 + 5 + 50);
 		const c = new Actor({ roll });
+		// The ctor randomizes the comment delay to 100 + RAND(0, 350) (Actor.cpp:265), so the
+		// value is in [100, 450]; this assertion used to cap it at 350 and failed on ~30% of
+		// runs (found while verifying r2190). resetCommentTime without a game must leave the
+		// timer untouched, not zero — that is the law under test, so compare, don't guess.
+		const before = c.Timers.nextComment;
+		assert.ok(before >= 100 && before <= 450, `ctor range, got ${before}`);
 		c.resetCommentTime(); // no game — no crash
-		// The ctor always randomizes the comment delay (Actor.cpp:265); resetCommentTime
-		// without a game leaves it untouched, not zero.
-		assert.ok(c.Timers.nextComment >= 100 && c.Timers.nextComment <= 350);
+		assert.equal(c.Timers.nextComment, before, "reset without a game leaves the timer alone");
 	} finally {
 		CFGCache.boredTimeout = saved;
 	}
