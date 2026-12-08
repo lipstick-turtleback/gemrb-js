@@ -10184,3 +10184,25 @@ The round also found the defect class the gate **cannot** see, and fixed it anyw
 by any guard (no file name in the run, no oracle candidate), and they cannot be checked by anyone.
 Naming them is the only fix, and it is the reason the total span count itself moved (6 726 → 6 723)
 rather than only the suspect count (103 → **89**).
+
+## 2026-12-08 — the tick loop's cites were one line early, and it mattered (r2168)
+
+Sixth family of the bare-cite sweep: three core modules, 24 spans. The important one is
+`core/Interface.js`, because its cites are not decoration — they are the argument.
+
+`Interface::Main` keeps `time` across iterations and refreshes it *after* the timer sweep. The port's
+comment says exactly that, cites `:1024` for the seed and `:1052`/"`:1029–1039`" for the refresh and
+the sweep (S1-18 in the parity audit, r1740) — and the refresh is at `:1053`, the sweep at
+`1031–1038`. Every downstream number was one line early too (`oneTick` `:1055`, `GameLoop()` `:1058`,
+`AdvanceTime` `:1061`, `lastGameUpdate = time` `:1062`). So the comment that justifies the tick gate
+was pointing a reader at the wrong side of the line it argues about. The same file also had
+`InitAudio`'s spatial-monitor store (`:1146` → `1149`), the resource-data log (`:1126` → `1129`) and
+`worldmap = std::move(new_worldmap)` (`:2650` → `2648`).
+
+`core/BucketPriorityQueue.js` was the mechanical case: the header's field block six lines early
+(`bucketHead` `303`→`301`, `occupancy` `310`→`309`, the chunk vectors `286`/`287`/`291`/`292` →
+`290`/`291`/`293`/`294`, `dirtyLo` `307`→`305`, `minBucket` `312`→`311`) and `Clear()` four lines early.
+`GUIScripts/pst/GUIJRNL.js` was **half right**: the quest page's cites were correct and the beast page
+drifted by sixteen lines (`desc0` `284`→`268`, `imageKnown` `286`→`271`, the whole
+`PopulateBeastsList` block `302–309`→`288–294`, `beastcount` `317`→`300`), which is why each file was
+re-read whole instead of patched where the guard pointed. Ratchet 89 → **76**.

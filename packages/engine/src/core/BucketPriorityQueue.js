@@ -31,24 +31,24 @@ const bucketOf = (cost) => Math.min(cost >>> BPQ_COST_SHIFT, BUCKETS_COUNT - 1);
 
 export class BucketPriorityQueue {
 	constructor() {
-		this.bucketHead = new Int32Array(BUCKETS_COUNT).fill(-1); // :303
-		this.occupancy = new OccupancyBitmap(BUCKETS_COUNT); // :310
+		this.bucketHead = new Int32Array(BUCKETS_COUNT).fill(-1); // :301
+		this.occupancy = new OccupancyBitmap(BUCKETS_COUNT); // :309
 		this.costs = new Uint32Array(0);
 		this.entryPointX = new Int32Array(0);
 		this.entryPointY = new Int32Array(0);
 		this.entryCell = new Uint32Array(0);
-		this.chunkNext = new Int32Array(0); // :286 — chain link or free-list link
-		this.chunkFill = new Uint8Array(0); // :287
+		this.chunkNext = new Int32Array(0); // :290 — chain link or free-list link
+		this.chunkFill = new Uint8Array(0); // :291
 		this.chunkPoolSize = 0;
-		this.chunkBump = 0; // :291
-		this.chunkFree = -1; // :292
+		this.chunkBump = 0; // :293
+		this.chunkFree = -1; // :294
 		this.cellStateGen = new Uint32Array(0);
 		this.cellStateSlot = new Int32Array(0);
 		this.cells = 0;
 		this.searchGen = 0; // :298 — gen 0 is never live (Clear pre-increments)
-		this.dirtyLo = BUCKETS_COUNT; // :307 — [dirtyLo, dirtyHi] touched buckets
+		this.dirtyLo = BUCKETS_COUNT; // :305 — [dirtyLo, dirtyHi] touched buckets
 		this.dirtyHi = -1;
-		this.minBucket = BUCKETS_COUNT; // :312
+		this.minBucket = BUCKETS_COUNT; // :311
 		this.count = 0;
 	}
 
@@ -158,12 +158,12 @@ export class BucketPriorityQueue {
 			this.cellStateSlot.fill(-1);
 			this.searchGen = 1;
 		}
-		// The chunk pool is a bump pointer plus a free list (:160–162).
+		// The chunk pool is a bump pointer plus a free list (:168).
 		this.chunkBump = 0;
 		this.chunkFree = -1;
 		if (this.dirtyLo <= this.dirtyHi) {
-			this.bucketHead.fill(-1, this.dirtyLo, this.dirtyHi + 1); // 0xFF = -1 (:165–166)
-			this.occupancy.clearRange(this.dirtyLo, this.dirtyHi); // :167
+			this.bucketHead.fill(-1, this.dirtyLo, this.dirtyHi + 1); // 0xFF = -1 (:173–175)
+			this.occupancy.clearRange(this.dirtyLo, this.dirtyHi); // :176
 		}
 		this.dirtyLo = BUCKETS_COUNT;
 		this.dirtyHi = -1;

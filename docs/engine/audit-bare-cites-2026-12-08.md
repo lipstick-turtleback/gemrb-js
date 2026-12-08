@@ -44,6 +44,7 @@ work.
 | after the SDLAudio plugin fix       | 6 726 | **112** (23 overrun, 89 blank)              |
 | after the MVE player fix            | 6 726 | **103** (23 overrun, 80 blank)              |
 | after the audio core fix            | 6 723 | **89** (20 overrun, 69 blank)               |
+| after the core modules fix          | 6 723 | **76** (19 overrun, 57 blank)               |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -126,7 +127,27 @@ and `core/Audio/SpatialMonitor.js` (3). Two shapes:
   `Map.cpp:3080`, `Map.cpp:3113`, `GUI/GameControl.cpp:1791` were written as bare `(:3080)` etc., so
   nothing could resolve them. They now name their files (which is why the span total fell to 6 723).
 
-## The backlog (89 suspects, 43 files)
+## The sixth family: three core modules (24 spans)
+
+`core/Interface.js` (13), `core/BucketPriorityQueue.js` (11) and `GUIScripts/pst/GUIJRNL.js` (15 —
+the last being the three the guard flagged plus the twelve around them that the re-read corrected).
+
+- **`Interface.cpp`'s `Main` loop** was cited one line early throughout: `time = GetMilliseconds()` is
+  `:1053` (cited `1052`), `oneTick` `:1055`, `GameLoop()` `:1058`, `GlobalColorCycle.AdvanceTime`
+  `:1061`, `lastGameUpdate = time` `:1062`; the `InitAudio` spatial-monitor store was `:1146` for
+  `1149`, the resource-data log `:1126` for `1129`, and `worldmap = std::move(new_worldmap)` was cited
+  as `:2650` when it is `:2648`. Every one of those is a **behavioural** comment — the tick gate's own
+  arithmetic — so a reader checking the "sample order" argument was reading the wrong lines.
+- **`BucketPriorityQueue.h`** had its field block cited six lines early (`bucketHead` `:303` for `301`,
+  `occupancy` `:310` for `309`, the chunk vectors `:286`/`:287`/`:291`/`:292` for `290`/`291`/`293`/
+  `294`, `dirtyLo` `:307` for `305`, `minBucket` `:312` for `311`) and its `Clear()` body cited four
+  lines early.
+- **`pst/GUIJRNL.py`** was mostly right on the quest page but drifted on the beast page: `desc0`
+  `:284` for `268`, `imageKnown` `:286` for `271`, the whole `PopulateBeastsList` block `:302`–`:309`
+  for `288`–`294`, `beasts[0].length = 0` `:314–315` for `297–298`, and the journal day count
+  `:359–365` for `349–351`.
+
+## The backlog (76 suspects, 40 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -142,7 +163,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (89) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (76) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

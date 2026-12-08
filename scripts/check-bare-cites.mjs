@@ -27,8 +27,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-/** Suspects measured on 2026-12-08, after r2163–r2167 corrected the iwd2 families, the SDLAudio plugin, the MVE player and the audio core. */
-export const CEILING = 89;
+/** Suspects measured on 2026-12-08, after r2163–r2168 corrected the iwd2 families, the two plugins, the audio core and three core modules. */
+export const CEILING = 76;
 /** A scanner that stops finding cites must not report a clean tree. */
 export const FLOOR = 6000;
 export const SCAN_DIRS = ["packages/engine/src"];

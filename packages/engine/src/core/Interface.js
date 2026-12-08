@@ -824,7 +824,7 @@ export function setMusicMgr(mgr) {
 export function getAudioSpatialMonitor() {
 	return audioSpatialMonitor;
 }
-/** Interface::InitAudio member store (:1146) — host/boot injects the monitor. */
+/** Interface::InitAudio member store (:1149) — host/boot injects the monitor. */
 export function setAudioSpatialMonitor(monitor) {
 	audioSpatialMonitor = monitor ?? null;
 }
@@ -943,7 +943,7 @@ export function initAudioResdata(seams = {}) {
 	const hf = seams.hasFeature ?? hasFeature;
 	const resdata = hf(GFFlags.RESDATA_INI); // :1124
 	if (resdata || hf(GFFlags.SOUNDS_INI)) {
-		Log(LogLevel.MESSAGE, "Core", "Loading resource data File..."); // :1126
+		Log(LogLevel.MESSAGE, "Core", "Loading resource data File..."); // :1129
 		const dataMgr = seams.makeIniDataFile?.() ?? null; // :1127 MakePluginHolder<DataFileMgr>
 		const stream = seams.getResourceStream?.(resdata ? "resdata" : "sounds"); // :1128–1129
 		if (!stream || !dataMgr || !dataMgr.open?.(stream)) {
@@ -1427,8 +1427,8 @@ export function updateWorldMap(wmResRef, seams = {}) {
 		if (nae) nae.setAreaStatus(ae.getAreaStatus(false, seams.areaStatusServices ?? {}), BitOp.SET);
 	}
 
-	setWorldMap(newArray); // Interface.cpp:2650 worldmap = std::move(new_worldmap)
-	if (worldMapNames) worldMapNames[0] = wmResRef; // :2651 WorldMapName[0]
+	setWorldMap(newArray); // Interface.cpp:2648 worldmap = std::move(new_worldmap)
+	if (worldMapNames) worldMapNames[0] = wmResRef; // :2649 WorldMapName[0]
 }
 
 /**
@@ -4478,33 +4478,33 @@ export function updateTimers(time = Date.now()) {
  */
 export function mainLoopFrame(opts = {}) {
 	// Interface::Main keeps `time` across iterations: it is seeded once at :1024 and only
-	// refreshed at :1052, AFTER the timer sweep. So the sweep (:1029–1039) runs on the
+	// refreshed at :1053, AFTER the timer sweep. So the sweep (:1031–1038) runs on the
 	// sample taken at the end of the previous frame — not on a fresh one (r1740, S1-18).
 	const clock = opts.frameClock ?? {};
 	const previous = clock.now ?? opts.getMilliseconds?.() ?? Date.now(); // :1024 seed
 	updateTimers(previous); // :1029–1039
 
-	// don't change scripts when quitting is pending (:1041–1043)
+	// don't change scripts when quitting is pending (:1040–1043)
 	while (quitFlag && quitFlag !== QuitFlags.KILL) {
 		handleFlags(opts.flagsSeams ?? {});
 	}
 
 	if (opts.gameControl) {
-		// event flags are processed only when there is a game (:1045–1050)
+		// event flags are processed only when there is a game (:1045–1051)
 		if (eventFlagValue) opts.handleEvents?.();
 		handleGUIBehaviour(opts.gameControl, opts.guiSeams ?? {});
 	}
 
-	const time = opts.getMilliseconds?.() ?? Date.now(); // :1052
+	const time = opts.getMilliseconds?.() ?? Date.now(); // :1053
 	clock.now = time; // Main's `time` for the next iteration
 	const ticksPerSec = opts.time?.ticksPerSec ?? 15; // Time.ticksPerSec (Core.js:225)
-	const oneTick = Math.trunc(1000 / ticksPerSec); // :1054
+	const oneTick = Math.trunc(1000 / ticksPerSec); // :1055
 	const doGameStateUpdate = time - (opts.lastGameUpdate ?? 0) >= oneTick;
 	if (doGameStateUpdate) {
-		gameLoop(opts.gameLoopSeams ?? {}); // :1056
-		globalColorCycle.advanceTime?.(time); // :1058 — animations sync with the game
-		opts.lastGameUpdate = time; // :1060 lastGameUpdate = time
-		// `lastGameUpdate = time` is Main's OWN sample (:1052) — the one that decided this
+		gameLoop(opts.gameLoopSeams ?? {}); // :1058
+		globalColorCycle.advanceTime?.(time); // :1061 — animations sync with the game
+		opts.lastGameUpdate = time; // :1062 lastGameUpdate = time
+		// `lastGameUpdate = time` is Main's OWN sample (:1053) — the one that decided this
 		// tick. A driver that re-read the clock after the frame instead (the old boot loops
 		// did) measures the next gate from a later instant, so a tick can slide by a frame
 		// whenever the second sample crosses a boundary. `frameClock` is the driver's shared

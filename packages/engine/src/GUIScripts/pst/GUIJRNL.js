@@ -400,9 +400,9 @@ export function onJournalBeastSelect(svc) {
 		Log(LogLevel.WARNING, "pst/GUIJRNL", "OnJournalBeastSelect: no beast in row {}", row);
 		return;
 	}
-	const desc = svc.GetINIBeastsKey?.(String(beast), "desc0", "0"); // :284
+	const desc = svc.GetINIBeastsKey?.(String(beast), "desc0", "0"); // :268
 	setTextRef(beastDesc, Number(desc), svc);
-	const image = svc.GetINIBeastsKey?.(String(beast), "imageKnown", ""); // :286
+	const image = svc.GetINIBeastsKey?.(String(beast), "imageKnown", ""); // :271
 	setBeastPicture(svc, image || null);
 }
 
@@ -431,30 +431,30 @@ function setBeastPicture(svc, ref) {
 
 /** PopulateBeastsList (pst/GUIJRNL.py:287–294) — clear the pane, then list the names. */
 export function populateBeastsList(svc) {
-	svc.setVar?.("SelectedBeast", null); // :302
-	beastDesc?.setText(""); // :303 BeastDesc.Clear()
-	setBeastPicture(svc, "default"); // :304
+	svc.setVar?.("SelectedBeast", null); // :288
+	beastDesc?.setText(""); // :289 BeastDesc.Clear()
+	setBeastPicture(svc, "default"); // :290
 
 	const options = [];
 	for (const beast of beasts[selectedBeastClass] ?? []) {
 		const ref = Number(svc.GetINIBeastsKey?.(String(beast), "name", "0") ?? 0);
-		options.push(ref); // :307 — a strref list, unlike the quests' "- " strings
+		options.push(ref); // :292 — a strref list, unlike the quests' "- " strings
 	}
-	if (beastsList) textAreaSetOptions(svc.gs ?? svc, beastsList, options); // :309
+	if (beastsList) textAreaSetOptions(svc.gs ?? svc, beastsList, options); // :294
 }
 
 /** EvaluateAllBeasts (pst/GUIJRNL.py:296–310) — known beasts by class, then sorted. */
 export function evaluateAllBeasts(svc) {
-	beasts[0].length = 0; // :314–315
+	beasts[0].length = 0; // :297–298
 	beasts[1].length = 0;
 
-	const count = Number(svc.GetINIBeastsKey?.("init", "beastcount", "0") ?? 0); // :317
+	const count = Number(svc.GetINIBeastsKey?.("init", "beastcount", "0") ?? 0); // :300
 	for (let i = 0; i < count; i++) {
-		if (!svc.GameIsBeastKnown?.(i)) continue; // :320–321
-		const klass = Number(svc.GetINIBeastsKey?.(String(i), "class", "0") ?? 0); // :323
+		if (!svc.GameIsBeastKnown?.(i)) continue; // :303–304
+		const klass = Number(svc.GetINIBeastsKey?.(String(i), "class", "0") ?? 0); // :306
 		if (beasts[klass]) beasts[klass].push(i);
 	}
-	// :325 — Python's list.sort() on ints; a class outside the two lists would be lost
+	// :309–310 — Python's list.sort() on ints; a class outside the two lists would be lost
 	// upstream too, so the guard above is the port's only addition.
 	beasts[0].sort((a, b) => a - b);
 	beasts[1].sort((a, b) => a - b);
@@ -496,10 +496,10 @@ export function openLogWindow(svc) {
 	const size = Number(svc.GetJournalSize?.(0) ?? 0);
 	let journalText = "";
 	for (let i = size - LOG_FRAME; i < size; i++) {
-		const entry = svc.GetJournalEntry?.(0, i); // :352
-		if (entry === null || entry === undefined) continue; // :354–355
+		const entry = svc.GetJournalEntry?.(0, i); // :339
+		if (entry === null || entry === undefined) continue; // :341–342
 
-		// :359–365 — the day count starts at the YEARS table's STARTTIME.
+		// :349–351 — the day count starts at the YEARS table's STARTTIME.
 		const gameTime = startTime + Number(entry.GameTime ?? 0);
 		const day = Math.trunc(gameTime / SECONDS_PER_DAY);
 		const date = String(1 + day);
