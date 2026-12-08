@@ -380,7 +380,7 @@ test("region lock entry points are intentional no-ops and never inspect the acto
 	assert.deepEqual(info.triggers, triggers);
 });
 
-test("InfoPoint.dump formats Points and every type-specific branch like GemRB (InfoPoint.cpp:213–256)", () => {
+test("InfoPoint.dump formats Points and every type-specific branch like GemRB — InfoPoint::dump (InfoPoint.cpp:213–256)", () => {
 	const map = area({
 		hasFeature: (flag) => flag === GFFlags.USEPOINT_400,
 		getString: (id) => `strref ${id}`,

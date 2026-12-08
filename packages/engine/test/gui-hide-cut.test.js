@@ -31,7 +31,7 @@ import { Region } from "../src/core/Region.js";
 
 const frame = (w = 10, h = 10) => new Region(0, 0, w, h);
 
-/** Game stub: Game::SetControlStatus (Game.cpp:500–510) minus the EF_CONTROL
+/** Game stub: Game::SetControlStatus (Game.cpp:1405–1412) minus the EF_CONTROL
  * raise (the host supplies that through services in the real game). */
 function makeGame(controlStatus = 0) {
 	return {

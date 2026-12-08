@@ -1,7 +1,7 @@
 // The sound actions read core->GetAudioPlayback()/GetAudioSettings() directly, like upstream.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Upstream (Actions.cpp:1933–1955, 7437–7444) does not hand a bare resource to the driver:
+// Actions.cpp:1933–1955, 7437–7444 — upstream does not hand a bare resource to the driver:
 // each variant picks an AudioPreset, an SFXChannel and (where relevant) a position, and the
 // pick is the behaviour —
 //

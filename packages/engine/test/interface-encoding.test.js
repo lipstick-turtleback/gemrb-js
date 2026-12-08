@@ -1,4 +1,4 @@
-// Interface::LoadEncoding (Interface.cpp:3045–3093) and the canonical
+// Interface::LoadEncoding (Interface.cpp:1607–1662) and the canonical
 // Interface::TLKEncoding struct (Interface.h:361): EE short-circuit, INI charset
 // + wide/multibyte lists, NoSpaces, and the logged refusal on a missing stream.
 // SPDX-License-Identifier: GPL-2.0-or-later

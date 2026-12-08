@@ -1,4 +1,4 @@
-// Interface::AskAndExit (Interface.cpp:1090–1104) over the canonical vars store
+// Interface::AskAndExit (Interface.cpp:1988–2007) over the canonical vars store
 // (GetDictionary :2012–2015): movies stop first, first press pauses + arms
 // AskAndExit + opens GUIOPT.OpenQuitMsgWindow, second press sets QF_EXITGAME.
 // SPDX-License-Identifier: GPL-2.0-or-later

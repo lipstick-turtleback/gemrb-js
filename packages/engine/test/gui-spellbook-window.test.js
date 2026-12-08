@@ -66,7 +66,7 @@ function makeControl(id) {
 		setAction(action, handler) {
 			this.actions.set(action, handler);
 		},
-		// View::SetFlags (View.cpp:346–352) through the port's BitOp.
+		// View::SetFlags (View.cpp:634) through the port's BitOp.
 		setFlags(flag, op) {
 			if (op === BitOp.SET) this.flags = flag;
 			else if (op === BitOp.OR) this.flags |= flag;

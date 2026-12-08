@@ -1,5 +1,5 @@
 // r1410 — rule-12: two opcode-handler upstream logs restored:
-//  - fx_uncanny_dodge ERROR-logs on a negative Parameter1 (FXOpcodes.cpp:8098,
+//  - fx_uncanny_dodge ERROR-logs on a negative Parameter1 (FXOpcodes.cpp:8095,
 //    owner "FXOPCodes" — upstream's own typo, kept verbatim); the port had the
 //    guard but no log.
 //  - fx_bleeding_wounds ERROR-logs "Unknown type in fx_bleeding_wounds: {}!"

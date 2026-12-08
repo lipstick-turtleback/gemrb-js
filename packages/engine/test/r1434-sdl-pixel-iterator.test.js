@@ -50,7 +50,7 @@ test("r1434 PixelFormatForSurface copies the 32-bit format fields and color key"
 
 	const fmt = PixelFormatForSurface(s);
 	assert.equal(fmt.Bpp, 4);
-	assert.equal(fmt.Depth, 24, "Depth comes from BitsPerPixel (SDLPixelIterator.h:31)");
+	assert.equal(fmt.Depth, 24, "Depth comes from BitsPerPixel (SDLPixelIterator.h:28)");
 	assert.equal(fmt.Rmask, s.format.Rmask);
 	assert.equal(fmt.Gmask, s.format.Gmask);
 	assert.equal(fmt.Bmask, s.format.Bmask);
@@ -112,7 +112,7 @@ test("r1434 PixelFormatForSurface keeps an explicitly passed palette (SDLPixelIt
 	assert.equal(fmt.palette.colors[0].r, 9);
 });
 
-test("r1434 upstream assert(ncolors <= 256) is a logged rule-12 WARNING (SDLPixelIterator.h:18)", () => {
+test("r1434 upstream assert(ncolors <= 256) is logged as a rule-12 warning (SDLPixelIterator.h:18)", () => {
 	const s = SDL.SDL_CreateRGBSurfaceWithFormat(0, 4, 4, 8, SDL.SDL_PIXELFORMAT_INDEX8);
 	s.format.palette.ncolors = 300; // impossible in real SDL; the assert guards it
 	const { lines, result } = capture(() => PixelFormatForSurface(s));

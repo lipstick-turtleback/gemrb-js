@@ -128,7 +128,7 @@ test("UseCharge depletion law (Item.cpp:177–204)", () => {
 	assert.equal(it.useCharge([1], 99, true), 0);
 });
 
-test("GetCastingDistance = header Range (Item.cpp:243–252)", () => {
+test("GetCastingDistance (Item.cpp:245–252) = header Range", () => {
 	const it = new Item();
 	it.extHeaders = [weapon(ITEM_AT.MELEE, { Range: 5 })];
 	assert.equal(it.getCastingDistance(0), 5);

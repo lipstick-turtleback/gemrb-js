@@ -78,7 +78,7 @@ test("EF_TEXTSCREEN honours a non-default MouseFeedback (e.g. MOUSE_NO_TOOLTIPS)
 	assert.deepEqual(feedback, [CursorFeedback.MOUSE_NO_TOOLTIPS]);
 });
 
-test("an unset config falls back to MOUSE_ALL, never MOUSE_NONE (InterfaceConfig.h:78)", (t) => {
+test("an unset config falls back to MOUSE_ALL, never MOUSE_NONE (WindowManager.h:42)", (t) => {
 	t.after(() => setConfig(null));
 	setEventFlagValue(0);
 	const feedback = [];

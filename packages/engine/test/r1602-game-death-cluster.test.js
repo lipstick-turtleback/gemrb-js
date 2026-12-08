@@ -3,7 +3,7 @@
 //   - EveryoneDead (Game.cpp:1544–1573): empty PCs → true; ProtagonistMode::No
 //     → PST-only RespawnNameless side effect, always false; ::Yes → PCs[0]
 //     STATE_NOSAVE or IF_JUSTDIED; ::Team → every PC STATE_NOSAVE.
-//   - PartyMemberDied (Game.cpp:1600–1637): random-offset scan skipping
+//   - PartyMemberDied (Game.cpp:1339–1376): random-offset scan skipping
 //     self/dead/exportable/other-area PCs, special death reaction (death.2da)
 //     wins over the first fallback candidate, ReactToDeath wait is only set
 //     when the new counter exceeds the current wait.

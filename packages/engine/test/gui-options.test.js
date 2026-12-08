@@ -42,7 +42,7 @@ import {
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
-// Mouse release toggles the bound variable before Button runs OnPress (Button.cpp:501–505).
+// Mouse release toggles the bound variable in Button::OnMouseUp (Button.cpp:481–506).
 function pressOption(button) {
 	if (button.isDictBound()) button.doToggle();
 	return button.performAction(ControlAction.Click);

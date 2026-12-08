@@ -145,8 +145,8 @@ test("GetBlockPixelMask matches upstream's Test_PVRZImporter.cpp masks (PVRZImpo
 });
 
 // A game PVRZ resource arrives zlib-deflated behind a 4-byte uncompressed-length dword, and
-// PVRZImporter::Import decompresses it through DecompressStream → ZLibManager (Plugin.h:46–57,
-// FileCache.cpp:20–43) — no injected service: the compressor plugin is always present. The
+// PVRZImporter::Import decompresses it through DecompressStream (Plugin.h:46) → ZLibManager,
+// the compressor plugin (FileCache.cpp:20–43) — no injected service: it is always present. The
 // installed zlib codec (`setZLibCodec`, as boot wires it) is that plugin in this port.
 test("a deflated PVRZ page decodes through the installed zlib codec (Plugin.h:46–57)", () => {
 	const pvr = mkPvrz({ blocks: redDXT1Block() });

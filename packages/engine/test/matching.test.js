@@ -750,7 +750,7 @@ test("nearestmygroupoftype wiring + fourth/fifth/eighth EnemyOfType quirk (GameS
 	]);
 });
 
-test("stored-object selectors resolve StoredObjects IDs (Objects.cpp:156–458)", () => {
+test("LastTrigger .. LastProtectee (Objects.cpp:156–458): stored-object selectors resolve actor global IDs", () => {
 	const pc = actor("pc", 0, IE.EA_PC);
 	const other = actor("other", 16, IE.EA_PC);
 	const { game } = scene([pc, other]);
@@ -896,7 +896,7 @@ test("party ranking selectors: StrongestOf/WeakestOf/BestAC/WorstAC/damaged (Obj
 	assert.notEqual(run("strongestof"), outsider);
 });
 
-test("PlayerN/PlayerNFill/PartySlotN + Nothing + NearestPC (Objects.cpp:460–631,1011–1039,1194)", () => {
+test("Player1 .. Player6Fill (Objects.cpp:482–631) + Nothing (Objects.cpp:1194) + NearestPC (Objects.cpp:1011–1039)", () => {
 	const area = {
 		getCurrentArea() {
 			return this;

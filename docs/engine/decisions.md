@@ -9686,3 +9686,36 @@ Everything else was the neighbouring-line family again — `CursorMouseUp` 516 �
 **146**, `StringSizeWidth` 136 → **539**, `AddSlotItem` 6940 → **6977**, `SEPIA` 113 → **175**
 — plus three declaration-vs-body pairs (`ControllerButton` enum at **70**, `EnablePulsating`
 in the header at **130**, `ReplaceSubview` in `GUIClasses.py:145`).
+
+## 2026-12-07 · r2151 — GUI-5: forty-eight test files (46 rows); the concept in the slot
+
+142 → 96, the biggest round of the sweep, and it settled the family the tracker keeps
+meeting: a name slot holding a **concept** rather than a symbol.
+
+- `Upstream (…)`, three files — the word "Upstream" labelled a span three times. The cite is
+  now `DisplayMessage.cpp:374–388 — upstream:`: the range stands on its own and the prose
+  moves out of the slot.
+- `ERRORs (EffectQueue.cpp:1256–1280)`, `WARNING (SDLPixelIterator.h:18)`,
+  `Tuning`-style variants: a log *level* is not a function. They read "is logged" now, which
+  is lowercase and therefore honestly unchecked.
+- `SPWI101 (GSUtils.cpp:151–166)` named the *result* of the code; the code is
+  `ResolveSpellName` and the suffix table is `spell_suffices` at `:147`.
+- `StoredObjects IDs (Objects.cpp:156–458)` and `PlayerN/PlayerNFill/PartySlotN` named port
+  vocabulary. Upstream calls them `LastTrigger`, `LastMarked`, … `LastProtectee`, and
+  `Player1`, `Player1Fill`, … so the titles say those.
+- `ERROR (Inventory.cpp:45–49)` was a level again — and the cited 45 is `[[noreturn]]`, with
+  `InvalidSlot` at `:46–49`.
+
+Wrong *subsystem* on four rows, all resolved by grepping the identifier: `FT_TOHIT` is
+`Interface.h:244` (GUIOPT.py is the checkbox), `MOUSE_NONE` is `WindowManager.h:42`
+(InterfaceConfig has no cursor enum), `GameControl::SetDisplayText` is
+`GameControl.cpp:2876` (Game.cpp only calls it), and `GameSetScreenFlags`'s function is
+`GUIScript.cpp:3136` (`:3989` is `GetGUIFlags`, whose name the title had already used).
+
+Everything else was the neighbouring-body family, and the bodies were read end-to-end:
+`Game::SetControlStatus` 1405–1412, `AskAndExit` 1988–2007, `Main` 995–1081, `LoadEncoding`
+1607–1662, `Map::Shout` 1623–1642, `Map::InitActors`/`JumpActors`/`SelectActors`
+1718/2001/2015, `PlayArmorSound` 11800, `Movable::Stop` 943–975, `TrimStaleLeadingSteps`
+585–615, `LeftDialog` 577–580, `PartyMemberDied` 1339–1376, `AddProjectileImmunity` 10461,
+`UpdatePosCounter` 11844, `ForceScriptCheck` 8390–8400, `TranslateStat` 659, `ClearAllActions`
+4915, `TakePartyItem` 4151–4189 / `TakePartyItemAll` 4190.

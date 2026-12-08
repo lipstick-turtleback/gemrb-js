@@ -21,7 +21,7 @@ const makeFont = () => {
 const makeTextArea = (frame = new Region(0, 0, 60, 60), caps = null) =>
 	new TextArea(frame, makeFont(), caps);
 
-test("TextArea ctor clears text and binds Selected (TextArea.cpp:227–235)", () => {
+test("TextArea ctor clears text and binds Selected (TextArea.cpp:237)", () => {
 	const area = makeTextArea();
 	assert.equal(area.capsFont, area.font, "missing initials fall back to the text font");
 	assert.equal(area.queryText(), "");

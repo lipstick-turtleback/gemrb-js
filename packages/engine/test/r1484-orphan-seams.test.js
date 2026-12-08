@@ -35,7 +35,7 @@ test("QuitGame hands over the next GUIScript module (Actions.cpp:4919)", () => {
 		dictionary: { set: (k, v) => calls.push(["dict", k, v]) },
 		setNextScript: (name) => calls.push(["script", name]),
 	};
-	// QuitGame starts with ClearAllActions (Actions.cpp:4913), which walks the area
+	// QuitGame starts with ClearAllActions (Actions.cpp:4915), which walks the area
 	const sender = { Type: ScriptableType.ST_ACTOR, getCurrentArea: () => null };
 	handlers.quitgame(sender, { int0Parameter: 1, int1Parameter: 2, int2Parameter: 3 }, runtime);
 	assert.deepEqual(calls.at(-1), ["script", "QuitGame"]);

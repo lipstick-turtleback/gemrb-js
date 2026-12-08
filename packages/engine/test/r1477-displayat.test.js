@@ -1,7 +1,7 @@
 // DisplayMsgAtLocation: the payload is (strIdx, FT type, owner, trigger, colour).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Upstream (DisplayMessage.cpp:374–388):
+// DisplayMessage.cpp:374–388 — upstream:
 //
 //	void DisplayMessage::DisplayMsgAtLocation(HCStrings strIdx, int type, Scriptable* owner,
 //	                                          const Scriptable* trigger, GUIColors color) const

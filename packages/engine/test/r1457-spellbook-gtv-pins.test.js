@@ -1,6 +1,6 @@
 // r1457 — Spellbook::AddKnownSpell ORDERED_KNOWN_SPELLS descending-name insert
 // (Spellbook.cpp:527–541, a bg2/ees feature — GFFlags 90) and GUIScript Table_GetValue
-// GTV_STAT through the ported TranslateStat (GUIScript.cpp:653).
+// GTV_STAT through the ported TranslateStat (GUIScript.cpp:659).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";

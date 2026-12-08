@@ -32,7 +32,7 @@ import {
 } from "../src/index.js";
 
 /** In GemRB, an ST_ACTOR object is always a full Actor (Movable.cpp:69 casts As<Actor>),
- * so a bare-Movable stub must carry Actor::PlayArmorSound (Actor.cpp:6997). */
+ * so a bare-Movable stub must carry Actor::PlayArmorSound (Actor.cpp:11800). */
 function movableActor(services = {}) {
 	const m = new Movable(ScriptableType.ST_ACTOR, services);
 	m.playArmorSound = () => {};
@@ -137,7 +137,7 @@ test("Movable SetStance: death guard, invalid, random attack (Movable.cpp:49–9
 	assert.equal(m3.getStance(), IE_ANI.ATTACK_JAB, "99 >= 50+30 → JAB");
 });
 
-test("Movable orientation + ClearPath + Stop (Movable.cpp:95–110,943–975)", () => {
+test("Movable orientation + ClearPath (Movable.cpp:95–110) + Stop (Movable.cpp:943–975)", () => {
 	const m = movableActor();
 	m.setOrientation(Orient.E, false);
 	assert.equal(m.getOrientation(), Orient.E);

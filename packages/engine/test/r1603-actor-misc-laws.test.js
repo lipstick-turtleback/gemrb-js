@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1603 — Actor misc laws, audited 1:1 this round and pinned (all were ported
 // but untested):
-//   - ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10263–10278):
+//   - ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10461):
 //     out-of-range projectile → 0, set bit → value.
 //   - IsCriticalEffectEligible (Actor.cpp:7320–7334, static): Parameter2=1
 //     restricts to the hitting weapon's resref, Parameter3 to its item type,
 //     IsVariable 1/2/3 require melee / bow-or-projectile / magic attack type.
-//   - UpdatePosCounter (Actor.cpp:10537–10544): increments/resets lastPosTicks.
+//   - UpdatePosCounter (Actor.cpp:11844): increments/resets lastPosTicks.
 //   - GetArmorCode (Actor.cpp:11745–11762): mage-animation XOR robes → '1',
 //     else the item's AnimationType[0]; no armor item → '1'.
 //   - WasClass (Actor.cpp:11640–11652): levelslotsbg[class] → mcwasflags vs

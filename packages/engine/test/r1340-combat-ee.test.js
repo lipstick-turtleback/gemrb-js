@@ -109,7 +109,7 @@ test("r1340 EE: full hit chain — attack roll → projectile → fx_damage → 
 	seedInstance(42);
 	const errors = [];
 	const { eng, map, tick } = await arenaEE(errors);
-	// the GUIOPT "To-Hit Rolls" checkbox: Effect Text Level |= FT_TOHIT (GUIOPT.py:360)
+	// the GUIOPT "To-Hit Rolls" checkbox: Effect Text Level |= FT_TOHIT (Interface.h:244)
 	const effectText = (getDictionary().get("Effect Text Level") ?? 0) | FT.TOHIT;
 	getDictionary().set("Effect Text Level", effectText);
 	setFeedbackLevel(effectText); // Actor::UpdateActorConfig (Actor.cpp:1574–1575)

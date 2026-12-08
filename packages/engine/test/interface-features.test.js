@@ -1,4 +1,4 @@
-// Interface::GameFeatures (Interface.h:698) — Set/Clear/Has (:1387–1400) and
+// Interface::GameFeatures (Interface.h:306) — Set/Clear/Has (:1387–1400) and
 // the [resources] bulk install from LoadGemRBINI (:1584–1591).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

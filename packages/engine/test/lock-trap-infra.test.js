@@ -33,7 +33,7 @@ import {
 const sto = (o) => Object.assign(new STOItem(), o);
 const cre = (o) => Object.assign(new CREItem(), o);
 
-/** SaveStore writes <name>.sto into CachePath (GameData.cpp:378–400). */
+/** SaveStore (GameData.cpp:378–400) writes <name>.sto into CachePath. */
 function mkStoreGameData(stores) {
 	cacheDirectory.clear();
 	const saved = [];

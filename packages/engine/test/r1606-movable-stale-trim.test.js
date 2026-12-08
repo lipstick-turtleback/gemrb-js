@@ -60,7 +60,7 @@ test("r1606 OnPathCalculated drops stale leading nodes behind Pos and reorients 
 	assert.equal(mv.requestedGoalDistance, 16, "WalkTo keeps minDistance as goal distance");
 });
 
-test("r1606 TrimStaleLeadingSteps no-ops when source == Pos (Movable.cpp:766–768)", () => {
+test("r1606 TrimStaleLeadingSteps (Movable.cpp:585–615) no-ops when source == Pos", () => {
 	const mv = mk();
 	const next = [node(90, 100), node(110, 100)];
 	mv.onPathCalculated(next, request(new Point(100, 100)));

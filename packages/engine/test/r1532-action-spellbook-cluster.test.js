@@ -101,7 +101,7 @@ test("r1532: RemoveSpell type law — 2 removes from book+memorization, 1 memori
 	assert.deepEqual(
 		actor._calls.removeSpell[1],
 		"SPWI101",
-		"int0 2101 → SPWI101 (GSUtils.cpp:151–166); type from int1 (:5470)",
+		"int0 2101 → ResolveSpellName (GSUtils.cpp:151–166) builds SPWI101; type from int1 (:5470)",
 	);
 
 	// unknown spell → no-op; non-actor → no-op

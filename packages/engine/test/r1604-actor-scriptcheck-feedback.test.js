@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1604 — two Actor methods audited 1:1 and pinned (both were only audit-verified
 // before, no unit test):
-//   - ForceScriptCheck (Actor.cpp:10626–10636): first call seeds
+//   - ForceScriptCheck (Actor.cpp:8390–8400): first call seeds
 //     lastScriptCheck = Ticks, then it must advance 3 ticks ahead of Ticks
 //     before firing true (and resetting to Ticks).
 //   - DisplayCombatFeedback (Actor.cpp:4583–4680): zero damage+resist short-
@@ -44,7 +44,7 @@ const mkActor = (svc = {}) => {
 	return a;
 };
 
-test("r1604 ForceScriptCheck: fires only when lastScriptCheck runs 3 ahead of Ticks (Actor.cpp:10626–10636)", () => {
+test("r1604 ForceScriptCheck (Actor.cpp:8390–8400): fires only when lastScriptCheck runs 3 ahead of Ticks", () => {
 	const a = mkActor();
 	a.Ticks = 100;
 	assert.equal(a.forceScriptCheck(), false, "first call seeds at Ticks, 1 ahead");

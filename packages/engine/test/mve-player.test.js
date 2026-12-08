@@ -110,7 +110,7 @@ test("Import reads the MVE signature and the two A/V setup chunks (MVEPlayer.cpp
 	assert.equal(player.gstData.height, 8, "1 block * 8 (MVEPlayer.cpp:157)");
 	assert.equal(player.movieFormat, 2, "BufferFormat.RGBPAL8 for format 0 (MVEPlayer.cpp:154)");
 	assert.equal(player.audioFormat.channels, 2, "MVE_AUDIO_STEREO + 1 (MVEPlayer.cpp:125)");
-	assert.equal(player.audioFormat.bits, 16, "MVE_AUDIO_16BIT (MVEPlayer.cpp:127)");
+	assert.equal(player.audioFormat.bits, 16, "MVE_AUDIO_16BIT (mve.h:39)");
 	assert.equal(player.audioFormat.sampleRate, 22050, "(MVEPlayer.cpp:128)");
 	assert.equal(player.audioLoadBuffer.length, 4096, "(MVEPlayer.cpp:138–140)");
 	assert.equal(player.gstData.back_buf2, 64, "second half of 2*16*8 bytes, in guint16 units");

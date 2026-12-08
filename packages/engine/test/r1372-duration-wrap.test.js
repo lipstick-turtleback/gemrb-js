@@ -1,5 +1,5 @@
 // r1372 — ieDword duration wrap: Effect::PrepareDuration (Effect.cpp:181–184) and the
-// inTicks arm of EffectQueue (EffectQueue.cpp:1191) add gameTime to Duration as
+// inTicks arm of EffectQueue::AddEffect (EffectQueue.cpp:1191–1223): add gameTime to Duration as
 // UNSIGNED 32-bit — the sum wraps mod 2^32, it does not grow past 2^32 in JS.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";

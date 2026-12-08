@@ -1,4 +1,4 @@
-// One frame of Interface::Main (Interface.cpp:1029–1083): the tick gate
+// One frame of Interface::Main (Interface.cpp:995–1081): the tick gate
 // (oneTick = 1000/Time.ticksPerSec, :1054–1055), flag drain while quitting is
 // pending (:1041–1043), events only with a game control (:1045–1050), and the
 // DrawFPS counter math (:1066–1074).

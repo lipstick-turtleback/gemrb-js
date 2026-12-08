@@ -1617,7 +1617,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 	const intoxBefore = fighter.getStat(IE.IE_INTOXICATION);
 	click(rumour.getControl(0));
 	assert.equal(eng.game.partyGold, goldBefore - drink.Price, "GulpDrink charges the drink");
-	// GulpDrink raises intoxication by the drink's Strength (GUISTORE.py:1922–1924);
+	// GulpDrink raises intoxication by the drink's Strength (GUISTORE.py:1926);
 	// SetPlayerStat clamps to the stats-table max, so only the increase is pinned.
 	assert.ok(fighter.getStat(IE.IE_INTOXICATION) > intoxBefore, "intoxication rises");
 	assert.deepEqual(rumourRequests, [[drink.Strength, session.store.RumoursTavern]]);
