@@ -595,9 +595,18 @@ export class View {
 	}
 
 	/** ContainsView (View.cpp:534–553) — recursive membership, null refused. */
+	/**
+	 * ContainsView (View.cpp:534–553) — is `view` this view or one of its descendants?
+	 * The two leading tests are the oracle's own order: a null view is refused before the
+	 * identity test (:536–538), and a direct child matches before the recursion (:545–547),
+	 * so asking about a child never descends into it. The port had neither, and answered
+	 * correctly only because the recursion bottomed out (found-issues GUI-15).
+	 */
 	containsView(view) {
-		if (this === view) return true;
+		if (view === null || view === undefined) return false; // :536–538
+		if (this === view) return true; // :540–542
 		for (const s of this.subViews) {
+			if (s === view) return true; // :545–547
 			if (s.containsView(view)) return true;
 		}
 		return false;

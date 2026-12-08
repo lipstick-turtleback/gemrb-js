@@ -8843,3 +8843,29 @@ BG2:EE action bar — Cast opens the sub-row, a click casts, the quick-spell ass
 part that would have caught a refactor that merely relocated the bug.
 
 `ActionsWindow.js` is ~30 lines shorter with the private copy deleted; the ledger's FM-1 row is closed and archived.
+
+## 2026-12-08 · r2123 — GUI-15, and the refresh: a pin that passes against the bug pins nothing
+
+GUI-15 was recorded as "equivalent, not fixed" — `View::ContainsView` refuses a null view first (`View.cpp:536–538`)
+and matches a direct child before recursing (`:545–547`), and the port had neither, answering correctly only because
+the recursion bottomed out. Both tests are in place now, and the pin makes the difference observable: the test's child
+double throws if it is ever descended into, so "the identity test answered" is a real assertion instead of a claim.
+
+Writing that pin taught this round's lesson the hard way. Its first version asserted `containsView(null) === false` —
+which the pre-fix code also answered, so the test went green against the bug it was written for. Only reverting the
+fix and watching two of three tests go red proved it. Hence the rule-17 refresh for r2112–r2122 records four families,
+all meta rather than emulated law:
+
+1. **A probe that "repairs" what it cannot parse destroys the thing it measures.** The license census read a 600-byte
+   window, so fourteen headers straddling byte 600 looked truncated; the repair path rewrote those lines and clobbered
+   the prose of 121 files before it was reverted. A census reads whole files; a repair tool may only insert where
+   nothing exists, and a rewrite needs an exact full-line match.
+2. **A test can pin the bug.** `store-session.test.js` asserted the per-item identify debit that ST-21 called a
+   divergence, and its title claimed the law. When a row says "the port diverges at X", grep the tests for X's diverged
+   value before writing the fix.
+3. **An instrument needs three parts.** A non-vacuity floor, a stated limit, and a mutation check — and the mutation
+   must be the revert, because a pin that passes against the pre-fix code pins nothing.
+4. **A source assertion must match the statement, not the formatting.** Run `check:fix` before the run that certifies a
+   source pin; biome merged an import and broke a literal regex in the gate (8 120 passed, 1 failed).
+
+The ledger's GUI-15 row is closed and archived; the live file is down to 8 open rows.

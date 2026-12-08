@@ -2909,3 +2909,18 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     or bare `spellPressed(pc, spell.type, …)` call survives. Mutation-checked by dropping the offset or the
     `NonHostile` expression (2 of 3 red). The real BG2:EE action bar still casts through `gui-spellbar.test.js`
     (5/5), which is the check that the refactor did not just move the bug.
+
+70. **r2123 — GUI-15 fixed, and the rule-17 refresh (r2112–r2122).**
+    `ContainsView` answered correctly only by accident: the port had neither of the oracle's leading tests, so a null
+    view was refused by the recursion bottoming out rather than by `View.cpp:536–538`, and asking about a direct child
+    descended into it instead of matching at `:545–547`. Both are in place and pinned behaviourally — the test's child
+    double throws if it is ever descended into, so the fast path is observable rather than assumed.
+    The round also carried rule 17's refresh for the eleven commits since r2112, and the families are all **meta**: a
+    probe that "repairs" what it cannot parse destroys the thing it measures (the 600-byte window that made fourteen
+    headers look truncated and the repair that clobbered 121 files); a test can pin the bug (`store-session.test.js`
+    asserting the per-item identify debit that ST-21 called a divergence); an instrument needs a non-vacuity floor, a
+    stated limit and a mutation check, or it is decoration (the test-floor guard's first version reported 0 of 505
+    modules loaded); and a source assertion must match the statement, not the formatting (biome's import merge broke
+    one in the gate). The refresh also records the sharpest one from this round itself: **a pin that passes against the
+    pre-fix code pins nothing** — r2123's first `containsView` test did exactly that, so the check is now "revert the
+    fix and watch the new pin go red", written into the file as the only meaningful version of it.

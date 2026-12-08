@@ -1054,3 +1054,51 @@ became a getter (`get game ()`) — a false negative that failed the test loudly
 was a second regex for accessor forms. **Prevention:** every source-parsing census asserts a floor on what it
 found (`facade.size > 80`, `pyBindings.size > 200` here) so "nothing matched" can never read as "nothing
 wrong", and its member grammar covers `name:`, `name (…)`, `get/set name`, and `...spread` it can resolve.
+
+## Round refresh (r2112–r2122): the instruments this port built can lie, and one of them was caught lying
+
+Eleven rounds spent giving the hard rules an instrument (rule 2's headers, rule 8's test floor, rule 12's catch
+census, rule 14's vocabulary, rule 18's ledger, rule 21's loops) plus three real fixes that those instruments
+surfaced. The recurring families are all **meta**: they are about the measuring and the recording, not the emulated
+law, and each one cost a round to learn.
+
+**1. A probe that "repairs" what it cannot parse destroys the thing it measures.** The license census read a
+600-byte window per file, so fourteen headers that merely straddled byte 600 looked truncated; the repair path then
+rewrote those whole lines and clobbered the prose of 121 files before it was reverted. The defect count was real
+(83 files had no identifier at all); the _repair_ count was the lie. **Prevention:** a census reads whole files —
+a byte window is a display convenience, never a parse input — and a repair tool may only **insert** where nothing
+exists. Rewriting an existing line requires an exact full-line match (prefix, value, suffix) and must skip
+everything else silently-but-logged. **Detection:** a repair count far above the census' defect count means the
+parser is inventing defects; stop and re-measure before writing anything.
+
+**2. A test can pin the bug.** `store-session.test.js` asserted `identify(...).cost === 30` and titled its test
+"identify and rooms/drinks/cures charge gold" — the divergence the ledger row called ST-21, encoded as a passing
+assertion. Fixing the law turned that test red, which is the only reason the pin was found. **Prevention:** when a
+row says "the port diverges at X", grep the tests for **X's diverged value** before writing the fix; the answer
+tells you which pins must move with it. A green suite is evidence that the port matches _its tests_, never that it
+matches the oracle. **Detection:** a fix commit that does not touch any test which mentions the old behavior is
+either untested or pinned-to-the-bug.
+
+**3. An instrument needs three parts, or it is decoration.** Every guard built this sweep needed the same shape, and
+the two that lacked it lied: the test-floor guard's first version resolved specifiers against the wrong base and
+reported **0 of 505** modules loaded — a vacuous pass that read as "everything is untested"; the ledger guard's
+first parser split cells positionally and mis-read ~100 rows because findings quote `a || b`. So: (a) a
+**non-vacuity floor** calibrated above the real count (`> 500 modules`, `> 2 000 files`, `> 1 200 tests`), which
+fails before a broken walk can report success; (b) a **stated limit** in the header — loading is not asserting, a
+`break` in an unreachable branch satisfies a loop scan, a read-out is not a proof; (c) a **mutation check** in the
+round that builds it, recorded in the doc, because "I added a guard" and "the guard fails when the defect returns"
+are different claims. **Detection:** a guard whose output is 0 problems on the first run is unproven, not clean. The same applies to a
+pin, and the mutation must be the **revert**: r2123's first `containsView` test asserted `false` for a null view,
+which the pre-fix code also answered — a vacuous pin that went green against the bug. Reverting the fix and watching
+the new test go red is the only version of this check that means anything; a child double that throws when it is
+descended into is how that one became real.
+
+**4. A source assertion must match the statement, not the formatting.** Two pins read a call straight out of a
+source file (the console pane's `setFlags`, the action bar's import) because the law sits behind a window factory
+whose fake would prove the fake — the right call, stated in the test. One of them then failed in the gate: biome had
+merged the new import into an existing one from the same module, and the regex demanded the line exactly. The gate
+caught it (8 120 passed, 1 failed), but the round before the gate did not. **Prevention:** run `check:fix` **before**
+the test run that certifies a source pin, and write source assertions on statement shape (`import \{[^}]*name[^}]*\}
+from "…"`), never on whitespace, ordering or line position. A source pin should also carry the one-line reason it
+exists — "this call is unreachable without the full control tree" — so the next reader can delete it the day the
+behaviour becomes reachable.
