@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T05:05Z · r2223 — verified clean: the facade's level-up is a state machine, not a formula
+
+`levelUpActor` is the whole facade chain — `prepareLevelUpActor` (LevelUp.py:148–182) plus its `commit`
+half (LevelUp.py:471–491: the level stat, the CLAB entries, the proficiency points, the base-class
+reactivation). Its _numbers_ are pinned (r2217, r2221); this round pinned its **state machine** on retail
+BG2:EE, which is where an idempotence bug would live:
+
+| step                   | result                                                         |
+| ---------------------- | -------------------------------------------------------------- |
+| fighter 5 at 32 000 xp | `canLevelUp` true                                              |
+| one `levelUpActor`     | level 6, max HP +10 (the fighter die), THAC0 improved, lore +1 |
+| a second call, same XP | `not-enough-xp`, and level/HP/XP **unchanged**                 |
+| xp raised to 64 000    | level 7                                                        |
+
+Pinned by `r2223-levelup-e2e.test.js`. A `commit` that failed to write the level stat would let a caller
+re-grant the same level forever; the repeat-call assertion is the guard against that.
+
+No new row; nothing diverged.
+
 ## 2026-12-09T04:30Z · r2222 — verified clean: the two spell-slot laws, and the specialist asymmetry
 
 `getNewSpells` (`GUIScripts/LevelUp.js`, LevelUp.py:603–665) is what the level-up page _shows_;

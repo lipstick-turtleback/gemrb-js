@@ -11616,3 +11616,14 @@ round touches it deliberately.
 
 Constants worth remembering (both cost a probe iteration): priest book type is 0 and wizard 1, and kits
 are keyed by `kitlist`'s `ROWNAME` column, not by the row label.
+
+## 2026-12-09 — r2223: the facade's level-up state machine is pinned (verified clean)
+
+The level-up numbers were pinned in r2217/r2221; this round pinned the machine around them. On retail
+BG2:EE a fighter 5 at 32 000 xp levels once (level 6, +10 max HP on the max-HP branch, THAC0 and lore one
+step up), a second call with the same XP answers `not-enough-xp` and writes nothing, and 64 000 xp levels
+again. Pinned by `r2223-levelup-e2e.test.js`.
+
+The repeat-call assertion is the one that matters: `levelUpActor` runs `prepareLevelUpActor` and then its
+`commit`, so a `commit` that did not write the level stat would let any caller re-grant the same level
+forever — a silent double-level that no stat comparison would notice until HP looked wrong.
