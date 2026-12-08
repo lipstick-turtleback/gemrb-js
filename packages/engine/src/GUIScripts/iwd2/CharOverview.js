@@ -23,12 +23,12 @@ import { GTV } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
 import { getKnownSpells } from "../Spellbook.js";
-// CharOverview.py:92 / :259 do `import CharGen9` inside the function; a static import here
+// CharOverview.py:92 / :258 do `import CharGen9` inside the function; a static import here
 // is the same cycle the lazy one avoids, and is safe because both files only touch the
 // binding inside a function body.
 import { bioPress as charGen9BioPress, nextPress as charGen9NextPress } from "./CharGen9.js";
 
-/** CharOverview.py:18–28 — the module state every chargen window shares. */
+/** CharOverview.py:22–28 — the module state every chargen window shares. */
 let charGenWindow = null;
 let textAreaControl = null;
 let portraitButton = null;
@@ -57,7 +57,7 @@ const PERSIST_LOOKUP = Object.freeze({
 	Next: [8, 28210, 0, null],
 	Start: [15, 36788, 1, "startOver"],
 });
-/** CharOverview.py:84 — states[0] disabled, states[1] enabled. */
+/** CharOverview.py:83 — states[0] disabled, states[1] enabled. */
 const STATES = [ButtonState.DISABLED, ButtonState.ENABLED];
 
 /** AddText (CharOverview.py:31–33) — append a strref, then `newlines` newlines. */
@@ -90,30 +90,30 @@ function appendOverviewDetails(svc, currentStep) {
 	const myChar = svc.getVar("Slot");
 
 	if (currentStep === 1) {
-		textAreaControl?.clear?.(); // :134
-		portraitButton?.setPicture?.(null); // :135
+		textAreaControl?.clear?.(); // :133
+		portraitButton?.setPicture?.(null); // :134
 	}
 	if (currentStep > 1) {
-		const name = svc.GetToken?.("CHARNAME"); // :138
+		const name = svc.GetToken?.("CHARNAME"); // :137
 		if (name) {
-			textAreaControl?.setText?.(1047); // :140
-			addText(`: ${name}`, 1); // :141
+			textAreaControl?.setText?.(1047); // :139
+			addText(`: ${name}`, 1); // :140
 		} else textAreaControl?.clear?.();
-		addText(12135); // :144 — "Sex"
+		addText(12135); // :143 — "Sex"
 		addText(": ");
-		addText(1049 + (svc.GetPlayerStat?.(myChar, IE.IE_SEX) ?? 0), 1); // :146–147
+		addText(1049 + (svc.GetPlayerStat?.(myChar, IE.IE_SEX) ?? 0), 1); // :145–146
 	}
 
-	const raceName = getRaceRowName?.(myChar, undefined, tables, true, svc) ?? ""; // :149
+	const raceName = getRaceRowName?.(myChar, undefined, tables, true, svc) ?? ""; // :148
 	if (currentStep > 2 && tables?.Races) {
-		addText(1048); // :151 — "Race"
+		addText(1048); // :150 — "Race"
 		addText(": ");
 		// GetValue(raceName, "UPPERCASE") is a strref, which AddText resolves
 		const upper = Number(tables.Races.queryField?.(raceName, "UPPERCASE") ?? 0);
 		addText(Number.isFinite(upper) && upper > 0 ? upper : (raceName ?? ""), 1);
 	}
 
-	// :154–164 — the kit names the class row while the class step is still open
+	// :154–165 — the kit names the class row while the class step is still open
 	const kit = svc.GetPlayerStat?.(myChar, IE.IE_KIT) ?? 0;
 	let classRowName = "";
 	if (kit && tables?.ClassText) {
@@ -125,7 +125,7 @@ function appendOverviewDetails(svc, currentStep) {
 		classRowName = getClassRowName?.(myChar, "class", tables) ?? "";
 	const className = tables?.ClassText?.queryField?.(classRowName, "LOWER", GTV.STR) ?? "*";
 	if (className !== "*") {
-		// :166–169 — the strref comes from the cell itself (`AddText(int(ClassName))`)
+		// :161–165 — the strref comes from the cell itself (`AddText(int(ClassName))`)
 		const ref = Number(className);
 		if (Number.isFinite(ref)) {
 			addText(11959); // "Class"
@@ -136,7 +136,7 @@ function appendOverviewDetails(svc, currentStep) {
 
 	const alignValue = svc.GetPlayerStat?.(myChar, IE.IE_ALIGNMENT) ?? 0;
 	if (tables?.Aligns) {
-		// :171 — FindValue answers the row index (the old `findValue` name never existed)
+		// :167 — FindValue answers the row index (the old `findValue` name never existed)
 		const alignRow = tables.Aligns.findTableValue?.("VALUE", alignValue) ?? -1;
 		if (alignRow >= 0) {
 			const row = tables.Aligns.getRowName(alignRow);
@@ -149,13 +149,13 @@ function appendOverviewDetails(svc, currentStep) {
 		}
 	}
 
-	if (currentStep > 5) appendAbilities(svc, myChar, tables); // :177–186
-	if (currentStep > 6) appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName); // :188–252
+	if (currentStep > 5) appendAbilities(svc, myChar, tables); // :174–182
+	if (currentStep > 6) appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName); // :185–248
 
-	charGenWindow?.focus?.(); // :254
+	charGenWindow?.focus?.(); // :251
 }
 
-/** CharOverview.py:177–186 — the six abilities with their modifiers. */
+/** CharOverview.py:174–182 — the six abilities with their modifiers. */
 function appendAbilities(svc, myChar, tables) {
 	addText(`\n[color=FFFF00]${svc.GetString?.(17088)}[/color]`, 1);
 	for (let i = 0; i < 6; i++) {
@@ -170,11 +170,11 @@ function appendAbilities(svc, myChar, tables) {
 }
 
 /**
- * CharOverview.py:188–252 — skills, feats and the spell books, including the cleric-kit
+ * CharOverview.py:185–248 — skills, feats and the spell books, including the cleric-kit
  * column hack that upstream documents at length.
  */
 function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
-	// CharOverview.py:127–129 — the four tables this step loads for itself
+	// CharOverview.py:126–128 — the four tables this step loads for itself
 	const skills = svc.loadTable?.("skillsta");
 	const values = svc.loadTable?.("skills");
 	const feats = svc.loadTable?.("featreq");
@@ -184,7 +184,7 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 		return;
 	}
 
-	addText(`\n[color=FFFF00]${svc.GetString?.(11983)}[/color]`, 1); // :190
+	addText(`\n[color=FFFF00]${svc.GetString?.(11983)}[/color]`, 1); // :186
 	let classColumn = tables?.Classes?.queryField?.(classRowName, "CLASS", GTV.INT) ?? 0;
 	if (classColumn < 1) classColumn = (svc.GetPlayerStat?.(myChar, IE.IE_CLASS) ?? 1) - 1;
 	else classColumn -= 1; // "the CLASS column in classes.2da is out by 1 for some reason"
@@ -193,7 +193,7 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 	if (String(classRowName).slice(0, 7) === "CLERIC_") {
 		clericKitOffset =
 			(tables?.Classes?.getRowIndex?.(classRowName) ?? 0) -
-			(tables?.Classes?.getRowIndex?.("CLERIC_ILMATER") ?? 0); // :200–202
+			(tables?.Classes?.getRowIndex?.("CLERIC_ILMATER") ?? 0); // :197–199
 		classColumn = 15 + clericKitOffset;
 	}
 
@@ -207,17 +207,17 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 		value += values.queryField(i, skillColumn, GTV.INT) ?? 0;
 		value += values.queryField(i, classColumn, GTV.INT) ?? 0;
 		const untrained = values.queryField(i, 3, GTV.INT) ?? 0;
-		if (!untrained && ranks < 1) value = 0; // :211–212
+		if (!untrained && ranks < 1) value = 0; // :211–213
 
 		if (value) {
 			addText(values.queryField(i, 1));
 			let line = `: ${value}`;
-			if (value !== ranks) line += ` (${ranks})`; // :218
+			if (value !== ranks) line += ` (${ranks})`; // :219
 			addText(line, 1);
 		}
 	}
 
-	// :221–232 — the feats, with their level where the feat is a multi-rank one
+	// :222–232 — the feats, with their level where the feat is a multi-rank one
 	addText(`\n[color=FFFF00]${svc.GetString?.(36310)}[/color]`, 1);
 	if (feats && featText) {
 		for (let i = 0; i < feats.getRowCount(); i++) {
@@ -230,7 +230,7 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 		}
 	}
 
-	// :234–252 — one block per spell book, the domain book naming the cleric kit
+	// :234–248 — one block per spell book, the domain book naming the cleric kit
 	addText("\n");
 	const bookTypes = [
 		[IE.IE_IWD2_SPELL_BARD ?? 0, 39341],
@@ -244,18 +244,18 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 	];
 	for (const [bookType, bookRef] of bookTypes) {
 		// Spellbook.GetKnownSpells (Spellbook.py:75–91) — a module call, as
-		// CharOverview.py:235–240 imports the module; never an `svc` member.
+		// CharOverview.py:235–238 imports the module; never an `svc` member.
 		const known = getKnownSpells(myChar, bookType, svc);
 		if (!known.length) continue;
 		let nameRef = bookRef;
-		if (nameRef === 0) nameRef = 39346 + clericKitOffset; // :244
+		if (nameRef === 0) nameRef = 39346 + clericKitOffset; // :244–245
 		addText(`\n[color=FFFF00]${svc.GetString?.(nameRef)}[/color]\n`);
 		for (const spell of known) addText(`${svc.GetString?.(spell.SpellName)}\n`);
 	}
 }
 
 /**
- * UpdateOverview (CharOverview.py:44–255) — the frame, the eight step buttons, the five
+ * UpdateOverview (CharOverview.py:44–252) — the frame, the eight step buttons, the five
  * persistent buttons and the running description. Called by every chargen window's OnLoad
  * with its own step number.
  * @param {object} svc the GUI-script facade
@@ -295,7 +295,7 @@ export function updateOverview(svc, currentStep) {
 		button?.setState?.(state);
 	}
 
-	// :77–122 — the persistent buttons, with the per-step exceptions
+	// :76–120 — the persistent buttons, with the per-step exceptions
 	for (const [key, [controlId, text, stateIndex, handler]] of Object.entries(PERSIST_LOOKUP)) {
 		const button = charGenWindow.getControl(controlId);
 		persistButtons.set(key, button);
@@ -337,7 +337,7 @@ export function updateOverview(svc, currentStep) {
 		if (hotkey !== null) button?.setHotKey?.(hotkey, 0, false);
 	}
 
-	// :125–127 — the description pane is also the window's event proxy
+	// :122–124 — the description pane is also the window's event proxy
 	textAreaControl = charGenWindow.getControl(9);
 	charGenWindow.setEventProxy?.(textAreaControl);
 
@@ -345,7 +345,7 @@ export function updateOverview(svc, currentStep) {
 	return charGenWindow;
 }
 
-/** CharOverview.py:254–261 — the step just completed, or the last one starting the game. */
+/** CharOverview.py:254–260 — the step just completed, or the last one starting the game. */
 export function nextPress(svc) {
 	if (STEPS.length > globalStep - 1) svc.setNextScript?.(STEPS[globalStep - 1]);
 	// :258–260 — the last step is CharGen9's: it finalises the character and hands over
@@ -356,7 +356,7 @@ export function nextPress(svc) {
 /** CharOverview.py:262–269 — drop the half-built character and return to the party. */
 export function cancelPress(svc) {
 	const slot = svc.getVar("Slot") ?? 0;
-	svc.createPlayer?.("", slot | 0x8000); // :266 — the high bit removes the slot
+	svc.createPlayer?.("", slot | 0x8000); // :265 — the high bit removes the slot
 	charGenWindow?.close?.();
 	svc.setNextScript?.("SPPartyFormation");
 }
@@ -382,18 +382,18 @@ export function startOver(svc) {
 		charGenWindow?.close?.();
 		svc.setNextScript?.("CharGen");
 	};
-	const yes = window.getControl(0); // :278–280
+	const yes = window.getControl(0); // :280–282
 	yes?.setText?.(svc.getString?.(13912) ?? "");
 	yes?.setAction?.(ControlAction.Click, restartGen);
-	const no = window.getControl(1); // :282–284
+	const no = window.getControl(1); // :284–286
 	no?.setText?.(svc.getString?.(13913) ?? "");
 	no?.setAction?.(ControlAction.Click, () => window.close?.());
-	window.getControl(2)?.setText?.(svc.getString?.(40275) ?? ""); // :286–287
+	window.getControl(2)?.setText?.(svc.getString?.(40275) ?? ""); // :288–289
 	return window;
 }
 
 /**
- * BackPress (CharOverview.py:297–314) — clear the variable that belongs to the step being
+ * BackPress (CharOverview.py:297–315) — clear the variable that belongs to the step being
  * left, then go to the previous page (Gender's predecessor is CharGen itself).
  */
 export function backPress(svc) {
@@ -421,15 +421,15 @@ export function bioPress(svc) {
 	return charGen9BioPress(svc);
 }
 
-/** The shared frame window (CharOverview.py:18), for the chargen windows and tests. */
+/** The shared frame window (CharOverview.py:22), for the chargen windows and tests. */
 export function getCharGenWindow() {
 	return charGenWindow;
 }
-/** The description pane (CharOverview.py:19). */
+/** The description pane (CharOverview.py:23). */
 export function getTextAreaControl() {
 	return textAreaControl;
 }
-/** The persistent buttons (CharOverview.py:20), keyed `Bio`, `Back`, `Next`, … — CharGen9's
+/** The persistent buttons (CharOverview.py:26), keyed `Bio`, `Back`, `Next`, … — CharGen9's
  * OnLoad unpresses the Next button through this map (`iwd2/CharGen9.py:24–26`). */
 export function getPersistButtons() {
 	return persistButtons;

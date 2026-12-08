@@ -10302,3 +10302,18 @@ two. 65 spans were corrected and the file now resolves completely. The rule the 
 (and writes into the audit report): a clean guard row means only "nothing landed on a blank line" —
 it never means the numbers are right, and only a content re-read settles a file. Ratchet 34 → 33
 (DOC-21).
+
+## 2026-12-08 — CharOverview: the shared frame behind every chargen page (r2175)
+
+`iwd2/CharOverview.js` had one guard suspect (a blank landing at `:134`) and 41 spans to correct. It
+matters more than its row count because every other chargen page calls it, so its one-to-three-line
+drift was inherited by all of them: the description half of `UpdateOverview` ran one line early
+throughout, the class block three early (`:161–165` for `166–169`), the ability block three early
+(`:174–182` for `177–186`) and the skills/feats block three early at both ends (`:185–248` for
+`188–252`). Its globals were cited `18–28`, a range that starts inside the **import list** — the state
+is `22–28` — and the three field comments at the file's tail pointed at `import IDLUCommon`, the
+`GUIDefines` import and `from ie_stats` while describing the frame window, the text pane and the
+persistent-button table. That is the resolves-but-wrong class first recorded for `FloatMenuWindow.js`,
+and the second time it has hidden a whole block from the guard. The tail drifted the other way:
+`StartOver`'s buttons two late, `CancelPress`'s `CreatePlayer` `:265` for `266`, `import CharGen9`
+`:258` for `259`. Ratchet 33 → 32 (DOC-22).

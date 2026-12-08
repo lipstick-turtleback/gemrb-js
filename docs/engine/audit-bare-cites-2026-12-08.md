@@ -51,6 +51,7 @@ work.
 | after the pst GUI pages             | 6 705 | **39** (7 overrun, 32 blank)                |
 | after the iwd2 chargen pages        | 6 707 | **34** (5 overrun, 29 blank)                |
 | after the CharGen9 page             | 6 707 | **33** (5 overrun, 28 blank)                |
+| after the CharOverview page         | 6 707 | **32** (5 overrun, 27 blank)                |
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
@@ -268,7 +269,24 @@ cited `15–19` for `16–20`, `OnLoad` `21–28` for `22–27`, `SetRaceAbiliti
 (`:181–184` for `180–182`) and the tail two early again. 65 spans corrected; the file now resolves
 completely.
 
-## The backlog (33 suspects, 23 files)
+## The thirteenth round: `iwd2/CharOverview.js`, the shared frame behind every chargen page
+
+One suspect (a blank landing at `:134`), 41 spans corrected. This is the module every other chargen
+page calls, so its drift was inherited by all of them — the description half of `UpdateOverview` ran
+one line early throughout (`TextAreaControl.Clear()` `:133` for `134`, `GetToken('CHARNAME')` `:137` for
+`138`, `SetText(1047)` `:139` for `140`, the sex strref `:145–146` for `146–147`, `GetRaceRowName`
+`:148` for `149`), the class block three early (`:161–165` for `166–169`), the ability block three
+early (`:174–182` for `177–186`) and the skills/feats block three early at both ends (`:185–248` for
+`188–252`). The globals block was cited `18–28`, which starts in the **import list** (`CharOverview.py`
+imports at 14–20); the state is `22–28`, and the three field comments at the file's tail (`:18`, `:19`,
+`:20`) were pointing at `import IDLUCommon`, the `GUIDefines` import and `from ie_stats` while
+describing the frame window, the text pane and the persistent-button table — the same
+resolves-but-wrong face of the guard's blind spot as `FloatMenuWindow`'s control ids. The tail drifted
+the other way: `StartOver`'s buttons are two late (`:280–282` for `278–280`, `:284–286` for `282–284`,
+the text area `:288–289` for `286–287`), `CancelPress`'s `CreatePlayer` is `:265` (cited `266`) and
+`import CharGen9` is `:258` (cited `259`).
+
+## The backlog (32 suspects, 22 files)
 
 `boot.js` (15), `core/Interface.js` (7), `core/Audio/AudioBackend.js` (7),
 `core/Scriptable/Actor.js` (6), `core/GUI/GameControl.js` (3), `core/BucketPriorityQueue.js` (3),
@@ -284,7 +302,7 @@ does not name — so the guard's `blank`/`overrun` rows are suspects to re-read,
 
 `scripts/check-bare-cites.mjs` (in `npm run check`, alias `check:bare`) is a **ratchet**:
 
-- `--check` fails when the suspect count rises above `CEILING` (33) — a new drifted cite cannot land
+- `--check` fails when the suspect count rises above `CEILING` (32) — a new drifted cite cannot land
   quietly;
 - it fails when the scan finds fewer than `FLOOR` (6 000) spans — a broken scanner must not look
   clean;

@@ -27,8 +27,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-/** Suspects measured on 2026-12-08, after r2163–r2172 corrected the iwd2 GUI-script families (Abilities, Enemy, Spells, GUISPL, Feats), the two plugins, the core modules, boot.js, the pst GUI pages, the iwd2 chargen pages and CharGen9. */
-export const CEILING = 33;
+/** Suspects measured on 2026-12-08, after r2163–r2172 corrected the iwd2 GUI-script families (Abilities, Enemy, Spells, GUISPL, Feats), the two plugins, the core modules, boot.js, the pst GUI pages, the iwd2 chargen pages, CharGen9 and CharOverview. */
+export const CEILING = 32;
 /** A scanner that stops finding cites must not report a clean tree. */
 export const FLOOR = 6000;
 export const SCAN_DIRS = ["packages/engine/src"];
