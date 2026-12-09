@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-09T22:04Z · r2248 — world-map travel lookup
+
+See the [world-map travel audit](audit-worldmap-travel-2026-12-10.md).
+
+| id    | severity | subsystem             | port location                                  | oracle cite                              | finding                                                                                                                                                       | status                           |
+| ----- | -------- | --------------------- | ---------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| WMP-1 | P3       | IWD2 world-map routes | `core/WorldMap.js` calculateDistances          | `WorldMap.cpp:248–269`                   | Visibility resolved the subarea but route calculation rejected it. Routes now use the same flexible lookup as encounter resolution.                           | fixed r2248 — `worldmap.test.js` |
+| WMP-2 | P3       | area travel handoff   | `core/WorldMap.js` findNearestEntry            | `WorldMap.cpp:228–243`                   | Flexible resolution could choose a farther area ahead of the numeric sweep. The sweep now checks exact entries and keeps numeric zero padding after the sign. | fixed r2248 — `worldmap.test.js` |
+| WMP-3 | P4       | world-map lookup      | `core/WorldMap.js` getArea and indexed lookups | `WorldMap.cpp:171–221`, `ie_types.h:104` | Exact passes compared unbounded strings and were duplicated. They now share ResRef equality, and the flexible pass returns the index directly.                | fixed r2248 — `worldmap.test.js` |
+
 ## 2026-12-09T21:54Z · r2247 — travel identifier matching
 
 See the [travel identifier audit](audit-travel-identifiers-2026-12-09.md).

@@ -130,6 +130,16 @@ actor. Each actor clears the exit latch and its current orders, queues
 the generated `LeaveArea` action, and processes it immediately
 (`Map.cpp:258–354`, `Actor.cpp:11545–11551`).
 
+The whole-party world-map handoff uses the exact lookup in
+`FindNearestEntry`. It counts down the numeric suffix, stopping at the first
+stored entry or after probing a multiple of 1,000
+(`WorldMap.cpp:228–243`). Both indexed lookups search AreaName before
+AreaResRef, in reverse storage order within each pass. Route calculation and
+encounter resolution may then use the `FLEXIBLE_WMAP` pass to resolve an IWD2
+subarea. That pass uses the first entry in reverse storage order whose
+numeric ID is lower by fewer than 100. `GetDistance` stays exact
+(`WorldMap.cpp:171–221,248–269,361–366,483–490`).
+
 When a scripted approach targets an actor in another area, `MoveNearerTo`
 uses the first travel region whose destination matches that area's ResRef and
 arms it with `Actor::UseExit` (`GSUtils.cpp:1616–1627`, `TileMap.cpp:325–334`).

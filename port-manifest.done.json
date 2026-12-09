@@ -3662,8 +3662,8 @@
 				"packages/engine/test/worldmap.test.js",
 				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 364,
-			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine) ResRef area lookup is case-insensitive.",
+			"round": 2248,
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine) ResRef area lookup is case-insensitive. r2248 preserves the exact and flexible overloads at their respective travel call sites (WMP-1–3).",
 			"portPercent": 100
 		},
 		"core/WorldMap.h": {

@@ -40,3 +40,10 @@
   columns using the shared eight- and 32-character helpers. Cross-area
   pathing's `GetTravelTo` uses that same ResRef comparison and retains the
   first matching travel region (`Triggers.cpp:4276–4310`, `TileMap.cpp:325–334`).
+
+- **2026-12-10 · r2248: select the world-map lookup overload at each travel call (WMP-1–3).**
+  Route computation and encounter resolution use the non-const flexible
+  lookup. The nearest-entry sweep and distance query use the const exact
+  lookup (`WorldMap.cpp:228–269,361–366,483–490`). Both passes share the
+  fixed-width ResRef comparison. On a flexible map, the sweep still checks
+  each exact numeric candidate until a hit or the 1,000 boundary.

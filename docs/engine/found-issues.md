@@ -9,6 +9,13 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T22:04Z · r2248 — world-map travel lookup
+
+WMP-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+exact name precedence, reverse-order flexible matching, the const distance
+lookup, and the nearest-entry sweep's 1,000 boundary. See the
+[world-map travel audit](audit-worldmap-travel-2026-12-10.md).
+
 ## 2026-12-09T21:54Z · r2247 — travel identifier matching
 
 TRV-1/2 are fixed and [archived](found-issues-archive.md). Verified clean:
