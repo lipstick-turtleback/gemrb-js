@@ -25,6 +25,7 @@ import {
 	Table,
 	WindowManager,
 } from "@grb/engine";
+import { ColorWhite } from "../src/core/RGBAColor.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
@@ -106,7 +107,8 @@ async function openClericBar() {
 	);
 	const casts = [];
 	const spontaneous = [];
-	bindActionsWindow(win, {
+	const displayed = [];
+	const svc = {
 		gs: eng.guiScript,
 		game: eng.game,
 		isEE: eng.isEE,
@@ -125,8 +127,12 @@ async function openClericBar() {
 			spontaneous.push({ ref, type, level, replacement });
 			return 0;
 		},
-	});
+		DisplayString: (ref, color, actor) => displayed.push({ ref, color, actor }),
+	};
+	bindActionsWindow(win, svc);
 	return {
+		svc,
+		displayed,
 		eng,
 		pc,
 		win,
@@ -137,7 +143,7 @@ async function openClericBar() {
 }
 
 test("the shift-cast hands PrepareSpontaneousCast the book-type index, not the mask", async () => {
-	const { eng, pc, win, casts, spontaneous, restore } = await openClericBar();
+	const { eng, pc, win, casts, spontaneous, displayed, restore } = await openClericBar();
 	try {
 		const row = pc.getActionButtonRow(new Array(12));
 		const castIdx = row.indexOf(ACT.CAST);
@@ -167,6 +173,32 @@ test("the shift-cast hands PrepareSpontaneousCast the book-type index, not the m
 		// SpellPressed then casts with the *mask* and the replacement's spellinfo index
 		// (ActionsWindow.py:1124–1127 — SpellIndex + 1000 * Type, Type being the mask).
 		assert.deepEqual(casts[0], [1, 0], "spellPressed(pc, spell.type, replacementIndex)");
+		assert.equal(displayed.length, 0, "only IWD2 announces the swap (ActionsWindow.py:1119)");
+	} finally {
+		restore();
+		resetCommonTables();
+		loadCommonTables({
+			loadTable: (name, silent) => eng.gameData.loadTable(name, silent),
+			hasResource: () => false,
+			gameType: "bg2",
+		});
+	}
+});
+
+test("IWD2 announces the spontaneous cast: DisplayString(39742, ColorWhite, pc) (ActionsWindow.py:1119–1120, CHU-72)", async () => {
+	const { eng, pc, win, svc, displayed, restore } = await openClericBar();
+	try {
+		const row = pc.getActionButtonRow(new Array(12));
+		win.getControl(row.indexOf(ACT.CAST)).performAction(ControlAction.Click);
+		const spellButton = win.getControl(0);
+		assert.ok(spellButton.supportsAction(ControlAction.ShiftClick));
+		// Only the announcement is under test; the bar was built on the BG2:EE CHU.
+		svc.gameType = "iwd2";
+		spellButton.performAction(ControlAction.ShiftClick);
+		assert.equal(displayed.length, 1);
+		assert.equal(displayed[0].ref, 39742);
+		assert.equal(displayed[0].actor, pc);
+		assert.deepEqual(displayed[0].color, ColorWhite);
 	} finally {
 		restore();
 		resetCommonTables();

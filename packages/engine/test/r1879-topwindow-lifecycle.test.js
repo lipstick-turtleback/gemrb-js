@@ -256,6 +256,11 @@ test("TopWindowClosed: the IWD2 path swaps MsgSys back and never re-shows the hi
 	topWindowClosed(null, svc);
 
 	assert.equal(msgWin.containsView(invFeedback), false, ":160 — RemoveSubview(InvFeedback)");
+	assert.equal(
+		getScriptingView("MsgSys", 1),
+		null,
+		":160 — delete=True drops the MsgSys 1 alias, so the next inventory rebuilds the overlay (CHU-47)",
+	);
 	assert.equal(bigMsg.isVisible(), true, ":161 — the full MsgSys comes back");
 	assert.equal(actWin.isVisible(), false, ":155 — IWD2/PST skip the ACTWIN/MSGWIN re-show");
 	assert.equal(msgWin.isVisible(), false, "the small message window stays hidden");

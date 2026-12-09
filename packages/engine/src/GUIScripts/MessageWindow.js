@@ -9,7 +9,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { AutoresizeFlags, ViewFlags } from "../core/GUI/View.js";
-import { WindowPosition } from "../core/GUI/Window.js";
+import { WindowFlags, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { toggleViewsVisible } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -160,7 +160,9 @@ export function onLoad(svc) {
 		return null;
 	}
 	// MessageWindow.py:27–29 — borderless, ignoring window-level events, then the aliases.
-	win.setFlags(ViewFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR);
+	// WF_BORDERLESS is a *window* flag; ViewFlags has no Borderless, so the port's
+	// `ViewFlags.Borderless` was undefined and the bit was dropped (CHU-85).
+	win.setFlags(WindowFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR);
 	win.setPosition?.(WindowPosition.Bottom | WindowPosition.Hmid);
 	return bindMessageWindow(win, svc);
 }
@@ -324,8 +326,11 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 
 	// MessageWindow.py:44–45,56–58,62–63 — the HUD side-pane aliases. The HIDE_CUT
 	// ids (actions=1, options=2, portrait=3) are what ToggleViewsVisible toggles.
+	// ACTWIN and PORTWIN are NOT aliased here: upstream's OnLoad leaves them to
+	// OpenActionsWindowControls (ActionsWindow.py:125) and OpenPortraitWindow
+	// (PortraitWindow.py:262). Registering PORTWIN here made that faithful second
+	// AddAlias a refused duplicate on every HUD open (CHU-4).
 	if (actionsWin) {
-		viewAddAlias(actionsWin, "ACTWIN", 0, true);
 		viewAddAlias(actionsWin, "HIDE_CUT", 1, true);
 		viewAddAlias(actionsWin, "NOT_DLG", 0, true);
 	}
@@ -335,7 +340,6 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 		viewAddAlias(optionsWin, "NOT_DLG", 1, true);
 	}
 	if (portraitWin) {
-		viewAddAlias(portraitWin, "PORTWIN", 0, true);
 		viewAddAlias(portraitWin, "HIDE_CUT", 3, true);
 		viewAddAlias(portraitWin, "NOT_DLG", 2, true);
 	}

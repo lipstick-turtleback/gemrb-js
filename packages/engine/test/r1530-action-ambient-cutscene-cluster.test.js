@@ -9,7 +9,7 @@ import test from "node:test";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { CursorFeedback } from "../src/core/GUI/WindowManager.js";
 import { BitOp } from "../src/core/globals.js";
-import { setConfig, setWindowManager } from "../src/core/Interface.js";
+import { setAmbientManager, setConfig, setWindowManager } from "../src/core/Interface.js";
 import { Point, ScriptableType, TRIGGER, TriggerEntry } from "../src/index.js";
 
 const { ST_ACTOR, ST_PROXIMITY, ST_TRIGGER, ST_TRAVEL } = ScriptableType;
@@ -28,10 +28,9 @@ const act = (o = {}) => ({
 	...o,
 });
 
-function rt({ object = null, game = {}, ambientManager } = {}) {
+function rt({ object = null, game = {} } = {}) {
 	return {
 		matching: { getScriptableFromObject: () => object, game },
-		ambientManager,
 		startCutScene: (...a) => rt._cutscenes.push(a),
 		log() {},
 	};
@@ -108,16 +107,15 @@ test("r1530: SoundActivate drives the ambient manager by objectName (:2056–206
 		activate: (n) => calls.push(["on", n]),
 		deactivate: (n) => calls.push(["off", n]),
 	};
-	h.soundactivate(
-		{},
-		act({ int0Parameter: 1, objects: [null, { objectName: "AMB_01" }] }),
-		rt({ ambientManager }),
-	);
-	h.soundactivate(
-		{},
-		act({ int0Parameter: 0, objects: [null, { objectName: "AMB_01" }] }),
-		rt({ ambientManager }),
-	);
+	// core->GetAmbientManager() (Actions.cpp:2058): the Interface store, not a runtime
+	// member — the one this test used to pass was never set by the engine (CHU-96).
+	setAmbientManager(ambientManager);
+	try {
+		h.soundactivate({}, act({ int0Parameter: 1, objects: [null, { objectName: "AMB_01" }] }), rt());
+		h.soundactivate({}, act({ int0Parameter: 0, objects: [null, { objectName: "AMB_01" }] }), rt());
+	} finally {
+		setAmbientManager(null);
+	}
 	assert.deepEqual(calls, [
 		["on", "AMB_01"],
 		["off", "AMB_01"],

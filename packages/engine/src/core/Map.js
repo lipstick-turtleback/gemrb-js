@@ -1917,7 +1917,9 @@ export class AreaMap extends Scriptable {
 		if (src instanceof AreaAnimation) {
 			anim = new AreaAnimation(src, {
 				getFactoryResource: this.services.getFactoryResource,
-				getPalette: this.services.getPalette,
+				// AreaAnimation.cpp:111 gamedata->GetPalette. `services.getPalette` was never set,
+				// so a Palette-flagged animation drew without its palette (CHU-98).
+				getPalette: (ref) => this.services.gameData?.getPalette?.(ref) ?? null,
 				timeStruct: src.timeStruct,
 			});
 		}

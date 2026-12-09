@@ -106,7 +106,7 @@ export function isFeatUsable(svc, feat) {
 	const aStat =
 		aValue < 0
 			? tableGetValue(featReqTable, feat, "A_STAT", GTV.STR) // :40 — the callback name
-			: tableGetValue(featReqTable, feat, "A_STAT", GTV.STAT); // :42 — a stat id
+			: tableGetValue(featReqTable, feat, "A_STAT", GTV.STAT); // :43 — a stat id
 	const bStat = tableGetValue(featReqTable, feat, "B_STAT", GTV.STAT);
 	const cStat = tableGetValue(featReqTable, feat, "C_STAT", GTV.STAT);
 	const dStat = tableGetValue(featReqTable, feat, "D_STAT", GTV.STAT);
@@ -119,10 +119,10 @@ export function isFeatUsable(svc, feat) {
 	const dOp = tableGetValue(featReqTable, feat, "D_OP", GTV.INT);
 
 	const slot = charGen
-		? svc.GetVar("Slot") // :58 — a global id
-		: (svc.GameGetSelectedPCSingle?.() ?? null); // :60
+		? svc.GetVar("Slot") // :56 — a global id
+		: (svc.GameGetSelectedPCSingle?.() ?? null); // :58
 
-	// :63–75 — feign the level increase
+	// :60–73 — feign the level increase
 	if (luStat > 0) {
 		const stats = [aStat, bStat, cStat, dStat];
 		const vals = [aValue, bValue, cValue, dValue];
@@ -130,7 +130,7 @@ export function isFeatUsable(svc, feat) {
 			if (stats[i] === luStat) {
 				vals[i] -= svc.GetVar("LevelDiff") || 0;
 				vals[i] = Math.max(0, vals[i]);
-				// :70–74 — the Python copies the four values back into the scalars because its list
+				// :69–72 — the Python copies the four values back into the scalars because its list
 				// aliasing would not do it; the port writes them back the same way
 				[aValue, bValue, cValue, dValue] = vals;
 				break;
@@ -165,12 +165,12 @@ export function isFeatUsable(svc, feat) {
 export function getBaseValue(svc, feat) {
 	let val = 0;
 	if (charGen) {
-		const val1 = tableGetValue(featTable, feat, featsClassColumn, GTV.INT); // :85
-		const val2 = tableGetValue(featTable, feat, raceColumn, GTV.INT); // :86
-		val = val2 < val1 ? val1 : val2; // :87–90
+		const val1 = tableGetValue(featTable, feat, featsClassColumn, GTV.INT); // :84
+		const val2 = tableGetValue(featTable, feat, raceColumn, GTV.INT); // :85
+		val = val2 < val1 ? val1 : val2; // :86–89
 	} else {
-		const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :92
-		val = pc ? svc.HasFeat(pc, feat) : 0; // :93 — actually returns the count
+		const pc = svc.GameGetSelectedPCSingle?.() ?? null; // :91
+		val = pc ? svc.HasFeat(pc, feat) : 0; // :92 — actually returns the count
 	}
 
 	// :95–101 — only cleric kits carry feat bonuses, so the column names are shortened
@@ -202,7 +202,7 @@ export function redrawFeats(svc) {
 		return;
 	}
 
-	// :107–114 — Done opens exactly when the pool is empty
+	// :108–116 — Done opens exactly when the pool is empty
 	const sumLabel = window.getControl(0x1000000c);
 	if (pointsLeft === 0) {
 		svc.Button_SetState?.(doneButton, ButtonState.ENABLED);
@@ -214,18 +214,18 @@ export function redrawFeats(svc) {
 	svc.Control_SetText?.(sumLabel, String(pointsLeft));
 
 	for (let i = 0; i < buttonCount; i++) {
-		const pos = topIndex + i; // :117
-		const featNameRef = tableGetValue(featTable, pos, 1); // :118 — a strref
-		const label = window.getControl(0x10000001 + i); // :119
-		svc.Control_SetText?.(label, featNameRef); // :120
+		const pos = topIndex + i; // :119
+		const featNameRef = tableGetValue(featTable, pos, 1); // :120 — a strref
+		const label = window.getControl(0x10000001 + i); // :121
+		svc.Control_SetText?.(label, featNameRef); // :122
 
-		const featName = featTable.getRowName(pos); // :122 — the row name
-		const featValue = svc.GetVar(`Feat ${pos}`) ?? 0; // :123
+		const featName = featTable.getRowName(pos); // :124 — the row name
+		const featValue = svc.GetVar(`Feat ${pos}`) ?? 0; // :125
 
-		const plus = window.getControl(i * 2 + 14); // :125
-		const minus = window.getControl(i * 2 + 15); // :126
+		const plus = window.getControl(i * 2 + 14); // :127
+		const minus = window.getControl(i * 2 + 15); // :128
 		if (featValue === 0) {
-			// :127–133 — nothing taken yet: the minus is dead, the plus asks the requirements
+			// :129–137 — nothing taken yet: the minus is dead, the plus asks the requirements
 			svc.Button_SetState?.(minus, ButtonState.DISABLED);
 			if (isFeatUsable(svc, featName)) {
 				svc.Button_SetState?.(plus, ButtonState.ENABLED);
@@ -235,7 +235,7 @@ export function redrawFeats(svc) {
 				svc.Control_SetColor?.(label, COLOR_GREY);
 			}
 		} else {
-			// :134–148 — some levels: the plus reopens only while MAX_LEVEL allows and the
+			// :138–150 — some levels: the plus reopens only while MAX_LEVEL allows and the
 			// requirements still hold, the minus only above the granted base
 			svc.Button_SetState?.(plus, ButtonState.DISABLED);
 			svc.Control_SetColor?.(label, COLOR_GREY);
@@ -244,21 +244,21 @@ export function redrawFeats(svc) {
 				svc.Control_SetColor?.(label, COLOR_WHITE);
 			}
 
-			const baseValue = svc.GetVar(`BaseFeatValue ${pos}`) ?? 0; // :145
+			const baseValue = svc.GetVar(`BaseFeatValue ${pos}`) ?? 0; // :146
 			if (featValue > baseValue)
-				svc.Button_SetState?.(minus, ButtonState.ENABLED); // :146–147
-			else svc.Button_SetState?.(minus, ButtonState.DISABLED); // :148–149
+				svc.Button_SetState?.(minus, ButtonState.ENABLED); // :147–148
+			else svc.Button_SetState?.(minus, ButtonState.DISABLED); // :149–150
 		}
 
-		// :151–153 — an empty pool shuts every plus, whatever the row says
+		// :152–154 — an empty pool shuts every plus, whatever the row says
 		if (pointsLeft === 0) {
 			svc.Button_SetState?.(plus, ButtonState.DISABLED);
 			svc.Control_SetColor?.(label, COLOR_GREY);
 		}
 
-		// :155–179 — the five stars
-		const levels = tableGetValue(featReqTable, featName, "MAX_LEVEL", GTV.INT); // :155
-		let featValueCounter = featValue; // :156
+		// :156–179 — the five stars
+		const levels = tableGetValue(featReqTable, featName, "MAX_LEVEL", GTV.INT); // :156
+		let featValueCounter = featValue; // :157
 		for (let j = 4; j >= 0; j--) {
 			const star = window.getControl(i * 5 + j + 36); // :161
 			if (5 - j - 1 < levels) {
@@ -273,7 +273,7 @@ export function redrawFeats(svc) {
 				}
 				svc.View_SetFlags?.(star, ButtonFlags.PICTURE, BitOp.OR); // :168, :174
 			} else {
-				// :176–179 — no star at all
+				// :175–179 — no star at all
 				svc.Button_SetState?.(star, ButtonState.DISABLED);
 				svc.View_SetFlags?.(star, ButtonFlags.NO_IMAGE, BitOp.OR);
 				svc.View_SetFlags?.(star, ButtonFlags.PICTURE, BitOp.NAND);
@@ -303,7 +303,7 @@ export function onLoad(svc) {
  * so kits are covered (`:224–229`) — upstream's way of avoiding a feat-granting opcode.
  */
 export function openFeatsWindow(svc, chargen = 0) {
-	charGen = chargen; // :199
+	charGen = chargen; // :198
 
 	let pc;
 	let level;
@@ -339,7 +339,7 @@ export function openFeatsWindow(svc, chargen = 0) {
 		level = svc.GetPlayerStat(pc, IE.IE_CLASSLEVELSUM) + 1; // :219
 		levelDiff = svc.GetVar("LevelDiff") || 0; // :220
 		buttonCount = 9; // :221
-		// :224–229 — the monk's free improved evasion when this level-up crosses 9
+		// :222–227 — the monk's free improved evasion when this level-up crosses 9
 		const classes = getCommonTables()?.Classes;
 		const monkName = classes?.getRowName(classIndex) ?? null;
 		if (tableGetValue(classes, monkName, "TOHIT") === "BAATMKU") {
@@ -347,22 +347,22 @@ export function openFeatsWindow(svc, chargen = 0) {
 		}
 	}
 
-	// :232 — "could use column ID as well, but they tend to change"
+	// :229 — "could use column ID as well, but they tend to change"
 	raceColumn = tableGetValue(getCommonTables()?.RaceData, raceName, "SKILL_COLUMN", GTV.INT); //
 
 	const classes = getCommonTables()?.Classes;
-	kitName = getClassRowName(classIndex, "index", getCommonTables()) ?? ""; // :235
+	kitName = getClassRowName(classIndex, "index", getCommonTables()) ?? ""; // :232
 	const className = kitName;
-	let classColumn = tableGetValue(classes, className, "CLASS", GTV.INT) - 1; // :237
+	let classColumn = tableGetValue(classes, className, "CLASS", GTV.INT) - 1; // :234
 	if (classColumn < 0) {
-		classColumn = classIndex; // :239–241 — it was already a base class
-		featsClassColumn = classIndex + 3; // :241 — feats.2da is transposed, same ordering
+		classColumn = classIndex; // :235–236 — it was already a base class
+		featsClassColumn = classIndex + 3; // :238 — feats.2da is transposed, same ordering
 	} else {
-		featsClassColumn = classColumn + 3; // :244
+		featsClassColumn = classColumn + 3; // :240
 	}
 
-	featTable = svc.LoadTable("feats"); // :246
-	featReqTable = svc.LoadTable("featreq"); // :249
+	featTable = svc.LoadTable("feats"); // :242
+	featReqTable = svc.LoadTable("featreq"); // :244
 	if (!featTable || !featReqTable) {
 		Log(
 			LogLevel.ERROR,
@@ -372,18 +372,18 @@ export function openFeatsWindow(svc, chargen = 0) {
 		);
 		return null;
 	}
-	const rowCount = featTable.getRowCount(); // :247
+	const rowCount = featTable.getRowCount(); // :243
 
 	for (let i = 0; i < rowCount; i++) {
-		const featBase = getBaseValue(svc, i); // :252
-		svc.SetVar(`Feat ${i}`, featBase); // :253
-		svc.SetVar(`BaseFeatValue ${i}`, featBase); // :254
-		// :256–257 — chargen nullifies every feat, in case the player went back
+		const featBase = getBaseValue(svc, i); // :247
+		svc.SetVar(`Feat ${i}`, featBase); // :248
+		svc.SetVar(`BaseFeatValue ${i}`, featBase); // :249
+		// :250–252 — chargen nullifies every feat, in case the player went back
 		if (chargen) svc.SetFeat(pc, i, 0);
 	}
 
-	const featLevelTable = svc.LoadTable("featlvl"); // :259
-	const featClassTable = svc.LoadTable("featclas"); // :260
+	const featLevelTable = svc.LoadTable("featlvl"); // :254
+	const featClassTable = svc.LoadTable("featclas"); // :255
 	if (!featLevelTable || !featClassTable) {
 		Log(
 			LogLevel.ERROR,
@@ -402,17 +402,17 @@ export function openFeatsWindow(svc, chargen = 0) {
 		if (kitColumn) kitColumn = 3 + kitColumn + 11; // :263–265
 	}
 
-	// :272–275 — one level at a time
+	// :267–270 — one level at a time
 	pointsLeft = 0;
 	for (let i = 0; i < levelDiff; i++) {
-		pointsLeft += tableGetValue(featLevelTable, String(level + i), "FEATS", GTV.INT); // :273
-		pointsLeft += tableGetValue(featClassTable, level - 1 + i, classColumn, GTV.INT); // :274
+		pointsLeft += tableGetValue(featLevelTable, String(level + i), "FEATS", GTV.INT); // :269
+		pointsLeft += tableGetValue(featClassTable, level - 1 + i, classColumn, GTV.INT); // :270
 	}
 
 	if (chargen)
 		pointsLeft += tableGetValue(getCommonTables()?.RaceData, raceName, "FEATBONUS", GTV.INT); // :275
 
-	// :277–280 — a pool of zero skips the window entirely, and does not save
+	// :278–280 — a pool of zero skips the window entirely, and does not save
 	if (pointsLeft === 0) {
 		nextPress(svc, 0);
 		return null;
@@ -437,57 +437,57 @@ export function openFeatsWindow(svc, chargen = 0) {
 	}
 
 	for (let i = 0; i < buttonCount; i++) {
-		// :290–308 — a row button, its plus/minus pair, and the five stars (blanked here)
+		// :289–306 — a row button, its plus/minus pair, and the five stars (blanked here)
 		const row = window.getControl(i + 93);
-		svc.Control_SetVarAssoc?.(row, "Feat", i); // :292
-		svc.Control_SetAction?.(row, () => justPress(svc)); // :293
+		svc.Control_SetVarAssoc?.(row, "Feat", i); // :291
+		svc.Control_SetAction?.(row, () => justPress(svc)); // :292
 
 		const plus = window.getControl(i * 2 + 14);
-		svc.Control_SetVarAssoc?.(plus, "Feat", i); // :296
-		svc.Control_SetAction?.(plus, () => leftPress(svc)); // :297
+		svc.Control_SetVarAssoc?.(plus, "Feat", i); // :295
+		svc.Control_SetAction?.(plus, () => leftPress(svc)); // :296
 		plus?.setActionInterval?.(200); // :297
 
 		const minus = window.getControl(i * 2 + 15);
-		svc.Control_SetVarAssoc?.(minus, "Feat", i); // :301
-		svc.Control_SetAction?.(minus, () => rightPress(svc)); // :302
-		minus?.setActionInterval?.(200); // :303
+		svc.Control_SetVarAssoc?.(minus, "Feat", i); // :300
+		svc.Control_SetAction?.(minus, () => rightPress(svc)); // :301
+		minus?.setActionInterval?.(200); // :302
 
 		for (let j = 0; j < 5; j++) {
-			const star = window.getControl(i * 5 + j + 36); // :305
-			svc.Button_SetState?.(star, ButtonState.DISABLED); // :306
-			svc.View_SetFlags?.(star, ButtonFlags.NO_IMAGE, BitOp.OR); // :307
+			const star = window.getControl(i * 5 + j + 36); // :304
+			svc.Button_SetState?.(star, ButtonState.DISABLED); // :305
+			svc.View_SetFlags?.(star, ButtonFlags.NO_IMAGE, BitOp.OR); // :306
 		}
 	}
 
 	if (chargen) {
-		const backButton = window.getControl(105); // :311
+		const backButton = window.getControl(105); // :309
 		svc.Control_SetText?.(backButton, 15416);
 		backButton?.makeEscape?.();
-		svc.Control_SetAction?.(backButton, () => backPress(svc)); // :314
+		svc.Control_SetAction?.(backButton, () => backPress(svc)); // :312
 	} else {
-		deleteControl(window, 105, "iwd2/Feats"); // :316
+		deleteControl(window, 105, "iwd2/Feats"); // :314
 	}
 
-	doneButton = window.getControl(0); // :318
+	doneButton = window.getControl(0); // :316
 	svc.Control_SetText?.(doneButton, 36789);
 	doneButton?.makeDefault?.();
 
-	textAreaControl = window.getControl(92); // :322
-	svc.Control_SetText?.(textAreaControl, 36476); // :323
+	textAreaControl = window.getControl(92); // :320
+	svc.Control_SetText?.(textAreaControl, 36476); // :321
 
-	// :325–331 — the scrollbar owns TopIndex, is the event proxy, and clamps to the row count
-	const scrollBar = window.getControl(104); // :325
-	svc.Control_SetAction?.(scrollBar, () => scrollBarPress(svc), ControlAction.ValueChange); // :326
-	topIndex = 0; // :329
-	svc.SetVar("TopIndex", 0); // :330
-	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, rowCount - 10); // :331
-	window.setEventProxy?.(scrollBar); // :332
+	// :323–329 — the scrollbar owns TopIndex, is the event proxy, and clamps to the row count
+	const scrollBar = window.getControl(104); // :323
+	svc.Control_SetAction?.(scrollBar, () => scrollBarPress(svc), ControlAction.ValueChange); // :324
+	topIndex = 0; // :326
+	svc.SetVar("TopIndex", 0); // :327
+	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, rowCount - 10); // :328
+	window.setEventProxy?.(scrollBar); // :329
 
-	svc.Control_SetAction?.(doneButton, () => nextPress(svc)); // :334
-	redrawFeats(svc); // :335
+	svc.Control_SetAction?.(doneButton, () => nextPress(svc)); // :331
+	redrawFeats(svc); // :332
 
 	if (!chargen)
-		svc.Window_ShowModal?.(window, MODAL_SHADOW_GRAY); // :337–338
+		svc.Window_ShowModal?.(window, MODAL_SHADOW_GRAY); // :334–337
 	else window.focus?.();
 
 	return window;
@@ -548,12 +548,12 @@ export function nextPress(svc, save = 1) {
 		const featCount = featReqTable?.getRowCount?.() ?? 0; // :389
 		const pc = charGen ? svc.GetVar("Slot") : (svc.GameGetSelectedPCSingle?.() ?? null); // :390–393
 		for (let i = 0; i < featCount; i++) {
-			svc.SetFeat(pc, i, svc.GetVar(`Feat ${i}`) ?? 0); // :396
+			svc.SetFeat(pc, i, svc.GetVar(`Feat ${i}`) ?? 0); // :395
 		}
 	}
 
 	if (charGen) {
-		svc.SetNextScript("Spells"); // :398–399
+		svc.SetNextScript("Spells"); // :397–398
 		return;
 	}
 
@@ -570,16 +570,16 @@ export function nextPress(svc, save = 1) {
 			IE.IE_MAXHITPOINTS,
 			svc.GetPlayerStat(pc, IE.IE_MAXHITPOINTS, 1) + toughnessDiff * 3,
 			0,
-		); // :405
+		); // :404
 		svc.SetPlayerStat(
 			pc,
 			IE.IE_HITPOINTS,
 			svc.GetPlayerStat(pc, IE.IE_HITPOINTS, 1) + toughnessDiff * 3,
 			0,
-		); // :406
+		); // :405
 	}
 
-	// :409–410 — "for chargen we do it at the last phase instead", so setup = 2 here
+	// :408–409 — "for chargen we do it at the last phase instead", so setup = 2 here
 	learnFeatInnates(svc, pc, pc, 2);
 
 	// :412–413 — open the next level-up window, iwd2/Spells.py's spell step
@@ -634,7 +634,7 @@ export function Check_IsCaster(svc, pl, ..._garbage) {
 		IE.IE_LEVELBARD,
 	];
 	for (const stat of possibleCasters) {
-		if (svc.GetPlayerStat(pl, stat) >= 1) return true; // :449–451
+		if (svc.GetPlayerStat(pl, stat) >= 1) return true; // :446–448
 	}
 	return false;
 }
@@ -655,12 +655,12 @@ export function Check_MaximizedAttacks(svc, pl, a, ass, ..._garbage) {
 		IE.IE_FEAT_HAMMER,
 		IE.IE_FEAT_LARGE_SWORD,
 		IE.IE_FEAT_POLEARM,
-	]; // :457–460
+	]; // :457–458
 	let specializationCount = 0;
 	for (const proficiency of proficiencies) {
-		if (svc.GetPlayerStat(pl, proficiency) === 3) specializationCount += 1; // :464–465
+		if (svc.GetPlayerStat(pl, proficiency) === 3) specializationCount += 1; // :461–463
 	}
-	return specializationCount >= 2; // :466
+	return specializationCount >= 2; // :465
 }
 
 /**

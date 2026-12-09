@@ -348,6 +348,49 @@ test("Records opens Information as a modal with live party shares and closes by 
 	assert.deepEqual(manager.windows, [records]);
 });
 
+test("IWD's biography editor is window 51 without control 3, Revert on 6 (GUIRECCommon.py:334–356)", () => {
+	const manager = new WindowManager();
+	const frame = new Region(0, 0, 200, 200);
+	const records = manager.createWindow(2, frame);
+	const add = (window, id, control) => {
+		control.controlId = id;
+		window.addSubview(control);
+	};
+	add(records, 50, new Button(frame));
+	const loaded = [];
+	const loadWindow = (id) => {
+		loaded.push(id);
+		const window = manager.createWindow(id, frame);
+		for (const button of id === 17 ? [7, 8, 9] : [1, 2, 3, 5, 6])
+			add(window, button, new Button(frame));
+		if (id === 51) add(window, 4, new TextEdit(new Region(20, 30, 120, 100)));
+		return window;
+	};
+	const actor = {
+		InParty: 1,
+		StrRefs: { [Verbal.Bio]: 33347 },
+		getStat: () => IE.MC_EXPORTABLE,
+		getVerbalConstant(index) {
+			return this.StrRefs[index];
+		},
+	};
+	bindRecordsWindow(records, actor, {
+		gameType: "iwd",
+		loadWindow,
+		getString: (ref) => `[${ref}]`,
+		createString: (ref) => ref,
+	});
+	records.getControl(50).performAction(ControlAction.Click);
+	manager.modalWindow().getControl(9).performAction(ControlAction.Click);
+	const editor = manager.modalWindow();
+	assert.equal(editor.windowId, 51, "IWD loads window 51, not BG2's 23");
+	assert.deepEqual(loaded, [17, 51]);
+	assert.equal(editor.getControl(3), null, "DeleteControl (3) on IWD");
+	assert.notEqual(editor.getControl(6), null, "control 6 is IWD's Revert, not deleted");
+	assert.equal(editor.getControl(6).text, "[2240]");
+	assert.equal(editor.getControl(5).text, "[18622]", "Clear is 18622 outside BG2/EE");
+});
+
 test("Records biography follows export, Clear, Revert, Done and Escape rules", () => {
 	const manager = new WindowManager();
 	const frame = new Region(0, 0, 200, 200);
@@ -388,6 +431,8 @@ test("Records biography follows export, Clear, Revert, Done and Escape rules", (
 	]);
 	const updates = [];
 	bindRecordsWindow(records, actor, {
+		// GUIRECCommon.py:335–349 branch on the game: this fixture is the BG2/EE window 23.
+		gameType: "bg2ee",
 		loadWindow,
 		getString: (ref) => strings.get(ref) ?? "",
 		createString(ref, text) {
@@ -737,6 +782,10 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	};
 	const svc = {
 		gs: eng.guiScript,
+		// guiScriptSvc's getImage (boot.js:6256): MOS first, then the ImageMgr formats — the
+		// lookup SpriteFromPy uses for Button_SetPicture's resrefs.
+		getImage: (ref) =>
+			eng.cache.peekMosSprite(ref) ?? eng.cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
 		game: eng.game,
 		gameData: eng.gameData,
 		gameType: eng.gameType,
@@ -778,21 +827,26 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	assert.equal(page.getControl(0x1000000e)?.text, fighter.getName(), "name label");
 	assert.equal(page.getControl(2)?.state, ButtonState.LOCKED, "portrait slot locked");
 	// GUIREC.py:112–127 + GemRB_Button_SetPicture (GUIScript.cpp:3371–3401): the
-	// createPartyMember harness PC has no portrait ("None"), so the slot falls
-	// back to the NOPORTMD default sprite on BG2/EE.
+	// createPartyMember harness PC has no portrait ("None").
 	assert.equal(fighter.LargePortrait, "None", "harness PC has no portrait");
-	const anySprite = eng.gameData.getAnySprite.bind(eng.gameData);
+	// GUIREC.py:121–127 — Button_SetPicture's default goes through SpriteFromPy's ImageMgr
+	// lookup (the facade's getImage), not a BAM search (CHU-49).
+	const getImage = svc.getImage;
 	let fallbackAsked = null;
-	eng.gameData.getAnySprite = (ref, ...rest) => {
+	svc.getImage = (ref) => {
 		if (ref === "NOPORTMD") fallbackAsked = ref;
-		return anySprite(ref, ...rest);
+		return getImage.call(svc, ref);
 	};
 	try {
 		updateRecordsWindow(page, svc);
 	} finally {
-		eng.gameData.getAnySprite = anySprite;
+		svc.getImage = getImage;
 	}
-	assert.equal(fallbackAsked, "NOPORTMD", "missing portrait falls back to NOPORTMD (BG2/EE)");
+	// GUIREC.py:121–127 with GUIScript.cpp:3380–3382 — the harness PC exists but has no
+	// portrait, so GetPlayerPortrait's Sprite is None and SetPicture(None, "NOPORTMD") clears
+	// the button without consulting the default (CHU-51).
+	assert.equal(fallbackAsked, null, "a None sprite never tries NOPORTMD");
+	assert.equal(page.getControl(2).picture, null, "the portrait button is cleared");
 	assert.ok(
 		page.getControl(2).flags & 0x1,
 		"NO_IMAGE flag keeps the authored BIGBUTT frame hidden behind the picture",

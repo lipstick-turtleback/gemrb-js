@@ -85,12 +85,13 @@ export function deathWindowEnd(svc) {
 	}
 	// :40–42 — the reason is the `QuitGame3` var itself, used as a strref.
 	const label = window.getControl(0x0fffffff);
-	if (label) label.setText(Number(svc.getVar?.("QuitGame3") ?? 0));
+	// :44 — Label.SetText (strref): Control_SetText resolves a number as a strref (CHU-52).
+	if (label) svc.Control_SetText(label, Number(svc.getVar?.("QuitGame3") ?? 0));
 	else Log(LogLevel.WARNING, "pst/QuitGame", "DeathWindowEnd: window 25 has no reason label");
 	// :44–48 — Done is the only way out of the window.
 	const done = window.getControl(1);
 	if (done) {
-		done.setText(17237);
+		svc.Control_SetText(done, 17237); // :48 — a strref, not the digits
 		done.setAction(ControlAction.Click, () => donePress(svc)); // Button.OnPress (GUIClasses.py:269)
 		done.makeDefault?.();
 	} else {

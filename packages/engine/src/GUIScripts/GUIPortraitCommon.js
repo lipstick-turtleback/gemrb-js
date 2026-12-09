@@ -15,7 +15,6 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
@@ -24,6 +23,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import {
+	buttonSetPicture,
 	fillPlayerInfo,
 	GTV,
 	getPlayerPortrait,
@@ -94,15 +94,8 @@ let WindowButtonPosition = CHARGEN_BUTTONS;
 const gameDataOf = (svc) => svc.gs?.gameData ?? svc.gameData ?? null;
 const getVar = (svc, name) => svc.gs?.getVar?.(name) ?? getGuiDictionary().get(name);
 
-/** Button_SetPicture(resref, default) (GUIScript.cpp:3371–3401) through SpriteFromPy. */
-function setPicture(button, pic, defaultPic) {
-	const sprite = (ref) =>
-		services.getPicture?.(ref) ?? gameDataOf(services)?.getAnySprite?.(ref, 0, 0, true) ?? null;
-	const picture = sprite(pic) ?? sprite(defaultPic);
-	if (!picture)
-		Log(LogLevel.ERROR, "GUIScript", "Neither picture resource found! ({}, {})", pic, defaultPic);
-	button?.setPicture(picture ?? null);
-}
+/** Button.SetPicture(resref, default) — the shared binding (GUIScript.cpp:3371–3399). */
+const setPicture = (button, pic, defaultPic) => buttonSetPicture(services, button, pic, defaultPic);
 
 /** The PC GetGender and the GUIREC paths read (GameGetSelectedPCSingle or Slot). */
 function currentPC(svc) {
@@ -173,7 +166,7 @@ function load(svc, portraitModification) {
 	rightButton?.setAction(ControlAction.Click, portraitButtonRightPress);
 
 	const backOrCancelButton = b("BackOrCancel");
-	backOrCancelButton?.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
+	backOrCancelButton?.makeEscape(); // MakeEscape
 	backOrCancelButton?.setState(ButtonState.UNPRESSED);
 	if (InGUIRECMode) {
 		const win = AppearanceWindow;
@@ -202,7 +195,7 @@ function load(svc, portraitModification) {
 		doneButton?.setText(svc.getString(11973));
 		doneButton?.setState(ButtonState.UNPRESSED);
 	}
-	doneButton?.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
+	doneButton?.makeDefault(); // MakeDefault
 	doneButton?.setAction(ControlAction.Click, portraitButtonNextPress);
 	portraitSetPicture();
 	AppearanceWindow.focus();
@@ -231,7 +224,7 @@ function characterPortrait(svc, pc) {
 export function findPortraitRow(table, portraitName, svc) {
 	// Python rstrip("[ms]") strips a trailing run of '[', 'm', 's' — the class
 	// must not include ']' (GUIPortraitCommon.py:144–147).
-	const strip = isBG2OrEE(svc) ? /[[ms]+$/ : /[[ls]+$/;
+	const strip = isBG2OrEE(svc) ? /[[\]ms]+$/ : /[[\]ls]+$/; // rstrip("[ms]") strips the set {[, m, s, ]}
 	const name = String(portraitName).replace(strip, "").toUpperCase();
 	for (let i = 0; i < table.getRowCount(); i++) {
 		if (name === table.getRowName(i).toUpperCase()) return i;
@@ -425,7 +418,7 @@ function portraitCustomPress() {
 	CustomWindow = window;
 	const buttonDone = window.getControl(WindowButtonPosition.CustomDone);
 	buttonDone?.setText(svc.getString(11973));
-	buttonDone?.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
+	buttonDone?.makeDefault(); // MakeDefault
 	buttonDone?.setAction(ControlAction.Click, portraitButtonCustomDone);
 	if (InGUIRECMode) buttonDone?.setState(ButtonState.DISABLED);
 	else if (usesBG2GUI(svc)) buttonDone?.setDisabled(true);
@@ -438,7 +431,7 @@ function portraitCustomPress() {
 	} else {
 		buttonCancel?.setText(svc.getString(15416));
 	}
-	buttonCancel?.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
+	buttonCancel?.makeEscape(); // MakeEscape
 	buttonCancel?.setAction(ControlAction.Click, portraitCustomAbort);
 
 	if (InGUIRECMode) {

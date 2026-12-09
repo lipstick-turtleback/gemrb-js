@@ -147,11 +147,14 @@ export function setSpellFocus(svc, pc) {
 	}
 	for (let i = 0; i < table.getRowCount(); i++) {
 		const row = table.getRowName(i); // :181
-		const stat = table.queryField(row, "STAT"); // :182 GTV_STAT
+		// :169 GetValue(Row, "STAT", GTV_STAT) — the cell is a stat *name* (FEAT_ENCHANTMENT, …) and
+		// GTV_STAT translates it. CHU-42: the raw cell went through Number() and became NaN, so no
+		// spell focus ever applied.
+		const stat = tableGetValue(table, row, "STAT", GTV.STAT);
 		if (!stat) continue;
-		const column = svc.GetPlayerStat?.(pc, Number(stat)) ?? 0; // :184
+		const column = svc.GetPlayerStat?.(pc, stat) ?? 0; // :172
 		if (!column) continue;
-		const bonus = table.queryField(i, column); // :186
+		const bonus = tableGetValue(table, i, column); // :175 — GetValue answers the number
 		if (!bonus) continue;
 		// :190–195 — never duplicate the effect, it is cumulative
 		if (svc.CountEffects?.(pc, "SpellFocus", bonus, i)) continue;
@@ -417,8 +420,10 @@ export function setupSavingThrows(svc, pc, cls, chargen = false) {
 	// :82–93 — the absolute value becomes a difference against the previous row
 	for (let i = 0; i < 3; i++) {
 		const base = svc.GetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, 1) ?? 0;
-		const oldClassBonus = classSaveTable.queryField?.(level - levelDiff - 1, i) ?? 0;
-		const classBonus = classSaveTable.queryField?.(level, i) ?? 0;
+		// :84–85 — GetValue answers ints; queryField's text made `base + classBonus` concatenate
+		// ("5" + "2" → "52") (CHU-65). An underflowed row reads the default, 0.
+		const oldClassBonus = Number(tableGetValue(classSaveTable, level - levelDiff - 1, i) ?? 0) || 0;
+		const classBonus = Number(tableGetValue(classSaveTable, level, i) ?? 0) || 0;
 		svc.SetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, base + classBonus - oldClassBonus);
 	}
 }

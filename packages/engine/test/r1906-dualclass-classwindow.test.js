@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
@@ -28,6 +28,9 @@ function fakeControl(id) {
 		setText(t) {
 			this.text = t;
 		},
+		// MakeDefault/MakeEscape from the real Button (GUIClasses.py:346–350)
+		makeDefault: Button.prototype.makeDefault,
+		makeEscape: Button.prototype.makeEscape,
 		setHotKey(k) {
 			this.hotKey = k;
 		},

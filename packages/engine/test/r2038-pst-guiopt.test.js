@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
@@ -112,6 +112,9 @@ function makeControl(id, kind = "button") {
 	};
 	ctl.clearScriptingRefs = () => {};
 	ctl.removeScriptingRef = () => {};
+	// MakeDefault/MakeEscape are the GButton wrappers over SetHotKey (CHU-61).
+	ctl.makeDefault = Button.prototype.makeDefault;
+	ctl.makeEscape = Button.prototype.makeEscape;
 	return ctl;
 }
 
@@ -172,7 +175,8 @@ function makeGs() {
 				if (name === "MOVIDESC") {
 					return {
 						getRowCount: () => 2,
-						queryField: (row) => `Movie ${row}`,
+						// MOVIDESC's column 0 holds strrefs; GetValue answers ints (CHU-62).
+						queryField: (row) => String(1000 + row),
 						getRowName: (row) => `MOVIE${row}`,
 					};
 				}
@@ -436,8 +440,12 @@ test("the video page binds its sliders, checkboxes and the Done/Cancel pair (:94
 	assert.equal(window.getControl(9).text, "STR:31052", "OptHelpText's default (:104)");
 	assert.equal(window.getControl(9).value, 31052, ":140 keeps the strref as the value");
 	assert.deepEqual(window.getControl(9).scriptingRefs.at(-1), [0, "OPTHELP"]);
-	assert.equal(window.getControl(7).text, "STR:11973", "Done");
-	assert.equal(window.getControl(8).text, "STR:13727", "Cancel");
+	assert.equal(
+		window.getControl(7).text,
+		"STR:1403",
+		"Done: PST's STR_OPT_DONE (GUIOPTControls.py:15–17, CHU-72)",
+	);
+	assert.equal(window.getControl(8).text, "STR:4196", "Cancel: PST's STR_OPT_CANCEL");
 	assert.equal(window.getControl(7).vars.Cancel, 0, "PST's Done binds Cancel=0 (:118–119)");
 	assert.equal(window.getControl(8).vars.Cancel, 1, "and Cancel binds 1 (:130–131)");
 	assert.equal(window.getControl(1).knobStepsCount, 11);
@@ -522,8 +530,8 @@ test("the autopause page binds seven bits of one variable (:247–266)", () => {
 	const window = openAutopauseOptionsWindow(svc);
 	assert.deepEqual(svc.calls.loads.at(-1), [9, "GUIOPT"]);
 	assert.equal(window.getControl(1).text, "STR:31214");
-	assert.equal(window.getControl(16).text, "STR:11973");
-	assert.equal(window.getControl(17).text, "STR:13727");
+	assert.equal(window.getControl(16).text, "STR:1403");
+	assert.equal(window.getControl(17).text, "STR:4196");
 	for (const [id, bit] of [
 		[2, 4],
 		[3, 8],
@@ -597,6 +605,12 @@ test("the movie list comes from MOVIDESC and plays the row name (:442–479)", (
 	assert.deepEqual(svc.calls.loads.at(-1), [0, "GUIMOVIE"]);
 	assert.equal(svc.options.get("SelectedMovie"), 0);
 	assert.equal(window.modal, ModalShadow.Black);
+	// :464 — the strrefs resolve and the list binds SelectedMovie with value -1 (CHU-62).
+	assert.deepEqual(
+		window.getControl(0).options.map((o) => o.text),
+		["STR:1000", "STR:1001"],
+	);
+	assert.equal(window.getControl(0).vars.SelectedMovie, 0xffffffff, "-1 as the ieDword value");
 	assert.equal(window.getControl(2).text, "STR:33034");
 	assert.equal(window.getControl(4).text, "STR:1403");
 	window.getControl(2).actions[ControlAction.Click]();

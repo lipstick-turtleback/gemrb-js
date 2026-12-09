@@ -16,6 +16,7 @@ import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { onLoad } from "../src/GUIScripts/iwd2/Options.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -51,7 +52,7 @@ function control(id, frame = { x: 10, y: 20, w: 30, h: 40 }) {
 		setHotKey(key, mod, glob) {
 			this.hotkey = { key, mod, glob };
 		},
-		getFrame() {
+		Frame() {
 			return this.frame;
 		},
 		setSprites() {},
@@ -99,6 +100,8 @@ function spySvc({ page = optionsPage(), withAlias = true } = {}) {
 		ref?.getObject()?.removeScriptingRef?.(ref);
 	}
 	const svc = {
+		// GetFrame is the real View_GetFrame binding (CHU-39)
+		View_GetFrame: (v) => PY_BINDINGS.View_GetFrame(svc, v),
 		calls,
 		startWin,
 		GEMRB_VERSION: "test", // Options.py:26 reads GemRB.Version (FA-45)

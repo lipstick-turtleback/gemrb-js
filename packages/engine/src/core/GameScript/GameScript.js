@@ -207,7 +207,6 @@ export function fillCoreSeams(runtime) {
 		gameControl: () => services.gameControl ?? null,
 		timer: () => services.timer ?? services.globalTimer ?? null,
 		dialogHandler: () => services.dialogHandler ?? null,
-		ambientManager: () => services.ambientManager ?? null,
 		autopause: () => services.autopause ?? null,
 		checkItemType: () => services.checkItemType ?? null,
 		generateAction: () => services.generateAction ?? null,

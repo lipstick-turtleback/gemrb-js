@@ -8,21 +8,25 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DSF } from "../src/core/GameScript/ScriptFlags.js";
 import { BitOp } from "../src/core/globals.js";
+import { setDisplayMessage } from "../src/core/Interface.js";
 import { RAND, seedInstance } from "../src/core/RNG.js";
 import { Actor, CFGCache } from "../src/core/Scriptable/Actor.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 // ── DisplayStringOrVerbalConstant (:3613) ───────────────────────────────────
 
-test("DisplayStringOrVerbalConstant: a real strref prints, an empty one falls back to the voice (:3615–3620)", () => {
+test("DisplayStringOrVerbalConstant: a real strref prints, an empty one falls back to the voice (:3615–3620)", (t) => {
 	const calls = [];
 	const ctx = {
 		services: {
-			getStringReference: (s) => (s === "A" ? 42 : undefined),
 			displayStringCore: (...a) => calls.push(["display", ...a]),
 		},
 		verbalConstant: (...a) => calls.push(["verbal", ...a]),
 	};
+	// DisplayMessage::GetStringReference (Actor.cpp:3615) is core's DisplayMessage, not a
+	// service the actor carries; the one this test used to inject was never set (CHU-98).
+	setDisplayMessage({ getStringReference: (s) => (s === "A" ? 42 : -1) });
+	t.after(() => setDisplayMessage(null));
 	callDisplay(ctx, "A");
 	assert.deepEqual(
 		calls,
@@ -43,7 +47,7 @@ function callDisplay(ctx, str) {
 test("DisplayStringOrVerbalConstant: the vcCount argument is forwarded, not defaulted", () => {
 	const calls = [];
 	const ctx = {
-		services: { getStringReference: () => -1, displayStringCore: () => assert.fail("printed") },
+		services: { displayStringCore: () => assert.fail("printed") },
 		verbalConstant: (...a) => calls.push(a),
 	};
 	Actor.prototype.displayStringOrVerbalConstant.call(ctx, "X", 9, 3);

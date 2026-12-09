@@ -207,12 +207,15 @@ test("Button bindings forward with upstream's coercions", () => {
 		["setHotKey", 0, 0, false],
 		["setHotKey", "i".charCodeAt(0), 1, true],
 	]);
-	// SetPicture falls back to the default sprite, else clears and logs (:3371–3399);
-	// both arguments go through SpriteFromPy, so a resref is resolved (SFB-1, r1968)
+	// SetPicture: None clears without consulting the default (:3380–3382, CHU-51); a picture
+	// that fails to load falls back to the default, else clears and logs (:3384–3396). Both
+	// arguments go through SpriteFromPy, so a resref is resolved (SFB-1, r1968).
 	btn.calls.length = 0;
 	svc.Button_SetPicture(btn, null, "fallback");
-	svc.Button_SetPicture(btn, null, null);
+	svc.Button_SetPicture(btn, "missing", "fallback");
+	svc.Button_SetPicture(btn, "missing", null);
 	assert.deepEqual(btn.calls, [
+		["setPicture", null],
 		["setPicture", images.fallback],
 		["setPicture", null],
 	]);

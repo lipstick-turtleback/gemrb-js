@@ -73,7 +73,7 @@ const svcStub = (over = {}) => {
 		},
 		getFont: () => font,
 		getTarget: () => null,
-		getSingleSelection: () => null,
+		GameGetSelectedPCSingle: () => null,
 		getPartySize: () => 0,
 		maxPartySize: 6,
 		getView: () => null,

@@ -1388,8 +1388,8 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
-		"ledgerGenerated": "2026-12-08",
-		"round": 2228,
+		"ledgerGenerated": "2026-12-09",
+		"round": 2244,
 		"updated": "2026-12-09",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

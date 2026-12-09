@@ -3,7 +3,6 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { setTimer } from "../core/Interface.js";
@@ -58,7 +57,7 @@ export function bindLoadWindow(
 	let loadPending = false;
 	cancel.setText(getString(CANCEL));
 	cancel.setAction(ControlAction.Click, () => window.close());
-	cancel.setHotKey(GEM_KEY.ESCAPE);
+	cancel.makeEscape(); // GUILOAD.py:34
 	/** DeleteGamePress / DeleteGameConfirm (GUILOAD.py:177–216). */
 	const deleteGamePress = (button) => {
 		const topIndex = scrollbar.value;
@@ -88,7 +87,7 @@ export function bindLoadWindow(
 			window.focus();
 		};
 		dismiss.setAction(ControlAction.Click, closePrompt);
-		dismiss.setHotKey(GEM_KEY.ESCAPE);
+		dismiss.makeEscape(); // GUILOAD.py:214
 		remove.setAction(ControlAction.Click, async () => {
 			remove.setDisabled(true);
 			dismiss.setDisabled(true);
@@ -196,8 +195,10 @@ export function bindLoadWindow(
 		}
 	};
 	const top = Math.max(0, saves.length - ROWS);
-	scrollbar.setValueRange(0, top);
-	scrollbar.setValue(top);
+	// GUILOAD.py:63–64 — SetVarAssoc ("TopIndex", TopIndex, 0, TopIndex): the position lives in
+	// the shared dictionary (the action bar reads the same TopIndex). The port only set the
+	// control's value (CHU-81).
+	scrollbar.bindDictVariable("TopIndex", top, [0, top]);
 	scrollbar.setAction(ControlAction.ValueChange, update);
 	window.setEventProxy(scrollbar);
 	window.setFocused(saves.length ? rows[0].load : cancel);

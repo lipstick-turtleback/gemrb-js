@@ -21,7 +21,7 @@ import {
 	weaponOfHand,
 } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { IE } from "../src/includes/ie_stats.js";
-import { EXTRASETTINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import { EXTRASETTINGS, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /** Collect the engine's log lines while `fn` runs (rule 12: refusals must be visible). */
 function captureLogs(fn) {
@@ -102,7 +102,7 @@ const strings = (ref) => STR[ref] ?? `#${ref}`;
 function area() {
 	return {
 		text: "",
-		append(chunk) {
+		appendText(chunk) {
 			this.text += chunk;
 		},
 	};
@@ -125,6 +125,8 @@ function fakeSvc({
 	const pc = { Tag: "PC" };
 	const tokens = {};
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		pc,
 		tokens,
 		GetString: (ref) => strings(ref),

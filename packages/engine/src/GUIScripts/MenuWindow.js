@@ -3,7 +3,6 @@
 
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -319,7 +318,7 @@ export function setupMenuWindowControls(win, svc, gears = false) {
 	// MenuWindow.py:92–94 — the Escape button closes the top window.
 	const esc = createButton(win, 99, 0, 0, 0, 0);
 	esc.setAction(ControlAction.Click, () => closeTopWindow(svc));
-	esc.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape (GUIClasses.py:349–350)
+	esc.makeEscape(); // MakeEscape (GUIClasses.py:349–350)
 
 	if (iwd2) {
 		// IWD2 has one spellbook to rule them all (MenuWindow.py:96–106).
@@ -402,7 +401,7 @@ export function setupMenuWindowControls(win, svc, gears = false) {
 			button.setState(ButtonState.UNPRESSED); // SetStatus(IE_GUI_BUTTON_ENABLED)
 			button.setFrameSize(new Size(55, 37));
 			button.setFrameOrigin(new Point(4, 359)); // SetPos(4, 359)
-			button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+			button.setFlags(ButtonFlags.PICTURE, BitOp.SET); // MenuWindow.py:208 — OP_SET, not OR (CHU-46)
 			rb = 8;
 		}
 	}

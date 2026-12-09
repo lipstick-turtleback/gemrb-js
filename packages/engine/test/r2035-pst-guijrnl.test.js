@@ -471,6 +471,20 @@ test("OpenBeastsWindow builds the runtime picture and the list (:238–277)", ()
 	assert.equal(getSelectedBeastClass(), 0);
 });
 
+test('a beast without imageKnown passes "", which clears and logs like Button_SetPicture (CHU-60)', () => {
+	resetPstJournal();
+	const svc = scene({
+		known: [0],
+		beastKeys: { "init/beastcount": "1", "0/class": "0", "0/name": "400", "0/desc0": "401" },
+	});
+	openBeastsWindow(svc);
+	svc.vars.set("SelectedBeast", 0);
+	const lines = captureLogs(() => onJournalBeastSelect(svc));
+	assert.equal(getBeastImage().picture, null, "the picture is cleared");
+	// GUIScript.cpp:3391–3395 — "" is a str that fails to load, not None.
+	assert.ok(lines.some((l) => l.level === LogLevel.ERROR && /Neither picture/i.test(l.message)));
+});
+
 /* --------------------------------------------------------------------- log --- */
 
 test("OpenLogWindow prints the last entries with the YEARS day counter (:330–361)", () => {

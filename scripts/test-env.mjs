@@ -28,6 +28,17 @@ if (process.env.GRB_MEM_GUARDED !== "1") {
 	process.exit(70);
 }
 
+// ── In-process caps ride with this file (CHU-18) ───────────────────────────────────
+// `npm test` also passes these two with `--import`, but a guarded single-file run
+// (`npm run mem:guard -- … --import ./scripts/test-env.mjs --test <file>`) used to load
+// only this file. Without the assert bounds, one failing `assert.equal(<ScrollBar>, null)`
+// ran for 116 s and reached 3.07 GiB of tree RSS. With them, the same failure is a 600-char
+// message in 5 ms. Every test process imports this file (it refuses to start otherwise),
+// so loading the caps here covers every run. ES modules are cached by URL, so the
+// `--import` copies in package.json and these imports execute once.
+await import("./test-assert-bounds.mjs");
+await import("./test-memory-probe.mjs");
+
 if (process.env.GRB_TEST_EE === undefined) process.env.GRB_TEST_EE = "1";
 
 // Deterministic dice for the whole suite (r1650): the live engine now seeds the

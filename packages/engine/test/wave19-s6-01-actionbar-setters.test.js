@@ -40,6 +40,7 @@ import {
 	bindActionsWindow,
 } from "../src/GUIScripts/ActionsWindow.js";
 import { UAW } from "../src/includes/ie_action.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 /** GemRB's unhardcoded iwd2/mdfeats.2da, verbatim: row 3 is Expertise, row 4 Power Attack. */
 const MDFEATS = `2DA V1.0
@@ -67,7 +68,13 @@ const SPELLS = {
  * spellbook holds what the row under test needs, and a data source whose 2DAs are real `Table`s.
  * `sprites()` records every `SetSprites`/BAM lookup so the IWD2 guard is observable.
  */
-function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
+function makeBar({
+	isIWD1 = false,
+	isIWD2 = false,
+	known = {},
+	stats = {},
+	guibtact = false,
+} = {}) {
 	const manager = new WindowManager();
 	const win = manager.createWindow(3, new Region(0, 0, 640, 160));
 	for (let i = 0; i < 12; i++) {
@@ -80,14 +87,25 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 	const casts = [];
 	const effects = [];
 	const tables = { MDFEATS: new Table(MDFEATS, "mdfeats") };
+	// Opt-in synthetic guibtact.2da: row i's tooltip is strref 1000 + i, so a button's
+	// tooltip names the ACT_* row SetActionIcon drew (GUIScript.cpp:10569–10582).
+	if (guibtact) {
+		const rows = Array.from({ length: 110 }, (_, i) => `ROW${i} 0 0 0 0 ${1000 + i} guibtact`);
+		tables.GUIBTACT = new Table(
+			`2DA V1.0\n-1\nENABLED PRESSED SELECTED DISABLED TOOLTIP RESREF\n${rows.join("\n")}\n`,
+			"guibtact",
+		);
+	}
 	const gameData = {
 		loadTable: (name) => tables[String(name).toUpperCase()] ?? null,
 		getSpell: (ref) => SPELLS[String(ref).toLowerCase()] ?? null,
 		getFactoryResource: (ref) => {
 			bams.push(String(ref).toUpperCase());
-			return null;
+			return guibtact ? { getFrame: () => null } : null;
 		},
 		getBAMSprite: () => null,
+		// SetBAM's GetSprite (GUIClasses.py:343–344): the IWD2 quick-item arm reaches it (CHU-77).
+		getAnySprite: () => null,
 		checkSpecialSpell: () => 0,
 	};
 	// A real enough spellbook: memorized copies under the book the row asks for, and the
@@ -125,13 +143,21 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 		PCStats: {
 			QuickSpellBookType: new Array(9).fill(0),
 			QuickSpells: new Array(9).fill(""),
+			// PCStatsStruct's own quick-item arrays (PCStatStruct.js), read by the IWD2
+			// quick-item arm (CHU-77).
+			QuickItemSlots: new Array(5).fill(0xffff),
+			QuickItemHeaders: new Array(5).fill(0xffff),
+			QuickWeaponSlots: new Array(8).fill(0xffff),
+			QuickWeaponHeaders: new Array(8).fill(0xffff),
 			ExtraSettings: new Array(16).fill(0),
+			// PCStatsStruct.QSlots (PCStatStruct.js:140) — SaveActionButton writes it (CHU-91).
+			QSlots: new Array(12).fill(0xff),
 		},
 		setModal: (state) => {
 			pc.Modal.State = state;
 		},
 		applyExtraSettings: () => {},
-		getStat: () => 0,
+		getStat: (stat) => stats[stat] ?? 0,
 		getBase: () => 0,
 		getClassLevel: (which) => (which === 4 ? 1 : 0), // a bard
 		getName: () => "BARD",
@@ -149,11 +175,14 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 		services: {},
 	};
 	pc.services.applyEffect = (fx) => effects.push(fx);
-	const game = { selected: [pc], getFirstSelectedPC: () => pc };
+	const game = {
+		selected: [pc],
+		getFirstSelectedPC: () => pc,
+		formations: [0, 1, 2, 3, 4],
+		whichFormation: 0,
+	};
 	const gs = {
 		gameData,
-		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179): the picker's level cap.
-		GetCombatDetails: () => ({ ToHitStats: { Base: 5 } }),
 		getString: (ref) => `[${ref}]`,
 		getVar: (name) => vars.get(name),
 		setVar: (name, value) => vars.set(name, value),
@@ -175,6 +204,9 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 		UseItem: () => {},
 		playSound: () => {},
 		getString: (ref) => `[${ref}]`,
+		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179): the picker's level cap. A facade
+		// member, as on the live svc; the live `gs` has none (CHU-90).
+		GetCombatDetails: () => ({ ToHitStats: { Base: 5 } }),
 	};
 	const binding = bindActionsWindow(win, svc);
 	binding.refresh(); // the selection-change reset runs once, before any handler
@@ -334,4 +366,100 @@ test("an unlevelled feat still toggles itself and casts, and writes no ModalFeat
 		"ActionsWindow.SpellPressed () casts the feat as the innate it is",
 	);
 	assert.equal(level(bar.vars), UAW.STANDARD, "SpellPressed leaves the row at standard");
+});
+
+test("switching an unlevelled feat off still runs SpellPressed (Spellbook.py:366–373)", () => {
+	const bar = makeBar({ isIWD2: true, known: { 8: "spin277" } }); // ARTERIAL, row 5
+	bar.pc.PCStats.ExtraSettings[5] = 1; // the feat is already on
+	bar.vars.set("ActionLevel", UAW.INNATES);
+	bar.binding.refresh();
+	assert.equal(bar.win.getControl(0).state, ButtonState.SELECTED, ":376–381 marks it selected");
+	bar.win.getControl(0).performAction(ControlAction.Click);
+	assert.equal(bar.pc.PCStats.ExtraSettings[5], 0, "SetPlayerStat (actor, featStat, 0)");
+	// upstream's onPress has no early return: SpellPressed follows the if/elif either way
+	assert.equal(
+		bar.casts.some(([, type, index]) => type === 1 << 8 && index === 0),
+		true,
+		"the off press casts the feat too",
+	);
+});
+
+test("CHU-79: IWD2's nine-wide rows, book buttons and configure-bar right-presses have handlers (ActionsWindow.py:569–1072)", async () => {
+	const AW = await import("../src/GUIScripts/ActionsWindow.js");
+	// A druid spell memorized, so the book row has something to show (an empty book bails
+	// back to the standard row, Spellbook.py:229–234).
+	const bar = makeBar({ isIWD2: true, known: { 2: "spin101" } });
+	// QSpec presses cast like QSpell (:636–637); slot 6 did not exist before.
+	AW.actionQSpecPressed(6);
+	assert.deepEqual(bar.casts.at(-1).slice(1), [-2, 6], "SpellCast(pc, -2, which)");
+	// IWD2's right-presses configure the bar (:603–611, :639–646, :830, :919, :894).
+	for (const press of [
+		() => AW.actionQSpellRightPressed(5),
+		() => AW.actionQSpecRightPressed(2),
+		() => AW.actionStealthRightPressed(),
+		() => AW.actionCastRightPressed(),
+	]) {
+		// Leaving configuration mode clears SettingButtons too (the row's own law).
+		bar.vars.set("ActionLevel", UAW.STANDARD);
+		bar.vars.set("SettingButtons", 0);
+		press();
+		assert.equal(level(bar.vars), UAW.CONFIGUREBAR);
+	}
+	bar.vars.set("ActionLevel", UAW.STANDARD);
+	bar.vars.set("SettingButtons", 0);
+	AW.actionQWeaponRightPressed(1);
+	assert.equal(level(bar.vars), UAW.WEAPONSETS, "IWD2 shows the weapon sets (:569–573)");
+	// A book button opens that book (:1034–1047).
+	AW.typeSpellPressed("Druid");
+	assert.equal(level(bar.vars), UAW.BOOK);
+	assert.equal(bar.vars.get("Type"), 1 << 2, "IE_IWD2_SPELL_DRUID");
+	// Innate's right-press opens the innates outside the standard row (:1002–1011); the
+	// fake has no innates, so the row then bails to standard (Spellbook.py:229–234).
+	bar.vars.set("QSpell", 7);
+	AW.actionInnateRightPressed();
+	assert.equal(bar.vars.get("QSpell"), null, "QSpell = None");
+
+	// BG2: the quick-spec right-press picks a slot instead (:642–646).
+	const bg2 = makeBar({ isIWD2: false });
+	AW.actionQSpecRightPressed(3);
+	assert.equal(bg2.vars.get("QSpell"), 3);
+	assert.notEqual(level(bg2.vars), UAW.CONFIGUREBAR, "no bar configuration off IWD2");
+});
+
+test("CHU-80: only BG2 gives controlled creatures the summons row; others get the group row led by Defend (ActionsWindow.py:72–79,446–455)", () => {
+	const tip = (bar, i) => bar.win.getControl(i).tooltip;
+	// EA 5 (CONTROLLED, ie_stats.py:15) — a charmed creature, below CONTROLLABLE (15).
+	const charmed = { [IE.IE_EA]: 5 };
+	// BG2: UAW_BG2SUMMONS — slot 1 is Attack (:487–503); the port's CONTROLLABLE
+	// threshold drew the class row (all ACT_NONE here) instead.
+	const bg2 = makeBar({ guibtact: true, stats: charmed });
+	assert.equal(tip(bg2, 1), `[${1000 + ACT.ATTACK}]`, "summons row");
+	// IWD2: "all but bg2 summons all use the group actionbar!" — Defend, Attack, Stop.
+	const iwd2 = makeBar({ isIWD2: true, guibtact: true, stats: charmed });
+	assert.equal(tip(iwd2, 0), `[${1000 + ACT.DEFEND}]`, "GroupControls leads with Defend off BG2");
+	assert.equal(tip(iwd2, 2), `[${1000 + ACT.STOP}]`);
+	// An uncontrolled IWD2 PC keeps its class row.
+	const pc = makeBar({ isIWD2: true, guibtact: true });
+	assert.notEqual(tip(pc, 0), `[${1000 + ACT.DEFEND}]`);
+});
+
+test("CHU-91: Wilderness reveals tracks, or saves the button while configuring (ActionsWindow.py:861–870)", async () => {
+	const AW = await import("../src/GUIScripts/ActionsWindow.js");
+	const bar = makeBar({ isIWD2: true });
+	bar.vars.set("ActionLevel", UAW.SKILLS);
+	AW.actionWildernessPressed();
+	assert.deepEqual(
+		bar.effects.map((fx) => [fx.name, fx.Parameter1, fx.Parameter2]),
+		[["Reveal:Tracks", 0, 0]],
+		":867 ApplyEffect (pc, 'Reveal:Tracks', 0, 0)",
+	);
+	assert.equal(level(bar.vars), UAW.STANDARD, ":868 back to the standard row");
+	// :861–863 — in configuration mode the press stores the button instead of acting.
+	// SaveActionButton maps the slot through the real Actor table (Actor.cpp:9100–9130).
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	bar.pc.gemrb2IWD2Qslot = Actor.prototype.gemrb2IWD2Qslot;
+	bar.vars.set("SettingButtons", 1);
+	AW.actionWildernessPressed();
+	assert.equal(bar.effects.length, 1, "no second effect while configuring");
+	assert.ok(bar.pc.PCStats.QSlots.includes(ACT.WILDERNESS), "the button was saved to a slot");
 });

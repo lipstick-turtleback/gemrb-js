@@ -318,3 +318,22 @@ test("LUSpellSelection.py:288–305 — an IWD2 wizard chargen memorises after l
 	assert.equal(log.closed, true);
 	assert.equal(log.nextScript, "CharGen7");
 });
+
+test("LUSpellSelection.py:567–591 — an IWD2 chargen Cancel forgets its own book and goes to Feats", () => {
+	const tables = installTables();
+	const { svc, get, log, pc } = scene({ bookType: 6, classId: 3, tables });
+	const window = openSpellsWindow(pc, "mxsplwiz", 3, 1, 0, svc, {
+		chargen: true,
+		recommend: false,
+		bookType: 6,
+	});
+	assert.ok(window, "the picker opened");
+	const lines = captureLogs(() => get(29).handler());
+	assert.equal(log.closed, true, "Cancel closes the picker");
+	assert.equal(log.nextScript, "Feats", "IWD2 chargen goes back to Feats, not CharGen6");
+	assert.deepEqual(
+		lines.filter(({ message }) => /RemoveKnownSpells refused/.test(message)),
+		[],
+		"the IWD2 book's nine levels are accepted (svc reaches RemoveKnownSpells)",
+	);
+});

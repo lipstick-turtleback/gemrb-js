@@ -102,7 +102,7 @@ export function redrawSkills(svc) {
 		return;
 	}
 
-	const sumLabel = window.getControl(0x1000000c); // :28
+	const sumLabel = window.getControl(0x1000000c); // :29
 	if (pointsLeft === 0 || !charGen) {
 		svc.Button_SetState?.(doneButton, ButtonState.ENABLED); // :30
 		svc.Control_SetColor?.(sumLabel, COLOR_WHITE); // :31
@@ -113,13 +113,13 @@ export function redrawSkills(svc) {
 
 	const maxSkill = level + 3; // :37
 	for (let i = 0; i < buttonCount; i++) {
-		const pos = topIndex + i; // :39
+		const pos = topIndex + i; // :40
 		const cost = tableGetValue(costTable, pos, classColumn, GTV.INT); // :40
-		const skillName = tableGetValue(skillTable, pos, 1); // :46 — a strref
+		const skillName = tableGetValue(skillTable, pos, 1); // :47 — a strref
 
 		// :47–59 — the name label, with the cost appended when this class can train the skill
-		const nameLabel = window.getControl(0x10000001 + i); // :45
-		const actPoint = skillValue(svc, pos); // :48
+		const nameLabel = window.getControl(0x10000001 + i); // :48
+		const actPoint = skillValue(svc, pos); // :49
 		if (cost > 0) {
 			// :50 — `GemRB.GetString (SkillName).format(0, 0)`; the placeholders are positional
 			const text = formatRollFeedback(svc.GetString(skillName), 0, 0);
@@ -166,7 +166,7 @@ export function redrawSkills(svc) {
  * sixteen-entry array. That is the window's own bound, not the table's (`:90`).
  */
 export function scrollBarPress(svc) {
-	const newTopIndex = svc.GetVar("TopIndex") ?? 0; // :88
+	const newTopIndex = svc.GetVar("TopIndex") ?? 0; // :89
 	if (newTopIndex + buttonCount <= statLowerLimit.length) {
 		topIndex = newTopIndex; // :91
 		redrawSkills(svc); // :92
@@ -197,7 +197,7 @@ export function onLoad(svc) {
 export function openSkillsWindow(svc, chargen, levelArg = 0) {
 	charGen = chargen; // :106
 
-	const skillPtsTable = svc.LoadTable("skillpts"); // :108
+	const skillPtsTable = svc.LoadTable("skillpts"); // :107
 	if (!skillPtsTable) {
 		Log(LogLevel.ERROR, "iwd2/Skills", "OpenSkillsWindow: skillpts is missing");
 		return null;
@@ -206,20 +206,20 @@ export function openSkillsWindow(svc, chargen, levelArg = 0) {
 	let pc;
 	let levelDiff;
 	if (chargen) {
-		pc = svc.GetVar("Slot"); // :110 — a global id, like the Python's
+		pc = svc.GetVar("Slot"); // :109 — a global id, like the Python's
 		level = levelArg; // :111
 		levelDiff = 1; // :112
-		classColumn = (svc.GetVar("BaseClass") ?? 0) - 1; // :113 — 1-based in chargen
+		classColumn = (svc.GetVar("BaseClass") ?? 0) - 1; // :112 — 1-based in chargen
 	} else {
-		pc = svc.GameGetSelectedPCSingle?.() ?? null; // :115
+		pc = svc.GameGetSelectedPCSingle?.() ?? null; // :114
 		levelDiff = svc.GetVar("LevelDiff") || 0; // :116
-		level = svc.GetPlayerStat(pc, IE.IE_CLASSLEVELSUM) + levelDiff; // :117
-		classColumn = svc.GetVar("LUClass") || 0; // :119 — already 0-based
+		level = svc.GetPlayerStat(pc, IE.IE_CLASSLEVELSUM) + levelDiff; // :116
+		classColumn = svc.GetVar("LUClass") || 0; // :117 — already 0-based
 	}
 
-	pointsLeft = tableGetValue(skillPtsTable, 0, classColumn, GTV.INT); // :121
+	pointsLeft = tableGetValue(skillPtsTable, 0, classColumn, GTV.INT); // :120
 	const intBonus = Math.trunc(svc.GetPlayerStat(pc, IE.IE_INT) / 2) - 5; // :122
-	pointsLeft += intBonus * levelDiff; // :123
+	pointsLeft += intBonus * levelDiff; // :122
 
 	if (pointsLeft < 1) pointsLeft = 1; // :126–127 — at least one point per level advanced
 	if (chargen) pointsLeft *= 4; // :130 — four times as many at the start
@@ -240,8 +240,8 @@ export function openSkillsWindow(svc, chargen, levelArg = 0) {
 	pointsLeft += svc.GetPlayerStat(pc, IE.IE_UNUSED_SKILLPTS); // :141
 
 	skillTable = svc.LoadTable("skills"); // :143
-	costTable = svc.LoadTable("skilcost"); // :147
-	const statTable = svc.LoadTable("skillsta"); // :149
+	costTable = svc.LoadTable("skilcost"); // :146
+	const statTable = svc.LoadTable("skillsta"); // :148
 	if (!skillTable || !costTable || !statTable) {
 		Log(
 			LogLevel.ERROR,
@@ -274,7 +274,7 @@ export function openSkillsWindow(svc, chargen, levelArg = 0) {
 		}
 		if (charGen) svc.SetPlayerStat(pc, statID, 0); // :154
 		statLowerLimit[i] = svc.GetPlayerStat(pc, statID, 1); // :155
-		svc.SetVar(`Skill ${i}`, statLowerLimit[i]); // :156
+		svc.SetVar(`Skill ${i}`, statLowerLimit[i]); // :155
 	}
 
 	svc.SetToken("number", String(pointsLeft)); // :157
@@ -330,15 +330,15 @@ export function openSkillsWindow(svc, chargen, levelArg = 0) {
 	doneButton?.makeDefault?.();
 
 	textAreaControl = window.getControl(92); // :194
-	svc.Control_SetText?.(textAreaControl, 17248); // :195
+	svc.Control_SetText?.(textAreaControl, 17248); // :194
 
 	// :197–203 — the scrollbar owns TopIndex and is the window's event proxy
-	const scrollBar = window.getControl(104); // :197
+	const scrollBar = window.getControl(104); // :196
 	svc.Control_SetAction?.(scrollBar, () => scrollBarPress(svc), ControlAction.ValueChange); // :198
 	window.setEventProxy?.(scrollBar); // :199
 	topIndex = 0; // :201
 	svc.SetVar("TopIndex", 0); // :202
-	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, rowCount - 10 + 1); // :203
+	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, rowCount - 10 + 1); // :202
 
 	svc.Control_SetAction?.(doneButton, () => nextPress(svc)); // :205
 	svc.Button_SetState?.(doneButton, ButtonState.DISABLED); // :206
@@ -383,8 +383,8 @@ export function leftPress(svc) {
 	const actPoint = skillValue(svc, pos); // :248
 	if (cost * actPoint >= level + 3) return; // :249 — maxSkill
 
-	svc.SetVar(`Skill ${pos}`, actPoint + 1); // :250
-	pointsLeft = pointsLeft - cost; // :251
+	svc.SetVar(`Skill ${pos}`, actPoint + 1); // :251
+	pointsLeft = pointsLeft - cost; // :252
 	redrawSkills(svc); // :252
 }
 
@@ -434,10 +434,10 @@ export function nextPress(svc) {
 		const column = tableGetValue(getCommonTables()?.RaceData, raceName, "SKILL_COLUMN", GTV.INT);
 		raceColumn = (column ?? 0) + 1;
 	} else {
-		myChar = svc.GameGetSelectedPCSingle?.() ?? null; // :279
+		myChar = svc.GameGetSelectedPCSingle?.() ?? null; // :277
 	}
 
-	const statTable = svc.LoadTable("skillsta"); // :282
+	const statTable = svc.LoadTable("skillsta"); // :281
 	if (!statTable) {
 		Log(LogLevel.ERROR, "iwd2/Skills", "NextPress: skillsta is missing");
 		return;
@@ -449,17 +449,17 @@ export function nextPress(svc) {
 			Log(LogLevel.WARNING, "iwd2/Skills", "NextPress: skillsta row {} has no stat", i);
 			continue;
 		}
-		if (charGen) racialBonus = tableGetValue(skillTable, i, raceColumn, GTV.INT); // :288
-		const newValue = skillValue(svc, i) + racialBonus; // :289
-		svc.SetPlayerStat(myChar, statID, newValue); // :290
+		if (charGen) racialBonus = tableGetValue(skillTable, i, raceColumn, GTV.INT); // :286
+		const newValue = skillValue(svc, i) + racialBonus; // :287
+		svc.SetPlayerStat(myChar, statID, newValue); // :288
 	}
 
-	if (skillWindow) skillWindow.close?.(); // :292–293
+	if (skillWindow) skillWindow.close?.(); // :291–292
 	if (charGen) {
-		svc.SetNextScript("Feats"); // :295
+		svc.SetNextScript("Feats"); // :293
 		return;
 	}
-	svc.SetPlayerStat(myChar, IE.IE_UNUSED_SKILLPTS, pointsLeft); // :297
+	svc.SetPlayerStat(myChar, IE.IE_UNUSED_SKILLPTS, pointsLeft); // :295
 	// :298–299 — `import Feats; Feats.OpenFeatsWindow ()`, the chain's next step
 	openFeatsWindow(svc, 0);
 }

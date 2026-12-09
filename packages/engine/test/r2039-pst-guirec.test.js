@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
+import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { BitOp } from "../src/core/globals.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
@@ -106,7 +106,8 @@ function makeTable(cols, rows) {
 		const c = colOf(col);
 		if (r < 0 || c < 0) return null;
 		const value = cells[r][cols[c]];
-		return value === undefined ? null : value;
+		// Table::QueryField answers text, like the real 2DA table (CHU-63).
+		return value === undefined ? null : String(value);
 	};
 	return {
 		getRowCount: () => rows.length,
@@ -157,7 +158,8 @@ function makeTables({ fighterMulti = "*" } = {}) {
 		),
 		clastext: makeTable(
 			["CLASSID", "LOWER"],
-			CLASS_ROWS.map(([name, id]) => [name, { CLASSID: id, LOWER: name.toLowerCase() }]),
+			// PST's clastext LOWER is a strref (unhardcoded/pst/clastext.2da) (CHU-63).
+			CLASS_ROWS.map(([name, id]) => [name, { CLASSID: id, LOWER: 9000 + id }]),
 		),
 		clskills: makeTable(
 			["FIGHTER", "MAGE", "CLERIC", "THIEF"],
@@ -282,7 +284,13 @@ function makePc(stats = {}, base = {}) {
 function makeSvc({ pc = makePc(), canLevelUp = false, tables = makeTables(), spells = null } = {}) {
 	const lookups = (name) => tables[String(name).toLowerCase()] ?? null;
 	const gs = {
-		gameData: { loadTable: lookups },
+		gameData: {
+			loadTable: lookups,
+			// Button_SetSprites' BAM lookup; a frame records what it was cut from.
+			getFactoryResource: (resref) => ({
+				getFrame: (frame, cycle) => ({ resref, frame, cycle }),
+			}),
+		},
 		getString: makeString,
 	};
 	const svc = {
@@ -312,7 +320,8 @@ function makeSvc({ pc = makePc(), canLevelUp = false, tables = makeTables(), spe
 			svc.images.push(ref);
 			return { ref };
 		},
-		LoadSymbol: (name) => (name === "ALIGN" ? { getValue: (align) => align - 14 } : null),
+		// the real svc's loadSymbol (an IDS adapter); GetValue(int) answers the symbol name
+		loadSymbol: (name) => (name === "ALIGN" ? { getValue: (align) => `ALIGN${align - 14}` } : null),
 		getTokenDictionary: () => new Map(),
 	};
 	if (spells) pc.spellbook = spells;
@@ -354,11 +363,11 @@ function makeControl(id, kind = "label") {
 	ctl.setState = (state) => {
 		ctl.state = state;
 	};
-	ctl.setSprites = (...args) => {
-		ctl.sprites = args;
-	};
-	ctl.setSprites2 = (...args) => {
-		ctl.sprites = args;
+	// No setSprites here: Button_SetSprites is a binding that fills the four images.
+	ctl.setImage = (slot, image) => {
+		if (slot === ButtonImage.None) ctl.sprites = [""];
+		else if (slot === ButtonImage.Unpressed)
+			ctl.sprites = image ? [image.resref, image.cycle, image.frame] : [];
 	};
 	ctl.setPicture = (picture) => {
 		ctl.picture = picture;
@@ -542,8 +551,10 @@ test("UpdateRecordsWindow reads sex from GENDERS and the class's LOWER cell (:19
 	const pc = makePc({ [IE.IE_SEX]: 2, [IE.IE_CLASS]: 2 });
 	const { svc, window } = setup({ pc });
 	updateRecordsWindow(svc, window);
-	assert.equal(window.getControl(CID.SEX).text, "STR:3101"); // FEMALE
-	assert.equal(window.getControl(CID.CLASS).text, "mage");
+	// :198 â€” GENDERS is read with GTV_STR, so upstream prints the cell text as is: the
+	// strref digits. An upstream quirk, kept verbatim (CHU-63 note; r1935 precedent).
+	assert.equal(window.getControl(CID.SEX).text, "3101"); // FEMALE
+	assert.equal(window.getControl(CID.CLASS).text, "STR:9002", ":206 â€” the LOWER strref resolves");
 });
 
 test("UpdateRecordsWindow frames the alignment sprite and resolves ALIGNS (:211â€“224)", () => {
@@ -552,7 +563,7 @@ test("UpdateRecordsWindow frames the alignment sprite and resolves ALIGNS (:211â
 	updateRecordsWindow(svc, window);
 	const button = window.getControl(CID.ALIGNMENT);
 	// (3 * 18 // 16 + 18 % 16) - 4 = 3 + 2 - 4 = 1
-	assert.deepEqual(button.sprites, ["STALIGN", 0, 1, 0, 0, 0]);
+	assert.deepEqual(button.sprites, ["STALIGN", 0, 1], "resref, cycle 0, frame 1");
 	assert.equal(button.state, ButtonState.LOCKED);
 	assert.equal(typeof button.actions[ControlAction.HoverBegin], "function");
 
@@ -565,7 +576,7 @@ test("UpdateRecordsWindow frames the faction sprite and resolves FACTIONS (:227â
 	const { svc, window } = setup({ pc });
 	updateRecordsWindow(svc, window);
 	const button = window.getControl(CID.FACTION);
-	assert.deepEqual(button.sprites, ["STFCTION", 0, 1, 0, 0, 0]);
+	assert.deepEqual(button.sprites, ["STFCTION", 0, 1], "resref, cycle 0, frame 1");
 	assert.equal(button.state, ButtonState.LOCKED);
 
 	button.actions[ControlAction.HoverBegin]();
@@ -639,7 +650,7 @@ test("GetCharacterHeader reads TNO's level/XP pair from his current class (:373â
 	});
 	const { svc } = setup({ pc });
 	const header = getCharacterHeader(svc, pc);
-	assert.equal(header.PrimClass, "mage");
+	assert.equal(header.PrimClass, "STR:9002", ":421 GTV_REF");
 	assert.equal(header.SecoClass, "*");
 	assert.equal(header.PrimLevel, 5);
 	assert.equal(header.SecoLevel, 0);
@@ -658,8 +669,8 @@ test("GetCharacterHeader halves a multiclass pair's XP and lowercases both rows 
 	});
 	const { svc } = setup({ pc, tables: makeTables({ fighterMulti: "9" }) });
 	const header = getCharacterHeader(svc, pc);
-	assert.equal(header.PrimClass, "fighter");
-	assert.equal(header.SecoClass, "thief"); // MULTI 9 -> the THIEF row
+	assert.equal(header.PrimClass, "STR:9001");
+	assert.equal(header.SecoClass, "STR:9004"); // MULTI 9 -> the THIEF row
 	assert.equal(header.PrimLevel, 4);
 	assert.equal(header.SecoLevel, 2);
 	assert.equal(header.XP, 4500);
@@ -695,7 +706,7 @@ test("GetStatOverview prints the class block, APR halves and the thief-only back
 	updateRecordsWindow(svc, sheet);
 	const text = getStatOverview(svc, pc);
 
-	assert.ok(text.includes("fighter"), text); // the class row (:447)
+	assert.ok(text.includes("STR:9001"), text); // the class row (:447)
 	assert.ok(text.includes("STR:48156: 3")); // level
 	assert.ok(text.includes("STR:19673: 4000")); // XP
 	assert.ok(text.includes("STR:19674: 6000")); // next level

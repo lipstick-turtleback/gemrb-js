@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Table } from "../src/core/Table.js";
 import { getAbilityBonus } from "../src/GUIScripts/GUICommon.js";
 import {
 	featSpellCache,
@@ -16,6 +17,7 @@ import {
 } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { Feat } from "../src/includes/ie_feats.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { GTV, tableGetValue } from "../src/plugins/GUIScript/GUIScript.js";
 
 /** A facade that records every call and answers from a stat/feat sheet. */
 function spySvc({ feats = [], stats = {}, spells = {}, effects = [], resources = [] } = {}) {
@@ -132,17 +134,15 @@ test("r1972 turning counts the charisma bonus and cannot go below one (IDLUCommo
 });
 
 test("r1972 SetSpellFocus skips duplicates and replaces a weaker focus (IDLUCommon.py:178–188)", () => {
-	const table = {
-		getRowCount: () => 2,
-		getRowName: (i) => (i === 0 ? "EVOCATION" : "EMPTY"),
-		queryField: (row, col) => {
-			if (row === "EVOCATION" && col === "STAT")
-				return String(IE.IE_FEAT_SPELL_FOCUS_EVOCATION ?? 0);
-			if (row === 0 && col === 1) return 2;
-			return null;
-		},
-	};
-	const stat = Number(table.queryField("EVOCATION", "STAT"));
+	// a real Table in splfocus.2da's shape (unhardcoded/iwd2/splfocus.2da): the STAT column holds a
+	// stat *name*, which GTV_STAT translates (CHU-42 — the old fake answered a numeric string, which
+	// hid that the port never translated the name)
+	const table = new Table(
+		"2DA V1.0\n0\n STAT SLOT1 SLOT2\nEVOCATION FEAT_EVOCATION 2 4\nEMPTY * 2 4\n",
+		"SPLFOCUS",
+	);
+	const stat = tableGetValue(table, "EVOCATION", "STAT", GTV.STAT);
+	assert.ok(stat > 0, "FEAT_EVOCATION translates to a stat id");
 	const svc = spySvc({ stats: { [stat]: 1 } });
 	svc.LoadTable = () => table;
 

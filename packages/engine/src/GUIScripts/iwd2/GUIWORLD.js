@@ -102,7 +102,7 @@ export function DialogEnded(svc) {
 		Log(LogLevel.ERROR, "iwd2/GUIWORLD", "DialogEnded: no continue window was open");
 		return;
 	}
-	continueWindow.close?.(); // :44
+	continueWindow.close?.(); // :46
 	continueWindow = null; // :45
 }
 
@@ -231,7 +231,7 @@ function deathStart(svc, reason, caller) {
 export function DeathWindowEnd(svc) {
 	call(svc, "gamePause", 1, 3); // :96
 
-	const window = call(svc, "loadWindow", 17, svc.getWindowPack?.() ?? "GUIW"); // :100
+	const window = call(svc, "loadWindow", 17, svc.getWindowPack?.() ?? "GUIW"); // :98
 	if (!window) {
 		Log(LogLevel.ERROR, "iwd2/GUIWORLD", "DeathWindowEnd: window 17 did not load");
 		return null;

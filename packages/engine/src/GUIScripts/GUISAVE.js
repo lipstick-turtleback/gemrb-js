@@ -6,7 +6,7 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
-import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -151,9 +151,8 @@ export function bindSaveWindow(
 			return;
 		}
 		slots = slots.filter((slot) => slot !== save);
-		const position = Math.max(0, scrollbar.value - 1);
-		scrollbar.setValueRange(0, top());
-		scrollbar.setValue(position);
+		// GUISAVE.py:276–278 — rebinds TopIndex one up, over the shrunk range.
+		scrollbar.bindDictVariable("TopIndex", Math.max(0, scrollbar.value - 1), [0, top()]);
 		update();
 		onSlotsChanged?.();
 	};
@@ -217,8 +216,8 @@ export function bindSaveWindow(
 		}
 	};
 
-	scrollbar.setValueRange(0, top());
-	scrollbar.setValue(top());
+	// GUISAVE.py:88–89 — SetVarAssoc ("TopIndex", TopIndex, 0, TopIndex) (CHU-81).
+	scrollbar.bindDictVariable("TopIndex", top(), [0, top()]);
 	scrollbar.setAction(ControlAction.ValueChange, update);
 	window.setEventProxy(scrollbar);
 	window.setFocused(rows[0].save);
@@ -301,7 +300,6 @@ function openSaveConfirmation(
 	const save = dialog.getControl(offset[10]);
 	name.setText(slot?.getName() ?? "");
 	name.setAction(ControlAction.ValueChange, () => setEnabled(save, name.queryText() !== ""));
-	name.setAction(ControlAction.CustomAction, () => save.performAction(ControlAction.Click));
 	dialog.getControl(0)?.setPicture(slot ? slot.getPreview() : preview);
 	dialog.getControl(offset[8]).setText(slot ? gameDate(slot) : "");
 	for (let i = 0; i < PORTRAITS; i++) {
@@ -309,12 +307,14 @@ function openSaveConfirmation(
 	}
 	save.setText(getString(slot ? strs.overwrite : strs.save));
 	save.setAction(ControlAction.Click, () => {
-		// Treat both VFS path separators as the name delimiter replacement.
-		const text = name.queryText().replaceAll("/", "|").replaceAll("\\", "|");
+		// GUISAVE.py:182–186 — only "/" is a path separator to upstream; an empty
+		// name (Enter on a blank field reaches here through MakeDefault) is a no-op.
+		const text = name.queryText().replaceAll("/", "|");
 		if (!text) return;
 		dialog.close();
 		onSave(slot ?? null, text);
 	});
+	save.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault — GUISAVE.py:243
 	setEnabled(save, name.queryText() !== "");
 	bindCancel(dialog, offset[11], getString, strs);
 	dialog.displayModal(ModalShadow.None);
@@ -330,7 +330,11 @@ function openDeleteConfirmation(dialog, slot, getString, removeSlot, strs = LAYO
 		dialog.close();
 		void removeSlot(slot);
 	});
+	remove.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault — GUISAVE.py:297
 	bindCancel(dialog, 2, getString, strs);
+	// GUISAVE.py:288 — SetFlags (WF_ALPHA_CHANNEL, OP_OR), as GUILOAD's own prompt does;
+	// the port left the delete prompt opaque (CHU-82).
+	dialog.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
 	dialog.displayModal(ModalShadow.Gray);
 	dialog.setFocused(remove);
 }

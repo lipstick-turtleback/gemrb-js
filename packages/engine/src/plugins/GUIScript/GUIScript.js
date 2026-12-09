@@ -1807,6 +1807,34 @@ export function spriteFromPy(gs, value, dims = null) {
 }
 
 /**
+ * `GemRB_Button_SetPicture` (GUIScript.cpp:3371–3399), the one home for GUI scripts
+ * that call `Button.SetPicture`: a null picture (Python `None`) clears the button outright;
+ * otherwise both arguments go through SpriteFromPy (:3385, :3389)
+ * — a resref is looked up, a sprite passes through — then the first picture, else the
+ * default one, else a cleared picture plus the logged refusal (:3391–3395).
+ * @param {object} gs the GUI-script facade
+ * @param {object} btn
+ * @param {string|object|null} picture
+ * @param {string|object|null} [defaultPicture]
+ * @returns {null}
+ */
+export function buttonSetPicture(gs, btn, picture, defaultPicture = null) {
+	if (!btn) return scriptError("Button_SetPicture", "no button");
+	// :3380–3382 — `None` (null here) clears the picture and the default is never tried: a
+	// portraitless PC's GetPlayerPortrait()["Sprite"] is None (PythonConversions.h:53–60,
+	// :88), so its button goes blank rather than showing NOPORT* (CHU-51). Only a picture
+	// that fails to load (a missing resref, "") falls back to the default.
+	if (picture === null || picture === undefined) {
+		btn.setPicture(null);
+		return null;
+	}
+	const pic = spriteFromPy(gs, picture) ?? spriteFromPy(gs, defaultPicture) ?? null;
+	if (!pic) Log(LogLevel.ERROR, "GUIScript", "Button_SetPicture: neither picture resource found");
+	btn.setPicture(pic);
+	return null;
+}
+
+/**
  * The gradient half of `GemRB.GetSprite` (GUIScript.cpp:3555–3562): the picture is copied
  * and palette entries 4..15 are replaced with `core->GetPalette16(palidx)`'s first twelve
  * colours (`Palette::CopyColors`). A picture without a palette aborts the call upstream —
@@ -2982,13 +3010,8 @@ export const PY_BINDINGS = Object.freeze({
 	 * SpriteFromPy (:3385, :3389) — a resref is looked up, a sprite passes through —
 	 * then the first picture, else the default one, else a cleared picture plus the
 	 * logged refusal (:3391–3395). */
-	Button_SetPicture: (gs, btn, picture, defaultPicture = null) => {
-		if (!btn) return scriptError("Button_SetPicture", "no button");
-		const pic = spriteFromPy(gs, picture) ?? spriteFromPy(gs, defaultPicture) ?? null;
-		if (!pic) Log(LogLevel.ERROR, "GUIScript", "Button_SetPicture: neither picture resource found");
-		btn.setPicture(pic);
-		return null;
-	},
+	Button_SetPicture: (gs, btn, picture, defaultPicture = null) =>
+		buttonSetPicture(gs, btn, picture, defaultPicture),
 	/** Button_SetSpellIcon (GUIScript.cpp:6446–6458) → SetSpellIcon (:6400). */
 	Button_SetSpellIcon: (gs, btn, resref, type, tooltip = 0, functionKey = 0) =>
 		setSpellIcon(gs, btn, resref, type, tooltip, functionKey),

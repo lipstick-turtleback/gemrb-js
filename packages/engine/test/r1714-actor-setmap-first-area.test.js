@@ -44,7 +44,7 @@ test("the first area runs ApplyFeats and ApplyExtraSettings, the second does not
 	actor.setMap(fakeMap());
 	assert.equal(actor.InternalFlags & IF.GOTAREA, IF.GOTAREA);
 	// ApplyFeats: not in a party → the global id (Actor.cpp:6219–6221)
-	assert.deepEqual(calls, [["LUCommon", "ApplyFeats", actor.getGlobalID(), true]]);
+	assert.deepEqual(calls, [["LUCommon", "ApplyFeats", [actor.getGlobalID()], true]]);
 	assert.deepEqual(applied, [["SPIN101", actor, actor, 3]], "only the wired, non-star feat spell");
 	// a second area does not repeat the block (:5103)
 	actor.setMap(fakeMap());
@@ -58,5 +58,5 @@ test("an in-party actor passes InParty as the feat id (Actor.cpp:6218–6220)", 
 	t.after(() => setGuiScriptEngine(null));
 	const actor = new Actor({ InParty: 2, querySlotEffects: () => 0 });
 	actor.setMap(fakeMap());
-	assert.deepEqual(calls, [["LUCommon", "ApplyFeats", 2, true]]);
+	assert.deepEqual(calls, [["LUCommon", "ApplyFeats", [2], true]]);
 });

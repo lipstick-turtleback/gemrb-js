@@ -117,7 +117,17 @@ export function onLoad(svc) {
 	// :54–56 — the GemRB extras button sits on the keyboard button's frame.
 	const keyboardButton = optionsWindow.getControl(KEYBOARD_BUTTON);
 	if (keyboardButton) {
-		addGemRBOptionsButton(optionsWindow, keyboardButton.getFrame?.(), 0, 60, "GBTNLRG2", 0, svc);
+		// KeyboardButton.GetFrame () is the View_GetFrame binding. CHU-39: a View has no `getFrame`, so
+		// the optional call answered undefined and AddGemRBOptionsButton threw on `frame.x`.
+		addGemRBOptionsButton(
+			optionsWindow,
+			svc.View_GetFrame(keyboardButton),
+			0,
+			60,
+			"GBTNLRG2",
+			0,
+			svc,
+		);
 	}
 
 	// :58–59 — the page takes focus and the menu behind it stops taking clicks.

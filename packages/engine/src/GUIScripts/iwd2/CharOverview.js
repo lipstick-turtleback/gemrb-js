@@ -14,12 +14,23 @@
 
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
+import { Region } from "../../core/Region.js";
+import {
+	IE_IWD2_SPELL_BARD,
+	IE_IWD2_SPELL_CLERIC,
+	IE_IWD2_SPELL_DOMAIN,
+	IE_IWD2_SPELL_DRUID,
+	IE_IWD2_SPELL_PALADIN,
+	IE_IWD2_SPELL_RANGER,
+	IE_IWD2_SPELL_SORCERER,
+	IE_IWD2_SPELL_WIZARD,
+} from "../../core/Spellbook.js";
 import { IE } from "../../includes/ie_stats.js";
-import { GTV } from "../../plugins/GUIScript/GUIScript.js";
+import { buttonSetPicture, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import { slotActor } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
 import { getKnownSpells } from "../Spellbook.js";
@@ -46,6 +57,8 @@ export const STEPS = Object.freeze([
 	"Name",
 ]);
 let globalStep = 0;
+/** The script svc UpdateOverview ran with — `AddText` reaches `TextArea.Append` through it. */
+let overviewSvc = null;
 
 /** CharOverview.py:62 — the eight step-button labels, in order. */
 const STEP_TEXT = [11956, 11957, 11959, 11958, 11960, 11983, 11961, 11963];
@@ -62,8 +75,15 @@ const STATES = [ButtonState.DISABLED, ButtonState.ENABLED];
 
 /** AddText (CharOverview.py:31–33) — append a strref, then `newlines` newlines. */
 export function addText(text, newlines = 0) {
-	textAreaControl?.append?.(text);
-	if (newlines) textAreaControl?.append?.("\n".repeat(newlines));
+	// TextArea.Append is the TextArea_Append binding (GUIClasses.py:290; GUIScript.cpp:1381–1397),
+	// which resolves a strref. CHU-34: the engine TextArea has no `append`, so the optional call
+	// dropped every line of the overview without a log.
+	if (!overviewSvc) {
+		Log(LogLevel.ERROR, "iwd2/CharOverview", "AddText before UpdateOverview: '{}' dropped", text);
+		return;
+	}
+	overviewSvc.TextArea_Append(textAreaControl, text);
+	overviewSvc.TextArea_Append(textAreaControl, "\n".repeat(newlines)); // :33 — even "" upstream
 }
 
 /**
@@ -75,9 +95,13 @@ export function positionCharGenWin(window, offset = 0) {
 		Log(LogLevel.ERROR, "iwd2/CharOverview", "PositionCharGenWin before the frame exists");
 		return;
 	}
-	const cg = charGenWindow.getFrame();
-	const wf = window.getFrame();
-	window.setPos(cg.x + cg.w - wf.w - 18, offset + cg.y + (cg.h - wf.h - 24));
+	// GetFrame is View_GetFrame (`Frame()`); SetPos is GUIClasses.py:118–122, a SetFrame that keeps
+	// the size. CHU-35: neither `getFrame` nor `setPos` exists on a View, so every page threw here.
+	const cg = charGenWindow.Frame();
+	const wf = window.Frame();
+	window.setFrame(
+		new Region(cg.x + cg.w - wf.w - 18, offset + cg.y + (cg.h - wf.h - 24), wf.w, wf.h),
+	);
 }
 
 /**
@@ -90,15 +114,15 @@ function appendOverviewDetails(svc, currentStep) {
 	const myChar = svc.getVar("Slot");
 
 	if (currentStep === 1) {
-		textAreaControl?.clear?.(); // :133
-		portraitButton?.setPicture?.(null); // :134
+		svc.Control_SetText(textAreaControl, ""); // :133 — TextArea.Clear is SetText("") (GUIClasses.py:297)
+		portraitButton?.setPicture(null); // :134 — SetPicture(None)
 	}
 	if (currentStep > 1) {
 		const name = svc.GetToken?.("CHARNAME"); // :137
 		if (name) {
-			textAreaControl?.setText?.(1047); // :139
+			svc.Control_SetText(textAreaControl, 1047); // :139 — a strref, resolved by the binding
 			addText(`: ${name}`, 1); // :140
-		} else textAreaControl?.clear?.();
+		} else svc.Control_SetText(textAreaControl, ""); // :142 Clear()
 		addText(12135); // :143 — "Sex"
 		addText(": ");
 		addText(1049 + (svc.GetPlayerStat?.(myChar, IE.IE_SEX) ?? 0), 1); // :145–146
@@ -108,9 +132,9 @@ function appendOverviewDetails(svc, currentStep) {
 	if (currentStep > 2 && tables?.Races) {
 		addText(1048); // :150 — "Race"
 		addText(": ");
-		// GetValue(raceName, "UPPERCASE") is a strref, which AddText resolves
-		const upper = Number(tables.Races.queryField?.(raceName, "UPPERCASE") ?? 0);
-		addText(Number.isFinite(upper) && upper > 0 ? upper : (raceName ?? ""), 1);
+		// :152 — GetValue(raceName, "UPPERCASE", GTV_INT) is a strref, which AddText resolves. CHU-37:
+		// no fallback to the row name, which upstream never prints.
+		addText(tableGetValue(tables.Races, raceName, "UPPERCASE", GTV.INT), 1);
 	}
 
 	// :154–165 — the kit names the class row while the class step is still open
@@ -122,8 +146,10 @@ function appendOverviewDetails(svc, currentStep) {
 		classRowName = row < 0 ? "" : (tables.ClassText.getRowName(row) ?? "");
 	}
 	if (classRowName === "" && currentStep > 3)
-		classRowName = getClassRowName?.(myChar, "class", tables) ?? "";
-	const className = tables?.ClassText?.queryField?.(classRowName, "LOWER", GTV.STR) ?? "*";
+		// :160 — GetClassRowName(MyChar) reads the actor's IE_CLASS (GUICommon.py:346–347). CHU-37:
+		// the port passed the slot id as if it were the class id.
+		classRowName = getClassRowName(svc.GetPlayerStat(myChar, IE.IE_CLASS), "class", tables) ?? "";
+	const className = tableGetValue(tables?.ClassText, classRowName, "LOWER", GTV.STR) ?? "*";
 	if (className !== "*") {
 		// :161–165 — the strref comes from the cell itself (`AddText(int(ClassName))`)
 		const ref = Number(className);
@@ -138,9 +164,11 @@ function appendOverviewDetails(svc, currentStep) {
 	if (tables?.Aligns) {
 		// :167 — FindValue answers the row index (the old `findValue` name never existed)
 		const alignRow = tables.Aligns.findTableValue?.("VALUE", alignValue) ?? -1;
-		if (alignRow >= 0) {
+		// :168 `if AlignName:` — FindValue answers None on a miss and 0 for the first row, and both
+		// are false, so row 0 is skipped. Upstream's quirk, kept on purpose (CHU-37; r1935 precedent).
+		if (alignRow > 0) {
 			const row = tables.Aligns.getRowName(alignRow);
-			const ref = tables.Aligns.queryField?.(row, "NAME_REF", GTV.INT);
+			const ref = tableGetValue(tables.Aligns, row, "NAME_REF", GTV.INT); // :169
 			if (ref !== null && ref !== undefined && ref !== 0) {
 				addText(11958); // "Alignment"
 				addText(": ");
@@ -160,12 +188,14 @@ function appendAbilities(svc, myChar, tables) {
 	addText(`\n[color=FFFF00]${svc.GetString?.(17088)}[/color]`, 1);
 	for (let i = 0; i < 6; i++) {
 		const statName = tables?.Ability?.getRowName?.(i);
-		const stat = tables?.Ability?.queryField?.(statName, "STAT_ID", GTV.INT);
+		const stat = tableGetValue(tables?.Ability, statName, "STAT_ID", GTV.INT); // :178
 		const abl = svc.GetPlayerStat?.(myChar, Number(stat)) ?? 0;
-		const ref = tables?.Ability?.queryField?.(statName, "CAP_REF", GTV.INT);
+		const ref = tableGetValue(tables?.Ability, statName, "CAP_REF", GTV.INT); // :180
 		addText(ref);
-		// `abl / 2 - 5` is integer division upstream
-		addText(`: ${abl} (${abl >= 0 ? "+" : ""}${Math.trunc(abl / 2) - 5})`, 1);
+		// :182 — `'%+d' % (abl / 2 - 5)`: Python 3 divides as a float and `%d` truncates toward zero,
+		// so 9 reads "+0" and 7 reads "-1"; the sign belongs to the modifier (CHU-37).
+		const mod = Math.trunc(abl / 2 - 5) || 0;
+		addText(`: ${abl} (${mod >= 0 ? "+" : ""}${mod})`, 1);
 	}
 }
 
@@ -185,7 +215,7 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 	}
 
 	addText(`\n[color=FFFF00]${svc.GetString?.(11983)}[/color]`, 1); // :186
-	let classColumn = tables?.Classes?.queryField?.(classRowName, "CLASS", GTV.INT) ?? 0;
+	let classColumn = tableGetValue(tables?.Classes, classRowName, "CLASS", GTV.INT) ?? 0; // :188
 	if (classColumn < 1) classColumn = (svc.GetPlayerStat?.(myChar, IE.IE_CLASS) ?? 1) - 1;
 	else classColumn -= 1; // "the CLASS column in classes.2da is out by 1 for some reason"
 	classColumn += 4; // "There are 4 columns before the classes in skills.2da"
@@ -197,20 +227,20 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 		classColumn = 15 + clericKitOffset;
 	}
 
-	const skillColumn = (tables?.RaceData?.queryField?.(raceName, "SKILL_COLUMN", GTV.INT) ?? 0) + 1;
+	const skillColumn = (tableGetValue(tables?.RaceData, raceName, "SKILL_COLUMN", GTV.INT) ?? 0) + 1; // :201
 	for (let i = 0; i < skills.getRowCount(); i++) {
-		const skill = skills.queryField(i, 0, GTV.STAT);
-		const ability = skills.queryField(i, 1, GTV.STAT);
+		const skill = tableGetValue(skills, i, 0, GTV.STAT); // :203
+		const ability = tableGetValue(skills, i, 1, GTV.STAT); // :204
 		const ranks = svc.GetPlayerStat?.(myChar, Number(skill), 1) ?? 0;
 		let value = ranks;
 		value += Math.trunc((svc.GetPlayerStat?.(myChar, Number(ability)) ?? 0) / 2) - 5;
-		value += values.queryField(i, skillColumn, GTV.INT) ?? 0;
-		value += values.queryField(i, classColumn, GTV.INT) ?? 0;
-		const untrained = values.queryField(i, 3, GTV.INT) ?? 0;
+		value += tableGetValue(values, i, skillColumn, GTV.INT) ?? 0; // :208
+		value += tableGetValue(values, i, classColumn, GTV.INT) ?? 0; // :209
+		const untrained = tableGetValue(values, i, 3, GTV.INT) ?? 0; // :211
 		if (!untrained && ranks < 1) value = 0; // :211–213
 
 		if (value) {
-			addText(values.queryField(i, 1));
+			addText(tableGetValue(values, i, 1)); // :216 — a number, so a strref
 			let line = `: ${value}`;
 			if (value !== ranks) line += ` (${ranks})`; // :219
 			addText(line, 1);
@@ -223,8 +253,8 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 		for (let i = 0; i < feats.getRowCount(); i++) {
 			const value = svc.HasFeat?.(myChar, i) ?? 0;
 			if (!value) continue;
-			addText(featText.queryField(i, 1));
-			const multiple = feats.queryField(i, 0) ?? 0;
+			addText(tableGetValue(featText, i, 1)); // :227
+			const multiple = tableGetValue(feats, i, 0) ?? 0; // :229
 			if (multiple !== 0) addText(`: ${value}`);
 			addText("\n");
 		}
@@ -232,20 +262,26 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 
 	// :234–248 — one block per spell book, the domain book naming the cleric kit
 	addText("\n");
+	// GUIDefines.py:242–249 — the book ids live in core/Spellbook.js; the port read them off
+	// `IE`, which has none, and `?? 0` made all eight the bard book (CHU-84).
 	const bookTypes = [
-		[IE.IE_IWD2_SPELL_BARD ?? 0, 39341],
-		[IE.IE_IWD2_SPELL_CLERIC ?? 0, 11028],
-		[IE.IE_IWD2_SPELL_DRUID ?? 0, 39342],
-		[IE.IE_IWD2_SPELL_PALADIN ?? 0, 39343],
-		[IE.IE_IWD2_SPELL_RANGER ?? 0, 39344],
-		[IE.IE_IWD2_SPELL_SORCERER ?? 0, 39345],
-		[IE.IE_IWD2_SPELL_WIZARD ?? 0, 11027],
-		[IE.IE_IWD2_SPELL_DOMAIN ?? 0, 0],
+		[IE_IWD2_SPELL_BARD, 39341],
+		[IE_IWD2_SPELL_CLERIC, 11028],
+		[IE_IWD2_SPELL_DRUID, 39342],
+		[IE_IWD2_SPELL_PALADIN, 39343],
+		[IE_IWD2_SPELL_RANGER, 39344],
+		[IE_IWD2_SPELL_SORCERER, 39345],
+		[IE_IWD2_SPELL_WIZARD, 11027],
+		[IE_IWD2_SPELL_DOMAIN, 0],
 	];
+	// GemRB.GetKnownSpell* resolve the slot to its actor inside the binding (Game::FindPC); the
+	// port's Spellbook helper takes the actor, so resolve it once through the chargen seam. The
+	// port passed the slot number, so this block never printed (CHU-84).
+	const charActor = slotActor(svc, "iwd2/CharOverview");
 	for (const [bookType, bookRef] of bookTypes) {
 		// Spellbook.GetKnownSpells (Spellbook.py:75–91) — a module call, as
 		// CharOverview.py:235–238 imports the module; never an `svc` member.
-		const known = getKnownSpells(myChar, bookType, svc);
+		const known = charActor ? getKnownSpells(charActor, bookType, svc) : [];
 		if (!known.length) continue;
 		let nameRef = bookRef;
 		if (nameRef === 0) nameRef = 39346 + clericKitOffset; // :244–245
@@ -264,6 +300,7 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
  */
 export function updateOverview(svc, currentStep) {
 	globalStep = currentStep; // :48
+	overviewSvc = svc;
 	charGenWindow = svc.loadWindow?.(0, "GUICG"); // :50
 	if (!charGenWindow) {
 		Log(LogLevel.ERROR, "iwd2/CharOverview", "GUICG window 0 is unavailable");
@@ -276,8 +313,10 @@ export function updateOverview(svc, currentStep) {
 	// :56–60 — the token carries the large portrait chosen earlier
 	const portraitName = svc.GetToken?.("LargePortrait");
 	if (currentStep > 1 && portraitButton) {
-		portraitButton.setPicture?.(portraitName, "NOPORTLG");
-		portraitButton.setState?.(ButtonState.DISABLED);
+		// Button.SetPicture(resref, default) — the shared binding (CHU-36: Button.setPicture takes
+		// a sprite, and the resref string was stored as the picture)
+		buttonSetPicture(svc, portraitButton, portraitName, "NOPORTLG"); // :58
+		portraitButton.setState(ButtonState.DISABLED); // :59
 	}
 
 	// :63–72 — the step buttons: only the step just completed is live and default
@@ -289,7 +328,7 @@ export function updateOverview(svc, currentStep) {
 		let state = ButtonState.DISABLED;
 		if (currentStep - 1 === i) {
 			state = ButtonState.ENABLED;
-			button?.setHotKey?.(GEM_KEY.RETURN, 0, false); // MakeDefault
+			button?.makeDefault(); // :69 MakeDefault (GUIClasses.py:346–347)
 			button?.setAction?.(ControlAction.Click, () => nextPress(svc)); // OnPress(NextPress)
 		}
 		button?.setState?.(state);
@@ -302,7 +341,7 @@ export function updateOverview(svc, currentStep) {
 		let textRef = text;
 		let state = STATES[stateIndex];
 		let action = handler;
-		let hotkey = null;
+		let makeKey = null;
 		if (action === "back") action = () => backPress(svc);
 		else if (action === "startOver") action = () => startOver(svc);
 
@@ -318,23 +357,26 @@ export function updateOverview(svc, currentStep) {
 			if (currentStep === 1) {
 				state = STATES[0];
 				action = null;
-			} else hotkey = GEM_KEY.ESCAPE; // :104 MakeEscape
+			} else makeKey = "escape"; // :104 MakeEscape
 		}
 		if (key === "Next" && currentStep === 9) {
-			state = ButtonState.ENABLED;
+			// :107 `State = 1` — a literal, not States[1]: IE_GUI_BUTTON_PRESSED (GUIDefines.py:117)
+			state = ButtonState.PRESSED;
 			action = () => nextPress(svc);
-			hotkey = GEM_KEY.RETURN; // :109 MakeDefault
+			makeKey = "default"; // :109 MakeDefault
 		}
 		if (key === "Start" && currentStep === 1) {
 			textRef = 13727; // :114
 			action = () => cancelPress(svc);
-			hotkey = GEM_KEY.ESCAPE;
+			makeKey = "escape"; // :114 MakeEscape
 		}
 
 		button?.setText?.(svc.getString?.(textRef) ?? "");
 		button?.setState?.(state);
 		if (action) button?.setAction?.(ControlAction.Click, action);
-		if (hotkey !== null) button?.setHotKey?.(hotkey, 0, false);
+		// upstream calls MakeEscape/MakeDefault inside the checks (:104, :109, :114), before SetText
+		if (makeKey === "escape") button?.makeEscape();
+		else if (makeKey === "default") button?.makeDefault();
 	}
 
 	// :122–124 — the description pane is also the window's event proxy

@@ -40,13 +40,15 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 		getString: (ref) => `[${ref}]`,
 		loadWindow: () => win,
 		gameType: "bg2ee",
+		// SpriteFromPy's ImageMgr lookup (PythonConversions.cpp:94–107) — the seam the
+		// shared Button_SetPicture binding reads (CHU-32: no BAM fallback).
+		getImage: (ref) => {
+			pictures.push(ref);
+			return { Frame: { w: 10 } };
+		},
 		gs: {
 			gameData: {
 				loadTable: () => table,
-				getAnySprite: (ref) => {
-					pictures.push(ref);
-					return { Frame: { w: 10 } };
-				},
 			},
 			getGame: () => ({ findPC: () => pc }),
 			hasFeature: () => false,

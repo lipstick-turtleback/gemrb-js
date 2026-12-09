@@ -97,6 +97,25 @@ test("r1644 w9-GUISC-10: enterGame runs MessageWindow.OnLoad (Game.py:24)", () =
 	);
 });
 
+test("CHU-78: BG:EE runs the bg2 EnterGame too (GUI_SCRIPT_GAME_DIR bgee → bg2, Game.py:20–24)", () => {
+	const { win } = makeMessageWindow();
+	const views = [];
+	const svc = {
+		gameType: "bgee",
+		game: makeGame(),
+		getVar: () => 0,
+		getWindowPack: () => "GUIW",
+		loadWindow: (id, pack) => {
+			views.push(`${pack}:${id}`);
+			return win;
+		},
+		getBackgroundSprite: () => ({ Frame: { w: 400, h: 160 } }),
+		hasResource: () => true,
+	};
+	captureLogs(() => enterGame(svc));
+	assert.deepEqual(views, ["GUIW:12"], "the message window loads on BG:EE");
+});
+
 test("r1644 w9-GUISC-10: a host-mounted pane is bound once, not loaded twice", () => {
 	const { win } = makeMessageWindow();
 	let loads = 0;

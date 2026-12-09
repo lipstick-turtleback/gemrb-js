@@ -22,8 +22,13 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region, Size } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
-import { setBAM, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
-import { SV_HEIGHT } from "./GameCheck.js";
+import {
+	buttonSetPicture,
+	setBAM,
+	setSprites,
+	setViewTooltip,
+} from "../plugins/GUIScript/GUIScript.js";
+import { isBG2EE, SV_HEIGHT } from "./GameCheck.js";
 import { selectAllOnPress } from "./GUICommon.js";
 import {
 	buttonDragDestHandler,
@@ -403,7 +408,6 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
  * mode and selection rules live in the host's pick handler
  * (GUICommonWindows.PortraitButtonOnPress / …OnShiftPress). */
 function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
-	const { locateActor } = svc;
 	button.bindDictVariable("portrait", pcID); // :187 (also sets Value)
 	// PortraitWindow.py:185 — Button.SetFont (StatesFont): the binding resolves the
 	// resref through core->GetFont (GUIScript.cpp:2552–2572), it never hands back a Font.
@@ -439,8 +443,10 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 	// cross-module drags (e.g. inventory item → portrait) see the same store.
 	button.setAction(ControlAction.DragDropSource, () => buttonDragSourceHandler(button));
 	button.setAction(ControlAction.DragDropDest, () => buttonDragDestHandler(button, svc));
-	button.setAction(ControlAction.HoverBegin, () => locateActor?.(pcID));
-	button.setAction(ControlAction.HoverEnd, () => locateActor?.(-1));
+	// :205–206 — GemRB.GameControlLocateActor(btn.Value) / (-1). The host's `locateActor`
+	// stand-in did the same SetLastActor call and is gone (CHU-67, rule 13).
+	button.setAction(ControlAction.HoverBegin, () => svc.GameControlLocateActor(pcID));
+	button.setAction(ControlAction.HoverEnd, () => svc.GameControlLocateActor(-1));
 
 	// :212–215 — AddStatusFlagLabel, and AddHPLabel for IWD (:214–215).
 	addStatusFlagLabel(button, pcID, svc, statesFont);
@@ -477,11 +483,18 @@ export function bindRevealDetails(win, svc) {
  * visibility rules and the FRAME_PC_SELECTED-only border law.
  */
 export function bindPortraitWindow(win, svc, needcontrols = 1) {
-	viewAddAlias(win, "PORTWIN"); // PortraitWindow.py:262
+	// PortraitWindow.py:262 — this is the one PORTWIN registration (MessageWindow no longer
+	// pre-aliases it); it overwrites like ACTWIN in bindActionsWindow so a host rebind of a
+	// fresh pane (pack change) is not refused (the recorded MSGWIN rebind deviation).
+	viewAddAlias(win, "PORTWIN", 0, true);
 	// :263 — Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR): the pane draws no
 	// ornate frame and never takes events itself (its portrait buttons still do).
 	win.setFlags(ViewFlags.IgnoreEvents | WindowFlags.Borderless, BitOp.OR);
-	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getSingleSelection } = svc;
+	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont } = svc;
+	// :323 — GemRB.GameGetSelectedPCSingle(). A host `getSingleSelection` stood in for it (the
+	// same Game::GetSelectedPCSingle read); the IWD2 message window binds this pane with the
+	// bare facade, which has no such member, so the first refresh threw (CHU-67).
+	const getSingleSelection = () => svc.GameGetSelectedPCSingle() ?? null;
 	const statesFont = isIWD1 || isIWD2 ? "STATES" : "STATES2"; // :16–19
 
 	// :250–293 — the extra controls of the main game pane.
@@ -593,9 +606,8 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			const flag = portraitFlagText(pcID, svc, views);
 			const old = button.portrait;
 			if (old?.actor !== actor || old.ref !== portrait) {
-				button.setPicture(
-					actor.copyPortrait(1) ?? gs.gameData.getAnySprite("NOPORTSM", 0, 0, true),
-				);
+				// :375–376 — `SetPicture (pic, "NOPORTSM")` is Button_SetPicture (CHU-49).
+				buttonSetPicture(svc, button, actor.copyPortrait(1) ?? null, "NOPORTSM");
 			}
 			if (
 				old?.actor === actor &&
@@ -612,7 +624,8 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 
 			// :352–362 SetIcons — effect glyphs as the button label, in rows of four
 			// (BG2EE/IWD2) or three; DrawLabel prints them in the States font.
-			const columns = isIWD2 || isEE ? 4 : 3;
+			// :355 — IWD2 and BG2:EE only; BG:EE and PST:EE keep three (CHU-80).
+			const columns = isIWD2 || isBG2EE(svc) ? 4 : 3;
 			button.portrait = {
 				actor,
 				ref: portrait,

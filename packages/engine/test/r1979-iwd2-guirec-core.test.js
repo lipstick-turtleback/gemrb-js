@@ -31,6 +31,7 @@ import {
 } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ------------------------------------------------------------------ tables */
 
@@ -94,7 +95,7 @@ function area() {
 	const parts = [];
 	return {
 		parts,
-		append(v) {
+		appendText(v) {
 			parts.push(String(v));
 		},
 		text: () => parts.join(""),
@@ -104,6 +105,8 @@ function area() {
 function spySvc({ pc = null, tables = {} } = {}) {
 	const calls = [];
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		calls,
 		tables,
 		game: { findPC: () => pc },
@@ -161,7 +164,7 @@ test("r1979 PlusMinusStat, DelimitedText and the indent (GUIREC.py:482–488, 85
 	assert.equal(delimitedStrRefs(svc, 100, 200, 1), "[p]str100: str200[/p]\n", ":854–855");
 
 	const out = area();
-	addIndent(out);
+	addIndent(svc, out);
 	assert.deepEqual(out.parts, ["   "], ":483 three spaces");
 });
 

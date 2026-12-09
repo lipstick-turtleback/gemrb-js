@@ -43,20 +43,23 @@ export function enterGame(svc) {
  * them actually changed. A zero diff means "no old value", which is why both start at 0 in that case.
  *
  * @param {object} svc the GUI-script facade
- * @param {number} pc the party slot
+ * @param {number|object} pc the global ID (Actions.cpp) or the actor (pst/GUIREC.py:1176)
  * @param {number} moraleDiff the morale change being reported
  * @param {number} levelDiff the fighter-level change being reported
  * @returns {boolean} true when a blade was created
  */
 export function checkKarachUpgrade(svc, pc, moraleDiff, levelDiff) {
+	// CHU-53: Actions.cpp:3036–3043 passes the actor's *global ID*, so every read and the blade
+	// grant go through the GemRB.* bindings (GetPlayerStat, CreateItem), which resolve an id or
+	// an actor (actorOf); the camelCase seams take an actor only and threw on the number.
 	// :20–21 — only Dak'kon (IE_SPECIFIC 7) has the blade.
-	if (Number(svc.getPlayerStat?.(pc, IE.IE_SPECIFIC)) !== 7) return false;
+	if (Number(svc.GetPlayerStat(pc, IE.IE_SPECIFIC)) !== 7) return false;
 
 	let suffix = null;
 	let prefix = null;
 
 	// :26–39 — the fighter-level thresholds, most severe first so a jump of two lands on the higher one.
-	let oldLevel = Number(svc.getPlayerStat?.(pc, IE.IE_LEVELFIGHTER) ?? 0);
+	let oldLevel = Number(svc.GetPlayerStat(pc, IE.IE_LEVELFIGHTER) ?? 0);
 	const level = oldLevel + Number(levelDiff ?? 0);
 	if (levelDiff === 0) oldLevel = 0;
 	if (oldLevel < 10 && level >= 10) suffix = "3";
@@ -68,7 +71,7 @@ export function checkKarachUpgrade(svc, pc, moraleDiff, levelDiff) {
 	}
 
 	// :41–54 — the morale thresholds.
-	const morale = Number(svc.getPlayerStat?.(pc, IE.IE_MORALE) ?? 0);
+	const morale = Number(svc.GetPlayerStat(pc, IE.IE_MORALE) ?? 0);
 	let oldMorale = morale - Number(moraleDiff ?? 0);
 	if (moraleDiff === 0) oldMorale = 0;
 	if (oldMorale < 15 && morale >= 15) prefix = "g";
@@ -85,7 +88,7 @@ export function checkKarachUpgrade(svc, pc, moraleDiff, levelDiff) {
 	if (!prefix && !suffix) return false;
 
 	const blade = `${prefix}karach${suffix}`; // :59 `prefix + "karach" + suffix`
-	svc.createItem?.(pc, blade, 10); // :60 fist slot — karach is his default weapon
+	svc.CreateItem(pc, blade, 10); // :60 fist slot — karach is his default weapon
 
 	// :62–65 — a 1-in-2 roll picks the sound.
 	const roll = Number(svc.roll?.(1, 2, 0) ?? 1);

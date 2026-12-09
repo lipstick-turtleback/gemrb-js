@@ -34,6 +34,7 @@ import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import {
+	buttonSetPicture,
 	controlSetVarAssoc,
 	tableGetValue,
 	textAreaSetOptions,
@@ -403,7 +404,9 @@ export function onJournalBeastSelect(svc) {
 	const desc = svc.GetINIBeastsKey?.(String(beast), "desc0", "0"); // :268
 	setTextRef(beastDesc, Number(desc), svc);
 	const image = svc.GetINIBeastsKey?.(String(beast), "imageKnown", ""); // :271
-	setBeastPicture(svc, image || null);
+	// :280 — BeastImage.SetPicture (image): an empty imageKnown is the string "", not None,
+	// so it fails to load and Button_SetPicture logs (GUIScript.cpp:3391–3395) (CHU-60).
+	setBeastPicture(svc, image ?? "");
 }
 
 /** OnJournalNPCPress (pst/GUIJRNL.py:280–284), OnJournalPCPress (:274) — the class switch. */
@@ -422,11 +425,11 @@ export function onJournalNPCPress(svc) {
  * the resref is resolved here and a miss is logged (rule 12).
  */
 function setBeastPicture(svc, ref) {
-	const sprite = ref ? (svc.getImage?.(ref) ?? null) : null;
-	if (ref && !sprite) {
-		Log(LogLevel.ERROR, "pst/GUIJRNL", "SetPicture: '{}' did not resolve", ref);
+	if (!beastImage) {
+		Log(LogLevel.ERROR, "pst/GUIJRNL", "SetPicture('{}'): no beast image button", ref);
+		return;
 	}
-	beastImage?.setPicture?.(sprite);
+	buttonSetPicture(svc, beastImage, ref); // the one Button_SetPicture law (CHU-59)
 }
 
 /** PopulateBeastsList (pst/GUIJRNL.py:287–294) — clear the pane, then list the names. */

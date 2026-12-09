@@ -10,6 +10,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { buttonSetPicture, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 
 /** Module state (DemoEnd.py:14–16 `Table`, `Picture`, `Window`). */
 let table = null;
@@ -32,13 +33,13 @@ export function nextPress(svc) {
 }
 
 function setPicture(svc) {
-	const resref = table?.getValue?.(picture, 0) ?? "";
+	const resref = tableGetValue(table, picture, 0) ?? ""; // :21, :38 Table.GetValue (Picture, 0)
 	const button = window?.getControl(0) ?? null;
 	if (!button) {
 		Log(LogLevel.ERROR, "DemoEnd", "demoend window has no control 0");
 		return;
 	}
-	button.setPicture(svc.getPicture?.(resref) ?? null);
+	buttonSetPicture(svc, button, resref); // :27, :40 Button.SetPicture (resref)
 }
 
 /**
@@ -62,7 +63,7 @@ export function onLoad(svc) {
 		Log(LogLevel.ERROR, "DemoEnd", "demoend window has no control 0");
 		return null;
 	}
-	button.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.OR);
+	button.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET); // :23 OP_SET
 	button.makeDefault();
 	button.setState(ButtonState.LOCKED);
 	button.setAction(ControlAction.Click, () => nextPress(svc));

@@ -22,7 +22,14 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Color } from "../../core/RGBAColor.js";
 import { IE } from "../../includes/ie_stats.js";
-import { controlSetColor } from "../../plugins/GUIScript/GUIScript.js";
+import {
+	buttonSetPicture,
+	controlSetColor,
+	GTV,
+	PY_BINDINGS,
+	setSprites,
+	tableGetValue,
+} from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { setCellText } from "../GUIClasses.js";
 import {
@@ -229,7 +236,7 @@ export function initRecordsWindow(svc, window) {
 			continue;
 		}
 		button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
-		button.setSprites?.("");
+		setSprites(gsOf(svc), button, "", 0, 0, 0, 0, 0); // Button.SetSprites — a binding, not a Button method (CHU-63)
 		button.setState(ButtonState.LOCKED);
 		button.setAction(ControlAction.HoverBegin, () => statevents[i](svc));
 		button.setAction(ControlAction.HoverEnd, () => onRecordsButtonLeave(svc));
@@ -245,7 +252,7 @@ export function initRecordsWindow(svc, window) {
 			continue;
 		}
 		button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
-		button.setSprites?.("");
+		setSprites(gsOf(svc), button, "", 0, 0, 0, 0, 0); // Button.SetSprites — a binding, not a Button method (CHU-63)
 		button.setState(ButtonState.LOCKED);
 		button.setAction(ControlAction.HoverBegin, () => handler(svc));
 		button.setAction(ControlAction.HoverEnd, () => onRecordsButtonLeave(svc));
@@ -277,11 +284,7 @@ export function updateRecordsWindow(svc, window) {
 		portrait.setState(ButtonState.LOCKED);
 		portrait.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 		const resref = getActorPortrait(pc, "STATS", svc);
-		// `SetPicture(resref)` resolves through SpriteFromPy; a missing picture logs.
-		const sprite = resref ? (svc.getImage?.(resref) ?? null) : null;
-		if (resref && !sprite)
-			Log(LogLevel.WARNING, "pst/GUIREC", "UpdateRecordsWindow: portrait {} did not load", resref);
-		portrait.setPicture?.(sprite);
+		buttonSetPicture(svc, portrait, resref); // :139 — Button_SetPicture (CHU-59)
 	}
 
 	// :142–154 — AC and the two HP labels, each with its strref tooltip.
@@ -328,36 +331,41 @@ export function updateRecordsWindow(svc, window) {
 		else race = stat(pc, IE.IE_RACE) - 1;
 	}
 	const tables = getCommonTables();
+	// :193–195 — GetValue answers the NAME strref as an int, which SetText resolves; the raw
+	// queryField text printed the digits (CHU-63).
 	const raceName = tables?.Races?.getRowName?.(race) ?? null;
-	cellText(svc, window.getControl(CID.RACE), tables?.Races?.queryField?.(race, "NAME") ?? "");
+	cellText(
+		svc,
+		window.getControl(CID.RACE),
+		tableGetValue(tables?.Races, raceName ?? "", "NAME") ?? "",
+	);
 
 	// :197–202 — sex from the GENDERS table.
 	const genders = gsOf(svc)?.gameData?.loadTable?.("GENDERS") ?? null;
 	cellText(
 		svc,
 		window.getControl(CID.SEX),
-		genders?.queryField?.(stat(pc, IE.IE_SEX) - 1, 0) ?? "",
+		tableGetValue(genders, stat(pc, IE.IE_SEX) - 1, 0, GTV.STR) ?? "", // :198 GTV_STR
 	);
 
 	// :205–209 — the class row's LOWER cell.
-	const classLower = tables?.ClassText?.queryField?.(
-		tables.ClassText.getRowIndex?.(getClassRowName(pc, -1, tables)) ?? -1,
-		tables.ClassText.getColumnIndex?.("LOWER") ?? -1,
-	);
+	const classLower = tableGetValue(tables?.ClassText, getClassRowName(pc, -1, tables), "LOWER"); // :205 — an int strref (CHU-63)
 	cellText(svc, window.getControl(CID.CLASS), classLower ?? "");
 
 	// :211–224 — the alignment sprite: STALIGN's frame is (3*align/16 + align%16) - 4 and
 	// the help text is the ALIGNS row's DESC_REF.
 	const align = stat(pc, IE.IE_ALIGNMENT);
-	const alignSymbol = svc.LoadSymbol?.("ALIGN") ?? null;
-	const sym = alignSymbol?.getValue?.(align) ?? null;
+	// :213–216 — LoadSymbol/Symbol.GetValue are the bindings (the svc has no `LoadSymbol`), and
+	// GTV_REF answers the resolved string (CHU-63).
+	const alignSymbol = PY_BINDINGS.LoadSymbol(svc, "ALIGN");
+	const sym = alignSymbol ? PY_BINDINGS.Symbol_GetValue(svc, alignSymbol, align) : "";
 	const aligns = gsOf(svc)?.gameData?.loadTable?.("ALIGNS") ?? null;
-	alignmentHelp = aligns?.queryField?.(sym, "DESC_REF") ?? "";
+	alignmentHelp = tableGetValue(aligns, sym, "DESC_REF", GTV.REF, svc.getString) ?? "";
 	const alignFrame = Math.trunc((3 * align) / 16) + (align % 16) - 4;
 	const alignButton = window.getControl(CID.ALIGNMENT);
 	if (alignButton) {
 		alignButton.setState(ButtonState.LOCKED);
-		alignButton.setSprites?.("STALIGN", 0, alignFrame, 0, 0, 0);
+		setSprites(gsOf(svc), alignButton, "STALIGN", 0, alignFrame, 0, 0, 0); // :220 (CHU-63)
 		alignButton.setAction(ControlAction.HoverBegin, () => onRecordsHelpAlignment(svc));
 		alignButton.setAction(ControlAction.HoverEnd, () => onRecordsButtonLeave(svc));
 	}
@@ -365,12 +373,12 @@ export function updateRecordsWindow(svc, window) {
 	// :227–237 — the faction sprite and its strref.
 	const faction = stat(pc, IE.IE_FACTION);
 	const factions = gsOf(svc)?.gameData?.loadTable?.("FACTIONS") ?? null;
-	factionHelp = factions?.queryField?.(faction, 0) ?? "";
-	const factionFrame = factions?.queryField?.(faction, 1) ?? 0;
+	factionHelp = tableGetValue(factions, faction, 0, GTV.REF, svc.getString) ?? ""; // :229 GTV_REF
+	const factionFrame = Number(tableGetValue(factions, faction, 1) ?? 0); // :230
 	const factionButton = window.getControl(CID.FACTION);
 	if (factionButton) {
 		factionButton.setState(ButtonState.LOCKED);
-		factionButton.setSprites?.("STFCTION", 0, factionFrame, 0, 0, 0);
+		setSprites(gsOf(svc), factionButton, "STFCTION", 0, factionFrame, 0, 0, 0); // :234 (CHU-63)
 		factionButton.setAction(ControlAction.HoverBegin, () => onRecordsHelpFaction(svc));
 		factionButton.setAction(ControlAction.HoverEnd, () => onRecordsButtonLeave(svc));
 	}
@@ -412,15 +420,15 @@ export function openRecordsWindow(svc, btn = null) {
 }
 
 /**
- * A GTV_REF table cell is a strref; the port resolves it before the help text is built.
- * Upstream concatenates the raw int (`GemRB.GetString(20106) + "\n\n" + faction_help`,
- * GUIREC.py:254), which is a TypeError in Python, so this is a marked port addition.
- * @param {object} svc the GUI-script facade
- * @param {number|string} ref the table cell
- * @returns {string} the help line
+ * The faction/alignment help is already the GTV_REF *string* (Table_GetValue resolves the
+ * strref, GUIScript.cpp), so upstream's `GetString(20106) + "\n\n" + faction_help` is a plain
+ * concatenation (GUIREC.py:254, :267).
+ * @param {object} _svc the GUI-script facade
+ * @param {string} text the help line
+ * @returns {string}
  */
-function helpText(svc, ref) {
-	return typeof ref === "number" ? (svc.getString?.(ref) ?? "") : String(ref ?? "");
+function helpText(_svc, text) {
+	return String(text ?? "");
 }
 
 /**
@@ -632,7 +640,7 @@ export function openLevelUpWindow(svc) {
 
 	// :901–905 — Accept (the page's zero control, "Done" in the later windows)
 	const accept = window.getControl(CID_LEVELUP.DONE);
-	accept?.setText(4192);
+	if (accept) svc.Control_SetText(accept, 4192); // :904 — a strref (CHU-52)
 	accept?.setAction(ControlAction.Click, () => acceptLevelUp(svc));
 	accept?.makeDefault?.();
 
@@ -686,7 +694,7 @@ export function openLevelUpWindow(svc) {
 	cellText(
 		svc,
 		window.getControl(CID_LEVELUP.CLASS),
-		tables?.ClassText?.queryField?.(classRow, "LOWER") ?? "",
+		tableGetValue(tables?.ClassText, classRow, "LOWER") ?? "", // :958 — an int strref (CHU-63)
 	);
 	window.getControl(CID_LEVELUP.AC)?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
 
@@ -1076,11 +1084,14 @@ export function getCharacterHeader(svc, pc) {
 			);
 			// :411–412 — the second class is displayed lowercased.
 			const classText = getCommonTables()?.ClassText;
-			avatarHeader.SecoClass =
-				classText?.queryField?.(
-					classText.getRowIndex?.(avatarHeader.SecoClass) ?? -1,
-					classText.getColumnIndex?.("LOWER") ?? -1,
-				) ?? avatarHeader.SecoClass;
+			// :412 — GTV_REF: the resolved lowercase name, not the strref digits (CHU-63).
+			avatarHeader.SecoClass = tableGetValue(
+				classText,
+				avatarHeader.SecoClass,
+				"LOWER",
+				GTV.REF,
+				svc.getString,
+			);
 		} else {
 			avatarHeader.SecoLevel = 0;
 			avatarHeader.PrimClass = classes?.getRowName?.(classId) ?? "";
@@ -1096,12 +1107,14 @@ export function getCharacterHeader(svc, pc) {
 
 	// :420–421 — the primary class is displayed lowercased too.
 	const classText = getCommonTables()?.ClassText;
-	const lower =
-		classText?.queryField?.(
-			classText.getRowIndex?.(avatarHeader.PrimClass) ?? -1,
-			classText.getColumnIndex?.("LOWER") ?? -1,
-		) ?? null;
-	if (lower != null) avatarHeader.PrimClass = lower;
+	// :421 — GTV_REF, as above (CHU-63).
+	avatarHeader.PrimClass = tableGetValue(
+		classText,
+		avatarHeader.PrimClass,
+		"LOWER",
+		GTV.REF,
+		svc.getString,
+	);
 	return avatarHeader;
 }
 
@@ -1168,11 +1181,11 @@ export function getStatOverview(svc, pc) {
 	stats.push(null);
 	const states = gsOf(svc)?.gameData?.loadTable?.("states") ?? null;
 	const stateId = GS(IE.IE_STATE_ID);
-	const stateRef = states?.queryField?.(String(stateId), "NAME_REF") ?? "";
-	// Port addition (rule 12): upstream pushes the raw 2DA cell into a "d" row (:471), so the
-	// sheet printed the bare strref digits; the row is the resolved state name here.
-	const stateName =
-		typeof stateRef === "number" ? (svc.getString?.(stateRef) ?? "") : String(stateRef);
+	// :469 — GetValue(…, GTV_REF) answers the resolved state name (CHU-63); the raw cell
+	// was the strref's digits.
+	const stateName = String(
+		tableGetValue(states, String(stateId), "NAME_REF", GTV.REF, svc.getString) ?? "",
+	);
 	stats.push([`${won}${svc.getString(59856)}${woff}`, "", "d"]);
 	stats.push([stateName, "", "d"]);
 	stats.push(null);

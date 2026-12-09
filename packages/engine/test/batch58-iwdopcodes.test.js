@@ -638,12 +638,17 @@ test("fx_fireshield fire/ice + payload, fx_death_ward (IWDOpcodes.cpp:2102–213
 		setOverlay: (o) => overlays.push(o),
 	};
 	const descs = buildIwdOpcodes({
-		createEffect: (name) => ({ name }),
-		applyEffect: (fx) => applied.push(fx.name),
+		createEffect: (name, p1, p2) => ({ name, Parameter1: p1, Parameter2: p2 }),
+		applyEffect: (fx) => applied.push(fx),
 	});
 	const fx = { Parameter2: 0, FirstApply: true, Duration: 50, Source: "s", Resource: "r" };
 	assert.equal(descs.find((d) => d.name === "FireShield").fn(null, t, fx), FX_RESULT.APPLIED);
-	assert.deepEqual(applied, ["CastSpellOnCondition"]);
+	assert.deepEqual(
+		applied.map((e) => e.name),
+		["CastSpellOnCondition"],
+	);
+	// :2118 — COND_GOTHIT (0); the port passed the undefined `PI.COND_GOTHIT` (CHU-87).
+	assert.equal(applied[0].Parameter2, 0);
 	assert.equal(overlays.length, 1);
 	const t2 = { setSpellState: () => false, addPortraitIcon: () => {} };
 	assert.equal(getDesc("DeathWard").fn(null, t2, {}), FX_RESULT.APPLIED);

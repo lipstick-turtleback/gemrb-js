@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveGuiScriptModule } from "../src/boot.js";
-import { ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import {
@@ -18,7 +18,7 @@ import * as CharGen9 from "../src/GUIScripts/iwd2/CharGen9.js";
 import { getPersistButtons } from "../src/GUIScripts/iwd2/CharOverview.js";
 import { Feat } from "../src/includes/ie_feats.js";
 import { IE } from "../src/includes/ie_stats.js";
-import { actorOf, installPythonBindings } from "../src/plugins/GUIScript/GUIScript.js";
+import { actorOf, installPythonBindings, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ------------------------------------------------------------------ tables */
 
@@ -142,6 +142,9 @@ function spySvc({ win = null, vars = {}, tokens = {}, pc = null } = {}) {
 	const tokenMap = new Map(Object.entries(tokens));
 	const statWrites = [];
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
+		Control_SetText: (ctrl, text) => PY_BINDINGS.Control_SetText(svc, ctrl, text),
 		calls,
 		statWrites,
 		varMap,
@@ -397,11 +400,18 @@ test("r1977 bioPress builds GUICG 51: four buttons, one deleted control, modally
 	// Done keeps the edit (:84–88)
 	controls.get(1).actions.get(ControlAction.Click)();
 	assert.equal(svc.tokenMap.get("BIO"), "edited", ":86 QueryText");
+	assert.equal(win.closed, true, ":87 BioWindow.Close() really closes the modal");
 	// …and Cancel throws it away (:78–82)
+	win.closed = false;
 	svc.setToken("BIO", "start");
 	CharGen9.bioPress(svc);
+	// SaveBio's BioData is a local (:124, no `global`): it must not clobber the
+	// copy Cancel restores from.
+	svc.setToken("BIO", "typed");
+	CharGen9.saveBio(svc);
 	controls.get(2).actions.get(ControlAction.Click)();
 	assert.equal(svc.tokenMap.get("BIO"), "start", ":79 the token is restored");
+	assert.equal(win.closed, true, ":81 Cancel closes the modal too");
 });
 
 test("r1977 bioPress with an empty token reverts to the class bio (CharGen9.py:117–118)", () => {
@@ -432,18 +442,21 @@ test("r1977 onLoad shows step 9 and unpresses Next (CharGen9.py:21–28)", () =>
 				this.state = s;
 			},
 			setAction() {},
+			// MakeDefault/MakeEscape from the real Button (GUIClasses.py:346–350)
+			makeDefault: Button.prototype.makeDefault,
+			makeEscape: Button.prototype.makeEscape,
 			setHotKey() {},
 			setFlags() {},
-			append() {},
-			clear() {},
-			getFrame: () => ({ x: 0, y: 0, w: 10, h: 10 }),
+			appendText() {},
+			setPicture() {},
+			Frame: () => ({ x: 0, y: 0, w: 10, h: 10 }),
 		});
 	}
 	const win = {
 		getControl: (id) => controls.get(id) ?? null,
 		focus() {},
 		setEventProxy() {},
-		getFrame: () => ({ x: 0, y: 0, w: 640, h: 480 }),
+		Frame: () => ({ x: 0, y: 0, w: 640, h: 480 }),
 	};
 	const svc = spySvc({ win, pc: actor() });
 	svc.tables.bios = table({ FIGHTER: { BIO: 11 } });

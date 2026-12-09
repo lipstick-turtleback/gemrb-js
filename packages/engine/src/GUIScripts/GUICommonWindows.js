@@ -323,7 +323,13 @@ export function topWindowClosed(window, svc) {
 	}
 	const invFeedback = getView("MsgSys", 1, svc);
 	if (svc.isIWD2 && invFeedback) {
-		getView("MSGWIN", 0, svc)?.removeSubview(invFeedback);
+		// :160 — `smallMW.RemoveSubview(InvFeedback, True)` is RemoveView with delete
+		// (GUIClasses.py:160–161, GUIScript.cpp:1944–1949): the overlay leaves its window
+		// *and* loses its "MsgSys" 1 alias (~View, View.cpp:35–47), so the next inventory
+		// opening rebuilds it (iwd2/MessageWindow.py:86–99). Only detaching it left the alias
+		// behind and the rebuild never ran (CHU-47).
+		invFeedback.removeFromSuperview();
+		invFeedback.clearScriptingRefs?.();
 		getView("MsgSys", 0, svc)?.setVisible(true);
 	}
 	snapPortraitWindow(false, svc);
@@ -644,9 +650,11 @@ export function openPSTDeathWindow(svc) {
 		window.getControl?.(-1) ??
 		window.getControl?.(0x0fffffff) ??
 		null;
-	label?.setText?.(48155);
+	// Label.SetText(48155) / Button.SetText(1403) (:403, :405) are strrefs, which the Control_SetText
+	// binding resolves; a control's own setText would print the number (CHU-44).
+	svc.Control_SetText(label, 48155);
 	const button = window.getControl?.(1) ?? null;
-	button?.setText?.(1403);
+	svc.Control_SetText(button, 1403);
 	button?.setAction?.(ControlAction.Click, () => svc.executeString?.("EndCredits()"));
 	window.displayModal?.(MODAL_SHADOW_GRAY);
 }

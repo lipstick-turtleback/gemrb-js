@@ -2,14 +2,20 @@
 // GemRB port: GUIScripts/GUIOPT.py — the options pages (gameplay/graphics/sound).
 
 import { ButtonState } from "../core/GUI/Button.js";
-import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { getGuiDictionary, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { VERSION_GEMRB } from "../core/versions.js";
-import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
+import {
+	controlSetVarAssoc,
+	tableGetValue,
+	textAreaSetOptions,
+} from "../plugins/GUIScript/GUIScript.js";
+import { isAnyEE, isBG1, isBG2, isHOW, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	closeTopWindow,
 	createTopWinLoader,
@@ -17,7 +23,6 @@ import {
 	returnToStart,
 	toggleWindow,
 } from "./GUICommonWindows.js";
-import * as GUIMOVIE from "./GUIMOVIE.js";
 import {
 	optButton,
 	optCheckbox,
@@ -79,7 +84,7 @@ const AUTO_PAUSE = [
 	[25, 24, 10639, 10640, AUTOPAUSE.ENDROUND],
 ];
 
-/** InitOptionsWindow (GUIOPT.py:32–75), BG2 and BG2:EE. */
+/** InitOptionsWindow (GUIOPT.py:32–101) — every game but PST (pst/GUIOPT.py). */
 export function bindOptionsWindow(window, svc) {
 	const returnButton = optButton(window, svc, 11, 10308, () => window.close());
 	returnButton?.makeEscape?.(); // GUIOPT.py:41 — Button.MakeEscape()
@@ -111,6 +116,12 @@ export function bindOptionsWindow(window, svc) {
 	// GUIOPT.py:73–74 — the version label carries `GemRB.Version`
 	// (GUIScript.cpp:13212 writes `GemRB.Version = '<VERSION_GEMRB>'`).
 	window.getControl(0x1000000b)?.setText(VERSION_GEMRB);
+	// GUIOPT.py:76–86 — IWD2's in-game options add the keyboard and movies buttons. The port
+	// skipped this branch, so both stayed authored but unbound (CHU-70).
+	if (isIWD2(svc)) {
+		optButton(window, svc, 13, 33468, () => openHotkeyOptionsWindow());
+		optButton(window, svc, 14, 15415, () => openMovieWindow(svc));
+	}
 
 	// GemRB extras (GUIOPT.py:88–101). The frame comes from the Return button, or
 	// from IWD2's Movies button, and each game supplies its own sprite and cycle;
@@ -316,6 +327,19 @@ export function openGameplayOptions(svc) {
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
 }
 
+/** SetGfxCorrection (GUIOPT.py:194–200; ranges per the comment at :191–193) — the engine wants gamma 0–5 and brightness
+ * 0–40; HoW and IWD2 author 10/11-tick contrast sliders, so their value is halved. */
+export function setGfxCorrection(svc) {
+	const brightness = svc.getOption("Brightness Correction") ?? 0;
+	let gamma = svc.getOption("Gamma Correction") ?? 0;
+	if (isHOW(svc) || isIWD2(svc)) gamma = Math.trunc(gamma / 2);
+	if (typeof svc.SetGamma !== "function") {
+		Log(LogLevel.ERROR, "GUIOPT", "SetGfxCorrection: GemRB.SetGamma is unavailable");
+		return;
+	}
+	svc.SetGamma(brightness, gamma);
+}
+
 /** OpenVideoOptionsWindow (GUIOPT.py:131–174). EE wires only Full Screen; the
  * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
 export function openVideoOptions(svc) {
@@ -329,6 +353,11 @@ export function openVideoOptions(svc) {
 			help: 17203,
 			variable: "Brightness Correction",
 			factor: 4,
+			// DisplayHelpBrightness (GUIOPT.py:183–185): help text, then SetGfxCorrection.
+			onChange: (show) => {
+				show();
+				setGfxCorrection(svc);
+			},
 		});
 		optSlider(window, controls, {
 			id: 22,
@@ -336,6 +365,11 @@ export function openVideoOptions(svc) {
 			name: 17128,
 			help: 17204,
 			variable: "Gamma Correction",
+			// DisplayHelpContrast (GUIOPT.py:187–189).
+			onChange: (show) => {
+				show();
+				setGfxCorrection(svc);
+			},
 		});
 		for (const [id, value] of [
 			[5, 16],
@@ -600,13 +634,70 @@ export function openAutopauseOptions(svc) {
 	showOptionsDialog(window, controls, { done: 11, cancel: 14, help: 18044 });
 }
 
+/** GUIOPT.py's module globals for the movies page (:423). */
+let movieTextArea = null;
+let moviesTable = null;
+
+/** MoviePlayPress (GUIOPT.py:416–418) — upstream indexes the MOVIDESC rows with the list's
+ * position directly, not by walking the enabled rows as GUIMOVIE.PlayPress does; kept. */
+function moviePlayPress(svc) {
+	if (!moviesTable) {
+		Log(LogLevel.ERROR, "GUIOPT", "MoviePlayPress: no MOVIDESC table");
+		return;
+	}
+	const movie = moviesTable.getRowName(Number(svc.getVar?.("MovieIndex") ?? 0));
+	if (!movie) {
+		Log(
+			LogLevel.WARNING,
+			"GUIOPT",
+			"MoviePlayPress: no MOVIDESC row {}",
+			svc.getVar?.("MovieIndex"),
+		);
+		return;
+	}
+	svc.playMovie?.(movie, 1);
+}
+
 /**
- * OpenMovieWindow (GUIOPT.py:422–449) — the movies page. Upstream *duplicates* the whole
- * GUIMOVIE body here; the port keeps one canonical home (GUIMOVIE.onLoad) and this opener
- * is only the name the options windows call.
+ * OpenMovieWindow (GUIOPT.py:422–443) — "for iwd2 only, the rest use GUIMOVIE" (:420). It is not a
+ * copy of GUIMOVIE.OnLoad: window 2 rather than 0, a borderless SUB_WIN shown as a gray modal,
+ * and its own play handler. The port used to call GUIMOVIE.onLoad, which opened the
+ * start-screen window instead (CHU-70).
  */
 export function openMovieWindow(svc) {
-	return GUIMOVIE.onLoad(svc);
+	const window = svc.loadWindow?.(2, "GUIMOVIE") ?? null; // :425
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIOPT", "OpenMovieWindow: GUIMOVIE window 2 failed to load");
+		return null;
+	}
+	viewAddAlias(window, "SUB_WIN", 0); // :426
+	window.setFlags(WindowFlags.Borderless, BitOp.OR); // :427
+	movieTextArea = window.getControl(0);
+	const playButton = window.getControl(2);
+	const creditsButton = window.getControl(3);
+	const doneButton = window.getControl(4);
+	moviesTable = svc.loadTable?.("MOVIDESC") ?? null; // :432
+	if (!moviesTable) Log(LogLevel.ERROR, "GUIOPT", "OpenMovieWindow: MOVIDESC table missing");
+	// :433–434 — the enabled movies, listed by their description strref.
+	const opts = [];
+	for (let i = 0; i < (moviesTable?.getRowCount() ?? 0); i++) {
+		if (Number(svc.getVar?.(moviesTable.getRowName(i)) ?? 0) === 1)
+			opts.push(tableGetValue(moviesTable, i, 0));
+	}
+	if (movieTextArea) {
+		textAreaSetOptions(svc.gs ?? svc, movieTextArea, opts);
+		controlSetVarAssoc(svc.gs ?? svc, movieTextArea, "MovieIndex", 0);
+	} else {
+		Log(LogLevel.ERROR, "GUIOPT", "OpenMovieWindow: GUIMOVIE 2 has no list (control 0)");
+	}
+	playButton?.setText(svc.getString(17318)); // :435
+	creditsButton?.setText(svc.getString(15591)); // :436
+	doneButton?.setText(svc.getString(11973)); // :437
+	playButton?.setAction(ControlAction.Click, () => moviePlayPress(svc)); // :438
+	creditsButton?.setAction(ControlAction.Click, () => svc.playMovie?.("CREDITS")); // :439
+	doneButton?.setAction(ControlAction.Click, () => window.close()); // :440
+	window.displayModal(ModalShadow.Gray); // :441
+	return window;
 }
 
 /**

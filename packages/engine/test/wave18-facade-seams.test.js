@@ -65,8 +65,46 @@ test("the facade supplies the names its binding bodies read", async () => {
 	}
 	// The four that used to be one hop away answer the same object the host bag does.
 	assert.equal(facade.keyMap, engine.guiScript.keyMap, "keyMap is the one KeyMap");
-	assert.equal(typeof facade.loadSymbol("ALIGN"), "object", "LoadSymbol answers the ids table");
+	// `typeof null` is "object" too, so the old check passed with no IDS at all; the fixture
+	// ships alignmnt.ids, and an unknown IDS really is null (CHU-64).
+	assert.notEqual(facade.loadSymbol("ALIGNMNT"), null, "LoadSymbol answers the ids table");
+	assert.equal(facade.loadSymbol("ALIGN"), null, "no ALIGN.ids in this fixture");
 	assert.equal(typeof facade.getAnimationFactory("FLAG1"), "object", "a BAM factory or null");
+});
+
+test("Symbol.GetValue answers both directions through the booted facade (CHU-64)", async () => {
+	// GUIScript.cpp:964–981 → IDSImporter::GetValue (IDSImporter.cpp:39–56). The facade's IDS
+	// adapter had no getValue, so pst/GUIREC's alignment help threw on real data.
+	const engine = await bootTiny();
+	const facade = engine.guiScriptSvc();
+	const align = facade.LoadSymbol("ALIGNMNT");
+	// IDSImporter.cpp:32 stores the names lowercased; the name lookup is case-insensitive.
+	assert.equal(facade.Symbol_GetValue(align, 1), "lawful_good", "a value answers its name");
+	assert.equal(facade.Symbol_GetValue(align, "LAWFUL_GOOD"), 1, "a name answers its value");
+	assert.equal(facade.Symbol_GetValue(align, 99), "", "an unknown value is the blank string");
+	assert.equal(facade.Symbol_GetValue(align, "NOPE"), -1, "an unknown name is -1");
+});
+
+test("the facade carries the level-up and dual-class laws the GUI scripts run (CHU-66)", async () => {
+	// LevelUp.py:86–182 and DualClass.py:148–240 do this work in the script itself; only the
+	// host bag carried the port's seams, so facade-driven windows refused both.
+	const engine = await bootTiny();
+	const facade = engine.guiScriptSvc();
+	assert.equal(facade.prepareLevelUp, engine.prepareLevelUp, "one prepareLevelUp law");
+	assert.equal(facade.dualClass, engine.dualClass, "one dualClass law");
+	// GameControlLocateActor (PortraitWindow.py:205–206) reaches the engine's GameControl.
+	assert.equal(facade.gameControl, engine.control, "the binding's game control is the live one");
+});
+
+test("GameSelectPCSingle takes the actor the getters hand out, or a slot (CHU-69)", async () => {
+	const engine = await bootTiny();
+	const facade = engine.guiScriptSvc();
+	const picked = [];
+	engine.game.selectPCSingle = (slot) => picked.push(slot) > 0;
+	assert.equal(facade.GameSelectPCSingle({ InParty: 2 }), true, "an actor selects its slot");
+	assert.equal(facade.GameSelectPCSingle(3), true, "a slot selects");
+	assert.equal(facade.GameSelectPCSingle(null), false, "nothing is a logged refusal");
+	assert.deepEqual(picked, [2, 3]);
 });
 
 test("no binding body reads a gs.<name> the facade does not carry", async () => {

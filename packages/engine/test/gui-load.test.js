@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { updateTimers } from "../src/core/Interface.js";
 import { createLogger, mainLogger, routeGemRBLog } from "../src/core/Logging/MainLogger.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
@@ -269,6 +270,7 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	bindLoadWindow(root, services);
 	const row = root.getControl(26);
 	assert.equal(scroll.value, 2);
+	assert.equal(getGuiDictionary().get("TopIndex"), 2, "GUILOAD.py:64 — SetVarAssoc (CHU-81)");
 	assert.equal(root.getControl(0x10000008).text, "Save 2");
 	assert.equal(root.getControl(0x10000013).text, "Day 5");
 	// GUILOAD.py:81–88 — Button2 is enabled for a row that holds a slot, and the

@@ -147,6 +147,8 @@ for (const [edition, install, env, packs] of [
 		const svc = {
 			gs: eng.guiScript,
 			game: eng.game,
+			// GameCheck reads svc.gameType, as the live host passes it (gui-window.js:488).
+			gameType: eng.gameType,
 			isBG2OrEE: true,
 			isEE: eng.isEE,
 			// MenuWindow.py:81 — `Gears` is SetupMenuWindowControls' own parameter; the
@@ -174,7 +176,7 @@ for (const [edition, install, env, packs] of [
 				"rest",
 			]),
 			getTarget: () => target,
-			getSingleSelection: () => single,
+			GameGetSelectedPCSingle: () => single,
 			// GUICommonWindows.py:331–359 seams (PortraitButtonOnPress/OnShiftPress):
 			// Game::SelectActor by party slot + Game::IsPCSelected.
 			gameSelectPC: (pcID, select, mode) => {
@@ -600,6 +602,7 @@ for (const [edition, install, env, packs] of [
 		const binding = bindActionsWindow(win, {
 			gs: eng.guiScript,
 			game: eng.game,
+			gameType: eng.gameType, // as the live host passes it (gui-window.js:701)
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,

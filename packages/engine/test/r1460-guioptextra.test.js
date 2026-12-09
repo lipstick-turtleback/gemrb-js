@@ -13,6 +13,7 @@ import {
 	ButtonState,
 	bindOptionsWindow,
 	ControlAction,
+	createButton,
 	createTextArea,
 	deleteControl,
 	GUI_ENHANCEMENTS,
@@ -25,6 +26,7 @@ import {
 	prepareBlankWindow,
 	prepareINIKeyList,
 	Region,
+	registerScriptableWindow,
 	reparentSubview,
 	setPos,
 	Table,
@@ -139,6 +141,27 @@ test("r1460 reparentSubview moves a view into a parent and shifts its frame (GUI
 	assert.equal(view.superView, parent);
 	// the frame becomes relative to the new parent
 	assert.deepEqual([view.frame.x, view.frame.y, view.frame.w, view.frame.h], [60, 40, 61, 30]);
+});
+
+test("CHU-5 reparentSubview retires the old ref before re-registering the id (GUIScript.cpp:1950–1957)", () => {
+	const window = guioptPack()(10);
+	// a pack window carries its alias (GUIFactory::CreateWindow), so the button's ref is window-scoped
+	registerScriptableWindow(window, "CHUH5TEST", 10);
+	const created = createButton(window, 50, 100, 100, 61, 30);
+	assert.ok(created, "CreateButton made the extra button");
+	const before = created.firstScriptingRef();
+	assert.ok(before, "CreateButton registered the button");
+	const parent = window.getControl(12);
+	const moved = reparentSubview(window, created, parent);
+	assert.equal(moved, created);
+	const live = created.scriptingRefs.filter((r) => r.scriptingGroup() !== "__DEL__");
+	assert.equal(live.length, 1, "exactly one live ref after the move");
+	assert.notEqual(live[0], before, "the id was registered afresh, not refused");
+	assert.equal(
+		created.scriptingRefs.filter((r) => r.scriptingGroup() === "__DEL__").length,
+		1,
+		"the old ref moved to the deleted group",
+	);
 });
 
 test("r1460 createTextArea/SetPos use the GUIClasses laws (GUIClasses.py:118–122,183–185)", () => {

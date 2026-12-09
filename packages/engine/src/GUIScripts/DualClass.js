@@ -10,7 +10,6 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
@@ -20,6 +19,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import {
+	buttonSetPicture,
 	dragItem,
 	dropDraggedItem,
 	getPlayerPortrait,
@@ -221,14 +221,14 @@ export function openDualClassWindow(pc, svc) {
 		13727,
 		() => dcMainCancelPress(),
 		true,
-		(ctrl) => ctrl.setHotKey(GEM_KEY.ESCAPE),
+		(ctrl) => ctrl.makeEscape(),
 	);
 	button(
 		3,
 		11959,
 		() => dcMainClassPress(),
 		true,
-		(ctrl) => ctrl.setHotKey(GEM_KEY.RETURN),
+		(ctrl) => ctrl.makeDefault(),
 	);
 	button(4, 17372, () => dcMainSkillsPress(), false);
 	// :85–91 — only the **text** is BG2/EE-conditional; `OnPress` and `SetState (ENABLED)` sit
@@ -240,10 +240,9 @@ export function openDualClassWindow(pc, svc) {
 	picture?.setState(ButtonState.LOCKED);
 	picture?.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 	const portrait = getPlayerPortrait(svc.gs, pc.InParty, 0);
-	const sprite = portrait?.Sprite ?? gameData?.getAnySprite("NOPORTMD", -1, 0, true) ?? null;
-	picture?.setPicture(sprite);
-	if (!sprite)
-		Log(LogLevel.WARNING, "DualClass", "DualClassWindow: no portrait sprite for PC {}", pc.InParty);
+	// :101 — `SetPicture (sprite, "NOPORTMD")` is Button_SetPicture: the fallback goes through
+	// SpriteFromPy's ImageMgr lookup, never a BAM, and a miss is logged there (CHU-49).
+	if (picture) buttonSetPicture(svc, picture, portrait?.Sprite ?? null, "NOPORTMD");
 
 	window.getControl(7)?.setText(getString(10811));
 	window.getControl(0x10000008)?.setText(pc.getShortName()); // DualClass.py:107–109
@@ -294,12 +293,12 @@ export function dcMainClassPressIn(
 	done?.setText(state.svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
 	done?.setAction(ControlAction.Click, () => dcClassDonePressIn(state));
-	done?.setHotKey(GEM_KEY.RETURN);
+	done?.makeDefault();
 	const back = window.getControl(7);
 	back?.setText(state.svc.getString(15416));
 	back?.setState(ButtonState.UNPRESSED);
 	back?.setAction(ControlAction.Click, () => dcClassBackPressIn(state));
-	back?.setHotKey(GEM_KEY.ESCAPE);
+	back?.makeEscape();
 	window.getControl(9)?.setText(state.svc.getString(10949));
 	window.displayModal(ModalShadow.Gray);
 }
@@ -445,12 +444,12 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 	done?.setText(state.svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
 	done?.setAction(ControlAction.Click, () => dcProfsDonePress());
-	done?.setHotKey(GEM_KEY.RETURN);
+	done?.makeDefault();
 	const cancel = window.getControl(77);
 	cancel?.setText(state.svc.getString(13727));
 	cancel?.setState(ButtonState.UNPRESSED);
 	cancel?.setAction(ControlAction.Click, () => dcProfsCancelPress());
-	cancel?.setHotKey(GEM_KEY.ESCAPE);
+	cancel?.makeEscape();
 	window.displayModal(ModalShadow.Gray);
 	state.profsSel?.redraw?.();
 }
@@ -626,12 +625,12 @@ export function openSkillsWindowIn(state, { setup = setupSkillsWindow } = {}) {
 	const back = window.getControl(24);
 	back?.setText(state.svc.getString(15416));
 	back?.setAction(ControlAction.Click, () => dcSkillsBackPress());
-	back?.setHotKey(GEM_KEY.ESCAPE);
+	back?.makeEscape();
 	const done = window.getControl(25);
 	done?.setText(state.svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
 	done?.setAction(ControlAction.Click, () => dcSkillsDonePress());
-	done?.setHotKey(GEM_KEY.RETURN);
+	done?.makeDefault();
 	window.getControl(22)?.setText(state.svc.getString(17248));
 	window.displayModal(ModalShadow.Gray);
 	state.skillsSel?.redraw?.();

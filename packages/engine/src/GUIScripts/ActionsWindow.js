@@ -15,16 +15,22 @@ import { CHG, ITEM_LOC } from "../core/Item.js";
 import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Color } from "../core/RGBAColor.js";
+import { Color, ColorWhite } from "../core/RGBAColor.js";
 import { Modal } from "../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT, ModalFeat } from "../core/Scriptable/PCStatStruct.js";
 import { SPL_FLAGS } from "../core/Spell.js";
 import {
+	IE_IWD2_SPELL_BARD,
 	IE_IWD2_SPELL_CLERIC,
 	IE_IWD2_SPELL_DOMAIN,
+	IE_IWD2_SPELL_DRUID,
 	IE_IWD2_SPELL_INNATE,
+	IE_IWD2_SPELL_PALADIN,
+	IE_IWD2_SPELL_RANGER,
 	IE_IWD2_SPELL_SHAPE,
 	IE_IWD2_SPELL_SONG,
+	IE_IWD2_SPELL_SORCERER,
+	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_SONG,
@@ -58,7 +64,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isIWD1, isIWD2 } from "./GameCheck.js";
+import { isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, setButtonAnchor } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
@@ -258,7 +264,9 @@ export function bindActionsWindow(win, svc) {
 	const loot = win.getControl(63);
 	if (loot) loot.setAction(ControlAction.Click, () => consolidateLoot(gs));
 	// UpdateActionsWindow sets the disabled overlay border and count font (ActionsWindow.py:419–436).
-	const numberFont = getFont(isEE ? "NUMBER2" : "NUMBER");
+	// :426–430 — only BG2:EE uses NUMBER2 ("for some reason NUMBER doesn't display"); the port
+	// used it on every EE (CHU-80).
+	const numberFont = getFont(isBG2EE(svc) ? "NUMBER2" : "NUMBER");
 	for (const btn of buttons) {
 		btn.font = numberFont;
 		btn.setText("");
@@ -429,6 +437,15 @@ export function bindActionsWindow(win, svc) {
 			setActionLevel(UAW.STANDARD);
 			refresh();
 		},
+		// ActionsWindow.py:861–870 — `GemRB.ApplyEffect(pc, "Reveal:Tracks", 0, 0)`, then back to
+		// the standard row. The IWD2 skills row drew the button with no handler (CHU-91).
+		WildernessPressed: () => {
+			const pc = firstSelected();
+			if (pc) applyNamedEffect(pc, "Reveal:Tracks", 0, 0);
+			else Log(LogLevel.WARNING, "GUI", "WildernessPressed: no selected actor");
+			setActionLevel(UAW.STANDARD);
+			refresh();
+		},
 		// ActionsWindow.py:1013–1029 — the IWD2 skills row and its right-press.
 		SkillsPressed: () => actionSkillsPressed(),
 		SkillsRightPressed: () => actionSkillsRightPressed(),
@@ -442,6 +459,107 @@ export function bindActionsWindow(win, svc) {
 	for (let i = 0; i < 9; i++) {
 		handlers[`QShape${i + 1}RightPressed`] = () => actionQShapeRightPressed(i);
 		handlers[`QSong${i + 1}RightPressed`] = () => actionQSongRightPressed(i);
+	}
+	// The rest of GenerateButtonActions (ActionsWindow.py:616–634): IWD2's nine-wide quick
+	// spell/special/shape/song rows (guibtact rows QSpell4..9, QSpec1..9, QSong1..9) had no
+	// handler, so those buttons were dead (CHU-79).
+	for (let i = 0; i < 9; i++) {
+		handlers[`QSpell${i + 1}Pressed`] ??= () => qspell(i); // ActionQSpellPressed (:596–601)
+		handlers[`QSpec${i + 1}Pressed`] = () => qspell(i); // :636–637
+		handlers[`QShape${i + 1}Pressed`] = () => qspell(i); // :653–654
+		// ActionQSongPressed (:662–664) — SelectBardSong, then ActionBardSongPressed.
+		handlers[`QSong${i + 1}Pressed`] = () => {
+			selectBardSong(i);
+			handlers.BardSongPressed();
+		};
+		// ActionQSpellRightPressed (:603–611) — IWD2 configures the bar instead.
+		const qspellRight = handlers[`QSpell${i + 1}RightPressed`];
+		handlers[`QSpell${i + 1}RightPressed`] = () =>
+			isIWD2(svc) ? startBarConfiguration() : qspellRight ? qspellRight() : assignQuickSpell(i);
+		// ActionQSpecRightPressed (:639–646).
+		handlers[`QSpec${i + 1}RightPressed`] = () => {
+			if (isIWD2(svc)) return startBarConfiguration();
+			vars.set("QSpell", i);
+			setTopIndex(0);
+			setActionLevel(UAW.INNATES);
+			refresh();
+		};
+	}
+	// ActionQWeaponRightPressed (:569–575) — IWD2 shows the weapon-set row instead.
+	for (let i = 0; i < 4; i++) {
+		const direct = handlers[`QWeapon${i + 1}RightPressed`];
+		handlers[`QWeapon${i + 1}RightPressed`] = () => {
+			if (!isIWD2(svc)) return direct();
+			setActionLevel(UAW.WEAPONSETS);
+			refresh();
+		};
+	}
+	// ActionQItemRightPressed (:960–972) — IWD2 picks an ability only in configuration mode.
+	for (let i = 0; i < 5; i++) {
+		const pick = handlers[`QItem${i + 1}RightPressed`];
+		handlers[`QItem${i + 1}RightPressed`] = () =>
+			isIWD2(svc) && !vars.get("SettingButtons") ? startBarConfiguration() : pick();
+	}
+	// :811–877, :1252–1255 — a skill's right-press configures the bar outside the skills row.
+	for (const name of ["Search", "Stealth", "Taming", "Wilderness", "Thieving"]) {
+		handlers[`${name}RightPressed`] = () => {
+			if ((vars.get("ActionLevel") ?? UAW.STANDARD) !== UAW.SKILLS) startBarConfiguration();
+		};
+	}
+	handlers.UseItemRightPressed = () => startBarConfiguration(); // :894–896
+	// ActionCastRightPressed (:919–926).
+	handlers.CastRightPressed = () => {
+		if (vars.get("SettingButtons")) {
+			setActionLevel(UAW.SPELLS);
+			refresh();
+			return;
+		}
+		startBarConfiguration();
+	};
+	// ActionInnateRightPressed (:1002–1011).
+	handlers.InnateRightPressed = () => {
+		if ((vars.get("ActionLevel") ?? UAW.STANDARD) === UAW.STANDARD) return startBarConfiguration();
+		vars.set("QSpell", null);
+		setTopIndex(0);
+		setActionLevel(UAW.INNATES); // refresh picks the game's innate books (:477–478)
+		refresh();
+	};
+	handlers.ClearPressed = () => saveActionButton(ACT.NONE); // :1216–1218
+	// ActionRestorePressed (:1220–1225) — SetupQuickSlot(pc, -1, 0) restores the class bar.
+	handlers.RestorePressed = () => {
+		const pc = firstSelected();
+		if (pc) setupQuickSlot(gs, pc, -1, 0);
+		else Log(LogLevel.WARNING, "GUI", "ActionRestorePressed: no selected actor");
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	};
+	// TypeSpellPressed / TypeSpellRightPressed (:1034–1058), generated per book (:1060–1072).
+	const typeSpellShow = (bookType) => {
+		setTopIndex(0);
+		vars.set("Type", 1 << bookType);
+		setActionLevel(UAW.BOOK);
+		refresh();
+	};
+	for (const [name, bookType] of [
+		["Bard", IE_IWD2_SPELL_BARD],
+		["Cleric", IE_IWD2_SPELL_CLERIC],
+		["Druid", IE_IWD2_SPELL_DRUID],
+		["Paladin", IE_IWD2_SPELL_PALADIN],
+		["Ranger", IE_IWD2_SPELL_RANGER],
+		["Sorcerer", IE_IWD2_SPELL_SORCERER],
+		["Wizard", IE_IWD2_SPELL_WIZARD],
+		["Domain", IE_IWD2_SPELL_DOMAIN],
+		["WildShapes", IE_IWD2_SPELL_SHAPE],
+	]) {
+		handlers[`${name}SpellPressed`] = () => {
+			if (vars.get("SettingButtons")) {
+				saveActionButton(bookType <= IE_IWD2_SPELL_DOMAIN ? bookType + ACT.BARD : ACT.INNATE);
+				return;
+			}
+			typeSpellShow(bookType);
+		};
+		handlers[`${name}SpellRightPressed`] = () =>
+			vars.get("SettingButtons") ? typeSpellShow(bookType) : startBarConfiguration();
 	}
 
 	/** SaveActionButton (ActionsWindow.py:376–382) — configure-bar mode: assign the
@@ -574,6 +692,7 @@ export function bindActionsWindow(win, svc) {
 		SearchPressed: ACT.SEARCH,
 		ThievingPressed: ACT.THIEVING,
 		TamingPressed: ACT.TAMING,
+		WildernessPressed: ACT.WILDERNESS, // :861–863
 		DancePressed: ACT.DANCE,
 		UseItemPressed: ACT.USE,
 		CastPressed: ACT.CAST,
@@ -677,7 +796,7 @@ export function bindActionsWindow(win, svc) {
 		return { state, fistDrawn };
 	}
 
-	/** SetupActionButton (ActionsWindow.py:1327–1567) — the BG2 branches. */
+	/** SetupActionButton (ActionsWindow.py:1327–1567). */
 	function setupActionButton(pc, action, btn, i, invInfo, fistDrawnIn) {
 		let fistDrawn = fistDrawnIn;
 		let state = ButtonState.UNPRESSED;
@@ -701,6 +820,9 @@ export function bindActionsWindow(win, svc) {
 				action === ACT.WIZARD ? 1 << IE_SPELL_TYPE_WIZARD : 1 << IE_SPELL_TYPE_PRIEST;
 			if (!pc.spellbook?.getSpellInfoSize(spellType)) state = ButtonState.DISABLED;
 		} else if (action === ACT.NONE) {
+			// :1487–1489 — EmptiedButtonRightPress: an empty slot's right-press starts the
+			// IWD2 bar configuration (a no-op elsewhere, StartBarConfiguration's "oops").
+			btn.setAction(ControlAction.RightClick, () => startBarConfiguration());
 			state = ButtonState.FAKEDISABLED;
 		} else if (action === ACT.USE) {
 			if (!invInfo.HasEquippedAbilities) state = ButtonState.DISABLED;
@@ -724,12 +846,40 @@ export function bindActionsWindow(win, svc) {
 		} else if (action === ACT.TAMING) {
 			if (pc.getStat(IE.IE_ANIMALS) <= 0) state = ButtonState.DISABLED;
 		} else if (action >= ACT.WEAPON1 && action <= ACT.WEAPON4) {
-			const res = setWeaponButton(btn, action, pc, invInfo, fistDrawn);
+			// :1520–1524 — IWD2 shows the selected weapon set instead, unless the magic slot is
+			// in use (CHU-77).
+			let realAction = action;
+			const qws = pc.PCStats?.QuickWeaponSlots;
+			if (isIWD2(svc) && qws?.includes(invInfo.UsedSlot))
+				realAction = ACT.WEAPON1 + qws.indexOf(invInfo.UsedSlot);
+			const res = setWeaponButton(btn, realAction, pc, invInfo, fistDrawn);
 			state = res.state;
 			fistDrawn = res.fistDrawn;
+		} else if (action === ACT.OFFHAND) {
+			// :1525–1526 "only used in iwd2"; SetOffHandButton was ported but never reached.
+			state = setOffHandButton(
+				btn,
+				pc,
+				pc.PCStats,
+				invInfo.MagicSlot,
+				invInfo.UsedSlot,
+				invInfo.FistSlot,
+			);
+		} else if (action >= ACT.IWDQSPELL && action <= ACT.IWDQSPELL + 9) {
+			// :1527–1538 — IWD2's ten-wide quick spell, song and special-ability rows.
+			setBAM(gs, btn, "stonspel", 0, 0);
+			state = setQSpellBtn(btn, pc, action - ACT.IWDQSPELL, i);
+		} else if (action >= ACT.IWDQSONG && action <= ACT.IWDQSONG + 9) {
+			setBAM(gs, btn, "stonsong", 0, 0);
+			state = setQSpellBtn(btn, pc, action - ACT.IWDQSONG, i);
+		} else if (action >= ACT.IWDQSPEC && action <= ACT.IWDQSPEC + 9) {
+			setBAM(gs, btn, "stonspec", 0, 0);
+			state = setQSpellBtn(btn, pc, action - ACT.IWDQSPEC, i);
 		} else if (action >= ACT.QSPELL1 && action <= ACT.QSPELL3) {
 			setBAM(gs, btn, "stonspel", 0, 0);
 			state = setQSpellBtn(btn, pc, action - ACT.QSPELL1, i);
+		} else if (action >= ACT.IWDQITEM && action <= ACT.IWDQITEM + 9) {
+			state = setQSlotBtn(btn, pc, action - ACT.IWDQITEM, i); // :1543–1545
 		} else if (
 			action === ACT.QSLOT1 ||
 			action === ACT.QSLOT2 ||
@@ -926,17 +1076,6 @@ export function bindActionsWindow(win, svc) {
 	/** SetupSkillSelection (ActionsWindow.py:360–372) — UAW_SKILLS is SetupControls over the
 	 * fixed `skillbar`, so stealth/search/thieving/taming keep their own handlers. */
 	function setupSkillSelection(pc) {
-		// ActionsWindow.py:861–870 defines ActionWildernessPressed (`GemRB.ApplyEffect(pc,
-		// "Reveal:Tracks", 0, 0)`), and this row is the only place ACT_WILDERNESS appears —
-		// the port has no ApplyEffect-by-name seam on the bar's bag yet, so the fourth button
-		// is drawn but inert. Named here rather than left silently dead (rule 12).
-		if (!handlers.WildernessPressed) {
-			Log(
-				LogLevel.WARNING,
-				"GUI",
-				"Action bar: ACT_WILDERNESS is drawn without a handler (ActionsWindow.py:861–870 is unported)",
-			);
-		}
 		setupControls(pc, false, skillbar);
 	}
 
@@ -1007,7 +1146,9 @@ export function bindActionsWindow(win, svc) {
 		}
 		// :413–417 — the maximum level depends on the base attack bonus, read through
 		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179), the name GUIREC also uses.
-		const dets = gs.GetCombatDetails?.(pc, 0);
+		// The binding is a facade member (as GUIREC reads it); the live `gs` has none, so the
+		// port's `gs.GetCombatDetails?.()` capped every picker at level 0 (CHU-90).
+		const dets = svc.GetCombatDetails?.(pc, 0);
 		const maxLevel = dets?.ToHitStats ? Math.min(5, dets.ToHitStats.Base) : 0;
 		for (let i = 0; i < GUIBT_COUNT; i++) {
 			const btn = buttons[i];
@@ -1080,15 +1221,15 @@ export function bindActionsWindow(win, svc) {
 		btn.setAction(ControlAction.Click, () => {
 			if (readFeat()) {
 				setCreatureStat(pc, featStat, 0, true, svc.hasFeature ?? null); // :367–368
-				return true;
+			} else if (
+				featStat !== EXTRASETTINGS + ModalFeat.EXPERTISE &&
+				featStat !== EXTRASETTINGS + ModalFeat.POWERATTACK
+			) {
+				setCreatureStat(pc, featStat, 1, true, svc.hasFeature ?? null); // :369–370
 			}
-			if (
-				featStat === EXTRASETTINGS + ModalFeat.EXPERTISE ||
-				featStat === EXTRASETTINGS + ModalFeat.POWERATTACK
-			)
-				return false; // :369–371 — "the other two are handled below"
-			setCreatureStat(pc, featStat, 1, true, svc.hasFeature ?? null); // :370
-			return spellPressed(pc, encoded); // :373 ActionsWindow.SpellPressed ()
+			// :372–373 — SpellPressed runs after either arm, switching off included; the
+			// expertise/power-attack press is replaced by onPress2 below (:396–397).
+			return spellPressed(pc, encoded);
 		});
 
 		// :376–381 — a levelled feat shows as selected, plus its level as the text.
@@ -1121,7 +1262,9 @@ export function bindActionsWindow(win, svc) {
 
 	/** GroupControls (ActionsWindow.py:72–125) — talk/attack/stop + formations. */
 	function groupControls() {
-		setActionIcon(gs, buttons[0], ACT.TALK, 1, handlers); // BG2 leads with Talk (BG1: Defend)
+		// :76–79 — BG2/BG2:EE lead with Talk; every other game (BG:EE, IWD2 …) with Defend. The
+		// port drew Talk everywhere (CHU-80).
+		setActionIcon(gs, buttons[0], isBG2OrEE(svc) ? ACT.TALK : ACT.DEFEND, 1, handlers);
 		buttons[0].setState(ButtonState.UNPRESSED);
 		setActionIcon(gs, buttons[1], ACT.ATTACK, 2, handlers);
 		buttons[1].setState(ButtonState.UNPRESSED);
@@ -1134,7 +1277,9 @@ export function bindActionsWindow(win, svc) {
 			const idx = game.formations[i];
 			// ActionsWindow.py:101 RADIOBUTTON | IE_GUI_BUTTON_NORMAL (= SOUND 0x4, GUIDefines.py:27)
 			btn.setFlags(ButtonFlags.RADIOBUTTON | ButtonFlags.SOUND, BitOp.SET);
-			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, 2, 3);
+			// :103–104 — BG1/IWD1/IWD2 keep their selected frame at 24 (CHU-80).
+			const offsetSelected = isIWD1(svc) || isIWD2(svc);
+			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, offsetSelected ? 24 : 2, 3);
 			setBAM(gs, btn, `FORM${idx.toString(16)}`, 0, 0); // ActionsWindow.py:105 uses %x.
 			btn.value = i;
 			btn.setAction(ControlAction.Click, () => {
@@ -1537,7 +1682,12 @@ export function bindActionsWindow(win, svc) {
 				level,
 				replacement,
 			);
-			if (index >= 0) return spellPressed(pc, spell.type * 1000 + index);
+			if (index >= 0) {
+				// :1119–1120 — IWD2 announces the swap: DisplayString(39742, ColorWhite, pc),
+				// "Spontaneous Casting". The port dropped the branch (CHU-72).
+				if (isIWD2(svc)) svc.DisplayString?.(39742, ColorWhite, pc);
+				return spellPressed(pc, spell.type * 1000 + index);
+			}
 			Log(
 				LogLevel.ERROR,
 				"GUI",
@@ -1819,6 +1969,11 @@ export function bindActionsWindow(win, svc) {
 			const preset = vars.get("FormationPreset");
 			if (preset === undefined) groupControls();
 			else setupFormation(preset);
+		} else if (!isBG2OrEE(svc) && pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLED) {
+			// ActionsWindow.py:448–455 — "all but bg2 summons all use the group actionbar!"
+			// The port gave every game BG2's summons row (CHU-80).
+			for (const btn of buttons) btn.setVisible(true);
+			groupControls();
 		} else {
 			for (const btn of buttons) btn.setVisible(true);
 			// ActionsWindow.py:456 — `TopIndex = GemRB.GetVar("TopIndex") or 0`: the
@@ -1903,8 +2058,10 @@ export function bindActionsWindow(win, svc) {
 				// :541–542 — the Expertise/Power-Attack level picker (Spellbook.py:401–443)
 				setupModalFeats(pc);
 			} else {
-				// BG2 summons use the group-style row (ActionsWindow.py:447–455)
-				const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLABLE && pc.getStat(IE.IE_SEX) !== 7;
+				// BG2 summons use the group-style row (ActionsWindow.py:447–455): `IE_EA >= CONTROLLED`
+				// (5, ie_stats.py:15). The port compared against CONTROLLABLE (15), so a
+				// controlled or charmed creature (EA 5–14) got the full class row (CHU-80).
+				const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLED && pc.getStat(IE.IE_SEX) !== 7;
 				setupControls(pc, summons);
 			}
 			if (row === false) {
@@ -2000,6 +2157,8 @@ export const actionUseItemPressed = () => pressRow("UseItemPressed"); // :884
 export const actionTalkPressed = () => pressRow("TalkPressed"); // :1236
 export const actionThievingPressed = () => pressRow("ThievingPressed"); // :1245
 export const actionStealthPressed = () => pressRow("StealthPressed"); // :816
+export const actionTamingPressed = () => pressRow("TamingPressed"); // :845
+export const actionWildernessPressed = () => pressRow("WildernessPressed"); // :861
 export const actionSearchPressed = () => pressRow("SearchPressed"); // :797
 export const actionStopPressed = () => pressRow("StopPressed"); // :1231
 export const actionAttackPressed = () => pressRow("AttackPressed"); // :1239
@@ -2019,6 +2178,20 @@ export const actionSkillsRightPressed = () => pressRow("SkillsRightPressed"); //
 export const actionQShapeRightPressed = (which) => pressRow(`QShape${which + 1}RightPressed`);
 /** `ActionQSong1..9RightPressed` (:616–634) → ActionQSongRightPressed (:666–675). */
 export const actionQSongRightPressed = (which) => pressRow(`QSong${which + 1}RightPressed`);
+// CHU-79 — the remaining module-level defs; each resolves the same handler SetActionIcon binds.
+export const actionQSpecPressed = (which) => pressRow(`QSpec${which + 1}Pressed`); // :636
+export const actionQSpecRightPressed = (which) => pressRow(`QSpec${which + 1}RightPressed`); // :639
+export const actionQSongPressed = (which) => pressRow(`QSong${which + 1}Pressed`); // :662
+export const actionQSpellRightPressed = (which) => pressRow(`QSpell${which + 1}RightPressed`); // :603
+export const actionQWeaponRightPressed = (which) => pressRow(`QWeapon${which + 1}RightPressed`); // :569
+export const actionStealthRightPressed = () => pressRow("StealthRightPressed"); // :830
+export const actionCastRightPressed = () => pressRow("CastRightPressed"); // :919
+export const actionInnateRightPressed = () => pressRow("InnateRightPressed"); // :1002
+export const actionClearPressed = () => pressRow("ClearPressed"); // :1216
+export const actionRestorePressed = () => pressRow("RestorePressed"); // :1220
+/** ActionBardSpellPressed … ActionWildShapesSpellPressed (:1060–1072) → TypeSpellPressed. */
+export const typeSpellPressed = (name) => pressRow(`${name}SpellPressed`); // :1034
+export const typeSpellRightPressed = (name) => pressRow(`${name}SpellRightPressed`); // :1050
 // The paged rows' arrows (ActionsWindow.py:681–724) — SetActionIcon binds
 // `Action%sPressed` with %s = Left/Right for every overflowing row.
 export const actionLeftPressed = () => pressRow("LeftPressed");

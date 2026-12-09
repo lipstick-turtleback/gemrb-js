@@ -22,7 +22,6 @@
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
@@ -260,7 +259,7 @@ export function startTextScreen(svc) {
 		setTextRef(doneButton, svc.isGemRBDemo ? 84 : 11973, svc);
 		doneButton.setAction(ControlAction.Click, () => endTextScreen(svc));
 		// MakeDefault (GUIClasses.py:346–347) = SetHotKey(GEM_RETURN)
-		doneButton.setHotKey?.(GEM_KEY.RETURN, 0, false);
+		doneButton.makeDefault(); // :137
 	} else {
 		Log(LogLevel.ERROR, "TextScreen", "GUICHAP has no done button (control 0)");
 	}

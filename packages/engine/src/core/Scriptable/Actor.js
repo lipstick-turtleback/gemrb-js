@@ -49,8 +49,10 @@ import {
 	EventFlags,
 	getGroundCircle,
 	applySpellPoint as interfaceApplySpellPoint,
+	getConfig as interfaceGetConfig,
 	getDeathVarFormat as interfaceGetDeathVarFormat,
 	getDictionary as interfaceGetDictionary,
+	getDisplayMessage as interfaceGetDisplayMessage,
 	getGuiScriptEngine as interfaceGetGuiScriptEngine,
 	MAX_CIRCLE_SIZE,
 	setFeedbackLevel,
@@ -5266,8 +5268,10 @@ export class Actor extends Movable {
 			return;
 		}
 		// apply scripted feats
-		if (this.InParty) gui.runFunction?.("LUCommon", "ApplyFeats", this.InParty, true);
-		else gui.runFunction?.("LUCommon", "ApplyFeats", this.getGlobalID(), true);
+		// RunFunction(module, fn, args, report): the id is the script's one argument. The port
+		// had passed it bare, where the parameter list goes, so it never arrived (CHU-94).
+		if (this.InParty) gui.runFunction?.("LUCommon", "ApplyFeats", [this.InParty], true);
+		else gui.runFunction?.("LUCommon", "ApplyFeats", [this.getGlobalID()], true);
 	}
 
 	/** ApplyKit (Actor.cpp:762–812) — verified, unit-tested (r1549-actor-kit-cluster.test.js; empty-clab ERROR log restored per rule 12). */
@@ -6197,7 +6201,9 @@ export class Actor extends Movable {
 
 	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — verified, unit-tested (r1863-actor-tail.test.js). */
 	displayStringOrVerbalConstant(str, vcStat, vcCount = 1) {
-		const strref = this.services.getStringReference?.(str);
+		// Actor.cpp:3615 DisplayMessage::GetStringReference(str); the `services` seam it read
+		// was never set, so the string was never shown (CHU-98).
+		const strref = interfaceGetDisplayMessage()?.getStringReference?.(str) ?? -1;
 		if (strref != null && strref !== -1) {
 			this.services.displayStringCore?.(this, strref, DSF.CONSOLE | DSF.CIRCLE);
 		} else {
@@ -9778,7 +9784,8 @@ export class Actor extends Movable {
 		// flag. r1708: this read a `listSoundFolder` seam nothing supplies and matched a raw
 		// `endsWith("01")`, which the extension-bearing names never satisfied.
 		const dirIt = new DirectoryIterator(
-			pathJoin(this.services.gamePath ?? "", "sounds", String(soundset)),
+			// core->config.GamePath; `services.gamePath` was never set (CHU-98)
+			pathJoin(interfaceGetConfig()?.GamePath ?? "", "sounds", String(soundset)),
 		);
 		dirIt.setFilterPredicate(new EndsWithFilter("01"));
 		dirIt.setFlags(DirectoryIterator.Directories);
@@ -9893,7 +9900,9 @@ export class Actor extends Movable {
 		if (!((gc?.getDialogueFlags?.() & 8) /* DF_FREEZE_SCRIPTS */)) {
 			// check marker feedback level (bg2 had one level more)
 			const extraLevel = this.services.hasFeature?.(GFFlags.JOURNAL_HAS_SECTIONS) ? 1 : 0;
-			const markerfeedback = this.services.getDictionary?.("GUI Feedback Level", 4) ?? 4;
+			// Actor.cpp:8521 core->GetDictionary().Get("GUI Feedback Level", 4). The port read a
+			// `services.getDictionary` nothing sets, so the option never applied (CHU-98).
+			const markerfeedback = interfaceGetDictionary().get("GUI Feedback Level") ?? 4;
 			if (this.Over)
 				drawcircle = markerfeedback >= 1; // hovered creature
 			else if (this.Selected)

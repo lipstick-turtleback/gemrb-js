@@ -8,11 +8,12 @@ import test from "node:test";
 import { Button } from "../src/core/GUI/Button.js";
 import { COLOR_TYPE, TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { Window } from "../src/core/GUI/Window.js";
+import { ViewFlags } from "../src/core/GUI/View.js";
+import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
 import { getWindowPack } from "../src/GUIScripts/GUICommon.js";
-import { bindMessageWindow, GS } from "../src/GUIScripts/MessageWindow.js";
+import { bindMessageWindow, GS, onLoad } from "../src/GUIScripts/MessageWindow.js";
 
 const hasChu =
 	(...names) =>
@@ -146,4 +147,31 @@ test("TextArea::SetColor refuses an out-of-range COLOR_TYPE without touching col
 	const before = { ...ta.colors };
 	ta.setColor(new Color(0x01020304), 42); // the C++ asserts here; we log + refuse
 	assert.deepEqual(ta.colors, before);
+});
+
+test("CHU-85: OnLoad makes the message window borderless and event-transparent (MessageWindow.py:27)", () => {
+	let win = null;
+	const svc = {
+		getView: () => null,
+		getWindowPack: () => "GUIW",
+		loadWindow: () => {
+			win = new Window(new Region(0, 0, 640, 120));
+			// GUIW 12's text area and expand/contract buttons, all OnLoad's bind requires.
+			for (const [id, control] of [
+				[0, new Button(new Region(350, 0, 20, 20))],
+				[1, new TextArea(new Region(0, 0, 300, 80))],
+				[3, new Button(new Region(350, 40, 20, 20))],
+			]) {
+				control.controlId = id;
+				win.addSubview(control);
+			}
+			return win;
+		},
+		game: { controlStatus: 0, setControlStatus() {} },
+	};
+	onLoad(svc);
+	assert.ok(win, "GUIW 12 was loaded");
+	// WF_BORDERLESS is a window flag; the port read the undefined `ViewFlags.Borderless`.
+	assert.ok(win.flags & WindowFlags.Borderless, "WF_BORDERLESS");
+	assert.ok(win.flags & ViewFlags.IgnoreEvents, "IE_GUI_VIEW_IGNORE_EVENTS");
 });

@@ -555,7 +555,9 @@ export function updateFloatMenuSpell(svc, pc, i) {
 	}
 
 	// :419–425 — a class-9 (thief) PC gets search/thieving/stealth on an empty page.
-	if (i < 3 && pc?.getStat?.(IE.CLASS) === 9) {
+	// IE_CLASS (ie_stats.py) — the port read the undefined `IE.CLASS`, so no PST thief ever
+	// got this fallback (CHU-83).
+	if (i < 3 && pc?.getStat?.(IE.IE_CLASS) === 9) {
 		const thieving = [ACT.SEARCH, ACT.THIEVING, ACT.STEALTH];
 		const acts = [actionSearchPressed, actionThievingPressed, actionStealthPressed];
 		setActionIcon(gs, button, thieving[i], 0, {}); // :423
@@ -594,7 +596,9 @@ export function clearSlot(svc, i) {
  * `sel % size - 1` arithmetic, including its off-by-one (-1 → 1, 0 → size).
  */
 export function floatMenuSelectPreviousPC(svc) {
-	const sel = svc.gameGetFirstSelectedPC?.() ?? 0;
+	// GemRB.GameGetFirstSelectedPC answers the party id; the port's answers the actor, so
+	// `actor % size` was NaN and paging never moved (CHU-69).
+	const sel = svc.gameGetFirstSelectedPC?.()?.InParty ?? 0;
 	if (sel === 0) {
 		openFloatMenuWindow(svc);
 		return;
@@ -609,7 +613,9 @@ export function floatMenuSelectPreviousPC(svc) {
 
 /** FloatMenuSelectNextPC (FloatMenuWindow.py:452–462) — the same walk forwards. */
 export function floatMenuSelectNextPC(svc) {
-	const sel = svc.gameGetFirstSelectedPC?.() ?? 0;
+	// GemRB.GameGetFirstSelectedPC answers the party id; the port's answers the actor, so
+	// `actor % size` was NaN and paging never moved (CHU-69).
+	const sel = svc.gameGetFirstSelectedPC?.()?.InParty ?? 0;
 	if (sel === 0) {
 		openFloatMenuWindow(svc);
 		return;

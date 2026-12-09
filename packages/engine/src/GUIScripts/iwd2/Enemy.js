@@ -124,7 +124,7 @@ export function openEnemyWindow(svc, chargen = 0) {
 		pc = svc.GameGetSelectedPCSingle?.() ?? null; // :65
 		cls = (svc.GetVar("LUClass") || 0) + 1; // :66
 		const levelDiff = svc.GetVar("LevelDiff") || 0; // :67
-		const rangerLevel = svc.getPlayerStat(pc, IE.IE_LEVELRANGER); // :68
+		const rangerLevel = svc.GetPlayerStat(pc, IE.IE_LEVELRANGER); // :68
 		rankDiff = Math.trunc((rangerLevel + levelDiff) / 5) - Math.trunc(rangerLevel / 5); // :69
 	}
 
@@ -225,11 +225,13 @@ export function openEnemyWindow(svc, chargen = 0) {
  * is never filled. That is upstream's indexing and it is what `NextPress`'s `index(0)` relies on.
  */
 export function generateHateLists(svc, pc) {
-	racialEnemies[0] = svc.getPlayerStat(pc, IE.IE_HATEDRACE, 1); // :127
+	// GemRB.GetPlayerStat — the binding, which resolves a chargen slot id and an actor alike
+	// (CHU-33: the actor-only camelCase seam threw on the chargen slot).
+	racialEnemies[0] = svc.GetPlayerStat(pc, IE.IE_HATEDRACE, 1); // :127
 	racialStats[0] = IE.IE_HATEDRACE; // :128
 	for (let i = 1; i < racialEnemies.length - 1; i++) {
 		racialStats[i] = IE.IE_HATEDRACE2 + i - 1; // :130
-		racialEnemies[i] = svc.getPlayerStat(pc, racialStats[i], 1) % 255; // :131
+		racialEnemies[i] = svc.GetPlayerStat(pc, racialStats[i], 1) % 255; // :131
 	}
 }
 

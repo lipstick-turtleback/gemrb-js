@@ -15,7 +15,7 @@ import { Window, WindowFlags, WindowPosition } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
 import { ColorRed } from "../src/core/RGBAColor.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import * as Iwd2 from "../src/GUIScripts/iwd2/MessageWindow.js";
@@ -106,7 +106,7 @@ function makeSvc() {
 		// The portrait binder draws labels and states through these seams.
 		getFont: () => ({ LineHeight: 10 }),
 		getButtonFont: () => ({ LineHeight: 10 }),
-		getSingleSelection: () => null,
+		GameGetSelectedPCSingle: () => null,
 		isEE: false,
 		isIWD1: false,
 		isIWD2: true,
@@ -166,8 +166,9 @@ test("OnLoad (iwd2/MessageWindow.py:17–65) loads three windows and aliases the
 	// :32–34 — the small area's flags and its two option colours.
 	const small = opt.getControl(1);
 	assert.equal(
-		small.flags & (TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory),
+		small.flags,
 		TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory,
+		":32 SetFlags(AUTOSCROLL|HISTORY) — OP_SET by default (GUIScript.cpp:2293), so nothing else survives",
 	);
 	assert.equal(
 		small.colors.options?.[0] ?? small.colors.options,
@@ -229,13 +230,17 @@ test("UpdateControlStatus (:67–84, :113–122): a dialogue swaps the two text 
 
 	// Leaving the dialogue hides the large window and scrolls the small pane to the bottom.
 	let scrolled = null;
-	largeArea.scrollTo = (x, y) => {
-		scrolled = [x, y];
+	largeArea.scrollTo = (point) => {
+		scrolled = point;
 	};
 	svc.game.controlStatus = GS.SMALLDIALOG;
 	Iwd2.updateControlStatus();
 	assert.equal(dlg.isVisible(), false, ":84 largeMW.SetVisible(False)");
-	assert.deepEqual(scrolled, [0, -9999], ":138 ScrollTo(0, -9999)");
+	assert.ok(
+		scrolled instanceof Point,
+		":138 → Scrollable_Scroll → TextArea::ScrollTo(Point) (CHU-26)",
+	);
+	assert.deepEqual([scrolled.x, scrolled.y], [0, -9999], ":138 ScrollTo(0, -9999)");
 });
 
 test("UpdateControlStatus (:86–99): an inventory sheet gets its own MsgSys overlay", () => {
@@ -249,6 +254,11 @@ test("UpdateControlStatus (:86–99): an inventory sheet gets its own MsgSys ove
 	Iwd2.updateControlStatus();
 	const overlay = getScriptingView("MsgSys", 1);
 	assert.ok(overlay, ':96 AddAlias("MsgSys", 1)');
+	assert.deepEqual(
+		[overlay.colors.normal.r, overlay.colors.normal.g, overlay.colors.normal.b],
+		[215, 215, 215],
+		":94 SetColor(ColorWhitish) — GUIDefines.py:71, not ColorWhite (CHU-26)",
+	);
 	assert.equal(Array.from(opt.controls).length, before + 1, ":93 one CreateTextArea");
 	assert.equal(svc.getView("MsgSys", 0).isVisible(), false, ":98 the main area hides behind it");
 	assert.equal(

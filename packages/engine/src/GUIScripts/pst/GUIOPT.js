@@ -5,7 +5,7 @@
 // window, 1 video, 2/3/4 message windows (one/two/three buttons), 5 audio, 6 gameplay,
 // 8 feedback, 9 autopause — plus GUIKEYS 0 for the key map and GUIMOVIE 0 for the movie
 // list. Every sub-page binds its controls through `GUIOPTControls` and closes through
-// `showOptionsDialog` (Done 11973 / Cancel 13727, PST's `Cancel` variable 0/1), which is
+// `showOptionsDialog` (Done 1403 / Cancel 4196, GUIOPTControls.py:15–17; PST's `Cancel` variable 0/1), which is
 // where the port's `optHelpText` / `optBuddyLabel` / `hasMouseOver` additions come from.
 //
 // Four PST-specific shapes:
@@ -23,7 +23,6 @@
 
 import { ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -32,6 +31,7 @@ import { Color } from "../../core/RGBAColor.js";
 import {
 	controlSetColor,
 	controlSetVarAssoc,
+	tableGetValue,
 	textAreaSetOptions,
 } from "../../plugins/GUIScript/GUIScript.js";
 import { closeContainerWindow } from "../Container.js";
@@ -514,7 +514,7 @@ export function openQuitMsgWindow(svc) {
 	if (save) save.setState(svc.getView?.("GC") ? ButtonState.ENABLED : ButtonState.DISABLED);
 	optButton(window, svc, 1, 2595, () => quitGame(svc)); // :312–314 Quit Game
 	const cancel = optButton(window, svc, 2, 4196, () => window.close()); // :317–319 Cancel
-	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // :320 MakeEscape
+	cancel?.makeEscape(); // :320 MakeEscape (CHU-61)
 	const text = window.getControl(3); // :323
 	text?.setText(svc.getString(39430)); // :324 — "or 39431, cannot be saved atm"
 	window.displayModal(ModalShadow.Gray); // :326
@@ -545,11 +545,11 @@ export function openKeyboardMappingsWindow(svc) {
 	const done = window.getControl(4); // :372
 	done?.setText(svc.getString(1403));
 	done?.setAction(ControlAction.Click, () => window.close());
-	done?.setHotKey?.(GEM_KEY.RETURN, 0, false); // :375 MakeDefault
+	done?.makeDefault(); // :375 MakeDefault (CHU-61)
 	const cancel = window.getControl(5); // :378
 	cancel?.setText(svc.getString(4196));
 	cancel?.setAction(ControlAction.Click, () => window.close());
-	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // :381 MakeEscape
+	cancel?.makeEscape(); // :381 MakeEscape (CHU-61)
 	keysSetupPage(svc, window, 0); // :383
 	return window;
 }
@@ -625,9 +625,17 @@ export function openMoviesWindow(svc) {
 		Log(LogLevel.ERROR, "pst/GUIOPT", "OpenMoviesWindow: MOVIDESC.2da is missing");
 		return window;
 	}
+	// :464 — `MovieTable.GetValue (i, 0)` answers an int for a numeric cell (a strref, which
+	// SetOptions resolves); `SetOptions (…, 'SelectedMovie', -1)` then binds the list to the
+	// variable (GUIClasses.py:300–303). The port had the raw cell text and no binding (CHU-62).
 	const texts = [];
-	for (let i = 0; i < movieTable.getRowCount(); i++) texts.push(movieTable.queryField(i, 0)); // :464
-	if (list) textAreaSetOptions(svc.gs, list, texts);
+	for (let i = 0; i < movieTable.getRowCount(); i++) texts.push(tableGetValue(movieTable, i, 0));
+	if (list) {
+		textAreaSetOptions(svc.gs, list, texts);
+		controlSetVarAssoc(svc.gs, list, "SelectedMovie", -1);
+	} else {
+		Log(LogLevel.ERROR, "pst/GUIOPT", "OpenMoviesWindow: GUIMOVIE has no movie list");
+	}
 	window.displayModal(ModalShadow.Black); // :466
 	return window;
 }

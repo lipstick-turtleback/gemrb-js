@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
+import { getGuiDictionary, registerScriptableWindow } from "../src/core/GUI/GUIScriptInterface.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Region } from "../src/core/Region.js";
 import { openPaperDollWindow, updatePaperDoll } from "../src/GUIScripts/PaperDoll.js";
@@ -49,7 +49,13 @@ test("the paperdoll window picks a colour band and Done saves the stats (PaperDo
 	const svc = {
 		GameGetSelectedPCSingle: () => actor,
 		getString: (ref) => `[${ref}]`,
-		loadWindow: (id) => windows.get(id) ?? null,
+		// GemRB.LoadWindow registers the window's scripting ref (WindowManager::LoadWindow);
+		// Window::Close fires the Closed handler only for a referenced window (Window.cpp:31–39).
+		loadWindow: (id, pack) => {
+			const win = windows.get(id) ?? null;
+			if (win && !win.firstScriptingRef()) registerScriptableWindow(win, pack, id);
+			return win;
+		},
 		isBG2: true,
 		isIWD2: false,
 		hasResource: () => true,

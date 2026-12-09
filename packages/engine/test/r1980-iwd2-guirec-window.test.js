@@ -13,6 +13,7 @@ import {
 	initRecordsWindow,
 	updateRecordsWindow,
 } from "../src/GUIScripts/iwd2/GUIREC.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -76,7 +77,7 @@ function area() {
 	const parts = [];
 	return {
 		parts,
-		append(v) {
+		appendText(v) {
 			parts.push(String(v));
 		},
 	};
@@ -88,6 +89,8 @@ function spySvc({ pcStats = {}, partySize = 0, game = null } = {}) {
 	const calls = [];
 	const varMap = new Map();
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		calls,
 		varMap,
 		game,

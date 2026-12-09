@@ -208,7 +208,11 @@ test("r1924: PST remaps the rent controls and its own room tables (:893–901, :
 	const { svc } = mkSvc({ gameType: "pst", prices: [7, 0, 0, 0] });
 	const win = mkRentWindow({ pst: true });
 	bindStoreRentWindow(win, null, svc);
-	assert.equal(win.getControl(8).text, "s14293", "RENTBTN is control 8 on PST");
+	assert.equal(
+		win.getControl(8).text,
+		"s45306",
+		"RENTBTN is control 8 on PST, PST's rent strref (:88)",
+	);
 	assert.equal(
 		win.getControl(9).text,
 		"s66865",

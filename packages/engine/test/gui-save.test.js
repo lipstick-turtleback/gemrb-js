@@ -2,6 +2,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
+import { WindowFlags } from "../src/core/GUI/Window.js";
 import {
 	Button,
 	bindSaveWindow,
@@ -95,6 +97,9 @@ test("GUISAVE presents an empty row and accepts a name through the edit control"
 	assert.equal(dialog.windowId, 1);
 	assert.equal(dialog.focusedView(), name);
 	assert.equal(dialog.getControl(7).isDisabled(), true);
+	// MakeDefault (GUISAVE.py:243): Return is the Save button's window hotkey, which
+	// Window::DispatchKey runs before the focused edit (Window.cpp:463–469).
+	assert.equal(dialog.hotKeys.has(GEM_KEY.RETURN), true);
 	menu.key(GEM_KEY.RETURN);
 	assert.deepEqual(saved, []);
 	assert.equal(manager.modalWindow(), dialog);
@@ -117,11 +122,14 @@ test("GUISAVE scrolls existing slots and reuses the selected slot on overwrite",
 	const menu = buildMenu(existing, { onSave: (...args) => saved.push(args) });
 	const { window, manager, scrollbar } = menu;
 	assert.equal(scrollbar.value, 3);
+	// GUISAVE.py:89 — SetVarAssoc puts the position in the shared TopIndex (CHU-81).
+	assert.equal(getGuiDictionary().get("TopIndex"), 3);
 	assert.equal(window.getControl(0x10000008).text, "Slot 3");
 	assert.equal(window.getControl(0x10000010).text, "48007 Day 3");
 	assert.equal(window.getControl(0x1000000b).text, "15304");
 
 	scrollbar.setValue(1);
+	assert.equal(getGuiDictionary().get("TopIndex"), 1, "scrolling writes the dictionary");
 	window.getControl(28).performAction(ControlAction.Click);
 	const dialog = manager.modalWindow();
 	assert.equal(dialog.getControl(3).queryText(), "Slot 3");
@@ -132,7 +140,8 @@ test("GUISAVE scrolls existing slots and reuses the selected slot on overwrite",
 	window.getControl(28).performAction(ControlAction.Click);
 	manager.modalWindow().getControl(3).setText("New\\title");
 	menu.key(GEM_KEY.RETURN);
-	assert.deepEqual(saved, [[existing[3], "New|title", undefined]]);
+	// GUISAVE.py:182 replaces only "/"; a backslash is kept verbatim.
+	assert.deepEqual(saved, [[existing[3], "New\\title", undefined]]);
 });
 
 test("GUISAVE confirms deletion before refreshing its slots and scroll position", async () => {
@@ -149,9 +158,12 @@ test("GUISAVE confirms deletion before refreshing its slots and scroll position"
 	window.getControl(31).performAction(ControlAction.Click);
 	assert.equal(manager.modalWindow().modalShadow, ModalShadow.Gray);
 	assert.equal(manager.modalWindow().getControl(0).text, "15305");
+	// GUISAVE.py:288 — the delete prompt is alpha-blended (CHU-82).
+	assert.ok(manager.modalWindow().flags & WindowFlags.AlphaChannel);
 	menu.key(GEM_KEY.ESCAPE);
 	assert.deepEqual(deleted, []);
 	window.getControl(31).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow().hotKeys.has(GEM_KEY.RETURN), true); // GUISAVE.py:297
 	menu.key(GEM_KEY.RETURN);
 	assert.deepEqual(deleted, [existing[4]]);
 	assert.equal(window.isDisabled(), true);
@@ -159,6 +171,7 @@ test("GUISAVE confirms deletion before refreshing its slots and scroll position"
 	await promise;
 	assert.equal(window.isDisabled(), false);
 	assert.equal(scrollbar.value, 2);
+	assert.equal(getGuiDictionary().get("TopIndex"), 2, "GUISAVE.py:276–278 rebinds TopIndex");
 	assert.equal(window.getControl(0x1000000a).text, "Slot 5");
 	assert.equal(window.getControl(0x1000000b).text, "15304");
 });

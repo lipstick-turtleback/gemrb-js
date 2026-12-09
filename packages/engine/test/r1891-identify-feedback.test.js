@@ -10,6 +10,7 @@ import { BitOp } from "../src/core/globals.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
 import { formatRollFeedback, tryAutoIdentification } from "../src/GUIScripts/InventoryCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /**
  * `svc`/`pc` for the identify law. The stats the branch reads are the only ones the
@@ -29,7 +30,10 @@ function harness({
 	const flags = [];
 	const svc = {
 		gameType,
-		getView: () => ({ append: (text) => appended.push(text) }),
+		// the message TextArea as the real class names it (`appendText`), reached through the real
+		// TextArea_Append binding (CHU-34: a fake `append` hid that the real area has none)
+		getView: () => ({ appendText: (text) => appended.push(text) }),
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		getString: (ref) => `s${ref} %d/%d/%d`,
 		gs: {
 			getVar: (name) =>

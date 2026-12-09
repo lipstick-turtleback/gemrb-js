@@ -483,7 +483,7 @@ export class Spell {
 			const caster = fxqueue.getOwner();
 			if (caster) {
 				const orient = caster.getOrientation();
-				caster.castingSound = playDirectional(resource, SFXChannel.Casting, caster.Pos, orient);
+				caster.castingSound = playDirectional(resource, SFXChannel.CASTING, caster.Pos, orient); // CHU-86: was `.Casting`
 			}
 		}
 		// CastingGlow (Spell.cpp:129 — effects.ids `fx_casting_glow_ref`), ABSOLUTE timing

@@ -139,7 +139,6 @@ function makeSvc({ actors = [], maxPartySize = 6 } = {}) {
 					queryField: (row, col) => (col === "25POST_DIALOG_FILE" ? "POSTDLG" : "X"),
 				};
 			},
-			getAnySprite: () => SPRITE,
 		},
 		generateAction: () => ({ action: true }),
 	};
@@ -210,6 +209,32 @@ test("updateReformWindow: label, done state, remove gating and portrait states",
 	assert.equal(b1.borders[0].enabled, false);
 	assert.equal(reform.getControl(15).isDisabled(), true);
 	assert.equal(reform.getControl(15).supportsAction(ControlAction.Click), false);
+});
+
+// Corrected in r2233 (CHU-51): the r2231 pin said a None sprite falls back to NOPORTSM, but
+// Button_SetPicture clears on None before any default is tried (GUIScript.cpp:3380–3382).
+test("updateReformWindow: a portrait-less PC's None sprite clears the button (CHU-32, CHU-51)", () => {
+	setGuiDictionary(new Map());
+	const bare = makeActor(1);
+	bare.copyPortrait = () => null;
+	const actors = [bare, makeActor(2)];
+	const { svc, reform } = makeSvc({ actors });
+	// Button.SetPicture (portrait["Sprite"], "NOPORTSM") (PartyReform.py:56–58): an empty
+	// portrait holder is None (PythonConversions.h:53–60), and None clears the picture.
+	const looked = [];
+	const NOPORT = { ref: "NOPORTSM", Frame: { x: 0, y: 0, w: 10, h: 10 } };
+	svc.getImage = (ref) => {
+		looked.push(ref);
+		return ref === "NOPORTSM" ? NOPORT : null;
+	};
+	updateReformWindow(reform, 1, svc);
+	assert.equal(reform.getControl(0).picture, null, "None clears; NOPORTSM is not consulted");
+	assert.equal(
+		reform.getControl(1).picture,
+		SPRITE,
+		"a real portrait sprite passes straight through",
+	);
+	assert.deepEqual(looked, [], "no image lookup at all");
 });
 
 test("updateReformWindow overflow: countdown label and disabled Done", () => {

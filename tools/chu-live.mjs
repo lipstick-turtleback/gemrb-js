@@ -72,6 +72,12 @@ const { engine, video, screenBuffer, screen } = harness;
 
 /* ------------------------- real data on the party ------------------------- */
 
+// Attach the HUD window manager before the area loads: Game::LoadMap starts the GUILS load
+// screen (LoadScreen.py StartLoadScreen), which needs a manager, as in the web host.
+const prepared = prepareHudWindowManager(engine, {
+	getScreenSize: () => screen,
+	gameControl: engine.control,
+});
 await engine.loadCampaignTemplate();
 // The BG2 test-zone catalogue uses AR0601 for the scripted HUD pages. The
 // MapControl and the inventory ground slots both expect a running area.
@@ -137,10 +143,6 @@ area.addItemToLocation(pc.Pos, groundItem);
 
 /* ---------------------------- the HUD facade ----------------------------- */
 
-const prepared = prepareHudWindowManager(engine, {
-	getScreenSize: () => screen,
-	gameControl: engine.control,
-});
 const windows = await openHudCanvas(
 	engine,
 	pack,
@@ -273,13 +275,22 @@ function verifyInventoryGroundSlot(win) {
 }
 
 /** Click every control of `win`, recording what each click changed. */
-async function clickSweep(win, panel) {
+async function clickSweep(firstWin, panel, reopen = null) {
+	let win = firstWin;
 	const rows = [];
-	// Window.controls is a Set<Control> (Window.h); keep the authored order.
-	const controls = [...(win.controls ?? [])].sort(
-		(a, b) => a.frame.y - b.frame.y || a.frame.x - b.frame.x,
-	);
-	for (const control of controls) {
+	// Window.controls is a Set<Control> (Window.h); keep the authored order. The sweep walks
+	// positions in that order so that, when a click closes the panel (Done, Return), the
+	// panel can be reopened and the sweep resumes at the same position in the new copy.
+	const ordered = (w) =>
+		[...(w.controls ?? [])].sort((a, b) => a.frame.y - b.frame.y || a.frame.x - b.frame.x);
+	const total = ordered(win).length;
+	let reopens = 0;
+	for (let position = 0; position < total; position++) {
+		const control = ordered(win)[position];
+		if (!control) {
+			console.error(`live: ${panel}: the reopened panel has no control at position ${position}`);
+			break;
+		}
 		// Window.cpp:541–545 hit-tests after converting from screen coordinates.
 		const centre = control.convertPointToScreen(
 			new Point(Math.floor(control.frame.w / 2), Math.floor(control.frame.h / 2)),
@@ -292,6 +303,7 @@ async function clickSweep(win, panel) {
 		}
 		const before = describe(control);
 		const winsBefore = windowCount();
+		const openBefore = new Set(manager.windows);
 		const windowBefore = fingerprint(win);
 		const row = { id: control.controlId ?? control.id ?? null, type: control.ControlType, before };
 		try {
@@ -310,11 +322,30 @@ async function clickSweep(win, panel) {
 			row.windowsOpened !== 0 ||
 			row.windowChanged;
 		rows.push(row);
-		// Do not let one panel's click storm pile windows up.
-		if (windowCount() - winsBefore > 0) break;
+		// A click that opened a sub-window (Options → Sound, …) is recorded, then the new
+		// windows are closed so the rest of the panel is still swept. Stopping here left
+		// every later control untested (the options panel reached 6 of its 12).
+		const opened = manager.windows.filter((w) => !openBefore.has(w));
+		for (const w of opened) w.close?.();
+		manager.destroyClosedWindows?.();
+		if (manager.windows.some((w) => !openBefore.has(w))) {
+			console.error(`live: ${panel} control ${row.id}: a sub-window would not close; sweep stops`);
+			break;
+		}
+		if (!manager.windows.includes(win)) {
+			row.closedPanel = true;
+			// bound: at most one reopen per control position, so `total` caps the reopens.
+			const again = reopen && reopens < total ? await reopen() : null;
+			if (!again?.frame) {
+				console.error(`live: ${panel} control ${row.id} closed the panel; it did not reopen`);
+				break;
+			}
+			reopens++;
+			win = again;
+		}
 	}
 	const interesting = rows.filter((row) => row.changed || row.error);
-	return { panel, controls: rows.length, changed: interesting.length, rows: interesting };
+	return { panel, controls: rows.length, reopens, changed: interesting.length, rows: interesting };
 }
 
 /* -------------------------------- panels --------------------------------- */
@@ -352,7 +383,13 @@ for (const panel of panels) {
 		await render(`${panel.name}-before.png`);
 		if (doClicks) {
 			if (panel.name === "inventory") entry.groundPickupAndDrop = verifyInventoryGroundSlot(win);
-			const sweep = await clickSweep(win, panel.name);
+			const sweep = await clickSweep(win, panel.name, async () => {
+				for (const w of [...manager.windows]) w.close?.();
+				manager.destroyClosedWindows?.();
+				if (panel.select) panel.select();
+				const again = await panel.open(svc);
+				return again?.frame ? again : topWindow();
+			});
 			entry.clicks = sweep;
 			await render(`${panel.name}-after.png`);
 		}

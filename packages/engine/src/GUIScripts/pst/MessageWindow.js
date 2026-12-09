@@ -140,7 +140,7 @@ export function onLoad(svc) {
 	// :65–68 — the Continue button: strref 28082, closes the pane, is the default press.
 	const closeButton = messageWindow.getControl(0);
 	if (closeButton) {
-		closeButton.setText(String(28082)); // :66
+		svc.Control_SetText(closeButton, 28082); // :66 — a strref, not the digits (CHU-56)
 		closeButton.setAction(ControlAction.Click, () => messageWindow?.close?.()); // :67 MWindow.Close
 		closeButton.makeDefault(); // :68
 	} else {

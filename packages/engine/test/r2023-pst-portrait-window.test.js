@@ -68,6 +68,7 @@ function fakeSvc({ pcs = {}, rolls = [], hpBarSettings = 0, window = null } = {}
 		getFrame: () => spriteFor(c),
 	});
 	const gs = {
+		getString: (ref) => `STR${ref}`, // SetTooltip's strref lookup (CHU-57)
 		getGame: () => ({
 			findPC: (partyID) => {
 				const pc = pcs[partyID];
@@ -90,7 +91,14 @@ function fakeSvc({ pcs = {}, rolls = [], hpBarSettings = 0, window = null } = {}
 		gs,
 		calls,
 		variables,
-		getPlayerStat: (pc, stat) => {
+		// The real camelCase seam takes an actor and throws on a party id (boot.js:5912); the
+		// script must use the GetPlayerStat binding, which resolves the id (CHU-41).
+		getPlayerStat: (pc) => {
+			if (typeof pc !== "object")
+				throw new TypeError("getPlayerStat takes an actor, not a party id");
+			return 0;
+		},
+		GetPlayerStat: (pc, stat) => {
 			const actor = pcs[pc];
 			if (!actor) return 0;
 			if (stat === IE.IE_STATE_ID) return actor.state ?? 0;
@@ -108,7 +116,8 @@ function fakeSvc({ pcs = {}, rolls = [], hpBarSettings = 0, window = null } = {}
 			return queue.length ? queue.shift() : 1;
 		},
 		getView: () => window,
-		gameGetSelectedPCSingle: () => 1,
+		// The real seam returns the actor (Game.getSelectedPCSingle), not the slot (CHU-57).
+		gameGetSelectedPCSingle: () => ({ InParty: 1 }),
 		gameIsPCSelected: (pc) => pc === 1,
 		closeTopWindow: () => calls.push(["closeTopWindow"]),
 		runRestScripts: () => true,
@@ -346,7 +355,11 @@ test("OpenPortraitWindow wires the pane (PortraitWindow.py:35–67)", () => {
 	// pressing control 6 in a real PST session flips Health Bar Settings bit 0, it does not rest.
 	// Only the tooltip remains Rest's. The port mirrors the overwrite instead of inventing an order.
 	const rest = window.getControl(6);
-	assert.equal(String(rest.tooltip), "11942", "Rest's tooltip survives");
+	assert.equal(
+		String(rest.tooltip),
+		"STR11942",
+		"Rest's tooltip survives, resolved from strref 11942 (CHU-57)",
+	);
 	assert.equal(rest.performAction(ControlAction.Click), true);
 	assert.equal(svc.getVar("Health Bar Settings"), 0b1, "pc 1's bar press owns control 6");
 	assert.equal(

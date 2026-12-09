@@ -38,6 +38,7 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { Color } from "../../core/RGBAColor.js";
 import { IE } from "../../includes/ie_stats.js";
 import {
+	buttonSetPicture,
 	controlSetColor,
 	dropDraggedItem,
 	getContainer,
@@ -295,7 +296,8 @@ export function refreshInventoryWindow(window, svc) {
 			Log(LogLevel.DEBUG, "pst/GUIINV", "RefreshInventoryWindow: no INVENTORY portrait resref");
 			portrait.setPicture(null);
 		} else {
-			portrait.setPicture(svc.gs.gameData.getAnySprite(resref, 0, 0, true));
+			// :168 — Button.SetPicture (resref): Button_SetPicture's ImageMgr lookup, never a BAM (CHU-49).
+			buttonSetPicture(svc, portrait, resref);
 		}
 	}
 

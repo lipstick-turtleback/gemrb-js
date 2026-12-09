@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveGuiScriptModule } from "../src/boot.js";
-import { ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import {
 	getCommonTables,
 	loadCommonTables,
@@ -14,6 +14,7 @@ import {
 } from "../src/GUIScripts/CommonTables.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ------------------------------------------------------------------ tables */
 
@@ -75,12 +76,15 @@ function control(id) {
 		setAction(k, fn) {
 			this.actions.set(k, fn);
 		},
+		// MakeDefault/MakeEscape from the real Button (GUIClasses.py:346–350)
+		makeDefault: Button.prototype.makeDefault,
+		makeEscape: Button.prototype.makeEscape,
 		setHotKey() {},
 		setFlags() {},
 		setPicture() {},
-		append() {},
+		appendText() {},
 		clear() {},
-		getFrame: () => ({ x: 0, y: 0, w: 10, h: 10 }),
+		Frame: () => ({ x: 0, y: 0, w: 10, h: 10 }),
 	};
 }
 
@@ -102,7 +106,7 @@ function frameWindow() {
 		setEventProxy(p) {
 			this.proxy = p;
 		},
-		getFrame: () => ({ x: 0, y: 0, w: 800, h: 600 }),
+		Frame: () => ({ x: 0, y: 0, w: 800, h: 600 }),
 	};
 }
 
@@ -117,6 +121,9 @@ function spySvc({ vars = {}, pc = null } = {}) {
 		},
 	};
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
+		Control_SetText: (ctrl, text) => PY_BINDINGS.Control_SetText(svc, ctrl, text),
 		calls,
 		win,
 		startWin,

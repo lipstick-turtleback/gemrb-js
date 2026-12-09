@@ -13,7 +13,6 @@
 // plus the GameCheck booleans isBG1 / isBG2OrEE.
 
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { controlSetVarAssoc, textAreaSetOptions } from "../plugins/GUIScript/GUIScript.js";
@@ -88,7 +87,7 @@ export function onLoad(svc) {
 	creditsButton?.setAction(ControlAction.Click, () => creditsPress(svc));
 	doneButton?.setAction(ControlAction.Click, () => movieWindow?.close());
 	// MakeEscape (GUIClasses.py:349–350)
-	doneButton?.setHotKey?.(GEM_KEY.ESCAPE, 0, false);
+	doneButton?.makeEscape(); // :35
 
 	movieWindow.focus();
 	return movieWindow;

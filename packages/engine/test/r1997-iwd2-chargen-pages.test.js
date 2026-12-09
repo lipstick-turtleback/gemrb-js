@@ -167,11 +167,12 @@ function control(id) {
 			c.varAssoc.push([name, value]);
 			return c;
 		},
-		getFrame() {
+		Frame() {
 			return c.frame;
 		},
-		setPos(x, y) {
-			c.pos = { x, y };
+		// View.setFrame — what upstream's Window.SetPos is (GUIClasses.py:118–122)
+		setFrame(r) {
+			c.pos = { x: r.x, y: r.y };
 			return c;
 		},
 		click() {
@@ -215,7 +216,7 @@ function scene({ vars = {}, slot = 1, tables = new Map() } = {}) {
 				focus() {
 					log.focused.push(key);
 				},
-				getFrame() {
+				Frame() {
 					return { x: 0, y: 0, w: 640, h: 480 };
 				},
 			});

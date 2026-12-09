@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "../src/core/Core.js";
 import { Matching } from "../src/core/GameScript/Matching.js";
+import { Button } from "../src/core/GUI/Button.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import { setConsoleSink, setConsoleWindowLogLevel } from "../src/core/Logging/Logging.js";
 import { Parameter, ScriptEngine } from "../src/core/ScriptEngine.js";
@@ -117,6 +118,10 @@ test("V12-5: BG1 load slots prefix the chapter title (GUILOAD.py:75–78); BG2 k
 		},
 		setAction() {},
 		setHotKey() {},
+		// GButton.MakeEscape (GUIClasses.py:349–350) is the real Button method, so a
+		// mock cannot hide its loss (the r1632 mkControl precedent).
+		makeEscape: Button.prototype.makeEscape,
+		makeDefault: Button.prototype.makeDefault,
 		setState() {},
 		setDisabled() {},
 		setValue(v) {
@@ -125,6 +130,11 @@ test("V12-5: BG1 load slots prefix the chapter title (GUILOAD.py:75–78); BG2 k
 		setPicture() {},
 		setValueRange() {},
 		setFlags() {},
+		// SetVarAssoc (GUILOAD.py:64) binds the scrollbar to TopIndex (CHU-81).
+		bindDictVariable(name, v) {
+			this.varName = name;
+			this.value = v;
+		},
 	});
 	const controls = new Map();
 	const window = {

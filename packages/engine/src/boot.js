@@ -59,6 +59,7 @@ import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { GEM_ERROR } from "./core/errors.js";
+import { FogRenderer } from "./core/FogRenderer.js";
 import { EF_SELECTION, Game, JP_INITPOS, RestChecks } from "./core/Game.js";
 import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
@@ -221,6 +222,7 @@ import {
 	setEventFlag,
 	setFeature,
 	setFeedbackLevel,
+	setFogRenderer,
 	setFontConfigResRefs,
 	setGame,
 	setGameControl,
@@ -945,7 +947,9 @@ export function dispatchGuiScriptFunction(
 		Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
 		return null;
 	}
-	if (moduleName === "Game") return fn(svc, ...args);
+	// LUCommon.ApplyFeats (Actor.cpp:6219) is the other: it takes the actor id and needs
+	// the facade for IDLUCommon.LearnFeatInnates (CHU-94).
+	if (moduleName === "Game" || moduleName === "LUCommon") return fn(svc, ...args);
 	const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
 	return fn(...(args.length || boundModule ? args : [svc]));
 }
@@ -2789,6 +2793,19 @@ export async function bootEngine({
 		// refuses to continue. Reached only when the seam answered (a headless proxy
 		// without one answers undefined and skips the check).
 		if (displayResult === GEM_ERROR) throwException("Cannot initialize shaders.");
+		// Interface::Interface (Interface.cpp:404–405): `if (!config.UseAsLibrary) fogRenderer =
+		// std::make_unique<FogRenderer>(config.SpriteFoW)` — the engine owns the fog renderer.
+		// Every host used to build its own (the web host did; the CHU harness did not, so its
+		// map previews logged "fog renderer missing"). Its BAM cells resolve lazily through the
+		// cache, like every other `gamedata->GetFactoryResource`.
+		if (!config.UseAsLibrary) {
+			setFogRenderer(
+				new FogRenderer(Boolean(config.SpriteFoW), {
+					videoDriver: getVideoDriver(),
+					getFactoryResource: (ref) => cache.peekBamFactory(ref),
+				}),
+			);
+		}
 	} else {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Video Driver Available (headless harness).");
 	}
@@ -3333,6 +3350,10 @@ export async function bootEngine({
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
 	const idsAdapter = (t) =>
 		t && {
+			// Symbol_GetValue (GUIScript.cpp:964–981) → IDSImporter::GetValue's pair
+			// (IDSImporter.cpp:39–56): a name answers its value or -1, a value its name or "".
+			getValue: (key) =>
+				typeof key === "number" ? (t.symbolOf(key) ?? "") : (t.valueOf(key) ?? -1),
 			getSize: () => t.pairCount,
 			getValueIndex: (i) => t.valueAt(i),
 			getStringIndex: (i) => t.symbolAt(i),
@@ -5136,7 +5157,9 @@ export async function bootEngine({
 	// the party-wipe plot window after fx_death (FXOpcodes.cpp:1507–1509) and
 	// fx_stone_to_flesh's petrify check (:4346–4349). r1650 W10-OPC-11: the handler's
 	// `ctx.onEveryoneDead?.()` was never installed, so a wipe ran nothing.
-	fxctx.onEveryoneDead = () => runGUIScript("GUIWORLD", "DeathWindowPlot", false);
+	// The `false` is upstream's report_error flag, not a script argument: passed as one, it
+	// reached DeathWindowPlot(svc) as the facade (CHU-95).
+	fxctx.onEveryoneDead = () => runGUIScript("GUIWORLD", "DeathWindowPlot");
 	// fx_play_movie (FXOpcodes.cpp:4983) — upstream plays the effect's Resource through the
 	// Interface movie player. The seam was supplied to the GUIScript façade and to Game, never to
 	// the effect context, so opcode 0x98 did nothing at all (rule 12: named, not silent).
@@ -5324,6 +5347,10 @@ export async function bootEngine({
 				// (Actions.cpp:7386–7402) — the getter existed but the runtime option
 				// it reads (`beastsINI`) was never set, so the action was a no-op.
 				beastsINI: () => getBeastsIni(),
+				// core->PlayMovie for StartMovie and the credits (Actions.cpp:3672, :4883,
+				// :4891): the seam Game already uses. The actions read it with `?.` and it was
+				// never set, so no scripted movie played (CHU-96).
+				playMovie: (ref) => playGameMovie(ref),
 				getCutSceneRunner: () => interfaceGetCutSceneRunner(),
 				displayString: displayScriptString,
 				// StartSong (Actions.cpp:1861–1878): core->GetMusicPlaylist / the manager's
@@ -5574,7 +5601,8 @@ export async function bootEngine({
 			// core->SetEventFlag; the host refreshes the portrait off the "ended"
 			// emit, so log the drop here (rule 12) instead of a silent no-op.
 			setEventFlag: (flag) => {
-				if (flag === EventFlags.EF_PORTRAIT) {
+				if (flag === EventFlags.PORTRAIT) {
+					// CHU-89: was the undefined `.EF_PORTRAIT`
 					logTo(
 						logger,
 						LOG_LEVEL.DEBUG,
@@ -5918,7 +5946,17 @@ export async function bootEngine({
 			},
 			/** GemRB.GameSelectPCSingle (GUIScript.cpp:5897–5904) → Game::SelectPCSingle
 			 * (Game.cpp:535–545), the single-selection used inside shops/inventory. */
-			gameSelectPCSingle: (index) => game?.selectPCSingle?.(Number(index)) ?? false,
+			// The port's GameGetSelectedPCSingle/GameGetFirstSelectedPC hand scripts the actor,
+			// so the slot form and the actor both select (as GetPCStats). `Number(actor)` was NaN:
+			// GUICommonWindows' selection hand-over (:124, :250) selected nothing (CHU-69).
+			gameSelectPCSingle: (selection) => {
+				const slot = Number.isInteger(selection) ? selection : selection?.InParty;
+				if (!Number.isInteger(slot) || slot < 1) {
+					Log(LogLevel.WARNING, "GUIScript", "GameSelectPCSingle: invalid party slot {}", slot);
+					return false;
+				}
+				return game?.selectPCSingle?.(slot) ?? false;
+			},
 			/** GemRB.GameIsPCSelected (GUIScript.cpp:5867–5878): no PC at that slot is
 			 * `false`, otherwise the actor's own selection state. */
 			gameIsPCSelected: (slot) => {
@@ -6128,7 +6166,7 @@ export async function bootEngine({
 		getCurrentContainer: () => interfaceGetCurrentContainer(),
 		/** `Log(INFO, "GUIScript", …)` (GUIScript.cpp:11238–11245) — the script-level trace line the
 		 * spell/item paths print through; the facade had no such name, so all seven fell silent. */
-		log: (message) => Log(LogLevel.INFO, "GUIScript", "{}", message),
+		log: (message) => Log(LogLevel.MESSAGE, "GUIScript", "{}", message), // CHU-88: no INFO level
 		/** GemRB.SetEventFlag (GUIScript.cpp) — the selection-change repaint seam. */
 		setEventFlag: (flag) => setEventFlag(flag),
 		getPlt: cache.peekPlt,
@@ -6136,10 +6174,40 @@ export async function bootEngine({
 		getTranslucentShadows: () => dictionary.get("Translucent Shadows") ?? 0,
 	};
 
+	/**
+	 * LevelUp.py:86–182's preparation, run by the core LevelUp port. LUCommon.py:434–436 reads
+	 * both HP gates off the GUI dictionary; GameCheck.IsAnyEE (LUCommon.py:390–403) and IsBG1
+	 * (:435–436) are injected because core/ cannot import GUIScripts/GameCheck.
+	 */
+	function prepareLevelUpSeam(pc) {
+		return prepareLevelUpActor(pc, gameData, classTables, {
+			getVar: (name) => dictionary.get(name) ?? 0,
+			isAnyEE: guiGameFamilyFlags().isAnyEE,
+			isBG1: guiGameFamilyFlags().isBG1,
+		});
+	}
+
+	/** DCMainDonePress's numeric class switch (DualClass.py:148–240), run by core/DualClass.js. */
+	async function dualClassSeam(pc, newClassName, opts = {}) {
+		const r = dualClass(pc, gameData, classTables, newClassName, opts);
+		if (r.ok) pc.refreshEffects?.();
+		return r;
+	}
+
 	function guiScriptSvc() {
 		const svc = {
+			/** LevelUp.py and DualClass.py do this work in the GUI script itself, so the script
+			 * facade carries it. Only the host bag used to, so the facade-driven windows (the
+			 * engine's own dispatch, IWD2/PST) refused level-up and dual-class (CHU-66). */
+			prepareLevelUp: prepareLevelUpSeam,
+			dualClass: dualClassSeam,
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
+			/** core->timer.SetMoveViewPort (GlobalTimer.cpp:43–60) — MapControl::UpdateViewport
+			 * (MapControl.cpp:210–221) recentres the game view through it on every area-map
+			 * click and drag. The GUI script bag lacked it, so the map logged a refusal and
+			 * the view never moved (found by the full chu:live map sweep, CHU-22). */
+			setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
 			/** GemRB.SetGlobal (GUIScript.cpp:4127–4154) reaches the variable store through
 			 * GSUtils' SetVariable (`GSUtils.cpp:1753–1795`), which addresses `game->locals`,
 			 * an area's or an actor's. The port owns that law on the script runtime
@@ -6699,13 +6767,13 @@ export async function bootEngine({
 			Log(LogLevel.ERROR, "GUIScript", "LoadScript: script {} is not ported", name);
 			return false;
 		},
+		// RunFunction(module, fn, params, report): `params` is the argument list. The port's
+		// own dispatch law decides what the function receives; this used to call
+		// `fn(...params)`, so a module needing the facade got the first argument in its
+		// place (CHU-93). A non-list (`report` alone, Actor.cpp:5748) means no arguments.
 		runFunction(moduleName, fnName, params = []) {
-			const fn = resolveGUIScriptFunction(moduleName, fnName, gameType);
-			if (!fn) {
-				Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
-				return null;
-			}
-			return fn(...(params.length ? params : [guiScriptSvc()]));
+			const args = Array.isArray(params) ? params : [];
+			return dispatchGuiScriptFunction(moduleName, fnName, gameType, guiScriptSvc(), ...args);
 		},
 	};
 	// Game's core-> seams: GetGUIScriptEngine (death/party-reform windows, the clock,
@@ -8293,15 +8361,7 @@ export async function bootEngine({
 		// (`Difficulty Level` >= 3 and not `Maximum HP`); the old options hard-coded
 		// `maximumHP: true`, so this path could never roll while the GUIScripts path could
 		// (wave-8 #15 / w9-ui residual, fixed r1641).
-		prepareLevelUp: (pc) =>
-			prepareLevelUpActor(pc, gameData, classTables, {
-				getVar: (name) => dictionary.get(name) ?? 0,
-				// GameCheck.IsAnyEE (LUCommon.py:390–403 gate) and GameCheck.IsBG1
-				// (LUCommon.py:435–436) — core/ LevelUp cannot import GUIScripts/GameCheck,
-				// so the module's answers are injected here.
-				isAnyEE: guiGameFamilyFlags().isAnyEE,
-				isBG1: guiGameFamilyFlags().isBG1,
-			}),
+		prepareLevelUp: prepareLevelUpSeam,
 		levelUp: async (pc) => {
 			const result = levelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
@@ -8318,11 +8378,7 @@ export async function bootEngine({
 		/** CanDualClass (GUICommon.py:545): eligibility and the classes the character may switch to. */
 		canDualClass: (pc) => canDualClass(pc, gameData, classTables),
 		/** Dual-class the PC into `newClassName` (the numeric core of DCMainDonePress; no pick screens). */
-		dualClass: async (pc, newClassName, opts = {}) => {
-			const r = dualClass(pc, gameData, classTables, newClassName, opts);
-			if (r.ok) pc.refreshEffects?.();
-			return r;
-		},
+		dualClass: dualClassSeam,
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
 		classProgress: (pc) => {

@@ -3,7 +3,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -43,6 +42,7 @@ import {
 	useSpell,
 	useWeapon,
 } from "../src/GUIScripts/pst/FloatMenuWindow.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 /** A control with the surface the GUIScript helpers touch. */
 function makeControl(id) {
@@ -490,6 +490,26 @@ test("the spell row paints the icon, memo count and the encoded Spell var (:392�
 	assert.equal(win.getControl(19).state, ButtonState.DISABLED, "an empty row clears (:429)");
 });
 
+test("CHU-83: a class-9 thief with an empty page gets search/thieving/stealth (:419–425)", () => {
+	const gs = makeGs({});
+	const svc = makeSvc({ gs });
+	reset(svc);
+	openFloatMenuWindow(svc);
+	const win = svc.window;
+	// IE_CLASS is stat 232 (ie_stats.py); the port read the undefined `IE.CLASS`.
+	const thief = { getStat: (stat) => (stat === IE.IE_CLASS ? 9 : 0), spellbook: { spells: [] } };
+	refreshSpellList(svc, thief, true);
+	for (let i = 0; i < 3; i++) {
+		updateFloatMenuSpell(svc, thief, i);
+		assert.equal(win.getControl(15 + i).state, ButtonState.ENABLED, `thief slot ${i}`);
+	}
+	updateFloatMenuSpell(svc, thief, 3);
+	assert.equal(win.getControl(18).state, ButtonState.DISABLED, "only the first three (:419)");
+	const fighter = { getStat: () => 2, spellbook: { spells: [] } };
+	updateFloatMenuSpell(svc, fighter, 0);
+	assert.equal(win.getControl(15).state, ButtonState.DISABLED, "a non-thief's empty row clears");
+});
+
 test("UseSpell/UseItem/UseWeapon read the selected row the Python way (:57–71)", () => {
 	const svc = makeSvc();
 	reset(svc);
@@ -547,10 +567,12 @@ test("the pagers wrap for spells and stop for items (:513–535)", () => {
 test("the portrait pages the party with the upstream wraparound (:436–462)", () => {
 	const svc = makeSvc({ partySize: 3 });
 	reset(svc);
-	svc.gameGetFirstSelectedPC = () => 3;
+	// The port's GameGetFirstSelectedPC answers the actor; the slot arithmetic reads InParty
+	// (a slot-returning fake hid the NaN, CHU-69).
+	svc.gameGetFirstSelectedPC = () => ({ InParty: 3 });
 	floatMenuSelectPreviousPC(svc);
 	assert.deepEqual(svc.calls.selectSingle.at(-1), 1, "3 % 3 - 1 = -1 becomes 1 (:443–444)");
-	svc.gameGetFirstSelectedPC = () => 1;
+	svc.gameGetFirstSelectedPC = () => ({ InParty: 1 });
 	floatMenuSelectNextPC(svc);
 	assert.deepEqual(svc.calls.selectSingle.at(-1), 2);
 	assert.deepEqual(svc.calls.select.at(-1), [2, 1]);

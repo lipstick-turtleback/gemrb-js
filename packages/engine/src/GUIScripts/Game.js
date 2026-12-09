@@ -13,7 +13,7 @@ import { IE } from "../includes/ie_stats.js";
 import { getSlots, removeSpell } from "../plugins/GUIScript/GUIScript.js";
 import { giveEquipment } from "./CharGenEnd.js";
 import { getCommonTables } from "./CommonTables.js";
-import { hasTOB, isBG2OrEE, isBGT, maxPartySize } from "./GameCheck.js";
+import { hasTOB, isBG2OrEE, isBGEE, isBGT, maxPartySize } from "./GameCheck.js";
 import {
 	addClassAbilities,
 	getClassRowName,
@@ -44,7 +44,13 @@ const INNATES = [
 
 /** EnterGame (Game.py:20–24) — party size, protagonist mode, then MessageWindow.OnLoad. */
 export function enterGame(svc) {
-	if (!isBG2OrEE(svc)) return;
+	// BG:EE runs this bg2 script too (GUI_SCRIPT_GAME_DIR bgee → bg2); upstream has no guard.
+	// The port refused BG:EE, so it entered the game with no message window (CHU-78). The
+	// remaining refusal covers bg1/iwd/demo, whose own Game.py is not ported.
+	if (!isBG2OrEE(svc) && !isBGEE(svc)) {
+		Log(LogLevel.WARNING, "Game", "EnterGame: no Game module ported for {}", svc.gameType);
+		return;
+	}
 	svc.game.setPartySize(maxPartySize(svc));
 	svc.game.setProtagonistMode(ProtagonistMode.Yes);
 	// Game.py:24 — the message pane must exist before the first MainLoop tick. The port's
@@ -111,7 +117,12 @@ function fixProtagonist(pc, svc, tables) {
 
 /** GameExpansion (Game.py:128–184), dispatched by Interface's EF_EXPANSION. */
 export function gameExpansion(svc) {
-	if (!isBG2OrEE(svc)) return;
+	// Game.py:129–130 — BG:EE has nothing to upgrade.
+	if (isBGEE(svc)) return;
+	if (!isBG2OrEE(svc)) {
+		Log(LogLevel.WARNING, "Game", "GameExpansion: no Game module ported for {}", svc.gameType);
+		return;
+	}
 	const { game, gameData } = svc;
 	const version = game.expansion;
 	if (version < 3) game.setReputation(100);

@@ -105,7 +105,7 @@ function windowOf(id) {
 		focus() {
 			this.focusCount++;
 		},
-		getFrame() {
+		Frame() {
 			return { x: 0, y: 0, w: 640, h: 480 };
 		},
 	};
