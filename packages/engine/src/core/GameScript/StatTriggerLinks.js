@@ -28,7 +28,10 @@ import { DebugMode, inDebugMode } from "../Debug.js";
 import { IMM } from "../EffectQueue.js";
 import { EventMgr } from "../GUI/EventMgr.js"; // Triggers.cpp:4314 — TouchInputEnabled static
 import { GFFlags, timeOfDay } from "../globals.js";
-import { getDeathVarFormat as interfaceGetDeathVarFormat } from "../Interface.js";
+import {
+	getAmbientManager,
+	getDeathVarFormat as interfaceGetDeathVarFormat,
+} from "../Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { defaultRuntimeLog } from "../Logging/Logging.js";
@@ -1665,7 +1668,8 @@ export const statTriggerLinks = [
 			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (!scr) {
 				const name = trigger.objectParameter?.objectNameVar ?? trigger.objectParameter?.objectName;
-				return name && runtime.ambientManager?.isActive?.(name) ? 1 : 0;
+				// Triggers.cpp:381 core->GetAmbientManager(); the runtime member was never set (CHU-96)
+				return name && getAmbientManager()?.isActive?.(name) ? 1 : 0;
 			}
 			switch (scr.Type) {
 				case ScriptableType.ST_ACTOR:

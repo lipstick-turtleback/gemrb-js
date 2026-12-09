@@ -14,6 +14,7 @@ import {
 	moveNearerToPoint,
 	playSequenceCore,
 } from "../src/core/GameScript/GSUtils.js";
+import { setAmbientManager } from "../src/core/Interface.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -193,15 +194,20 @@ test("AmbientActivateCore flips the area-animation flags or falls back to the am
 	// No matching animation: the iwd2 sound_portal path goes to the ambient manager.
 	const calls = [];
 	const empty = { getCurrentArea: () => ({ getAnimation: () => null }) };
-	const runtime = {
-		ambientManager: {
-			activate: (name) => calls.push(["activate", name]),
-			deactivate: (name) => calls.push(["deactivate", name]),
-		},
-	};
+	// core->GetAmbientManager() (GSUtils.cpp:2138) is the Interface store; the runtime member
+	// this test used to set was one nothing in the engine sets (CHU-96).
+	const runtime = {};
+	setAmbientManager({
+		activate: (name) => calls.push(["activate", name]),
+		deactivate: (name) => calls.push(["deactivate", name]),
+	});
 	const act = { variable0Parameter: "a", objects: [null, { objectName: "sound_portal" }] };
-	ambientActivateCore(empty, act, true, runtime);
-	ambientActivateCore(empty, act, false, runtime);
+	try {
+		ambientActivateCore(empty, act, true, runtime);
+		ambientActivateCore(empty, act, false, runtime);
+	} finally {
+		setAmbientManager(null);
+	}
 	assert.deepEqual(calls, [
 		["activate", "sound_portal"],
 		["deactivate", "sound_portal"],

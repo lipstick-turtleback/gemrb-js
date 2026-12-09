@@ -1302,6 +1302,10 @@ Prevention:
   `report_error`, and `RunFunction(mod, fn, id, true)` packs `id` into the argument tuple.
   Porting the flag as an argument, or the id bare, silently changes what the script receives
   (CHU-94/95). Read the C++ signature before mapping its parameters.
+- A `runtime.X?.()` or `services.X?.` read is only as good as the code that sets `X`.
+  Probe the live object for the member (dump a booted runtime's keys) before trusting an
+  injected-fake test: CHU-92 and CHU-96 were seven actions whose tests passed the member in
+  by hand while boot never set it.
 - `npm run check:enums` (`scripts/check-enum-members.mjs`, in `npm run check`) rejects any
   `X.member` read of an imported enum-like object that lacks the key. Its first run on the tree
   found the two boot.js reads the hand scan had missed — the proof Lesson 50 asks for.

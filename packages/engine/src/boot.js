@@ -5347,6 +5347,10 @@ export async function bootEngine({
 				// (Actions.cpp:7386–7402) — the getter existed but the runtime option
 				// it reads (`beastsINI`) was never set, so the action was a no-op.
 				beastsINI: () => getBeastsIni(),
+				// core->PlayMovie for StartMovie and the credits (Actions.cpp:3672, :4883,
+				// :4891): the seam Game already uses. The actions read it with `?.` and it was
+				// never set, so no scripted movie played (CHU-96).
+				playMovie: (ref) => playGameMovie(ref),
 				getCutSceneRunner: () => interfaceGetCutSceneRunner(),
 				displayString: displayScriptString,
 				// StartSong (Actions.cpp:1861–1878): core->GetMusicPlaylist / the manager's

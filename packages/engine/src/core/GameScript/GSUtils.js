@@ -33,7 +33,7 @@ import { GAME_TOB } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { AUTOPAUSE, checkItemType } from "../Interface.js";
+import { AUTOPAUSE, checkItemType, getAmbientManager } from "../Interface.js";
 import { ASI, CREItem, SLOT, SLOT_ONLYINVENTORY } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, ieStrRef, RESREF_SIZE, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -1682,7 +1682,11 @@ export function ambientActivateCore(sender, action, flag, runtime) {
 	if (!anim) anim = map?.getAnimation(action.objects[1]?.objectNameVar);
 	if (!anim) {
 		// iwd2 expects this behaviour in ar6001 by (de)activating sound_portal
-		const ambientmgr = runtime.ambientManager;
+		const ambientmgr = getAmbientManager(); // GSUtils.cpp:2138 (CHU-96)
+		if (!ambientmgr) {
+			Log(LogLevel.ERROR, "GameScript", "AmbientActivate: no ambient manager");
+			return;
+		}
 		if (flag) ambientmgr?.activate(action.objects[1]?.objectName);
 		else ambientmgr?.deactivate(action.objects[1]?.objectName);
 		return;

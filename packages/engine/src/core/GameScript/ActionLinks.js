@@ -39,6 +39,7 @@ import { BitOp, GFFlags, setBits } from "../globals.js";
 import {
 	AUTOPAUSE,
 	checkItemType,
+	getAmbientManager,
 	getConfig,
 	getGuiScriptEngine,
 	getWindowManager,
@@ -2361,7 +2362,7 @@ export const actionLinksBatch = [
 	[
 		"startmovie",
 		(sender, action, runtime) => {
-			runtime.playMovie?.(action.resref0Parameter);
+			runtime.playMovie(action.resref0Parameter); // :3672 core->PlayMovie (CHU-96)
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
@@ -7343,7 +7344,7 @@ export const actionLinksBatch = [
 				// ToB
 				runtime.executeString?.(sender, 'TextScreen("25ecred")');
 			} else {
-				runtime.playMovie?.("credits");
+				runtime.playMovie("credits"); // :4883
 				lookupActionHandler("quitgame")?.(sender, action, runtime);
 			}
 		},
@@ -7353,7 +7354,7 @@ export const actionLinksBatch = [
 	[
 		"expansionendcredits",
 		(sender, action, runtime) => {
-			runtime.playMovie?.("ecredit");
+			runtime.playMovie("ecredit"); // :4891
 			// end the game for HoW-only runs, else teleport back to Kuldahar for full iwd runs
 			const howOnly = runtime.variables.checkVariable(sender, "JOIN_POSSE", "GLOBAL") === 0;
 			if (howOnly) {
@@ -7651,7 +7652,11 @@ export const actionLinksBatch = [
 	[
 		"soundactivate",
 		(sender, action, runtime) => {
-			const ambientmgr = runtime.ambientManager;
+			const ambientmgr = getAmbientManager(); // :2058 core->GetAmbientManager() (CHU-96)
+			if (!ambientmgr) {
+				Log(LogLevel.ERROR, "GameScript", "SoundActivate: no ambient manager");
+				return;
+			}
 			if (action.int0Parameter) ambientmgr?.activate(action.objects[1]?.objectName);
 			else ambientmgr?.deactivate(action.objects[1]?.objectName);
 		},
@@ -7750,7 +7755,15 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			if ((runtime.dictionary?.get("Zoom Lock") ?? 0) === 1) return;
 			const gc = runtime.gameControl;
-			const gcWidth = runtime.windowManager?.getGameWindow?.()?.Frame?.w ?? 640;
+			// :7910–7911 — core->GetWindowManager()->GetGameWindow()->Frame().w. The port read
+			// `runtime.windowManager`, which nothing sets, and `Frame` as a field (it is a
+			// method), so every zoom assumed a 640-wide window (CHU-96).
+			const gameWin = getWindowManager()?.getGameWindow?.() ?? null;
+			if (!gameWin) {
+				Log(LogLevel.ERROR, "GameScript", "ZoomLock: no game window to scale against");
+				return;
+			}
+			const gcWidth = gameWin.Frame().w;
 			const newWidth = action.pointParameter.x;
 			let bestScale = -1;
 			// Actions.cpp:7914–7917 — plain C++ int division truncates, no float fractions

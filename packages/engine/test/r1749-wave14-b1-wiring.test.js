@@ -142,7 +142,7 @@ test("r1749/S6-03: a harness runtime fills its core seams from the game services
 	assert.equal(runtime.displaymsg, displayMessage, "displaymsg ← the engine DisplayMessage");
 	assert.equal(runtime.gameData, gameData);
 	assert.ok(!missing.includes("displaymsg"));
-	assert.ok(missing.includes("ambientManager"), "the absent seams are reported, not silent");
+	assert.ok(missing.includes("timer"), "the absent seams are reported, not silent");
 });
 
 test("r1749/S6-03: a seam the boot already supplied is never overwritten", () => {
