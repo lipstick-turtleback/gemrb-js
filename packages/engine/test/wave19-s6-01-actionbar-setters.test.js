@@ -40,6 +40,7 @@ import {
 	bindActionsWindow,
 } from "../src/GUIScripts/ActionsWindow.js";
 import { UAW } from "../src/includes/ie_action.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 /** GemRB's unhardcoded iwd2/mdfeats.2da, verbatim: row 3 is Expertise, row 4 Power Attack. */
 const MDFEATS = `2DA V1.0
@@ -67,7 +68,13 @@ const SPELLS = {
  * spellbook holds what the row under test needs, and a data source whose 2DAs are real `Table`s.
  * `sprites()` records every `SetSprites`/BAM lookup so the IWD2 guard is observable.
  */
-function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
+function makeBar({
+	isIWD1 = false,
+	isIWD2 = false,
+	known = {},
+	stats = {},
+	guibtact = false,
+} = {}) {
 	const manager = new WindowManager();
 	const win = manager.createWindow(3, new Region(0, 0, 640, 160));
 	for (let i = 0; i < 12; i++) {
@@ -80,12 +87,21 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 	const casts = [];
 	const effects = [];
 	const tables = { MDFEATS: new Table(MDFEATS, "mdfeats") };
+	// Opt-in synthetic guibtact.2da: row i's tooltip is strref 1000 + i, so a button's
+	// tooltip names the ACT_* row SetActionIcon drew (GUIScript.cpp:10569–10582).
+	if (guibtact) {
+		const rows = Array.from({ length: 110 }, (_, i) => `ROW${i} 0 0 0 0 ${1000 + i} guibtact`);
+		tables.GUIBTACT = new Table(
+			`2DA V1.0\n-1\nENABLED PRESSED SELECTED DISABLED TOOLTIP RESREF\n${rows.join("\n")}\n`,
+			"guibtact",
+		);
+	}
 	const gameData = {
 		loadTable: (name) => tables[String(name).toUpperCase()] ?? null,
 		getSpell: (ref) => SPELLS[String(ref).toLowerCase()] ?? null,
 		getFactoryResource: (ref) => {
 			bams.push(String(ref).toUpperCase());
-			return null;
+			return guibtact ? { getFrame: () => null } : null;
 		},
 		getBAMSprite: () => null,
 		// SetBAM's GetSprite (GUIClasses.py:343–344): the IWD2 quick-item arm reaches it (CHU-77).
@@ -139,7 +155,7 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 			pc.Modal.State = state;
 		},
 		applyExtraSettings: () => {},
-		getStat: () => 0,
+		getStat: (stat) => stats[stat] ?? 0,
 		getBase: () => 0,
 		getClassLevel: (which) => (which === 4 ? 1 : 0), // a bard
 		getName: () => "BARD",
@@ -157,7 +173,12 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 		services: {},
 	};
 	pc.services.applyEffect = (fx) => effects.push(fx);
-	const game = { selected: [pc], getFirstSelectedPC: () => pc };
+	const game = {
+		selected: [pc],
+		getFirstSelectedPC: () => pc,
+		formations: [0, 1, 2, 3, 4],
+		whichFormation: 0,
+	};
 	const gs = {
 		gameData,
 		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179): the picker's level cap.
@@ -400,4 +421,21 @@ test("CHU-79: IWD2's nine-wide rows, book buttons and configure-bar right-presse
 	AW.actionQSpecRightPressed(3);
 	assert.equal(bg2.vars.get("QSpell"), 3);
 	assert.notEqual(level(bg2.vars), UAW.CONFIGUREBAR, "no bar configuration off IWD2");
+});
+
+test("CHU-80: only BG2 gives controlled creatures the summons row; others get the group row led by Defend (ActionsWindow.py:72–79,446–455)", () => {
+	const tip = (bar, i) => bar.win.getControl(i).tooltip;
+	// EA 5 (CONTROLLED, ie_stats.py:15) — a charmed creature, below CONTROLLABLE (15).
+	const charmed = { [IE.IE_EA]: 5 };
+	// BG2: UAW_BG2SUMMONS — slot 1 is Attack (:487–503); the port's CONTROLLABLE
+	// threshold drew the class row (all ACT_NONE here) instead.
+	const bg2 = makeBar({ guibtact: true, stats: charmed });
+	assert.equal(tip(bg2, 1), `[${1000 + ACT.ATTACK}]`, "summons row");
+	// IWD2: "all but bg2 summons all use the group actionbar!" — Defend, Attack, Stop.
+	const iwd2 = makeBar({ isIWD2: true, guibtact: true, stats: charmed });
+	assert.equal(tip(iwd2, 0), `[${1000 + ACT.DEFEND}]`, "GroupControls leads with Defend off BG2");
+	assert.equal(tip(iwd2, 2), `[${1000 + ACT.STOP}]`);
+	// An uncontrolled IWD2 PC keeps its class row.
+	const pc = makeBar({ isIWD2: true, guibtact: true });
+	assert.notEqual(tip(pc, 0), `[${1000 + ACT.DEFEND}]`);
 });

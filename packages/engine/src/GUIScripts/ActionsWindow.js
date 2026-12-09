@@ -64,7 +64,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isIWD1, isIWD2 } from "./GameCheck.js";
+import { isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, setButtonAnchor } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
@@ -264,7 +264,9 @@ export function bindActionsWindow(win, svc) {
 	const loot = win.getControl(63);
 	if (loot) loot.setAction(ControlAction.Click, () => consolidateLoot(gs));
 	// UpdateActionsWindow sets the disabled overlay border and count font (ActionsWindow.py:419–436).
-	const numberFont = getFont(isEE ? "NUMBER2" : "NUMBER");
+	// :426–430 — only BG2:EE uses NUMBER2 ("for some reason NUMBER doesn't display"); the port
+	// used it on every EE (CHU-80).
+	const numberFont = getFont(isBG2EE(svc) ? "NUMBER2" : "NUMBER");
 	for (const btn of buttons) {
 		btn.font = numberFont;
 		btn.setText("");
@@ -1259,7 +1261,9 @@ export function bindActionsWindow(win, svc) {
 
 	/** GroupControls (ActionsWindow.py:72–125) — talk/attack/stop + formations. */
 	function groupControls() {
-		setActionIcon(gs, buttons[0], ACT.TALK, 1, handlers); // BG2 leads with Talk (BG1: Defend)
+		// :76–79 — BG2/BG2:EE lead with Talk; every other game (BG:EE, IWD2 …) with Defend. The
+		// port drew Talk everywhere (CHU-80).
+		setActionIcon(gs, buttons[0], isBG2OrEE(svc) ? ACT.TALK : ACT.DEFEND, 1, handlers);
 		buttons[0].setState(ButtonState.UNPRESSED);
 		setActionIcon(gs, buttons[1], ACT.ATTACK, 2, handlers);
 		buttons[1].setState(ButtonState.UNPRESSED);
@@ -1272,7 +1276,9 @@ export function bindActionsWindow(win, svc) {
 			const idx = game.formations[i];
 			// ActionsWindow.py:101 RADIOBUTTON | IE_GUI_BUTTON_NORMAL (= SOUND 0x4, GUIDefines.py:27)
 			btn.setFlags(ButtonFlags.RADIOBUTTON | ButtonFlags.SOUND, BitOp.SET);
-			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, 2, 3);
+			// :103–104 — BG1/IWD1/IWD2 keep their selected frame at 24 (CHU-80).
+			const offsetSelected = isIWD1(svc) || isIWD2(svc);
+			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, offsetSelected ? 24 : 2, 3);
 			setBAM(gs, btn, `FORM${idx.toString(16)}`, 0, 0); // ActionsWindow.py:105 uses %x.
 			btn.value = i;
 			btn.setAction(ControlAction.Click, () => {
@@ -1962,6 +1968,11 @@ export function bindActionsWindow(win, svc) {
 			const preset = vars.get("FormationPreset");
 			if (preset === undefined) groupControls();
 			else setupFormation(preset);
+		} else if (!isBG2OrEE(svc) && pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLED) {
+			// ActionsWindow.py:448–455 — "all but bg2 summons all use the group actionbar!"
+			// The port gave every game BG2's summons row (CHU-80).
+			for (const btn of buttons) btn.setVisible(true);
+			groupControls();
 		} else {
 			for (const btn of buttons) btn.setVisible(true);
 			// ActionsWindow.py:456 — `TopIndex = GemRB.GetVar("TopIndex") or 0`: the
@@ -2046,8 +2057,10 @@ export function bindActionsWindow(win, svc) {
 				// :541–542 — the Expertise/Power-Attack level picker (Spellbook.py:401–443)
 				setupModalFeats(pc);
 			} else {
-				// BG2 summons use the group-style row (ActionsWindow.py:447–455)
-				const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLABLE && pc.getStat(IE.IE_SEX) !== 7;
+				// BG2 summons use the group-style row (ActionsWindow.py:447–455): `IE_EA >= CONTROLLED`
+				// (5, ie_stats.py:15). The port compared against CONTROLLABLE (15), so a
+				// controlled or charmed creature (EA 5–14) got the full class row (CHU-80).
+				const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLED && pc.getStat(IE.IE_SEX) !== 7;
 				setupControls(pc, summons);
 			}
 			if (row === false) {

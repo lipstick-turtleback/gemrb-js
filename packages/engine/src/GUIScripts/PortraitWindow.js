@@ -28,7 +28,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
-import { SV_HEIGHT } from "./GameCheck.js";
+import { isBG2EE, SV_HEIGHT } from "./GameCheck.js";
 import { selectAllOnPress } from "./GUICommon.js";
 import {
 	buttonDragDestHandler,
@@ -624,7 +624,8 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 
 			// :352–362 SetIcons — effect glyphs as the button label, in rows of four
 			// (BG2EE/IWD2) or three; DrawLabel prints them in the States font.
-			const columns = isIWD2 || isEE ? 4 : 3;
+			// :355 — IWD2 and BG2:EE only; BG:EE and PST:EE keep three (CHU-80).
+			const columns = isIWD2 || isBG2EE(svc) ? 4 : 3;
 			button.portrait = {
 				actor,
 				ref: portrait,

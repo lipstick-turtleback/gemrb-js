@@ -488,3 +488,7 @@ Every PST script was walked (GUIREC last, pass 7), then the 2DA-read class was s
   unported) log per rule 12. Generated handler families (GenerateButtonActions,
   GenerateSpellButtonActions) are ported for every name guibtact.2da can name, not only the
   BG2 subset (CHU-79).
+- **r2236: `svc.isEE` is not a GameCheck predicate.** It covers every EE (BG:EE, BG2:EE,
+  IWD:EE, PST:EE), so it may stand only where upstream tests IsAnyEE. Where upstream tests
+  IsBG2EE or IsBG2OrEE, the port calls that predicate over `svc.gameType` (CHU-80). Fakes
+  that drive these modules carry `gameType` as the live host does (gui-window.js:488, :701).
