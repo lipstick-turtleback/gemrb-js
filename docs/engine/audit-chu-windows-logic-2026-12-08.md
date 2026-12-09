@@ -304,6 +304,17 @@ TextAreaFlags (CHU-82). Verified clean: Spellbook's PICTURE/ALIGN/NO_IMAGE icon 
 in ActionsWindow.js setupSpellIcons; SetupControls' NO_IMAGE|ALIGN matches
 ActionsWindow.py:1279), PaperDoll's NO_IMAGE (a comment upstream).
 
+Pass 20 ran two scans, both verified clean: (1) `GemRB.*` calls each upstream module makes
+that its port never names — every hit is reached through a service seam under another name
+(GUIOPT's SetMouseScrollSpeed is `svc.setOption` → boot's setGameplayOption,
+Interface.cpp:3541–3544; GUISAVE's QuitAfterSave quit is in closeSaveWindow; GUIREC's
+reputation reads `svc.game.reputation`; GUISTORE's drinks, gold and HasFeat sit in
+StoreSession and the boot store seam; Container's SetTimedEvent is commented out upstream).
+(2) event kinds (hover, double/right/shift press, drag-drop) each upstream module binds that
+its port never binds — GUIClasses only defines them, Spellbook's presses are bound in
+ActionsWindow's spell rows, and the three GUIINV ground-slot sets live in
+InventoryCommon.bindItemSlotActions (bg2/GUIINV.py:206–219).
+
 - **PST and IWD2 data are not installed here**, so those branches stay verified against the
   oracle text and unit pins only.
 
