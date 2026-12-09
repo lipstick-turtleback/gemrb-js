@@ -361,6 +361,11 @@ facade (`{...guiScriptSvc(), ...windowServices}`, 451 members): all 151 `svc.X?.
 exist; `game.X?.()` hits were save-slot objects (`SaveGame` defines them); `gs.X?.()` found one
 real gap (CHU-90) and two harmless fallbacks behind facade calls that exist.
 
+Pass 28 extended pass 27's check to the objects reached through the facade: every optional
+call (`X?.()`) the GUI scripts make on an actor (`pc`/`actor`/`myChar`/`target`), an
+inventory, a spellbook, an area or a store exists on its class (Actor, Inventory, Spellbook,
+AreaMap, Store prototypes plus their assigned fields). Verified clean, no fix.
+
 - **PST and IWD2 data are not installed here**, so those branches stay verified against the
   oracle text and unit pins only.
 
