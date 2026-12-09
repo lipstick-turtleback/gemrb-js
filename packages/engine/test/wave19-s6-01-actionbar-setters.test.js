@@ -150,6 +150,8 @@ function makeBar({
 			QuickWeaponSlots: new Array(8).fill(0xffff),
 			QuickWeaponHeaders: new Array(8).fill(0xffff),
 			ExtraSettings: new Array(16).fill(0),
+			// PCStatsStruct.QSlots (PCStatStruct.js:140) — SaveActionButton writes it (CHU-91).
+			QSlots: new Array(12).fill(0xff),
 		},
 		setModal: (state) => {
 			pc.Modal.State = state;
@@ -439,4 +441,25 @@ test("CHU-80: only BG2 gives controlled creatures the summons row; others get th
 	// An uncontrolled IWD2 PC keeps its class row.
 	const pc = makeBar({ isIWD2: true, guibtact: true });
 	assert.notEqual(tip(pc, 0), `[${1000 + ACT.DEFEND}]`);
+});
+
+test("CHU-91: Wilderness reveals tracks, or saves the button while configuring (ActionsWindow.py:861–870)", async () => {
+	const AW = await import("../src/GUIScripts/ActionsWindow.js");
+	const bar = makeBar({ isIWD2: true });
+	bar.vars.set("ActionLevel", UAW.SKILLS);
+	AW.actionWildernessPressed();
+	assert.deepEqual(
+		bar.effects.map((fx) => [fx.name, fx.Parameter1, fx.Parameter2]),
+		[["Reveal:Tracks", 0, 0]],
+		":867 ApplyEffect (pc, 'Reveal:Tracks', 0, 0)",
+	);
+	assert.equal(level(bar.vars), UAW.STANDARD, ":868 back to the standard row");
+	// :861–863 — in configuration mode the press stores the button instead of acting.
+	// SaveActionButton maps the slot through the real Actor table (Actor.cpp:9100–9130).
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	bar.pc.gemrb2IWD2Qslot = Actor.prototype.gemrb2IWD2Qslot;
+	bar.vars.set("SettingButtons", 1);
+	AW.actionWildernessPressed();
+	assert.equal(bar.effects.length, 1, "no second effect while configuring");
+	assert.ok(bar.pc.PCStats.QSlots.includes(ACT.WILDERNESS), "the button was saved to a slot");
 });

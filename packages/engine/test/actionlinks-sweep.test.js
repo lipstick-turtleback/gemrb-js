@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as Links from "../src/core/GameScript/ActionLinks.js";
 import { BitOp } from "../src/core/globals.js";
+import { setGuiScriptEngine } from "../src/core/Interface.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -290,7 +291,7 @@ test("XP handlers divide, clear XPValue and add the sound (Actions.cpp:2976–30
 	assert.deepEqual(shares3, [[500, 1]]);
 });
 
-test("Morale handlers set/add/subtract and hook PST's Karach upgrade (Actions.cpp:3009–3094)", () => {
+test("Morale handlers set/add/subtract and hook PST's Karach upgrade (Actions.cpp:3009–3094)", (ctx) => {
 	const runs = [];
 	const mk = () => {
 		const base = new Map([[IE.IE_MORALE, 5]]);
@@ -301,8 +302,11 @@ test("Morale handlers set/add/subtract and hook PST's Karach upgrade (Actions.cp
 	const pst = {
 		hasFeature: () => true,
 		matching: { getScriptableFromObject: () => null },
-		guiScriptEngine: { runFunction: (...a) => runs.push(a) },
 	};
+	// core->GetGUIScriptEngine() (Actions.cpp:3043): the Interface store, not a runtime
+	// member — the field this test used to set is one nothing in the engine sets (CHU-92).
+	setGuiScriptEngine({ runFunction: (...a) => runs.push(a) });
+	ctx.after(() => setGuiScriptEngine(null));
 
 	const a = mk();
 	pst.matching.getScriptableFromObject = () => a.t;

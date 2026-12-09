@@ -1298,6 +1298,10 @@ Prevention:
   member (CHU-90). Both the unit fake and the real-engine test _added_ the member to the object
   they stubbed, so the gap could not fail. Stub only a member the live object has; when in
   doubt, assert `live.member !== undefined` before replacing it.
+- A C++ call's trailing flags are not script arguments: `RunFunction(mod, fn, false)` passes
+  `report_error`, and `RunFunction(mod, fn, id, true)` packs `id` into the argument tuple.
+  Porting the flag as an argument, or the id bare, silently changes what the script receives
+  (CHU-94/95). Read the C++ signature before mapping its parameters.
 - `npm run check:enums` (`scripts/check-enum-members.mjs`, in `npm run check`) rejects any
   `X.member` read of an imported enum-like object that lacks the key. Its first run on the tree
   found the two boot.js reads the hand scan had missed — the proof Lesson 50 asks for.

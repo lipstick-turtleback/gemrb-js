@@ -947,7 +947,9 @@ export function dispatchGuiScriptFunction(
 		Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
 		return null;
 	}
-	if (moduleName === "Game") return fn(svc, ...args);
+	// LUCommon.ApplyFeats (Actor.cpp:6219) is the other: it takes the actor id and needs
+	// the facade for IDLUCommon.LearnFeatInnates (CHU-94).
+	if (moduleName === "Game" || moduleName === "LUCommon") return fn(svc, ...args);
 	const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
 	return fn(...(args.length || boundModule ? args : [svc]));
 }
@@ -5155,7 +5157,9 @@ export async function bootEngine({
 	// the party-wipe plot window after fx_death (FXOpcodes.cpp:1507–1509) and
 	// fx_stone_to_flesh's petrify check (:4346–4349). r1650 W10-OPC-11: the handler's
 	// `ctx.onEveryoneDead?.()` was never installed, so a wipe ran nothing.
-	fxctx.onEveryoneDead = () => runGUIScript("GUIWORLD", "DeathWindowPlot", false);
+	// The `false` is upstream's report_error flag, not a script argument: passed as one, it
+	// reached DeathWindowPlot(svc) as the facade (CHU-95).
+	fxctx.onEveryoneDead = () => runGUIScript("GUIWORLD", "DeathWindowPlot");
 	// fx_play_movie (FXOpcodes.cpp:4983) — upstream plays the effect's Resource through the
 	// Interface movie player. The seam was supplied to the GUIScript façade and to Game, never to
 	// the effect context, so opcode 0x98 did nothing at all (rule 12: named, not silent).
@@ -6759,13 +6763,13 @@ export async function bootEngine({
 			Log(LogLevel.ERROR, "GUIScript", "LoadScript: script {} is not ported", name);
 			return false;
 		},
+		// RunFunction(module, fn, params, report): `params` is the argument list. The port's
+		// own dispatch law decides what the function receives; this used to call
+		// `fn(...params)`, so a module needing the facade got the first argument in its
+		// place (CHU-93). A non-list (`report` alone, Actor.cpp:5748) means no arguments.
 		runFunction(moduleName, fnName, params = []) {
-			const fn = resolveGUIScriptFunction(moduleName, fnName, gameType);
-			if (!fn) {
-				Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
-				return null;
-			}
-			return fn(...(params.length ? params : [guiScriptSvc()]));
+			const args = Array.isArray(params) ? params : [];
+			return dispatchGuiScriptFunction(moduleName, fnName, gameType, guiScriptSvc(), ...args);
 		},
 	};
 	// Game's core-> seams: GetGUIScriptEngine (death/party-reform windows, the clock,

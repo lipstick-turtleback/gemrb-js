@@ -437,6 +437,15 @@ export function bindActionsWindow(win, svc) {
 			setActionLevel(UAW.STANDARD);
 			refresh();
 		},
+		// ActionsWindow.py:861–870 — `GemRB.ApplyEffect(pc, "Reveal:Tracks", 0, 0)`, then back to
+		// the standard row. The IWD2 skills row drew the button with no handler (CHU-91).
+		WildernessPressed: () => {
+			const pc = firstSelected();
+			if (pc) applyNamedEffect(pc, "Reveal:Tracks", 0, 0);
+			else Log(LogLevel.WARNING, "GUI", "WildernessPressed: no selected actor");
+			setActionLevel(UAW.STANDARD);
+			refresh();
+		},
 		// ActionsWindow.py:1013–1029 — the IWD2 skills row and its right-press.
 		SkillsPressed: () => actionSkillsPressed(),
 		SkillsRightPressed: () => actionSkillsRightPressed(),
@@ -683,6 +692,7 @@ export function bindActionsWindow(win, svc) {
 		SearchPressed: ACT.SEARCH,
 		ThievingPressed: ACT.THIEVING,
 		TamingPressed: ACT.TAMING,
+		WildernessPressed: ACT.WILDERNESS, // :861–863
 		DancePressed: ACT.DANCE,
 		UseItemPressed: ACT.USE,
 		CastPressed: ACT.CAST,
@@ -1066,17 +1076,6 @@ export function bindActionsWindow(win, svc) {
 	/** SetupSkillSelection (ActionsWindow.py:360–372) — UAW_SKILLS is SetupControls over the
 	 * fixed `skillbar`, so stealth/search/thieving/taming keep their own handlers. */
 	function setupSkillSelection(pc) {
-		// ActionsWindow.py:861–870 defines ActionWildernessPressed (`GemRB.ApplyEffect(pc,
-		// "Reveal:Tracks", 0, 0)`), and this row is the only place ACT_WILDERNESS appears —
-		// the port has no ApplyEffect-by-name seam on the bar's bag yet, so the fourth button
-		// is drawn but inert. Named here rather than left silently dead (rule 12).
-		if (!handlers.WildernessPressed) {
-			Log(
-				LogLevel.WARNING,
-				"GUI",
-				"Action bar: ACT_WILDERNESS is drawn without a handler (ActionsWindow.py:861–870 is unported)",
-			);
-		}
 		setupControls(pc, false, skillbar);
 	}
 
@@ -2158,6 +2157,8 @@ export const actionUseItemPressed = () => pressRow("UseItemPressed"); // :884
 export const actionTalkPressed = () => pressRow("TalkPressed"); // :1236
 export const actionThievingPressed = () => pressRow("ThievingPressed"); // :1245
 export const actionStealthPressed = () => pressRow("StealthPressed"); // :816
+export const actionTamingPressed = () => pressRow("TamingPressed"); // :845
+export const actionWildernessPressed = () => pressRow("WildernessPressed"); // :861
 export const actionSearchPressed = () => pressRow("SearchPressed"); // :797
 export const actionStopPressed = () => pressRow("StopPressed"); // :1231
 export const actionAttackPressed = () => pressRow("AttackPressed"); // :1239

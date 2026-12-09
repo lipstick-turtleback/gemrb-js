@@ -18,5 +18,5 @@ test("ApplyFeats: no GUI -> logged noop; party member -> LUCommon ApplyFeats", (
 	} finally {
 		setGuiScriptEngine(null);
 	}
-	assert.deepEqual(calls, [["LUCommon", "ApplyFeats", 2, true]]);
+	assert.deepEqual(calls, [["LUCommon", "ApplyFeats", [2], true]]);
 });

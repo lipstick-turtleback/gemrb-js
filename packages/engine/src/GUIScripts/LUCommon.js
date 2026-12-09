@@ -20,7 +20,7 @@ import {
 	isMultiClassed,
 	isNamelessOne,
 } from "./GUICommon.js";
-import { LEVELS as IWD2_LEVELS } from "./iwd2/IDLUCommon.js";
+import { LEVELS as IWD2_LEVELS, learnFeatInnates } from "./iwd2/IDLUCommon.js";
 
 /** GetNextLevelExp (LUCommon.py:15–25): the XP required to gain the next level.
  * `NextLevel.GetValue(Row, Level)` — column `Level` holds the threshold that
@@ -428,10 +428,16 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 /**
  * ApplyFeats (LUCommon.py:459–466) — scripted-feat innates, dispatched by name from
  * Actor::ApplyFeats (Actor.cpp:6219, `RunFunction("LUCommon", "ApplyFeats", …)`).
- * IWD2-only upstream (`if not GameCheck.IsIWD2(): return`); on BG2:EE it is a silent
- * no-op, and IDLUCommon.LearnFeatInnates is unported (IWD2 scope), so the port keeps
- * the same no-op law. w8 V1: exported so the RunFunction dispatch resolves.
+ * IWD2-only upstream (`if not GameCheck.IsIWD2(): return`); elsewhere a silent no-op.
+ * On IWD2 it runs IDLUCommon.LearnFeatInnates, which the port had left out (CHU-94). The
+ * facade comes first, as for `Game` (dispatchGuiScriptFunction).
+ *
+ * @param {object} svc the GUI-script facade
+ * @param {number} myChar a party slot (1–9) or an actor global id
  */
-export function applyFeats(_myChar) {
-	// LUCommon.py:461–462 — feats are IWD2-only; nothing to do on BG2:EE.
+export function applyFeats(svc, myChar) {
+	// LUCommon.py:461–462 — "don't mess with feats outside of IWD2"
+	if (!isIWD2(svc)) return;
+	// :464–465 — `MyChar < 1000`: "did we get passed a global id?"
+	learnFeatInnates(svc, myChar, myChar < 1000, false);
 }

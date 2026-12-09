@@ -40,6 +40,7 @@ import {
 	AUTOPAUSE,
 	checkItemType,
 	getConfig,
+	getGuiScriptEngine,
 	getWindowManager,
 	readItemServices,
 } from "../Interface.js";
@@ -152,6 +153,24 @@ import {
 	RunAway,
 	SC,
 } from "./ScriptFlags.js";
+
+/** `core->GetGUIScriptEngine()->RunFunction(module, fn, params)` (Actions.cpp:3043, :5905).
+ * The actions used to read `runtime.guiScriptEngine`, which nothing sets, so the optional
+ * chain skipped them silently (CHU-92); a missing engine is now a logged refusal (rule 12). */
+function runGuiScriptFunction(moduleName, fnName, params = []) {
+	const engine = getGuiScriptEngine();
+	if (!engine) {
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			"RunFunction {}.{}: no GUI script engine",
+			moduleName,
+			fnName,
+		);
+		return null;
+	}
+	return engine.runFunction(moduleName, fnName, params);
+}
 
 const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL, ST_TRAVEL, ST_PROXIMITY, ST_TRIGGER } =
 	ScriptableType;
@@ -1347,7 +1366,7 @@ export const actionLinksBatch = [
 			act.setBase(IE.IE_MORALE, action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
 				// host GUI-script seam: CheckKarachUpgrade(globalID, moraleDelta, 0)
-				runtime.guiScriptEngine?.runFunction?.("Game", "CheckKarachUpgrade", [
+				runGuiScriptFunction("Game", "CheckKarachUpgrade", [
 					act.getGlobalID(),
 					act.getBase(IE.IE_MORALE) - oldMorale,
 					0,
@@ -1370,7 +1389,7 @@ export const actionLinksBatch = [
 			}
 			act.setBase(IE.IE_MORALE, act.getBase(IE.IE_MORALE) + action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
-				runtime.guiScriptEngine?.runFunction?.("Game", "CheckKarachUpgrade", [
+				runGuiScriptFunction("Game", "CheckKarachUpgrade", [
 					act.getGlobalID(),
 					action.int0Parameter,
 					0,
@@ -1393,7 +1412,7 @@ export const actionLinksBatch = [
 			}
 			act.setBase(IE.IE_MORALE, act.getBase(IE.IE_MORALE) - action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
-				runtime.guiScriptEngine?.runFunction?.("Game", "CheckKarachUpgrade", [
+				runGuiScriptFunction("Game", "CheckKarachUpgrade", [
 					act.getGlobalID(),
 					-action.int0Parameter,
 					0,
@@ -7656,7 +7675,7 @@ export const actionLinksBatch = [
 			if (value) {
 				runtime.variables.setVariable(sender, "EnginInMaze", 0, "GLOBAL");
 				// works only because the engine room exit depends only on EnginInMaze
-				runtime.guiScriptEngine?.runFunction("Maze", "CustomizeArea");
+				runGuiScriptFunction("Maze", "CustomizeArea"); // :5905–5907
 			}
 		},
 		0,

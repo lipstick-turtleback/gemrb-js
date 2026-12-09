@@ -5266,8 +5266,10 @@ export class Actor extends Movable {
 			return;
 		}
 		// apply scripted feats
-		if (this.InParty) gui.runFunction?.("LUCommon", "ApplyFeats", this.InParty, true);
-		else gui.runFunction?.("LUCommon", "ApplyFeats", this.getGlobalID(), true);
+		// RunFunction(module, fn, args, report): the id is the script's one argument. The port
+		// had passed it bare, where the parameter list goes, so it never arrived (CHU-94).
+		if (this.InParty) gui.runFunction?.("LUCommon", "ApplyFeats", [this.InParty], true);
+		else gui.runFunction?.("LUCommon", "ApplyFeats", [this.getGlobalID()], true);
 	}
 
 	/** ApplyKit (Actor.cpp:762–812) — verified, unit-tested (r1549-actor-kit-cluster.test.js; empty-clab ERROR log restored per rule 12). */
