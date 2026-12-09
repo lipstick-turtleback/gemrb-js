@@ -125,7 +125,9 @@ export function onLoad(svc) {
 	verbalConstants = []; // :25 — the verbal-constant order is the table's row order
 	for (let i = 0; i < charSoundTable.getRowCount(); i++)
 		verbalConstants.push(charSoundTable.getRowName(i));
-	soundIndex = 0;
+	// `SoundIndex` is NOT reset here: upstream only zeroes it at module scope (CSound.py:14), and
+	// GUIScript::LoadScript re-imports through the module cache (GUIScript.cpp:13299), so a return
+	// visit to this screen resumes the cycle where the last one stopped.
 
 	const backButton = soundWindow.getControl(BACK_BUTTON); // :27–29
 	backButton?.setText?.(svc.GetString(STR_BACK));

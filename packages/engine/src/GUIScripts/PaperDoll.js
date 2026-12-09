@@ -5,11 +5,7 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import {
-	getScriptingView,
-	registerScriptableWindow,
-	viewAddAlias,
-} from "../core/GUI/GUIScriptInterface.js";
+import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { SLOT } from "../core/Inventory.js";
@@ -25,6 +21,7 @@ import {
 	setPlt,
 	tableGetValue,
 } from "../plugins/GUIScript/GUIScript.js";
+import { positionCharGenWin } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isIWD1 } from "./GameCheck.js";
 import { getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
@@ -335,10 +332,9 @@ export function openPaperDollWindow(svc, pc, pack = "GUIREC", stats = colorStats
 	return window;
 }
 
-/** SelectColorForPC (:231–246) + OpenColorPicker (:257–327): GUIREC window 22 —
- * the clowncol band row for this stat, radio buttons bound to PickedColor, the
- * current colour re-selected, closing picks it. */
-export function selectColorForPC(svc, stat, pc, pack = "GUIREC") {
+/** SelectColorForPC (PaperDoll.py:231–246) — the clowncol band row for this stat,
+ * opened in GUICG 14 / GUIINV 3 / GUIREC 22; closing the picker picks the colour. */
+export function selectColorForPC(svc, stat, pc, pack = "GUICG") {
 	const stats = colorStatsFromPC(pc);
 	let row = 0; // hair
 	if (stat === IE.IE_SKIN_COLOR) row = 1;
@@ -349,41 +345,107 @@ export function selectColorForPC(svc, stat, pc, pack = "GUIREC") {
 	return picker;
 }
 
-function openColorPicker(svc, row, pc, pickedColor, pack) {
-	const guiRec = pack === "GUIREC";
-	const winID = guiRec ? 22 : pack === "GUIINV" ? 3 : 14;
-	const offset = guiRec ? 1 : 0;
-	const buttonIds = guiRec
-		? Array.from({ length: 34 }, (_u, i) => i + 1)
-		: Array.from({ length: 34 }, (_u, i) => i);
-	const window = svc.loadWindow(winID, guiRec ? "GUIREC" : pack);
+/** GetMyColor (PaperDoll.py:248–255) — clowncol everywhere but IWD2's race hair/skin rows. */
+function getMyColor(svc, row, i, offset, table) {
+	const colorTable = colorTableOf(svc);
+	if (!svc.isIWD2) return colorTable?.queryField(row, i - offset);
+	if (row < 2) return table?.queryField(i, 0);
+	return colorTable?.queryField(row, i);
+}
+
+/** OpenColorPicker (PaperDoll.py:257–328). */
+function openColorPicker(svc, row, pc, pickedColor, requestedPack) {
+	let pack = requestedPack;
+	let winID;
+	let btnIDs;
+	let offset;
+	if (pack === "GUICG") {
+		winID = 14;
+		btnIDs = range(0, 34);
+		offset = 0;
+	} else if (pack === "GUIINV") {
+		winID = 3;
+		btnIDs = range(0, 34);
+		offset = 0;
+	} else {
+		// :268–272 — only GUIREC remains valid, so everything else is treated as GUIREC
+		pack = "GUIREC";
+		winID = 22;
+		btnIDs = range(1, 35);
+		offset = 1;
+	}
+
+	// LoadWindow registers the pack alias itself (WindowManager.cpp:87–101 via
+	// GUIFactory::CreateWindow → RegisterScriptableWindow); a second registration
+	// here was refused as "id already taken" on every open (CHU-2).
+	const window = svc.loadWindow(winID, pack);
 	if (!window) {
-		Log(LogLevel.ERROR, "PaperDoll", "OpenColorPicker: window {} failed", winID);
+		Log(LogLevel.ERROR, "PaperDoll", "OpenColorPicker: window {} of {} failed", winID, pack);
 		return null;
 	}
-	// reset to a single band so table values match (:267–270)
+	// reset to single color (band) to match table values (:275–278)
 	const picked = pickedColor & 0xff;
 	svc.gs.setVar("PickedColor", picked);
 
-	const table = colorTableOf(svc);
-	let selectedButton = null; // radiobutton hack (:294)
-	for (const i of buttonIds) {
-		const color = table?.queryField(row, i - offset);
-		if (color === "*") break;
+	// :280–283 — every authored swatch is locked first, so the ones past the
+	// table's "*" terminator stay locked (unclickable) below
+	for (const i of btnIDs) {
 		const button = window.getControl(i);
-		if (!button) continue;
+		if (!button) {
+			Log(LogLevel.ERROR, "PaperDoll", "OpenColorPicker: {} {} has no control {}", pack, winID, i);
+			continue;
+		}
 		button.setState(ButtonState.LOCKED);
 		button.setFlags(ButtonFlags.PICTURE | ButtonFlags.RADIOBUTTON, BitOp.OR);
-		setBAM(svc.gs, button, "COLGRAD", 2, 0, Number(color));
+	}
+
+	let table = colorTableOf(svc);
+	if (svc.isIWD2) {
+		// :286–297 — IWD2 reads hair and skin from the subrace's own colour tables
+		const gameData = svc.gs.gameData;
+		const srTable = gameData?.loadTable?.("srlist", true);
+		const raceName = getRaceRowName(pc, -1, null, true, svc);
+		const raceIdx = srTable?.findTableValue("ROWNAME", raceName) ?? -1;
+		const raceRow = raceIdx >= 0 ? srTable.rowNameAt(raceIdx) : null;
+		if (raceRow === null) {
+			Log(LogLevel.ERROR, "PaperDoll", "OpenColorPicker: no srlist row for race {}", raceName);
+		} else if (row === 0 || row === 1) {
+			const column = row === 0 ? "HAIRCLRFILE" : "SKINCLRFILE";
+			const raceTable = gameData.loadTable(srTable.getField(raceRow, column), true);
+			if (!raceTable) {
+				Log(
+					LogLevel.ERROR,
+					"PaperDoll",
+					"OpenColorPicker: {} table for {} is missing",
+					column,
+					raceRow,
+				);
+			} else {
+				btnIDs = range(0, raceTable.rowCount);
+				table = raceTable;
+			}
+		}
+	}
+
+	let selectedButton = null; // radiobutton hack (:299)
+	for (const i of btnIDs) {
+		const myColor = getMyColor(svc, row, i, offset, table);
+		if (myColor === "*") break;
+		const color = Number(myColor);
+		const button = window.getControl(i);
+		if (!button) continue; // logged in the lock pass above
+		setBAM(svc.gs, button, "COLGRAD", 2, 0, color);
 		button.setState(ButtonState.ENABLED);
-		button.bindDictVariable("PickedColor", Number(color));
-		if (picked === Number(color)) selectedButton = button;
+		button.bindDictVariable("PickedColor", color);
+		if (picked === color) selectedButton = button;
 		button.setAction(ControlAction.Click, () => window.close());
 	}
 
-	// restore the value after the SetVarAssoc sweep (:311)
+	// restore the value after SetVarAssoc (:313–316)
 	svc.gs.setVar("PickedColor", picked);
 	if (selectedButton) selectedButton.setState(ButtonState.SELECTED);
+
+	if (pack === "GUICG" && svc.isBG2) positionCharGenWin(window, undefined, -2); // :318–320
 
 	if (svc.isIWD2) {
 		const cancelButton = window.getControl(35);
@@ -391,9 +453,12 @@ function openColorPicker(svc, row, pc, pickedColor, pack) {
 		cancelButton?.setAction(ControlAction.Click, () => window.close());
 		cancelButton?.setHotKey?.(GEM_KEY.ESCAPE, 0, false);
 	}
-	registerScriptableWindow(window, guiRec ? "GUIREC" : pack, winID);
 	return window;
 }
+
+/** Python's range(start, stop). */
+const range = (start, stop) =>
+	Array.from({ length: Math.max(0, stop - start) }, (_u, i) => start + i);
 
 /** SelectPickerColor (:330–335): the inventory-side colour change. */
 export function selectPickerColor(svc, stat, pc) {
@@ -403,7 +468,10 @@ export function selectPickerColor(svc, stat, pc) {
 	}
 	const picker = selectColorForPC(svc, stat, pc, "GUIINV");
 	picker?.setEventHandler?.(WindowAction.Closed, () => {
-		pc.setStat(stat, svc.gs.getVar("PickedColor") ?? 0);
+		// GemRB.SetPlayerStat (GUIScript.cpp:6171–6186) → SetCreatureStat: the BASE stat
+		// plus CreateDerivedStats. A bare setStat wrote only the modified copy, which the
+		// next stat rebuild threw away (CHU-3).
+		setCreatureStat(pc, stat, svc.gs.getVar("PickedColor") ?? 0, true, svc.gs.hasFeature ?? null);
 	});
 	return picker;
 }

@@ -59,6 +59,7 @@ import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { GEM_ERROR } from "./core/errors.js";
+import { FogRenderer } from "./core/FogRenderer.js";
 import { EF_SELECTION, Game, JP_INITPOS, RestChecks } from "./core/Game.js";
 import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
@@ -221,6 +222,7 @@ import {
 	setEventFlag,
 	setFeature,
 	setFeedbackLevel,
+	setFogRenderer,
 	setFontConfigResRefs,
 	setGame,
 	setGameControl,
@@ -2789,6 +2791,19 @@ export async function bootEngine({
 		// refuses to continue. Reached only when the seam answered (a headless proxy
 		// without one answers undefined and skips the check).
 		if (displayResult === GEM_ERROR) throwException("Cannot initialize shaders.");
+		// Interface::Interface (Interface.cpp:404–405): `if (!config.UseAsLibrary) fogRenderer =
+		// std::make_unique<FogRenderer>(config.SpriteFoW)` — the engine owns the fog renderer.
+		// Every host used to build its own (the web host did; the CHU harness did not, so its
+		// map previews logged "fog renderer missing"). Its BAM cells resolve lazily through the
+		// cache, like every other `gamedata->GetFactoryResource`.
+		if (!config.UseAsLibrary) {
+			setFogRenderer(
+				new FogRenderer(Boolean(config.SpriteFoW), {
+					videoDriver: getVideoDriver(),
+					getFactoryResource: (ref) => cache.peekBamFactory(ref),
+				}),
+			);
+		}
 	} else {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Video Driver Available (headless harness).");
 	}
@@ -6140,6 +6155,11 @@ export async function bootEngine({
 		const svc = {
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
+			/** core->timer.SetMoveViewPort (GlobalTimer.cpp:43–60) — MapControl::UpdateViewport
+			 * (MapControl.cpp:210–221) recentres the game view through it on every area-map
+			 * click and drag. The GUI script bag lacked it, so the map logged a refusal and
+			 * the view never moved (found by the full chu:live map sweep, CHU-22). */
+			setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
 			/** GemRB.SetGlobal (GUIScript.cpp:4127–4154) reaches the variable store through
 			 * GSUtils' SetVariable (`GSUtils.cpp:1753–1795`), which addresses `game->locals`,
 			 * an area's or an actor's. The port owns that law on the script runtime

@@ -11728,3 +11728,65 @@ Also fixed: `r1612`'s fake area had `getBlockedInRadius` but not `getBlocked` �
 production code's call list rather than the real `Area` (`R20-TEST-03`'s family). It showed up as a
 `TypeError` the moment a trace asked for the other read, which is the good outcome; a fake that answers
 whatever is asked would have hidden it.
+
+## 2026-12-09 — r2229: the CHU windows' logic, reviewed one window at a time
+
+The review ran every ported GUI script against its `GUIScripts/*.py` with the real-data harness
+(`chu:live`, `chu:gallery`) as evidence: each `Log()` line a window raised was a lead. The record is
+[`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md): 27 rows, 25 fixed,
+2 disproven, none open. Decisions made along the way:
+
+- **`LoadWindow` owns the pack alias.** `WindowManager::LoadWindow` already registers it, so a script
+  that registers it again (the colour picker, CHU-2) or aliases another script's window (MSGWIN aliasing
+  `PORTWIN`/`ACTWIN`, CHU-4) is refused every time. The fix deletes the extra registration rather than
+  making the registry forgiving. Test fixtures follow the same law: a mock `loadWindow` that hands back a
+  bare window never fires `Closed`, because `Window::Close` gates the handler on the scripting ref
+  (`Window.cpp:31–39`, CHU-13).
+- **`MakeDefault` is a window hotkey, not an edit action.** `Window::DispatchKey` runs hotkeys before
+  the focused view (`Window.cpp:463–469`), so Return in GUISAVE's name field reaches the Save button.
+  The port's own `CustomAction` on the field is gone, and so is its extra `\` sanitizing; upstream
+  replaces only `/` (CHU-12).
+- **Game branches stay branches.** The IWD biography editor (window 51, CHU-16), the spell picker's
+  per-game Cancel (CHU-10) and the BG2 demo's Start captions (CHU-11) had each been collapsed to the
+  BG2 arm. All are now ported as upstream writes them (rule 15). The BG1 arm of the spell Cancel joins
+  the allowlisted `not ported` refusals (`wave17-stale-refusals`), alongside the rest of BG1's chargen.
+- **Two suspected deviations were upstream's own.** The journal clears its sort label for section 0
+  (`bg2/GUIJRNL.py:215–216`), and the BG2:EE spell picker's Done is control 42
+  (`LUSpellSelection.py:135–138`). Both are recorded as disproven so nobody re-audits them.
+- **Upstream's sound preview order is ported literally, quirk included (CHU-17).** `PlaySoundPressed`'s
+  `while … else: NextSound()` plays the sample _after_ the first present one, so a sparse voice set
+  previews a missing file. The port had "fixed" that on its own. Rule 11 says the quirk is upstream's
+  to fix, not ours. The one place Python raises (`IndexError`, "default" past index 12) becomes a
+  logged abort.
+- **The engine owns the fog renderer (CHU-21).** `Interface.cpp:404–405` builds it in the constructor,
+  so boot does now, and the web host's copy is deleted. A host that never thought about fog (the CHU
+  harness) no longer draws maps without it.
+- **Hosts state the video mode; boot opens the display (CHU-6).** The CHU-1 fix applied to the web
+  host's `createSDLVideo`. There is one `CreateDisplay` per boot, as upstream does.
+- **The in-process memory caps ride with `test-env.mjs` (CHU-18).** The 3.07 GiB failure was a guarded
+  single-file run that imported only `test-env.mjs`, so it had neither the assert bounds nor the RSS
+  probe. Every test process must import that file, so it now loads both. The bounded failure costs
+  171 ms and 111 MB.
+- **The click sweep closes sub-windows and keeps going (CHU-20).** Stopping at the first one hid half
+  the options panel from the audit.
+- **Full coverage needed the sweep to survive its own Done buttons (CHU-23).** Walking control
+  positions and reopening a panel that its close button shut took records to 45/45 and map to 6/6.
+  The last map control found a real bug (CHU-22): the GUI script bag had no
+  `core->timer.SetMoveViewPort`, so clicking the area map never recentred the game view.
+- **BG1/IWD1 helper modules stay out of this round.** The reviewed BG2:EE scripts keep upstream's
+  branch to `bg1/CharGenCommon` and log a refusal there; porting that module is the BG1/IWD1
+  chargen milestone (AGENTS.md sequencing), recorded in the audit's scope section.
+- **Every CHU-loading script is now on the record.** The audit ends with an inventory of all 93
+  engine scripts that load a CHU window: 56 walked line by line in this round, 21 covered by earlier
+  audits (named per row), and 16 PST scripts out of scope until IWD2:EE is complete. None is left
+  unwalked. The IWD2 overlay walk produced CHU-24 to CHU-27.
+- **A `?.()` on a method the object lacks is a silent failure (CHU-26, CHU-27).** `largeMTA.scrollTo?.(0, -9999)`
+  passed the wrong shape, and `bioWindow.Close?.()` named a method Window does not have (it has
+  `close()`). Both did nothing and logged nothing, and the second left the player stuck in IWD2's
+  biography modal. A sweep of PascalCase `?.()` calls over all GUIScripts found only svc aliases,
+  which resolve through `PY_BINDINGS`. Rule 12 applies: optional chaining is for objects upstream
+  may lack, not for hiding a misspelt method.
+- **Python module globals persist across revisits (CHU-24).** `GUIScript::LoadScript` imports through
+  the module cache (`GUIScript.cpp:13299`), so module-scope state such as CSound's `SoundIndex` survives
+  a reopen. Only what the `.py` resets in `OnLoad` is reset in `onLoad`. The converse also holds: a
+  Python function local (CharGen9's `SaveBio` `BioData`) stays local in the port.

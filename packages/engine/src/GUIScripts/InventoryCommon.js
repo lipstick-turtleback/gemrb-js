@@ -695,12 +695,20 @@ export function openItemAmountWindow(svc, button, ground) {
 	]) {
 		const stepper = window.getControl(id);
 		stepper.setAction(ControlAction.Click, () => {
-			// Decrease/IncreaseStackAmount (:171–194) clamp to [1, StackAmount].
-			const current = Math.max(
-				1,
-				Math.min(stackAmount, Number.parseInt(edit.queryText(), 10) || 1),
-			);
-			edit.setText(String(Math.max(1, Math.min(stackAmount, current + step))));
+			// Decrease/IncreaseStackAmount (:173–193): `int("0" + Amount) ± 1`, then only the
+			// one bound that direction can cross — Decrease floors at 1, Increase caps at
+			// StackAmount. An empty field reads as 0, so "+" on it gives 1, not 2.
+			const text = edit.queryText();
+			if (!/^\d*$/.test(text)) {
+				// int() would raise on a non-digit here; the edit is digits-only (ALPHACHARS
+				// is cleared at :724), so this is a logged refusal instead of a traceback.
+				Log(LogLevel.WARNING, "InventoryCommon", "StackAmount: '{}' is not a number", text);
+				return;
+			}
+			let number = Number(`0${text}`) + step;
+			if (step < 0 && number < 1) number = 1;
+			if (step > 0 && number > stackAmount) number = stackAmount;
+			edit.setText(String(number));
 		});
 		stepper.setActionInterval(200); // InventoryCommon.py:731,736
 	}

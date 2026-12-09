@@ -18,6 +18,7 @@ import {
 	createWindowFromChu,
 	EventMgr,
 	extToType,
+	GEM_MB,
 	getScriptingView,
 	IE,
 	parseChu,
@@ -32,6 +33,7 @@ import {
 	WindowPosition,
 } from "@grb/engine";
 import { SLOT } from "../src/core/Inventory.js";
+import { Table } from "../src/core/Table.js";
 import {
 	mouseEnterGround,
 	mouseEnterSlot,
@@ -44,7 +46,15 @@ import {
 	isDraggingItem,
 } from "../src/plugins/GUIScript/GUIScript.js";
 
-const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+const logged = [];
+const quiet = {
+	warning: (...a) => logged.push(a.join(" ")),
+	debug() {},
+	message() {},
+	error: (...a) => logged.push(a.join(" ")),
+	once() {},
+	getLevel: () => 0,
+};
 
 test("BG2:EE GUIINV binds the colour pickers, the drag hovers and the close hook", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
@@ -225,6 +235,65 @@ test("BG2:EE GUIINV binds the colour pickers, the drag hovers and the close hook
 		slotButton,
 	);
 	assert.equal(slotButton.state, ButtonState.ENABLED, "a refusing slot is a plain hover");
+
+	// CHU-2: the major-colour button opens GUIINV 3 through LoadWindow alone — the
+	// pack alias is LoadWindow's (WindowManager.cpp:87–101), so no second registration
+	// is refused — and every swatch past clowncol's "*" terminator stays LOCKED
+	// (PaperDoll.py:280–283 locks them all before the colour pass at :300–311).
+	logged.length = 0;
+	page.getControl(62).performAction(ControlAction.Click);
+	const picker = getScriptingView("GUIINV", 3);
+	assert.ok(picker, "the colour picker is GUIINV window 3");
+	assert.deepEqual(
+		logged.filter((line) => /alias|refused/i.test(line)),
+		[],
+		"opening the picker registers no duplicate alias",
+	);
+	// Stock BG2:EE rows fill all 34 swatches, so serve a clowncol whose major row ends
+	// after five colours through the same loader the script reads.
+	picker.close();
+	const stockClowncol = eng.gameData.loadTable("clowncol", true);
+	const shortRow = Array.from({ length: 34 }, (_u, i) =>
+		i < 5 ? String(stockClowncol.queryField(2, i)) : "*",
+	);
+	const shortText = [
+		"2DA V1.0",
+		"*",
+		Array.from({ length: 34 }, (_u, i) => `C${i}`).join(" "),
+		...[0, 1, 2, 3].map((row) =>
+			[
+				`R${row}`,
+				...(row === 2
+					? shortRow
+					: shortRow.map((_c, i) => String(stockClowncol.queryField(row, i)))),
+			].join(" "),
+		),
+	].join("\n");
+	const loadTable = eng.gameData.loadTable;
+	eng.gameData.loadTable = (name, ...rest) =>
+		name === "clowncol"
+			? new Table(shortText, "clowncol")
+			: loadTable.call(eng.gameData, name, ...rest);
+	let shortPicker;
+	try {
+		page.getControl(62).performAction(ControlAction.Click);
+		shortPicker = getScriptingView("GUIINV", 3);
+	} finally {
+		eng.gameData.loadTable = loadTable;
+	}
+	for (let i = 0; i < 34; i++) {
+		const swatch = shortPicker.getControl(i);
+		if (i < 5) assert.notEqual(swatch.state, ButtonState.LOCKED, `swatch ${i} is live`);
+		else assert.equal(swatch.state, ButtonState.LOCKED, `swatch ${i} past the "*" stays locked`);
+	}
+	const clowncol = stockClowncol;
+	// Pressing a live swatch picks it and closes the picker into the PC's stat (:330–335).
+	const pickedColour = Number(clowncol.queryField(2, 1));
+	// the release a real click delivers: radio toggle into PickedColor, then the action
+	shortPicker
+		.getControl(1)
+		.onMouseUp({ x: 1, y: 1 }, { button: GEM_MB.ACTION, mod: 0, repeats: 1 });
+	assert.equal(fighter.getBase(IE.IE_MAJOR_COLOR), pickedColour, "the picked colour lands");
 
 	// -9: a focus pass runs UpdateInventoryWindow, which is what re-registers the
 	// close hook upstream (GUICommonWindows.py:190–195); closing the window then

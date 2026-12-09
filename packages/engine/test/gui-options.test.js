@@ -941,3 +941,21 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 	assert.equal(messages.isVisible(), true);
 	assert.equal(optionsButton.state, ButtonState.UNPRESSED);
 });
+
+test("SetGfxCorrection hands the dictionary values to GemRB.SetGamma (GUIOPT.py:191–200)", async () => {
+	const { setGfxCorrection } = await import("../src/GUIScripts/GUIOPT.js");
+	const calls = [];
+	const svcFor = (gameType) => ({
+		gameType,
+		getOption: (name) => ({ "Brightness Correction": 24, "Gamma Correction": 5 })[name],
+		SetGamma: (brightness, gamma) => calls.push([gameType, brightness, gamma]),
+	});
+	setGfxCorrection(svcFor("bg2"));
+	setGfxCorrection(svcFor("how")); // HoW/IWD2 sliders have 10/11 ticks: gamma halves
+	setGfxCorrection(svcFor("iwd2"));
+	assert.deepEqual(calls, [
+		["bg2", 24, 5],
+		["how", 24, 2],
+		["iwd2", 24, 2],
+	]);
+});

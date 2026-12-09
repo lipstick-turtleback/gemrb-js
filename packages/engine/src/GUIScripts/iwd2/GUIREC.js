@@ -154,7 +154,7 @@ export function addIndent(area = recordsTextArea) {
  * caller forces the row (the record prints zeros for a few stats on purpose).
  */
 export function gnzs(svc, pc, strref, stat, force = false, area = recordsTextArea) {
-	const value = svc.getPlayerStat(pc, stat); // :263
+	const value = svc.getPlayerStat(pc, stat); // :262
 	if (value || force) area?.append?.(delimitedText(svc, strref, value, 0)); // :264
 }
 
@@ -206,11 +206,11 @@ export function getBonusSpells(svc, pc) {
 		return { bonusSpells, classes };
 	}
 	for (let i = 0; i < LEVELS.length; i++) {
-		const level = svc.getPlayerStat(pc, LEVELS[i]); // :139
+		const level = svc.getPlayerStat(pc, LEVELS[i]); // :140
 		if (!level) continue;
 
-		const classTitle = getActorClassTitle(pc, i); // :143
-		const className = getClassRowName(i, "index", tables); // :145
+		const classTitle = getActorClassTitle(pc, i); // :144
+		const className = getClassRowName(i, "index", tables); // :146
 		// :146 — GetValue(ClassName, "CASTING") with no type: clskills holds the stat *id*
 		// (core/CharGen.js reads the same cell with queryFieldSigned), not a stat name
 		// :147–148 compares the raw table cell against "*" — *before* it becomes a stat
@@ -219,7 +219,7 @@ export function getBonusSpells(svc, pc) {
 		// caller's stat read (r2191, W17-S6-03).
 		const rawStat = tableGetValue(classSkills, className, "CASTING");
 		if (rawStat === "*") continue; // :147–148
-		const stat = svc.getPlayerStat(pc, Number(rawStat) || 0); // :149
+		const stat = svc.getPlayerStat(pc, Number(rawStat) || 0); // :150
 		if (stat < 12) continue; // :150–151 — "boni start with positive modifiers"
 
 		// :155–161 — the class's own max-spell-level table; a cleric table wins over a mage one,
@@ -235,7 +235,7 @@ export function getBonusSpells(svc, pc) {
 		let maxLevel = 0;
 		const columns = spellTable.getColumnCount(); // :157
 		for (let col = 0; col < columns; col++) {
-			const spells = tableGetValue(spellTable, String(level), String(col + 1), GTV.INT); // :158
+			const spells = tableGetValue(spellTable, String(level), String(col + 1), GTV.INT); // :162
 			if (!spells) break; // :159–160
 			maxLevel = col + 1;
 		}
@@ -257,8 +257,8 @@ export function getBonusSpells(svc, pc) {
  */
 export function hasClassFeatures(svc, pc) {
 	if (svc.getPlayerStat(pc, IE.IE_TURNUNDEADLEVEL)) return true; // :177
-	if (svc.getPlayerStat(pc, IE.IE_BACKSTABDAMAGEMULTIPLIER)) return true; // :179
-	if (svc.getPlayerStat(pc, IE.IE_LAYONHANDSAMOUNT)) return true; // :181
+	if (svc.getPlayerStat(pc, IE.IE_BACKSTABDAMAGEMULTIPLIER)) return true; // :180
+	if (svc.getPlayerStat(pc, IE.IE_LAYONHANDSAMOUNT)) return true; // :183
 	if (svc.getPlayerStat(pc, IE.IE_LEVELMONK)) return true; // :183
 	return false;
 }
@@ -276,9 +276,9 @@ export function displayFavouredEnemy(svc, pc, rangerLevel, second, area = record
 			? svc.getPlayerStat(pc, IE.IE_HATEDRACE)
 			: svc.getPlayerStat(pc, IE.IE_HATEDRACE2 + second);
 	if (!raceID) return;
-	const favouredIndex = hateRaceTable?.findTableValue?.(1, raceID) ?? -1; // :198
+	const favouredIndex = hateRaceTable?.findTableValue?.(1, raceID) ?? -1; // :197
 	if (favouredIndex < 0) return; // :199–200
-	const favouredName = hateRaceTable?.queryField?.(favouredIndex, 0) ?? ""; // :201
+	const favouredName = hateRaceTable?.queryField?.(favouredIndex, 0) ?? ""; // :200
 	// :202–204 — "(RangerLevel + 4) // 5", one less per later pick
 	const bonus = Math.trunc((rangerLevel + 4) / 5) - (second === -1 ? 0 : second + 1);
 	area?.append?.(delimitedText(svc, favouredName, plusMinusStat(bonus), 0));
@@ -293,9 +293,9 @@ export function getFavoredClass(svc, pc, code) {
 
 /** GetECL (GUIREC.py:215–221) — the race's effective-character-level modifier. */
 export function getECL(svc, pc) {
-	const raceRowName = getRaceRowName(pc, -1, getCommonTables(), true, svc); // :217
+	const raceRowName = getRaceRowName(pc, -1, getCommonTables(), true, svc); // :216
 	if (!raceRowName) return 0; // :218–219
-	return tableGetValue(getCommonTables()?.RaceData, raceRowName, "ECL", GTV.INT) ?? 0; // :221
+	return tableGetValue(getCommonTables()?.RaceData, raceRowName, "ECL", GTV.INT) ?? 0; // :219
 }
 
 /**
@@ -319,7 +319,7 @@ export function getNextLevelExp(svc, level, adjustment, asString = 0) {
 		return exp ?? 0;
 	}
 	if (asString) return svc.GetString(24342); // :232–233 — "godhood"
-	return 0; // :234
+	return 0; // :233
 }
 
 /* ------------------------------------------------------- slice 2: the window */
@@ -343,14 +343,14 @@ export function closeHelpWindow() {
  * hides the rows the current game has no help for.
  */
 export function openHelpWindow(svc) {
-	informationWindow = svc.LoadWindow?.(57, "GUIREC") ?? null; // :1052
+	informationWindow = svc.LoadWindow?.(57, "GUIREC") ?? null; // :1053
 	const window = informationWindow;
 	if (!window) {
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenHelpWindow: window 57 of pack GUIREC is missing");
 		return;
 	}
 
-	helpTable = svc.LoadTable("topics"); // :1054
+	helpTable = svc.LoadTable("topics"); // :1055
 	if (!helpTable) {
 		// rule 12: upstream would raise on the first GetValue of a missing table
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenHelpWindow: topics is missing");
@@ -358,16 +358,16 @@ export function openHelpWindow(svc) {
 		informationWindow = null;
 		return;
 	}
-	svc.SetVar("Topic", 0); // :1055
+	svc.SetVar("Topic", 0); // :1056
 	svc.SetVar("TopIndex", 0); // :1056
 
 	for (let i = 0; i < 11; i++) {
 		// :1058–1071
-		const title = tableGetValue(helpTable, i, 0); // :1059 — a strref, or 0
-		const button = window.getControl(i + 27); // :1060
-		const label = window.getControl(i + 0x10000004); // :1061
+		const title = tableGetValue(helpTable, i, 0); // :1060 — a strref, or 0
+		const button = window.getControl(i + 27); // :1061
+		const label = window.getControl(i + 0x10000004); // :1062
 
-		svc.Control_SetVarAssoc?.(button, "Topic", i); // :1063
+		svc.Control_SetVarAssoc?.(button, "Topic", i); // :1064
 		if (title) {
 			svc.Control_SetText?.(label, title); // :1065 (a number is a strref)
 			svc.Button_SetState?.(button, ButtonState.LOCKED); // :1066
@@ -382,7 +382,7 @@ export function openHelpWindow(svc) {
 	const done = window.getControl(1);
 	svc.Control_SetText?.(done, 11973);
 	svc.Control_SetAction?.(done, () => closeHelpWindow());
-	svc.Window_ShowModal?.(window, MODAL_SHADOW_GRAY); // :1076
+	svc.Window_ShowModal?.(window, MODAL_SHADOW_GRAY); // :1077
 
 	updateHelpWindow(svc); // :1077
 }
@@ -417,17 +417,17 @@ export function updateHelpWindow(svc) {
 		svc.Control_SetColor?.(label, color);
 	}
 
-	const resource = tableGetValue(helpTable, topic, 1); // :1101
-	if (descTable) descTable = null; // :1102–1103
-	if (resource) descTable = svc.LoadTable(resource); // :1105–1106
+	const resource = tableGetValue(helpTable, topic, 1); // :1099
+	if (descTable) descTable = null; // :1100–1101
+	if (resource) descTable = svc.LoadTable(resource); // :1104–1105
 
-	const startrow = tableGetValue(helpTable, topic, 4); // :1108
+	const startrow = tableGetValue(helpTable, topic, 4); // :1106
 	let i = 0;
 	if (startrow < 0) {
 		i = -startrow - 10; // :1110 — count from the end
 	} else {
 		if (descTable)
-			i = descTable.getRowCount() - 10 - startrow; // :1113
+			i = descTable.getRowCount() - 10 - startrow; // :1111
 		else
 			Log(
 				LogLevel.ERROR,
@@ -444,7 +444,7 @@ export function updateHelpWindow(svc) {
 	scrollBar?.setAction?.(ControlAction.ValueChange, () => refreshHelpWindow(svc));
 	window.setEventProxy?.(scrollBar);
 
-	refreshHelpWindow(svc); // :1121
+	refreshHelpWindow(svc); // :1119
 }
 
 /**
@@ -460,12 +460,12 @@ export function refreshHelpWindow(svc) {
 	}
 	const selectedTopic = svc.GetVar("Topic"); // :1125
 	const topIndex = svc.GetVar("TopIndex"); // :1126
-	const selected = svc.GetVar("Selected"); // :1127
+	const selected = svc.GetVar("Selected"); // :1126
 
 	const titlecol = tableGetValue(helpTable, selectedTopic, 2); // :1129
 	const desccol = tableGetValue(helpTable, selectedTopic, 3); // :1130
 	let startrow = tableGetValue(helpTable, selectedTopic, 4); // :1131
-	if (startrow < 0) startrow = 0; // :1132
+	if (startrow < 0) startrow = 0; // :1131
 
 	for (let i = 0; i < 11; i++) {
 		// :1134–1147
@@ -476,11 +476,11 @@ export function refreshHelpWindow(svc) {
 		svc.Control_SetColor?.(label, color); // :1139–1143
 
 		let title = "";
-		if (descTable) title = tableGetValue(descTable, i + startrow + topIndex, titlecol); // :1146
+		if (descTable) title = tableGetValue(descTable, i + startrow + topIndex, titlecol); // :1143
 		if (title !== "*") {
-			svc.Control_SetText?.(label, title); // :1148
+			svc.Control_SetText?.(label, title); // :1145
 			svc.Button_SetState?.(button, ButtonState.LOCKED); // :1149
-			svc.Control_SetVarAssoc?.(button, "Selected", i + topIndex); // :1150
+			svc.Control_SetVarAssoc?.(button, "Selected", i + topIndex); // :1147
 			svc.Control_SetAction?.(button, () => refreshHelpWindow(svc)); // :1151
 		} else {
 			svc.Control_SetText?.(label, ""); // :1153
@@ -489,10 +489,10 @@ export function refreshHelpWindow(svc) {
 	}
 
 	let desc = "";
-	if (!(selected < 0 || !descTable)) desc = tableGetValue(descTable, selected + startrow, desccol); // :1157–1160
+	if (!(selected < 0 || !descTable)) desc = tableGetValue(descTable, selected + startrow, desccol); // :1156–1159
 
-	const textArea = window.getControl(2); // :1162
-	svc.Control_SetText?.(textArea, desc); // :1163
+	const textArea = window.getControl(2); // :1158
+	svc.Control_SetText?.(textArea, desc); // :1159
 }
 
 /**
@@ -513,23 +513,23 @@ export function openLUKitWindow(svc) {
 		return;
 	}
 
-	const luClass = svc.GetVar("LUClass"); // :1322 — an index, not an id
-	const luClassName = classes.getRowName(luClass); // :1323
-	const luClassId = tableGetValue(classText, luClassName, "CLASSID"); // :1324
+	const luClass = svc.GetVar("LUClass"); // :1328 — an index, not an id
+	const luClassName = classes.getRowName(luClass); // :1329
+	const luClassId = tableGetValue(classText, luClassName, "CLASSID"); // :1330
 
 	// :1326–1327 — `FindValue` answers **None** when the class has no kit rows
 	// (GUIScript.cpp:675–692), so the sentinel is the miss, never row 0: classes.2da's first
 	// kit row would otherwise read as "no kits at all".
 	const hasKits = classes.findTableValue("CLASS", luClassId);
-	const kitIndex = getKitIndex(pc, luClass); // :1327
+	const kitIndex = getKitIndex(pc, luClass); // :1332
 	if (hasKits < 0 || kitIndex > 0) {
 		// :1328–1338 — no kit choice needed (or the actor already has one): go straight on
 		let kitId = 0;
 		if (hasKits >= 0) {
-			const kitName = classes.getRowName(kitIndex); // :1329
-			kitId = tableGetValue(classText, kitName, "CLASSID", GTV.INT); // :1330
+			const kitName = classes.getRowName(kitIndex); // :1334
+			kitId = tableGetValue(classText, kitName, "CLASSID", GTV.INT); // :1335
 		}
-		handleSpecFlagExclusion(svc, pc, luClassId, kitId); // :1335
+		handleSpecFlagExclusion(svc, pc, luClassId, kitId); // :1338
 		lunetPress(svc); // :1336
 		return;
 	}
@@ -562,12 +562,12 @@ export function openLUKitWindow(svc) {
 	// :1368–1369 — skip to the first kit of this class
 	const kitOffset = hasKits;
 
-	svc.SetVar("LUKit", null); // :1371
+	svc.SetVar("LUKit", null); // :1367
 	for (let i = 0; i < 9; i++) {
 		// :1372–1391
 		const button = window.getControl(i + 2);
-		const kitClassName = classes.getRowName(kitOffset + i); // :1375
-		const kitClass = tableGetValue(classes, kitClassName, "CLASS", GTV.INT); // :1376
+		const kitClassName = classes.getRowName(kitOffset + i); // :1371
+		const kitClass = tableGetValue(classes, kitClassName, "CLASS", GTV.INT); // :1372
 		if (kitClass !== luClassId) {
 			svc.Button_SetState?.(button, ButtonState.DISABLED); // :1378
 			continue;
@@ -584,7 +584,7 @@ export function openLUKitWindow(svc) {
 		svc.View_SetFlags?.(button, ButtonFlags.RADIOBUTTON, BitOp.OR); // :1389
 	}
 
-	svc.Window_ShowModal?.(window, MODAL_SHADOW_NONE); // :1391
+	svc.Window_ShowModal?.(window, MODAL_SHADOW_NONE); // :1385
 }
 
 /**
@@ -598,11 +598,11 @@ export function lukitPress(svc) {
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "LUKitPress: the kit window is gone");
 		return;
 	}
-	svc.Button_SetState?.(window.getControl(0), ButtonState.ENABLED); // :1395–1396
+	svc.Button_SetState?.(window.getControl(0), ButtonState.ENABLED); // :1390
 
-	const textArea = window.getControl(13); // :1398–1399
-	const i = svc.GetVar("LUKit") || 0; // :1400
-	const luClass = svc.GetVar("LUClass") || 0; // :1401
+	const textArea = window.getControl(13); // :1393
+	const i = svc.GetVar("LUKit") || 0; // :1394
+	const luClass = svc.GetVar("LUClass") || 0; // :1395
 
 	const tables = getCommonTables();
 	const classes = tables?.Classes;
@@ -611,18 +611,18 @@ export function lukitPress(svc) {
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "LUKitPress: the class tables are missing");
 		return;
 	}
-	const luClassName = classes.getRowName(luClass); // :1402
-	const luClassId = tableGetValue(classText, luClassName, "CLASSID"); // :1403
-	const kitOffset = classes.findTableValue("CLASS", luClassId); // :1404
+	const luClassName = classes.getRowName(luClass); // :1396
+	const luClassId = tableGetValue(classText, luClassName, "CLASSID"); // :1397
+	const kitOffset = classes.findTableValue("CLASS", luClassId); // :1398
 
-	const kitName = classes.getRowName(i + kitOffset); // :1405
+	const kitName = classes.getRowName(i + kitOffset); // :1399
 	const kitDesc = tableGetValue(classText, kitName, "DESCSTR", GTV.REF, (ref) =>
 		svc.GetString(ref),
-	); // :1406
-	svc.Control_SetText?.(textArea, kitDesc); // :1407
+	); // :1400
+	svc.Control_SetText?.(textArea, kitDesc); // :1401
 
-	// :1409–1412 — `LUKit` becomes the kit value, so the last press needs no gymnastics
-	const kitId = tableGetValue(classText, kitName, "CLASSID", GTV.INT); // :1410
+	// :1403–1404 — `LUKit` becomes the kit value, so the last press needs no gymnastics
+	const kitId = tableGetValue(classText, kitName, "CLASSID", GTV.INT); // :1404
 	svc.SetVar("LUKit", kitId);
 	svc.SetVar("LUKitJustSet", luClassId);
 }
@@ -680,7 +680,7 @@ export function finishLevelUp(svc) {
 		const kitIndex = getCommonTables()?.ClassText?.findTableValue?.("CLASSID", luKit) ?? -1;
 		luKitName = getCommonTables()?.Classes?.getRowName(kitIndex) ?? luKitName;
 	}
-	if (oldLevel === 0) addResistances(svc, pc, luKitName, "clssrsmd"); // :1471–1472
+	if (oldLevel === 0) addResistances(svc, pc, luKitName, "clssrsmd"); // :1472–1473
 
 	// :1474–1481 — base attack: the class names its BAB table in the TOHIT column
 	const babName = tableGetValue(getCommonTables()?.Classes, luClassName, "TOHIT"); // :1475
@@ -783,7 +783,7 @@ export function handleSpecFlagExclusion(svc, pc, lucls, lukit) {
  * Either page fires up the rest of the chain (`FinishLevelUp`).
  */
 export function lunetPress(svc) {
-	closeLevelUpWindow(); // :1407
+	closeLevelUpWindow(); // :1410
 
 	// :1410 — the level difference and the class (already in LUClass) pass down the chain
 	svc.SetVar("LevelDiff", levelDiff);
@@ -853,10 +853,10 @@ export function openLevelUpWindow(svc) {
 		luWindow = null;
 		return;
 	}
-	const xp = svc.getPlayerStat(pc, IE.IE_XP); // :1187
-	const nextLevel = getNextLevelFromExp(xp, 5); // :1188 — the fighter row, see above
-	const levelSum = svc.getPlayerStat(pc, IE.IE_CLASSLEVELSUM); // :1189
-	levelDiff = nextLevel - levelSum - getECL(svc, pc); // :1190
+	const xp = svc.getPlayerStat(pc, IE.IE_XP); // :1186
+	const nextLevel = getNextLevelFromExp(xp, 5); // :1187 — the fighter row, see above
+	const levelSum = svc.getPlayerStat(pc, IE.IE_CLASSLEVELSUM); // :1188
+	levelDiff = nextLevel - levelSum - getECL(svc, pc); // :1189
 
 	// :1192–1197 — next
 	const next = window.getControl(0);
@@ -866,7 +866,7 @@ export function openLevelUpWindow(svc) {
 	next?.makeDefault?.();
 
 	// :1203–1222 — the eleven class buttons and their level labels
-	svc.SetVar("LUClass", null); // :1203
+	svc.SetVar("LUClass", null); // :1204
 	const tables = getCommonTables();
 	const classes = tables?.Classes;
 	const classText = tables?.ClassText;
@@ -874,10 +874,10 @@ export function openLevelUpWindow(svc) {
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenLevelUpWindow: the class tables are missing");
 		return;
 	}
-	const specflag = svc.getPlayerStat(pc, IE.IE_SPECFLAGS); // :1216
+	const specflag = svc.getPlayerStat(pc, IE.IE_SPECFLAGS); // :1217
 	for (let i = 2; i <= 12; i++) {
-		const button = window.getControl(i); // :1205
-		const label = window.getControl(0x10000000 + i + 13); // :1206
+		const button = window.getControl(i); // :1206
+		const label = window.getControl(0x10000000 + i + 13); // :1207
 
 		// :1208–1210 — the class title comes from classes.2da's row name, lowercased via
 		// clastext (which IS classes.2da on iwd2, CommonTables.py:50–51)
@@ -898,7 +898,7 @@ export function openLevelUpWindow(svc) {
 		} else {
 			svc.Button_SetState?.(button, ButtonState.ENABLED);
 		}
-		svc.Control_SetVarAssoc?.(button, "LUClass", i - 2); // :1222
+		svc.Control_SetVarAssoc?.(button, "LUClass", i - 2); // :1224
 		svc.Control_SetAction?.(button, () => luClassPress(svc)); // :1223
 		svc.View_SetFlags?.(button, ButtonFlags.RADIOBUTTON, BitOp.OR); // :1224
 	}
@@ -913,7 +913,7 @@ export function openLevelUpWindow(svc) {
 	svc.Control_SetText?.(cancel, 13727);
 	svc.Control_SetAction?.(cancel, () => closeLevelUpWindow());
 
-	svc.Window_ShowModal?.(window, MODAL_SHADOW_NONE); // :1239
+	svc.Window_ShowModal?.(window, MODAL_SHADOW_NONE); // :1242
 }
 
 /**
@@ -927,12 +927,12 @@ export function luClassPress(svc) {
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "LUClassPress: the level-up window is gone");
 		return;
 	}
-	svc.Button_SetState?.(window.getControl(0), ButtonState.ENABLED); // :1244–1245
+	svc.Button_SetState?.(window.getControl(0), ButtonState.ENABLED); // :1246–1247
 
 	// :1247–1252 — the chosen class's description
 	const textArea = window.getControl(13);
-	const i = svc.GetVar("LUClass") || 0; // :1249
-	const classDesc = getCommonTables()?.Classes?.getRowName(i); // :1250
+	const i = svc.GetVar("LUClass") || 0; // :1251
+	const classDesc = getCommonTables()?.Classes?.getRowName(i); // :1252
 	const desc = tableGetValue(getCommonTables()?.ClassText, classDesc, "DESCSTR", GTV.REF, (ref) =>
 		svc.GetString(ref),
 	);
@@ -945,7 +945,7 @@ export function luClassPress(svc) {
 		const label = window.getControl(0x10000000 + cb + 15);
 		const oldLevel = pc ? svc.getPlayerStat(pc, LEVELS[cb]) : 0;
 		if (i === cb)
-			svc.Control_SetText?.(label, String(oldLevel + levelDiff)); // :1260
+			svc.Control_SetText?.(label, String(oldLevel + levelDiff)); // :1263
 		else if (oldLevel)
 			svc.Control_SetText?.(label, String(oldLevel)); // :1262
 		else svc.Control_SetText?.(label, null); // :1264
@@ -1030,9 +1030,9 @@ export function displayGeneral(svc, pc, area = recordsTextArea) {
 	let highest = null;
 	let highestLevel = 0;
 	for (let i = 0; i < LEVELS.length; i++) {
-		const level = svc.getPlayerStat(pc, LEVELS[i]); // :284
+		const level = svc.getPlayerStat(pc, LEVELS[i]); // :282
 		if (!level) continue;
-		const classTitle = getActorClassTitle(pc, i); // :287
+		const classTitle = getActorClassTitle(pc, i); // :285
 		area?.append?.(delimitedText(svc, classTitle, level, 0));
 		if (highestLevel < level) {
 			highest = i;
@@ -1045,7 +1045,7 @@ export function displayGeneral(svc, pc, area = recordsTextArea) {
 	if (adj) area?.append?.(delimitedText(svc, 40311, levelSum + adj, 0));
 
 	// :303–311 — the favoured class: the race row's cell, or the highest class when it is -1
-	const raceName = getRaceRowName(pc, -1, tables, true, svc); // :304
+	const raceName = getRaceRowName(pc, -1, tables, true, svc); // :297
 	let favClass = tableGetValue(tables?.RaceData, raceName, "FAVORED_CLASS", GTV.INT) ?? -1;
 	if (favClass === -1) favClass = highest;
 	else favClass = getFavoredClass(svc, pc, favClass);
@@ -1128,13 +1128,13 @@ export function displayGeneral(svc, pc, area = recordsTextArea) {
 	// :372–373 — the three saving throws
 	displaySavingThrows(svc, pc, area);
 
-	// :375–388 — the class features block: turning, backstab dice, lay on hands, monk AC
+	// :359–380 — the class features block: turning, backstab dice, lay on hands, monk AC
 	if (hasClassFeatures(svc, pc)) {
 		area?.append?.(`\n[color=ffff00]${svc.GetString(40314)}[/color]\n`);
 		const turning = svc.getPlayerStat(pc, IE.IE_TURNUNDEADLEVEL);
 		if (turning) area?.append?.(delimitedText(svc, 12126, turning, 0));
 
-		// :381–384 — 1d6 at level 1 and one more every two extra rogue levels
+		// :364–368 — 1d6 at level 1 and one more every two extra rogue levels
 		const thief = svc.getPlayerStat(pc, IE.IE_LEVELTHIEF);
 		if (thief) {
 			const dice = Math.trunc((thief + 1) / 2);
@@ -1144,7 +1144,7 @@ export function displayGeneral(svc, pc, area = recordsTextArea) {
 		const layOnHands = svc.getPlayerStat(pc, IE.IE_LAYONHANDSAMOUNT);
 		if (layOnHands) area?.append?.(delimitedText(svc, 12127, layOnHands, 0));
 
-		// :386–393 — the monk's wisdom AC and wholeness of body
+		// :372–380 — the monk's wisdom AC and wholeness of body
 		const monkLevel = svc.getPlayerStat(pc, IE.IE_LEVELMONK);
 		if (monkLevel) {
 			const details = svc.GetCombatDetails?.(pc, 0) ?? null;
@@ -1156,52 +1156,52 @@ export function displayGeneral(svc, pc, area = recordsTextArea) {
 		}
 	}
 
-	// :395–410 — the ranger's favoured enemies: the heading changes past level 5
+	// :382–393 — the ranger's favoured enemies: the heading changes past level 5
 	const rangerLevel = svc.getPlayerStat(pc, IE.IE_LEVELRANGER);
 	if (rangerLevel) {
-		const heading = rangerLevel > 5 ? svc.GetString(15982) : svc.GetString(15897); // :399–403
+		const heading = rangerLevel > 5 ? svc.GetString(15982) : svc.GetString(15897); // :386–390
 		area?.append?.(`\n[color=ffff00]${heading}[/color]\n`);
-		displayFavouredEnemy(svc, pc, rangerLevel, -1, area); // :404
-		for (let i = 0; i < 7; i++) displayFavouredEnemy(svc, pc, rangerLevel, i, area); // :405–406
+		displayFavouredEnemy(svc, pc, rangerLevel, -1, area); // :391
+		for (let i = 0; i < 7; i++) displayFavouredEnemy(svc, pc, rangerLevel, i, area); // :392–393
 	}
 
-	// :412–425 — the bonus-spell matrix, one block per casting class
+	// :395–407 — the bonus-spell matrix, one block per casting class
 	const { bonusSpells, classes } = getBonusSpells(svc, pc);
 	if (Object.keys(bonusSpells).length) {
 		area?.append?.(`\n[color=ffff00]${svc.GetString(10344)}[/color]\n`);
 		for (const classTitle of classes) {
 			const row = bonusSpells[classTitle] ?? [];
 			if (!row.length) continue;
-			area?.append?.(`[p]${svc.GetString(classTitle)}[/p]`); // :418
+			area?.append?.(`[p]${svc.GetString(classTitle)}[/p]`); // :403
 			for (let level = 0; level < row.length; level++) {
 				addIndent(area);
-				// :422 — "Level X: +Y", the level glued to the delimiter
+				// :406–407 — "Level X: +Y", the level glued to the delimiter
 				area?.append?.(delimitedText(svc, 7192, `+${row[level]}`, 0, ` ${level + 1}: `));
 			}
 		}
 	}
 
-	// :427–440 — the ability statistics block
+	// :409–417 — the ability statistics block
 	area?.append?.(`\n[color=ffff00]${svc.GetString(40315)}[/color]\n`);
-	// :430–431 — weight allowance comes from the strength table's column 3
+	// :412–414 — weight allowance comes from the strength table's column 3
 	const weight = svc.GetAbilityBonus?.(IE.IE_STR, 3, svc.getPlayerStat(pc, IE.IE_STR)) ?? 0;
 	area?.append?.(delimitedText(svc, 10338, `${weight} lb.`));
-	const conBonus = getAbilityBonus(svc, pc, IE.IE_CON); // :433
+	const conBonus = getAbilityBonus(svc, pc, IE.IE_CON); // :416
 	area?.append?.(delimitedText(svc, 10342, plusMinusStat(conBonus)));
 
-	// :435–455 — the fourteen resistances (magic always prints, the rest only when non-zero)
+	// :419–444 — the fourteen resistances (magic always prints, the rest only when non-zero)
 	for (const [strref, stat, force] of RESIST_ROWS) gnzs(svc, pc, strref, stat, force, area);
 
-	// :457–478 — damage reduction: general first, then missile, highest bypass level only
+	// :446–477 — damage reduction: general first, then missile, highest bypass level only
 	let displayedHeader = false;
 	for (let damageType = 0; damageType < 2; damageType++) {
-		const baseString = damageType ? 11767 : 40316; // :461–466
-		// :468–472 — "cheat a bit": the +10 reduction stands for every non-enchantment bonus
+		const baseString = damageType ? 11767 : 40316; // :450–455
+		// :457–461 — "cheat a bit": the +10 reduction stands for every non-enchantment bonus
 		let mod = svc.GetDamageReduction?.(pc, 10, damageType) ?? -1;
 		if (mod === -1) mod = 0;
 		for (let enchantment = 5; enchantment >= 0; enchantment--) {
 			const damage = svc.GetDamageReduction?.(pc, enchantment, damageType) ?? -1;
-			if (damage === -1 || damage - mod <= 0) continue; // :473–474
+			if (damage === -1 || damage - mod <= 0) continue; // :464–465
 			if (!displayedHeader) {
 				area?.append?.(`\n[color=ffff00]${svc.GetString(39325)}[/color]\n`);
 				displayedHeader = true;
@@ -1237,7 +1237,7 @@ function stateCodes(svc, pc) {
 export function cascadeToHit(svc, total, ac, apr, slot, flags = 0) {
 	const babs = [plusMinusStat(total)]; // :491
 	let babDec = 5;
-	if (ac?.Wisdom && slot === 10) babDec = 3; // :492–493 — fist slot, nothing is equipped
+	if (ac?.Wisdom && slot === 10) babDec = 3; // :493–494 — fist slot, nothing is equipped
 
 	for (let i = 1; i < apr; i++) {
 		// :496–498 — the loop bound is upstream's `range(1, apr)`; apr comes from
@@ -1477,7 +1477,7 @@ export function displayWeapons(svc, pc, area = recordsTextArea) {
 	const hasReport = Boolean(combatdet && Object.keys(combatdet).length);
 	if (hasReport) {
 		const ac = combatdet.AC; // :680
-		if (dualwielding) combatdet2 = svc.GetCombatDetails(pc, 1); // :681–682
+		if (dualwielding) combatdet2 = svc.GetCombatDetails(pc, 1); // :682–683
 
 		// :684–685 — Main Hand
 		toHitOfHand(svc, combatdet, dualwielding, 0, area);
@@ -1501,26 +1501,26 @@ export function displayWeapons(svc, pc, area = recordsTextArea) {
 	if (hasReport) {
 		const ac = combatdet.AC;
 		addIndent(area);
-		area?.append?.(delimitedText(svc, 31353, String(ac.Natural), 0)); // :708–709 Base
+		area?.append?.(delimitedText(svc, 31353, String(ac.Natural), 0)); // :707–708 Base
 		if (ac.Armor) {
 			addIndent(area);
 			area?.append?.(delimitedText(svc, 11997, plusMinusStat(ac.Armor), 0)); // :711–712
 		}
 		if (ac.Shield) {
 			addIndent(area);
-			area?.append?.(delimitedText(svc, 6347, plusMinusStat(ac.Shield), 0)); // :714–715
+			area?.append?.(delimitedText(svc, 6347, plusMinusStat(ac.Shield), 0)); // :715–716
 		}
 		if (ac.Deflection) {
 			addIndent(area);
-			area?.append?.(delimitedText(svc, 33551, plusMinusStat(ac.Deflection), 0)); // :717–718
+			area?.append?.(delimitedText(svc, 33551, plusMinusStat(ac.Deflection), 0)); // :719–720
 		}
 		if (ac.Generic) {
 			addIndent(area);
-			area?.append?.(delimitedText(svc, 33552, plusMinusStat(ac.Generic), 0)); // :720–721
+			area?.append?.(delimitedText(svc, 33552, plusMinusStat(ac.Generic), 0)); // :723–724
 		}
 		if (ac.Dexterity) {
 			addIndent(area);
-			area?.append?.(delimitedText(svc, 1151, plusMinusStat(ac.Dexterity), 0)); // :723–724
+			area?.append?.(delimitedText(svc, 1151, plusMinusStat(ac.Dexterity), 0)); // :727–728
 		}
 		// :726–729 — Monk Wisdom Bonus: <number> to AC
 		if (ac.Wisdom) {
@@ -1567,9 +1567,9 @@ export function displayWeapons(svc, pc, area = recordsTextArea) {
 		// :759–768 — casting failure, with armored arcana eating into the misc bonus
 		const failure = svc.GetSpellFailure(pc);
 		let total = failure.Total;
-		const arcana = 5 * svc.HasFeat(pc, IE.IE_FEAT_ARMORED_ARCANA); // :761
-		const armor = 5 * (failure.Armor + failure.Shield); // :762
-		let other = armor - arcana; // :763
+		const arcana = 5 * svc.HasFeat(pc, IE.IE_FEAT_ARMORED_ARCANA); // :765
+		const armor = 5 * (failure.Armor + failure.Shield); // :766
+		let other = armor - arcana; // :767
 		// :764–767 — account for armored arcana only if it doesn't cause a negative value
 		if (other < 0) other = total;
 		else other = total - other;
@@ -1602,8 +1602,8 @@ export function displayWeapons(svc, pc, area = recordsTextArea) {
 	area?.append?.(`\n[color=ffff00]${svc.GetString(41119)}[/color]\n`);
 
 	if (hasReport) {
-		weaponOfHand(svc, pc, combatdet, dualwielding, 0, area); // :792–793 main hand
-		if (dualwielding) weaponOfHand(svc, pc, combatdet2, dualwielding, 1, area); // :795–797
+		weaponOfHand(svc, pc, combatdet, dualwielding, 0, area); // :799 main hand
+		if (dualwielding) weaponOfHand(svc, pc, combatdet2, dualwielding, 1, area); // :802–803
 	}
 
 	displaySavingThrows(svc, pc, area); // :799
@@ -1719,7 +1719,7 @@ const PAGE_PAINTERS = Object.freeze({
  * differs from the base) and `ColorDiff` on the bonuses (green/red/white by sign).
  */
 export function updateRecordsWindow(svc, window) {
-	const pc = selectedPC(svc); // :911
+	const pc = selectedPC(svc); // :912
 	if (!pc) return;
 	setRecordsWindow(window); // the `global RecordsWindow` the pages read
 

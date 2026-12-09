@@ -80,16 +80,28 @@ test("the sound page lists sets, preselects the current one, and applies on Done
 		win.getControl(10).performAction(ControlAction.Click);
 		assert.equal(pc.soundSet, "male005");
 
-		// play probes the letter sequence from the current set
+		// PlaySoundPressed (GUIRECCommon.py:193–201): the while finds the first present sample
+		// ("a"), its else arm advances once more, and PlaySound gets the *next* index — upstream's
+		// own order (CHU-17), even when that sample ("b") is missing from a sparse set.
 		win.getControl(7).performAction(ControlAction.Click);
-		assert.deepEqual(played, ["male005a", "CHARACT0"]);
+		assert.deepEqual(played, ["male005b", "CHARACT0"]);
 		played = null;
 		win.getControl(7).performAction(ControlAction.Click);
-		assert.deepEqual(played, ["male005a", "CHARACT0"], "a sparse set wraps to its existing sample");
+		assert.deepEqual(played, ["male005b", "CHARACT0"], "b is missing: wrap to a, then advance");
 		played = null;
 		svc.hasResource = () => false;
 		win.getControl(7).performAction(ControlAction.Click);
-		assert.equal(played, null, "an empty set sends no invalid preview to the audio driver");
+		// a full fruitless cycle breaks out at tmp and still plays SoundSeq[SoundIndex]
+		assert.deepEqual(played, ["male005b", "CHARACT0"], "upstream plays even with nothing present");
+
+		// "default" reads the 13-entry SoundSequence2 while NextSound wraps at the game's
+		// 31-entry SoundSequence (:183–185, :204–209): past index 12 Python raises IndexError
+		// and the handler aborts. The port logs that and plays nothing.
+		voiceList.selectAvailableOption(0);
+		assert.equal(voiceList.queryText(), "default");
+		played = null;
+		win.getControl(7).performAction(ControlAction.Click);
+		assert.equal(played, null, "IndexError: no PlaySound");
 
 		// cancel restores the previous set
 		pc.soundSet = "female4";

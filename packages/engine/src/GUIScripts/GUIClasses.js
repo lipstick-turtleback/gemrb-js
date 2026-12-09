@@ -275,6 +275,13 @@ export function reparentSubview(window, view, newParent) {
 		return null;
 	}
 	const newId = view.controlId & 0xffffffff;
+	// RemoveSubview(view) → GemRB.RemoveView(view, False) (GUIScript.cpp:1950–1957): the
+	// view's own ref moves to the "__DEL__" group before it leaves its superview, so the
+	// AddSubview below can register the same id again. Skipping it left the old ref in
+	// place and the re-registration was refused (CHU-5).
+	const ref = view.firstScriptingRef?.() ?? null;
+	if (ref) view.removeScriptingRef(ref);
+	else Log(LogLevel.WARNING, "GUIClasses", "ReparentSubview: view {} has no scripting ref", newId);
 	view.removeFromSuperview();
 	const parentFrame = newParent.frame;
 	const frame = view.frame;

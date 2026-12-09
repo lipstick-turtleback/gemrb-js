@@ -9,7 +9,7 @@ import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { VERSION_GEMRB } from "../core/versions.js";
-import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isHOW, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	closeTopWindow,
 	createTopWinLoader,
@@ -316,6 +316,19 @@ export function openGameplayOptions(svc) {
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
 }
 
+/** SetGfxCorrection (GUIOPT.py:194–200; ranges per the comment at :191–193) — the engine wants gamma 0–5 and brightness
+ * 0–40; HoW and IWD2 author 10/11-tick contrast sliders, so their value is halved. */
+export function setGfxCorrection(svc) {
+	const brightness = svc.getOption("Brightness Correction") ?? 0;
+	let gamma = svc.getOption("Gamma Correction") ?? 0;
+	if (isHOW(svc) || isIWD2(svc)) gamma = Math.trunc(gamma / 2);
+	if (typeof svc.SetGamma !== "function") {
+		Log(LogLevel.ERROR, "GUIOPT", "SetGfxCorrection: GemRB.SetGamma is unavailable");
+		return;
+	}
+	svc.SetGamma(brightness, gamma);
+}
+
 /** OpenVideoOptionsWindow (GUIOPT.py:131–174). EE wires only Full Screen; the
  * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
 export function openVideoOptions(svc) {
@@ -329,6 +342,11 @@ export function openVideoOptions(svc) {
 			help: 17203,
 			variable: "Brightness Correction",
 			factor: 4,
+			// DisplayHelpBrightness (GUIOPT.py:183–185): help text, then SetGfxCorrection.
+			onChange: (show) => {
+				show();
+				setGfxCorrection(svc);
+			},
 		});
 		optSlider(window, controls, {
 			id: 22,
@@ -336,6 +354,11 @@ export function openVideoOptions(svc) {
 			name: 17128,
 			help: 17204,
 			variable: "Gamma Correction",
+			// DisplayHelpContrast (GUIOPT.py:187–189).
+			onChange: (show) => {
+				show();
+				setGfxCorrection(svc);
+			},
 		});
 		for (const [id, value] of [
 			[5, 16],

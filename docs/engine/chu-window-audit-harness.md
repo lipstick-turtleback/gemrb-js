@@ -98,7 +98,10 @@ whether a button works, because nothing has run. `chu:live` closes that gap:
    centre clicks through EventMgr and WindowManager and records a **whole-window
    fingerprint** before/after — a click that repages or refills a window changes
    controls other than the one pressed, so the pressed control alone is a useless
-   signal. The sweep stops when a click opens another window. An exception in
+   signal. A click that opens another window is recorded, the new window is closed and
+   the sweep continues (CHU-20). A click that closes the panel itself reopens it
+   through the same opener and the sweep resumes at the next control position
+   (CHU-23); it stops only if a window refuses to close or the panel will not reopen. An exception in
    either the panel opener or a click makes the command fail;
 5. before the general inventory sweep, clicks the first authored ground slot
    twice to verify that

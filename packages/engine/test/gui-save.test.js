@@ -95,6 +95,9 @@ test("GUISAVE presents an empty row and accepts a name through the edit control"
 	assert.equal(dialog.windowId, 1);
 	assert.equal(dialog.focusedView(), name);
 	assert.equal(dialog.getControl(7).isDisabled(), true);
+	// MakeDefault (GUISAVE.py:243): Return is the Save button's window hotkey, which
+	// Window::DispatchKey runs before the focused edit (Window.cpp:463–469).
+	assert.equal(dialog.hotKeys.has(GEM_KEY.RETURN), true);
 	menu.key(GEM_KEY.RETURN);
 	assert.deepEqual(saved, []);
 	assert.equal(manager.modalWindow(), dialog);
@@ -132,7 +135,8 @@ test("GUISAVE scrolls existing slots and reuses the selected slot on overwrite",
 	window.getControl(28).performAction(ControlAction.Click);
 	manager.modalWindow().getControl(3).setText("New\\title");
 	menu.key(GEM_KEY.RETURN);
-	assert.deepEqual(saved, [[existing[3], "New|title", undefined]]);
+	// GUISAVE.py:182 replaces only "/"; a backslash is kept verbatim.
+	assert.deepEqual(saved, [[existing[3], "New\\title", undefined]]);
 });
 
 test("GUISAVE confirms deletion before refreshing its slots and scroll position", async () => {
@@ -152,6 +156,7 @@ test("GUISAVE confirms deletion before refreshing its slots and scroll position"
 	menu.key(GEM_KEY.ESCAPE);
 	assert.deepEqual(deleted, []);
 	window.getControl(31).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow().hotKeys.has(GEM_KEY.RETURN), true); // GUISAVE.py:297
 	menu.key(GEM_KEY.RETURN);
 	assert.deepEqual(deleted, [existing[4]]);
 	assert.equal(window.isDisabled(), true);

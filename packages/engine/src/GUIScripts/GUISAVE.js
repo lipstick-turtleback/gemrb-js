@@ -301,7 +301,6 @@ function openSaveConfirmation(
 	const save = dialog.getControl(offset[10]);
 	name.setText(slot?.getName() ?? "");
 	name.setAction(ControlAction.ValueChange, () => setEnabled(save, name.queryText() !== ""));
-	name.setAction(ControlAction.CustomAction, () => save.performAction(ControlAction.Click));
 	dialog.getControl(0)?.setPicture(slot ? slot.getPreview() : preview);
 	dialog.getControl(offset[8]).setText(slot ? gameDate(slot) : "");
 	for (let i = 0; i < PORTRAITS; i++) {
@@ -309,12 +308,14 @@ function openSaveConfirmation(
 	}
 	save.setText(getString(slot ? strs.overwrite : strs.save));
 	save.setAction(ControlAction.Click, () => {
-		// Treat both VFS path separators as the name delimiter replacement.
-		const text = name.queryText().replaceAll("/", "|").replaceAll("\\", "|");
+		// GUISAVE.py:182–186 — only "/" is a path separator to upstream; an empty
+		// name (Enter on a blank field reaches here through MakeDefault) is a no-op.
+		const text = name.queryText().replaceAll("/", "|");
 		if (!text) return;
 		dialog.close();
 		onSave(slot ?? null, text);
 	});
+	save.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault — GUISAVE.py:243
 	setEnabled(save, name.queryText() !== "");
 	bindCancel(dialog, offset[11], getString, strs);
 	dialog.displayModal(ModalShadow.None);
@@ -330,6 +331,7 @@ function openDeleteConfirmation(dialog, slot, getString, removeSlot, strs = LAYO
 		dialog.close();
 		void removeSlot(slot);
 	});
+	remove.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault — GUISAVE.py:297
 	bindCancel(dialog, 2, getString, strs);
 	dialog.displayModal(ModalShadow.Gray);
 	dialog.setFocused(remove);

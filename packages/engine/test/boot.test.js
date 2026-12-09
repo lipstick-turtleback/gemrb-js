@@ -1705,3 +1705,41 @@ test("dual-classing moves the old class to the inactive level and starts the new
 	assert.equal(pc.ToHit.base, 20);
 	assert.equal(eng.canDualClass(pc).can, false, "already dual-classed");
 });
+
+test("boot builds the engine's fog renderer over the injected driver (Interface.cpp:404–405)", async () => {
+	const { getFogRenderer, setFogRenderer } = await import("../src/core/Interface.js");
+	setFogRenderer(null);
+	const filesystem = new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+	const video = { init: () => 0, swapBuffers() {} };
+	await bootEngine({ filesystem, logger: quiet, video });
+	// upstream: `if (!config.UseAsLibrary) fogRenderer = std::make_unique<FogRenderer>(config.SpriteFoW)`
+	const fog = getFogRenderer();
+	assert.ok(fog, "no host has to build it any more");
+	assert.equal(fog.videoDriver, video, "it draws through the same driver as the windows");
+
+	setFogRenderer(null);
+	await bootEngine({ filesystem, logger: quiet, video, config: { UseAsLibrary: 1 } });
+	assert.equal(getFogRenderer(), null, "library mode builds none");
+});
+
+test("the GUI script bag reaches core->timer.SetMoveViewPort for MapControl::UpdateViewport (MapControl.cpp:210–221, CHU-22)", async () => {
+	const filesystem = new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const svc = eng.guiScriptSvc();
+	assert.equal(typeof svc.setMoveViewPort, "function", "MapControl.UpdateViewport's seam");
+	const seen = [];
+	const original = eng.timer.setMoveViewPort;
+	eng.timer.setMoveViewPort = (p, speed, center) => seen.push([p.x, p.y, speed, center]);
+	try {
+		svc.setMoveViewPort({ x: 40, y: 30 }, 0, false);
+	} finally {
+		eng.timer.setMoveViewPort = original;
+	}
+	assert.deepEqual(seen, [[40, 30, 0, false]], "speed 0, no centring: move asap, even paused");
+});

@@ -121,7 +121,8 @@ test("the voice preview passes all five PlaySound arguments (GUIRECCommon.py:201
 		win.getControl(7).performAction(ControlAction.Click);
 		assert.deepEqual(
 			calls,
-			[["male005a", "CHARACT0", 0, 0, 4]],
+			// GUIRECCommon.py:193–201: the sample after the first present one (CHU-17)
+			[["male005b", "CHARACT0", 0, 0, 4]],
 			"PlaySound(ref, 'CHARACT' + str(pc - 1), 0, 0, SND_SPEECH)",
 		);
 	} finally {

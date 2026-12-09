@@ -39,7 +39,9 @@ function button(window, svc, id, ref, onPress, hotkey = 0) {
 		Log(LogLevel.ERROR, "Start2", "START window {} is missing control {}", window.windowId, id);
 		return;
 	}
-	btn.setText(ref ? svc.getString(ref) : "");
+	// `null` leaves the authored caption (the demo's untouched buttons, Start2.py:54–56);
+	// 0 is upstream's explicit SetText("").
+	if (ref !== null) btn.setText(ref ? svc.getString(ref) : "");
 	btn.setAction(ControlAction.Click, onPress);
 	btn.setHotKey(hotkey);
 	return btn;
@@ -71,9 +73,12 @@ export function onLoad(svc) {
 	else addVersionLabel(window, svc, 450, 640);
 
 	button(window, svc, 0, 15413, () => singlePlayerPress(window, svc))?.setDisabled(false);
-	button(window, svc, 1, isBG2Demo(svc) ? 0 : 15414, null)?.setDisabled(true);
-	button(window, svc, 2, isBG2Demo(svc) ? 0 : 15415, next(svc, "GUIMOVIE"))?.setDisabled(
-		isBG2Demo(svc),
+	// Start2.py:51–61 — Multiplayer is always disabled; only the full game captions it and
+	// Movies. The demo keeps both authored captions and has no Movies action.
+	const demo = isBG2Demo(svc);
+	button(window, svc, 1, demo ? null : 15414, null)?.setDisabled(true);
+	button(window, svc, 2, demo ? null : 15415, demo ? null : next(svc, "GUIMOVIE"))?.setDisabled(
+		demo,
 	);
 	button(window, svc, 3, 15417, () => exitPress(svc), GEM_KEY.ESCAPE)?.setDisabled(false);
 	button(window, svc, 4, 13905, next(svc, "StartOpt"))?.setDisabled(false);

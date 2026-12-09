@@ -28,7 +28,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBG2EE, isBG2OrEE, isIWD2 } from "./GameCheck.js";
 import { createScrollbarTemplate } from "./GUIClasses.js";
 import { finishLevelUp } from "./iwd2/GUIREC.js";
 import {
@@ -517,10 +517,22 @@ export function openSpellsWindow(
 		cancel?.setDisabled(false);
 		cancel?.setText(svc.getString(13727));
 		cancel?.setHotKey(GEM_KEY.ESCAPE);
+		// SpellsCancelPress (:567–591): forget every spell of *this* book, then go back the
+		// way the game's chargen goes back — BG2/EE "CharGen6", BG1 CharGenCommon.back(),
+		// IWD2 "Feats". The port used the wizard book and "CharGen6" for every game.
 		cancel?.setAction(ControlAction.Click, () => {
-			removeKnownSpells(pc, IE_SPELL_TYPE_WIZARD, 1, 9, true);
+			removeKnownSpells(pc, spellBookType, 1, 9, true, 0, svc);
 			window.close();
-			svc.setNextScript("CharGen6");
+			if (isBG2OrEE(svc)) svc.setNextScript("CharGen6");
+			else if (isBG1(svc))
+				Log(
+					LogLevel.WARNING,
+					"LUSpellSelection",
+					"SpellsCancelPress: bg1's CharGenCommon.back is not ported; chargen stays here",
+				);
+			else if (iwd2) svc.setNextScript("Feats");
+			else
+				Log(LogLevel.WARNING, "LUSpellSelection", "Uh-oh in SpellsCancelPress in {}", svc.gameType);
 		});
 		if (recommend) {
 			pickButton = window.getControl(ee ? 43 : 30);

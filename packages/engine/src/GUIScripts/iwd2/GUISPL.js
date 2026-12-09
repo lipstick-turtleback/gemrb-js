@@ -226,8 +226,8 @@ export function initSpellBookWindow(window, svc) {
 			continue;
 		}
 		button.setBorder?.(0, new Color(0, 0, 0, 160), false, true); // :33
-		button.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.OR); // :35
-		controlSetVarAssoc(svc.gs, button, "Memorized", i); // :36
+		button.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.OR); // :36
+		controlSetVarAssoc(svc.gs, button, "Memorized", i); // :37
 	}
 	// :40–43 — the book spells: locked, right-press opens the info page.
 	for (let i = 0; i < 8; i++) {
@@ -254,7 +254,7 @@ export function initSpellBookWindow(window, svc) {
 		button.setAction(ControlAction.Click, () => spellBookCycle(svc, button));
 		button.setHotKey(key, 0, true);
 	}
-	// :59–62 — the known-spells scrollbar is also the window's event proxy.
+	// :60–63 — the known-spells scrollbar is also the window's event proxy.
 	const scrollBar = window.getControl(54);
 	if (scrollBar) {
 		window.setEventProxy(scrollBar);
@@ -409,7 +409,7 @@ export function updateSpellBookWindow(svc, window) {
 		}
 	}
 
-	// :198–220 — the known-spell column from SpellTopIndex.
+	// :199–218 — the known-spell column from SpellTopIndex.
 	const known = knownSpellList(svc, pc, bookType, level);
 	const knownCount = known.length;
 	const spellTopIndex = Number(svc.getVar?.("SpellTopIndex") ?? 0);
@@ -434,7 +434,7 @@ export function updateSpellBookWindow(svc, window) {
 		}
 	}
 
-	// :222–237 — the available-slot counter: sorcerers divide the remaining slots by the known
+	// :220–234 — the available-slot counter: sorcerers divide the remaining slots by the known
 	// spells per level, everyone else prints the free slots net of the memorised stacks.
 	const maxMemCount = getMemorizableSpellsCount(svc.gs, pc, bookType, level);
 	const trueMemCount = getMemorizedSpellsCountBinding(svc.gs, pc, bookType, level, 1);
@@ -469,7 +469,7 @@ export function openSpellBookSpellInfoWindow(svc, button, spellIdx = null) {
 		Log(LogLevel.ERROR, "iwd2/GUISPL", "OpenSpellBookSpellInfoWindow: GUISPL:3 is unavailable");
 		return null;
 	}
-	// :263–266 — the back button is the escape key.
+	// :264–268 — the back button is the escape key.
 	window.getControl(5)?.setText(svc.getString(15416));
 	window.getControl(5)?.makeEscape?.();
 	window.getControl(5)?.setAction(ControlAction.Click, () => window.close());
@@ -507,7 +507,7 @@ export function openSpellBookSpellInfoWindow(svc, button, spellIdx = null) {
 	window.getControl(0x0fffffff)?.setText(svc.getString(spell.SpellName));
 	setSpellIcon(svc.gs, window.getControl(2), resRef, 0);
 	window.getControl(3)?.setText(svc.getString(spell.SpellDesc));
-	window.displayModal(ModalShadow.Gray); // :289 ShowModal(MODAL_SHADOW_GRAY)
+	window.displayModal(ModalShadow.Gray); // :295 ShowModal(MODAL_SHADOW_GRAY)
 	return window;
 }
 
@@ -545,7 +545,7 @@ export function onSpellBookMemorizeSpell(svc, button) {
 	const complete = () => {
 		const animBtn = window?.getControl?.(idx + 6);
 		if (!animBtn) return;
-		setAnimation(svc.gs, animBtn, "FLASH", 0, FLASH_FLAGS); // :312–313
+		setAnimation(svc.gs, animBtn, "FLASH", 0, FLASH_FLAGS); // :313–314
 		animBtn.setAction(ControlAction.EndReached, () => updateSpellBookWindow(svc, window));
 	};
 	if (!memorizeSpell(svc.gs, pc, bookType, level, Number(button?.value ?? 0))) return null; // :317
@@ -580,7 +580,7 @@ export function openSpellBookSpellRemoveWindow(svc, button, spellIdx) {
 		cancel.setAction(ControlAction.Click, () => window.close());
 		cancel.makeEscape?.();
 	}
-	window.displayModal(ModalShadow.Gray); // :341
+	window.displayModal(ModalShadow.Gray); // :345
 	return null;
 }
 
@@ -607,7 +607,7 @@ export function unmemoSpell(svc, button, onlyDepleted = false, spellIdx = null) 
 	const level = Number(svc.getVar?.("SpellBookSpellLevel") ?? 0);
 	const bookType = getBookType(svc, pc);
 	const window = spellWindow();
-	svc.playSound?.("GAM_44"); // :375
+	svc.playSound?.("GAM_44"); // :374
 	const animBtn = window?.getControl?.(6 + Number(button?.value ?? 0));
 	if (!animBtn) {
 		Log(
@@ -628,7 +628,7 @@ export function unmemoSpell(svc, button, onlyDepleted = false, spellIdx = null) 
 		unmemorizeSpell(svc.gs, pc, bookType, level, idx, onlyDepleted);
 		updateSpellBookWindow(svc, window);
 	};
-	setAnimation(svc.gs, animBtn, "FLASH", 0, FLASH_FLAGS); // :376–377
+	setAnimation(svc.gs, animBtn, "FLASH", 0, FLASH_FLAGS); // :375–376
 	animBtn.setAction(ControlAction.EndReached, () => complete(animBtn)); // :377
 	return null;
 }

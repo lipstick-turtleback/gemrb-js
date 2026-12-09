@@ -335,3 +335,19 @@ test("an unlevelled feat still toggles itself and casts, and writes no ModalFeat
 	);
 	assert.equal(level(bar.vars), UAW.STANDARD, "SpellPressed leaves the row at standard");
 });
+
+test("switching an unlevelled feat off still runs SpellPressed (Spellbook.py:366–373)", () => {
+	const bar = makeBar({ isIWD2: true, known: { 8: "spin277" } }); // ARTERIAL, row 5
+	bar.pc.PCStats.ExtraSettings[5] = 1; // the feat is already on
+	bar.vars.set("ActionLevel", UAW.INNATES);
+	bar.binding.refresh();
+	assert.equal(bar.win.getControl(0).state, ButtonState.SELECTED, ":376–381 marks it selected");
+	bar.win.getControl(0).performAction(ControlAction.Click);
+	assert.equal(bar.pc.PCStats.ExtraSettings[5], 0, "SetPlayerStat (actor, featStat, 0)");
+	// upstream's onPress has no early return: SpellPressed follows the if/elif either way
+	assert.equal(
+		bar.casts.some(([, type, index]) => type === 1 << 8 && index === 0),
+		true,
+		"the off press casts the feat too",
+	);
+});

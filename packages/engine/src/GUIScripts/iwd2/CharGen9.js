@@ -138,14 +138,16 @@ export function revertPress(svc) {
 /** BioCancelPress (CharGen9.py:77–81) — throw the edit away, restore the token. */
 export function bioCancelPress(svc) {
 	svc.SetToken("BIO", bioData);
-	if (bioWindow) bioWindow.Close?.();
+	if (bioWindow)
+		bioWindow.close(); // Window.Close → Window::Close (Window.js:939)
 	else Log(LogLevel.WARNING, "iwd2/CharGen9", "BioCancelPress: no bio window to close");
 }
 
 /** BioDonePress (CharGen9.py:83–87) — keep the edited text in the token. */
 export function bioDonePress(svc) {
 	svc.SetToken("BIO", editControl?.queryText?.() ?? "");
-	if (bioWindow) bioWindow.Close?.();
+	if (bioWindow)
+		bioWindow.close(); // Window.Close → Window::Close (Window.js:939)
 	else Log(LogLevel.WARNING, "iwd2/CharGen9", "BioDonePress: no bio window to close");
 }
 
@@ -195,11 +197,13 @@ export function bioPress(svc) {
  */
 export function saveBio(svc) {
 	const myChar = svc.GetVar("Slot");
-	bioData = svc.GetToken("BIO") ?? "";
+	// :124 — a function local: SaveBio has no `global BioData`, so the module
+	// copy BioCancelPress restores from stays untouched.
+	const text = svc.GetToken("BIO") ?? "";
 	let newRef;
-	if (bioData === (svc.GetString(bioStrRef) ?? null))
-		newRef = bioStrRef; // :127–128
-	else newRef = svc.CreateString(62015 + myChar, bioData); // :128
+	if (text === (svc.GetString(bioStrRef) ?? null))
+		newRef = bioStrRef; // :125–126
+	else newRef = svc.CreateString(62015 + myChar, text); // :127–128
 	svc.SetPlayerString(myChar, 63, newRef); // :129 — IWD2's bio slot
 }
 

@@ -20,7 +20,7 @@ import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
-import { isBG1, isBG2OrEE, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import {
 	addDefaultVoiceSet,
@@ -91,15 +91,20 @@ export function openCustomizeWindow(actor, services) {
 	return window;
 }
 
-/** OpenBiographyEditWindow (GUIRECCommon.py:323–378), BG2 and BG2:EE path. */
+/** OpenBiographyEditWindow (GUIRECCommon.py:323–378). */
 function openBiographyEditWindow(actor, services) {
 	const { loadWindow, getString, createString } = services;
-	const window = loadWindow(23, "GUIREC"); // GUIRECCommon.py:339
+	// GUIRECCommon.py:334–341 — "23 and 24 were deleted and replaced in iwd": IWD1/IWD2
+	// use window 51 without control 3; BG2/EE use 23 without control 6.
+	const iwd = isIWD1(services) || isIWD2(services);
+	const winID = iwd ? 51 : 23;
+	const window = loadWindow(winID, "GUIREC");
 	if (!window) {
-		Log(LogLevel.ERROR, "GUIREC", "OpenBiographyEditWindow: GUIREC:23 did not load");
+		Log(LogLevel.ERROR, "GUIREC", "OpenBiographyEditWindow: GUIREC:{} did not load", winID);
 		return;
 	}
-	deleteControl(window, 6); // GUIRECCommon.py:338
+	if (iwd) deleteControl(window, 3);
+	else if (isBG2OrEE(services)) deleteControl(window, 6);
 	const area = replaceSubview(window, 4, (id, frame) => {
 		const font = services.getFont?.("NORMAL") ?? window.getControl(id)?.font ?? null;
 		return createView(id, ViewType.TEXTAREA, frame, services, { font });
@@ -113,13 +118,15 @@ function openBiographyEditWindow(actor, services) {
 	let ref = actor.getVerbalConstant(Verbal.Bio);
 	area.setText(getString(ref));
 
-	const revert = bindButton(window, 3, getString(2240), () => {
+	// :353–356 — Revert is control 6 in IWD's window 51, 3 elsewhere.
+	const revert = bindButton(window, iwd ? 6 : 3, getString(2240), () => {
 		ref = DEFAULT_BIOGRAPHY;
 		area.setText(getString(ref));
 		revert.setState(ButtonState.DISABLED);
 	});
 	if (ref === DEFAULT_BIOGRAPHY) revert?.setState(ButtonState.DISABLED);
-	bindButton(window, 5, getString(34881), () => {
+	// :346–349 — Clear reads 34881 on BG2/EE and 18622 elsewhere.
+	bindButton(window, 5, getString(isBG2OrEE(services) ? 34881 : 18622), () => {
 		ref = ieStrRef.BIO_START + actor.InParty - 1;
 		area.setText("");
 		window.setFocused(area);
@@ -157,8 +164,16 @@ export function openExportWindow(actor, services) {
 		textAreaListResources(gs, list, RESOURCE_DIRECTORY.CHR_EXPORTS);
 	const nameField = window.getControl(6);
 	const done = bindButton(window, 4, getString(11973), () => {
-		// ExportDonePress (:459–465): save under the typed name, then close.
-		gs?.writeCharacter?.(nameField?.queryText() ?? "", actor);
+		// ExportDonePress (:459–465): GemRB.SaveCharacter under the typed name, then close.
+		const name = nameField?.queryText() ?? "";
+		if (typeof gs?.writeCharacter !== "function")
+			Log(
+				LogLevel.ERROR,
+				"GUIRECCommon",
+				"ExportDonePress: no SaveCharacter seam; '{}' not written",
+				name,
+			);
+		else gs.writeCharacter(name, actor);
 		window.close();
 	});
 	done?.setState(ButtonState.DISABLED);
@@ -328,23 +343,49 @@ export function openSoundWindow(svc) {
 			pc.setSoundFolder(charSound);
 			voiceSet = pc.getSoundFolder(1);
 		}
-		// PlaySoundPressed (GUIRECCommon.py:179–202). Wrap at the active list
-		// length and advance after choosing an existing sample. The upstream
-		// advance-before-play can request a missing file on sparse voice sets.
-		soundIndex %= seqUsed.length;
-		for (let i = 0; i < seqUsed.length; i++) {
-			const ref = voiceSet + seqUsed[soundIndex];
-			nextSound(seqUsed);
-			if (svc.hasResource?.(ref, SClassID.IE_WAV_CLASS_ID)) {
-				// :201 — `GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex],
-				// "CHARACT" + str(pc - 1), 0, 0, SND_SPEECH)`: the speech flag is
-				// part of the call, and `pc.InParty - 1` is upstream's `pc - 1`
-				// (Actor.js:1621 keeps the 1-based party slot).
-				playSound(svc, ref, `CHARACT${pc.InParty - 1}`, 0, 0, SND_SPEECH);
-				return;
+		// PlaySoundPressed (GUIRECCommon.py:193–201), literally (CHU-17):
+		//   tmp = SoundIndex
+		//   while not HasResource(VoiceSet + SoundSeq[SoundIndex]): NextSound(); if back at tmp: break
+		//   else: NextSound()
+		//   PlaySound(VoiceSet + SoundSeq[SoundIndex], …)
+		// so the press plays the sample *after* the first present one, and a full fruitless
+		// cycle still plays the start index. NextSound wraps at the game's SoundSequence
+		// (:204–209), not at the list in use.
+		const sample = () => {
+			if (soundIndex >= seqUsed.length) {
+				// Python raises IndexError here ("default" uses the 13-entry SoundSequence2
+				// while NextSound wraps at 31); the handler aborts — logged, not silent.
+				Log(
+					LogLevel.ERROR,
+					"GUIRECCommon",
+					"PlaySoundPressed: IndexError, sound index {} past the {}-entry sequence",
+					soundIndex,
+					seqUsed.length,
+				);
+				return null;
+			}
+			return voiceSet + seqUsed[soundIndex];
+		};
+		const tmp = soundIndex;
+		let exhausted = false;
+		// bound: each pass calls nextSound, which steps the index through the finite seq ring, so
+		// the loop meets tmp again after at most seq.length passes (upstream's own break, :196–197).
+		for (;;) {
+			const ref = sample();
+			if (ref === null) return;
+			if (svc.hasResource?.(ref, SClassID.IE_WAV_CLASS_ID)) break;
+			nextSound(seq);
+			if (soundIndex === tmp) {
+				exhausted = true;
+				break;
 			}
 		}
-		Log(LogLevel.WARNING, "GUIRECCommon", "No preview samples for voice set {}", voiceSet);
+		if (!exhausted) nextSound(seq); // the while's else arm
+		const ref = sample();
+		if (ref === null) return;
+		// :201 — `GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex], "CHARACT" + str(pc - 1),
+		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1621).
+		playSound(svc, ref, `CHARACT${pc.InParty - 1}`, 0, 0, SND_SPEECH);
 	});
 
 	window.displayModal(ModalShadow.Gray);

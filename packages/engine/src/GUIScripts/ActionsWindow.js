@@ -1080,15 +1080,15 @@ export function bindActionsWindow(win, svc) {
 		btn.setAction(ControlAction.Click, () => {
 			if (readFeat()) {
 				setCreatureStat(pc, featStat, 0, true, svc.hasFeature ?? null); // :367–368
-				return true;
+			} else if (
+				featStat !== EXTRASETTINGS + ModalFeat.EXPERTISE &&
+				featStat !== EXTRASETTINGS + ModalFeat.POWERATTACK
+			) {
+				setCreatureStat(pc, featStat, 1, true, svc.hasFeature ?? null); // :369–370
 			}
-			if (
-				featStat === EXTRASETTINGS + ModalFeat.EXPERTISE ||
-				featStat === EXTRASETTINGS + ModalFeat.POWERATTACK
-			)
-				return false; // :369–371 — "the other two are handled below"
-			setCreatureStat(pc, featStat, 1, true, svc.hasFeature ?? null); // :370
-			return spellPressed(pc, encoded); // :373 ActionsWindow.SpellPressed ()
+			// :372–373 — SpellPressed runs after either arm, switching off included; the
+			// expertise/power-attack press is replaced by onPress2 below (:396–397).
+			return spellPressed(pc, encoded);
 		});
 
 		// :376–381 — a levelled feat shows as selected, plus its level as the text.

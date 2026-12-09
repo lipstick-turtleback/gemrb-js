@@ -324,8 +324,11 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 
 	// MessageWindow.py:44–45,56–58,62–63 — the HUD side-pane aliases. The HIDE_CUT
 	// ids (actions=1, options=2, portrait=3) are what ToggleViewsVisible toggles.
+	// ACTWIN and PORTWIN are NOT aliased here: upstream's OnLoad leaves them to
+	// OpenActionsWindowControls (ActionsWindow.py:125) and OpenPortraitWindow
+	// (PortraitWindow.py:262). Registering PORTWIN here made that faithful second
+	// AddAlias a refused duplicate on every HUD open (CHU-4).
 	if (actionsWin) {
-		viewAddAlias(actionsWin, "ACTWIN", 0, true);
 		viewAddAlias(actionsWin, "HIDE_CUT", 1, true);
 		viewAddAlias(actionsWin, "NOT_DLG", 0, true);
 	}
@@ -335,7 +338,6 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 		viewAddAlias(optionsWin, "NOT_DLG", 1, true);
 	}
 	if (portraitWin) {
-		viewAddAlias(portraitWin, "PORTWIN", 0, true);
 		viewAddAlias(portraitWin, "HIDE_CUT", 3, true);
 		viewAddAlias(portraitWin, "NOT_DLG", 2, true);
 	}

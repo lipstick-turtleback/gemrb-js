@@ -21,8 +21,8 @@ import { WindowFlags, WindowPosition } from "../../core/GUI/Window.js";
 import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { Region } from "../../core/Region.js";
-import { ColorRed, ColorWhite } from "../../core/RGBAColor.js";
+import { Point, Region } from "../../core/Region.js";
+import { Color, ColorRed, ColorWhite } from "../../core/RGBAColor.js";
 import { getPlayerPortrait } from "../../plugins/GUIScript/GUIScript.js";
 import { createTextArea } from "../GUIClasses.js";
 import { setupMenuWindowControls } from "../MenuWindow.js";
@@ -71,8 +71,9 @@ export function resetIwd2MessageWindow() {
 	boundSvc = null;
 }
 
-/** The colouriest constant the inventory overlay uses (GUIDefines.py:74 ColorWhitish). */
-const COLOR_WHITISH = ColorWhite;
+/** ColorWhitish (GUIDefines.py:71) — 215/215/215, the inventory overlay's text colour. It was
+ * aliased to ColorWhite (255) here, so the overlay drew brighter than upstream (CHU-26). */
+const COLOR_WHITISH = new Color(215, 215, 215, 255);
 
 /**
  * OnLoad (iwd2/MessageWindow.py:17–65) — the whole bottom HUD: the options pane that also
@@ -109,7 +110,8 @@ export function onLoad(svc) {
 	}
 	viewAddAlias(smallMTA, "MsgSys", 0, false);
 	viewAddAlias(smallMTA, "MTA_SM", 0, true);
-	smallMTA.setFlags(TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory, BitOp.OR);
+	// :32 — View_SetFlags defaults to OP_SET (GUIScript.cpp:2293), replacing the CHU flags (CHU-26)
+	smallMTA.setFlags(TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory, BitOp.SET);
 	smallMTA.setColor(ColorRed, COLOR_TYPE.OPTIONS);
 	smallMTA.setColor(ColorWhite, COLOR_TYPE.HOVER);
 	smallID = smallMTA.controlId;
@@ -282,7 +284,9 @@ export function updateControlStatus() {
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET); // :134
 		else button.setPicture(portrait); // :136
 	} else {
-		largeMTA.scrollTo?.(0, -9999); // :138 scroll to the bottom
+		// :138 ScrollTo(0, -9999) → Scrollable_Scroll (GUIScript.cpp:1184–1200) → TextArea::ScrollTo(Point);
+		// the port passed two numbers to the one-Point method, so the scroll never happened (CHU-26)
+		largeMTA.scrollTo(new Point(0, -9999));
 	}
 }
 

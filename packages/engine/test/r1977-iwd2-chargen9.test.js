@@ -397,11 +397,18 @@ test("r1977 bioPress builds GUICG 51: four buttons, one deleted control, modally
 	// Done keeps the edit (:84–88)
 	controls.get(1).actions.get(ControlAction.Click)();
 	assert.equal(svc.tokenMap.get("BIO"), "edited", ":86 QueryText");
+	assert.equal(win.closed, true, ":87 BioWindow.Close() really closes the modal");
 	// …and Cancel throws it away (:78–82)
+	win.closed = false;
 	svc.setToken("BIO", "start");
 	CharGen9.bioPress(svc);
+	// SaveBio's BioData is a local (:124, no `global`): it must not clobber the
+	// copy Cancel restores from.
+	svc.setToken("BIO", "typed");
+	CharGen9.saveBio(svc);
 	controls.get(2).actions.get(ControlAction.Click)();
 	assert.equal(svc.tokenMap.get("BIO"), "start", ":79 the token is restored");
+	assert.equal(win.closed, true, ":81 Cancel closes the modal too");
 });
 
 test("r1977 bioPress with an empty token reverts to the class bio (CharGen9.py:117–118)", () => {

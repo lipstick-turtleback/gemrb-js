@@ -348,6 +348,49 @@ test("Records opens Information as a modal with live party shares and closes by 
 	assert.deepEqual(manager.windows, [records]);
 });
 
+test("IWD's biography editor is window 51 without control 3, Revert on 6 (GUIRECCommon.py:334–356)", () => {
+	const manager = new WindowManager();
+	const frame = new Region(0, 0, 200, 200);
+	const records = manager.createWindow(2, frame);
+	const add = (window, id, control) => {
+		control.controlId = id;
+		window.addSubview(control);
+	};
+	add(records, 50, new Button(frame));
+	const loaded = [];
+	const loadWindow = (id) => {
+		loaded.push(id);
+		const window = manager.createWindow(id, frame);
+		for (const button of id === 17 ? [7, 8, 9] : [1, 2, 3, 5, 6])
+			add(window, button, new Button(frame));
+		if (id === 51) add(window, 4, new TextEdit(new Region(20, 30, 120, 100)));
+		return window;
+	};
+	const actor = {
+		InParty: 1,
+		StrRefs: { [Verbal.Bio]: 33347 },
+		getStat: () => IE.MC_EXPORTABLE,
+		getVerbalConstant(index) {
+			return this.StrRefs[index];
+		},
+	};
+	bindRecordsWindow(records, actor, {
+		gameType: "iwd",
+		loadWindow,
+		getString: (ref) => `[${ref}]`,
+		createString: (ref) => ref,
+	});
+	records.getControl(50).performAction(ControlAction.Click);
+	manager.modalWindow().getControl(9).performAction(ControlAction.Click);
+	const editor = manager.modalWindow();
+	assert.equal(editor.windowId, 51, "IWD loads window 51, not BG2's 23");
+	assert.deepEqual(loaded, [17, 51]);
+	assert.equal(editor.getControl(3), null, "DeleteControl (3) on IWD");
+	assert.notEqual(editor.getControl(6), null, "control 6 is IWD's Revert, not deleted");
+	assert.equal(editor.getControl(6).text, "[2240]");
+	assert.equal(editor.getControl(5).text, "[18622]", "Clear is 18622 outside BG2/EE");
+});
+
 test("Records biography follows export, Clear, Revert, Done and Escape rules", () => {
 	const manager = new WindowManager();
 	const frame = new Region(0, 0, 200, 200);
@@ -388,6 +431,8 @@ test("Records biography follows export, Clear, Revert, Done and Escape rules", (
 	]);
 	const updates = [];
 	bindRecordsWindow(records, actor, {
+		// GUIRECCommon.py:335–349 branch on the game: this fixture is the BG2/EE window 23.
+		gameType: "bg2ee",
 		loadWindow,
 		getString: (ref) => strings.get(ref) ?? "",
 		createString(ref, text) {

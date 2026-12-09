@@ -103,3 +103,26 @@ test("describeOperand clamps a graph to a short description", () => {
 test("installing twice does not double-wrap the asserts", () => {
 	assert.deepEqual(installAssertBounds(), [], "already patched by the --import hook");
 });
+
+test("test-env.mjs alone installs the assert bounds (CHU-18)", async () => {
+	// A guarded single-file run imports only test-env.mjs. Before CHU-18 that left
+	// node:assert unpatched, and one failing identity assert on a Control reached 3.07 GiB.
+	const { spawnSync } = await import("node:child_process");
+	const { fileURLToPath } = await import("node:url");
+	const env = fileURLToPath(new URL("./test-env.mjs", import.meta.url));
+	const childEnv = { ...process.env, GRB_MEM_GUARDED: "1", GRB_TEST_EE: "0" };
+	delete childEnv.NODE_TEST_CONTEXT; // not a test-runner child: plain stdout
+	const probe = [
+		'import assert from "node:assert/strict";',
+		'const marked = Boolean(assert.equal[Symbol.for("grb.assertBounds")]);',
+		"process.stdout.write(String(marked));",
+	].join("\n");
+	const run = spawnSync(
+		process.execPath,
+		["--max-old-space-size=256", "--import", env, "--input-type=module", "-e", probe],
+		{ env: childEnv, encoding: "utf8", timeout: 30000 },
+	);
+	assert.equal(run.status, 0, run.stderr);
+	// the probe's node:test hook may append the runner's own summary after the marker
+	assert.match(run.stdout, /^true/, "node:assert is bounded without the extra --import");
+});

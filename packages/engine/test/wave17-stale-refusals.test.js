@@ -274,6 +274,7 @@ test("census: the remaining `not ported` refusals are the known ones only", () =
 		'GUIPortraitCommon.js: "BackPress: the BG1 CharGenCommon is not ported"',
 		'GUIPortraitCommon.js: "PortraitApplyName: the BG1/IWD1 chargen is not ported"',
 		'LUSpellSelection.js: "OpenSpellsWindow: bg1\'s CharGenCommon.next is not ported; the spells step stops here"',
+		'LUSpellSelection.js: "SpellsCancelPress: bg1\'s CharGenCommon.back is not ported; chargen stays here"',
 		'LUProfsSelection.js: "SetupProfsWindow: type {} is not ported for this game or the window is missing"',
 		"GUISTORE.js: \"OpenStoreWindow: service '{}' is not ported yet; staying on '{}'\"",
 	]);

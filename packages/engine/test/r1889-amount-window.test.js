@@ -276,6 +276,14 @@ test("INV-21: the steppers clamp to [1, StackAmount] like Increase/DecreaseStack
 	assert.equal(edit.text, "3");
 	for (let i = 0; i < 6; i++) down();
 	assert.equal(edit.text, "1", "clamped at 1");
+	// `int("0" + Amount)`: an empty field is 0, so "+" gives 1 (the port used to read it
+	// as 1 and give 2), and "-" from 0 floors at 1.
+	edit.setText("");
+	up();
+	assert.equal(edit.text, "1", 'int("0") + 1');
+	edit.setText("0");
+	down();
+	assert.equal(edit.text, "1", "Decrease floors at 1");
 	h.windows.at(-1).close();
 });
 

@@ -477,7 +477,10 @@ export function bindRevealDetails(win, svc) {
  * visibility rules and the FRAME_PC_SELECTED-only border law.
  */
 export function bindPortraitWindow(win, svc, needcontrols = 1) {
-	viewAddAlias(win, "PORTWIN"); // PortraitWindow.py:262
+	// PortraitWindow.py:262 — this is the one PORTWIN registration (MessageWindow no longer
+	// pre-aliases it); it overwrites like ACTWIN in bindActionsWindow so a host rebind of a
+	// fresh pane (pack change) is not refused (the recorded MSGWIN rebind deviation).
+	viewAddAlias(win, "PORTWIN", 0, true);
 	// :263 — Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR): the pane draws no
 	// ornate frame and never takes events itself (its portrait buttons still do).
 	win.setFlags(ViewFlags.IgnoreEvents | WindowFlags.Borderless, BitOp.OR);

@@ -254,11 +254,12 @@ export async function openHarness(opts = {}) {
 	const height = opts.height ?? 768;
 	const SDL = createSDL({ now: () => 0, log: () => {} });
 	const video = new SDL20VideoDriver(SDL);
-	if (video.init() !== 0) throw new Error("SDL video init failed");
-	if (video.createDisplay({ w: width, h: height }, 32, false, "chu-audit", false) !== 0)
-		throw new Error("SDL createDisplay failed");
-	const screenBuffer = video.createBuffer(new Region(0, 0, width, height), BufferFormat.DISPLAY);
-	video.pushDrawingBuffer(screenBuffer);
+	// The engine owns Init + CreateDisplay: bootEngine runs Interface::InitVideo and
+	// Interface::CreateDisplay (Interface.cpp:458–466, 1083–1092) with the driver's own
+	// screenSize. Calling them here as well built a second SDL window + renderer, and the
+	// screen buffer made on the first one failed every swap with "Texture was not created
+	// with this renderer" (CHU-1). The host only states the canvas size.
+	video.screenSize = { w: width, h: height };
 	const diagnostics = [];
 	const engine = await bootEngine({
 		filesystem: new NodeFilesystem(root),
@@ -268,6 +269,9 @@ export async function openHarness(opts = {}) {
 		logger: harnessLogger(diagnostics),
 		getMilliseconds: () => 0,
 	});
+	if (!video.renderer) throw new Error("SDL display was not created by bootEngine");
+	const screenBuffer = video.createBuffer(new Region(0, 0, width, height), BufferFormat.DISPLAY);
+	video.pushDrawingBuffer(screenBuffer);
 	await loadGameFonts({
 		loadTable: (name) => engine.gameData.loadTable(name),
 		loadBam: engine.cache.peekBamFont,

@@ -185,6 +185,21 @@ test("CSound.py:74–85 — Play writes the set and speaks the next CHARSND cons
 	});
 });
 
+test("CSound.py:14 + GUIScript.cpp:13299 — a return visit keeps SoundIndex (module state, not reset by OnLoad)", () => {
+	resetCSoundState();
+	withEmptySounds(() => {
+		const svc = scene({ gender: 1, listText: "FEMALE012" });
+		onLoad(svc);
+		svc.page.win.getControl(47).performAction(ControlAction.Click);
+		assert.equal(getSoundIndex(), 1);
+		const again = scene({ gender: 1, listText: "FEMALE012" });
+		onLoad(again);
+		assert.equal(getSoundIndex(), 1, "the re-imported module keeps its global");
+		again.page.win.getControl(47).performAction(ControlAction.Click);
+		assert.deepEqual(again.log.verbals, [[1, 2]], "the cycle resumes at the second CHARSND row");
+	});
+});
+
 test("CSound.py:70–72 — selecting a list entry is the same as pressing Play", () => {
 	resetCSoundState();
 	withEmptySounds(() => {

@@ -17,13 +17,13 @@ import {
 	composeAreaView,
 	EventType,
 	FogMapData,
-	FogRenderer,
 	GEM_ERROR,
 	GEM_KEY,
 	GEM_MB,
 	GEM_OK,
 	GS,
 	gameplayOptionDefaults,
+	getFogRenderer,
 	getMusicLoop,
 	getWindowManager,
 	getWindowPack,
@@ -43,7 +43,6 @@ import {
 	Region,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
-	setFogRenderer,
 	setVideoDriver,
 	TargetMode,
 	TYPE_BY_EXT,
@@ -1261,12 +1260,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	// No display push: upstream keeps the display as the render target and SwapBuffers
 	// composites only the pushed buffers onto it (SDL20Video.cpp:293–313).
 	setVideoDriver(gameVideo); // Interface.cpp:1086 — the engine-wide VideoDriver
-	const fogRenderer = new FogRenderer(false, {
-		videoDriver: gameVideo,
-		getFactoryResource: (ref) => eng.cache.peekBamFactory(ref),
-	});
-	setFogRenderer(fogRenderer); // canonical core->GetFogRenderer store (Interface.js)
-	if (!fogRenderer.fogSprites?.length)
+	// Interface.cpp:404–405 — boot builds the fog renderer over this same driver; the host
+	// only reports a missing FOGOWAR BAM.
+	const fogRenderer = getFogRenderer();
+	if (!fogRenderer?.fogSprites?.length)
 		warnMissing("fog BAM FOGOWAR — not in install, hard-cell fog fallback");
 	// MoveViewportTo(p, center) (GameControl.cpp:1727–1795) clamps to the map.
 	const centerOn = (p) => gc.moveViewportTo(new Point(Math.trunc(p.x), Math.trunc(p.y)), true);

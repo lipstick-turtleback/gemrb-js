@@ -113,13 +113,16 @@ export async function createSDLVideo(canvas, opts = {}) {
 	});
 	const video = new SDL20VideoDriver(SDL);
 	video.core = { config: opts.config ?? {} }; // the host replaces it with the full seam later
-	if (video.init() !== 0) throw new Error(`SDL video init failed: ${SDL.SDL_GetError()}`);
-	const w = opts.width ?? 1024;
-	const h = opts.height ?? 768;
-	const ret = video.createDisplay({ w, h }, 32, false, "GemRB", false);
-	if (ret !== 0) throw new Error(`SDL CreateDisplay failed: ${SDL.SDL_GetError()}`);
+	// Interface::InitVideo + CreateDisplay (Interface.cpp:458–466, 1083–1092) belong to boot,
+	// which runs both on this driver. Running them here too built a second SDL window and
+	// renderer and leaked the first (CHU-6). The host only states the video mode.
+	video.screenSize = { w: opts.width ?? 1024, h: opts.height ?? 768 };
 
-	video.backend = `sdl-${video.renderer.name}`;
+	// the renderer exists only once boot has created the display
+	Object.defineProperty(video, "backend", {
+		configurable: true,
+		get: () => `sdl-${video.renderer?.name ?? kind}`,
+	});
 	video.SDL = SDL;
 	video.loadFontFace = (bytes, pxSize) =>
 		loadFontFace(bytes, pxSize, (cw, ch) => {
@@ -131,7 +134,7 @@ export async function createSDLVideo(canvas, opts = {}) {
 	video.getStats = () => ({
 		backend: video.backend,
 		screenSize: { ...video.screenSize },
-		textures: video.renderer.textures.size,
+		textures: video.renderer?.textures.size ?? 0,
 	});
 	// H-14: named + replaceable, so a re-boot on the same canvas doesn't stack listeners.
 	const onCtxLost = (e) => {
