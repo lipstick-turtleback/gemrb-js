@@ -327,6 +327,12 @@ controls, 0 window errors, 0 missing controls, 0 exceptions. Its only log lines 
 accepted ScrollView template line and the upstream-identical `missing BAM … retaining button`
 family (`known-issues.md`).
 
+Pass 23 listed the 2DA tables each upstream module loads that its port module never names,
+iwd2/ and pst/ overlays included. Verified clean: GUICommon's abdcdsrq/abdcscrq/alignmnt live
+in core/DualClass.js and boot, LevelUp's lunumab in LUHLASelection.js, Spellbook's mdfeats in
+ActionsWindow.js, and LUSkillsSelection's clasiskl is disabled upstream
+(LUSkillsSelection.py:244).
+
 - **PST and IWD2 data are not installed here**, so those branches stay verified against the
   oracle text and unit pins only.
 
