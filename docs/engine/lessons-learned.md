@@ -1294,6 +1294,10 @@ Prevention:
   import name fails at load; a wrong member never fails.
 - Upstream's flag families are separate enums (`WF_*` window flags vs `IE_GUI_VIEW_*` view
   flags); OR them from their own objects, even when the Python ORs them in one expression.
+- The same silence one layer down: `gs.GetCombatDetails?.()` on an object that has no such
+  member (CHU-90). Both the unit fake and the real-engine test _added_ the member to the object
+  they stubbed, so the gap could not fail. Stub only a member the live object has; when in
+  doubt, assert `live.member !== undefined` before replacing it.
 - `npm run check:enums` (`scripts/check-enum-members.mjs`, in `npm run check`) rejects any
   `X.member` read of an imported enum-like object that lacks the key. Its first run on the tree
   found the two boot.js reads the hand scan had missed — the proof Lesson 50 asks for.

@@ -182,8 +182,10 @@ test("W18-S6-03: SetupModalFeats draws the Expertise/Power-Attack picker and Sel
 	// reads; the camel `combatDetails` this stub used to shadow was a host-layer spelling that
 	// ActionsWindow:856 carried by accident (r2075's census forbids it there), so stubbing it
 	// left the real binding in place and the picker capped at 0.
-	const realCombatDetails = eng.guiScript.GetCombatDetails;
-	eng.guiScript.GetCombatDetails = () => ({ ToHitStats: { Base: 3 } });
+	// It is a facade member (svc.GetCombatDetails), as GUIREC reads it; the live `gs` has
+	// none, and this test used to inject one there, hiding that the picker capped at 0 (CHU-90).
+	assert.equal(eng.guiScript.GetCombatDetails, undefined, "the live gs carries no binding");
+	svc.GetCombatDetails = () => ({ ToHitStats: { Base: 3 } });
 	const featStat = EXTRASETTINGS + 4; // IE_POWERATTACK (ie_stats.py:368)
 	eng.dictionary.set("ModalFeatStat", featStat);
 
@@ -210,7 +212,6 @@ test("W18-S6-03: SetupModalFeats draws the Expertise/Power-Attack picker and Sel
 		UAW.STANDARD,
 		"and went back to the bar (:455–457)",
 	);
-	eng.guiScript.GetCombatDetails = realCombatDetails;
 });
 
 test("CHU-77: IWD2's quick spell/song/special rows and the off-hand button are painted (ActionsWindow.py:1525–1545)", async () => {

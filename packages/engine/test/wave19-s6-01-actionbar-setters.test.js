@@ -181,8 +181,6 @@ function makeBar({
 	};
 	const gs = {
 		gameData,
-		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179): the picker's level cap.
-		GetCombatDetails: () => ({ ToHitStats: { Base: 5 } }),
 		getString: (ref) => `[${ref}]`,
 		getVar: (name) => vars.get(name),
 		setVar: (name, value) => vars.set(name, value),
@@ -204,6 +202,9 @@ function makeBar({
 		UseItem: () => {},
 		playSound: () => {},
 		getString: (ref) => `[${ref}]`,
+		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179): the picker's level cap. A facade
+		// member, as on the live svc; the live `gs` has none (CHU-90).
+		GetCombatDetails: () => ({ ToHitStats: { Base: 5 } }),
 	};
 	const binding = bindActionsWindow(win, svc);
 	binding.refresh(); // the selection-change reset runs once, before any handler

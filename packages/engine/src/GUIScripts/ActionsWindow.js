@@ -1147,7 +1147,9 @@ export function bindActionsWindow(win, svc) {
 		}
 		// :413–417 — the maximum level depends on the base attack bonus, read through
 		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179), the name GUIREC also uses.
-		const dets = gs.GetCombatDetails?.(pc, 0);
+		// The binding is a facade member (as GUIREC reads it); the live `gs` has none, so the
+		// port's `gs.GetCombatDetails?.()` capped every picker at level 0 (CHU-90).
+		const dets = svc.GetCombatDetails?.(pc, 0);
 		const maxLevel = dets?.ToHitStats ? Math.min(5, dets.ToHitStats.Base) : 0;
 		for (let i = 0; i < GUIBT_COUNT; i++) {
 			const btn = buttons[i];
