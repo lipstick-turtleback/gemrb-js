@@ -4,7 +4,7 @@
 // CleanupContainer (TileMap.cpp).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Container, IE_CONTAINER_PILE, Point, TileMap } from "../src/index.js";
+import { AreaMap, Container, IE_CONTAINER_PILE, Point, TileMap } from "../src/index.js";
 
 test("TileMap AddContainer/AddDoor/GetMapSize (TileMap.cpp)", () => {
 	const tm = new TileMap({ XCellCount: 2, YCellCount: 3 });
@@ -39,6 +39,17 @@ test("TileMap GetDoorByPosition (TileMap.cpp)", () => {
 	tm.addDoor(d);
 	assert.equal(tm.getDoorByPosition(new Point(3, 4)), d);
 	assert.equal(tm.getDoorByPosition(new Point(9, 9)), null);
+});
+
+test("TileMap GetTravelTo compares destination ResRefs and keeps travel-region order", () => {
+	const tm = new TileMap();
+	const map = new AreaMap("source", tm);
+	const bbox = { x: 0, y: 0, w: 32, h: 32 };
+	tm.addInfoPoint({ name: "notice", type: 1, destination: "AR060001", bbox }, map);
+	const first = tm.addInfoPoint({ name: "first", type: 2, destination: "ar060001", bbox }, map);
+	tm.addInfoPoint({ name: "second", type: 2, destination: "AR060001", bbox }, map);
+	assert.equal(tm.getTravelTo("AR060001suffix")?.getGlobalID(), first.getGlobalID());
+	assert.equal(tm.getTravelTo("AR060002"), null);
 });
 
 test("TileMap GetContainerByPosition + CleanupContainer (TileMap.cpp)", () => {

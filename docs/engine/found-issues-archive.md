@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-09T21:54Z · r2247 — travel identifier matching
+
+See the [travel identifier audit](audit-travel-identifiers-2026-12-09.md).
+
+| id    | severity | subsystem          | port location                             | oracle cite                                    | finding                                                                                                                                                                    | status                                            |
+| ----- | -------- | ------------------ | ----------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| TRV-1 | P3       | PST portal scripts | `GameScript/StatTriggerLinks.js` UsedExit | `Triggers.cpp:4276–4310`, `ie_types.h:103–104` | Portal names were compared case-sensitively and area columns were compared past ResRef width. Both now follow the fixed-width, case-insensitive types.                     | fixed r2247 — `stat-trigger-links-verify.test.js` |
+| TRV-2 | P4       | cross-area pursuit | `TileMap.js` getTravelTo                  | `TileMap.cpp:325–334`, `ie_types.h:104`        | Destination lookup compared characters past the eight-character ResRef field. It now uses the shared ResRef comparison and still selects the first matching travel region. | fixed r2247 — `batch66-tilemap.test.js`           |
+
 ## 2026-12-09T21:45Z · r2246 — scripted approach and escape
 
 See the [approach audit](audit-scripted-approach-2026-12-09.md).

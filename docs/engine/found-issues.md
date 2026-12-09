@@ -9,6 +9,13 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T21:54Z · r2247 — travel identifier matching
+
+TRV-1/2 are fixed and [archived](found-issues-archive.md). Verified clean:
+the travel veto and roster selection branches, the exit latch snapshot before
+transfer, and the trigger's pending-travel refusal. See the
+[travel identifier audit](audit-travel-identifiers-2026-12-09.md).
+
 ## 2026-12-09T21:45Z · r2246 — scripted approach and escape
 
 ESC-1/2 are fixed and [archived](found-issues-archive.md). Verified clean:

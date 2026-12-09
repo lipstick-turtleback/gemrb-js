@@ -32,3 +32,11 @@
   pending action ID on its PATHFINDER channel before releasing a stalled
   actor's action, while `MNT.NoRelease` returns the flags
   (`GSUtils.cpp:1669–1679`).
+
+- **2026-12-09 · r2247: share the typed comparison for travel identifiers (TRV-1/2).**
+  `UsedExit` previously compared the portal script name case-sensitively.
+  This corrects the r1263 conclusion: `ieVariable` and `ResRef` both use
+  `strnicmp` (`ie_types.h:103–104`). Compare the table's area and exit
+  columns using the shared eight- and 32-character helpers. Cross-area
+  pathing's `GetTravelTo` uses that same ResRef comparison and retains the
+  first matching travel region (`Triggers.cpp:4276–4310`, `TileMap.cpp:325–334`).

@@ -130,6 +130,15 @@ actor. Each actor clears the exit latch and its current orders, queues
 the generated `LeaveArea` action, and processes it immediately
 (`Map.cpp:258–354`, `Actor.cpp:11545–11551`).
 
+When a scripted approach targets an actor in another area, `MoveNearerTo`
+uses the first travel region whose destination matches that area's ResRef and
+arms it with `Actor::UseExit` (`GSUtils.cpp:1616–1627`, `TileMap.cpp:325–334`).
+Clearing the latch records the source area and the armed region's script
+name (`Actor.cpp:10840–10859`). PST's `UsedExit` trigger ignores pending travel
+and looks for that recorded pair in its 2DA. The area compares as an
+eight-character ResRef and the region name as a 32-character ieVariable.
+Both ignore case (`Triggers.cpp:4276–4310`, `ie_types.h:103–104`).
+
 `LeaveArea`, `LeaveAreaLUA`, and `ForceLeaveAreaLUA` share the transfer
 behavior. The second string sets loading art when present. The entry
 variant first treats that string as loading art and then reads

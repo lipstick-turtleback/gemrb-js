@@ -33,7 +33,13 @@ import {
 	getDeathVarFormat as interfaceGetDeathVarFormat,
 } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
-import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
+import {
+	DiffMode,
+	IE_VARIABLE_SIZE,
+	RESREF_SIZE,
+	resRefEquals,
+	variableEquals,
+} from "../ie_types.js";
 import { defaultRuntimeLog } from "../Logging/Logging.js";
 import { getOrient } from "../Orientation.js";
 import { GemPolygon } from "../Polygon.js";
@@ -2826,9 +2832,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// UsedExit (Triggers.cpp:4276–4310) — PST protagonist teleport; the area match
-	// is a case-insensitive ResRef compare (Actor.h:494), the exit name is a case-
-	// sensitive ieVariable (Actor.h:493). — verified, unit-tested (stat-trigger-links-verify.test.js).
+	// UsedExit (Triggers.cpp:4276–4310) — area ResRef and exit ieVariable are both
+	// case-insensitive fixed-width names (ie_types.h:103–104).
+	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"usedexit",
 		(sender, trigger, runtime) => {
@@ -2839,11 +2845,9 @@ export const statTriggerLinks = [
 			const tm = itemGameData(actor, runtime).loadTable?.(triggerResRef(trigger));
 			if (!tm) return 0;
 			const count = tm.getRowCount();
-			const last = actor.LastArea.toLowerCase();
 			for (let i = 0; i < count; i++) {
-				const area = tm.queryField(i, 0);
-				if (String(area).toLowerCase() !== last) continue;
-				if (actor.UsedExit !== tm.queryField(i, 1)) continue;
+				if (!resRefEquals(actor.LastArea, tm.queryField(i, 0))) continue;
+				if (!variableEquals(actor.UsedExit, tm.queryField(i, 1))) continue;
 				return 1;
 			}
 			return 0;

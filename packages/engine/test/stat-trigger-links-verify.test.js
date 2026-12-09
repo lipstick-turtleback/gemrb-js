@@ -13,7 +13,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
 import {
+	Actor,
 	AREA_TYPE,
+	AreaMap,
 	GAMVersion,
 	getOrient,
 	HCStrings,
@@ -23,6 +25,8 @@ import {
 	Modal,
 	Point,
 	ScriptableType,
+	Table,
+	TileMap,
 	TRIGGER,
 } from "../src/index.js";
 
@@ -521,56 +525,76 @@ test("systemvariable snapshots screen/control/reputation/gold into a variable", 
 	assert.equal(store.x, undefined);
 });
 
-// --- UsedExit (Triggers.cpp:4276–4310; ResRef area compare is case-insensitive) ---
+// --- UsedExit (Triggers.cpp:4276–4310) ---
 
-test("usedexit: table row area matches LastArea case-insensitively, exit case-sensitively", () => {
-	const table = (rows) => ({
-		getRowCount: () => rows.length,
-		queryField: (i, c) => rows[i][c],
-	});
-	const gameData = { loadTable: () => table([["AR0600", "exitA"]]) };
-	const actor = {
-		Type: ScriptableType.ST_ACTOR,
-		InternalFlags: 0,
-		LastArea: "ar0600",
-		UsedExit: "exitA",
+test("usedexit: portal table matches the recorded area and exit as typed names", () => {
+	const tiles = new TileMap();
+	const source = new AreaMap("ar060001", tiles);
+	const portal = tiles.addInfoPoint(
+		{ name: "ExitA", type: 2, bbox: { x: 0, y: 0, w: 32, h: 32 } },
+		source,
+	);
+	const actor = new Actor({ getHighestProjectileNumber: () => 0 });
+	source.addActor(actor, true);
+	const table = new Table("2DA V1.0\n0\nAREA REGION\n1 AR060001suffix exitA");
+	const otherTable = new Table("2DA V1.0\n0\nAREA REGION\n1 AR060001 exitB");
+	const gameData = {
+		loadTable(name) {
+			assert.equal(name, "sigil");
+			return table;
+		},
 	};
 	const runtime = rt(actor, { services: { gameData } });
-	assert.equal(handlers.usedexit(null, trig({ resref0Parameter: "sigil" }), runtime), 1);
+	const trigger = trig({ resref0Parameter: "sigil" });
+	actor.useExit(portal.getGlobalID());
 	assert.equal(
-		handlers.usedexit(
-			null,
-			trig({ resref0Parameter: "sigil" }),
-			rt({ ...actor, UsedExit: "ExitA" }, { services: { gameData } }),
-		),
+		handlers.usedexit(null, trigger, runtime),
 		0,
-		"exit name is case-sensitive",
+		"pending travel is not a recorded exit",
+	);
+	actor.useExit(0);
+	assert.equal(actor.UsedExit, "ExitA");
+	assert.equal(
+		handlers.usedexit(null, trigger, runtime),
+		1,
+		"the area compares at ResRef width and the portal name ignores case",
 	);
 	assert.equal(
 		handlers.usedexit(
 			null,
-			trig({ resref0Parameter: "sigil" }),
-			rt({ ...actor, InternalFlags: IF.USEEXIT }, { services: { gameData } }),
+			trigger,
+			rt(actor, { services: { gameData: { loadTable: () => otherTable } } }),
 		),
 		0,
-		"USEEXIT blocks",
+		"a different portal name does not match",
 	);
 	assert.equal(
 		handlers.usedexit(
 			null,
-			trig({ resref0Parameter: "sigil" }),
-			rt({ ...actor, LastArea: "" }, { services: { gameData } }),
-		),
-		0,
-	);
-	assert.equal(
-		handlers.usedexit(
-			null,
-			trig({ resref0Parameter: "sigil" }),
+			trigger,
 			rt(actor, { services: { gameData: { loadTable: () => null } } }),
 		),
 		0,
 	);
+	actor.useExit(0);
+	assert.equal(actor.UsedExit, "", "clearing an unarmed exit discards the previous portal");
+	assert.equal(handlers.usedexit(null, trigger, runtime), 0);
+});
+
+test("usedexit: the exit name comparison stops at the ieVariable width", () => {
+	const name = "X".repeat(32);
+	const actor = {
+		Type: ScriptableType.ST_ACTOR,
+		InternalFlags: 0,
+		LastArea: "ar0600",
+		UsedExit: name,
+	};
+	const table = new Table(`2DA V1.0\n0\nAREA REGION\n1 AR0600 ${name.toLowerCase()}suffix`);
+	const runtime = rt(actor, { services: { gameData: { loadTable: () => table } } });
+	const trigger = trig({ resref0Parameter: "sigil" });
+	assert.equal(handlers.usedexit(null, trigger, runtime), 1);
+	actor.LastArea = "";
+	assert.equal(handlers.usedexit(null, trigger, runtime), 0);
 });
 
 // --- EE TODO stubs (Triggers.cpp:4740–4763) ---
