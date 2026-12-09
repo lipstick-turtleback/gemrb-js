@@ -3,7 +3,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -43,6 +42,7 @@ import {
 	useSpell,
 	useWeapon,
 } from "../src/GUIScripts/pst/FloatMenuWindow.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 /** A control with the surface the GUIScript helpers touch. */
 function makeControl(id) {
@@ -488,6 +488,26 @@ test("the spell row paints the icon, memo count and the encoded Spell var (:392�
 	assert.deepEqual(decodeSpellIndex(encoded), { type: 1 << 2, index: 4 });
 	updateFloatMenuSpell(svc, svc.gameGetFirstSelectedPC(), 4);
 	assert.equal(win.getControl(19).state, ButtonState.DISABLED, "an empty row clears (:429)");
+});
+
+test("CHU-83: a class-9 thief with an empty page gets search/thieving/stealth (:419–425)", () => {
+	const gs = makeGs({});
+	const svc = makeSvc({ gs });
+	reset(svc);
+	openFloatMenuWindow(svc);
+	const win = svc.window;
+	// IE_CLASS is stat 232 (ie_stats.py); the port read the undefined `IE.CLASS`.
+	const thief = { getStat: (stat) => (stat === IE.IE_CLASS ? 9 : 0), spellbook: { spells: [] } };
+	refreshSpellList(svc, thief, true);
+	for (let i = 0; i < 3; i++) {
+		updateFloatMenuSpell(svc, thief, i);
+		assert.equal(win.getControl(15 + i).state, ButtonState.ENABLED, `thief slot ${i}`);
+	}
+	updateFloatMenuSpell(svc, thief, 3);
+	assert.equal(win.getControl(18).state, ButtonState.DISABLED, "only the first three (:419)");
+	const fighter = { getStat: () => 2, spellbook: { spells: [] } };
+	updateFloatMenuSpell(svc, fighter, 0);
+	assert.equal(win.getControl(15).state, ButtonState.DISABLED, "a non-thief's empty row clears");
 });
 
 test("UseSpell/UseItem/UseWeapon read the selected row the Python way (:57–71)", () => {

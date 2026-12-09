@@ -555,7 +555,9 @@ export function updateFloatMenuSpell(svc, pc, i) {
 	}
 
 	// :419–425 — a class-9 (thief) PC gets search/thieving/stealth on an empty page.
-	if (i < 3 && pc?.getStat?.(IE.CLASS) === 9) {
+	// IE_CLASS (ie_stats.py) — the port read the undefined `IE.CLASS`, so no PST thief ever
+	// got this fallback (CHU-83).
+	if (i < 3 && pc?.getStat?.(IE.IE_CLASS) === 9) {
 		const thieving = [ACT.SEARCH, ACT.THIEVING, ACT.STEALTH];
 		const acts = [actionSearchPressed, actionThievingPressed, actionStealthPressed];
 		setActionIcon(gs, button, thieving[i], 0, {}); // :423

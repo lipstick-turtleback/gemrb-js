@@ -18,8 +18,19 @@ import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Region } from "../../core/Region.js";
+import {
+	IE_IWD2_SPELL_BARD,
+	IE_IWD2_SPELL_CLERIC,
+	IE_IWD2_SPELL_DOMAIN,
+	IE_IWD2_SPELL_DRUID,
+	IE_IWD2_SPELL_PALADIN,
+	IE_IWD2_SPELL_RANGER,
+	IE_IWD2_SPELL_SORCERER,
+	IE_IWD2_SPELL_WIZARD,
+} from "../../core/Spellbook.js";
 import { IE } from "../../includes/ie_stats.js";
 import { buttonSetPicture, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import { slotActor } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
 import { getKnownSpells } from "../Spellbook.js";
@@ -251,20 +262,26 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 
 	// :234–248 — one block per spell book, the domain book naming the cleric kit
 	addText("\n");
+	// GUIDefines.py:242–249 — the book ids live in core/Spellbook.js; the port read them off
+	// `IE`, which has none, and `?? 0` made all eight the bard book (CHU-84).
 	const bookTypes = [
-		[IE.IE_IWD2_SPELL_BARD ?? 0, 39341],
-		[IE.IE_IWD2_SPELL_CLERIC ?? 0, 11028],
-		[IE.IE_IWD2_SPELL_DRUID ?? 0, 39342],
-		[IE.IE_IWD2_SPELL_PALADIN ?? 0, 39343],
-		[IE.IE_IWD2_SPELL_RANGER ?? 0, 39344],
-		[IE.IE_IWD2_SPELL_SORCERER ?? 0, 39345],
-		[IE.IE_IWD2_SPELL_WIZARD ?? 0, 11027],
-		[IE.IE_IWD2_SPELL_DOMAIN ?? 0, 0],
+		[IE_IWD2_SPELL_BARD, 39341],
+		[IE_IWD2_SPELL_CLERIC, 11028],
+		[IE_IWD2_SPELL_DRUID, 39342],
+		[IE_IWD2_SPELL_PALADIN, 39343],
+		[IE_IWD2_SPELL_RANGER, 39344],
+		[IE_IWD2_SPELL_SORCERER, 39345],
+		[IE_IWD2_SPELL_WIZARD, 11027],
+		[IE_IWD2_SPELL_DOMAIN, 0],
 	];
+	// GemRB.GetKnownSpell* resolve the slot to its actor inside the binding (Game::FindPC); the
+	// port's Spellbook helper takes the actor, so resolve it once through the chargen seam. The
+	// port passed the slot number, so this block never printed (CHU-84).
+	const charActor = slotActor(svc, "iwd2/CharOverview");
 	for (const [bookType, bookRef] of bookTypes) {
 		// Spellbook.GetKnownSpells (Spellbook.py:75–91) — a module call, as
 		// CharOverview.py:235–238 imports the module; never an `svc` member.
-		const known = getKnownSpells(myChar, bookType, svc);
+		const known = charActor ? getKnownSpells(charActor, bookType, svc) : [];
 		if (!known.length) continue;
 		let nameRef = bookRef;
 		if (nameRef === 0) nameRef = 39346 + clericKitOffset; // :244–245

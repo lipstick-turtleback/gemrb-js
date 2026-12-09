@@ -1,4 +1,5 @@
-- **r2238: confirm prompts carry their module's own window flags.** GUISAVE and GUILOAD build
-  near-identical delete prompts, and each sets WF_ALPHA_CHANNEL itself
-  (GUISAVE.py:288, GUILOAD.py:204); a port that shares the shape must not share only half the
-  flags (CHU-82).
+- **r2239: never default a missing constant with `??`.** `IE.IE_IWD2_SPELL_BARD ?? 0` hid that
+  the name does not exist on `IE`, and `getStat(IE.CLASS)` passed `undefined` silently; both
+  left IWD2/PST paths dead with no log (CHU-83, CHU-84). Import a constant from the module
+  that defines it, so a wrong name fails at load. A repo-wide scan
+  (grb-tmp probe: every `IE.X`/`GA.X` against ie_stats.js) found no other hit.

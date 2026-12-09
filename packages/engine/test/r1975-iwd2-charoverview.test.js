@@ -13,6 +13,7 @@ import { BitOp } from "../src/core/globals.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { Region } from "../src/core/Region.js";
+import { Table } from "../src/core/Table.js";
 import {
 	backPress,
 	cancelPress,
@@ -331,6 +332,25 @@ test("r1975 ImportPress stores the return script in a token (CharOverview.py:292
 	importPress(svc);
 	assert.deepEqual(svc.calls.at(-2), ["SetToken", "NextScript", "CharGen"]);
 	assert.deepEqual(svc.calls.at(-1), ["setNextScript", "ImportFile"]);
+});
+
+test("CHU-84: the spell block lists each IWD2 book under its own heading (CharOverview.py:234–248)", () => {
+	const svc = spySvc();
+	// Empty skills tables carry the overview past :185–232 into the book loop.
+	const empty = new Table("2DA V1.0\n0\nA B C D\n", "empty");
+	svc.loadTable = (name) => (name === "skillsta" || name === "skills" ? empty : null);
+	// A druid (IE_IWD2_SPELL_DRUID = 2, GUIDefines.py:244) who knows one spell.
+	const spellbook = {
+		getKnownSpellsCount: (type, level) => (type === 2 && level === 0 ? 1 : 0),
+		getKnownSpell: () => ({ SpellResRef: "SPDR101" }),
+	};
+	svc.getPlayer = (slot) => (slot === 1 ? { spellbook } : null);
+	svc.getSpell = () => ({ SpellName: 555 });
+	const win = updateOverview(svc, 7);
+	const text = win.getControl(9).appended;
+	assert.match(text, /str39342/, "the druid heading (:236)");
+	assert.equal(text.split("str555").length - 1, 1, "the spell is listed once");
+	assert.doesNotMatch(text, /str39341/, "no bard heading: book 0 is empty");
 });
 
 test("r1975 a missing GUICG 0 is a logged refusal (rule 12)", () => {
