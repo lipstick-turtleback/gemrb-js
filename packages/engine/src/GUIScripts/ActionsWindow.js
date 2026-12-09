@@ -20,11 +20,17 @@ import { Modal } from "../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT, ModalFeat } from "../core/Scriptable/PCStatStruct.js";
 import { SPL_FLAGS } from "../core/Spell.js";
 import {
+	IE_IWD2_SPELL_BARD,
 	IE_IWD2_SPELL_CLERIC,
 	IE_IWD2_SPELL_DOMAIN,
+	IE_IWD2_SPELL_DRUID,
 	IE_IWD2_SPELL_INNATE,
+	IE_IWD2_SPELL_PALADIN,
+	IE_IWD2_SPELL_RANGER,
 	IE_IWD2_SPELL_SHAPE,
 	IE_IWD2_SPELL_SONG,
+	IE_IWD2_SPELL_SORCERER,
+	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_SONG,
@@ -443,6 +449,107 @@ export function bindActionsWindow(win, svc) {
 		handlers[`QShape${i + 1}RightPressed`] = () => actionQShapeRightPressed(i);
 		handlers[`QSong${i + 1}RightPressed`] = () => actionQSongRightPressed(i);
 	}
+	// The rest of GenerateButtonActions (ActionsWindow.py:616–634): IWD2's nine-wide quick
+	// spell/special/shape/song rows (guibtact rows QSpell4..9, QSpec1..9, QSong1..9) had no
+	// handler, so those buttons were dead (CHU-79).
+	for (let i = 0; i < 9; i++) {
+		handlers[`QSpell${i + 1}Pressed`] ??= () => qspell(i); // ActionQSpellPressed (:596–601)
+		handlers[`QSpec${i + 1}Pressed`] = () => qspell(i); // :636–637
+		handlers[`QShape${i + 1}Pressed`] = () => qspell(i); // :653–654
+		// ActionQSongPressed (:662–664) — SelectBardSong, then ActionBardSongPressed.
+		handlers[`QSong${i + 1}Pressed`] = () => {
+			selectBardSong(i);
+			handlers.BardSongPressed();
+		};
+		// ActionQSpellRightPressed (:603–611) — IWD2 configures the bar instead.
+		const qspellRight = handlers[`QSpell${i + 1}RightPressed`];
+		handlers[`QSpell${i + 1}RightPressed`] = () =>
+			isIWD2(svc) ? startBarConfiguration() : qspellRight ? qspellRight() : assignQuickSpell(i);
+		// ActionQSpecRightPressed (:639–646).
+		handlers[`QSpec${i + 1}RightPressed`] = () => {
+			if (isIWD2(svc)) return startBarConfiguration();
+			vars.set("QSpell", i);
+			setTopIndex(0);
+			setActionLevel(UAW.INNATES);
+			refresh();
+		};
+	}
+	// ActionQWeaponRightPressed (:569–575) — IWD2 shows the weapon-set row instead.
+	for (let i = 0; i < 4; i++) {
+		const direct = handlers[`QWeapon${i + 1}RightPressed`];
+		handlers[`QWeapon${i + 1}RightPressed`] = () => {
+			if (!isIWD2(svc)) return direct();
+			setActionLevel(UAW.WEAPONSETS);
+			refresh();
+		};
+	}
+	// ActionQItemRightPressed (:960–972) — IWD2 picks an ability only in configuration mode.
+	for (let i = 0; i < 5; i++) {
+		const pick = handlers[`QItem${i + 1}RightPressed`];
+		handlers[`QItem${i + 1}RightPressed`] = () =>
+			isIWD2(svc) && !vars.get("SettingButtons") ? startBarConfiguration() : pick();
+	}
+	// :811–877, :1252–1255 — a skill's right-press configures the bar outside the skills row.
+	for (const name of ["Search", "Stealth", "Taming", "Wilderness", "Thieving"]) {
+		handlers[`${name}RightPressed`] = () => {
+			if ((vars.get("ActionLevel") ?? UAW.STANDARD) !== UAW.SKILLS) startBarConfiguration();
+		};
+	}
+	handlers.UseItemRightPressed = () => startBarConfiguration(); // :894–896
+	// ActionCastRightPressed (:919–926).
+	handlers.CastRightPressed = () => {
+		if (vars.get("SettingButtons")) {
+			setActionLevel(UAW.SPELLS);
+			refresh();
+			return;
+		}
+		startBarConfiguration();
+	};
+	// ActionInnateRightPressed (:1002–1011).
+	handlers.InnateRightPressed = () => {
+		if ((vars.get("ActionLevel") ?? UAW.STANDARD) === UAW.STANDARD) return startBarConfiguration();
+		vars.set("QSpell", null);
+		setTopIndex(0);
+		setActionLevel(UAW.INNATES); // refresh picks the game's innate books (:477–478)
+		refresh();
+	};
+	handlers.ClearPressed = () => saveActionButton(ACT.NONE); // :1216–1218
+	// ActionRestorePressed (:1220–1225) — SetupQuickSlot(pc, -1, 0) restores the class bar.
+	handlers.RestorePressed = () => {
+		const pc = firstSelected();
+		if (pc) setupQuickSlot(gs, pc, -1, 0);
+		else Log(LogLevel.WARNING, "GUI", "ActionRestorePressed: no selected actor");
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	};
+	// TypeSpellPressed / TypeSpellRightPressed (:1034–1058), generated per book (:1060–1072).
+	const typeSpellShow = (bookType) => {
+		setTopIndex(0);
+		vars.set("Type", 1 << bookType);
+		setActionLevel(UAW.BOOK);
+		refresh();
+	};
+	for (const [name, bookType] of [
+		["Bard", IE_IWD2_SPELL_BARD],
+		["Cleric", IE_IWD2_SPELL_CLERIC],
+		["Druid", IE_IWD2_SPELL_DRUID],
+		["Paladin", IE_IWD2_SPELL_PALADIN],
+		["Ranger", IE_IWD2_SPELL_RANGER],
+		["Sorcerer", IE_IWD2_SPELL_SORCERER],
+		["Wizard", IE_IWD2_SPELL_WIZARD],
+		["Domain", IE_IWD2_SPELL_DOMAIN],
+		["WildShapes", IE_IWD2_SPELL_SHAPE],
+	]) {
+		handlers[`${name}SpellPressed`] = () => {
+			if (vars.get("SettingButtons")) {
+				saveActionButton(bookType <= IE_IWD2_SPELL_DOMAIN ? bookType + ACT.BARD : ACT.INNATE);
+				return;
+			}
+			typeSpellShow(bookType);
+		};
+		handlers[`${name}SpellRightPressed`] = () =>
+			vars.get("SettingButtons") ? typeSpellShow(bookType) : startBarConfiguration();
+	}
 
 	/** SaveActionButton (ActionsWindow.py:376–382) — configure-bar mode: assign the
 	 * pressed action to the quick-slot button being set up, then leave the row. */
@@ -701,6 +808,9 @@ export function bindActionsWindow(win, svc) {
 				action === ACT.WIZARD ? 1 << IE_SPELL_TYPE_WIZARD : 1 << IE_SPELL_TYPE_PRIEST;
 			if (!pc.spellbook?.getSpellInfoSize(spellType)) state = ButtonState.DISABLED;
 		} else if (action === ACT.NONE) {
+			// :1487–1489 — EmptiedButtonRightPress: an empty slot's right-press starts the
+			// IWD2 bar configuration (a no-op elsewhere, StartBarConfiguration's "oops").
+			btn.setAction(ControlAction.RightClick, () => startBarConfiguration());
 			state = ButtonState.FAKEDISABLED;
 		} else if (action === ACT.USE) {
 			if (!invInfo.HasEquippedAbilities) state = ButtonState.DISABLED;
@@ -2052,6 +2162,20 @@ export const actionSkillsRightPressed = () => pressRow("SkillsRightPressed"); //
 export const actionQShapeRightPressed = (which) => pressRow(`QShape${which + 1}RightPressed`);
 /** `ActionQSong1..9RightPressed` (:616–634) → ActionQSongRightPressed (:666–675). */
 export const actionQSongRightPressed = (which) => pressRow(`QSong${which + 1}RightPressed`);
+// CHU-79 — the remaining module-level defs; each resolves the same handler SetActionIcon binds.
+export const actionQSpecPressed = (which) => pressRow(`QSpec${which + 1}Pressed`); // :636
+export const actionQSpecRightPressed = (which) => pressRow(`QSpec${which + 1}RightPressed`); // :639
+export const actionQSongPressed = (which) => pressRow(`QSong${which + 1}Pressed`); // :662
+export const actionQSpellRightPressed = (which) => pressRow(`QSpell${which + 1}RightPressed`); // :603
+export const actionQWeaponRightPressed = (which) => pressRow(`QWeapon${which + 1}RightPressed`); // :569
+export const actionStealthRightPressed = () => pressRow("StealthRightPressed"); // :830
+export const actionCastRightPressed = () => pressRow("CastRightPressed"); // :919
+export const actionInnateRightPressed = () => pressRow("InnateRightPressed"); // :1002
+export const actionClearPressed = () => pressRow("ClearPressed"); // :1216
+export const actionRestorePressed = () => pressRow("RestorePressed"); // :1220
+/** ActionBardSpellPressed … ActionWildShapesSpellPressed (:1060–1072) → TypeSpellPressed. */
+export const typeSpellPressed = (name) => pressRow(`${name}SpellPressed`); // :1034
+export const typeSpellRightPressed = (name) => pressRow(`${name}SpellRightPressed`); // :1050
 // The paged rows' arrows (ActionsWindow.py:681–724) — SetActionIcon binds
 // `Action%sPressed` with %s = Left/Right for every overflowing row.
 export const actionLeftPressed = () => pressRow("LeftPressed");

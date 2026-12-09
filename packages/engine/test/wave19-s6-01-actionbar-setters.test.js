@@ -131,6 +131,8 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 			// quick-item arm (CHU-77).
 			QuickItemSlots: new Array(5).fill(0xffff),
 			QuickItemHeaders: new Array(5).fill(0xffff),
+			QuickWeaponSlots: new Array(8).fill(0xffff),
+			QuickWeaponHeaders: new Array(8).fill(0xffff),
 			ExtraSettings: new Array(16).fill(0),
 		},
 		setModal: (state) => {
@@ -356,4 +358,46 @@ test("switching an unlevelled feat off still runs SpellPressed (Spellbook.py:366
 		true,
 		"the off press casts the feat too",
 	);
+});
+
+test("CHU-79: IWD2's nine-wide rows, book buttons and configure-bar right-presses have handlers (ActionsWindow.py:569–1072)", async () => {
+	const AW = await import("../src/GUIScripts/ActionsWindow.js");
+	// A druid spell memorized, so the book row has something to show (an empty book bails
+	// back to the standard row, Spellbook.py:229–234).
+	const bar = makeBar({ isIWD2: true, known: { 2: "spin101" } });
+	// QSpec presses cast like QSpell (:636–637); slot 6 did not exist before.
+	AW.actionQSpecPressed(6);
+	assert.deepEqual(bar.casts.at(-1).slice(1), [-2, 6], "SpellCast(pc, -2, which)");
+	// IWD2's right-presses configure the bar (:603–611, :639–646, :830, :919, :894).
+	for (const press of [
+		() => AW.actionQSpellRightPressed(5),
+		() => AW.actionQSpecRightPressed(2),
+		() => AW.actionStealthRightPressed(),
+		() => AW.actionCastRightPressed(),
+	]) {
+		// Leaving configuration mode clears SettingButtons too (the row's own law).
+		bar.vars.set("ActionLevel", UAW.STANDARD);
+		bar.vars.set("SettingButtons", 0);
+		press();
+		assert.equal(level(bar.vars), UAW.CONFIGUREBAR);
+	}
+	bar.vars.set("ActionLevel", UAW.STANDARD);
+	bar.vars.set("SettingButtons", 0);
+	AW.actionQWeaponRightPressed(1);
+	assert.equal(level(bar.vars), UAW.WEAPONSETS, "IWD2 shows the weapon sets (:569–573)");
+	// A book button opens that book (:1034–1047).
+	AW.typeSpellPressed("Druid");
+	assert.equal(level(bar.vars), UAW.BOOK);
+	assert.equal(bar.vars.get("Type"), 1 << 2, "IE_IWD2_SPELL_DRUID");
+	// Innate's right-press opens the innates outside the standard row (:1002–1011); the
+	// fake has no innates, so the row then bails to standard (Spellbook.py:229–234).
+	bar.vars.set("QSpell", 7);
+	AW.actionInnateRightPressed();
+	assert.equal(bar.vars.get("QSpell"), null, "QSpell = None");
+
+	// BG2: the quick-spec right-press picks a slot instead (:642–646).
+	const bg2 = makeBar({ isIWD2: false });
+	AW.actionQSpecRightPressed(3);
+	assert.equal(bg2.vars.get("QSpell"), 3);
+	assert.notEqual(level(bg2.vars), UAW.CONFIGUREBAR, "no bar configuration off IWD2");
 });
