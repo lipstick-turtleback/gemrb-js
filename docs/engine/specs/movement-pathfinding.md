@@ -61,6 +61,13 @@ position to be SIDEWALL. Cutscenes bypass this wall check. A completed
 ordinary route clears WALK or RUN to AWAKE
 (`Map.cpp:678–689`, `Movable.cpp:319–574,949–975`).
 
+The PATHFINDER channel reports when the mover is near the only node but still
+outside the requested range, when it abandons inside that range, and when it
+backs off after a failed bump check. Near-goal abandon keeps the current
+action. Wall abandon releases it and reports the floor-position probe, radius
+flags and action ID. The radius sample runs only with the channel enabled
+(`Movable.cpp:447–527`, `PathFinder.h:33–39`).
+
 Bumping scores nearby free cells in tile space, penalizing moves ahead
 of the bumper or across its path. If no candidate is free, placement
 starts the regular search one tile out. An idle bumped actor tries to
@@ -559,7 +566,8 @@ GA_NO_DEAD|GA_NO_UNSCHEDULED)` is this actor → same un-bump (:283–288).
 Otherwise re-block (:291); EA < `EA_GOODCUTOFF` (30, ie_stats.h) increments
 `bumpBackTries`; after `MAX_BUMP_BACK_TRIES` (16, Actor.h:81) with
 `SquaredDistance(Pos, oldPos) < (circleSize*32)²` → `oldPos = Pos`, un-bump,
-tries=0; if destination is within the same cutoff → `ClearPath(true)` abandon
+tries=0; if destination is within the same cutoff → log BUMP-BACK ABANDON
+through the PATHFINDER channel, then `ClearPath(true)`
 (:292–306).
 
 **Scriptable SetScript (Scriptable.cpp:120–138)** — idx ≥ MAX_SCRIPTS → error

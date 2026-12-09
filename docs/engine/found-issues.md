@@ -9,6 +9,16 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T21:27Z · r2245 — movement collision traces
+
+MV-1 and MV-2 are fixed and [archived](found-issues-archive.md). Verified clean against
+`Movable.cpp:421–527`: final-leg collision clamping, out-of-range backoff
+versus in-range abandon, bump fall-through and the four-pixel wall release.
+
+The [classic demo gate review](audit-classic-demo-gate-2026-12-09.md) found two
+outdated test expectations and a worker RSS failure. CDG-1–3 are fixed and
+[archived](found-issues-archive.md).
+
 ## 2026-12-09T10:10Z · r2233 — CHU window logic review, pass 5: nothing left open
 
 Pass 5 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) read MenuWindow, GUICommonWindows, LevelUp, DualClass, CharGenCommon and GUIPortraitCommon line by line. CHU-46 to CHU-54 and the PST row CHU-41 are fixed and archived (CHU-52 to CHU-54 from a sweep of the PST scripts); no CHU row is open.
@@ -66,12 +76,7 @@ Also fixed while pinning: `r1612-movable-bumpaway`'s fake area carried `getBlock
 `getBlocked`, i.e. the fake had exactly the methods the production code happened to call — the `R20-TEST-03`
 family. It now answers both reads (and the fake bumper has the `getScriptName` the trace prints).
 
-**Still open in `MV-1` — 4 sites**, and they need a structural round rather than a transcription:
-`:460` NEAR-GOAL HELD, `:466` NEAR-GOAL ABANDON, `:489` "backing off", `:511` WALL ABANDON. Their arguments
-(`nmptStep`, `nearGoalCutoff`, `collisionLookaheadRadius`, `wallProbe`, `GetBlockedInRadius(wallProbe, …)`)
-belong to upstream's near-goal/wall branches, which `Movable.doStep` collapses into
-`path.length === 1 && inRange && nearStep` plus a four-corner wall test. Logging them faithfully means first
-porting those branches' shape; inventing the values to fill a DEBUG line would be rule 11.
+The final four sites were fixed in r2245. See the [collision review](audit-movement-collision-2026-12-09.md).
 
 ## 2026-12-09T08:05Z · r2227 — kitted characters level up identically through both `Setup*` families
 
@@ -2722,11 +2727,7 @@ Plan §4 item 1.13 (Container, Door, Highlightable, InfoPoint, Movable, Scriptab
 0 unresolved, flags 35 → 5 (four `OVERLOAD` merges and two faithful compactions), 45 cite
 lines corrected.
 
-| id   | severity | subsystem        | port location                | oracle cite                                    | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | status                                                        |
-| ---- | -------- | ---------------- | ---------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| MV-1 | low      | scriptable/debug | `core/Scriptable/Movable.js` | `core/Scriptable/Movable.cpp:21–24` + 19 sites | `MoveTag(who)` — the `[t=<ticks>] <script name>` prefix — and the `LogDebugPathfinder` lines it prefixes. **13 of 17 remaining sites ported in r2228** (bumpAway :265, bumpBack :301, doStep :370/:404/:483, trimStale :609, scheduleFindPath :694, onPathCalculated :701, walkTo :796/:816/:829/:839, clearPath :952), pinned gated in `r2228-movable-pathfinder-traces` (silent with the bit clear, exactly like `PathFinder.h:33–39`), and the old `pathAbandoned \|\| SMPos == Des` merge split into upstream's two branches. **4 sites remain**: :460 NEAR-GOAL HELD, :466 NEAR-GOAL ABANDON, :489 "backing off", :511 WALL ABANDON — their arguments belong to upstream's near-goal/wall branches, which `Movable.doStep` collapses today; porting them needs that restructuring first, not invented values. | open — 4 DEBUG-only sites, blocked on the doStep branch shape |
-
-_`S-2` (fixed r1783) moved to [the archive](found-issues-archive.md#2026-12-09--r2219--the-last-fixed-rows-leave-the-open-ledger-rule-18) by the r2219 sweep; this section keeps its open `MV-1` row._
+_`S-2` (fixed r1783) moved to [the archive](found-issues-archive.md#2026-12-09--r2219--the-last-fixed-rows-leave-the-open-ledger-rule-18) by the r2219 sweep. `MV-1` moved to the archive after r2245._
 
 The other 29 flags read: `Container`, `Highlightable` and most of `Door`/`Scriptable`/`Movable`
 were **cite hygiene** (bare `File.cpp` mentions the census cannot read, plus exact spans);

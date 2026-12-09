@@ -1,7 +1,7 @@
 // r2228 — the Movable trace sites: ported, and gated by DebugMode.PATHFINDER like upstream.
 //
 // `LogDebugPathfinder` (PathFinder.h:33–39) is a *gated* DEBUG channel: the whole point of the
-// template is that a plain debug build does not spam per-request output, so the twelve call sites
+// template is that a plain debug build does not spam per-request output, so the call sites
 // in `Movable.cpp` only speak when `DebugMode::PATHFINDER` is on. The port had the helper and two
 // traces (Movable.cpp:342–350, r1783); the rest of the file's diagnostics were simply absent, so a
 // pathfinder hunt had to guess which state the actor was in.
@@ -24,11 +24,13 @@ import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
+	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
-import { SearchmapPoint } from "../src/core/Region.js";
+import { Point, SearchmapPoint } from "../src/core/Region.js";
 import { Movable, MovementState } from "../src/core/Scriptable/Movable.js";
+import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 
 const cell = (x, y) => new SearchmapPoint(x, y).toNavmapCenter();
 
@@ -60,7 +62,8 @@ const mk = () => {
 function capture(fn) {
 	const lines = [];
 	toggleLogging(true);
-	addLogWriter({ writeLogMessage: (m) => lines.push(String(m.message ?? "")), flush() {} });
+	const writer = { writeLogMessage: (m) => lines.push(String(m.message ?? "")), flush() {} };
+	addLogWriter(writer);
 	const previous = getMainLogLevel();
 	setMainLogLevel(LogLevel.INTERNAL);
 	try {
@@ -68,6 +71,7 @@ function capture(fn) {
 		return lines;
 	} finally {
 		setMainLogLevel(previous);
+		removeLogWriter(writer);
 	}
 }
 
@@ -187,4 +191,128 @@ test("the traces are silent when DebugMode.PATHFINDER is off (upstream's gate)",
 	assert.doesNotMatch(text, /SAME-CELL STOP/);
 	assert.doesNotMatch(text, /dropping movement/);
 	assert.doesNotMatch(text, /filed request ID=/);
+});
+
+function collisionStep(requestedDistance, areaOverrides = {}) {
+	const mover = mk();
+	const area = mover.getCurrentArea();
+	Object.assign(
+		area,
+		{
+			services: { gameControl: { inCutSceneMode: () => false } },
+			getStepTime: () => 4,
+			getActorAt: () => null,
+		},
+		areaOverrides,
+	);
+	mover.setScriptName("mover");
+	mover.setPos(new Point(100, 100));
+	mover.circleSize = 1;
+	mover.Destination = new Point(120, 100);
+	mover.requestedGoalDistance = requestedDistance;
+	mover.path = [{ point: new Point(110, 100), orient: 0 }];
+	mover.movementState = MovementState.Moving;
+	mover.blocksSearchMap = () => true;
+	mover.CurrentAction = { actionID: 42 };
+	return mover;
+}
+
+function collisionBlocker() {
+	const blocker = mk();
+	blocker.setScriptName("blocker");
+	blocker.setPos(new Point(108, 100));
+	blocker.blocksSearchMap = () => true;
+	blocker.validTarget = () => true;
+	return blocker;
+}
+
+test("a near step outside requested range backs off, while reaching the range abandons the path", () => {
+	const blocker = collisionBlocker();
+	const probes = [];
+	const getActorAt = (point) => {
+		probes.push([point.x, point.y]);
+		return blocker;
+	};
+	const outside = collisionStep(19, { getActorAt });
+	const inRange = collisionStep(20, { getActorAt });
+	const text = capture(() => {
+		outside.doStep(1, 100);
+		inRange.doStep(1, 100);
+	}).join("\n");
+
+	assert.deepEqual(
+		probes,
+		[
+			[108, 100],
+			[108, 100],
+		],
+		"the final leg clamps lookahead to one step",
+	);
+	assert.equal(outside.randomBackoff, 8);
+	assert.equal(outside.movementState, MovementState.Moving);
+	assert.equal(outside.pathAbandoned, false);
+	assert.equal(inRange.movementState, MovementState.NoMovement);
+	assert.equal(inRange.pathAbandoned, true);
+	assert.equal(inRange.CurrentAction.actionID, 42, "keep the action which requested movement");
+	assert.match(
+		text,
+		/mover: NEAR-GOAL HELD .*distToDest=20 > requestedDist=19 stepPersonalDist=0 cutoff=16\.0 blocker=blocker at \(108,100\)/,
+	);
+	assert.match(
+		text,
+		/mover: backing off for 8 ticks, blocker at \(108,100\).*iCanBump=false blockerBumpable=true lastNode=true nearStep=true/,
+	);
+	assert.match(
+		text,
+		/mover: NEAR-GOAL ABANDON .*requestedDist=20 \(withinRequested=true\).*myRadius=12 lookahead=1 blocker=blocker at \(108,100\) blockerRadius=16 rawDistToBlocker=8/,
+	);
+});
+
+test("wall abandon traces the floor position and released action only with pathfinder debug on", () => {
+	for (const enabled of [true, false]) {
+		setDebugMode(enabled ? DebugMode.PATHFINDER : 0, BitOp.SET);
+		const radiusProbes = [];
+		const mover = collisionStep(0, {
+			getBlocked: () => PATH_MAP_FLAGS.SIDEWALL,
+			getBlockedInRadius: (point, size) => {
+				radiusProbes.push([point.x, point.y, size]);
+				return PATH_MAP_FLAGS.SIDEWALL;
+			},
+		});
+		const text = capture(() => mover.doStep(1, 100)).join("\n");
+		assert.equal(mover.CurrentAction, null);
+		assert.equal(mover.movementState, MovementState.NoMovement);
+		assert.deepEqual(radiusProbes, enabled ? [[108, 100, 1]] : []);
+		if (enabled) {
+			assert.match(
+				text,
+				/mover: WALL ABANDON at Pos=\(100,100\).*probe=\(108,100\) probeFlags=8 stepTarget=\(110,100\).*probeRadiusFlags=8.*releasingActionID=42/,
+			);
+		} else {
+			assert.doesNotMatch(text, /WALL ABANDON/);
+		}
+	}
+});
+
+test("bump-back reports abandonment only when recovery clears the path", () => {
+	for (const [destinationX, abandonsPath] of [
+		[131, true],
+		[132, false],
+	]) {
+		const mover = collisionStep(0, { getBlocked: () => PATH_MAP_FLAGS.SIDEWALL });
+		mover.Destination = new Point(destinationX, 100);
+		mover.oldPos = new Point(90, 100);
+		mover.bumped = true;
+		mover.bumpBackTries = 16;
+		mover.getStat = () => 2; // IE_EA below EA_GOODCUTOFF
+
+		const text = capture(() => mover.bumpBack()).join("\n");
+		assert.equal(mover.bumped, false);
+		assert.equal(mover.path.length, abandonsPath ? 0 : 1);
+		if (abandonsPath) {
+			assert.match(text, /BUMP-BACK ABANDON after 16 tries .*dist=31 < cutoff=32/);
+		} else {
+			assert.doesNotMatch(text, /BUMP-BACK ABANDON/);
+		}
+	}
 });

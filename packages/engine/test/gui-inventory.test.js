@@ -484,8 +484,10 @@ test("BG2 GUISTORE opens a merchant, shows stock information and charges the sel
 	const quantity = amount.getControl(6);
 	quantity.textInput({ text: "xyz" });
 	assert.equal(quantity.queryText(), "1", "merchant quantity also rejects letters");
-	amount.getControl(6).setText("2");
-	amount.getControl(6).performAction(ControlAction.CustomAction);
+	quantity.setText("2");
+	quantity.performAction(ControlAction.CustomAction);
+	assert.equal(manager.modalWindow()?.windowId, 16, "the text action keeps the amount window open");
+	amount.getControl(2).performAction(ControlAction.Click); // Done (GUISTORE.py:1361–1364)
 	assert.equal(window.getControl(0x1000002b).text, String(2 * cost));
 
 	buy.performAction(ControlAction.Click);

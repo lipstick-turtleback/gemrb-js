@@ -817,10 +817,11 @@
 				"packages/engine/test/truthfulness-sweep.test.js",
 				"packages/engine/test/r1595-movable-movement-cluster.test.js",
 				"packages/engine/test/r1606-movable-stale-trim.test.js",
-				"packages/engine/test/r1612-movable-bumpaway.test.js"
+				"packages/engine/test/r1612-movable-bumpaway.test.js",
+				"packages/engine/test/r2228-movable-pathfinder-traces.test.js"
 			],
-			"round": 1958,
-			"notes": "full movement state machine: walk/run/randomWalk/doStep/bumpAway + private advancePastReachedStep/trimStaleLeadingSteps/findBumpSpot/isOutOfTheWayOf/bumpBack + path scheduling; all upstream methods ported CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): GetRandomWalkCounter added. · r938: HandleAnkhegStance reads GetAnims()->GetAnimType(). · r1197: DoStep polling (:341-355) and OnPathCalculated RemoveFoundPath (:707) ported faithfully. r1452: rule-12 — restored the upstream resist/bounce/abandon/CR/steal log lines dropped by the mechanical port. · r1595 (verified, unit-tested r1595-movable-movement-cluster.test.js, 8/8 mutants caught): WalkTo/OnPathCalculated/DoStep/RandomWalk movement cluster (Movable.cpp:319–546, 699–779, 783–845, 855–928) audited branch-for-branch — 1:1, no gaps; markers flipped. · r1606 (TrimStaleLeadingSteps pinned via OnPathCalculated: source==Pos no-op, behind-node dot<0 walkable drop, 2-node guard, first-leg reorient; 5 mutants killed) · r1612 (BumpAway/FindBumpSpot/IsOutOfTheWayOf pinned: scoring, side penalty, passable + clearance vetoes, zero-heading fallback; 9 mutants killed) r1958 (LB-1 re-baseline from audit-scriptable-family-2026-12-06.md): 30 rows, 0 unresolved, 0 flags; depth 60.9 % of a 62.5 % ceiling = 97.5 % of reachable. The last flag was the SetOrientation OVERLOAD: upstream has the (value, slow) form (:95-105) and the (from, to, slow) geometry form (:107-110) that delegates with GetOrient; the port cannot overload, so both spans are now cited and the geometry form carries its own name, like StatePolygon and GetWeaponSlot. The audit also found MoveTag (Movable.cpp:21-24) as a missing engine helper, ported then. portPercent -> 99 (schema ceiling for partial, LB-4).",
+			"round": 2245,
+			"notes": "full movement state machine: walk/run/randomWalk/doStep/bumpAway + private advancePastReachedStep/trimStaleLeadingSteps/findBumpSpot/isOutOfTheWayOf/bumpBack + path scheduling; all upstream methods ported CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): GetRandomWalkCounter added. · r938: HandleAnkhegStance reads GetAnims()->GetAnimType(). · r1197: DoStep polling (:341-355) and OnPathCalculated RemoveFoundPath (:707) ported faithfully. r1452: rule-12 — restored the upstream resist/bounce/abandon/CR/steal log lines dropped by the mechanical port. · r1595 (verified, unit-tested r1595-movable-movement-cluster.test.js, 8/8 mutants caught): WalkTo/OnPathCalculated/DoStep/RandomWalk movement cluster (Movable.cpp:319–546, 699–779, 783–845, 855–928) audited branch-for-branch — 1:1, no gaps; markers flipped. · r1606 (TrimStaleLeadingSteps pinned via OnPathCalculated: source==Pos no-op, behind-node dot<0 walkable drop, 2-node guard, first-leg reorient; 5 mutants killed) · r1612 (BumpAway/FindBumpSpot/IsOutOfTheWayOf pinned: scoring, side penalty, passable + clearance vetoes, zero-heading fallback; 9 mutants killed) r1958 (LB-1 re-baseline from audit-scriptable-family-2026-12-06.md): 30 rows, 0 unresolved, 0 flags; depth 60.9 % of a 62.5 % ceiling = 97.5 % of reachable. The last flag was the SetOrientation OVERLOAD: upstream has the (value, slow) form (:95-105) and the (from, to, slow) geometry form (:107-110) that delegates with GetOrient; the port cannot overload, so both spans are now cited and the geometry form carries its own name, like StatePolygon and GetWeaponSlot. The audit also found MoveTag (Movable.cpp:21-24) as a missing engine helper, ported then. portPercent -> 99 (schema ceiling for partial, LB-4). r2245: MV-1 closed; DoStep collision traces share the real clamped lookahead, near-goal and wall-probe values.",
 			"purpose": "Actor route requests, movement steps, collision, and orientation.",
 			"depthPercent": 61.8,
 			"methodsCensus": true,
@@ -1389,7 +1390,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-12-09",
-		"round": 2244,
+		"round": 2245,
 		"updated": "2026-12-09",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
