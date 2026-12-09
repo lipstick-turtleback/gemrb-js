@@ -9,7 +9,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { AutoresizeFlags, ViewFlags } from "../core/GUI/View.js";
-import { WindowPosition } from "../core/GUI/Window.js";
+import { WindowFlags, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { toggleViewsVisible } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -160,7 +160,9 @@ export function onLoad(svc) {
 		return null;
 	}
 	// MessageWindow.py:27–29 — borderless, ignoring window-level events, then the aliases.
-	win.setFlags(ViewFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR);
+	// WF_BORDERLESS is a *window* flag; ViewFlags has no Borderless, so the port's
+	// `ViewFlags.Borderless` was undefined and the bit was dropped (CHU-85).
+	win.setFlags(WindowFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR);
 	win.setPosition?.(WindowPosition.Bottom | WindowPosition.Hmid);
 	return bindMessageWindow(win, svc);
 }

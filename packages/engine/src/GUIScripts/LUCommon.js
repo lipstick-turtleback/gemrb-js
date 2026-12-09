@@ -340,7 +340,7 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 		// only worry about the newer class; we only get the hp bonus if the old class is reactivated
 		if (levels[0] <= levels[1]) {
 			Log(
-				LogLevel.INFO,
+				LogLevel.MESSAGE, // CHU-88: LogLevel has no INFO
 				"LUCommon",
 				"SetupHP: dual class not past its old level ({} <= {}) — no HP",
 				levels[0],

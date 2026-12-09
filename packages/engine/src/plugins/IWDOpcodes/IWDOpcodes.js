@@ -953,7 +953,12 @@ function fx_fireshield(_owner, target, fx, ctx) {
 	}
 	// a CastSpellOnCondition effect for the payload (bg2 style).
 	if (fx.FirstApply) {
-		const fx2 = ctx.createEffect("CastSpellOnCondition", 1, PI.COND_GOTHIT, FX_DURATION.ABSOLUTE);
+		const fx2 = ctx.createEffect(
+			"CastSpellOnCondition",
+			1,
+			OpcodeParams.COND_GOTHIT,
+			FX_DURATION.ABSOLUTE,
+		); // CHU-87: PI has none
 		fx2.Duration = fx.Duration;
 		fx2.Source = fx.Source;
 		fx2.Resource = fx.Resource;

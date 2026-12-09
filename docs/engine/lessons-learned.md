@@ -1278,6 +1278,26 @@ drifting towards unanswerable. See "The oracle is a depleting asset" in
 [`reference-sources.md`](reference-sources.md), and capture the observed value, not just the
 formula derived from it.
 
+## Lesson 52 — an undefined constant is the quietest bug this port has (r2239–r2240)
+
+Reading a member an enum object does not define gives `undefined`, and every common use of a
+constant swallows it: `flags | undefined` keeps the other bits, `getStat(undefined)` answers 0,
+`x === undefined` is just false, `?? 0` substitutes a wrong but valid id. Seven such reads
+survived unit tests, lint, the CHU harness and the live BG2:EE runs, because each one only
+disabled a branch — a PST thief's float-menu actions (CHU-83), the IWD2 overview's spell list
+(CHU-84), the message window's WF_BORDERLESS (CHU-85), the casting-sound channel (CHU-86), an
+IWD opcode's on-hit payload (CHU-87), two log levels and a rule-12 drop log (CHU-88/89).
+
+Prevention:
+
+- Name constants from the module that defines them; never default one with `??`. A wrong
+  import name fails at load; a wrong member never fails.
+- Upstream's flag families are separate enums (`WF_*` window flags vs `IE_GUI_VIEW_*` view
+  flags); OR them from their own objects, even when the Python ORs them in one expression.
+- `npm run check:enums` (`scripts/check-enum-members.mjs`, in `npm run check`) rejects any
+  `X.member` read of an imported enum-like object that lacks the key. Its first run on the tree
+  found the two boot.js reads the hand scan had missed — the proof Lesson 50 asks for.
+
 ## Lesson — a failing assertion on an engine object is a memory bomb
 
 **Observed (2026-12-08, r2202):** one stale pin asserted identity between `undefined` and a

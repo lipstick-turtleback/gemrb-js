@@ -5593,7 +5593,8 @@ export async function bootEngine({
 			// core->SetEventFlag; the host refreshes the portrait off the "ended"
 			// emit, so log the drop here (rule 12) instead of a silent no-op.
 			setEventFlag: (flag) => {
-				if (flag === EventFlags.EF_PORTRAIT) {
+				if (flag === EventFlags.PORTRAIT) {
+					// CHU-89: was the undefined `.EF_PORTRAIT`
 					logTo(
 						logger,
 						LOG_LEVEL.DEBUG,
@@ -6157,7 +6158,7 @@ export async function bootEngine({
 		getCurrentContainer: () => interfaceGetCurrentContainer(),
 		/** `Log(INFO, "GUIScript", …)` (GUIScript.cpp:11238–11245) — the script-level trace line the
 		 * spell/item paths print through; the facade had no such name, so all seven fell silent. */
-		log: (message) => Log(LogLevel.INFO, "GUIScript", "{}", message),
+		log: (message) => Log(LogLevel.MESSAGE, "GUIScript", "{}", message), // CHU-88: no INFO level
 		/** GemRB.SetEventFlag (GUIScript.cpp) — the selection-change repaint seam. */
 		setEventFlag: (flag) => setEventFlag(flag),
 		getPlt: cache.peekPlt,

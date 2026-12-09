@@ -1,5 +1,5 @@
-- **r2239: never default a missing constant with `??`.** `IE.IE_IWD2_SPELL_BARD ?? 0` hid that
-  the name does not exist on `IE`, and `getStat(IE.CLASS)` passed `undefined` silently; both
-  left IWD2/PST paths dead with no log (CHU-83, CHU-84). Import a constant from the module
-  that defines it, so a wrong name fails at load. A repo-wide scan
-  (grb-tmp probe: every `IE.X`/`GA.X` against ie_stats.js) found no other hit.
+- **r2240: undefined enum members are a gate, not a review item.** After pass 25's two finds,
+  a scan of every imported enum-like object found four more (CHU-85…88) and the shipped gate two
+  more (CHU-89, a second `LogLevel.INFO`). `scripts/check-enum-members.mjs` now runs in
+  `npm run check`: frozen or all-primitive object exports only (service bags are never judged),
+  comments and literals masked, assignment targets skipped. Lesson 52 in lessons-learned.md.

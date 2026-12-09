@@ -9,6 +9,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { GFFlags, IE } from "../src/index.js";
 import { importSpell } from "../src/plugins/SPLImporter/SPLImporter.js";
 
@@ -150,6 +151,7 @@ test("r1520: a BG2:EE spell casts with the enhanced sound and the hacked icon", 
 
 	// The consumer agrees: a 5-tick female cast plays CHA_fm03 / CHA_fm06, not CHA_fm00.
 	const played = [];
+	const channels = [];
 	const owner = { Pos: { x: 0, y: 0 }, getOrientation: () => 0, GetOrientation: () => 0 };
 	const queue = { getOwner: () => owner, addEffect() {}, effects: [] };
 	const spell = importSpell(
@@ -159,8 +161,13 @@ test("r1520: a BG2:EE spell casts with the enhanced sound and the hacked icon", 
 	);
 	spell.addCastingGlow(queue, 5, IE.SEX_FEMALE, {
 		hasFeature: on.hasFeature,
-		playDirectional: (res) => played.push(res),
+		playDirectional: (res, channel) => {
+			played.push(res);
+			channels.push(channel);
+		},
 		gameTime: 0,
 	});
 	assert.deepEqual(played, ["CHA_fm06"], "duration>3 with the bg2 bit → gender letter + index");
+	// Spell.cpp:125 — SFXChannel::Casting; the port read the undefined `.Casting` (CHU-86).
+	assert.deepEqual(channels, [SFXChannel.CASTING]);
 });
