@@ -13,7 +13,6 @@
 //   getVar(name) / setVar(n, v)   GemRB.GetVar / SetVar (null = None)
 //   getToken(name) / setToken     GemRB.GetToken / SetToken (null = None)
 //   hasResource(ref, type, silent) GemRB.HasResource
-//   getPicture(resref)            SpriteFromPy for a resref (Button_SetPicture)
 //   getPlayer(slot)               the actor GetPlayerStat(slot, …) reads
 //   createPlayer(ref, slot, import, version) GemRB.CreatePlayer
 //   loadTable(name)               GemRB.LoadTable
@@ -30,7 +29,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
-import { setCreatureStat } from "../plugins/GUIScript/GUIScript.js";
+import { buttonSetPicture, setCreatureStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isBG2Demo } from "./GameCheck.js";
 import { getActorClassTitle, getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
@@ -127,7 +126,7 @@ export function displayOverview(step, svc) {
 			(svc.hasResource?.(PortraitName, RES.RES_BMP, true) ||
 				svc.hasResource?.("NOPORTMD", RES.RES_BMP, true))
 		) {
-			setPicture(portraitButton, PortraitName, "NOPORTMD");
+			buttonSetPicture(svc, portraitButton, PortraitName, "NOPORTMD"); // :43 Button.SetPicture
 		}
 		portraitButton.setState(ButtonState.LOCKED);
 	}
@@ -205,17 +204,6 @@ export function displayOverview(step, svc) {
 	}
 	CharGenWindow.focus();
 	return CharGenWindow;
-}
-
-/** Button_SetPicture (GUIScript.cpp:3371–3401): the picture, else the default one. */
-function setPicture(button, pic, defaultPic) {
-	const sprite = services.getPicture?.(pic) ?? services.getPicture?.(defaultPic) ?? null;
-	if (!sprite) {
-		button.setPicture(null);
-		Log(LogLevel.ERROR, "GUIScript", "Neither picture resource found! ({}, {})", pic, defaultPic);
-		return;
-	}
-	button.setPicture(sprite);
 }
 
 /** The `for part in range(1, step+1)` body of DisplayOverview (CharGenCommon.py:132–228). */

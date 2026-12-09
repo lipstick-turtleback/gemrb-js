@@ -24,6 +24,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import {
+	buttonSetPicture,
 	fillPlayerInfo,
 	GTV,
 	getPlayerPortrait,
@@ -94,15 +95,8 @@ let WindowButtonPosition = CHARGEN_BUTTONS;
 const gameDataOf = (svc) => svc.gs?.gameData ?? svc.gameData ?? null;
 const getVar = (svc, name) => svc.gs?.getVar?.(name) ?? getGuiDictionary().get(name);
 
-/** Button_SetPicture(resref, default) (GUIScript.cpp:3371–3401) through SpriteFromPy. */
-function setPicture(button, pic, defaultPic) {
-	const sprite = (ref) =>
-		services.getPicture?.(ref) ?? gameDataOf(services)?.getAnySprite?.(ref, 0, 0, true) ?? null;
-	const picture = sprite(pic) ?? sprite(defaultPic);
-	if (!picture)
-		Log(LogLevel.ERROR, "GUIScript", "Neither picture resource found! ({}, {})", pic, defaultPic);
-	button?.setPicture(picture ?? null);
-}
+/** Button.SetPicture(resref, default) — the shared binding (GUIScript.cpp:3371–3399). */
+const setPicture = (button, pic, defaultPic) => buttonSetPicture(services, button, pic, defaultPic);
 
 /** The PC GetGender and the GUIREC paths read (GameGetSelectedPCSingle or Slot). */
 function currentPC(svc) {

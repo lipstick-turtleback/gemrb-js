@@ -139,7 +139,6 @@ function makeSvc({ actors = [], maxPartySize = 6 } = {}) {
 					queryField: (row, col) => (col === "25POST_DIALOG_FILE" ? "POSTDLG" : "X"),
 				};
 			},
-			getAnySprite: () => SPRITE,
 		},
 		generateAction: () => ({ action: true }),
 	};
@@ -210,6 +209,30 @@ test("updateReformWindow: label, done state, remove gating and portrait states",
 	assert.equal(b1.borders[0].enabled, false);
 	assert.equal(reform.getControl(15).isDisabled(), true);
 	assert.equal(reform.getControl(15).supportsAction(ControlAction.Click), false);
+});
+
+test("updateReformWindow: a portrait-less PC falls back to NOPORTSM through SpriteFromPy (CHU-32)", () => {
+	setGuiDictionary(new Map());
+	const bare = makeActor(1);
+	bare.copyPortrait = () => null;
+	const actors = [bare, makeActor(2)];
+	const { svc, reform } = makeSvc({ actors });
+	// Button.SetPicture (portrait["Sprite"], "NOPORTSM") (PartyReform.py:56–58): a None
+	// sprite falls to the default resref, read through the ImageMgr seam — not a BAM.
+	const looked = [];
+	const NOPORT = { ref: "NOPORTSM", Frame: { x: 0, y: 0, w: 10, h: 10 } };
+	svc.getImage = (ref) => {
+		looked.push(ref);
+		return ref === "NOPORTSM" ? NOPORT : null;
+	};
+	updateReformWindow(reform, 1, svc);
+	assert.equal(reform.getControl(0).picture, NOPORT);
+	assert.equal(
+		reform.getControl(1).picture,
+		SPRITE,
+		"a real portrait sprite passes straight through",
+	);
+	assert.deepEqual(looked, ["NOPORTSM"]);
 });
 
 test("updateReformWindow overflow: countdown label and disabled Done", () => {

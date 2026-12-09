@@ -23,7 +23,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
-import { getPlayerPortrait, leaveParty } from "../plugins/GUIScript/GUIScript.js";
+import { buttonSetPicture, getPlayerPortrait, leaveParty } from "../plugins/GUIScript/GUIScript.js";
 import { isGameGUIHidden, setGameGUIHidden } from "./CommonWindow.js";
 import { FRAME_PC_SELECTED, getPortraitButtons } from "./PortraitWindow.js";
 
@@ -45,10 +45,9 @@ function canDismiss(actor) {
 	return !!actor && !(actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE);
 }
 
-/** Portrait sprite with the NOPORTSM fallback (Button_SetPicture default). */
+/** GemRB.GetPlayerPortrait (pc, 1)["Sprite"] (PartyReform.py:56). */
 function portraitSprite(svc, pc) {
-	const portrait = getPlayerPortrait({ getGame: () => svc.game }, pc, 1);
-	return portrait?.Sprite ?? svc.gs?.gameData?.getAnySprite("NOPORTSM", 0, 0, true) ?? null;
+	return getPlayerPortrait({ getGame: () => svc.game }, pc, 1)?.Sprite ?? null;
 }
 
 /** UpdateReformWindow (PartyReform.py:17–63) — the overflow count, the done
@@ -93,7 +92,7 @@ export function updateReformWindow(window, select, svc) {
 		}
 
 		button.setVisible(true);
-		button.setPicture(portraitSprite(svc, pc));
+		buttonSetPicture(svc, button, portraitSprite(svc, pc), "NOPORTSM"); // :56–58
 	}
 
 	// if nobody can be removed, just close the window

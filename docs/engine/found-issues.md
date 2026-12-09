@@ -9,13 +9,9 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-09T07:18Z · r2230 — CHU window logic review, pass 3: one open row
+## 2026-12-09T07:18Z · r2230 — CHU window logic review, pass 3: all fixed
 
-Pass 3 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) walked eleven more scripts (Start, StartOpt, DemoEnd, LoadScreen, GUISONGS, GUIMOVIE, GUIWORLD, LUHLASelection, Console, TextScreen, BG2 GUILOAD). CHU-28 to CHU-31 are fixed and archived. The duplicated `Button_SetPicture` copies stay open:
-
-| id     | sev | window / script                             | port location                                                | oracle                                                    | finding                                                                                                                                                                                                                                                                      | status |
-| ------ | --- | ------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| CHU-32 | P3  | chargen, portrait and party-reform pictures | `CharGenCommon.js`, `GUIPortraitCommon.js`, `PartyReform.js` | `GUIScript.cpp:3371–3399`; `PythonConversions.cpp:94–107` | Three more local copies of `Button_SetPicture`. Their sprite lookup differs from the binding's `SpriteFromPy` (two fall back to `getAnySprite`), so folding them onto `buttonSetPicture` needs a per-site check that the same resources still resolve. Not changed in r2230. | open   |
+Pass 3 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) walked eleven more scripts (Start, StartOpt, DemoEnd, LoadScreen, GUISONGS, GUIMOVIE, GUIWORLD, LUHLASelection, Console, TextScreen, BG2 GUILOAD). CHU-28 to CHU-31 were fixed in r2230 and CHU-32 in r2231; all five rows are in the archive.
 
 Verified clean in this round: **LoadScreen, GUISONGS, GUIMOVIE, GUIWORLD (r1102 deviation), Console, TextScreen; LUHLASelection behaviour (structure merged); BG2 GUILOAD steps (async pending/restore added)**.
 

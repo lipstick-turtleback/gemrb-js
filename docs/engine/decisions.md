@@ -11821,3 +11821,20 @@ The inventory now stands at 67 walked, 10 prior-only and 16 PST out of scope. Fo
 - **BG2 GUILOAD's async load handling is the filesystem boundary.** A save loads through the async
   filesystem seam, so the window disables its rows while the load is pending and restores them if
   the load fails. Upstream's steps and their order are unchanged.
+
+## 2026-12-09 — r2231: CHU-32, the last `Button_SetPicture` copies fold onto `buttonSetPicture`
+
+CharGenCommon, GUIPortraitCommon and PartyReform each carried their own `Button_SetPicture`. They now
+call the shared `buttonSetPicture` (`GUIScript.cpp:3371–3399`) with the script svc. Decisions:
+
+- **`SpriteFromPy` reads only `ImageMgr` plugins (`PythonConversions.cpp:94–107`).** The portrait and
+  party-reform copies fell back to `GameData.getAnySprite`, which tries a BAM first. A BAM is an
+  `AnimationMgr`, never an `ImageMgr`, so that fallback was not upstream's lookup; it is gone.
+- **Checked against real data before the fold.** In the BG2:EE `chitin.key` every `NOPORT*` default
+  is a BMP with no BAM of the same name, and the old BAM fallback only ran after the BMP lookup
+  missed, so no portrait changes resolution. The probe stays in `grb-tmp/key-lookup.mjs`.
+- **PartyReform hands the binding both arguments.** `Button.SetPicture (portrait["Sprite"],
+"NOPORTSM")` (`PartyReform.py:56–58`) is now passed through as-is: a sprite passes through
+  `SpriteFromPy`, and a missing one falls to the resref.
+- **Test fakes supply the real seam.** The portrait-window test fed pictures through
+  `gameData.getAnySprite`; it now supplies `svc.getImage`, the seam `spriteFromPy` reads.
