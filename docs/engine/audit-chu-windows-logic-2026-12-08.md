@@ -333,6 +333,11 @@ in core/DualClass.js and boot, LevelUp's lunumab in LUHLASelection.js, Spellbook
 ActionsWindow.js, and LUSkillsSelection's clasiskl is disabled upstream
 (LUSkillsSelection.py:244).
 
+Pass 24 ran `chu:interact` on the classic BG2 demo (`_blobs_/bg2-demo/game`), the only other
+install here; it takes the non-EE branches CHU-80 touched. 27 packs, 349 windows, 3351
+controls, 0 errors, 0 exceptions. New log family: the demo's missing area BIFs
+(upstream-identical, now in `known-issues.md`).
+
 - **PST and IWD2 data are not installed here**, so those branches stay verified against the
   oracle text and unit pins only.
 
