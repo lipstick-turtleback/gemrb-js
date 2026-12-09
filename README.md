@@ -61,7 +61,7 @@ keeps.
 Findings, counts and citations: [GemRB test-suite audit](docs/engine/gemrb-test-suite-audit.md).
 
 See [`AGENTS.md`](AGENTS.md) for the working rules (parity law, verify chain,
-rendering-layer split, links), and [`_plan_/plan.md`](_plan_/plan.md) for the original
+rendering and UI, doc map), and [`_plan_/plan.md`](_plan_/plan.md) for the original
 architecture specification. This README tracks what is actually built.
 
 ## Status
@@ -92,16 +92,16 @@ See [port status](docs/engine/port-status.md) for the generated report.
 ## Stack decisions
 
 - Plain JavaScript ES modules + JSDoc types — **no TypeScript compilation**, no
-  transpiling. Biome for lint+format (`npm run check`); esbuild is the only bundler
-  (devDep, web host only — the core stays bundler-agnostic ESM).
-- Engine core (`packages/core`) has **zero runtime dependencies** and must not import
-  `node:*` or browser APIs — everything platform-specific is injected via the
-  `@grb/platform-node` / `@grb/platform-web` adapters (see
-  [platform-interface](docs/engine/platform-interface.md)).
-- `packages/sim` is the model; hosts are the view. The sim never touches DOM/canvas.
+  transpiling. Biome for lint+format, Prettier for Markdown (`npm run check`); esbuild
+  is the only bundler (devDep, web host only — the engine stays bundler-agnostic ESM).
+- The engine (`packages/engine`) mirrors GemRB's `core/` and `plugins/` file by file and
+  must not import `node:*` or browser APIs — everything platform-specific is injected
+  through the `@grb/sdl` proxy and the `@grb/platform-node` / `@grb/platform-web`
+  adapters (see [platform-interface](docs/engine/platform-interface.md)).
+- The engine is the model; hosts are the view. The engine draws its own GUI (CHU
+  windows, BAM fonts, cursor, tooltips) through the video seam; hosts only present it.
 - Behavior specs live in [`docs/engine/`](docs/engine/), grounded in verified GemRB
-  source; [full-port roadmap](docs/engine/full-port-roadmap.md) sequences what gets
-  ported next and what stays mocked.
+  source; the [engine guide](docs/engine/README.md) points at the current plans.
 - License: GPL-2.0-or-later (behavioral port of GemRB). Reference checkouts are pinned
   under `_blobs_/` (read-only, never shipped): **GemRB** (behavioral oracle),
   **NearInfinity** (file-format structs + opcode classes), **WeiDU** (format parsers +
@@ -112,17 +112,17 @@ See [port status](docs/engine/port-status.md) for the generated report.
 ## Layout
 
 ```
-packages/core            dependency-free formats/resource pipeline (KEY BIF TLK BAM MOS TIS PAL IDS 2DA WED …)
-packages/sim             simulation: world, actors, scripts (BCS), actions/triggers, movement, dialog, journal, spells
+packages/engine          the GemRB port: src/core + src/plugins mirror GemRB 1:1; test/ holds unit tests + fixtures
+packages/sdl             @grb/sdl — the libSDL2 stand-in the ported SDL driver talks to
 packages/platform-node   Node adapters (filesystem, compression)
-packages/platform-web    browser adapters (File System Access, CompressionStream)
-apps/cli                 inspect CLI
-apps/web                 browser host: canvas viewer + Preact overlay windows + walk-sim harness
-apps/web/ui              Preact components (window chrome, message window, world popups)
-e2e                      Playwright specs against the viewer
-scripts                  demo extraction + web dev server + one-off probes
-tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
-port-manifest.json       single source of truth: completeness ledger + behavioral entries + pending queue
+packages/platform-web    browser adapters (File System Access, CompressionStream, SDL video/audio/input feeds)
+apps/game                browser host: engine-driven canvas + minimal chrome; harness/ diagnostic pages
+apps/cli                 `grb` inspect CLI
+scripts                  test/memory guards, repo gates, ledger + status report, build, dev server
+tools                    CHU window audit harness (gallery, interaction sweep, live)
+docs                     engine docs: specs, mechanics, audits, decision log
+_archive_                retired code kept as reference (old web UI, e2e, legacy sim)
+port-manifest*.json      the completeness ledger (active / unverified / done), merged by scripts/manifest-io.mjs
 ```
 
 ## Usage
@@ -132,11 +132,9 @@ npm install
 npm test                          # failures and a one-line summary
 npm run test:verbose              # per-test results, diagnostics, and totals
 GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
-npm run check                     # biome lint + format
+npm run check                     # biome + prettier + the repo gates
 npm run build:web                 # web bundle
-npx playwright test               # e2e — deferred: run on demand, not per commit
-                                  # (npm run test:e2e:smoke = 9-test subset)
-node apps/cli/index.js inspect _blobs_/gemrb-master/demo
+npm run inspect -- _blobs_/gemrb-master/demo
 npm run dev                       # browser host → http://127.0.0.1:8080/ (esbuild watch + serve)
 ```
 
@@ -168,7 +166,7 @@ The **GUI debug geometry** checkbox is available on the CHU page and in the
 game's **Debug → World → Overlays** panel. Use `?debugGeometry=1` to enable
 it for a page load or `?debugGeometry=0` to turn it off.
 
-`npm run dev` bundles on every change (esbuild watch), serves `apps/web` only — the
+`npm run dev` bundles on every change (esbuild watch), serves `apps/game` only — the
 repo and `_blobs_` stay out of reach — and reloads via esbuild's `/esbuild` SSE
 endpoint. Game data never crosses HTTP: the page reads your picked folder through the
 File System Access API. Open it in Chrome/Edge, click **Open game folder…**, and select
@@ -197,7 +195,7 @@ to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
 ## Test data locations
 
 - `_blobs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures are
-  copied from here into `packages/core/test/fixtures/gemrb-demo/`).
+  copied from here into `packages/engine/test/fixtures/gemrb-demo/`).
 - `_blobs_/bg2-demo/game` — canonical BG2 demo data root (chitin.key, dialog.tlk,
   `data/*.bif`, `override/`). Build it from the original ISO with
   [`scripts/extract-bg2-demo.sh`](scripts/extract-bg2-demo.sh); provenance and layout
@@ -222,7 +220,7 @@ extracted tree stays untracked, the zip is the source of truth. GemRB's own
 GPL-2.0-or-later license (in `COPYING` inside the archive) also covers any vendored
 GemRB asset — e.g. `gemrb/unhardcoded/` engine configuration tables, which are part of
 GemRB's own distribution, not of the game install; those may be vendored into
-`packages/core/src/data/` with a provenance note in
+`packages/engine/src/data/` with a provenance note in
 [`docs/engine/decisions.md`](docs/engine/decisions.md).
 
 We owe this project's existence to the GemRB team and contributors — a couple of
