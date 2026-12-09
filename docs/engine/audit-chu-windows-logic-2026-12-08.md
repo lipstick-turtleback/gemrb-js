@@ -315,6 +315,13 @@ its port never binds — GUIClasses only defines them, Spellbook's presses are b
 ActionsWindow's spell rows, and the three GUIINV ground-slot sets live in
 InventoryCommon.bindItemSlotActions (bg2/GUIINV.py:206–219).
 
+Pass 21 (2026-12-09) ran `npm run chu:live` on the installed BG2:EE data after CHU-78…82:
+inventory 75/75 controls answered a click, records 45/45, journal 13/13, mage 53/53, priest
+51/51, map 6/6, options 12/12, with no new engine warning (every line is an accepted
+`known-issues.md` entry: COADBAR knob, STON10L edge, ScrollView template, CEFF*INV PLT, the
+harness-only EndLoadScreen hint). The inventory's AC/HP labels (0x10000038–3a) draw centred in
+NORMAL, as their CHU records say (justification 0x46); that pane was reviewed on 2026-12-03.
+
 - **PST and IWD2 data are not installed here**, so those branches stay verified against the
   oracle text and unit pins only.
 
