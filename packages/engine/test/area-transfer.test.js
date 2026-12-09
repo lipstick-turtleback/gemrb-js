@@ -5,6 +5,7 @@ import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
 import { ACTION_DEFERRED } from "../src/core/GameScript/ScriptFlags.js";
 import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
+import { setConfig } from "../src/core/Interface.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -646,8 +647,13 @@ test("travel links apply loading art, entries table coordinates and IWD2 guards"
 	assert.deepEqual(action.pointParameter, new Point(45, 54));
 	assert.equal(action.string1Parameter, "");
 	game.services.hasFeature = (flag) => flag === GFFlags.RULES_3ED;
-	game.services.saveAsOriginal = true;
-	handlers.movebetweenareaseffect(npc, { ...action, string0Parameter: "AR1000" }, rt);
+	// core->config.SaveAsOriginal (Game.cpp:966): the Interface config, not a service (CHU-97)
+	setConfig({ SaveAsOriginal: 1 });
+	try {
+		handlers.movebetweenareaseffect(npc, { ...action, string0Parameter: "AR1000" }, rt);
+	} finally {
+		setConfig(null);
+	}
 	assert.equal(npc.getCurrentArea(), dest);
 });
 

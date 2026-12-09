@@ -229,10 +229,11 @@ test("Update expires selection state, then runs first-area scripts and queued ac
 
 	const pc = makeActor({
 		InParty: true,
-		setCircleSize: () => order.push("circle"),
 		game: { selectActor: (_actor, select, mode) => order.push([select, mode]) },
 		setEventFlag: (event) => order.push(event),
 	});
+	// Scriptable.cpp:171 calls the actor's own SetCircleSize, not a service (CHU-98)
+	pc.setCircleSize = () => order.push("circle");
 	pc.globalID = 8;
 	pc.UnselectableTimer = 1;
 	pc.UnselectableType = 2;

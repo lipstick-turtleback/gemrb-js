@@ -469,7 +469,9 @@ export class Scriptable {
 		if (this.AuraCooldown) this.AuraCooldown--;
 		if (this.UnselectableTimer && --this.UnselectableTimer === 0) {
 			if (this.Type === ScriptableType.ST_ACTOR) {
-				this.services.setCircleSize?.(this);
+				// Scriptable.cpp:171 actor->SetCircleSize(); the port called a `services` seam
+				// nothing sets, so the circle never came back after the timer (CHU-98).
+				this.setCircleSize();
 				if (this.InParty) {
 					this.services.game?.selectActor(this, true, SELECT_QUIET);
 					this.services.setEventFlag?.(EF_PORTRAIT);

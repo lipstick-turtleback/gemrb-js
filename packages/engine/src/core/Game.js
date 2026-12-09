@@ -279,7 +279,9 @@ export class Game extends Scriptable {
 		if (existing >= 0) return existing;
 		if (
 			this.inParty(actor) >= 0 ||
-			(this.svc().hasFeature(GFFlags.RULES_3ED) && this.services.saveAsOriginal)
+			// :966–969 — core->config.SaveAsOriginal ("iwd2 gimped all this code"). The port read
+			// `services.saveAsOriginal`, which nothing sets, so IWD2 kept its NPCs (CHU-97).
+			(this.svc().hasFeature(GFFlags.RULES_3ED) && getConfig()?.SaveAsOriginal)
 		)
 			return -1;
 		actor.setPersistent(0);

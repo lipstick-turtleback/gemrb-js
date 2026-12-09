@@ -33,7 +33,7 @@ import { GAME_TOB } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../GUI/GameControlDefs.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { AUTOPAUSE, checkItemType, getAmbientManager } from "../Interface.js";
+import { AUTOPAUSE, checkItemType, getAmbientManager, getConfig } from "../Interface.js";
 import { ASI, CREItem, SLOT, SLOT_ONLYINVENTORY } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, ieStrRef, RESREF_SIZE, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -86,7 +86,9 @@ export function createMovementEffect(game, actor, area, position, face) {
 // Keep the effect application after authored loading art and departure visuals.
 function prepareMovementEffect(game, actor, area, face) {
 	if (resRefEquals(actor.AreaName, area)) return null;
-	if (game.svc().hasFeature(GFFlags.RULES_3ED) && game.services.saveAsOriginal && !actor.InParty) {
+	// GSUtils.cpp:1369 — core->config.SaveAsOriginal; `game.services.saveAsOriginal` was never
+	// set, so IWD2 moved non-party NPCs it should leave in place (CHU-97).
+	if (game.svc().hasFeature(GFFlags.RULES_3ED) && getConfig()?.SaveAsOriginal && !actor.InParty) {
 		// IWD2 original saves fake success for nonparty NPCs.
 		return () => {};
 	}
