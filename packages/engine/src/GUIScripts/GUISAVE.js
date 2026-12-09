@@ -151,9 +151,8 @@ export function bindSaveWindow(
 			return;
 		}
 		slots = slots.filter((slot) => slot !== save);
-		const position = Math.max(0, scrollbar.value - 1);
-		scrollbar.setValueRange(0, top());
-		scrollbar.setValue(position);
+		// GUISAVE.py:276–278 — rebinds TopIndex one up, over the shrunk range.
+		scrollbar.bindDictVariable("TopIndex", Math.max(0, scrollbar.value - 1), [0, top()]);
 		update();
 		onSlotsChanged?.();
 	};
@@ -217,8 +216,8 @@ export function bindSaveWindow(
 		}
 	};
 
-	scrollbar.setValueRange(0, top());
-	scrollbar.setValue(top());
+	// GUISAVE.py:88–89 — SetVarAssoc ("TopIndex", TopIndex, 0, TopIndex) (CHU-81).
+	scrollbar.bindDictVariable("TopIndex", top(), [0, top()]);
 	scrollbar.setAction(ControlAction.ValueChange, update);
 	window.setEventProxy(scrollbar);
 	window.setFocused(rows[0].save);

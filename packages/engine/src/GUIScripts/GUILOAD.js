@@ -195,8 +195,10 @@ export function bindLoadWindow(
 		}
 	};
 	const top = Math.max(0, saves.length - ROWS);
-	scrollbar.setValueRange(0, top);
-	scrollbar.setValue(top);
+	// GUILOAD.py:63–64 — SetVarAssoc ("TopIndex", TopIndex, 0, TopIndex): the position lives in
+	// the shared dictionary (the action bar reads the same TopIndex). The port only set the
+	// control's value (CHU-81).
+	scrollbar.bindDictVariable("TopIndex", top, [0, top]);
 	scrollbar.setAction(ControlAction.ValueChange, update);
 	window.setEventProxy(scrollbar);
 	window.setFocused(saves.length ? rows[0].load : cancel);

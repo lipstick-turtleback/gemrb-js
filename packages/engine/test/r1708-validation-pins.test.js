@@ -130,6 +130,11 @@ test("V12-5: BG1 load slots prefix the chapter title (GUILOAD.py:75–78); BG2 k
 		setPicture() {},
 		setValueRange() {},
 		setFlags() {},
+		// SetVarAssoc (GUILOAD.py:64) binds the scrollbar to TopIndex (CHU-81).
+		bindDictVariable(name, v) {
+			this.varName = name;
+			this.value = v;
+		},
 	});
 	const controls = new Map();
 	const window = {

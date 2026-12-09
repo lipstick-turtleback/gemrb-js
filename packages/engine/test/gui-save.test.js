@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import {
 	Button,
 	bindSaveWindow,
@@ -120,11 +121,14 @@ test("GUISAVE scrolls existing slots and reuses the selected slot on overwrite",
 	const menu = buildMenu(existing, { onSave: (...args) => saved.push(args) });
 	const { window, manager, scrollbar } = menu;
 	assert.equal(scrollbar.value, 3);
+	// GUISAVE.py:89 — SetVarAssoc puts the position in the shared TopIndex (CHU-81).
+	assert.equal(getGuiDictionary().get("TopIndex"), 3);
 	assert.equal(window.getControl(0x10000008).text, "Slot 3");
 	assert.equal(window.getControl(0x10000010).text, "48007 Day 3");
 	assert.equal(window.getControl(0x1000000b).text, "15304");
 
 	scrollbar.setValue(1);
+	assert.equal(getGuiDictionary().get("TopIndex"), 1, "scrolling writes the dictionary");
 	window.getControl(28).performAction(ControlAction.Click);
 	const dialog = manager.modalWindow();
 	assert.equal(dialog.getControl(3).queryText(), "Slot 3");
@@ -164,6 +168,7 @@ test("GUISAVE confirms deletion before refreshing its slots and scroll position"
 	await promise;
 	assert.equal(window.isDisabled(), false);
 	assert.equal(scrollbar.value, 2);
+	assert.equal(getGuiDictionary().get("TopIndex"), 2, "GUISAVE.py:276–278 rebinds TopIndex");
 	assert.equal(window.getControl(0x1000000a).text, "Slot 5");
 	assert.equal(window.getControl(0x1000000b).text, "15304");
 });
