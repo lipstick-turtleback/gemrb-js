@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IE_ANI } from "../src/core/CharAnimations.js";
+import { DebugMode, getDebugModes, setDebugMode } from "../src/core/Debug.js";
 import {
 	ambientActivateCore,
 	interruptSpellcasting,
@@ -14,14 +15,18 @@ import {
 	moveNearerToPoint,
 	playSequenceCore,
 } from "../src/core/GameScript/GSUtils.js";
+import { BitOp } from "../src/core/globals.js";
 import { setAmbientManager } from "../src/core/Interface.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
+	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
+import { Point } from "../src/core/Region.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
 import {
 	AnimationFlags,
 	AreaAnimationFlags,
@@ -37,18 +42,20 @@ import {
 function captureLogs(fn) {
 	const lines = [];
 	toggleLogging(true);
-	addLogWriter({
+	const writer = {
 		writeLogMessage(m) {
 			lines.push(`${m.owner ?? ""} ${m.message ?? ""}`);
 		},
 		flush() {},
-	});
+	};
+	addLogWriter(writer);
 	const previous = getMainLogLevel();
 	setMainLogLevel(LogLevel.INTERNAL);
 	try {
 		return { lines, result: fn() };
 	} finally {
 		setMainLogLevel(previous);
+		removeLogWriter(writer);
 	}
 }
 
@@ -351,4 +358,36 @@ test("MoveNearerTo point overload: not an actor, unreachable with NoRelease, or 
 	const giveUp = makeActor(false);
 	assert.equal(moveNearerToPoint(giveUp, { x: 5, y: 6 }, 7, 0, none), 0);
 	assert.equal(giveUp.released, true);
+});
+
+test("MoveNearerTo logs only when the pathfinder channel is on and the action is released", () => {
+	const actor = new Actor();
+	actor.setScriptName("approacher");
+	actor.setPos(new Point(10, 20));
+	actor.walkScale = 0;
+	const destination = new Point(40, 60);
+	const previous = getDebugModes();
+	try {
+		setDebugMode(DebugMode.PATHFINDER, BitOp.SET);
+		actor.CurrentAction = { actionID: 42 };
+		const held = captureLogs(() => moveNearerToPoint(actor, destination, 7, MNT.NoRelease, {}));
+		assert.equal(held.result, MNT.NoRelease);
+		assert.equal(actor.CurrentAction.actionID, 42);
+		assert.doesNotMatch(held.lines.join("\n"), /ACTION ABANDON/);
+
+		const released = captureLogs(() => moveNearerToPoint(actor, destination, 7, 0, {}));
+		assert.equal(actor.CurrentAction, null);
+		assert.match(
+			released.lines.join("\n"),
+			/approacher: ACTION ABANDON, not moving after WalkTo, releasing actionID=42 \(at \(10,20\), dest=\(40,60\), dist=50, wanted=7, state=0\)/,
+		);
+
+		setDebugMode(0, BitOp.SET);
+		actor.CurrentAction = { actionID: 43 };
+		const silent = captureLogs(() => moveNearerToPoint(actor, destination, 7, 0, {}));
+		assert.equal(actor.CurrentAction, null);
+		assert.doesNotMatch(silent.lines.join("\n"), /ACTION ABANDON/);
+	} finally {
+		setDebugMode(previous, BitOp.SET);
+	}
 });

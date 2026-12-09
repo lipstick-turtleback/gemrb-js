@@ -339,22 +339,25 @@ export class Region {
 		if (p.x === mid.x) return new Point(p.x, p.y < min.y ? min.y : max.y); // vert line
 		if (p.y === mid.y) return new Point(p.x < min.x ? min.x : max.x, p.y); // horiz line
 
-		const m = (mid.y - p.y) / (mid.x - p.x);
+		// Region.cpp:188–206 converts to int after float_t arithmetic.
+		// Round each operation explicitly so compiler-specific fusion cannot change hits.
+		const f = Math.fround;
+		const m = f(f(mid.y - p.y) / f(mid.x - p.x));
 
 		if (p.x <= mid.x) {
-			const newY = Math.trunc(m * (min.x - p.x) + p.y);
+			const newY = Math.trunc(f(f(m * f(min.x - p.x)) + f(p.y)));
 			if (min.y <= newY && newY <= max.y) return new Point(min.x, newY);
 		}
 		if (p.x >= mid.x) {
-			const newY = Math.trunc(m * (max.x - p.x) + p.y);
+			const newY = Math.trunc(f(f(m * f(max.x - p.x)) + f(p.y)));
 			if (min.y <= newY && newY <= max.y) return new Point(max.x, newY);
 		}
 		if (p.y <= mid.y) {
-			const newX = Math.trunc((min.y - p.y) / m + p.x);
+			const newX = Math.trunc(f(f(f(min.y - p.y) / m) + f(p.x)));
 			if (min.x <= newX && newX <= max.x) return new Point(newX, min.y);
 		}
 		if (p.y >= mid.y) {
-			const newX = Math.trunc((max.y - p.y) / m + p.x);
+			const newX = Math.trunc(f(f(f(max.y - p.y) / m) + f(p.x)));
 			if (min.x <= newX && newX <= max.x) return new Point(newX, max.y);
 		}
 		return p;

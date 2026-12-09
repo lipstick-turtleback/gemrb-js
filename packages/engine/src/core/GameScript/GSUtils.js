@@ -39,6 +39,7 @@ import { DiffMode, IE_VARIABLE_SIZE, ieStrRef, RESREF_SIZE, resRefEquals } from 
 import { LogLevel } from "../Logging/Logger.js";
 import { defaultRuntimeLog, log as Log, logData } from "../Logging/Logging.js";
 import { clampToOrientation } from "../Orientation.js";
+import { logDebugPathfinder } from "../PathFinder.js";
 import { GemPolygon } from "../Polygon.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
 import { GD_FEEDBACK, MOD_TYPE, Modal, Verbal } from "../Scriptable/Actor.js";
@@ -1606,7 +1607,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
  * unit-tested (r1853-gsutils-tail.test.js). Returns the MNT result (GSUtils.cpp:1666–1681):
  * the passed flags when the actor cannot move and NoRelease was asked,
  * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1014). */
-export function moveNearerToPoint(sender, p, distance, flags, runtime) {
+export function moveNearerToPoint(sender, p, wantedDistance, flags, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
 		(runtime.log ?? defaultRuntimeLog)("error", "MoveNearerTo only works with actors"); // :1654
@@ -1615,11 +1616,25 @@ export function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	}
 	if (!actor.inMove() || !actor.Destination.equals(p)) {
 		const f = IF.NORETICLE | (runtime.gameControl?.shouldRun?.(actor) ? IF.RUNNING : 0);
-		actor.walkTo(p, f, distance);
+		actor.walkTo(p, f, wantedDistance);
 	}
 	if (!actor.inMove()) {
 		// didn't release: give the caller the flag value (target unreachable)
 		if (flags & MNT.NoRelease) return flags;
+		// GSUtils.cpp:1675–1679 — report the action before its release clears it.
+		if (inDebugMode(DebugMode.PATHFINDER)) {
+			logDebugPathfinder(
+				"MoveNearerTo",
+				"{}: ACTION ABANDON, not moving after WalkTo, releasing actionID={} (at {}, dest={}, dist={}, wanted={}, state={})",
+				sender.getScriptName(),
+				sender.getCurrentAction()?.actionID ?? -1,
+				`(${actor.Pos.x},${actor.Pos.y})`,
+				`(${p.x},${p.y})`,
+				distance(p, actor),
+				wantedDistance,
+				actor.getMovementState(),
+			);
+		}
 		sender.releaseCurrentAction(); // can't walk any nearer, give up
 	}
 	return 0; // MNT::None

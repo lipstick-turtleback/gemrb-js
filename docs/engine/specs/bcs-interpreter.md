@@ -1347,28 +1347,28 @@ the AR0602 boot test (`script-actions-census.test.js`) asserts **zero**
   `GetStance()==ANI.DIE`; our stance field mirrors it, deviation: the
   GET_UP window is the action itself, so a re-entrant call just restarts
   the countdown.
-- **Escape family (`Actions.cpp:6214–6348` + `GSUtils.cpp:1007–1042`)**:
-  `EscapeAreaCore` walks the owner toward `p` while
-  `CurrentActionTicks < 100` (our `entry.escapeStartTick`; the 100-tick
-  hatch means a long-living scriptable escapes from anywhere) **and**
-  `PersonalDistance(p) > MAX_OPERATING_DISTANCE = 40 px`
-  (`GameScript.cpp:53`; the ×3 rewrite at `:1743` is PST-only —
-  `AreaOverride = 0` in `unhardcoded/bg2/gemrb.ini`). On arrival it logs
-  `MESSAGE "Executing {} in EscapeAreaCore"` (the follow-up action text
-  verbatim: `DestroySelf()` or `MoveBetweenAreas("ARxxxx",[x.y],0)` —
-  face hardcoded 0) and `WARNING "But wait a bit... ({})"` when a wait is
-  present (`GSUtils.cpp:1023–1035`), then `SetWait(wait)` and either
-  destroy (inline `DestroySelf` law) or `MoveBetweenAreasCore`; upstream
-  enqueues that as a generated text action via `AddActionInFront`
-  (`:1036–1039`) — we run the equivalent core inline. The wait slot
-  follows the wrapper, not the core: `EscapeArea` with an area uses
-  **int2**, without one **int0** (`:6246` vs `:6252`).
-  `FindEscapePosition` (`Actions.cpp:6214–6232`) → nearest travel-region
-  polygon centroid (no TMap, no viewport-edge fallback — presentation;
-  empty ⇒ release, mirroring GemRB's early return). `NearEdge`
-  (`GSUtils.cpp:1014`) and its `"At least it said so..."` WARNING limb are
-  **unported** (needs a pathfinding-failure signal); the non-actor
-  `EscapeAreaDestroy` no-op branch (`:6287`) is ported verbatim.
+- **Escape family (`Actions.cpp:6214–6357` and `GSUtils.cpp:1002–1042`)**:
+  `FindEscapePosition` fails if the actor has no map. Otherwise it snaps to
+  the nearest travel region's `InfoPoint.Pos` (`TileMap.cpp:337–354`). Without
+  a travel region, an actor inside the viewport aims for its edge using
+  `Region::Intercept` (`Region.cpp:179–212`). An offscreen actor keeps its
+  position. The intercept uses float32 arithmetic before truncating to
+  integer pixels. The same calculation places offscreen HUD arrows
+  (`GameControl.cpp:302–316`).
+  Within the first 100 action ticks, a valid point past the operating
+  distance triggers `MoveNearerTo`. When it reports ongoing movement and the
+  actor's searchmap tile lacks TRAVEL, the escape remains non-interruptible.
+  The branch also warns if the actor reports it is no longer in motion.
+  Otherwise the core logs the follow-up action, applies any wait, releases
+  the current action and queues `DestroySelf()` or
+  `MoveBetweenAreas("ARxxxx",[x.y],0)` at the front. `EscapeArea` uses int2
+  for the wait when a destination area is supplied and int0 otherwise
+  (`Actions.cpp:6249–6254`).
+- **Scripted approach (`GSUtils.cpp:1650–1682`)**: if the actor cannot move
+  after `WalkTo`, `MNT.NoRelease` returns the flags to the caller. Otherwise
+  the engine releases the action, with an ACTION ABANDON trace when the
+  PATHFINDER channel is active. The trace reads the current action ID
+  before release.
 - **RandomWalk (`Movable.cpp:855–935`)**: one random point inside
   `int0` (radius, no radius ⇒ a `MAX_OPERATING_DISTANCE` circle),
   `walkTo`, release — GemRB's version also consults the viewport for its

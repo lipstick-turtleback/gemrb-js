@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-09T21:45Z · r2246 — scripted approach and escape
+
+See the [approach audit](audit-scripted-approach-2026-12-09.md).
+
+| id    | severity | subsystem                     | port location                                  | oracle cite                                                              | finding                                                                                                                                                                      | status                                     |
+| ----- | -------- | ----------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| ESC-1 | P3       | escape and HUD geometry       | `core/Region.js` intercept                     | `Region.cpp:179–212`, `Actions.cpp:6214–6231`, `GameControl.cpp:302–316` | Binary64 intermediates shifted some viewport-edge hits by one pixel. The shared intercept now rounds the float32 operations before converting to pixels.                     | fixed r2246 — `escape-position.test.js`    |
+| ESC-2 | P4       | scripted approach diagnostics | `core/GameScript/GSUtils.js` moveNearerToPoint | `GSUtils.cpp:1669–1679`, `PathFinder.h:33–39`                            | An unreachable approach silently released its action on the pathfinder debug channel. The trace now captures the action ID before release and respects the NoRelease branch. | fixed r2246 — `r1853-gsutils-tail.test.js` |
+
 ## 2026-12-09T21:40Z · r2245 — classic demo gate
 
 See the [classic demo gate review](audit-classic-demo-gate-2026-12-09.md).

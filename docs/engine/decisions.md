@@ -22,3 +22,13 @@
   `GUISTORE.py:1329–1334,1361–1364`. Classic and Enhanced Edition run the shared
   two-boot save scenario in separate workers so the existing per-process RSS
   ceiling applies to each edition.
+
+- **2026-12-09 · r2246: align escape intercepts and scripted approach traces (ESC-1/2).**
+  The shared `Region.intercept` rounds float32 intermediates before integer
+  conversion (`Region.cpp:179–212`). Compiling the upstream Region.cpp yields
+  (24,0) from (84,48) in a 640×480 viewport. Separate float32 rounding gives a
+  consistent result across hosts for the side-hit calculation that some C++
+  builds fuse. `MoveNearerTo` reports the
+  pending action ID on its PATHFINDER channel before releasing a stalled
+  actor's action, while `MNT.NoRelease` returns the flags
+  (`GSUtils.cpp:1669–1679`).
