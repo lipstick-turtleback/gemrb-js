@@ -6,7 +6,7 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
-import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -332,6 +332,9 @@ function openDeleteConfirmation(dialog, slot, getString, removeSlot, strs = LAYO
 	});
 	remove.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault — GUISAVE.py:297
 	bindCancel(dialog, 2, getString, strs);
+	// GUISAVE.py:288 — SetFlags (WF_ALPHA_CHANNEL, OP_OR), as GUILOAD's own prompt does;
+	// the port left the delete prompt opaque (CHU-82).
+	dialog.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
 	dialog.displayModal(ModalShadow.Gray);
 	dialog.setFocused(remove);
 }

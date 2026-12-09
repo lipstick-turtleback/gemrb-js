@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
+import { WindowFlags } from "../src/core/GUI/Window.js";
 import {
 	Button,
 	bindSaveWindow,
@@ -157,6 +158,8 @@ test("GUISAVE confirms deletion before refreshing its slots and scroll position"
 	window.getControl(31).performAction(ControlAction.Click);
 	assert.equal(manager.modalWindow().modalShadow, ModalShadow.Gray);
 	assert.equal(manager.modalWindow().getControl(0).text, "15305");
+	// GUISAVE.py:288 — the delete prompt is alpha-blended (CHU-82).
+	assert.ok(manager.modalWindow().flags & WindowFlags.AlphaChannel);
 	menu.key(GEM_KEY.ESCAPE);
 	assert.deepEqual(deleted, []);
 	window.getControl(31).performAction(ControlAction.Click);

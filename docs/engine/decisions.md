@@ -1,4 +1,4 @@
-- **r2237: SetVarAssoc ports as bindDictVariable, never as setValue.** A scrollbar or button
-  that upstream binds to a dictionary variable shares that variable with every other window
-  reading it (TopIndex is read by the action bar, inventory and the save/load lists), so a
-  control-local value drops the side effect (CHU-81).
+- **r2238: confirm prompts carry their module's own window flags.** GUISAVE and GUILOAD build
+  near-identical delete prompts, and each sets WF_ALPHA_CHANNEL itself
+  (GUISAVE.py:288, GUILOAD.py:204); a port that shares the shape must not share only half the
+  flags (CHU-82).
