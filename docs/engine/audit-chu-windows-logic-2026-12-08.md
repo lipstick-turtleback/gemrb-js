@@ -322,6 +322,11 @@ inventory 75/75 controls answered a click, records 45/45, journal 13/13, mage 53
 harness-only EndLoadScreen hint). The inventory's AC/HP labels (0x10000038–3a) draw centred in
 NORMAL, as their CHU records say (justification 0x46); that pane was reviewed on 2026-12-03.
 
+Pass 22 (2026-12-09) ran `npm run chu:interact` on BG2:EE: 35 packs, 476 windows, 4449
+controls, 0 window errors, 0 missing controls, 0 exceptions. Its only log lines are the
+accepted ScrollView template line and the upstream-identical `missing BAM … retaining button`
+family (`known-issues.md`).
+
 - **PST and IWD2 data are not installed here**, so those branches stay verified against the
   oracle text and unit pins only.
 
