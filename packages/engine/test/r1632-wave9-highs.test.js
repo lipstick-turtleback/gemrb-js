@@ -18,11 +18,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { bootEngine, resolveGUIScriptFunction } from "../src/boot.js";
-import { Button } from "../src/core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY as BUTTON_GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { BitOp } from "../src/core/globals.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { Table } from "../src/core/Table.js";
 import {
 	Actor,
 	EffectQueue,
@@ -213,6 +214,7 @@ test("r1632 w9-GUISC-2: StartOpt binds the GUIOPT 13 page to the ported option s
 	const { onLoad } = await import("../src/GUIScripts/StartOpt.js");
 	const controls = {};
 	for (const id of [7, 8, 9, 11, 12, 15]) controls[id] = mkControl();
+	for (const id of [7, 8, 9, 11]) controls[id].state = ButtonState.DISABLED;
 	const win = mkWindow(controls, "GUIOPT");
 	controls[15].removeFromSuperview = () => win.controls.delete("15");
 	const scripts = [];
@@ -245,7 +247,8 @@ test("r1632 w9-GUISC-2: StartOpt binds the GUIOPT 13 page to the ported option s
 		[7, 17162],
 		[11, 12896],
 	]) {
-		assert.equal(controls[id].disabled, false, `control ${id} enabled`);
+		// SetStatus(IE_GUI_BUTTON_ENABLED) → Button::SetState (GUIScript.cpp:1772–1795)
+		assert.equal(controls[id].state, ButtonState.UNPRESSED, `control ${id} enabled`);
 		assert.equal(controls[id].text, `str${ref}`);
 	}
 	controls[11].actions.get(ControlAction.Click)();
@@ -274,11 +277,14 @@ test("r1632 w9-GUISC-2: DemoEnd walks splashsc one picture at a time (DemoEnd.py
 	const demoEnd = await import("../src/GUIScripts/DemoEnd.js");
 	const controls = { 0: mkControl() };
 	const win = mkWindow(controls, "demoend");
-	const rows = ["SPLASH1", "SPLASH2"];
+	// A real core Table, not a mock: the port once read `table.getValue`, which the
+	// Table class never had, so every slide was blank on real data (CHU-28).
+	const splashsc = new Table("2DA V1.0\n*\n RESREF\n0 SPLASH1\n1 SPLASH2\n", "SPLASHSC");
 	let nextScript = null;
+	controls[0].flags = 0x8000; // a stray bit OP_SET must clear (DemoEnd.py:23)
 	const svc = {
 		loadWindow: (id, pack) => (id === 0 && pack === "demoend" ? win : null),
-		loadTable: () => ({ getRowCount: () => rows.length, getValue: (row) => rows[row] }),
+		loadTable: () => splashsc,
 		getPicture: (ref) => ({ ref }),
 		setNextScript: (name) => {
 			nextScript = name;
@@ -286,6 +292,7 @@ test("r1632 w9-GUISC-2: DemoEnd walks splashsc one picture at a time (DemoEnd.py
 	};
 	assert.equal(demoEnd.onLoad(svc), win);
 	assert.equal(controls[0].picture.ref, "SPLASH1", "first slide");
+	assert.equal(controls[0].flags, ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, ":23 OP_SET, not OR");
 	assert.equal(controls[0].hotKey?.key, BUTTON_GEM_KEY.RETURN, "MakeDefault binds GEM_RETURN");
 	assert.equal(win.focused, true);
 	demoEnd.nextPress(svc);

@@ -18,7 +18,12 @@ import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { roll, setTimer } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { controlSetVarAssoc, setBAM, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import {
+	buttonSetPicture,
+	controlSetVarAssoc,
+	setBAM,
+	tableGetValue,
+} from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
 
 const STR_LOADMOS = 0; // GUIDefines.py:310
@@ -62,9 +67,7 @@ export function StartLoadScreen(svc) {
 		// the addition of 1 is not an error, bg2 loadpic resrefs are GTRSK002-GTRSK006
 		if (loadPic === "") loadPic = `GTRSK00${roll(1, 5, 1)}`;
 		// Button_SetPicture (GUIScript.cpp:3371–3401) through the SpriteFromPy seam
-		const sprite = svc.getPicture?.(loadPic) ?? null;
-		if (!sprite) Log(LogLevel.ERROR, "GUIScript", "Picture resource {} not found!", loadPic);
-		middle.setPicture(sprite);
+		buttonSetPicture(svc, middle, loadPic); // :45 Middle.SetPicture (LoadPic)
 	} else if (!isBG2EE(svc)) {
 		// During loading, this fn is called at 0% and 70%: the "quiet" frame first and
 		// the "flaming" frame the second time.

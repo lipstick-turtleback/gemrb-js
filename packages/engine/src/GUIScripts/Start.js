@@ -3,11 +3,10 @@
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { GFFlags } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { hasTOB, isBG2Demo, isBG2EE, isBG2OrEE } from "./GameCheck.js";
+import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBG2OrEE } from "./GameCheck.js";
 import { addVersionLabel } from "./Start2.js";
 
 /** RunStart2 (Start.py:11–41), BG2 and BG2:EE. */
@@ -37,7 +36,7 @@ export function onLoad(svc) {
 		return null;
 	}
 	if (!svc.getVar("SkipIntroVideos") && !svc.getVar("SeenIntroVideos")) {
-		const logos = isBG2EE(svc) ? ["logo"] : ["BISLOGO", "BWDRAGON", "WOTC"];
+		const logos = isAnyEE(svc) ? ["logo"] : ["BISLOGO", "BWDRAGON", "WOTC"];
 		let playback;
 		for (const ref of logos)
 			playback = playback?.then
@@ -86,13 +85,13 @@ function openCampaignChooser(svc) {
 			button?.setAction(ControlAction.HoverEnd, () => button.setState(ButtonState.UNPRESSED));
 		}
 		bind(4, () => svc.setNextScript("StartOpt"), 13905);
-		bind(5, svc.quit, 13731)?.setHotKey(GEM_KEY.ESCAPE);
+		bind(5, svc.quit, 13731)?.makeEscape(); // :76
 	} else {
 		window.getControl(0)?.setText(svc.getString(73245));
 		window.getControl(1)?.setText(svc.getString(73246));
 		bind(2, soa, 73247);
 		bind(3, tob, 73248);
-		bind(4, svc.quit, 13731)?.setHotKey(GEM_KEY.ESCAPE);
+		bind(4, svc.quit, 13731)?.makeEscape(); // :160
 		window.focus();
 		svc.loadMusicPL("ThemeT.mus");
 	}

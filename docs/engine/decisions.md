@@ -11790,3 +11790,34 @@ The review ran every ported GUI script against its `GUIScripts/*.py` with the re
   the module cache (`GUIScript.cpp:13299`), so module-scope state such as CSound's `SoundIndex` survives
   a reopen. Only what the `.py` resets in `OnLoad` is reset in `onLoad`. The converse also holds: a
   Python function local (CharGen9's `SaveBio` `BioData`) stays local in the port.
+
+## 2026-12-09 — r2230: CHU window logic review, pass 3
+
+Eleven scripts that had only earlier audits were walked against their `.py` sources: Start, StartOpt,
+DemoEnd, LoadScreen, GUISONGS, GUIMOVIE, GUIWORLD, LUHLASelection, Console, TextScreen and BG2 GUILOAD.
+The inventory now stands at 67 walked, 10 prior-only and 16 PST out of scope. Four rows were fixed
+(CHU-28 to CHU-31) and one stays open (CHU-32). Decisions:
+
+- **A mock may not define an engine API the engine lacks (CHU-28).** DemoEnd read `table.getValue`,
+  which `core/Table` never had, and its test passed because the mock table defined it. Every slide
+  was blank on real data. The test now builds a real `core/Table`, and mock buttons borrow
+  `Button.prototype.makeEscape`/`makeDefault`. Rule: a mock records calls, but the methods it stands
+  in for come from the real class.
+- **`Button_SetPicture` has one home (CHU-29).** The binding's body is exported as `buttonSetPicture`
+  from `plugins/GUIScript/GUIScript.js`, and GUI scripts pass the **script svc** as `gs`, the same
+  object `installPythonBindings` hands every binding. `svc.gs` is a different facade without the
+  picture accessors (`getImage`/`getMosaic` live on the script svc, boot.js `guiScriptSvc`). The three
+  older copies in CharGenCommon, GUIPortraitCommon and PartyReform fall back to `getAnySprite`, so
+  folding them in is left open (CHU-32) until each site is checked against real data.
+- **`SetStatus(ENABLED)` is `SetState(UNPRESSED)`, not `setDisabled(false)` (CHU-30).** The binding
+  maps a button's status to its state (`GUIScript.cpp:1772–1795`). Clearing only the disabled bit
+  leaves a stale state behind.
+- **`MakeDefault`/`MakeEscape` are called, not inlined (CHU-31).** `Button.makeDefault`/`makeEscape`
+  port `GUIClasses.py:346–350`. An inlined `setHotKey` drifts: two sites had dropped the `0, false`
+  arguments.
+- **LUHLASelection's merged structure is accepted.** It folds five upstream handlers into
+  `openHLAWindow` but matches upstream's behaviour step by step. Splitting it back into upstream's
+  function names is a refactor with no behaviour change, so it is left for a structural pass.
+- **BG2 GUILOAD's async load handling is the filesystem boundary.** A save loads through the async
+  filesystem seam, so the window disables its rows while the load is pending and restores them if
+  the load fails. Upstream's steps and their order are unchanged.

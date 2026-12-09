@@ -8,6 +8,7 @@
 // extras button. Window 13 belongs to the authored GUIOPT.CHU tree, so a host
 // without it gets the rule-12 refusal from LoadWindow rather than a dead button.
 
+import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -82,12 +83,13 @@ export function onLoad(svc) {
 		[graphicButton, 17162, () => openVideoOptions(svc)],
 	]) {
 		if (!button) continue;
-		button.setDisabled(false); // StartOpt.py:44–47 SetStatus(IE_GUI_BUTTON_ENABLED)
+		// :48–50 SetStatus(IE_GUI_BUTTON_ENABLED) → Button::SetState (GUIScript.cpp:1772–1795)
+		button.setState(ButtonState.UNPRESSED);
 		button.setText(svc.getString(ref));
 		button.setAction(ControlAction.Click, onPress);
 	}
 	if (backButton) {
-		backButton.setDisabled(false);
+		backButton.setState(ButtonState.UNPRESSED); // :51
 		backButton.setText(svc.getString(12896));
 		backButton.setAction(ControlAction.Click, () => optionsWindow.close());
 		backButton.makeEscape();

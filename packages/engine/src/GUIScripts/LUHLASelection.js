@@ -3,7 +3,6 @@
 
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
@@ -228,7 +227,7 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 		}
 		hint.setText(svc.getString(spell.SpellDesc));
 	}
-	done.setHotKey(GEM_KEY.RETURN);
+	done.makeDefault(); // :45 MakeDefault
 	done.setText(svc.getString(11973));
 	done.setAction(ControlAction.Click, () => {
 		if (points !== 0) return;
