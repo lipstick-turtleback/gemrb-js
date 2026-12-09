@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Button } from "../src/core/GUI/Button.js";
 
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
@@ -45,6 +46,9 @@ function control(id) {
 		setTooltip() {},
 		setVarAssoc() {},
 		setStatus() {},
+		// MakeDefault/MakeEscape from the real Button (GUIClasses.py:346–350)
+		makeDefault: Button.prototype.makeDefault,
+		makeEscape: Button.prototype.makeEscape,
 		setHotKey() {},
 		hasFlags: () => false,
 		getFlags: () => 0,

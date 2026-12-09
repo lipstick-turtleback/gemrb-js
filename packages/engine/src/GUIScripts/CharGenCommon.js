@@ -22,7 +22,6 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -154,7 +153,7 @@ export function displayOverview(step, svc) {
 		backButton.setState(ButtonState.UNPRESSED);
 		if (svc.getVar("ImportedChar")) backButton.setState(ButtonState.DISABLED);
 		backButton.setAction(ControlAction.Click, backPress);
-		backButton.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape (GUIClasses.py:349–350)
+		backButton.makeEscape(); // MakeEscape (GUIClasses.py:349–350)
 	}
 
 	const acceptButton = control(8);

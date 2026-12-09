@@ -11,7 +11,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { controlSetVarAssoc, setBAM, setSprites } from "../plugins/GUIScript/GUIScript.js";
-import { isIWD2, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 
 /** OptButton (GUIOPTControls.py:101–107). */
 export function optButton(window, svc, id, strref, action) {
@@ -70,7 +70,12 @@ export function optCheckbox(
 ) {
 	const button = window.getControl(id);
 	button.setFlags(ButtonFlags.CHECKBOX, BitOp.OR);
-	setSprites(svc.gs, button, "ROUNDBUT", 0, 0, 1, 2, 3);
+	// GUIOPTControls.py:79–86 — each family has its own checkbox BAM; the port drew BG2's
+	// ROUNDBUT on every game, PST's GPERBUT4 pages included (CHU-74).
+	if (isBG2OrEE(svc)) setSprites(svc.gs, button, "ROUNDBUT", 0, 0, 1, 2, 3);
+	else if (isIWD2(svc)) setSprites(svc.gs, button, "GBTNOPT4", 0, 0, 1, 2, 3);
+	else if (isIWD1(svc) || isBG1(svc)) setSprites(svc.gs, button, "GMPPARBC", 3, 1, 2, 3, 5);
+	else if (isPST(svc)) setSprites(svc.gs, button, "GPERBUT4", 0, 0, 1, 2, 3);
 	button.setTooltip(svc.getString(name));
 	const show = bindHelp(window, svc, button, label, help);
 	const dict = getGuiDictionary();
@@ -94,6 +99,9 @@ export function optRadio(
 ) {
 	const button = window.getControl(id);
 	button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+	// GUIOPTControls.py:59–62 — the IWD and BG1 radios carry their own sprites (CHU-74).
+	if (isIWD2(svc)) setSprites(svc.gs, button, "GBTNOPT4", 0, 0, 1, 2, 3);
+	else if (isIWD1(svc) || isBG1(svc)) setSprites(svc.gs, button, "TOGGLE", 0, 0, 1, 3, 2);
 	if (name != null) button.setTooltip(svc.getString(name));
 	const show = bindHelp(window, svc, button, label, help, name != null);
 	const dict = getGuiDictionary();
@@ -144,8 +152,10 @@ export function showOptionsDialog(
 					window.close();
 					onCancel?.();
 				};
-	const doneButton = optButton(window, svc, done, 11973, doneAction);
-	const cancelButton = optButton(window, svc, cancel, 13727, cancelAction);
+	// GUIOPTControls.py:14–20 — STR_OPT_DONE/STR_OPT_CANCEL are PST's 1403/4196 there; the port
+	// used BG2's pair on every game (CHU-72).
+	const doneButton = optButton(window, svc, done, isPST(svc) ? 1403 : 11973, doneAction);
+	const cancelButton = optButton(window, svc, cancel, isPST(svc) ? 4196 : 13727, cancelAction);
 	doneButton?.setHotKey(GEM_KEY.RETURN, 0, false); // GUIOPTControls.py:113 MakeDefault
 	cancelButton?.setHotKey(GEM_KEY.ESCAPE, 0, false); // :127 MakeEscape
 	if (isPST(svc)) {

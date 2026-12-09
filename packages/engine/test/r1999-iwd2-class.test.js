@@ -165,7 +165,7 @@ function scene({ vars = {}, slot = 1, tables = new Map() } = {}) {
 		focus() {
 			log.focused.push("GUICG:2");
 		},
-		getFrame() {
+		Frame() {
 			return { x: 0, y: 0, w: 640, h: 480 };
 		},
 	};

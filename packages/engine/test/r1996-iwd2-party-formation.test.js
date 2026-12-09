@@ -20,6 +20,7 @@ import {
 	reviewDonePress,
 	reviewPress,
 } from "../src/GUIScripts/iwd2/SPPartyFormation.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 const STR = {
 	13906: "Exit",
@@ -62,7 +63,7 @@ function control(id, log) {
 			c.flags.push([flags, op]);
 			return c;
 		},
-		append(text) {
+		appendText(text) {
 			c.text += String(text);
 			return c;
 		},
@@ -133,6 +134,8 @@ function scene({ portraits = [], partySize = 3, partyIdx = 0, slot = 2 } = {}) {
 		["Slot", slot],
 	]);
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		gameType: "iwd2",
 		getString: (ref) => STR[ref] ?? `#${ref}`,
 		getVar: (name) => vars.get(name) ?? null,

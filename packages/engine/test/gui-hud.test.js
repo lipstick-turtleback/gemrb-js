@@ -174,7 +174,7 @@ for (const [edition, install, env, packs] of [
 				"rest",
 			]),
 			getTarget: () => target,
-			getSingleSelection: () => single,
+			GameGetSelectedPCSingle: () => single,
 			// GUICommonWindows.py:331–359 seams (PortraitButtonOnPress/OnShiftPress):
 			// Game::SelectActor by party slot + Game::IsPCSelected.
 			gameSelectPC: (pcID, select, mode) => {

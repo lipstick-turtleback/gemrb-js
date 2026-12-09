@@ -11838,3 +11838,129 @@ call the shared `buttonSetPicture` (`GUIScript.cpp:3371–3399`) with the script
   `SpriteFromPy`, and a missing one falls to the resref.
 - **Test fakes supply the real seam.** The portrait-window test fed pictures through
   `gameData.getAnySprite`; it now supplies `svc.getImage`, the seam `spriteFromPy` reads.
+
+## 2026-12-09 — r2232: CHU window logic review, pass 4
+
+The last ten prior-only scripts were reviewed. iwd2/Enemy, iwd2/Abilities, iwd2/CharOverview and
+Container were read line by line against their `.py` sources. CharGenCommon, DualClass,
+GUICommonWindows, GUIPortraitCommon, LevelUp and MenuWindow went through a function inventory and six
+bug-class sweeps (method record in the audit's "Pass 4" section), not a line-by-line read. Twelve rows
+were fixed (CHU-33 to CHU-40, CHU-42 to CHU-45) and one PST row stays open (CHU-41). Decisions:
+
+- **Scripts call the binding, not a guessed control method.** The engine TextArea has `appendText`
+  and `clearText`, not `append`/`clear`; a View has `Frame()`, `setFrame()` and `setFrameSize()`, not
+  `getFrame`/`setPos`/`setSize`. Each GUIClasses wrapper is a binding (`TextArea_Append`,
+  `View_GetFrame`, `Control_SetText`) or a frame change (`SetPos`/`SetSize` are `SetFrame` with one
+  half kept, GUIClasses.py:112–122). Optional chaining had turned the missing methods into silent
+  no-ops: the IWD2 overview and record sheet were empty, and BG2's identify feedback never reached
+  `MsgSys` (CHU-34).
+- **`Table.GetValue` is `tableGetValue`, never `queryField`.** `queryField(row, col)` returns the raw
+  cell and ignores a third argument; `GetValue`'s number/strref/stat conversion lives in
+  `tableGetValue` (GUIScript.cpp:632–660). Passing a GTV type to `queryField` silently did nothing
+  (CHU-42, CHU-43).
+- **`GetPlayerStat` (the binding) for ids; `getPlayerStat` (the seam) only for actors.** The binding
+  resolves a party id or an actor; the camelCase seam takes an actor and throws on an id (CHU-33).
+- **Upstream quirks stay.** `if AlignName:` hides a row-0 alignment, and `'%+d' % (abl / 2 - 5)`
+  truncates a float, so 9 reads `+0` and 7 reads `-1`. Both are kept and pinned (r1935 precedent).
+- **Test fakes carry the real API.** Every recurring finding of this review traced back to a fake
+  that defined a method the real class lacks. Fakes touched here use the real method names, borrow
+  `Button.prototype` helpers, or route through the real `PY_BINDINGS` entry. The Enemy fake's
+  camelCase `getPlayerStat` now throws on a party id, as the real seam does, and fails three tests
+  without the fix. The sweep probes are in `grb-tmp/` (`svc-name-sweep.mjs`, `gui-method-sweep2.mjs`).
+
+## 2026-12-09 — r2233: CHU window logic review, pass 5
+
+The six scripts pass 4 had only swept (MenuWindow, GUICommonWindows, LevelUp, DualClass,
+CharGenCommon, GUIPortraitCommon) were read line by line; six rows were fixed (CHU-46 to CHU-51).
+Every non-PST CHU script has now been walked line by line. Decisions:
+
+- **`Button_SetPicture(None, default)` clears and never tries the default** (GUIScript.cpp:3380–3382).
+  An empty portrait holder reaches Python as `None` (PythonConversions.h:53–60, :88), so a
+  portraitless PC's portrait button is blank upstream; only a picture that fails to load (a missing
+  resref, `""`) falls back. `buttonSetPicture` now treats `null`/`undefined` as `None`. This
+  reverses the r2231 PartyReform pin, the r1720 binding pin and the HUD records pin, which had encoded "null takes the
+  default"; both are rewritten with the reason. Callers that upstream feeds `""` (GUIREC with no PC,
+  `GUIREC.py:122`) now pass `""`.
+- **`buttonSetPicture` takes the script `svc`, not `svc.gs`.** `getImage` (SpriteFromPy's ImageMgr
+  lookup, boot.js:6256) lives on `guiScriptSvc`; the module facade `svc.gs` lacks it, so a resref
+  default handed through `svc.gs` could never resolve. Every caller now passes `svc`, as r2231's did.
+- **A deleting `RemoveSubview` also drops the scripting aliases.** `RemoveSubview(view, True)` is
+  `RemoveView` with delete (GUIClasses.py:160–161, GUIScript.cpp:1944–1949); the port mirrors it
+  with `removeFromSuperview()` plus `clearScriptingRefs()` (~View, View.cpp:35–47). Detaching alone
+  left IWD2's `MsgSys` 1 alias pointing at a dead view (CHU-47).
+- **LevelUp's HLA flags quirk is kept.** `SetFlags(IE_GUI_BUTTON_DISABLED, OP_OR)` ORs the state
+  constant 3 into the flags (NO_IMAGE|PICTURE), blanking the HLA button when there are no picks;
+  pinned on real BG2:EE data (r1935 precedent, CHU-48).
+- **Python `str.rstrip(chars)` takes a set.** `rstrip("[ms]")` strips `[`, `m`, `s` and `]`; the
+  r1620 pin that said `]` survives was wrong and is corrected (CHU-50).
+- **CHU-41 closed early.** The PST portrait window read party ids through the actor-only
+  `getPlayerStat` (the CHU-33 class). PST is not the active target, but the fix is the same
+  one-name change, so it landed with pass 5 rather than waiting; no CHU row remains open.
+- **The PST scripts got the same sweeps** (CHU-52 to CHU-54): strrefs handed to a control's own
+  `setText`, Dak'kon's blade upgrade reading the global ID that Actions.cpp passes through actor-only
+  seams, and a portrait read through `getAnySprite`. Rule kept from pass 4: a script calls the
+  `GemRB.*` binding upstream calls (`Control_SetText`, `GetPlayerStat`, `CreateItem`,
+  `Button_SetPicture`), never a camelCase seam that only accepts the port's own object shapes.
+
+## 2026-12-09 — r2234: CHU window logic review, pass 6 (PST walk begins)
+
+Every PST script was walked (GUIREC last, pass 7), then the 2DA-read class was swept over every script (pass 8); then the facade census (pass 9) and the host-shadow census (pass 10); fifteen rows fixed (CHU-55 to CHU-69), then the LoadWindow diff (pass 12, CHU-70/71). Decisions:
+
+- **A seam the real svc lacks is a bug even when the fake has it.** pst/LoadScreen called
+  `svc.getPicture`, which guiScriptSvc does not define, so the skull never lit on a real boot.
+  Pictures go through `buttonSetPicture(svc, …)`; test fakes answer `getImage`, the name the
+  real svc carries.
+- **A number handed to `SetText`/`SetTooltip` is a strref** (Control_SetText, View_SetTooltip).
+  A control's own `setText`/`setTooltip` stores whatever it gets, so script ports resolve the
+  strref first (`svc.Control_SetText`, `setViewTooltip`, `getString`).
+- **`GameGetSelectedPCSingle` is a slot upstream; the seam returns the actor.** pst/PortraitWindow
+  compares `pc.InParty` to the button's slot. The fake returned a number and hid the NaN compare.
+- **No hand-rolled SpriteFromPy copies remain in `pst/`.** The three left (journal beast picture,
+  NewLife photo, records portrait) fold onto `buttonSetPicture`, completing CHU-32's fold.
+- **`SetOptions(list, varname, val)` is two calls.** GUIClasses.py:300–303 runs
+  `TextArea_SetOptions` and then `SetVarAssoc(varname, val)`; port callers do both
+  (`textAreaSetOptions` + `controlSetVarAssoc`). A `-1` value is stored as the ieDword
+  0xFFFFFFFF (CHU-62).
+- **`""` is not `None` for SetPicture.** A script value that upstream passes as an empty string
+  stays `""`, so the load failure is logged as upstream does (CHU-60).
+- **Read a 2DA cell the way the script reads it.** `Table.GetValue` answers an int for a numeric
+  cell and the resolved string for GTV_REF; `queryField` is raw text. Script ports call
+  `tableGetValue(table, row, col[, type, getString])` wherever upstream calls GetValue, so a
+  strref cell never reaches a label as digits (CHU-62, CHU-63). GTV_STR stays text, even when
+  the cell is a strref (pst/GUIREC.py:198 prints the digits upstream; kept).
+- **Script fakes must not grow methods the real objects lack.** `setSprites` on a control and
+  `LoadSymbol` on the svc existed only in the r2039 fakes; Button_SetSprites and LoadSymbol are
+  bindings. The facade's IDS adapter now carries `getValue` (CHU-64).
+- **Test tables answer text.** A fake 2DA whose `queryField` returns numbers hides the CHU-65
+  class (`1 + "4"`); new pins use the real `Table` and load CommonTables through
+  `loadCommonTables`, never an unread global.
+- **Work a GUI script does upstream belongs on the script facade, not the host bag.** The
+  level-up preparation and the dual-class switch are LevelUp.py/DualClass.py logic; the port
+  runs them in core/, and `guiScriptSvc()` now carries the seams (one definition with the
+  engine object). The host's copies, its `canDualClass`, its `locateActor` hover and its
+  `getSingleSelection` stand-ins were deleted; the r2066 census (empty allowlist) forbids a
+  script reading a host-only name, even as a fallback (CHU-66, CHU-67, rule 13).
+- **A host bag may not shadow a facade binding with its own copy.** `{...facade, ...host}` lets a
+  host member silently replace a ported law; the HUD bag's item-drop copy added gates upstream
+  lacks (CHU-68). `apps/game/r2234-hud-shadow.test.js` keeps the shadows to an allowlist of
+  identical reads.
+- **The selection setters take what the getters give.** The port's GameGetSelectedPCSingle and
+  GameGetFirstSelectedPC answer actors (a standing deviation), so GameSelectPCSingle accepts an
+  actor or a slot, and slot arithmetic reads `InParty` (CHU-69).
+- **A shared script's per-game tables are ported as tables.** GUISTORE.py swaps whole
+  `windowIDs`/`strrefs`/`storebams` tuples per game; the port keeps them as
+  `storeWindowIDs`/`storeStrrefs` and the footer's per-family branches. Literals copied from one
+  column are a rule-15 bug (CHU-71). A same-named upstream body is not assumed to be a
+  duplicate: GUIOPT.OpenMovieWindow differs from GUIMOVIE.OnLoad in window, alias and modality
+  (CHU-70).
+- **Game-branch numbers are a mechanical check.** A number inside an upstream `GameCheck.Is*()`
+  branch that the port module never mentions is almost always a dropped branch (5 of 7 in pass
+  13, CHU-72). Tests that only exercise one family's strrefs under another family's game type
+  pin the bug instead of the law; four such pins were corrected in passes 12–13.
+- **BG:EE runs the bg2 script pack, so bg2 modules must not refuse it.** A guard like
+  `isBG2OrEE` at a bg2 module's entry is a rule-15 bug when upstream branches on IsBGEE inside
+  (CHU-73). BG1 and IWD1 stay out of target. Their unported folders and four shared-module
+  branches are listed in the CHU audit rather than ported now.
+- **A ported helper that nothing calls is a missing dispatch arm.** SetOffHandButton existed
+  while SetupActionButton had no ACT_OFFHAND branch (CHU-77). When a body is ported, its
+  upstream call site is ported in the same change.

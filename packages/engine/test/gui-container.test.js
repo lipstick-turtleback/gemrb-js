@@ -6,7 +6,7 @@ import test from "node:test";
 
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
-import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { DF_IN_CONTAINER } from "../src/core/GUI/GameControlDefs.js";
@@ -151,6 +151,13 @@ class FakeControl {
 		this.dirty++;
 	}
 
+	// MakeDefault/MakeEscape from the real Button (GUIClasses.py:346–350)
+	makeDefault(glob = false) {
+		return Button.prototype.makeDefault.call(this, glob);
+	}
+	makeEscape(glob = false) {
+		return Button.prototype.makeEscape.call(this, glob);
+	}
 	setHotKey(...args) {
 		this.hotkey = args;
 	}

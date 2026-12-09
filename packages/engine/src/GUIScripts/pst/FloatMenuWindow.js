@@ -594,7 +594,9 @@ export function clearSlot(svc, i) {
  * `sel % size - 1` arithmetic, including its off-by-one (-1 → 1, 0 → size).
  */
 export function floatMenuSelectPreviousPC(svc) {
-	const sel = svc.gameGetFirstSelectedPC?.() ?? 0;
+	// GemRB.GameGetFirstSelectedPC answers the party id; the port's answers the actor, so
+	// `actor % size` was NaN and paging never moved (CHU-69).
+	const sel = svc.gameGetFirstSelectedPC?.()?.InParty ?? 0;
 	if (sel === 0) {
 		openFloatMenuWindow(svc);
 		return;
@@ -609,7 +611,9 @@ export function floatMenuSelectPreviousPC(svc) {
 
 /** FloatMenuSelectNextPC (FloatMenuWindow.py:452–462) — the same walk forwards. */
 export function floatMenuSelectNextPC(svc) {
-	const sel = svc.gameGetFirstSelectedPC?.() ?? 0;
+	// GemRB.GameGetFirstSelectedPC answers the party id; the port's answers the actor, so
+	// `actor % size` was NaN and paging never moved (CHU-69).
+	const sel = svc.gameGetFirstSelectedPC?.()?.InParty ?? 0;
 	if (sel === 0) {
 		openFloatMenuWindow(svc);
 		return;

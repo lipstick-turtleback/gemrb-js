@@ -1541,9 +1541,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		actions: new Set(Object.keys(menuActions)),
 		invoke: invokeMenuAction,
 		getActive: () => hudTopPage(),
-		getSingleSelection: () => eng.game.getSelectedPCSingle(),
 		getTarget: () => gc.overMe,
-		locatePortrait: (actor) => gc.setLastActor(actor),
 		pick: usePortrait,
 		openInventory(pc) {
 			if (!pc || !canUseHUD()) return;
@@ -1557,9 +1555,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		selectAll() {
 			if (!isWorldInputBlocked() && canUseHUD()) eng.game.selectActor(null, true);
-		},
-		swapPortraits(from, to) {
-			if (!isWorldInputBlocked() && canUseHUD()) eng.game.swapPCs(from, to);
 		},
 		// GUICommonWindows.CloseTopWindow (GUICommonWindows.py:130–135): the focused
 		// top window closes; the G keymap row and the Escape path share it.

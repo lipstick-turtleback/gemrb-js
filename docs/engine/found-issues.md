@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T10:10Z · r2233 — CHU window logic review, pass 5: nothing left open
+
+Pass 5 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) read MenuWindow, GUICommonWindows, LevelUp, DualClass, CharGenCommon and GUIPortraitCommon line by line. CHU-46 to CHU-54 and the PST row CHU-41 are fixed and archived (CHU-52 to CHU-54 from a sweep of the PST scripts); no CHU row is open.
+
+Verified clean in this round: **CharGenCommon; DualClass's window flow; GUICommonWindows apart from CHU-47; MenuWindow apart from CHU-46; GUIPortraitCommon apart from CHU-50; LevelUp apart from CHU-48**.
+
+## 2026-12-09T09:58Z · r2232 — CHU window logic review, pass 4
+
+Pass 4 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) walked iwd2/Enemy, iwd2/Abilities, iwd2/CharOverview and Container line by line and swept six more scripts. CHU-33 to CHU-40 and CHU-42 to CHU-45 are fixed and archived. The PST row stays open:
+
+Its one open row, CHU-41, was fixed in r2233 and moved to the archive.
+
+Verified clean in this round: **iwd2/Abilities; Container (apart from CHU-45); LevelUp's Done hotkeys**.
+
 ## 2026-12-09T07:18Z · r2230 — CHU window logic review, pass 3: all fixed
 
 Pass 3 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) walked eleven more scripts (Start, StartOpt, DemoEnd, LoadScreen, GUISONGS, GUIMOVIE, GUIWORLD, LUHLASelection, Console, TextScreen, BG2 GUILOAD). CHU-28 to CHU-31 were fixed in r2230 and CHU-32 in r2231; all five rows are in the archive.

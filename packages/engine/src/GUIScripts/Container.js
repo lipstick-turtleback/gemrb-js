@@ -17,7 +17,6 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction, INVALID_VALUE } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
@@ -363,7 +362,7 @@ export function openContainerWindow(svc = boundSvc) {
 	if (done) {
 		if (pst) done.setText(svc.getString?.(1403) ?? "");
 		else done.setText("");
-		done.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape (GUIClasses.py:349–350)
+		done.makeEscape(); // MakeEscape (GUIClasses.py:349–350)
 		done.setAction(ControlAction.Click, () => leaveContainerAction());
 	}
 

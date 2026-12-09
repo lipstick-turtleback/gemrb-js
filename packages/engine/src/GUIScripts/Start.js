@@ -3,10 +3,13 @@
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { IE_FONT_ALIGN_CENTER, IE_FONT_SINGLE_LINE } from "../core/GUI/TextSystem/Font.js";
 import { GFFlags } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBG2OrEE } from "./GameCheck.js";
+import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
+import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
+import { createWindowLabel } from "./GUIClasses.js";
 import { addVersionLabel } from "./Start2.js";
 
 /** RunStart2 (Start.py:11–41), BG2 and BG2:EE. */
@@ -31,7 +34,9 @@ export function runStart2(tob, svc) {
 
 /** OnLoad (Start.py:115–165) and RunStartEE (Start.py:43–76). */
 export function onLoad(svc) {
-	if (!isBG2OrEE(svc)) {
+	// BG:EE runs this bg2 module too (Start.py:132–134); rejecting it left BG:EE without a
+	// start menu (CHU-73).
+	if (!isBG2OrEE(svc) && !isBGEE(svc)) {
 		Log(LogLevel.WARNING, "Start", "Campaign chooser requires the BG2 script pack");
 		return null;
 	}
@@ -51,7 +56,54 @@ export function onLoad(svc) {
 	return openCampaignChooser(svc);
 }
 
+/** RunStartBG1EE (Start.py:78–111) — BG:EE's start window. */
+export function runStartBG1EE(svc) {
+	const window = svc.loadWindow(7, "START");
+	if (!window) {
+		Log(LogLevel.ERROR, "Start", "RunStartBG1EE: START window 7 is unavailable");
+		return null;
+	}
+	createWindowLabel(
+		window,
+		0x0fff0000,
+		640,
+		35,
+		100,
+		25,
+		"REALMS",
+		svc.GEMRB_VERSION ?? "",
+		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
+	); // :81–82
+	const control = (id) => {
+		const c = window.getControl(id);
+		if (!c) Log(LogLevel.ERROR, "Start", "START window 7 is missing control {}", id);
+		return c;
+	};
+	// :84–87 — "not implemented yet (tutorial, pit, credits, DLCs)"
+	for (const id of [3, 6, 9, 11]) control(id)?.setState(ButtonState.LOCKED);
+	control(6)?.setText(svc.getString(24338)); // tutorial
+	control(3)?.setText(svc.getString(24410)); // credits
+	const exit = control(4);
+	if (exit) {
+		exit.setText(svc.getString(13731));
+		exit.setAction(ControlAction.Click, () => svc.quit());
+		exit.makeEscape();
+	}
+	const mainMenu = control(2);
+	if (mainMenu) {
+		mainMenu.setText(svc.getString(16509));
+		mainMenu.setAction(ControlAction.Click, () => runStart2(false, svc));
+	}
+	control(5)?.setText(svc.getString(24630));
+	control(1)?.setText(svc.getString(24347));
+	control(0)?.setText(svc.getString(24346));
+	const dlc = control(9);
+	if (dlc) buttonSetPicture(svc.gs, dlc, "DLCDN"); // :110–111
+	return window;
+}
+
 function openCampaignChooser(svc) {
+	if (isBGEE(svc)) return runStartBG1EE(svc); // :132–134, before the ToB check
 	if (!hasTOB(svc)) {
 		runStart2(false, svc);
 		return null;

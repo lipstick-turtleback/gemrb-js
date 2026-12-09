@@ -290,7 +290,14 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	click(hud.menuWin, 4);
 	const records = getScriptingView("GUIREC", 2);
 	assert.equal(hud.getTopWindow(), records);
-	assert.ok(records.getControl(2).picture?.Frame.w > 2, "the stock fallback portrait resolves");
+	// GUIREC.py:121–127 — the harness PC's portrait is "None": Actor::CopyPortrait returns null
+	// for it ("skip our fallback", Actor.cpp:6481), GetPlayerPortrait's Sprite is None, and
+	// Button_SetPicture(None, "NOPORTMD") clears the button (GUIScript.cpp:3380–3382, CHU-51).
+	assert.equal(
+		records.getControl(2).picture,
+		null,
+		"a None portrait sprite leaves the button blank",
+	);
 	tab(false);
 	assert.equal(
 		eng.control.mapDebugFlags() & highlightFlags,

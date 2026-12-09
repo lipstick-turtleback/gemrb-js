@@ -230,12 +230,19 @@ test("r1620: store price floors at 1 only when the item's base price > 0 (GUISTO
 
 // ---------- GUIPortraitCommon.py:144–147 — rstrip("[ms]") does not strip ']' ----------
 
-test("r1620: findPortraitRow strips trailing [ms (not ']') then uppercases (GUIPortraitCommon.py:144–147)", () => {
+// Corrected in r2233 (CHU-50): Python's `rstrip("[ms]")` takes a character *set*, so ']' is
+// stripped too (`"ABC]".rstrip("[ms]") == "ABC"`); the original pin said it was not.
+test("r1620: findPortraitRow strips the trailing set {[, m, s, ]} then uppercases (GUIPortraitCommon.py:144–147)", () => {
 	const table = {
-		getRowCount: () => 2,
-		getRowName: (i) => ["p1q", "p1]"][i],
+		getRowCount: () => 3,
+		getRowName: (i) => ["p1q", "p1]", "P1"][i],
 	};
 	const svc = { gameType: "bg2ee", gs: {} };
-	assert.equal(findPortraitRow(table, "p1qm", svc), 0); // p1qm → p1q
-	assert.equal(findPortraitRow(table, "p1]m", svc), 1); // 'm' stripped, ']' is NOT
+	assert.equal(findPortraitRow(table, "p1qm", svc), 0); // p1qm → P1Q
+	assert.equal(findPortraitRow(table, "p1]m", svc), 2); // 'm' and ']' both stripped → P1
+	assert.equal(
+		findPortraitRow(table, "p1M", svc),
+		0,
+		"upper-case M is not in the set: no row, row 0",
+	);
 });

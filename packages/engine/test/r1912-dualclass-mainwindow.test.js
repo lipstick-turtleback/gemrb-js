@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
@@ -30,6 +30,9 @@ function control() {
 		setText(t) {
 			this.text = t;
 		},
+		// MakeDefault/MakeEscape from the real Button (GUIClasses.py:346–350)
+		makeDefault: Button.prototype.makeDefault,
+		makeEscape: Button.prototype.makeEscape,
 		setHotKey(k) {
 			this.hotKey = k;
 		},
@@ -70,7 +73,10 @@ function fixture({ gameType = "bg2ee", withDualclas = true, window = fakeWindow(
 	const sprite = { name: "NOPORTMD" };
 	const svc = {
 		gameType,
+		// getImage is the ImageMgr lookup SpriteFromPy uses for the NOPORTMD fallback (CHU-49);
+		// a BAM-only getAnySprite must not be consulted.
 		gs: { getGame: () => null },
+		getImage: (ref) => (ref === "NOPORTMD" ? sprite : null),
 		getString: (ref) => `str:${ref}`,
 		loadWindow: (id, pack) => {
 			assert.deepEqual([id, pack], [5, "GUIREC"]);
@@ -84,7 +90,9 @@ function fixture({ gameType = "bg2ee", withDualclas = true, window = fakeWindow(
 				if (name === "kitlist") return new Table("2DA V1.0\n0\nROWNAME\n*\nKIT_A Kitted Thief");
 				return null;
 			},
-			getAnySprite: (ref) => (ref === "NOPORTMD" ? sprite : null),
+			getAnySprite: () => {
+				throw new Error("the portrait fallback goes through Button_SetPicture, not getAnySprite");
+			},
 		},
 		classTables: {
 			Classes: new Table("2DA V1.0\n0\nMULTI\nTHIEF *"),
@@ -161,7 +169,14 @@ test("portrait, warning text and the two labels are set (:97–118)", () => {
 	const picture = c.get(6);
 	assert.equal(picture.state, ButtonState.LOCKED);
 	assert.deepEqual(picture.flags, [[ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, 0]], "OP_SET");
-	assert.equal(picture.picture, f.sprite, "NOPORTMD is the fallback sprite");
+	// DualClass.py:101 — GetPlayerPortrait(pc, 0)["Sprite"] is None without a portrait, and
+	// SetPicture(None, "NOPORTMD") clears the button without trying the default
+	// (GUIScript.cpp:3380–3382, CHU-51).
+	assert.equal(
+		picture.picture,
+		null,
+		"a None sprite clears the portrait; NOPORTMD is not consulted",
+	);
 
 	assert.equal(c.get(7).text, "str:10811", "the warning text");
 	assert.equal(c.get(0x10000008).text, "CHARNAME", "the name label");

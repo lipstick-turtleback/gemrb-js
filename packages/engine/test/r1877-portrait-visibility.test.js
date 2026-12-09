@@ -59,7 +59,7 @@ const svcStub = ({ pcs = [], single = null, views = {}, selected = [] } = {}) =>
 			gameData: { getFactoryResource: () => ({ getFrame: () => ({}) }), getAnySprite: () => ({}) },
 		},
 		getFont: () => font,
-		getSingleSelection: () => single,
+		GameGetSelectedPCSingle: () => single,
 		getPartySize: () => pcs.length,
 		maxPartySize: 6,
 		getView: (alias) => views[alias] ?? null,
@@ -179,4 +179,23 @@ test("UpdatePortraitWindow: a top window's handler narrows the border to the sin
 		],
 		"with no handler every selected PC gets the border (GameIsPCSelected)",
 	);
+});
+
+test("the pane binds with the bare facade: the selection and the hover are bindings (CHU-67)", async () => {
+	const { ControlAction } = await import("../src/core/GUI/Control.js");
+	const pcs = [pc({ id: 1 }), pc({ id: 2 })];
+	const located = [];
+	const svc = svcStub({ pcs, views: { WIN_STORE: {}, WIN_INV: {} } });
+	// The IWD2 message window passes the script facade, which had no host getSingleSelection,
+	// so the refresh threw. Upstream reads GemRB.GameGetSelectedPCSingle (PortraitWindow.py:323).
+	svc.GameGetSelectedPCSingle = () => pcs[0];
+	assert.equal(svc.getSingleSelection, undefined, "the facade carries no host selection seam");
+	svc.GameControlLocateActor = (id) => located.push(id);
+	const { buttons } = render(svc);
+	assert.equal(buttons.get(0).isVisible(), true, "the selected PC stays visible");
+	assert.equal(buttons.get(1).isVisible(), false, "the binding's selection hides the rest");
+	// :205–206 — GameControlLocateActor(btn.Value), then -1 on leave.
+	buttons.get(1).performAction(ControlAction.HoverBegin);
+	buttons.get(1).performAction(ControlAction.HoverEnd);
+	assert.deepEqual(located, [2, -1]);
 });

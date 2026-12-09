@@ -9,7 +9,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
@@ -29,6 +28,7 @@ import {
 	resetRecordsWindow,
 } from "../src/GUIScripts/pst/GUIREC.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -83,13 +83,21 @@ function makeTable(cols, rows) {
 	};
 }
 
+const LOWER_TLK = {
+	9001: "fighter",
+	9002: "mage",
+	9003: "cleric",
+	9004: "thief",
+	9007: "fighter_mage",
+};
+
 const CLASS_ROWS = [
-	["FIGHTER", { ID: 1, LOWER: "fighter", CLASSID: 1, SAVE: "SAVEWAR", MULTI: "*" }],
-	["MAGE", { ID: 2, LOWER: "mage", CLASSID: 2, SAVE: "SAVEWIZ", MULTI: "*" }],
-	["CLERIC", { ID: 3, LOWER: "cleric", CLASSID: 3, SAVE: "SAVEWAR", MULTI: "*" }],
-	["THIEF", { ID: 4, LOWER: "thief", CLASSID: 4, SAVE: "SAVEROG", MULTI: "*" }],
+	["FIGHTER", { ID: 1, LOWER: 9001, CLASSID: 1, SAVE: "SAVEWAR", MULTI: "*" }],
+	["MAGE", { ID: 2, LOWER: 9002, CLASSID: 2, SAVE: "SAVEWIZ", MULTI: "*" }],
+	["CLERIC", { ID: 3, LOWER: 9003, CLASSID: 3, SAVE: "SAVEWAR", MULTI: "*" }],
+	["THIEF", { ID: 4, LOWER: 9004, CLASSID: 4, SAVE: "SAVEROG", MULTI: "*" }],
 	// PST's own multi-class rows: 7 is fighter/mage (MULTI 3), 8 is fighter/thief (MULTI 5)
-	["FIGHTER_MAGE", { ID: 7, LOWER: "fighter_mage", CLASSID: 7, SAVE: "SAVEWAR", MULTI: 3 }],
+	["FIGHTER_MAGE", { ID: 7, LOWER: 9007, CLASSID: 7, SAVE: "SAVEWAR", MULTI: 3 }],
 ];
 
 const LEVEL_COLUMNS = Array.from({ length: 30 }, (_, i) => String(i + 1));
@@ -273,7 +281,10 @@ function makeSvc({ pc = makePc(), window = makeWindow(), data = tables(), roll =
 		loadWindow: (id, pack) => (id === 4 && pack === "GUIREC" ? window : null),
 		loadTable: lookup,
 		gameData: { loadTable: lookup },
-		getString: (ref) => `STR:${ref}`,
+		// PST's clastext LOWER cells are strrefs whose TLK text is the lowercase name (CHU-63).
+		getString: (ref) => LOWER_TLK[ref] ?? `STR:${ref}`,
+		// Control_SetText through the real binding: a number is a strref (CHU-52).
+		Control_SetText: (ctrl, text) => PY_BINDINGS.Control_SetText(svc, ctrl, text),
 		getFont: () => null,
 		getBackgroundSprite: () => null,
 		getVar: (name) => svc.vars.get(name) ?? null,
@@ -283,6 +294,7 @@ function makeSvc({ pc = makePc(), window = makeWindow(), data = tables(), roll =
 			who.values.set(statID, value);
 		},
 		getPlayerStat: (who, statID, base = 0) => (base ? who.getBase(statID) : who.getStat(statID)),
+		GetPlayerStat: (who, statID, base = 0) => (base ? who.getBase(statID) : who.getStat(statID)),
 		gameGetSelectedPCSingle: () => pc,
 		hasResource: (name) => String(name).toLowerCase() === "clastext",
 		roll: (rolls, sides, modifier) => {
@@ -347,7 +359,11 @@ test("the page puts the avatar, its class and its AC on the window (:949–962)"
 	);
 	assert.equal(w.getControl(0x10000001).queryText(), "mage", "the clastext LOWER cell");
 	assert.equal(w.getControl(0x10000023).queryText(), "6");
-	assert.equal(w.getControl(0).queryText(), "4192", "Accept is the window's zero control");
+	assert.equal(
+		w.getControl(0).queryText(),
+		"STR:4192",
+		"Accept is the window's zero control, labelled by strref (CHU-52)",
+	);
 	assert.deepEqual(w.modals, [ModalShadow.Gray]);
 });
 

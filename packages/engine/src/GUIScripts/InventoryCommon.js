@@ -33,6 +33,7 @@ import { StoreActionFlags } from "../core/Store.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import {
+	buttonSetPicture,
 	controlSetVarAssoc,
 	dragItem,
 	dropDraggedItem,
@@ -43,6 +44,7 @@ import {
 	hasSpecialSpell,
 	isDraggingItem,
 	PY_BINDINGS,
+	setBAM,
 	setItemIcon,
 	setSprites,
 	setupQuickItemSlot,
@@ -155,7 +157,9 @@ export function tryAutoIdentification(
 	// the engine registry, the way every other script reaches a view.
 	const msgArea = svc.getView?.("MsgSys", 0) ?? getScriptingView("MsgSys", 0);
 	const report = (ref, ...args) =>
-		msgArea?.append?.(`${formatRollFeedback(svc.getString(ref), ...args)}\n`);
+		// TextArea.Append — the binding (GUIClasses.py:290). CHU-34: TextArea has no `append`, and the
+		// optional call dropped the identify feedback without a log.
+		svc.TextArea_Append(msgArea, `${formatRollFeedback(svc.getString(ref), ...args)}\n`);
 	if (success) markAsIdentified(pc, nativeSlot, slotItem);
 	if (rolls) report(39263 + Number(success), lore, intBon, itemIdDC);
 	if (success) return true;
@@ -182,16 +186,23 @@ export function tryAutoIdentification(
 /** IdentifyUseSpell / IdentifyUseScroll (InventoryCommon.py:970–994): identify with a
  * memorised Identify spell or a charged scroll-like item, then reopen the info window
  * (ItemPress closes the pressed window; OpenItemInfoWindow follows). */
+/** :975–979 / :988–992 — PST speaks the PC's personalised "identified" line (35685 plus the
+ * SPECIFIC offset) through GetString(ref, 2); the rest play DEF_IDENTIFY (CHU-72). */
+export function identifySound(svc, pc) {
+	if (isPST(svc)) playAttachedStringSound(getPSTPersonalizedRef(pc, 35685));
+	else svc.PlaySound?.(DEF_IDENTIFY);
+}
+
 function identifyUseSpell(svc, pc, entry, nativeSlot) {
 	hasSpecialSpell(svc.gs, pc, SP_IDENTIFY, 1);
 	markAsIdentified(pc, nativeSlot, entry);
-	svc.PlaySound?.(DEF_IDENTIFY);
+	identifySound(svc, pc);
 	openItemInfoWindow(svc, { value: entry.Slot }, false);
 }
 
 function identifyUseScroll(svc, pc, entry, nativeSlot) {
 	if (hasSpecialItem(svc.gs, pc, 1, 1)) markAsIdentified(pc, nativeSlot, entry);
-	svc.PlaySound?.(DEF_IDENTIFY);
+	identifySound(svc, pc);
 	openItemInfoWindow(svc, { value: entry.Slot }, false);
 }
 
@@ -673,7 +684,9 @@ export function openItemAmountWindow(svc, button, ground) {
 	const edit = window.getControl(6);
 	edit.setFlags(TextEditFlags.Alpha, BitOp.NAND); // InventoryCommon.py:725
 	// :722–724 — IWD2 is the only game whose amount field is 40×40.
-	if (svc.isIWD2) edit.setSize(new Size(40, 40));
+	// Text.SetSize(40, 40) is GUIClasses.py:112–116, a SetFrame that keeps the origin: the view's
+	// setFrameSize. CHU-40: View has no `setSize`, so the IWD2 split window threw here.
+	if (svc.isIWD2) edit.setFrameSize(new Size(40, 40));
 	edit.setText(String(Math.floor(stackAmount / 2))); // :724 — half the stack
 	const done = () => {
 		dragItemAmount(svc, entry, ground); // :744 → DragItemAmount
@@ -757,7 +770,8 @@ const COLOR_WHITISH = new Color(215, 215, 215, 255);
  * PST and the GemRB demo carry their own seven refs; every other family shares BG2's.
  */
 function itemInfoStrRefs(svc, item) {
-	if (isPST(svc)) return [1403, 4256, 4255, 4251, 4252, item.DialogName, 4279];
+	// :385–386 — PST's sixth entry is strref 4254, not the item's DialogName (CHU-72).
+	if (isPST(svc)) return [1403, 4256, 4255, 4251, 4252, 4254, 4279];
 	if (isGemRBDemo(svc)) return [84, 105, 106, 104, 107, item.DialogName, 108];
 	return [11973, 14133, 11960, 19392, 17104, item.DialogName, 17108];
 }
@@ -1609,8 +1623,10 @@ export function updateSlot(svc, pc, slot) {
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 			button.setTooltip("");
 		} else {
-			// SetPicture (Flags & 2) and SetBAM both resolve through GetSprite/GetAnySprite
-			button.setPicture(svc.gs.gameData.getAnySprite(slotType.ResRef, 0, 0, true));
+			// :836–839 — `Flags & 2` picks Button.SetPicture (an ImageMgr resref through
+			// SpriteFromPy), otherwise Button.SetBAM (frame 0 of cycle 0) (CHU-49).
+			if (slotType.Flags & 2) buttonSetPicture(svc, button, slotType.ResRef);
+			else setBAM(svc.gs, button, slotType.ResRef, 0, 0);
 			setViewTooltip(svc.gs, button, slotType.Tip);
 		}
 		// :841–845 — an inaccessible slot (avslots row -1) shows nothing at all: not even

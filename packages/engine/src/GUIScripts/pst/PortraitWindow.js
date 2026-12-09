@@ -34,6 +34,7 @@ import {
 	getSprite,
 	setAnimation,
 	setBAM,
+	setViewTooltip,
 } from "../../plugins/GUIScript/GUIScript.js";
 import {
 	buttonDragDestHandler,
@@ -128,7 +129,9 @@ export function openPortraitWindow(svc, pos = WindowPosition.Right | WindowPosit
 	// :41–43 — Rest, at control 6.
 	const rest = window.getControl(6);
 	if (rest) {
-		rest.setTooltip?.(11942); // SetTooltip(11942) — a strref, resolved by the control
+		// :40 — SetTooltip (11942) is the binding, which resolves a strref; the view's own
+		// setTooltip stores the digits (CHU-57).
+		setViewTooltip(svc.gs, rest, 11942);
 		rest.setAction(ControlAction.Click, () => restPress(svc));
 	} else {
 		Log(LogLevel.WARNING, "pst/PortraitWindow", "OpenPortraitWindow: no Rest button (control 6)");
@@ -182,7 +185,7 @@ export function updatePortraitWindow(svc) {
 		const pcID = Number(button.value); // :78
 		updatePortraitButton(svc, button);
 		const selected = getSelectionChangeHandler()
-			? Number(pc) === pcID // :82
+			? (pc?.InParty ?? 0) === pcID // :82 — GameGetSelectedPCSingle is the slot; the seam hands the actor (CHU-57)
 			: Boolean(svc.gameIsPCSelected?.(pcID)); // :84
 		button.enableBorder(0, selected);
 	}
@@ -199,9 +202,9 @@ export function updateButtonAnimation(svc, button) {
 	if (!button) return;
 	const pcID = Number(button.controlId) + 1; // :92
 
-	const state = Number(svc.getPlayerStat?.(pcID, IE.IE_STATE_ID) ?? 0); // :94
-	const hp = Number(svc.getPlayerStat?.(pcID, IE.IE_HITPOINTS) ?? 0); // :95
-	const hpMax = Number(svc.getPlayerStat?.(pcID, IE.IE_MAXHITPOINTS) ?? 0); // :96
+	const state = Number(svc.GetPlayerStat(pcID, IE.IE_STATE_ID) ?? 0); // :94
+	const hp = Number(svc.GetPlayerStat(pcID, IE.IE_HITPOINTS) ?? 0); // :95
+	const hpMax = Number(svc.GetPlayerStat(pcID, IE.IE_MAXHITPOINTS) ?? 0); // :96
 
 	let cycle;
 	if (state & IE.STATE_DEAD)
@@ -279,8 +282,8 @@ export function updatePortraitButton(svc, button) {
 
 	button.setVisible(true); // :142
 
-	const hp = Number(svc.getPlayerStat?.(pcID, IE.IE_HITPOINTS) ?? 0); // :144
-	const hpMax = Number(svc.getPlayerStat?.(pcID, IE.IE_MAXHITPOINTS) ?? 0); // :145
+	const hp = Number(svc.GetPlayerStat(pcID, IE.IE_HITPOINTS) ?? 0); // :144
+	const hpMax = Number(svc.GetPlayerStat(pcID, IE.IE_MAXHITPOINTS) ?? 0); // :145
 
 	// :147–151 — no maximum (or the "?" a detached actor answers upstream) is an empty bar.
 	let ratio = 0.0;

@@ -385,7 +385,7 @@ test("SetTargetMode installs the action cursor on the portrait window (GameContr
 			maxPartySize: 0,
 			getPartySize: () => 0,
 			getTarget: () => null,
-			getSingleSelection: () => null,
+			GameGetSelectedPCSingle: () => null,
 			getView: () => null,
 		},
 		0,

@@ -84,7 +84,9 @@ export function dialogEnded(_svc) {
 	}
 	button.makeDefault(true); // :39
 	button.setDisabled(false); // :40
-	button.setText(String(28082)); // :41 — the *strref* is passed straight to SetText upstream
+	// :41 — Button.SetText (28082) is Control_SetText, which resolves a number as a strref;
+	// the port printed the digits (CHU-56).
+	setStrref(_svc ?? boundSvc, button, 28082);
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND); // :42
 }
 
@@ -118,7 +120,7 @@ export function openEndMessageWindow() {
 		Log(LogLevel.WARNING, "pst/GUIWORLD", "OpenEndMessageWindow: no MSGWIN button");
 		return;
 	}
-	button.setText(String(34602)); // :57
+	setStrref(boundSvc, button, 34602); // :57 (CHU-56)
 	button.setAction(ControlAction.Click, () => closeContinueWindow(boundSvc)); // :58
 	button.makeDefault(true); // :59
 	button.setDisabled(false); // :60
@@ -134,7 +136,7 @@ export function openContinueMessageWindow() {
 		Log(LogLevel.WARNING, "pst/GUIWORLD", "OpenContinueMessageWindow: no MSGWIN button");
 		return;
 	}
-	button.setText(String(34603)); // :65
+	setStrref(boundSvc, button, 34603); // :65 (CHU-56)
 	button.setAction(ControlAction.Click, () => closeContinueWindow(boundSvc)); // :66
 	button.makeDefault(true); // :67
 	button.setDisabled(false); // :68
@@ -179,7 +181,7 @@ export function openFormationWindow(svc) {
 	// :78–81 — Done.
 	const done = window.getControl(13);
 	if (done) {
-		done.setText(String(1403)); // :80 strref 1403
+		setStrref(svc, done, 1403); // :80 strref 1403 (CHU-56)
 		done.setAction(ControlAction.Click, () => window.close?.()); // :81 FormationWindow.Close
 	} else {
 		Log(LogLevel.WARNING, "pst/GUIWORLD", "OpenFormationWindow: no Done button (control 13)");
@@ -230,6 +232,16 @@ export function selectFormation(svc) {
 }
 
 /** Resolve a strref to its text the way the SetTooltip binding does (`View_SetTooltip`). */
+/** Button.SetText (int) — Control_SetText (GUIScript.cpp) resolves a number as a strref; a
+ * missing facade is logged (rule 12) and leaves the text untouched. */
+function setStrref(svc, control, ref) {
+	if (typeof svc?.Control_SetText !== "function") {
+		Log(LogLevel.ERROR, "pst/GUIWORLD", "SetText({}): no Control_SetText binding", ref);
+		return;
+	}
+	svc.Control_SetText(control, ref);
+}
+
 function strref(svc, ref) {
 	const text = svc.getString?.(ref);
 	return typeof text === "string" ? text : String(ref);

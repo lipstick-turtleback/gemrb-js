@@ -15,7 +15,7 @@ import { CHG, ITEM_LOC } from "../core/Item.js";
 import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Color } from "../core/RGBAColor.js";
+import { Color, ColorWhite } from "../core/RGBAColor.js";
 import { Modal } from "../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT, ModalFeat } from "../core/Scriptable/PCStatStruct.js";
 import { SPL_FLAGS } from "../core/Spell.js";
@@ -677,7 +677,7 @@ export function bindActionsWindow(win, svc) {
 		return { state, fistDrawn };
 	}
 
-	/** SetupActionButton (ActionsWindow.py:1327–1567) — the BG2 branches. */
+	/** SetupActionButton (ActionsWindow.py:1327–1567). */
 	function setupActionButton(pc, action, btn, i, invInfo, fistDrawnIn) {
 		let fistDrawn = fistDrawnIn;
 		let state = ButtonState.UNPRESSED;
@@ -724,12 +724,40 @@ export function bindActionsWindow(win, svc) {
 		} else if (action === ACT.TAMING) {
 			if (pc.getStat(IE.IE_ANIMALS) <= 0) state = ButtonState.DISABLED;
 		} else if (action >= ACT.WEAPON1 && action <= ACT.WEAPON4) {
-			const res = setWeaponButton(btn, action, pc, invInfo, fistDrawn);
+			// :1520–1524 — IWD2 shows the selected weapon set instead, unless the magic slot is
+			// in use (CHU-77).
+			let realAction = action;
+			const qws = pc.PCStats?.QuickWeaponSlots;
+			if (isIWD2(svc) && qws?.includes(invInfo.UsedSlot))
+				realAction = ACT.WEAPON1 + qws.indexOf(invInfo.UsedSlot);
+			const res = setWeaponButton(btn, realAction, pc, invInfo, fistDrawn);
 			state = res.state;
 			fistDrawn = res.fistDrawn;
+		} else if (action === ACT.OFFHAND) {
+			// :1525–1526 "only used in iwd2"; SetOffHandButton was ported but never reached.
+			state = setOffHandButton(
+				btn,
+				pc,
+				pc.PCStats,
+				invInfo.MagicSlot,
+				invInfo.UsedSlot,
+				invInfo.FistSlot,
+			);
+		} else if (action >= ACT.IWDQSPELL && action <= ACT.IWDQSPELL + 9) {
+			// :1527–1538 — IWD2's ten-wide quick spell, song and special-ability rows.
+			setBAM(gs, btn, "stonspel", 0, 0);
+			state = setQSpellBtn(btn, pc, action - ACT.IWDQSPELL, i);
+		} else if (action >= ACT.IWDQSONG && action <= ACT.IWDQSONG + 9) {
+			setBAM(gs, btn, "stonsong", 0, 0);
+			state = setQSpellBtn(btn, pc, action - ACT.IWDQSONG, i);
+		} else if (action >= ACT.IWDQSPEC && action <= ACT.IWDQSPEC + 9) {
+			setBAM(gs, btn, "stonspec", 0, 0);
+			state = setQSpellBtn(btn, pc, action - ACT.IWDQSPEC, i);
 		} else if (action >= ACT.QSPELL1 && action <= ACT.QSPELL3) {
 			setBAM(gs, btn, "stonspel", 0, 0);
 			state = setQSpellBtn(btn, pc, action - ACT.QSPELL1, i);
+		} else if (action >= ACT.IWDQITEM && action <= ACT.IWDQITEM + 9) {
+			state = setQSlotBtn(btn, pc, action - ACT.IWDQITEM, i); // :1543–1545
 		} else if (
 			action === ACT.QSLOT1 ||
 			action === ACT.QSLOT2 ||
@@ -1537,7 +1565,12 @@ export function bindActionsWindow(win, svc) {
 				level,
 				replacement,
 			);
-			if (index >= 0) return spellPressed(pc, spell.type * 1000 + index);
+			if (index >= 0) {
+				// :1119–1120 — IWD2 announces the swap: DisplayString(39742, ColorWhite, pc),
+				// "Spontaneous Casting". The port dropped the branch (CHU-72).
+				if (isIWD2(svc)) svc.DisplayString?.(39742, ColorWhite, pc);
+				return spellPressed(pc, spell.type * 1000 + index);
+			}
 			Log(
 				LogLevel.ERROR,
 				"GUI",

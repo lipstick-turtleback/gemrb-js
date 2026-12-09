@@ -22,6 +22,7 @@ import * as Iwd2 from "../src/GUIScripts/iwd2/QuitGame.js";
 import { GS } from "../src/GUIScripts/MessageWindow.js";
 import * as Pst from "../src/GUIScripts/pst/QuitGame.js";
 import * as Shared from "../src/GUIScripts/QuitGame.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /** A facade good enough for the endgame, over a real window 25 and a real GAMEWIN. */
 function fakeSvc({ vars = {}, pack = "GUIWORLD" } = {}) {
@@ -54,6 +55,9 @@ function fakeSvc({ vars = {}, pack = "GUIWORLD" } = {}) {
 		label,
 		done,
 		getVar: (name) => (name in vars ? vars[name] : null),
+		// Control_SetText through the real binding: a number is a strref (CHU-52).
+		Control_SetText: (ctrl, text) =>
+			PY_BINDINGS.Control_SetText({ getString: (r) => `STR:${r}` }, ctrl, text),
 		playMovie: (name, flag) => calls.push(["playMovie", name, flag]),
 		quitGame: () => calls.push(["quitGame"]),
 		setNextScript: (name) => calls.push(["setNextScript", name]),
@@ -133,9 +137,13 @@ test("r2021 a truthy QuitGame3 replaces the tail with the death window (:36–52
 		":38 LoadWindow(25, GetWindowPack())",
 	);
 	// :40–42 — the var itself is the reason strref.
-	assert.equal(svc.label.text, "4242", ":41 Label.SetText(QuitGame3)");
+	assert.equal(
+		svc.label.text,
+		"STR:4242",
+		":41–44 Label.SetText(QuitGame3) resolves the strref (CHU-52)",
+	);
 	// :44–48 — Done says 17237 and is the default; its press quits and hands to Start.
-	assert.equal(svc.done.text, "17237");
+	assert.equal(svc.done.text, "STR:17237", "a strref, not the digits (CHU-52)");
 	// MakeDefault is SetHotKey(GEM_RETURN) (GUIClasses.py:346–347), so the window owns the key.
 	assert.equal(svc.window.hotKeys.has(GEM_KEY.RETURN), true, ":47 MakeDefault");
 	svc.done.performAction(ControlAction.Click);

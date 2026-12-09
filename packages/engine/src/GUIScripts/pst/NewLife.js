@@ -27,7 +27,12 @@ import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { IE } from "../../includes/ie_stats.js";
-import { getPlayerStat, setSprites, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import {
+	buttonSetPicture,
+	getPlayerStat,
+	setSprites,
+	tableGetValue,
+} from "../../plugins/GUIScript/GUIScript.js";
 import { setPlayerStat } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";
 
@@ -294,7 +299,7 @@ export function openLUStatsWindow(svc, type = 1, levelDiff = 0) {
 		photo.setState(ButtonState.LOCKED);
 		photo.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 		photo.setAction(ControlAction.HoverBegin, () => setTextRef(textArea, STR_DESCRIPTION, svc));
-		photo.setPicture(resolvePhoto(svc));
+		buttonSetPicture(svc, photo, PHOTO_RESREF); // :136 SetPicture("STPNOC") (CHU-59)
 	} else {
 		missingControl(35, "OpenLUStatsWindow");
 	}
@@ -325,12 +330,6 @@ export function openLUStatsWindow(svc, type = 1, levelDiff = 0) {
 }
 
 /** `Button.SetPicture("STPNOC")` goes through SpriteFromPy — logged on a miss (rule 12). */
-function resolvePhoto(svc) {
-	const sprite = svc.getImage?.(PHOTO_RESREF) ?? null;
-	if (!sprite) Log(LogLevel.ERROR, "pst/NewLife", "SetPicture: '{}' did not resolve", PHOTO_RESREF);
-	return sprite;
-}
-
 /**
  * UpdateLabels (NewLife.py:154–187) — the six stat labels (with the 18/xx form), the point
  * pool, and the AC/HP the current DEX and CON would give.

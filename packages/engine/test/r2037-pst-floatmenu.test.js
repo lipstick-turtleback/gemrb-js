@@ -547,10 +547,12 @@ test("the pagers wrap for spells and stop for items (:513–535)", () => {
 test("the portrait pages the party with the upstream wraparound (:436–462)", () => {
 	const svc = makeSvc({ partySize: 3 });
 	reset(svc);
-	svc.gameGetFirstSelectedPC = () => 3;
+	// The port's GameGetFirstSelectedPC answers the actor; the slot arithmetic reads InParty
+	// (a slot-returning fake hid the NaN, CHU-69).
+	svc.gameGetFirstSelectedPC = () => ({ InParty: 3 });
 	floatMenuSelectPreviousPC(svc);
 	assert.deepEqual(svc.calls.selectSingle.at(-1), 1, "3 % 3 - 1 = -1 becomes 1 (:443–444)");
-	svc.gameGetFirstSelectedPC = () => 1;
+	svc.gameGetFirstSelectedPC = () => ({ InParty: 1 });
 	floatMenuSelectNextPC(svc);
 	assert.deepEqual(svc.calls.selectSingle.at(-1), 2);
 	assert.deepEqual(svc.calls.select.at(-1), [2, 1]);

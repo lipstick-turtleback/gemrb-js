@@ -170,7 +170,13 @@ function fakeSvc({ windows = {}, vars = {}, base = {}, tableName = "haterace" } 
 		SetVar: (name, value) => varMap.set(name, value),
 		GetString: (ref) => STR[ref] ?? `str${ref}`,
 		GetPlayerStat: (who, stat, b = 0) => (b ? (base[stat] ?? 0) : (base[stat] ?? 0)),
-		getPlayerStat: (who, stat, b = 0) => (b ? (base[stat] ?? 0) : (base[stat] ?? 0)),
+		// The real camelCase seam takes an actor only (boot.js getPlayerStat → GetCreatureStat):
+		// a party id reaches `actor.getBase` and throws. The fake does the same (CHU-33).
+		getPlayerStat: (who, stat, b = 0) => {
+			if (typeof who !== "object" || who === null)
+				throw new TypeError("actor.getBase is not a function");
+			return b ? (base[stat] ?? 0) : (base[stat] ?? 0);
+		},
 		SetPlayerStat: (who, stat, value) => writes.push([stat, value]),
 		GameGetSelectedPCSingle: () => actor,
 		LoadWindow: (id, pack) => windows[`${pack}:${id}`] ?? null,

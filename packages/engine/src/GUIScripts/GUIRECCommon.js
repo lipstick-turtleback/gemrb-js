@@ -18,7 +18,7 @@ import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
+import { GTV, tableGetValue, textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
 import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
@@ -91,6 +91,25 @@ export function openCustomizeWindow(actor, services) {
 	return window;
 }
 
+/** RevertBiography's strref (GUIRECCommon.py:308–321): IWD2 reads the class's stock
+ * biography from bios.2da; the rest use 33347. The port used 33347 on IWD2 too (CHU-75). */
+export function revertBiographyRef(actor, services) {
+	if (!isIWD2(services)) return DEFAULT_BIOGRAPHY;
+	const bioTable = services.gs?.gameData?.loadTable?.("bios") ?? null;
+	if (!bioTable) {
+		// Upstream's GetValue on a missing table raises; rule 12 names it instead.
+		Log(LogLevel.ERROR, "GUIRECCommon", "RevertBiography: bios table missing");
+		return DEFAULT_BIOGRAPHY;
+	}
+	const className = getClassRowName(actor);
+	const ref = tableGetValue(bioTable, className, "BIO", GTV.INT);
+	if (ref == null) {
+		Log(LogLevel.ERROR, "GUIRECCommon", "RevertBiography: bios has no BIO for {}", className);
+		return DEFAULT_BIOGRAPHY;
+	}
+	return ref;
+}
+
 /** OpenBiographyEditWindow (GUIRECCommon.py:323–378). */
 function openBiographyEditWindow(actor, services) {
 	const { loadWindow, getString, createString } = services;
@@ -120,7 +139,7 @@ function openBiographyEditWindow(actor, services) {
 
 	// :353–356 — Revert is control 6 in IWD's window 51, 3 elsewhere.
 	const revert = bindButton(window, iwd ? 6 : 3, getString(2240), () => {
-		ref = DEFAULT_BIOGRAPHY;
+		ref = revertBiographyRef(actor, services);
 		area.setText(getString(ref));
 		revert.setState(ButtonState.DISABLED);
 	});

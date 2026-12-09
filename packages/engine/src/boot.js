@@ -3348,6 +3348,10 @@ export async function bootEngine({
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
 	const idsAdapter = (t) =>
 		t && {
+			// Symbol_GetValue (GUIScript.cpp:964–981) → IDSImporter::GetValue's pair
+			// (IDSImporter.cpp:39–56): a name answers its value or -1, a value its name or "".
+			getValue: (key) =>
+				typeof key === "number" ? (t.symbolOf(key) ?? "") : (t.valueOf(key) ?? -1),
 			getSize: () => t.pairCount,
 			getValueIndex: (i) => t.valueAt(i),
 			getStringIndex: (i) => t.symbolAt(i),
@@ -5933,7 +5937,17 @@ export async function bootEngine({
 			},
 			/** GemRB.GameSelectPCSingle (GUIScript.cpp:5897–5904) → Game::SelectPCSingle
 			 * (Game.cpp:535–545), the single-selection used inside shops/inventory. */
-			gameSelectPCSingle: (index) => game?.selectPCSingle?.(Number(index)) ?? false,
+			// The port's GameGetSelectedPCSingle/GameGetFirstSelectedPC hand scripts the actor,
+			// so the slot form and the actor both select (as GetPCStats). `Number(actor)` was NaN:
+			// GUICommonWindows' selection hand-over (:124, :250) selected nothing (CHU-69).
+			gameSelectPCSingle: (selection) => {
+				const slot = Number.isInteger(selection) ? selection : selection?.InParty;
+				if (!Number.isInteger(slot) || slot < 1) {
+					Log(LogLevel.WARNING, "GUIScript", "GameSelectPCSingle: invalid party slot {}", slot);
+					return false;
+				}
+				return game?.selectPCSingle?.(slot) ?? false;
+			},
 			/** GemRB.GameIsPCSelected (GUIScript.cpp:5867–5878): no PC at that slot is
 			 * `false`, otherwise the actor's own selection state. */
 			gameIsPCSelected: (slot) => {
@@ -6151,8 +6165,33 @@ export async function bootEngine({
 		getTranslucentShadows: () => dictionary.get("Translucent Shadows") ?? 0,
 	};
 
+	/**
+	 * LevelUp.py:86–182's preparation, run by the core LevelUp port. LUCommon.py:434–436 reads
+	 * both HP gates off the GUI dictionary; GameCheck.IsAnyEE (LUCommon.py:390–403) and IsBG1
+	 * (:435–436) are injected because core/ cannot import GUIScripts/GameCheck.
+	 */
+	function prepareLevelUpSeam(pc) {
+		return prepareLevelUpActor(pc, gameData, classTables, {
+			getVar: (name) => dictionary.get(name) ?? 0,
+			isAnyEE: guiGameFamilyFlags().isAnyEE,
+			isBG1: guiGameFamilyFlags().isBG1,
+		});
+	}
+
+	/** DCMainDonePress's numeric class switch (DualClass.py:148–240), run by core/DualClass.js. */
+	async function dualClassSeam(pc, newClassName, opts = {}) {
+		const r = dualClass(pc, gameData, classTables, newClassName, opts);
+		if (r.ok) pc.refreshEffects?.();
+		return r;
+	}
+
 	function guiScriptSvc() {
 		const svc = {
+			/** LevelUp.py and DualClass.py do this work in the GUI script itself, so the script
+			 * facade carries it. Only the host bag used to, so the facade-driven windows (the
+			 * engine's own dispatch, IWD2/PST) refused level-up and dual-class (CHU-66). */
+			prepareLevelUp: prepareLevelUpSeam,
+			dualClass: dualClassSeam,
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
 			/** core->timer.SetMoveViewPort (GlobalTimer.cpp:43–60) — MapControl::UpdateViewport
@@ -8313,15 +8352,7 @@ export async function bootEngine({
 		// (`Difficulty Level` >= 3 and not `Maximum HP`); the old options hard-coded
 		// `maximumHP: true`, so this path could never roll while the GUIScripts path could
 		// (wave-8 #15 / w9-ui residual, fixed r1641).
-		prepareLevelUp: (pc) =>
-			prepareLevelUpActor(pc, gameData, classTables, {
-				getVar: (name) => dictionary.get(name) ?? 0,
-				// GameCheck.IsAnyEE (LUCommon.py:390–403 gate) and GameCheck.IsBG1
-				// (LUCommon.py:435–436) — core/ LevelUp cannot import GUIScripts/GameCheck,
-				// so the module's answers are injected here.
-				isAnyEE: guiGameFamilyFlags().isAnyEE,
-				isBG1: guiGameFamilyFlags().isBG1,
-			}),
+		prepareLevelUp: prepareLevelUpSeam,
 		levelUp: async (pc) => {
 			const result = levelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
@@ -8338,11 +8369,7 @@ export async function bootEngine({
 		/** CanDualClass (GUICommon.py:545): eligibility and the classes the character may switch to. */
 		canDualClass: (pc) => canDualClass(pc, gameData, classTables),
 		/** Dual-class the PC into `newClassName` (the numeric core of DCMainDonePress; no pick screens). */
-		dualClass: async (pc, newClassName, opts = {}) => {
-			const r = dualClass(pc, gameData, classTables, newClassName, opts);
-			if (r.ok) pc.refreshEffects?.();
-			return r;
-		},
+		dualClass: dualClassSeam,
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
 		classProgress: (pc) => {

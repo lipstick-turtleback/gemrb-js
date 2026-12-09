@@ -11,7 +11,7 @@ import {
 import { displayGeneral, resetRecordTables } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
-import { EXTRASETTINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import { EXTRASETTINGS, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ------------------------------------------------------------------ tables */
 
@@ -82,7 +82,7 @@ function area() {
 	const parts = [];
 	return {
 		parts,
-		append(v) {
+		appendText(v) {
 			parts.push(String(v));
 		},
 		text: () => parts.join(""),
@@ -93,6 +93,8 @@ function spySvc({ tables = {}, stats = null } = {}) {
 	const calls = [];
 	const tokens = new Map();
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		calls,
 		tokens,
 		tables,

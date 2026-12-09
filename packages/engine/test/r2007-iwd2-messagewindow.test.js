@@ -106,7 +106,7 @@ function makeSvc() {
 		// The portrait binder draws labels and states through these seams.
 		getFont: () => ({ LineHeight: 10 }),
 		getButtonFont: () => ({ LineHeight: 10 }),
-		getSingleSelection: () => null,
+		GameGetSelectedPCSingle: () => null,
 		isEE: false,
 		isIWD1: false,
 		isIWD2: true,

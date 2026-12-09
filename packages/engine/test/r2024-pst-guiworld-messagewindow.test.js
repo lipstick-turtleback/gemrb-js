@@ -19,6 +19,7 @@ import * as SharedMessage from "../src/GUIScripts/MessageWindow.js";
 import { GS } from "../src/GUIScripts/MessageWindow.js";
 import * as PstGuiWorld from "../src/GUIScripts/pst/GUIWORLD.js";
 import * as PstMessage from "../src/GUIScripts/pst/MessageWindow.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /** The manager seams Window::Close/Focus reach (`orderBack`, `closeWindow`, `focusWindow`). */
 function fakeManager() {
@@ -88,6 +89,9 @@ function fakeFacade() {
 		getGUIFlags: () => game.controlStatus,
 		gameGetPartyGold: () => game.partyGold,
 		getString: (ref) => `str${ref}`,
+		// Button.SetText (int) is Control_SetText: a number is a strref (CHU-56).
+		Control_SetText: (ctrl, text) =>
+			PY_BINDINGS.Control_SetText({ getString: (ref) => `str${ref}` }, ctrl, text),
 		windowPack: () => "GUIW",
 		getWindowPack: () => "GUIW",
 		loadWindow: (id) => wins.get(id) ?? null,
@@ -228,7 +232,11 @@ test("DialogStarted blanks and disables the Continue button; DialogEnded restore
 	assert.equal(game.controlStatus & GS.DIALOG, GS.DIALOG, "GS_DIALOG is set (:29)");
 
 	PstGuiWorld.DialogEnded(svc);
-	assert.equal(String(button.queryText()), "28082", "the strref is handed to SetText (:41)");
+	assert.equal(
+		String(button.queryText()),
+		"str28082",
+		"SetText (28082) resolves the strref (:41, CHU-56)",
+	);
 	assert.equal(button.isDisabled(), false, "enabled again (:40)");
 	assert.equal(button.flags & ButtonFlags.NO_IMAGE, 0, "the image is restored (:42)");
 	PstMessage.resetPstMessageWindow();
@@ -255,13 +263,13 @@ test("the End/Continue labels are PST's own strrefs, both copying DialogOption",
 	const button = mwin.getControl(0);
 
 	PstGuiWorld.OpenEndMessageWindow();
-	assert.equal(String(button.queryText()), "34602", "the End label (:57)");
+	assert.equal(String(button.queryText()), "str34602", "the End label (:57, CHU-56)");
 	variables.set("DialogOption", 3);
 	button.performAction(ControlAction.Click);
 	assert.equal(variables.get("DialogChoose"), 3, "CloseContinueWindow copies it (:46)");
 
 	PstGuiWorld.OpenContinueMessageWindow();
-	assert.equal(String(button.queryText()), "34603", "the Continue label (:65)");
+	assert.equal(String(button.queryText()), "str34603", "the Continue label (:65, CHU-56)");
 	variables.set("DialogOption", 7);
 	button.performAction(ControlAction.Click);
 	assert.equal(variables.get("DialogChoose"), 7);
@@ -278,7 +286,7 @@ test("OpenFormationWindow wires thirteen buttons plus Done (GUIWORLD.py:72–90)
 
 	// Done: strref 1403, closes the window (:80–81)
 	const done = win.getControl(13);
-	assert.equal(String(done.queryText()), "1403");
+	assert.equal(String(done.queryText()), "str1403", "a strref, not the digits (CHU-56)");
 	done.performAction(ControlAction.Click);
 	assert.deepEqual(manager.calls.at(-1), ["closeWindow", 27], "Done closed the window");
 

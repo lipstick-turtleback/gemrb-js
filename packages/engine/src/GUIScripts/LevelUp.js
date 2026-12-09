@@ -9,7 +9,6 @@
 
 import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
@@ -228,13 +227,13 @@ export function openLevelUpWindow(pc, services) {
 	if (chrome.statLabels) {
 		const ac = window.getControl(0x10000057);
 		ac?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
-		ac?.setTooltip?.(17183);
+		ac?.setTooltip?.(getString(17183)); // :189 SetTooltip (17183) — a strref (CHU-58)
 		const hpNow = window.getControl(0x10000058);
 		hpNow?.setText(String(pc.getStat(IE.IE_HITPOINTS)));
-		hpNow?.setTooltip?.(17184);
+		hpNow?.setTooltip?.(getString(17184)); // :194 (CHU-58)
 		const hpMax = window.getControl(0x10000059);
 		hpMax?.setText(String(pc.getStat(IE.IE_MAXHITPOINTS)));
-		hpMax?.setTooltip?.(17378);
+		hpMax?.setTooltip?.(getString(17378)); // :199 (CHU-58)
 	}
 
 	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
@@ -244,7 +243,7 @@ export function openLevelUpWindow(pc, services) {
 	const level2 = classes.map((c) => c.newLevel);
 
 	const done = window.getControl(0);
-	const hla = window.getControl(126);
+	const hla = chrome.ee ? window.getControl(126) : null; // :224 — BG2/EE only
 	let hlaCount = getHLACount(pc, classes, services);
 	services.setVar?.("HLACount", hlaCount);
 	let skills = null;
@@ -316,10 +315,16 @@ export function openLevelUpWindow(pc, services) {
 			)
 				redrawSkills();
 		});
+	} else if (hla) {
+		// :228 — `HLAButton.SetFlags (IE_GUI_BUTTON_DISABLED, OP_OR)`: upstream ORs the
+		// *state* constant 3 into the button's flags, which is NO_IMAGE|PICTURE
+		// (GUIDefines.py:28–29, :119), so a level-up without HLA picks shows a blank HLA
+		// button. An upstream quirk with a visible effect, kept verbatim (r1935, CHU-48).
+		hla.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.OR);
 	}
 
 	done?.setText(getString(11962));
-	done?.setHotKey(GEM_KEY.RETURN); // LevelUp.py:76 MakeDefault.
+	done?.makeDefault(); // LevelUp.py:76 MakeDefault.
 	// LevelUp.py:79–80 — `DoneButton.MakeEscape()`: "also disable closing by ESC, so we
 	// don't stack upgrades". `Button::SetHotKey` (Button.cpp:690–711) starts with
 	// `UnregisterHotKey()`, so ESC *replaces* the RETURN binding and the button keeps one

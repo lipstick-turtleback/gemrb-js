@@ -15,6 +15,7 @@ import {
 	updateRecordsWindow,
 } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* -------------------------------------------------------------------- stubs */
 
@@ -56,7 +57,7 @@ function control(id) {
 		setAction(kind, fn) {
 			this.actions.set(kind, fn);
 		},
-		append(v) {
+		appendText(v) {
 			this.text = `${this.text ?? ""}${v}`;
 		},
 	};
@@ -94,6 +95,8 @@ function spySvc({ pc = null, vars = {}, tables = {} } = {}) {
 	const calls = [];
 	const varMap = new Map(Object.entries(vars));
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		calls,
 		varMap,
 		tables,

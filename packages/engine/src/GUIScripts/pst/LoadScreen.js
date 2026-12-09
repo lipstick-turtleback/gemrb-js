@@ -21,7 +21,11 @@ import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
 import { roll, setTimer } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { controlSetVarAssoc, viewSetBackground } from "../../plugins/GUIScript/GUIScript.js";
+import {
+	buttonSetPicture,
+	controlSetVarAssoc,
+	viewSetBackground,
+} from "../../plugins/GUIScript/GUIScript.js";
 
 /** LoadScreen.py:12–14 — the three screen kinds the picture family depends on. */
 export const LS_TYPE_LOADING = 0;
@@ -55,7 +59,10 @@ export function EndLoadScreen(svc) {
 		Log(LogLevel.ERROR, "pst/LoadScreen", "EndLoadScreen: the LOADWIN window is gone");
 		return;
 	}
-	loadScreen.getControl?.(1)?.setPicture?.(svc.getPicture?.(SKULL_ON) ?? null); // :36–37
+	const skull = loadScreen.getControl?.(1) ?? null; // :36–37 — Skull.SetPicture ("GSKULON")
+	if (skull)
+		buttonSetPicture(svc, skull, SKULL_ON); // Button_SetPicture's SpriteFromPy (CHU-55)
+	else Log(LogLevel.ERROR, "pst/LoadScreen", "EndLoadScreen: guils window 0 has no skull button");
 	loadScreen.setEventHandler(WindowAction.Closed, () => svc.gamePause?.(0, 0)); // :40
 	setTimer(() => loadScreen.close(), 500, 0); // :41 — Close, 500 ms, no repeats
 }
@@ -98,7 +105,10 @@ export function StartLoadScreen(svc, screenType = LS_TYPE_LOADING) {
 	} else {
 		Log(LogLevel.ERROR, "pst/LoadScreen", "StartLoadScreen: guils window 0 has no progress bar");
 	}
-	loadScreen.getControl(1)?.setPicture?.(svc.getPicture?.(SKULL_OFF) ?? null); // :48–49
+	const skull = loadScreen.getControl(1); // :48–49 — Skull.SetPicture ("GSKULOFF")
+	if (skull)
+		buttonSetPicture(svc, skull, SKULL_OFF); // CHU-55
+	else Log(LogLevel.ERROR, "pst/LoadScreen", "StartLoadScreen: guils window 0 has no skull button");
 
 	loadScreen.displayModal?.(ModalShadow.None); // :51
 	return loadScreen;

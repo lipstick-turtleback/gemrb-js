@@ -460,3 +460,10 @@ test("INV-17: IWD2 gates the read arm on IE_LEVELMAGE, not the class name", () =
 		"BG2's class-name branch, not the IWD2 stat",
 	);
 });
+
+test("CHU-72: PST's talk caption is strref 4254, not the item's DialogName (InventoryCommon.py:385–386)", () => {
+	const pst = open({ gameType: "pst", item: { Dialog: "ITEMDLG", DialogName: 777 } });
+	assert.equal(pst.win().getControl(9).text, "@4254");
+	const bg2 = open({ item: { Dialog: "ITEMDLG", DialogName: 777 } });
+	assert.equal(bg2.win().getControl(9).text, "@777", "the rest name the item's own dialog");
+});

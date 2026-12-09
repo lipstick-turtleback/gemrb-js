@@ -33,8 +33,16 @@ function fakeSvc({ pcs = {}, partySize = 6, rolls = [], items = [], sounds = [] 
 		maxPartySize: partySize,
 		items,
 		sounds,
-		getPlayerStat: (pc, stat) => pcs[pc]?.[stat] ?? 0,
-		createItem: (pc, ref, row) => items.push([pc, ref, row]),
+		// The bindings resolve the global ID Actions.cpp passes; the camelCase seams take an actor
+		// and throw on a number, as the real ones do (CHU-53).
+		GetPlayerStat: (pc, stat) => pcs[pc]?.[stat] ?? 0,
+		CreateItem: (pc, ref, row) => items.push([pc, ref, row]),
+		getPlayerStat: () => {
+			throw new TypeError("getPlayerStat takes an actor, not an id");
+		},
+		createItem: () => {
+			throw new TypeError("createItem takes an actor, not an id");
+		},
 		playSound: (ref) => sounds.push(ref),
 		roll: (dice, sides, add) => {
 			assert.deepEqual([dice, sides, add], [1, 2, 0], "GemRB.Roll(1, 2, 0)");

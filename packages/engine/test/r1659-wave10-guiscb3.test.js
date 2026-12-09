@@ -150,3 +150,26 @@ test("W10-GUISB-4: a second quit (AskAndExit armed) leaves GemRB instead", () =>
 	assert.equal(calls.quitGame, 0, "the session-level quit is skipped");
 	assert.deepEqual(calls.next, [], "and no script change");
 });
+
+test("CHU-70: IWD2's options window binds Keyboard (13) and Movies (14) (GUIOPT.py:76–86)", () => {
+	const manager = new WindowManager();
+	const win = optionsWindow(manager);
+	for (const id of [13, 14]) {
+		const button = new Button(new Region(200, id * 20, 80, 18));
+		button.controlId = id;
+		win.addSubview(button);
+	}
+	const { svc, calls } = optionsSvc(manager, { gameType: "iwd2", loadTable: () => null });
+	bindOptionsWindow(win, svc);
+	assert.equal(win.getControl(13).queryText?.() ?? win.getControl(13).text, "[33468]");
+	assert.equal(win.getControl(14).queryText?.() ?? win.getControl(14).text, "[15415]");
+	win.getControl(14).performAction(ControlAction.Click);
+	assert.deepEqual(calls.loaded.at(-1), [2, "GUIMOVIE"], "OpenMovieWindow loads GUIMOVIE 2");
+
+	const bg2 = optionsWindow(manager);
+	const unbound = new Button(new Region(200, 280, 80, 18));
+	unbound.controlId = 14;
+	bg2.addSubview(unbound);
+	bindOptionsWindow(bg2, optionsSvc(manager).svc);
+	assert.equal(bg2.getControl(14).supportsAction(ControlAction.Click), false, "IWD2 only");
+});

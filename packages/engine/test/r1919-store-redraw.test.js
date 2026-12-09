@@ -213,7 +213,8 @@ test("r1919: SetupItems' label text is per family (GUISTORE.py:1711–1727)", ()
 	svc = mkSvc(mkSession(mkStore({ bag: true })), { gameType: "pst", winInv: winInv() });
 	win = mkShoppingWindow(new WindowManager());
 	bindStoreShoppingWindow(win, null, svc);
-	assert.equal(win.getControl(0x10000012).text, "10162 (3)", "PST keeps the plain caption");
+	// PST's itemnamecost is 45374 (GUISTORE.py:88); the BG2 strref was pinned here (CHU-71).
+	assert.equal(win.getControl(0x10000012).text, "45374 (3)", "PST keeps the plain caption");
 });
 
 test("r1919: a steal row's caption follows the same law; only the unclaimed games see the name", () => {
@@ -252,4 +253,32 @@ test("r1919: the close-container button's redraw is BG2/EE-only (GUISTORE.py:126
 	bindStoreShoppingWindow(win, null, svc);
 	assert.equal(win.getControl(50).text, "", "BG2/EE clears the caption outside a bag");
 	assert.equal(win.getControl(50).state, ButtonState.LOCKED);
+});
+
+test("CHU-72: the bag window's title is per family (GUISTORE.py:322–328)", () => {
+	for (const [gameType, title] of [
+		["bg2", "51881"],
+		["bg2ee", "51881"],
+		["iwd", "26291"],
+		["iwd2", "26291"],
+		["bg1", ""],
+	]) {
+		const svc = mkSvc(mkSession(mkStore({ bag: true })), { gameType, winInv: winInv() });
+		const win = mkShoppingWindow(new WindowManager());
+		bindStoreShoppingWindow(win, null, svc);
+		assert.equal(win.getControl(0x0fffffff).text, title, gameType);
+	}
+});
+
+test("CHU-76: PST shows encumbrance on button 25, BG2 on the backpack's label pair (GUISTORE.py:413–422, :1294–1297)", () => {
+	const pstWin = mkShoppingWindow(new WindowManager());
+	add(pstWin, 25, new Button(new Region(0, 25, 20, 20)));
+	bindStoreShoppingWindow(pstWin, null, mkSvc(mkSession(mkStore()), { gameType: "pst" }));
+	const enc = pstWin.getControl(25);
+	assert.match(String(enc.text), /^\d+:\n\n400:$/, "encumbrance:\\n\\nmax: on PST's one button");
+	assert.equal(enc.state, 4 /* LOCKED */);
+
+	const bg2Win = mkShoppingWindow(new WindowManager());
+	bindStoreShoppingWindow(bg2Win, null, mkSvc(mkSession(mkStore()), { gameType: "bg2" }));
+	assert.equal(bg2Win.getControl(0x10000044).text, "400:", "the max label");
 });

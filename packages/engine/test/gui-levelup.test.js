@@ -436,6 +436,9 @@ for (const [edition, install, env] of [
 		assert.ok(overview.includes(eng.getString(16480)), "<CLASS>: Level <LEVEL> header");
 		assert.equal(eng.getTokenDictionary().get("LEVEL"), "6", "preview adds the level gain once");
 		assert.equal(lu.getControl(0).text, eng.getString(11962), "Done labeled accept");
+		// LevelUp.py:228 — no HLA picks: IE_GUI_BUTTON_DISABLED (3) is ORed into the *flags*,
+		// i.e. NO_IMAGE|PICTURE, so the HLA button shows blank (upstream quirk, CHU-48).
+		assert.equal(lu.getControl(126).flags & 3, 3, "HLA button blanked by the flags quirk");
 		// Star.SetSprites("GUIPFC") + NO_IMAGE law (ProfsRedraw :358–371): stars show
 		// only while the allocated stars exceed the index; unusable rows keep their
 		// +/- pair disabled with no image (:340–347).

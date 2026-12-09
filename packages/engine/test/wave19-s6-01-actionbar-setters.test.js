@@ -88,6 +88,8 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 			return null;
 		},
 		getBAMSprite: () => null,
+		// SetBAM's GetSprite (GUIClasses.py:343–344): the IWD2 quick-item arm reaches it (CHU-77).
+		getAnySprite: () => null,
 		checkSpecialSpell: () => 0,
 	};
 	// A real enough spellbook: memorized copies under the book the row asks for, and the
@@ -125,6 +127,10 @@ function makeBar({ isIWD1 = false, isIWD2 = false, known = {} } = {}) {
 		PCStats: {
 			QuickSpellBookType: new Array(9).fill(0),
 			QuickSpells: new Array(9).fill(""),
+			// PCStatsStruct's own quick-item arrays (PCStatStruct.js), read by the IWD2
+			// quick-item arm (CHU-77).
+			QuickItemSlots: new Array(5).fill(0xffff),
+			QuickItemHeaders: new Array(5).fill(0xffff),
 			ExtraSettings: new Array(16).fill(0),
 		},
 		setModal: (state) => {

@@ -68,7 +68,11 @@ function fakeControl() {
 		setPicture() {},
 		stackPicture() {},
 		setColor() {},
-		setSize() {},
+		// View.setFrameSize — what upstream's SetSize is (GUIClasses.py:112–116); CHU-40: the old
+		// fake's `setSize` hid that no View has one
+		setFrameSize(size) {
+			this.size = size;
+		},
 		setTooltip() {},
 		setAction(type, fn) {
 			if (type === ControlAction.Click || type === ControlAction.CustomAction) this.fn = fn;
@@ -238,6 +242,16 @@ test("INV-21: the split dialog seeds half the stack and paints no page refresh",
 	assert.equal(edit.text, "3", "StackAmount // 2 (:724)");
 	// The globals are module state (a Python global upstream): close the dialog so the
 	// next test starts with `ItemAmountWindow = None`.
+	h.windows.at(-1).close();
+});
+
+test("CHU-40: IWD2's split dialog sizes the amount field 40×40 (InventoryCommon.py:721–723)", () => {
+	const h = harness({ stack: 7, gameType: "iwd2" });
+	h.svc.isIWD2 = true; // boot spreads the GameCheck flags into the svc (boot.js:6004)
+	openAmount(h.svc, { value: 1 }, false);
+	const edit = h.controls.get(6);
+	assert.deepEqual([edit.size?.w, edit.size?.h], [40, 40]);
+	assert.equal(edit.text, "3");
 	h.windows.at(-1).close();
 });
 

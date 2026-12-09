@@ -232,7 +232,8 @@ test("r1923: PST remaps title/gold, drops control 16 and captions control 13 (RS
 	assert.equal(win.getControl(16), null, "GUISTORE.py:815 deletes control 16");
 	assert.equal(win.getControl(0x1000000a).text, "S100", "STOTITLE 0x1000000a (:814)");
 	assert.equal(win.getControl(0x1000000b).text, "100", "STOGOLD 0x1000000b (:814)");
-	assert.equal(win.getControl(13).text, "s14144", "the caption goes on control 13 (:825–829)");
+	// PST's strrefs["rumors"] is 0 upstream (GUISTORE.py:88), kept verbatim (CHU-71).
+	assert.equal(win.getControl(13).text, "s0", "the caption goes on control 13 (:825–829)");
 });
 
 test("r1923: GulpDrink refuses a drunk PC before touching the gold (GUISTORE.py:1913–1916)", () => {

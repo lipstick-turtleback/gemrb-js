@@ -23,7 +23,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
 import { Color, ColorRed, ColorWhite } from "../../core/RGBAColor.js";
-import { getPlayerPortrait } from "../../plugins/GUIScript/GUIScript.js";
+import { buttonSetPicture, getPlayerPortrait } from "../../plugins/GUIScript/GUIScript.js";
 import { createTextArea } from "../GUIClasses.js";
 import { setupMenuWindowControls } from "../MenuWindow.js";
 import { GS } from "../MessageWindow.js";
@@ -282,7 +282,7 @@ export function updateControlStatus() {
 		button.setState(ButtonState.LOCKED); // :132
 		if (!portrait)
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET); // :134
-		else button.setPicture(portrait); // :136
+		else buttonSetPicture(svc.gs ?? svc, button, portrait, "NOPORTSM"); // :136
 	} else {
 		// :138 ScrollTo(0, -9999) → Scrollable_Scroll (GUIScript.cpp:1184–1200) → TextArea::ScrollTo(Point);
 		// the port passed two numbers to the one-Point method, so the scroll never happened (CHU-26)

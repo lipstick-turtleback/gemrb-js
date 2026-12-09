@@ -5,12 +5,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveGuiScriptModule } from "../src/boot.js";
-import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { View } from "../src/core/GUI/View.js";
 import { BitOp } from "../src/core/globals.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
+import { Region } from "../src/core/Region.js";
 import {
 	backPress,
 	cancelPress,
@@ -20,6 +22,7 @@ import {
 	startOver,
 	updateOverview,
 } from "../src/GUIScripts/iwd2/CharOverview.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -58,6 +61,9 @@ function control(id, frame = { x: 0, y: 0, w: 100, h: 20 }) {
 		setFlags(v, op) {
 			this.flags = op === BitOp.SET ? v : (this.flags | v) >>> 0;
 		},
+		// MakeDefault/MakeEscape from the real Button (GUIClasses.py:346–350)
+		makeDefault: Button.prototype.makeDefault,
+		makeEscape: Button.prototype.makeEscape,
 		setHotKey(key, mod, glob) {
 			this.hotkey = { key, mod, glob };
 		},
@@ -67,13 +73,13 @@ function control(id, frame = { x: 0, y: 0, w: 100, h: 20 }) {
 		setPicture(p) {
 			this.picture = p;
 		},
-		append(v) {
+		appendText(v) {
 			this.appended += typeof v === "number" ? `[${v}]` : String(v);
 		},
 		clear() {
 			this.appended = "";
 		},
-		getFrame() {
+		Frame() {
 			return this.frame;
 		},
 	};
@@ -101,7 +107,7 @@ function frameWindow() {
 		setEventProxy(p) {
 			this.proxy = p;
 		},
-		getFrame() {
+		Frame() {
 			return this.frame;
 		},
 	};
@@ -113,6 +119,9 @@ function spySvc({ win = frameWindow(), vars = {} } = {}) {
 	const varMap = new Map(Object.entries({ Slot: 1, ...vars }));
 	const tokens = new Map();
 	const svc = {
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
+		Control_SetText: (ctrl, text) => PY_BINDINGS.Control_SetText(svc, ctrl, text),
 		calls,
 		win,
 		varMap,
@@ -208,7 +217,8 @@ test("r1975 the persistent buttons follow the per-step exceptions (CharOverview.
 
 	const last = spySvc();
 	const lastWin = updateOverview(last, 9);
-	assert.equal(lastWin.getControl(8).state, ButtonState.ENABLED, "Next is live on step 9 (:108)");
+	// :107 `State = 1` is a literal: IE_GUI_BUTTON_PRESSED (GUIDefines.py:117), not States[1] (CHU-38)
+	assert.equal(lastWin.getControl(8).state, ButtonState.PRESSED, "Next on step 9 (:107)");
 	assert.equal(lastWin.getControl(8).hotkey?.key, GEM_KEY.RETURN, ":109 MakeDefault");
 	assert.equal(lastWin.getControl(16).state, ButtonState.ENABLED, "Bio is live on step 9 (:92)");
 });
@@ -232,21 +242,14 @@ test("r1975 the portrait button is set up and disabled past step 1 (CharOverview
 test("r1975 PositionCharGenWin pins the pane to the frame's lower right (CharOverview.py:36–42)", () => {
 	const svc = spySvc();
 	updateOverview(svc, 2);
-	const target = {
-		pos: null,
-		frame: { x: 0, y: 0, w: 100, h: 50 },
-		getFrame() {
-			return this.frame;
-		},
-		setPos(x, y) {
-			this.pos = [x, y];
-		},
-	};
+	// a real View (CHU-35: the old fake supplied `getFrame`/`setPos`, which no View has)
+	const target = new View(new Region(0, 0, 100, 50));
 	positionCharGenWin(target);
 	// x = 10 + 800 - 100 - 18 = 692 ; y = 0 + 20 + (600 - 50 - 24) = 546
-	assert.deepEqual(target.pos, [692, 546]);
+	const at = (v) => [v.Frame().x, v.Frame().y, v.Frame().w, v.Frame().h];
+	assert.deepEqual(at(target), [692, 546, 100, 50], "SetPos keeps the size");
 	positionCharGenWin(target, 7);
-	assert.deepEqual(target.pos, [692, 553], "the offset shifts y only");
+	assert.deepEqual(at(target), [692, 553, 100, 50], "the offset shifts y only");
 });
 
 test("r1975 NextPress walks the step order and stops at the last page (CharOverview.py:254–261)", () => {

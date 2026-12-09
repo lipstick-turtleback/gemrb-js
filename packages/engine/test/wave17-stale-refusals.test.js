@@ -74,8 +74,8 @@ const fakeWindow = () => ({
 	close() {},
 	displayModal() {},
 	setFlags() {},
-	setPos() {},
-	getFrame: () => ({ x: 0, y: 0, w: 100, h: 100 }),
+	setFrame() {},
+	Frame: () => ({ x: 0, y: 0, w: 100, h: 100 }),
 });
 
 /** A window-loading fake that records every `(id, pack)` a page asks for. `win: null` makes every
@@ -107,6 +107,10 @@ function loadingSvc(over = {}) {
 		gameGetFirstSelectedPC: () => ({ getStat: () => 0 }),
 		GameGetSelectedPCSingle: () => ({ getStat: () => 0 }),
 		getPlayerStat: () => 0,
+		// the GemRB.GetPlayerStat binding the iwd2 pages call; here it reads the same stub
+		GetPlayerStat(pc, stat, base = 0) {
+			return this.getPlayerStat(pc, stat, base);
+		},
 		setVarRaw: vars,
 		...rest,
 	};

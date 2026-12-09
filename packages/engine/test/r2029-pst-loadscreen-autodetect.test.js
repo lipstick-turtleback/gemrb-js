@@ -120,7 +120,8 @@ function spySvc({ loadPic = "", getPicture = true } = {}) {
 			return id === 0 && pack === "guils" ? win : null;
 		},
 	};
-	if (getPicture) svc.getPicture = (ref) => ({ Frame: { x: 0, y: 0, w: 4, h: 4 }, ref });
+	// getImage: the guiScriptSvc lookup Button_SetPicture's SpriteFromPy asks first (CHU-55).
+	if (getPicture) svc.getImage = (ref) => ({ Frame: { x: 0, y: 0, w: 4, h: 4 }, ref });
 	svc.gs = svc;
 	return svc;
 }
@@ -155,7 +156,7 @@ test("pst/LoadScreen is PST's own module, not bg2's or IWD2's (rule 15)", () => 
 test("EndLoadScreen without a LOADWIN window is a logged refusal (rule 12)", () => {
 	// No page has registered the alias yet — the only way this arm is reached (a closed
 	// load screen leaves no LOADWIN behind).
-	const lines = captureLogs(() => EndLoadScreen({ getPicture: () => null }));
+	const lines = captureLogs(() => EndLoadScreen({ getImage: () => null }));
 	assert.equal(lines.at(-1)?.level, LogLevel.ERROR);
 	assert.match(lines.at(-1)?.message ?? "", /LOADWIN/);
 });

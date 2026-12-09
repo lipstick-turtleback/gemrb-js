@@ -22,7 +22,12 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region, Size } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
-import { setBAM, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import {
+	buttonSetPicture,
+	setBAM,
+	setSprites,
+	setViewTooltip,
+} from "../plugins/GUIScript/GUIScript.js";
 import { SV_HEIGHT } from "./GameCheck.js";
 import { selectAllOnPress } from "./GUICommon.js";
 import {
@@ -403,7 +408,6 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
  * mode and selection rules live in the host's pick handler
  * (GUICommonWindows.PortraitButtonOnPress / …OnShiftPress). */
 function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
-	const { locateActor } = svc;
 	button.bindDictVariable("portrait", pcID); // :187 (also sets Value)
 	// PortraitWindow.py:185 — Button.SetFont (StatesFont): the binding resolves the
 	// resref through core->GetFont (GUIScript.cpp:2552–2572), it never hands back a Font.
@@ -439,8 +443,10 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 	// cross-module drags (e.g. inventory item → portrait) see the same store.
 	button.setAction(ControlAction.DragDropSource, () => buttonDragSourceHandler(button));
 	button.setAction(ControlAction.DragDropDest, () => buttonDragDestHandler(button, svc));
-	button.setAction(ControlAction.HoverBegin, () => locateActor?.(pcID));
-	button.setAction(ControlAction.HoverEnd, () => locateActor?.(-1));
+	// :205–206 — GemRB.GameControlLocateActor(btn.Value) / (-1). The host's `locateActor`
+	// stand-in did the same SetLastActor call and is gone (CHU-67, rule 13).
+	button.setAction(ControlAction.HoverBegin, () => svc.GameControlLocateActor(pcID));
+	button.setAction(ControlAction.HoverEnd, () => svc.GameControlLocateActor(-1));
 
 	// :212–215 — AddStatusFlagLabel, and AddHPLabel for IWD (:214–215).
 	addStatusFlagLabel(button, pcID, svc, statesFont);
@@ -484,7 +490,11 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	// :263 — Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR): the pane draws no
 	// ornate frame and never takes events itself (its portrait buttons still do).
 	win.setFlags(ViewFlags.IgnoreEvents | WindowFlags.Borderless, BitOp.OR);
-	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getSingleSelection } = svc;
+	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont } = svc;
+	// :323 — GemRB.GameGetSelectedPCSingle(). A host `getSingleSelection` stood in for it (the
+	// same Game::GetSelectedPCSingle read); the IWD2 message window binds this pane with the
+	// bare facade, which has no such member, so the first refresh threw (CHU-67).
+	const getSingleSelection = () => svc.GameGetSelectedPCSingle() ?? null;
 	const statesFont = isIWD1 || isIWD2 ? "STATES" : "STATES2"; // :16–19
 
 	// :250–293 — the extra controls of the main game pane.
@@ -596,9 +606,8 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			const flag = portraitFlagText(pcID, svc, views);
 			const old = button.portrait;
 			if (old?.actor !== actor || old.ref !== portrait) {
-				button.setPicture(
-					actor.copyPortrait(1) ?? gs.gameData.getAnySprite("NOPORTSM", 0, 0, true),
-				);
+				// :375–376 — `SetPicture (pic, "NOPORTSM")` is Button_SetPicture (CHU-49).
+				buttonSetPicture(svc, button, actor.copyPortrait(1) ?? null, "NOPORTSM");
 			}
 			if (
 				old?.actor === actor &&

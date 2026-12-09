@@ -185,7 +185,9 @@ test("r1921: the identify rows' captions live at the family's ids (GUISTORE.py:1
 	]) {
 		const win = mkIdentifyWindow(new WindowManager(), gameType);
 		bindStoreIdentifyWindow(win, null, mkSvc(mkSession(), { gameType }));
-		assert.equal(win.getControl(base).text, "name10162", `${gameType} caption id`);
+		// itemnamecost is per game (GUISTORE.py:75, :88): PST's is 45374 (CHU-71).
+		const ref = gameType === "pst" ? 45374 : 10162;
+		assert.equal(win.getControl(base).text, `name${ref}`, `${gameType} caption id`);
 	}
 });
 

@@ -12,6 +12,7 @@ import {
 } from "../src/core/Logging/Logging.js";
 import { displaySkills } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ---------------------------------------------------------------- fixtures */
 
@@ -56,7 +57,7 @@ function table(rows) {
 function area() {
 	return {
 		text: "",
-		append(chunk) {
+		appendText(chunk) {
 			this.text += chunk;
 		},
 	};
@@ -69,13 +70,17 @@ function area() {
 function fakeSvc({ tables = {}, stats = {}, statsBase = {}, feats = [], strings = {} } = {}) {
 	const pc = { Tag: "PC" };
 	const getString = typeof strings === "function" ? strings : (ref) => strings[ref] ?? `str${ref}`;
-	return {
+	const svc = {
 		pc,
 		GetString: getString,
+		getString,
+		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		LoadTable: (name) => tables[name] ?? null,
 		getPlayerStat: (_actor, stat, base = 0) => (base ? statsBase[stat] : stats[stat]) ?? 0,
 		HasFeat: (_actor, feat) => (feats.includes(feat) ? 1 : 0),
 	};
+	return svc;
 }
 
 /** skillsta.2da's shape: column 0 is the stat *name* (unhardcoded/iwd2/skillsta.2da). */

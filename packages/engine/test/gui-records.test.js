@@ -782,6 +782,10 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	};
 	const svc = {
 		gs: eng.guiScript,
+		// guiScriptSvc's getImage (boot.js:6256): MOS first, then the ImageMgr formats — the
+		// lookup SpriteFromPy uses for Button_SetPicture's resrefs.
+		getImage: (ref) =>
+			eng.cache.peekMosSprite(ref) ?? eng.cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
 		game: eng.game,
 		gameData: eng.gameData,
 		gameType: eng.gameType,
@@ -823,21 +827,26 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	assert.equal(page.getControl(0x1000000e)?.text, fighter.getName(), "name label");
 	assert.equal(page.getControl(2)?.state, ButtonState.LOCKED, "portrait slot locked");
 	// GUIREC.py:112–127 + GemRB_Button_SetPicture (GUIScript.cpp:3371–3401): the
-	// createPartyMember harness PC has no portrait ("None"), so the slot falls
-	// back to the NOPORTMD default sprite on BG2/EE.
+	// createPartyMember harness PC has no portrait ("None").
 	assert.equal(fighter.LargePortrait, "None", "harness PC has no portrait");
-	const anySprite = eng.gameData.getAnySprite.bind(eng.gameData);
+	// GUIREC.py:121–127 — Button_SetPicture's default goes through SpriteFromPy's ImageMgr
+	// lookup (the facade's getImage), not a BAM search (CHU-49).
+	const getImage = svc.getImage;
 	let fallbackAsked = null;
-	eng.gameData.getAnySprite = (ref, ...rest) => {
+	svc.getImage = (ref) => {
 		if (ref === "NOPORTMD") fallbackAsked = ref;
-		return anySprite(ref, ...rest);
+		return getImage.call(svc, ref);
 	};
 	try {
 		updateRecordsWindow(page, svc);
 	} finally {
-		eng.gameData.getAnySprite = anySprite;
+		svc.getImage = getImage;
 	}
-	assert.equal(fallbackAsked, "NOPORTMD", "missing portrait falls back to NOPORTMD (BG2/EE)");
+	// GUIREC.py:121–127 with GUIScript.cpp:3380–3382 — the harness PC exists but has no
+	// portrait, so GetPlayerPortrait's Sprite is None and SetPicture(None, "NOPORTMD") clears
+	// the button without consulting the default (CHU-51).
+	assert.equal(fallbackAsked, null, "a None sprite never tries NOPORTMD");
+	assert.equal(page.getControl(2).picture, null, "the portrait button is cleared");
 	assert.ok(
 		page.getControl(2).flags & 0x1,
 		"NO_IMAGE flag keeps the authored BIGBUTT frame hidden behind the picture",

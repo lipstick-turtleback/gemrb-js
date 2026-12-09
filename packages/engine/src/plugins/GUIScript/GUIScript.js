@@ -1808,7 +1808,8 @@ export function spriteFromPy(gs, value, dims = null) {
 
 /**
  * `GemRB_Button_SetPicture` (GUIScript.cpp:3371–3399), the one home for GUI scripts
- * that call `Button.SetPicture`: both arguments go through SpriteFromPy (:3385, :3389)
+ * that call `Button.SetPicture`: a null picture (Python `None`) clears the button outright;
+ * otherwise both arguments go through SpriteFromPy (:3385, :3389)
  * — a resref is looked up, a sprite passes through — then the first picture, else the
  * default one, else a cleared picture plus the logged refusal (:3391–3395).
  * @param {object} gs the GUI-script facade
@@ -1819,6 +1820,14 @@ export function spriteFromPy(gs, value, dims = null) {
  */
 export function buttonSetPicture(gs, btn, picture, defaultPicture = null) {
 	if (!btn) return scriptError("Button_SetPicture", "no button");
+	// :3380–3382 — `None` (null here) clears the picture and the default is never tried: a
+	// portraitless PC's GetPlayerPortrait()["Sprite"] is None (PythonConversions.h:53–60,
+	// :88), so its button goes blank rather than showing NOPORT* (CHU-51). Only a picture
+	// that fails to load (a missing resref, "") falls back to the default.
+	if (picture === null || picture === undefined) {
+		btn.setPicture(null);
+		return null;
+	}
 	const pic = spriteFromPy(gs, picture) ?? spriteFromPy(gs, defaultPicture) ?? null;
 	if (!pic) Log(LogLevel.ERROR, "GUIScript", "Button_SetPicture: neither picture resource found");
 	btn.setPicture(pic);

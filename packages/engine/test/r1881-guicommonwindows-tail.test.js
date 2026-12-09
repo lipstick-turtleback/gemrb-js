@@ -7,7 +7,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { getGuiScriptEngine, setGuiScriptEngine } from "../src/core/Interface.js";
 import { addLogWriter } from "../src/core/Logging/Logging.js";
@@ -20,6 +19,7 @@ import {
 	toggleAlwaysRun,
 } from "../src/GUIScripts/GUICommonWindows.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 const SELECT_REPLACE = 0x01;
 const MODAL_SHADOW_GRAY = 1;
@@ -208,11 +208,14 @@ test("OpenPSTDeathWindow: PST only, and it reuses window 25 with the finale stri
 			return window;
 		},
 		executeString: (text) => calls.push(["exec", text]),
+		getString: (ref) => `s${ref}`,
+		// the real binding: a strref becomes its string before the control sees it (CHU-44)
+		Control_SetText: (ctrl, text) => PY_BINDINGS.Control_SetText(pst, ctrl, text),
 	};
 	openPSTDeathWindow(pst);
 	assert.deepEqual(calls[0], ["load", 25, "GUIPSTPACK"]);
-	assert.deepEqual(calls[1], ["label", 48155]);
-	assert.deepEqual(calls[2], ["button", 1403]);
+	assert.deepEqual(calls[1], ["label", "s48155"]);
+	assert.deepEqual(calls[2], ["button", "s1403"]);
 	assert.deepEqual(calls[3].slice(0, 2), ["action", ControlAction.Click]);
 	assert.deepEqual(calls[4], ["modal", MODAL_SHADOW_GRAY]);
 	calls[3][2](); // press the confirm button

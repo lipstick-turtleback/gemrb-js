@@ -12,7 +12,7 @@ import { Color, ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
-import { getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
+import { buttonSetPicture, getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
 import { isBG1, isBG2Demo, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
@@ -221,7 +221,8 @@ export function bindRecordsWindow(window, actor, services) {
 		const ctrl = window.getControl(id);
 		if (!ctrl) return;
 		ctrl.setText(getString(label));
-		ctrl.setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		// `null` leaves the authored state: UpdateRecordsWindow decides it.
+		if (enabled !== null) ctrl.setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 		if (onClick) ctrl.setAction(ControlAction.Click, onClick);
 	};
 
@@ -242,7 +243,9 @@ export function bindRecordsWindow(window, actor, services) {
 		0,
 		7174,
 		() => openDualClassWindow(selectedPC(), services),
-		capability(services.canDualClass, actor),
+		// GUIREC.py:38–41 sets no state; UpdateRecordsWindow (:100–103) decides it with
+		// GUICommon.CanDualClass. The host's `canDualClass` this read is gone (CHU-66).
+		null,
 	);
 	// OpenRecReformPartyWindow (GUIREC.py:222–225): back to the game, then the reform page.
 	button(51, 16559, () => {
@@ -295,13 +298,12 @@ export function updateRecordsWindow(window, svc) {
 		portrait.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 		portrait.setState(ButtonState.LOCKED);
 		const info = getPlayerPortrait(svc.gs, pc.InParty, 0);
-		let sprite = info?.Sprite ?? null;
-		if (!sprite) {
-			// GUIREC.py:125–127: NOPORTMD on BG2/EE (non-demo), NOPORTLG otherwise.
-			const defPic = isBG2OrEE(svc) && !isBG2Demo(svc) ? "NOPORTMD" : "NOPORTLG";
-			sprite = svc.gameData?.getAnySprite?.(defPic, -1, 0, true) ?? null;
-		}
-		portrait.setPicture(sprite);
+		// GUIREC.py:121–127 — `Button.SetPicture (pic, "NOPORTMD")` on BG2/EE (non-demo),
+		// "NOPORTLG" otherwise: Button_SetPicture's SpriteFromPy fallback (CHU-49).
+		const defPic = isBG2OrEE(svc) && !isBG2Demo(svc) ? "NOPORTMD" : "NOPORTLG";
+		// :122 — `pic = portrait["Sprite"] if portrait else ""`: no PC → "" (the default is
+		// tried); a PC without a portrait → None (cleared, CHU-51).
+		buttonSetPicture(svc, portrait, info ? info.Sprite : "", defPic);
 	}
 
 	displayAC(pc, window, 0x10000028, svc);

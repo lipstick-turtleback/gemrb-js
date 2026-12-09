@@ -456,8 +456,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const openLoadList = (options) => getLoadWindow() ?? openLoadWindow(windowServices, options);
 	const hasTopWindow = () =>
 		Boolean(getTopWindow() || getSaveWindow() || getLoadWindow() || manager.modalWindow());
-	const getSingleSelection = () =>
-		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
 	// GameCheck.py:13–63 probes. The ported scripts read them two ways — the
 	// GameCheck functions over svc.gameType (Container.js) and plain fields
 	// (svc.isIWD2 in Clock.js) — so both are derived from the same GameCheck law
@@ -535,11 +533,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GUIINV/InventoryCommon seams: the top window is the inventory window here.
 		getPC: () => eng.game.getSelectedPCSingle(),
 		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
-		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
-		// DCMainDonePress numeric core (boot DualClass.js port): the GUI chain
-		// saves picks, then asks the engine to switch the class.
-		dualClass: (pc, className, options) => eng.dualClass(pc, className, options),
-		prepareLevelUp: (pc) => eng.prepareLevelUp(pc),
+		// dualClass/prepareLevelUp come from the engine facade (CHU-66); canDualClass is
+		// GUICommon's module rule, read by GUIREC directly (GUIREC.py:101).
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
 		refresh: () => {
 			const win = getScriptingView("WIN_INV", 0);
@@ -572,24 +567,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// stand-ins are gone: the old pair fed an ACTION to the trigger evaluator
 		// (`evaluateString`), which parsed it as a condition and executed nothing (r2097).
 		// GameCheck.IsTOB (GameCheck.py:65–66) and GUIJRNL.py's chapter law.
-		hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
 		isTOB: isTOB(gameProbe),
-		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		gameGetFirstSelectedPC: () => eng.game.getFirstSelectedPC(),
-		gameSelectPCSingle(selection) {
-			const slot = Number.isInteger(selection) ? selection : selection?.InParty;
-			if (!Number.isInteger(slot) || slot < 1) {
-				mainLogger.warning("GUI", "GameSelectPCSingle received invalid party slot {}", slot);
-				return false;
-			}
-			return eng.game.selectPCSingle(slot);
-		},
-		getSingleSelection,
 		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides the tick clock by
 		// defaultTicksPerSec; the engine clock here is ticks.
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
-		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,
-		closeContainerWindow: () => closeContainerWindow(windowServices),
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) routes Records voice previews to speech.
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
@@ -607,48 +588,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// GemRB spelling, so the engine facade must be under them (r2070).
 		...eng.guiScriptSvc(),
 		...hud,
-		// GemRB.GameControlLocateActor (GUIScript.cpp:3249–3266) → the host's locate seam.
-		// GameControl::SetLastActor (GameControl.cpp:2808–2826) takes the Actor;
-		// HoverEnd passes -1 (no actor → clears the highlight).
-		locateActor: (pcID) => hud.locatePortrait?.(pcID >= 0 ? eng.game.findPC(pcID) : null),
-		// PortraitWindow.py:325–351 SetIcons reads the dialog/store vars; the
-		// level-up icon comes from LUCommon.CanLevelUp (core/LevelUp.js port).
-		// GUICommonWindows.py:304–309 / :310–313 — portrait drags: swap party slots,
-		// or hand the dragged item to the PC under the pointer.
-		swapPortraits: (from, to) => eng.game.swapPCs?.(from, to),
-		dropItemToPC: (pcID) => {
-			const pc = eng.game.findPC(pcID);
-			if (!pc) {
-				mainLogger.warning("PortraitWindow", "OnDropItemToPC: no party member {}", pcID);
-				return;
-			}
-			hud.giveItem?.(pc);
-		},
-		// GUICommonWindows.js ButtonDrag*Handler read these names (the shared
-		// module-level DragButton store, GUICommonWindows.py:303–329)
-		onDropItemToPC: (pcID) => {
-			const pc = eng.game.findPC(pcID);
-			if (!pc) {
-				mainLogger.warning("PortraitWindow", "OnDropItemToPC: no party member {}", pcID);
-				return;
-			}
-			hud.giveItem?.(pc);
-		},
-		// GUICommonWindows.py:331–359 (PortraitButtonOnPress / OnShiftPress) seams:
-		// Game::SelectActor by party slot, Game::IsPCSelected, GameControl target mode
-		// + PerformActionOn (GUIScript.cpp:6013–6027 GemRB_ActOnPC), and the single
-		// selection while a top window's handler is active.
-		gameSelectPC: (pcID, select, mode) => eng.game.selectActor(eng.game.findPC(pcID), select, mode),
-		gameIsPCSelected: (pcID) => eng.game.selected?.includes(eng.game.findPC(pcID)) ?? false,
-		actOnPC: (pcID) => {
-			const pc = eng.game.findPC(pcID);
-			if (!pc) {
-				mainLogger.warning("GUICommonWindows", "ActOnPC: no party member {}", pcID);
-				return;
-			}
-			services.gameControl?.performActionOn?.(pc);
-		},
-		gameSelectPCSingle: (pcID) => eng.game.selectPCSingle(pcID),
+		// GUICommonWindows.py:303–359's portrait press/drag laws read the facade bindings
+		// (GameSwapPCs, OnDropItemToPC, GameSelectPC, GameIsPCSelected, ActOnPC,
+		// GameSelectPCSingle). The host copies that shadowed them — one gating item drops on
+		// the inventory page being open (CHU-68) — and two unread members are gone (rule 13).
 		// BG2:EE "Reveal Details" (PortraitWindow.js port addition): the right-pane
 		// magnifier toggles persistent highlights in GameControl.
 		isRevealingDetails: () => services.gameControl?.revealDetails ?? false,
@@ -673,16 +616,11 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// MenuWindow.py:81 — `Gears` is SetupMenuWindowControls' own argument (MessageWindow
 		// passes 1), not a game check; the HUD always calls it that way.
 		gears: true,
-		maxPartySize: 6,
 		getAnimation: eng.cache.peekBamFactory,
 		getHours: () => eng.time.getHour(eng.game.gameTime),
 		isPaused: () => eng.isPaused(),
 		getView: hudView,
 		getPartySize: () => eng.game.getPartySize?.(false) ?? 0,
-		// GameSetScreenFlags/GetGUIFlags (GS_* — Game::SetControlStatus, Game.cpp:1405)
-		// are the saved pane flags; GameControlSetScreenFlags (SF_*) is the view's.
-		gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
-		getSingleSelection,
 		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(hostWindowServices)),
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
 		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides the tick clock by
