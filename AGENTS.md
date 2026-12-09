@@ -563,3 +563,13 @@ port there.
       (`SDL_Unsupported`, logged per rule 12).
     - Spec and gap list: [`specs/sdl-compat.md`](docs/engine/specs/sdl-compat.md). Audit
       record: [`audit-sdl-proxy-2026-12-02.md`](docs/engine/audit-sdl-proxy-2026-12-02.md).
+
+24. **Commit pending work regularly — never let the working tree pile up.** (owner
+    directive, 2026-12-09) Long multi-pass sessions must not accumulate uncommitted
+    changes: once the gates (rule 8) are green, commit finished work in coherent slices.
+    Up to **15–20 pending files** is fine; **30+ is too many** — stop and commit the
+    green, finished part before starting the next pass. This rule is the standing
+    approval for those checkpoint commits (each still passes the full rule-8 gate and ends
+    with its `Totals:` line); it does not cover pushing, which still needs the owner's
+    request. A session that ends with a large uncommitted diff (the 2026-12-09 example:
+    108 files across fourteen CHU passes) is the failure this rule exists to prevent.
