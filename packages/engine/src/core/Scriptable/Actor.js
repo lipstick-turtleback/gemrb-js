@@ -55,6 +55,7 @@ import {
 	getDisplayMessage as interfaceGetDisplayMessage,
 	getGuiScriptEngine as interfaceGetGuiScriptEngine,
 	MAX_CIRCLE_SIZE,
+	STAT_CON,
 	setFeedbackLevel,
 } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
@@ -1563,20 +1564,18 @@ export class Actor extends Movable {
 		return Math.trunc(Math.fround(Math.fround(total) / count) + 0.5) >>> 0;
 	}
 
-	/** GetConHealAmount (Actor.cpp:3158–3171, Interface.cpp:3996–4011). Upstream
-	 * reads core->GetGame(); the port takes it as a parameter defaulting to the
-	 * injected game (no game → 0, like the upstream null guard). */
+	/** GetConHealAmount (Actor.cpp:3158–3171) via GetConstitutionBonus (Interface.cpp:3996–4011). */
 	getConHealAmount(game = this.services.game) {
 		if (!game) return 0;
-		if (game.svc().hasFeature(GFFlags.RULES_3ED)) return 0;
+		const nameless = game.svc().hasFeature(GFFlags.AREA_OVERRIDE) && game.getPC(0, false) === this;
+		const column = nameless ? STAT_CON.TNO_REGEN : STAT_CON.HP_REGEN;
+		const constitution = this.Modified[IE.IE_CON];
 		const data = this.services.gameData ?? game.services.gameData;
-		const table = data?.loadTable("hpconbon", true);
-		if (!table) return 0;
-		const first = Number.parseInt(table.getRowName(0), 10) || 0;
-		const row = Math.max(0, this.getStat(IE.IE_CON) - first);
-		const nameless = game.svc().hasFeature(GFFlags.AREA_OVERRIDE) && game.getPC(0) === this;
-		const rate = table.queryFieldSigned(row, nameless ? 4 : 3, 16);
-		return nameless ? rate : rate * game.time.defaultTicksPerSec;
+		const rate =
+			this.services.getConstitutionBonus?.(column, constitution) ??
+			data?.getConstitutionBonus?.(column, constitution) ??
+			0;
+		return nameless || !rate ? rate : Math.imul(rate, game.time.defaultTicksPerSec);
 	}
 
 	/** Heal (Actor.cpp:8162–8171). Nonpositive amounts restore full health. */
@@ -9039,7 +9038,7 @@ export class Actor extends Movable {
 		// add luck bonus from difficulty and drinking
 		this.Modified[IE.IE_LUCK] += (this.svc().difficultyLuckMod ?? 0) + intoxLuck;
 		// regenerate actors with high enough constitution
-		const rate = this.getConHealAmount();
+		const rate = this.getConHealAmount() >>> 0; // Actor.cpp:3118–3119 — unsigned GameTime modulo
 		if (rate && !(game.gameTime % rate)) {
 			this.newBase(IE.IE_HITPOINTS, 1, MOD_TYPE.ADDITIVE);
 			if (

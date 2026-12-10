@@ -9,10 +9,13 @@ import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { SClassID } from "../src/includes/SClassID.js";
 
 import {
+	Actor,
 	Effect,
 	FactoryObject,
+	Game,
 	GameData,
 	GFFlags,
+	IE,
 	Item,
 	SevenEyes,
 	SpecialSpell,
@@ -300,6 +303,28 @@ test("3ed ability bonuses use value/2-5 (Interface.cpp:3985,4001)", () => {
 	assert.equal(gd.getConstitutionBonus(0, 16), 3, "16/2-5");
 	assert.equal(gd.getConstitutionBonus(3, 16), 0, "STAT_CON_HP_REGEN → 0");
 	assert.equal(gd.getLoreBonus(0, 10), 0, "no lorebon in iwd2");
+});
+
+test("REG-1: actors share the Constitution table and only the TNO rate is unscaled (Actor.cpp:3158–3171)", () => {
+	let pst = false;
+	let third = false;
+	const hasFeature = (f) =>
+		(pst && f === GFFlags.AREA_OVERRIDE) || (third && f === GFFlags.RULES_3ED);
+	const gd = bonusGD({ hasFeature });
+	const game = new Game({ gameData: gd, hasFeature });
+	const protagonist = new Actor({ game });
+	const companion = new Actor({ game });
+	protagonist.setBase(IE.IE_CON, 20);
+	companion.setBase(IE.IE_CON, 20);
+	game.pcs = [protagonist, companion];
+	assert.equal(protagonist.getConHealAmount(), 203 * game.time.defaultTicksPerSec);
+	assert.ok(gd.abilityTables, "uses the canonical column-major ability cache");
+	pst = true;
+	assert.equal(protagonist.getConHealAmount(), 204);
+	assert.equal(companion.getConHealAmount(), 203 * game.time.defaultTicksPerSec);
+	third = true;
+	assert.equal(protagonist.getConHealAmount(), 5, "feature dispatch uses the selected TNO column");
+	assert.equal(companion.getConHealAmount(), 0, "3ed has no ordinary Constitution regeneration");
 });
 
 test("GetCharisma/Lore/Wisdom bonuses (Interface.cpp:4013–4041)", () => {

@@ -371,6 +371,20 @@ store the difference as a 32-bit fatigue increment. Outside the
 fatigue as signed before the `fatigmod.2da` luck lookup
 (`Actor.cpp:3183–3209`).
 
+Constitution recovery reads the cached `hpconbon` columns through
+`GetConstitutionBonus`. The rate is scaled by the default ticks per
+second except for the first party member under `AREA_OVERRIDE`, who
+uses the TNO column as-is. The live tick takes the unsigned clock modulo
+that rate. The full-hour skip divides the unsigned duration by the rate
+and passes the quotient to `Heal(int)` (`Actor.cpp:3117–3126,3158–3171`,
+`Game.cpp:1464–1474`, `Interface.cpp:140–163,3996–4011`).
+
+The regeneration effect narrows its frequency multiplier to 32 bits
+before applying haste or slow. Its next-heal latch keeps the low 32 bits
+of the scheduled tick. Percent mode uses the low 32 bits of maximum HP
+times the authored percentage before dividing by 100
+(`FXOpcodes.cpp:958–967,3478–3535`, `Actor.cpp:11699–11710`).
+
 ## 7. Port mapping
 
 | GemRB                 | grb-js target                                                                 |

@@ -1006,7 +1006,7 @@ export class Game extends Scriptable {
 				pc.resetCommentTime();
 				const conRate = pc.getConHealAmount(this);
 				if (pc.fxqueue?.hasEffect(regeneration)) pc.heal(0);
-				else if (conRate) pc.heal(Math.trunc(elapsed / conRate));
+				else if (conRate) pc.heal(Math.trunc(elapsed / (conRate >>> 0)) | 0); // Game.cpp:1473 — unsigned quotient passed to Heal(int)
 			}
 			if (healOnly) return;
 			// bg1 also closed doors

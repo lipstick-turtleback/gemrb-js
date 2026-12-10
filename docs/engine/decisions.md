@@ -75,3 +75,9 @@
   four-hour calculation follows the 64-bit oracle. The port uses numbers
   for ordinary elapsed times and exact unsigned division when subtraction
   underflows (`Game.cpp:1429–1494`, `Actor.cpp:3183–3209`).
+- **2026-12-10 · r2252 · Route regeneration through GemRB's Constitution lookup (REG-1–3).**
+  The actor now uses the shared ability cache and its feature dispatch for
+  both live healing and time skips. The callers preserve unsigned clock
+  arithmetic, and the regeneration effect narrows the frequency before
+  adjusting it for haste or slow (`Actor.cpp:3117–3126,3158–3171`,
+  `Game.cpp:1464–1474`, `FXOpcodes.cpp:958–967,3478–3535`).

@@ -90,6 +90,13 @@ test("r1819 AdvanceTime heals through regeneration or the constitution rate (Gam
 	assert.ok(calls.includes("autoLock"), "doors close once the hour pass runs");
 });
 
+test("REG-2: hour skips divide by the unsigned Constitution rate (Game.cpp:1464–1474)", () => {
+	const actor = pc({ conRate: -2 });
+	const { game } = mkGame({ pcs: [actor] });
+	game.advanceTime(0xfffffffe);
+	assert.deepEqual(actor.calls, ["resetComment", ["heal", 1]]);
+});
+
 test("r1819 AdvanceTime keeps the fatigue timers in step only when asked (Game.cpp:1488–1494)", () => {
 	const tired = pc();
 	const { game } = mkGame({ pcs: [tired] });

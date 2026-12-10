@@ -5188,6 +5188,21 @@
 	},
 	"entries": [
 		{
+			"id": "r2252-regeneration",
+			"source": "core/Scriptable/Actor.cpp:3117–3126,3158–3171 + core/Interface.cpp:140–163,3996–4011 + core/Game.cpp:1464–1474 + plugins/FXOpcodes/FXOpcodes.cpp:958–967,3478–3535",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Game.js + packages/engine/src/plugins/FXOpcodes/handlers.js",
+			"status": "verified",
+			"round": 2252,
+			"notes": "REG-1–3: canonical Constitution lookup and TNO dispatch, unsigned live-tick and time-skip divisors, and exact 32-bit effect frequency, latch and percent arithmetic.",
+			"tests": [
+				"packages/engine/test/gamedata.test.js",
+				"packages/engine/test/r1558-actor-refreshpcstats.test.js",
+				"packages/engine/test/r1819-game-advancetime.test.js",
+				"packages/engine/test/r1389-fxopcodes-iedword-wrap.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
+			]
+		},
+		{
 			"id": "r2251-fatigue-time-arithmetic",
 			"source": "core/Game.cpp:1429–1494 + core/Scriptable/Actor.cpp:3183–3209 + core/Scriptable/Actor.h:319–320 + includes/globals.h:160",
 			"target": "packages/engine/src/core/Game.js + packages/engine/src/core/Scriptable/Actor.js",

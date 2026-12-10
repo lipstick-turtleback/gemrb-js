@@ -159,7 +159,7 @@ export function handlePercentageDamage(fx, target, ctx) {
 		const gameTime = coreGameTime(ctx);
 		// FXOpcodes.cpp:963–964 — ieDword sub wraps mod 2^32; stat_t*ieDword product wraps before the unsigned /100
 		const seconds = Math.trunc(((fx.Duration - gameTime) >>> 0) / ticksPerSec);
-		damage = Math.trunc(((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) >>> 0) / 100);
+		damage = Math.trunc((Math.imul(target.getStat(IE.IE_MAXHITPOINTS), fx.Parameter1) >>> 0) / 100);
 		// seconds is >= 1 for a live duration; guard 0 to avoid a divide-by-zero
 		fx.Parameter1 = Math.trunc(damage / (seconds || 1));
 	}
@@ -1086,7 +1086,7 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	const ticksPerSec = ticksPerSecond(ctx);
 	const roundSec = ctx.time?.round_sec ?? 0;
 	const roundsPerTurn = ctx.time?.rounds_per_turn ?? 0;
-	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:3485 — ieDword before haste/slow
 	const timeStep = target.getAdjustedTime(aRound);
 
 	if (!fx.FirstApply) {
@@ -1098,18 +1098,17 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	let damage;
 	switch (fx.Parameter2) {
 		case OpcodeParams.RPD_TURNS: // param3 hp every param1 turns (→rounds→seconds)
-			tmp *= roundsPerTurn;
-			tmp *= roundSec;
-			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			tmp = Math.imul(Math.imul(tmp, roundsPerTurn), roundSec);
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_ROUNDS: // param3 hp every param1 rounds (→seconds)
-			tmp *= roundSec;
-			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			tmp = Math.imul(tmp, roundSec);
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_SECONDS: // param3 hp every param1 seconds
-			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
@@ -1125,7 +1124,7 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	// iwd2: x hp per 1 round
 	if (fx.Parameter2 === OpcodeParams.RPD_ROUNDS && ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		damage = fx.Parameter1;
-		fx.Parameter5 = (gameTime + roundSec * timeStep) >>> 0; // FXOpcodes.cpp:3525 — ieDword wrap
+		fx.Parameter5 = (gameTime + Math.imul(roundSec, timeStep)) >>> 0; // FXOpcodes.cpp:3525 — ieDword wrap
 	}
 	// no heal on first apply (cheat-heal guard) or for just-created actors
 	if (fx.FirstApply || target.Timers.checkHP === 2) return FX_RESULT.APPLIED;

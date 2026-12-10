@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T08:21Z · r2252 — Constitution and effect regeneration
+
+See the [regeneration audit](audit-regeneration-2026-12-10.md).
+
+| id    | severity | subsystem            | port location                                                             | oracle cite                                              | finding                                                                                                                                       | status                                                                               |
+| ----- | -------- | -------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| REG-1 | P3       | Constitution lookup  | `core/Scriptable/Actor.js` getConHealAmount                               | `Actor.cpp:3158–3171`, `Interface.cpp:140–163,3996–4011` | The actor bypassed the cached Constitution table and its column-specific feature dispatch. Both healing paths use that shared lookup.         | fixed r2252 — `gamedata.test.js`, `rest-interrupt.test.js`                           |
+| REG-2 | P3       | Constitution healing | `core/Scriptable/Actor.js` refreshPCStats, `core/Game.js` advanceTime     | `Actor.cpp:3117–3126,3158–3171`, `Game.cpp:1464–1474`    | A signed negative rate could heal on the wrong live tick or send the wrong heal amount on a time skip. Both callers use the unsigned divisor. | fixed r2252 — `r1558-actor-refreshpcstats.test.js`, `r1819-game-advancetime.test.js` |
+| REG-3 | P3       | effect regeneration  | `plugins/FXOpcodes/handlers.js` fxSetRegenerating, handlePercentageDamage | `FXOpcodes.cpp:958–967,3478–3535`                        | Frequency reached haste or slow before narrowing to 32 bits. Large frequency and percentage products could also round away low bits.          | fixed r2252 — `r1389-fxopcodes-iedword-wrap.test.js`                                 |
+
 ## 2026-12-10T08:11Z · r2251 — fatigue and elapsed time
 
 See the [fatigue and elapsed time audit](audit-fatigue-time-2026-12-10.md).
