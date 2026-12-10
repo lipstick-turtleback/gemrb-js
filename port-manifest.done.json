@@ -5189,6 +5189,19 @@
 	},
 	"entries": [
 		{
+			"id": "r2263-actor-item-activation",
+			"source": "core/Scriptable/Actor.cpp:9441–9482,9503–9514,9842–9853,9924–9971",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2263,
+			"notes": "AUI-1–2: release actor item borrows before use, preserve supplied item ownership, and read the chosen device level as signed.",
+			"tests": [
+				"packages/engine/test/r1554-actor-chargeitem-cluster.test.js",
+				"packages/engine/test/r1560-actor-useitem-cluster.test.js",
+				"packages/engine/test/r1562-actor-umd-cluster.test.js"
+			]
+		},
+		{
 			"id": "r2262-scripted-item-use",
 			"source": "core/GameScript/GSUtils.cpp:195–203 + core/GameScript/Actions.cpp:6867–6916,6952–6965",
 			"target": "packages/engine/src/core/GameScript/GSUtils.js + packages/engine/src/core/GameScript/ActionLinks.js",

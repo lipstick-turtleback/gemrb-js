@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { CHG, ITEM_AT } from "../src/core/Item.js";
-import { Actor, IE } from "../src/index.js";
+import { Actor, GameData, IE } from "../src/index.js";
 
 function mkActor(services = {}, stats = {}) {
 	const a = new Actor(services);
@@ -195,4 +195,31 @@ test("r1554: SetUsedShield / SetUsedHelmet — refs + stance clear + EF_UPDATEAN
 	b.setUsedHelmet("H9");
 	assert.equal(b.ShieldRef, "S9");
 	assert.equal(b.HelmetRef, "H9");
+});
+
+test("AUI-1: ChargeItem releases only the item reference it acquired (Actor.cpp:9924–9971)", () => {
+	const gameData = new GameData();
+	const counts = [];
+	const resref = "POTN01";
+	const slotItem = { ItemResRef: resref, Usages: [2, 0, 0] };
+	const item = {
+		useCharge: () => {
+			counts.push(gameData.ItemCache.refCount(resref));
+			return CHG.NONE;
+		},
+	};
+	gameData.ItemCache.setAt(resref, item);
+	const actor = mkActor({ gameData });
+	actor.inventory = { getSlotItem: () => slotItem };
+	actor.isSelected = () => false;
+
+	actor.chargeItem(5, 0, null, null, true);
+	assert.equal(gameData.ItemCache.refCount(resref), 1);
+
+	const borrowed = gameData.getItem(resref, true);
+	actor.chargeItem(5, 0, slotItem, borrowed, true);
+	assert.deepEqual(counts, [1, 2], "only the caller's supplied reference is outstanding");
+	assert.equal(gameData.ItemCache.refCount(resref), 2);
+	gameData.freeItem(borrowed, resref, false);
+	assert.equal(gameData.ItemCache.refCount(resref), 1);
 });

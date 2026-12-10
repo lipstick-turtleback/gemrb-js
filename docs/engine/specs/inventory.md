@@ -321,6 +321,20 @@ read the item, tooltip and stack count. A slot table may map its rows to
 different native slots (`ActionsWindow.py:130–204`,
 `GUIScript.cpp:8993–9050,9220–9615`, `Interface.cpp:2803–2820`).
 
+## Activating and charging an item
+
+`Actor::UseItem` and `UseItemPoint` release the lookup before the
+Use Magic Device check. The cached item stays available with the
+non-evicting release. When `ChargeItem` obtains the item from the
+slot itself, the port releases that acquisition too
+(`Actor.cpp:9503–9514,9842–9853,9924–9971`).
+
+Use Magic Device tests skill plus the lucky d20 against the device
+level plus twenty. The selected ability's first effect supplies
+the level. A nonzero Power takes precedence over Parameter1 and
+the level is read as signed before the comparison or backlash roll
+(`Actor.cpp:9441–9482`, `Effect.h:90–91`).
+
 ## Creature inventories at area boot
 
 `CREImporter::ReadInventory` reads the saved item indices before the two

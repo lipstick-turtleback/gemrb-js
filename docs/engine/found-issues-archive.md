@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T21:24Z · r2263 — actor item activation
+
+See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md).
+
+| id    | severity | subsystem           | port location                                                   | oracle cite                               | finding                                                                                                       | status                                                                                        |
+| ----- | -------- | ------------------- | --------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| AUI-1 | P2       | item cache lifetime | `core/Scriptable/Actor.js` UseItem, UseItemPoint and ChargeItem | `Actor.cpp:9488–9525,9819–9876,9924–9971` | Both actor activation paths and a standalone charge can retain item-cache acquisitions.                       | fixed r2263 — `r1554-actor-chargeitem-cluster.test.js`, `r1560-actor-useitem-cluster.test.js` |
+| AUI-2 | P3       | Use Magic Device    | `core/Scriptable/Actor.js` TryUsingMagicDevice                  | `Actor.cpp:9441–9482`                     | The scroll level comes from a signed conversion of an unsigned effect field. The port compares the raw value. | fixed r2263 — `r1562-actor-umd-cluster.test.js`                                               |
+
 ## 2026-12-10T21:16Z · r2262 — scripted item use
 
 See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md).

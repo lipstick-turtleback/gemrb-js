@@ -29,7 +29,7 @@ import {
 	UI_NOCHARGE,
 	UI_SILENT,
 } from "../src/core/Scriptable/Actor.js";
-import { Actor, IE } from "../src/index.js";
+import { Actor, GameData, IE } from "../src/index.js";
 
 const UI = {
 	SILENT: UI_SILENT,
@@ -337,4 +337,23 @@ test("r1560: UseItemPoint — guards, immediate launch at the point, invalid-ite
 		lines.some((l) => l.includes("Invalid quick slot item: BOGUS02!")),
 		"WARNING restored (Actor.cpp:9507)",
 	);
+});
+
+test("AUI-1: both activation paths release the item before Use Magic Device (Actor.cpp:9504–9514,9842–9853)", () => {
+	const fixture = mkUser();
+	const item = fixture.mkItm();
+	const gameData = new GameData();
+	gameData.ItemCache.setAt("POTN01", item);
+	fixture.a.services.gameData = gameData;
+	const counts = [];
+	fixture.a.tryUsingMagicDevice = () => {
+		counts.push(gameData.ItemCache.refCount("POTN01"));
+		return false;
+	};
+
+	assert.equal(fixture.a.useItem(0, 0, actorTarget(), UI.SILENT), false);
+	assert.equal(fixture.a.useItemPoint(0, 0, { x: 5, y: 5 }, UI.SILENT), false);
+	assert.equal(fixture.charges.length, 2, "the failed attempts still spend charges");
+	assert.deepEqual(counts, [1, 1]);
+	assert.equal(gameData.ItemCache.refCount("POTN01"), 1);
 });

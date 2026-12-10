@@ -152,3 +152,10 @@
   and ability checks, before range and aura can delay the action.
   The port logs a resource that exists but cannot be loaded
   (`GSUtils.cpp:195–203`, `Actions.cpp:6867–6916,6952–6965`).
+- **2026-12-10 · r2263 · Preserve actor item activation ownership and device levels (AUI-1–2).**
+  Return activation lookups before Use Magic Device. The port also
+  returns a ChargeItem lookup when the method obtains the item itself.
+  Use Magic Device converts the chosen effect level to a signed int.
+  The rules 17 and 21 review of r2254–2263 added Lesson 53 on release
+  ownership across action passes (`Actor.cpp:9453–9468,9503–9514,
+9842–9853,9924–9971`).

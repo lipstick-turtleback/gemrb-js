@@ -1334,3 +1334,19 @@ failing, i.e. exactly when you least need a Gigabyte of diff.
   in the engine (rule 21's "giant strings built in a hot path"). Log ids, names, coordinates.
 - Do not try to fix it with `util.inspect.defaultOptions`: node's assert passes its own options and
   ignores them (measured). The wrapper is the fix.
+
+## Lesson 53 — pair each resource acquisition with its owner
+
+Item and spell cache lookups increment their reference count.
+Action loops may revisit the same resource on every tick while a
+caster moves, waits on aura, or waits for a target. Look at early
+exits and resumed passes as well as successful uses.
+
+- Use the resource manager's existence check for a presence query.
+- Give every lookup an owner and a release point. Releasing without
+  eviction preserves the cached resource. Copy a mutable spell before
+  giving the cache reference back. When a caller supplies a resource,
+  its reference stays with that caller.
+- Pin the reference count around one refused action, one successful
+  action, and a repeated wait. Measure it before calling another
+  handler that might borrow the same resource.

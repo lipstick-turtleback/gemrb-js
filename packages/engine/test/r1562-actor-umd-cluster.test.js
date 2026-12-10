@@ -147,3 +147,23 @@ test("r1562: TryUsingMagicDevice — fx.Power overrides Parameter1; failure roll
 	assert.equal(damages[0][1], 0x40);
 	assert.equal(damages[0][2], null);
 });
+
+test("AUI-2: a device's effect level is a signed int before the skill check (Actor.cpp:9453–9468)", () => {
+	const { a, rolls, damages } = mkActor();
+	a.requiresUMD = () => true;
+	const effect = { Parameter1: 0xffffffff, Power: 0 };
+	const item = { getExtHeader: () => ({ features: [effect] }) };
+	a.luckyRoll = () => 9; // 10 + 9 meets the signed level -1 threshold
+	assert.equal(a.tryUsingMagicDevice(item, 0), true);
+	effect.Parameter1 = 9;
+	effect.Power = 0xffffffff; // nonzero Power takes precedence, with the same conversion
+	assert.equal(a.tryUsingMagicDevice(item, 0), true);
+	assert.deepEqual(
+		rolls.map((entry) => entry.slice(3)),
+		[
+			[19, 19, -1],
+			[19, 19, -1],
+		],
+	);
+	assert.equal(damages.length, 0);
+});

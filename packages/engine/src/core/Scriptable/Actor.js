@@ -5455,7 +5455,11 @@ export class Actor extends Movable {
 		if (!itemObj) {
 			creItem = this.inventory.getSlotItem(slot);
 			if (!creItem) return;
-			itemObj = this.services.gameData?.getItem(creItem.ItemResRef, true);
+			const gameData = this.services.gameData;
+			const itemRef = creItem.ItemResRef;
+			itemObj = gameData?.getItem(itemRef, true);
+			// Port addition: return the reference this fallback acquired (Actor.cpp:9926–9931).
+			if (itemObj) gameData.freeItem?.(itemObj, itemRef, false);
 		}
 		if (!itemObj) {
 			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", creItem.ItemResRef); // Actor.cpp:9931–9933 (rule 12)
@@ -10134,8 +10138,7 @@ export class Actor extends Movable {
 		// wands use effects directly -> fx.Power; scrolls use fx_cast_spell -> fx.Parameter1
 		const effects = item.getExtHeader?.(header)?.features ?? [];
 		const fx = effects[0];
-		let level = fx?.Parameter1 ?? 0;
-		if (fx?.Power) level = fx.Power;
+		const level = (fx?.Power || fx?.Parameter1) | 0; // Actor.cpp:9458–9461 — signed int
 		// the string seems to be true in the original, which is also much more lenient
 		const success = skill + roll >= level + 20;
 		this.services.displaymsg?.displayRollStringName(
@@ -10705,11 +10708,13 @@ export class Actor extends Movable {
 		const item = this.inventory.getSlotItem(slot);
 		if (!item) return false;
 		const itemRef = item.ItemResRef;
-		const itm = this.services.gameData?.getItem(itemRef);
+		const gameData = this.services.gameData;
+		const itm = gameData?.getItem(itemRef);
 		if (!itm) {
-			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", itemRef); // Actor.cpp:9842
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", itemRef); // Actor.cpp:9845
 			return false; // quick item slot contains invalid item resref
 		}
+		gameData.freeItem?.(itm, itemRef, false); // Actor.cpp:9848
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
@@ -10805,11 +10810,13 @@ export class Actor extends Movable {
 		// only one potion/wand per round
 		if (!(flags & UI_NOAURA) && this.auraPolluted?.()) return false;
 		const itemRef = item.ItemResRef;
-		const itm = this.services.gameData?.getItem(itemRef, true);
+		const gameData = this.services.gameData;
+		const itm = gameData?.getItem(itemRef, true);
 		if (!itm) {
-			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", itemRef); // Actor.cpp:9507
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", itemRef); // Actor.cpp:9506
 			return false; // quick item slot contains invalid item resref
 		}
+		gameData.freeItem?.(itm, itemRef, false); // Actor.cpp:9509
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;

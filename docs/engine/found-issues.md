@@ -9,14 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-10T21:17Z · actor item activation
+## 2026-12-10T21:24Z · weapon lookups
 
-See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md). Verified clean: charge and cooldown order for activation.
+See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md). Verified clean: the quick-slot fallback and fist and magic-slot exclusions.
 
-| id    | severity | subsystem           | port location                                                   | oracle cite                               | finding                                                                                                       | status |
-| ----- | -------- | ------------------- | --------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------ |
-| AUI-1 | P2       | item cache lifetime | `core/Scriptable/Actor.js` UseItem, UseItemPoint and ChargeItem | `Actor.cpp:9488–9525,9819–9876,9924–9971` | Both actor activation paths and a standalone charge can retain item-cache acquisitions.                       | open   |
-| AUI-2 | P3       | Use Magic Device    | `core/Scriptable/Actor.js` TryUsingMagicDevice                  | `Actor.cpp:9441–9482`                     | The scroll level comes from a signed conversion of an unsigned effect field. The port compares the raw value. | open   |
+| id    | severity | subsystem          | port location                                   | oracle cite           | finding                                                                                     | status |
+| ----- | -------- | ------------------ | ----------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- | ------ |
+| WRC-1 | P2       | weapon quick slots | `core/Scriptable/Actor.js` CheckWeaponQuickSlot | `Actor.cpp:6102–6135` | Ammunition quick-slot validation retains the item lookup on both valid and fallback paths.  | open   |
+| WRC-2 | P2       | dual wielding      | `core/Scriptable/Actor.js` IsDualWielding       | `Actor.cpp:6363–6394` | Repeated off-hand classification retains the item lookup even when the slot holds a shield. | open   |
+
+## 2026-12-10T21:24Z · r2263 — actor item activation
+
+AUI-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+charge and aura ordering, daily depletion, and the launcher setup order.
+See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md).
 
 ## 2026-12-10T21:16Z · r2262 — scripted item use
 
