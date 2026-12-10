@@ -6,6 +6,17 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T15:16Z · r2255 — spell deflection, reflection and Spell Trap
+
+See the [spell defense audit](audit-spell-defenses-2026-12-10.md).
+
+| id    | severity | subsystem                        | port location                                           | oracle cite                                           | finding                                                                                                                                                                              | status                                                                   |
+| ----- | -------- | -------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| DEF-1 | P2       | defensive charges                | `core/EffectQueue.js` checkType, decreaseParam1OfEffect | `EffectQueue.cpp:833–875,916–920,1823–1848`           | Charge spending resolved the matched opcode in the incoming queue. The target queue now resolves and spends it. Charge amounts and Spell Trap level accumulation also stay unsigned. | fixed r2255 — `projectile-cluster.test.js`, `effectqueue-resist.test.js` |
+| DEF-2 | P2       | Spell Trap recharge              | `core/Scriptable/Actor.js` restoreSpellLevel            | `Actor.cpp:9290–9312`, `Spellbook.cpp:815–837`        | The port could repeatedly search for an impossible level with an unsigned loop counter. It applies the signed boundary and performs one exact-level lookup.                          | fixed r2255 — `r1628-wave7-pins.test.js`                                 |
+| DEF-3 | P3       | reflection state and diagnostics | `core/EffectQueue.js` checkImmunity, checkType          | `EffectQueue.cpp:801–808,2277–2303`, `ie_types.h:104` | Reflection preserves the unsigned overlay mask. The secret-door detection trace exemption compares the source resref case-insensitively.                                             | fixed r2255 — `projectile-cluster.test.js`, `effectqueue-resist.test.js` |
+| CDG-5 | P3       | test memory                      | `boot-items.test.js`                                    | — (test runner)                                       | Two combined runs exceeded the process-tree cap while classic boot workers overlapped. Separate item test workers release their boot state after each group.                         | fixed r2255 — `boot-items*.test.js` and `boot-item-*.test.js`            |
+
 ## 2026-12-10T08:42Z · r2254 — effect resistance and saving throws
 
 See the [saving throw audit](audit-effect-saves-2026-12-10.md).

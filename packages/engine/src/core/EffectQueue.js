@@ -24,6 +24,7 @@ import { DAMAGE } from "../includes/damages.js";
 import { Feat } from "../includes/ie_feats.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { OpcodeParams } from "../includes/opcode_params.js";
+import { OV } from "../includes/overlays.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
@@ -690,17 +691,15 @@ export class EffectQueue {
 	decreaseParam1OfEffect(opcode, amount) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return false;
+		const spent = amount >>> 0;
 		let found = false;
 		for (const fx of this.effects) {
 			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
-			if (fx.Parameter1 > amount) {
-				fx.Parameter1 -= amount;
-				found = true;
-			} else if (fx.Parameter1 > 0) {
-				fx.Parameter1 = 0;
-				found = true;
-			}
+			const available = fx.Parameter1 >>> 0;
+			if (!available) continue;
+			fx.Parameter1 = Math.max(0, available - spent);
+			found = true;
 		}
 		return found;
 	}
@@ -1946,8 +1945,9 @@ export class EffectQueue {
 		if (target.immuneToProjectile?.(fx.Projectile)) return 0;
 		// check level resistances / specific spell immunity / school/sectype immunity
 		const ret = this.checkType(target, fx);
-		if (ret < 0 && target.Modified[IE.IE_SANCTUARY] & (1 << 24) /* OV_BOUNCE */) {
-			target.Modified[IE.IE_SANCTUARY] |= 1 << 25; // OV_BOUNCE2
+		if (ret < 0 && target.Modified[IE.IE_SANCTUARY] & (1 << OV.OV_BOUNCE)) {
+			target.Modified[IE.IE_SANCTUARY] =
+				(target.Modified[IE.IE_SANCTUARY] | (1 << OV.OV_BOUNCE2)) >>> 0;
 		}
 		return ret;
 	}
@@ -1967,6 +1967,7 @@ export class EffectQueue {
 		const self = caster === actor;
 		// MagicAttack spells pierce most generic magical defences (SecondaryType 4).
 		const pierce = fx.SecondaryType === 4;
+		const bypassBounce = fx.Resistance === FX_RESIST.NO_RESIST_BYPASS_BOUNCE;
 		const dec = (efx) => {
 			// DecreaseEffect (EffectQueue.cpp:764–771)
 			if (efx?.Parameter1) {
@@ -1974,10 +1975,6 @@ export class EffectQueue {
 				return true;
 			}
 			return false;
-		};
-		const decParam1 = (ref, amount) => {
-			const op = s.resolveEffect(ref);
-			return op >= 0 && q.decreaseParam1OfEffect(op, amount);
 		};
 		// spell level immunity
 		if (
@@ -1996,7 +1993,7 @@ export class EffectQueue {
 			}
 			if (q.hasEffectWithResource({ name: "Protection:Spell2", opcode: -1 }, fx.SourceRef)) {
 				// "detect" is our secret door pervasive effect — no log upstream (:805–806)
-				if (fx.SourceRef !== "detect")
+				if (!resRefEquals(fx.SourceRef, "detect"))
 					Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity2 ({})", fx.SourceRef);
 				return 0;
 			}
@@ -2024,12 +2021,12 @@ export class EffectQueue {
 		// decrementing level immunity
 		if (
 			fx.Power &&
-			fx.Resistance !== 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ &&
+			!bypassBounce &&
 			!self &&
 			!pierce &&
 			q.hasEffectWithParam({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)
 		) {
-			if (decParam1({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)) {
+			if (q.decreaseParam1OfEffect({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)) {
 				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity (decrementing)"); // :831
 				return 0;
 			}
@@ -2068,18 +2065,18 @@ export class EffectQueue {
 			}
 		}
 		// spelltrap (absorb)
-		if (fx.Power && fx.Resistance !== 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ && !self && !pierce) {
+		if (fx.Power && !bypassBounce && !self && !pierce) {
 			const efx = q.hasEffectWithParamPair({ name: "SpellTrap", opcode: -1 }, 0, fx.Power);
 			if (efx) {
-				efx.Parameter3 += fx.Power; // store the absorbed spell level
-				if (decParam1({ name: "SpellTrap", opcode: -1 }, fx.Power)) {
+				efx.Parameter3 = (efx.Parameter3 + fx.Power) >>> 0; // EffectQueue.cpp:867
+				if (q.decreaseParam1OfEffect({ name: "SpellTrap", opcode: -1 }, fx.Power)) {
 					Log(LogLevel.DEBUG, "EffectQueue", "Absorbed by spelltrap"); // :872
 					return 0;
 				}
 			}
 		}
 		// bounce checks; skip all if bypass is set, or casting on oneself
-		if (fx.Resistance === 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ || self) return 1;
+		if (bypassBounce || self) return 1;
 		const bounce = actor.getStat(IE.IE_BOUNCE);
 		if (fx.Power) {
 			if (
@@ -2124,7 +2121,7 @@ export class EffectQueue {
 			!pierce &&
 			q.hasEffectWithParamPair({ name: "Bounce:SpellLevelDec", opcode: -1 }, 0, fx.Power)
 		) {
-			if (decParam1({ name: "Bounce:SpellLevelDec", opcode: -1 }, fx.Power)) {
+			if (q.decreaseParam1OfEffect({ name: "Bounce:SpellLevelDec", opcode: -1 }, fx.Power)) {
 				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by level (decrementing)"); // :918
 				return -1;
 			}

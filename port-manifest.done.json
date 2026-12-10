@@ -611,7 +611,7 @@
 				"packages/engine/test/batch77-spellcraft.test.js",
 				"packages/engine/test/boot-scripts.test.js",
 				"packages/engine/test/boot-combat.test.js",
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-item-services.test.js"
 			],
 			"round": 1283,
 			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected. r863 identified the ResolveStringRef gap; r866 mechanically ported GetString with RESOLVE_TAGS; r1283 verified its exact receiver/arguments/return and pinned it in batch35-displaymessage.test.js (DisplayMessage.cpp:37–40). Boot preserves the scripted overhead flag and tags attack-roll text so the web host can present speech and combat feedback independently. · r940: boot DisplayMessage gets getString/displayMessage/displayMarkup/getPalette16 sinks (was silent).",
@@ -4354,7 +4354,7 @@
 				"packages/engine/test/cre-real-disc.test.js",
 				"packages/engine/test/boot.test.js",
 				"packages/engine/test/boot-scripts.test.js",
-				"packages/engine/test/boot-items.test.js",
+				"packages/engine/test/boot-item-services.test.js",
 				"packages/engine/test/cre-write.test.js",
 				"packages/engine/test/save-pipeline-real.test.js",
 				"packages/engine/test/gui-records.test.js"
@@ -5188,6 +5188,19 @@
 	},
 	"entries": [
 		{
+			"id": "r2255-spell-defenses",
+			"source": "core/EffectQueue.cpp:801–808,833–875,916–920,1823–1848,2277–2303 + core/Scriptable/Actor.cpp:9290–9312 + core/Spellbook.cpp:815–837",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2255,
+			"notes": "DEF-1–3: target-owned charge resolution, unsigned charge, level and overlay values, and exact-level recharge with one read-only lookup.",
+			"tests": [
+				"packages/engine/test/effectqueue-resist.test.js",
+				"packages/engine/test/projectile-cluster.test.js",
+				"packages/engine/test/r1628-wave7-pins.test.js"
+			]
+		},
+		{
 			"id": "r2254-effect-saving-throws",
 			"source": "core/Scriptable/Actor.cpp:3244–3257,3314–3364 + core/EffectQueue.cpp:695–709,1000–1073",
 			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/EffectQueue.js",
@@ -5244,7 +5257,7 @@
 			"status": "archived",
 			"tests": [
 				"packages/engine/test/actionlinks-sweep.test.js",
-				"packages/engine/test/boot-items.test.js",
+				"packages/engine/test/boot-items-ground.test.js",
 				"packages/engine/test/dialog-handler.test.js"
 			],
 			"notes": "deviations in specs/interaction.md: right click moves on ground or opens an object menu; right drag pans, left click inspects, left drag selects the party; object actions retain the 48 px approach gate r1471: dropped a test reference that no longer exists (packages/sim/test/containers.test.js). r1471: dropped a test reference that no longer exists (e2e/viewer.spec.js). r1471: test links matched by symbol search (GameControl, TryToPick, GameScript, Actions), not by the original (deleted) evidence path. · wave-15 W15-33: status in-progress → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row."
@@ -5267,7 +5280,7 @@
 			"tests": [
 				"packages/engine/test/movable.test.js",
 				"packages/engine/test/avatars.test.js",
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-items-ground.test.js"
 			],
 			"notes": "round 77: the old atan2 formula was the correct value ^8 (actors faced 180° backwards — user-reported); slow-turn NewOrientation unmodelled, renderer indexes BAM sectors by the enum directly; specs/actor-animations.md §Orientation r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (Orientation, GetOrient, Movable, CharAnimations), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row."
 		},
@@ -5301,7 +5314,9 @@
 			"tests": [
 				"packages/engine/test/gamedata-cores.test.js",
 				"packages/engine/test/r1382-ieword-charges-wrap.test.js",
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-item-services.test.js",
+				"packages/engine/test/boot-item-resources.test.js",
+				"packages/engine/test/boot-items-ground.test.js"
 			],
 			"notes": "resolved at ARE mount (same moment as GemRB's ReadItem-at-load); hasItem probe replaces the GameScript::Items registry; IWD UP/gold-bonus/nightmare-difflev paths kept or noted r1471: dropped a test reference that no longer exists (packages/sim/test/containers.test.js). r1471: test links matched by symbol search (Interface, ReadItemTable, ReadRandomItems, ResolveRandomItem), not by the original (deleted) evidence path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row."
 		},
@@ -6661,7 +6676,8 @@
 			"target": "packages/engine/src/core/GameScript/ActionParams.js + ParseText.js + ParseBCS.js + Scriptable/Actor.js + boot.js (kit) + apps/game (item bar)",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-items.test.js",
+				"packages/engine/test/boot-items-cast.test.js"
 			],
 			"notes": "r927 item use: string/resref union accessors, ChargeItem CHG constant fix (BREAK fall-through), CHG_DAY guards, kit potion POTN54→POTN08 (POTN54 has no headers on demo) with default charges (-1). Host item bar drinks via UseItem(ref,Myself). Potion heal + consumption pinned headlessly and in the browser probe. r1471: dropped a test reference that no longer exists (scripts/probe-boot-combat.mjs).",
 			"round": 927
@@ -6671,7 +6687,8 @@
 			"target": "packages/engine/src/core/GameScript/GameScript.js + boot.js (gemact fallback, useItemCommand) + apps/game (item bar scrolls)",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-items.test.js",
+				"packages/engine/test/boot-items-cast.test.js"
 			],
 			"notes": "r928 scrolls: resistance (SCRL03 +50 acid) and cast-spell (SCRL1B → SPWI217 Scorcher 3d6) verified. ScriptRuntime.generateActionDirect assigned; vendored shared gemact.ids merged under the game partial gemact (ForceSpellRES opcode 113). eng.useItemCommand helper (clean global-ID target). Host item bar lists scrolls with target mode; fighter kit carries SCRL03. r1471: dropped a test reference that no longer exists (scripts/probe-boot-combat.mjs).",
 			"round": 928

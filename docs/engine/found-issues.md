@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-10T15:16Z · r2255 — spell deflection, reflection and Spell Trap
+
+DEF-1–3 and CDG-5 are fixed and [archived](found-issues-archive.md). Verified clean:
+whole-block gate order, the Resource comparison for decrementing
+reflection, and caster redirection. See the [spell defense audit](audit-spell-defenses-2026-12-10.md).
+
 ## 2026-12-10T08:42Z · r2254 — effect resistance and saving throws
 
 SV-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:

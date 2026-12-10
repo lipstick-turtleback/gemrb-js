@@ -79,6 +79,33 @@ three DIFFERENT masking rules, which is the subtlest part of the law:
 Duration*tps : 1) + GameTime` — the `+1`/`? :1` makes a 0-duration effect
 live exactly one tick, i.e. apply exactly once (tps = `Interface.h:101`, 15).
 
+### Whole-block immunity and reflection
+
+Whole-block immunity uses the first queued effect and checks projectile
+immunity before level, source, school, and secondary-type defenses. Source
+immunity can still apply to a self-cast. An effect carrying secondary type
+4 pierces the school and specified decrementing level gates. Explicit
+bypass skips reflection and the specified level and Spell Trap gates.
+Decrementing resource reflection tests the incoming effect's Resource
+field, with a nonempty SourceRef as its gate
+(`EffectQueue.cpp:774–949,2277–2303`).
+
+A matching Spell Trap record adds the incoming power to its unsigned
+absorbed-level field. The target's effect queue decrements each live
+charge pool for that opcode. The next refresh tries to recharge one
+depleted spell of the recorded level, clears the recorded level, then
+checks whether the trap still has charges. Recharge uses the original
+exact-level query. A miss can end the lookup because the spellbook query
+is read-only and the level argument never changes
+(`EffectQueue.cpp:862–875,1823–1848`, `FXOpcodes.cpp:7222–7237`,
+`Actor.cpp:9290–9312`, `Spellbook.cpp:815–837`).
+
+On reflection the target's active bounce overlay marks the bounce-hit
+overlay. Projectiles redirect to the original caster or drop the payload
+if the caster is missing. Direct effect application drops reflection
+onto a non-actor caster (`EffectQueue.cpp:2297–2303`,
+`Projectile.cpp:340–380`, `Interface.cpp:3701–3719`).
+
 ### `ApplyEffect` — the state machine (`EffectQueue.cpp:1127`)
 
 Per effect, per pass (`firstApply=1` only at application; `RefreshEffects`
@@ -88,7 +115,7 @@ Per effect, per pass (`firstApply=1` only at application; `RefreshEffects`
 first_apply:
   FirstApply=1; SetPosition(target->Pos)
   ProbabilityRangeMin==100 → roll vs stat (:1149–1151, stat-gated)
-  CheckResistances (:1161)  [MR pending]; SF_HOSTILE → AttackedBy (:1174)
+  CheckResistances (:1155); SF_HOSTILE → AttackedBy (:1163)
   if NeedPrepare(full mode):                      # :1168–1194
     SecondaryDelay = Duration                     # onset kept for re-prepare
     # TWO INDEPENDENT if-chains — mode 0 → ABSOLUTE at :1173 still falls

@@ -9212,6 +9212,8 @@ export class Actor extends Movable {
 
 	/** RestoreSpellLevel (Actor.cpp:9290–9312) — verified, unit-tested (r1628-wave7-pins.test.js). */
 	restoreSpellLevel(maxlevel, type) {
+		const level = maxlevel | 0; // Actor.cpp:9305 — int loop counter
+		if (level <= 0) return 0;
 		let typemask;
 		switch (type) {
 			case 0: // allow only mage
@@ -9224,14 +9226,12 @@ export class Actor extends Movable {
 				typemask = ~0;
 		}
 		const book = this.spellbook ?? this.services.spellbook;
-		for (let i = maxlevel; i > 0; i--) {
-			const cms = book?.findUnchargedSpell?.(typemask, maxlevel);
-			if (cms) {
-				book.chargeSpell?.(cms);
-				return i;
-			}
-		}
-		return 0;
+		// Actor.cpp:9305–9311 searches the same level each iteration. A miss cannot
+		// change the result of the next read-only lookup (Spellbook.cpp:815–837).
+		const cms = book?.findUnchargedSpell?.(typemask, level);
+		if (!cms) return 0;
+		book.chargeSpell?.(cms);
+		return level;
 	}
 
 	/** SeeAnyOne (Actor.cpp:11067–11095) — verified, unit-tested (actor-targeting.test.js); seenby range defaults to VOODOO_VISUAL_RANGE=28 (Scriptable.cpp:34), was 0. */

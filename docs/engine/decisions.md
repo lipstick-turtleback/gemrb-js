@@ -92,3 +92,14 @@
   The save pipeline applies native signed conversion and unsigned effect
   arithmetic. The PST diced check compares its NEG prefix as a resref
   (`Actor.cpp:3244–3257,3314–3364`, `EffectQueue.cpp:695–709,1000–1073`).
+- **2026-12-10 · r2255 · Resolve and spend spell defenses in the target queue (DEF-1–3).**
+  The queue that matches a protection also resolves its charge depletion.
+  Spell Trap and reflection keep their unsigned level and overlay fields.
+  Spell recharge preserves the signed level check and one exact-level
+  lookup. GemRB repeats the same read-only query on a miss, so the port can
+  return after one search (`EffectQueue.cpp:833–875,916–920,2297–2303`,
+  `Actor.cpp:9290–9312`, `Spellbook.cpp:815–837`).
+- **2026-12-10 · r2255 · Isolate the classic item boot tests (CDG-5).**
+  The combined guard twice killed the tree when several classic boot
+  workers overlapped. Independent item scenarios use separate workers
+  with one shared arena fixture. The 13 cases and memory caps stay in force.
