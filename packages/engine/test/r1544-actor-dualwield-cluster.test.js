@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Inventory, SLOT_EFFECT } from "../src/core/Inventory.js";
-import { Actor, IE } from "../src/index.js";
+import { Actor, GameData, IE } from "../src/index.js";
 
 Inventory.init(() => false);
 const FIST = 100;
@@ -163,4 +163,61 @@ test("r1544: CheckWeaponQuickSlot — dry quiver / empty / 0xffff header → fis
 	const b = mkActor();
 	b.PCStats = null;
 	b.checkWeaponQuickSlot(0);
+});
+
+test("WRC-1: quick-slot validation releases the ammunition before keeping or resetting the slot (Actor.cpp:6102–6135)", () => {
+	const gameData = new GameData();
+	const item = { getExtHeader: () => ({ ProjectileQualifier: 4 }) };
+	gameData.ItemCache.setAt("AMMO", item);
+	const actor = mkActor({ gameData, querySlotEffects: () => SLOT_EFFECT.MISSILE });
+	actor.PCStats = { QuickWeaponSlots: [50], QuickWeaponHeaders: [1] };
+	actor.inventory.isSlotEmpty = () => false;
+	actor.inventory.getSlotItem = () => ({ ItemResRef: "AMMO" });
+	let launcher = 10;
+	const lookups = [];
+	actor.inventory.findTypedRangedWeapon = (qualifier) => {
+		lookups.push(qualifier);
+		return launcher;
+	};
+	const resets = [];
+	actor.setupQuickSlot = (which, slot, header) => {
+		resets.push([which, slot, header, gameData.ItemCache.refCount("AMMO")]);
+	};
+
+	for (let pass = 0; pass < 3; pass++) actor.checkWeaponQuickSlot(0);
+	assert.deepEqual(lookups, [4, 4, 4]);
+	assert.equal(resets.length, 0);
+	assert.equal(gameData.ItemCache.refCount("AMMO"), 1);
+
+	launcher = FIST;
+	actor.checkWeaponQuickSlot(0);
+	item.getExtHeader = () => null;
+	actor.checkWeaponQuickSlot(0);
+	assert.deepEqual(resets, [
+		[16, FIST, 0, 1],
+		[16, FIST, 0, 1],
+	]);
+	assert.equal(gameData.ItemCache.refCount("AMMO"), 1);
+});
+
+test("WRC-2: selecting a weapon header leaves weapon and shield cache counts stable (Actor.cpp:6363–6394)", () => {
+	const gameData = new GameData();
+	gameData.ItemCache.setAt("DAGGER", { Name: "DAGGER" });
+	gameData.ItemCache.setAt("SHIELD", { Name: "SHIELD" });
+	const actor = mkActor({
+		gameData,
+		checkItemType: (item) => (item.Name === "DAGGER" ? 1 : 0),
+	});
+	actor.weaponInfo[0].extHeader = "MAIN";
+	actor.weaponInfo[1].extHeader = "OFF";
+	let resref = "DAGGER";
+	actor.inventory.getUsedWeapon = () => ({ item: { ItemResRef: resref }, slot: 7 });
+
+	for (let pass = 0; pass < 3; pass++) assert.equal(actor.getWeapon(true), "OFF");
+	resref = "SHIELD";
+	for (let pass = 0; pass < 3; pass++) assert.equal(actor.getWeapon(true), "MAIN");
+	assert.deepEqual(
+		[gameData.ItemCache.refCount("DAGGER"), gameData.ItemCache.refCount("SHIELD")],
+		[1, 1],
+	);
 });

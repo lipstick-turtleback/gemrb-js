@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T21:31Z · r2264 — weapon quick slots and off-hand checks
+
+See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md).
+
+| id    | severity | subsystem          | port location                                   | oracle cite           | finding                                                                                     | status                                                |
+| ----- | -------- | ------------------ | ----------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| WRC-1 | P2       | weapon quick slots | `core/Scriptable/Actor.js` CheckWeaponQuickSlot | `Actor.cpp:6102–6135` | Ammunition quick-slot validation retains the item lookup on both valid and fallback paths.  | fixed r2264 — `r1544-actor-dualwield-cluster.test.js` |
+| WRC-2 | P2       | dual wielding      | `core/Scriptable/Actor.js` IsDualWielding       | `Actor.cpp:6363–6394` | Repeated off-hand classification retains the item lookup even when the slot holds a shield. | fixed r2264 — `r1544-actor-dualwield-cluster.test.js` |
+
 ## 2026-12-10T21:24Z · r2263 — actor item activation
 
 See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md).

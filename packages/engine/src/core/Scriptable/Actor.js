@@ -5809,15 +5809,37 @@ export class Actor extends Movable {
 			empty = true;
 		} else if (this.services.querySlotEffects?.(slot) === SLOT_EFFECT.MISSILE) {
 			// if current quickweaponslot contains ammo, and bow not found, reset
-			const slotitm = this.inventory.getSlotItem(slot);
-			const itm = this.services.gameData?.getItem(slotitm.ItemResRef, true);
-			const ext_header = itm?.getExtHeader?.(header);
-			if (ext_header) {
-				const type = ext_header.ProjectileQualifier;
-				const weaponslot = this.inventory.findTypedRangedWeapon?.(type);
-				if (weaponslot === Inv.getFistSlot()) empty = true;
-			} else {
+			const gameData = this.services.gameData;
+			const itemRef = this.inventory.getSlotItem(slot)?.ItemResRef;
+			const itm = itemRef ? gameData?.getItem(itemRef, true) : null;
+			if (!itm) {
+				Log(
+					LogLevel.DEBUG,
+					"Actor",
+					"CheckWeaponQuickSlot: missing ammunition '{}' in slot {}",
+					itemRef ?? "",
+					slot,
+				);
 				empty = true;
+			} else {
+				try {
+					const ability = itm.getExtHeader?.(header);
+					if (ability) {
+						const weaponslot = this.inventory.findTypedRangedWeapon?.(ability.ProjectileQualifier);
+						empty = weaponslot === Inv.getFistSlot();
+					} else {
+						Log(
+							LogLevel.DEBUG,
+							"Actor",
+							"CheckWeaponQuickSlot: '{}' has no ammunition header {}",
+							itemRef,
+							header,
+						);
+						empty = true;
+					}
+				} finally {
+					gameData.freeItem?.(itm, itemRef, false); // Actor.cpp:6129
+				}
 			}
 		}
 		if (empty) this.setupQuickSlot(16 + which, Inv.getFistSlot(), 0); // ACT_WEAPON1 + which
@@ -7858,19 +7880,20 @@ export class Actor extends Movable {
 		const wield = used.item;
 		const slot = used.slot;
 		if (!wield || slot === Inv.getFistSlot() || slot === Inv.getMagicSlot()) return 0;
-		const itm = this.services.gameData?.getItem(wield.ItemResRef, true);
+		const gameData = this.services.gameData;
+		const itemRef = wield.ItemResRef;
+		const itm = gameData?.getItem(itemRef, true);
 		if (!itm) {
-			Log(
-				LogLevel.WARNING,
-				"Actor",
-				"Missing or invalid wielded weapon item: {}!",
-				wield.ItemResRef,
-			); // Actor.cpp:6377
+			Log(LogLevel.WARNING, "Actor", "Missing or invalid wielded weapon item: {}!", itemRef); // Actor.cpp:6377
 			return 0;
 		}
-		// if the item is usable in weapon slot, then it is weapon
-		const weapon = this.services.checkItemType?.(itm, SLOT.WEAPON) ?? 0;
-		return weapon > 0 ? 1 : 0;
+		try {
+			// if the item is usable in weapon slot, then it is a weapon
+			const weapon = this.services.checkItemType?.(itm, SLOT.WEAPON) ?? 0;
+			return weapon > 0 ? 1 : 0;
+		} finally {
+			gameData.freeItem?.(itm, itemRef, false); // Actor.cpp:6383
+		}
 	}
 
 	/** IsInvisibleTo (Actor.cpp:11482–11512) — verified, unit-tested (r1556-actor-visibility-cluster.test.js; SEEINVISIBLE now Actor-checker-only per :11494–11497). */

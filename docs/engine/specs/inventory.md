@@ -235,7 +235,8 @@ parameter from the runtime slot, then returns the loaded item or null when
 the slot is empty, the resref is empty or the item load fails
 (`Inventory.cpp:64–72`). The lookup callers use the slot item when a load
 succeeds. The faithful JS helper returns a `{ creItem, item }` pair on success
-and `null` for misses, with lifetime owned by the resource cache.
+and `null` for misses. Successful callers return the acquired cache
+reference after inspecting the header.
 
 - `FindRangedProjectile` scans the ranged slot interval in ascending order,
   including both ends. It inspects item header zero and takes the first
@@ -253,6 +254,12 @@ and `null` for misses, with lifetime owned by the resource cache.
   (zero for a missing header) to `FindTypedRangedWeapon`. `FindRangedWeapon`
   returns `SLOT_FIST` when `Equipped` is nonnegative and otherwise feeds
   `GetEquippedSlot()` to `FindSlotRangedWeapon` (`Inventory.cpp:1115–1138`).
+
+Ammo quick-slot validation releases the item lookup after checking
+the matching launcher and before resetting the slot to fists. Off-hand
+classification releases its item after checking whether it fits a
+weapon slot. Fist and magic slots skip classification
+(`Actor.cpp:6102–6135,6363–6394`).
 
 **Why ammo equipped codes are negative (BG2 slot numbering).** The slot
 indices come from `slottype.2da`'s row names, dispatched by the EFFECT column

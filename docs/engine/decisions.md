@@ -159,3 +159,8 @@
   The rules 17 and 21 review of r2254–2263 added Lesson 53 on release
   ownership across action passes (`Actor.cpp:9453–9468,9503–9514,
 9842–9853,9924–9971`).
+- **2026-12-10 · r2264 · Return weapon classification lookups (WRC-1–2).**
+  Return the ammunition item after checking its launcher and before
+  resetting the quick slot. Return the off-hand item after classifying
+  it for the weapon slot. Both checks retain the native item and slot
+  rules (`Actor.cpp:6102–6135,6363–6394`).

@@ -9,14 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-10T21:24Z · weapon lookups
+## 2026-12-10T21:32Z · attack rounds and initiative
 
-See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md). Verified clean: the quick-slot fallback and fist and magic-slot exclusions.
+See the [attack round audit](audit-attack-rounds-2026-12-10.md). Verified clean: alternating half attacks, round reset comparison, and separate clock fields for initiative and later swings.
 
-| id    | severity | subsystem          | port location                                   | oracle cite           | finding                                                                                     | status |
-| ----- | -------- | ------------------ | ----------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- | ------ |
-| WRC-1 | P2       | weapon quick slots | `core/Scriptable/Actor.js` CheckWeaponQuickSlot | `Actor.cpp:6102–6135` | Ammunition quick-slot validation retains the item lookup on both valid and fallback paths.  | open   |
-| WRC-2 | P2       | dual wielding      | `core/Scriptable/Actor.js` IsDualWielding       | `Actor.cpp:6363–6394` | Repeated off-hand classification retains the item lookup even when the slot holds a shield. | open   |
+| id    | severity | subsystem         | port location                                 | oracle cite                                  | finding                                                                                                                               | status |
+| ----- | -------- | ----------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| APR-1 | P2       | attack count      | `core/Scriptable/Actor.js` GetNumberOfAttacks | `Actor.cpp:6689–6714`                        | Live IWD2 actors can miss their off-hand attack. The modified APR needs a signed comparison and the returned doubled APR is unsigned. | open   |
+| APR-2 | P3       | attack initiative | `core/Scriptable/Actor.js` PerformAttack      | `Actor.cpp:7455–7486`, `Interface.h:105–107` | The first swing divides its product before narrowing to the native unsigned width.                                                    | open   |
+
+## 2026-12-10T21:31Z · r2264 — weapon quick slots and off-hand checks
+
+WRC-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+launcher selection, fist fallback, off-hand classification, and fist and
+magic-slot exclusions. See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md).
 
 ## 2026-12-10T21:24Z · r2263 — actor item activation
 

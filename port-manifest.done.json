@@ -5189,6 +5189,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2264-weapon-checks",
+			"source": "core/Scriptable/Actor.cpp:6102–6135,6363–6394",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2264,
+			"notes": "WRC-1–2: release ammunition and off-hand items after quick-slot and weapon validation.",
+			"tests": [
+				"packages/engine/test/r1544-actor-dualwield-cluster.test.js"
+			]
+		},
+		{
 			"id": "r2263-actor-item-activation",
 			"source": "core/Scriptable/Actor.cpp:9441–9482,9503–9514,9842–9853,9924–9971",
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
