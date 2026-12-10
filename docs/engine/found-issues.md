@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-10T15:32Z · r2256 — dispel and effect removal
+
+REM-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+magic weapon processing order, self-skip, the dispellable filter, and
+both roll endpoints. See the [effect removal audit](audit-effect-removal-2026-12-10.md).
+
 ## 2026-12-10T15:16Z · r2255 — spell deflection, reflection and Spell Trap
 
 DEF-1–3 and CDG-5 are fixed and [archived](found-issues-archive.md). Verified clean:

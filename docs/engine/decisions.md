@@ -103,3 +103,9 @@
   The combined guard twice killed the tree when several classic boot
   workers overlapped. Independent item scenarios use separate workers
   with one shared arena fixture. The 13 cases and memory caps stay in force.
+- **2026-12-10 · r2256 · Preserve native dispel and expiry arithmetic (REM-1–3).**
+  Level matching reads unsigned limits, dispel rolls use the signed level
+  delta, and the expiry horizon saturates after unsigned duration conversion
+  (`EffectQueue.cpp:1623–1729`). The booted effect queue releases source spell
+  lookups. The port extends that release to headerless markers so repeat
+  removals keep the cache reference count stable (`EffectQueue.cpp:1432–1470`).

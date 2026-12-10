@@ -106,6 +106,32 @@ if the caster is missing. Direct effect application drops reflection
 onto a non-actor caster (`EffectQueue.cpp:2297–2303`,
 `Projectile.cpp:340–380`, `Interface.cpp:3701–3719`).
 
+### Dispel and scripted expiry
+
+Opcode 58 checks the temporary magic weapon before the effect queue.
+Its low mode selects unconditional dispel, the caster's level, or an
+explicit level. Chance-based dispel skips the dispeller's own record
+and rolls only on records marked dispellable. The signed level delta
+adds 5 points per higher level or subtracts 10 per lower level from
+the threshold of 50. The roll must be strictly below that threshold,
+except that 1 always fails and 100 always succeeds
+(`FXOpcodes.cpp:2645–2681`, `EffectQueue.cpp:1697–1729`).
+
+Level-based removal uses unsigned power and type limits. School and
+secondary-type variants can lock onto the first matching nonempty
+source resref and continue through the rest of that spell's records.
+Each record still has to pass the mode's filters. Scripted expiry
+uses the game clock plus the unsigned duration, capped at the maximum
+32-bit tick, and expires nonpermanent modes whose duration has elapsed
+(`EffectQueue.cpp:1623–1695`, `Actions.cpp:5574–5594,6766–6775`).
+
+Removing all effects from a source first expires its live records,
+then uses the source spell's first header to reverse eligible permanent
+modifiers. The actor queue releases the spell lookup after this step.
+The port also releases headerless marker lookups so repeated removals
+keep the cache reference count stable
+(`EffectQueue.cpp:1421–1470`, `GameData.cpp:179–209`).
+
 ### `ApplyEffect` — the state machine (`EffectQueue.cpp:1127`)
 
 Per effect, per pass (`firstApply=1` only at application; `RefreshEffects`

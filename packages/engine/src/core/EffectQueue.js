@@ -621,13 +621,11 @@ export class EffectQueue {
 
 	/** RollDispelChance (EffectQueue.cpp:1713–1729) — 50% base, +5%/-10% per level. */
 	rollDispelChance(casterLevel, level) {
-		let diff = level - casterLevel;
-		if (diff > 0) diff *= 5;
-		else if (diff < 0) diff *= 10;
-		diff += 50;
+		const diff = (level - casterLevel) | 0; // EffectQueue.cpp:1717 — signed level difference
+		const threshold = (50 + Math.imul(diff, diff > 0 ? 5 : 10)) | 0;
 		const roll = this.svc().roll(1, 100, 0);
 		if (roll === 1) return false; // always at least 1% failure
-		if (roll === 100 || roll < diff) return true;
+		if (roll === 100 || roll < threshold) return true;
 		return false;
 	}
 
@@ -635,7 +633,7 @@ export class EffectQueue {
 	dispelEffects(dispeller, level) {
 		for (const fx of this.effects) {
 			if (fx === dispeller) continue;
-			if (!(fx.Resistance & 1)) continue; // FX_CAN_DISPEL
+			if (!(fx.Resistance & FX_RESIST.CAN_DISPEL)) continue;
 			if (!this.rollDispelChance(fx.CasterLevel, level)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
@@ -925,36 +923,45 @@ export class EffectQueue {
 		const ownerActor = this.Owner?.getStat ? this.Owner : null;
 		if (!ownerActor) return;
 		// we didn't catch effects that don't persist — they still need to be undone
-		const spell = this.svc().getSpell?.(removed, true);
+		const svc = this.svc();
+		const spell = svc.getSpell(removed, true);
 		if (!spell) return; // can be hit until all the iwd2 clabs are implemented
-		// upstream Log(WARNING) if ext_headers.length > 1 (removing only the first)
-		if (spell.ext_headers.length > 1) {
-			Log(
-				LogLevel.WARNING,
-				"EffectQueue",
-				"Spell {} has more than one extended header, removing only first!",
-				removed,
-			);
+		try {
+			if (spell.ext_headers.length > 1) {
+				Log(
+					LogLevel.WARNING,
+					"EffectQueue",
+					"Spell {} has more than one extended header, removing only first!",
+					removed,
+				);
+			}
+			const sph = spell.getExtHeader(0);
+			if (!sph) return; // some iwd2 clabs are only markers
+			for (const origfx of sph.features) {
+				if (origfx.TimingMode !== FX_DURATION.INSTANT_PERMANENT) continue;
+				if (!(svc.opcodeFlags(origfx.Opcode) & EFFECT_FLAGS.SPECIAL_UNDO)) continue;
+				// unapply by applying the reverse; don't alter the spell itself
+				const fx = this.createEffectCopy(
+					origfx,
+					origfx.Opcode,
+					origfx.Parameter1,
+					origfx.Parameter2,
+				);
+				if (!fx) continue;
+				fx.Parameter1 = (0xffffffff - fx.Parameter1) >>> 0; // over/underflow intentional
+				Log(
+					LogLevel.DEBUG,
+					"EffectQueue",
+					"Manually removing effect {} (from {})",
+					fx.Opcode,
+					removed,
+				);
+				this.applyEffect(ownerActor, fx, 1, 0);
+			}
+		} finally {
+			// EffectQueue.cpp:1469. The port also releases the acquisition for a marker spell.
+			svc.freeSpell(spell, removed, false);
 		}
-		const sph = spell.getExtHeader(0);
-		if (!sph) return; // some iwd2 clabs are only markers
-		for (const origfx of sph.features) {
-			if (origfx.TimingMode !== FX_DURATION.INSTANT_PERMANENT) continue;
-			if (!(this.svc().opcodeFlags(origfx.Opcode) & EFFECT_FLAGS.SPECIAL_UNDO)) continue;
-			// unapply by applying the reverse; don't alter the spell itself
-			const fx = this.createEffectCopy(origfx, origfx.Opcode, origfx.Parameter1, origfx.Parameter2);
-			if (!fx) continue;
-			fx.Parameter1 = (0xffffffff - fx.Parameter1) >>> 0; // over/underflow intentional
-			Log(
-				LogLevel.DEBUG,
-				"EffectQueue",
-				"Manually removing effect {} (from {})",
-				fx.Opcode,
-				removed,
-			);
-			this.applyEffect(ownerActor, fx, 1, 0);
-		}
-		this.svc().freeSpell?.(spell, removed, false);
 	}
 
 	/**
@@ -1008,12 +1015,14 @@ export class EffectQueue {
 	 */
 	removeLevelEffects(level, flags, match, target) {
 		const svc = this.svc();
+		const maxLevel = level >>> 0;
+		const matchType = match >>> 0;
 		let removed = "";
 		for (const fx of this.effects) {
-			if (fx.Power > level) continue;
+			if (fx.Power > maxLevel) continue;
 			if (removed && !resRefEquals(removed, fx.SourceRef)) continue;
-			if (flags & RL.MATCHSCHOOL && fx.PrimaryType !== match) continue;
-			if (flags & RL.MATCHSECTYPE && fx.SecondaryType !== match) continue;
+			if (flags & RL.MATCHSCHOOL && fx.PrimaryType !== matchType) continue;
+			if (flags & RL.MATCHSECTYPE && fx.SecondaryType !== matchType) continue;
 			// if dispellable was not set, or the effect is dispellable, remove it
 			if (flags & RL.DISPELLABLE && !(fx.Resistance & FX_RESIST.CAN_DISPEL)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
@@ -1085,12 +1094,9 @@ export class EffectQueue {
 	/** RemoveExpiredEffects (EffectQueue.cpp:1623–1642). */
 	removeExpiredEffects(futuretime) {
 		const { getGameTime } = this.svc();
-		let gameTime = getGameTime();
-		if (gameTime + futuretime < gameTime)
-			gameTime = 0xffffffff; // overflow guard
-		else gameTime += futuretime;
+		const deadline = Math.min(0xffffffff, (getGameTime() >>> 0) + (futuretime >>> 0));
 		for (const fx of this.effects) {
-			if (delayType(fx.TimingMode) !== TimingType.Permanent && fx.Duration <= gameTime) {
+			if (delayType(fx.TimingMode) !== TimingType.Permanent && fx.Duration >>> 0 <= deadline) {
 				fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 			}
 		}

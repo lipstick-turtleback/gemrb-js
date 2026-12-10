@@ -3201,6 +3201,8 @@ export async function bootEngine({
 		// (EffectQueue.cpp:1679–1691's removal feedback uses the loadTable /
 		// displayRollStringName seams defined further down this same object — w9-EFFECTS-2.)
 		getSpell: (ref) => gameData.getSpell(ref, true),
+		// RemoveAllEffects by source releases the lookup (EffectQueue.cpp:1469).
+		freeSpell: (spell, ref, free) => gameData.freeSpell(spell, ref, free),
 		// core->GetString for the RESOURCE token (FXOpcodes.cpp:8253)
 		getString: (strref) => getString(strref),
 		// core->GetEffect (Interface.cpp:3721–3736) — AddWeaponEffects (EffectQueue.cpp:2034)

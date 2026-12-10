@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **2255** · 2026-12-10 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **2256** · 2026-12-10 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -69,7 +69,7 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `core/Scriptable/InfoPoint.cpp` | **52.9%** | 99% | 261 |
 | `core/Scriptable/Door.cpp` | **54.2%** | 99% | 389 |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | **54.3%** | 57% | 1,257 |
-| `core/EffectQueue.cpp` | **58.3%** | 99% | 2,521 |
+| `core/EffectQueue.cpp` | **58.1%** | 99% | 2,521 |
 | `core/Scriptable/Actor.cpp` | **59.1%** | 99% | 11,905 |
 | `plugins/SDLVideo/SDLVideo.cpp` | **59.4%** | 90% | 499 |
 | `core/Map.cpp` | **59.6%** | 99% | 3,518 |
@@ -396,7 +396,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-356 source→target mappings: 231 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2255); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+357 source→target mappings: 232 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2256); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

@@ -47,6 +47,7 @@ import { Region } from "../src/core/Region.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
+import { SPLExtHeader, Spell } from "../src/core/Spell.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
@@ -93,6 +94,26 @@ test("bootEngine supports loose data without chitin.key", async () => {
 	assert.ok(
 		messages.some(([owner, format]) => owner === "Boot" && format.includes("without chitin.key")),
 	);
+});
+
+test("REM-3: the booted actor effect queue releases source spell lookups (EffectQueue.cpp:1432–1470)", async () => {
+	const filesystem = new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const actor = new Actor({ createFxqueue: eng.fxServices.makeQueue });
+	const cache = eng.gameData.SpellCache;
+	const marker = new Spell();
+	const ward = new Spell();
+	ward.ext_headers.push(new SPLExtHeader());
+	cache.setAt("MARKER", marker);
+	cache.setAt("WARD", ward);
+	for (let index = 0; index < 3; index++) {
+		actor.fxqueue.removeAllEffectsBySource("ward");
+		actor.fxqueue.removeAllEffectsBySource("marker");
+	}
+	assert.deepEqual([cache.refCount("WARD"), cache.refCount("MARKER")], [1, 1]);
 });
 
 test("GAM and ARE import read scoped root var.var only for empty variable tables", async () => {

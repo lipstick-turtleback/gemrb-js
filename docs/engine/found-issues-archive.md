@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T15:32Z · r2256 — dispel and effect removal
+
+See the [effect removal audit](audit-effect-removal-2026-12-10.md).
+
+| id    | severity | subsystem              | port location                                                                   | oracle cite                                                    | finding                                                                                                                                                       | status                              |
+| ----- | -------- | ---------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| REM-1 | P3       | level-based dispel     | `core/EffectQueue.js` rollDispelChance, removeLevelEffects                      | `EffectQueue.cpp:1655–1695,1713–1729`                          | Level-based removal now uses unsigned limits and comparisons. Dispel chance uses the signed 32-bit level difference.                                          | fixed r2256 — `effectqueue.test.js` |
+| REM-2 | P3       | scripted effect expiry | `core/EffectQueue.js` removeExpiredEffects                                      | `EffectQueue.cpp:1623–1642`, `Actions.cpp:5574–5594,6766–6775` | Scripted durations now enter as unsigned ticks, and the expiry deadline saturates at the maximum game clock.                                                  | fixed r2256 — `effectqueue.test.js` |
+| REM-3 | P2       | spell cache lifetime   | `boot.js` effect queue services, `core/EffectQueue.js` removeAllEffectsBySource | `EffectQueue.cpp:1432–1470`, `GameData.cpp:179–209`            | Source removal acquired a reference without releasing it in the booted queue. The release service is wired, and the lifetime covers headerless spell markers. | fixed r2256 — `boot.test.js`        |
+
 ## 2026-12-10T15:16Z · r2255 — spell deflection, reflection and Spell Trap
 
 See the [spell defense audit](audit-spell-defenses-2026-12-10.md).
