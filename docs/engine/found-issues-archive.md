@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T15:45Z · r2257 — delayed and periodic spell effects
+
+See the [delayed spell effects audit](audit-delayed-spell-effects-2026-12-10.md).
+
+| id    | severity | subsystem             | port location                                            | oracle cite                                                      | finding                                                                                                            | status                                                                            |
+| ----- | -------- | --------------------- | -------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| DUR-1 | P3       | spell duration        | `core/Effect.js`, `core/Spell.js`                        | `Effect.cpp:181–185`, `Spell.cpp:137–161,220–258`                | Duration products lost low bits before caps, percentage scaling, and clock addition.                               | fixed r2257 — `r1372-duration-wrap.test.js`, `wave17-spellfocus-duration.test.js` |
+| DUR-2 | P2       | periodic area effects | `plugins/IWDOpcodes/IWDOpcodes.js` AreaEffect, `boot.js` | `IWDOpcodes.cpp:2424–2476`, `GameData.cpp:179–209`               | Pulse intervals and deadlines kept overflowing values and each pulse acquired an unreleased spell-cache reference. | fixed r2257 — `r1591-iwdopcodes-areaeffect-projectile.test.js`                    |
+| DUR-3 | P2       | whole-block immunity  | `boot.js` effect queue services                          | `Spell.cpp:273–287`, `Item.cpp:79–94`, `Interface.cpp:3691–3719` | Several self-effect suppliers bypassed whole-block immunity and reflection.                                        | fixed r2257 — `boot.test.js`                                                      |
+
 ## 2026-12-10T15:32Z · r2256 — dispel and effect removal
 
 See the [effect removal audit](audit-effect-removal-2026-12-10.md).

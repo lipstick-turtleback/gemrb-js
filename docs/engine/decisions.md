@@ -109,3 +109,11 @@
   (`EffectQueue.cpp:1623–1729`). The booted effect queue releases source spell
   lookups. The port extends that release to headerless markers so repeat
   removals keep the cache reference count stable (`EffectQueue.cpp:1432–1470`).
+- **2026-12-10 · r2257 · Align delayed and self-targeted spell effects (DUR-1–3).**
+  Preserve the 32-bit product before applying a duration cap, scaling by
+  a percentage, or adding the clock. Periodic AreaEffect uses unsigned
+  intervals and deadlines. The port releases each cache acquisition after
+  cloning the spell so repeated pulses keep the reference count stable.
+  Spell and item self effects share the interface immunity and reflection
+  path (`Effect.cpp:181–185`, `Spell.cpp:137–161,220–287`, `Item.cpp:79–94`,
+  `IWDOpcodes.cpp:2424–2476`, `Interface.cpp:3691–3719`).

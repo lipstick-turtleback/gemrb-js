@@ -42,6 +42,45 @@ function mkSpell(effectBlockArgs) {
 	};
 }
 
+test("DUR-2: repeating area effects wrap their deadline and release each spell lookup (IWDOpcodes.cpp:2444–2473)", () => {
+	const blocks = [];
+	const spell = mkSpell(blocks);
+	const releases = [];
+	const game = { gameTime: 0xfffffffa, getCurrentArea: () => ({}) };
+	const handler = areaFx({
+		getGame: () => game,
+		defaultTicksPerSec: 15,
+		getSpell: () => spell,
+		freeSpell: (_spell, ref, remove) => releases.push([ref, remove]),
+		makeQueue: () => ({}),
+		applyEffectQueue: () => {},
+	});
+	const record = {
+		FirstApply: true,
+		Parameter1: 160,
+		Parameter2: AE_REPEAT,
+		Parameter3: 0x11111112,
+		Parameter4: 0,
+		Resource: "ARSPL",
+		Pos: { x: 0, y: 0 },
+		CasterLevel: 1,
+	};
+	assert.equal(handler.fn(null, null, record), FX_RESULT.APPLIED);
+	assert.equal(record.Parameter3, 14);
+	assert.equal(record.Parameter4, 8);
+	record.FirstApply = false;
+	game.gameTime = 8;
+	handler.fn(null, null, record);
+	assert.equal(blocks.length, 1, "the deadline itself is still gated");
+	game.gameTime = 9;
+	handler.fn(null, null, record);
+	assert.equal(blocks.length, 2);
+	assert.deepEqual(releases, [
+		["ARSPL", false],
+		["ARSPL", false],
+	]);
+});
+
 test("r1591: fx_area_effect — dead gate, map fallback, repeat timing, AffectAllInRange (:2427–2475)", () => {
 	const blockArgs = [];
 	const spell = mkSpell(blockArgs);

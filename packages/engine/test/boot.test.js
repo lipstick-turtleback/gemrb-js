@@ -8,6 +8,7 @@ import {
 	Effect,
 	FX_DURATION,
 	FX_RESULT,
+	FX_TARGET,
 	Scriptable,
 	ScriptableType,
 	ScriptRuntime,
@@ -114,6 +115,40 @@ test("REM-3: the booted actor effect queue releases source spell lookups (Effect
 		actor.fxqueue.removeAllEffectsBySource("marker");
 	}
 	assert.deepEqual([cache.refCount("WARD"), cache.refCount("MARKER")], [1, 1]);
+});
+
+test("DUR-3: self spell effects use whole-block immunity on boot (Spell.cpp:273–287)", async () => {
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile("override/effects.ids", "IDS V1.0\n44 StrengthModifier\n206 Protection:Spell\n");
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const services = eng.fxServices;
+	assert.equal(services.resolveEffect("Protection:Spell"), 206);
+	const actor = new Actor({ createFxqueue: services.makeQueue });
+	actor.setBase(IE.IE_STR, 10);
+	actor.fxqueue.addEffect(Object.assign(new Effect(), { Opcode: 206, Resource: "WARDTEST" }));
+	const spell = new Spell();
+	const header = new SPLExtHeader();
+	header.features.push(
+		Object.assign(new Effect(), {
+			Opcode: 44,
+			Target: FX_TARGET.SELF,
+			SourceRef: "WARDTEST",
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+			Parameter1: 2,
+			ProbabilityRangeMax: 100,
+		}),
+	);
+	spell.ext_headers.push(header);
+	spell.getEffectBlock(actor, actor.Pos, 0, 1, 0, services);
+	assert.equal(actor.getBase(IE.IE_STR), 10);
+	actor.fxqueue.removeAllEffects(206);
+	spell.getEffectBlock(actor, actor.Pos, 0, 1, 0, services);
+	assert.equal(
+		actor.getBase(IE.IE_STR),
+		12,
+		"the same self effect works when the protection is gone",
+	);
 });
 
 test("GAM and ARE import read scoped root var.var only for empty variable tables", async () => {

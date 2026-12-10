@@ -380,7 +380,8 @@ export class Spell {
 			fx.CasterLevel = level;
 			// hack the effect according to Level
 			if (this.Flags & SPL_FLAGS.SIMPLIFIED_DURATION && block_index >= 0 && fx.hasDuration()) {
-				fx.Duration = ((this.TimePerLevel * block_index + this.TimeConstant) * round_sec) >>> 0; // Spell.cpp:222 ieDword wrap
+				const rounds = Math.imul(this.TimePerLevel, block_index) + this.TimeConstant;
+				fx.Duration = Math.imul(rounds, round_sec) >>> 0; // Spell.cpp:222 ieDword wrap
 			} else if (pstflags) {
 				adjustPSTDurations(this, fx, i, spldurat);
 			}
@@ -406,7 +407,7 @@ export class Spell {
 					factor = durFx ? durFx.Parameter1 : 0;
 				}
 				if (factor) {
-					fx.Duration = Math.trunc(((fx.Duration * factor) >>> 0) / 100); // Spell.cpp:258 — ieDword*factor wraps
+					fx.Duration = Math.trunc((Math.imul(fx.Duration, factor) >>> 0) / 100); // Spell.cpp:258 — ieDword*factor wraps
 				}
 				addSpellFocusBonus(fx, caster, spellfocus);
 			}
@@ -564,7 +565,7 @@ function adjustPSTDurations(spl, fx, ignoreFx, spldurat) {
 	const row = spldurat(spl.Name);
 	if (!row) return;
 	if (row.skipFx === ignoreFx) return;
-	fx.Duration = (row.duration + row.perLevel * fx.CasterLevel) >>> 0; // Spell.cpp:152–153 ieDword wrap
+	fx.Duration = (row.duration + Math.imul(row.perLevel, fx.CasterLevel)) >>> 0; // Spell.cpp:152–153 ieDword wrap
 	if (row.maxDuration !== 0) {
 		fx.Duration = Math.min(fx.Duration, row.maxDuration);
 	}

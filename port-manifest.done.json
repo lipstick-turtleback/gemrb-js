@@ -639,10 +639,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Effect.js",
 			"tests": [
-				"packages/engine/test/effect.test.js"
+				"packages/engine/test/effect.test.js",
+				"packages/engine/test/r1372-duration-wrap.test.js"
 			],
-			"round": 313,
-			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos",
+			"round": 2257,
+			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos · r2257: PrepareDuration preserves the low product before adding the game clock.",
 			"portPercent": 100
 		},
 		"core/Effect.h": {
@@ -5187,6 +5188,20 @@
 		}
 	},
 	"entries": [
+		{
+			"id": "r2257-delayed-spell-effects",
+			"source": "core/Effect.cpp:181–185 + core/Spell.cpp:137–161,220–287 + core/Item.cpp:79–94 + plugins/IWDOpcodes/IWDOpcodes.cpp:2424–2476 + core/Interface.cpp:3691–3719",
+			"target": "packages/engine/src/core/Effect.js + packages/engine/src/core/Spell.js + packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2257,
+			"notes": "DUR-1–3: exact duration products, unsigned pulse deadlines, balanced AreaEffect spell lookups and whole-block defenses for self effects.",
+			"tests": [
+				"packages/engine/test/r1372-duration-wrap.test.js",
+				"packages/engine/test/wave17-spellfocus-duration.test.js",
+				"packages/engine/test/r1591-iwdopcodes-areaeffect-projectile.test.js",
+				"packages/engine/test/boot.test.js"
+			]
+		},
 		{
 			"id": "r2256-dispel-removal",
 			"source": "core/EffectQueue.cpp:1432–1470,1623–1729 + core/GameData.cpp:179–209",

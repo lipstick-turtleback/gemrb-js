@@ -24,6 +24,13 @@ test("r1372 PrepareDuration wraps mod 2^32 (Effect.cpp:183)", () => {
 	assert.equal(z.Duration, 101);
 });
 
+test("DUR-1: duration conversion preserves the low product before adding the clock (Effect.cpp:181–185)", () => {
+	const effect = new Effect();
+	effect.Duration = 0xffffffff;
+	effect.prepareDuration(100, 0xffffffff);
+	assert.equal(effect.Duration, 101);
+});
+
 test("r1372 EffectQueue inTicks arm wraps Duration + GameTime mod 2^32 (EffectQueue.cpp:1191)", () => {
 	const q = new EffectQueue({
 		getGameTime: () => 0xffffff00,

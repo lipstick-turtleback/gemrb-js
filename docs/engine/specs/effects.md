@@ -106,6 +106,11 @@ if the caster is missing. Direct effect application drops reflection
 onto a non-actor caster (`EffectQueue.cpp:2297–2303`,
 `Projectile.cpp:340–380`, `Interface.cpp:3701–3719`).
 
+Spell and item self effects enter through the same whole-block check.
+The three-argument call keeps the effect's own position through the
+`(-1, -1)` sentinel (`Spell.cpp:273–287`, `Item.cpp:79–94`,
+`Interface.cpp:3691–3719`).
+
 ### Dispel and scripted expiry
 
 Opcode 58 checks the temporary magic weapon before the effect queue.
@@ -182,6 +187,22 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
   iterates actors in **reverse** (`while (i--)`, `Map.cpp:1602–1608`) — the order
   is load-bearing for the shared RNG stream. Pins:
   `packages/sim/test/effect-result-semantics.test.js`.
+
+### Spell duration and periodic area effects
+
+Duration preparation multiplies seconds by ticks per second modulo
+2³² and then adds the clock modulo 2³². A zero duration contributes one
+tick. Simplified spell duration uses the same width. The PST override
+narrows the base plus the per-level product before applying its maximum.
+The caster's stat modifier narrows the product before integer division
+by 100 (`Effect.cpp:181–185`, `Spell.cpp:137–161,220–258`).
+
+IWD AreaEffect converts its interval from seconds on first application,
+using one second for a zero interval. It only pulses once the clock
+strictly exceeds the stored deadline. Both interval conversion and
+next-deadline addition use unsigned 32-bit values. The port releases each
+borrowed spell reference after cloning the cached spell
+(`IWDOpcodes.cpp:2424–2476`, `GameData.cpp:179–209`).
 
 ### `Cleanup` / persistence / per-tick passes
 

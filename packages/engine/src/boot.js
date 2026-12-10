@@ -3152,6 +3152,12 @@ export async function bootEngine({
 		},
 	};
 
+	// Interface.cpp:3691–3719 ApplyEffectQueue canonical in Interface.js — immunity
+	// check, bounce redirect onto an actor caster, owner set, AddAllEffects at the
+	// effect's own coordinates (-1,-1 sentinel).
+	const applyEffectQueueCore = (queue, actor, caster, p = { x: -1, y: -1 }) =>
+		interfaceApplyEffectQueueAt(queue, actor, caster, p, {});
+
 	// EffectQueue dispatch services shared by every actor/projectile queue.
 	const fxServices = {
 		// rule-12 seam for handler-side warnings (e.g. the iwd2-only
@@ -3212,10 +3218,7 @@ export async function bootEngine({
 		// the IWD opcode handlers read these from the fx context and were falling into
 		// their logged NOT_APPLIED path (IWDOpcodes.cpp:2466–2469,2686; wired r1455).
 		makeQueue: () => new EffectQueue(fxServices),
-		applyEffectQueue: (queue, target, self) => {
-			queue.setOwner(self);
-			queue.addAllEffects(target, target?.Pos);
-		},
+		applyEffectQueue: applyEffectQueueCore,
 		// EffectQueue::CreateUnsummonEffect (EffectQueue.cpp:390–405) and
 		// Interface::GetListFrom2DA (Interface.cpp:4143–4150) — the IWD summon /
 		// entropy-shield handlers reach them through the fx context (r1455).
@@ -3254,12 +3257,6 @@ export async function bootEngine({
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		gameData: null, // filled below
 	};
-
-	// Interface.cpp:3691–3719 ApplyEffectQueue canonical in Interface.js — immunity
-	// check, bounce redirect onto an actor caster, owner set, AddAllEffects at the
-	// effect's own coordinates (-1,-1 sentinel).
-	const applyEffectQueueCore = (queue, actor, caster, p = { x: -1, y: -1 }) =>
-		interfaceApplyEffectQueueAt(queue, actor, caster, p, {});
 
 	// Sound seam — AudioPlayback::Play → GetBuffer (Playback.cpp:94–122,186–205): the
 	// SoundMgr resource is read synchronously before the driver is involved, so a
@@ -3315,16 +3312,7 @@ export async function bootEngine({
 			const spell = gameData.getSpell(ref, true)?.clone?.() ?? gameData.getSpell(ref, true);
 			if (!spell?.getEffectBlock) return;
 			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
-			// Spell.getEffectBlock needs a real queue factory (its default is a bare array without
-			// checkImmunity → ApplySpell/ApplySpellRES crashed on every call) and the apply seam.
-			const block = spell.getEffectBlock(owner, target.Pos, header, level, 0, {
-				...fxServices,
-				makeQueue: () => new EffectQueue(fxServices),
-				applyEffectQueue: (queue, actor, self) => {
-					queue.setOwner(self);
-					queue.addAllEffects(actor, actor?.Pos);
-				},
-			});
+			const block = spell.getEffectBlock(owner, target.Pos, header, level, 0, fxServices);
 			// ApplyEffectQueue(&block, actor, caster, actor->Pos): immunity/bounce gauntlet
 			applyEffectQueueCore(block, target, owner, target.Pos);
 		},
@@ -3602,10 +3590,7 @@ export async function bootEngine({
 		// Spell.getEffectBlock's queue/application seams (Spell.cpp:295–340) —
 		// getProjectile passes the raw actor services, so these live here too.
 		makeQueue: () => new EffectQueue(fxServices),
-		applyEffectQueue: (queue, target, self) => {
-			queue.setOwner(self);
-			queue.addAllEffects(target, target?.Pos);
-		},
+		applyEffectQueue: applyEffectQueueCore,
 		resolveEffect: (name) => fxServices.resolveEffect(name),
 		// PCStats (favourite spells/weapons, quickslots) — CreateStats ensures it
 		// ResetStats cleanup (Actor.cpp:2669–2684): boni reset before effects
@@ -3660,10 +3645,7 @@ export async function bootEngine({
 			getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 			casterLevel: 10, // miscrule ITEM_CASTERLEVEL (read below once gameData exists)
 			makeQueue: () => new EffectQueue(fxServices),
-			applyEffectQueue: (queue, target, self) => {
-				queue.setOwner(self);
-				queue.addAllEffects(target, target.Pos);
-			},
+			applyEffectQueue: applyEffectQueueCore,
 		},
 		// --- feedback (DisplayMessage seams; the FT_* types are Interface.h:243–252, FT in DisplayMessage.js) ---
 		hasFeedback: () => true, // the harness wants all combat feedback
@@ -5201,6 +5183,7 @@ export async function bootEngine({
 		"useAsLibrary", // core->UseAsLibrary
 		"loadTable", // gamedata->LoadTable
 		"getSpell", // gamedata->GetSpell
+		"freeSpell", // gamedata->FreeSpell (balanced AreaEffect lookup)
 		"getSpellDistance", // GetSpellDistance (GSUtils.cpp)
 		"seeCore", // SeeCore (GSUtils.cpp)
 		"getDictionaryValue", // core->GetDictionary().Get

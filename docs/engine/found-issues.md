@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-10T15:45Z · r2257 — delayed and periodic spell effects
+
+DUR-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+PST onset and secondary duration, delayed effects waiting without a tombstone,
+the final handler pass at expiry, and EFF V2 persistence. See the [delayed spell effects audit](audit-delayed-spell-effects-2026-12-10.md).
+
 ## 2026-12-10T15:32Z · r2256 — dispel and effect removal
 
 REM-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:

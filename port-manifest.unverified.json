@@ -184,10 +184,12 @@
 				"packages/engine/test/spell.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
 				"packages/engine/test/batch81-create-projectile.test.js",
-				"packages/engine/test/batch82-cast-end.test.js"
+				"packages/engine/test/batch82-cast-end.test.js",
+				"packages/engine/test/wave17-spellfocus-duration.test.js",
+				"packages/engine/test/boot.test.js"
 			],
-			"round": 1264,
-			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept + clone() + spell-number resolution (moved from GSUtils) + dual-cased owner APIs + GetSpellDistance (moved from GSUtils) · r1264: GetSpellDistance releases every acquired spell reference before both return branches (GSUtils.cpp:2029), pinned with real RCCache counts in batch82-cast-end.test.js. wave 17 W17-S4-02: getEffectBlock's spellfocus/spldurat seams have no supplier and the cfb bag lacks pstflags, so PST's duration/onset override and IWD2's spell-school bonus are unreachable.",
+			"round": 2257,
+			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept + clone() + spell-number resolution (moved from GSUtils) + dual-cased owner APIs + GetSpellDistance (moved from GSUtils) · r1264: GetSpellDistance releases every acquired spell reference before both return branches (GSUtils.cpp:2029), pinned with real RCCache counts in batch82-cast-end.test.js. wave 17 W17-S4-02: getEffectBlock's spellfocus/spldurat seams have no supplier and the cfb bag lacks pstflags, so PST's duration/onset override and IWD2's spell-school bonus are unreachable. · r2257: Spell duration arithmetic is narrowed before scaling and capping, and booted self effects use whole-block immunity.",
 			"portPercent": 100
 		},
 		"core/Streams/FileCache.cpp": {

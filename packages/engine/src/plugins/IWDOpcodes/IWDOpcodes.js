@@ -810,17 +810,12 @@ function fx_area_effect(owner, target, fx, ctx) {
 	const map = target ? target.getCurrentArea() : game?.getCurrentArea?.();
 	if (!map) return fx.Parameter2 & AE_REPEAT ? FX_RESULT.APPLIED : FX_RESULT.NOT_APPLIED;
 	if (fx.FirstApply) {
-		fx.Parameter3 = fx.Parameter3 ? fx.Parameter3 * ctx.defaultTicksPerSec : ctx.defaultTicksPerSec;
+		fx.Parameter3 = Math.imul(fx.Parameter3 || 1, ctx.defaultTicksPerSec) >>> 0; // IWDOpcodes.cpp:2447–2449
 		fx.Parameter4 = 0;
 	}
 	const gameTime = game?.gameTime ?? ctx.getGameTime();
 	if (fx.Parameter4 >= gameTime) return FX_RESULT.APPLIED;
-	fx.Parameter4 = gameTime + fx.Parameter3;
-	const base = ctx.getSpell?.(fx.Resource, true);
-	if (!base) {
-		log(LogLevel.ERROR, "IwdOpcodes", "fx_area_effect: missing spell '{}'", fx.Resource);
-		return FX_RESULT.NOT_APPLIED;
-	}
+	fx.Parameter4 = (gameTime + fx.Parameter3) >>> 0; // IWDOpcodes.cpp:2458
 	const makeQueue = ctx.makeQueue ?? ctx.makeEffectQueue;
 	if (!makeQueue || !ctx.applyEffectQueue) {
 		// boot.js's fxctx supplies both since r1455 (IWDOpcodes.cpp:2466–2469);
@@ -833,7 +828,18 @@ function fx_area_effect(owner, target, fx, ctx) {
 		);
 		return FX_RESULT.NOT_APPLIED;
 	}
-	const spell = base.clone();
+	const base = ctx.getSpell?.(fx.Resource, true);
+	if (!base) {
+		log(LogLevel.ERROR, "IwdOpcodes", "fx_area_effect: missing spell '{}'", fx.Resource);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	let spell;
+	try {
+		spell = base.clone();
+	} finally {
+		// Port addition: balance each cached lookup in this repeating effect (IWDOpcodes.cpp:2458–2465).
+		ctx.freeSpell?.(base, fx.Resource, false);
+	}
 	const queue = spell.getEffectBlock(owner, fx.Pos, 0, fx.CasterLevel, 0, {
 		...ctx,
 		makeQueue,
