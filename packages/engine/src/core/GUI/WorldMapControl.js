@@ -126,9 +126,9 @@ export class WorldMapControl extends Control {
 		return this.services.getGame?.() ?? this.services.game ?? null;
 	}
 
-	/** core->GetWorldMap() — the WMP holding the current area. */
+	/** Interface.cpp:1292–1296 — choose the WMP using the game's active area. */
 	worldMap() {
-		return this.services.getWorldMap?.(this.currentArea) ?? this.services.worldMap ?? null;
+		return this.services.getWorldMap?.(this.game?.currentArea) ?? this.services.worldMap ?? null;
 	}
 
 	/** displaymsg->GetColor (DisplayMessage.cpp:257–260), via the injected DisplayMessage. */
@@ -139,7 +139,7 @@ export class WorldMapControl extends Control {
 	/**
 	 * GetDestinationArea (GUIScript.cpp:2849–2929) — the selected entry as the
 	 * travel dictionary GUIMACommon.MoveToNewArea reads. A blocked route or the
-	 * current area reports Distance -1 without Destination/Entrance; with
+	 * current area reports Distance -1 without an Entrance; with
 	 * `evaluateEncounter` the WMP's random-encounter link may redirect the target.
 	 * @returns {{Target: string, Distance: number, Destination?: string, Entrance?: string, Direction?: number}|null}
 	 */
@@ -187,14 +187,17 @@ export class WorldMapControl extends Control {
 
 		// bounty encounter (GUIScript.cpp:2897–2905)
 		const linkdest = worldmap.getEntry(link.AreaIndex);
+		// GUIScript.cpp:2904,2920 — compute half the unsigned link cost and
+		// convert the subtraction back to the signed distance field.
+		const halfLinkDistance = Math.trunc(((link.DistanceScale * 4) >>> 0) / 2);
+		const encounterDistance = () =>
+			(worldmap.getDistance(linkdest.AreaResRef) - halfLinkDistance) | 0;
 		const tmpresref = { value: linkdest.AreaResRef }; // ResRef& out-parameter
 		if (game?.randomEncounter?.(tmpresref)) {
 			ambush();
 			dict.Destination = tmpresref.value;
 			dict.Entrance = "";
-			dict.Distance =
-				worldmap.getDistance(linkdest.AreaResRef) -
-				Math.trunc(((link.DistanceScale * 4) >>> 0) / 2); // unsigned wrap (GUIScript.cpp:2905/2920)
+			dict.Distance = encounterDistance();
 			worldmap.setEncounterArea(tmpresref.value, link);
 		} else {
 			// regular random encounter: find a valid encounter area (GUIScript.cpp:2906–2925)
@@ -206,9 +209,7 @@ export class WorldMapControl extends Control {
 					dict.Destination = areaRef;
 					dict.Entrance = "";
 					dict.Direction = ADIRF.CENTER;
-					dict.Distance =
-						worldmap.getDistance(linkdest.AreaResRef) -
-						Math.trunc(((link.DistanceScale * 4) >>> 0) / 2); // unsigned wrap (GUIScript.cpp:2905/2920)
+					dict.Distance = encounterDistance();
 					worldmap.setEncounterArea(areaRef, link);
 					break;
 				}

@@ -173,6 +173,14 @@ test("CalculateDistances starts at a flexible subarea's world-map entry", () => 
 	);
 });
 
+test("CalculateDistances compares unsigned costs and exposes signed distances", () => {
+	const wm = buildMap();
+	wm.area_links[0].DistanceScale = 0x20000000;
+	assert.equal(wm.calculateDistances("AR0100", WMPDirection.EAST), 0);
+	assert.equal(wm.getDistance("AR0200"), -0x80000000);
+	assert.equal(wm.getDistance("AR0300"), -0x80000000 + 12);
+});
+
 test("GetLink + GetEncounterLink walkpath (WorldMap.cpp:337–399)", () => {
 	const wm = buildMap();
 	wm.calculateDistances("AR0100", WMPDirection.EAST);

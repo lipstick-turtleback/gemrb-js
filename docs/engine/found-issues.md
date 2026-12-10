@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-09T22:13Z · r2249 — world-map route and arrival
+
+WMP-4–6 are fixed and [archived](found-issues-archive.md). Verified clean:
+source-first encounter roll order, the last-link fallback, and removal of
+the temporary encounter entry and links. See the [arrival audit](audit-worldmap-arrival-2026-12-10.md).
+
 ## 2026-12-09T22:04Z · r2248 — world-map travel lookup
 
 WMP-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:

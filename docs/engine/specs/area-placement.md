@@ -140,6 +140,18 @@ subarea. That pass uses the first entry in reverse storage order whose
 numeric ID is lower by fewer than 100. `GetDistance` stays exact
 (`WorldMap.cpp:171–221,248–269,361–366,483–490`).
 
+The world-map control selects the WMP containing the game's active area and
+uses the recorded `WorldMapArea` (or its alias) as the route origin
+(`Interface.cpp:1292–1296`, `WorldMapControl.cpp:32–51`).
+Route relaxation compares unsigned costs but stores signed distances.
+Encounter travel subtracts half the final link's cost and returns that result
+as a signed distance too
+(`WorldMap.cpp:265–306`, `GUIScript.cpp:2897–2923`).
+Encounter selection follows the predecessor chain and rolls from the source
+toward the destination. The port logs invalid or cyclic chains and reports
+no route. A path through n world-map entries can have at most n − 1 hops
+(`WorldMap.cpp:369–399`).
+
 When a scripted approach targets an actor in another area, `MoveNearerTo`
 uses the first travel region whose destination matches that area's ResRef and
 arms it with `Actor::UseExit` (`GSUtils.cpp:1616–1627`, `TileMap.cpp:325–334`).

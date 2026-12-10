@@ -346,7 +346,7 @@ export class WorldMap {
 					if ((ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.WALKABLE) === WMP_ENTRY.WALKABLE) {
 						mydistance = (mydistance + al.DistanceScale * 4) >>> 0; // unsigned int wrap (WorldMap.cpp:296–297)
 						if (this.Distances[al.AreaIndex] >>> 0 > mydistance) {
-							this.Distances[al.AreaIndex] = mydistance;
+							this.Distances[al.AreaIndex] = mydistance | 0; // signed int storage (WorldMap.cpp:265,304)
 							this.GotHereFrom[al.AreaIndex] = j;
 							pending.push(al.AreaIndex);
 						}
@@ -409,19 +409,31 @@ export class WorldMap {
 		}
 		const walkpath = [];
 		let i = index;
-		// :373–378 — upstream logs "Gathering path information", pushes each hop and, when the
-		// path is inconsistent, logs `Something has been screwed up here (incorrect path)!` and
-		// keeps indexing `area_links[GotHereFrom[-1]]`. JS has no out-of-bounds read to fall
-		// into, so the port stops the walk there — recorded in decisions.md as the deviation.
+		// WorldMap.cpp:369–383 — follow the predecessor chain. The port refuses
+		// malformed chains. Bound: a route across n areas takes at most n - 1 hops.
 		Log(LogLevel.DEBUG, "WorldMap", "Gathering path information for: {}", areaName);
 		while (this.GotHereFrom[i] !== -1) {
 			Log(LogLevel.DEBUG, "WorldMap", "Adding path to {}", i);
-			walkpath.push(this.area_links[this.GotHereFrom[i]]);
-			i = this.whoseLinkAmI(this.GotHereFrom[i]);
-			if (i === -1) {
-				Log(LogLevel.ERROR, "WorldMap", "Something has been screwed up here (incorrect path)!");
-				break;
+			const linkIndex = this.GotHereFrom[i];
+			const link = this.area_links[linkIndex];
+			const parent = link ? this.whoseLinkAmI(linkIndex) : -1;
+			if (
+				walkpath.length >= this.area_entries.length - 1 ||
+				link?.AreaIndex !== i ||
+				parent === -1
+			) {
+				Log(
+					LogLevel.ERROR,
+					"WorldMap",
+					"Something has been screwed up here (incorrect path)! Target {}, area index {}, link index {}",
+					areaName,
+					i,
+					linkIndex,
+				);
+				return { link: null, encounter: false };
 			}
+			walkpath.push(link);
+			i = parent;
 		}
 		Log(LogLevel.DEBUG, "WorldMap", "Walkpath size is: {}", walkpath.length);
 		if (walkpath.length === 0) return { link: null, encounter: false };

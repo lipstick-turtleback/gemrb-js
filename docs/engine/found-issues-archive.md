@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-09T22:13Z · r2249 — world-map route and arrival
+
+See the [arrival audit](audit-worldmap-arrival-2026-12-10.md).
+
+| id    | severity | subsystem                  | port location                                                                           | oracle cite                                            | finding                                                                                                                                                                    | status                                                |
+| ----- | -------- | -------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| WMP-4 | P3       | multi-map travel           | `core/GUI/WorldMapControl.js` worldMap                                                  | `Interface.cpp:1292–1296`, `WorldMapControl.cpp:32–51` | Map selection used the cached route origin instead of the active game area.                                                                                                | fixed r2249 — `gui-worldmap-control.test.js`          |
+| WMP-5 | P4       | route distance             | `core/WorldMap.js` calculateDistances, `core/GUI/WorldMapControl.js` getDestinationArea | `WorldMap.cpp:265–306`, `GUIScript.cpp:2904,2920`      | Route storage and the final ambush distance lacked the native signed conversion.                                                                                           | fixed r2249 — `worldmap.test.js`, `gui-guima.test.js` |
+| WMP-6 | P3       | encounter route validation | `core/WorldMap.js` getEncounterLink                                                     | `WorldMap.cpp:369–383`                                 | Malformed predecessor data could return a partial path, throw on a missing link, or loop on a cycle. The port now logs and refuses the route within its maximum hop count. | fixed r2249 — `r1673-wave10-worldlow.test.js`         |
+
 ## 2026-12-09T22:04Z · r2248 — world-map travel lookup
 
 See the [world-map travel audit](audit-worldmap-travel-2026-12-10.md).

@@ -1636,9 +1636,10 @@
 			"wave": 7,
 			"status": "verified",
 			"target": "packages/engine/src/core/GUI/WorldMapControl.js",
-			"round": 1042,
+			"round": 2249,
 			"notes": "r1042: full mirror — ctor colors + ColorAnimation(MAPICNBG, selected, repeat), WORLDMAP type, GRAB cursor, currentArea via game.WorldMapArea→GetAreaAlias→entry ResRef, CalculateDistances(NONE) and the ValueChange action recalculating with the value byte; WillDraw advancing the shimmer; DrawSelf (MapToScreen origin−Pos+p, MOS blit, icon pass with BLENDED/COLOR_MOD/GREY flags and visited/unvisited/hover tints, area-indicator placement with the two-match defer and JOURNAL_HAS_SECTIONS centering, caption pass with +10 width centering below the icon and MAPTXTBG background); ScrollDelta/ScrollTo (zero-pos area centering, Clamp to MOS−frame); OnMouseOver walkable hit test (icon rect + caption band, closest squared distance, GRAB/NORMAL cursors, TravelTime tooltip), OnMouseDrag delta pan, OnMouseLeave, OnMouseDown/Up cursors, wheel y-inversion, and arrow keys via 'Keyboard Scroll Speed' (default 64). Services injected: getGame/getWorldMap/getGameData/getCursorSprite/getDictionary/getString/displaymsg.hasFeature; event-space deviation documented (dispatch already gives view-local points). · r1708: GetAreaAlias through the control's GameData (:35).",
 			"tests": [
+				"packages/engine/test/gui-guima.test.js",
 				"packages/engine/test/gui-worldmap-control.test.js"
 			],
 			"portPercent": 100
@@ -3659,10 +3660,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/WorldMap.js",
 			"tests": [
+				"packages/engine/test/r1673-wave10-worldlow.test.js",
 				"packages/engine/test/worldmap.test.js",
 				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 2248,
+			"round": 2249,
 			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine) ResRef area lookup is case-insensitive. r2248 preserves the exact and flexible overloads at their respective travel call sites (WMP-1–3).",
 			"portPercent": 100
 		},

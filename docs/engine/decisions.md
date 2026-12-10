@@ -47,3 +47,13 @@
   lookup (`WorldMap.cpp:228–269,361–366,483–490`). Both passes share the
   fixed-width ResRef comparison. On a flexible map, the sweep still checks
   each exact numeric candidate until a hit or the 1,000 boundary.
+
+- **2026-12-10 · r2249: use the active world map and validate encounter routes (WMP-4–6).**
+  The control uses the game's current area to select the WMP and keeps the
+  world-map origin for routing (`Interface.cpp:1292–1296`, `WorldMapControl.cpp:32–51`).
+  Distances store signed ints after unsigned arithmetic
+  (`WorldMap.cpp:265–306`, `GUIScript.cpp:2904,2920`).
+  An invalid predecessor chain reports no route in the JS port. GemRB calls
+  `error()` for an ownerless link (`WorldMap.cpp:369–383`), so the r1673
+  partial-path recovery is replaced with a refusal. A hop limit of n − 1
+  for n areas also catches cycles, and the port reports the failed hop.

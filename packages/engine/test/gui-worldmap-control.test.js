@@ -21,6 +21,7 @@ import {
 	Size,
 	WMP_ENTRY,
 	WMPAreaEntry,
+	WorldMapArray,
 	WorldMapControl,
 } from "../src/index.js";
 
@@ -111,11 +112,12 @@ const setup = ({
 	dict = new Map(),
 	hasFeature = () => false,
 	alias = () => -1,
+	getWorldMap = () => worldmap,
 } = {}) => {
 	const cursors = [];
 	const services = {
 		getGame: () => game,
-		getWorldMap: () => worldmap,
+		getWorldMap,
 		getGameData: () => ({ getAreaAlias: alias }),
 		cursorAt: (i) => {
 			cursors.push(i);
@@ -167,6 +169,29 @@ test("WorldMapControl ctor: a PST area alias replaces currentArea with the entry
 
 	assert.equal(control.currentArea, "AR0601");
 	assert.deepEqual(worldmap.calls.distances, [{ name: "AR0601", dir: 0xff }]);
+});
+
+test("WorldMapControl selects the map from the live area and routes from WorldMapArea", () => {
+	const maps = new WorldMapArray(2);
+	const first = maps.getWorldMap(0);
+	const second = maps.getWorldMap(1);
+	const firstStart = makeEntry({ name: "AR6000", resref: "AR6000" });
+	const secondStart = makeEntry({ name: "AR6000", resref: "AR6000" });
+	first.addAreaEntry(firstStart);
+	second.addAreaEntry(secondStart);
+	second.addAreaEntry(makeEntry({ name: "AR6001", resref: "AR6001" }));
+	const game = { currentArea: "AR6001", worldMapArea: "AR6000" };
+	const { control } = setup({
+		game,
+		getWorldMap: (area) => maps.getWorldMap(maps.findAndSetCurrentMap(area)),
+	});
+
+	assert.equal(control.currentArea, "AR6000");
+	assert.equal(control.worldMap() === second, true);
+	assert.equal(firstStart.AreaStatus & WMP_ENTRY.VISITED, 0);
+	assert.equal(secondStart.AreaStatus & WMP_ENTRY.VISITED, WMP_ENTRY.VISITED);
+	game.currentArea = "AR6000";
+	assert.equal(control.worldMap() === first, true, "selects from the current area again");
 });
 
 test("WorldMapControl ValueChange action recalculates distances with the value byte", () => {
