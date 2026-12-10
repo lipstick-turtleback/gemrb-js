@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T21:01Z · r2260 — casting time
+
+See the [casting-time audit](audit-casting-time-2026-12-10.md).
+
+| id    | severity | subsystem    | port location                             | oracle cite                                                          | finding                                                                                                                                                        | status                                    |
+| ----- | -------- | ------------ | ----------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| CSM-1 | P2       | casting time | `core/Scriptable/Scriptable.js` SpellCast | `Actor.cpp:2505–2543`, `Scriptable.cpp:1360–1381`, `Interface.h:105` | Mental speed and the casting cap use unsigned storage where the timing calculation needs signed values. The tick product also needs to narrow before division. | fixed r2260 — `batch80-spellcast.test.js` |
+
 ## 2026-12-10T16:07Z · r2259 — scripted casting lifecycle
 
 See the [scripted casting audit](audit-scripted-casting-2026-12-10.md).

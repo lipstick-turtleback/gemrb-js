@@ -132,3 +132,9 @@
   check resource existence, and scripted non-actors use the core's
   projectile services (`Scriptable.cpp:797–878,941–948,1021–1028,1099–1214,
 1219–1258,1301–1413,1442–1492`).
+- **2026-12-10 · r2260 · Use native signed values for casting time (CSM-1).**
+  Read the header, mental speed and the effect cap as signed 32-bit
+  values. Multiply the adjusted time by the unsigned round size and
+  narrow before dividing by ten. Slow now lengthens a cast from a zero
+  base stat (`Spell.h:69`, `FXOpcodes.cpp:2247–2271`,
+  `Scriptable.cpp:1359–1382`, `Interface.h:105`).

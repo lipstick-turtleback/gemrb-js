@@ -5189,6 +5189,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2260-casting-time",
+			"source": "core/Scriptable/Scriptable.cpp:1359–1382 + core/Spell.h:69 + core/Interface.h:105 + plugins/FXOpcodes/FXOpcodes.cpp:2247–2271",
+			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
+			"status": "verified",
+			"round": 2260,
+			"notes": "CSM-1: signed casting header, cap and mental speed, and unsigned wrap before duration division.",
+			"tests": [
+				"packages/engine/test/batch80-spellcast.test.js"
+			]
+		},
+		{
 			"id": "r2259-scripted-casting",
 			"source": "core/Scriptable/Scriptable.cpp:797–878,941–948,1021–1028,1099–1258,1301–1413,1442–1492 + core/Spell.cpp:291–304",
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js + packages/engine/src/boot.js",

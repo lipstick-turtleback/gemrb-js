@@ -9,15 +9,26 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-10T21:02Z · disruption and action lookup
+
+See the [spell disruption and action lookup audit](audit-spell-disruption-and-action-lookup-2026-12-10.md). Verified clean: the interruption flag's message and verbal paths, and the corpse-target gates.
+
+| id    | severity | subsystem               | port location                                   | oracle cite                                             | finding                                                                                                          | status |
+| ----- | -------- | ----------------------- | ----------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------ |
+| DSR-1 | P2       | spell disruption        | `core/Scriptable/Actor.js` CheckSpellDisruption | `Actor.cpp:4144–4177`, `Actor.h:448–449`, `Spell.h:110` | Damage-time checks keep the cached spell lookup and treat the level and the EE Constitution operand as unsigned. | open   |
+| DSR-2 | P2       | spell action resolution | `core/Spell.js` ResolveSpellName                | `GSUtils.cpp:151–165,2236–2263`, `GameData.cpp:179–209` | Each script pass can retain a cache entry while checking resource existence.                                     | open   |
+
+## 2026-12-10T21:01Z · r2260 — casting time
+
+CSM-1 is fixed and [archived](found-issues-archive.md). Verified clean:
+actors clamp before duration conversion, non-actors retain the
+header time, and instant casts return zero. See the [casting-time audit](audit-casting-time-2026-12-10.md).
+
 ## 2026-12-10T16:07Z · r2259 — scripted casting lifecycle
 
 CST-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 non-actor header selection, trap origin selection, and the actor-target
 finish's fixed-projectile test. See the [scripted casting audit](audit-scripted-casting-2026-12-10.md).
-
-| id    | severity | subsystem    | port location                             | oracle cite                                                          | finding                                                                                                                                                        | status |
-| ----- | -------- | ------------ | ----------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| CSM-1 | P2       | casting time | `core/Scriptable/Scriptable.js` SpellCast | `Actor.cpp:2505–2543`, `Scriptable.cpp:1360–1381`, `Interface.h:105` | Mental speed and the casting cap use unsigned storage where the timing calculation needs signed values. The tick product also needs to narrow before division. | open   |
 
 ## 2026-12-10T15:57Z · r2258 — direct and point spell dispatch
 

@@ -1288,19 +1288,19 @@ export class Scriptable {
 			if (actor) actor.setStance(IE_ANI_READY);
 			return -1;
 		}
-		let castingTime = header.CastingTime;
+		let castingTime = header.CastingTime | 0; // Scriptable.cpp:1360 — signed int
 		if (actor) {
 			// mental speed shortens/lengthens; a special maximum may cap it
 			const fx = actor.fxqueue?.hasEffectWithParam("CastingSpeedModifier", 2) ?? null;
-			let max = 1000;
-			if (fx) max = fx.Parameter1;
+			const max = fx ? fx.Parameter1 | 0 : 1000; // Scriptable.cpp:1366–1368
 			if (max < 10 && castingTime > max) castingTime = max;
-			else castingTime -= actor.Modified[IE.IE_MENTALSPEED];
+			else castingTime -= actor.Modified[IE.IE_MENTALSPEED] | 0; // Scriptable.cpp:1373
 			castingTime = Math.max(0, Math.min(castingTime, 10));
 		}
 		// approximately right (same as the bg2 manual, except it may be a
 		// combat round instead)
-		let duration = Math.trunc((castingTime * (getTime()?.round_size ?? 0)) / 10);
+		const ticks = Math.imul(castingTime, getTime()?.round_size ?? 0) >>> 0; // Scriptable.cpp:1379
+		let duration = Math.trunc(ticks / 10);
 		if (instant) duration = 0;
 		if (actor) {
 			const { makeEffectQueue } = this.svc();
