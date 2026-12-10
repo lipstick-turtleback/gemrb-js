@@ -255,6 +255,61 @@ test("DSP-3: live spell duration uses the game round and the caster effect queue
 	assert.equal(duration(), 78);
 });
 
+test("CST-3: an imported trigger launches a scripted spell from its trap point (Scriptable.cpp:821–859)", async () => {
+	const bytes = serializeAre({
+		entities: {
+			actors: [],
+			vertices: [],
+			spawns: [],
+			entrances: [],
+			containers: [],
+			doors: [],
+			items: [],
+			animations: [],
+			ambients: [],
+			notes: [],
+			variables: [],
+			infoPoints: [
+				{
+					name: "TRAPCASTER",
+					type: 1,
+					bbox: { x: 10, y: 10, w: 18, h: 18 },
+					infoLaunchPoint: new Point(32, 48),
+				},
+			],
+		},
+	});
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile("override/AUDIT.are", bytes);
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	await eng.cache.prefetchArea("AUDIT");
+	const area = eng.game.getMap("AUDIT", true);
+	const trigger = area.tileMap.getInfoPoint("TRAPCASTER");
+	const spell = new Spell();
+	const header = new SPLExtHeader();
+	header.ProjectileAnimation = 3;
+	header.features.push(Object.assign(new Effect(), { Target: FX_TARGET.PRESET }));
+	spell.ext_headers.push(header);
+	eng.gameData.SpellCache.setAt("TRAPCAST", spell);
+	const projectile = eng.projectileServer.createDefaultProjectile(0xffffffff);
+	let projectileIndex;
+	eng.projectileServer.getProjectileByIndex = (index) => {
+		projectileIndex = index;
+		return projectile;
+	};
+	const shots = [];
+	area.addProjectile = (pro, source, target) =>
+		shots.push([pro.getCaster(), pro.Level, source.x, source.y, target.x, target.y]);
+	trigger.setSpellResRef("TRAPCAST");
+	assert.equal(trigger.castSpellPoint(new Point(120, 144), false, true, true, 2), 0);
+	trigger.castSpellPointEnd(2, true);
+	assert.equal(projectileIndex, 3);
+	assert.deepEqual(shots, [[trigger.getGlobalID(), 2, 32, 48, 120, 144]]);
+	assert.equal(projectile.getEffects().effects[0].CasterLevel, 2);
+	assert.equal(eng.gameData.SpellCache.refCount("TRAPCAST"), 1);
+});
+
 test("GAM and ARE import read scoped root var.var only for empty variable tables", async () => {
 	const record = (scope, name, value) => {
 		const bytes = new Uint8Array(44);

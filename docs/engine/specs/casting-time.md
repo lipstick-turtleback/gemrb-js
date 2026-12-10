@@ -64,3 +64,16 @@ any more — the live path is `Scriptable.spellCast`, driven from `castSpell`.)
   occur in the sim, so this is harmless.
 - The casting glow is applied by `Spell.addCastingGlow`; the glow resource and
   the casting sound ride the audio/video seams.
+
+### Spell lookup during scripted casts
+
+Cast preparation makes a mutable spell copy. Completion reads the
+spell type and sound before visiting the validity gates. Spellcraft
+reads its level and name for the identification check. The port releases
+each lookup when it has its copy or metadata, and also balances the
+casting-sanity lookup (`Scriptable.cpp:943–948,1023–1028,1099–1214,1348–1413`).
+
+Directly cast spells and wild-surge replacements check resource
+existence. A replacement's first cached lookup is made when casting
+begins. The surge check releases the original spell even when a taming
+opcode prevents the surge (`Scriptable.cpp:1219–1258,1333,1442–1492`).

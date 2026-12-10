@@ -310,3 +310,32 @@ test("DirectlyCastSpell: actor-target shortcut (Scriptable.cpp:1241–1262)", ()
 	assert.equal(s.actor.area.projectiles.length, 1);
 	assert.equal(s.actor.objects.LastSpellTarget, 4321, "target restored");
 });
+
+test("CST-2: a surge checks replacement existence and releases the original spell (Scriptable.cpp:1442–1492)", () => {
+	const spell = mkSpell();
+	const lookedUp = [];
+	const existenceChecks = [];
+	const released = [];
+	const { actor } = scene({
+		services: {
+			getSpell: (ref) => {
+				lookedUp.push(ref);
+				return spell;
+			},
+			freeSpell: (_spell, ref) => released.push(ref),
+			gameData: {
+				exists: (ref) => {
+					existenceChecks.push(ref);
+					return true;
+				},
+				getSurgeSpell: () => ({ spell: "SPWI304", message: 200 }),
+			},
+		},
+	});
+	actor.Modified[IE.IE_SURGEMOD] = 10;
+	assert.equal(actor.checkWildSurge(), 0);
+	assert.equal(actor.SpellResRef, "SPWI304");
+	assert.deepEqual(lookedUp, ["SPWI112"]);
+	assert.deepEqual(existenceChecks, ["SPWI304"]);
+	assert.deepEqual(released, ["SPWI112"]);
+});

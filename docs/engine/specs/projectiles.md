@@ -138,11 +138,14 @@ TravelData enum).
 
 ## 4. Launch: every spell cast ends on a projectile
 
-`Scriptable::SpellCast` (`core/Scriptable/Scriptable.cpp:823–868`) **always**
-calls `spl.GetProjectile(this, SpellHeader, level, objects.LastTargetPos)`
-then `pro->SetCaster(globalID, level)` and
-`area->AddProjectile(pro, origin, tgt, fake)` (:834–859; `wildSurgeMods`
-multiplicity and PST duplication are wild-surge features we do not model).
+`Scriptable::CreateProjectile` (`Scriptable.cpp:797–878`) copies the
+cached spell and resolves its projectile through the core's projectile
+server. It stamps the caster ID and level, then passes either the
+target ID or point to the area. Triggers, proximity points and doors
+launch from their TrapLaunch point. Wild-surge replication and PST
+duplication use the same path. The port releases the cached spell
+lookup after copying so early exits and repeat casts balance the
+reference count (`Scriptable.cpp:799–800,803–859,878`).
 `Spell::GetProjectile` (`core/Spell.cpp:291–331`) resolves
 `GetProjectileByIndex(seh->ProjectileAnimation)`, attaches the spell's effect
 block (`GetEffectBlock`), sets `pro->Range = GetCastingDistance(self)` and

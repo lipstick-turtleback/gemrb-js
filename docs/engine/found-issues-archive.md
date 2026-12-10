@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T16:07Z · r2259 — scripted casting lifecycle
+
+See the [scripted casting audit](audit-scripted-casting-2026-12-10.md).
+
+| id    | severity | subsystem                  | port location                                                                | oracle cite                                                    | finding                                                                                                                                                       | status                                                   |
+| ----- | -------- | -------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| CST-1 | P2       | spell cache lifetime       | `core/Scriptable/Scriptable.js` preparation, launch, finishes and spellcraft | `Scriptable.cpp:797–878,941–948,1021–1028,1182–1214,1346–1413` | Each cast phase acquired a reference without releasing it, including early exits.                                                                             | fixed r2259 — `batch82-cast-end.test.js`, `boot.test.js` |
+| CST-2 | P2       | cast and surge lookup      | `core/Scriptable/Scriptable.js` cast checks, shortcuts and surge             | `Scriptable.cpp:1099–1178,1219–1258,1301–1339,1442–1492`       | Cast checks retained cached spells. Shortcuts and replacement checks fetched spells to determine existence, and actor-target preparation repeated the lookup. | fixed r2259 — `batch83-wild-surge.test.js`               |
+| CST-3 | P2       | scripted projectile launch | `core/Scriptable/Scriptable.js` CreateProjectile, `boot.js`                  | `Scriptable.cpp:821–859`, `Spell.cpp:291–304`                  | Imported non-actor casters had the resource loader but lacked a projectile factory for the final launch.                                                      | fixed r2259 — `boot.test.js`                             |
+
 ## 2026-12-10T15:57Z · r2258 — direct and point spell dispatch
 
 See the [spell dispatch audit](audit-spell-dispatch-2026-12-10.md).

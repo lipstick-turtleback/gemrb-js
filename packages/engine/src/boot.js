@@ -5009,6 +5009,8 @@ export async function bootEngine({
 				tileMap: new TileMap({ services: { useAsLibrary: Boolean(config.UseAsLibrary) } }),
 				mapServices: {
 					gameControl,
+					// Scriptable.cpp:830, Spell.cpp:298 — non-actors also use the core projectile server.
+					spellServices: fxServices,
 					// Map::IsVisible/IsExplored (Map.cpp:2716–2724) and MapControl::DrawSelf
 					// (MapControl.cpp:151) read `GameControl::DebugFlags`, a static the INI's
 					// GCDebug seeds (Interface.cpp:325) and the cheat keys flip. Nothing supplied

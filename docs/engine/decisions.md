@@ -124,3 +124,11 @@
   Simplified duration reads the game clock table, and the legacy type-3
   modifier reads the caster's active effects (`Interface.cpp:896–906,3648–3674`,
   `Spell.cpp:220–258,291–304`, `GameData.cpp:179–209`).
+- **2026-12-10 · r2259 · Complete the scripted spell lookup and launch path (CST-1–3).**
+  Cast start and launch release the cached record after cloning. Finish
+  and spellcraft checks snapshot the metadata before release. The port
+  also balances casting-sanity lookups and the taming surge exit, where
+  GemRB leaves acquisitions open. Shortcuts and surge replacement
+  check resource existence, and scripted non-actors use the core's
+  projectile services (`Scriptable.cpp:797–878,941–948,1021–1028,1099–1214,
+1219–1258,1301–1413,1442–1492`).

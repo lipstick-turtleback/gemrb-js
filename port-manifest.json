@@ -874,10 +874,11 @@
 				"packages/engine/test/batch82-cast-end.test.js",
 				"packages/engine/test/batch83-wild-surge.test.js",
 				"packages/engine/test/truthfulness-sweep.test.js",
-				"packages/engine/test/r1607-leftdialog-tryequipall.test.js"
+				"packages/engine/test/r1607-leftdialog-tryequipall.test.js",
+				"packages/engine/test/boot.test.js"
 			],
-			"round": 1958,
-			"notes": "Essentially complete: state/triggers/timers/action queue/script scheduling + the full spell-cast pipeline (CanCast/SpellCast/CastSpell/CastSpellPoint/CastSpell*End/DirectlyCast*/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge incl. case-3 recursive reroll/DisplaySpellCastMessage/SpellcraftCheck/SendTriggerToAll/ResetCastingState). Remaining: AddAction(string) overload (delegates to GameScript generateAction) + destructor semantics. r852 pins unsigned param2 matching and the zero wildcard (Scriptable.cpp:672–682). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r924: LastTargetPos assignments copy the Point by value (ResetCastingState invalidate was corrupting live target positions). · r938: ClearActions resets the attack projectile and dialog target; boredom reads Modal.State. · r1128 (verified): SetMap guard law (Scriptable.cpp:108–115) — a real map points to itself; anything else aborts via error(). AreaMap's ctor assigns area=this directly (Map.cpp:197), bypassing the guard; the missing-accessor TODO is gone and stub areas in tests carry the self-reference. r1455: globalActorCounter wrap to 0 now error()s 'GlobalID overflowed, quitting due to too many actors.' (:46–48) like upstream. · r1607 (LeftDialog trigger_wasindialog (0xa5); 5 mutants killed) r1958 (LB-1 re-baseline from audit-scriptable-family-2026-12-06.md): 65 rows, 0 unresolved, 0 flags; depth 61.6 % of a 63.0 % ceiling = 97.8 % of reachable. The audit closed the family's flags (8 -> 1 then; the last one is gone) and found a real omission on the way — the missing TRIGGERS trace in SetLastTrigger (Scriptable.cpp:642-657), which is why the trace channel is part of the pinned behaviour. portPercent -> 99 (schema ceiling for partial, LB-4).",
+			"round": 2259,
+			"notes": "Essentially complete: state/triggers/timers/action queue/script scheduling + the full spell-cast pipeline (CanCast/SpellCast/CastSpell/CastSpellPoint/CastSpell*End/DirectlyCast*/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge incl. case-3 recursive reroll/DisplaySpellCastMessage/SpellcraftCheck/SendTriggerToAll/ResetCastingState). Remaining: AddAction(string) overload (delegates to GameScript generateAction) + destructor semantics. r852 pins unsigned param2 matching and the zero wildcard (Scriptable.cpp:672–682). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r924: LastTargetPos assignments copy the Point by value (ResetCastingState invalidate was corrupting live target positions). · r938: ClearActions resets the attack projectile and dialog target; boredom reads Modal.State. · r1128 (verified): SetMap guard law (Scriptable.cpp:108–115) — a real map points to itself; anything else aborts via error(). AreaMap's ctor assigns area=this directly (Map.cpp:197), bypassing the guard; the missing-accessor TODO is gone and stub areas in tests carry the self-reference. r1455: globalActorCounter wrap to 0 now error()s 'GlobalID overflowed, quitting due to too many actors.' (:46–48) like upstream. · r1607 (LeftDialog trigger_wasindialog (0xa5); 5 mutants killed) r1958 (LB-1 re-baseline from audit-scriptable-family-2026-12-06.md): 65 rows, 0 unresolved, 0 flags; depth 61.6 % of a 63.0 % ceiling = 97.8 % of reachable. The audit closed the family's flags (8 -> 1 then; the last one is gone) and found a real omission on the way — the missing TRIGGERS trace in SetLastTrigger (Scriptable.cpp:642-657), which is why the trace channel is part of the pinned behaviour. portPercent -> 99 (schema ceiling for partial, LB-4). · r2259: Scripted casts release source spells, use existence checks for shortcuts and surge substitution, and launch the projectile for imported non-actor casters.",
 			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
 			"depthPercent": 61.6,
 			"methodsCensus": true,
@@ -1398,7 +1399,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-12-10",
-		"round": 2258,
+		"round": 2259,
 		"updated": "2026-12-10",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
