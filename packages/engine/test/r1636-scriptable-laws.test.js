@@ -17,6 +17,7 @@ import test from "node:test";
 import { findAvatarRow, parseAvatarTables } from "../src/core/Avatars.js";
 import {
 	Actor,
+	AreaMap,
 	CharAnimations,
 	Effect,
 	EffectQueue,
@@ -27,6 +28,8 @@ import {
 	IE_ANI,
 	IF,
 	OpcodeRegistry,
+	Scriptable,
+	ScriptableType,
 } from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
@@ -102,9 +105,10 @@ test("r1636 w9-SCRIPTABLE-3: a queued puppet re-links through checkPuppet (Actor
 
 // ── w9-SCRIPTABLE-4: the iwd2 save sub-laws ────────────────────────────────
 
-test("r1636 w9-SCRIPTABLE-4: a trap reflex save adds trapsave.2da per class level", () => {
+test("SV-1: an area trap reflex save adds trapsave.2da per class level (Actor.cpp:3332–3341)", () => {
 	const bonuses = [];
-	const trap = { id: 7, Type: 99 }; // a non-actor Scriptable (ST_ACTOR is 0): the trap
+	const trap = new Scriptable(ScriptableType.ST_TRIGGER);
+	const area = new AreaMap("traparea", { getInfoPoints: () => [trap] });
 	const a = mkActor(
 		{
 			third: true,
@@ -115,7 +119,6 @@ test("r1636 w9-SCRIPTABLE-4: a trap reflex save adds trapsave.2da per class leve
 					return 3;
 				},
 			},
-			getScriptableByGlobalID: () => trap,
 		},
 		{ [IE.IE_LEVELFIGHTER]: 4, [IE.IE_SAVEREFLEX]: 0 },
 	);
@@ -123,11 +126,26 @@ test("r1636 w9-SCRIPTABLE-4: a trap reflex save adds trapsave.2da per class leve
 	// an iwd2 PC: class slot 0 is fighter level 4 (getClassLevel reads the CRE version
 	// table; its own law is pinned separately)
 	a.getClassLevel = (cls) => (cls === 0 ? 4 : 0);
-	const f = fx({ CasterID: 7, Opcode: 1, PrimaryType: 0, SpellLevel: 1 });
-	// roll 20 + save 0 + 3 (trapsave) = 23 vs 10 + 1 → saved
+	a.area = area;
+	const f = fx({ CasterID: trap.getGlobalID(), Opcode: 1, PrimaryType: 0, SpellLevel: 1 });
 	// SAVING_THROWS[3] = IE_SAVEVSWANDS = 10 = the iwd2 REFLEX alias
-	a.getSavingThrow(3, 0, f);
+	a.lastSave.savingThrow[3] = 8;
+	assert.equal(a.getSavingThrow(3, 0, f), true, "8 + 3 reaches DC 11");
 	assert.deepEqual(bonuses, [[4, 1]], "GetTrapSaveBonus(level, classesiwd2[cls])");
+});
+
+test("SV-1: the local cleric caster raises the tyrant's dictum save DC (Actor.cpp:3359–3364)", () => {
+	const area = new AreaMap("clericarea");
+	const cleric = new Actor({ getClericLevel: () => 1 });
+	area.actors.push(cleric);
+	const a = mkActor(
+		{ hasFeature: (flag) => flag === GFFlags.RULES_3ED },
+		{ [IE.IE_EA]: IE.EA_PC, [IE.IE_KIT]: 0x200000 },
+	);
+	a.area = area;
+	a.lastSave.savingThrow[4] = 10;
+	assert.equal(a.getSavingThrow(4, 0, fx({ CasterID: cleric.getGlobalID() })), false);
+	assert.equal(a.getSavingThrow(4, 0, fx({ CasterID: 0 })), true);
 });
 
 test("r1636 w9-SCRIPTABLE-4: an ally paladin within 10ft grants aura of courage +4", () => {

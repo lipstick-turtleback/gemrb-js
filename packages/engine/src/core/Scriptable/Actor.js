@@ -3245,7 +3245,7 @@ export class Actor extends Movable {
 	getSavingThrow(type, modifier, fx) {
 		this.InternalFlags |= IF.USEDSAVE;
 		let ret = this.lastSave.savingThrow[type];
-		if (this.Modified[IE.IE_STATE_ID] & 0x800 /* STATE_DEAD */) return false;
+		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) return false;
 		const s = this.svc();
 		const sfx = this.fxqueue
 			? this.fxqueue.hasEffect(
@@ -3261,7 +3261,7 @@ export class Actor extends Movable {
 			// sender is **null** (GLOBAL scope never dereferences it); the seam was passed
 			// as ("Morte_Taunt","GLOBAL") and was also never wired (r1702 S2).
 			if (this.pst_flags && fx && resRefEquals(fx.SourceRef, "spin101") && fx.Opcode !== 45) {
-				ret -= s.checkVariable?.(null, "Morte_Taunt", "GLOBAL") ?? 0;
+				ret = (ret - (s.checkVariable?.(null, "Morte_Taunt", "GLOBAL") ?? 0)) | 0;
 			}
 			const success = ret >= (this.getStat(SAVING_THROWS[type]) | 0);
 			// Actor.cpp:3301–3308 — rate-limited FT_COMBAT feedback on successful
@@ -3281,10 +3281,10 @@ export class Actor extends Movable {
 
 		// 3ed path (iwd2)
 		const roll = ret;
-		const save = this.getStat(SAVING_THROWS[type]);
+		const save = this.getStat(SAVING_THROWS[type]) | 0; // Actor.cpp:3316 — int save
 		ret = roll + save + modifier;
-		const spellLevel = fx ? fx.SpellLevel : 0;
-		const saveBonus = fx ? fx.SavingThrowBonus : 0;
+		const spellLevel = fx ? fx.SpellLevel | 0 : 0;
+		const saveBonus = fx ? fx.SavingThrowBonus | 0 : 0;
 		let saveDC = 10 + spellLevel + saveBonus;
 		const stat = SAVING_THROWS[type];
 		// vs poison (fortitude) hardcoded bonuses
@@ -3299,7 +3299,8 @@ export class Actor extends Movable {
 		// (Actor.cpp:3335–3341). The port had an optional `getTrapReflexBonus` service
 		// that boot never provided, so an IWD2 reflex save against a trap always used
 		// bonus 0 (w9-SCRIPTABLE-4).
-		const caster = fx && s.getScriptableByGlobalID ? s.getScriptableByGlobalID(fx.CasterID) : null;
+		const area = this.getCurrentArea();
+		const caster = fx ? area?.getScriptableByGlobalID?.(fx.CasterID) : null;
 		if (stat === IE.IE_SAVEREFLEX && caster && caster.Type !== ScriptableType.ST_ACTOR) {
 			const gameData = this.services.gameData;
 			for (let cls = 0; cls < ISCLASSES; cls++) {
@@ -3314,7 +3315,7 @@ export class Actor extends Movable {
 				// an ally paladin of at least level 2 within 10 ft, unsilenced, gives +4
 				// (Actor.cpp:3344–3357) — the same area scan ConcentrationCheck uses.
 				const neighbours =
-					this.getCurrentArea()?.getAllActorsInRadius?.(
+					area?.getAllActorsInRadius?.(
 						this.Pos,
 						GA.NO_LOS | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_ENEMY | GA.NO_NEUTRAL | GA.NO_SELF,
 						10,
@@ -3348,9 +3349,9 @@ export class Actor extends Movable {
 			const tamer = s.gameActorByGlobalID?.(fx.CasterID) ?? null;
 			if (tamer) saveDC += tamer.getSkill?.(IE.IE_ANIMALS) ?? 0;
 		}
-		ret = adjustSaveVsSchool(ret, fx ? fx.PrimaryType : 0, sfx);
+		ret = adjustSaveVsSchool(ret | 0, fx ? fx.PrimaryType : 0, sfx);
 		// Actor.cpp:3396–3402 — 3ed always shows the roll: ROLL22 on success, ROLL23 on fail
-		if (ret >= saveDC) {
+		if (ret >= (saveDC | 0)) {
 			s.displaymsg?.displayRollStringName?.(
 				ieStrRef.ROLL22,
 				GUIColors.LIGHTGREY,
@@ -10940,10 +10941,11 @@ export class Actor extends Movable {
 
 /** AdjustSaveVsSchool (Actor.cpp:3245–3257) — SaveVsSchoolModifier effect. */
 function adjustSaveVsSchool(base, school, fx) {
-	if (fx && fx.IsVariable === school) {
-		if (fx.Parameter2 === 1) return fx.Parameter1;
-		if (fx.Parameter2 === 2) return Math.trunc((base * fx.Parameter1) / 100);
-		return base + fx.Parameter1;
+	if (fx && fx.IsVariable === (school & 0xffff)) {
+		if (fx.Parameter2 === MOD_TYPE.ABSOLUTE) return fx.Parameter1 | 0;
+		if (fx.Parameter2 === MOD_TYPE.PERCENT)
+			return Math.trunc((Math.imul(base, fx.Parameter1) >>> 0) / 100);
+		return (base + fx.Parameter1) | 0;
 	}
 	return base;
 }

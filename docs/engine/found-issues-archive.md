@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T08:42Z · r2254 — effect resistance and saving throws
+
+See the [saving throw audit](audit-effect-saves-2026-12-10.md).
+
+| id   | severity | subsystem          | port location                                                                                   | oracle cite                                                                        | finding                                                                                                                                                                   | status                                        |
+| ---- | -------- | ------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| SV-1 | P2       | IWD2 saving throws | `core/Scriptable/Actor.js` getSavingThrow                                                       | `Actor.cpp:3332–3341,3359–3364`                                                    | The unwired caster lookup suppressed the trap and tyrant's dictum modifiers. The save target's area now resolves both sources.                                            | fixed r2254 — `r1636-scriptable-laws.test.js` |
+| SV-2 | P2       | save modifiers     | `core/Scriptable/Actor.js` getSavingThrow, adjustSaveVsSchool, `core/EffectQueue.js` checkSaves | `Actor.cpp:3244–3257,3289–3302,3314–3324,3388–3398`, `EffectQueue.cpp:1000–1073`   | Unsigned decoded penalties could turn into large bonuses or DCs. The port now applies native signed conversion and preserves unsigned percent and half-damage arithmetic. | fixed r2254 — `actor-saves.test.js`           |
+| SV-3 | P2       | effect dice        | `core/EffectQueue.js` checkLevel                                                                | `EffectQueue.cpp:695–709`, `EffectQueue.h:80`, `Effect.h:91,110`, `ie_types.h:104` | Lowercase PST NEG resource prefixes could enable half damage on a successful save. Dice counts and results also missed their unsigned field boundaries.                   | fixed r2254 — `effectqueue-resist.test.js`    |
+
 ## 2026-12-10T08:32Z · r2253 — poison and disease timing
 
 See the [timing audit](audit-poison-disease-2026-12-10.md).

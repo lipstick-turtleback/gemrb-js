@@ -23,6 +23,7 @@
 import { DAMAGE } from "../includes/damages.js";
 import { Feat } from "../includes/ie_feats.js";
 import { GA, IE } from "../includes/ie_stats.js";
+import { OpcodeParams } from "../includes/opcode_params.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
@@ -1307,10 +1308,11 @@ export class EffectQueue {
 		const s = this.svc();
 		const flags = s.opcodeFlags(fx.Opcode);
 		if (flags & EFFECT_FLAGS.DICED) {
-			if (fx.IsVariable) fx.DiceThrown += fx.CasterLevel;
-			fx.Parameter1 = s.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1 | 0);
+			if (fx.IsVariable) fx.DiceThrown = (fx.DiceThrown + fx.CasterLevel) >>> 0;
+			fx.Parameter1 = s.roll(fx.DiceThrown | 0, fx.DiceSides | 0, fx.Parameter1 | 0) >>> 0;
 			if (s.hasFeature(GFFlags.SAVE_FOR_HALF)) {
-				if (fx.Resource !== "" && !fx.Resource.startsWith("NEG")) fx.IsSaveForHalfDamage = 1;
+				if (fx.Resource && !resRefEquals(fx.Resource.slice(0, 3), "NEG"))
+					fx.IsSaveForHalfDamage = 1;
 			} else if ((fx.Parameter2 & 3) === 3) {
 				fx.IsSaveForHalfDamage = 1;
 			}
@@ -1362,14 +1364,13 @@ export class EffectQueue {
 		if (!this.checkProbability(fx)) return FX_RESULT.NOT_APPLIED;
 		if (this.checkLevel(target, fx)) return FX_RESULT.NOT_APPLIED;
 		if (!target) return -1;
-		if (s.pstflags && target.getSafeStat(IE_STATE_ID) & 0x10000000) return -1; // STATE_ANTIMAGIC
-		if (target.hasSpellState?.(75)) return -1; // SS_ANTIMAGIC
+		if (s.pstflags && target.getSafeStat(IE_STATE_ID) & IE.STATE_ANTIMAGIC) return -1;
+		if (target.hasSpellState?.(OpcodeParams.SS_ANTIMAGIC)) return -1;
 		const immune = this.checkOpcodeImmunity(fx, target);
 		if (immune !== -1) return immune;
 		const caster = s.getCasterObject ? s.getCasterObject(fx) : null;
-		// FX_CAN_RESIST_CAN_DISPEL == 1
 		if (
-			fx.Resistance === 1 &&
+			fx.Resistance === FX_RESIST.CAN_RESIST_CAN_DISPEL &&
 			s.checkMagicResistance(target, fx, caster) === FX_RESULT.NOT_APPLIED
 		) {
 			const sequencer = s.resolveEffect({ name: "Sequencer:Activate", opcode: -1 });
@@ -1440,8 +1441,9 @@ export class EffectQueue {
 		const caster = s.getCasterObject ? s.getCasterObject(fx) : null;
 		const re = (name) => s.resolveEffect({ name, opcode: -1 });
 
+		const saveBonus = fx.SavingThrowBonus | 0;
 		let bonus =
-			fx.SavingThrowBonus +
+			saveBonus +
 			(actor.fxqueue ? actor.fxqueue.bonusForParam2(re("SpellResistance"), fx.PrimaryType) : 0);
 		if (caster) {
 			// generic AC&saves bonus vs this creature type (actor's queue, caster as target)
@@ -1465,10 +1467,11 @@ export class EffectQueue {
 			bonus += 2;
 		}
 
+		const modifier = (s.iwd2fx ? bonus - saveBonus : bonus) | 0;
 		let saved = false;
 		for (let i = 0; i < 5; i++) {
 			if (fx.SavingThrowType & (1 << i)) {
-				saved = actor.getSavingThrow(i, s.iwd2fx ? bonus - fx.SavingThrowBonus : bonus, fx);
+				saved = actor.getSavingThrow(i, modifier, fx);
 				if (saved) break;
 			}
 		}
@@ -1505,7 +1508,7 @@ export class EffectQueue {
 				}
 				return FX_RESULT.NOT_APPLIED;
 			}
-			fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+			fx.Parameter1 >>>= 1;
 		} else if (saved) {
 			Log(
 				LogLevel.MESSAGE,
@@ -1516,12 +1519,11 @@ export class EffectQueue {
 			);
 			return FX_RESULT.NOT_APPLIED;
 		} else {
-			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf)
-				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf) fx.Parameter1 >>>= 1;
 			// EffectQueue.cpp:1071 — `actor->HasFeat(Feat::ImprovedEvasion)`: a string name
 			// makes the bit test read `BaseStats[NaN]`, i.e. the arm was dead.
 			if (s.iwd2fx && fx.IsSaveForHalfDamage && actor.hasFeat?.(Feat.ImprovedEvasion)) {
-				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+				fx.Parameter1 >>>= 1;
 			}
 		}
 		return -1;

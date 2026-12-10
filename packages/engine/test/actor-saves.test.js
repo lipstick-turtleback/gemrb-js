@@ -136,6 +136,52 @@ test("GetSavingThrow 2ed (Actor.cpp:3279–3399): luck + SaveVsSchoolModifier", 
 	assert.ok(a.getSavingThrow(0, 0, fx({ PrimaryType: 1 })));
 });
 
+test("SV-2: a decoded negation in IWD2 save stats and DC stays signed (Actor.cpp:3314–3324)", () => {
+	const a = mkActor(
+		{ hasFeature: (flag) => flag === GFFlags.RULES_3ED },
+		{ [IE.IE_EA]: IE.EA_PC, [IE.IE_SAVEFORTITUDE]: 0xfffffffe },
+	);
+	assert.equal(a.third, true);
+	a.lastSave.savingThrow[2] = 11;
+	assert.equal(a.getSavingThrow(2, 0, fx({})), false, "11 − 2 is below DC 10");
+	assert.equal(
+		a.getSavingThrow(2, 0, fx({ SavingThrowBonus: 0xfffffffd })),
+		true,
+		"11 − 2 reaches DC 7",
+	);
+});
+
+test("SV-2: school save adjustments use the native signed or unsigned result (Actor.cpp:3244–3257)", () => {
+	const services = { resolveEffect: (r) => (r.name === "SaveVsSchoolModifier" ? 999 : -1) };
+	const a = mkActor(services, { [IE.IE_SAVEVSSPELL]: 10 });
+	a.lastSave.savingThrow[0] = 12;
+	a.fxqueue.addEffect(fx({ Opcode: 999, IsVariable: 1, Parameter1: 0xfffffff6 }));
+	const record = a.fxqueue.effects[0];
+	const spell = fx({ PrimaryType: 1 });
+	assert.equal(a.getSavingThrow(0, 0, spell), false, "additive penalty leaves 2");
+	assert.equal(a.lastSave.prevRoll, 2);
+	record.Parameter2 = MOD_TYPE.ABSOLUTE;
+	assert.equal(a.getSavingThrow(0, 0, spell), false, "absolute result is −10");
+	assert.equal(a.lastSave.prevRoll, -10);
+	record.Parameter2 = MOD_TYPE.PERCENT;
+	record.Parameter1 = 0xffffff9c;
+	assert.equal(a.getSavingThrow(0, 0, spell), true);
+	assert.equal(a.lastSave.prevRoll, 42949660, "unsigned low product divided by 100");
+});
+
+test("SV-2: CheckSaves passes the signed decoded modifier (EffectQueue.cpp:1000–1038)", () => {
+	const q = new EffectQueue();
+	const modifiers = [];
+	const target = {
+		getSavingThrow: (_type, modifier) => {
+			modifiers.push(modifier);
+			return false;
+		},
+	};
+	q.checkSaves(target, fx({ SavingThrowType: 1, SavingThrowBonus: 0xfffffffd }));
+	assert.deepEqual(modifiers, [-3]);
+});
+
 test("GetSpecialistSaveBonus (Actor.cpp:612–622)", () => {
 	const a = mkActor({ getMageLevel: () => 5 }, { [IE.IE_KIT]: 1 << (3 + 5) });
 	assert.equal(a.getSpecialistSaveBonus(3), 2, "specialist in school 3");

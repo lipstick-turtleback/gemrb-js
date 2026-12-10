@@ -87,3 +87,8 @@
   past that range (`FXOpcodes.cpp:1947–2023,3164–3184`). The documentation
   now reflects the EE rounds override and envenom. The rules 17 and 21
   review of r2244–2253 refreshed the arithmetic guidance in Lessons 37–38.
+- **2026-12-10 · r2254 · Restore area-aware saving throws (SV-1–3).**
+  The saving actor resolves trap and cleric sources through its area.
+  The save pipeline applies native signed conversion and unsigned effect
+  arithmetic. The PST diced check compares its NEG prefix as a resref
+  (`Actor.cpp:3244–3257,3314–3364`, `EffectQueue.cpp:695–709,1000–1073`).

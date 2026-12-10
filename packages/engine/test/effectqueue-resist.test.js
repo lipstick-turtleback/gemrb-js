@@ -5,7 +5,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Effect, EffectQueue, FX_DURATION, FX_RESULT } from "../src/index.js";
+import {
+	EFFECT_FLAGS,
+	Effect,
+	EffectQueue,
+	FX_DURATION,
+	FX_RESULT,
+	GFFlags,
+} from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
 
@@ -66,6 +73,42 @@ test("CheckLevel min/max + DICED preroll (EffectQueue.cpp:695–733)", () => {
 	});
 	assert.ok(!q2.checkLevel(t, d));
 	assert.equal(d.Parameter1, 6, "dice rolled into Parameter1 (0 + 2×3)");
+});
+
+test("SV-3: PST diced effects match the NEG prefix case-insensitively (EffectQueue.cpp:695–709)", () => {
+	const q = new EffectQueue({
+		opcodeFlags: () => EFFECT_FLAGS.DICED,
+		hasFeature: (flag) => flag === GFFlags.SAVE_FOR_HALF,
+		roll: () => 1,
+	});
+	const neg = fx({ Resource: "nEg01" });
+	q.checkLevel(null, neg);
+	assert.equal(neg.IsSaveForHalfDamage, 0);
+	const other = fx({ Resource: "POS01" });
+	q.checkLevel(null, other);
+	assert.equal(other.IsSaveForHalfDamage, 1);
+});
+
+test("SV-3: dice count and result use their unsigned fields (EffectQueue.cpp:695–701)", () => {
+	const rolls = [];
+	const q = new EffectQueue({
+		opcodeFlags: () => EFFECT_FLAGS.DICED,
+		roll: (dice, sides, adjustment) => {
+			rolls.push([dice, sides, adjustment]);
+			return -2;
+		},
+	});
+	const record = fx({
+		IsVariable: 1,
+		DiceThrown: 0xffffffff,
+		CasterLevel: 2,
+		DiceSides: 6,
+		Parameter1: 0xfffffffd,
+	});
+	q.checkLevel(null, record);
+	assert.deepEqual(rolls, [[1, 6, -3]]);
+	assert.equal(record.DiceThrown, 1);
+	assert.equal(record.Parameter1, 0xfffffffe);
 });
 
 test("CheckOpcodeImmunity: op 101 → NOT_APPLIED, iwd2 → ABORT (EffectQueue.cpp:746–762)", () => {

@@ -5188,6 +5188,19 @@
 	},
 	"entries": [
 		{
+			"id": "r2254-effect-saving-throws",
+			"source": "core/Scriptable/Actor.cpp:3244–3257,3314–3364 + core/EffectQueue.cpp:695–709,1000–1073",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/EffectQueue.js",
+			"status": "verified",
+			"round": 2254,
+			"notes": "SV-1–3: area-backed trap and cleric saves, native signed and unsigned save calculations, and case-insensitive PST diced resource prefix.",
+			"tests": [
+				"packages/engine/test/actor-saves.test.js",
+				"packages/engine/test/effectqueue-resist.test.js",
+				"packages/engine/test/r1636-scriptable-laws.test.js"
+			]
+		},
+		{
 			"id": "r2253-poison-disease-timing",
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1930–2023,3164–3184 + core/EffectQueue.cpp:2211–2241",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
