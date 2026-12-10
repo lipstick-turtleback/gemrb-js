@@ -117,3 +117,10 @@
   Spell and item self effects share the interface immunity and reflection
   path (`Effect.cpp:181–185`, `Spell.cpp:137–161,220–287`, `Item.cpp:79–94`,
   `IWDOpcodes.cpp:2424–2476`, `Interface.cpp:3691–3719`).
+- **2026-12-10 · r2258 · Restore the Interface spell dispatch paths (DSP-1–3).**
+  Direct and point application now use the same resource-copy path.
+  Point application uses the core's projectile services for any scriptable.
+  The port releases spell lookups after cloning and logs unavailable casts.
+  Simplified duration reads the game clock table, and the legacy type-3
+  modifier reads the caster's active effects (`Interface.cpp:896–906,3648–3674`,
+  `Spell.cpp:220–258,291–304`, `GameData.cpp:179–209`).

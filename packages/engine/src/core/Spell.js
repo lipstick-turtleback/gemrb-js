@@ -327,7 +327,7 @@ export class Spell {
 			pstflags = false,
 			spellfocus = [],
 			spldurat = () => null,
-			round_sec = 6,
+			round_sec = services.roundSec?.() ?? 6, // Spell.cpp:222, Interface.cpp:903
 			// Spell.cpp:269 → EffectQueue::OverrideTarget (EffectQueue.cpp:2332–2338), the
 			// same law as Item.GetEffectBlock: the injected opcode table's
 			// EFFECT_PRESET_TARGET bit, warned once when no table is supplied (r1707).
@@ -347,8 +347,9 @@ export class Spell {
 			},
 			applyEffectQueue = () => {},
 			makeQueue = defaultQueue,
-			resolveEffect = () => 0,
-			hasEffectWithParam = () => null,
+			resolveEffect = () => -1,
+			hasEffectWithParam = (actor, opcode, param) =>
+				actor.fxqueue?.hasOpcodeWithParam(opcode, param),
 		} = services;
 
 		let pstFriendly = false;
@@ -403,7 +404,8 @@ export class Spell {
 					factor = caster.Modified[IE.IE_SPELLDURATIONMODPRIEST];
 				} else if (this.SpellType === IE_SPELL_TYPE_SONG) {
 					// QUIRK: IE_SPELL_TYPE_SONG=3 matches PSION, not SONG=5
-					const durFx = hasEffectWithParam(caster, resolveEffect("SpellDurationModifier"), 2);
+					const opcode = resolveEffect("SpellDurationModifier");
+					const durFx = opcode >= 0 ? hasEffectWithParam(caster, opcode, 2) : null;
 					factor = durFx ? durFx.Parameter1 : 0;
 				}
 				if (factor) {

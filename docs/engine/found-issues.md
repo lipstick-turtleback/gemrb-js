@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-10T15:57Z · r2258 — direct and point spell dispatch
+
+DSP-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+level header selection, direct target coordinates, point projectile origin
+and destination, and caster ID and level on launch. See the [spell dispatch audit](audit-spell-dispatch-2026-12-10.md).
+
 ## 2026-12-10T15:45Z · r2257 — delayed and periodic spell effects
 
 DUR-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:

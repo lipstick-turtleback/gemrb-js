@@ -5189,6 +5189,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2258-spell-dispatch",
+			"source": "core/Interface.cpp:896–906,3648–3674 + core/Spell.cpp:220–258,291–304 + core/GameData.cpp:179–209",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Spell.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2258,
+			"notes": "DSP-1–3: balanced spell copies, point launches from non-actor casters, game-table round duration and live type-3 duration modifiers.",
+			"tests": [
+				"packages/engine/test/boot.test.js"
+			]
+		},
+		{
 			"id": "r2257-delayed-spell-effects",
 			"source": "core/Effect.cpp:181–185 + core/Spell.cpp:137–161,220–287 + core/Item.cpp:79–94 + plugins/IWDOpcodes/IWDOpcodes.cpp:2424–2476 + core/Interface.cpp:3691–3719",
 			"target": "packages/engine/src/core/Effect.js + packages/engine/src/core/Spell.js + packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js + packages/engine/src/boot.js",

@@ -155,6 +155,15 @@ block (`GetEffectBlock`), sets `pro->Range = GetCastingDistance(self)` and
 selfqueue instead of the projectile** (:271–277) — self-targeted spell effects
 do not fly.
 
+`Interface::ApplySpellPoint` also launches a projectile. It copies the
+spell, picks its level header, and asks the core projectile server to
+build the projectile for the scriptable caster. It stamps the caster ID
+and level and launches from the caster's current position to the point.
+`Interface::ApplySpell` applies the copied spell's effect block at the
+target's position through whole-block immunity and reflection. In both
+paths the port releases the cache reference after copying
+(`Interface.cpp:3648–3674`, `Spell.cpp:291–304`, `GameData.cpp:179–209`).
+
 `Map::AddProjectile(pro, source, actorID, fake)` (`core/Map.cpp:2485–2492`):
 `MoveTo(map, source)` (`core/Projectile.cpp:893–906` — sets `Origin = Pos =
 Des`, plus `GetStartOffset(caster)` unless `PEF_ITERATION`,

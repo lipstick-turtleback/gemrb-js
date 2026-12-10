@@ -102,6 +102,7 @@ import {
 	attachGameControl,
 	canMoveItem,
 	compressSave,
+	createSpellCore,
 	createTooltip,
 	cursorAt,
 	destroyInterface,
@@ -3043,18 +3044,9 @@ export async function bootEngine({
 				...args,
 			),
 		// Interface::ApplySpell / ApplySpellPoint / ApplyEffect (Interface.cpp:3648–3689)
-		applySpell: (ref, target, caster, level) =>
-			actorServices.applySpell(ref, target, caster, level),
-		applySpellPoint: (ref, area, pos, caster, level) => {
-			// Interface.cpp:3666 — same Spell-copy law as ApplySpell
-			const spell = gameData.getSpell(ref, true)?.clone?.() ?? gameData.getSpell(ref, true);
-			if (!spell || !area) return;
-			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
-			const pro = spell.getProjectile(caster, header, level, pos, caster.services);
-			if (!pro) return;
-			pro.setCaster(caster.getGlobalID(), level);
-			area.addProjectile(pro, caster.Pos, pos);
-		},
+		applySpell: (ref, target, caster, level) => spellCore.applySpell(ref, target, caster, level),
+		applySpellPoint: (ref, map, pos, caster, level) =>
+			spellCore.applySpellPoint(ref, map, pos, caster, level),
 		applyEffect: (fx, target, caster) => actorServices.applyEffect(fx, target, caster),
 		// the audio player's Play (sounds are a no-op seam for now; a strref's sound is skipped)
 		playSound: (ref, pos, preset, channel) => {
@@ -3217,6 +3209,7 @@ export async function bootEngine({
 		// Spell::GetEffectBlock's queue factory + application seam (Spell.cpp:295–340) —
 		// the IWD opcode handlers read these from the fx context and were falling into
 		// their logged NOT_APPLIED path (IWDOpcodes.cpp:2466–2469,2686; wired r1455).
+		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 		makeQueue: () => new EffectQueue(fxServices),
 		applyEffectQueue: applyEffectQueueCore,
 		// EffectQueue::CreateUnsummonEffect (EffectQueue.cpp:390–405) and
@@ -3306,16 +3299,7 @@ export async function bootEngine({
 		audio: audioSvc,
 		// SecondaryTarget spawns child projectiles by index (Projectile.cpp:1246)
 		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
-		applySpell: (ref, target, owner, level) => {
-			// Interface.cpp:3648–3660 ApplySpell: `Spell spl(*splBase)` (3651) — clone the
-			// cached spell, GetEffectBlock mutates its feature records in place
-			const spell = gameData.getSpell(ref, true)?.clone?.() ?? gameData.getSpell(ref, true);
-			if (!spell?.getEffectBlock) return;
-			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
-			const block = spell.getEffectBlock(owner, target.Pos, header, level, 0, fxServices);
-			// ApplyEffectQueue(&block, actor, caster, actor->Pos): immunity/bounce gauntlet
-			applyEffectQueueCore(block, target, owner, target.Pos);
-		},
+		applySpell: (ref, target, caster, level) => spellCore.applySpell(ref, target, caster, level),
 		// Projectile.cpp:514 calls the 3-argument Interface::ApplyEffectQueue: the effects
 		// keep their own coordinates (-1,-1 sentinel, Interface.cpp:3691–3695), and the
 		// target may be null (SecondaryTarget's self part).
@@ -3802,6 +3786,7 @@ export async function bootEngine({
 	});
 	const spellTableSeams = Object.freeze({
 		pstflags: spellTables.pstflags,
+		roundSec: fxServices.roundSec,
 		spellfocus: spellTables.spellfocus,
 		spldurat: spellTables.spldurat,
 	});
@@ -4063,16 +4048,11 @@ export async function bootEngine({
 	actorServices.getGameControl = () => coreGameControl;
 	// GameData::ModifyColor (:573) names the color via displaymsg->GetColorName (:575, GameData.cpp)
 	gameData.services.getColorName = (idx) => displaymsg.getColorName(idx);
-	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
-	// abilities, feat/modal spells, opcode 146 …) — wired to the projectile side's
-	// applySpell (r1455).
-	actorServices.applySpell = projectileServices.applySpell;
-	// Interface spell-application entry (Interface.cpp:3648–3674) canonical store
-	setSpellCore({
-		applySpell: (ref, actor, caster, level) => actorServices.applySpell(ref, actor, caster, level),
-		applySpellPoint: (ref, map, pos, caster, level) =>
-			fxctx.applySpellPoint(ref, map, pos, caster, level),
-	});
+	// Interface.cpp:3648–3674: actor spells, projectile spells and scripted casts
+	// use one implementation with the core's resource, queue and projectile services.
+	const spellCore = createSpellCore(gameData, fxServices);
+	actorServices.applySpell = spellCore.applySpell;
+	setSpellCore(spellCore);
 	// Load the HCStrings → TLK strref map now that gameData exists (strings.2da).
 	strRefs.loadTable("strings", (name) => gameData.loadTable(name, true));
 	// ReadDamageTypeTable (Interface.cpp:937–955) into the Actor damage services —

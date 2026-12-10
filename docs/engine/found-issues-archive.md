@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T15:57Z · r2258 — direct and point spell dispatch
+
+See the [spell dispatch audit](audit-spell-dispatch-2026-12-10.md).
+
+| id    | severity | subsystem               | port location                  | oracle cite                                                               | finding                                                                                                         | status                       |
+| ----- | -------- | ----------------------- | ------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| DSP-1 | P2       | spell cache lifetime    | `core/Interface.js`, `boot.js` | `Interface.cpp:3648–3674`, `GameData.cpp:179–209`                         | Direct and point casts retained references after cloning and could repeat a missing lookup.                     | fixed r2258 — `boot.test.js` |
+| DSP-2 | P2       | point spell dispatch    | `core/Interface.js`, `boot.js` | `Interface.cpp:3662–3674`, `Spell.cpp:291–304`                            | Point spells relied on the caster's projectile services, which were absent for non-actor casters.               | fixed r2258 — `boot.test.js` |
+| DSP-3 | P3       | spell duration services | `core/Spell.js`, `boot.js`     | `Interface.cpp:896–906`, `Spell.cpp:220–258`, `EffectQueue.cpp:1784–1791` | Simplified duration skipped the game's round length and the type-3 branch skipped the live caster effect queue. | fixed r2258 — `boot.test.js` |
+
 ## 2026-12-10T15:45Z · r2257 — delayed and periodic spell effects
 
 See the [delayed spell effects audit](audit-delayed-spell-effects-2026-12-10.md).

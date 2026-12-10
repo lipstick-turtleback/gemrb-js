@@ -9,6 +9,7 @@ import {
 	FX_DURATION,
 	FX_RESULT,
 	FX_TARGET,
+	Point,
 	Scriptable,
 	ScriptableType,
 	ScriptRuntime,
@@ -33,6 +34,8 @@ import { Progressbar } from "../src/core/GUI/Progressbar.js";
 import { View } from "../src/core/GUI/View.js";
 import { WindowAction } from "../src/core/GUI/Window.js";
 import {
+	applySpell,
+	applySpellPoint,
 	EventFlags,
 	getDisplayMessage,
 	getEventFlag,
@@ -48,7 +51,7 @@ import { Region } from "../src/core/Region.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
-import { SPLExtHeader, Spell } from "../src/core/Spell.js";
+import { IE_SPL, SPL_FLAGS, SPLExtHeader, Spell } from "../src/core/Spell.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
@@ -149,6 +152,107 @@ test("DUR-3: self spell effects use whole-block immunity on boot (Spell.cpp:273�
 		12,
 		"the same self effect works when the protection is gone",
 	);
+});
+
+test("DSP-1: direct application balances spell lookups and only tries missing resources once (Interface.cpp:3648–3660)", async () => {
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile("override/effects.ids", "IDS V1.0\n44 StrengthModifier\n");
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const actor = new Actor({ createFxqueue: eng.fxServices.makeQueue });
+	actor.setBase(IE.IE_STR, 10);
+	const spell = new Spell();
+	const header = new SPLExtHeader();
+	header.features.push(
+		Object.assign(new Effect(), {
+			Opcode: 44,
+			Target: FX_TARGET.PRESET,
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+			Parameter1: 2,
+			ProbabilityRangeMax: 100,
+		}),
+	);
+	spell.ext_headers.push(header);
+	eng.gameData.SpellCache.setAt("FOCUS", spell);
+	for (let cast = 0; cast < 3; cast++) applySpell("focus", actor, actor, 1);
+	assert.equal(actor.getBase(IE.IE_STR), 16);
+	assert.equal(eng.gameData.SpellCache.refCount("FOCUS"), 1);
+	assert.equal(header.features[0].CasterLevel, 0, "casting mutates only the copied effects");
+
+	const originalGetSpell = eng.gameData.getSpell.bind(eng.gameData);
+	let missingLookups = 0;
+	eng.gameData.getSpell = (ref, silent) => {
+		if (ref === "MISSING") missingLookups++;
+		return originalGetSpell(ref, silent);
+	};
+	applySpell("MISSING", actor, actor, 1);
+	assert.equal(missingLookups, 1);
+});
+
+test("DSP-2: a non-actor can launch a spell at a point (Interface.cpp:3662–3674)", async () => {
+	const filesystem = new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const caster = new Scriptable(ScriptableType.ST_TRIGGER);
+	caster.Pos = new Point(11, 12);
+	const dest = new Point(23, 24);
+	const spell = new Spell();
+	const header = new SPLExtHeader();
+	header.ProjectileAnimation = 3;
+	header.features.push(Object.assign(new Effect(), { Target: FX_TARGET.PRESET }));
+	spell.ext_headers.push(header);
+	eng.gameData.SpellCache.setAt("ATPOINT", spell);
+	const projectile = eng.projectileServer.createDefaultProjectile(0xffffffff);
+	let projectileIndex;
+	eng.projectileServer.getProjectileByIndex = (index) => {
+		projectileIndex = index;
+		return projectile;
+	};
+	const shots = [];
+	const area = {
+		addProjectile: (pro, source, target) =>
+			shots.push([pro.getCaster(), pro.Level, source.x, source.y, target.x, target.y]),
+	};
+	applySpellPoint("ATPOINT", area, dest, caster, 2);
+	assert.equal(projectileIndex, 3);
+	assert.deepEqual(shots, [[caster.getGlobalID(), 2, 11, 12, 23, 24]]);
+	assert.equal(projectile.getEffects().effects[0].CasterLevel, 2);
+	assert.equal(eng.gameData.SpellCache.refCount("ATPOINT"), 1);
+});
+
+test("DSP-3: live spell duration uses the game round and the caster effect queue (Spell.cpp:220–258)", async () => {
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile("override/effects.ids", "IDS V1.0\n99 SpellDurationModifier\n")
+		.addFile(
+			"override/gametime.2da",
+			"2DA V1.0\n0\nDURATION\nROUND_SECONDS 9\nTURN_SECONDS 90\nATTACK_ROUND 135\n",
+		);
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const actor = new Actor({ createFxqueue: eng.fxServices.makeQueue });
+	assert.equal(eng.fxServices.resolveEffect("SpellDurationModifier"), 99);
+	actor.fxqueue.addEffect(
+		Object.assign(new Effect(), { Opcode: 99, Parameter1: 175, Parameter2: 2 }),
+	);
+	const spell = new Spell();
+	spell.Flags = SPL_FLAGS.SIMPLIFIED_DURATION;
+	spell.TimePerLevel = 2;
+	spell.TimeConstant = 1;
+	const header = new SPLExtHeader();
+	header.features.push(
+		Object.assign(new Effect(), {
+			Target: FX_TARGET.PRESET,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+		}),
+	);
+	spell.ext_headers.push(header);
+	const duration = () =>
+		spell.getEffectBlock(actor, actor.Pos, 2, 2, 0, eng.fxServices).effects[0].Duration;
+	assert.equal(duration(), 45);
+	spell.SpellType = IE_SPL.PSION;
+	assert.equal(duration(), 78);
 });
 
 test("GAM and ARE import read scoped root var.var only for empty variable tables", async () => {

@@ -192,10 +192,14 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
 
 Duration preparation multiplies seconds by ticks per second modulo
 2³² and then adds the clock modulo 2³². A zero duration contributes one
-tick. Simplified spell duration uses the same width. The PST override
+tick. Simplified spell duration uses the same width and reads
+`ROUND_SECONDS` from the game time table. The legacy type-3 branch reads
+the first live `SpellDurationModifier` with parameter 2 equal to 2 from
+the caster's effect queue. The PST override
 narrows the base plus the per-level product before applying its maximum.
 The caster's stat modifier narrows the product before integer division
-by 100 (`Effect.cpp:181–185`, `Spell.cpp:137–161,220–258`).
+by 100 (`Effect.cpp:181–185`, `Interface.cpp:896–906`,
+`Spell.cpp:137–161,220–258`, `EffectQueue.cpp:1784–1791`).
 
 IWD AreaEffect converts its interval from seconds on first application,
 using one second for a zero interval. It only pulses once the clock

@@ -2863,6 +2863,62 @@ export function setSpellCore(core) {
 	spellCoreStore = core ?? null;
 }
 
+/**
+ * Installable implementations of Interface::ApplySpell and ApplySpellPoint
+ * (Interface.cpp:3648–3674). Resource and projectile services are injected.
+ */
+export function createSpellCore(gameData, services) {
+	function copySpell(spellRef) {
+		const base = gameData.getSpell(spellRef, true);
+		if (!base) {
+			Log(LogLevel.ERROR, "Core", "Could not load spell '{}'", spellRef); // rule 12
+			return null;
+		}
+		try {
+			return base.clone();
+		} finally {
+			// Port addition: release the cached lookup once the cast has its own copy.
+			gameData.freeSpell(base, spellRef, false); // GameData.cpp:206–209
+		}
+	}
+
+	return {
+		applySpell(spellRef, actor, caster, level) {
+			if (!actor) {
+				Log(LogLevel.ERROR, "Core", "ApplySpell '{}': missing target actor", spellRef); // rule 12
+				return;
+			}
+			const spell = copySpell(spellRef);
+			if (!spell) return;
+			const header = spell.getHeaderIndexFromLevel(level);
+			const block = spell.getEffectBlock(caster, actor.Pos, header, level, 0, services);
+			applyEffectQueueAt(block, actor, caster, actor.Pos);
+		},
+		applySpellPoint(spellRef, map, pos, caster, level) {
+			if (!map || !caster) {
+				Log(LogLevel.ERROR, "Core", "ApplySpellPoint '{}': missing area or caster", spellRef); // rule 12
+				return;
+			}
+			const spell = copySpell(spellRef);
+			if (!spell) return;
+			const header = spell.getHeaderIndexFromLevel(level);
+			const projectile = spell.getProjectile(caster, header, level, pos, services);
+			if (!projectile) {
+				Log(
+					LogLevel.ERROR,
+					"Core",
+					"ApplySpellPoint '{}': no projectile for header {}",
+					spellRef,
+					header,
+				);
+				return;
+			}
+			projectile.setCaster(caster.getGlobalID(), level);
+			map.addProjectile(projectile, caster.Pos, pos);
+		},
+	};
+}
+
 /** Interface::ApplySpell (Interface.cpp:3648–3659). */
 export function applySpell(spellRef, actor, caster, level) {
 	if (!spellCoreStore) {
