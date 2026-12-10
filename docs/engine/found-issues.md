@@ -9,14 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-10T21:32Z · attack rounds and initiative
+## 2026-12-10T21:39Z · critical rolls and concealment
 
-See the [attack round audit](audit-attack-rounds-2026-12-10.md). Verified clean: alternating half attacks, round reset comparison, and separate clock fields for initiative and later swings.
+See the [critical roll audit](audit-critical-rolls-2026-12-10.md). Verified clean: the target concealment mask, Blind Fight reroll, critical immunity gate, and Eye of the Sword charge order.
 
-| id    | severity | subsystem         | port location                                 | oracle cite                                  | finding                                                                                                                               | status |
-| ----- | -------- | ----------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| APR-1 | P2       | attack count      | `core/Scriptable/Actor.js` GetNumberOfAttacks | `Actor.cpp:6689–6714`                        | Live IWD2 actors can miss their off-hand attack. The modified APR needs a signed comparison and the returned doubled APR is unsigned. | open   |
-| APR-2 | P3       | attack initiative | `core/Scriptable/Actor.js` PerformAttack      | `Actor.cpp:7455–7486`, `Interface.h:105–107` | The first swing divides its product before narrowing to the native unsigned width.                                                    | open   |
+| id    | severity | subsystem       | port location                            | oracle cite                                      | finding                                                              | status |
+| ----- | -------- | --------------- | ---------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- | ------ |
+| CRI-1 | P2       | critical hits   | `core/Scriptable/Actor.js` PerformAttack | `Actor.cpp:7530–7542`, `FXOpcodes.cpp:7840–7846` | Negative modifiers can increase critical hits when read as unsigned. | open   |
+| CRI-2 | P2       | critical misses | `core/Scriptable/Actor.js` PerformAttack | `Actor.cpp:7604–7610`, `Effect.h:91`             | A negative fumble modifier can make every swing fumble.              | open   |
+| CRI-3 | P3       | concealment     | `core/Scriptable/Actor.js` PerformAttack | `Actor.cpp:7512–7522`, `Actor.h:448–449`         | Phasing's packed unsigned stat needs a logical right shift.          | open   |
+
+## 2026-12-10T21:38Z · r2265 — attack rounds and initiative
+
+APR-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+half-attack alternation, strict round expiration, and separate clocks
+for initiative and subsequent swings. See the [attack round audit](audit-attack-rounds-2026-12-10.md).
 
 ## 2026-12-10T21:31Z · r2264 — weapon quick slots and off-hand checks
 

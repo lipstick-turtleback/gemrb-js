@@ -2290,9 +2290,10 @@ export class Actor extends Movable {
 			// missing provider made `third` APR the bonus alone (wave-14 S1-05).
 			base = s.setBaseAPRandAB?.(this, true) ?? this.setBaseAPRandAB(true);
 			// effects are stored with double values.
-			const modified = this.getStat(IE.IE_NUMBEROFATTACKS);
+			const modified = this.getStat(IE.IE_NUMBEROFATTACKS) | 0; // Actor.cpp:6697 — signed int
 			if (modified > base) base = modified;
-			bonus = 2 * (s.isDualWielding?.(this) ? 1 : 0);
+			const dualWielding = s.isDualWielding?.(this) ?? this.isDualWielding(); // Actor.cpp:6700
+			bonus = dualWielding ? 2 : 0;
 			const diseased = { name: "State:Diseased", opcode: -1 };
 			if (this.fxqueue?.hasEffectWithParam(diseased, OpcodeParams.RPD_SLOW)) bonus -= 2;
 			if (this.fxqueue?.hasEffectWithParam(diseased, OpcodeParams.RPD_CONTAGION)) bonus -= 2;
@@ -2305,7 +2306,7 @@ export class Actor extends Movable {
 				bonus = s.getMonkBonus?.(0, this.getMonkLevel(), this) ?? 0;
 			}
 		}
-		return base + bonus;
+		return (base + bonus) >>> 0; // Actor.cpp:6689,6714 — ieDword
 	}
 
 	/** GetDexterityAC (Actor.cpp:2365–2391) — dex AC bonus with armor cap. */
@@ -8182,14 +8183,10 @@ export class Actor extends Movable {
 			if (spdfactor < 0) spdfactor = 0;
 			// -3: k/2 hardcoded to 6; -1 for the difference in rolls (original rolled 0-5)
 			spdfactor = Math.max(0, Math.min(spdfactor + this.luckyRoll(1, 6, -4, LR.NEGATIVE), 10));
-			// (round_size/attacks_per_round)*(initiative) is the first delta
-			this.Timers.nextAttack =
-				// Actor.cpp:7465 — ieDword arithmetic wraps mod 2^32
-				(Math.floor(
-					((this.services.attackRoundSize ?? 6) * spdfactor) / (this.attacksperround * 10),
-				) +
-					gameTime) >>>
-				0;
+			// Actor.cpp:7465 — the unsigned product wraps before integer division.
+			const initiative = Math.imul(this.services.attackRoundSize ?? 6, spdfactor) >>> 0;
+			const divisor = Math.imul(this.attacksperround, 10) >>> 0;
+			this.Timers.nextAttack = (Math.floor(initiative / divisor) + gameTime) >>> 0;
 			// we can still attack this round if we have a speed factor of 0
 			if (this.Timers.nextAttack > gameTime) return;
 		}
@@ -8204,9 +8201,10 @@ export class Actor extends Movable {
 		this.playSwingSound(wi);
 		// figure out the time for our next attack (old time has the initiative in it)
 		this.attackcount--;
-		// Actor.cpp:7485 — ieDword += wraps mod 2^32
-		this.Timers.nextAttack =
-			(this.Timers.nextAttack + Math.floor(coreTime(this).round_size / this.attacksperround)) >>> 0;
+		// Actor.cpp:7485 — unsigned integer division followed by an ieDword addition.
+		const roundSize = coreTime(this).round_size >>> 0;
+		const swingInterval = Math.floor(roundSize / (this.attacksperround >>> 0));
+		this.Timers.nextAttack = (this.Timers.nextAttack + swingInterval) >>> 0;
 		this.Timers.lastAttack = gameTime;
 		// debug messages (Actor.cpp:7488–7499): the "Attack" COMBAT line is built up
 		// and emitted once the outcome is known. `attackLog` also carries the

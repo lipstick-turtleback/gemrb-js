@@ -339,6 +339,25 @@ test("PerformAttack: an unmodified critical keeps UI_CRITICAL and the feedback",
 	assert.ok(displayed.includes(HCStrings.CriticalHit));
 });
 
+test("APR-2: the initiative product wraps before dividing and the next swing uses round size (Actor.cpp:7455–7486)", () => {
+	const { ctx, used } = attackCtx({ modifyResult: { damage: 12, critical: true } });
+	ctx.Timers.roundStart = 1;
+	ctx.attackcount = 2;
+	ctx.attacksperround = 2;
+	ctx.weaponInfo[0].extHeader.Speed = 5;
+	ctx.luckyRoll = (_min, size) => (size === 6 ? 0 : size);
+	ctx.services.attackRoundSize = 0xffffffff;
+	Actor.prototype.performAttack.call(ctx, 1);
+	const firstSwing = 214748365;
+	assert.equal(ctx.Timers.nextAttack, firstSwing);
+	assert.equal(used.length, 0);
+	Actor.prototype.performAttack.call(ctx, firstSwing - 1);
+	assert.equal(used.length, 0);
+	Actor.prototype.performAttack.call(ctx, firstSwing);
+	assert.equal(used.length, 1);
+	assert.equal(ctx.Timers.nextAttack, firstSwing + 3);
+});
+
 // --- Actor::Unusable level/ability tail (Actor.cpp:10290–10327) -------------------------
 
 test("Unusable: MinLevel and ability requirements return CantUseItem (Actor.cpp:10290–10327)", () => {

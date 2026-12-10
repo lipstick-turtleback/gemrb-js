@@ -255,18 +255,21 @@ attackcount >>= 1;` (`:6826–6833`) — odd values alternate (S+1)/2 /
   (11%) carry bytes >5 where the fold changes behavior; byte 6 never
   occurs.
 
-`GetNumberOfAttacks` itself is `IE_NUMBEROFATTACKS + monk-fists bonus`
-(`Actor.cpp:6689–6714`) — the monk bonus is unported; haste (ported, round 51) does **not** touch `GetNumberOfAttacks`: the `Actor::RefreshEffects`
-tail block (`Actor.cpp:2837–2855` — inside the two-arg overload at :2740,
-**not** `Actor::Haste()`; the attribution here was a misnote, now fixed)
-lands the bonus in the slot itself, per "Haste" step 7. Port: area-boot applies the
-fold (field `numAttacks` + `STAT.APR` ≡ IE_NUMBEROFATTACKS seed),
-combat.js `attacksPerRound()` runs the InitRound math with the toggle kept
-on the attacker; the first pass counts as second-round (a fresh Actor's
-first InitRound flips the flag true, so the first round gets the +1). A
-stats-bearing actor without the APR write falls back to the raw field
-instead of the zero exemption — a deliberate safety net for chargen PCs,
-which carry no BaseStats import.
+`GetNumberOfAttacks` returns the doubled value as an unsigned dword.
+Classic rules read `IE_NUMBEROFATTACKS` and add a monk bonus when
+fists are equipped. Haste modifies the stat during effect refresh
+(`Actor.cpp:2837–2855,6689–6714`).
+
+IWD2 starts from base attack progression and compares it with the
+signed modified APR. Dual wielding adds two, which is one swing.
+Slow disease and contagion each subtract two, and Haste adds two
+(`Actor.cpp:6694–6707`).
+
+The first swing multiplies the configured attack-round length by
+the initiative factor and narrows the unsigned product before
+dividing by ten times the round's attack count. After that, each
+swing adds the ordinary round length divided by that attack count
+(`Actor.cpp:7455–7486`, `Interface.h:105–107`).
 
 ## Damage-type resistances (ops 27–31, 84–89) + `dmginfo.2da`
 

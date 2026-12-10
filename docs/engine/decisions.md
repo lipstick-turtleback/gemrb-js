@@ -164,3 +164,9 @@
   resetting the quick slot. Return the off-hand item after classifying
   it for the weapon slot. Both checks retain the native item and slot
   rules (`Actor.cpp:6102–6135,6363–6394`).
+- **2026-12-10 · r2265 · Restore IWD2 off-hand APR and the initiative product (APR-1–2).**
+  IWD2 calls the actor's existing dual-wield check when the service
+  bag supplies no override, compares the modified APR as signed, and
+  returns the doubled APR as unsigned. Initiative narrows the product
+  before division. Later swings divide the ordinary round size
+  (`Actor.cpp:6689–6714,7455–7486`, `Interface.h:105–107`).

@@ -22,12 +22,15 @@ swings. Haste can alter the doubled value after normal stat modifiers.
 The engine runs GemRB's own schedule: a round lasts
 `ATTACK_ROUND` from the game's ini (`core/Core.js`, `ATTACK_ROUND` →
 `DURATION`; BG2:EE ships **100** ticks, 6.7 s at 15 Hz), the first swing
-waits weapon speed + speed bonus + a luck-adjusted roll, and later
-swings follow at `attack_round_size × spdfactor / (attacksperround × 10)`
-(`core/Scriptable/Actor.js:8069,:8148`; `Actor.cpp:6814–6849,7455–7486`).
-Dual wielding is a real second attack — the off hand is
-`weaponInfo[usedLeftHand]` and is dispatched as its own swing
-(`Actor.js:2422–2423`; `Actor.cpp:7113`). Monk unarmed APR is
+waits for the initiative delay. It uses
+`attack_round_size × speed factor / (attacksperround × 10)`, with the
+unsigned product narrowed before division. Weapon speed plus its
+bonus floors at zero before the luck-adjusted roll is added. The
+resulting speed factor is clamped to 0–10.
+Later swings add `round_size / attacksperround`.
+IWD2 dual wielding adds a single off-hand swing, assigned at the end
+of the round (`Actor.cpp:6694–6707,7424–7439,7455–7486`).
+Monk unarmed APR is
 `GetMonkBonus(0, level, actor)` — class levels divided by the
 `clswpbon` `UNARMED_DIVISOR`, capped at 6 (`core/GameData.js:1566–1594`;
 `GameData.cpp:820–858`).

@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T21:38Z · r2265 — attack rounds and initiative
+
+See the [attack round audit](audit-attack-rounds-2026-12-10.md).
+
+| id    | severity | subsystem         | port location                                 | oracle cite                                  | finding                                                                                                                               | status                                         |
+| ----- | -------- | ----------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| APR-1 | P2       | attack count      | `core/Scriptable/Actor.js` GetNumberOfAttacks | `Actor.cpp:6689–6714`                        | Live IWD2 actors can miss their off-hand attack. The modified APR needs a signed comparison and the returned doubled APR is unsigned. | fixed r2265 — `r1749-wave14-b1-wiring.test.js` |
+| APR-2 | P3       | attack initiative | `core/Scriptable/Actor.js` PerformAttack      | `Actor.cpp:7455–7486`, `Interface.h:105–107` | The first swing divides its product before narrowing to the native unsigned width.                                                    | fixed r2265 — `r1332-verify.test.js`           |
+
 ## 2026-12-10T21:31Z · r2264 — weapon quick slots and off-hand checks
 
 See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md).
