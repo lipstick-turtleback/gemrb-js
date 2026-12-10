@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T08:32Z · r2253 — poison and disease timing
+
+See the [timing audit](audit-poison-disease-2026-12-10.md).
+
+| id    | severity | subsystem            | port location                                 | oracle cite                                                      | finding                                                                                                                                     | status                            |
+| ----- | -------- | -------------------- | --------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| DOT-1 | P3       | poison timing        | `plugins/FXOpcodes/handlers.js` fxSetPoisoned | `FXOpcodes.cpp:1947–1963,1969–2023`                              | Poison now narrows its base frequency before haste or slow, preserves the wide final interval, and stores the percent pool as unsigned.     | fixed r2253 — `fxopcodes.test.js` |
+| DOT-2 | P3       | disease timing       | `plugins/FXOpcodes/handlers.js` fxSetDiseased | `FXOpcodes.cpp:3164–3184`                                        | Both unsigned interval multiplications now preserve their low bits before haste or slow.                                                    | fixed r2253 — `fxopcodes.test.js` |
+| DOT-3 | P3       | poison specification | `specs/equipment-effects.md` opcode 25        | `FXOpcodes.cpp:1930–1939,1969–2013`, `EffectQueue.cpp:2211–2241` | The spec now describes the live EE rounds override, envenom's transient Constitution effect, and the active duplicate and resistance tests. | fixed r2253 — `fxopcodes.test.js` |
+
 ## 2026-12-10T08:21Z · r2252 — Constitution and effect regeneration
 
 See the [regeneration audit](audit-regeneration-2026-12-10.md).

@@ -60,6 +60,7 @@ const BG2_EFFECTS_IDS = {
 	19: "IntelligenceModifier",
 	21: "LoreModifier",
 	22: "LuckModifier",
+	25: "State:Poisoned",
 	27: "AcidResistanceModifier",
 	28: "ColdResistanceModifier",
 	29: "ElectricityResistanceModifier",
@@ -82,6 +83,7 @@ const BG2_EFFECTS_IDS = {
 	70: "Cure:NonDetection",
 	76: "State:Feeblemind",
 	77: "Cure:Feeblemind",
+	78: "State:Diseased",
 	80: "State:Deafness",
 	81: "Cure:Deafness",
 	84: "MagicalFireResistanceModifier",
@@ -2199,6 +2201,118 @@ test("State:Poisoned dead veto / points damage / snakebite (FXOpcodes.cpp:1921)"
 	assert.equal(pfx.Parameter1, 25, "per-tick (50 over 2s)");
 });
 
+test("DOT-1: poison wraps its base frequency before haste (FXOpcodes.cpp:1947–1951)", () => {
+	const reg = buildRegistry({ game: { gameTime: 1 }, time: { defaultTicksPerSec: 2 } });
+	const a = wiredActor(reg);
+	const damage = [];
+	a.damage = (amount) => damage.push(amount);
+	a.getAdjustedTime = (time) => Math.trunc(time / 2);
+	const poison = reg.getOpcodeDesc(reg.resolveEffect("State:Poisoned"));
+	poison.fn(
+		a,
+		a,
+		fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5, Parameter4: 0x80000001 }),
+	);
+	assert.deepEqual(damage, [5]);
+});
+
+test("DOT-1: a wrapped zero poison interval ticks every pass (FXOpcodes.cpp:1978–1981,2018–2023)", () => {
+	const reg = buildRegistry({
+		game: { gameTime: 1 },
+		time: { defaultTicksPerSec: 4, round_sec: 0x80000000 },
+	});
+	const a = wiredActor(reg);
+	const damage = [];
+	a.damage = (amount) => damage.push(amount);
+	const poison = reg.getOpcodeDesc(reg.resolveEffect("State:Poisoned"));
+	// 2^31 rounds × 2^31 seconds × 4 ticks = 2^64 ticks → 0 in tick_t.
+	poison.fn(a, a, fx({ Parameter2: OpcodeParams.RPD_SECONDS, Parameter1: 0x80000000 }));
+	assert.deepEqual(damage, [1]);
+});
+
+test("DOT-1: percent poison stores a spent pool as an unsigned field (FXOpcodes.cpp:1953–1963)", () => {
+	const game = { gameTime: 15 };
+	const reg = buildRegistry({ game, time: { defaultTicksPerSec: 15 } });
+	const a = wiredActor(reg);
+	const damage = [];
+	a.damage = (amount) => damage.push(amount);
+	const poison = reg.getOpcodeDesc(reg.resolveEffect("State:Poisoned"));
+	const record = fx({
+		Parameter2: OpcodeParams.RPD_PERCENT,
+		Parameter1: 5,
+		Parameter5: 1,
+		FirstApply: 0,
+	});
+	assert.equal(poison.fn(a, a, record), FX_RESULT.APPLIED);
+	assert.deepEqual(damage, [5]);
+	assert.equal(record.Parameter5, 0xfffffffc);
+	game.gameTime = 30;
+	assert.equal(poison.fn(a, a, record), FX_RESULT.ABORT);
+	assert.deepEqual(damage, [5]);
+});
+
+test("DOT-2: disease narrows both intervals before haste (FXOpcodes.cpp:3164–3184)", () => {
+	const reg = buildRegistry({ game: { gameTime: 1 }, time: { defaultTicksPerSec: 15 } });
+	const a = wiredActor(reg);
+	const intervals = [];
+	const damage = [];
+	a.getAdjustedTime = (time) => {
+		intervals.push(time);
+		return Math.trunc(time / 2);
+	};
+	a.damage = (amount) => damage.push(amount);
+	const disease = reg.getOpcodeDesc(reg.resolveEffect("State:Diseased"));
+	disease.fn(
+		a,
+		a,
+		fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 1, Parameter4: 0xffffffff }),
+	);
+	disease.fn(
+		a,
+		a,
+		fx({ Parameter2: OpcodeParams.RPD_SECONDS, Parameter1: 0xfffffffd, Parameter4: 0xffffffff }),
+	);
+	assert.deepEqual(intervals, [0xfffffff1, 45]);
+	assert.deepEqual(damage, []);
+});
+
+test("DOT-3: EE round poison uses Parameter3, resistance and the live duplicate order (FXOpcodes.cpp:1930–1939,1969–1972,2022–2023)", () => {
+	const game = { gameTime: 0 };
+	const reg = buildRegistry({
+		game,
+		time: { defaultTicksPerSec: 15, round_sec: 6 },
+		hasFeature: (flag) => flag === GFFlags.HAS_EE_EFFECTS,
+	});
+	const damageInfo = new Map([[DAMAGE.DAMAGE_POISON, { resistStat: IE.IE_RESISTPOISON }]]);
+	const a = wiredActor(
+		reg,
+		{ damageInfo: () => damageInfo },
+		{
+			[IE.IE_HITPOINTS]: 40,
+			[IE.IE_MAXHITPOINTS]: 40,
+			[IE.IE_RESISTPOISON]: 50,
+		},
+	);
+	const opcode = reg.resolveEffect("State:Poisoned");
+	const poison = reg.getOpcodeDesc(opcode);
+	for (let index = 0; index < 2; index++) {
+		const record = fx({
+			Opcode: opcode,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			Parameter2: OpcodeParams.RPD_ROUNDS,
+			Parameter1: 1,
+			Parameter3: 8,
+		});
+		poison.fn(a, a, record);
+		a.fxqueue.addEffect(record);
+	}
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 32);
+	assert.ok(a.stateGet(IE.STATE_POISONED));
+	game.gameTime = 90;
+	for (const record of a.fxqueue.effects) poison.fn(a, a, record);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 28);
+});
+
 // ── State:Hasted / State:Regenerating (round 585) ───────────────────────────
 
 test("State:Hasted cures slow / doubles move / haste type priority (FXOpcodes.cpp:1548)", () => {
@@ -2389,7 +2503,10 @@ test("State:Poisoned RPD_ENVENOM applies constitution effect (FXOpcodes.cpp:1995
 		return origApply(target, fx, first, res);
 	};
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Poisoned");
-	desc.fn(a, a, fx({ Parameter2: OpcodeParams.RPD_ENVENOM, Parameter1: 3, FirstApply: 1 }));
+	assert.equal(
+		desc.fn(a, a, fx({ Parameter2: OpcodeParams.RPD_ENVENOM, Parameter1: 3, FirstApply: 1 })),
+		FX_RESULT.APPLIED,
+	);
 	assert.ok(
 		applied.includes(reg.resolveEffect("ConstitutionModifier")),
 		"constitution effect applied",

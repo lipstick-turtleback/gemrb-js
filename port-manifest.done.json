@@ -5188,6 +5188,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2253-poison-disease-timing",
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1930–2023,3164–3184 + core/EffectQueue.cpp:2211–2241",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
+			"status": "verified",
+			"round": 2253,
+			"notes": "DOT-1–3: unsigned base frequencies and percent pool, exact wide poison intervals, and pins for EE round poison, actor resistance and duplicate order.",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js"
+			]
+		},
+		{
 			"id": "r2252-regeneration",
 			"source": "core/Scriptable/Actor.cpp:3117–3126,3158–3171 + core/Interface.cpp:140–163,3996–4011 + core/Game.cpp:1464–1474 + plugins/FXOpcodes/FXOpcodes.cpp:958–967,3478–3535",
 			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Game.js + packages/engine/src/plugins/FXOpcodes/handlers.js",

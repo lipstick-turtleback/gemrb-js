@@ -874,14 +874,17 @@ function fxSetDiseased(owner, target, fx, ctx) {
 	const ticksPerSec = ticksPerSecond(ctx);
 	const gameTime = coreGameTime(ctx);
 	// Parameter4 is an optional frequency multiplier
-	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:3167
 	handlePercentageDamage(fx, target, ctx);
 
 	switch (fx.Parameter2) {
 		case OpcodeParams.RPD_SECONDS:
 			damage = 1;
 			// FXOpcodes.cpp:3174 — ieDword*int product wraps mod 2^32
-			if (fx.Parameter1 && gameTime % target.getAdjustedTime((fx.Parameter1 * aRound) >>> 0))
+			if (
+				fx.Parameter1 &&
+				gameTime % target.getAdjustedTime(Math.imul(fx.Parameter1, aRound) >>> 0)
+			)
 				return FX_RESULT.APPLIED;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
@@ -967,9 +970,10 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 
 	let damage = 0;
 	let tmp = fx.Parameter1;
+	let roundScale = 1;
 	const ticksPerSec = ticksPerSecond(ctx);
 	const gameTime = coreGameTime(ctx);
-	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:1951
 	const timeStep = target.getAdjustedTime(aRound);
 	const totalDamage = handlePercentageDamage(fx, target, ctx);
 	// ensure at least 1 damage, but shorten the duration when rounding up
@@ -979,7 +983,7 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			if (fx.Parameter1 === 0) fx.Parameter1++;
 		} else if (gameTime % timeStep === 0) {
 			if ((fx.Parameter5 | 0) <= 0) return FX_RESULT.ABORT;
-			fx.Parameter5 -= fx.Parameter1;
+			fx.Parameter5 = (fx.Parameter5 - fx.Parameter1) >>> 0; // FXOpcodes.cpp:1962 — unsigned pool
 		}
 	}
 
@@ -996,7 +1000,7 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			damage = fx.Parameter1;
 			break;
 		case OpcodeParams.RPD_SECONDS:
-			tmp *= roundSec;
+			roundScale = roundSec;
 			damage = 1;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
@@ -1031,9 +1035,14 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			damage = 1;
 			break;
 	}
-	// all damage is at most per-second
-	tmp *= timeStep;
-	if (tmp && gameTime % tmp) return FX_RESULT.APPLIED;
+	// FXOpcodes.cpp:1979,2018–2021 — multiply in tick_t with no 32-bit narrowing.
+	const interval = tmp * roundScale * timeStep;
+	if (Number.isSafeInteger(interval)) {
+		if (interval && gameTime % interval) return FX_RESULT.APPLIED;
+	} else {
+		const wideInterval = BigInt.asUintN(64, BigInt(tmp) * BigInt(roundScale) * BigInt(timeStep));
+		if (wideInterval && BigInt(gameTime) % wideInterval) return FX_RESULT.APPLIED;
+	}
 	if (damage) target.damage(damage, DAMAGE.DAMAGE_POISON, caster);
 	return FX_RESULT.APPLIED;
 }

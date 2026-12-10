@@ -81,3 +81,9 @@
   arithmetic, and the regeneration effect narrows the frequency before
   adjusting it for haste or slow (`Actor.cpp:3117–3126,3158–3171`,
   `Game.cpp:1464–1474`, `FXOpcodes.cpp:958–967,3478–3535`).
+- **2026-12-10 · r2253 · Align poison and disease timing (DOT-1–3).**
+  Narrow the base frequency before applying haste or slow. Poison period
+  products use numbers for safe integers and exact `tick_t` arithmetic
+  past that range (`FXOpcodes.cpp:1947–2023,3164–3184`). The documentation
+  now reflects the EE rounds override and envenom. The rules 17 and 21
+  review of r2244–2253 refreshed the arithmetic guidance in Lessons 37–38.

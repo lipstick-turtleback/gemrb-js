@@ -1026,7 +1026,7 @@
 				"packages/engine/test/boot-summon.test.js",
 				"packages/engine/test/r1389-fxopcodes-iedword-wrap.test.js"
 			],
-			"round": 2252,
+			"round": 2253,
 			"purpose": "Apply the shared Infinity Engine spell and item effect opcodes.",
 			"depthPercent": 48.3,
 			"portPercent": 56
@@ -1392,7 +1392,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-12-10",
-		"round": 2252,
+		"round": 2253,
 		"updated": "2026-12-10",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
