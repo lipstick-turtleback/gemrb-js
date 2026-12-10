@@ -2882,7 +2882,8 @@ const ModalShadow = Object.freeze({ None: 0, Grey: 1, Black: 2 });
  * @returns {true|false|Promise<true|false>} false when the move was refused
  */
 export function createMovement(gs, area, entrance, direction = 0) {
-	const game = gs.getGame?.() ?? gs.game ?? null;
+	const getGame = () => gs.getGame?.() ?? gs.game ?? null;
+	const game = getGame();
 	// `Game::currentArea` is the MAP (`Game::GetCurrentArea`, Game.h); `game.currentArea`
 	// is only the area-name string (Game.js:216/457), so ask the accessor.
 	const map = game?.getCurrentArea?.() ?? null;
@@ -2891,14 +2892,18 @@ export function createMovement(gs, area, entrance, direction = 0) {
 		return false;
 	}
 	const everyone = gs.hasFeature?.(GFFlags.TEAM_MOVEMENT) ? CT.WHOLE : CT.GO_CLOSER;
-	const move = () => {
+	const move = () =>
 		map.moveToNewArea(String(area), String(entrance), direction >>> 0, everyone, null, game);
-		return true;
-	};
 	if (game.getMap?.(String(area), false)) return move();
 	// Map.cpp:263 loads the destination synchronously upstream; the port's platform
 	// seam may need to prepare it first, so the move resumes on the promise.
-	const preparation = game.services?.prepareArea?.(String(area));
+	let preparation;
+	try {
+		preparation = game.services?.prepareArea?.(String(area));
+	} catch (err) {
+		Log(LogLevel.ERROR, "GUIScript", "CreateMovement: could not prepare {}: {}", area, err);
+		return false;
+	}
 	if (!preparation) {
 		Log(
 			LogLevel.ERROR,
@@ -2910,11 +2915,15 @@ export function createMovement(gs, area, entrance, direction = 0) {
 	}
 	return Promise.resolve(preparation)
 		.then(() => {
-			if (game.getCurrentArea?.() !== map || !game.getMap?.(String(area), false)) {
+			if (
+				getGame() !== game ||
+				game.getCurrentArea?.() !== map ||
+				!game.getMap?.(String(area), false)
+			) {
 				Log(
 					LogLevel.WARNING,
 					"GUIScript",
-					"CreateMovement: {} unavailable or the source area changed",
+					"CreateMovement: {} unavailable or the game or source area changed",
 					area,
 				);
 				return false;

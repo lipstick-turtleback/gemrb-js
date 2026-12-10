@@ -1159,9 +1159,34 @@ export class AreaMap extends Scriptable {
 		return { pos, face: -1 };
 	}
 
-	/** MoveToNewArea (Map.cpp:258–354). Loading, autosave and logging use services. */
+	/** MoveToNewArea (Map.cpp:258–354). The port reports whether it issued a movement command. */
 	moveToNewArea(newArea, entrance, direction, travel, actor, game) {
 		const destination = game.getMap(newArea, false);
+		const movingRoster = travel & (CT.GO_CLOSER | CT.SELECTED);
+		const eligible = (member, isNPC) =>
+			member.getCurrentArea() === this &&
+			(!(travel & CT.SELECTED) || member.isSelected()) &&
+			(!(isNPC && travel & CT.GO_CLOSER) || member.getStat(IE.IE_EA) < IE.EA_GOODCUTOFF);
+		const noActors = () => {
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"No eligible actors to travel from {} to {}",
+				this.getScriptRef(),
+				newArea,
+			);
+			return false;
+		};
+		// Port addition: a stale GUI request can arrive after everyone has left,
+		// while this is still the active map. Refuse before world-map writes or saving.
+		if (
+			destination &&
+			movingRoster &&
+			!game.pcs.some((member) => eligible(member, false)) &&
+			!game.npcs.some((member) => eligible(member, true))
+		) {
+			return noActors();
+		}
 		if (travel & CT.GO_CLOSER) {
 			const entry = game.services.getWorldMap?.()?.findNearestEntry(newArea);
 			if (entry) game.worldMapArea = entry.AreaName;
@@ -1177,30 +1202,26 @@ export class AreaMap extends Scriptable {
 				log(LogLevel.ERROR, "Map", "Invalid map: {}", newArea); // Map.cpp:281
 				this.services.onDebugEvent?.({ type: "travel-unavailable", area: newArea, actor });
 			}
-			return;
+			return false;
 		}
 		this._unavailableDestinations?.delete(newArea.toUpperCase());
 		const { pos, face } = destination.resolveEntrance(entrance, direction);
 		const command = `LeaveArea("${newArea}",[${pos.x}.${pos.y}],${face})`;
 		const runtime = this.services.scriptRuntime ?? game.services.scriptRuntime;
-		if (!(travel & (CT.GO_CLOSER | CT.SELECTED))) {
+		if (!movingRoster) {
 			actor.movementCommand(command, runtime);
-			return;
+			return true;
 		}
+		let dispatched = false;
 		for (const roster of [game.pcs, game.npcs]) {
 			for (let i = roster.length - 1; i >= 0; i--) {
 				const member = roster[i];
-				if (member.getCurrentArea() !== this) continue;
-				if (travel & CT.SELECTED && !member.isSelected()) continue;
-				if (
-					roster === game.npcs &&
-					travel & CT.GO_CLOSER &&
-					member.getStat(IE.IE_EA) >= IE.EA_GOODCUTOFF
-				)
-					continue;
+				if (!eligible(member, roster === game.npcs)) continue;
 				member.movementCommand(command, runtime);
+				dispatched = true;
 			}
 		}
+		return dispatched || noActors();
 	}
 
 	/** UseExit (Map.cpp:357–395). */

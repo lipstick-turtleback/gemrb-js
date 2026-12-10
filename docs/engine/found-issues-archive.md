@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T07:18Z · r2250 — world-map travel dispatch
+
+See the [dispatch audit](audit-worldmap-dispatch-2026-12-10.md).
+
+| id    | severity | subsystem                     | port location                                              | oracle cite                               | finding                                                                                                                                                                                                                | status                                                              |
+| ----- | -------- | ----------------------------- | ---------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| WMP-7 | P3       | world-map journey time        | `core/Map.js` moveToNewArea, `GUIScript.js` createMovement | `Map.cpp:332–354`, `GUIMACommon.py:34–57` | Dispatch reported success after the source roster had already moved. An empty roster now refuses before world-map writes, autosave, or travel time.                                                                    | fixed r2250 — `area-transfer.test.js`, `gui-guima.test.js`          |
+| WMP-8 | P3       | asynchronous area preparation | `GUIScript.js` createMovement                              | `GUIScript.cpp:2773–2789` (synchronous)   | A pending move could resume against a replaced game, and a synchronous preparation exception escaped the rejection handler. The binding compares the active game at resume and logs both forms of preparation failure. | fixed r2250 — `area-transfer.test.js`                               |
+| CDG-4 | P3       | test memory                   | `save-pipeline-real.test.js`                               | — (test runner)                           | Repeated real-game boots in one worker hit its 1,280 MiB RSS limit. The campaign, classic save checks, and each edition’s timed-inventory round trip now run in separate workers.                                      | fixed r2250 — `save-pipeline-real.test.js` and the split save tests |
+
 ## 2026-12-09T22:13Z · r2249 — world-map route and arrival
 
 See the [arrival audit](audit-worldmap-arrival-2026-12-10.md).

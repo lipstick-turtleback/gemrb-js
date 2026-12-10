@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-10T07:18Z · r2250 — world-map travel dispatch
+
+WMP-7/8 and CDG-4 are fixed and [archived](found-issues-archive.md). Verified clean:
+autosave and roster order, the default entrance, and time/feedback ordering.
+See the [dispatch audit](audit-worldmap-dispatch-2026-12-10.md).
+
 ## 2026-12-09T22:13Z · r2249 — world-map route and arrival
 
 WMP-4–6 are fixed and [archived](found-issues-archive.md). Verified clean:

@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **2249** · 2026-12-10 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **2250** · 2026-12-10 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -71,8 +71,8 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | **54.3%** | 57% | 1,257 |
 | `core/EffectQueue.cpp` | **58.3%** | 99% | 2,521 |
 | `core/Scriptable/Actor.cpp` | **59.1%** | 99% | 11,905 |
-| `core/Map.cpp` | **59.2%** | 99% | 3,518 |
 | `plugins/SDLVideo/SDLVideo.cpp` | **59.4%** | 90% | 499 |
+| `core/Map.cpp` | **59.6%** | 99% | 3,518 |
 | `core/GameData.cpp` | **61.3%** | 99% | 1,115 |
 | `core/Scriptable/Scriptable.cpp` | **61.6%** | 99% | 1,688 |
 | `core/Scriptable/Movable.cpp` | **61.8%** | 99% | 994 |
@@ -396,7 +396,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-351 source→target mappings: 226 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2249); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+351 source→target mappings: 226 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2250); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

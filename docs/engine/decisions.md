@@ -57,3 +57,15 @@
   `error()` for an ownerless link (`WorldMap.cpp:369–383`), so the r1673
   partial-path recovery is replaced with a refusal. A hop limit of n − 1
   for n areas also catches cycles, and the port reports the failed hop.
+
+- **2026-12-10 · r2250: report unsuccessful world-map dispatch (WMP-7/8).**
+  The platform's preparation continuation verifies the game and source
+  map before applying movement. Map dispatch reports whether any eligible
+  actor received the command (`Map.cpp:332–354`); the JS return value lets
+  GUIMA skip travel time on failure, including when a prior dispatch has
+  already emptied the source roster (`GUIMACommon.py:34–57`).
+- **2026-12-10 · r2250: isolate the native save workers (CDG-4).**
+  The campaign round trip, independent classic save checks, and each
+  edition's timed-inventory round trip have separate worker lifetimes.
+  The original control identity check uses a weak reference so the test
+  does not keep a previous boot alive. Both memory limits stay in force.
