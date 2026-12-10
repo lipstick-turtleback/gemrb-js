@@ -69,3 +69,9 @@
   edition's timed-inventory round trip have separate worker lifetimes.
   The original control identity check uses a weak reference so the test
   does not keep a previous boot alive. Both memory limits stay in force.
+- **2026-12-10 · r2251 · Match GemRB's fatigue arithmetic (FAT-1–3).**
+  The game clock and advance duration use 32-bit unsigned arithmetic.
+  The fatigue timers preserve carry from a scripted advance, and the
+  four-hour calculation follows the 64-bit oracle. The port uses numbers
+  for ordinary elapsed times and exact unsigned division when subtraction
+  underflows (`Game.cpp:1429–1494`, `Actor.cpp:3183–3209`).

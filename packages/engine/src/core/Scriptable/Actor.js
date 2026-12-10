@@ -399,6 +399,12 @@ function coreTime(actor) {
 	return actor.svc().getTime?.() ?? BG2_TIME;
 }
 
+/** Actor.cpp:3188 — divide in tick_t before keeping the low 32 bits for FatigueDiff. */
+function fatiguePeriods(elapsed, period) {
+	if (elapsed >= 0) return Math.trunc(elapsed / period);
+	return Number(BigInt.asUintN(32, BigInt.asUintN(64, BigInt(elapsed)) / BigInt(period)));
+}
+
 /** PanicMode (Actor.h:93–98). */
 export const PanicMode = Object.freeze({ None: 0, Berserk: 1, RunAway: 2, RandomWalk: 3 });
 
@@ -10523,18 +10529,16 @@ export class Actor extends Movable {
 		if (!this.Timers.lastRested) {
 			// just loaded the game; approximate last rest
 			this.Timers.lastRested =
-				(game.gameTime - 2 * hourSize * (2 * this.getBase(IE.IE_FATIGUE) + 1)) >>> 0; // Actor.cpp:3185 — uint32 wrap (hour_size is unsigned int)
+				(game.gameTime - Math.imul(2 * hourSize, 2 * this.getBase(IE.IE_FATIGUE) + 1)) >>> 0; // Actor.cpp:3185 — unsigned clock and hour_size
 			updated = true;
 		} else if (this.Timers.lastFatigueCheck) {
-			// Actor.cpp:3188 — quotients are tick_t (uint64) division, the difference narrows to ieDword
-			// Actor.cpp:3188 — GameTime arithmetic is ieDword: each difference wraps
-			// mod 2^32 before the (unsigned) division; the result narrows to ieDword.
-			const fatigueDiff =
-				(Math.trunc(((game.gameTime - this.Timers.lastRested) >>> 0) / (4 * hourSize)) -
-					Math.trunc(
-						((this.Timers.lastFatigueCheck - this.Timers.lastRested) >>> 0) / (4 * hourSize),
-					)) >>>
-				0;
+			const period = 4 * hourSize;
+			const current = fatiguePeriods(game.gameTime - this.Timers.lastRested, period);
+			const previous = fatiguePeriods(
+				this.Timers.lastFatigueCheck - this.Timers.lastRested,
+				period,
+			);
+			const fatigueDiff = (current - previous) >>> 0;
 			if (fatigueDiff) {
 				this.newBase(IE.IE_FATIGUE, fatigueDiff, MOD_TYPE.ADDITIVE);
 				updated = true;
@@ -10548,8 +10552,9 @@ export class Actor extends Movable {
 					4 /* STAT_CON_FATIGUE (Interface.h:208) */,
 					this.Modified[IE.IE_CON],
 				) ?? 0;
-			if (this.Modified[IE.IE_FATIGUE] >= fatigueBonus)
-				this.Modified[IE.IE_FATIGUE] -= fatigueBonus;
+			// Actor.cpp:3202–3205 — signed comparison, unsigned stat storage.
+			if ((this.Modified[IE.IE_FATIGUE] | 0) >= fatigueBonus)
+				this.Modified[IE.IE_FATIGUE] = (this.Modified[IE.IE_FATIGUE] - fatigueBonus) >>> 0;
 			else this.Modified[IE.IE_FATIGUE] = 0;
 		}
 		// core->ResolveStatBonus(this, "luck") (Actor.cpp:3209) — fatigmod.2da

@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T08:11Z · r2251 — fatigue and elapsed time
+
+See the [fatigue and elapsed time audit](audit-fatigue-time-2026-12-10.md).
+
+| id    | severity | subsystem       | port location                                                        | oracle cite                                                                              | finding                                                                                                                                                                                 | status                                                                              |
+| ----- | -------- | --------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| FAT-1 | P3       | time advance    | `core/Game.js` advanceTime                                           | `Game.cpp:1429–1494`                                                                     | The signed JS input could bypass hourly regeneration and rest side effects. AdvanceTime now uses its unsigned duration throughout.                                                      | fixed r2251 — `r1819-game-advancetime.test.js`                                      |
+| FAT-2 | P2       | party fatigue   | `core/Game.js` advanceTime, `core/Scriptable/Actor.js` updateFatigue | `Game.cpp:1488–1494`, `Actor.cpp:3183–3192`, `Actor.h:319–320`, `includes/globals.h:160` | Fatigue arithmetic narrowed 64-bit timers and elapsed subtraction before division. Low-clock loads could apply fatigue at the wrong time and scripted advances could zero a live timer. | fixed r2251 — `r1567-actor-updatefatigue.test.js`, `r1819-game-advancetime.test.js` |
+| FAT-3 | P2       | fatigue effects | `core/Scriptable/Actor.js` updateFatigue                             | `Actor.cpp:3196–3207`                                                                    | Unsigned comparison of a negative modified fatigue value could inflate fatigue before the luck lookup. The comparison now uses the signed stat value.                                   | fixed r2251 — `r1567-actor-updatefatigue.test.js`                                   |
+
 ## 2026-12-10T07:18Z · r2250 — world-map travel dispatch
 
 See the [dispatch audit](audit-worldmap-dispatch-2026-12-10.md).

@@ -353,11 +353,23 @@ hour clears the weather-ready bit, refreshes the clock, checks current
 area inventory expiry and changes music if the day band changed. A skip
 of at least one hour applies Constitution or effect-based regeneration
 and recalls familiars in a day/night area. Heal-only mode keeps
-regeneration while suppressing the other hour-skip work. Scripted time
-changes can shift the party fatigue timers forward. BG1 auto-close and
-tileset/movie transitions are separate pending limbs
+regeneration while suppressing the other hour-skip work. The full hour
+skip also runs the BG1 automatic door-closing pass. Scripted time changes
+shift the party fatigue timers forward and suppress the transition movie
+when the area switches tilesets
 (`Game.cpp:1429–1513`, `Actor.cpp:3158–3171,8161–8170`,
 `Interface.cpp:140–162,3996–4011`).
+
+`Game::AdvanceTime` takes an unsigned 32-bit duration for every branch
+(`Game.cpp:1429–1494`). A scripted advance adds that duration to both
+party fatigue timers. On the 64-bit oracle, those timers are `tick_t`
+(`Actor.h:319–320`, `includes/globals.h:160`). The initial rest estimate
+uses unsigned 32-bit arithmetic before being stored in the wider timer.
+Later checks divide elapsed `tick_t` values by the four-hour period and
+store the difference as a 32-bit fatigue increment. Outside the
+`AREA_OVERRIDE` branch, the Constitution comparison reads modified
+fatigue as signed before the `fatigmod.2da` luck lookup
+(`Actor.cpp:3183–3209`).
 
 ## 7. Port mapping
 

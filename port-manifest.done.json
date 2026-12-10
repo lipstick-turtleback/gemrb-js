@@ -5188,6 +5188,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2251-fatigue-time-arithmetic",
+			"source": "core/Game.cpp:1429–1494 + core/Scriptable/Actor.cpp:3183–3209 + core/Scriptable/Actor.h:319–320 + includes/globals.h:160",
+			"target": "packages/engine/src/core/Game.js + packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2251,
+			"notes": "FAT-1–3: unsigned advance duration, 64-bit fatigue timer arithmetic and signed Constitution-bonus comparison pinned in the existing time and fatigue tests.",
+			"tests": [
+				"packages/engine/test/r1819-game-advancetime.test.js",
+				"packages/engine/test/r1567-actor-updatefatigue.test.js"
+			]
+		},
+		{
 			"source": "core/GUI/GameControl.cpp:1435–1462 (hover hostility/talkability), :2282–2294 (left-click cursor mode), :1820–1841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20–40 (EA table)",
 			"target": "_archive_/sim/src/interaction.js (hoverTarget, availableActions, defaultActionFor, INTERACT_RANGE_PX)",
 			"status": "archived",
