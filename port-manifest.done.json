@@ -5189,6 +5189,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2262-scripted-item-use",
+			"source": "core/GameScript/GSUtils.cpp:195–203 + core/GameScript/Actions.cpp:6867–6916,6952–6965",
+			"target": "packages/engine/src/core/GameScript/GSUtils.js + packages/engine/src/core/GameScript/ActionLinks.js",
+			"status": "verified",
+			"round": 2262,
+			"notes": "ITU-1–2: source-only slot checks and balanced UseItem borrows on refusals and before range or aura.",
+			"tests": [
+				"packages/engine/test/r1533-action-useitem-cluster.test.js"
+			]
+		},
+		{
 			"id": "r2261-spell-disruption-and-lookup",
 			"source": "core/Scriptable/Actor.cpp:4144–4177 + core/GameScript/GSUtils.cpp:151–165 + core/Scriptable/Scriptable.cpp:1221,1243,1477",
 			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Spell.js + packages/engine/src/core/Scriptable/Scriptable.js",

@@ -146,3 +146,9 @@
   that lookup when a release service is available
   (`Actor.cpp:4144–4177`, `GSUtils.cpp:151–165,2236–2263`,
   `Scriptable.cpp:1221,1243,1477`).
+- **2026-12-10 · r2262 · Balance scripted item-use resource checks (ITU-1–2).**
+  Slot resolution checks whether the ITM exists without acquiring a
+  cache reference. Targeted actions release the item after the visibility
+  and ability checks, before range and aura can delay the action.
+  The port logs a resource that exists but cannot be loaded
+  (`GSUtils.cpp:195–203`, `Actions.cpp:6867–6916,6952–6965`).

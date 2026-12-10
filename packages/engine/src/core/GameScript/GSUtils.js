@@ -378,14 +378,20 @@ export function getSpellDistance(
 
 /**
  * ResolveItemName (GSUtils.cpp:195–204) — the item in the actor's slot, if
- * the resource exists. Existence via silent getItem (see resolveSpellName).
+ * the resource exists. The check uses the resource sources without opening the item.
  */
 export function resolveItemName(act, slot, gameData) {
-	const itm = act.inventory.getSlotItem(slot);
-	if (itm) {
-		return { ok: gameData.getItem(itm.ItemResRef, true) !== null, itemres: itm.ItemResRef };
+	const slotItem = act.inventory.getSlotItem(slot);
+	if (!slotItem) return { ok: false, itemres: "" };
+	const itemres = slotItem.ItemResRef;
+	if (typeof gameData?.exists === "function") {
+		return { ok: gameData.exists(itemres, SClassID.IE_ITM_CLASS_ID, true), itemres };
 	}
-	return { ok: false, itemres: "" };
+	// Isolated action callers can supply an item lookup without resource sources.
+	const item = gameData?.getItem?.(itemres, true);
+	if (!item) return { ok: false, itemres };
+	gameData.freeItem?.(item, itemres, false);
+	return { ok: true, itemres };
 }
 
 // whoseeswho for GetNearestEnemy (GSUtils.h:23–25)

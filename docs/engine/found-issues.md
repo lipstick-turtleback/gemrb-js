@@ -9,14 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-10T21:11Z · scripted item-use resource checks
+## 2026-12-10T21:17Z · actor item activation
 
-See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md). Verified clean: slot and header inputs, target restrictions, distance and aura check order.
+See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md). Verified clean: charge and cooldown order for activation.
 
-| id    | severity | subsystem              | port location                                | oracle cite                                              | finding                                                                          | status |
-| ----- | -------- | ---------------------- | -------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- | ------ |
-| ITU-1 | P2       | item action resolution | `core/GameScript/GSUtils.js` ResolveItemName | `GSUtils.cpp:195–203`, `Actions.cpp:6867–6873,6952–6958` | A resource existence probe retains the item cache reference on each action pass. | open   |
-| ITU-2 | P2       | targeted item use      | `core/GameScript/ActionLinks.js` UseItem     | `Actions.cpp:6872–6908`                                  | The item metadata lookup remains held after refusal or cast continuation.        | open   |
+| id    | severity | subsystem           | port location                                                   | oracle cite                               | finding                                                                                                       | status |
+| ----- | -------- | ------------------- | --------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------ |
+| AUI-1 | P2       | item cache lifetime | `core/Scriptable/Actor.js` UseItem, UseItemPoint and ChargeItem | `Actor.cpp:9488–9525,9819–9876,9924–9971` | Both actor activation paths and a standalone charge can retain item-cache acquisitions.                       | open   |
+| AUI-2 | P3       | Use Magic Device    | `core/Scriptable/Actor.js` TryUsingMagicDevice                  | `Actor.cpp:9441–9482`                     | The scroll level comes from a signed conversion of an unsigned effect field. The port compares the raw value. | open   |
+
+## 2026-12-10T21:16Z · r2262 — scripted item use
+
+ITU-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+slot and header selection, visibility feedback, corpse and inactive-target
+gates, range movement, and aura waits. See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md).
 
 ## 2026-12-10T21:09Z · r2261 — spell disruption and action lookup
 

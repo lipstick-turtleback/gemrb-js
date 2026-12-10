@@ -1151,6 +1151,12 @@ change and emit nothing during idle ticks.
   (`GSUtils.cpp:654–660`). A missing game-data service or exhausted bag
   lookup returns `NoItem`; the port adds contextual warnings for those
   otherwise-silent failures (rule 12).
+- `ResolveItemName` reads the item in the requested slot and checks
+  whether its ITM exists. `UseItem` separately borrows the item for
+  visibility and ability target checks and releases it on refusal or
+  before the range and aura checks. `UseItemPoint` uses slot resolution
+  and the distance lookup (`GSUtils.cpp:195–203`,
+  `Actions.cpp:6867–6916,6952–6965`).
 - `GetItemDistance` (`GSUtils.cpp:2050–2067`) releases its `GetItem`
   cache reference before either return path. Unsigned distances above
   `0xff000000` normalize to `0x7fffffff`; ordinary distances use

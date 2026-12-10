@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T21:16Z · r2262 — scripted item use
+
+See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md).
+
+| id    | severity | subsystem              | port location                                | oracle cite                                              | finding                                                                          | status                                               |
+| ----- | -------- | ---------------------- | -------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| ITU-1 | P2       | item action resolution | `core/GameScript/GSUtils.js` ResolveItemName | `GSUtils.cpp:195–203`, `Actions.cpp:6867–6873,6952–6958` | A resource existence probe retains the item cache reference on each action pass. | fixed r2262 — `r1533-action-useitem-cluster.test.js` |
+| ITU-2 | P2       | targeted item use      | `core/GameScript/ActionLinks.js` UseItem     | `Actions.cpp:6872–6908`                                  | The item metadata lookup remains held after refusal or cast continuation.        | fixed r2262 — `r1533-action-useitem-cluster.test.js` |
+
 ## 2026-12-10T21:09Z · r2261 — spell disruption and action lookup
 
 See the [spell disruption and action lookup audit](audit-spell-disruption-and-action-lookup-2026-12-10.md).
