@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T21:09Z · r2261 — spell disruption and action lookup
+
+See the [spell disruption and action lookup audit](audit-spell-disruption-and-action-lookup-2026-12-10.md).
+
+| id    | severity | subsystem               | port location                                   | oracle cite                                             | finding                                                                                                          | status                                             |
+| ----- | -------- | ----------------------- | ----------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| DSR-1 | P2       | spell disruption        | `core/Scriptable/Actor.js` CheckSpellDisruption | `Actor.cpp:4144–4177`, `Actor.h:448–449`, `Spell.h:110` | Damage-time checks keep the cached spell lookup and treat the level and the EE Constitution operand as unsigned. | fixed r2261 — `r1547-actor-gethit-cluster.test.js` |
+| DSR-2 | P2       | spell action resolution | `core/Spell.js` ResolveSpellName                | `GSUtils.cpp:151–165,2236–2263`, `GameData.cpp:179–209` | Each script pass can retain a cache entry while checking resource existence.                                     | fixed r2261 — `batch75-spell-resolution.test.js`   |
+
 ## 2026-12-10T21:01Z · r2260 — casting time
 
 See the [casting-time audit](audit-casting-time-2026-12-10.md).

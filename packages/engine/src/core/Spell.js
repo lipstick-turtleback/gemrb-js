@@ -20,6 +20,7 @@
 // not songs. Upstream bug, GemRB is the oracle — kept and pinned.
 
 import { IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
 import { SFXChannel } from "./Audio/AudioSettings.js";
 import { feet2Pixels, ScriptableType } from "./Core.js";
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
@@ -111,8 +112,8 @@ export function resolveSpellNameFromNumber(number) {
 /**
  * ResolveSpellName, action overload (GSUtils.cpp:151–166) — the Spell[RES]
  * polymorphism: an explicit resref0 wins, otherwise int0 encodes type*1000+id
- * and type > 4 FAILS (no fold). Existence check: upstream gamedata->Exists;
- * the port uses a silent getSpell (same truth value, RCCache-cached).
+ * and type > 4 FAILS (no fold). GameData::Exists checks the resource sources
+ * without opening a spell.
  */
 export function resolveSpellName(action, gameData) {
 	let spellRes = action.resref0Parameter ?? "";
@@ -123,7 +124,19 @@ export function resolveSpellName(action, gameData) {
 		if (type > 4) return { ok: false, spellRes: "" };
 		spellRes = spellSuffices[type] + String(spellid).padStart(3, "0");
 	}
-	return { ok: gameData.getSpell(spellRes, true) !== null, spellRes };
+	return { ok: spellResourceExists(gameData, spellRes), spellRes };
+}
+
+/** Resource-only check (GSUtils.cpp:164, Scriptable.cpp:1221,1243,1477). */
+export function spellResourceExists(gameData, spellRef, lookup = gameData) {
+	if (typeof gameData?.exists === "function") {
+		return gameData.exists(spellRef, SClassID.IE_SPL_CLASS_ID, true);
+	}
+	// Isolated callers can provide a spell lookup without a resource manager.
+	const spell = lookup?.getSpell?.(spellRef, true);
+	if (!spell) return false;
+	lookup.freeSpell?.(spell, spellRef, false);
+	return true;
 }
 
 /**

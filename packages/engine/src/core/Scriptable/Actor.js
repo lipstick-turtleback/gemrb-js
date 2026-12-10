@@ -5678,9 +5678,11 @@ export class Actor extends Movable {
 			// not casting, nothing to do
 			return false;
 		}
-		const spl = this.services.getSpell?.(this.SpellResRef, true);
+		const spellRef = this.SpellResRef;
+		const spl = this.services.getSpell?.(spellRef, true);
 		if (!spl) return false;
-		const spellLevel = spl.SpellLevel;
+		const spellLevel = spl.SpellLevel | 0; // Actor.cpp:4153 — signed int
+		this.services.freeSpell?.(spl, spellRef, false); // Actor.cpp:4154
 		const roll = this.luckyRoll(1, 20, 0);
 		if (this.services.hasFeature?.(GFFlags.SIMPLE_DISRUPTION)) {
 			return roll < damage + spellLevel;
@@ -5694,14 +5696,14 @@ export class Actor extends Movable {
 					return true;
 				case 1:
 					return roll - 1 < spellLevel + damage;
-				case 2:
-					// int(Modified[IE_CON]) / 2 (Actor.cpp:4172) — C++ truncates toward zero
-					return plainRoll - 1 + Math.trunc(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + 15;
 				case 3:
 					return roll - 1 < spellLevel + 15;
-				case 4:
-					// int(Modified[IE_CON]) / 2 (Actor.cpp:4178)
-					return plainRoll - 1 + Math.trunc(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + damage;
+				case 2:
+				case 4: {
+					// int(Modified[IE_CON]) / 2 (Actor.cpp:4171,4175)
+					const constitutionBonus = Math.trunc((this.Modified[IE.IE_CON] | 0) / 2) - 5;
+					return plainRoll - 1 + constitutionBonus < spellLevel + (checkMode === 2 ? 15 : damage);
+				}
 				default:
 					return true;
 			}

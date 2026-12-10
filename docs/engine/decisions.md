@@ -138,3 +138,11 @@
   narrow before dividing by ten. Slow now lengthens a cast from a zero
   base stat (`Spell.h:69`, `FXOpcodes.cpp:2247–2271`,
   `Scriptable.cpp:1359–1382`, `Interface.h:105`).
+- **2026-12-10 · r2261 · Restore disruption arithmetic and spell-resource checks (DSR-1–2).**
+  Damage-time checks copy the signed spell level and release the cached
+  spell before rolling. The EE Constitution modes narrow the stat before
+  halving it. Script actions, shortcuts, and wild surges share a resource
+  existence check. Isolated callers supplying only a spell lookup release
+  that lookup when a release service is available
+  (`Actor.cpp:4144–4177`, `GSUtils.cpp:151–165,2236–2263`,
+  `Scriptable.cpp:1221,1243,1477`).

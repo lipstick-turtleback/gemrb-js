@@ -5189,6 +5189,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2261-spell-disruption-and-lookup",
+			"source": "core/Scriptable/Actor.cpp:4144–4177 + core/GameScript/GSUtils.cpp:151–165 + core/Scriptable/Scriptable.cpp:1221,1243,1477",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Spell.js + packages/engine/src/core/Scriptable/Scriptable.js",
+			"status": "verified",
+			"round": 2261,
+			"notes": "DSR-1–2: release before damage-time rolls, apply signed EE Constitution checks, and resolve action spells without a cache lookup.",
+			"tests": [
+				"packages/engine/test/r1547-actor-gethit-cluster.test.js",
+				"packages/engine/test/batch75-spell-resolution.test.js"
+			]
+		},
+		{
 			"id": "r2260-casting-time",
 			"source": "core/Scriptable/Scriptable.cpp:1359–1382 + core/Spell.h:69 + core/Interface.h:105 + plugins/FXOpcodes/FXOpcodes.cpp:2247–2271",
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js",

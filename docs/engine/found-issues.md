@@ -9,14 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-10T21:02Z · disruption and action lookup
+## 2026-12-10T21:11Z · scripted item-use resource checks
 
-See the [spell disruption and action lookup audit](audit-spell-disruption-and-action-lookup-2026-12-10.md). Verified clean: the interruption flag's message and verbal paths, and the corpse-target gates.
+See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md). Verified clean: slot and header inputs, target restrictions, distance and aura check order.
 
-| id    | severity | subsystem               | port location                                   | oracle cite                                             | finding                                                                                                          | status |
-| ----- | -------- | ----------------------- | ----------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------ |
-| DSR-1 | P2       | spell disruption        | `core/Scriptable/Actor.js` CheckSpellDisruption | `Actor.cpp:4144–4177`, `Actor.h:448–449`, `Spell.h:110` | Damage-time checks keep the cached spell lookup and treat the level and the EE Constitution operand as unsigned. | open   |
-| DSR-2 | P2       | spell action resolution | `core/Spell.js` ResolveSpellName                | `GSUtils.cpp:151–165,2236–2263`, `GameData.cpp:179–209` | Each script pass can retain a cache entry while checking resource existence.                                     | open   |
+| id    | severity | subsystem              | port location                                | oracle cite                                              | finding                                                                          | status |
+| ----- | -------- | ---------------------- | -------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- | ------ |
+| ITU-1 | P2       | item action resolution | `core/GameScript/GSUtils.js` ResolveItemName | `GSUtils.cpp:195–203`, `Actions.cpp:6867–6873,6952–6958` | A resource existence probe retains the item cache reference on each action pass. | open   |
+| ITU-2 | P2       | targeted item use      | `core/GameScript/ActionLinks.js` UseItem     | `Actions.cpp:6872–6908`                                  | The item metadata lookup remains held after refusal or cast continuation.        | open   |
+
+## 2026-12-10T21:09Z · r2261 — spell disruption and action lookup
+
+DSR-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+interruption flag feedback, corpse-target exceptions, and the draw order
+in EE concentration rules. See the [spell disruption and action lookup audit](audit-spell-disruption-and-action-lookup-2026-12-10.md).
 
 ## 2026-12-10T21:01Z · r2260 — casting time
 

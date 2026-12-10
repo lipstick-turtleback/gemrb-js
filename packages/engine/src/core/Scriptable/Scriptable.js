@@ -19,7 +19,6 @@
 // Host reads (HasFeature, GameTime, trigger flags, area lookup) injected.
 
 import { GA, IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
@@ -44,7 +43,14 @@ import { LogLevel } from "../Logging/Logger.js";
 import { error, log, logData } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
 import { memoSvc } from "../ServiceCache.js";
-import { defaultQueue, getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
+import {
+	defaultQueue,
+	getSpellDistance,
+	IE_SPL,
+	resolveSpellNumber,
+	SPL_FLAGS,
+	spellResourceExists,
+} from "../Spell.js";
 import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
 import { Favourite } from "./PCStatStruct.js";
@@ -1102,16 +1108,7 @@ export class Scriptable {
 
 	/** Resource-only check (Scriptable.cpp:1221,1243,1477). */
 	#hasSpellResource(spellRef) {
-		const gameData = this.services.gameData;
-		if (typeof gameData?.exists === "function") {
-			return gameData.exists(spellRef, SClassID.IE_SPL_CLASS_ID, true);
-		}
-		// Isolated Scriptables can supply a spell lookup without a resource manager.
-		const { getSpell, freeSpell } = this.svc();
-		const spell = getSpell(spellRef, true);
-		if (!spell) return false;
-		freeSpell(spell, spellRef, false);
-		return true;
+		return spellResourceExists(this.services.gameData, spellRef, this.svc());
 	}
 
 	/**

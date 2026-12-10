@@ -12,7 +12,7 @@ import test from "node:test";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
-import { Actor, GFFlags, IE, IE_ANI } from "../src/index.js";
+import { Actor, GameData, GFFlags, IE, IE_ANI } from "../src/index.js";
 
 function mkActor(services = {}, stats = {}) {
 	const a = new Actor(services);
@@ -185,6 +185,52 @@ test("r1547: CheckSpellDisruption — not casting / SIMPLE / EE modes / 3ed conc
 	a.luckyRoll = () => 10;
 	a.getStat = (id) => (id === IE.IE_SPECFLAGS ? IE.SPECF_DRIVEN : 0);
 	assert.equal(a.checkSpellDisruption(5), false, "driven: 10+15 = 25 > 18 → not disrupted");
+});
+
+test("DSR-1: disruption releases the borrowed spell before reading the roll (Actor.cpp:4151–4158)", () => {
+	const spell = { SpellLevel: 0xffffffff };
+	const gameData = new GameData();
+	gameData.SpellCache.setAt("SPWI101", spell);
+	const actor = mkActor({
+		getSpell: (ref, silent) => gameData.getSpell(ref, silent),
+		freeSpell: (resource, ref, remove) => gameData.freeSpell(resource, ref, remove),
+		hasFeature: (flag) => flag === GFFlags.SIMPLE_DISRUPTION,
+	});
+	actor.SpellResRef = "SPWI101";
+	actor.objects.LastSpellTarget = 1;
+	const counts = [];
+	actor.luckyRoll = () => {
+		counts.push(gameData.SpellCache.refCount("SPWI101"));
+		return 1;
+	};
+	const disrupted = actor.checkSpellDisruption(1);
+	assert.deepEqual(counts, [1]);
+	assert.equal(disrupted, false, "the native int spell level is -1");
+});
+
+test("DSR-1: both EE Constitution checks read a negative stored stat (Actor.cpp:4170–4175)", () => {
+	let checkMode = 2;
+	const actor = mkActor({
+		getSpell: () => ({ SpellLevel: 3 }),
+		hasFeature: (flag) => flag === GFFlags.HAS_EE_EFFECTS,
+		gameData: { loadTable: () => ({ queryFieldSigned: () => checkMode }) },
+	});
+	actor.SpellResRef = "SPWI101";
+	actor.objects.LastSpellTarget = 1;
+	actor.luckyRoll = () => 20;
+	actor.setStat(IE.IE_CON, -3);
+	assert.equal(actor.getStat(IE.IE_CON), 0xfffffffd);
+	assert.equal(
+		actor.checkSpellDisruption(20),
+		true,
+		"mode 2 uses the signed CON bonus vs level + 15",
+	);
+	checkMode = 4;
+	assert.equal(
+		actor.checkSpellDisruption(20),
+		true,
+		"mode 4 uses the signed CON bonus vs level + damage",
+	);
 });
 
 test("r1547: GetHpAdjustment — guards, warrior/normal CON bonus, anti-kill clamp, TNO (:6137–6173)", () => {

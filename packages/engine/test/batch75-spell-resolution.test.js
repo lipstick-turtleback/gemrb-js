@@ -7,7 +7,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { SClassID } from "../src/includes/SClassID.js";
 import {
+	GameData,
 	resolveItemName,
 	resolveSpellName,
 	resolveSpellNameFromNumber,
@@ -47,6 +49,30 @@ test("ResolveSpellName action: resref wins, int0 decodes, >4 fails (GSUtils.cpp:
 		ok: false,
 		spellRes: "",
 	});
+});
+
+test("DSR-2: a spell action checks the source without loading or borrowing the spell (GSUtils.cpp:151–165)", () => {
+	let loads = 0;
+	const gameData = new GameData({
+		exists: (ref, type) => ref === "SPWI112" && type === SClassID.IE_SPL_CLASS_ID,
+		loadSpell: () => {
+			loads++;
+			return null;
+		},
+	});
+	for (let pass = 0; pass < 3; pass++) {
+		assert.deepEqual(resolveSpellName({ int0Parameter: 2112 }, gameData), {
+			ok: true,
+			spellRes: "SPWI112",
+		});
+	}
+	assert.equal(loads, 0);
+	assert.equal(gameData.SpellCache.refCount("SPWI112"), -1);
+	assert.deepEqual(resolveSpellName({ resref0Parameter: "MISSING" }, gameData), {
+		ok: false,
+		spellRes: "MISSING",
+	});
+	assert.equal(loads, 0);
 });
 
 test("ResolveSpellNumber: inverse mapping + 0xffffffff arms (GSUtils.cpp:178–194)", () => {
