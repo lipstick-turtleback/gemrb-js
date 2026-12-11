@@ -37,12 +37,14 @@ const NAMES = [
 ];
 
 /**
- * Create and enter the game with a random hero.
+ * Build a random hero and arm CharGenEnd (which raises EnterGame itself). The caller's
+ * game loop runs it: the DevSetup dev entry (specs/boot-order.md §3) or createRandomHero.
  * @param {object} eng boot result
- * @param {{ rand?: () => number }} [options] rand: a [0,1) source (tests seed it)
+ * @param {{ rand?: () => number, campaignReady?: boolean }} [options] rand: a [0,1) source
+ *   (tests seed it); campaignReady: LoadGame(None) already ran (DevStart did it)
  * @returns {Promise<{ pc: object, choices: object }|null>}
  */
-export async function createRandomHero(eng, { rand = Math.random } = {}) {
+export async function rollRandomHero(eng, { rand = Math.random, campaignReady = false } = {}) {
 	const pick = (list) => list[Math.floor(rand() * list.length)];
 	const svc = eng.guiScriptSvc();
 	const gameData = eng.gameData;
@@ -54,7 +56,7 @@ export async function createRandomHero(eng, { rand = Math.random } = {}) {
 
 	// Start2.NewSingle (Start2.py:124–131): LoadGame(None), PlayMode, Slot.
 	if (svc.getVar("oldgame") === null) svc.setVar("oldgame", 1); // SoA, as Start.py
-	await svc.prepareCampaign?.();
+	if (!campaignReady) await svc.prepareCampaign?.();
 	svc.setVar("PlayMode", svc.getVar("oldgame") === 0 ? 2 : 0);
 	svc.setVar("Slot", 1);
 	svc.setVar("ImportedChar", 0);
@@ -179,18 +181,7 @@ export async function createRandomHero(eng, { rand = Math.random } = {}) {
 	svc.setToken("CHARNAME", name);
 
 	// CharGenEnd → GemRB.EnterGame → HandleFlags QF_ENTERGAME → the host's enterGame.
-	let entry = null;
-	const prior = eng.guiHooks.enterGame;
-	eng.guiHooks.enterGame = (hero, saved) => {
-		entry = { pc: hero, saved };
-	};
-	try {
-		svc.setNextScript("CharGenEnd");
-		for (let frame = 0; frame < 8 && !entry; frame++) eng.updatePregameLoop();
-	} finally {
-		eng.guiHooks.enterGame = prior;
-	}
-	if (!entry?.pc) return fail("CharGenEnd did not enter the game");
+	svc.setNextScript("CharGenEnd");
 	const choices = {
 		name,
 		gender,
@@ -201,5 +192,32 @@ export async function createRandomHero(eng, { rand = Math.random } = {}) {
 		abilities: rolled.abilities,
 	};
 	mainLogger.message("RandomHero", "Random hero: {}", JSON.stringify(choices));
-	return { pc: entry.pc, choices };
+	return { pc, choices };
+}
+
+/**
+ * Create and enter the game with a random hero, pumping the pre-game loop until
+ * CharGenEnd's EnterGame reaches the host seam (tests; at most 8 frames).
+ * @param {object} eng boot result
+ * @param {{ rand?: () => number }} [options]
+ * @returns {Promise<{ pc: object, choices: object }|null>}
+ */
+export async function createRandomHero(eng, options = {}) {
+	const rolled = await rollRandomHero(eng, options);
+	if (!rolled) return null;
+	let entry = null;
+	const prior = eng.guiHooks.enterGame;
+	eng.guiHooks.enterGame = (hero, saved) => {
+		entry = { pc: hero, saved };
+	};
+	try {
+		for (let frame = 0; frame < 8 && !entry; frame++) eng.updatePregameLoop();
+	} finally {
+		eng.guiHooks.enterGame = prior;
+	}
+	if (!entry?.pc) {
+		mainLogger.error("RandomHero", "CharGenEnd did not enter the game");
+		return null;
+	}
+	return { pc: entry.pc, choices: rolled.choices };
 }

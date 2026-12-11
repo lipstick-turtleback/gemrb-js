@@ -6,6 +6,17 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T14:30Z · r2282 — boot order (r2281 review)
+
+See the [boot order audit](audit-boot-order-2026-12-11.md).
+
+| id   | severity | subsystem | port location                      | oracle cite                                                | finding                                                                                                                                                                                                                                                                                 | status                                                          |
+| ---- | -------- | --------- | ---------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| BO-1 | P2       | engine    | `boot.js` Init arming              | `Interface.cpp:404–408`                                    | r2281 armed `Start` unconditionally; upstream arms it only `if (!config.UseAsLibrary)`.                                                                                                                                                                                                 | fixed r2282 — `r2282-dev-start.test.js`                         |
+| BO-2 | P2       | host      | `apps/game/main.js` dev entries    | `GUIScripts/demo/Start.py:37–41`, `demo/SetupGame.py:8–22` | Dev entries (`?debug=1`, `?chargen=0`, `?hero=random`, `?save=`) built the game in host code before any frame and erased the armed script (`clearNextScript`). They never went through `QF_ENTERGAME`, so `Console.OnLoad`, `Game.EnterGame` and `ConsolidateParty` never ran for them. | fixed r2282 — `dev-entry.test.js`, `r2282-dev-start.test.js`    |
+| BO-3 | P3       | tooling   | `scripts/soak-*.mjs`               | `Interface.cpp:889–893`                                    | The soak probes tick `updateGameLoop` without clearing the armed script, so the first `HandleFlags` ran `Start.OnLoad` over the soaked area and reset `EventFlag` (`:819`).                                                                                                             | fixed r2282 — probes call `clearNextScript()`                   |
+| BO-4 | P3       | host      | `apps/game/main.js` pre-game entry | every pack ships `Start.py` (`GUIScripts/iwd/Start.py`)    | Classic iwd/how have no ported `Start`; the bg2 one refuses, and the pre-game loop waited forever on a blank screen.                                                                                                                                                                    | fixed r2282 — `hasStartFlow` refusal, `r2282-dev-start.test.js` |
+
 ## 2026-12-11T10:15Z · r2281 — start entry and folder re-open
 
 See the [start entry audit](audit-start-entry-2026-12-11.md).

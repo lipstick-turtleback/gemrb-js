@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Host dev entries (specs/boot-order.md §3): the recipes the engine's DevStart/DevSetup chain
+// (GemRB's demo/Start.py + demo/SetupGame.py) runs for `?save=`, `?debug=1`, `?chargen=0` and
+// `?hero=random`. A recipe only says which party or which save; DevStart/DevSetup raise the
+// flags, and HandleFlags' QF_ENTERGAME enters the game exactly as a real start does.
+
+import { BitOp, GS, LOG_LEVEL, mainLogger } from "@grb/engine";
+import { rollRandomHero } from "./random-hero.js";
+
+/** Gold the `?debug=1` preview party starts with (host harness convenience, owner
+ * request — shops/identify/temples need money; never applied to a real campaign). */
+export const DEBUG_PARTY_GOLD = 9000;
+// Debug harness only (owner request, r2280): a mixed level-7 party of five — the race,
+// class, alignment, ability, spell and item picks a player could make in chargen, using
+// stock resrefs shared by BG:EE, BG2:EE and IWD:EE, placed by the chargen gear law. Each member runs the stock party-AI
+// script SCRPDESC.2da describes for its class (scripts/*.BS), so with party AI on the
+// party fights back on its own. Races and alignments are RACE.IDS / ALIGNMEN.IDS values.
+export const DEBUG_PARTY = [
+	{
+		name: "Brogan",
+		classId: 2, // FIGHTER
+		race: 4, // DWARF
+		sex: 1,
+		alignment: 0x11, // LAWFUL_GOOD
+		abilities: { str: 18, strextra: 76, dex: 15, con: 17, int: 9, wis: 10, chr: 8 },
+		items: [
+			{ ref: "HAMM01", slot: "WEAPON" }, // War Hammer
+			{ ref: "PLAT01", slot: "ARMOUR" }, // Plate Mail Armor
+			{ ref: "SHLD05", slot: "SHIELD" }, // Large Shield
+			{ ref: "HELM01", slot: "HELM" }, // Helmet
+			{ ref: "POTN08", slot: "ITEM" }, // Potion of Healing
+			{ ref: "POTN52", slot: "ITEM" }, // Potion of Extra Healing
+		],
+		spells: [],
+		script: "FIGHTER1", // PALADIN MELEE
+	},
+	{
+		name: "Aelis",
+		classId: 3, // CLERIC
+		race: 1, // HUMAN
+		sex: 2,
+		alignment: 0x11, // LAWFUL_GOOD
+		abilities: { str: 14, dex: 10, con: 15, int: 11, wis: 18, chr: 13 },
+		items: [
+			{ ref: "BLUN04", slot: "WEAPON" }, // Mace
+			{ ref: "CHAN01", slot: "ARMOUR" }, // Chain Mail
+			{ ref: "SHLD03", slot: "SHIELD" }, // Medium Shield
+			{ ref: "HELM01", slot: "HELM" }, // Helmet
+			{ ref: "POTN08", slot: "ITEM" },
+		],
+		// Bless, Cure Light Wounds, Command, Protection From Evil · Aid, Hold Person,
+		// Chant · Dispel Magic, Glyph of Warding · Cure Serious Wounds
+		spells: [
+			"SPPR101",
+			"SPPR103",
+			"SPPR102",
+			"SPPR107",
+			"SPPR201",
+			"SPPR208",
+			"SPPR203",
+			"SPPR303",
+			"SPPR304",
+			"SPPR401",
+		],
+		script: "CLERIC1", // CLERIC AGGRESSIVE
+	},
+	{
+		name: "Selune",
+		classId: 1, // MAGE
+		race: 2, // ELF
+		sex: 2,
+		alignment: 0x31, // CHAOTIC_GOOD
+		abilities: { str: 9, dex: 17, con: 14, int: 18, wis: 12, chr: 11 },
+		items: [
+			{ ref: "STAF01", slot: "WEAPON" }, // Quarterstaff
+			{ ref: "CLCK01", slot: "CLOAK" }, // Cloak of Protection +1
+			{ ref: "WAND02", slot: "ITEM" }, // Wand of Fear
+			{ ref: "POTN08", slot: "ITEM" },
+		],
+		// Magic Missile, Sleep, Shield, Grease · Melf's Acid Arrow, Mirror Image, Web ·
+		// Fireball, Haste · Ice Storm
+		spells: [
+			"SPWI112",
+			"SPWI116",
+			"SPWI114",
+			"SPWI101",
+			"SPWI211",
+			"SPWI212",
+			"SPWI215",
+			"SPWI304",
+			"SPWI305",
+			"SPWI404",
+		],
+		script: "MAGE1", // WIZARD AGGRESSIVE
+	},
+	{
+		name: "Pip",
+		classId: 4, // THIEF
+		race: 5, // HALFLING
+		sex: 1,
+		alignment: 0x32, // CHAOTIC_NEUTRAL
+		abilities: { str: 12, dex: 18, con: 15, int: 13, wis: 9, chr: 11 },
+		items: [
+			{ ref: "SW1H07", slot: "WEAPON" }, // Short Sword
+			{ ref: "BOW05", slot: "WEAPON" }, // Shortbow
+			{ ref: "AROW01", slot: "QUIVER", count: 40 }, // Arrows
+			{ ref: "LEAT04", slot: "ARMOUR" }, // Studded Leather Armor
+			{ ref: "POTN08", slot: "ITEM" },
+		],
+		spells: [],
+		script: "THIEF3", // THIEF ADVENTURER
+	},
+	{
+		name: "Fenwick",
+		classId: 11, // DRUID
+		race: 3, // HALF_ELF
+		sex: 1,
+		alignment: 0x22, // NEUTRAL
+		abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 17, chr: 16 },
+		items: [
+			{ ref: "STAF01", slot: "WEAPON" }, // Quarterstaff
+			{ ref: "SLNG01", slot: "WEAPON" }, // Sling
+			{ ref: "BULL01", slot: "QUIVER", count: 40 }, // Bullets
+			{ ref: "LEAT01", slot: "ARMOUR" }, // Leather Armor
+			{ ref: "POTN08", slot: "ITEM" },
+		],
+		// Cure Light Wounds, Shillelagh, Sanctuary · Barkskin, Slow Poison, Chant ·
+		// Call Lightning, Dispel Magic · Cure Serious Wounds
+		spells: [
+			"SPPR103",
+			"SPPR110",
+			"SPPR109",
+			"SPPR202",
+			"SPPR212",
+			"SPPR203",
+			"SPPR302",
+			"SPPR303",
+			"SPPR401",
+		],
+		script: "CLERIC3", // DRUID OFFENSIVE/DEFENSIVE
+	},
+];
+
+/** The `?chargen=0` provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140 shape). */
+export const PROVISIONAL_FIGHTER = Object.freeze({
+	classId: 2,
+	level: 7,
+	animId: 0x6000,
+	name: "FIGHTER",
+	abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
+});
+
+/**
+ * The recipe DevStart/DevSetup read from `svc.devEntry`.
+ * @param {object} eng boot result
+ * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean,
+ *   startArea?: string|null, loadSave?: () => Promise<boolean>, rand?: () => number }} opts
+ */
+export function devEntryRecipe(eng, opts) {
+	const { saveSlot = null, debugMode = false, randomHero = false, startArea = null } = opts;
+	// GUILOAD.LoadGamePress (GUILOAD.py:135–150): DevStart loads it, then EnterGame.
+	if (saveSlot) return { loadSave: opts.loadSave };
+	if (randomHero)
+		return {
+			// The ported chargen laws with random picks; CharGenEnd raises EnterGame itself.
+			setupParty: async () =>
+				(await rollRandomHero(eng, { rand: opts.rand, campaignReady: true })) ? "script" : false,
+		};
+	return { setupParty: async () => buildHostParty(eng, { debugMode, startArea }) };
+}
+
+/**
+ * demo/SetupGame.py's CreatePlayer step for the host-built parties: the debug preview party
+ * or the provisional fighter. DevSetup sets party AI and raises EnterGame afterwards.
+ * @returns {"enter"|false}
+ */
+export function buildHostParty(eng, { debugMode = false, startArea = null } = {}) {
+	if (!startArea) {
+		mainLogger.event(
+			LOG_LEVEL.ERROR,
+			"DevEntry",
+			{},
+			"campaign start area is missing from START/STARTARE",
+		);
+		return false;
+	}
+	eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
+	const party = debugMode
+		? DEBUG_PARTY.map((member) => eng.createPartyMember({ level: 7, ...member }))
+		: [eng.createPartyMember({ ...PROVISIONAL_FIGHTER })];
+	for (const pc of party) {
+		eng.game.joinParty(pc);
+		if (!debugMode) {
+			eng.game.initActorPos(pc); // Game.cpp:393–431
+			continue;
+		}
+		pc.AreaName = ""; // preview placement happens once the chosen area is loaded
+		// FillPlayerInfo (GUIScript.cpp:6035–6377, UpdateAnimationID at :6343): the
+		// race/gender/class animation once the member is in the party.
+		const code = pc.updateAnimationID(false);
+		if (code !== 0)
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"DevEntry",
+				{ code, pc: pc.getScriptName() },
+				"debug party: UpdateAnimationID returned {} for {}",
+				code,
+				pc.getScriptName(),
+			);
+	}
+	if (debugMode) {
+		// A debug area jump skips the campaign start script. Match the journal's
+		// chapter-zero display for the uninitialized chapter (GUIJRNL.py:80–82).
+		if (eng.guiScript.getGameVar("chapter") === 0xffffffff) eng.game.locals.set("CHAPTER", 0);
+		// Debug harness only (owner request): shops, identify, temples need money.
+		eng.game.partyGold = DEBUG_PARTY_GOLD;
+		mainLogger.event(
+			LOG_LEVEL.MESSAGE,
+			"DevEntry",
+			{ gold: eng.game.partyGold },
+			"debug party starts with {} gold",
+			eng.game.partyGold,
+		);
+	}
+	return "enter";
+}

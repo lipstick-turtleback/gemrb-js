@@ -204,6 +204,7 @@ import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
+import { devEntryRecipe } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
 	loadHudWindows,
@@ -217,7 +218,6 @@ import {
 	mountLogPanel,
 	redrawDebugGeometry,
 } from "./log-console.js";
-import { createRandomHero } from "./random-hero.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
@@ -225,139 +225,6 @@ import { resolveShader, shaderRegistry } from "./shaders/index.js";
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
-/** Gold the `?debug=1` preview party starts with (host harness convenience, owner
- * request — shops/identify/temples need money; never applied to a real campaign). */
-const DEBUG_PARTY_GOLD = 9000;
-// Debug harness only (owner request, r2280): a mixed level-7 party of five — the race,
-// class, alignment, ability, spell and item picks a player could make in chargen, using
-// stock resrefs shared by BG:EE, BG2:EE and IWD:EE, placed by the chargen gear law. Each member runs the stock party-AI
-// script SCRPDESC.2da describes for its class (scripts/*.BS), so with party AI on the
-// party fights back on its own. Races and alignments are RACE.IDS / ALIGNMEN.IDS values.
-const DEBUG_PARTY = [
-	{
-		name: "Brogan",
-		classId: 2, // FIGHTER
-		race: 4, // DWARF
-		sex: 1,
-		alignment: 0x11, // LAWFUL_GOOD
-		abilities: { str: 18, strextra: 76, dex: 15, con: 17, int: 9, wis: 10, chr: 8 },
-		items: [
-			{ ref: "HAMM01", slot: "WEAPON" }, // War Hammer
-			{ ref: "PLAT01", slot: "ARMOUR" }, // Plate Mail Armor
-			{ ref: "SHLD05", slot: "SHIELD" }, // Large Shield
-			{ ref: "HELM01", slot: "HELM" }, // Helmet
-			{ ref: "POTN08", slot: "ITEM" }, // Potion of Healing
-			{ ref: "POTN52", slot: "ITEM" }, // Potion of Extra Healing
-		],
-		spells: [],
-		script: "FIGHTER1", // PALADIN MELEE
-	},
-	{
-		name: "Aelis",
-		classId: 3, // CLERIC
-		race: 1, // HUMAN
-		sex: 2,
-		alignment: 0x11, // LAWFUL_GOOD
-		abilities: { str: 14, dex: 10, con: 15, int: 11, wis: 18, chr: 13 },
-		items: [
-			{ ref: "BLUN04", slot: "WEAPON" }, // Mace
-			{ ref: "CHAN01", slot: "ARMOUR" }, // Chain Mail
-			{ ref: "SHLD03", slot: "SHIELD" }, // Medium Shield
-			{ ref: "HELM01", slot: "HELM" }, // Helmet
-			{ ref: "POTN08", slot: "ITEM" },
-		],
-		// Bless, Cure Light Wounds, Command, Protection From Evil · Aid, Hold Person,
-		// Chant · Dispel Magic, Glyph of Warding · Cure Serious Wounds
-		spells: [
-			"SPPR101",
-			"SPPR103",
-			"SPPR102",
-			"SPPR107",
-			"SPPR201",
-			"SPPR208",
-			"SPPR203",
-			"SPPR303",
-			"SPPR304",
-			"SPPR401",
-		],
-		script: "CLERIC1", // CLERIC AGGRESSIVE
-	},
-	{
-		name: "Selune",
-		classId: 1, // MAGE
-		race: 2, // ELF
-		sex: 2,
-		alignment: 0x31, // CHAOTIC_GOOD
-		abilities: { str: 9, dex: 17, con: 14, int: 18, wis: 12, chr: 11 },
-		items: [
-			{ ref: "STAF01", slot: "WEAPON" }, // Quarterstaff
-			{ ref: "CLCK01", slot: "CLOAK" }, // Cloak of Protection +1
-			{ ref: "WAND02", slot: "ITEM" }, // Wand of Fear
-			{ ref: "POTN08", slot: "ITEM" },
-		],
-		// Magic Missile, Sleep, Shield, Grease · Melf's Acid Arrow, Mirror Image, Web ·
-		// Fireball, Haste · Ice Storm
-		spells: [
-			"SPWI112",
-			"SPWI116",
-			"SPWI114",
-			"SPWI101",
-			"SPWI211",
-			"SPWI212",
-			"SPWI215",
-			"SPWI304",
-			"SPWI305",
-			"SPWI404",
-		],
-		script: "MAGE1", // WIZARD AGGRESSIVE
-	},
-	{
-		name: "Pip",
-		classId: 4, // THIEF
-		race: 5, // HALFLING
-		sex: 1,
-		alignment: 0x32, // CHAOTIC_NEUTRAL
-		abilities: { str: 12, dex: 18, con: 15, int: 13, wis: 9, chr: 11 },
-		items: [
-			{ ref: "SW1H07", slot: "WEAPON" }, // Short Sword
-			{ ref: "BOW05", slot: "WEAPON" }, // Shortbow
-			{ ref: "AROW01", slot: "QUIVER", count: 40 }, // Arrows
-			{ ref: "LEAT04", slot: "ARMOUR" }, // Studded Leather Armor
-			{ ref: "POTN08", slot: "ITEM" },
-		],
-		spells: [],
-		script: "THIEF3", // THIEF ADVENTURER
-	},
-	{
-		name: "Fenwick",
-		classId: 11, // DRUID
-		race: 3, // HALF_ELF
-		sex: 1,
-		alignment: 0x22, // NEUTRAL
-		abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 17, chr: 16 },
-		items: [
-			{ ref: "STAF01", slot: "WEAPON" }, // Quarterstaff
-			{ ref: "SLNG01", slot: "WEAPON" }, // Sling
-			{ ref: "BULL01", slot: "QUIVER", count: 40 }, // Bullets
-			{ ref: "LEAT01", slot: "ARMOUR" }, // Leather Armor
-			{ ref: "POTN08", slot: "ITEM" },
-		],
-		// Cure Light Wounds, Shillelagh, Sanctuary · Barkskin, Slow Poison, Chant ·
-		// Call Lightning, Dispel Magic · Cure Serious Wounds
-		spells: [
-			"SPPR103",
-			"SPPR110",
-			"SPPR109",
-			"SPPR202",
-			"SPPR212",
-			"SPPR203",
-			"SPPR302",
-			"SPPR303",
-			"SPPR401",
-		],
-		script: "CLERIC3", // DRUID OFFENSIVE/DEFENSIVE
-	},
-];
 // The engine Video over this canvas. The default is the engine's own port of GemRB's
 // SDL 2 driver (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer
 // (`&sdl=pixi`: PixiJS renderer under the same SDL API). `?video=canvas` selects the
@@ -1038,132 +905,75 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
 
-	// Opening a folder is the ordinary entry (no quickstart): the engine armed its first
-	// GUI script at Init ("Start", Interface.cpp:408) and the pre-game loop below runs that
-	// game's own start flow. Only a dev URL param skips it.
-	const { debugMode, randomHero, provisional, pregame } = bootEntry({
+	// specs/boot-order.md: every entry runs the same pre-game loop (Interface::Main before a
+	// game window exists) and reaches play only through HandleFlags' QF_ENTERGAME. Opening a
+	// folder runs the Start script the engine armed at Init (Interface.cpp:408). A dev URL
+	// param arms the DevStart chain in its place (GemRB's demo/Start.py + SetupGame.py) with
+	// a recipe — which party, or which save — so the host never enters a game itself.
+	const { debugMode, randomHero, pregame } = bootEntry({
 		saveSlot,
 		params,
 		isBG2OrEE: isBG2OrEE(eng),
 	});
-	// A dev entry enters a game directly, so the armed start script must not run over it.
-	if (!pregame) eng.clearNextScript();
-	let loadedCampaign = Boolean(saveSlot);
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
 	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
 	const startTable = eng.cache.peekTable("STARTARE");
 	const startArea = startTable?.getRow(startRow)?.[0];
+	if (pregame && !eng.hasStartFlow()) {
+		// A game whose own Start is not ported yet (classic iwd/how) would wait on a menu that
+		// never opens; refuse by name instead and point at the explicit dev entry.
+		const reason = `no ported start flow for game type "${eng.gameType}" — open with ?chargen=0 for the provisional party`;
+		mainLogger.event(LOG_LEVEL.ERROR, "Boot", { gameType: eng.gameType }, reason);
+		throw new Error(reason);
+	}
+	if (!pregame) {
+		eng.armDevStart(
+			devEntryRecipe(eng, {
+				saveSlot,
+				debugMode,
+				randomHero,
+				startArea,
+				loadSave: async () => {
+					setStatus("loading saved campaign…");
+					await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot, worldMap));
+					if (worldMap === "WORLDM25") eng.guiScriptSvc().setVar("oldgame", 0);
+					return true;
+				},
+			}),
+		);
+	}
+	setStatus(pregame ? "start menu…" : "dev entry…");
+	emptyEl.style.display = "none";
+	const entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
+		saveConfig: saveGameplayConfig,
+		signal: keyboard.signal,
+	});
+	if (keyboard.signal.aborted) {
+		eng.cache.dispose();
+		return;
+	}
+	if (!entry) {
+		preparedHud.manager.dispose();
+		emptyEl.style.display = "";
+		setStatus("Campaign closed");
+		return;
+	}
+	const loadedCampaign = entry.saved;
 	let areaName;
 	let savedLeader = null;
-	let hero = null;
-	if (saveSlot) {
-		setStatus("loading saved campaign…");
-		await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot, worldMap));
-		if (worldMap === "WORLDM25") eng.guiScriptSvc().setVar("oldgame", 0);
-		// Interface.cpp:864–876 enters the first selected PC's area (slot 1 as fallback).
-		eng.game.consolidateParty();
-		savedLeader = eng.game.getFirstSelectedPC(true);
-	} else if (randomHero) {
-		// Dev path: the ported chargen laws with random picks, then CharGenEnd → EnterGame.
-		setStatus("creating a random hero…");
-		const result = await createRandomHero(eng);
-		if (!result) throw new Error("Random hero creation failed (see the log)");
-		hero = result.pc;
-	} else if (pregame) {
-		setStatus("start menu…");
-		emptyEl.style.display = "none";
-		const entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
-			saveConfig: saveGameplayConfig,
-			signal: keyboard.signal,
-		});
-		if (keyboard.signal.aborted) {
-			eng.cache.dispose();
-			return;
-		}
-		if (!entry) {
-			preparedHud.manager.dispose();
-			emptyEl.style.display = "";
-			setStatus("Campaign closed");
-			return;
-		}
-		loadedCampaign = entry.saved;
-		if (loadedCampaign) savedLeader = entry.pc;
-		else hero = entry.pc;
-	}
 	if (loadedCampaign) {
+		// Interface.cpp:864–876 enters the first selected PC's area (slot 1 as fallback).
+		savedLeader = entry.pc;
 		areaName = (savedLeader?.AreaName || eng.game.currentArea).toUpperCase();
+	} else if (debugMode) {
+		// The debug party waits for the chosen area (preview placement after it loads).
+		areaName = (params.get("area") || startArea).toUpperCase();
 	} else {
-		if (pregame) {
-			if (!hero) throw new Error("Character generation did not enter the game");
-			// CreatePlayer joined with JP_INITPOS (GameData.cpp:100–104, Game.cpp:393–431).
-			areaName = hero.AreaName.toUpperCase();
-		} else {
-			if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
-			areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
-			// Debug area jumps still need the global NPC roster from BALDUR.GAM.
-			setStatus("loading campaign and persistent characters…");
-			await eng.loadCampaignTemplate();
-		}
-		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
-		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
-		const startingParty = pregame
-			? []
-			: debugMode
-				? DEBUG_PARTY.map((member) => eng.createPartyMember({ level: 7, ...member }))
-				: [
-						eng.createPartyMember({
-							classId: 2,
-							level: 7,
-							animId: 0x6000,
-							name: "FIGHTER",
-							abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
-						}),
-					];
-		for (const pc of startingParty) {
-			eng.game.joinParty(pc);
-			if (!debugMode)
-				eng.game.initActorPos(pc); // Game.cpp:393–431
-			else {
-				pc.AreaName = ""; // preview placement happens once the chosen area is loaded
-				// FillPlayerInfo (GUIScript.cpp:6035–6377, UpdateAnimationID at :6343): the race/gender/class animation once
-				// the member is in the party (UpdateAnimationID changes only PCs).
-				const code = pc.updateAnimationID(false);
-				if (code !== 0)
-					mainLogger.event(
-						LOG_LEVEL.WARNING,
-						"Host",
-						{ code, pc: pc.getScriptName() },
-						"debug party: UpdateAnimationID returned {} for {}",
-						code,
-						pc.getScriptName(),
-					);
-			}
-		}
-		if (!pregame) {
-			// Host-built parties start with party AI on, as GemRB's own setup script does for
-			// its demo (demo/SetupGame.py:18 GameSetScreenFlags(GS_PARTYAI, OP_OR)). Chargen
-			// and saved games keep the GAM's ControlStatus (GAMImporter).
-			eng.game.setControlStatus(GS.PARTYAI, BitOp.OR);
-		}
-		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
-		// Debug harness only (owner request): the preview party starts with money so
-		// shops, identify, temples and donations are testable without loot grinding.
-		// Game::PartyGold is plain state (GAMImporter sets it from the saved GAM,
-		// GAMImporter.js:137) — this is the same field, not a new mechanism.
-		if (debugMode) {
-			// A debug area jump skips the campaign start script. Match the journal's
-			// chapter-zero display for the uninitialized chapter (GUIJRNL.py:80–82).
-			if (eng.guiScript.getGameVar("chapter") === 0xffffffff) eng.game.locals.set("CHAPTER", 0);
-			eng.game.partyGold = DEBUG_PARTY_GOLD;
-			mainLogger.event(
-				LOG_LEVEL.MESSAGE,
-				"Host",
-				{ gold: eng.game.partyGold },
-				"debug party starts with {} gold",
-				eng.game.partyGold,
-			);
-		}
-		if (!debugMode && !pregame) areaName = startingParty[0].AreaName.toUpperCase();
+		if (!entry.pc) throw new Error("Character generation did not enter the game");
+		// CreatePlayer joined with JP_INITPOS (GameData.cpp:100–104, Game.cpp:393–431).
+		areaName = entry.pc.AreaName.toUpperCase();
+		// New campaigns open with the compact log (the dev recipes did this before entry).
+		if (pregame) eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND);
 	}
 	const campaignLabel = loadedCampaign
 		? "Saved campaign"

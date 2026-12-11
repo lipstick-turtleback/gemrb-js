@@ -351,3 +351,25 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `Start.OnLoad` and clear the `EventFlag` they queue.
   [Audit](audit-start-entry-2026-12-11.md), `r2281-start-entry.test.js`,
   `boot-entry.test.js`.
+- **2026-12-11 · r2282 · Boot order: dev entries run GemRB's demo-pack chain
+  (BO-1…BO-4).** A review of r2281 ([audit](audit-boot-order-2026-12-11.md)) led to
+  [specs/boot-order.md](specs/boot-order.md): upstream goes `main` → `Interface` (Init) →
+  `Main`, the first frame always runs `Start.OnLoad`, and play is reachable only through
+  `HandleFlags` (`QF_LOADGAME` → `QF_ENTERGAME`); GemRB's own quickstart is a script pair,
+  `demo/Start.py` (`LoadGame(None)` + `SetNextScript("SetupGame")`) and
+  `demo/SetupGame.py` (party, `GS_PARTYAI`, `EnterGame`). Slices 1–2 land here. (1)
+  `bootEngine` arms `Start` only `if (!config.UseAsLibrary)` (`Interface.cpp:404–408`);
+  the flag stays (`:568`). (2) Port GUIScripts `DevStart`/`DevSetup` follow the demo chain;
+  the host calls `eng.armDevStart(recipe)` — upstream `SetNextScript("DevStart")` in place
+  of `Start` — and every entry, dev or not, now runs the one pre-game loop and enters
+  through `QF_ENTERGAME`, so `Console.OnLoad`, `Game.EnterGame` and `ConsolidateParty` run
+  for dev entries too. The host's party building moved to `apps/game/dev-entry.js`
+  recipes; `?save=` follows `GUILOAD.LoadGamePress` (load, load screen, `EnterGame`) with
+  the load itself still awaited in the recipe (slice 3 moves it into `QF_LOADGAME`).
+  Library mode is **not** for gameplay drivers — it skips `initActors`, gold pooling,
+  area animations and charge sanitizing — so headless harnesses and the soak probes keep
+  the marked `clearNextScript` seam; hosts no longer call it. `hasStartFlow` (the resolved
+  `Start` module's `servesGame`) refuses classic iwd/how by name instead of a blank wait.
+  Behaviour change: the `?hero=random` hero leaves through the real `CharGenEnd`, so it
+  keeps the GAM's ControlStatus like any chargen hero (no forced party AI). BO-5 (IWD:EE
+  on bg2's `Start`) stays open. `r2282-dev-start.test.js`, `dev-entry.test.js`.

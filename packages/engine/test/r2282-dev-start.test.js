@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// specs/boot-order.md: library use never arms Start (Interface.cpp:404–408); a host dev entry
+// arms the DevStart → DevSetup chain (GemRB's demo/Start.py + demo/SetupGame.py) with
+// SetNextScript instead of erasing the armed script; a game whose Start is not ported says so.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { bootEngine, hasStartFlow } from "../src/boot.js";
+import { getNextScript, getQuitFlag, QuitFlags } from "../src/core/Interface.js";
+import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import * as DevSetup from "../src/GUIScripts/DevSetup.js";
+import * as DevStart from "../src/GUIScripts/DevStart.js";
+
+const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+const looseInstall = () =>
+	new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+
+test("UseAsLibrary casts QF_CHANGESCRIPT but arms no script (Interface.cpp:404–408, :568)", async () => {
+	const eng = await bootEngine({
+		filesystem: looseInstall(),
+		config: { UseAsLibrary: true },
+		logger: quiet,
+	});
+	assert.equal(getNextScript(), "");
+	assert.equal(getQuitFlag() & QuitFlags.CHANGESCRIPT, QuitFlags.CHANGESCRIPT);
+	eng.clearNextScript();
+});
+
+test("armDevStart replaces the armed Start through SetNextScript", async () => {
+	const eng = await bootEngine({ filesystem: looseInstall(), logger: quiet });
+	assert.equal(getNextScript(), "Start");
+	const recipe = { setupParty: async () => "enter" };
+	eng.armDevStart(recipe);
+	assert.equal(getNextScript(), "DevStart");
+	assert.equal(getQuitFlag() & QuitFlags.CHANGESCRIPT, QuitFlags.CHANGESCRIPT);
+	assert.equal(eng.guiScriptSvc().devEntry, recipe, "the scripts read the host recipe");
+	assert.equal(eng.guiScriptEngine.loadScript("DevStart"), true);
+	assert.equal(eng.guiScriptEngine.loadScript("DevSetup"), true);
+	eng.clearNextScript();
+});
+
+test("hasStartFlow: bg2-pack games have a Start; classic iwd does not yet", () => {
+	for (const [gameType, expected] of [
+		["bg2", true],
+		["bg2ee", true],
+		["bgee", true],
+		["iwdee", true],
+		["iwd2", true],
+		["pst", true],
+		["iwd", false],
+		["how", false],
+	])
+		assert.equal(hasStartFlow({ gameType }), expected, gameType);
+});
+
+function fakeSvc(devEntry) {
+	const calls = [];
+	return {
+		calls,
+		devEntry,
+		prepareCampaign: async () => calls.push("LoadGame(None)"),
+		setNextScript: (name) => calls.push(`SetNextScript(${name})`),
+		startLoadScreen: () => calls.push("StartLoadScreen"),
+		setGUIFlags: (bits, op) => calls.push(`GameSetScreenFlags(${bits},${op})`),
+		enterGame: () => calls.push("EnterGame"),
+	};
+}
+
+test("DevStart is demo/Start.py NewGame: LoadGame(None) then SetNextScript(DevSetup)", async () => {
+	const svc = fakeSvc({ setupParty: async () => "enter" });
+	assert.equal(await DevStart.onLoad(svc), true);
+	assert.deepEqual(svc.calls, ["LoadGame(None)", "SetNextScript(DevSetup)"]);
+});
+
+test("DevSetup is demo/SetupGame.py: party, GS_PARTYAI with OP_OR (=2), EnterGame", async () => {
+	const svc = fakeSvc({ setupParty: async () => "enter" });
+	assert.equal(await DevSetup.onLoad(svc), true);
+	assert.deepEqual(svc.calls, ["GameSetScreenFlags(1,2)", "EnterGame"]);
+	const handedOff = fakeSvc({ setupParty: async () => "script" });
+	assert.equal(await DevSetup.onLoad(handedOff), true);
+	assert.deepEqual(handedOff.calls, [], "CharGenEnd enters by itself");
+});
+
+test("a save recipe follows GUILOAD.LoadGamePress: load, load screen, EnterGame", async () => {
+	const svc = fakeSvc({ loadSave: async () => true });
+	assert.equal(await DevStart.onLoad(svc), true);
+	assert.deepEqual(svc.calls, ["StartLoadScreen", "EnterGame"]);
+});
+
+test("refusals are logged and never enter the game", async () => {
+	for (const devEntry of [
+		null,
+		{ loadSave: async () => false },
+		{
+			loadSave: async () => {
+				throw new Error("disk gone");
+			},
+		},
+	]) {
+		const svc = fakeSvc(devEntry);
+		assert.equal(await DevStart.onLoad(svc), false);
+		assert.ok(!svc.calls.includes("EnterGame"));
+	}
+	for (const devEntry of [null, {}, { setupParty: async () => false }]) {
+		const svc = fakeSvc(devEntry);
+		assert.equal(await DevSetup.onLoad(svc), false);
+		assert.deepEqual(svc.calls, []);
+	}
+});

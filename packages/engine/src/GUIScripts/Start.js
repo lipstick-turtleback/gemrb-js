@@ -41,6 +41,16 @@ export function runStart2(tob, svc) {
 	return finish();
 }
 
+/**
+ * Whether this module is the right `Start` for the running game: it *is* GUIScripts/bg2/Start.py,
+ * so it serves exactly the game types whose GUI-script pack is bg2 (GUI_SCRIPT_GAME_DIR, the
+ * family GameCheck.usesBG2GUI answers). Port addition: upstream always has a Start.py in the
+ * game's own pack; the port answers this for packs whose Start is not ported yet (classic iwd).
+ */
+export function servesGame(svc) {
+	return usesBG2GUI(svc);
+}
+
 /** OnLoad (Start.py:115–165). */
 export function onLoad(svc) {
 	// This module *is* GUIScripts/bg2/Start.py, so it serves exactly the game types whose
@@ -49,7 +59,7 @@ export function onLoad(svc) {
 	// BG:EE its own menu (:132–134), a game without ToB straight into Start2 (:137–139), the
 	// EE campaign chooser (:141–143) and the classic SoA/ToB choice (:145–165). A type with
 	// its own pack (iwd, iwd2, pst) has its own Start, so running this one is a refusal.
-	if (!usesBG2GUI(svc)) {
+	if (!servesGame(svc)) {
 		Log(
 			LogLevel.WARNING,
 			"Start",

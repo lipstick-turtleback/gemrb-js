@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T14:30Z · boot order audit (r2281 review)
+
+See the [boot order audit](audit-boot-order-2026-12-11.md) and [specs/boot-order.md](specs/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).
+
+| id   | severity | subsystem | port location                 | oracle cite                                    | finding                                                                                                                                                                       | status |
+| ---- | -------- | --------- | ----------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| BO-5 | P3       | engine    | `GUIScripts/GameCheck.js:144` | `GUIScripts/bg2/Start.py` has no IWD:EE branch | IWD:EE runs bg2's `Start` (port extension r2275): `RunStart2(False)` plays `INTRO15F`, sets `BALDUR`/`WORLDMAP` and `Theme.mus`. Unverified against any upstream IWD:EE flow. | open   |
+
 ## 2026-12-11T10:15Z · start entry and folder re-open audit
 
 See the [start entry audit](audit-start-entry-2026-12-11.md). Opening a BG:EE / IWD:EE folder

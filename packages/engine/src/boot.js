@@ -388,6 +388,8 @@ import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js
 import * as ConsoleGui from "./GUIScripts/Console.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
 import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
+import * as DevSetupGui from "./GUIScripts/DevSetup.js";
+import * as DevStartGui from "./GUIScripts/DevStart.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import { fixRaceTable } from "./GUIScripts/FixRaceTable.js";
 import * as GameGui from "./GUIScripts/Game.js";
@@ -538,6 +540,10 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUILOAD: GUILOADGui,
 	Start: StartGui,
 	Start2: Start2Gui,
+	// Port addition (specs/boot-order.md §3): the dev quickstart, GemRB's demo/Start.py +
+	// demo/SetupGame.py chain, armed by a host dev entry in place of Start.
+	DevStart: DevStartGui,
+	DevSetup: DevSetupGui,
 	Game: GameGui,
 	MessageWindow: MessageWindowGui,
 	GUIWORLD: GUIWORLDGui,
@@ -1019,6 +1025,19 @@ export function dispatchGuiScriptFunction(
 	if (moduleName === "Game" || moduleName === "LUCommon") return fn(svc, ...args);
 	const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
 	return fn(...(args.length || boundModule ? args : [svc]));
+}
+
+/**
+ * Whether the armed `Start` (Interface.cpp:408) resolves to a ported module that serves this
+ * game. Port addition: upstream always ships the game's own Start.py; a pack whose Start is not
+ * ported yet (classic iwd/how) falls back to bg2's, whose `servesGame` refuses. The host uses
+ * this to refuse the start flow loudly instead of waiting on a menu that never opens.
+ * @param {{ gameType?: string }} svc the GUIScript facade (GameCheck reads gameType, bg2Demo)
+ */
+export function hasStartFlow(svc) {
+	const mod = resolveGuiScriptModule(svc?.gameType ?? "", "Start");
+	if (!mod) return false;
+	return typeof mod.servesGame === "function" ? mod.servesGame(svc) : true;
 }
 
 export function resolveGUIScriptFunction(moduleName, fnName, gameType = null) {
@@ -2662,10 +2681,11 @@ export async function bootEngine({
 	// `SetNextScript("Start")` (:408, "Start is the first script executed"). Main's first
 	// HandleFlags pass is therefore `LoadScript("Start")` + `RunFunction("Start", "OnLoad")`:
 	// a fresh boot always lands in the game's own start flow — logo movie, campaign chooser,
-	// main menu — and never in a host-chosen campaign, area or party. A host that enters a
-	// game directly (dev entries) drops the armed script through `clearNextScript`.
+	// main menu — and never in a host-chosen campaign, area or party. A host dev entry
+	// replaces it with `armDevStart` (SetNextScript("DevStart"), specs/boot-order.md §3).
+	// Library use never arms it (`if (!config.UseAsLibrary)`, :404–408): only the flag is cast.
 	setQuitFlag(QuitFlags.CHANGESCRIPT);
-	interfaceSetNextScript("Start");
+	if (!config.UseAsLibrary) interfaceSetNextScript("Start");
 	// Each new Interface starts with empty gamectrl and worldmap members
 	// (Interface.h:292,305).
 	setGameControl(null);
@@ -4467,6 +4487,9 @@ export async function bootEngine({
 		// Interface.cpp:867–882 — StartGameControl, ChangeMap(protagonist) and the
 		// game window attach: the host's map entry, given the first selected PC.
 		enterGame: null,
+		// specs/boot-order.md §3: the host's dev-entry recipe DevStart/DevSetup read (which
+		// party, or which save). Null outside a dev entry.
+		devEntry: null,
 	};
 	// Interface::winmgr (Interface.h "std::shared_ptr<WindowManager> winmgr", the one
 	// core->GetWindowManager()). Hosts attach their WindowManager through this
@@ -6229,6 +6252,7 @@ export async function bootEngine({
 			 * engine's own dispatch, IWD2/PST) refused level-up and dual-class (CHU-66). */
 			prepareLevelUp: prepareLevelUpSeam,
 			dualClass: dualClassSeam,
+			devEntry: guiHooks.devEntry, // DevStart/DevSetup recipe (specs/boot-order.md §3)
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
 			/** core->timer.SetMoveViewPort (GlobalTimer.cpp:43–60) — MapControl::UpdateViewport
@@ -8115,9 +8139,22 @@ export async function bootEngine({
 		// host queues a SaveGame holder, then drains flags each frame.
 		queueLoadGame,
 		pumpFlags,
-		/** Drop the armed start script (Interface.cpp:408) for a host dev entry that enters a
-		 * game directly — see Interface.js clearNextScript. */
+		/** Drop the armed start script (Interface.cpp:408) — headless harnesses only (tests,
+		 * soak probes); see Interface.js clearNextScript. Hosts use armDevStart. */
 		clearNextScript: interfaceClearNextScript,
+		/** Host dev entry (specs/boot-order.md §3): arm the DevStart chain in place of the
+		 * Start script Init armed — upstream's own `SetNextScript`, as GemRB's demo pack does. */
+		armDevStart(entry) {
+			guiHooks.devEntry = entry;
+			interfaceSetNextScript("DevStart");
+		},
+		/** Whether the armed `Start` (Interface.cpp:408) resolves to a ported module that serves
+		 * this game type. Port addition: upstream always ships the game's own Start.py; a pack
+		 * whose Start is not ported yet (classic iwd/how) falls back to bg2's, which refuses. The
+		 * host uses this to refuse the start flow loudly instead of waiting on a menu that never
+		 * opens. */
+		hasStartFlow: () => hasStartFlow(guiScriptSvc()),
+
 		guiScriptEngine,
 		guiScriptSvc,
 		// Interface.h:358 — the player the current movie runs on. The video driver's

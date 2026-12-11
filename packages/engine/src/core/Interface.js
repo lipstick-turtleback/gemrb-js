@@ -3780,12 +3780,12 @@ export function getNextScript() {
 /**
  * Drop the script Interface::Init armed (Interface.cpp:408 `SetNextScript("Start")`).
  *
- * Upstream has no "skip the menus" path: a process always runs `Start.OnLoad` first, so the
- * field is only ever replaced by another SetNextScript. The port's host has explicit dev
- * entries that enter a game directly (a debug area, a loaded save, a random hero,
- * `?chargen=0`); those must discard the pending script, or the first flag pass of the game
- * loop would run `Start.OnLoad` — the start menu — over the live game. This is the seam for
- * that host deviation (rule 13; recorded in decisions.md), not an upstream member.
+ * Upstream has no "skip the menus" path: a process always runs `Start.OnLoad` first, and the
+ * field is only ever replaced by another SetNextScript. Host dev entries do exactly that (they
+ * arm DevStart, specs/boot-order.md §3). This seam exists only for headless harnesses — unit
+ * tests and soak probes — that build a game by hand without any GUI-script entry, where a
+ * pending `Start.OnLoad` would run over the live game on the first flag pass. Not an upstream
+ * member (rule 13; decisions.md r2281/r2282).
  */
 export function clearNextScript() {
 	quitFlag &= ~QuitFlags.CHANGESCRIPT;
