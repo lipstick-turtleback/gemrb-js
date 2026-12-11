@@ -715,6 +715,21 @@ caller in map.js is the law). The invisible-backstab limb reads the same
 table (not the slot), so folded defense 7 − (−3) = 10 exactly reproduces
 `GetTotal() − GetDexterityBonus()`.
 
+## Weapon damage and sneak-attack inputs
+
+`ModifyWeaponDamage` reads the stored backstab multiplier and experience level
+as signed integers. IWD2 requires a multiplier above zero, and classic rules
+require a multiplier above one. The EE-style fallback rolls `trunc(level / 4) + 1`
+d6. The unsigned defense check above still follows its own stat read
+(`Actor.cpp:7289–7292,9617–9659`).
+
+IWD2 sneak attacks use a leading star to suppress the special strike branch.
+Resetting a used payload leaves an empty reference, which allows the branch
+on the next eligible attack. There is no payload spell to load in that case,
+and Crippling Strike still applies if the attacker has the feat
+(`Actor.cpp:9736–9765`, `ie_types.h:192–196`, `Interface.cpp:3648–3653`,
+`GameData.cpp:181–184`).
+
 ## Deviations summary (this round)
 
 1. Haste↔Slow mutual removal by **opcode**, not by the other spell's ResRef

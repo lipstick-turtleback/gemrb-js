@@ -143,6 +143,30 @@ test("r1552: GetSneakAttackDamage — gates then mult×6, feats, uncanny dodge (
 	assert.equal(a.BackstabResRef, "", "BackstabResRef reset (:9752)");
 });
 
+test("BSD-2: Crippling Strike applies after a sneak-attack payload clears (Actor.cpp:9739–9756)", () => {
+	const applied = [];
+	const a = mkActor(
+		{ applySpell: (resref, _target, _source, power) => applied.push([resref, power]) },
+		{ [IE.IE_STATE_ID]: STATE_INVIS },
+	);
+	a.hasFeat = (f) => f === Feat.CripplingStrike;
+	const target = canBeSnuck();
+	const weapon = { backstabbing: true };
+
+	a.getSneakAttackDamage(target, weapon, 5, false);
+	assert.equal(applied.length, 0, "the initial star suppresses both spell applications");
+
+	a.BackstabResRef = "BSRES";
+	a.getSneakAttackDamage(target, weapon, 4, false);
+	assert.equal(a.BackstabResRef, "");
+	a.getSneakAttackDamage(target, weapon, 5, false);
+	assert.deepEqual(applied, [
+		["BSRES", 4],
+		["cripstr", 4],
+		["cripstr", 5],
+	]);
+});
+
 test("r1552: GetBackstabDamage — always bits, behind gate, DISABLEBACKSTAB, multiplier (:9770–9818)", () => {
 	const wi = { backstabbing: true };
 	const services = { hasFeedback: () => false, hasFeature: (f) => f === GFFlags.PROPER_BACKSTAB };

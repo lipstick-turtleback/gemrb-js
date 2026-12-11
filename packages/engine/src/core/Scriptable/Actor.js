@@ -7194,7 +7194,7 @@ export class Actor extends Movable {
 			return { damage: 0, multiplier: mult };
 		}
 		// feats that change the sneak dice: arterial strike (-1d6) and hamstring (-2d6)
-		if (this.BackstabResRef && !isStar(this.BackstabResRef)) {
+		if (!isStar(this.BackstabResRef)) {
 			if (this.hasSpellState(OpcodeParams.SS_HAMSTRING)) {
 				mult -= 2;
 				sneakAttackDamage = this.luckyRoll(mult, 6, 0, 0, target);
@@ -7214,7 +7214,8 @@ export class Actor extends Movable {
 					sneakAttackDamage,
 				);
 			}
-			this.services.applySpell?.(this.BackstabResRef, target, this, mult);
+			// Interface.cpp:3648–3653 — an empty ResRef has no spell to apply.
+			if (this.BackstabResRef) this.services.applySpell?.(this.BackstabResRef, target, this, mult);
 			this.BackstabResRef = "";
 			if (this.hasFeat(Feat.CripplingStrike))
 				this.services.applySpell?.("cripstr", target, this, mult);
@@ -7990,12 +7991,13 @@ export class Actor extends Movable {
 		// former unwired adjustEnchantment seam)
 		const adjustedEnchantment = adjustEnchantment(this, target, wi);
 		const weaponImmunity = target.fxqueue.weaponImmunity?.(adjustedEnchantment, wi.itemflags);
-		// GetSneakAttackDamage takes `int& multiplier` (Actor.cpp:9686) and mutates it
+		// GetSneakAttackDamage takes `int& multiplier` (Actor.cpp:9706) and mutates it
 		// (hamstring −2 / arterial −1, Actor.cpp:9736–9743); the crit branch below
 		// casts "dirty" with that MUTATED multiplier
-		let multiplier = this.Modified[IE.IE_BACKSTABDAMAGEMULTIPLIER];
+		// Actor.cpp:9622–9624 — both inputs are signed ints here.
+		let multiplier = this.Modified[IE.IE_BACKSTABDAMAGEMULTIPLIER] | 0;
 		let extraDamage = 0; // damage unaffected by the critical multiplier
-		const level = this.getXPLevel(false);
+		const level = this.getXPLevel(false) | 0;
 		if (this.third) {
 			// 3ed sneak attack
 			if (multiplier > 0) {
@@ -8012,7 +8014,7 @@ export class Actor extends Movable {
 					const dice = sneakTable.queryFieldSigned(rowIdx, level - 1);
 					extraDamage = this.luckyRoll(dice, 6, 0, 0, target);
 				} else {
-					extraDamage = this.luckyRoll(Math.floor(level / 4) + 1, 6, 0, 0, target); // 1d6 + 1d6 per 4 levels
+					extraDamage = this.luckyRoll(Math.trunc(level / 4) + 1, 6, 0, 0, target); // 1d6 + 1d6 per 4 levels
 				}
 			} else {
 				// aDnD backstabbing
@@ -8031,7 +8033,7 @@ export class Actor extends Movable {
 				this.services.applySpell?.(this.BackstabResRef, target, this, spellPower);
 			} else if (this.svc().preferSneakAttack) {
 				// Crippling Strike: -1 to hit and damage rolls, expires one turn later
-				// Actor.cpp:9655 — `-int((level-1)/4)` truncates toward zero
+				// Actor.cpp:9659 — `-int((level-1)/4)` truncates toward zero
 				const malus = -Math.trunc((level - 1) / 4);
 				let fx = this.fxqueue.createEffect?.(
 					FX_TO_HIT_MODIFIER_REF,

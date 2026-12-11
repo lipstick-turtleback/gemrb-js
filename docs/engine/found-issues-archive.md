@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T06:43Z · r2267 — backstab and sneak-attack damage
+
+See the [backstab damage audit](audit-backstab-damage-2026-12-11.md). Verified clean: enchantment precedes immunity, and sneak damage bypasses the critical multiplier.
+
+| id    | severity | subsystem                 | port location                                   | oracle cite                                 | finding                                                                                              | status                                                 |
+| ----- | -------- | ------------------------- | ----------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| BSD-1 | P2       | backstab and sneak attack | `core/Scriptable/Actor.js` ModifyWeaponDamage   | `Actor.cpp:9617–9659`, `Actor.h:448–449`    | A negative stored backstab multiplier can qualify for bonus damage. The native level is also signed. | fixed r2267 — `r1565-actor-modifyweapondamage.test.js` |
+| BSD-2 | P2       | IWD2 sneak attack         | `core/Scriptable/Actor.js` GetSneakAttackDamage | `Actor.cpp:9736–9765`, `ie_types.h:192–196` | An empty payload reference also skips the separate Crippling Strike feat spell.                      | fixed r2267 — `r1552-actor-backstab-cluster.test.js`   |
+
 ## 2026-12-10T21:46Z · r2266 — critical rolls and concealment
 
 See the [critical roll audit](audit-critical-rolls-2026-12-10.md).

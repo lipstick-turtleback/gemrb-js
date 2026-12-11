@@ -9,14 +9,18 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-11T06:43Z · backstab and sneak-attack damage
+## 2026-12-11T06:48Z · physical damage reduction
 
-See the [backstab damage audit](audit-backstab-damage-2026-12-11.md). Verified clean: enchantment precedes immunity, and sneak damage bypasses the critical multiplier.
+See the [physical damage reduction audit](audit-physical-damage-reduction-2026-12-11.md). Verified clean: enchantment thresholds and missile opcode selection.
 
-| id    | severity | subsystem                 | port location                                   | oracle cite                                 | finding                                                                                              | status |
-| ----- | -------- | ------------------------- | ----------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
-| BSD-1 | P2       | backstab and sneak attack | `core/Scriptable/Actor.js` ModifyWeaponDamage   | `Actor.cpp:9617–9659`, `Actor.h:448–449`    | A negative stored backstab multiplier can qualify for bonus damage. The native level is also signed. | open   |
-| BSD-2 | P2       | IWD2 sneak attack         | `core/Scriptable/Actor.js` GetSneakAttackDamage | `Actor.cpp:9736–9765`, `ie_types.h:192–196` | An empty payload reference also skips the separate Crippling Strike feat spell.                      | open   |
+| id    | severity | subsystem                 | port location                                 | oracle cite                                   | finding                                                                                  | status |
+| ----- | -------- | ------------------------- | --------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------- | ------ |
+| PDR-1 | P2       | IWD2 physical resistance  | `core/Scriptable/Actor.js` GetDamageReduction | `Actor.cpp:7694–7719`, `Actor.h:448–449`      | Negative flat resistance can turn incoming damage into immunity.                         | open   |
+| PDR-2 | P2       | physical damage reduction | `core/EffectQueue.js` SumDamageReduction      | `EffectQueue.cpp:2043–2065`, `Effect.h:90–92` | Reduction totals miss signed narrowing and can overstate reduction or hide the sentinel. | open   |
+
+## 2026-12-11T06:43Z · r2267 — backstab and sneak-attack damage
+
+BSD-1–2 are fixed and [archived](found-issues-archive.md). Verified clean: enchantment precedes immunity, and sneak damage bypasses the critical multiplier.
 
 ## 2026-12-10T21:46Z · r2266 — critical rolls and concealment
 

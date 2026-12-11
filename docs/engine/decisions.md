@@ -175,3 +175,10 @@
   and interpret the fumble threshold as signed after adding its effect.
   Shift the attacker's packed concealment as unsigned and preserve
   the target mask and Blind Fight order (`Actor.cpp:7512–7542,7604–7610`).
+- **2026-12-11 · r2267 · Match backstab damage inputs and Crippling Strike (BSD-1–2).**
+  Use signed multiplier and level inputs for damage, with truncation toward
+  zero for the fallback dice (`Actor.cpp:9622–9640`). IWD2's special strike
+  branch accepts an empty reference after a payload clears
+  (`Actor.cpp:9736–9765`, `ie_types.h:192–196`). The port skips the empty payload
+  lookup and still checks Crippling Strike, matching the native lookup's
+  early return (`Interface.cpp:3648–3653`, `GameData.cpp:181–184`).
