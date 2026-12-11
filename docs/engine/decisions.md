@@ -270,3 +270,15 @@
   `vendor-unhardcoded.mjs` does since r2275. Six BG:EE areas boot clean
   ([audit](audit-bgee-boot-2026-12-11.md)). The SoD DLC zip is not mounted:
   GemRB has no DLC-zip mount either (BGE-1).
+- **2026-12-11 · r2277 · Log the panic flight's missing action (DMA-1).** A
+  gameplay audit of kill XP, death, resurrection, morale, panic and turn undead
+  found them faithful ([audit](audit-death-morale-2026-12-11.md)); five
+  depth-tool flags in `FXOpcodes`/`Actor` were false positives (seams and
+  table-driven bodies). The one defect: `fx_set_panic_state`'s flight seam
+  returned silently without a script compiler or when the flee action failed to
+  generate, where upstream asserts (`FXOpcodes.cpp:1905`). The seam body is now
+  the exported `panicFleeCore` in `boot.js`, which logs both cases (rule 12).
+  The same round restores `BeginDialog`'s refusal context (DMA-2,
+  `GSUtils.cpp:1122–1149`): sender name, type and flags, the sender dump and
+  the target object. It exposed a debug-boot loop in BG:EE's AR2600 (Imoen's
+  `Dialogue([PC])` beyond her visual range), which is upstream-identical.

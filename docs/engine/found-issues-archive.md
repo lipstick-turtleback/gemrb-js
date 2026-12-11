@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T10:55Z · r2277 — panic flight logging
+
+See the [death and morale audit](audit-death-morale-2026-12-11.md).
+
+| id    | severity | subsystem  | port location              | oracle cite               | finding                                                                                                                            | status                                              |
+| ----- | -------- | ---------- | -------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| DMA-1 | P3       | effects    | `boot.js` `panicFlee` seam | `FXOpcodes.cpp:1891–1911` | The panic flight returns silently without a script compiler or when the flee action fails to generate; upstream asserts (`:1905`). | fixed r2277 — `r2277-panic-flee-log.test.js`        |
+| DMA-2 | P3       | GameScript | `GSUtils.js` `beginDialog` | `GSUtils.cpp:1122–1149`   | The dialog refusals logged bare lines; upstream names the sender, type and flags, dumps the sender and prints the target object.   | fixed r2277 — `r1854-gsutils-travel-dialog.test.js` |
+
 ## 2026-12-11T10:10Z · r2275 — IWD:EE game profile
 
 See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md).

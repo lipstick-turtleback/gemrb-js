@@ -74,6 +74,7 @@ pattern because the path is machine-specific.
 ## BG:EE (`engine_mode = 0`) boot lines
 
 - `Nonexistent random item (bad table entry) detected: ` (empty name), when AR2301's script creates Dorn — `DORN.CRE` stores an all-zero resref in item 0; upstream logs the same (`Interface.cpp:3427`) and drops the slot. See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md).
+- `Target for dialog couldn't be found (Sender: Imoen, Type: 0).` every second in a debug boot of AR2600 — `IMOEN.BCS` runs `Dialogue([PC])` while `TalkedToGorion` is 0, and upstream resolves `[PC]` only within Imoen's visual range and line of sight (`Matching.cpp:117–121`); the debug party spawns ~2,000 px away. A campaign start puts the protagonist beside her. See the [death and morale audit](audit-death-morale-2026-12-11.md).
 - `missing text strref 70306` (and 52260, 46529, 64298, 55651, 54404) — upstream's `bgee/strings.2da` refs that live in Siege of Dragonspear's TLK, inside the unmounted `dlc/sod-dlc.zip` (BGE-1 in [`found-issues.md`](found-issues.md)).
 
 ## Missing resources / tables (all absent from BG2:EE data — verified via key census)

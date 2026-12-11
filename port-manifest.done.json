@@ -5189,6 +5189,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2277-panic-flee-log",
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1891–1911",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2277,
+			"notes": "DMA-1: fx_set_panic_state's flight lifted into panicFleeCore; logs a missing script compiler or an ungeneratable flee action where upstream asserts (:1905). DMA-2: BeginDialog refusals carry sender/type/flags and the target object (GSUtils.cpp:1122–1149). Death/XP/morale audit otherwise clean (audit-death-morale-2026-12-11.md).",
+			"tests": [
+				"packages/engine/test/r2277-panic-flee-log.test.js",
+				"packages/engine/test/r1854-gsutils-travel-dialog.test.js"
+			]
+		},
+		{
 			"id": "r2276-bgee-profile",
 			"source": "unhardcoded/bgee + override/bgee (GemRB's own BG:EE profile)",
 			"target": "packages/engine/src/core/Resources/game-sources.js",

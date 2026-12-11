@@ -622,6 +622,62 @@ const GUI_SCRIPT_MODULES = Object.freeze({
  */
 // iwdee (r2275, port extension): IWD:EE's CHUs are the EE (BG2-layout) windows, so it takes
 // the bg2 scripts exactly like bgee; upstream has no mapping for it (GUIScript.cpp:13220–13221).
+/**
+ * fx_set_panic_state's flight (FXOpcodes.cpp:1891–1911), "a simplified Actor::Panic": deselect,
+ * the panic verbal, then a round-long RunAwayFrom (IWD map dimensions) / RunAwayFromNoInterrupt
+ * from the caster, or RandomWalk without one, marked int2Parameter = 1 so the next round's copy
+ * replaces it. Upstream `assert(action)`s (:1905); the port logs both ways the action can be
+ * missing instead of returning silently (rule 12, DMA-1).
+ * @param {object} target the panicking actor
+ * @param {object|null} caster the effect's caster object, or null
+ * @param {{game?: object|null, vbSpecialCount?: number, compiler?: object|null,
+ *   iwdMapDimensions?: boolean, roundSize: number}} deps
+ */
+export function panicFleeCore(target, caster, deps) {
+	const {
+		game = null,
+		vbSpecialCount = 0,
+		compiler = null,
+		iwdMapDimensions = false,
+		roundSize,
+	} = deps;
+	if (target.InParty) game?.selectActor(target, false, 0 /* SELECT_NORMAL */);
+	target.verbalConstant(1 /* Verbal::Panic */, vbSpecialCount);
+	const text = caster
+		? iwdMapDimensions
+			? "RunAwayFrom([-1],300)" // iwd troll scripts are incompatible with full panic
+			: "RunAwayFromNoInterrupt([-1],300)"
+		: "RandomWalk()";
+	if (!compiler) {
+		Log(
+			LogLevel.ERROR,
+			"FXOpcodes",
+			"fx_set_panic_state: no script compiler to generate {} for {}",
+			text,
+			target.getScriptName?.() ?? "?",
+		);
+		return;
+	}
+	const action = caster
+		? compiler.generateActionDirect(text, caster)
+		: compiler.generateAction(text);
+	if (!action) {
+		Log(
+			LogLevel.ERROR,
+			"FXOpcodes",
+			"fx_set_panic_state: could not generate {} for {}",
+			text,
+			target.getScriptName?.() ?? "?",
+		);
+		return;
+	}
+	action.int0Parameter = roundSize;
+	action.int2Parameter = 1; // mark as our own
+	const current = target.getCurrentAction();
+	if (current && current.int2Parameter === 1) target.releaseCurrentAction();
+	target.addActionInFront(action);
+}
+
 export const GUI_SCRIPT_GAME_DIR = Object.freeze({
 	how: "iwd",
 	bg2ee: "bg2",
@@ -3131,28 +3187,14 @@ export async function bootEngine({
 		querySlot: (idx) => interfaceQuerySlot(idx),
 		querySlotEffects: (idx) => interfaceQuerySlotEffects(idx),
 		// fx_set_panic_state's flight (FXOpcodes.cpp:1891–1911): "a simplified Actor::Panic"
-		panicFlee: (_owner, target, fx) => {
-			const game = gameRef.game;
-			if (target.InParty) game?.selectActor(target, false, 0 /* SELECT_NORMAL */);
-			target.verbalConstant(1 /* Verbal::Panic */, gameData.getVBData("SPECIAL_COUNT"));
-			const caster = fxctx.getCasterObject(fx);
-			const compiler = script?.textCompiler;
-			if (!compiler) return;
-			const action = caster
-				? compiler.generateActionDirect(
-						hf(GFFlags.IWD_MAP_DIMENSIONS)
-							? "RunAwayFrom([-1],300)"
-							: "RunAwayFromNoInterrupt([-1],300)",
-						caster,
-					)
-				: compiler.generateAction("RandomWalk()");
-			if (!action) return;
-			action.int0Parameter = timeStruct.round_size;
-			action.int2Parameter = 1; // mark as our own
-			const current = target.getCurrentAction();
-			if (current && current.int2Parameter === 1) target.releaseCurrentAction();
-			target.addActionInFront(action);
-		},
+		panicFlee: (_owner, target, fx) =>
+			panicFleeCore(target, fxctx.getCasterObject(fx), {
+				game: gameRef.game,
+				vbSpecialCount: gameData.getVBData("SPECIAL_COUNT"),
+				compiler: script?.textCompiler ?? null,
+				iwdMapDimensions: hf(GFFlags.IWD_MAP_DIMENSIONS),
+				roundSize: timeStruct.round_size,
+			}),
 	};
 
 	// Interface.cpp:3691–3719 ApplyEffectQueue canonical in Interface.js — immunity

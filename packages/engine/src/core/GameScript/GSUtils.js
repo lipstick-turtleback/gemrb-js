@@ -55,6 +55,7 @@ import {
 import { STRING_FLAGS } from "../StringMgr.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
+import { dumpObject } from "./GameScript.js";
 import { AC, ACTION_DEFERRED, BD, CC, DSF, RunAway, SC } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
 
@@ -2373,7 +2374,15 @@ export function beginDialog(sender, action, flags, runtime) {
 	let target = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
 	let source = flags & BD.OWN ? target : sender;
 	if (!source) {
-		runtime.log("error", "Speaker for dialog couldn't be found");
+		// GSUtils.cpp:1122–1127 — names the sender, its type and the flags (DMA-2)
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			"Speaker for dialog couldn't be found (Sender: {}, Type: {}) Flags:{}.",
+			sender.getScriptName(),
+			sender.Type,
+			flags,
+		);
 		sender.releaseCurrentAction();
 		return;
 	}
@@ -2382,7 +2391,22 @@ export function beginDialog(sender, action, flags, runtime) {
 		return;
 	}
 	if (!asActor(target)) {
-		runtime.log("error", "Target for dialog couldn't be found");
+		// GSUtils.cpp:1135–1149 — the sender, its debug dump and the target object (DMA-2)
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			"Target for dialog couldn't be found (Sender: {}, Type: {}).",
+			sender.getScriptName(),
+			sender.Type,
+		);
+		asActor(sender)?.dump?.();
+		const object = action.objects?.[1];
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			"{}",
+			`Target object: ${object ? dumpObject(object, false) : "<NULL>\n"}`,
+		);
 		sender.releaseCurrentAction();
 		return;
 	}

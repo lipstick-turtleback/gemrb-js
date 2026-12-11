@@ -12,7 +12,33 @@ import {
 } from "../src/core/GameScript/GSUtils.js";
 import { ACTION_DEFERRED, BD, CC } from "../src/core/GameScript/ScriptFlags.js";
 import { DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { IE, IE_ANI, IF } from "../src/index.js";
+
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(`${m.owner ?? ""} ${m.level} ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		fn();
+		return lines;
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
 
 const AREA = { x: 100, y: 200 };
 
@@ -137,6 +163,7 @@ function dialogRuntime(over = {}) {
 	const released = { count: 0 };
 	const sender = {
 		Type: 0,
+		getScriptName: () => "GATEWARD",
 		getStat: () => 0,
 		getInternalFlag: () => IF.VISIBLE,
 		releaseCurrentAction() {
@@ -171,15 +198,34 @@ test("beginDialog refuses when there is no source, no target or no GameControl (
 	// No speaker (BD.OWN with an unresolvable target).
 	const none = dialogRuntime();
 	none.runtime.matching.getStoredActorFromObject = () => null;
-	beginDialog(none.sender, {}, BD.OWN, none.runtime);
-	assert.match(none.logs[0], /error Speaker for dialog couldn't be found/);
+	const noneLines = captureLogs(() => beginDialog(none.sender, {}, BD.OWN, none.runtime));
+	// GSUtils.cpp:1124 — the sender, its type and the flags (r2277, DMA-2)
+	assert.ok(
+		noneLines.some((l) =>
+			l.includes("Speaker for dialog couldn't be found (Sender: GATEWARD, Type: 0) Flags:"),
+		),
+		noneLines.join("\n"),
+	);
 	assert.equal(none.released.count, 1);
 
 	// A non-actor target.
 	const area = dialogRuntime();
 	area.runtime.matching.getStoredActorFromObject = () => ({ Type: 2 });
-	beginDialog(area.sender, {}, 0, area.runtime);
-	assert.match(area.logs[0], /error Target for dialog couldn't be found/);
+	const object = { objectName: "Gorion", objectFields: [], objectFilters: [] };
+	const areaLines = captureLogs(() =>
+		beginDialog(area.sender, { objects: [null, object] }, 0, area.runtime),
+	);
+	// GSUtils.cpp:1136–1147 — the sender line, then the target object's dump
+	assert.ok(
+		areaLines.some((l) =>
+			l.includes("Target for dialog couldn't be found (Sender: GATEWARD, Type: 0)."),
+		),
+		areaLines.join("\n"),
+	);
+	assert.ok(
+		areaLines.some((l) => l.includes("Target object: Object: Gorion")),
+		areaLines.join("\n"),
+	);
 	assert.equal(area.released.count, 1);
 
 	// A visible source but no GameControl at all.

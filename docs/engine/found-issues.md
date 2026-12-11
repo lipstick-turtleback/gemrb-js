@@ -9,6 +9,10 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T10:45Z · death, kill XP and morale audit
+
+See the [death and morale audit](audit-death-morale-2026-12-11.md). Verified clean: `ShareXP`/`GetXPFromCR`/`AddExperience`/`ProcessKillXP`, `Die`, `CheckOnDeath`, `Resurrect`, `Heal`, `pcf_morale` and morale recovery, `SendDiedTrigger`, `Panic`, `Turn`, `EveryoneDead`, and five depth-flagged FX/Actor bodies (false positives). DMA-1 and DMA-2 are fixed in r2277 and [archived](found-issues-archive.md).
+
 ## 2026-12-11T10:25Z · BG:EE profile and area boot audit
 
 See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md). Verified clean: the r2276 `bgee` profile (upstream's own tables), the BG:EE CHU UI, and boots of AR2600, AR0700, AR4800, AR2301, AR1900 and AR0602. DORN.CRE's empty item slot is upstream-identical and listed in `known-issues.md`.
