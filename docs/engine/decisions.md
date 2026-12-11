@@ -591,3 +591,16 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   derives it that way: same numbers on BG2:EE, and a free slot on IWD:EE. The literal
   remains the fallback (rule 15: no BG2:EE layout baked in for other games).
   `r2302-class-shaman-slot.test.js` pins both games.
+- **2026-12-12 · r2303 · IWD:EE scrollbar art is scaled down to its CHU size (IWE-2; owner decision).**
+  IWD:EE redrew `GUISCRCW`/`GUISCRC` at 4× (64×88) for its own scaled `.menu` UI.
+  GemRB's `ScrollBar::Init` widens a control to its widest frame (`ScrollBar.h:70–83`),
+  so every CHU scrollbar drew 64 px wide over its list or text box. Upstream would do the
+  same, which is why r2275 left it open. The owner has now asked for the fix. The seam is
+  data plus one hook: the IWD:EE profile's `IWDEE_GUI_ART_SCALE` (`{GUISCRCW: 4, GUISCRC: 4}`),
+  and the resource cache's `loadBamFactory`, which scales those factories' frames once
+  through the ported `Video::SpriteScaleDown` (`AnimationFactory.scaleFramesDown`). No core
+  GUI code checks the game (rule 15), and other games' tables are empty. Without a video
+  driver (headless tools) the frames stay native and the cache logs it once per BAM. The
+  set of scaled factories is a `WeakSet`, and the warning set is bounded by the table's
+  keys (rule 21). `ROUNDBUT` stays at native size for now.
+  `r2303-iwdee-gui-art-scale.test.js` pins it.

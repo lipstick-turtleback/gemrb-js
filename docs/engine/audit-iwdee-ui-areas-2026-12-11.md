@@ -156,3 +156,14 @@ The owner chose to add an `iwdee` profile (decisions.md r2275). After it:
   `HasContinuation = 1` is correct. The empty area name only appears in debug boots.
 - AR2100, which ships `AR2100.ini`, boots with `SpawnIni = 1`. Live INI spawns were not
   confirmed (the debug HUD counted 18 actors against 16 ARE actors and a party of 3).
+
+### r2303 update — scrollbars fixed (owner decision 2026-12-12)
+
+The owner asked for the oversized IWD:EE scrollbars to be fixed. The IWD:EE profile
+(`data/unhardcoded/iwdee.js` `IWDEE_GUI_ART_SCALE`) lists `GUISCRCW` and `GUISCRC` at
+ratio 4. The resource cache (`boot.js` `loadBamFactory`) scales their frames down once
+through `Video::SpriteScaleDown`, the call `Button::SetPicture` makes. Every scrollbar
+path reads that one factory: CHU controls, script-created bars and the TextArea template.
+The frames are 16×22 like BG2:EE's, so `ScrollBar::Init` keeps the CHU's 16 px width.
+Gallery renders of GUICG 9 and GUISTORE 2 show the bars inside their troughs. `ROUNDBUT`
+(128×128) is not scaled yet and keeps IWE-2 open.

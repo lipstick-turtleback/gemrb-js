@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T04:50Z · r2303 — IWD:EE scrollbars drawn 4× too wide
+
+See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (Finding 2, r2303 note).
+
+| id                 | severity | subsystem | port location                                        | oracle cite                              | finding                                                                                                                                                                                                                                                                                                                          | status                                                                   |
+| ------------------ | -------- | --------- | ---------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| IWE-2 (scrollbars) | P2       | CHU art   | `boot.js` resource cache, `core/AnimationFactory.js` | `ScrollBar.h:70–83`, `Video.cpp:217–240` | IWD:EE's `GUISCRCW`/`GUISCRC` frames are 64×88 (BG2:EE: 16×22), so `ScrollBar::Init` widened every CHU scrollbar to 64 px over the text and list boxes. Owner decision 2026-12-12: fix it. The IWD:EE profile lists both BAMs at ratio 4, and the resource cache scales their frames down once through `Video::SpriteScaleDown`. | fixed r2303 (`r2303-iwdee-gui-art-scale.test.js`, fails without the fix) |
+
 ## 2026-12-12T04:20Z · r2302 — IWD:EE Shaman class button
 
 See the [audit](audit-iwdee-chargen-2026-12-12.md) (Class step).

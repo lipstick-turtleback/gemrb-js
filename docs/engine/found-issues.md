@@ -144,10 +144,10 @@ See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md). Verified clean: the r
 
 See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
 
-| id    | severity | subsystem | port location                 | oracle cite                                    | finding                                                                                                         | status |
-| ----- | -------- | --------- | ----------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------ |
-| IWE-2 | P2       | CHU art   | `core/GUI/ScrollBar.js:48–49` | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE `GUISCRCW`/`GUISCRC` (64×88) and `ROUNDBUT` (128×128) are 4× art; the scrollbars widen as upstream does. | open   |
-| IWE-4 | P3       | CHU art   | `plugins/CHUImporter`         | `CHUImporter.cpp` GetButton                    | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.         | open   |
+| id    | severity | subsystem | port location                 | oracle cite                                    | finding                                                                                                                                                                                              | status |
+| ----- | -------- | --------- | ----------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| IWE-2 | P3       | CHU art   | `core/GUI/ScrollBar.js:48–49` | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE ships 4× GUI art. The scrollbar half (`GUISCRCW`/`GUISCRC`, 64×88) is fixed in r2303 ([archived](found-issues-archive.md)); `ROUNDBUT` (128×128 round buttons) is still drawn at native size. | open   |
+| IWE-4 | P3       | CHU art   | `plugins/CHUImporter`         | `CHUImporter.cpp` GetButton                    | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.                                                                                              | open   |
 
 ## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
 

@@ -360,6 +360,7 @@ import { loadAreaSearchmap } from "./core/Video/AreaView.js";
 import { setVideoDriver, VideoDriver } from "./core/Video/Video.js";
 import { GAMVersion } from "./core/versions.js";
 import {
+	IWDEE_GUI_ART_SCALE,
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_BGEE,
@@ -1795,12 +1796,40 @@ export function createResourceCache(
 		});
 	}
 
+	// r2303 (IWE-2, port addition): the game's oversized GUI art (GUI_ART_SCALE_BY_TYPE).
+	const guiArtScale = GUI_ART_SCALE_BY_TYPE[gameType] ?? null;
+	const scaledGuiArt = new WeakSet(); // factories already scaled; weak, so never a leak
+	const guiArtWarned = new Set(); // bounded by the scale table's few keys
+	function scaleGuiArt(key, factory) {
+		const ratio = guiArtScale?.[key];
+		if (!ratio || !factory || scaledGuiArt.has(factory)) return factory;
+		if (!VideoDriver) {
+			// Headless consumers without a video driver keep the native frames.
+			if (!guiArtWarned.has(key)) {
+				guiArtWarned.add(key);
+				Log(
+					LogLevel.WARNING,
+					"ResourceCache",
+					"{}: no video driver, GUI art stays at native size",
+					key,
+				);
+			}
+			return factory;
+		}
+		if (factory.scaleFramesDown(ratio, VideoDriver)) scaledGuiArt.add(factory);
+		return factory;
+	}
+
 	function loadBamFactory(ref) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
 		// Once GameData exists, its Factory is the canonical BAM registry
 		// (GameData.cpp:310–328). The fallback serves standalone cache consumers.
-		if (bamFactoryResolver) return bamFactoryResolver(key);
+		if (bamFactoryResolver) return scaleGuiArt(key, bamFactoryResolver(key));
+		return scaleGuiArt(key, loadBamFactoryUncached(key));
+	}
+
+	function loadBamFactoryUncached(key) {
 		return memo(bamFactories, key, "BAM", () => {
 			const bytes = scheduler.getBytesSync(key, extToType("bam"));
 			if (!bytes) return null;
@@ -2344,6 +2373,15 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  * setup is always the running game's own. The port mounts the same sets as data, and this map
  * is the resref lookup over them.
  */
+/**
+ * Port addition (r2303, IWE-2; decisions.md): per game type, the GUI BAMs shipped at an
+ * integer multiple of their CHU size, which the resource cache scales down once
+ * (`AnimationFactory.scaleFramesDown`). Only IWD:EE needs one.
+ */
+const GUI_ART_SCALE_BY_TYPE = Object.freeze({
+	iwdee: IWDEE_GUI_ART_SCALE,
+});
+
 const GEMRB_INI_BY_TYPE = Object.freeze({
 	bg2: UNHARDCODED_BG2,
 	bg2ee: UNHARDCODED_BG2EE,
