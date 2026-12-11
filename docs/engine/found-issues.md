@@ -11,8 +11,8 @@ thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
 ## 2026-12-12T03:10Z · IWD:EE start menu and chargen walk (r2301)
 
-See the [audit](audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits) is fixed and
-[archived](found-issues-archive.md). IWE-5 is disproven (archived).
+See the [audit](audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2301) and IWE-9
+(hidden Shaman class button, r2302) are fixed and [archived](found-issues-archive.md). IWE-5 is disproven (archived).
 
 | id    | severity | subsystem | port location               | oracle cite                                          | finding                                                                                                                                                                                                                                                       | status                |
 | ----- | -------- | --------- | --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |

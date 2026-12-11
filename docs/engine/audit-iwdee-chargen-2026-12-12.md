@@ -44,3 +44,15 @@ Classified as data shapes or upstream behaviour:
   IWD:EE's key, and it fails without the fix.
 - Verified live: the Appearance step shows IWD:EE portraits, and the arrows cycle through
   male portraits.
+
+## Class step (r2302)
+
+| id    | severity | area       | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | status      |
+| ----- | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| IWE-9 | P2       | chargen UI | Shaman is offered (bg2ee `classes.2da`; IWD:EE's `CLSRCREQ` allows it for humans, half-elves and half-orcs), but its button is hidden. bg2ee's GUICG window 2 has no control 18, so `GUICG2.py:45–49` creates it at the literal BG2:EE spot (22, 416, 340, 32). IWD:EE's window 2 is laid out differently (864×710, buttons from y=100 about 33 px apart), so control 17 (Barbarian) sits at y=426 after the −10 shift and the created button lands under it. The window opens on Shaman's description (the last bound class, `Control.cpp:189–192`, upstream-identical) with no visible Shaman button. | fixed r2302 |
+
+The literal equals "one pixel below the previous class button" on BG2:EE: control 17 is
+(22, 393−10, 340, 32), so 383+32+1 = 416. The port now derives the created button's frame
+from control 17's shifted frame. That gives upstream's exact numbers on BG2:EE and
+(23, 459, 340, 32) on IWD:EE, the free slot below Barbarian. When the previous button is
+missing, the port keeps upstream's literal.

@@ -583,3 +583,11 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
     window is not open.
   - IWE-7 (IWD:EE has no `S` small portraits) waits on an owner decision.
   - IWE-8 (`moverate.2da`) waits on a speed comparison.
+- **2026-12-12 · r2302 · The created Shaman class button takes the slot below control 17 (IWE-9).**
+  `GUICG2.py:45–49` creates the EE Shaman button at BG2:EE's literal (22, 416, 340, 32),
+  because bg2ee's GUICG window 2 has no control 18. IWD:EE's window 2 is laid out
+  differently, so the button landed under Barbarian and Shaman could not be picked. The
+  literal is exactly "one pixel below the shifted control 17" on BG2:EE, so the port
+  derives it that way: same numbers on BG2:EE, and a free slot on IWD:EE. The literal
+  remains the fallback (rule 15: no BG2:EE layout baked in for other games).
+  `r2302-class-shaman-slot.test.js` pins both games.

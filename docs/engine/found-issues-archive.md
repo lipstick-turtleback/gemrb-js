@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T04:20Z · r2302 — IWD:EE Shaman class button
+
+See the [audit](audit-iwdee-chargen-2026-12-12.md) (Class step).
+
+| id    | severity | subsystem  | port location                       | oracle cite       | finding                                                                                                                                                                                                                                                                           | status                                                                 |
+| ----- | -------- | ---------- | ----------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| IWE-9 | P2       | chargen UI | `GUIScripts/GUICG2.js` (class step) | `GUICG2.py:45–49` | The created Shaman button (control 18) used BG2:EE's literal slot (22, 416). IWD:EE's GUICG window 2 has a different layout, so Shaman sat under Barbarian and could not be chosen. It is now derived from control 17's shifted frame (+h+1), which equals the literal on BG2:EE. | fixed r2302 (`r2302-class-shaman-slot.test.js`, fails without the fix) |
+
 ## 2026-12-12T03:10Z · r2301 — IWD:EE chargen portraits
 
 See the [audit](audit-iwdee-chargen-2026-12-12.md).
