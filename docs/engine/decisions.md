@@ -604,3 +604,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   set of scaled factories is a `WeakSet`, and the warning set is bounded by the table's
   keys (rule 21). `ROUNDBUT` stays at native size for now.
   `r2303-iwdee-gui-art-scale.test.js` pins it.
+- **2026-12-12 · r2304 · `ROUNDBUT` joins the IWD:EE art scale table (IWE-2 closed).**
+  The owner asked for the round buttons to be scaled like the scrollbars (r2303). IWD:EE's
+  128×128 `ROUNDBUT` frames are the GUIOPT checkboxes, and they were clipped to their
+  32×32 buttons, so every checkbox was invisible. The frames now go through the same
+  once-per-factory `Video::SpriteScaleDown` at ratio 4. No code changed beyond the table
+  entry and its test.

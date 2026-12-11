@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T05:10Z · r2304 — IWD:EE options checkboxes invisible (IWE-2 closed)
+
+See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (r2304 note). The row below is
+IWE-2 as it stood after r2303, moved verbatim, then its status.
+
+| IWE-2 | P3 | CHU art | `core/GUI/ScrollBar.js:48–49` | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE ships 4× GUI art. The scrollbar half (`GUISCRCW`/`GUISCRC`, 64×88) is fixed in r2303 ([archived](found-issues-archive.md)); `ROUNDBUT` (128×128 round buttons) is still drawn at native size. | fixed r2304: `ROUNDBUT` added to `IWDEE_GUI_ART_SCALE`; the 128×128 frames had been clipped to the 32×32 buttons, so every GUIOPT checkbox was invisible (`r2303-iwdee-gui-art-scale.test.js`) |
+
 ## 2026-12-12T04:50Z · r2303 — IWD:EE scrollbars drawn 4× too wide
 
 See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (Finding 2, r2303 note).

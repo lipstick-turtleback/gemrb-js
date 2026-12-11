@@ -44,4 +44,8 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 export const IWDEE_GUI_ART_SCALE = Object.freeze({
 	GUISCRCW: 4,
 	GUISCRC: 4,
+	// r2303b: the options checkboxes (GUIOPT, 32×32 and 44×44 controls). IWD:EE's frames are
+	// 128×128 (BG2:EE: 32×32), and a button clips its sprite to its own frame, so only
+	// the art's blank top-left corner showed and every checkbox was invisible.
+	ROUNDBUT: 4,
 });

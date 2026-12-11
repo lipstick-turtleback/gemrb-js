@@ -36,8 +36,8 @@ test("AnimationFactory.scaleFramesDown replaces every frame with its downscaled 
 	assert.equal(other.frames[0].Frame.w, 8);
 });
 
-test("the IWD:EE profile lists exactly the two 4× scrollbar BAMs", () => {
-	assert.deepEqual({ ...IWDEE_GUI_ART_SCALE }, { GUISCRCW: 4, GUISCRC: 4 });
+test("the IWD:EE profile lists exactly its three 4× GUI BAMs", () => {
+	assert.deepEqual({ ...IWDEE_GUI_ART_SCALE }, { GUISCRCW: 4, GUISCRC: 4, ROUNDBUT: 4 });
 });
 
 for (const [game, install, expectedW] of [
@@ -76,5 +76,10 @@ for (const [game, install, expectedW] of [
 		const again = eng.cache.peekBamFactory("GUISCRCW");
 		assert.equal(again.frames[0].Frame.w, factory.frames[0].Frame.w);
 		assert.ok(again.frames[0].Frame.w > 0);
+		// r2303b: the options checkboxes match their 32×32 CHU controls
+		const round = eng.cache.peekBamFactory("ROUNDBUT");
+		assert.ok(round);
+		for (const frame of round.frames.filter(Boolean))
+			assert.deepEqual([frame.Frame.w, frame.Frame.h], [32, 32], `${game} ROUNDBUT frame`);
 	});
 }
