@@ -373,3 +373,17 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   Behaviour change: the `?hero=random` hero leaves through the real `CharGenEnd`, so it
   keeps the GAM's ControlStatus like any chargen hero (no forced party AI). BO-5 (IWD:EE
   on bg2's `Start`) stays open. `r2282-dev-start.test.js`, `dev-entry.test.js`.
+- **2026-12-11 · r2284 · Random-area soak: TranslateStat reads hex like upstream
+  (SOAK-1).** At the owner's request ("load random areas and check the game flow
+  for errors"), 40 random BG2:EE areas each ran in their own process with the party
+  walking ([audit](audit-area-soak-2026-12-11.md)). All 40 load, tick and path. One
+  engine bug: `translateStat` matched numbers with `/^\d+$/`, but upstream's
+  `valid_unsignednumber` is `strtoul(base 0)` (`Interface.cpp:4157`,
+  `globals.h:210–215`), so SPLPROT.2da's hex stat `0x10a` resolved to `~0` and logged
+  FATAL. It now uses the existing `validUnsignedNumber` port. The soak's STUCK reports
+  were probe bugs: its flood fill read the raw ARE search map with no doors, and it
+  dropped entrance-less areas on a wall. It now floods the engine's live
+  `TileProps::QuerySearchMap` without DOOR_IMPASSABLE cells and labels the latter
+  `SKIP`. The other lines are upstream-identical or data shape and are recorded in
+  `known-issues.md`; SOAK-10 (PATHFINDER debug formatting, P4) is open.
+  `r2284-translate-stat-hex.test.js`.

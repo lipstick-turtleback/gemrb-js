@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T15:55Z · random-area soak (r2284)
+
+See the [area soak audit](audit-area-soak-2026-12-11.md). 40 random BG2:EE areas, one process each: all load, tick and path. Verified clean (upstream-identical or data shape, now in `known-issues.md`): `Could not load spell '*'` (`Actor.cpp:9648`), `SPWI212 not known or memorized` (`Scriptable.cpp:1270`), `MSA2a4` (`CharAnimations.cpp:2600`), `MX1602.MUS` (`MUSImporter.cpp:76`), `ActionOverride failed: dadrow4` (`GameScript.cpp:2264`). SOAK-1 is fixed (archive).
+
+| id      | severity | subsystem | port location                 | oracle cite               | finding                                                                                                                                                                        | status |
+| ------- | -------- | --------- | ----------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| SOAK-10 | P4       | debug log | `core/PathFinder.js` FindPath | `PathFinder.cpp` FindPath | The PATHFINDER debug line prints `caller = undefined` and `[Point]` for source and destination; upstream prints the caller's script name and the coordinates. Debug mode only. | open   |
+
 ## 2026-12-11T14:30Z · boot order audit (r2281 review)
 
 See the [boot order audit](audit-boot-order-2026-12-11.md) and [specs/boot-order.md](specs/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).

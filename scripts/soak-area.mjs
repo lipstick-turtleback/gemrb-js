@@ -90,8 +90,22 @@ for (const name of names) {
 		// MOVE=1: send each pc to several random passable searchmap cells (pathfinding, walking, collisions);
 		// reports pcs that never arrive/progress as STUCK (searchmap flag bit 0 = PASSABLE).
 		if (process.env.MOVE) {
-			const sm = view.searchmap;
-			// only cells connected (4-neighbourhood flood fill) to the party's start are valid targets
+			// The flood fill reads the engine's live search map (TileProps.cpp QuerySearchMap), which
+			// carries the closed doors' DOOR_IMPASSABLE painting; the raw `view.searchmap` has no
+			// doors, so it sent the party at rooms behind shut doors and reported them STUCK (r2284).
+			const tp = map.tileProps;
+			const sm = tp
+				? {
+						width: tp.size.w,
+						height: tp.size.h,
+						flags: Uint8Array.from({ length: tp.size.w * tp.size.h }, (_, c) => {
+							// PathMapFlags (TileProps.h:25–41): PASSABLE 1, DOOR_IMPASSABLE 32
+							const f = tp.querySearchMap({ x: c % tp.size.w, y: Math.floor(c / tp.size.w) });
+							return f & 1 && !(f & 32) ? 1 : 0;
+						}),
+					}
+				: null;
+			// only cells connected (8-neighbourhood flood fill) to the party's start are valid targets
 			const cells = [];
 			if (sm?.flags) {
 				const start = Math.floor(party[0].Pos.y / 12) * sm.width + Math.floor(party[0].Pos.x / 16);
@@ -173,7 +187,10 @@ for (const name of names) {
 						);
 				});
 			}
-			if (cells.length && !progressed) {
+			if (cells.length <= 1 && !view.entities?.entrances?.length) {
+				// no ARE entrance: the party stands on the probe's own fallback point, which may be a wall
+				note("SKIP", name, "no entrance in the ARE; the fallback start is not walkable");
+			} else if (cells.length && !progressed) {
 				note("STUCK", name, "no party member moved in 3 legs");
 				if (process.env.LISTSTUCK) console.log("STUCK", name);
 			}

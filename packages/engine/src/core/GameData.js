@@ -28,7 +28,7 @@ import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
-import { GFFlags, strtounsigned } from "./globals.js";
+import { GFFlags, strtounsigned, validUnsignedNumber } from "./globals.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 
 /**
@@ -253,7 +253,11 @@ function statsSymbol(svc) {
 
 export function translateStat(raw, svc = null) {
 	const name = String(raw).trim();
-	if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
+	// Interface.cpp:4157 valid_unsignednumber → strtoul(base 0): hex (`0x10a` in
+	// SPLPROT.2da), octal and any numeric prefix count. A decimal-only test sent the
+	// hex rows to the symbol table and logged the FATAL below (r2284).
+	const num = validUnsignedNumber(name);
+	if (num.ok) return num.val;
 	const upper = name.toUpperCase();
 	const v = IE[upper] ?? IE[`IE_${upper}`];
 	if (typeof v === "number") return v;

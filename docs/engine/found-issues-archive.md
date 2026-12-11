@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T15:55Z · r2284 — random-area soak
+
+See the [area soak audit](audit-area-soak-2026-12-11.md).
+
+| id     | severity | subsystem | port location                      | oracle cite                               | finding                                                                                                                                                                                                                                                                               | status                                                |
+| ------ | -------- | --------- | ---------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| SOAK-1 | P2       | engine    | `core/GameData.js` `translateStat` | `Interface.cpp:4157`, `globals.h:210–215` | Numbers were matched with `/^\d+$/`; upstream's `valid_unsignednumber` is `strtoul(base 0)`. SPLPROT.2da's hex stat (`0x10a`) went to `stats.ids`, resolved to `~0` and logged FATAL `Cannot load statistic name mappings`, so IWD-style spell-protection checks read the wrong stat. | fixed r2284 (`test/r2284-translate-stat-hex.test.js`) |
+
 ## 2026-12-11T14:30Z · r2282 — boot order (r2281 review)
 
 See the [boot order audit](audit-boot-order-2026-12-11.md).
