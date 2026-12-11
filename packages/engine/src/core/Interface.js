@@ -3837,7 +3837,8 @@ export function consumeNextScript() {
  * (thin, rule 13: plugin/window ownership lives above this store).
  * @param {{ game?: object|null, quitGame?: Function|null, loadGame?: Function|null,
  *   closeAllWindows?: Function|null, detachGameControl?: Function|null,
- *   resetTimer?: Function|null, enterGame?: Function|null, guiscript?: object|null }} seams
+ *   resetTimer?: Function|null, enterGame?: Function|null, loadFailed?: Function|null,
+ *   guiscript?: object|null }} seams
  */
 export function handleFlags({
 	game = null,
@@ -3847,6 +3848,7 @@ export function handleFlags({
 	detachGameControl: detachSeam = null,
 	resetTimer = null,
 	enterGame = null,
+	loadFailed = null,
 	guiscript = null,
 } = {}) {
 	if (suspendedLoad) {
@@ -3910,6 +3912,9 @@ export function handleFlags({
 						);
 						quitFlag &= ~QuitFlags.ENTERGAME;
 						clearNextScript();
+						// Port addition: let the caller settle its entry at the same failure
+						// boundary where LoadGame would terminate upstream (Interface.cpp:2620).
+						loadFailed?.(err);
 					},
 				);
 				return;

@@ -907,17 +907,24 @@ async function boot(gameFilesystem, label, source = {}) {
 	}
 	setStatus(pregame ? "start menu…" : "dev entry…");
 	emptyEl.style.display = "none";
-	const entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
-		saveConfig: saveGameplayConfig,
-		signal: keyboard.signal,
-	});
-	if (keyboard.signal.aborted) {
-		eng.cache.dispose();
-		return;
+	let entry;
+	try {
+		entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
+			saveConfig: saveGameplayConfig,
+			signal: keyboard.signal,
+		});
+	} catch (error) {
+		if (!keyboard.signal.aborted) throw error; // Existing boot failure status and log.
+		mainLogger.debug("Boot", "Closed pre-game session failed: {}", error?.message ?? error);
+	} finally {
+		if (!entry || keyboard.signal.aborted) {
+			preparedHud.manager.dispose();
+			eng.cache.dispose();
+			if (!keyboard.signal.aborted) emptyEl.style.display = "";
+		}
 	}
+	if (keyboard.signal.aborted) return;
 	if (!entry) {
-		preparedHud.manager.dispose();
-		emptyEl.style.display = "";
 		setStatus("Campaign closed");
 		return;
 	}

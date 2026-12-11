@@ -4494,6 +4494,7 @@ export async function bootEngine({
 		// Interface.cpp:867–882 — StartGameControl, ChangeMap(protagonist) and the
 		// game window attach: the host's map entry, given the first selected PC.
 		enterGame: null,
+		entryFailed: null, // hosted failure at the pre-game entry boundary (Interface.cpp:2620)
 		// specs/boot-order.md §3: the host's dev-entry recipe DevStart/DevSetup read (which
 		// party, or which save). Null outside a dev entry.
 		devEntry: null,
@@ -6260,6 +6261,7 @@ export async function bootEngine({
 			prepareLevelUp: prepareLevelUpSeam,
 			dualClass: dualClassSeam,
 			devEntry: guiHooks.devEntry, // DevStart/DevSetup recipe (specs/boot-order.md §3)
+			entryFailed: guiHooks.entryFailed,
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
 			/** core->timer.SetMoveViewPort (GlobalTimer.cpp:43–60) — MapControl::UpdateViewport
@@ -7288,6 +7290,7 @@ export async function bootEngine({
 				quitGame: pumpQuitGame,
 				closeAllWindows: pumpCloseWindows,
 				enterGame: runEnterGame,
+				loadFailed: guiHooks.entryFailed,
 				resetTimer,
 				guiscript: guiScriptEngine,
 			},

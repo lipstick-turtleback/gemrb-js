@@ -485,3 +485,11 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   The optional version controls writing when SaveAsOriginal is enabled
   (`GAMImporter.cpp:70–81`). Headless pins use BG2:EE data, a synthetic
   authored party, and the IWD2/PST script facades.
+- **2026-12-11 · r2295 · Failed save entry reaches the browser status (ALF-5).**
+  The [async load audit](audit-async-load-flags-2026-12-11.md) traced both a
+  missing save slot and a rejected queued load. The pre-game host now observes
+  the failure at the load boundary (`Interface.cpp:2614–2620`) or in the dev
+  recipe, releases its prepared windows, and uses the existing boot failure
+  status. Both failures are pinned in `dev-entry.test.js`. A local BG2:EE
+  browser check reached the missing-slot error, then started a random hero
+  and entered AR0602.

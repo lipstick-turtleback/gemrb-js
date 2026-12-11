@@ -114,6 +114,9 @@ Rules for every entry:
    Missing or invalid input rejects the pass and drops entry and script
    change. GemRB aborts on a load error (`:2614–2620`), while the hosted
    port logs it and leaves the process running (ALF-3).
+   The pre-game host settles entry with that same error and releases its
+   prepared windows. A missing dev-slot lookup reaches the same status
+   before any load is queued (ALF-5).
    With a null holder, LoadGame instead reads the configured default GAM
    and WMPs (`:2539–2545`, ALF-4). An explicit GAM version only selects
    the output format with SaveAsOriginal enabled (`GAMImporter.cpp:70–81`).

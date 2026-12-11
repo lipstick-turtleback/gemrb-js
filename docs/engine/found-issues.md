@@ -19,9 +19,8 @@ ALF-3 and ALF-4 are fixed in r2294 and [archived](found-issues-archive.md).
 
 ## 2026-12-11T16:34Z · failed browser save entry (r2294)
 
-| id    | severity | subsystem  | port location                                                 | oracle cite               | finding                                                                                                                               | status |
-| ----- | -------- | ---------- | ------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| ALF-5 | P2       | game entry | `apps/game/main.js` save entry; `apps/game/chargen-screen.js` | `Interface.cpp:2614–2620` | A failed queued `?save=` load logs and drops entry, but the browser's pre-game promise keeps waiting and the status stays on loading. | open   |
+ALF-5 is fixed in r2295 and [archived](found-issues-archive.md). The browser
+showed the missing-slot error and then entered a new campaign from Hero.
 
 ## 2026-12-11T16:08Z · pointer tracking (r2292)
 

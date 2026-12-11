@@ -19,6 +19,7 @@ import {
 import { GAMVersion } from "@grb/engine/core/versions.js";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { runCharGenScreen } from "./chargen-screen.js";
 import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "./dev-entry.js";
 
 /** mulberry32 — a seeded [0,1) source (a constant one would never pass GUICG4's reroll law). */
@@ -67,6 +68,75 @@ const path = decodeURIComponent(
 	new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
+
+test("BG2:EE pre-game stops and reports missing or unreadable saves", { skip }, async (t) => {
+	const frames = new Map();
+	let nextFrame = 0;
+	const platform = {
+		window: new EventTarget(),
+		requestAnimationFrame: (frame) => {
+			frames.set(++nextFrame, frame);
+			return nextFrame;
+		},
+		cancelAnimationFrame: (id) => frames.delete(id),
+	};
+	for (const [key, value] of Object.entries(platform)) {
+		const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+		Object.defineProperty(globalThis, key, { configurable: true, value });
+		t.after(() => {
+			if (previous) Object.defineProperty(globalThis, key, previous);
+			else Reflect.deleteProperty(globalThis, key);
+		});
+	}
+
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	eng.guiHooks.windowServices = {};
+	const prepared = { manager: { drawWindows() {} }, events: {} };
+	const canvas = new EventTarget();
+	const video = { swapBuffers() {} };
+	const observeFailure = async () => {
+		const abort = new AbortController();
+		let outcome;
+		const entry = runCharGenScreen(eng, canvas, video, prepared, { signal: abort.signal }).then(
+			(result) => {
+				outcome = { result };
+			},
+			(error) => {
+				outcome = { error };
+			},
+		);
+		try {
+			// Each explicit frame leaves time for a rejected LoadGame promise to settle.
+			for (let i = 0; i < 4 && !outcome; i++) {
+				const [id, frame] = frames.entries().next().value;
+				frames.delete(id);
+				frame();
+				await new Promise((resolve) => setImmediate(resolve));
+			}
+			assert.ok(outcome?.error, "a failed save must reject entry without waiting for abort");
+			assert.equal(frames.size, 0, "pre-game rendering stops");
+			assert.equal(eng.guiHooks.enterGame, null, "pre-game restores the entry hook");
+			assert.equal(eng.guiHooks.entryFailed, null, "pre-game restores the failure hook");
+			return outcome.error.message;
+		} finally {
+			abort.abort();
+			await entry;
+		}
+	};
+
+	eng.armDevStart(devEntryRecipe(eng, { saveSlot: "missing-slot" }));
+	assert.match(await observeFailure(), /missing-slot/);
+
+	eng.queueLoadGame({ getName: () => "Unreadable slot", getGame: () => null });
+	eng.guiScriptSvc().enterGame();
+	assert.match(await observeFailure(), /Unreadable slot/);
+	assert.equal(eng.game.pcs.length, 0);
+});
 
 test("BG2:EE a missing save stream blocks entry, then a queued default load publishes the campaign", {
 	skip,

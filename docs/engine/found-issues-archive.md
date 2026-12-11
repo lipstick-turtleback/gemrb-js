@@ -6,6 +6,12 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T16:41Z · r2295 — failed browser save entry
+
+| id    | severity | subsystem  | port location                                                 | oracle cite               | finding                                                                                                                               | status                                                 |
+| ----- | -------- | ---------- | ------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| ALF-5 | P2       | game entry | `apps/game/main.js` save entry; `apps/game/chargen-screen.js` | `Interface.cpp:2614–2620` | A failed queued `?save=` load logs and drops entry, but the browser's pre-game promise keeps waiting and the status stays on loading. | fixed r2295 (`dev-entry.test.js`, browser smoke check) |
+
 ## 2026-12-11T16:32Z · r2294 — load dispatch
 
 | id    | severity | subsystem      | port location                                               | oracle cite                                                         | finding                                                                                                                            | status                            |

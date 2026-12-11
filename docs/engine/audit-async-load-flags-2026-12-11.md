@@ -66,3 +66,14 @@ the browser's `?save=` boot keeps waiting for `runCharGenScreen` to resolve.
 That promise settles on entry, quit, or a thrown frame error. The queued
 load now rejects inside the engine's frame and only logs there, so the
 status can remain “loading saved campaign…” until the player reopens a folder.
+
+The same wait occurs even earlier when the requested slot does not exist.
+`DevStart` logs the failed lookup and returns false before a flag is queued.
+The host observes neither that refusal nor the later queued-load failure.
+Both failure paths need to settle pre-game entry so the host can use its
+existing boot error status and release the prepared windows.
+
+Fixed in r2295. The guarded BG2:EE test drives the ordinary pre-game frame
+callback for both failures and checks that rendering stops and hooks are
+restored. A local browser boot with a nonexistent slot showed that slot
+in the error status. Clicking Hero from there opened AR0602 with a new party.

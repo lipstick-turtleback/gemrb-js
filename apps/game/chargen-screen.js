@@ -14,7 +14,7 @@ import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
 
 /**
- * Run the campaign menus until the scripts enter or quit the game.
+ * Run the campaign menus until the scripts enter, fail, or quit the game.
  * @param {object} eng boot result
  * @param {HTMLCanvasElement} canvas the fixed 1024×768 frame
  * @param {object} video the engine Video over the canvas
@@ -109,7 +109,9 @@ export async function runCharGenScreen(
 		rejectEntry = reject;
 	});
 	const priorEnterGame = eng.guiHooks.enterGame;
+	const priorEntryFailed = eng.guiHooks.entryFailed;
 	eng.guiHooks.enterGame = (pc, saved) => resolveEntry({ pc, saved });
+	eng.guiHooks.entryFailed = rejectEntry;
 	bootSignal?.addEventListener("abort", () => resolveEntry(null), { signal, once: true });
 	if (bootSignal?.aborted) resolveEntry(null);
 
@@ -139,5 +141,6 @@ export async function runCharGenScreen(
 		cancelAnimationFrame(frameRequest);
 		listeners.abort();
 		eng.guiHooks.enterGame = priorEnterGame;
+		eng.guiHooks.entryFailed = priorEntryFailed;
 	}
 }
