@@ -8239,9 +8239,9 @@ export class Actor extends Movable {
 		// iwd2 smite evil only lasts for one attack, but has an insane duration, so remove it manually
 		if (this.hasSpellState(OpcodeParams.SS_SMITEEVIL))
 			this.fxqueue.removeAllEffects?.(this.services.fxSmiteEvilRef);
-		// check for concealment first (iwd2), both our enemies' and from our phasing problems
+		// Actor.cpp:7513 shifts the unsigned phasing stat before adding target concealment.
 		const concealment =
-			(this.getStat(IE.IE_ETHEREALNESS) >> 8) + (target.getStat(IE.IE_ETHEREALNESS) & 0x64);
+			(this.getStat(IE.IE_ETHEREALNESS) >>> 8) + (target.getStat(IE.IE_ETHEREALNESS) & 0x64);
 		if (concealment && this.luckyRoll(1, 100, 0) < concealment) {
 			// can we retry?
 			if (!this.hasFeat(Feat.BlindFight) || this.luckyRoll(1, 100, 0) < concealment) {
@@ -8258,13 +8258,14 @@ export class Actor extends Movable {
 				return;
 			}
 		}
-		// iwd2 rerolls to check for criticals (second roll just needs to hit; on miss degrades to normal)
 		let roll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
-		let criticalroll = roll + this.getStat(IE.IE_CRITICALHITBONUS) + criticalBonus;
+		const criticalHitBonus = this.getStat(IE.IE_CRITICALHITBONUS) | 0; // Actor.cpp:7531,7534
+		let criticalroll = roll + criticalHitBonus + criticalBonus;
 		if (this.third) {
-			const ThreatRangeMin = wi.critrange - this.getStat(IE.IE_CRITICALHITBONUS);
+			// IWD2 rolls separately against the weapon's adjusted threat range (Actor.cpp:7532–7542).
+			const threatRangeMin = wi.critrange - criticalHitBonus;
 			criticalroll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
-			if (criticalroll < ThreatRangeMin || this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_CRITIMMUNITY)
+			if (criticalroll < threatRangeMin || this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_CRITIMMUNITY)
 				criticalroll = 1;
 			else criticalroll = attackRollDiceSides;
 		}
@@ -8352,7 +8353,8 @@ export class Actor extends Movable {
 			this.services.fxCriticalMissRef ?? { name: "CriticalMissModifier", opcode: -1 },
 		);
 		if (cmfx && Actor.isCriticalEffectEligible(wi, cmfx)) {
-			critMissThreshold += cmfx.Parameter1;
+			// Actor.cpp:7608 adds the dword and assigns the result back to a signed int.
+			critMissThreshold = (critMissThreshold + cmfx.Parameter1) | 0;
 		}
 		this.services.onDebugEvent?.({
 			type: "attack-roll",

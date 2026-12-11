@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-10T21:46Z · r2266 — critical rolls and concealment
+
+See the [critical roll audit](audit-critical-rolls-2026-12-10.md).
+
+| id    | severity | subsystem       | port location                            | oracle cite                                      | finding                                                              | status                               |
+| ----- | -------- | --------------- | ---------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------ |
+| CRI-1 | P2       | critical hits   | `core/Scriptable/Actor.js` PerformAttack | `Actor.cpp:7530–7542`, `FXOpcodes.cpp:7840–7846` | Negative modifiers can increase critical hits when read as unsigned. | fixed r2266 — `r1332-verify.test.js` |
+| CRI-2 | P2       | critical misses | `core/Scriptable/Actor.js` PerformAttack | `Actor.cpp:7604–7610`, `Effect.h:91`             | A negative fumble modifier can make every swing fumble.              | fixed r2266 — `r1332-verify.test.js` |
+| CRI-3 | P3       | concealment     | `core/Scriptable/Actor.js` PerformAttack | `Actor.cpp:7512–7522`, `Actor.h:448–449`         | Phasing's packed unsigned stat needs a logical right shift.          | fixed r2266 — `r1332-verify.test.js` |
+
 ## 2026-12-10T21:38Z · r2265 — attack rounds and initiative
 
 See the [attack round audit](audit-attack-rounds-2026-12-10.md).

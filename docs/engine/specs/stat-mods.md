@@ -459,30 +459,14 @@ natural-attack header) and BRELM/STEALGRD flags=3 (`USESTRENGTH|BREAKABLE`
 
 ## Immobile / sleep auto-hit (round 49)
 
-**Where.** `combat.js` `immobileTarget()`, consulted by the hit-check in
-`attackRoll` before both miss limbs (`Actor::PerformAttack`,
-`core/Scriptable/Actor.cpp:7563–7574`).
-
-**The chain.** Upstream evaluates `bool success = critical;` then, inside
-`if (!critical)`:
-
-```cpp
-if (target->Immobile() || (target->GetStat(IE_STATE_ID) & STATE_SLEEP)) {
-    // autohit against immobile enemies (true for stun, sleep, timestop at least)
-    success = true;
-} else if (roll == 1) {
-    success = false;
-} else {
-    success = (roll + rollMod) > (ReverseToHit ? tohit : defense);
-}
-```
-
-The law is the **order**: the auto-hit limb runs before the natural-1 limb,
-so even a nat 1 lands on a sleeping target — only a critical hit (which is
-already auto-success) outranks it. Our `natural` flag (d20 === 20 hits by
-skipping the threshold, d20 === 1 misses) stands in for both extremes, so
-`autoHit` must veto **both** miss branches; gating only the threshold limb
-would miss a sleeper on nat 1.
+`Actor::PerformAttack` starts with the critical result. For a
+non-critical roll, an immobile or sleeping defender satisfies
+the hit check even on a natural one. For a mobile, awake defender,
+one fails and other rolls use the strict defense comparison. Later,
+the critical-miss threshold can still stop a successful preliminary
+hit. An eligible `CriticalMissModifier` contributes its dword to the
+signed threshold, which starts at one
+(`Actor.cpp:7561–7575,7604–7610`).
 
 **`Actor::Immobile()`** (`:6662–6678`): true when `IE_CASTERHOLD` (slot 70,
 `ie_stats.h:294`) or `IE_HELD` (slot 58, `:280`) is nonzero, or
@@ -493,13 +477,15 @@ the hit limb — stunned/frozen/petrified targets arrive via `Immobile()`,
 sleepers via the state bit; HELD/CASTERHOLD are effect stacks, not states.
 All three STAT slots read via `getStat`/`stateGet` (Modified values).
 
-**Not auto-hit (dug, confirmed absent):** nothing else in the chain bypasses
-the threshold on BG2 — EE's `EXTSTATE_EYE_SWORD` hit-cancel (`:7577–7582`)
-and IWD2's concealment/`IE_ETHEREALNESS` reroll limbs (`:7511–7523`) are
-outside BG2's data space and unported. `MC_LARGE_CREATURE` swaps the
-weapon's _damage_ dice for an AltDice roll (`:7551–7556`, "another bizarre
-2E feature that's unused, but working") — it is not a hit-chain limb at
-all; it landed with round 50 below.
+The concealment check runs before the attack roll and adds the
+attacker's unsigned etherealness shifted right by eight to the
+defender's stat masked with `0x64`. Blind Fight can reroll the
+concealment miss. The critical-hit bonus is signed. It contributes
+to the classic roll total and is subtracted from the IWD2 threat
+range. IWD2 rolls separately against that range and checks its
+critical immunity flag. Eye of the Sword can force a miss after
+the preliminary hit check and resets the roll to two before
+fumble handling (`Actor.cpp:7512–7542,7577–7583`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 

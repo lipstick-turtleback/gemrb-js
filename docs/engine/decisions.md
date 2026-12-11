@@ -170,3 +170,8 @@
   returns the doubled APR as unsigned. Initiative narrows the product
   before division. Later swings divide the ordinary round size
   (`Actor.cpp:6689–6714,7455–7486`, `Interface.h:105–107`).
+- **2026-12-10 · r2266 · Match signed critical modifiers and packed concealment (CRI-1–3).**
+  Read the critical-hit bonus as signed for both critical calculations
+  and interpret the fumble threshold as signed after adding its effect.
+  Shift the attacker's packed concealment as unsigned and preserve
+  the target mask and Blind Fight order (`Actor.cpp:7512–7542,7604–7610`).

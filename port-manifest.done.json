@@ -5189,6 +5189,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2266-critical-rolls",
+			"source": "core/Scriptable/Actor.cpp:7512–7542,7604–7610 + core/Scriptable/Actor.h:448–449",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2266,
+			"notes": "CRI-1–3: signed critical modifiers and unsigned concealment, pinned through the full attack roll for classic and IWD2.",
+			"tests": [
+				"packages/engine/test/r1332-verify.test.js"
+			]
+		},
+		{
 			"id": "r2265-attack-rounds",
 			"source": "core/Scriptable/Actor.cpp:6689–6714,7455–7486 + core/Interface.h:105–107",
 			"target": "packages/engine/src/core/Scriptable/Actor.js",

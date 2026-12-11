@@ -43,15 +43,15 @@ Monk unarmed APR is
 1. Roll a d20 with `LuckyRoll`. Luck shifts ordinary results,
    preserves natural extremes, and cannot promote an ordinary result
    to 20.
-2. A natural 20 connects, and any critical roll at or above the attack
-   dice sides does (`criticalroll >= attackRollDiceSides`). Immobilized
-   or sleeping targets auto-hit even on a 1. Otherwise a natural 1
-   misses, and the BG2 threshold is strictly
-   `d20 + rollMod > (ReverseToHit ? THAC0 : defense)` — a roll that
-   ties the defense misses. That non-critical half is one named function
-   (`resolveNonCriticalAttack`, `Actor.js`), pinned at the tie, tie+1,
-   natural 1, the immobile autohit and the `ReverseToHit` branch
-   (`r2210-attack-hit-law.test.js`; `Actor.cpp:7561–7575`).
+2. A critical total at or above the dice sides succeeds at the hit
+   check. The classic total includes the signed critical-hit bonus.
+   IWD2 rolls separately against the weapon's adjusted threat range.
+   For an ordinary hit, an immobile or sleeping defender satisfies
+   the hit check even on a one. A mobile, awake defender avoids a
+   natural one, and other rolls require
+   `d20 + rollMod > (ReverseToHit ? THAC0 : defense)`.
+   The later fumble check can still reject a hit
+   (`Actor.cpp:7530–7575,7604–7610`).
 3. Effective THAC0 subtracts the weapon's hit bonus, the opcode 54
    bonus, and a Strength hit bonus when the weapon flags allow it.
    Lower THAC0 is better for the attacker. Lower AC is better for the
@@ -64,14 +64,14 @@ Monk unarmed APR is
    described in the defense spec.
 
 For example, effective THAC0 17 and defense 5 require an ordinary roll
-of 13 or higher. A 12 sums to 17 and misses. Critical handling is the
-ported one: the `CriticalMissModifier` effect raises the fumble
-threshold, immunity/protection/helmet-aversion effects clear the
-critical on the damage side, and `EXTSTATE_EYE_SWORD` strips the
-critical, forces a miss and burns a `SevenEyes` charge
-(`Actor.js:8230–8265`; `Actor.cpp:7561–7600,9674–9691`). Weapon
-specialisation and style bonuses are live: `weapprof` stars feed the
-specialisation table and `stylbonu.2da` gives the style AC and damage
+of 13 or higher. A 12 sums to 17 and misses. A signed
+`CriticalMissModifier` adjusts the fumble threshold. Immunity,
+protection and helmet aversion can clear the critical during
+damage calculation. Eye of the Sword forces a miss and burns
+a Seven Eyes charge (`Actor.cpp:7577–7583,7604–7610,9674–9691`).
+
+Weapon proficiency stars feed the specialisation table, and
+`stylbonu.2da` supplies the style AC and damage bonuses
 (`core/GameData.js:1228–1232`; `GameData.cpp:858–875`). Melee backstab
 applies its multiplier from an invisible attacker (`Actor.js:4779`;
 `Actor.cpp:4781–4949`).
