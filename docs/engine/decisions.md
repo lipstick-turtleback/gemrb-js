@@ -501,3 +501,14 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   touch modifiers (`View.cpp:773–809,814–833,846–851,875–880`).
   `gamecontrol-input.test.js` drives all three inputs through an offset
   game window and checks the unscaled edge calculation at 50% zoom.
+- **2026-12-11 · r2297 · Mislead copies load the right class script (SOAK-34).** BG2:EE
+  area batch 7 (40 areas, movement and combat) and the four content soaks over every
+  key resource (1648 SPL, 2867 ITM, 172 STO, 4735 CRE) ran with no throw and no memory
+  breach ([audit](audit-area-soak-2026-12-11.md), batch 7). Tracing the Mislead copy's
+  `Invalid item equipped...` (upstream-identical: `CopySelf(true)` gives no fist) found the
+  port bug: `fx_puppet_master` passes `ai = target->InParty != 0` when it sets a non-ally
+  copy's `"{:.7}m"` class script (`FXOpcodes.cpp:6850–6851`), and `ai` selects `.BS` over
+  `.BCS` (`GameScript.cpp:1816–1818`). The port had `!InParty`, so an enemy's illusion
+  looked for a missing `.BS` and stood idle. The ProjectImage pin now records the flag.
+  `GetActiveClass`'s log uses upstream's text, naming the actor. The spell and item soaks
+  set max HP before HP (SOAK-35, a probe bug).

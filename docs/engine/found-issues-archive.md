@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T19:02Z · r2297 — BG2:EE batch 7 and content soaks
+
+See the [area soak audit](audit-area-soak-2026-12-11.md).
+
+| id      | severity | subsystem | port location                                    | oracle cite                                           | finding                                                                                                                                                                                                                                         | status                                                                |
+| ------- | -------- | --------- | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| SOAK-34 | P2       | effects   | `plugins/FXOpcodes/handlers.js` `fxProjectImage` | `FXOpcodes.cpp:6850–6851`, `GameScript.cpp:1816–1818` | A non-ally Mislead copy's `"{:.7}m"` class script was set with `ai = !InParty`, the inverse of upstream's `InParty != 0`: an enemy caster's copy loaded a `.BS` that does not exist and stood idle, and a party caster's ignored the AI toggle. | fixed r2297 (`fxopcodes.test.js` ProjectImage, fails without the fix) |
+
 ## 2026-12-11T16:55Z · r2296 — viewport input
 
 | id    | severity | subsystem            | port location             | oracle cite                                                             | finding                                                                                                                                            | status                                    |

@@ -9,6 +9,13 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T19:02Z · BG2:EE batch 7 and content soaks (r2297)
+
+See the [area soak audit](audit-area-soak-2026-12-11.md), batch 7. Verified clean:
+1648 spells, 2867 items, 172 stores and 4735 creatures run without a throw; the
+new log lines SOAK-36…41 are data-true or upstream-identical. SOAK-34 (Mislead
+class script `ai` flag inverted) is fixed and [archived](found-issues-archive.md).
+
 ## 2026-12-11T16:55Z · viewport input (r2296)
 
 See the [viewport input audit](audit-viewport-input-2026-12-11.md).

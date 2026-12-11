@@ -6480,14 +6480,15 @@ export class Actor extends Movable {
 		for (let newclass = 1, mask = 1; mask <= newclassmask; newclass++, mask <<= 1) {
 			if (newclassmask === mask) return newclass;
 		}
-		// Actor.cpp:11657–11688 — fall-through logs ERROR (and error()-fatals
-		// when !oldclass); fall back to old class.
+		// Actor.cpp:11678–11681 — can be hit when starting a dual class (and by EE CREs
+		// that carry an MC_WAS flag on a single class, e.g. ARTEMIS); upstream's text.
 		Log(
 			LogLevel.ERROR,
 			"Actor",
-			"wrong multiclass bits: {} (oldclass {})!",
-			this.multiclass ?? 0,
+			"Dual-classed actor {} (old class {}) has wrong multiclass bits ({}), using old class!",
+			this.getName?.() ?? "",
 			oldclass,
+			this.multiclass ?? 0,
 		);
 		return oldclass;
 	}

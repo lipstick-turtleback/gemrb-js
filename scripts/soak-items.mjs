@@ -137,8 +137,9 @@ for (const ref of items) {
 				caster.fxqueue.effects.length + foe.fxqueue.effects.length - fx0,
 			);
 		caster.clearActions?.();
-		foe.setBase(IE.IE_HITPOINTS, 200);
+		// max first: pcf_hitpoint clamps HP to the current max (Actor.cpp pcf_hitpoint)
 		foe.setBase(IE.IE_MAXHITPOINTS, 200);
+		foe.setBase(IE.IE_HITPOINTS, 200);
 		foe.Modified[IE.IE_HITPOINTS] = 200;
 		foe.Modified[IE.IE_MAXHITPOINTS] = 200;
 		done++;
