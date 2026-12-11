@@ -624,7 +624,7 @@ export function buildSpellTables({
 		const rows = focusTable.getRowCount();
 		for (let i = 0; i < rows; i++) {
 			spellfocus.push({
-				stat: translateStat(focusTable.queryField(i, 0)), // :54
+				stat: translateStat(focusTable.queryField(i, 0), gameData?.services), // :54
 				val1: focusTable.queryFieldUnsigned(i, 1), // :55
 				val2: focusTable.queryFieldUnsigned(i, 2), // :56
 			});

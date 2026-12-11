@@ -444,3 +444,13 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
      contract to copy. It is logged once per bad tile.
 
   The missing WEDs of AR2623/2636/2638 are data-true. `r2289-lightmap-8bit.test.js`.
+
+- **2026-12-11 · r2290 · BG2:EE combat soak: `translateStat` reaches STATS.IDS from
+  every table reader (SOAK-25).** Forty random BG2:EE areas with movement and combat, no
+  throw and no memory breach ([audit](audit-area-soak-2026-12-11.md), batch 5). One port bug.
+  GameData's table readers and Spell's SPLFOCUS read called `translateStat` without
+  services, so STATS.IDS-only names resolved to `~0`. Upstream's `TranslateStat` always
+  has `core->LoadSymbol` (`Interface.cpp:4154–4170`). POLYSTAT's `ANIMATIONID` was the
+  live case: shapechange lost that stat. They now pass the services bag (`loadSymbol`
+  since r2288). The soak probe now runs `LoadGame(None)` first, so area scripts see a
+  world map like in a real game (SOAK-26). `r2290-translate-stat-services.test.js`.

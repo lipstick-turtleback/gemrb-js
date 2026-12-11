@@ -49,6 +49,10 @@ const eng = await bootEngine({
 // flow, so it drops the Start script Init armed (Interface.cpp:408) like the headless test
 // harnesses; otherwise the first updateGameLoop runs Start.OnLoad over the soaked area.
 eng.clearNextScript();
+// LoadGame(None) (Interface.cpp:2539–2545) — a real new game has its GAM template and the
+// WMP loaded before any area runs; without it every GetWorldMap call in an area script
+// logs "no world map loaded" (SOAK-26, a probe artifact).
+await eng.loadCampaignTemplate();
 
 let names = arg.split(",");
 if (arg === "all") {

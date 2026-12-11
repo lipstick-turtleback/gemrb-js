@@ -794,7 +794,7 @@ export class GameData {
 			const subTableName = mtm.getRowName(i);
 			const checkcol = mtm.queryFieldSigned(i, 1);
 			const readcol = mtm.queryFieldUnsigned(i, 2);
-			const stat = translateStat(mtm.queryField(i, 0));
+			const stat = translateStat(mtm.queryField(i, 0), this.services);
 			if (!(flags & 1)) {
 				val = actor.getSafeStat(stat);
 			}
@@ -1113,7 +1113,7 @@ export class GameData {
 			this.polymorphStats = [];
 			if (tab) {
 				for (let i = 0; i < tab.getRowCount(); i++) {
-					this.polymorphStats.push(translateStat(tab.queryField(i, 0)));
+					this.polymorphStats.push(translateStat(tab.queryField(i, 0), this.services));
 				}
 			}
 		}
@@ -1163,7 +1163,7 @@ export class GameData {
 			if (Number.isNaN(value)) continue;
 			map.set(value, {
 				strref: tm.queryFieldUnsigned(i, 0),
-				resistStat: translateStat(tm.queryField(i, 1)),
+				resistStat: translateStat(tm.queryField(i, 1), this.services),
 				value,
 				iwdModType: tm.queryFieldSigned(i, 3),
 				reduction: tm.queryFieldSigned(i, 4),
@@ -1558,7 +1558,7 @@ export class GameData {
 				let which = table.queryFieldUnsigned(i, 4);
 				if (which !== 1) which = 0; // limiting to 0 or 1 to avoid crashes
 				this.itemUse.push({
-					stat: translateStat(table.queryField(i, 0)),
+					stat: translateStat(table.queryField(i, 0), this.services),
 					table: table.queryField(i, 1),
 					mcol: table.queryFieldUnsigned(i, 2),
 					vcol: table.queryFieldUnsigned(i, 3),
@@ -1839,7 +1839,7 @@ export class GameData {
 		for (let i = 0; i < rowCount; i++) {
 			this.spellProt.push({
 				// GameData.cpp:643–658 — stat and relation are cast to ieWord (16-bit)
-				stat: translateStat(tab.queryField(i, 0)) & 0xffff,
+				stat: translateStat(tab.queryField(i, 0), this.services) & 0xffff,
 				value: tab.queryFieldUnsigned(i, 1),
 				relation: tab.queryFieldUnsigned(i, 2, 16),
 			});
