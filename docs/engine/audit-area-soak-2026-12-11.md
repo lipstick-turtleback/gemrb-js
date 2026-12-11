@@ -37,10 +37,14 @@ AR0602 new game: the `CSJon` cutscene hides the GUI for about 1,400 ticks (owner
 expected, `known-issues.md`). Imoen's dialogue then runs 15 lines through
 replies and textless Continue states to `ended`, and she joins (`pcs` 1 → 2). The party
 opens Door05 through `GameControl::HandleDoor`, and AR0602's single exit `Tran0601` →
-AR0601 is in place. (A probe that walked the party straight to the exit did not move,
-because `commandSelectedMovement` queues `MoveToPoint` and the probe's scripted
-dialogue state had not cleared; not pursued, since the owner scoped the check to area
-loads rather than a playthrough.)
+AR0601 is in place. The first transition works: with `Door0601` (locked in play,
+key-gated) opened, a click on `Tran0601` — `GameControl::CommandSelectedMovement` then
+`PerformSelectedAction`, which sets `IF_USEEXIT` and `lastExit` (`Actor.cpp:10823–10838`)
+— carries both party members into AR0601 at (2168, 1674); 900 ticks there log only
+known lines. Two earlier probe attempts were the probe's fault, not the engine's: a
+plain move to the exit point never sets `IF_USEEXIT`, so `Map::UpdateScripts` rightly
+ignores the region, and from the starting cell every route crosses closed doors, so
+`FindPath` rightly fails.
 
 ## Batch 2 (r2285): 40 more areas, with combat
 
