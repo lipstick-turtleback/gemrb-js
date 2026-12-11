@@ -26,11 +26,14 @@ function seeded(seed) {
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 
 test("devEntryRecipe picks the save, random-hero or host-party recipe", () => {
-	const loadSave = async () => true;
-	assert.deepEqual(devEntryRecipe({}, { saveSlot: "slot", loadSave }), { loadSave });
+	const onSaveQueued = () => {};
+	assert.deepEqual(devEntryRecipe({}, { saveSlot: "save/000000001-Quick-Save", onSaveQueued }), {
+		saveSlot: "save/000000001-Quick-Save",
+		onSaveQueued,
+	});
 	assert.equal(typeof devEntryRecipe({}, { randomHero: true }).setupParty, "function");
 	assert.equal(typeof devEntryRecipe({}, { debugMode: true }).setupParty, "function");
-	assert.equal(devEntryRecipe({}, {}).loadSave, undefined);
+	assert.equal(devEntryRecipe({}, {}).saveSlot, undefined);
 });
 
 test("buildHostParty refuses without a START/STARTARE area", () => {
@@ -111,3 +114,59 @@ for (const [label, opts, check] of [
 		check(eng, entry);
 	});
 }
+
+test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded game", {
+	skip,
+}, async (t) => {
+	// boot-order slice 3 + BO-6: GUILOAD.LoadGamePress order (GUILOAD.py:135–150), with the
+	// port's async LoadGame held inside HandleFlags until it settles (Interface.cpp:845–884).
+	const { SaveFilesystem } = await import("../../packages/platform-web/src/save-filesystem.js");
+	const { webCompression } = await import("../../packages/platform-web/src/compression.js");
+	const { fakeDir } = await import("../../packages/platform-web/test/save-filesystem-fixtures.js");
+	t.after(() => resetCommonTables());
+	resetCommonTables();
+	const opfs = fakeDir();
+	const base = new NodeFilesystem(path);
+	const filesystem = () => new SaveFilesystem(base, { root: async () => opfs });
+	const boot = (fs) =>
+		bootEngine({
+			filesystem: fs,
+			compression: webCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+
+	const fs1 = filesystem();
+	const first = await boot(fs1);
+	const startRow = first.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
+	const startArea = first.cache.peekTable("STARTARE")?.getRow(startRow)?.[0];
+	first.armDevStart(devEntryRecipe(first, { startArea })); // ?chargen=0: InitActorPos places the hero
+	const firstEntry = await enterThroughFlags(first);
+	assert.ok(firstEntry?.pc);
+	// the host hook's ChangeMap (Interface.cpp:871–878); the test stub replaces it
+	first.game.getMap(firstEntry.pc.AreaName, true);
+	first.game.partyGold = 4242;
+	let written;
+	first.onSaveRequested = (write) => {
+		written = fs1.commitNow(() => write(null));
+	};
+	first.control.onKeyPress({ keycode: first.quickSaveKey, character: "q" }, 0);
+	assert.equal(await written, 0);
+
+	resetCommonTables();
+	const second = await boot(filesystem());
+	const slot = second.getSaveGames().find((save) => save.getName() === "Quick-Save");
+	assert.ok(slot, "the quick-save is listed under the save root");
+	let queued = null;
+	second.armDevStart(
+		devEntryRecipe(second, { saveSlot: slot.getPath(), onSaveQueued: (save) => (queued = save) }),
+	);
+	const entry = await enterThroughFlags(second);
+	assert.equal(queued?.getPath(), slot.getPath());
+	assert.ok(entry?.pc, "QF_ENTERGAME reached the host seam");
+	assert.equal(entry.saved, true, "entered from the save");
+	assert.equal(second.game.pcs.length, 1, "the loaded party, not an empty game");
+	assert.equal(entry.pc.AreaName, firstEntry.pc.AreaName);
+	assert.equal(second.game.partyGold, 4242);
+	assert.equal(getQuitFlag() & (QuitFlags.LOADGAME | QuitFlags.ENTERGAME), 0);
+});

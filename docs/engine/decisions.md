@@ -408,3 +408,18 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `convertFormatTo`. The test therefore runs the same pixels through the `@grb/sdl`
   proxy's `SDL_ConvertSurfaceFormat` and requires an identical result.
   `r2286-heightmap-8bit.test.js`.
+- **2026-12-11 · r2287 · Boot-order slice 3: `?save=` loads through `QF_LOADGAME`;
+  HandleFlags waits for the async load (BO-6).** `DevStart` now follows
+  `GUILOAD.LoadGamePress` exactly (`GUILOAD.py:135–150`). It finds the `?save=` slot among
+  `GetSaveGames`, calls the new `setupLoadGame` service (`GemRB.LoadGame` →
+  `Interface::SetupLoadGame`, `GUIScript.cpp:324–331`), then `StartLoadScreen` and
+  `EnterGame`. The host's own save-folder reader is deleted. The work exposed BO-6 ([audit](audit-boot-order-2026-12-11.md)):
+  upstream's `LoadGame` is synchronous, so `QF_ENTERGAME` in the same HandleFlags
+  pass sees the loaded game (`Interface.cpp:845–884`). The port's `loadSavedGame` awaits
+  its CRE and aux reads, and the pass entered the empty game instead. The fix
+  is a recorded deviation at the thinnest seam. When `loadGame` returns a promise,
+  `handleFlags` stops and `mainLoopFrame` only draws windows until it settles, like
+  upstream's main loop blocked inside `LoadGame`. The next frame resumes the pass. A
+  rejected load drops `QF_ENTERGAME` with a logged refusal; upstream would have aborted. BO-7
+  (loading over a running game outside the host's session restart) is open.
+  `r2287-async-loadgame.test.js`, `dev-entry.test.js`.

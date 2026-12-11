@@ -10,7 +10,7 @@
 // HandleFlags (QF_CHANGESCRIPT → QF_ENTERGAME), exactly as a real start does.
 //
 // svc.devEntry: {
-//   loadSave?: () => Promise<boolean>   // GUILOAD.LoadGamePress path: load, then enter
+//   saveSlot?: string                   // GUILOAD.LoadGamePress path: a slot under the save root
 //   setupParty?: (svc) => Promise<"enter"|"script"|false>
 //       "enter"  — the party is built; DevSetup raises EnterGame (demo/SetupGame.py:21)
 //       "script" — the recipe armed an upstream script that enters itself (CharGenEnd)
@@ -30,13 +30,16 @@ export async function onLoad(svc) {
 		return false;
 	}
 	try {
-		if (entry.loadSave) {
-			if (!(await entry.loadSave())) {
-				Log(LogLevel.ERROR, "DevStart", "the dev entry's save did not load");
-				return false;
-			}
-			svc.startLoadScreen?.(); // LoadScreen.StartLoadScreen ()
-			svc.enterGame(); // GemRB.EnterGame ()
+		if (entry.saveSlot) {
+			// GUILOAD.LoadGamePress (GUILOAD.py:135–150): GemRB.LoadGame (Games[Pos]) queues
+			// the slot (SetupLoadGame), then StartLoadScreen and EnterGame; HandleFlags loads
+			// it and enters the loaded game (Interface.cpp:845–884).
+			const save = findSaveSlot(svc.getSaveGames?.() ?? [], entry.saveSlot);
+			if (!save) return false;
+			svc.setupLoadGame(save);
+			entry.onSaveQueued?.(save);
+			svc.startLoadScreen?.();
+			svc.enterGame();
 			return true;
 		}
 		// GemRB.LoadGame(None): the port's async campaign-template load (Start2.beginCampaign).
@@ -72,4 +75,30 @@ export async function setupOnLoad(svc) {
 		Log(LogLevel.ERROR, "DevSetup", "dev party recipe failed: {}", error?.message ?? error);
 		return false;
 	}
+}
+
+/**
+ * Port addition: the `?save=` slot among GetSaveGames (SaveGameIterator.cpp:301–306), by its
+ * folder path relative to the save root or its folder name. A miss is refused with the
+ * slots that do exist (rule 12).
+ * @param {Array<{getPath(): string, getSlotName?(): string}>} saves
+ * @param {string} wanted
+ */
+export function findSaveSlot(saves, wanted) {
+	const norm = (p) => String(p).replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
+	const want = norm(wanted);
+	const tail = want.split("/").at(-1);
+	const save =
+		saves.find((s) => norm(s.getPath()) === want || norm(s.getPath()).endsWith(`/${want}`)) ??
+		saves.find((s) => norm(s.getPath()).split("/").at(-1) === tail) ??
+		null;
+	if (!save)
+		Log(
+			LogLevel.ERROR,
+			"DevStart",
+			"no save slot '{}' under the save root; found: {}",
+			wanted,
+			saves.map((s) => s.getPath()).join(", ") || "none",
+		);
+	return save;
 }

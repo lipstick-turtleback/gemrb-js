@@ -391,42 +391,6 @@ const warnMissing = (msg) => {
 	mainLogger.warning("CharAnimations", "missing resource: {}", msg);
 };
 
-async function readSaveSlot(filesystem, directory, worldMap) {
-	if (
-		directory
-			.split("/")
-			.some((part) => !part || part === "." || part === ".." || part.includes("\\"))
-	)
-		throw new Error("The save folder must be a relative path inside the game root");
-	const read = async (name) => {
-		const path = `${directory}/${name}`;
-		const file = await filesystem.open(path);
-		try {
-			return await (file.read?.(0, file.size) ?? file.readSync(0, file.size));
-		} finally {
-			await file.close?.();
-		}
-	};
-	// Interface.cpp:2541–2544 reads the classic loose WMP by WorldMapName.
-	// Keep accepting baldur.wmp for folders made with the earlier browser loader.
-	const map = [`${worldMap.toLowerCase()}.wmp`, "baldur.wmp"].find((name) =>
-		filesystem.existsSync(`${directory}/${name}`),
-	);
-	const [gam, sav, wmp] = await Promise.all([
-		read("baldur.gam"),
-		read("baldur.sav"),
-		map ? read(map) : undefined,
-	]);
-	mainLogger.event(
-		LOG_LEVEL.MESSAGE,
-		"SaveGame",
-		{ gam: gam.length, sav: sav.length, wmp: wmp?.length ?? 0, map: map ?? null },
-		"Read save folder {}",
-		directory,
-	);
-	return { gam, sav, wmp };
-}
-
 let activeKeyboard = null;
 // Per-boot teardown for resources that outlive the listeners' AbortSignal:
 // the rAF frame loop and the ResizeObserver are stopped/disconnected on re-boot
@@ -933,11 +897,10 @@ async function boot(gameFilesystem, label, source = {}) {
 				debugMode,
 				randomHero,
 				startArea,
-				loadSave: async () => {
+				onSaveQueued: () => {
 					setStatus("loading saved campaign…");
-					await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot, worldMap));
+					// bg2/Start.py:15–31 — a ToB save runs with oldgame = 0 (GameCheck.IsTOB).
 					if (worldMap === "WORLDM25") eng.guiScriptSvc().setVar("oldgame", 0);
-					return true;
 				},
 			}),
 		);

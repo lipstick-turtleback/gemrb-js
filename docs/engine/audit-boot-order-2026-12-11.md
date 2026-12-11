@@ -30,3 +30,40 @@ entry through `HandleFlags`; `apps/game/dev-entry.js` holds the host recipes;
 `hasStartFlow` refuses unported packs by name. Behaviour change: the `?hero=random` dev hero
 now leaves through `CharGenEnd` like a chargen hero and keeps the GAM's ControlStatus
 (no forced party AI).
+
+## BO-6 — a queued load is entered before it finishes (2026-12-11, slice-3 work)
+
+**Repro** (`grb-tmp/probe-qload.mjs`, real BG2:EE): quick-save a game with a party and
+4242 gold, boot fresh, press the quick-load key with no host hook, pump one frame.
+Right after that frame the game has 0 PCs and no area; a few microtasks later the
+loaded game appears (gold 4242, 1 PC, AR0602), but it was never entered.
+
+**Cause.** `GUILOAD.QuickLoadPressed` queues `SetupLoadGame` and sets `QF_ENTERGAME`
+(`GUILOAD.py:169–175`). Upstream's `HandleFlags` then runs `LoadGame` **synchronously**
+and enters the loaded game in the same pass (`Interface.cpp:845–884`). The port's
+`loadSavedGame` is async (it awaits the party/NPC CRE loads and the save's aux
+streams), but `handleFlags` drops the returned promise and runs `QF_ENTERGAME` at
+once: `EnterGame` runs on the empty game, and the loaded game is never entered
+(no `Game::EnterGame`, no `ConsolidateParty`, no `ChangeMap`).
+
+**Related.** With a game already running, `pumpLoadGame` rejects with "Save loading
+requires a fresh game" and nothing catches it: an unhandled rejection that kills
+the Node process (rule 12). Upstream's `LoadGame` replaces the running game itself
+(`Interface.cpp:2510–2520`, `delete game`).
+
+**Fix plan (BO-6).** Upstream's main loop blocks inside `LoadGame`; nothing else
+runs but the load screen's own `LoadProgress` drawing. The port models that
+at the thinnest seam: when `loadGame` returns a promise, `handleFlags` records it
+and stops, so the rest of the pass (`QF_ENTERGAME`, `QF_CHANGESCRIPT`) waits. While
+it is pending, `mainLoopFrame` skips flags, events, GUI behaviour and the game
+tick, and still draws windows (the load screen). When it settles, the next frame
+resumes the pass with the loaded game. A rejected load logs FATAL "Unable to
+load game." (`Interface.cpp:2620`; already logged by `pumpLoadGame`), and the
+pending `QF_ENTERGAME` is dropped with a logged refusal rather than entering an
+empty game (upstream would have aborted). The "fresh game" limit (in-game loads
+without a host restart) stays as it is and is recorded here as **BO-7** (open):
+the browser host restarts its session to load, so only the engine fallback hits it.
+
+**Status.** BO-6 fixed r2287 as planned (pins: `r2287-async-loadgame.test.js`; the real
+BG2:EE round trip in `apps/game/dev-entry.test.js`, which fails without the fix: the
+host seam is never reached with the loaded party). BO-7 is open in `found-issues.md`.

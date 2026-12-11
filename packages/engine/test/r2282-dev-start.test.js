@@ -66,6 +66,11 @@ function fakeSvc(devEntry) {
 		startLoadScreen: () => calls.push("StartLoadScreen"),
 		setGUIFlags: (bits, op) => calls.push(`GameSetScreenFlags(${bits},${op})`),
 		enterGame: () => calls.push("EnterGame"),
+		getSaveGames: () => [
+			{ getPath: () => "save/000000000-Auto-Save" },
+			{ getPath: () => "save/000000001-Quick-Save" },
+		],
+		setupLoadGame: (save) => calls.push(`LoadGame(${save.getPath()})`),
 	};
 }
 
@@ -84,22 +89,26 @@ test("DevSetup is demo/SetupGame.py: party, GS_PARTYAI with OP_OR (=2), EnterGam
 	assert.deepEqual(handedOff.calls, [], "CharGenEnd enters by itself");
 });
 
-test("a save recipe follows GUILOAD.LoadGamePress: load, load screen, EnterGame", async () => {
-	const svc = fakeSvc({ loadSave: async () => true });
+test("a save recipe follows GUILOAD.LoadGamePress: LoadGame (queued), load screen, EnterGame", async () => {
+	let queued = null;
+	const svc = fakeSvc({
+		saveSlot: "000000001-Quick-Save",
+		onSaveQueued: (save) => (queued = save),
+	});
 	assert.equal(await DevStart.onLoad(svc), true);
-	assert.deepEqual(svc.calls, ["StartLoadScreen", "EnterGame"]);
+	assert.deepEqual(svc.calls, [
+		"LoadGame(save/000000001-Quick-Save)",
+		"StartLoadScreen",
+		"EnterGame",
+	]);
+	assert.equal(queued?.getPath(), "save/000000001-Quick-Save");
+	const byPath = fakeSvc({ saveSlot: "save/000000000-Auto-Save/" });
+	assert.equal(await DevStart.onLoad(byPath), true);
+	assert.equal(byPath.calls[0], "LoadGame(save/000000000-Auto-Save)");
 });
 
 test("refusals are logged and never enter the game", async () => {
-	for (const devEntry of [
-		null,
-		{ loadSave: async () => false },
-		{
-			loadSave: async () => {
-				throw new Error("disk gone");
-			},
-		},
-	]) {
+	for (const devEntry of [null, { saveSlot: "save/does-not-exist" }]) {
 		const svc = fakeSvc(devEntry);
 		assert.equal(await DevStart.onLoad(svc), false);
 		assert.ok(!svc.calls.includes("EnterGame"));

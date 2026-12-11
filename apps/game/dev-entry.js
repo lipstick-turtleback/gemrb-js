@@ -154,12 +154,13 @@ export const PROVISIONAL_FIGHTER = Object.freeze({
  * The recipe DevStart/DevSetup read from `svc.devEntry`.
  * @param {object} eng boot result
  * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean,
- *   startArea?: string|null, loadSave?: () => Promise<boolean>, rand?: () => number }} opts
+ *   startArea?: string|null, onSaveQueued?: (save: object) => void, rand?: () => number }} opts
  */
 export function devEntryRecipe(eng, opts) {
 	const { saveSlot = null, debugMode = false, randomHero = false, startArea = null } = opts;
-	// GUILOAD.LoadGamePress (GUILOAD.py:135–150): DevStart loads it, then EnterGame.
-	if (saveSlot) return { loadSave: opts.loadSave };
+	// GUILOAD.LoadGamePress (GUILOAD.py:135–150): DevStart queues the slot (SetupLoadGame),
+	// starts the load screen and enters; HandleFlags loads it (boot-order slice 3).
+	if (saveSlot) return { saveSlot, onSaveQueued: opts.onSaveQueued };
 	if (randomHero)
 		return {
 			// The ported chargen laws with random picks; CharGenEnd raises EnterGame itself.

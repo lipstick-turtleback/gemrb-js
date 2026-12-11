@@ -6523,6 +6523,10 @@ export async function bootEngine({
 			deleteSaveGame:
 				guiHooks.windowServices?.deleteSaveGame ?? ((save) => saveGames.deleteSaveGame(save)),
 			loadGame: pumpLoadGame,
+			/** GemRB.LoadGame(save) (GUIScript.cpp:324–331) → Interface::SetupLoadGame
+			 * (Interface.cpp:2500–2504): queue the holder; HandleFlags loads it (BO-6 holds
+			 * QF_ENTERGAME until the port's async load settles). */
+			setupLoadGame: (save) => queueLoadGame(save),
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.
 			prepareCampaign: () =>

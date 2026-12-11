@@ -101,10 +101,12 @@ Rules for every entry:
    then `GameSetScreenFlags(GS_PARTYAI, OP_OR)` (`demo/SetupGame.py:18`) and
    `EnterGame()`. The random hero's recipe instead arms the real `CharGenEnd`, which
    raises `EnterGame` itself, so it keeps the GAM's ControlStatus like any chargen hero.
-3. **`?save=`** — `DevStart` with a `loadSave` recipe follows `GUILOAD.LoadGamePress`
-   (`GUILOAD.py:142–150`): load, `StartLoadScreen`, `EnterGame()`. The load itself is
-   still the port's awaited `loadSavedGame` from the host's save-folder reader (the same
-   async deviation GUILOAD's port has); moving it into `QF_LOADGAME` is slice 3.
+3. **`?save=`** — `DevStart` with a `saveSlot` recipe follows `GUILOAD.LoadGamePress`
+   (`GUILOAD.py:135–150`): `GemRB.LoadGame(slot)` → `SetupLoadGame` (queued, the slot
+   found among `GetSaveGames`), `StartLoadScreen`, `EnterGame()`. `HandleFlags` loads it
+   in `QF_LOADGAME` (`Interface.cpp:845–851`). The port's load is async, so the pass
+   stops there and resumes, `QF_ENTERGAME` included, once it settles. Meanwhile the
+   frame only draws, like upstream's main loop blocked inside `LoadGame` (BO-6, r2287).
 4. **Library users** (CLI, data audits that never tick) — `config.UseAsLibrary = true`:
    no `Start` armed (`:404–408`). Library mode also changes gameplay paths
    (`Map.initActors` skipped, `Map.cpp:1718`; party gold pooling off, `Actor.cpp:1277`;
@@ -130,8 +132,10 @@ Rules for every entry:
    pre-game loop; dev entries arm `DevStart`; the host's party building moved into the
    recipes (`apps/game/dev-entry.js`, pinned on real BG2:EE data by
    `dev-entry.test.js`). `clearNextScript` stays only for headless gameplay drivers.
-3. **`?save=` through `SetupLoadGame`** — the save is read inside `HandleFlags`
-   `QF_LOADGAME`, not in the recipe. Pin: no GAM read before the first flag pass.
+3. **`?save=` through `SetupLoadGame`** — landed r2287: the recipe names a slot, the
+   engine queues it and `HandleFlags` reads it in `QF_LOADGAME`; the host's own save
+   reader is gone. Pins: `r2287-async-loadgame.test.js` (the held pass) and the real
+   BG2:EE save→fresh-boot→`?save=` round trip in `dev-entry.test.js`.
 4. **One frame loop** — merge the pre-game and game loops; the `enterGame` hook
    becomes the async area-readiness seam only. Pin: frame 1 runs `Start.OnLoad`,
    and the area loads only after `QF_ENTERGAME`.
