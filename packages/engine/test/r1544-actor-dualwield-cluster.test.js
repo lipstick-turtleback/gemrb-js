@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Inventory, SLOT_EFFECT } from "../src/core/Inventory.js";
-import { Actor, GameData, IE } from "../src/index.js";
+import { Actor, GameData, GFFlags, IE } from "../src/index.js";
 
 Inventory.init(() => false);
 const FIST = 100;
@@ -62,6 +62,28 @@ test("r1544: GetWeapon — weaponInfo[leftOrRight && dual].extHeader (:6389–63
 	a.isDualWielding = () => 1;
 	assert.equal(a.getWeapon(true), "H_OFF", "dual → weaponInfo[1]");
 	assert.equal(a.getWeapon(false), "H_MAIN");
+});
+
+test("WTH-1: the equipped off-hand weapon drives to-hit and attack order (Actor.cpp:7070–7084,7158)", () => {
+	Inventory.setShieldSlot(7);
+	const gameData = new GameData();
+	gameData.ItemCache.setAt("DAG01", { ItemType: 1 });
+	const a = mkActor(
+		{
+			gameData,
+			checkItemType: () => 1,
+			hasFeature: (feature) => feature === GFFlags.RULES_3ED,
+		},
+		{ [IE.IE_HITBONUSLEFT]: 4, [IE.IE_HITBONUSRIGHT]: 2 },
+	);
+	a.inventory.setSlotCount(8);
+	a.inventory.Slots[7] = { ItemResRef: "DAG01" };
+	a.ToHit.SetBase(12);
+	a.ToHit.SetBABDecrement(5);
+	a.attackcount = 3;
+	assert.equal(a.getToHit(1), 9, "main hand uses the second BAB plus its modifier");
+	assert.equal(a.getToHit(1 | 16), 16, "off-hand uses the full BAB plus its modifier");
+	assert.equal(gameData.ItemCache.refCount("DAG01"), 1);
 });
 
 test("r1544: GetNextStance — debug cycle 1→0 then wraps to 18 (MAX_ANIMS-1) (:6396–6402)", () => {

@@ -211,3 +211,28 @@
   IWD2 sustained stealth uses a signed observer DC, an unsigned opposing
   total, and signed arguments for failure feedback
   (`Actor.cpp:11036–11058,11112–11166,11181–11231`).
+- **2026-12-11 · r2273 · Restore hand-specific accuracy and equipped armor lookups (WTH-1–4).**
+  Use the actor's dual-wield check by default and narrow the generic attack
+  modifier before applying the THAC0 sign. Armor penalties and sounds use
+  the configured armor slot, and sounds return the borrowed item
+  (`Actor.cpp:7070–7084,7134–7158,11384–11404,11751–11762`).
+  The rules 17 and 21 review of r2264–2273 added Lesson 54 for testing
+  default dispatch with concrete inventory layouts.
+- **2026-12-11 · IWD:EE UI and area audit (IWE-1–5, no code change).**
+  The oversized IWD:EE store scrollbars match upstream. `ScrollBar::Init`
+  widens the control to its widest frame (`ScrollBar.h:70–83`), and IWD:EE
+  ships 64×88 `GUISCRCW`/`GUISCRC` art (BG2:EE: 16×22) that is meant for
+  its scaled `.menu` UI. The root issue is the game type: `detectGameType`
+  boots IWD:EE as `bg2ee`, ignoring `engine.lua` `engine_mode = 2`.
+  GemRB defines no `iwdee` profile (`GUIScript.cpp:13220–13221`), so the
+  profile and any art-scaling seam wait on an owner decision. Eight IWD:EE
+  areas boot cleanly; the zone list is in `test-zones.md`. Added the
+  `grb-dev-iwdee` launch entry. Report:
+  [`audit-iwdee-ui-areas-2026-12-11.md`](audit-iwdee-ui-areas-2026-12-11.md).
+- **2026-12-11 · r2274 · Read dword defense and touch modifiers as signed (DTM-1–3).**
+  GetDefense narrows each damage-type AC modifier into its `int` sum.
+  BonusAgainstCreature accumulates an `ieDword` and returns it through
+  `static_cast<int>`. TouchAttack reads the critical-hit bonus as `(int)`
+  (`Actor.cpp:7221–7240,11868`, `EffectQueue.cpp:1922–1929`). Without
+  this, a negative stored modifier raised defense by about 2³² or turned
+  a missed touch attack into an automatic critical hit.

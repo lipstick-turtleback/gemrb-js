@@ -2402,7 +2402,7 @@ export class Actor extends Movable {
 		let attacknum = this.attackcount ?? 0;
 		const s = this.services;
 		// dual-wielding modifier.
-		if (s.isDualWielding?.(this)) {
+		if (s.isDualWielding?.(this) ?? this.isDualWielding()) {
 			if (flags & WEAPON_LEFTHAND) {
 				generic = this.getStat(IE.IE_HITBONUSLEFT);
 				attacknum = 1;
@@ -2450,7 +2450,8 @@ export class Actor extends Movable {
 				if (!this.hasFeat?.(Feat.PreciseShot)) generic -= 4; // HasFeat (:7128)
 			}
 		}
-		generic += this.getStat(IE.IE_HITBONUS);
+		// Actor.cpp:7072,7134–7142 — narrow the generic bonus before the THAC0 sign change.
+		generic = (generic + this.getStat(IE.IE_HITBONUS)) | 0;
 		const reverse = s.isReverseToHit?.(this) ?? s.hasFeature?.(GFFlags.REVERSE_TOHIT);
 		if (reverse) {
 			this.ToHit.SetGenericBonus(-generic);
@@ -2521,7 +2522,7 @@ export class Actor extends Movable {
 		// ignore the penalty if proficient.
 		if (profcheck && (this.getFeat?.(Feat.ArmourProficiency) ?? 0) >= weightClass) penalty = 0;
 		let magical = false;
-		const armorSlot = inventory?.getArmorSlot?.() ?? 0;
+		const armorSlot = Inventory.getArmorSlot(); // Actor.cpp:11393
 		const armorItem = inventory?.getSlotItem?.(armorSlot);
 		if (armorItem) magical = armorItem.Flags & IE_INV_ITEM.MAGICAL; // Inventory.h:94
 		if (magical) {
@@ -4744,23 +4745,25 @@ export class Actor extends Movable {
 	 */
 	getDefense(headerDamageType, wflags = 0, attacker = null) {
 		const s = this.svc();
+		// Actor.cpp:7221–7240 — `int defense += ieDword GetStat` wraps to a signed int
+		// (Actor.h:448 stat_t), so a negative stored modifier lowers defense.
 		let defense = 0;
 		switch (this.convertDamageType(headerDamageType)) {
 			case DAMAGE.DAMAGE_CRUSHING:
-				defense += this.getStat(IE.IE_ACCRUSHINGMOD);
+				defense = (defense + this.getStat(IE.IE_ACCRUSHINGMOD)) | 0;
 				break;
 			case DAMAGE.DAMAGE_PIERCING:
-				defense += this.getStat(IE.IE_ACPIERCINGMOD);
+				defense = (defense + this.getStat(IE.IE_ACPIERCINGMOD)) | 0;
 				break;
 			case DAMAGE.DAMAGE_SLASHING:
-				defense += this.getStat(IE.IE_ACSLASHINGMOD);
+				defense = (defense + this.getStat(IE.IE_ACSLASHINGMOD)) | 0;
 				break;
 			case DAMAGE.DAMAGE_MISSILE:
-				defense += this.getStat(IE.IE_ACMISSILEMOD);
+				defense = (defense + this.getStat(IE.IE_ACMISSILEMOD)) | 0;
 				break;
 			case DAMAGE.DAMAGE_PIERCINGMISSILE:
 			case DAMAGE.DAMAGE_CRUSHINGMISSILE:
-				if (s.third) defense += this.getStat(IE.IE_ACMISSILEMOD);
+				if (s.third) defense = (defense + this.getStat(IE.IE_ACMISSILEMOD)) | 0;
 				break;
 			default:
 				break; // stunning etc. — "What about stunning ?" (upstream comment)
@@ -6496,16 +6499,21 @@ export class Actor extends Movable {
 		return actor.getScriptName();
 	}
 
-	/** GetArmorCode (Actor.cpp:11751–11763) — verified, unit-tested (r1603-actor-misc-laws.test.js), unit-tested (r1603-actor-misc-laws.test.js). */
+	/** GetArmorCode (Actor.cpp:11751–11763) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	getArmorCode() {
 		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
 		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
-		const itm = this.inventory?.getSlotItem?.(this.inventory?.getArmorSlot?.());
+		const slot = Inventory.getArmorSlot();
+		// An inventory without the configured slot has no equipped armor.
+		if (slot < 0 || slot >= this.inventory.getSlotCount()) return "1";
+		const itm = this.inventory.getSlotItem(slot);
 		if (!itm) return "1";
-		const item = this.services.gameData?.getItem?.(itm.ItemResRef, true);
+		const gameData = this.services.gameData;
+		const item = gameData?.getItem?.(itm.ItemResRef, true);
 		if (!item) return "1";
 		const wearingRobes = item.AnimationType?.[1] === "W";
 		const code = mageAnimation !== wearingRobes ? "1" : item.AnimationType[0];
+		gameData.freeItem?.(item, itm.ItemResRef, false); // Actor.cpp:11761
 		return code;
 	}
 
@@ -10008,7 +10016,8 @@ export class Actor extends Movable {
 		const roll = caster.luckyRoll(1, attackRollDiceSides, 0);
 		if (roll === 1) return false; // critical failure
 		if (!(this.getStat(IE.IE_STATE_ID) & IE.STATE_CRIT_PROT)) {
-			if (roll >= attackRollDiceSides - caster.getStat(IE.IE_CRITICALHITBONUS)) return true; // critical success
+			// Actor.cpp:11868 — `(int) caster->GetStat(IE_CRITICALHITBONUS)`: read as signed.
+			if (roll >= attackRollDiceSides - (caster.getStat(IE.IE_CRITICALHITBONUS) | 0)) return true; // critical success
 		}
 		// handle attack type here, weapon depends on it too
 		let attackType = 0; // WEAPON_FIST

@@ -1350,3 +1350,16 @@ exits and resumed passes as well as successful uses.
 - Pin the reference count around one refused action, one successful
   action, and a repeated wait. Measure it before calling another
   handler that might borrow the same resource.
+
+## Lesson 54 — exercise the default dispatch with real slot layouts
+
+When GemRB selects a slot through a static inventory method or a
+boolean index, preserve that access in the port. A missing instance
+method or a boolean array key can silently resolve to an empty slot.
+Similarly, a test-injected service can make a branch pass even when
+the default engine call is missing.
+
+- Use the real inventory class, distinct contents in the selected and
+  competing slots, and a selected slot other than zero.
+- Exercise the default path without optional service overrides. Pin
+  the observable result and any cache references it borrows.

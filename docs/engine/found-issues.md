@@ -9,15 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-11T07:25Z · weapon to-hit and armor penalties
+## 2026-12-11T09:55Z · IWD:EE UI and area boot audit
 
-See the [weapon to-hit and armor audit](audit-weapon-tohit-inputs-2026-12-11.md). Verified clean: armor and shield lookup ownership, proficiency order, and the ranged-target bonus hand index.
+See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302).
 
-| id    | severity | subsystem          | port location                                        | oracle cite                                               | finding                                                                | status |
-| ----- | -------- | ------------------ | ---------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- | ------ |
-| WTH-1 | P2       | dual-wield to-hit  | `core/Scriptable/Actor.js` GetToHit                  | `Actor.cpp:7070–7084,7149–7158`                           | Normal attacks skip the dual-wield hand and attack-number adjustments. | open   |
-| WTH-2 | P2       | IWD2 armor penalty | `core/Scriptable/Actor.js` GetArmorSkillPenaltyParts | `Actor.cpp:11384–11404`, `Inventory.cpp:1273–1276`        | The magic-item test reads slot zero in real inventories.               | open   |
-| WTH-3 | P2       | to-hit arithmetic  | `core/Scriptable/Actor.js` GetToHit                  | `Actor.cpp:7070–7105,7134–7142`, `CombatInfo.cpp:262–275` | The generic to-hit modifier misses signed narrowing.                   | open   |
+| id    | severity | subsystem    | port location                                   | oracle cite                                            | finding                                                                                                                                 | status |
+| ----- | -------- | ------------ | ----------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| IWE-1 | P1       | game type    | `core/Resources/game-sources.js` detectGameType | `GUIScript.cpp:13220–13221`, `GameCheck.py` (no iwdee) | IWD:EE boots as `bg2ee`; `engine.lua` `engine_mode = 2` is ignored. The upstream profile is undefined, so this needs an owner decision. | open   |
+| IWE-2 | P2       | CHU art      | `core/GUI/ScrollBar.js:48–49`                   | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373`         | IWD:EE `GUISCRCW`/`GUISCRC` (64×88) and `ROUNDBUT` (128×128) are 4× art; the scrollbars widen as upstream does.                         | open   |
+| IWE-3 | P3       | area music   | `core/Map.js` PlayAreaSong                      | `Map.cpp:2224–2260`                                    | `Couldn't find area ''` comes from the continuation path, which IWD skips upstream. This follows from IWE-1.                            | open   |
+| IWE-4 | P3       | CHU art      | `plugins/CHUImporter`                           | `CHUImporter.cpp` GetButton                            | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.                                 | open   |
+| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js:957`                 | `WindowManager.cpp` FocusWindow                        | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE.                | open   |
+
+## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
+
+DTM-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: touch attack failure, protection, bypass and comparison rules, and the zero-amount creature bonus.
+
+## 2026-12-11T07:25Z · r2273 — weapon to-hit and armor penalties
+
+WTH-1–4 are fixed and [archived](found-issues-archive.md). Verified clean: armor and shield lookup ownership, proficiency order, and the ranged-target bonus hand index.
 
 ## 2026-12-11T07:18Z · r2272 — stealth roll arithmetic
 

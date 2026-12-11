@@ -1596,9 +1596,11 @@ export class EffectQueue {
 				// support (ids > 9) counts as an unconditional bonus. r1703: the port `continue`d
 				// here and silently dropped it (a stricter rule than the oracle's).
 			}
-			sum += fx.Parameter3 || 2;
+			// EffectQueue.cpp:1922–1929 — an ieDword sum (Parameter3 is a dword, 0 → 2),
+			// returned through static_cast<int>, so a negative amount stays negative.
+			sum = (sum + (fx.Parameter3 >>> 0 || 2)) >>> 0;
 		}
-		return sum;
+		return sum | 0;
 	}
 
 	/**

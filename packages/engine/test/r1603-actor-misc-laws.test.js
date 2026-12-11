@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ITEM_AT } from "../src/core/Item.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/index.js";
+import { GameData, IE, Inventory } from "../src/index.js";
 
 const mkActor = () => new Actor({ hasPCStats: true });
 
@@ -89,34 +89,45 @@ test("r1603 UpdatePosCounter: increase ticks up, false resets (Actor.cpp:10537�
 });
 
 test("r1603 GetArmorCode: mage XOR robes → '1', else AnimationType[0]; no item → '1' (Actor.cpp:11745–11762)", () => {
+	Inventory.setArmorSlot(10);
 	const a = mkActor();
-	const mkInv = (itm) => ({
-		getArmorSlot: () => 10,
-		getSlotItem: (s) => (s === 10 ? itm : null),
-	});
+	a.inventory.setSlotCount(11);
 	const item = (anim) => ({ AnimationType: anim });
 	a.services = {
 		...a.services,
 		gameData: { getItem: (ref) => item(ref === "ROBE" ? "1W" : "4X") },
 	};
 	// no armor item
-	a.inventory = mkInv(null);
 	a.setBase(IE.IE_ANIMATION_ID, 0x6000);
 	assert.equal(a.getArmorCode(), "1");
 	// non-mage, plate (anim '4X') → '4'
-	a.inventory = mkInv({ ItemResRef: "PLAT" });
+	a.inventory.Slots[10] = { ItemResRef: "PLAT" };
 	assert.equal(a.getArmorCode(), "4");
 	// mage animation (0x200 nibble) wearing plate → XOR → '1'
 	a.setBase(IE.IE_ANIMATION_ID, 0x6200);
 	assert.equal(a.getArmorCode(), "1", "mage anim XOR non-robe → '1'");
 	// non-mage wearing robes ('1W') → XOR → '1'
 	a.setBase(IE.IE_ANIMATION_ID, 0x6000);
-	a.inventory = mkInv({ ItemResRef: "ROBE" });
+	a.inventory.Slots[10] = { ItemResRef: "ROBE" };
 	assert.equal(a.getArmorCode(), "1", "non-mage XOR robes → '1'");
 	// mage wearing robes → both true → code = AnimationType[0] = '1'... use '2W' robe
 	a.services = { ...a.services, gameData: { getItem: () => item("2W") } };
 	a.setBase(IE.IE_ANIMATION_ID, 0x6200);
 	assert.equal(a.getArmorCode(), "2", "mage + robes → no XOR → AnimationType[0]");
+});
+
+test("WTH-4: armor sound reads the equipped armor and releases it (Actor.cpp:11751–11775)", () => {
+	Inventory.setArmorSlot(10);
+	const gameData = new GameData();
+	gameData.ItemCache.setAt("PLAT", { AnimationType: "4X" });
+	const a = new Actor({ gameData });
+	a.inventory.setSlotCount(11);
+	a.inventory.Slots[10] = { ItemResRef: "PLAT" };
+	a.setBase(IE.IE_ANIMATION_ID, 0x6000);
+	a.IWDSound = true;
+	assert.match(a.getArmorSound(), /^A_PLATE[1-8]$/);
+	assert.match(a.getArmorSound(), /^A_PLATE[1-8]$/);
+	assert.equal(gameData.ItemCache.refCount("PLAT"), 1);
 });
 
 test("r1603 WasClass: levelslotsbg → mcwasflags vs MC_WAS_ANY (Actor.cpp:11640–11652)", () => {

@@ -6,6 +6,27 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
+
+See the [defense and touch attack audit](audit-defense-touch-modifiers-2026-12-11.md). Verified clean: touch attack failure, protection, bypass and comparison rules, and the zero-amount creature bonus.
+
+| id    | severity | subsystem                 | port location                              | oracle cite                                        | finding                                                                   | status                                             |
+| ----- | -------- | ------------------------- | ------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
+| DTM-1 | P2       | defense                   | `core/Scriptable/Actor.js` GetDefense      | `Actor.cpp:7219–7242,7265–7280`, `Actor.h:448–449` | A wrapped damage-type penalty can produce an extreme defense.             | fixed r2274 — `r2274-defense-touch-signed.test.js` |
+| DTM-2 | P2       | creature-targeted bonuses | `core/EffectQueue.js` BonusAgainstCreature | `EffectQueue.cpp:1890–1930`                        | The effect sum misses unsigned accumulation and signed return conversion. | fixed r2274 — `r2274-defense-touch-signed.test.js` |
+| DTM-3 | P2       | touch attacks             | `core/Scriptable/Actor.js` TouchAttack     | `Actor.cpp:11864–11874`                            | A negative critical modifier can make touch attacks automatically hit.    | fixed r2274 — `r2274-defense-touch-signed.test.js` |
+
+## 2026-12-11T07:25Z · r2273 — weapon to-hit and armor penalties
+
+See the [weapon to-hit and armor audit](audit-weapon-tohit-inputs-2026-12-11.md). Verified clean: armor and shield lookup ownership, proficiency order, and the ranged-target bonus hand index.
+
+| id    | severity | subsystem          | port location                                        | oracle cite                                               | finding                                                                | status                                                |
+| ----- | -------- | ------------------ | ---------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------- |
+| WTH-1 | P2       | dual-wield to-hit  | `core/Scriptable/Actor.js` GetToHit                  | `Actor.cpp:7070–7084,7149–7158`                           | Normal attacks skip the dual-wield hand and attack-number adjustments. | fixed r2273 — `r1544-actor-dualwield-cluster.test.js` |
+| WTH-2 | P2       | IWD2 armor penalty | `core/Scriptable/Actor.js` GetArmorSkillPenaltyParts | `Actor.cpp:11384–11404`, `Inventory.cpp:1273–1276`        | The magic-item test reads slot zero in real inventories.               | fixed r2273 — `batch62-actor.test.js`                 |
+| WTH-3 | P2       | to-hit arithmetic  | `core/Scriptable/Actor.js` GetToHit                  | `Actor.cpp:7070–7105,7134–7142`, `CombatInfo.cpp:262–275` | The generic to-hit modifier misses signed narrowing.                   | fixed r2273 — `batch62-actor.test.js`                 |
+| WTH-4 | P2       | armor sound        | `core/Scriptable/Actor.js` GetArmorCode              | `Actor.cpp:11751–11762`, `Inventory.cpp:1273–1276`        | Armor sounds miss equipped armor, and its item lookup lacks a release. | fixed r2273 — `r1603-actor-misc-laws.test.js`         |
+
 ## 2026-12-11T07:18Z · r2272 — stealth roll arithmetic
 
 See the [stealth roll audit](audit-stealth-roll-arithmetic-2026-12-11.md). Verified clean: classic fumble, Shadowdancer eligibility, and the IWD2 movement gate for hearing.

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { skillStatsTable } from "../src/core/Scriptable/Actor.js";
-import { Actor, IE, raceID2Name } from "../src/index.js";
+import { Actor, GameData, GFFlags, IE, IE_INV_ITEM, Inventory, raceID2Name } from "../src/index.js";
 
 test("GetHighestLevel max of warrior levels (Actor.cpp:2469–2477)", () => {
 	const a = new Actor();
@@ -248,6 +248,16 @@ test("GetToHit melee generic + reverse (Actor.cpp:2454–2527)", () => {
 	assert.equal(a.getToHit(1), 7, "reverse negates generic: base 10 - 3");
 });
 
+test("WTH-3: stored attack penalties stay signed for BAB and THAC0 (Actor.cpp:7095–7105,7134–7142)", () => {
+	for (const reverse of [false, true]) {
+		const a = new Actor({ isReverseToHit: () => reverse });
+		a.ToHit.SetBase(10);
+		a.Modified[IE.IE_MELEETOHIT] = 0xfffffffe;
+		a.Modified[IE.IE_HITBONUS] = 0xffffffff;
+		assert.equal(a.getToHit(1), reverse ? 13 : 7);
+	}
+});
+
 test("GetToHit +4 vs ranged target while meleeing (Actor.cpp:2478–2481)", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 0, getDexterityBonus: () => 0 };
@@ -288,6 +298,7 @@ test("GetRacialEnemyBonus (Actor.cpp:10984–11007) — BG and IWD2 branches", (
 // ── armor skill penalty (round 509) ─────────────────────────────────────────
 
 test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11371–)", () => {
+	Inventory.setArmorSlot(6);
 	const a = new Actor();
 	// two upstream signatures: the 1-arg form sums, the ref form hands out the parts
 	// (split r1641, wave-7 F19)
@@ -298,7 +309,6 @@ test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11371
 	a.inventory = {
 		getArmorItemType: () => 1,
 		getShieldItemType: () => 1,
-		getArmorSlot: () => 0,
 		getShieldSlot: () => 1,
 		getSlotItem: () => null,
 	};
@@ -314,9 +324,26 @@ test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11371
 	assert.equal(r.armor, 0, "proficiency negates armor");
 	// magical armor reduces penalty by 1
 	a.getFeat = () => 0;
-	a.inventory.getSlotItem = (slot) => (slot === 0 ? { Flags: 0x4000 } : null);
+	a.inventory.getSlotItem = (slot) => (slot === 6 ? { Flags: IE_INV_ITEM.MAGICAL } : null);
 	r = a.getArmorSkillPenaltyParts(1);
 	assert.equal(r.armor, 3, "magical -1");
+});
+
+test("WTH-2: magical armor reduces the penalty in the static armor slot (Actor.cpp:11384–11404)", () => {
+	Inventory.setArmorSlot(6);
+	const gameData = new GameData();
+	gameData.ItemCache.setAt("ARMOR", { ItemType: 1 });
+	const a = new Actor({
+		gameData,
+		hasFeature: (feature) => feature === GFFlags.RULES_3ED,
+		getArmorPenalty: () => 4,
+	});
+	a.inventory.setSlotCount(7);
+	a.inventory.Slots[6] = { ItemResRef: "ARMOR", Flags: IE_INV_ITEM.MAGICAL };
+	assert.equal(a.getArmorSkillPenalty(0), -3);
+	a.inventory.Slots[6].Flags = 0;
+	a.inventory.Slots[0] = { ItemResRef: "HELM", Flags: IE_INV_ITEM.MAGICAL };
+	assert.equal(a.getArmorSkillPenalty(0), -4);
 });
 
 // ── encumbrance / armor failure (round 512) ─────────────────────────────────

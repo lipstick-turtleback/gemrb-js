@@ -15,7 +15,35 @@ A read-only resource check on 2026-12-11 selected `gameType: "iwdee"` in
 `createGameSources`. It indexed 37,683 resources across 168 available
 archives, parsed `AR1000.ARE` and `START.CHU`, and read the 41,288-entry
 English dialog table as UTF-8. This covers the resource pipeline. Campaign
-boot and playthrough verification remain open.
+boot and playthrough verification remain open. Debug-party area boots were checked on
+2026-12-11; see the zone list below.
+
+A separate headless check loaded `PLAT01.ITM` from the local archives.
+Placing it in an actor's armor slot selected the plate sound family
+and balanced the item cache across eight repeated lookups.
+
+### Testable IWD:EE zones (2026-12-11)
+
+Live debug-party boots pass for the areas below. Each one loads, renders and runs its area
+script. Serve the install with the `grb-dev-iwdee` launch entry
+(`GRB_DEV_GAME=<IWD:EE root>`, port 8095), then open
+`http://localhost:8095/?game=/game&debug=1&area=<AREA>`. The install currently boots as
+`bg2ee` (IWE-1 in [`found-issues.md`](found-issues.md)). Details:
+[IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md).
+
+| area   | actors / doors / containers / regions | use it for                                                |
+| ------ | ------------------------------------- | --------------------------------------------------------- |
+| AR1016 | 0 / 0 / 2 / 1                         | small interior, containers; the debug store screenshot    |
+| AR2102 | 1 / 0 / 0 / 1                         | small interior with one actor                             |
+| AR6001 | 0 / 0 / 0 / 10                        | cave, many regions, own music (MX6001)                    |
+| AR1105 | cutscene on entry                     | cutscene start (`StartCutScene`, Poquelin), `DestroySelf` |
+| AR3600 | 1 / 0 / 0 / 5                         | snow exterior, own music (MX3600)                         |
+| AR9105 | 1 / 2 / 1 / 1                         | doors and containers; `CHMB2` selection-sound table probe |
+| AR1001 | 2 / 0 / 0 / 8                         | Easthaven-style interior, own music (MX1001)              |
+| AR5302 | 4 / 0 / 3 / 5                         | several actors, `MoveToSavedLocationN` on entry           |
+
+AR1016, AR2102, AR1105, AR9105 and AR5302 have no song of their own. They play the MX5000
+fallback and log `Couldn't find area ''` (IWE-3).
 
 For archive and KEY inspection from the repository root:
 

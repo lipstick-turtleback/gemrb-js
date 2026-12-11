@@ -393,6 +393,21 @@ BG2 (`gemrb.ini:146`): upstream reads `THAC0Bonus` unsigned and negates it at
 `combat.js` — the same net threshold (round-308 correction; the earlier "never
 set on BG2 discs" note was wrong).
 
+### Hand modifiers and equipped armor
+
+The engine checks the off-hand slot for a weapon before selecting the
+hand-specific accuracy modifier. The off hand uses full base attack
+bonus. A main-hand attack while dual-wielding removes the off-hand strike
+from its attack index before calculating the cascade. The generic
+modifier is signed before the THAC0 sign reversal
+(`Actor.cpp:6363–6387,7070–7084,7134–7158`).
+
+IWD2's armor skill penalty uses the configured armor slot to check the
+equipped item's magical flag. Magical armor reduces its penalty by one
+to a minimum of zero. Armor sounds use the same slot and derive the
+sound family from the item's animation code, then release the item
+reference (`Actor.cpp:11384–11404,11751–11798`, `Inventory.cpp:1273–1276`).
+
 ## 11. Opcode 25 — State:Poisoned (fx_set_poisoned_state)
 
 `FXOpcodes.cpp:1921–2024`, the damage twin of op 98's heal clock; the RPD
