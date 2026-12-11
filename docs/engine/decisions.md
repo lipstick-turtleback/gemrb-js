@@ -454,3 +454,10 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   live case: shapechange lost that stat. They now pass the services bag (`loadSymbol`
   since r2288). The soak probe now runs `LoadGame(None)` first, so area scripts see a
   world map like in a real game (SOAK-26). `r2290-translate-stat-services.test.js`.
+- **2026-12-11 · r2291 · BO-5 closed: IWD:EE's start flow checked against its own
+  data.** Upstream has no IWD:EE game type, so the r2275 port extension, which runs
+  `bg2/Start.py`, cannot be checked against an oracle flow. It was checked against
+  the data instead ([audit](audit-boot-order-2026-12-11.md)). IWD:EE's START and GUICONN CHUs
+  have BG2:EE's window sets. BALDUR.GAM, WORLDMAP.WMP and theme.mus ship, and there is no
+  EXPMAP. Only `INTRO15F` was missing, so `RunStart2` now plays `INTRO` for IWD:EE, the
+  movie classic IWD's own Start plays (`iwd/Start.py:30`). `r2281-start-entry.test.js`.

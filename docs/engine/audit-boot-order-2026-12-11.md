@@ -75,3 +75,25 @@ old one. The port's boot builds one `game` object and closes many seams over it,
 running game needs either the session-level swap upstream does or a full `Game` reset.
 That is a structural slice of its own. The browser host already restarts its session for
 every load, which has the same effect.
+
+## BO-5 — IWD:EE's start flow checked against its own data (r2291)
+
+Upstream has no IWD:EE game type: there is no `GUIScripts/iwdee` and no `unhardcoded/iwdee`,
+and `iwdee` only appears in comments (`Game.h:276`, `globals.h:123`). There is no upstream
+flow to port. What can be checked is the port extension (r2275, the bg2 pack) against the
+data it runs on:
+
+- **CHU layout:** IWD:EE's `START.CHU` has the same window set as BG2:EE's (windows 0–12,
+  including 7 and 11 that `bg2/Start.py` opens), and so does `GUICONN.CHU` (0–23). The
+  bytes differ only by EE revision. Classic IWD's `iwd/Start.py` instead opens window 0 of
+  `GUICONN` as its main menu, which is the wrong window here.
+- **Campaign files:** `BALDUR.GAM` and `WORLDMAP.WMP` ship. `EXPMAP.WMP` does not: Heart
+  of Winter's areas are on the one world map, so classic IWD's three-argument
+  `SetMasterScript` (`iwd/Start.py:33–36`) does not apply.
+- **Media:** `theme.mus` ships (a loose playlist). **`INTRO15F` does not** (`movies/` has
+  `intro.wbm`, `bislogo.wbm`, `wotc.wbm`, `tsrlogo.wbm`, …). `RunStart2` asked for the
+  missing movie. Fixed r2291: IWD:EE plays `INTRO`, as classic IWD's own Start does
+  (`iwd/Start.py:30`). Pin: `r2281-start-entry.test.js`.
+
+BO-5 is closed: the extension is the only start flow that fits IWD:EE's data, and it no
+longer names media the game lacks.

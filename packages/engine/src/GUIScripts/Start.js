@@ -8,7 +8,7 @@ import { GFFlags } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, usesBG2GUI } from "./GameCheck.js";
+import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, isIWDEE, usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 import { addVersionLabel } from "./Start2.js";
 
@@ -19,7 +19,10 @@ import { addVersionLabel } from "./Start2.js";
  */
 export function runStart2(tob, svc) {
 	const bgee = !tob && isBGEE(svc);
-	const intro = tob || bgee ? 2 : 4;
+	// BO-5 (r2291, inside the r2275 iwdee port extension): IWD:EE ships no INTRO15F; its
+	// intro is INTRO.WBM, the movie classic IWD's own Start plays (iwd/Start.py:30).
+	const iwdee = !tob && isIWDEE(svc);
+	const intro = tob || bgee || iwdee ? 2 : 4;
 	let seen = svc.getVar("SeenIntroVideos") ?? 0;
 	const skipVideos = svc.getVar("SkipIntroVideos");
 	svc.setMasterScript(tob ? "BALDUR25" : "BALDUR", tob ? "WORLDM25" : "WORLDMAP");
@@ -34,7 +37,7 @@ export function runStart2(tob, svc) {
 		svc.setNextScript("Start2");
 	};
 	if (!skipVideos && !(seen & intro)) {
-		const movie = svc.playMovie(tob || bgee ? "INTRO" : "INTRO15F", 1);
+		const movie = svc.playMovie(tob || bgee || iwdee ? "INTRO" : "INTRO15F", 1);
 		seen |= intro;
 		if (movie?.then) return movie.then(finish);
 	}
