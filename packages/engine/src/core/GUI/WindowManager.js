@@ -945,14 +945,18 @@ export class WindowManager {
 			const mi = this.windows.indexOf(modal);
 			const wi = this.windows.indexOf(win);
 			if (wi === -1 || wi < mi) {
-				// Port addition (rule 12): upstream returns false silently
+				// Port addition (rule 12): upstream returns false silently. ModalWindow() is
+				// always windows.front() (WindowManager.cpp:132–136), so the search from it
+				// (:166–170) misses only a window that is not open at all (r2301: the old text
+				// said "behind the modal window", which cannot happen).
 				Log(
 					LogLevel.WARNING,
 					"GUI",
-					"FocusWindow refused: window {} is behind the modal window",
+					"FocusWindow refused: window {} is not open (modal window {} is up)",
 					win?.windowId,
+					modal.windowId,
 				);
-				return false; // behind the modal window
+				return false;
 			}
 		}
 		if (this.orderFront(win)) {

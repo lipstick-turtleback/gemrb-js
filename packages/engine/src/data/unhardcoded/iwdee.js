@@ -23,4 +23,11 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 	// BG2-style RNDTREAS, whose rows start with a space, so upstream's 2DA parse
 	// (2DAImporter.cpp:56–73) merges their last two cells, and it stops at row 86.
 	"randitem.2da": UNHARDCODED_IWD["randitem.2da"],
+	// r2301 IWE-6: the chargen portrait list stays IWD's. bg2ee's pictures.2da lists BG2's
+	// NPC portraits (NCERND, NKELDOR, …), and IWD:EE ships none of them (1 of its 48 names
+	// resolve), so GUIPortraitCommon.PortraitSetPicture (GUIPortraitCommon.py:420–424) showed
+	// only the NOPORTLL placeholder. IWD's rows (DFF_, DMC_, …) + the "L" set suffix name
+	// IWD:EE's own DFF_L.bmp etc. (20 of 20 resolve). Only GENDER is read for EE games:
+	// paper-doll colours come from racecolr/clascolr (PaperDoll.py:23–24).
+	"pictures.2da": UNHARDCODED_IWD["pictures.2da"],
 });

@@ -9,6 +9,16 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T03:10Z · IWD:EE start menu and chargen walk (r2301)
+
+See the [audit](audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits) is fixed and
+[archived](found-issues-archive.md). IWE-5 is disproven (archived).
+
+| id    | severity | subsystem | port location               | oracle cite                                          | finding                                                                                                                                                                                                                                                       | status                |
+| ----- | -------- | --------- | --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| IWE-7 | P2       | party UI  | `data/unhardcoded/iwdee.js` | `GUIPortraitCommon.py:276–279`, `Button.cpp:603–608` | IWD:EE ships only `L` (420×660) and `M` (169×266) portraits, no `S`. `SmallPortrait` = row + `S` names a missing BMP, so the party bar shows the empty portrait. `M` would downscale to fit, but the oracle has no IWD:EE profile to say which suffix to use. | open (owner decision) |
+| IWE-8 | P3       | movement  | `data/unhardcoded/iwdee.js` | `Actor.cpp:409–426`                                  | `moverate.2da`: bg2ee's 22 BG2 animation rows win over iwd's 195 IWD rows. Missing animations fall back to the walk-animation frame count. Not changed without a speed comparison on IWD:EE creatures.                                                        | open                  |
+
 ## 2026-12-12T01:30Z · combat pass (r2300)
 
 See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §7. Verified clean:
@@ -134,11 +144,10 @@ See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md). Verified clean: the r
 
 See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
 
-| id    | severity | subsystem    | port location                   | oracle cite                                    | finding                                                                                                                  | status |
-| ----- | -------- | ------------ | ------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------ |
-| IWE-2 | P2       | CHU art      | `core/GUI/ScrollBar.js:48–49`   | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE `GUISCRCW`/`GUISCRC` (64×88) and `ROUNDBUT` (128×128) are 4× art; the scrollbars widen as upstream does.          | open   |
-| IWE-4 | P3       | CHU art      | `plugins/CHUImporter`           | `CHUImporter.cpp` GetButton                    | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.                  | open   |
-| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js:957` | `WindowManager.cpp` FocusWindow                | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE. | open   |
+| id    | severity | subsystem | port location                 | oracle cite                                    | finding                                                                                                         | status |
+| ----- | -------- | --------- | ----------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------ |
+| IWE-2 | P2       | CHU art   | `core/GUI/ScrollBar.js:48–49` | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE `GUISCRCW`/`GUISCRC` (64×88) and `ROUNDBUT` (128×128) are 4× art; the scrollbars widen as upstream does. | open   |
+| IWE-4 | P3       | CHU art   | `plugins/CHUImporter`         | `CHUImporter.cpp` GetButton                    | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.         | open   |
 
 ## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
 

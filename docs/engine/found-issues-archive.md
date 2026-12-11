@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T03:10Z · r2301 — IWD:EE chargen portraits
+
+See the [audit](audit-iwdee-chargen-2026-12-12.md).
+
+| id    | severity | subsystem    | port location               | oracle cite                                                    | finding                                                                                                                                                                                                           | status                                                                                                                                                                                                                                                                                     |
+| ----- | -------- | ------------ | --------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| IWE-6 | P2       | chargen UI   | `data/unhardcoded/iwdee.js` | `GUIPortraitCommon.py:420–424`, `unhardcoded/iwd/pictures.2da` | The iwdee profile took bg2ee's `pictures.2da` (BG2 NPC portraits, 1 of 48 names in IWD:EE), so the Appearance step showed only `NOPORTLL` and logged `no image resource 'NHORCL'`. IWD's table resolves 20 of 20. | fixed r2301 (`r2301-iwdee-portraits.test.js`, fails without the fix)                                                                                                                                                                                                                       |
+| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js` | `WindowManager.cpp:132–136,161–181`                            | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE.                                                                                          | disproven 2026-12-12: did not fire in a full IWD:EE boot → campaign → intro → chargen walk ([audit](audit-iwdee-chargen-2026-12-12.md)). The text was wrong (the modal is always `windows.front()`, `WindowManager.cpp:132–136`, so a refusal means "not open") and was corrected in r2301 |
+
 ## 2026-12-11T22:40Z · r2299 — lockpick/disarm XP and container seams
 
 See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6.

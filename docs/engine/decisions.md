@@ -570,3 +570,16 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
     doubles it after the style bonus, so 26–28 is reachable.
 
   BO-7 stays open (r2288 reason).
+
+- **2026-12-12 · r2301 · IWD:EE chargen portraits use IWD's `pictures.2da` (IWE-6).**
+  A live walk of IWD:EE's start flow and chargen
+  ([audit](audit-iwdee-chargen-2026-12-12.md)) found that the Appearance step showed only
+  the empty portrait. The r2275 profile lets every bg2ee table replace the iwd one, so
+  `pictures.2da` listed BG2's NPC portraits, which IWD:EE doesn't ship. The profile now
+  keeps iwd's table, as r2279 did for `randitem.2da`. The choice is measured: across every
+  overlapping table, `pictures.2da` was the clear outlier (1/48 bg2ee names resolve in
+  IWD:EE, 20/20 iwd).
+  - IWE-5 is disproven, and its `FocusWindow refused` text now says what it means: the
+    window is not open.
+  - IWE-7 (IWD:EE has no `S` small portraits) waits on an owner decision.
+  - IWE-8 (`moverate.2da`) waits on a speed comparison.
