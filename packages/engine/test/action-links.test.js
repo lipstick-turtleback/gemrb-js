@@ -12,6 +12,7 @@ import {
 	bg2TimeStruct,
 	DSF,
 	GFFlags,
+	HCStrings,
 	IE,
 	initializeIEScript,
 	Point,
@@ -81,6 +82,40 @@ const act = (o = {}) => ({
 	flags: 0,
 	objects: [null, null, null],
 	...o,
+});
+
+function pickpocketFeedback(thiefSkill, victimSkill, roll, third = false) {
+	const thief = mkActor({ [IE.IE_PICKPOCKET]: thiefSkill });
+	const victim = mkActor({ [IE.IE_EA]: IE.EA_NEUTRAL, [IE.IE_PICKPOCKET]: victimSkill });
+	thief.area = {};
+	thief.luckyRoll = () => roll;
+	thief.getSkill = () => thiefSkill;
+	thief.setModal = () => {};
+	thief.cureInvisibility = () => {};
+	victim.getXPLevel = () => 0xfffffffe;
+	victim.getAbilityBonus = () => 0;
+	const feedback = [];
+	const runtime = rt({ features: third ? [GFFlags.RULES_3ED] : [] });
+	runtime.matching.getStoredActorFromObject = () => victim;
+	runtime.randomNumValue = 0;
+	runtime.roll = () => roll;
+	runtime.hasFeedback = () => true;
+	runtime.displaymsg = {
+		displayMsgAtLocation: (id) => feedback.push(id),
+		displayRollStringName: () => {},
+	};
+	handlers.pickpockets(thief, act(), runtime);
+	assert.equal(thief.released, 1);
+	return feedback[0];
+}
+
+test("THS-3: classic PickPockets uses signed skills on both sides (Actions.cpp:4701–4726)", () => {
+	assert.equal(pickpocketFeedback(0xfffffffd, 0, 50), HCStrings.PickpocketFail);
+	assert.equal(pickpocketFeedback(0, 0xfffffffd, 48), HCStrings.PickpocketNone);
+});
+
+test("THS-3: 3ed PickPockets uses the signed target level (Actions.cpp:4704–4713)", () => {
+	assert.equal(pickpocketFeedback(5, 0, 15, true), HCStrings.PickpocketFail);
 });
 
 // --- DisplayString family ---

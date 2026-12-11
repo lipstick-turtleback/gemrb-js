@@ -265,7 +265,7 @@ export class Highlightable extends Scriptable {
 			}
 			return false;
 		}
-		let stat = actor.getStat(IE.IE_LOCKPICKING);
+		let stat = actor.getStat(IE.IE_LOCKPICKING) | 0; // Highlightable.cpp:182
 		if (this.svc().hasFeature(GFFlags.RULES_3ED)) {
 			const skill = actor.getSkill?.(IE.IE_LOCKPICKING) ?? stat;
 			stat = skill === 0 ? 0 : stat * 7; // trained skill; ×7 to percent
@@ -366,7 +366,7 @@ export class Highlightable extends Scriptable {
 	tryDisarm(actor) {
 		if (!this.Trapped || !this.TrapDetected) return;
 		const s = this.services;
-		let skill = actor.getStat(IE.IE_TRAPS);
+		let skill = actor.getStat(IE.IE_TRAPS) | 0; // Highlightable.cpp:274
 		let roll = 0;
 		let bonus = 0;
 		let trapDC = this.TrapRemovalDiff;

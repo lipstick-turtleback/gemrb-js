@@ -5105,10 +5105,10 @@ function fxFindTraps(_o, target, fx, ctx) {
 		case 1: // find traps
 			if (ctx.hasFeature(GFFlags.RULES_3ED)) {
 				skill = target.getSkill?.(IE.IE_SEARCH) ?? target.getStat(IE.IE_SEARCH);
-				diSkill = skill * 7;
+				diSkill = (skill * 7) >>> 0; // FXOpcodes.cpp:4847,4855
 			} else {
 				skill = target.getStat(IE.IE_TRAPS);
-				diSkill = target.getStat(IE.IE_DETECTILLUSIONS);
+				diSkill = target.getStat(IE.IE_DETECTILLUSIONS) >>> 0;
 			}
 			break;
 		case 3: // detect secret doors
@@ -5124,13 +5124,15 @@ function fxFindTraps(_o, target, fx, ctx) {
 			skill = 256;
 			break;
 	}
+	// Door.cpp:283 and Highlightable.cpp:215 accept signed detection skill.
+	const detectionSkill = skill | 0;
 	// doors: secret detection + trap notice
 	const tm = map.tileMap;
 	for (const door of tm?.getDoors() ?? []) {
 		if (!withinRange(target, door.Pos, range)) continue;
-		door.tryDetectSecret(skill, id);
+		door.tryDetectSecret(detectionSkill, id);
 		// when was the door trap noticed
-		if (detecttraps && door.visible()) door.detectTrap(skill, id);
+		if (detecttraps && door.visible()) door.detectTrap(detectionSkill, id);
 	}
 	// detect illusions?
 	if (diSkill !== 9999) {
@@ -5143,7 +5145,7 @@ function fxFindTraps(_o, target, fx, ctx) {
 				neighbour.destroySelf?.();
 				continue;
 			}
-			const check = neighbour.luckyRoll(1, 100, 0, LR.NEGATIVE);
+			const check = neighbour.luckyRoll(1, 100, 0, LR.NEGATIVE) >>> 0; // FXOpcodes.cpp:4902
 			if (diSkill < check) continue;
 			// remove all illusion effects, not just invisibility
 			neighbour.cureInvisibility();
@@ -5156,10 +5158,10 @@ function fxFindTraps(_o, target, fx, ctx) {
 	if (!detecttraps) return FX_RESULT.NOT_APPLIED;
 	// containers + trap regions
 	for (const container of tm?.getContainers() ?? []) {
-		if (withinRange(target, container.Pos, range)) container.detectTrap(skill, id);
+		if (withinRange(target, container.Pos, range)) container.detectTrap(detectionSkill, id);
 	}
 	for (const trap of tm?.getInfoPoints() ?? []) {
-		if (withinRange(target, trap.Pos, range)) trap.detectTrap(skill, id);
+		if (withinRange(target, trap.Pos, range)) trap.detectTrap(detectionSkill, id);
 	}
 	return FX_RESULT.NOT_APPLIED;
 }

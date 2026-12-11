@@ -6643,13 +6643,14 @@ export const actionLinksBatch = [
 				const realSlot = scr.inventory.svc().querySlot(slot);
 				checkDC = slotStealDC.queryFieldSigned(realSlot, 0);
 			}
-			let skill = snd.getStat(IE.IE_PICKPOCKET);
-			const tgt = scr.getStat(IE.IE_PICKPOCKET);
+			// Actions.cpp:4701–4707 — the skills and opposing level are signed ints.
+			let skill = snd.getStat(IE.IE_PICKPOCKET) | 0;
+			const tgt = scr.getStat(IE.IE_PICKPOCKET) | 0;
 			let check;
 			if (runtime.hasFeature(GFFlags.RULES_3ED)) {
 				skill = snd.getSkill(IE.IE_PICKPOCKET);
 				const roll = runtime.roll?.(1, 20, 0) ?? 0;
-				const level = scr.getXPLevel(true);
+				const level = scr.getXPLevel(true) | 0;
 				const wismod = scr.getAbilityBonus(IE.IE_WIS);
 				// ~Pick pocket check. (10 + skill w/Dex bonus) %d vs. ((d20 + level) + Wisdom) %d + %d.~
 				runtime.displaymsg?.displayRollStringName(

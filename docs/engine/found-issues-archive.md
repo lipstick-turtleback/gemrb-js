@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T07:11Z · r2271 — thieving skill inputs
+
+See the [thieving skill input audit](audit-thieving-skill-inputs-2026-12-11.md). Verified clean: lockpicking and disarming tie handling and the native classic and IWD2 pickpocket comparisons.
+
+| id    | severity | subsystem                 | port location                                                | oracle cite                         | finding                                                                                    | status                                        |
+| ----- | -------- | ------------------------- | ------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| THS-1 | P2       | lockpicking and disarming | `core/Scriptable/Highlightable.js` TryPickLock and TryDisarm | `Highlightable.cpp:182–193,274–293` | Wrapped negative skills can pass locks or traps that should refuse them.                   | fixed r2271 — `batch63-highlightable.test.js` |
+| THS-2 | P2       | detection                 | `plugins/FXOpcodes/handlers.js` FindTraps                    | `FXOpcodes.cpp:4844–4903,4918–4929` | Trap and secret detection use signed skill, while the illusion check uses unsigned values. | fixed r2271 — `fxopcodes.test.js`             |
+| THS-3 | P2       | pickpocket                | `core/GameScript/ActionLinks.js` PickPockets                 | `Actions.cpp:4701–4726`             | Unsigned stat and XP-level reads can change the outcome of the theft check.                | fixed r2271 — `action-links.test.js`          |
+
 ## 2026-12-11T07:03Z · r2270 — spell check arithmetic
 
 See the [spell check arithmetic audit](audit-spell-check-arithmetic-2026-12-11.md). Verified clean: Spellcraft detective eligibility, strict success threshold, and the Armored Arcana subtraction.

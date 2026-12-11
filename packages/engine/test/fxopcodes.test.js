@@ -6474,6 +6474,56 @@ test("FindTraps detect-illusion resolution: skill vs illusion level (FXOpcodes.c
 	assert.equal(hidden.cured, 0, "skill too low, no cure");
 });
 
+test("THS-2: FindTraps delivers signed detection skill to doors and traps (FXOpcodes.cpp:4856–4885,4918–4929)", () => {
+	const reg = buildRegistry();
+	const detect = buildFxOpcodes({ hasFeature: () => false }).find((d) => d.name === "FindTraps");
+	const target = wiredActor(reg, {}, { [IE.IE_TRAPS]: 0xfffffffd });
+	target.getVisualRange = () => 30;
+	const skills = [];
+	const near = {
+		Pos: new Point(1, 0),
+		visible: () => true,
+		tryDetectSecret: (skill) => skills.push(skill),
+		detectTrap: (skill) => skills.push(skill),
+	};
+	target.setMap(
+		stubMap({
+			getAllActorsInRadius: () => [],
+			tileMap: {
+				getDoors: () => [near],
+				getContainers: () => [near],
+				getInfoPoints: () => [near],
+			},
+		}),
+	);
+	detect.fn(target, target, fx({ Parameter2: 1 }));
+	assert.deepEqual(skills, [-3, -3, -3, -3]);
+});
+
+test("THS-2: IWD2 FindTraps keeps the illusion comparison unsigned (FXOpcodes.cpp:4844–4855,4890–4910)", () => {
+	const reg = buildRegistry();
+	const detect = buildFxOpcodes({ hasFeature: (f) => f === GFFlags.RULES_3ED }).find(
+		(d) => d.name === "FindTraps",
+	);
+	const target = wiredActor(reg);
+	target.getSkill = () => -1;
+	target.getVisualRange = () => 30;
+	let cured = 0;
+	let roll = 40;
+	const neighbour = {
+		getSafeStat: () => 0,
+		luckyRoll: () => roll,
+		cureInvisibility: () => cured++,
+		fxqueue: { removeLevelEffects: () => {} },
+	};
+	target.setMap(stubMap({ getAllActorsInRadius: () => [neighbour] }));
+	detect.fn(target, target, fx({ Parameter2: 1 }));
+	assert.equal(cured, 1, "the native unsigned illusion skill wraps");
+	roll = -1;
+	detect.fn(target, target, fx({ Parameter2: 1 }));
+	assert.equal(cured, 1, "the unsigned roll exceeds the skill");
+});
+
 test("CutScene2 stores the party in the plane locations, enters cutscene mode and runs cut250a (FXOpcodes.cpp:7767–7815)", () => {
 	const reg = buildRegistry();
 	const pcs = [

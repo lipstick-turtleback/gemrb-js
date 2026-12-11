@@ -9,15 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-11T07:11Z · thieving skill inputs
+## 2026-12-11T07:18Z · stealth roll arithmetic
 
-See the [thieving skill input audit](audit-thieving-skill-inputs-2026-12-11.md). Verified clean: lockpicking and disarming tie handling and the native classic and IWD2 pickpocket comparisons.
+See the [stealth roll audit](audit-stealth-roll-arithmetic-2026-12-11.md). Verified clean: classic fumble, Shadowdancer eligibility, and the IWD2 movement gate for hearing.
 
-| id    | severity | subsystem                 | port location                                                | oracle cite                         | finding                                                                                    | status |
-| ----- | -------- | ------------------------- | ------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------ | ------ |
-| THS-1 | P2       | lockpicking and disarming | `core/Scriptable/Highlightable.js` TryPickLock and TryDisarm | `Highlightable.cpp:182–193,274–293` | Wrapped negative skills can pass locks or traps that should refuse them.                   | open   |
-| THS-2 | P2       | detection                 | `plugins/FXOpcodes/handlers.js` FindTraps                    | `FXOpcodes.cpp:4844–4903,4918–4929` | Trap and secret detection use signed skill, while the illusion check uses unsigned values. | open   |
-| THS-3 | P2       | pickpocket                | `core/GameScript/ActionLinks.js` PickPockets                 | `Actions.cpp:4701–4726`             | Unsigned stat and XP-level reads can change the outcome of the theft check.                | open   |
+| id    | severity | subsystem              | port location                            | oracle cite                                            | finding                                                                                               | status |
+| ----- | -------- | ---------------------- | ---------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------ |
+| STH-1 | P2       | initial stealth        | `core/Scriptable/Actor.js` TryToHide     | `Actor.cpp:11112–11133,11143–11147`, `Actor.h:448–449` | The skill blend skips unsigned wrap before division.                                                  | open   |
+| STH-2 | P2       | IWD2 initial stealth   | `core/Scriptable/Actor.js` TryToHide     | `Actor.cpp:11143–11166`, `Actor.h:448–449`             | The light penalty and final chance miss unsigned arithmetic.                                          | open   |
+| STH-3 | P2       | IWD2 sustained stealth | `core/Scriptable/Actor.js` TryToHideIWD2 | `Actor.cpp:11181–11231`                                | Signed and unsigned conversions can change whether a moving actor is heard or a hidden actor is seen. | open   |
+
+## 2026-12-11T07:11Z · r2271 — thieving skill inputs
+
+THS-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: lockpicking and disarming tie handling and the native classic and IWD2 pickpocket comparisons.
 
 ## 2026-12-11T07:03Z · r2270 — spell check arithmetic
 

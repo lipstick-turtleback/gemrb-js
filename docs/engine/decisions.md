@@ -200,3 +200,9 @@
   an unmapped stat without inserting into the map, widens the stored stat
   before applying bonuses, and narrows the return value
   (`Scriptable.cpp:1188–1210`, `Actor.cpp:2339–2361,10397–10419`).
+- **2026-12-11 · r2271 · Match lock, trap, and pickpocket inputs (THS-1–3).**
+  Use signed skill for lockpicking, classic disarming, door and trap
+  detection, and the classic theft check. The IWD2 theft check reads its
+  opposing XP level as signed. The illusion check uses unsigned values
+  (`Highlightable.cpp:182–193,274–293`, `FXOpcodes.cpp:4844–4903,4918–4929`,
+  `Actions.cpp:4701–4726`).
