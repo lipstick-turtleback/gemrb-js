@@ -59,3 +59,11 @@ No THROW, no memory breach; every area loads, ticks, paths and fights.
 | SOAK-14 | —   | `Didn't find playlist '/music/TAV6.MUS'` (AR0513)                                     | accepted, data shape            | Same as SOAK-5: the install has no such file.                                                                                                                                                                                                                                                                                                                                                                |
 | SOAK-15 | —   | `GUICHAP window 62 not found` + STUCK (AR5500)                                        | **probe artifact — relabelled** | The area script's `TextScreen` pauses the game until the chapter window closes (`Actions.cpp:3698–3708`); headless there is no window. The soak now notes `SKIP a script paused the game`.                                                                                                                                                                                                                   |
 | SOAK-16 | —   | STUCK (AR2401); SKIP no entrance (AR1502, AR0014, OH5500)                             | **probe artifact — relabelled** | AR2401's entrance pocket has a single reachable cell behind closed doors; the soak now notes `SKIP`.                                                                                                                                                                                                                                                                                                         |
+
+**SOAK-13 fixed r2286.** `AreaView` now runs a truecolour heightmap through
+`loadImageAs8bit`, the port of `LoadImageAs8bit` (`AREImporter.cpp:148–163`). Upstream
+converts with `SDL_ConvertSurfaceFormat(…, INDEX8)` (`SDLSurfaceSprite2D.cpp:115–124`);
+the new surface's palette is SDL's freshly allocated one (all white), so every pixel maps
+to index 0 and every covered cell reads elevation 255 (`AREImporter.cpp:255–257`). The
+port had kept the default elevation, and its log wrongly said "raw indices". The pin
+compares the result with the `@grb/sdl` proxy's own conversion.

@@ -398,3 +398,13 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   pocket closed by doors, a script-paused game (a `TextScreen` waiting on a window the
   probe cannot show), and an ARE with no entrance. SOAK-13 (24-bit heightmap
   conversion, P3) is open. `r2285-log-point-format.test.js`.
+- **2026-12-11 · r2286 · Truecolour heightmaps convert like LoadImageAs8bit (SOAK-13).**
+  OH5300HT.bmp is 24-bit. Upstream's `LoadImageAs8bit` (`AREImporter.cpp:148–163`)
+  converts it through `SDL_ConvertSurfaceFormat(INDEX8)` (`SDLSurfaceSprite2D.cpp:115–124`).
+  SDL's new palette is all white, so every pixel maps to index 0 and the elevation read
+  (`:255–257`) is 255 everywhere. The port kept the default elevation and logged a wrong
+  "raw indices" claim. `AreaView.loadImageAs8bit` gives the converted image. AreaView
+  builds tile props with no video driver attached, so it cannot call the driver's
+  `convertFormatTo`. The test therefore runs the same pixels through the `@grb/sdl`
+  proxy's `SDL_ConvertSurfaceFormat` and requires an identical result.
+  `r2286-heightmap-8bit.test.js`.

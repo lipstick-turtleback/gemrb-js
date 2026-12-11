@@ -23,9 +23,11 @@ import {
 } from "../../plugins/WEDImporter/WEDImporter.js";
 import { GFFlags } from "../globals.js";
 import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
+import { Palette } from "../Palette.js";
 import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { TYPE_BY_EXT } from "../Resources/resource-types.js";
 import { createTilesetLoader } from "../Resources/tilesets.js";
+import { Color } from "../RGBAColor.js";
 import { parseSearchmap, readPathFinderCosts } from "../Searchmap.js";
 import { RgbaSurface } from "./RgbaSurface.js";
 
@@ -506,15 +508,7 @@ export function loadAreaSearchmap({
 	const htBytes = scheduler.getBytesSync(htName, TYPE_BY_EXT.bmp);
 	if (htBytes) {
 		try {
-			heightmap = decodeBmp({ name: htName, bytes: htBytes });
-			if (!heightmap.palette) {
-				logger.error(
-					"ARE",
-					"{}: heightmap {} has no palette — elevation falls back to the raw indices",
-					ref,
-					htName,
-				);
-			}
+			heightmap = loadImageAs8bit(decodeBmp({ name: htName, bytes: htBytes }));
 		} catch (err) {
 			logger.warning("ARE", "{}: heightmap {} failed to parse: {}", ref, htName, err.message);
 		}
@@ -576,4 +570,27 @@ export function loadAreaSearchmap({
 		);
 	}
 	return searchmap;
+}
+
+/**
+ * LoadImageAs8bit (AREImporter.cpp:148–163) for a decoded BMP. A paletted image passes
+ * through. A truecolour one goes through `ConvertFormatTo(Paletted8Bit(nullptr))`, which
+ * the SDL driver does with `SDL_ConvertSurfaceFormat(…, SDL_PIXELFORMAT_INDEX8)`
+ * (SDLSurfaceSprite2D.cpp:115–124): the new INDEX8 surface carries SDL's freshly
+ * allocated palette — all 256 entries white — so every pixel maps to its nearest entry,
+ * index 0. The heightmap reader then takes that entry's red, 255, for every covered
+ * cell (AREImporter.cpp:255–257). `test/r2286-heightmap-8bit.test.js` checks this
+ * against the `@grb/sdl` proxy's own SDL_ConvertSurfaceFormat.
+ * @param {{width:number,height:number,indices?:Uint8Array,palette?:any}} image
+ */
+export function loadImageAs8bit(image) {
+	if (image.indices && image.palette) return image;
+	const palette = new Palette();
+	for (let i = 0; i < palette.colors.length; i++) palette.colors[i] = new Color(255, 255, 255, 255);
+	return {
+		width: image.width,
+		height: image.height,
+		indices: new Uint8Array(image.width * image.height),
+		palette,
+	};
 }

@@ -197,8 +197,8 @@ export function parseSearchmap(
 		// palette's entry 0 is a real colour, not "no data".
 		for (let i = 0; i < n; i++) {
 			if (!coveredHt[i]) continue;
-			// no palette: upstream reads the palette red channel, so the raw index is the
-			// closest honest answer (the caller logs the missing palette).
+			// AreaView's loadImageAs8bit always supplies a palette (AREImporter.cpp:148–163);
+			// a bare-index caller (tests) keeps the index.
 			elev[i] = palette ? palette.getColorAt(indices[i]).r : indices[i];
 		}
 	}
