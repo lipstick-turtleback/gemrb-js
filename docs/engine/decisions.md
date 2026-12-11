@@ -512,3 +512,20 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   looked for a missing `.BS` and stood idle. The ProjectImage pin now records the flag.
   `GetActiveClass`'s log uses upstream's text, naming the actor. The spell and item soaks
   set max HP before HP (SOAK-35, a probe bug).
+- **2026-12-11 · r2298 · Bard spell slots read by row label (MECH-1); mechanics sanity audit.**
+  The owner asked for a recheck of gameplay mechanics. The
+  [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) checked the port's
+  created characters against BG2:EE's own 2DA tables, for all 21 classes at six levels.
+  THAC0, saves (including `CLSKILLS.SAVEBONUS`), lore and HP all match. HP matches once
+  the delayed `checkHP` clamp has run, which upstream also needs (`Actor.cpp:2824–2833`).
+  The wizard slots of the facade's chargen and level-up law (`core/CharGen.js`
+  `setupSpellSlots`) were read by row **index**, copied from ReactivateBaseClass
+  (`LevelUp.py:572`), while chargen's `SetupSpellLevels` (`Spellbook.py:648`) and level-up's
+  `GetNewSpells` (`LevelUp.py:638–639`) read by **label**. MXSPLBRD starts at row "2", so
+  every bard got the next level's slots. The wizard branch now reads by label over the
+  table's own columns. `r2298-bard-spell-slots.test.js` pins it with a synthetic table and
+  on retail BG2:EE, and fails without the fix. `soak-area.mjs` gained `INVARIANTS=1`:
+  integer stats, in-bounds position, HP ≤ max and APR range on every actor every tick. It
+  found no breach on 47 areas. `soak-{spells,items,dialogs}` gained `AREA=`/`FOE=` and
+  fail loudly on a missing foe, so they run on BG:EE and IWD:EE. Those soaks are clean,
+  apart from the unmounted SoD DLC (BGE-1). BG2:EE area batch 8 (40 areas) is clean.

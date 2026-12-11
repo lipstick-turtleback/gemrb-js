@@ -1081,10 +1081,18 @@ export function resolveClassAbilities(
 }
 
 /**
- * the memorization-slot block of the level-up path (LevelUp.py:565–591) — the slots each
- * caster class gets at its level: wizard
- * from clskills MAGESPELL (MXSPLWIZ, row=level, col=spell level), priest from CLERICSPELL/DRUIDSPELL
- * (MXSPLPRS…). Only raises counts, never lowers.
+ * The memorization slots each caster class gets at its level, for the facade's chargen
+ * (`finishChargen`) and level-up commit. The wizard table comes from clskills MAGESPELL
+ * (MXSPLWIZ, MXSPLBRD…) and the priest table from CLERICSPELL/DRUIDSPELL (MXSPLPRS…).
+ * Only raises counts, never lowers.
+ *
+ * Both tables are read by row and column **label** (`str(Level)`, `str(i+1)`), as chargen's
+ * `SetupSpellLevels` (Spellbook.py:648, called from bg2/CharGen6.py:49,89) and level-up's
+ * `GetNewSpells` (LevelUp.py:638–639) do. Some tables omit low levels: MXSPLBRD starts at row
+ * `2`. r2298 (MECH-1): the wizard branch used to read `GetValue(Level-1, i)` by row index, the
+ * addressing of ReactivateBaseClass (LevelUp.py:572), which a bard never reaches. That gave a
+ * bard the next level's slots (a level-1 bard had a first-level slot). Reactivation keeps its
+ * own index-addressed copy (core/LevelUp.js reactivateBaseClass).
  */
 export function setupSpellSlots(actor, gameData, tables, classes = actorClasses(actor, tables)) {
 	const book = actor.spellbook;
@@ -1096,8 +1104,8 @@ export function setupSpellSlots(actor, gameData, tables, classes = actorClasses(
 		if (mageTable && mageTable !== "*") {
 			const tm = gameData.loadTable(mageTable, true);
 			if (!tm) continue;
-			for (let i = 0; i < 9; i++) {
-				const num = tm.queryFieldSigned(level - 1, i);
+			for (let i = 0; i < tm.getColumnCount(); i++) {
+				const num = tm.queryFieldSigned(String(level), String(i + 1));
 				if (num > book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, i, true))
 					book.setMemorizableSpellsCount(num, IE_SPELL_TYPE_WIZARD, i);
 			}

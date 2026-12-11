@@ -3,8 +3,9 @@
 // `GUIScripts/LevelUp.js getNewSpells` (LevelUp.py:603–665) computes the "you gain N slots" numbers the
 // level-up page shows; `core/CharGen.js setupSpellSlots` (LevelUp.py:565–591) is what actually writes
 // the actor's memorizable counts on the facade path. Both read the same MXSPL tables but by different
-// addressing — the page by row/column *labels* (`str(Level)`, `str(j+1)`), the core by row/column
-// *indices* (`level-1`, `i`) — which is exactly the shape that drifts.
+// addressing — the page by row/column *labels* (`str(Level)`, `str(j+1)`), the core's wizard branch
+// by *indices* (`level-1`, `i`) — which is exactly the shape that drifts. (r2298 MECH-1: it did
+// drift. MXSPLBRD has no row "1", so the core now reads by label too; see r2298-bard-spell-slots.)
 //
 // Measured on retail BG2:EE: mage 9→10 and cleric 7→8 both answer the same delta on the page as the
 // actor's `SlotCount` gains from `setupSpellSlots`. The **specialist mage** is the one place the two

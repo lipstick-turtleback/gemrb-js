@@ -24,6 +24,37 @@ const note = (kind, area, msg) => {
 	found.set(k, e);
 };
 let cur = "";
+// INVARIANTS=1: after every tick, every actor on the map must hold integer stats, a finite
+// in-bounds position, current HP within its modified maximum (pcf_hitpoint's clamp,
+// Actor.cpp:1147–1183, once the delayed checkHP pass of Actor.cpp:2824–2833 has run) and an
+// APR in the stat's range. A breach is a gameplay-logic bug (or a data shape to classify).
+const checkInvariants = (map, area, tick) => {
+	const w = map.tileProps?.size?.w * 16 || Infinity;
+	const h = map.tileProps?.size?.h * 12 || Infinity;
+	for (const a of map.actors) {
+		const who = a.scriptName || a.getName?.() || "?";
+		for (const [label, arr] of [
+			["base", a.BaseStats],
+			["modified", a.Modified],
+		]) {
+			const i = arr.findIndex((v) => !Number.isInteger(v));
+			if (i >= 0) note("INVARIANT", area, `${label} stat ${i} = ${arr[i]} (${who})`);
+		}
+		if (!Number.isFinite(a.Pos?.x) || !Number.isFinite(a.Pos?.y))
+			note("INVARIANT", area, `position ${a.Pos?.x},${a.Pos?.y} (${who})`);
+		else if (a.Pos.x < 0 || a.Pos.y < 0 || a.Pos.x > w || a.Pos.y > h)
+			note("INVARIANT", area, `position ${a.Pos.x},${a.Pos.y} outside ${w}x${h} (${who})`);
+		const dead = a.BaseStats[IE.IE_STATE_ID] & IE.STATE_DEAD;
+		if (tick > 10 && !dead && a.BaseStats[IE.IE_HITPOINTS] > a.Modified[IE.IE_MAXHITPOINTS])
+			note(
+				"INVARIANT",
+				area,
+				`hp ${a.BaseStats[IE.IE_HITPOINTS]} > max ${a.Modified[IE.IE_MAXHITPOINTS]} (${who})`,
+			);
+		const apr = a.Modified[IE.IE_NUMBEROFATTACKS];
+		if (apr < 0 || apr > 10) note("INVARIANT", area, `APR stat ${apr} (${who})`);
+	}
+};
 const logger = {
 	warning() {},
 	error: (o, f, ...a) => {
@@ -231,6 +262,7 @@ for (const name of names) {
 			try {
 				eng.updateGameLoop();
 				for (const a of map.actors) if (a.InternalFlags & 0x40000000) a.updateDrawingState?.();
+				if (process.env.INVARIANTS) checkInvariants(map, name, t);
 			} catch (err) {
 				const frame = (err.stack ?? "")
 					.split("\n")

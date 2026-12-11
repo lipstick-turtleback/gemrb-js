@@ -9,6 +9,17 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T20:50Z · gameplay mechanics sanity (r2298)
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md). Verified
+clean against the BG2:EE tables, for all 21 classes at six levels: THAC0, saves
+(including `CLSKILLS.SAVEBONUS`), lore, HP after the delayed `checkHP` clamp, and
+priest, druid, paladin and ranger slots. Live invariants on 47 BG2:EE areas
+(integer stats, position, HP ≤ max, APR) have no breach. The BG:EE and IWD:EE
+spell, item, store and dialog soaks are clean, apart from the unmounted SoD DLC
+(BGE-1). MECH-1 (bard wizard slots read by row index) is fixed and
+[archived](found-issues-archive.md).
+
 ## 2026-12-11T19:02Z · BG2:EE batch 7 and content soaks (r2297)
 
 See the [area soak audit](audit-area-soak-2026-12-11.md), batch 7. Verified clean:

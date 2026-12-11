@@ -57,7 +57,8 @@ const cres = [...key.resources.values()]
 	)
 	.map((e) => e.resRef)
 	.sort();
-const area = "AR0604";
+// AREA= picks the host area so the soak runs on other games (BG:EE, IWD:EE).
+const area = process.env.AREA ?? "AR0604";
 const view = await composeAreaView({
 	scheduler: eng.scheduler,
 	name: area,

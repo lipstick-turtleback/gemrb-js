@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T20:50Z · r2298 — gameplay mechanics sanity
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md).
+
+| id     | severity | subsystem   | port location                       | oracle cite                                                    | finding                                                                                                                                                                                                                                              | status                                                                |
+| ------ | -------- | ----------- | ----------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| MECH-1 | P2       | progression | `core/CharGen.js` `setupSpellSlots` | `Spellbook.py:648`, `bg2/CharGen6.py:49`, `LevelUp.py:638–639` | The facade's chargen/level-up wizard slots read `MXSPL*` by row index (`Level-1`, the ReactivateBaseClass addressing of `LevelUp.py:572`). MXSPLBRD has no row "1", so every bard got the next level's slots; a level-1 bard had a first-level slot. | fixed r2298 (`r2298-bard-spell-slots.test.js`, fails without the fix) |
+
 ## 2026-12-11T19:02Z · r2297 — BG2:EE batch 7 and content soaks
 
 See the [area soak audit](audit-area-soak-2026-12-11.md).
