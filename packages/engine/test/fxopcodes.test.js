@@ -4210,9 +4210,10 @@ test("Spell:Remove modes + TimelessState — fx_remove_spell, fx_timeless_modifi
 // ── Actor.learnSpell + Spell:Learn (round 618) ──────────────────────────────
 
 test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async () => {
-	const { Actor, IE, LSR_KNOWN, LSR_INVALID, LSR_OK, LSR_FAILED, LS_MEMO, LS_STATS } = await import(
+	const { Actor, IE, LSR_KNOWN, LSR_INVALID, LSR_OK, LSR_FAILED, LS_STATS } = await import(
 		"../src/index.js"
 	);
+	const { Difficulty } = await import("../src/core/Scriptable/Actor.js");
 	const mk = (opts = {}) => {
 		const spell = { Name: "SPWI112", SpellType: 1, PrimaryType: 0, SpellName: 100 };
 		const book = { haveSpell: () => opts.known ?? false, learnSpell: () => opts.explev ?? 1 };
@@ -4223,12 +4224,16 @@ test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async ()
 			getXPBonus: () => 50,
 		};
 		const game = {
-			difficulty: opts.difficulty ?? 0,
 			shareXP: (xp) => {
 				game.xp = (game.xp ?? 0) + xp;
 			},
 		};
-		const a = new Actor({ spellbook: book, gameData, game });
+		const a = new Actor({
+			spellbook: book,
+			gameData,
+			game,
+			gameDifficulty: opts.difficulty ?? Difficulty.Normal,
+		});
 		a.BaseStats[IE.IE_INT] = 18;
 		a.Modified = [...a.BaseStats];
 		return { a, game };
@@ -4240,9 +4245,12 @@ test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async ()
 	// successful learn (no LS_STATS) → LSR_OK
 	assert.equal(mk({}).a.learnSpell("SPWI112", 0), LSR_OK);
 	// chance-to-learn: difficulty > Normal, intBonus 0 → roll > 0 → LSR_FAILED
-	assert.equal(mk({ difficulty: 2, intBonus: 0 }).a.learnSpell("SPWI112", LS_STATS), LSR_FAILED);
+	assert.equal(
+		mk({ difficulty: Difficulty.Core, intBonus: 0 }).a.learnSpell("SPWI112", LS_STATS),
+		LSR_FAILED,
+	);
 	// chance-to-learn: intBonus 100 → always passes → LSR_OK + XP
-	const { a, game } = mk({ difficulty: 2, intBonus: 100 });
+	const { a, game } = mk({ difficulty: Difficulty.Core, intBonus: 100 });
 	assert.equal(a.learnSpell("SPWI112", LS_STATS | 1 /* LS_ADDXP */), LSR_OK);
 	assert.equal(game.xp, 50, "XP shared");
 	// explev 0 → LSR_INVALID

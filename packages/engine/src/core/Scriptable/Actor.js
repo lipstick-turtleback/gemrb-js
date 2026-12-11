@@ -2232,18 +2232,21 @@ export class Actor extends Movable {
 		const concentration = this.getSkill?.(IE.IE_CONCENTRATION) ?? 0;
 		let bonus = 0;
 		if (this.hasFeat?.(Feat.CombatCasting)) bonus += 4; // HasFeat (Actor.cpp:10442–10451)
-		const spl = this.services.getSpell?.(this.SpellResRef, true) ?? null;
+		const { getSpell, freeSpell, displaymsg } = this.svc();
+		const spellRef = this.SpellResRef;
+		const spl = getSpell(spellRef, true);
 		if (!spl) return true;
-		const spellLevel = spl.SpellLevel;
-		const displaymsg = this.services.displaymsg;
-		if (roll + concentration + bonus < 15 + spellLevel) {
+		// Actor.cpp:11600–11605 — read the signed level before releasing the borrow.
+		const difficultyClass = 15 + (spl.SpellLevel | 0);
+		freeSpell(spl, spellRef, false);
+		if (roll + concentration + bonus < difficultyClass) {
 			if (this.InParty) {
 				displaymsg?.displayRollStringName(
 					ieStrRef.ROLL4,
 					GUIColors.LIGHTGREY,
 					this,
 					roll + concentration,
-					15 + spellLevel,
+					difficultyClass,
 					bonus,
 				);
 			} else {
@@ -2257,7 +2260,7 @@ export class Actor extends Movable {
 				GUIColors.LIGHTGREY,
 				this,
 				roll + concentration,
-				15 + spellLevel,
+				difficultyClass,
 				bonus,
 			);
 		}
@@ -3499,7 +3502,8 @@ export class Actor extends Movable {
 		let fl = flags;
 		if (spell.SpellType === IE_SPL.INNATE) fl |= LS_MEMO;
 		const kit = this.getStat(IE.IE_KIT);
-		if (fl & LS_STATS && (game?.difficulty ?? 0) > 1 /* Difficulty::Normal */) {
+		// Actor.cpp:6425 — use the configured difficulty tier.
+		if (fl & LS_STATS && s.gameDifficulty > Difficulty.Normal) {
 			let roll = this.luckyRoll(1, 100, 0);
 			// specialist mages: +15 for their school, -15 otherwise (not bg1)
 			const kitIndex = this.getKitIndex(kit);
@@ -3507,8 +3511,12 @@ export class Actor extends Movable {
 				if (kit === 1 << (spell.PrimaryType + 5)) roll += 15;
 				else roll -= 15;
 			}
-			if (roll > (gameData?.getIntelligenceBonus(0, this.getStat(IE.IE_INT)) ?? 0))
+			if (roll > (gameData.getIntelligenceBonus(0, this.getStat(IE.IE_INT)) ?? 0)) {
+				// Port addition at Actor.cpp:6438–6440 — release the lookup on failure.
+				gameData.freeSpell(spell, spellname, false);
+				Log(LogLevel.DEBUG, "Actor", "LearnSpell: roll {} failed for {}", roll, spellname);
 				return LSR_FAILED;
+			}
 		}
 		// Actor.cpp:6443–6446 — only look it up if none was passed. r1708: this read a
 		// `getBookMask` svc seam nothing supplies; the law is the actor's own GetBookMask.

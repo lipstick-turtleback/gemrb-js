@@ -9,15 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-11T06:56Z · casting concentration and spell learning
+## 2026-12-11T07:03Z · spell check arithmetic
 
-See the [casting concentration audit](audit-casting-concentration-2026-12-11.md). Verified clean: Driven and enemy-nearby gates, Combat Casting bonus, and equality at the DC.
+See the [spell check arithmetic audit](audit-spell-check-arithmetic-2026-12-11.md). Verified clean: Spellcraft detective eligibility, strict success threshold, and the Armored Arcana subtraction.
 
-| id    | severity | subsystem          | port location                                 | oracle cite                                                 | finding                                                                     | status |
-| ----- | -------- | ------------------ | --------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- | ------ |
-| CSC-1 | P2       | IWD2 concentration | `core/Scriptable/Actor.js` ConcentrationCheck | `Actor.cpp:11588–11605`                                     | Each check can retain a spell cache reference on either outcome.            | open   |
-| CSC-2 | P3       | IWD2 concentration | `core/Scriptable/Actor.js` ConcentrationCheck | `Actor.cpp:11600–11608`, `Spell.h:110`                      | The concentration DC uses the raw unsigned level.                           | open   |
-| CSC-3 | P2       | spell learning     | `core/Scriptable/Actor.js` LearnSpell         | `Actor.cpp:103,1595–1607,1623,6425–6440`, `Actor.h:101–109` | Learning uses the raw slider value where the oracle uses cached difficulty. | open   |
+| id    | severity | subsystem       | port location                                   | oracle cite                                                  | finding                                                                                     | status |
+| ----- | -------- | --------------- | ----------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ------ |
+| SCA-1 | P2       | IWD2 Spellcraft | `core/Scriptable/Scriptable.js` SpellcraftCheck | `Scriptable.cpp:1188–1210`, `Spell.h:110`, `Actor.h:448–449` | The adjusted level and skill roll miss signed integer narrowing.                            | open   |
+| SCA-2 | P2       | spell failure   | `core/Scriptable/Actor.js` GetSpellFailure      | `Actor.cpp:2339–2361`, `FXOpcodes.cpp:2690–2722`             | Failure chance misses unsigned wrap when combining modifiers.                               | open   |
+| SCA-3 | P2       | skill lookup    | `core/Scriptable/Actor.js` GetSkill             | `Actor.cpp:72–73,10397–10419`, `Actor.h:448–449`             | Unmapped stats cause an undefined row access, and the skill result misses signed narrowing. | open   |
+
+## 2026-12-11T06:56Z · r2269 — casting concentration and spell learning
+
+CSC-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: Driven and enemy-nearby gates, Combat Casting bonus, and equality at the DC.
 
 ## 2026-12-11T06:48Z · r2268 — physical damage reduction
 

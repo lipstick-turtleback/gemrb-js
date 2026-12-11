@@ -188,3 +188,9 @@
   vulnerabilities and the Iron Skins and effect enchantment cutoffs on the
   damage path (`Actor.cpp:7694–7720,7753–7756,7789–7802`,
   `EffectQueue.cpp:2043–2065`).
+- **2026-12-11 · r2269 · Match casting concentration and spell learning (CSC-1–3).**
+  Concentration uses the signed spell level and releases its lookup before
+  evaluating the roll (`Actor.cpp:11593–11608`). Learning uses the actor's
+  configured difficulty tier (`Actor.cpp:1595–1607,6425–6440`). The port also
+  releases the cached spell on a failed learn roll, preserving its outcome
+  and allowing normal cache cleanup (`Actor.cpp:6413–6416,6438–6440,6463–6465`).

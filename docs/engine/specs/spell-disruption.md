@@ -38,7 +38,11 @@ frozen targets. The scriptable update clears the interrupt flag
 (`GSUtils.cpp:2191–2233,2378–2391,2496–2510`, `Scriptable.cpp:184`).
 
 `ConcentrationCheck` is a separate IWD2 check when casting within
-five feet of an enemy (`Actor.cpp:11582–11619`).
+five feet of an enemy. It rolls before borrowing the spell, reads
+the level as a signed int, and releases the borrow before giving
+feedback. A missing spell passes the check. The roll plus
+Concentration and the Combat Casting bonus must meet or exceed
+`15 + spell level` (`Actor.cpp:11582–11619`).
 
 ## Spell action resolution
 

@@ -5189,6 +5189,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2269-casting-concentration-learning",
+			"source": "core/Scriptable/Actor.cpp:1595–1607,6413–6465,11582–11619",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2269,
+			"notes": "CSC-1–3: concentration spell ownership and signed level, the learning difficulty tier, and failed learning cleanup.",
+			"tests": [
+				"packages/engine/test/batch78-cancast.test.js",
+				"packages/engine/test/fxopcodes.test.js"
+			]
+		},
+		{
 			"id": "r2268-physical-damage-reduction",
 			"source": "core/Scriptable/Actor.cpp:7694–7720,7753–7756,7789–7802 + core/EffectQueue.cpp:2043–2065",
 			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/EffectQueue.js",

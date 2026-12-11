@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T06:56Z · r2269 — casting concentration and spell learning
+
+See the [casting concentration audit](audit-casting-concentration-2026-12-11.md). Verified clean: Driven and enemy-nearby gates, Combat Casting bonus, and equality at the DC.
+
+| id    | severity | subsystem          | port location                                 | oracle cite                                                 | finding                                                                     | status                                  |
+| ----- | -------- | ------------------ | --------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
+| CSC-1 | P2       | IWD2 concentration | `core/Scriptable/Actor.js` ConcentrationCheck | `Actor.cpp:11588–11605`                                     | Each check can retain a spell cache reference on either outcome.            | fixed r2269 — `batch78-cancast.test.js` |
+| CSC-2 | P3       | IWD2 concentration | `core/Scriptable/Actor.js` ConcentrationCheck | `Actor.cpp:11600–11608`, `Spell.h:110`                      | The concentration DC uses the raw unsigned level.                           | fixed r2269 — `batch78-cancast.test.js` |
+| CSC-3 | P2       | spell learning     | `core/Scriptable/Actor.js` LearnSpell         | `Actor.cpp:103,1595–1607,1623,6425–6440`, `Actor.h:101–109` | Learning uses the raw slider value where the oracle uses cached difficulty. | fixed r2269 — `batch78-cancast.test.js` |
+
 ## 2026-12-11T06:48Z · r2268 — physical damage reduction
 
 See the [physical damage reduction audit](audit-physical-damage-reduction-2026-12-11.md). Verified clean: enchantment thresholds and missile opcode selection.
