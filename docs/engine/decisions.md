@@ -468,3 +468,11 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `WindowManager.cpp:230–235,478–496`). Controller button release dispatches
   before clearing capture as in `WindowManager.cpp:430–436`.
   Both cases are pinned through EventMgr in `gui-windowmanager.test.js`.
+- **2026-12-11 · r2293 · Resume the same save-load flag pass (ALF-1, ALF-2).**
+  The [async save-load audit](audit-async-load-flags-2026-12-11.md) found that
+  BO-6 swept timers while waiting and repeated the detach on resumption.
+  Main and the direct flag pump now wait at LoadGame and continue from
+  `Interface.cpp:853`. The async host seam discards the suspended pass at
+  Interface teardown (`:676–699`), and the loader checks it still owns the
+  active game before publishing (`:2607–2609`).
+  `r2287-async-loadgame.test.js`, `dev-entry.test.js`.

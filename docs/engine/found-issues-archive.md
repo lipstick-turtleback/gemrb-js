@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T16:18Z · r2293 — async save-load flags
+
+| id    | severity | subsystem  | port location                                                             | oracle cite                       | finding                                                                                                                                                                                                | status                                                            |
+| ----- | -------- | ---------- | ------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| ALF-1 | P2       | game entry | `core/Interface.js` `handleFlags`, `mainLoopFrame`; `boot.js` `pumpFlags` | `Interface.cpp:831–853,1030–1043` | Waiting frames still sweep timers. The direct pump can enter before the load, and the frame loop repeats the detach and timer reset when the load settles. The direct pump omits the timer reset seam. | fixed r2293 (`r2287-async-loadgame.test.js`)                      |
+| ALF-2 | P2       | game entry | `core/Interface.js` `destroyInterface`; `boot.js` `loadSavedGame`         | `Interface.cpp:676–699,2607–2609` | An abandoned save load can stall the next Interface, clear its enter flag on rejection, or publish the old world map after the old Interface is destroyed.                                             | fixed r2293 (`r2287-async-loadgame.test.js`, `dev-entry.test.js`) |
+
 ## 2026-12-11T16:08Z · r2292 — pointer tracking
 
 | id    | severity | subsystem  | port location                                              | oracle cite                                                         | finding                                                                                                                                                       | status                                    |

@@ -9,6 +9,17 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T16:18Z · async save-load flags (r2293)
+
+See the [async save-load flag audit](audit-async-load-flags-2026-12-11.md).
+Verified clean: synchronous load and enter share one flag pass, and script
+change follows entry. ALF-1 and ALF-2 are fixed and [archived](found-issues-archive.md).
+
+| id    | severity | subsystem      | port location                                               | oracle cite                                                         | finding                                                                                                                            | status |
+| ----- | -------- | -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| ALF-3 | P2       | save load      | `boot.js` `pumpLoadGame`; `core/Interface.js` `handleFlags` | `SaveGameIterator.cpp:214–260`, `Interface.cpp:2573–2575,2614–2620` | A listed slot with a missing GAM returns `null` from the loader. The queued enter flag runs despite the failed load.               | open   |
+| ALF-4 | P2       | campaign entry | `boot.js` `pumpLoadGame`                                    | `Interface.cpp:2539–2545`                                           | The queued loader refuses a null holder. Upstream uses it to load the default campaign, as the IWD2 and PST start scripts request. | open   |
+
 ## 2026-12-11T16:08Z · pointer tracking (r2292)
 
 See the [pointer tracking audit](audit-pointer-tracking-2026-12-11.md).

@@ -6,7 +6,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine, GS, resetCommonTables } from "@grb/engine";
-import { getNextScript, getQuitFlag, QuitFlags } from "@grb/engine/core/Interface.js";
+import {
+	destroyInterface,
+	getNextScript,
+	getQuitFlag,
+	getWorldMap,
+	QuitFlags,
+} from "@grb/engine/core/Interface.js";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "./dev-entry.js";
@@ -152,6 +158,14 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	};
 	first.control.onKeyPress({ keycode: first.quickSaveKey, character: "q" }, 0);
 	assert.equal(await written, 0);
+
+	const abandoned = await boot(filesystem());
+	const abandonedSlot = abandoned.getSaveGames().find((save) => save.getName() === "Quick-Save");
+	assert.ok(abandonedSlot, "the old session can read the quick-save");
+	const abandonedLoad = abandoned.guiScriptSvc().loadGame(abandonedSlot);
+	destroyInterface();
+	await assert.rejects(abandonedLoad, /closed game session/);
+	assert.equal(getWorldMap(), null, "the abandoned load cannot publish its world map");
 
 	resetCommonTables();
 	const second = await boot(filesystem());

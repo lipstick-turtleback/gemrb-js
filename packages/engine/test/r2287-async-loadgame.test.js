@@ -6,12 +6,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	destroyInterface,
 	getQuitFlag,
+	handleFlags,
 	isLoadPending,
 	mainLoopFrame,
 	QuitFlags,
 	setNextScript,
 	setQuitFlag,
+	setTimer,
+	setTimerClock,
 	setupLoadGame,
 } from "../src/core/Interface.js";
 
@@ -22,17 +26,18 @@ function frame(seams, calls) {
 		getMilliseconds: () => 0,
 		flagsSeams: {
 			game: {},
-			resetTimer: () => {},
-			detachGameControl: () => {},
+			resetTimer: () => calls.push("reset"),
+			detachGameControl: () => calls.push("detach"),
 			...seams,
 		},
 		drawWindows: () => calls.push("draw"),
 		gameLoopSeams: {},
-		frameClock: {},
+		frameClock: { now: 100 },
 	});
 }
 
-test("QF_ENTERGAME waits for an async LoadGame, then enters the loaded game", async () => {
+test("QF_ENTERGAME resumes the suspended flag pass without another timer sweep or detach", async (t) => {
+	t.after(() => destroyInterface());
 	const calls = [];
 	let loaded = false;
 	let finish;
@@ -56,17 +61,22 @@ test("QF_ENTERGAME waits for an async LoadGame, then enters the loaded game", as
 
 	frame(seams, calls);
 	assert.equal(isLoadPending(), true);
-	assert.deepEqual(calls, ["load", "draw"], "nothing after LoadGame runs while it is pending");
+	assert.deepEqual(calls, ["detach", "reset", "load", "draw"]);
+	setTimerClock(() => 0);
+	setTimer(() => calls.push("timer"), 10, 0);
 	frame(seams, calls);
-	assert.deepEqual(calls, ["load", "draw", "draw"], "a pending frame only draws");
+	handleFlags({ game: {}, enterGame: () => calls.push("early enter") });
+	assert.deepEqual(calls, ["detach", "reset", "load", "draw", "draw"]);
 	assert.ok(getQuitFlag() & QuitFlags.ENTERGAME, "QF_ENTERGAME is still queued");
 
 	finish();
 	await tick();
 	assert.equal(isLoadPending(), false);
 	frame(seams, calls);
-	assert.deepEqual(calls.slice(3), ["enter loaded=true", "GUIWORLD.OnLoad", "draw"]);
+	assert.deepEqual(calls.slice(5), ["enter loaded=true", "GUIWORLD.OnLoad", "draw"]);
 	assert.equal(getQuitFlag() & (QuitFlags.ENTERGAME | QuitFlags.CHANGESCRIPT), 0);
+	frame(seams, calls);
+	assert.deepEqual(calls.slice(8), ["timer", "draw"]);
 });
 
 test("a failed async LoadGame drops QF_ENTERGAME instead of entering an empty game", async () => {
@@ -92,6 +102,32 @@ test("a synchronous LoadGame keeps upstream's single pass", () => {
 	setupLoadGame({ name: "x" });
 	setQuitFlag(getQuitFlag() | QuitFlags.ENTERGAME);
 	frame({ loadGame: () => calls.push("load"), enterGame: () => calls.push("enter") }, calls);
-	assert.deepEqual(calls, ["load", "enter", "draw"]);
+	assert.deepEqual(calls, ["detach", "reset", "load", "enter", "draw"]);
 	assert.equal(isLoadPending(), false);
+});
+
+test("a rejected load from a destroyed Interface cannot clear the next session's enter flag", async () => {
+	let failOldLoad;
+	setupLoadGame({ name: "old save" });
+	frame(
+		{
+			loadGame: () =>
+				new Promise((_resolve, reject) => {
+					failOldLoad = reject;
+				}),
+		},
+		[],
+	);
+	assert.equal(isLoadPending(), true);
+	destroyInterface();
+	const pendingAfterDestroy = isLoadPending();
+
+	setQuitFlag(QuitFlags.ENTERGAME);
+	failOldLoad(new Error("old save failed"));
+	await tick();
+	assert.equal(pendingAfterDestroy, false);
+	assert.equal(getQuitFlag(), QuitFlags.ENTERGAME);
+	const calls = [];
+	frame({ enterGame: () => calls.push("enter new game") }, calls);
+	assert.deepEqual(calls, ["detach", "reset", "enter new game", "draw"]);
 });

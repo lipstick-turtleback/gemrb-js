@@ -106,7 +106,11 @@ Rules for every entry:
    found among `GetSaveGames`), `StartLoadScreen`, `EnterGame()`. `HandleFlags` loads it
    in `QF_LOADGAME` (`Interface.cpp:845–851`). The port's load is async, so the pass
    stops there and resumes, `QF_ENTERGAME` included, once it settles. Meanwhile the
-   frame only draws, like upstream's main loop blocked inside `LoadGame` (BO-6, r2287).
+   frame only draws, like upstream's main loop blocked inside `LoadGame` (BO-6).
+   Resuming starts at `:853` after the load. The timer sweep (`:1030–1039`) and
+   detach/reset (`:831–837`) have already run in that iteration. Destroying
+   the Interface abandons the pass and prevents the old load from publishing
+   a game or world map (`:676–699,2607–2609`, ALF-1/2).
 4. **Library users** (CLI, data audits that never tick) — `config.UseAsLibrary = true`:
    no `Start` armed (`:404–408`). Library mode also changes gameplay paths
    (`Map.initActors` skipped, `Map.cpp:1718`; party gold pooling off, `Actor.cpp:1277`;

@@ -382,31 +382,33 @@ for (const [edition, data, optIn] of [
 		skip: process.env[optIn] !== "1",
 	}, async () => {
 		const root = decodeURIComponent(new URL(`../../../_blobs_/${data}/`, import.meta.url).pathname);
-		const eng = await bootEngine({
-			filesystem: new NodeFilesystem(root),
-			compression: nodeCompression,
-			config: { gamePath: root },
-			logger: { debug() {}, message() {}, warning() {}, error() {}, getLevel: () => 0 },
-		});
+		const boot = () =>
+			bootEngine({
+				filesystem: new NodeFilesystem(root),
+				compression: nodeCompression,
+				config: { gamePath: root },
+				logger: { debug() {}, message() {}, warning() {}, error() {}, getLevel: () => 0 },
+			});
+		const brokenEngine = await boot();
 		const ee = optIn === "GRB_TEST_EE";
 		const areaName = "AR0602";
-		const area = eng.cache.peekArea(areaName);
+		const area = brokenEngine.cache.peekArea(areaName);
 		assert.ok(area);
 		assert.equal(
 			area.entities.variables.some((v) => v.name === "SaveMarker"),
 			false,
 		);
-		const originalArea = eng.scheduler.getBytesSync(areaName, extToType("are"));
+		const originalArea = brokenEngine.scheduler.getBytesSync(areaName, extToType("are"));
 		const header = parseAre({ name: areaName, bytes: originalArea });
 		const sections = parseAreEntities(originalArea, header);
 		sections.variables.push({ name: "SaveMarker", value: 54 });
 		// Leave the authored terrain intact and write saved area-local state.
 		const savedArea = serializeAre({ ...header, entities: sections });
-		const wmp = eng.scheduler.getBytesSync("WORLDMAP", extToType("wmp"));
+		const wmp = brokenEngine.scheduler.getBytesSync("WORLDMAP", extToType("wmp"));
 		assert.ok(wmp);
 		const ref = ieStrRef.BIO_START;
 		const bio = "A biography from the active save.";
-		const creature = eng.cache.peekCreature("IMOEN10");
+		const creature = brokenEngine.cache.peekCreature("IMOEN10");
 		const embedded = serializeCre({ ...creature, ea: IE.EA_PC, strrefs: creature.strrefs.slice() });
 		new DataView(embedded.buffer, embedded.byteOffset, embedded.byteLength).setUint32(
 			0xa4 + Verbal.Bio * 4,
@@ -472,14 +474,7 @@ for (const [edition, data, optIn] of [
 		// A broken TOH does NOT abort the load: `TLKImporter::OpenAux` closes the override and
 		// logs "Cannot open tlk override!" (TLKImporter.cpp:62–70), the party and area load
 		// normally, and only the saved biography is missing. r1705: this used to reject, which
-		// pinned the port's own throw. A throwaway boot keeps this session fresh for the
-		// load sequence below (one load per fresh game).
-		const brokenEngine = await bootEngine({
-			filesystem: new NodeFilesystem(root),
-			compression: nodeCompression,
-			config: { gamePath: root },
-			logger: { debug() {}, message() {}, warning() {}, error() {}, getLevel: () => 0 },
-		});
+		// pinned the port's own throw.
 		await brokenEngine.loadSavedGame({ gam, sav: bad, wmp: wmpInput });
 		assert.equal(brokenEngine.game.pcs.length, 2, "the party loads without the override table");
 		assert.equal(brokenEngine.game.locals.get("SavedGlobal"), 42);
@@ -493,6 +488,8 @@ for (const [edition, data, optIn] of [
 		const invalidView = new DataView(invalidSlots.buffer, invalidSlots.byteOffset);
 		const partyOffset = invalidView.getUint32(0x20, true);
 		invalidView.setUint16(partyOffset + 0x160 + 2, 0, true);
+		// Boot after the broken-table case because LoadGame publishes only to the active Interface.
+		const eng = await boot();
 		await assert.rejects(
 			eng.loadSavedGame({ gam: invalidSlots, sav, wmp: wmpInput }),
 			/invalid slot numbers/,

@@ -3792,13 +3792,13 @@ export function clearNextScript() {
 	nextScript = "";
 }
 
-// BO-6: the in-flight async LoadGame of a HandleFlags pass, or null. While it is set the
-// main loop is "blocked inside LoadGame" (Interface.cpp:847): see mainLoopFrame.
-let pendingLoad = null;
+// BO-6: the suspended flag pass (Interface.cpp:845–851) stays set after a
+// load settles until HandleFlags reaches the rest of the same pass.
+let suspendedLoad = null;
 
 /** Whether a queued LoadGame is still in flight (BO-6). */
 export function isLoadPending() {
-	return pendingLoad !== null;
+	return suspendedLoad !== null && !suspendedLoad.ready;
 }
 
 // Interface::gameToLoad (Interface.h:367) — queued by SetupLoadGame.
@@ -3849,56 +3849,70 @@ export function handleFlags({
 	enterGame = null,
 	guiscript = null,
 } = {}) {
-	setEventFlagValue(EventFlags.CONTROL); // Interface.cpp:819 — context changed, clear events
+	if (suspendedLoad) {
+		if (isLoadPending()) return;
+		suspendedLoad = null; // resume at Interface.cpp:853, after LoadGame
+	} else {
+		setEventFlagValue(EventFlags.CONTROL); // Interface.cpp:819 — context changed, clear events
 
-	if (quitFlag & (QuitFlags.QUITGAME | QuitFlags.EXITGAME)) {
-		closeAllWindows?.(); // Interface.cpp:824 — window close handlers need game/gamectrl valid
-		quitGame?.(Boolean(quitFlag & QuitFlags.EXITGAME)); // Interface.cpp:828
-	}
+		if (quitFlag & (QuitFlags.QUITGAME | QuitFlags.EXITGAME)) {
+			closeAllWindows?.(); // Interface.cpp:824 — window close handlers need game/gamectrl valid
+			quitGame?.(Boolean(quitFlag & QuitFlags.EXITGAME)); // Interface.cpp:828
+		}
 
-	if (
-		quitFlag &
-		(QuitFlags.QUITGAME | QuitFlags.EXITGAME | QuitFlags.LOADGAME | QuitFlags.ENTERGAME)
-	) {
-		(detachSeam ?? detachGameControl)(); // Interface.cpp:832–836 — game control + gamewin
-		if (resetTimer) resetTimer();
-		else
-			Log(LogLevel.ERROR, "Core", "HandleFlags: no GlobalTimer seam to reset (Interface.cpp:837)");
-		quitFlag &= ~QuitFlags.QUITGAME; // Interface.cpp:838
-	}
+		if (
+			quitFlag &
+			(QuitFlags.QUITGAME | QuitFlags.EXITGAME | QuitFlags.LOADGAME | QuitFlags.ENTERGAME)
+		) {
+			(detachSeam ?? detachGameControl)(); // Interface.cpp:832–836 — game control + gamewin
+			if (resetTimer) resetTimer();
+			else
+				Log(
+					LogLevel.ERROR,
+					"Core",
+					"HandleFlags: no GlobalTimer seam to reset (Interface.cpp:837)",
+				);
+			quitFlag &= ~QuitFlags.QUITGAME; // Interface.cpp:838
+		}
 
-	if (quitFlag & QuitFlags.EXITGAME) {
-		quitFlag = QuitFlags.KILL; // Interface.cpp:840–843
-		return;
-	}
-
-	if (quitFlag & QuitFlags.LOADGAME) {
-		quitFlag &= ~QuitFlags.LOADGAME;
-		const loading = loadGame?.(gameToLoad.save, gameToLoad.versionOverride); // Interface.cpp:847
-		gameToLoad.save = null; // Interface.cpp:849 — the holder resets after the load
-		if (loading && typeof loading.then === "function") {
-			// DEVIATION (host boundary, BO-6): upstream's LoadGame is synchronous, so the
-			// QF_ENTERGAME below always sees the loaded game. The port's load awaits its
-			// resource reads; the pass stops here and resumes once it settles, exactly
-			// where upstream's blocked main loop would continue (see mainLoopFrame).
-			pendingLoad = loading.then(
-				() => {
-					pendingLoad = null;
-				},
-				(err) => {
-					pendingLoad = null;
-					// Interface.cpp:2620 error("Core", "Unable to load game.") aborts upstream;
-					// pumpLoadGame already logged that FATAL. Entering would enter an empty game.
-					Log(
-						LogLevel.ERROR,
-						"Core",
-						"HandleFlags: the queued load failed ({}); QF_ENTERGAME dropped",
-						err?.message ?? err,
-					);
-					quitFlag &= ~QuitFlags.ENTERGAME;
-				},
-			);
+		if (quitFlag & QuitFlags.EXITGAME) {
+			quitFlag = QuitFlags.KILL; // Interface.cpp:840–843
 			return;
+		}
+
+		if (quitFlag & QuitFlags.LOADGAME) {
+			quitFlag &= ~QuitFlags.LOADGAME;
+			const loading = loadGame?.(gameToLoad.save, gameToLoad.versionOverride); // Interface.cpp:847
+			gameToLoad.save = null; // Interface.cpp:849 — the holder resets after the load
+			if (loading && typeof loading.then === "function") {
+				// DEVIATION (host boundary, BO-6): upstream's LoadGame is synchronous, so the
+				// QF_ENTERGAME below always sees the loaded game. The port's load awaits its
+				// resource reads; the pass stops here and resumes once it settles, exactly
+				// where upstream's blocked main loop would continue (see mainLoopFrame).
+				const pass = { ready: false };
+				suspendedLoad = pass;
+				Promise.resolve(loading).then(
+					() => {
+						pass.ready = true;
+					},
+					(err) => {
+						if (suspendedLoad !== pass) {
+							Log(LogLevel.DEBUG, "Core", "Closed session's load failed: {}", err?.message ?? err);
+							return;
+						}
+						pass.ready = true;
+						// Interface.cpp:2620 error("Core", "Unable to load game.") aborts upstream.
+						Log(
+							LogLevel.ERROR,
+							"Core",
+							"HandleFlags: the queued load failed ({}); QF_ENTERGAME dropped",
+							err?.message ?? err,
+						);
+						quitFlag &= ~QuitFlags.ENTERGAME;
+					},
+				);
+				return;
+			}
 		}
 	}
 
@@ -4742,22 +4756,22 @@ export function mainLoopFrame(opts = {}) {
 	// sample taken at the end of the previous frame — not on a fresh one (r1740, S1-18).
 	const clock = opts.frameClock ?? {};
 	const previous = clock.now ?? opts.getMilliseconds?.() ?? Date.now(); // :1024 seed
-	updateTimers(previous); // :1029–1039
+	if (!suspendedLoad) updateTimers(previous); // :1029–1039
 
 	// BO-6: upstream's loop blocks on the synchronous load call in HandleFlags (Interface.cpp:847); only the
 	// load screen's LoadProgress draws. While the port's async load is in flight, the frame
 	// draws windows and does nothing else; the HandleFlags pass resumes once it settles.
-	if (pendingLoad) {
+	if (isLoadPending()) {
 		opts.drawWindows?.();
 		return false;
 	}
 
 	// don't change scripts when quitting is pending (:1040–1043); a pass that started an
 	// async load stops early (BO-6), so the loop also stops while it is pending.
-	while (quitFlag && quitFlag !== QuitFlags.KILL && !pendingLoad) {
+	while ((suspendedLoad || quitFlag) && quitFlag !== QuitFlags.KILL && !isLoadPending()) {
 		handleFlags(opts.flagsSeams ?? {});
 	}
-	if (pendingLoad) {
+	if (isLoadPending()) {
 		opts.drawWindows?.();
 		return false;
 	}
@@ -4944,6 +4958,7 @@ export function destroyInterface() {
 	quitFlag = QuitFlags.NORMAL;
 	nextScript = "";
 	gameToLoad = { save: null, versionOverride: GAMVersion.GemRB };
+	suspendedLoad = null;
 	tooltipFontResRef = "TooltipFont";
 	tooltipBackgroundStore = null;
 	timers.length = 0;

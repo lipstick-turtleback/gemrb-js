@@ -171,6 +171,7 @@ import {
 	getCurrentStore as interfaceGetCurrentStore,
 	getCutSceneRunner as interfaceGetCutSceneRunner,
 	getEffect as interfaceGetEffect,
+	getGame as interfaceGetGame,
 	getItemTypeTable as interfaceGetItemTypeTable,
 	getListFrom2DA as interfaceGetListFrom2DA,
 	getResRefFrom2DA as interfaceGetResRefFrom2DA,
@@ -7936,6 +7937,13 @@ export async function bootEngine({
 			readSaveAux(archive),
 		]);
 
+		// Interface.cpp:2607–2609 publishes to the Interface that ran LoadGame.
+		// A folder reopen can replace that Interface while these reads are pending.
+		if (interfaceGetGame() !== game) {
+			const error = new Error("Cannot finish loading a save from a closed game session");
+			logger.warning("SaveGame", "{}", error.message);
+			throw error;
+		}
 		importSavedGame(game, gam, party, actors, currentArea);
 		// GemRB extracts the save into CachePath, so files written there later (SwapoutArea,
 		// SaveStore) replace the saved ones. The SAV source sits right behind the cache.
@@ -8038,6 +8046,7 @@ export async function bootEngine({
 			quitGame: pumpQuitGame,
 			closeAllWindows: pumpCloseWindows,
 			enterGame: runEnterGame,
+			resetTimer,
 			guiscript: guiScriptEngine, // :889–893 CHANGESCRIPT → LoadScript + OnLoad
 		});
 	}
