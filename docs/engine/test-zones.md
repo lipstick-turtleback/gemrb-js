@@ -1,11 +1,38 @@
 # Test-zone catalogue — which area to boot for what
 
-Owner directive: pick the zone by the thing under test, not by habit. Every row below is
-**measured from the shipped BG2:EE data** with [`scripts/area-census.mjs`](../../scripts/area-census.mjs)
+Owner directive: pick the zone by the thing under test. The BG2:EE rows
+are **measured from the shipped BG2:EE data** with [`scripts/area-census.mjs`](../../scripts/area-census.mjs)
 (`npm run areas:census`), so the numbers can be re-derived instead of remembered. Re-run it after a
 data change or when adding a zone; correct this table, not a chat message.
 
-## Booting one
+## Icewind Dale: Enhanced Edition
+
+The local root is `_blobs_/Icewind Dale Enhanced Edition`. Open the directory
+containing `chitin.key` and `engine.lua`, alongside `data/` and `lang/`. The
+English dialog table is `lang/en_US/dialog.tlk`.
+
+A read-only resource check on 2026-12-11 selected `gameType: "iwdee"` in
+`createGameSources`. It indexed 37,683 resources across 168 available
+archives, parsed `AR1000.ARE` and `START.CHU`, and read the 41,288-entry
+English dialog table as UTF-8. This covers the resource pipeline. Campaign
+boot and playthrough verification remain open.
+
+For archive and KEY inspection from the repository root:
+
+```sh
+npm run inspect -- "_blobs_/Icewind Dale Enhanced Edition"
+```
+
+The inspector checks for `dialog.tlk` at the root. The localized file is
+available at the path above.
+
+Engine-level resource probes should select `gameType: "iwdee"` explicitly.
+The current generic fallback classifies an install with `engine.lua` as
+BG2:EE. The guarded `npm test` and `npm run test:data` commands still select
+their established BG2 datasets. IWD:EE uses the first game's rules and data.
+IWD2 tests for third-edition rules require IWD2 data or headless fixtures.
+
+## Booting a BG2:EE zone
 
 ```sh
 GRB_DEV_GAME="/path/to/Baldur's Gate II Enhanced Edition" npm run dev
