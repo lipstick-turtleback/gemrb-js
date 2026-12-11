@@ -282,3 +282,14 @@
   `GSUtils.cpp:1122–1149`): sender name, type and flags, the sender dump and
   the target object. It exposed a debug-boot loop in BG:EE's AR2600 (Imoen's
   `Dialogue([PC])` beyond her visual range), which is upstream-identical.
+- **2026-12-11 · r2278 · A short BAM frame table is upstream's zero table
+  (BFT-1).** IWD:EE AR2000 threw `Palette.equals` TypeErrors on every frame.
+  The goblin archer's `MGO2SDE.BAM` has five empty cycles at `FirstFrame
+0xFFFF`, so `CacheFLT` sizes the frame lookup table at 65535 entries
+  (`BAMImporter.cpp:233–247`). The read past the end fails whole
+  (`MemoryStream.cpp:35–37`), so upstream keeps the value-initialised zero
+  vector and every cycle shows `frames[0]`. The port returned `null` and fell
+  back to an 83-entry identity table, so cycle 6 became 90 `null` sprites.
+  `readFlt` now returns the zero table and logs a marked port warning (rule 12).
+  `SetReputation` and `GetHappiness` were verified clean in the same pass
+  ([audit](audit-reputation-bam-flt-2026-12-11.md)).

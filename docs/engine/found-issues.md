@@ -9,6 +9,10 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T11:05Z · reputation, happiness and BAM frame-table audit
+
+See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-11.md). Verified clean: `SetReputation`, `GetHappiness` and a BG:EE AR3300 boot. BFT-1 is fixed in r2278 and [archived](found-issues-archive.md).
+
 ## 2026-12-11T10:45Z · death, kill XP and morale audit
 
 See the [death and morale audit](audit-death-morale-2026-12-11.md). Verified clean: `ShareXP`/`GetXPFromCR`/`AddExperience`/`ProcessKillXP`, `Die`, `CheckOnDeath`, `Resurrect`, `Heal`, `pcf_morale` and morale recovery, `SendDiedTrigger`, `Panic`, `Turn`, `EveryoneDead`, and five depth-flagged FX/Actor bodies (false positives). DMA-1 and DMA-2 are fixed in r2277 and [archived](found-issues-archive.md).

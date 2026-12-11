@@ -5189,6 +5189,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2278-bam-short-flt",
+			"source": "plugins/BAMImporter/BAMImporter.cpp:233–247 (CacheFLT)",
+			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
+			"status": "verified",
+			"round": 2278,
+			"notes": "BFT-1: a frame lookup table that runs past EOF (empty cycles at FirstFrame 0xFFFF size it at 65535, IWD:EE MGO2SDE) is upstream's zero-filled vector after the failed ReadArray (MemoryStream.cpp:35–37), not null; logged as a port addition. Fixes a per-frame Palette.equals TypeError in IWD:EE AR2000. SetReputation/GetHappiness verified clean (audit-reputation-bam-flt-2026-12-11.md).",
+			"tests": [
+				"packages/engine/test/bam.test.js"
+			]
+		},
+		{
 			"id": "r2277-panic-flee-log",
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1891–1911",
 			"target": "packages/engine/src/boot.js",

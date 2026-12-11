@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T11:10Z · r2278 — short BAM frame table
+
+See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-11.md).
+
+| id    | severity | subsystem | port location                                  | oracle cite                                         | finding                                                                                                                                                                                                                     | status                      |
+| ----- | -------- | --------- | ---------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| BFT-1 | P1       | BAM       | `plugins/BAMImporter/BAMImporter.js` `readFlt` | `BAMImporter.cpp:233–247`, `MemoryStream.cpp:31–45` | A short FLT (empty cycles at `FirstFrame 0xFFFF`, IWD:EE `MGO2SDE`) returned `null` instead of upstream's zero-filled table. Cycles filled with `null` sprites, and `Palette.equals` threw on every frame in IWD:EE AR2000. | fixed r2278 — `bam.test.js` |
+
 ## 2026-12-11T10:55Z · r2277 — panic flight logging
 
 See the [death and morale audit](audit-death-morale-2026-12-11.md).

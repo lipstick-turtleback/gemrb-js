@@ -363,7 +363,7 @@ function readBamV1(name, data, reader) {
 
 	const frames = readFrames(reader, frameCount, framesOffset, "V1");
 	const cycles = readCycles(reader, cycleCount);
-	const flt = readFlt(reader, data, fltOffset, cycles);
+	const flt = readFlt(name, reader, data, fltOffset, cycles);
 
 	let palette = null;
 	if (paletteOffset !== 0 && paletteOffset + 1024 <= data.length) {
@@ -449,7 +449,7 @@ function readFrames(reader, frameCount, framesOffset, version) {
  * @param {{framesCount: number, firstFrame: number}[]} cycles
  * @returns {Uint16Array | null} null means identity mapping.
  */
-function readFlt(reader, data, fltOffset, cycles) {
+function readFlt(name, reader, data, fltOffset, cycles) {
 	if (fltOffset === 0) return null;
 	let count = 0;
 	for (const cycle of cycles) {
@@ -459,9 +459,26 @@ function readFlt(reader, data, fltOffset, cycles) {
 		if (end > count) count = end;
 	}
 	if (count === 0) return null;
-	if (fltOffset + count * 2 > data.length) return null;
-	reader.seek(fltOffset, GEM_STREAM_START);
+	// std::vector<index_t> FLT(count) is value-initialised (BAMImporter.cpp:244)
 	const flt = new Uint16Array(count);
+	if (fltOffset + count * 2 > data.length) {
+		// ReadArray past the end fails without a partial copy (MemoryStream.cpp:35–37,
+		// FileStream.cpp:122–124), so upstream keeps the zero table: every cycle shows
+		// frames[0]. Empty cycles at FirstFrame 0xFFFF size it at 65535 (IWD:EE MGO2SDE).
+		// Port addition: upstream's failed read is silent; log it (AGENTS.md rule 12).
+		mainLogger.once?.(
+			`bam-flt-short:${name}`,
+			LOG_LEVEL.WARNING,
+			"BAMImporter",
+			"{}: frame lookup table of {} entries at {} runs past the end ({} bytes); using a zero table",
+			name,
+			count,
+			fltOffset,
+			data.length,
+		);
+		return flt;
+	}
+	reader.seek(fltOffset, GEM_STREAM_START);
 	for (let i = 0; i < count; i++) flt[i] = reader.readWord();
 	return flt;
 }
