@@ -432,3 +432,15 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   lines are data-true or probe artifacts, recorded in `known-issues.md`. BO-7's
   rationale (upstream swaps a new `Game`; the port fills the boot's game in place) is
   noted in the boot-order audit. `r2288-zzweaps-symbol.test.js`.
+- **2026-12-11 · r2289 · BG:EE area soak: truecolour lightmaps and short TIS files
+  (SOAK-22/23).** Thirty random BG:EE areas, no throw and no memory breach
+  ([audit](audit-area-soak-2026-12-11.md), batch 4). Two port bugs:
+  1. The lightmap now goes through the same `loadImageAs8bit` as the heightmap
+     (`AREImporter.cpp:202`): truecolour AR0607LM lights actors white like upstream
+     instead of black.
+  2. A WED tile past a PVR TIS's end (AR4006: tile 70 of 70) now draws as upstream's
+     zero-filled tile instead of throwing away the area. Recorded deviation: upstream's
+     failed `Seek` leaves the reads at a stale position, which is undefined data and no
+     contract to copy. It is logged once per bad tile.
+
+  The missing WEDs of AR2623/2636/2638 are data-true. `r2289-lightmap-8bit.test.js`.

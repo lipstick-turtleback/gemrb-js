@@ -89,3 +89,19 @@ No THROW, no memory breach (peak tree RSS 688 MiB); every area loads and ticks.
 
 The `LoadProgress` / `guils` / `StartLoadScreen` lines are the headless soak's missing window
 manager, as in batches 1–2.
+
+## Batch 4 (r2289): 30 BG:EE areas
+
+Seed 2288, 300 ticks each, one process: AR2623 TU0015 AR1602 AR2602 AR2636 AR6010 AR0303
+AR4100 AR0607 AR3333 AR0606 AR0726 AR3345 AR0117 AR1110 AR0706 AR0306 AR0506 AR1316 AR2613
+AR2301 AR2606 AR4000 AR2100 AR3901 AR0704 AR4010 AR2638 AR4906 AR0300. No THROW, no memory
+breach (peak tree RSS 828 MiB).
+
+| ID      | Sev | Line (areas)                                                                        | Verdict                    | Why                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------- | --- | ----------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SOAK-22 | P2  | `AR0607: lightmap AR0607LM has no palette — actor lighting will fall back to black` | **port bug — fixed r2289** | Upstream loads the lightmap through `LoadImageAs8bit` (`AREImporter.cpp:202`) like the heightmap (SOAK-13): a truecolour LM becomes SDL's all-white INDEX8 image, so actors are lit white. The port dropped it and lit them black. Pins: `r2289-lightmap-8bit.test.js`, `searchmap.test.js`.                                                                                                                  |
+| SOAK-23 | P2  | `SETUP Tile 70 (needs offset 852) exceeds file size 840 in AR4006` (AR4010)         | **port bug — fixed r2289** | AR4006's WED asks for tile 70 of a 70-tile PVR TIS. Upstream's `Seek` past the end fails, the reads fail, and the zero-filled tile image stays (`TISImporter.cpp:89–99`); the port threw and lost the whole area. It now draws that tile transparent and logs it once. Deviation: upstream's failed seek leaves the reads at the stream's previous position, which is undefined data and no contract to copy. |
+| SOAK-24 | —   | `tilemap AR2623 / AR2624 / AR2622 (wed of AR2623 / AR2636 / AR2638) not found`      | data shape                 | The three AREs name WEDs that BG:EE does not ship (`grb res` finds none); unreachable leftovers.                                                                                                                                                                                                                                                                                                              |
+
+`Nonexistent random item … detected: ` (AR2301, Dorn) and the headless window-manager lines
+are already classified (`known-issues.md`).

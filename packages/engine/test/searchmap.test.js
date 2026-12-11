@@ -151,21 +151,21 @@ test("loadAreaSearchmap logs a missing lightmap instead of silently blackening a
 	);
 });
 
-test("loadAreaSearchmap logs a truecolor lightmap that has no palette", () => {
+test("loadAreaSearchmap converts a truecolor lightmap like LoadImageAs8bit (SOAK-22, AREImporter.cpp:202)", () => {
 	const sr = synthBmp({ width: 2, height: 1, indices: [1, 1] });
 	const lm = synthRgbBmp(2, 1);
 	const resources = { AR0609SR: sr.bytes, AR0609LM: lm.bytes };
-	const errors = [];
+	const warnings = [];
 	const sm = loadAreaSearchmap({
 		scheduler: { getBytesSync: (ref) => resources[ref] ?? null },
 		ref: "AR0609",
 		wedName: "AR0609",
-		logger: { error: (...args) => errors.push(args), warning() {}, message() {} },
+		logger: { error() {}, warning: (...args) => warnings.push(args), message() {} },
 	});
-	assert.equal(sm.lightPalette, undefined);
-	const paletteErr = errors.filter((args) => /has no palette/.test(args[1]));
-	assert.equal(paletteErr.length, 1);
-	assert.equal(paletteErr[0][3], "AR0609LM");
+	assert.equal(sm.lightPalette.getColorAt(0).r, 255, "SDL's fresh INDEX8 palette is white");
+	const converted = warnings.filter((args) => /truecolour/.test(args[1]));
+	assert.equal(converted.length, 1);
+	assert.equal(converted[0][3], "AR0609LM");
 });
 
 // ── w9-WORLD-1 / w9-WORLD-3: MakeTileProps from the WED extent ─────────────

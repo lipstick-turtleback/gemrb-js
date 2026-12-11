@@ -532,16 +532,19 @@ export function loadAreaSearchmap({
 	}
 	if (lmBytes) {
 		try {
-			lm = decodeBmp({ name: lmName, bytes: lmBytes });
-			if (!lm.indices || !lm.palette) {
-				logger.error(
+			// The lightmap goes through LoadImageAs8bit (AREImporter.cpp:148–163, called at :202): a truecolour lightmap converts like the
+			// heightmap — SDL's fresh all-white INDEX8 palette, every cell index 0 — so actors
+			// are lit white, not left black (SOAK-22, r2289; BG:EE AR0607LM).
+			const decoded = decodeBmp({ name: lmName, bytes: lmBytes });
+			if (!decoded.indices || !decoded.palette)
+				// Port addition (rule 12): upstream converts silently.
+				logger.warning(
 					"ARE",
-					"{}: lightmap {} has no palette — actor lighting will fall back to black",
+					"{}: lightmap {} is truecolour; converted like LoadImageAs8bit (all-white palette)",
 					ref,
 					lmName,
 				);
-				lm = null;
-			}
+			lm = loadImageAs8bit(decoded);
 		} catch (err) {
 			logger.warning("ARE", "{}: lightmap {} failed to parse: {}", ref, lmName, err.message);
 		}

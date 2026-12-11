@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// r2289 (SOAK-22): AREImporter loads the <wed>LM/LN lightmap through LoadImageAs8bit
+// (AREImporter.cpp:202, :148–163), exactly like the heightmap (r2286). A truecolour lightmap
+// (BG:EE AR0607LM) therefore becomes SDL's all-white INDEX8 image — every cell index 0 —
+// and actors are lit white. The port used to drop it and light them black.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadAreaSearchmap } from "../src/core/Video/AreaView.js";
+
+function bmp(w, h, bpp, pixel) {
+	const pal = bpp === 8 ? 256 * 4 : 0;
+	const row = (w * (bpp / 8) + 3) & ~3;
+	const off = 54 + pal;
+	const b = new Uint8Array(off + row * h);
+	const v = new DataView(b.buffer);
+	b[0] = 0x42;
+	b[1] = 0x4d;
+	v.setUint32(2, b.length, true);
+	v.setUint32(10, off, true);
+	v.setUint32(14, 40, true);
+	v.setInt32(18, w, true);
+	v.setInt32(22, h, true);
+	v.setUint16(26, 1, true);
+	v.setUint16(28, bpp, true);
+	if (bpp === 8) {
+		v.setUint32(46, 256, true);
+		for (let i = 0; i < 256; i++) b[54 + i * 4] = b[54 + i * 4 + 1] = b[54 + i * 4 + 2] = i;
+	}
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++) {
+			const o = off + (h - 1 - y) * row + x * (bpp / 8);
+			if (bpp === 8) b[o] = pixel(x, y);
+			else b[o] = b[o + 1] = b[o + 2] = pixel(x, y);
+		}
+	return b;
+}
+
+function load(lm) {
+	const files = { TESTSR: bmp(4, 3, 8, () => 1), TESTLM: lm };
+	const lines = [];
+	const logger = {
+		error: (...a) => lines.push(["error", ...a]),
+		warning: (...a) => lines.push(["warning", ...a]),
+		message() {},
+	};
+	const scheduler = { getBytesSync: (name) => files[name] ?? null };
+	const map = loadAreaSearchmap({ scheduler, ref: "TEST", wedName: "TEST", logger });
+	return { map, lines };
+}
+
+test("a truecolour lightmap converts like LoadImageAs8bit: white palette, index 0", () => {
+	const { map, lines } = load(bmp(4, 3, 24, (x) => 40 * x));
+	assert.ok(map.lightPalette, "the area keeps a light palette instead of falling back to black");
+	const c = map.lightPalette.getColorAt(0);
+	assert.deepEqual([c.r, c.g, c.b], [255, 255, 255]);
+	assert.ok(map.lighting.every((i) => i === 0));
+	assert.ok(lines.some(([level, , msg]) => level === "warning" && /truecolour/.test(msg)));
+	assert.ok(!lines.some(([level, , msg]) => level === "error" && /lightmap/.test(msg)));
+});
+
+test("a paletted lightmap passes through unchanged", () => {
+	const { map } = load(bmp(4, 3, 8, (x) => x + 7));
+	assert.equal(map.lightPalette.getColorAt(9).r, 9);
+	assert.deepEqual([...map.lighting.slice(0, 4)], [7, 8, 9, 10]);
+});
+
+test("SOAK-23: a WED tile past a PVR TIS's end draws transparent instead of failing the area", async () => {
+	const { parseTis } = await import("../src/plugins/TISImporter/TISImporter.js");
+	const { setConsoleSink, setConsoleWindowLogLevel } = await import(
+		"../src/core/Logging/Logging.js"
+	);
+	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	// BG:EE AR4006: a headerless 70-tile PVR slice whose WED asks for tile 70 (TISImporter.cpp:89–99)
+	const tis = parseTis({ name: "AR4006", bytes: new Uint8Array(2 * 12) }, { pvr: true });
+	const lines = [];
+	setConsoleWindowLogLevel(LogLevel.DEBUG);
+	setConsoleSink((msg) => lines.push(msg.message));
+	let tile;
+	try {
+		tile = tis.decodeTile(2);
+		tis.decodeTile(2);
+	} finally {
+		setConsoleSink(null);
+	}
+	assert.equal(
+		lines.filter((l) => /past the 2 tiles/.test(l)).length,
+		1,
+		"logged once per bad tile",
+	);
+	assert.equal(tile.rgba.length, tile.size * tile.size * 4);
+	assert.ok(
+		tile.rgba.every((b) => b === 0),
+		"the zero-filled image upstream keeps",
+	);
+	assert.ok(
+		tis.decodeTile(1).rgba.every((b) => b === 0),
+		"in-range tiles still decode (no page: transparent)",
+	);
+});

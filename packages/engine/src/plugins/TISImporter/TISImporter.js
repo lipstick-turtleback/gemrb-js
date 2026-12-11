@@ -82,6 +82,9 @@ export class Tis {
 		this.pvrPages = new Map();
 	}
 
+	/** Out-of-range PVR tile indices already reported (SOAK-23). */
+	#rangeWarned = new Set();
+
 	/** Read the {page,x,y} reference of a PVR tile (TISImporter::GetTilePVR:96–99). */
 	pvrRef(index) {
 		const pos = this.headerShift + index * 12;
@@ -282,6 +285,25 @@ export class Tis {
 	/** TISImporter::GetTilePVR + Blit (:88–135): copy the tile's region out of its PVRZ page; missing page ⇒ transparent. */
 	#decodeTilePvr(index) {
 		const size = this.pvr.tileSize;
+		if (index < 0 || this.headerShift + (index + 1) * 12 > this.data.length) {
+			// SOAK-23 (r2289): BG:EE AR4006's WED asks for tile 70 of a 70-tile TIS. Upstream's
+			// Seek past the end fails and the three reads fail with it (:93–98), so Blit gets
+			// no usable block and the zero-filled image (:89–91) stays: a transparent tile.
+			// Throwing here lost the whole area. Port addition (rule 12): log it once.
+			// bound: one entry per distinct bad index of this tileset (a WED has finitely many)
+			if (!this.#rangeWarned.has(index)) {
+				this.#rangeWarned.add(index);
+				Log(
+					LogLevel.WARNING,
+					"TISImporter",
+					"{}: tile {} is past the {} tiles in the file; drawn transparent",
+					this.name,
+					index,
+					Math.floor((this.data.length - this.headerShift) / 12),
+				);
+			}
+			return { size, rgba: new Uint8Array(size * size * 4) };
+		}
 		const { page, x, y } = this.pvrRef(index);
 		const pvrz = this.pvrPages.get(page);
 		const rgba = pvrz
