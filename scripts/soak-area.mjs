@@ -27,7 +27,8 @@ let cur = "";
 // INVARIANTS=1: after every tick, every actor on the map must hold integer stats, a finite
 // in-bounds position, current HP within its modified maximum (pcf_hitpoint's clamp,
 // Actor.cpp:1147–1183, once the delayed checkHP pass of Actor.cpp:2824–2833 has run) and an
-// APR in the stat's range. A breach is a gameplay-logic bug (or a data shape to classify).
+// APR in the stat's reachable range. A breach is a gameplay-logic bug (or a data shape to classify).
+const firstSeen = new WeakMap(); // actor → first soak tick it was seen (weak: no retention)
 const checkInvariants = (map, area, tick) => {
 	const w = map.tileProps?.size?.w * 16 || Infinity;
 	const h = map.tileProps?.size?.h * 12 || Infinity;
@@ -45,14 +46,23 @@ const checkInvariants = (map, area, tick) => {
 		else if (a.Pos.x < 0 || a.Pos.y < 0 || a.Pos.x > w || a.Pos.y > h)
 			note("INVARIANT", area, `position ${a.Pos.x},${a.Pos.y} outside ${w}x${h} (${who})`);
 		const dead = a.BaseStats[IE.IE_STATE_ID] & IE.STATE_DEAD;
-		if (tick > 10 && !dead && a.BaseStats[IE.IE_HITPOINTS] > a.Modified[IE.IE_MAXHITPOINTS])
+		// The HP clamp after a max-HP change is delayed until game time moves on (checkHP,
+		// Actor.cpp:2822–2836), so the grace period counts from when *this actor* first
+		// appeared: script-created actors join mid-soak (r2300).
+		if (!firstSeen.has(a)) firstSeen.set(a, tick);
+		const age = tick - firstSeen.get(a);
+		if (age > 10 && !dead && a.BaseStats[IE.IE_HITPOINTS] > a.Modified[IE.IE_MAXHITPOINTS])
 			note(
 				"INVARIANT",
 				area,
 				`hp ${a.BaseStats[IE.IE_HITPOINTS]} > max ${a.Modified[IE.IE_MAXHITPOINTS]} (${who})`,
 			);
 		const apr = a.Modified[IE.IE_NUMBEROFATTACKS];
-		if (apr < 0 || apr > 10) note("INVARIANT", area, `APR stat ${apr} (${who})`);
+		// APR is stored doubled (Actor.cpp:6830) and upstream never caps it: opcode 1 tops out at
+		// 10 (FXOpcodes.cpp:1044–1052), the warrior style bonus adds up to 4 on top
+		// (Actor.cpp:3093–3096) and improved haste doubles the sum (:2842–2845), so 28 is
+		// reachable (Senani01, AR6100). A value past 40 or below 0 is a runaway.
+		if (apr < 0 || apr > 40) note("INVARIANT", area, `APR stat ${apr} (${who})`);
 	}
 };
 const logger = {
@@ -261,7 +271,12 @@ for (const name of names) {
 			clock += 66;
 			try {
 				eng.updateGameLoop();
-				for (const a of map.actors) if (a.InternalFlags & 0x40000000) a.updateDrawingState?.();
+				// Map::DrawMap runs UpdateDrawingState for every drawn actor (Map.cpp:1051): it advances
+				// the animation frames that fire the melee attack projectile (Actor.cpp:7915–7931) and
+				// removes corpses. Headless, stand in for the draw pass on every actor (as the combat
+				// tests do); before r2300 only REALLYDIED actors were stepped, so FIGHT=1 never landed
+				// a melee hit.
+				for (const a of map.actors) a.updateDrawingState?.();
 				if (process.env.INVARIANTS) checkInvariants(map, name, t);
 			} catch (err) {
 				const frame = (err.stack ?? "")

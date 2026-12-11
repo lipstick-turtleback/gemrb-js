@@ -548,3 +548,25 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   starts from the map's services, as `AREImporter` does for doors. `r2299-lock-trap-xp.test.js`
   pins a door lockpick (1550 XP at level 20) and a container disarm (3250) on retail
   BG2:EE, and fails without the fix.
+
+- **2026-12-12 · r2300 · Combat pass; the soak harness runs the draw pass.** The owner
+  confirmed continuing with fighting. Audit §7 found no engine bug:
+  - kill XP sharing;
+  - 15 retail duels (each kill shares exactly its `XPVALUE`; immunities, regeneration and
+    Intelligence-drain death behave as in the original);
+  - APR across 125 class/level/proficiency cases;
+  - melee timing;
+  - a 40-area fight soak.
+
+  The soak harness was wrong in three places:
+  - **Draw pass.** Melee damage rides the attack projectile, which fires on attack
+    animation frame 8 (`Actor.cpp:7915–7931`), and frames advance only in the draw pass
+    (`Map.cpp:1051`). `soak-area.mjs` and `soak-creatures.mjs` now call
+    `updateDrawingState` on every actor each tick, as the combat tests do. Before this,
+    every `FIGHT=1` soak logged hits that dealt no damage.
+  - **HP grace period.** It now counts from each actor's first tick, because of the
+    delayed checkHP clamp.
+  - **APR bound.** The invariant now allows 0–40. APR is stored doubled and improved haste
+    doubles it after the style bonus, so 26–28 is reachable.
+
+  BO-7 stays open (r2288 reason).

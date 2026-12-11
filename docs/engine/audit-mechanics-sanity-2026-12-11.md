@@ -186,3 +186,38 @@ Probe misuses, not bugs:
   containers, and each one logged `Missing displaymsg…; message dropped`.
 - **Fix:** build the container's bag from the map's services, as `AREImporter` does for
   doors (`new Door({ ...map.services, … })`), then apply the container-specific seams.
+
+## 7. Combat pass (r2300, 2026-12-12)
+
+The owner confirmed continuing with fighting and reload-into-a-running-game.
+
+| Area              | Method                                                                                                                                                                                                               | Result                                                                                                                                                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| kill → XP         | `Actor::Die` XP block (`Actor.cpp:5585–5610`) against `Actor.js`                                                                                                                                                     | **match** (`SX_DIVIDE \| SX_COMBAT`, plus `SX_CR` behind CHALLENGERATING; summons and familiars grant XP)                                                                                                                                                                                                        |
+| duels             | `grb-tmp/probe-duel.mjs`: a level-15 fighter with SW1H01 attacks 15 BG2:EE creatures until death                                                                                                                     | **9 kills, each sharing exactly the creature's `XPVALUE`** (orc 95, ogre 270, giant spider 450, skeleton warrior 4000, …). The iron golem and balor take no damage from a non-magical sword (weapon immunity). The troll regenerates. The mind flayer kills by draining Intelligence to 0 (state `0x800`, INT 0) |
+| attacks per round | `grb-tmp/probe-apr.mjs`: fighter, ranger, paladin, thief and mage × levels 1/7/12/13/20 × 0–5 proficiency stars, against `WSPATCK.2DA` decoded as `GameData.cpp:596–603` and `GETS_PROF_APR` (`Actor.cpp:3000–3027`) | **match** (125 cases). An unproficient wielder keeps the default of 1 attack (`Actor.cpp:3104`)                                                                                                                                                                                                                  |
+| melee timing      | `InitRound`/`PerformAttack` traced: round = `ATTACK_ROUND` `DURATION` 100 ticks, initiative `round*spdfactor/(apr*10)`                                                                                               | **match**                                                                                                                                                                                                                                                                                                        |
+| area fight soak   | `FIGHT=1 INVARIANTS=1 scripts/soak-area.mjs`, 40 seeded BG2:EE areas (seed 2300) plus 6 hand-picked ones                                                                                                             | 0 throws. The only invariant hits came from the probe itself (see below)                                                                                                                                                                                                                                         |
+
+Harness defects found and fixed (no engine change):
+
+- **Melee damage never landed headless.** The hit's Damage effect rides the attack
+  projectile, which `UpdateActorState` fires on frame 8 of the attack animation
+  (`Actor.cpp:7915–7931`). Frames advance only in the draw pass
+  (`Map.cpp:1051` → `UpdateDrawingState` → `NextFrame`, `Actor.cpp:8454`). `soak-area.mjs`
+  stepped only REALLYDIED actors, and `soak-creatures.mjs` stepped none. Every
+  `FIGHT=1` run before r2300 logged `[Hit]` lines that dealt no damage. Both now step
+  every actor, as `r1340-combat-ee.test.js` does.
+- **HP grace period.** The HP-over-max invariant waited 10 _area_ ticks. The clamp after a
+  max-HP change is delayed until game time moves on (checkHP, `Actor.cpp:2822–2836`), and
+  script-created actors (OHRTREYA in AR2000, at tick 275) appear late. The grace period
+  now counts from the actor's first tick.
+- **APR bound.** The 0–10 bound was wrong. APR is stored doubled, opcode 1 tops out at 10
+  (`FXOpcodes.cpp:1044–1052`), the style bonus is added on top when an opcode 1 with
+  Parameter2 1 is present (`Actor.cpp:3095–3096`), and improved haste doubles the result
+  (`:2842–2845`). Senani04 reached 26 from `SPCL901` (opcode 1 set to 5, plus improved
+  haste), which the port computes as upstream does. The new bound is 0–40.
+
+**BO-7** (loading over a running game) stays open, for the reason given in
+`audit-boot-order-2026-12-11.md` (r2288): upstream swaps in a new `Game`, while the port's
+seams close over one object. The browser host restarts its session for every load.

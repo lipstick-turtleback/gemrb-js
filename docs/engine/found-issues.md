@@ -9,6 +9,22 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T01:30Z · combat pass (r2300)
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §7. Verified clean:
+
+- kill XP sharing (`Actor.cpp:5585–5610`);
+- 15 duels on retail BG2:EE: every kill shares exactly its `XPVALUE`; weapon immunity,
+  troll regeneration and Intelligence-drain death behave as in the original;
+- attacks per round across 125 class/level/proficiency cases (`WSPATCK`,
+  `GETS_PROF_APR`);
+- `InitRound`/`PerformAttack` timing;
+- a 40-area fight soak with 0 throws.
+
+There are no engine findings. The soak harness itself had three defects (headless melee
+never fired its attack projectile, a per-area HP grace period, a wrong APR bound); all are
+fixed in `scripts/`.
+
 ## 2026-12-11T22:40Z · thieving, trading, scripting, save/load, map objects (r2299)
 
 See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6. Verified clean:
