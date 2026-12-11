@@ -64,6 +64,14 @@ if (arg === "all") {
 }
 for (const name of names) {
 	cur = name;
+	// MEMLOG=1: heap after the previous area, to spot retention across areas (rule 21)
+	if (process.env.MEMLOG) {
+		globalThis.gc?.();
+		const m = process.memoryUsage();
+		console.log(
+			`MEM before ${name}: heap ${(m.heapUsed / 2 ** 20).toFixed(0)}M rss ${(m.rss / 2 ** 20).toFixed(0)}M maps ${eng.game.maps.length}`,
+		);
+	}
 	eng.setPause?.(false, { forced: true }); // an earlier area's script may have paused the game
 	try {
 		const view = await composeAreaView({
