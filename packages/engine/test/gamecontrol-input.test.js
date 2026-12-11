@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EventMgr, mouseDown } from "../src/core/GUI/EventMgr.js";
+import { ControllerButton, EventMgr, MouseMoveMask, mouseDown } from "../src/core/GUI/EventMgr.js";
 import {
 	GameControl,
 	GEM_KEY,
@@ -16,6 +16,7 @@ import {
 	SK,
 	TargetMode,
 } from "../src/core/GUI/GameControl.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Point, Region } from "../src/core/Region.js";
 import { DOOR_LOCKED, Door } from "../src/core/Scriptable/Door.js";
 import { InfoPoint } from "../src/core/Scriptable/InfoPoint.js";
@@ -260,6 +261,60 @@ test("OnMouseUp on open ground walks the selection there (CommandSelectedMovemen
 	click(gc, 20, 30);
 	assert.equal(generated.at(-1).text, "MoveToPoint([120.230])");
 	assert.deepEqual([pc.Destination.x, pc.Destination.y], [120, 230]);
+});
+
+test("mouse, touch and controller use the same screen point in an offset game window", (t) => {
+	const priorTouchInput = EventMgr.TouchInputEnabled;
+	EventMgr.TouchInputEnabled = true;
+	t.after(() => {
+		EventMgr.TouchInputEnabled = priorTouchInput;
+	});
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game, generated } = setup({ actors: [pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	gc.viewport = new Region(100, 200, 200, 100);
+	const manager = new WindowManager();
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 1000 });
+	manager.gameWin.setFrame(new Region(100, 40, 200, 100));
+	manager.gameWin.setVisible(true);
+	manager.gameWin.addSubview(gc);
+	events.registerEventMonitor((event) => gc.onGlobalMouseMove(event), MouseMoveMask);
+
+	const point = new Point(120, 70);
+	events.dispatchEvent(EventMgr.createMouseMotionEvent(point));
+	gc.willDraw();
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, true));
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(point, GEM_MB.ACTION, false));
+
+	for (const down of [true, false]) {
+		const touch = EventMgr.createTouchEvent([{ x: point.x, y: point.y, id: 1 }], 1, down);
+		touch.mod = GEM_MOD.SHIFT;
+		events.dispatchEvent(touch);
+	}
+
+	events.dispatchEvent(EventMgr.createControllerButtonEvent(ControllerButton.A, true));
+	events.dispatchEvent(EventMgr.createControllerButtonEvent(ControllerButton.A, false));
+	assert.deepEqual(
+		generated.map((action) => action.text),
+		["MoveToPoint([120.230])", "AddWayPoint([120.230])", "MoveToPoint([120.230])"],
+	);
+});
+
+test("edge scrolling uses unscaled view coordinates while movement keeps the zoom transform", () => {
+	const { gc } = setup();
+	const manager = new WindowManager();
+	manager.gameWin.setFrame(new Region(100, 40, 200, 100));
+	manager.gameWin.addSubview(gc);
+	gc.services.getMouseScrollSpeed = () => 20;
+	gc.services.edgeScrollOffset = 5;
+	gc.setScalePercent(50, true);
+
+	const point = new Point(102, 90);
+	assert.equal(gc.onGlobalMouseMove({ pos: point }), true);
+	assert.deepEqual(gc.vpVector, new Point(-10, 0), "the pointer is near the actual left edge");
+	assert.deepEqual(gc.screenMousePos, point, "world targeting still takes the screen point");
+	assert.deepEqual(gc.convertPointFromScreen(point), new Point(51, 45));
 });
 
 test("a group move spreads the selection over integer formation points (GetFormationPoint, :137–229)", () => {

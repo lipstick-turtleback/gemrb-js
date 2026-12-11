@@ -493,3 +493,11 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   status. Both failures are pinned in `dev-entry.test.js`. A local BG2:EE
   browser check reached the missing-slot error, then started a random hero
   and entered AR0602.
+- **2026-12-11 · r2296 · Preserve screen coordinates through viewport input (VIN-1, VIN-2).**
+  The [viewport input audit](audit-viewport-input-2026-12-11.md) found missing
+  View conversions for clicks at 100% zoom and for edge scrolling
+  (`GameControl.cpp:1682–1704,2916–2927`). View now passes the screen
+  position through touch and controller presses and releases, keeping
+  touch modifiers (`View.cpp:773–809,814–833,846–851,875–880`).
+  `gamecontrol-input.test.js` drives all three inputs through an offset
+  game window and checks the unscaled edge calculation at 50% zoom.

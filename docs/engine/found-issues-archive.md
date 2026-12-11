@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T16:55Z · r2296 — viewport input
+
+| id    | severity | subsystem            | port location             | oracle cite                                                             | finding                                                                                                                                            | status                                    |
+| ----- | -------- | -------------------- | ------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| VIN-1 | P2       | movement and camera  | `core/GUI/GameControl.js` | `GameControl.cpp:1682–1704,2916–2927`, `View.cpp:348–356`               | Movement at 100% zoom and edge scroll omit the owning window's origin from the screen-to-view conversion.                                          | fixed r2296 (`gamecontrol-input.test.js`) |
+| VIN-2 | P2       | touch and controller | `core/GUI/View.js`        | `View.cpp:773–809,814–833,846–851,875–880`, `EventMgr.cpp:60–73,90–113` | Synthesized clicks and GameControl touch gestures lose their screen coordinates. Touch clicks also lose modifiers and cannot add a Shift waypoint. | fixed r2296 (`gamecontrol-input.test.js`) |
+
 ## 2026-12-11T16:41Z · r2295 — failed browser save entry
 
 | id    | severity | subsystem  | port location                                                 | oracle cite               | finding                                                                                                                               | status                                                 |

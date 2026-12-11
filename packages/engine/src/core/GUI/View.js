@@ -233,8 +233,8 @@ export class View {
 		}
 	}
 
-	/** Mouse entry points (View.cpp:729–747). Events arrive in window space;
-	 * handlers receive (view-local point, event) like the window dispatch path. */
+	/** Mouse entry points (View.cpp:729–747). Handlers receive a view-local
+	 * point alongside the event, whose position stays in screen space. */
 	/** MouseOver (View.cpp:730–732). */
 	mouseOver(me) {
 		this.#enter("MouseOver", this.#mouseArgs(me), () => this.superView?.mouseOver(me));
@@ -252,31 +252,22 @@ export class View {
 		this.#enter("MouseUp", this.#mouseArgs(me, mod), () => this.superView?.mouseUp(me, mod));
 	}
 	#mouseArgs(me, mod = 0) {
-		const local = this.#localEvent(me, me?.pos);
-		if (local && local !== me && local.mod === undefined) local.mod = mod;
-		return [local?.pos ?? me?.pos ?? null, local ?? me];
-	}
-	#localEvent(me, pos) {
-		return pos ? { ...me, pos: this.convertPointFromWindow(pos) } : me;
+		const point = me?.pos ? this.convertPointFromWindow(me.pos) : null;
+		const event = me?.pos && me.mod === undefined ? { ...me, mod } : me;
+		return [point, event];
 	}
 
 	/** Touch entry points (View.cpp:773–786). */
 	touchDown(te, mod = 0) {
-		this.#enter("TouchDown", [this.#localEvent(te, te.pos), mod], () =>
-			this.superView?.touchDown(te, mod),
-		);
+		this.#enter("TouchDown", [te, mod], () => this.superView?.touchDown(te, mod));
 	}
 	/** TouchUp (View.cpp:778–781). */
 	touchUp(te, mod = 0) {
-		this.#enter("TouchUp", [this.#localEvent(te, te.pos), mod], () =>
-			this.superView?.touchUp(te, mod),
-		);
+		this.#enter("TouchUp", [te, mod], () => this.superView?.touchUp(te, mod));
 	}
 	/** TouchGesture (View.cpp:783–786). */
 	touchGesture(gesture) {
-		this.#enter("TouchGesture", [this.#localEvent(gesture, gesture.pos)], () =>
-			this.superView?.touchGesture(gesture),
-		);
+		this.#enter("TouchGesture", [gesture], () => this.superView?.touchGesture(gesture));
 	}
 
 	/** MouseWheelScroll (View.cpp:749–770): the platform multiplies wheel clicks by
@@ -313,23 +304,23 @@ export class View {
 	}
 
 	/** OnTouchDown / OnTouchUp (View.cpp:803–820) — one finger acts as the left
-	 * mouse button through the shared converter. The entry point already
-	 * converted the position to view space. */
+	 * mouse button through the shared converter and keeps the touch modifiers. */
 	onTouchDown(te, mod) {
 		if (te.numFingers !== 1) return false;
-		const me = mouseEventFromTouch(te, true);
-		return this.onMouseDown?.(me.pos, me) ?? false;
+		return this.onMouseDown?.(...this.#mouseArgs(mouseEventFromTouch(te, true), mod)) ?? false;
 	}
 	onTouchUp(te, mod) {
 		if (te.numFingers !== 1) return false;
-		const me = mouseEventFromTouch(te, false);
-		return this.onMouseUp?.(me.pos, me) ?? false;
+		return this.onMouseUp?.(...this.#mouseArgs(mouseEventFromTouch(te, false), mod)) ?? false;
 	}
 
 	/** OnTouchGesture (View.cpp:824–835) — one finger drags, two scroll. */
 	onTouchGesture(gesture) {
 		if (gesture.numFingers === 1) {
-			return this.onMouseDrag(mouseEventFromTouch(gesture, true));
+			const me = mouseEventFromTouch(gesture, true);
+			// Port adapter: this one-argument drag path expects a view-local point.
+			me.pos = this.convertPointFromWindow(me.pos);
+			return this.onMouseDrag(me);
 		}
 		if (gesture.numFingers === 2) {
 			return (
@@ -358,9 +349,7 @@ export class View {
 			btn === ControllerButton.B ||
 			btn === ControllerButton.LEFTSTICK
 		) {
-			const me = { ...mouseEventFromController(ce, true) };
-			me.pos = this.convertPointFromWindow(me.pos);
-			return this.onMouseDown?.(me.pos, me) ?? false;
+			return this.onMouseDown?.(...this.#mouseArgs(mouseEventFromController(ce, true))) ?? false;
 		}
 		if (btn === ControllerButton.START) {
 			this.window?.manager?.services?.togglePause?.();
@@ -385,9 +374,7 @@ export class View {
 			btn === ControllerButton.B ||
 			btn === ControllerButton.LEFTSTICK
 		) {
-			const me = { ...mouseEventFromController(ce, false) };
-			me.pos = this.convertPointFromWindow(me.pos);
-			return this.onMouseUp?.(me.pos, me) ?? false;
+			return this.onMouseUp?.(...this.#mouseArgs(mouseEventFromController(ce, false))) ?? false;
 		}
 		if (btn === ControllerButton.RIGHTSTICK) {
 			setModState(GEM_MOD.ALT, false);

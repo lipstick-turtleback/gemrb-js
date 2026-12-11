@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T16:55Z · viewport input (r2296)
+
+See the [viewport input audit](audit-viewport-input-2026-12-11.md).
+Verified clean: drag distance is truncated before testing the 10-pixel radius.
+VIN-1 and VIN-2 are fixed and [archived](found-issues-archive.md).
+
 ## 2026-12-11T16:18Z · async save-load flags (r2293)
 
 See the [async save-load flag audit](audit-async-load-flags-2026-12-11.md).
