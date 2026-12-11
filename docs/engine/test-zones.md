@@ -61,6 +61,28 @@ Detection selects `gameType: "iwdee"` from `engine.lua`'s `engine_mode = 2`
 their established BG2 datasets. IWD:EE uses the first game's rules and data.
 IWD2 tests for third-edition rules require IWD2 data or headless fixtures.
 
+## Baldur's Gate: Enhanced Edition
+
+The local root is `_blobs_/Baldur's Gate Enhanced Edition` (`engine.lua`
+`engine_mode = 0`, English `lang/en_US/dialog.tlk` with 34,000 entries). Since
+r2276 it boots as GemRB's own `bgee` profile (page title "Baldur's Gate 1 EE").
+Siege of Dragonspear ships unextracted as `dlc/sod-dlc.zip` and is not mounted
+(BGE-1 in [`found-issues.md`](found-issues.md)).
+
+### Testable BG:EE zones (2026-12-11)
+
+Serve with the `grb-dev-bgee` launch entry (`GRB_DEV_GAME=<BG:EE root>`, port 8096) and open `http://localhost:8096/?game=/game&debug=1&area=<AREA>`. Details:
+[BG:EE boot audit](audit-bgee-boot-2026-12-11.md).
+
+| Area   | Actors / doors / containers / regions | Use it for                                                 |
+| ------ | ------------------------------------- | ---------------------------------------------------------- |
+| AR2600 | 45 actors                             | Candlekeep — the campaign start, a dense friendly crowd    |
+| AR0700 | 90 / 12 / 13 / 32                     | Baldur's Gate centre — busiest city block, many doors      |
+| AR4800 | 29 / 9 / 7 / 62                       | Nashkel — many regions (travel and info triggers)          |
+| AR2301 | 17 / 0 / 2 / 3                        | Friendly Arm Inn interior — script-created NPC (Dorn)      |
+| AR1900 | 20 / 0 / 29 / 7                       | bandit camp — hostile actors with `RNDTRE` random treasure |
+| AR0602 | 2 / 0 / 0 / 1                         | tiny interior with no area script                          |
+
 ## Booting a BG2:EE zone
 
 ```sh

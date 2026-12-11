@@ -49,13 +49,14 @@ test("readEngineMode reads engine.lua's engine_mode line", () => {
 	assert.equal(readEngineMode(null), null);
 });
 
-test("detectGameType: engine_mode 2 is iwdee; other EE installs stay bg2ee; no engine.lua is bg2", () => {
+test("detectGameType: engine_mode 2 is iwdee, 0 is bgee; other EE installs stay bg2ee; no engine.lua is bg2", () => {
 	assert.equal(detectGameType(installWith("engine_mode = 2 -- IWDEE")), "iwdee");
 	assert.equal(detectGameType(installWith("engine_mode = 1")), "bg2ee");
+	assert.equal(detectGameType(installWith("engine_mode = 0")), "bgee", "r2276: BG:EE");
 	assert.equal(
-		detectGameType(installWith("engine_mode = 0")),
+		detectGameType(installWith("engine_mode = 7")),
 		"bg2ee",
-		"bgee is not auto-selected",
+		"an unknown mode keeps bg2ee",
 	);
 	assert.equal(detectGameType(installWith('engine_name = "x"')), "bg2ee", "no mode keeps bg2ee");
 	assert.equal(detectGameType(installWith(null)), "bg2");
@@ -133,4 +134,19 @@ test("GameCheck and the GUI script alias treat iwdee like bgee", () => {
 	assert.equal(GUI_SCRIPT_GAME_DIR.iwdee, "bg2");
 	assert.equal(textEncodingLabelFor("iwdee"), "UTF-8", "Interface.cpp:1609–1613 ee suffix");
 	assert.deepEqual(createScrollbarArgs(svc), { bam: "GUISCRCW", frames: [0, 1, 2, 3, 5, 4] });
+});
+
+test("r2276: bgee mounts upstream's own unhardcoded/bgee and override/bgee sets", async () => {
+	const { UNHARDCODED_BGEE } = await import("../src/data/unhardcoded/index.js");
+	const { OVERRIDE_BGEE, OVERRIDE_BG2EE } = await import("../src/data/override/index.js");
+	assert.match(UNHARDCODED_BGEE["gemrb.ini"], /^WindowTitle = Baldur's Gate 1 EE$/m);
+	assert.deepEqual(Object.keys(OVERRIDE_BGEE), ["wildmag.2da"]);
+	assert.equal(
+		OVERRIDE_BGEE["wildmag.2da"],
+		OVERRIDE_BG2EE["wildmag.2da"],
+		"override/bgee = bg2ee's wildmag",
+	);
+	// iwdee's clskills.2da is upstream's bgee one verbatim (vendor-iwdee.mjs)
+	assert.equal(UNHARDCODED_IWDEE["clskills.2da"], UNHARDCODED_BGEE["clskills.2da"]);
+	assert.equal(textEncodingLabelFor("bgee"), "UTF-8");
 });

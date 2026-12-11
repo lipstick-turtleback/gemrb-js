@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T10:25Z · BG:EE profile and area boot audit
+
+See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md). Verified clean: the r2276 `bgee` profile (upstream's own tables), the BG:EE CHU UI, and boots of AR2600, AR0700, AR4800, AR2301, AR1900 and AR0602. DORN.CRE's empty item slot is upstream-identical and listed in `known-issues.md`.
+
+| id    | severity | subsystem | port location                    | oracle cite                                           | finding                                                                                                                                                                | status |
+| ----- | -------- | --------- | -------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| BGE-1 | P3       | resources | `core/Resources/game-sources.js` | `unhardcoded/bgee/strings.2da`; no DLC mount upstream | 28 of 172 `strings.2da` strrefs exceed the base TLK (34,000 entries). They live in SoD's `dlc/sod-dlc.zip` (`mod.key` + TLK), which neither GemRB nor the port mounts. | open   |
+
 ## 2026-12-11T09:55Z · IWD:EE UI and area boot audit
 
 See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).

@@ -5189,6 +5189,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2276-bgee-profile",
+			"source": "unhardcoded/bgee + override/bgee (GemRB's own BG:EE profile)",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2276,
+			"notes": "engine.lua engine_mode 0 selects bgee; upstream's unhardcoded/bgee (183 files) and override/bgee vendored verbatim. Six BG:EE areas boot clean (audit-bgee-boot-2026-12-11.md); SoD DLC zip unmounted (BGE-1).",
+			"tests": [
+				"packages/engine/test/r2275-iwdee-profile.test.js"
+			]
+		},
+		{
 			"id": "r2275-iwdee-profile",
 			"source": "unhardcoded/bgee (composition precedent) + unhardcoded/iwd + unhardcoded/bg2ee + override/bgee + GUIScripts/GUIClasses.py:15–39 + GUIScripts/GameCheck.py:39–52",
 			"target": "packages/engine/src/core/Resources/game-sources.js",

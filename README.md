@@ -207,6 +207,9 @@ to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
   data for read-only resource checks. Use the
   [IWD:EE test-data notes](docs/engine/test-zones.md#icewind-dale-enhanced-edition)
   for the verified scope and game type.
+- `_blobs_/Baldur's Gate Enhanced Edition` — local Baldur's Gate: Enhanced Edition
+  data (boots as `bgee`; Siege of Dragonspear stays zipped in `dlc/`). See the
+  [BG:EE test-data notes](docs/engine/test-zones.md#baldurs-gate-enhanced-edition).
 
 Commercial game data is **local only and gitignored**. The redistributable
 GemRB fixtures and engine-source backup are described in this README.

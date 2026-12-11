@@ -260,3 +260,13 @@
     and needs its own scaling decision.
     `scripts/vendor-unhardcoded.mjs` now writes its index from `DIRS`; the
     old hand list had dropped PST.
+- **2026-12-11 · r2276 · BG:EE boots as upstream's `bgee` profile.** The owner
+  added a local BG:EE install. GemRB defines `bgee` itself, so this round only
+  vendors upstream's `unhardcoded/bgee` (183 files) and `override/bgee`
+  (`wildmag.2da`) and maps `engine.lua` `engine_mode = 0` to `bgee` in
+  `detectGameType` (the r2275 engine-mode seam; an unknown mode still keeps
+  `bg2ee`). IWD:EE's override now reuses `OVERRIDE_BGEE` instead of picking the
+  file by hand. `vendor-override.mjs` writes its index from `DIRS`, as
+  `vendor-unhardcoded.mjs` does since r2275. Six BG:EE areas boot clean
+  ([audit](audit-bgee-boot-2026-12-11.md)). The SoD DLC zip is not mounted:
+  GemRB has no DLC-zip mount either (BGE-1).

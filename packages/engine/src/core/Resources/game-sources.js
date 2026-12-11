@@ -22,12 +22,14 @@
 import {
 	OVERRIDE_BG2,
 	OVERRIDE_BG2EE,
+	OVERRIDE_BGEE,
 	OVERRIDE_IWD2,
 	OVERRIDE_SHARED,
 } from "../../data/override/index.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
+	UNHARDCODED_BGEE,
 	UNHARDCODED_IWD2,
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
@@ -170,11 +172,12 @@ export function detectGameType(filesystem, config = {}, autodetect = null) {
 		);
 	}
 	if (!filesystem?.existsSync?.("engine.lua")) return "bg2";
-	// r2275 (port extension, decisions.md): engine.lua names the EE game in `engine_mode`
-	// (0 = BGEE, 1 = BG2EE, 2 = IWDEE). GemRB never reads it — EE types come from GemRB.cfg —
-	// so only IWD:EE, whose profile the port composes, is taken from it; every other EE
-	// install keeps the established "bg2ee".
+	// r2275/r2276 (port extension, decisions.md): engine.lua names the EE game in
+	// `engine_mode` (0 = BGEE, 1 = BG2EE, 2 = IWDEE). GemRB never reads it — EE types come
+	// from GemRB.cfg — so it stands in for the config line the hosts do not have. Any other
+	// value (or none) keeps the established "bg2ee".
 	const mode = readEngineMode(readInstallText(filesystem, "engine.lua", mainLogger));
+	if (mode === 0) return "bgee";
 	return mode === 2 ? "iwdee" : "bg2ee";
 }
 
@@ -211,9 +214,10 @@ export function readEngineMode(text) {
 const OVERRIDE_BY_TYPE = Object.freeze({
 	bg2ee: OVERRIDE_BG2EE,
 	bg2: OVERRIDE_BG2,
-	// r2275: upstream's override/bgee keeps only bg2ee's EE-engine wildmag.2da (the BG2
-	// content fixes stay behind); IWD:EE takes the same single file.
-	iwdee: Object.freeze({ "wildmag.2da": OVERRIDE_BG2EE["wildmag.2da"] }),
+	// r2276: upstream's own BG:EE set — only bg2ee's EE-engine wildmag.2da.
+	bgee: OVERRIDE_BGEE,
+	// r2275: IWD:EE takes bgee's override set (the BG2 content fixes stay behind).
+	iwdee: OVERRIDE_BGEE,
 	// Phase 7 item 1 (r1961): the IWD2 3ED tables (`efftext`, `skillrac`). Mounted
 	// ABOVE the game files (Interface.cpp:347–360); its 781 KB arena script is
 	// deliberately not vendored — see scripts/vendor-override.mjs and decisions.md.
@@ -235,6 +239,8 @@ const UNHARDCODED_BY_TYPE = Object.freeze({
 	// Phase 8 item 1 (r2020): PST's own 304-file set. Same licence exception and the same
 	// wiring law — a game type without an entry gets only `unhardcoded/shared`.
 	pst: UNHARDCODED_PST,
+	// r2276: upstream's own BG:EE set (unhardcoded/bgee).
+	bgee: UNHARDCODED_BGEE,
 	// r2275: IWD:EE's composed profile (data/unhardcoded/iwdee.js) — iwd + bg2ee + the
 	// four adapted files, built the way upstream built unhardcoded/bgee.
 	iwdee: UNHARDCODED_IWDEE,

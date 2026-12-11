@@ -10,6 +10,7 @@
 
 export { UNHARDCODED_BG2 } from "./bg2.js";
 export { UNHARDCODED_BG2EE } from "./bg2ee.js";
+export { UNHARDCODED_BGEE } from "./bgee.js";
 export { UNHARDCODED_IWD } from "./iwd.js";
 export { UNHARDCODED_IWD2 } from "./iwd2.js";
 export { UNHARDCODED_IWDEE } from "./iwdee.js";

@@ -71,6 +71,11 @@ profile folder (or grants Full Disk Access) mounts the five home sources instead
 `r1709-profile-sources-real.test.js`. The test's accepted-line set allows these two lines by
 pattern because the path is machine-specific.
 
+## BG:EE (`engine_mode = 0`) boot lines
+
+- `Nonexistent random item (bad table entry) detected: ` (empty name), when AR2301's script creates Dorn — `DORN.CRE` stores an all-zero resref in item 0; upstream logs the same (`Interface.cpp:3427`) and drops the slot. See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md).
+- `missing text strref 70306` (and 52260, 46529, 64298, 55651, 54404) — upstream's `bgee/strings.2da` refs that live in Siege of Dragonspear's TLK, inside the unmounted `dlc/sod-dlc.zip` (BGE-1 in [`found-issues.md`](found-issues.md)).
+
 ## Missing resources / tables (all absent from BG2:EE data — verified via key census)
 
 Upstream logs the same "Couldn't find" (`ResourceManager.cpp:180`) and falls back:

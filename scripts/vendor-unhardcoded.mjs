@@ -44,6 +44,8 @@ const DIRS = [
 	// built bgee on bg1: every bg2ee file wins an overlap, and the iwd-only files fill in
 	// the rest (data/unhardcoded/index.js composes UNHARDCODED_IWDEE; decisions.md r2275).
 	["iwd", "UNHARDCODED_IWD"],
+	// r2276: upstream's own BG:EE set (183 files), selected by engine.lua engine_mode = 0.
+	["bgee", "UNHARDCODED_BGEE"],
 	["shared", "UNHARDCODED_SHARED"],
 ];
 
