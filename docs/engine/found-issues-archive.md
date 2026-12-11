@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T10:10Z · r2275 — IWD:EE game profile
+
+See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md).
+
+| id    | severity | subsystem  | port location                                   | oracle cite                                            | finding                                                                                                                                 | status                                                                                                                                                                               |
+| ----- | -------- | ---------- | ----------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| IWE-1 | P1       | game type  | `core/Resources/game-sources.js` detectGameType | `GUIScript.cpp:13220–13221`, `GameCheck.py` (no iwdee) | IWD:EE boots as `bg2ee`; `engine.lua` `engine_mode = 2` is ignored. The upstream profile is undefined, so this needs an owner decision. | fixed r2275 — `r2275-iwdee-profile.test.js`                                                                                                                                          |
+| IWE-3 | P3       | area music | `core/Map.js` PlayAreaSong                      | `Map.cpp:2224–2260`                                    | `Couldn't find area ''` comes from the continuation path, which IWD skips upstream. This follows from IWE-1.                            | disproven r2275 — IWD:EE sub-areas store -1 (continuation) song entries like BG2:EE, so HasContinuation = 1 is right; the empty name is a debug boot with no master area entered yet |
+
 ## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
 
 See the [defense and touch attack audit](audit-defense-touch-modifiers-2026-12-11.md). Verified clean: touch attack failure, protection, bypass and comparison rules, and the zero-amount creature bonus.

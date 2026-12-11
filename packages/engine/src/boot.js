@@ -361,6 +361,7 @@ import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_IWD2,
+	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
@@ -618,7 +619,14 @@ const GUI_SCRIPT_MODULES = Object.freeze({
  * types share another game's directory: `how` uses `iwd`, and both `bg2ee` and `bgee` use `bg2`
  * (their scripts are the BG2 ones).
  */
-export const GUI_SCRIPT_GAME_DIR = Object.freeze({ how: "iwd", bg2ee: "bg2", bgee: "bg2" });
+// iwdee (r2275, port extension): IWD:EE's CHUs are the EE (BG2-layout) windows, so it takes
+// the bg2 scripts exactly like bgee; upstream has no mapping for it (GUIScript.cpp:13220–13221).
+export const GUI_SCRIPT_GAME_DIR = Object.freeze({
+	how: "iwd",
+	bg2ee: "bg2",
+	bgee: "bg2",
+	iwdee: "bg2",
+});
 
 /**
  * The per-game GUIScript tables, tried before the generic one (`sys.path` order,
@@ -2259,6 +2267,7 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
 	bg2: UNHARDCODED_BG2,
 	bg2ee: UNHARDCODED_BG2EE,
 	iwd2: UNHARDCODED_IWD2,
+	iwdee: UNHARDCODED_IWDEE,
 	pst: UNHARDCODED_PST,
 });
 

@@ -5189,6 +5189,17 @@
 	},
 	"entries": [
 		{
+			"id": "r2275-iwdee-profile",
+			"source": "unhardcoded/bgee (composition precedent) + unhardcoded/iwd + unhardcoded/bg2ee + override/bgee + GUIScripts/GUIClasses.py:15–39 + GUIScripts/GameCheck.py:39–52",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2275,
+			"notes": "IWE-1: IWD:EE detected from engine.lua engine_mode 2 as iwdee; unhardcoded = iwd ∪ bg2ee (bg2ee wins) + four adapted files (scripts/vendor-iwdee.mjs); override = wildmag.2da; bg2 GUI scripts with the bg2ee branches (CHU id census); GUISCRCW scrollbar template. Port extension, decisions.md r2275.",
+			"tests": [
+				"packages/engine/test/r2275-iwdee-profile.test.js"
+			]
+		},
+		{
 			"id": "r2274-defense-touch-signed",
 			"source": "core/Scriptable/Actor.cpp:7219–7242,11864–11874 + core/EffectQueue.cpp:1890–1930 + core/Scriptable/Actor.h:448–449",
 			"target": "packages/engine/src/core/Scriptable/Actor.js",

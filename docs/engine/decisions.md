@@ -236,3 +236,27 @@
   (`Actor.cpp:7221–7240,11868`, `EffectQueue.cpp:1922–1929`). Without
   this, a negative stored modifier raised defense by about 2³² or turned
   a missed touch attack into an automatic critical hit.
+- **2026-12-11 · r2275 · Add the IWD:EE game profile (IWE-1; owner decision).**
+  GemRB defines no `iwdee` type (`GUIScript.cpp:13220–13221`), so the port
+  composes one, following how upstream derived `bgee` from `bg1` + `bg2ee`:
+  - Detection: `engine.lua` `engine_mode = 2` selects `iwdee`
+    (`readEngineMode`; other EE installs still default to `bg2ee`).
+  - `unhardcoded`: the newly vendored `iwd` set, every `bg2ee` file
+    replacing an overlap (as in `unhardcoded/bgee`), then four adapted
+    files from `scripts/vendor-iwdee.mjs`: bgee's `clskills.2da`; bg2ee's
+    `gemrb.ini` with `WindowTitle` and `SpawnIni = 1` (IWD:EE ships 22
+    area spawn INIs, BG2:EE none); and `strings.2da`/`gender.2da` with
+    strrefs moved onto IWD:EE's TLK by exact text (200 of 213 exact,
+    9 keep IWD's own wording, 4 absent → -1).
+  - `override`: bgee's single `wildmag.2da`.
+  - GUI: the bg2 scripts (`GUI_SCRIPT_GAME_DIR`), and `IsBG2EE` answers
+    true for iwdee. All 33 shared CHU packs carry BG2:EE's window and
+    control ids (~95% of windows identical in ids and types). `IsBG2OrEE`
+    (BG2 content) stays false, and IsAnyEE follows IsBG2EE (r2056 pin
+    updated). `DefaultScrollbars.iwdee` is `GUISCRCW`
+    in bg2ee frame order, matching IWD:EE's own CHU controls.
+  - `HasContinuation` stays 1: IWD:EE sub-areas store `-1` songs as
+    BG2:EE does (IWE-3 disproven). The 4× CHU art (IWE-2) is untouched
+    and needs its own scaling decision.
+    `scripts/vendor-unhardcoded.mjs` now writes its index from `DIRS`; the
+    old hand list had dropped PST.

@@ -1,0 +1,136 @@
+// SPDX-FileCopyrightText: 2026 Contributors to the grb-js project
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// r2275: the IWD:EE game profile (decisions.md r2275). GemRB has no iwdee type
+// (GUIScript.cpp:13220–13221); the port composes it the way upstream composed bgee:
+// detection from engine.lua's engine_mode, the iwd + bg2ee unhardcoded union with four
+// adapted files, override/bgee's single wildmag.2da, and the bg2 GUI scripts.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { GUI_SCRIPT_GAME_DIR, textEncodingLabelFor } from "../src/boot.js";
+import { detectGameType, readEngineMode } from "../src/core/Resources/game-sources.js";
+import {
+	UNHARDCODED_BG2EE,
+	UNHARDCODED_IWD,
+	UNHARDCODED_IWDEE,
+} from "../src/data/unhardcoded/index.js";
+import { UNHARDCODED_IWDEE_PATCH } from "../src/data/unhardcoded/iwdee-patch.js";
+import {
+	isAnyEE,
+	isBG2EE,
+	isBG2OrEE,
+	isIWD1,
+	isIWDEE,
+	usesBG2GUI,
+} from "../src/GUIScripts/GameCheck.js";
+import { createScrollbarArgs } from "../src/GUIScripts/GUIClasses.js";
+
+/** A host filesystem holding only engine.lua (readInstallText's openSync/readSync shape). */
+function installWith(engineLua) {
+	const bytes = engineLua == null ? null : new TextEncoder().encode(engineLua);
+	return {
+		existsSync: (name) => name === "engine.lua" && bytes !== null,
+		openSync: () => ({
+			size: bytes.length,
+			readSync: (offset, length) => bytes.subarray(offset, offset + length),
+			close() {},
+		}),
+	};
+}
+
+test("readEngineMode reads engine.lua's engine_mode line", () => {
+	assert.equal(
+		readEngineMode('engine_name = "x"\nengine_mode = 2 -- 0 = BGEE, 1 = BG2EE, 2 = IWDEE'),
+		2,
+	);
+	assert.equal(readEngineMode("engine_mode=1"), 1);
+	assert.equal(readEngineMode('engine_name = "x"'), null, "no mode line");
+	assert.equal(readEngineMode(null), null);
+});
+
+test("detectGameType: engine_mode 2 is iwdee; other EE installs stay bg2ee; no engine.lua is bg2", () => {
+	assert.equal(detectGameType(installWith("engine_mode = 2 -- IWDEE")), "iwdee");
+	assert.equal(detectGameType(installWith("engine_mode = 1")), "bg2ee");
+	assert.equal(
+		detectGameType(installWith("engine_mode = 0")),
+		"bg2ee",
+		"bgee is not auto-selected",
+	);
+	assert.equal(detectGameType(installWith('engine_name = "x"')), "bg2ee", "no mode keeps bg2ee");
+	assert.equal(detectGameType(installWith(null)), "bg2");
+	assert.equal(
+		detectGameType(installWith("engine_mode = 2"), { gameType: "bg2ee" }),
+		"bg2ee",
+		"an explicit GameType still wins",
+	);
+});
+
+test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch wins last", () => {
+	for (const name of Object.keys(UNHARDCODED_BG2EE)) {
+		if (name in UNHARDCODED_IWDEE_PATCH) continue;
+		assert.equal(UNHARDCODED_IWDEE[name], UNHARDCODED_BG2EE[name], `${name} comes from bg2ee`);
+	}
+	for (const name of Object.keys(UNHARDCODED_IWD)) {
+		if (name in UNHARDCODED_BG2EE || name in UNHARDCODED_IWDEE_PATCH) continue;
+		assert.equal(UNHARDCODED_IWDEE[name], UNHARDCODED_IWD[name], `${name} comes from iwd`);
+	}
+	assert.deepEqual(Object.keys(UNHARDCODED_IWDEE_PATCH).sort(), [
+		"clskills.2da",
+		"gemrb.ini",
+		"gender.2da",
+		"strings.2da",
+	]);
+	for (const [name, text] of Object.entries(UNHARDCODED_IWDEE_PATCH))
+		assert.equal(UNHARDCODED_IWDEE[name], text, `${name} is the adapted copy`);
+	assert.ok("vcremap.2da" in UNHARDCODED_IWDEE, "an iwd-only table is present");
+});
+
+test("the iwdee gemrb.ini is bg2ee's with WindowTitle and SpawnIni changed only", () => {
+	const ee = UNHARDCODED_BG2EE["gemrb.ini"].split(/\r?\n/);
+	const iwdee = UNHARDCODED_IWDEE["gemrb.ini"].split(/\r?\n/);
+	assert.equal(iwdee.length, ee.length);
+	const changed = iwdee.filter((line, i) => line !== ee[i]);
+	assert.deepEqual(changed, ["WindowTitle = Icewind Dale EE", "SpawnIni = 1"]);
+	assert.match(
+		UNHARDCODED_IWDEE["gemrb.ini"],
+		/^HasContinuation = 1$/m,
+		"IWD:EE song lists use -1",
+	);
+});
+
+test("the remapped strref tables keep bg2ee's rows and stay inside IWD:EE's TLK range", () => {
+	for (const name of ["strings.2da", "gender.2da"]) {
+		const rows = (text) =>
+			text
+				.split(/\r?\n/)
+				.slice(3)
+				.map((l) => l.trim().split(/\s+/)[0])
+				.filter(Boolean);
+		assert.deepEqual(rows(UNHARDCODED_IWDEE[name]), rows(UNHARDCODED_BG2EE[name]), `${name} rows`);
+		const refs = UNHARDCODED_IWDEE[name]
+			.split(/\r?\n/)
+			.slice(3)
+			.flatMap((l) => l.trim().split(/\s+/).slice(1))
+			.map(Number)
+			.filter((n) => Number.isInteger(n) && n > 0);
+		// IWD:EE's dialog.tlk has 41,288 entries (test-zones.md); BG2:EE's 103xxx refs are gone.
+		assert.ok(
+			refs.every((n) => n < 41288),
+			`${name} refs fit IWD:EE's TLK`,
+		);
+	}
+});
+
+test("GameCheck and the GUI script alias treat iwdee like bgee", () => {
+	const svc = { gameType: "iwdee" };
+	assert.equal(isIWDEE(svc), true);
+	assert.equal(isAnyEE(svc), true);
+	assert.equal(isBG2EE(svc), true, "IWD:EE takes the bg2ee GUI branches");
+	assert.equal(usesBG2GUI(svc), true);
+	assert.equal(isIWD1(svc), false, "the classic IWD GUI paths stay off");
+	assert.equal(isBG2OrEE(svc), false, "BG2 content checks stay off, as for bgee");
+	assert.equal(GUI_SCRIPT_GAME_DIR.iwdee, "bg2");
+	assert.equal(textEncodingLabelFor("iwdee"), "UTF-8", "Interface.cpp:1609–1613 ee suffix");
+	assert.deepEqual(createScrollbarArgs(svc), { bam: "GUISCRCW", frames: [0, 1, 2, 3, 5, 4] });
+});

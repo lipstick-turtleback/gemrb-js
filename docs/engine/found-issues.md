@@ -11,15 +11,13 @@ thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
 ## 2026-12-11T09:55Z · IWD:EE UI and area boot audit
 
-See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302).
+See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
 
-| id    | severity | subsystem    | port location                                   | oracle cite                                            | finding                                                                                                                                 | status |
-| ----- | -------- | ------------ | ----------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| IWE-1 | P1       | game type    | `core/Resources/game-sources.js` detectGameType | `GUIScript.cpp:13220–13221`, `GameCheck.py` (no iwdee) | IWD:EE boots as `bg2ee`; `engine.lua` `engine_mode = 2` is ignored. The upstream profile is undefined, so this needs an owner decision. | open   |
-| IWE-2 | P2       | CHU art      | `core/GUI/ScrollBar.js:48–49`                   | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373`         | IWD:EE `GUISCRCW`/`GUISCRC` (64×88) and `ROUNDBUT` (128×128) are 4× art; the scrollbars widen as upstream does.                         | open   |
-| IWE-3 | P3       | area music   | `core/Map.js` PlayAreaSong                      | `Map.cpp:2224–2260`                                    | `Couldn't find area ''` comes from the continuation path, which IWD skips upstream. This follows from IWE-1.                            | open   |
-| IWE-4 | P3       | CHU art      | `plugins/CHUImporter`                           | `CHUImporter.cpp` GetButton                            | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.                                 | open   |
-| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js:957`                 | `WindowManager.cpp` FocusWindow                        | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE.                | open   |
+| id    | severity | subsystem    | port location                   | oracle cite                                    | finding                                                                                                                  | status |
+| ----- | -------- | ------------ | ------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------ |
+| IWE-2 | P2       | CHU art      | `core/GUI/ScrollBar.js:48–49`   | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE `GUISCRCW`/`GUISCRC` (64×88) and `ROUNDBUT` (128×128) are 4× art; the scrollbars widen as upstream does.          | open   |
+| IWE-4 | P3       | CHU art      | `plugins/CHUImporter`           | `CHUImporter.cpp` GetButton                    | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.                  | open   |
+| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js:957` | `WindowManager.cpp` FocusWindow                | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE. | open   |
 
 ## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
 

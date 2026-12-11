@@ -141,3 +141,18 @@ Every boot also logs a common baseline. These lines are accepted in
 | IWE-3 | P3       | `Couldn't find area ''` from the BG2 continuation path (follows IWE-1) |
 | IWE-4 | P3       | `GUILSOP` absent in IWD:EE (data; upstream-identical log)              |
 | IWE-5 | P3       | `FocusWindow refused` on every boot, unclassified                      |
+
+## Follow-up — r2275 IWD:EE profile
+
+The owner chose to add an `iwdee` profile (decisions.md r2275). After it:
+
+- The page title reads "GemRB running Icewind Dale EE". The BG2:EE strref misses, the
+  `KITLIST`/BG2-only table probes and the `GTRSK00N` load-screen request are gone from
+  AR1016's console. The remaining errors are the accepted `ScrollView.cpp:118` console
+  scrollbar line and the `COADBAR` knob.
+- The store (`EHPOMAB`) opens through the bg2ee script branches. Its scrollbars are still
+  drawn from the 64×88 art; IWE-2 stays open for a separate scaling decision.
+- IWE-3 is disproven. IWD:EE sub-areas store `-1` song entries exactly as BG2:EE does, so
+  `HasContinuation = 1` is correct. The empty area name only appears in debug boots.
+- AR2100, which ships `AR2100.ini`, boots with `SpawnIni = 1`. Live INI spawns were not
+  confirmed (the debug HUD counted 18 actors against 16 ARE actors and a party of 3).

@@ -40,6 +40,10 @@ const DIRS = [
 	// (the 3ED-ish `efftext`/`drmtxt2` pair, the PS-specific `pst*` tables and the
 	// `MPALETTE.bmp` the games share). Mounted for `GameType=pst` only (rule 15).
 	["pst", "UNHARDCODED_PST"],
+	// r2275: the classic IWD set, 387 files. The IWD:EE profile builds on it as upstream
+	// built bgee on bg1: every bg2ee file wins an overlap, and the iwd-only files fill in
+	// the rest (data/unhardcoded/index.js composes UNHARDCODED_IWDEE; decisions.md r2275).
+	["iwd", "UNHARDCODED_IWD"],
 	["shared", "UNHARDCODED_SHARED"],
 ];
 
@@ -102,9 +106,13 @@ for (const [dir, name, allowlist] of DIRS) {
 	console.log(`${dir}.js: ${entries.length} files, ${out.length} bytes of source`);
 }
 
+// The index lists every vendored set from DIRS (it used to be a hand list that had
+// dropped PST), then the composed IWD:EE profile (iwdee.js, hand-written; r2275).
+const exportsList = DIRS.map(([dir, name]) => `export { ${name} } from "./${dir}.js";`).sort();
 writeFileSync(
 	join(OUT, "index.js"),
-	`// Upstream: unhardcoded/ (vendored GemRB engine tables, not game data)
+	`// SPDX-License-Identifier: GPL-2.0-or-later
+// Upstream: unhardcoded/ (vendored GemRB engine tables, not game data)
 /**
  * Vendored GemRB unhardcoded/ engine tables (see sibling files for
  * provenance; scripts/vendor-unhardcoded.mjs regenerates them).
@@ -113,10 +121,8 @@ writeFileSync(
  * @module data/unhardcoded
  */
 
-export { UNHARDCODED_BG2EE } from "./bg2ee.js";
-export { UNHARDCODED_BG2 } from "./bg2.js";
-export { UNHARDCODED_IWD2 } from "./iwd2.js";
-export { UNHARDCODED_SHARED } from "./shared.js";
+${exportsList.join("\n")}
+export { UNHARDCODED_IWDEE } from "./iwdee.js";
 `,
 );
 console.log(`total vendored source bytes: ${totalBytes}`);

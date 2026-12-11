@@ -30,7 +30,7 @@ const quiet = {
 };
 
 /** GameCheck.py's own membership lists, typed out from the oracle. */
-const ANY_EE = new Set(["bg2ee", "bgee", "pstee"]);
+const ANY_EE = new Set(["bg2ee", "bgee", "pstee", "iwdee"]);
 const ALL_TYPES = [
 	"bg1",
 	"bgee",
@@ -41,16 +41,17 @@ const ALL_TYPES = [
 	"iwd2",
 	"pst",
 	"pstee",
-	"iwdee", // IWD:EE is deliberately NOT in IsAnyEE upstream (:51–52)
+	"iwdee", // upstream leaves IWD:EE out of IsAnyEE (:51–52); r2275's profile puts it in via IsBG2EE
 	"demo",
 ];
 
-test("GameCheck.IsAnyEE is bg2ee | bgee | pstee (:51–52)", () => {
+test("GameCheck.IsAnyEE is bg2ee | bgee | pstee (:51–52), plus the r2275 iwdee profile", () => {
 	for (const gameType of ALL_TYPES) {
 		assert.equal(isAnyEE({ gameType }), ANY_EE.has(gameType), gameType);
 	}
-	// The quirk worth pinning: IWD:EE is an EE game but not an IsAnyEE one.
-	assert.equal(isAnyEE({ gameType: "iwdee" }), false);
+	// Upstream's GameCheck has no IWD:EE profile and leaves it out; the port's r2275 profile
+	// runs IWD:EE on the bg2ee GUI branches (IsBG2EE, decisions.md r2275), so it is AnyEE.
+	assert.equal(isAnyEE({ gameType: "iwdee" }), true);
 	assert.equal(isPSTEE({ gameType: "pstee" }), true);
 });
 

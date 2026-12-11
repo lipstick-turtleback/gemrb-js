@@ -27,23 +27,25 @@ and balanced the item cache across eight repeated lookups.
 Live debug-party boots pass for the areas below. Each one loads, renders and runs its area
 script. Serve the install with the `grb-dev-iwdee` launch entry
 (`GRB_DEV_GAME=<IWD:EE root>`, port 8095), then open
-`http://localhost:8095/?game=/game&debug=1&area=<AREA>`. The install currently boots as
-`bg2ee` (IWE-1 in [`found-issues.md`](found-issues.md)). Details:
+`http://localhost:8095/?game=/game&debug=1&area=<AREA>`. Since r2275 the install boots
+as `iwdee` (page title "Icewind Dale EE"); the list below was first checked as `bg2ee`. Details:
 [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md).
 
-| area   | actors / doors / containers / regions | use it for                                                |
-| ------ | ------------------------------------- | --------------------------------------------------------- |
-| AR1016 | 0 / 0 / 2 / 1                         | small interior, containers; the debug store screenshot    |
-| AR2102 | 1 / 0 / 0 / 1                         | small interior with one actor                             |
-| AR6001 | 0 / 0 / 0 / 10                        | cave, many regions, own music (MX6001)                    |
-| AR1105 | cutscene on entry                     | cutscene start (`StartCutScene`, Poquelin), `DestroySelf` |
-| AR3600 | 1 / 0 / 0 / 5                         | snow exterior, own music (MX3600)                         |
-| AR9105 | 1 / 2 / 1 / 1                         | doors and containers; `CHMB2` selection-sound table probe |
-| AR1001 | 2 / 0 / 0 / 8                         | Easthaven-style interior, own music (MX1001)              |
-| AR5302 | 4 / 0 / 3 / 5                         | several actors, `MoveToSavedLocationN` on entry           |
+| area   | actors / doors / containers / regions | use it for                                                    |
+| ------ | ------------------------------------- | ------------------------------------------------------------- |
+| AR1016 | 0 / 0 / 2 / 1                         | small interior, containers; the debug store screenshot        |
+| AR2102 | 1 / 0 / 0 / 1                         | small interior with one actor                                 |
+| AR6001 | 0 / 0 / 0 / 10                        | cave, many regions, own music (MX6001)                        |
+| AR1105 | cutscene on entry                     | cutscene start (`StartCutScene`, Poquelin), `DestroySelf`     |
+| AR3600 | 1 / 0 / 0 / 5                         | snow exterior, own music (MX3600)                             |
+| AR9105 | 1 / 2 / 1 / 1                         | doors and containers; `CHMB2` selection-sound table probe     |
+| AR1001 | 2 / 0 / 0 / 8                         | Easthaven-style interior, own music (MX1001)                  |
+| AR5302 | 4 / 0 / 3 / 5                         | several actors, `MoveToSavedLocationN` on entry               |
+| AR2100 | 16 / 12 / 0 / 20                      | ships `AR2100.ini` (`SpawnIni`); chapter text screen on entry |
 
 AR1016, AR2102, AR1105, AR9105 and AR5302 have no song of their own. They play the MX5000
-fallback and log `Couldn't find area ''` (IWE-3).
+fallback. In a debug boot they log `Couldn't find area ''`: no master area has been entered
+yet (IWE-3, disproven).
 
 For archive and KEY inspection from the repository root:
 
@@ -54,9 +56,8 @@ npm run inspect -- "_blobs_/Icewind Dale Enhanced Edition"
 The inspector checks for `dialog.tlk` at the root. The localized file is
 available at the path above.
 
-Engine-level resource probes should select `gameType: "iwdee"` explicitly.
-The current generic fallback classifies an install with `engine.lua` as
-BG2:EE. The guarded `npm test` and `npm run test:data` commands still select
+Detection selects `gameType: "iwdee"` from `engine.lua`'s `engine_mode = 2`
+(r2275); explicit probes may still pass it. The guarded `npm test` and `npm run test:data` commands still select
 their established BG2 datasets. IWD:EE uses the first game's rules and data.
 IWD2 tests for third-edition rules require IWD2 data or headless fixtures.
 
