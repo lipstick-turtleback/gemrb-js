@@ -1413,6 +1413,7 @@ export class AreaMap extends Scriptable {
 		return this.calculateImmediatePath(
 			new FindPathRequest({
 				instigatorIdentity: actor,
+				instigatorScriptName: actor.getScriptName?.(), // as Movable.cpp:670 PutBasicRequestData
 				map: this,
 				source,
 				destination,

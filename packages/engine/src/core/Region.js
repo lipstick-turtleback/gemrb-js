@@ -111,6 +111,12 @@ export class BasePoint {
 
 /** Point — BasePoint with Point-typed arithmetic (Region.h:75–86). */
 export class Point extends BasePoint {
+	/** fmt::formatter<GemRB::Point> (Region.h:236–262) — `({:d}, {:d})`; the log formatter
+	 * calls it for `{}` arguments like fmt does. */
+	toString() {
+		return `(${this.x}, ${this.y})`;
+	}
+
 	/** operator+ (Region.cpp:36–39) */
 	add(p) {
 		return new Point(this.x + p.x, this.y + p.y);

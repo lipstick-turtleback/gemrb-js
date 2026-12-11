@@ -15,8 +15,10 @@ import { OwningTileProps } from "./TileProps.js";
 
 /** PerformPathCalculation (PathFinderScheduler.cpp:788–819). */
 export function calculateRequestedPath(traversability, tileProps, request, options) {
+	// PathFinderScheduler.cpp:791–795 — the request's script name feeds FindPath's debug lines
 	const context = {
 		circleSize: request.actorCircleSize,
+		scriptName: request.instigatorScriptName,
 		selfBumpable: request.selfBumpable,
 	};
 	const search = (flags) =>

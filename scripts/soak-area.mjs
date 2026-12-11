@@ -190,6 +190,12 @@ for (const name of names) {
 			if (cells.length <= 1 && !view.entities?.entrances?.length) {
 				// no ARE entrance: the party stands on the probe's own fallback point, which may be a wall
 				note("SKIP", name, "no entrance in the ARE; the fallback start is not walkable");
+			} else if (cells.length <= 1) {
+				note("SKIP", name, "the entrance pocket has no other reachable cell (closed doors)");
+			} else if (!progressed && eng.isPaused?.()) {
+				// e.g. a TextScreen action: SetPause(On) until the GUICHAP window closes
+				// (Actions.cpp:3698–3708) — a headless probe has no window to close
+				note("SKIP", name, "a script paused the game (no window here to resume it)");
 			} else if (cells.length && !progressed) {
 				note("STUCK", name, "no party member moved in 3 legs");
 				if (process.env.LISTSTUCK) console.log("STUCK", name);

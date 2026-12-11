@@ -387,3 +387,14 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `SKIP`. The other lines are upstream-identical or data shape and are recorded in
   `known-issues.md`; SOAK-10 (PATHFINDER debug formatting, P4) is open.
   `r2284-translate-stat-hex.test.js`.
+- **2026-12-11 · r2285 · Area soak batch 2; FindPath debug names its caller (SOAK-10).**
+  Forty more random areas, with combat this time ([audit](audit-area-soak-2026-12-11.md)
+  § Batch 2): no throws or breaches. The one fix is SOAK-10. The worker's
+  `ActorPathContext` now carries the request's script name (`PathFinderScheduler.cpp:791–795`;
+  `Map.findPath` sets it like `Movable.cpp:670`). `Point` gains upstream's
+  `fmt::formatter` output `(x, y)` (`Region.h:236–262`), and the log formatter calls
+  a class's own `toString` the way fmt picks a type's formatter; other objects keep
+  the bounded snapshot. The soak now labels three probe artifacts `SKIP`: an entrance
+  pocket closed by doors, a script-paused game (a `TextScreen` waiting on a window the
+  probe cannot show), and an ARE with no entrance. SOAK-13 (24-bit heightmap
+  conversion, P3) is open. `r2285-log-point-format.test.js`.
