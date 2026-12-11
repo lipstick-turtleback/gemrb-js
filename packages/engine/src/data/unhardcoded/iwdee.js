@@ -17,4 +17,10 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 	...UNHARDCODED_IWD,
 	...UNHARDCODED_BG2EE,
 	...UNHARDCODED_IWDEE_PATCH,
+	// r2279 IRT-1: random treasure stays IWD's. GemRB's iwd and how profiles read
+	// `RND RNDTRES` (unhardcoded/iwd/randitem.2da), the table IWD:EE's areas and
+	// creatures are keyed to (RNDTRE01–89). bg2ee's file points at IWD:EE's
+	// BG2-style RNDTREAS, whose rows start with a space, so upstream's 2DA parse
+	// (2DAImporter.cpp:56–73) merges their last two cells, and it stops at row 86.
+	"randitem.2da": UNHARDCODED_IWD["randitem.2da"],
 });

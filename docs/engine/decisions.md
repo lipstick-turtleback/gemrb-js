@@ -293,3 +293,15 @@
   `readFlt` now returns the zero table and logs a marked port warning (rule 12).
   `SetReputation` and `GetHappiness` were verified clean in the same pass
   ([audit](audit-reputation-bam-flt-2026-12-11.md)).
+- **2026-12-11 · r2279 · IWD:EE random treasure stays IWD's (IRT-1, IRT-2).**
+  A debug boot of IWD:EE AR7001 logged `Nonexistent random item … misc21 misc18`.
+  The r2275 profile laid bg2ee's `randitem.2da` over iwd's, so random treasure
+  read IWD:EE's BG2-style `RNDTREAS`. Every row line there starts with a space,
+  so upstream's own row parse (`2DAImporter.cpp:56–73`, `String.h:121–160`) gives
+  an empty row name and merges the last two cells, and the table stops at row 86. GemRB's iwd and how profiles read `RND RNDTRES`. IWD:EE ships that table
+  well formed with `RNDTRE01`–`89`, the only random items its areas and
+  creatures reference (209 references). The composed `iwdee.js` now keeps iwd's
+  `randitem.2da`; this is a choice inside the port's own profile, since GemRB
+  has none for IWD:EE. Separately, `readItemTable` now cuts keys and cells to
+  8 characters, as upstream's `ResRef` (`FixedSizeString<8>`, `ie_types.h:104`)
+  does ([audit](audit-iwdee-random-treasure-2026-12-11.md)).

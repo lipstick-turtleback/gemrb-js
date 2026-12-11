@@ -9,6 +9,10 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T11:35Z · IWD:EE random treasure audit
+
+See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md). Verified clean: the 2DA row parse and `Explode` against `2DAImporter.cpp:56–73` and `String.h:121–160`. IRT-1 and IRT-2 are fixed in r2279 and [archived](found-issues-archive.md).
+
 ## 2026-12-11T11:05Z · reputation, happiness and BAM frame-table audit
 
 See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-11.md). Verified clean: `SetReputation`, `GetHappiness` and a BG:EE AR3300 boot. BFT-1 is fixed in r2278 and [archived](found-issues-archive.md).

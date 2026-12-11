@@ -69,7 +69,8 @@ test("detectGameType: engine_mode 2 is iwdee, 0 is bgee; other EE installs stay 
 
 test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch wins last", () => {
 	for (const name of Object.keys(UNHARDCODED_BG2EE)) {
-		if (name in UNHARDCODED_IWDEE_PATCH) continue;
+		// r2279 IRT-1: randitem.2da stays iwd's (r2279-iwdee-random-treasure.test.js)
+		if (name in UNHARDCODED_IWDEE_PATCH || name === "randitem.2da") continue;
 		assert.equal(UNHARDCODED_IWDEE[name], UNHARDCODED_BG2EE[name], `${name} comes from bg2ee`);
 	}
 	for (const name of Object.keys(UNHARDCODED_IWD)) {

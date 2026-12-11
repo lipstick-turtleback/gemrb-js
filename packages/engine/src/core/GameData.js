@@ -29,7 +29,7 @@ import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
 import { GFFlags, strtounsigned } from "./globals.js";
-import { ieStrRef, isStar, resRefEquals } from "./ie_types.js";
+import { ieStrRef, isStar, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 
 /**
  * The `CstrHashCI` equivalent for the ResRef-keyed caches (Cache.h:100–101): a ResRef is
@@ -526,14 +526,16 @@ export class GameData {
 		if (!tab) return false;
 		const rows = tab.getRowCount();
 		for (let j = 0; j < rows; j++) {
-			const itemName = prefix
-				? `${prefix}${String((j + 1) % 100).padStart(2, "0")}`
-				: tab.getRowName(j);
+			// ItemName and refs are ResRefs, FixedSizeString<8> (ie_types.h:104): an
+			// over-long row name or cell is cut to 8 characters (IRT-2, r2279)
+			const itemName = (
+				prefix ? `${prefix}${String((j + 1) % 100).padStart(2, "0")}` : tab.getRowName(j)
+			).slice(0, RESREF_SIZE);
 			const l = tab.getColumnCount(j);
 			if (l < 1) continue;
 			const cl = Number.parseInt(tab.getColumnName(0), 10) || 0; // atoi
 			const refs = [];
-			for (let k = 0; k < l; k++) refs.push(tab.queryField(j, k));
+			for (let k = 0; k < l; k++) refs.push(tab.queryField(j, k).slice(0, RESREF_SIZE));
 			const key = itemName.toLowerCase();
 			// emplace: keep the first entry for a repeated key
 			if (!this.RtRows.has(key)) {

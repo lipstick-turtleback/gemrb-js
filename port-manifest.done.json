@@ -5189,6 +5189,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2279-iwdee-random-treasure",
+			"source": "core/Interface.cpp:3158–3220 (ReadItemTable, ReadRandomItems) + unhardcoded/iwd/randitem.2da",
+			"target": "packages/engine/src/data/unhardcoded/iwdee.js, packages/engine/src/core/GameData.js",
+			"status": "verified",
+			"round": 2279,
+			"notes": "IRT-1: the composed IWD:EE profile keeps GemRB's iwd randitem.2da (RND RNDTRES) instead of bg2ee's, whose RNDTREAS is malformed in IWD:EE (leading-space rows merge cells under upstream's 2DA parse; only 86 rows). IRT-2: readItemTable cuts keys and cells to 8 characters (ResRef, ie_types.h:104). audit-iwdee-random-treasure-2026-12-11.md.",
+			"tests": [
+				"packages/engine/test/r2279-iwdee-random-treasure.test.js",
+				"packages/engine/test/r2275-iwdee-profile.test.js"
+			]
+		},
+		{
 			"id": "r2278-bam-short-flt",
 			"source": "plugins/BAMImporter/BAMImporter.cpp:233–247 (CacheFLT)",
 			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",

@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T11:45Z · r2279 — IWD:EE random treasure
+
+See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md).
+
+| id    | severity | subsystem | port location                      | oracle cite                                                        | finding                                                                                                                                                                                                                                                       | status                                              |
+| ----- | -------- | --------- | ---------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| IRT-1 | P2       | profiles  | `data/unhardcoded/iwdee.js`        | `unhardcoded/iwd/randitem.2da`, `unhardcoded/how/randitem.2da`     | The IWD:EE profile takes bg2ee's `randitem.2da`, so it reads IWD:EE's malformed `RNDTREAS` (101 merged cells, 86 rows). Picks fail (`misc21 misc18`), and `RNDTRE87`–`89` never resolve. GemRB's IWD profiles read `RNDTRES`, which IWD:EE ships well formed. | fixed r2279 — `r2279-iwdee-random-treasure.test.js` |
+| IRT-2 | P3       | items     | `core/GameData.js` `readItemTable` | `Interface.cpp:3158–3183`, `Interface.h:126–140`, `ie_types.h:104` | `RtRows` keys and cells are `ResRef`s (8 characters) upstream. The port kept full strings, so an over-long cell stayed whole.                                                                                                                                 | fixed r2279 — `r2279-iwdee-random-treasure.test.js` |
+
 ## 2026-12-11T11:10Z · r2278 — short BAM frame table
 
 See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-11.md).
