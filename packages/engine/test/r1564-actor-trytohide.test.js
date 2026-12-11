@@ -175,3 +175,37 @@ test("r1564: 3ed — d20, crelight LIGHTMOD, chance = skill − trunc(light*mod*
 	assert.equal(cont.a.tryToHide(), true);
 	assert.equal(cont.verbals.length, 0, "continuation → no Hide verbal (:11158)");
 });
+
+test("STH-1: classic hide skill wraps before averaging (Actor.cpp:11128–11147)", () => {
+	const { a, applied } = mkHider({
+		hideInShadows: 0xfffffff0,
+		stealth: 20,
+		hideFeature: true,
+		lightness: 45,
+		roll: 5,
+	});
+	assert.equal(a.tryToHide(), false, "wrapped skill average of 2 yields a chance of 1");
+	assert.equal(applied.length, 1);
+});
+
+test("STH-2: IWD2 narrows the light product before division (Actor.cpp:11149–11166)", () => {
+	const { a, rollStrings } = mkHider({
+		third: true,
+		stealth: 10,
+		lightness: 100,
+		hideMod: -1,
+		roll: 20,
+	});
+	assert.equal(a.tryToHide(), true);
+	assert.equal(rollStrings[0][0], ieStrRef.ROLL9);
+	assert.deepEqual(rollStrings[0].slice(3, 5), [4294537820, 21]);
+});
+
+test("STH-2: IWD2 increments the initial d20 in unsigned arithmetic (Actor.cpp:11112–11116,11153–11160)", () => {
+	const failed = mkHider({ third: true, stealth: 0, roll: -2 });
+	assert.equal(failed.a.tryToHide(), false, "the adjusted unsigned roll is 0xffffffff");
+	assert.deepEqual(failed.rollStrings[0].slice(3, 5), [10, -1]);
+	const { a, rollStrings } = mkHider({ third: true, stealth: 0, roll: -1 });
+	assert.equal(a.tryToHide(), true);
+	assert.deepEqual(rollStrings[0].slice(3, 5), [10, 0]);
+});

@@ -9,15 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-11T07:18Z · stealth roll arithmetic
+## 2026-12-11T07:25Z · weapon to-hit and armor penalties
 
-See the [stealth roll audit](audit-stealth-roll-arithmetic-2026-12-11.md). Verified clean: classic fumble, Shadowdancer eligibility, and the IWD2 movement gate for hearing.
+See the [weapon to-hit and armor audit](audit-weapon-tohit-inputs-2026-12-11.md). Verified clean: armor and shield lookup ownership, proficiency order, and the ranged-target bonus hand index.
 
-| id    | severity | subsystem              | port location                            | oracle cite                                            | finding                                                                                               | status |
-| ----- | -------- | ---------------------- | ---------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------ |
-| STH-1 | P2       | initial stealth        | `core/Scriptable/Actor.js` TryToHide     | `Actor.cpp:11112–11133,11143–11147`, `Actor.h:448–449` | The skill blend skips unsigned wrap before division.                                                  | open   |
-| STH-2 | P2       | IWD2 initial stealth   | `core/Scriptable/Actor.js` TryToHide     | `Actor.cpp:11143–11166`, `Actor.h:448–449`             | The light penalty and final chance miss unsigned arithmetic.                                          | open   |
-| STH-3 | P2       | IWD2 sustained stealth | `core/Scriptable/Actor.js` TryToHideIWD2 | `Actor.cpp:11181–11231`                                | Signed and unsigned conversions can change whether a moving actor is heard or a hidden actor is seen. | open   |
+| id    | severity | subsystem          | port location                                        | oracle cite                                               | finding                                                                | status |
+| ----- | -------- | ------------------ | ---------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- | ------ |
+| WTH-1 | P2       | dual-wield to-hit  | `core/Scriptable/Actor.js` GetToHit                  | `Actor.cpp:7070–7084,7149–7158`                           | Normal attacks skip the dual-wield hand and attack-number adjustments. | open   |
+| WTH-2 | P2       | IWD2 armor penalty | `core/Scriptable/Actor.js` GetArmorSkillPenaltyParts | `Actor.cpp:11384–11404`, `Inventory.cpp:1273–1276`        | The magic-item test reads slot zero in real inventories.               | open   |
+| WTH-3 | P2       | to-hit arithmetic  | `core/Scriptable/Actor.js` GetToHit                  | `Actor.cpp:7070–7105,7134–7142`, `CombatInfo.cpp:262–275` | The generic to-hit modifier misses signed narrowing.                   | open   |
+
+## 2026-12-11T07:18Z · r2272 — stealth roll arithmetic
+
+STH-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: classic fumble, Shadowdancer eligibility, and the IWD2 movement gate for hearing.
 
 ## 2026-12-11T07:11Z · r2271 — thieving skill inputs
 

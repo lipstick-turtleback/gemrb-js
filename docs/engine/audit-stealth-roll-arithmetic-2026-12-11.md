@@ -11,3 +11,7 @@ Shadowdancer kit bypasses the observed-hide penalty, and the IWD2
 hearing pass runs only for a moving actor. A non-Shadowdancer seen on
 the initial attempt still receives the cooldown before the chance roll
 is evaluated (`Actor.cpp:11112–11121,11126–11139,11208–11231`).
+
+The old r1369 pin expected a negative light product to reach the
+division as signed. Its replacement checks truncation with a valid d20
+roll. The negative-modifier regression checks the unsigned wrap separately.

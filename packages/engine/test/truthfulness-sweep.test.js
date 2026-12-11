@@ -528,7 +528,7 @@ test("CanMoveItem: 0 undroppable, -1 an item, the stack for gold (Interface.cpp:
 	assert.equal(canMoveItem({ Flags: 0, ItemResRef: "misc07", Usages: [25] }, svc), 25);
 });
 
-test("r1369 TryToHide IWD2 crelight branch: (lightness*hideMod*skill)/10000 truncs toward zero (Actor.cpp:11153)", async () => {
+test("TryToHide truncates the IWD2 light penalty after unsigned multiplication (Actor.cpp:11153–11160)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { IE } = await import("../src/includes/ie_stats.js");
 	const mk = (rollValue) => {
@@ -539,7 +539,7 @@ test("r1369 TryToHide IWD2 crelight branch: (lightness*hideMod*skill)/10000 trun
 			stateInvisible: 0,
 			applyEffect: () => {},
 			game: { getCurrentArea: () => ({ getLightLevel: () => 61 }) },
-			gameData: { loadTable: () => ({ queryFieldSigned: () => -50 }) }, // negative LIGHTMOD
+			gameData: { loadTable: () => ({ queryFieldSigned: () => 64 }) },
 		};
 		a.third = true; // IWD2 branch (Actor.cpp:11150–11156)
 		a.fxqueue = { svc: () => ({ resolveEffect: () => -1 }), createEffect: () => ({}) };
@@ -547,15 +547,12 @@ test("r1369 TryToHide IWD2 crelight branch: (lightness*hideMod*skill)/10000 trun
 		a.getArmorSkillPenalty = () => 0;
 		a.seeAnyOne = () => false;
 		a.getThiefLevel = () => 0;
-		a.getStat = (s) => (s === IE.IE_STEALTH ? 50 : 0);
+		a.getStat = (s) => (s === IE.IE_STEALTH ? 15 : 0);
 		a.getRaceName = () => "RACE";
 		a.verbalConstant = () => {};
 		return a;
 	};
-	// lightness 61, hideMod -50, skill 50: 61*-50*50/10000 = -15.25 -> trunc -15 (floor: -16)
-	// chance = 50 - (-15) + 10 = 75; the third branch then does roll+1 (:11155),
-	// so rollValue 74 -> 75 > 75 false (hide succeeds); rollValue 75 -> 76 > 75 fails.
-	// With floor the chance would be 76 and rollValue 75 would succeed — that is the bug.
-	assert.equal(mk(74).tryToHide(), true);
-	assert.equal(mk(75).tryToHide(), false, "trunc(-15.25) = -15 makes chance 75; roll+1 = 76 fails");
+	// 61 * 64 * 15 / 10000 truncates to 5, so the chance is 15 - 5 + 10 = 20.
+	assert.equal(mk(19).tryToHide(), true, "the adjusted roll ties the chance");
+	assert.equal(mk(20).tryToHide(), false, "the adjusted roll exceeds the chance");
 });

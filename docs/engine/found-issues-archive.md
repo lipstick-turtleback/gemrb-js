@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T07:18Z · r2272 — stealth roll arithmetic
+
+See the [stealth roll audit](audit-stealth-roll-arithmetic-2026-12-11.md). Verified clean: classic fumble, Shadowdancer eligibility, and the IWD2 movement gate for hearing.
+
+| id    | severity | subsystem              | port location                            | oracle cite                                            | finding                                                                                               | status                                            |
+| ----- | -------- | ---------------------- | ---------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| STH-1 | P2       | initial stealth        | `core/Scriptable/Actor.js` TryToHide     | `Actor.cpp:11112–11133,11143–11147`, `Actor.h:448–449` | The skill blend skips unsigned wrap before division.                                                  | fixed r2272 — `r1564-actor-trytohide.test.js`     |
+| STH-2 | P2       | IWD2 initial stealth   | `core/Scriptable/Actor.js` TryToHide     | `Actor.cpp:11143–11166`, `Actor.h:448–449`             | The light penalty and final chance miss unsigned arithmetic.                                          | fixed r2272 — `r1564-actor-trytohide.test.js`     |
+| STH-3 | P2       | IWD2 sustained stealth | `core/Scriptable/Actor.js` TryToHideIWD2 | `Actor.cpp:11181–11231`                                | Signed and unsigned conversions can change whether a moving actor is heard or a hidden actor is seen. | fixed r2272 — `r1865-actor-stealth-touch.test.js` |
+
 ## 2026-12-11T07:11Z · r2271 — thieving skill inputs
 
 See the [thieving skill input audit](audit-thieving-skill-inputs-2026-12-11.md). Verified clean: lockpicking and disarming tie handling and the native classic and IWD2 pickpocket comparisons.

@@ -206,3 +206,8 @@
   opposing XP level as signed. The illusion check uses unsigned values
   (`Highlightable.cpp:182–193,274–293`, `FXOpcodes.cpp:4844–4903,4918–4929`,
   `Actions.cpp:4701–4726`).
+- **2026-12-11 · r2272 · Match initial and sustained stealth rolls (STH-1–3).**
+  Match GemRB's unsigned skill blend, light penalty, roll and chance.
+  IWD2 sustained stealth uses a signed observer DC, an unsigned opposing
+  total, and signed arguments for failure feedback
+  (`Actor.cpp:11036–11058,11112–11166,11181–11231`).

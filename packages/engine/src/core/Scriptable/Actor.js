@@ -10034,23 +10034,17 @@ export class Actor extends Movable {
 		// iwd2 is like the others only when trying to hide for the first time
 		const continuation = this.Modified[IE.IE_STATE_ID] & this.svc().stateInvisible;
 		if (this.third && continuation) return this.tryToHideIWD2();
-		let roll = 0;
-		if (this.third) {
-			roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
-		} else {
-			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0));
-			if (roll === 1) {
-				// critical failure
-				hideFailed(this);
-				return false;
-			}
+		// Actor.cpp:11112–11120 — the armor-adjusted roll is stored as ieDword.
+		let roll = this.luckyRoll(1, this.third ? 20 : 100, this.getArmorSkillPenalty(0)) >>> 0;
+		if (!this.third && roll === 1) {
+			hideFailed(this);
+			return false;
 		}
 		const seen = this.seeAnyOne(true, true);
-		let skill;
+		let skill = this.getStat(IE.IE_STEALTH) >>> 0;
 		if (this.services.hasFeature?.(GFFlags.HAS_HIDE_IN_SHADOWS)) {
-			skill = Math.floor((this.getStat(IE.IE_HIDEINSHADOWS) + this.getStat(IE.IE_STEALTH)) / 2);
-		} else {
-			skill = this.getStat(IE.IE_STEALTH);
+			// Actor.cpp:11128–11133 — wrap the stat sum before dividing by two.
+			skill = (this.getStat(IE.IE_HIDEINSHADOWS) + skill) >>> 1;
 		}
 		// hide in plain sight: a shadowdancer may hide in shadows even while being observed
 		const shadow = this.getThiefLevel() && (this.BaseStats[IE.IE_KIT] & 0xffffbfff) === 0x21;
@@ -10072,14 +10066,16 @@ export class Actor extends Movable {
 		if (this.third) {
 			const creLight = this.services.gameData?.loadTable?.("crelight", true);
 			const hideMod = creLight?.queryFieldSigned?.(this.getRaceName(), "LIGHTMOD") ?? 0;
-			// C++ int division truncates (Actor.cpp:11153); hideMod is signed, so the
-			// product can be negative — floor would diverge from trunc here
-			chance = skill - Math.trunc((lightness * hideMod * skill) / 10000) + 10;
+			// Actor.cpp:11153 — unsigned lightness and skill make the product unsigned.
+			const lightPenalty = Math.trunc(
+				(Math.imul(Math.imul(lightness, hideMod), skill) >>> 0) / 10000,
+			);
+			chance = (skill - lightPenalty + 10) >>> 0;
 			skill = chance; // improve feedback
-			roll = roll + 1;
+			roll = (roll + 1) >>> 0;
 		}
 		if (roll > chance) {
-			hideFailed(this, 0, skill, roll);
+			hideFailed(this, 0, skill | 0, roll | 0);
 			return false;
 		}
 		if (!continuation) this.verbalConstant(Verbal.Hide);
@@ -10108,22 +10104,24 @@ export class Actor extends Movable {
 				Math.trunc(this.getVisualRange() / 2),
 				this,
 			) ?? [];
-		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
+		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0)) >>> 0;
 		let targetDC = 0;
 		// visibility check, you can try hiding while enemies are nearby
-		let skill = this.getSkill(IE.IE_HIDEINSHADOWS);
+		let skill = this.getSkill(IE.IE_HIDEINSHADOWS) >>> 0;
 		for (const toCheck of neighbours) {
 			if (toCheck.getStat(IE.IE_STATE_ID) & IE.STATE_CANTSEE) continue;
 			// additional visual range check from the perspective of the observer
 			if (!withinRange(toCheck, this.Pos, Math.trunc(toCheck.getVisualRange() / 2))) continue;
 			// racial bonus (crehidemd.2da) — we use their search skill directly
+			// Actor.cpp:11197–11198 — signed DC, unsigned roll and opposing total.
 			targetDC =
-				toCheck.getStat(IE.IE_CLASSLEVELSUM) +
-				toCheck.getAbilityBonus(IE.IE_WIS) +
-				toCheck.getStat(IE.IE_SEARCH);
-			const seen = skill < roll + targetDC;
+				(toCheck.getStat(IE.IE_CLASSLEVELSUM) +
+					toCheck.getAbilityBonus(IE.IE_WIS) +
+					toCheck.getStat(IE.IE_SEARCH)) |
+				0;
+			const seen = skill < (roll + targetDC) >>> 0;
 			if (seen) {
-				hideFailed(this, 1, skill, roll, targetDC);
+				hideFailed(this, 1, skill | 0, roll | 0, targetDC);
 				return false;
 			}
 			this.services.displaymsg?.displayRollStringName(
@@ -10138,7 +10136,7 @@ export class Actor extends Movable {
 		// we're stationary, so no need to check if we're making movement sounds
 		if (!this.inMove?.()) return true;
 		// separate move silently check
-		skill = this.getSkill(IE.IE_STEALTH);
+		skill = this.getSkill(IE.IE_STEALTH) >>> 0;
 		for (const toCheck of neighbours) {
 			if (
 				toCheck.hasSpellState?.(OpcodeParams.SS_DEAF) ||
@@ -10147,12 +10145,13 @@ export class Actor extends Movable {
 				continue;
 			// NOTE: pretending there is no hearing range, just as in the original
 			targetDC =
-				toCheck.getStat(IE.IE_CLASSLEVELSUM) +
-				toCheck.getAbilityBonus(IE.IE_WIS) +
-				toCheck.getStat(IE.IE_SEARCH);
-			const heard = skill < roll + targetDC;
+				(toCheck.getStat(IE.IE_CLASSLEVELSUM) +
+					toCheck.getAbilityBonus(IE.IE_WIS) +
+					toCheck.getStat(IE.IE_SEARCH)) |
+				0;
+			const heard = skill < (roll + targetDC) >>> 0;
 			if (heard) {
-				hideFailed(this, 2, skill, roll, targetDC);
+				hideFailed(this, 2, skill | 0, roll | 0, targetDC);
 				return false;
 			}
 			this.services.displaymsg?.displayRollStringName(

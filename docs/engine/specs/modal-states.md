@@ -145,6 +145,21 @@ follow-up seam (returns false until the hide-in-shadows skill check lands;
 overridable via `actor.tryToHide`). The silenced message rides the
 `onModalFeedback` host seam.
 
+## Stealth roll arithmetic
+
+The initial hide check stores its armor-adjusted roll as unsigned.
+When the rules average Hide in Shadows and Stealth, the sum wraps
+before division by two. IWD2's extra light penalty uses an unsigned
+product before dividing by 10,000, and the final chance and
+incremented roll remain unsigned
+(`Actor.cpp:11112–11133,11143–11166`, `Actor.h:448–449`).
+
+IWD2's continuing stealth check narrows each observer's level,
+Wisdom, and Search sum to signed int. It adds that DC to the unsigned
+roll and compares the resulting unsigned total with the unsigned
+skill. The failure message receives the roll and skill as signed
+ints (`Actor.cpp:11036–11058,11181–11231`).
+
 ## TryToHide law (dug round 283 — ported round 284)
 
 `Actor::TryToHide` (Actor.cpp:11099–11168) — the Stealth modal's skill check (the

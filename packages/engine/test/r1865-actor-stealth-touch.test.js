@@ -246,6 +246,35 @@ test("TryToHideIWD2: a stationary hider never runs the move-silently check (:112
 	assert.equal(ctx.displayCalls.length, 1, "only the visibility line");
 });
 
+test("STH-3: IWD2 narrows the observer's DC before applying the roll (Actor.cpp:11194–11204)", () => {
+	const ctx = hideCtx({
+		neighbours: [neighbour({ levels: 1, search: 0xffffffff })],
+		hide: 5,
+		roll: 5,
+	});
+	assert.equal(Actor.prototype.tryToHideIWD2.call(ctx), true);
+	assert.deepEqual(ctx.displayCalls[0].slice(3), [5, 0, 5]);
+});
+
+test("STH-3: IWD2 compares the hiding skill as unsigned (Actor.cpp:11185–11204)", () => {
+	const ctx = hideCtx({ neighbours: [neighbour()], hide: -2 });
+	assert.equal(Actor.prototype.tryToHideIWD2.call(ctx), true);
+	assert.equal(ctx.displayCalls[0][3], 0xfffffffe);
+});
+
+test("STH-3: IWD2 compares the hearing total as unsigned (Actor.cpp:11213–11231)", () => {
+	const ctx = hideCtx({
+		neighbours: [neighbour({ visualRange: 0, pos: new Point(105, 100), wis: -8 })],
+		stealth: 5,
+		roll: 5,
+		moving: true,
+		third: true,
+	});
+	assert.equal(Actor.prototype.tryToHideIWD2.call(ctx), false);
+	assert.equal(ctx.displayCalls[0][0], ieStrRef.ROLL7);
+	assert.deepEqual(ctx.displayCalls[0].slice(3), [5, -7, 5]);
+});
+
 test("TryToHideIWD2: a deaf or CANTLISTEN observer is skipped by the second check (:11221–11224)", () => {
 	const deaf = hideCtx({
 		neighbours: [neighbour({ deaf: true, levels: 9, wis: 9, search: 9 })],
