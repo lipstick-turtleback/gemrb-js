@@ -7315,6 +7315,10 @@ export async function bootEngine({
 		abilities = {},
 		name = "",
 		campaign = {},
+		alignment = null,
+		items = null,
+		spells = null,
+		script = "",
 	} = {}) {
 		// the charbase template carries THAC0 20 / saves 20 / the voodoo ranges
 		const actor =
@@ -7328,6 +7332,8 @@ export async function bootEngine({
 		b[IE.IE_WIS] = abilities.wis ?? 10;
 		b[IE.IE_CHR] = abilities.chr ?? 10;
 		b[IE.IE_RACE] = race;
+		// GUICG3 stores the picked ALIGNMNT value; null keeps the charbase template's.
+		if (alignment != null) b[IE.IE_ALIGNMENT] = alignment;
 		b[IE.IE_CLASS] = classId;
 		b[IE.IE_SEX] = sex;
 		b[IE.IE_LEVEL] = level;
@@ -7367,10 +7373,12 @@ export async function bootEngine({
 		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
 		// auto-learn list are the upstream source; documented deviation, like sim)
 		const startSpells =
-			classId === 1 ? ["SPWI112", "SPWI114"] : classId === 3 ? ["SPPR101", "SPPR103"] : [];
+			spells ??
+			(classId === 1 ? ["SPWI112", "SPWI114"] : classId === 3 ? ["SPPR101", "SPPR103"] : []);
 		for (const ref of startSpells) {
 			const spl = gameData.getSpell(ref, true);
 			if (spl) actor.spellbook.learnSpell(spl, 1 /* memorize usable */);
+			else logger.warning("Boot", "createPartyMember: spell {} not found for {}", ref, name);
 		}
 		if (hp != null) {
 			b[IE.IE_HITPOINTS] = hp;
@@ -7384,6 +7392,37 @@ export async function bootEngine({
 		// charbase's eqslot points at an empty weapon slot; reset to unequipped so
 		// AddSlotItem→EquipItem actually equips (and applies equipping effects).
 		actor.inventory.setEquipped(IW_NO_EQUIPPED, 0);
+		if (items) {
+			// Starting gear by the chargen law (CharGenEnd.py:170–227 GiveEquipment's rows):
+			// the free slots of each item's kind, the item's usability per slot, CreateItem.
+			// `slot` names a SLOT_* kind (Inventory.js SLOT); omitted means the inventory.
+			const svc = guiScriptSvc();
+			const state = { exclusion: 0 };
+			for (const { ref, slot, count = 0 } of items) {
+				const type = slot ? SLOT[slot] : -1;
+				if (type === undefined) {
+					logger.warning("Boot", "createPartyMember: unknown slot kind {} for {}", slot, ref);
+					continue;
+				}
+				if (
+					!CharGenEndGui.giveStartingItem(actor, type, count ? `${ref},${count}` : ref, svc, state)
+				)
+					logger.warning("Boot", "createPartyMember: {} not given to {}", ref, name);
+			}
+			actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
+		} else {
+			addDefaultPartyKit(actor, classId);
+		}
+		// GemRB.SetPlayerScript (GUIScript.cpp:6235–6245): the record screen's party-AI
+		// script choice, SetScript(ref, SCR_CLASS, true) — a .BS at AI_SCRIPT_LEVEL.
+		if (script) actor.setScript(script, SCR.CLASS, true);
+		actor.initStatsOnLoad();
+		actor.refreshEffectsNow();
+		return actor;
+	}
+
+	/** The harness's default starting kit for createPartyMember (see its notes). */
+	function addDefaultPartyKit(actor, classId) {
 		const kit = classId === 1 ? ["SW1H01", "POTN08"] : ["SW1H01", "LEAT01", "POTN08"];
 		for (const ref of kit) {
 			const slot =
@@ -7401,9 +7440,6 @@ export async function bootEngine({
 		if (classId === 2)
 			actor.inventory.addSlotItemRes("SCRL03", Inventory.getInventorySlot() + 1, -1, 0, 0);
 		actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
-		actor.initStatsOnLoad();
-		actor.refreshEffectsNow();
-		return actor;
 	}
 
 	// GameControl.cpp:1993–2033, Actions.cpp:5799–5862. The panel opens

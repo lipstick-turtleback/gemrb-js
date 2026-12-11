@@ -151,3 +151,29 @@ test("r2276: bgee mounts upstream's own unhardcoded/bgee and override/bgee sets"
 	assert.equal(UNHARDCODED_IWDEE["clskills.2da"], UNHARDCODED_BGEE["clskills.2da"]);
 	assert.equal(textEncodingLabelFor("bgee"), "UTF-8");
 });
+
+// r2280: EE installs ship the EE-format ITEMTYPE.2DA (TAKESOUND/DROPSOUND/SLOT) in their BIFs,
+// which beats GemRB's unhardcoded slot table; read as one it admits only shields to equipment
+// slots. Upstream's override/bg2ee/itemtype.2da fixes BG2:EE; bgee and iwdee mount it too.
+test("r2280: every EE profile mounts upstream's EE itemtype.2da above the game data", async () => {
+	const { OVERRIDE_BG2EE } = await import("../src/data/override/index.js");
+	const { OVERRIDE_BY_TYPE } = await import("../src/core/Resources/game-sources.js");
+	const { ItemTypeTable } = await import("../src/core/Interface.js");
+	const { parse2da } = await import("../src/plugins/2DAImporter/2DAImporter.js");
+	const { Table } = await import("../src/core/Table.js");
+	for (const type of ["bg2ee", "bgee", "iwdee"]) {
+		assert.equal(
+			OVERRIDE_BY_TYPE[type]["itemtype.2da"],
+			OVERRIDE_BG2EE["itemtype.2da"],
+			`${type} mounts override/bg2ee/itemtype.2da`,
+		);
+	}
+	assert.equal(OVERRIDE_BY_TYPE.bgee["wildmag.2da"], OVERRIDE_BG2EE["wildmag.2da"]);
+	// The mounted table maps ARMOR (type 2) to the armor slot (SLOT_ARMOUR = 2), unlike the
+	// EE-format table, whose SLOT column set only the shield bit for every type.
+	const types = new ItemTypeTable(
+		new Table(parse2da(OVERRIDE_BY_TYPE.iwdee["itemtype.2da"], "itemtype.2da"), "itemtype.2da"),
+	);
+	assert.ok(types.slotmatrix[2] & 2, "armor (type 2) enters the armor slot (SLOT_ARMOUR)");
+	assert.equal(types.slotmatrix[2] & 4, 0, "and not the shield slot");
+});

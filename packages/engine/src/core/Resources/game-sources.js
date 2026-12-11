@@ -211,13 +211,20 @@ export function readEngineMode(text) {
  * GemRB's own `override/<gameType>/` sets, vendored (scripts/vendor-override.mjs). Upstream
  * ships these for every game type; the port vendors the types it targets and maps them here.
  */
-const OVERRIDE_BY_TYPE = Object.freeze({
+// r2280 (port deviation, decisions.md): every EE install ships the EE-format ITEMTYPE.2DA
+// (TAKESOUND/DROPSOUND/SLOT) in its BIFs, which beats GemRB's unhardcoded slot table
+// (game data precedes unhardcoded/, Interface.cpp:356–396). Read as a slot table it lets only
+// shields into equipment slots. Upstream's fix is override/bg2ee/itemtype.2da, mounted above
+// the game files; override/bgee lacks it, so BG:EE and the composed IWD:EE take it too.
+const OVERRIDE_EE_ITEMTYPE = Object.freeze({ "itemtype.2da": OVERRIDE_BG2EE["itemtype.2da"] });
+
+export const OVERRIDE_BY_TYPE = Object.freeze({
 	bg2ee: OVERRIDE_BG2EE,
 	bg2: OVERRIDE_BG2,
-	// r2276: upstream's own BG:EE set — only bg2ee's EE-engine wildmag.2da.
-	bgee: OVERRIDE_BGEE,
+	// r2276: upstream's own BG:EE set (bg2ee's EE-engine wildmag.2da), plus the EE slot table.
+	bgee: Object.freeze({ ...OVERRIDE_BGEE, ...OVERRIDE_EE_ITEMTYPE }),
 	// r2275: IWD:EE takes bgee's override set (the BG2 content fixes stay behind).
-	iwdee: OVERRIDE_BGEE,
+	iwdee: Object.freeze({ ...OVERRIDE_BGEE, ...OVERRIDE_EE_ITEMTYPE }),
 	// Phase 7 item 1 (r1961): the IWD2 3ED tables (`efftext`, `skillrac`). Mounted
 	// ABOVE the game files (Interface.cpp:347–360); its 781 KB arena script is
 	// deliberately not vendored — see scripts/vendor-override.mjs and decisions.md.

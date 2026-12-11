@@ -213,7 +213,7 @@ const TOB_EQUIPMENT_SLOTS = [
 
 /** GiveEquipment (CharGenEnd.py:149–229), called for a new ToB protagonist. */
 export function giveEquipment(pc, kitIndex, svc) {
-	const { gs, gameData } = svc;
+	const { gameData } = svc;
 	const table = gameData.loadTable("25stweap");
 	if (!table) {
 		Log(LogLevel.ERROR, "CharGenEnd", "GiveEquipment: no 25stweap table");
@@ -221,10 +221,7 @@ export function giveEquipment(pc, kitIndex, svc) {
 	}
 	const name = getKitRowName(pc, true, kitIndex);
 	const column = name === "SORCERER" ? "MAGE" : name;
-	const inventorySlots = () => getSlots(gs, pc, -1, -1);
-	const inventory = pc.inventory;
-	const slotTable = gs.getGame().slotTable;
-	let exclusion = 0;
+	const state = { exclusion: 0 };
 	for (let row = 0; row < table.getRowCount(); row++) {
 		const cell = table.queryField(row, column);
 		if (cell === "*") continue;
@@ -233,38 +230,54 @@ export function giveEquipment(pc, kitIndex, svc) {
 			Log(LogLevel.ERROR, "CharGenEnd", "GiveEquipment: no slot type for row {}", row);
 			continue;
 		}
-		let choices = getSlots(gs, pc, type, -1);
-		if (type === SLOT.WEAPON) choices = choices.slice(1); // exclude the offhand
-		if (!choices.length) choices = inventorySlots();
-		const [resref, stack = "0"] = cell.split(",");
-		const ref = resref === "LEATH14" ? "LEAT14" : resref;
-		if (inventory.findItem(ref, IE_INV_ITEM.UNDROPPABLE) !== -1) continue;
-		const item = gameData.getItem(ref, true);
-		if (!item) {
-			Log(
-				LogLevel.ERROR,
-				"CharGenEnd",
-				"GiveEquipment: 25stweap references unavailable item {}",
-				ref,
-			);
-			continue;
-		}
-		// GemRB tries each matching slot through item usability. The final slot
-		// is kept as fallback when no candidate passes (CharGenEnd.py:205–224).
-		const conflicts = exclusion & item.ItemExcl;
-		let target = conflicts ? inventorySlots()[0] : choices.at(-1);
-		if (!conflicts) {
-			target =
-				choices.find((slot) =>
-					gs.itemTypes.canUseItemType(getSlotType(gs, slot, pc).Type, item, pc, false),
-				) ?? target;
-		}
-		if (target === undefined) {
-			Log(LogLevel.WARNING, "CharGenEnd", "GiveEquipment: no free slot for {}", ref);
-			continue;
-		}
-		svc.createItem(pc, ref, target, Number(stack), 0, 0);
-		inventory.changeItemFlag(slotTable.querySlot(target), IE_INV_ITEM.IDENTIFIED, BitOp.OR);
-		exclusion |= item.ItemExcl;
+		giveStartingItem(pc, type, cell, svc, state);
 	}
+}
+
+/**
+ * One GiveEquipment row (CharGenEnd.py:170–227): the free slots of `type` (SLOT_*,
+ * or -1 for the inventory), the item's usability per slot, then CreateItem and the
+ * identified flag. `cell` is a 25stweap value ("RESREF" or "RESREF,stack"); `state`
+ * carries the running exclusion mask across rows. Split out so other starting-gear
+ * callers place items by the same law.
+ */
+export function giveStartingItem(pc, type, cell, svc, state = { exclusion: 0 }) {
+	const { gs, gameData } = svc;
+	const inventorySlots = () => getSlots(gs, pc, -1, -1);
+	const inventory = pc.inventory;
+	const slotTable = gs.getGame().slotTable;
+	let choices = getSlots(gs, pc, type, -1);
+	if (type === SLOT.WEAPON) choices = choices.slice(1); // exclude the offhand
+	if (!choices.length) choices = inventorySlots();
+	const [resref, stack = "0"] = cell.split(",");
+	const ref = resref === "LEATH14" ? "LEAT14" : resref;
+	if (inventory.findItem(ref, IE_INV_ITEM.UNDROPPABLE) !== -1) return false;
+	const item = gameData.getItem(ref, true);
+	if (!item) {
+		Log(
+			LogLevel.ERROR,
+			"CharGenEnd",
+			"GiveEquipment: 25stweap references unavailable item {}",
+			ref,
+		);
+		return false;
+	}
+	// GemRB tries each matching slot through item usability. The final slot
+	// is kept as fallback when no candidate passes (CharGenEnd.py:205–224).
+	const conflicts = state.exclusion & item.ItemExcl;
+	let target = conflicts ? inventorySlots()[0] : choices.at(-1);
+	if (!conflicts) {
+		target =
+			choices.find((slot) =>
+				gs.itemTypes.canUseItemType(getSlotType(gs, slot, pc).Type, item, pc, false),
+			) ?? target;
+	}
+	if (target === undefined) {
+		Log(LogLevel.WARNING, "CharGenEnd", "GiveEquipment: no free slot for {}", ref);
+		return false;
+	}
+	svc.createItem(pc, ref, target, Number(stack), 0, 0);
+	inventory.changeItemFlag(slotTable.querySlot(target), IE_INV_ITEM.IDENTIFIED, BitOp.OR);
+	state.exclusion |= item.ItemExcl;
+	return true;
 }

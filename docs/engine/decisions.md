@@ -305,3 +305,18 @@
   has none for IWD:EE. Separately, `readItemTable` now cuts keys and cells to
   8 characters, as upstream's `ResRef` (`FixedSizeString<8>`, `ie_types.h:104`)
   does ([audit](audit-iwdee-random-treasure-2026-12-11.md)).
+- **2026-12-11 · r2280 · EE slot table for every EE profile; debug party with
+  party AI (EIT-1, EIT-2; owner request).** BG:EE and IWD:EE read the game's
+  EE-format `ITEMTYPE.2DA` (take/drop sounds and a `SLOT` column) as the item
+  slot table, because game data precedes `unhardcoded/`. Every item type then
+  admitted only the shield slot. Upstream ships the fix in
+  `override/bg2ee/itemtype.2da`. `bgee` and the composed `iwdee` now mount
+  that file next to `wildmag.2da`: a deliberate deviation from upstream's
+  `override/bgee`, which has the same gap. The owner asked for party AI on by
+  default and a realistic debug party. Host-built parties now start with
+  `GS_PARTYAI` set (GemRB's `demo/SetupGame.py:18`); chargen and saves keep
+  the GAM value. The debug party is five level-7 members of different races,
+  classes and alignments, with spells, gear placed by the extracted
+  `giveStartingItem` (`GiveEquipment`'s row body), `SCRPDESC` class AI scripts
+  set at `SCR_CLASS`, and looks from `UpdateAnimationID(false)`
+  ([audit](audit-ee-itemtype-party-ai-2026-12-11.md)).

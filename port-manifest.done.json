@@ -5189,6 +5189,18 @@
 	},
 	"entries": [
 		{
+			"id": "r2280-ee-itemtype-party-ai",
+			"source": "core/Interface.cpp:342–396,2676–2700; override/bg2ee/itemtype.2da; GUIScripts/bg2/CharGenEnd.py:170–227; GUIScripts/demo/SetupGame.py:18",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2280,
+			"notes": "EIT-1: bgee and iwdee mount upstream override/bg2ee/itemtype.2da so the EE-format ITEMTYPE.2DA no longer limits equipping to shields. EIT-2: host-built parties start with GS_PARTYAI; the debug party is five geared level-7 members with SCRPDESC class AI scripts; GiveEquipment row body extracted as giveStartingItem (audit-ee-itemtype-party-ai-2026-12-11.md).",
+			"tests": [
+				"packages/engine/test/r2275-iwdee-profile.test.js",
+				"packages/engine/test/r2280-party-gear-ai.test.js"
+			]
+		},
+		{
 			"id": "r2279-iwdee-random-treasure",
 			"source": "core/Interface.cpp:3158–3220 (ReadItemTable, ReadRandomItems) + unhardcoded/iwd/randitem.2da",
 			"target": "packages/engine/src/data/unhardcoded/iwdee.js, packages/engine/src/core/GameData.js",

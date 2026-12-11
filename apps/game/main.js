@@ -227,6 +227,136 @@ const emptyEl = document.getElementById("empty");
 /** Gold the `?debug=1` preview party starts with (host harness convenience, owner
  * request — shops/identify/temples need money; never applied to a real campaign). */
 const DEBUG_PARTY_GOLD = 9000;
+// Debug harness only (owner request, r2280): a mixed level-7 party of five — the race,
+// class, alignment, ability, spell and item picks a player could make in chargen, using
+// stock resrefs shared by BG:EE, BG2:EE and IWD:EE, placed by the chargen gear law. Each member runs the stock party-AI
+// script SCRPDESC.2da describes for its class (scripts/*.BS), so with party AI on the
+// party fights back on its own. Races and alignments are RACE.IDS / ALIGNMEN.IDS values.
+const DEBUG_PARTY = [
+	{
+		name: "Brogan",
+		classId: 2, // FIGHTER
+		race: 4, // DWARF
+		sex: 1,
+		alignment: 0x11, // LAWFUL_GOOD
+		abilities: { str: 18, strextra: 76, dex: 15, con: 17, int: 9, wis: 10, chr: 8 },
+		items: [
+			{ ref: "HAMM01", slot: "WEAPON" }, // War Hammer
+			{ ref: "PLAT01", slot: "ARMOUR" }, // Plate Mail Armor
+			{ ref: "SHLD05", slot: "SHIELD" }, // Large Shield
+			{ ref: "HELM01", slot: "HELM" }, // Helmet
+			{ ref: "POTN08", slot: "ITEM" }, // Potion of Healing
+			{ ref: "POTN52", slot: "ITEM" }, // Potion of Extra Healing
+		],
+		spells: [],
+		script: "FIGHTER1", // PALADIN MELEE
+	},
+	{
+		name: "Aelis",
+		classId: 3, // CLERIC
+		race: 1, // HUMAN
+		sex: 2,
+		alignment: 0x11, // LAWFUL_GOOD
+		abilities: { str: 14, dex: 10, con: 15, int: 11, wis: 18, chr: 13 },
+		items: [
+			{ ref: "BLUN04", slot: "WEAPON" }, // Mace
+			{ ref: "CHAN01", slot: "ARMOUR" }, // Chain Mail
+			{ ref: "SHLD03", slot: "SHIELD" }, // Medium Shield
+			{ ref: "HELM01", slot: "HELM" }, // Helmet
+			{ ref: "POTN08", slot: "ITEM" },
+		],
+		// Bless, Cure Light Wounds, Command, Protection From Evil · Aid, Hold Person,
+		// Chant · Dispel Magic, Glyph of Warding · Cure Serious Wounds
+		spells: [
+			"SPPR101",
+			"SPPR103",
+			"SPPR102",
+			"SPPR107",
+			"SPPR201",
+			"SPPR208",
+			"SPPR203",
+			"SPPR303",
+			"SPPR304",
+			"SPPR401",
+		],
+		script: "CLERIC1", // CLERIC AGGRESSIVE
+	},
+	{
+		name: "Selune",
+		classId: 1, // MAGE
+		race: 2, // ELF
+		sex: 2,
+		alignment: 0x31, // CHAOTIC_GOOD
+		abilities: { str: 9, dex: 17, con: 14, int: 18, wis: 12, chr: 11 },
+		items: [
+			{ ref: "STAF01", slot: "WEAPON" }, // Quarterstaff
+			{ ref: "CLCK01", slot: "CLOAK" }, // Cloak of Protection +1
+			{ ref: "WAND02", slot: "ITEM" }, // Wand of Fear
+			{ ref: "POTN08", slot: "ITEM" },
+		],
+		// Magic Missile, Sleep, Shield, Grease · Melf's Acid Arrow, Mirror Image, Web ·
+		// Fireball, Haste · Ice Storm
+		spells: [
+			"SPWI112",
+			"SPWI116",
+			"SPWI114",
+			"SPWI101",
+			"SPWI211",
+			"SPWI212",
+			"SPWI215",
+			"SPWI304",
+			"SPWI305",
+			"SPWI404",
+		],
+		script: "MAGE1", // WIZARD AGGRESSIVE
+	},
+	{
+		name: "Pip",
+		classId: 4, // THIEF
+		race: 5, // HALFLING
+		sex: 1,
+		alignment: 0x32, // CHAOTIC_NEUTRAL
+		abilities: { str: 12, dex: 18, con: 15, int: 13, wis: 9, chr: 11 },
+		items: [
+			{ ref: "SW1H07", slot: "WEAPON" }, // Short Sword
+			{ ref: "BOW05", slot: "WEAPON" }, // Shortbow
+			{ ref: "AROW01", slot: "QUIVER", count: 40 }, // Arrows
+			{ ref: "LEAT04", slot: "ARMOUR" }, // Studded Leather Armor
+			{ ref: "POTN08", slot: "ITEM" },
+		],
+		spells: [],
+		script: "THIEF3", // THIEF ADVENTURER
+	},
+	{
+		name: "Fenwick",
+		classId: 11, // DRUID
+		race: 3, // HALF_ELF
+		sex: 1,
+		alignment: 0x22, // NEUTRAL
+		abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 17, chr: 16 },
+		items: [
+			{ ref: "STAF01", slot: "WEAPON" }, // Quarterstaff
+			{ ref: "SLNG01", slot: "WEAPON" }, // Sling
+			{ ref: "BULL01", slot: "QUIVER", count: 40 }, // Bullets
+			{ ref: "LEAT01", slot: "ARMOUR" }, // Leather Armor
+			{ ref: "POTN08", slot: "ITEM" },
+		],
+		// Cure Light Wounds, Shillelagh, Sanctuary · Barkskin, Slow Poison, Chant ·
+		// Call Lightning, Dispel Magic · Cure Serious Wounds
+		spells: [
+			"SPPR103",
+			"SPPR110",
+			"SPPR109",
+			"SPPR202",
+			"SPPR212",
+			"SPPR203",
+			"SPPR302",
+			"SPPR303",
+			"SPPR401",
+		],
+		script: "CLERIC3", // DRUID OFFENSIVE/DEFENSIVE
+	},
+];
 // The engine Video over this canvas. The default is the engine's own port of GemRB's
 // SDL 2 driver (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer
 // (`&sdl=pixi`: PixiJS renderer under the same SDL API). `?video=canvas` selects the
@@ -971,38 +1101,42 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
 		const startingParty = useCharGen
 			? []
-			: [
-					eng.createPartyMember({
-						classId: 2,
-						level: 7,
-						animId: 0x6000,
-						name: "FIGHTER",
-						abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
-					}),
-					...(debugMode
-						? [
-								eng.createPartyMember({
-									classId: 1,
-									level: 7,
-									animId: 0x6001,
-									name: "MAGE",
-									abilities: { int: 17, dex: 15, con: 12 },
-								}),
-								eng.createPartyMember({
-									classId: 3,
-									level: 7,
-									animId: 0x6003,
-									name: "CLERIC",
-									abilities: { wis: 17, str: 14, con: 14 },
-								}),
-							]
-						: []),
-				];
+			: debugMode
+				? DEBUG_PARTY.map((member) => eng.createPartyMember({ level: 7, ...member }))
+				: [
+						eng.createPartyMember({
+							classId: 2,
+							level: 7,
+							animId: 0x6000,
+							name: "FIGHTER",
+							abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
+						}),
+					];
 		for (const pc of startingParty) {
 			eng.game.joinParty(pc);
 			if (!debugMode)
 				eng.game.initActorPos(pc); // Game.cpp:393–431
-			else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
+			else {
+				pc.AreaName = ""; // preview placement happens once the chosen area is loaded
+				// FillPlayerInfo (GUIScript.cpp:6035–6377, UpdateAnimationID at :6343): the race/gender/class animation once
+				// the member is in the party (UpdateAnimationID changes only PCs).
+				const code = pc.updateAnimationID(false);
+				if (code !== 0)
+					mainLogger.event(
+						LOG_LEVEL.WARNING,
+						"Host",
+						{ code, pc: pc.getScriptName() },
+						"debug party: UpdateAnimationID returned {} for {}",
+						code,
+						pc.getScriptName(),
+					);
+			}
+		}
+		if (!useCharGen) {
+			// Host-built parties start with party AI on, as GemRB's own setup script does for
+			// its demo (demo/SetupGame.py:18 GameSetScreenFlags(GS_PARTYAI, OP_OR)). Chargen
+			// and saved games keep the GAM's ControlStatus (GAMImporter).
+			eng.game.setControlStatus(GS.PARTYAI, BitOp.OR);
 		}
 		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
 		// Debug harness only (owner request): the preview party starts with money so

@@ -15,6 +15,15 @@ See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md
 | IRT-1 | P2       | profiles  | `data/unhardcoded/iwdee.js`        | `unhardcoded/iwd/randitem.2da`, `unhardcoded/how/randitem.2da`     | The IWD:EE profile takes bg2ee's `randitem.2da`, so it reads IWD:EE's malformed `RNDTREAS` (101 merged cells, 86 rows). Picks fail (`misc21 misc18`), and `RNDTRE87`–`89` never resolve. GemRB's IWD profiles read `RNDTRES`, which IWD:EE ships well formed. | fixed r2279 — `r2279-iwdee-random-treasure.test.js` |
 | IRT-2 | P3       | items     | `core/GameData.js` `readItemTable` | `Interface.cpp:3158–3183`, `Interface.h:126–140`, `ie_types.h:104` | `RtRows` keys and cells are `ResRef`s (8 characters) upstream. The port kept full strings, so an over-long cell stayed whole.                                                                                                                                 | fixed r2279 — `r2279-iwdee-random-treasure.test.js` |
 
+## 2026-12-11T11:40Z · r2280 — EE item slots and the debug party's AI
+
+See the [EE item-slot and party AI audit](audit-ee-itemtype-party-ai-2026-12-11.md).
+
+| id    | severity | subsystem | port location                                       | oracle cite                                                      | finding                                                                                                                                                                                 | status                                                                     |
+| ----- | -------- | --------- | --------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| EIT-1 | P1       | resources | `core/Resources/game-sources.js` `OVERRIDE_BY_TYPE` | `Interface.cpp:342–396,2676–2700`; `override/bg2ee/itemtype.2da` | BG:EE and IWD:EE read the game's EE-format `ITEMTYPE.2DA` as the slot table, so only shields could be equipped; upstream's EE fix lives in `override/bg2ee`, which r2275/r2276 dropped. | fixed r2280 — `r2275-iwdee-profile.test.js`, `r2280-party-gear-ai.test.js` |
+| EIT-2 | P2       | host      | `apps/game/main.js` debug party                     | `demo/SetupGame.py:18`, `Scriptable.cpp:337`                     | The debug party had no AI scripts and party AI off, so it never fought back.                                                                                                            | fixed r2280 — `r2280-party-gear-ai.test.js`                                |
+
 ## 2026-12-11T11:10Z · r2278 — short BAM frame table
 
 See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-11.md).
