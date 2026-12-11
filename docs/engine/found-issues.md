@@ -9,6 +9,13 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T16:08Z · pointer tracking (r2292)
+
+See the [pointer tracking audit](audit-pointer-tracking-2026-12-11.md).
+Verified clean: screen targeting falls back to the game window, modal targeting
+is exclusive, and controller buttons hit-test at the shared cursor position.
+PTR-1 and PTR-2 are fixed and [archived](found-issues-archive.md).
+
 ## 2026-12-11T15:55Z · random-area soak (r2284)
 
 See the [area soak audit](audit-area-soak-2026-12-11.md). 40 random BG2:EE areas, one process each: all load, tick and path. Verified clean (upstream-identical or data shape, now in `known-issues.md`): `Could not load spell '*'` (`Actor.cpp:9648`), `SPWI212 not known or memorized` (`Scriptable.cpp:1270`), `MSA2a4` (`CharAnimations.cpp:2600`), `MX1602.MUS` (`MUSImporter.cpp:76`), `ActionOverride failed: dadrow4` (`GameScript.cpp:2264`). SOAK-1, SOAK-10 and SOAK-13 are fixed (archive); no open rows remain from this audit. Batch 2 (r2285, with combat) adds `WeaponEffectiveVs` (`Triggers.cpp:4740`), WBM area animations (`AreaAnimation.h:73`) and `TAV6.MUS` as upstream-identical or data shape.

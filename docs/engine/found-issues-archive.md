@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T16:08Z · r2292 — pointer tracking
+
+| id    | severity | subsystem  | port location                                              | oracle cite                                                         | finding                                                                                                                                                       | status                                    |
+| ----- | -------- | ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| PTR-1 | P2       | cursor     | `core/GUI/WindowManager.js` `drawMouse`, `orderRelativeTo` | `EventMgr.cpp:279–282,308–323`, `WindowManager.cpp:230–235,478–496` | Captured motion and release skip updates to the manager's private pointer copy. Cursor drawing and hover hit-testing after a reorder read the press position. | fixed r2292 (`gui-windowmanager.test.js`) |
+| PTR-2 | P3       | controller | `core/GUI/WindowManager.js` `dispatchEvent`                | `WindowManager.cpp:430–436`                                         | Controller release clears the tracking window before dispatch, so the release callback sees capture already dropped.                                          | fixed r2292 (`gui-windowmanager.test.js`) |
+
 ## 2026-12-11T15:55Z · r2284 — random-area soak
 
 See the [area soak audit](audit-area-soak-2026-12-11.md).

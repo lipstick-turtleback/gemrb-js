@@ -461,3 +461,10 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   have BG2:EE's window sets. BALDUR.GAM, WORLDMAP.WMP and theme.mus ship, and there is no
   EXPMAP. Only `INTRO15F` was missing, so `RunStart2` now plays `INTRO` for IWD:EE, the
   movie classic IWD's own Start plays (`iwd/Start.py:30`). `r2281-start-entry.test.js`.
+- **2026-12-11 · r2292 · Cursor follows captured motion and release (PTR-1, PTR-2).**
+  The [pointer tracking audit](audit-pointer-tracking-2026-12-11.md) found a
+  duplicate position in WindowManager. Drawing and reorder hit-testing now read
+  EventMgr's shared position (`EventMgr.cpp:279–282,308–323`,
+  `WindowManager.cpp:230–235,478–496`). Controller button release dispatches
+  before clearing capture as in `WindowManager.cpp:430–436`.
+  Both cases are pinned through EventMgr in `gui-windowmanager.test.js`.

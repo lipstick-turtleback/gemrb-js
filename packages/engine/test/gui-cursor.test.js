@@ -102,10 +102,11 @@ const move = (x, y) => ({
 
 test("DrawMouse: the arrow is drawn while the hint is empty, and not while it shows text (WindowManager.cpp:492–495)", () => {
 	const { manager, tooltip, clock, video } = makeEnv("Long sword");
+	const events = new EventMgr({ windowManager: manager });
 
 	// no window under the pointer (the game window is the fallback) → empty hint →
 	// the arrow is the pointer visual
-	manager.dispatchEvent(move(500, 500));
+	events.dispatchEvent(move(500, 500));
 	assert.equal(manager.hoverWin?.tooltipText() ?? "", "");
 	tooltip.setText("");
 	manager.drawMouse(video);
@@ -119,7 +120,7 @@ test("DrawMouse: the arrow is drawn while the hint is empty, and not while it sh
 	// text is now known — replaces it. The clock advances between the moves as it does
 	// live: the tooltip re-arms only when TooltipTime moved (WindowManager.cpp:545–555).
 	clock.now += 100;
-	assert.equal(manager.dispatchEvent(move(20, 20)), true);
+	assert.equal(events.dispatchEvent(move(20, 20)), true);
 	clock.now += WindowManager.ToolTipDelay + 1;
 	video.blits.length = 0;
 	video.prints.length = 0;
@@ -150,6 +151,7 @@ test("DrawMouse: the arrow is drawn while the hint is empty, and not while it sh
 
 test("DrawMouse: MOUSE_NONE draws nothing; MOUSE_NO_CURSOR keeps the hint (WindowManager.cpp:478–480, 500)", () => {
 	const { manager, tooltip, clock, video } = makeEnv("Spellbook");
+	const events = new EventMgr({ windowManager: manager });
 	tooltip.setText("");
 	manager.cursorFeedback = CursorFeedback.MOUSE_NONE;
 	manager.drawMouse(video);
@@ -158,7 +160,7 @@ test("DrawMouse: MOUSE_NONE draws nothing; MOUSE_NO_CURSOR keeps the hint (Windo
 
 	// a tipped hover window, past the delay, with the cursor suppressed
 	manager.cursorFeedback = CursorFeedback.MOUSE_NO_CURSOR;
-	assert.equal(manager.dispatchEvent(move(20, 20)), true);
+	assert.equal(events.dispatchEvent(move(20, 20)), true);
 	clock.now += WindowManager.ToolTipDelay + 1;
 	manager.drawMouse(video);
 	assert.equal(video.blits.length, 0, "MOUSE_NO_CURSOR suppresses the arrow");

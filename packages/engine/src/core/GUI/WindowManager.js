@@ -22,6 +22,7 @@ import {
 	AllMouseMask,
 	ControllerButtonDownMask,
 	ControllerButtonUpMask,
+	EventMgr,
 	EventType,
 	eventMaskFromType,
 	fingerDown,
@@ -94,9 +95,6 @@ export class WindowManager {
 		// winframes (WindowManager.h:83) — the STON* window-frame edge sprites live in the
 		// #winFrames field declared below (upstream keeps them non-static so they are
 		// released before the video driver is unloaded).
-		// Port addition: upstream reads EventMgr::MousePos() in DrawMouse; the
-		// port keeps the last event position on the manager (dispatchEvent below).
-		this.mousePos = { x: 0, y: 0 };
 		// screen (WindowManager.cpp:53) — the upstream ctor seeds it from the
 		// video device; this port's DI seam is services.getScreenSize, refreshed
 		// from the draw video each frame (WindowManager.h:141 ScreenSize()).
@@ -466,7 +464,8 @@ export class WindowManager {
 	drawMouse(video) {
 		if (this.cursorFeedback === CursorFeedback.MOUSE_NONE) return;
 
-		const cursorPos = new Point(this.mousePos.x, this.mousePos.y);
+		const { x, y } = mousePos(); // WindowManager.cpp:483
+		const cursorPos = new Point(x, y);
 		const tooltipPos = new Point(cursorPos.x, cursorPos.y);
 
 		// pst displays actor name tooltips overhead, not at the mouse position
@@ -732,11 +731,11 @@ export class WindowManager {
 			return true;
 		}
 
-		// controller button UP: deliver to trackingWin if set, then clear it
+		// WindowManager.cpp:430–436 — deliver to trackingWin before clearing it.
 		if (event.type === EventType.ControllerButtonUp && this.trackingWin) {
 			const tracking = this.trackingWin;
-			this.trackingWin = null;
 			if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
+			this.trackingWin = null;
 			return true;
 		}
 
@@ -750,13 +749,10 @@ export class WindowManager {
 		// (WindowManager.cpp:440–449); TAB drops the remaining tooltip delay.
 		if (eventMask & AllMouseMask) {
 			WindowManager.TooltipTime = this.#milliseconds();
-			if (event.pos) {
-				this.mousePos = event.pos;
-				// handle when mouse leaves the window
-				if (this.hoverWin && !this.hoverWin.hitTest(event.pos)) {
-					this.hoverWin.mouseLeave(event);
-					this.hoverWin = null;
-				}
+			// handle when mouse leaves the window
+			if (event.pos && this.hoverWin && !this.hoverWin.hitTest(event.pos)) {
+				this.hoverWin.mouseLeave(event);
+				this.hoverWin = null;
 			}
 		} else if (event.type === EventType.KeyDown && event.keycode === GEM_KEY.TAB) {
 			if (WindowManager.TooltipTime + WindowManager.ToolTipDelay > this.#milliseconds()) {
@@ -764,7 +760,6 @@ export class WindowManager {
 			}
 		}
 
-		const modal = this.modalWindow();
 		// Upstream checks event.isScreen (WindowManager.cpp:458–467); hosts build
 		// mouse/touch events directly, so a missing flag with a position counts as
 		// screen — controller button events are flagged screen and carry no pos.
@@ -904,7 +899,7 @@ export class WindowManager {
 			} else if (this.trackingWin === win) {
 				this.trackingWin = null;
 			}
-			const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
+			const motion = EventMgr.createMouseMotionEvent(mousePos(), 0); // WindowManager.cpp:230
 			for (const target of this.nextEventWindows(motion)) {
 				this.hoverWin = target;
 				break;
