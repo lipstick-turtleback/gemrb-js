@@ -138,11 +138,14 @@ TravelData enum).
 
 ## 4. Launch: every spell cast ends on a projectile
 
-`Scriptable::SpellCast` (`core/Scriptable/Scriptable.cpp:823–868`) **always**
-calls `spl.GetProjectile(this, SpellHeader, level, objects.LastTargetPos)`
-then `pro->SetCaster(globalID, level)` and
-`area->AddProjectile(pro, origin, tgt, fake)` (:834–859; `wildSurgeMods`
-multiplicity and PST duplication are wild-surge features we do not model).
+`Scriptable::CreateProjectile` (`Scriptable.cpp:797–878`) copies the
+cached spell and resolves its projectile through the core's projectile
+server. It stamps the caster ID and level, then passes either the
+target ID or point to the area. Triggers, proximity points and doors
+launch from their TrapLaunch point. Wild-surge replication and PST
+duplication use the same path. The port releases the cached spell
+lookup after copying so early exits and repeat casts balance the
+reference count (`Scriptable.cpp:799–800,803–859,878`).
 `Spell::GetProjectile` (`core/Spell.cpp:291–331`) resolves
 `GetProjectileByIndex(seh->ProjectileAnimation)`, attaches the spell's effect
 block (`GetEffectBlock`), sets `pro->Range = GetCastingDistance(self)` and
@@ -154,6 +157,15 @@ block (`GetEffectBlock`), sets `pro->Range = GetCastingDistance(self)` and
 (:267–270), and **routes `FX_TARGET_SELF` effects into the caster's
 selfqueue instead of the projectile** (:271–277) — self-targeted spell effects
 do not fly.
+
+`Interface::ApplySpellPoint` also launches a projectile. It copies the
+spell, picks its level header, and asks the core projectile server to
+build the projectile for the scriptable caster. It stamps the caster ID
+and level and launches from the caster's current position to the point.
+`Interface::ApplySpell` applies the copied spell's effect block at the
+target's position through whole-block immunity and reflection. In both
+paths the port releases the cache reference after copying
+(`Interface.cpp:3648–3674`, `Spell.cpp:291–304`, `GameData.cpp:179–209`).
 
 `Map::AddProjectile(pro, source, actorID, fake)` (`core/Map.cpp:2485–2492`):
 `MoveTo(map, source)` (`core/Projectile.cpp:893–906` — sets `Origin = Pos =

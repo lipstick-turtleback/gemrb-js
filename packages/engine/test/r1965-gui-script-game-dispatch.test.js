@@ -35,7 +35,11 @@ function deathSpy() {
 }
 
 test("r1965 the game directory aliases follow GUIScript.cpp:13232–13240", () => {
-	assert.deepEqual({ ...GUI_SCRIPT_GAME_DIR }, { how: "iwd", bg2ee: "bg2", bgee: "bg2" });
+	// iwdee is the r2275 port extension (upstream has no IWD:EE mapping; decisions.md r2275)
+	assert.deepEqual(
+		{ ...GUI_SCRIPT_GAME_DIR },
+		{ how: "iwd", bg2ee: "bg2", bgee: "bg2", iwdee: "bg2" },
+	);
 	// every other game uses a directory named after itself, and the lookup still works
 	assert.equal(typeof resolveGuiScriptModule("bg2", "QuitGame").onLoad, "function");
 	assert.equal(typeof resolveGuiScriptModule("iwd2", "QuitGame").onLoad, "function");

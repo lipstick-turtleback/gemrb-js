@@ -60,6 +60,7 @@ const BG2_EFFECTS_IDS = {
 	19: "IntelligenceModifier",
 	21: "LoreModifier",
 	22: "LuckModifier",
+	25: "State:Poisoned",
 	27: "AcidResistanceModifier",
 	28: "ColdResistanceModifier",
 	29: "ElectricityResistanceModifier",
@@ -82,6 +83,7 @@ const BG2_EFFECTS_IDS = {
 	70: "Cure:NonDetection",
 	76: "State:Feeblemind",
 	77: "Cure:Feeblemind",
+	78: "State:Diseased",
 	80: "State:Deafness",
 	81: "Cure:Deafness",
 	84: "MagicalFireResistanceModifier",
@@ -2199,6 +2201,118 @@ test("State:Poisoned dead veto / points damage / snakebite (FXOpcodes.cpp:1921)"
 	assert.equal(pfx.Parameter1, 25, "per-tick (50 over 2s)");
 });
 
+test("DOT-1: poison wraps its base frequency before haste (FXOpcodes.cpp:1947–1951)", () => {
+	const reg = buildRegistry({ game: { gameTime: 1 }, time: { defaultTicksPerSec: 2 } });
+	const a = wiredActor(reg);
+	const damage = [];
+	a.damage = (amount) => damage.push(amount);
+	a.getAdjustedTime = (time) => Math.trunc(time / 2);
+	const poison = reg.getOpcodeDesc(reg.resolveEffect("State:Poisoned"));
+	poison.fn(
+		a,
+		a,
+		fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5, Parameter4: 0x80000001 }),
+	);
+	assert.deepEqual(damage, [5]);
+});
+
+test("DOT-1: a wrapped zero poison interval ticks every pass (FXOpcodes.cpp:1978–1981,2018–2023)", () => {
+	const reg = buildRegistry({
+		game: { gameTime: 1 },
+		time: { defaultTicksPerSec: 4, round_sec: 0x80000000 },
+	});
+	const a = wiredActor(reg);
+	const damage = [];
+	a.damage = (amount) => damage.push(amount);
+	const poison = reg.getOpcodeDesc(reg.resolveEffect("State:Poisoned"));
+	// 2^31 rounds × 2^31 seconds × 4 ticks = 2^64 ticks → 0 in tick_t.
+	poison.fn(a, a, fx({ Parameter2: OpcodeParams.RPD_SECONDS, Parameter1: 0x80000000 }));
+	assert.deepEqual(damage, [1]);
+});
+
+test("DOT-1: percent poison stores a spent pool as an unsigned field (FXOpcodes.cpp:1953–1963)", () => {
+	const game = { gameTime: 15 };
+	const reg = buildRegistry({ game, time: { defaultTicksPerSec: 15 } });
+	const a = wiredActor(reg);
+	const damage = [];
+	a.damage = (amount) => damage.push(amount);
+	const poison = reg.getOpcodeDesc(reg.resolveEffect("State:Poisoned"));
+	const record = fx({
+		Parameter2: OpcodeParams.RPD_PERCENT,
+		Parameter1: 5,
+		Parameter5: 1,
+		FirstApply: 0,
+	});
+	assert.equal(poison.fn(a, a, record), FX_RESULT.APPLIED);
+	assert.deepEqual(damage, [5]);
+	assert.equal(record.Parameter5, 0xfffffffc);
+	game.gameTime = 30;
+	assert.equal(poison.fn(a, a, record), FX_RESULT.ABORT);
+	assert.deepEqual(damage, [5]);
+});
+
+test("DOT-2: disease narrows both intervals before haste (FXOpcodes.cpp:3164–3184)", () => {
+	const reg = buildRegistry({ game: { gameTime: 1 }, time: { defaultTicksPerSec: 15 } });
+	const a = wiredActor(reg);
+	const intervals = [];
+	const damage = [];
+	a.getAdjustedTime = (time) => {
+		intervals.push(time);
+		return Math.trunc(time / 2);
+	};
+	a.damage = (amount) => damage.push(amount);
+	const disease = reg.getOpcodeDesc(reg.resolveEffect("State:Diseased"));
+	disease.fn(
+		a,
+		a,
+		fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 1, Parameter4: 0xffffffff }),
+	);
+	disease.fn(
+		a,
+		a,
+		fx({ Parameter2: OpcodeParams.RPD_SECONDS, Parameter1: 0xfffffffd, Parameter4: 0xffffffff }),
+	);
+	assert.deepEqual(intervals, [0xfffffff1, 45]);
+	assert.deepEqual(damage, []);
+});
+
+test("DOT-3: EE round poison uses Parameter3, resistance and the live duplicate order (FXOpcodes.cpp:1930–1939,1969–1972,2022–2023)", () => {
+	const game = { gameTime: 0 };
+	const reg = buildRegistry({
+		game,
+		time: { defaultTicksPerSec: 15, round_sec: 6 },
+		hasFeature: (flag) => flag === GFFlags.HAS_EE_EFFECTS,
+	});
+	const damageInfo = new Map([[DAMAGE.DAMAGE_POISON, { resistStat: IE.IE_RESISTPOISON }]]);
+	const a = wiredActor(
+		reg,
+		{ damageInfo: () => damageInfo },
+		{
+			[IE.IE_HITPOINTS]: 40,
+			[IE.IE_MAXHITPOINTS]: 40,
+			[IE.IE_RESISTPOISON]: 50,
+		},
+	);
+	const opcode = reg.resolveEffect("State:Poisoned");
+	const poison = reg.getOpcodeDesc(opcode);
+	for (let index = 0; index < 2; index++) {
+		const record = fx({
+			Opcode: opcode,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			Parameter2: OpcodeParams.RPD_ROUNDS,
+			Parameter1: 1,
+			Parameter3: 8,
+		});
+		poison.fn(a, a, record);
+		a.fxqueue.addEffect(record);
+	}
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 32);
+	assert.ok(a.stateGet(IE.STATE_POISONED));
+	game.gameTime = 90;
+	for (const record of a.fxqueue.effects) poison.fn(a, a, record);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 28);
+});
+
 // ── State:Hasted / State:Regenerating (round 585) ───────────────────────────
 
 test("State:Hasted cures slow / doubles move / haste type priority (FXOpcodes.cpp:1548)", () => {
@@ -2389,7 +2503,10 @@ test("State:Poisoned RPD_ENVENOM applies constitution effect (FXOpcodes.cpp:1995
 		return origApply(target, fx, first, res);
 	};
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Poisoned");
-	desc.fn(a, a, fx({ Parameter2: OpcodeParams.RPD_ENVENOM, Parameter1: 3, FirstApply: 1 }));
+	assert.equal(
+		desc.fn(a, a, fx({ Parameter2: OpcodeParams.RPD_ENVENOM, Parameter1: 3, FirstApply: 1 })),
+		FX_RESULT.APPLIED,
+	);
 	assert.ok(
 		applied.includes(reg.resolveEffect("ConstitutionModifier")),
 		"constitution effect applied",
@@ -4093,9 +4210,10 @@ test("Spell:Remove modes + TimelessState — fx_remove_spell, fx_timeless_modifi
 // ── Actor.learnSpell + Spell:Learn (round 618) ──────────────────────────────
 
 test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async () => {
-	const { Actor, IE, LSR_KNOWN, LSR_INVALID, LSR_OK, LSR_FAILED, LS_MEMO, LS_STATS } = await import(
+	const { Actor, IE, LSR_KNOWN, LSR_INVALID, LSR_OK, LSR_FAILED, LS_STATS } = await import(
 		"../src/index.js"
 	);
+	const { Difficulty } = await import("../src/core/Scriptable/Actor.js");
 	const mk = (opts = {}) => {
 		const spell = { Name: "SPWI112", SpellType: 1, PrimaryType: 0, SpellName: 100 };
 		const book = { haveSpell: () => opts.known ?? false, learnSpell: () => opts.explev ?? 1 };
@@ -4106,12 +4224,16 @@ test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async ()
 			getXPBonus: () => 50,
 		};
 		const game = {
-			difficulty: opts.difficulty ?? 0,
 			shareXP: (xp) => {
 				game.xp = (game.xp ?? 0) + xp;
 			},
 		};
-		const a = new Actor({ spellbook: book, gameData, game });
+		const a = new Actor({
+			spellbook: book,
+			gameData,
+			game,
+			gameDifficulty: opts.difficulty ?? Difficulty.Normal,
+		});
 		a.BaseStats[IE.IE_INT] = 18;
 		a.Modified = [...a.BaseStats];
 		return { a, game };
@@ -4123,9 +4245,12 @@ test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async ()
 	// successful learn (no LS_STATS) → LSR_OK
 	assert.equal(mk({}).a.learnSpell("SPWI112", 0), LSR_OK);
 	// chance-to-learn: difficulty > Normal, intBonus 0 → roll > 0 → LSR_FAILED
-	assert.equal(mk({ difficulty: 2, intBonus: 0 }).a.learnSpell("SPWI112", LS_STATS), LSR_FAILED);
+	assert.equal(
+		mk({ difficulty: Difficulty.Core, intBonus: 0 }).a.learnSpell("SPWI112", LS_STATS),
+		LSR_FAILED,
+	);
 	// chance-to-learn: intBonus 100 → always passes → LSR_OK + XP
-	const { a, game } = mk({ difficulty: 2, intBonus: 100 });
+	const { a, game } = mk({ difficulty: Difficulty.Core, intBonus: 100 });
 	assert.equal(a.learnSpell("SPWI112", LS_STATS | 1 /* LS_ADDXP */), LSR_OK);
 	assert.equal(game.xp, 50, "XP shared");
 	// explev 0 → LSR_INVALID
@@ -6347,6 +6472,56 @@ test("FindTraps detect-illusion resolution: skill vs illusion level (FXOpcodes.c
 	const t2 = mkTarget(50, [hidden]);
 	D.fn(t2, t2, fx({ Parameter2: 1 }));
 	assert.equal(hidden.cured, 0, "skill too low, no cure");
+});
+
+test("THS-2: FindTraps delivers signed detection skill to doors and traps (FXOpcodes.cpp:4856–4885,4918–4929)", () => {
+	const reg = buildRegistry();
+	const detect = buildFxOpcodes({ hasFeature: () => false }).find((d) => d.name === "FindTraps");
+	const target = wiredActor(reg, {}, { [IE.IE_TRAPS]: 0xfffffffd });
+	target.getVisualRange = () => 30;
+	const skills = [];
+	const near = {
+		Pos: new Point(1, 0),
+		visible: () => true,
+		tryDetectSecret: (skill) => skills.push(skill),
+		detectTrap: (skill) => skills.push(skill),
+	};
+	target.setMap(
+		stubMap({
+			getAllActorsInRadius: () => [],
+			tileMap: {
+				getDoors: () => [near],
+				getContainers: () => [near],
+				getInfoPoints: () => [near],
+			},
+		}),
+	);
+	detect.fn(target, target, fx({ Parameter2: 1 }));
+	assert.deepEqual(skills, [-3, -3, -3, -3]);
+});
+
+test("THS-2: IWD2 FindTraps keeps the illusion comparison unsigned (FXOpcodes.cpp:4844–4855,4890–4910)", () => {
+	const reg = buildRegistry();
+	const detect = buildFxOpcodes({ hasFeature: (f) => f === GFFlags.RULES_3ED }).find(
+		(d) => d.name === "FindTraps",
+	);
+	const target = wiredActor(reg);
+	target.getSkill = () => -1;
+	target.getVisualRange = () => 30;
+	let cured = 0;
+	let roll = 40;
+	const neighbour = {
+		getSafeStat: () => 0,
+		luckyRoll: () => roll,
+		cureInvisibility: () => cured++,
+		fxqueue: { removeLevelEffects: () => {} },
+	};
+	target.setMap(stubMap({ getAllActorsInRadius: () => [neighbour] }));
+	detect.fn(target, target, fx({ Parameter2: 1 }));
+	assert.equal(cured, 1, "the native unsigned illusion skill wraps");
+	roll = -1;
+	detect.fn(target, target, fx({ Parameter2: 1 }));
+	assert.equal(cured, 1, "the unsigned roll exceeds the skill");
 });
 
 test("CutScene2 stores the party in the plane locations, enters cutscene mode and runs cut250a (FXOpcodes.cpp:7767–7815)", () => {

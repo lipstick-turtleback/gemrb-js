@@ -3,6 +3,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { pathJoinExt } from "../src/core/System/VFS.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -14,7 +16,6 @@ test("every demo area writes to CachePath and re-imports to the same state", {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
-	const { cacheDirectory } = await import("../src/core/Streams/FileCache.js");
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 	const { putArea } = await import("../src/plugins/AREImporter/AREImporter.js");
 	const { parseCre } = await import("../src/plugins/CREImporter/CREImporter.js");
@@ -53,10 +54,9 @@ test("every demo area writes to CachePath and re-imports to the same state", {
 			assert.equal(game.getMap(name), map, `${name} has actors that protect it from eviction`);
 			assert.equal(game.services.swapOutArea(map), 0); // DoSaveGame can write a resident area
 		}
-		const [, cached] =
-			[...cacheDirectory].find(
-				([key]) => key.toLowerCase() === `cache/${name.toLowerCase()}.are`,
-			) ?? [];
+		const expectedPath = pathJoinExt(CachePath, name, "are").toLowerCase();
+		const cachedKey = [...cacheDirectory.keys()].find((key) => key.toLowerCase() === expectedPath);
+		const cached = cacheDirectory.get(cachedKey);
 		assert.ok(cached, `${name} cached`);
 		const reloaded = canFree ? game.getMap(name) : game.services.loadMapResource(name);
 		assert.notEqual(reloaded, map);

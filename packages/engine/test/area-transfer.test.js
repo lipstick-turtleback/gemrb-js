@@ -37,6 +37,7 @@ import {
 	WMPAreaEntry,
 	WorldMap,
 } from "../src/index.js";
+import { createMovement } from "../src/plugins/GUIScript/GUIScript.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 let logSink = null;
@@ -707,4 +708,51 @@ test("a mounted travel region moves the party through the real LeaveArea script 
 	assert.deepEqual(pc.Pos, new Point(368, 200));
 	assert.deepEqual(familiar.Pos, pc.Pos);
 	assert.equal(pc.getOrientation(), Orient.N);
+	const other = new AreaMap("AR3000", new TileMap());
+	other.addEntrance("Gate", new Point(32, 24), Orient.N);
+	game.addMap(other);
+	game.services.getWorldMap = () => ({ findNearestEntry: (area) => ({ AreaName: area }) });
+	let autosaves = 0;
+	game.services.autosaveTravel = () => autosaves++;
+	assert.equal(
+		createMovement({ game }, "AR3000", "Gate"),
+		false,
+		"the active map has not switched yet, but its party has already left",
+	);
+	assert.equal(game.worldMapArea, "", "a stale request must not retarget the world map");
+	assert.equal(autosaves, 0, "a stale request must not autosave");
+});
+
+test("CreateMovement discards completed preparation after the facade switches games", async () => {
+	const { promise, resolve } = Promise.withResolvers();
+	const game = new Game({ prepareArea: () => promise });
+	const source = new AreaMap("AR1000", new TileMap());
+	game.addMap(source);
+	game.getMap("AR1000", true);
+	const pc = actorAt(source, 1);
+	game.pcs.push(pc);
+	let issued = 0;
+	pc.movementCommand = () => issued++;
+
+	let current = game;
+	const movement = createMovement({ getGame: () => current }, "AR2000", "Gate");
+	current = new Game();
+	const dest = new AreaMap("AR2000", new TileMap());
+	dest.addEntrance("Gate", new Point(32, 24), Orient.N);
+	game.addMap(dest);
+	resolve();
+	assert.equal(await movement, false);
+	assert.equal(issued, 0);
+	assert.equal(pc.getCurrentArea() === source, true);
+});
+
+test("CreateMovement reports a synchronous preparation failure", () => {
+	const game = new Game({
+		prepareArea() {
+			throw new Error("destination read failed");
+		},
+	});
+	game.addMap(new AreaMap("AR1000", new TileMap()));
+	game.getMap("AR1000", true);
+	assert.equal(createMovement({ game }, "AR2000", "Gate"), false);
 });

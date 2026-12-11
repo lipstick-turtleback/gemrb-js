@@ -40,6 +40,27 @@ const RUNTIME_LOG_LEVEL = {
 };
 
 /** fmt-style "{}" formatting (Logging.h:31–36). */
+/**
+ * A `{}` object argument. Upstream's fmt prints a type through its own `fmt::formatter`
+ * (e.g. Point, Region.h:236–262); the port's equivalent is a class's own `toString`.
+ * Anything without one keeps the bounded diagnostic snapshot.
+ */
+function formatObject(value) {
+	if (
+		!Array.isArray(value) &&
+		typeof value.toString === "function" &&
+		value.toString !== Object.prototype.toString
+	) {
+		try {
+			return String(value.toString());
+		} catch (err) {
+			// rule 12: exempt — this IS the logger; the failure is reported inside the line being written
+			return `[toString threw: ${err?.message ?? err}]`;
+		}
+	}
+	return safeStringify(value);
+}
+
 function formatMessage(message, args) {
 	let i = 0;
 	return String(message)
@@ -47,7 +68,7 @@ function formatMessage(message, args) {
 		.replace(/\{\}/g, () => {
 			if (i >= args.length || i >= 64) return "";
 			const value = args[i++];
-			return (value && typeof value === "object" ? safeStringify(value) : String(value)).slice(
+			return (value && typeof value === "object" ? formatObject(value) : String(value)).slice(
 				0,
 				1024,
 			);

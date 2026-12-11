@@ -36,18 +36,16 @@ function mkActor(stats = {}, services = {}) {
 	return a;
 }
 
-test("r1543: GetSkill — stat lookup, ability bonus unless DEX, untrained → 0, clamp (:10397–10418)", () => {
+test("r1543: GetSkill — stat lookup, ability bonus unless DEX, untrained → 0 (:10397–10418)", () => {
 	setupTables();
 	const a = mkActor({
 		[SKILL_A]: 10,
 		[SKILL_B]: 5,
 		[SKILL_C]: 7,
-		[SKILL_D]: -5,
 		[200]: 0,
 	});
 	a.BaseStats[SKILL_B] = 5; // trained
 	a.BaseStats[SKILL_C] = 0; // untrained but no-train flag
-	a.BaseStats[SKILL_D] = 1; // trained, negative modified
 	a.getAbilityBonus = (s) => (s === IE.IE_INT ? 4 : 0);
 
 	assert.equal(
@@ -57,7 +55,6 @@ test("r1543: GetSkill — stat lookup, ability bonus unless DEX, untrained → 0
 	);
 	assert.equal(a.getSkill(1, true), 5 + 4, "trained → stat + ability bonus (:10409–10411)");
 	assert.equal(a.getSkill(2, true), 7 + 4, "untrained but skillstats[2]=1 → still counts (:10408)");
-	assert.equal(a.getSkill(3, true), 0, "negative result clamped to 0 (:10418)");
 	assert.equal(a.getSkill(999, true), -1, "skill >= skillstats.length → -1 (:10401)");
 
 	// untrained trained-skill → 0
@@ -66,6 +63,29 @@ test("r1543: GetSkill — stat lookup, ability bonus unless DEX, untrained → 0
 
 	// ids=false → stat2skill remap
 	assert.equal(a.getSkill(SKILL_A, false), 10, "stat 60 → skill 0 via stat2skill (:10404–10406)");
+});
+
+test("SCA-3: an unmapped skill stat uses row zero, with -1 for no row (Actor.cpp:10397–10406)", () => {
+	setupTables();
+	const a = mkActor({ [SKILL_A]: 10 });
+	assert.equal(a.getSkill(SKILL_B), 10);
+	assert.equal(a.getSkill(-1, true), -1);
+	skillStatsTable.length = 0;
+	assert.equal(a.getSkill(SKILL_B), -1);
+});
+
+test("SCA-3: skill math widens the stat and narrows the result (Actor.cpp:10404–10418)", () => {
+	setupTables();
+	const a = mkActor({ [SKILL_B]: 1, [SKILL_D]: 2 });
+	a.Modified[SKILL_B] = 0xfffffffb;
+	a.getAbilityBonus = () => 4;
+	assert.equal(a.getSkill(1, true), -1);
+	a.getAbilityBonus = () => -4;
+	assert.equal(
+		a.getSkill(3, true),
+		0,
+		"negative result from a real ability penalty clamps to zero",
+	);
 });
 
 test("r1543: GetSkillBonus — skillrac by subrace + skilldex by DEX, column bounds (:11322–11350)", () => {

@@ -28,8 +28,8 @@ import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
-import { GFFlags, strtounsigned } from "./globals.js";
-import { ieStrRef, isStar, resRefEquals } from "./ie_types.js";
+import { GFFlags, strtounsigned, validUnsignedNumber } from "./globals.js";
+import { ieStrRef, isStar, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 
 /**
  * The `CstrHashCI` equivalent for the ResRef-keyed caches (Cache.h:100–101): a ResRef is
@@ -253,7 +253,11 @@ function statsSymbol(svc) {
 
 export function translateStat(raw, svc = null) {
 	const name = String(raw).trim();
-	if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
+	// Interface.cpp:4157 valid_unsignednumber → strtoul(base 0): hex (`0x10a` in
+	// SPLPROT.2da), octal and any numeric prefix count. A decimal-only test sent the
+	// hex rows to the symbol table and logged the FATAL below (r2284).
+	const num = validUnsignedNumber(name);
+	if (num.ok) return num.val;
 	const upper = name.toUpperCase();
 	const v = IE[upper] ?? IE[`IE_${upper}`];
 	if (typeof v === "number") return v;
@@ -526,14 +530,16 @@ export class GameData {
 		if (!tab) return false;
 		const rows = tab.getRowCount();
 		for (let j = 0; j < rows; j++) {
-			const itemName = prefix
-				? `${prefix}${String((j + 1) % 100).padStart(2, "0")}`
-				: tab.getRowName(j);
+			// ItemName and refs are ResRefs, FixedSizeString<8> (ie_types.h:104): an
+			// over-long row name or cell is cut to 8 characters (IRT-2, r2279)
+			const itemName = (
+				prefix ? `${prefix}${String((j + 1) % 100).padStart(2, "0")}` : tab.getRowName(j)
+			).slice(0, RESREF_SIZE);
 			const l = tab.getColumnCount(j);
 			if (l < 1) continue;
 			const cl = Number.parseInt(tab.getColumnName(0), 10) || 0; // atoi
 			const refs = [];
-			for (let k = 0; k < l; k++) refs.push(tab.queryField(j, k));
+			for (let k = 0; k < l; k++) refs.push(tab.queryField(j, k).slice(0, RESREF_SIZE));
 			const key = itemName.toLowerCase();
 			// emplace: keep the first entry for a repeated key
 			if (!this.RtRows.has(key)) {
@@ -788,7 +794,7 @@ export class GameData {
 			const subTableName = mtm.getRowName(i);
 			const checkcol = mtm.queryFieldSigned(i, 1);
 			const readcol = mtm.queryFieldUnsigned(i, 2);
-			const stat = translateStat(mtm.queryField(i, 0));
+			const stat = translateStat(mtm.queryField(i, 0), this.services);
 			if (!(flags & 1)) {
 				val = actor.getSafeStat(stat);
 			}
@@ -1107,7 +1113,7 @@ export class GameData {
 			this.polymorphStats = [];
 			if (tab) {
 				for (let i = 0; i < tab.getRowCount(); i++) {
-					this.polymorphStats.push(translateStat(tab.queryField(i, 0)));
+					this.polymorphStats.push(translateStat(tab.queryField(i, 0), this.services));
 				}
 			}
 		}
@@ -1157,7 +1163,7 @@ export class GameData {
 			if (Number.isNaN(value)) continue;
 			map.set(value, {
 				strref: tm.queryFieldUnsigned(i, 0),
-				resistStat: translateStat(tm.queryField(i, 1)),
+				resistStat: translateStat(tm.queryField(i, 1), this.services),
 				value,
 				iwdModType: tm.queryFieldSigned(i, 3),
 				reduction: tm.queryFieldSigned(i, 4),
@@ -1552,7 +1558,7 @@ export class GameData {
 				let which = table.queryFieldUnsigned(i, 4);
 				if (which !== 1) which = 0; // limiting to 0 or 1 to avoid crashes
 				this.itemUse.push({
-					stat: translateStat(table.queryField(i, 0)),
+					stat: translateStat(table.queryField(i, 0), this.services),
 					table: table.queryField(i, 1),
 					mcol: table.queryFieldUnsigned(i, 2),
 					vcol: table.queryFieldUnsigned(i, 3),
@@ -1833,7 +1839,7 @@ export class GameData {
 		for (let i = 0; i < rowCount; i++) {
 			this.spellProt.push({
 				// GameData.cpp:643–658 — stat and relation are cast to ieWord (16-bit)
-				stat: translateStat(tab.queryField(i, 0)) & 0xffff,
+				stat: translateStat(tab.queryField(i, 0), this.services) & 0xffff,
 				value: tab.queryFieldUnsigned(i, 1),
 				relation: tab.queryFieldUnsigned(i, 2, 16),
 			});

@@ -23,6 +23,8 @@
 import { DAMAGE } from "../includes/damages.js";
 import { Feat } from "../includes/ie_feats.js";
 import { GA, IE } from "../includes/ie_stats.js";
+import { OpcodeParams } from "../includes/opcode_params.js";
+import { OV } from "../includes/overlays.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
@@ -619,13 +621,11 @@ export class EffectQueue {
 
 	/** RollDispelChance (EffectQueue.cpp:1713–1729) — 50% base, +5%/-10% per level. */
 	rollDispelChance(casterLevel, level) {
-		let diff = level - casterLevel;
-		if (diff > 0) diff *= 5;
-		else if (diff < 0) diff *= 10;
-		diff += 50;
+		const diff = (level - casterLevel) | 0; // EffectQueue.cpp:1717 — signed level difference
+		const threshold = (50 + Math.imul(diff, diff > 0 ? 5 : 10)) | 0;
 		const roll = this.svc().roll(1, 100, 0);
 		if (roll === 1) return false; // always at least 1% failure
-		if (roll === 100 || roll < diff) return true;
+		if (roll === 100 || roll < threshold) return true;
 		return false;
 	}
 
@@ -633,7 +633,7 @@ export class EffectQueue {
 	dispelEffects(dispeller, level) {
 		for (const fx of this.effects) {
 			if (fx === dispeller) continue;
-			if (!(fx.Resistance & 1)) continue; // FX_CAN_DISPEL
+			if (!(fx.Resistance & FX_RESIST.CAN_DISPEL)) continue;
 			if (!this.rollDispelChance(fx.CasterLevel, level)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
@@ -689,17 +689,15 @@ export class EffectQueue {
 	decreaseParam1OfEffect(opcode, amount) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return false;
+		const spent = amount >>> 0;
 		let found = false;
 		for (const fx of this.effects) {
 			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
-			if (fx.Parameter1 > amount) {
-				fx.Parameter1 -= amount;
-				found = true;
-			} else if (fx.Parameter1 > 0) {
-				fx.Parameter1 = 0;
-				found = true;
-			}
+			const available = fx.Parameter1 >>> 0;
+			if (!available) continue;
+			fx.Parameter1 = Math.max(0, available - spent);
+			found = true;
 		}
 		return found;
 	}
@@ -925,36 +923,45 @@ export class EffectQueue {
 		const ownerActor = this.Owner?.getStat ? this.Owner : null;
 		if (!ownerActor) return;
 		// we didn't catch effects that don't persist — they still need to be undone
-		const spell = this.svc().getSpell?.(removed, true);
+		const svc = this.svc();
+		const spell = svc.getSpell(removed, true);
 		if (!spell) return; // can be hit until all the iwd2 clabs are implemented
-		// upstream Log(WARNING) if ext_headers.length > 1 (removing only the first)
-		if (spell.ext_headers.length > 1) {
-			Log(
-				LogLevel.WARNING,
-				"EffectQueue",
-				"Spell {} has more than one extended header, removing only first!",
-				removed,
-			);
+		try {
+			if (spell.ext_headers.length > 1) {
+				Log(
+					LogLevel.WARNING,
+					"EffectQueue",
+					"Spell {} has more than one extended header, removing only first!",
+					removed,
+				);
+			}
+			const sph = spell.getExtHeader(0);
+			if (!sph) return; // some iwd2 clabs are only markers
+			for (const origfx of sph.features) {
+				if (origfx.TimingMode !== FX_DURATION.INSTANT_PERMANENT) continue;
+				if (!(svc.opcodeFlags(origfx.Opcode) & EFFECT_FLAGS.SPECIAL_UNDO)) continue;
+				// unapply by applying the reverse; don't alter the spell itself
+				const fx = this.createEffectCopy(
+					origfx,
+					origfx.Opcode,
+					origfx.Parameter1,
+					origfx.Parameter2,
+				);
+				if (!fx) continue;
+				fx.Parameter1 = (0xffffffff - fx.Parameter1) >>> 0; // over/underflow intentional
+				Log(
+					LogLevel.DEBUG,
+					"EffectQueue",
+					"Manually removing effect {} (from {})",
+					fx.Opcode,
+					removed,
+				);
+				this.applyEffect(ownerActor, fx, 1, 0);
+			}
+		} finally {
+			// EffectQueue.cpp:1469. The port also releases the acquisition for a marker spell.
+			svc.freeSpell(spell, removed, false);
 		}
-		const sph = spell.getExtHeader(0);
-		if (!sph) return; // some iwd2 clabs are only markers
-		for (const origfx of sph.features) {
-			if (origfx.TimingMode !== FX_DURATION.INSTANT_PERMANENT) continue;
-			if (!(this.svc().opcodeFlags(origfx.Opcode) & EFFECT_FLAGS.SPECIAL_UNDO)) continue;
-			// unapply by applying the reverse; don't alter the spell itself
-			const fx = this.createEffectCopy(origfx, origfx.Opcode, origfx.Parameter1, origfx.Parameter2);
-			if (!fx) continue;
-			fx.Parameter1 = (0xffffffff - fx.Parameter1) >>> 0; // over/underflow intentional
-			Log(
-				LogLevel.DEBUG,
-				"EffectQueue",
-				"Manually removing effect {} (from {})",
-				fx.Opcode,
-				removed,
-			);
-			this.applyEffect(ownerActor, fx, 1, 0);
-		}
-		this.svc().freeSpell?.(spell, removed, false);
 	}
 
 	/**
@@ -1008,12 +1015,14 @@ export class EffectQueue {
 	 */
 	removeLevelEffects(level, flags, match, target) {
 		const svc = this.svc();
+		const maxLevel = level >>> 0;
+		const matchType = match >>> 0;
 		let removed = "";
 		for (const fx of this.effects) {
-			if (fx.Power > level) continue;
+			if (fx.Power > maxLevel) continue;
 			if (removed && !resRefEquals(removed, fx.SourceRef)) continue;
-			if (flags & RL.MATCHSCHOOL && fx.PrimaryType !== match) continue;
-			if (flags & RL.MATCHSECTYPE && fx.SecondaryType !== match) continue;
+			if (flags & RL.MATCHSCHOOL && fx.PrimaryType !== matchType) continue;
+			if (flags & RL.MATCHSECTYPE && fx.SecondaryType !== matchType) continue;
 			// if dispellable was not set, or the effect is dispellable, remove it
 			if (flags & RL.DISPELLABLE && !(fx.Resistance & FX_RESIST.CAN_DISPEL)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
@@ -1085,12 +1094,9 @@ export class EffectQueue {
 	/** RemoveExpiredEffects (EffectQueue.cpp:1623–1642). */
 	removeExpiredEffects(futuretime) {
 		const { getGameTime } = this.svc();
-		let gameTime = getGameTime();
-		if (gameTime + futuretime < gameTime)
-			gameTime = 0xffffffff; // overflow guard
-		else gameTime += futuretime;
+		const deadline = Math.min(0xffffffff, (getGameTime() >>> 0) + (futuretime >>> 0));
 		for (const fx of this.effects) {
-			if (delayType(fx.TimingMode) !== TimingType.Permanent && fx.Duration <= gameTime) {
+			if (delayType(fx.TimingMode) !== TimingType.Permanent && fx.Duration >>> 0 <= deadline) {
 				fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 			}
 		}
@@ -1307,10 +1313,11 @@ export class EffectQueue {
 		const s = this.svc();
 		const flags = s.opcodeFlags(fx.Opcode);
 		if (flags & EFFECT_FLAGS.DICED) {
-			if (fx.IsVariable) fx.DiceThrown += fx.CasterLevel;
-			fx.Parameter1 = s.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1 | 0);
+			if (fx.IsVariable) fx.DiceThrown = (fx.DiceThrown + fx.CasterLevel) >>> 0;
+			fx.Parameter1 = s.roll(fx.DiceThrown | 0, fx.DiceSides | 0, fx.Parameter1 | 0) >>> 0;
 			if (s.hasFeature(GFFlags.SAVE_FOR_HALF)) {
-				if (fx.Resource !== "" && !fx.Resource.startsWith("NEG")) fx.IsSaveForHalfDamage = 1;
+				if (fx.Resource && !resRefEquals(fx.Resource.slice(0, 3), "NEG"))
+					fx.IsSaveForHalfDamage = 1;
 			} else if ((fx.Parameter2 & 3) === 3) {
 				fx.IsSaveForHalfDamage = 1;
 			}
@@ -1362,14 +1369,13 @@ export class EffectQueue {
 		if (!this.checkProbability(fx)) return FX_RESULT.NOT_APPLIED;
 		if (this.checkLevel(target, fx)) return FX_RESULT.NOT_APPLIED;
 		if (!target) return -1;
-		if (s.pstflags && target.getSafeStat(IE_STATE_ID) & 0x10000000) return -1; // STATE_ANTIMAGIC
-		if (target.hasSpellState?.(75)) return -1; // SS_ANTIMAGIC
+		if (s.pstflags && target.getSafeStat(IE_STATE_ID) & IE.STATE_ANTIMAGIC) return -1;
+		if (target.hasSpellState?.(OpcodeParams.SS_ANTIMAGIC)) return -1;
 		const immune = this.checkOpcodeImmunity(fx, target);
 		if (immune !== -1) return immune;
 		const caster = s.getCasterObject ? s.getCasterObject(fx) : null;
-		// FX_CAN_RESIST_CAN_DISPEL == 1
 		if (
-			fx.Resistance === 1 &&
+			fx.Resistance === FX_RESIST.CAN_RESIST_CAN_DISPEL &&
 			s.checkMagicResistance(target, fx, caster) === FX_RESULT.NOT_APPLIED
 		) {
 			const sequencer = s.resolveEffect({ name: "Sequencer:Activate", opcode: -1 });
@@ -1440,8 +1446,9 @@ export class EffectQueue {
 		const caster = s.getCasterObject ? s.getCasterObject(fx) : null;
 		const re = (name) => s.resolveEffect({ name, opcode: -1 });
 
+		const saveBonus = fx.SavingThrowBonus | 0;
 		let bonus =
-			fx.SavingThrowBonus +
+			saveBonus +
 			(actor.fxqueue ? actor.fxqueue.bonusForParam2(re("SpellResistance"), fx.PrimaryType) : 0);
 		if (caster) {
 			// generic AC&saves bonus vs this creature type (actor's queue, caster as target)
@@ -1465,10 +1472,11 @@ export class EffectQueue {
 			bonus += 2;
 		}
 
+		const modifier = (s.iwd2fx ? bonus - saveBonus : bonus) | 0;
 		let saved = false;
 		for (let i = 0; i < 5; i++) {
 			if (fx.SavingThrowType & (1 << i)) {
-				saved = actor.getSavingThrow(i, s.iwd2fx ? bonus - fx.SavingThrowBonus : bonus, fx);
+				saved = actor.getSavingThrow(i, modifier, fx);
 				if (saved) break;
 			}
 		}
@@ -1505,7 +1513,7 @@ export class EffectQueue {
 				}
 				return FX_RESULT.NOT_APPLIED;
 			}
-			fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+			fx.Parameter1 >>>= 1;
 		} else if (saved) {
 			Log(
 				LogLevel.MESSAGE,
@@ -1516,12 +1524,11 @@ export class EffectQueue {
 			);
 			return FX_RESULT.NOT_APPLIED;
 		} else {
-			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf)
-				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf) fx.Parameter1 >>>= 1;
 			// EffectQueue.cpp:1071 — `actor->HasFeat(Feat::ImprovedEvasion)`: a string name
 			// makes the bit test read `BaseStats[NaN]`, i.e. the arm was dead.
 			if (s.iwd2fx && fx.IsSaveForHalfDamage && actor.hasFeat?.(Feat.ImprovedEvasion)) {
-				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+				fx.Parameter1 >>>= 1;
 			}
 		}
 		return -1;
@@ -1589,9 +1596,11 @@ export class EffectQueue {
 				// support (ids > 9) counts as an unconditional bonus. r1703: the port `continue`d
 				// here and silently dropped it (a stricter rule than the oracle's).
 			}
-			sum += fx.Parameter3 || 2;
+			// EffectQueue.cpp:1922–1929 — an ieDword sum (Parameter3 is a dword, 0 → 2),
+			// returned through static_cast<int>, so a negative amount stays negative.
+			sum = (sum + (fx.Parameter3 >>> 0 || 2)) >>> 0;
 		}
-		return sum;
+		return sum | 0;
 	}
 
 	/**
@@ -1786,6 +1795,7 @@ export class EffectQueue {
 	 * for a weapon enchantment. Returns `{ remaining, total }`: `remaining`
 	 * sums Parameter1 of live effects whose Parameter2 is 0 (ignores
 	 * enchantment) or > weaponEnchantment; `total` sums all live matches.
+	 * Both sums narrow to signed int (EffectQueue.cpp:2043–2059).
 	 * `remaining` is -1 when nothing matched. The upstream `int& total`
 	 * out-param becomes the returned object (caller: Actor::GetDamageReduction,
 	 * Actor.cpp:7704–7707).
@@ -1801,9 +1811,9 @@ export class EffectQueue {
 			count++;
 			// add up if the effect has enough enchantment (or ignores it)
 			if (!fx.Parameter2 || fx.Parameter2 > weaponEnchantment) {
-				remaining += fx.Parameter1;
+				remaining = (remaining + fx.Parameter1) | 0;
 			}
-			total += fx.Parameter1;
+			total = (total + fx.Parameter1) | 0;
 		}
 		return { remaining: count ? remaining : -1, total };
 	}
@@ -1944,8 +1954,9 @@ export class EffectQueue {
 		if (target.immuneToProjectile?.(fx.Projectile)) return 0;
 		// check level resistances / specific spell immunity / school/sectype immunity
 		const ret = this.checkType(target, fx);
-		if (ret < 0 && target.Modified[IE.IE_SANCTUARY] & (1 << 24) /* OV_BOUNCE */) {
-			target.Modified[IE.IE_SANCTUARY] |= 1 << 25; // OV_BOUNCE2
+		if (ret < 0 && target.Modified[IE.IE_SANCTUARY] & (1 << OV.OV_BOUNCE)) {
+			target.Modified[IE.IE_SANCTUARY] =
+				(target.Modified[IE.IE_SANCTUARY] | (1 << OV.OV_BOUNCE2)) >>> 0;
 		}
 		return ret;
 	}
@@ -1965,6 +1976,7 @@ export class EffectQueue {
 		const self = caster === actor;
 		// MagicAttack spells pierce most generic magical defences (SecondaryType 4).
 		const pierce = fx.SecondaryType === 4;
+		const bypassBounce = fx.Resistance === FX_RESIST.NO_RESIST_BYPASS_BOUNCE;
 		const dec = (efx) => {
 			// DecreaseEffect (EffectQueue.cpp:764–771)
 			if (efx?.Parameter1) {
@@ -1972,10 +1984,6 @@ export class EffectQueue {
 				return true;
 			}
 			return false;
-		};
-		const decParam1 = (ref, amount) => {
-			const op = s.resolveEffect(ref);
-			return op >= 0 && q.decreaseParam1OfEffect(op, amount);
 		};
 		// spell level immunity
 		if (
@@ -1994,7 +2002,7 @@ export class EffectQueue {
 			}
 			if (q.hasEffectWithResource({ name: "Protection:Spell2", opcode: -1 }, fx.SourceRef)) {
 				// "detect" is our secret door pervasive effect — no log upstream (:805–806)
-				if (fx.SourceRef !== "detect")
+				if (!resRefEquals(fx.SourceRef, "detect"))
 					Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity2 ({})", fx.SourceRef);
 				return 0;
 			}
@@ -2022,12 +2030,12 @@ export class EffectQueue {
 		// decrementing level immunity
 		if (
 			fx.Power &&
-			fx.Resistance !== 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ &&
+			!bypassBounce &&
 			!self &&
 			!pierce &&
 			q.hasEffectWithParam({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)
 		) {
-			if (decParam1({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)) {
+			if (q.decreaseParam1OfEffect({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)) {
 				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity (decrementing)"); // :831
 				return 0;
 			}
@@ -2066,18 +2074,18 @@ export class EffectQueue {
 			}
 		}
 		// spelltrap (absorb)
-		if (fx.Power && fx.Resistance !== 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ && !self && !pierce) {
+		if (fx.Power && !bypassBounce && !self && !pierce) {
 			const efx = q.hasEffectWithParamPair({ name: "SpellTrap", opcode: -1 }, 0, fx.Power);
 			if (efx) {
-				efx.Parameter3 += fx.Power; // store the absorbed spell level
-				if (decParam1({ name: "SpellTrap", opcode: -1 }, fx.Power)) {
+				efx.Parameter3 = (efx.Parameter3 + fx.Power) >>> 0; // EffectQueue.cpp:867
+				if (q.decreaseParam1OfEffect({ name: "SpellTrap", opcode: -1 }, fx.Power)) {
 					Log(LogLevel.DEBUG, "EffectQueue", "Absorbed by spelltrap"); // :872
 					return 0;
 				}
 			}
 		}
 		// bounce checks; skip all if bypass is set, or casting on oneself
-		if (fx.Resistance === 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ || self) return 1;
+		if (bypassBounce || self) return 1;
 		const bounce = actor.getStat(IE.IE_BOUNCE);
 		if (fx.Power) {
 			if (
@@ -2122,7 +2130,7 @@ export class EffectQueue {
 			!pierce &&
 			q.hasEffectWithParamPair({ name: "Bounce:SpellLevelDec", opcode: -1 }, 0, fx.Power)
 		) {
-			if (decParam1({ name: "Bounce:SpellLevelDec", opcode: -1 }, fx.Power)) {
+			if (q.decreaseParam1OfEffect({ name: "Bounce:SpellLevelDec", opcode: -1 }, fx.Power)) {
 				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by level (decrementing)"); // :918
 				return -1;
 			}

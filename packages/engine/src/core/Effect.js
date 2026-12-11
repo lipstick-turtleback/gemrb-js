@@ -297,8 +297,9 @@ export class Effect {
 	 * defaultTicksPerSec (15), then absolute against gameTime.
 	 */
 	prepareDuration(gameTime, defaultTicksPerSec = 15) {
-		// Duration and gameTime are ieDword: the addition wraps mod 2^32 (Effect.cpp:183)
-		this.Duration = ((this.Duration ? this.Duration * defaultTicksPerSec : 1) + gameTime) >>> 0;
+		// The product and addition wrap modulo 2^32 (Effect.cpp:183).
+		const ticks = this.Duration ? Math.imul(this.Duration, defaultTicksPerSec) : 1;
+		this.Duration = (ticks + gameTime) >>> 0;
 	}
 }
 

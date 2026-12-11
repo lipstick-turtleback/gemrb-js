@@ -39,6 +39,7 @@ import { DiffMode, IE_VARIABLE_SIZE, ieStrRef, RESREF_SIZE, resRefEquals } from 
 import { LogLevel } from "../Logging/Logger.js";
 import { defaultRuntimeLog, log as Log, logData } from "../Logging/Logging.js";
 import { clampToOrientation } from "../Orientation.js";
+import { logDebugPathfinder } from "../PathFinder.js";
 import { GemPolygon } from "../Polygon.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
 import { GD_FEEDBACK, MOD_TYPE, Modal, Verbal } from "../Scriptable/Actor.js";
@@ -54,6 +55,7 @@ import {
 import { STRING_FLAGS } from "../StringMgr.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
+import { dumpObject } from "./GameScript.js";
 import { AC, ACTION_DEFERRED, BD, CC, DSF, RunAway, SC } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
 
@@ -377,14 +379,20 @@ export function getSpellDistance(
 
 /**
  * ResolveItemName (GSUtils.cpp:195–204) — the item in the actor's slot, if
- * the resource exists. Existence via silent getItem (see resolveSpellName).
+ * the resource exists. The check uses the resource sources without opening the item.
  */
 export function resolveItemName(act, slot, gameData) {
-	const itm = act.inventory.getSlotItem(slot);
-	if (itm) {
-		return { ok: gameData.getItem(itm.ItemResRef, true) !== null, itemres: itm.ItemResRef };
+	const slotItem = act.inventory.getSlotItem(slot);
+	if (!slotItem) return { ok: false, itemres: "" };
+	const itemres = slotItem.ItemResRef;
+	if (typeof gameData?.exists === "function") {
+		return { ok: gameData.exists(itemres, SClassID.IE_ITM_CLASS_ID, true), itemres };
 	}
-	return { ok: false, itemres: "" };
+	// Isolated action callers can supply an item lookup without resource sources.
+	const item = gameData?.getItem?.(itemres, true);
+	if (!item) return { ok: false, itemres };
+	gameData.freeItem?.(item, itemres, false);
+	return { ok: true, itemres };
 }
 
 // whoseeswho for GetNearestEnemy (GSUtils.h:23–25)
@@ -1606,7 +1614,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
  * unit-tested (r1853-gsutils-tail.test.js). Returns the MNT result (GSUtils.cpp:1666–1681):
  * the passed flags when the actor cannot move and NoRelease was asked,
  * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1014). */
-export function moveNearerToPoint(sender, p, distance, flags, runtime) {
+export function moveNearerToPoint(sender, p, wantedDistance, flags, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
 		(runtime.log ?? defaultRuntimeLog)("error", "MoveNearerTo only works with actors"); // :1654
@@ -1615,11 +1623,25 @@ export function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	}
 	if (!actor.inMove() || !actor.Destination.equals(p)) {
 		const f = IF.NORETICLE | (runtime.gameControl?.shouldRun?.(actor) ? IF.RUNNING : 0);
-		actor.walkTo(p, f, distance);
+		actor.walkTo(p, f, wantedDistance);
 	}
 	if (!actor.inMove()) {
 		// didn't release: give the caller the flag value (target unreachable)
 		if (flags & MNT.NoRelease) return flags;
+		// GSUtils.cpp:1675–1679 — report the action before its release clears it.
+		if (inDebugMode(DebugMode.PATHFINDER)) {
+			logDebugPathfinder(
+				"MoveNearerTo",
+				"{}: ACTION ABANDON, not moving after WalkTo, releasing actionID={} (at {}, dest={}, dist={}, wanted={}, state={})",
+				sender.getScriptName(),
+				sender.getCurrentAction()?.actionID ?? -1,
+				`(${actor.Pos.x},${actor.Pos.y})`,
+				`(${p.x},${p.y})`,
+				distance(p, actor),
+				wantedDistance,
+				actor.getMovementState(),
+			);
+		}
 		sender.releaseCurrentAction(); // can't walk any nearer, give up
 	}
 	return 0; // MNT::None
@@ -2352,7 +2374,15 @@ export function beginDialog(sender, action, flags, runtime) {
 	let target = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
 	let source = flags & BD.OWN ? target : sender;
 	if (!source) {
-		runtime.log("error", "Speaker for dialog couldn't be found");
+		// GSUtils.cpp:1122–1127 — names the sender, its type and the flags (DMA-2)
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			"Speaker for dialog couldn't be found (Sender: {}, Type: {}) Flags:{}.",
+			sender.getScriptName(),
+			sender.Type,
+			flags,
+		);
 		sender.releaseCurrentAction();
 		return;
 	}
@@ -2361,7 +2391,22 @@ export function beginDialog(sender, action, flags, runtime) {
 		return;
 	}
 	if (!asActor(target)) {
-		runtime.log("error", "Target for dialog couldn't be found");
+		// GSUtils.cpp:1135–1149 — the sender, its debug dump and the target object (DMA-2)
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			"Target for dialog couldn't be found (Sender: {}, Type: {}).",
+			sender.getScriptName(),
+			sender.Type,
+		);
+		asActor(sender)?.dump?.();
+		const object = action.objects?.[1];
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			"{}",
+			`Target object: ${object ? dumpObject(object, false) : "<NULL>\n"}`,
+		);
 		sender.releaseCurrentAction();
 		return;
 	}

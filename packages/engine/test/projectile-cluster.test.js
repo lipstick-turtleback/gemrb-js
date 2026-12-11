@@ -4,9 +4,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, FX_TARGET } from "../src/core/Effect.js";
-import { EffectQueue } from "../src/core/EffectQueue.js";
+import { BNC, EffectQueue } from "../src/core/EffectQueue.js";
+import { OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
 import { Projectile } from "../src/core/Projectile.js";
 import { Point } from "../src/core/Region.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
+import { IE } from "../src/includes/ie_stats.js";
+import { OV } from "../src/includes/overlays.js";
+import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 
 test("AddWeaponEffects: copies live matching effects as PRESET (EffectQueue.cpp:2337)", () => {
 	const added = [];
@@ -129,6 +134,71 @@ test("GetTarget: empty payload, harmless self-cast, resist, bounce, caster fallb
 	// missing target actor
 	pro.Target = 9;
 	assert.equal(pro.getTarget(), null);
+});
+
+function spellDefenseProjectile() {
+	const registry = new OpcodeRegistry();
+	registry.registerOpcodes(buildFxOpcodes({}));
+	registry.init({ 200: "Bounce:SpellLevelDec", 259: "SpellTrap" });
+	const caster = new Actor();
+	const target = new Actor();
+	const actors = new Map([
+		[caster.getGlobalID(), caster],
+		[target.getGlobalID(), target],
+	]);
+	const resolve = (id) => actors.get(id) ?? null;
+	target.fxqueue = new EffectQueue({ resolveEffect: (ref) => registry.resolveEffect(ref) });
+	const projectile = new Projectile();
+	projectile.Caster = caster.getGlobalID();
+	projectile.Target = target.getGlobalID();
+	projectile.area = { getActorByGlobalID: resolve };
+	projectile.effects = new EffectQueue({ getCasterObject: (effect) => resolve(effect.CasterID) });
+	projectile.effects.addEffect(
+		Object.assign(new Effect(), { Power: 2, CasterID: projectile.Caster }),
+	);
+	return { projectile, caster, target };
+}
+
+test("DEF-1: the target queue spends reflection charges and the projectile returns to its caster (EffectQueue.cpp:916–920, Projectile.cpp:356–369)", () => {
+	const { projectile, caster, target } = spellDefenseProjectile();
+	target.Modified[IE.IE_BOUNCE] = BNC.LEVEL_DEC;
+	target.fxqueue.addEffect(
+		Object.assign(new Effect(), { Opcode: 200, Parameter1: 3, Parameter2: 2 }),
+	);
+	assert.equal(projectile.getTarget() === caster, true);
+	assert.equal(projectile.Target, caster.getGlobalID());
+	assert.equal(target.fxqueue.effects[0].Parameter1, 1);
+});
+
+test("DEF-1: Spell Trap spends all live pools and wraps the matched spell level (EffectQueue.cpp:862–875,1823–1839)", () => {
+	const { projectile, target } = spellDefenseProjectile();
+	target.fxqueue.addEffect(
+		Object.assign(new Effect(), { Opcode: 259, Parameter1: 5, Parameter2: 3 }),
+	);
+	target.fxqueue.addEffect(
+		Object.assign(new Effect(), {
+			Opcode: 259,
+			Parameter1: 3,
+			Parameter2: 2,
+			Parameter3: 0xffffffff,
+		}),
+	);
+	assert.equal(projectile.getTarget() === null, true);
+	assert.deepEqual(
+		target.fxqueue.effects.map((effect) => [effect.Parameter1, effect.Parameter3]),
+		[
+			[3, 0],
+			[1, 1],
+		],
+	);
+});
+
+test("DEF-3: reflected spells keep the full unsigned overlay mask (EffectQueue.cpp:2297–2301)", () => {
+	const { projectile, target } = spellDefenseProjectile();
+	projectile.effects.checkType = () => -1;
+	target.Modified[IE.IE_SANCTUARY] = ((1 << OV.OV_DEATHARMOR) | (1 << OV.OV_BOUNCE)) >>> 0;
+	assert.equal(projectile.effects.checkImmunity(target), -1);
+	assert.equal(target.Modified[IE.IE_SANCTUARY], 0x83000000);
 });
 
 test("CreateIteration: type-1 child inherits payload, caster, bend and speed, then updates (Projectile.cpp:176–195)", async () => {

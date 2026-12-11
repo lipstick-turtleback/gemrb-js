@@ -353,11 +353,37 @@ hour clears the weather-ready bit, refreshes the clock, checks current
 area inventory expiry and changes music if the day band changed. A skip
 of at least one hour applies Constitution or effect-based regeneration
 and recalls familiars in a day/night area. Heal-only mode keeps
-regeneration while suppressing the other hour-skip work. Scripted time
-changes can shift the party fatigue timers forward. BG1 auto-close and
-tileset/movie transitions are separate pending limbs
+regeneration while suppressing the other hour-skip work. The full hour
+skip also runs the BG1 automatic door-closing pass. Scripted time changes
+shift the party fatigue timers forward and suppress the transition movie
+when the area switches tilesets
 (`Game.cpp:1429–1513`, `Actor.cpp:3158–3171,8161–8170`,
 `Interface.cpp:140–162,3996–4011`).
+
+`Game::AdvanceTime` takes an unsigned 32-bit duration for every branch
+(`Game.cpp:1429–1494`). A scripted advance adds that duration to both
+party fatigue timers. On the 64-bit oracle, those timers are `tick_t`
+(`Actor.h:319–320`, `includes/globals.h:160`). The initial rest estimate
+uses unsigned 32-bit arithmetic before being stored in the wider timer.
+Later checks divide elapsed `tick_t` values by the four-hour period and
+store the difference as a 32-bit fatigue increment. Outside the
+`AREA_OVERRIDE` branch, the Constitution comparison reads modified
+fatigue as signed before the `fatigmod.2da` luck lookup
+(`Actor.cpp:3183–3209`).
+
+Constitution recovery reads the cached `hpconbon` columns through
+`GetConstitutionBonus`. The rate is scaled by the default ticks per
+second except for the first party member under `AREA_OVERRIDE`, who
+uses the TNO column as-is. The live tick takes the unsigned clock modulo
+that rate. The full-hour skip divides the unsigned duration by the rate
+and passes the quotient to `Heal(int)` (`Actor.cpp:3117–3126,3158–3171`,
+`Game.cpp:1464–1474`, `Interface.cpp:140–163,3996–4011`).
+
+The regeneration effect narrows its frequency multiplier to 32 bits
+before applying haste or slow. Its next-heal latch keeps the low 32 bits
+of the scheduled tick. Percent mode uses the low 32 bits of maximum HP
+times the authored percentage before dividing by 100
+(`FXOpcodes.cpp:958–967,3478–3535`, `Actor.cpp:11699–11710`).
 
 ## 7. Port mapping
 

@@ -169,6 +169,33 @@ test("TryDisarm success removes trap, fail triggers it (Highlightable.cpp:226–
 	assert.equal(h2.Trapped, 0, "failed disarm triggers the trap (clears it)");
 });
 
+test("THS-1: classic locks reject a stored negative lockpicking skill (Highlightable.cpp:182–197)", () => {
+	const h = mkH();
+	const { events } = instrumentFeedback(h);
+	assert.equal(h.tryPickLock(mkActor({ getStat: () => 0xfffffffd }), 30, 0), false);
+	assert.ok(events.some((e) => e.kind === "trigger" && e.id === TRIGGER.picklockfailed));
+});
+
+test("THS-1: classic disarming rolls with signed skill and can spring the trap (Highlightable.cpp:274–315)", () => {
+	const rolls = [];
+	const h = mkH({
+		roll: (_dice, size) => {
+			rolls.push(size);
+			return 0;
+		},
+	});
+	const { events } = instrumentFeedback(h);
+	h.Trapped = 1;
+	h.TrapDetected = 1;
+	h.TrapRemovalDiff = 30;
+	const sprung = [];
+	h.triggerTrap = (...args) => sprung.push(args);
+	h.tryDisarm(mkActor({ getStat: () => 0xfffffffd }));
+	assert.deepEqual(rolls, [-1]);
+	assert.deepEqual(sprung, [[-1, 7]]);
+	assert.ok(events.some((e) => e.kind === "trigger" && e.id === TRIGGER.disarmfailed));
+});
+
 test("InfoPoint Reset re-evaluates use-point flag (InfoPoint.cpp:42–45)", () => {
 	let mode = GFFlags.USEPOINT_400;
 	const ip = new InfoPoint({ hasFeature: (f) => f === mode });

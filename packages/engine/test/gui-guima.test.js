@@ -463,6 +463,20 @@ test("GetDestinationArea: a regular encounter picks a valid encounter area, cent
 	assert.equal(worldmap.calls.encounterAreas[0].area, "ENCA");
 });
 
+test("GetDestinationArea: the encounter cost is returned as a signed distance", () => {
+	for (const randomEncounter of [false, true]) {
+		const link = makeLink({ EncounterAreaResRef: ["ENCA", "", "", "", ""] });
+		const { control } = makeDestination({
+			distance: (name) => (name === "ENCLINK" ? -0x80000000 : 5),
+			link,
+			entries: [{ AreaName: "ENCLINK", AreaResRef: "ENCLINK" }],
+			encounter: true,
+			randomEncounter,
+		});
+		assert.equal(control.getDestinationArea(true).Distance, 0x7ffffffc);
+	}
+});
+
 test("GetDestinationArea: no valid encounter area keeps the route distance", () => {
 	const link = makeLink({ EncounterAreaResRef: ["", "AR0600", "", "", ""] });
 	const { control, worldmap } = makeDestination({

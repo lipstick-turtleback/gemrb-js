@@ -1,0 +1,14 @@
+# Fatigue and elapsed time review · 2026-12-10
+
+| ID    | Port location                                                        | Oracle                                                                                   | Finding                                                                                                                                                                                                                                                                                                                 |
+| ----- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FAT-1 | `core/Game.js` advanceTime                                           | `Game.cpp:1429–1494`                                                                     | The game clock wrapped to 32 bits, but the original signed JS argument still controlled hourly regeneration and rest side effects. GemRB receives an `ieDword` and uses that unsigned duration throughout.                                                                                                              |
+| FAT-2 | `core/Game.js` advanceTime, `core/Scriptable/Actor.js` updateFatigue | `Game.cpp:1488–1494`, `Actor.cpp:3183–3192`, `Actor.h:319–320`, `includes/globals.h:160` | Fatigue timers and elapsed subtraction were narrowed to 32 bits before dividing into four-hour periods. The 64-bit GemRB build stores timers as unsigned long and narrows only the difference between the quotients. A low clock at load can trigger the divergence through the initial, unsigned 32-bit rest estimate. |
+| FAT-3 | `core/Scriptable/Actor.js` updateFatigue                             | `Actor.cpp:3196–3207`                                                                    | A fatigue effect can leave a signed negative modification stored as an unsigned stat. GemRB casts that stat to signed before comparing with the Constitution bonus. The port compared the unsigned value and passed inflated fatigue to the luck table.                                                                 |
+
+Verified clean in the event sequence: on an hour boundary the weather flag
+is cleared before the clock callback, then current-area inventory expiry and
+the day/night song update run. Full-hour skips reset comments and check
+regeneration before the heal-only return. A scripted DayNight can change the
+tileset without playing a transition movie (`Game.cpp:1434–1513`,
+`Actions.cpp:5505–5513`).

@@ -217,6 +217,56 @@ test("parses the FLT (frame lookup table); V1 cycles index it, not frames (Cache
 	]);
 });
 
+// BFT-1 (r2278): IWD:EE MGO2SDE has empty cycles at FirstFrame 0xFFFF, so CacheFLT
+// sizes the FLT at 65535 (BAMImporter.cpp:233–247). ReadArray past EOF fails whole
+// (MemoryStream.cpp:35–37) and the value-initialised vector stays zero: every cycle
+// shows frames[0]. A null FLT made 2-frame cycles of null sprites that crashed the
+// draw loop in Palette.equals.
+test("a short FLT (empty cycle at 0xFFFF) is upstream's zero table, logged; cycles show frame 0", async () => {
+	// sig(8) + header(16) + 1 frame entry(12) + 2 cycles(8) = 44; palette at 44; frame data at 1068.
+	const data = new Uint8Array(1068 + 4);
+	const dv = new DataView(data.buffer);
+	for (let i = 0; i < 8; i++) dv.setUint8(i, "BAM V1  ".charCodeAt(i));
+	dv.setUint16(8, 1, true); // frameCount
+	dv.setUint8(10, 2); // cycleCount
+	dv.setUint32(12, 24, true); // framesOffset
+	dv.setUint32(16, 44, true); // paletteOffset
+	dv.setUint32(20, 1068, true); // fltOffset: only 2 entries fit before EOF
+	dv.setUint16(24, 2, true); // w
+	dv.setUint16(26, 2, true); // h
+	dv.setUint32(32, 0x80000000 | 1068, true); // uncompressed data
+	dv.setUint16(36, 0, true); // cycle 0 framesCount (empty)
+	dv.setUint16(38, 0xffff, true); // cycle 0 firstFrame 0xFFFF
+	dv.setUint16(40, 3, true); // cycle 1 framesCount
+	dv.setUint16(42, 2, true); // cycle 1 firstFrame
+	data.fill(0x07, 1068, 1072);
+	const lines = [];
+	const { mainLogger } = await import("../src/core/Logging/MainLogger.js");
+	const origOnce = mainLogger.once;
+	mainLogger.once = (key, _level, owner, fmt, ...args) => {
+		lines.push({ key, owner, fmt, args });
+		return true;
+	};
+	let bam;
+	try {
+		bam = await parseBam({ name: "flt-short.bam", bytes: data });
+	} finally {
+		mainLogger.once = origOnce;
+	}
+	assert.equal(bam.flt.length, 0xffff);
+	assert.ok(bam.flt.every((v) => v === 0));
+	assert.equal(lines.length, 1);
+	assert.equal(lines[0].owner, "BAMImporter");
+	assert.deepEqual(lines[0].args, ["flt-short.bam", 0xffff, 1068, 1072]);
+	const factory = bam.getAnimationFactory();
+	assert.equal(factory.getCycle(0), null);
+	const anim = factory.getCycle(1);
+	assert.equal(anim.getFrameCount(), 3);
+	const f0 = factory.getFrameWithoutCycle(0);
+	assert.ok(f0);
+	assert.deepEqual(anim.frames, [f0, f0, f0]);
+});
+
 test("rejects non-BAM data", async () => {
 	await assert.rejects(parseBam({ name: "junk", bytes: new Uint8Array(100) }), /Not a BAM file/);
 });

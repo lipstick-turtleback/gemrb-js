@@ -35,6 +35,9 @@ const REPORTS =
  * to re-read it).
  */
 const ALLOWED = new Map([
+	// formatObject (r2285): this is the logger itself — a throwing toString is reported inside the
+	// line being written ("[toString threw: …]"), since logging from the logger would recurse.
+	["packages/engine/src/core/Logging/Logging.js#0", "reported inside the formatted log line"],
 	// `failed(error)` logs an ERROR with the movie ref and finishes the modal (:4122). The ordinal moved
 	// 3 → 4 in wave 19 because the saveConfig rewrite added a logged catch above it (W19-S1-02).
 	["packages/engine/src/core/Interface.js#4", "forwards to failed(), which logs"],

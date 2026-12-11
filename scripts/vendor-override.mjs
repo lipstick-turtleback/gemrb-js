@@ -47,6 +47,8 @@ const DIRS = [
 	// It is allowlisted out for repo weight; add `"41parena.bcs"` to this row's list to
 	// vendor it whole (see decisions.md, r1961).
 	["iwd2", "OVERRIDE_IWD2", ["drmtxt2.2da", "efftext.2da", "skillrac.2da"]],
+	// r2276: BG:EE — upstream's override/bgee is the single EE-engine wildmag.2da.
+	["bgee", "OVERRIDE_BGEE"],
 	["shared", "OVERRIDE_SHARED"],
 ];
 // .bcs and .vvc stay binary: these copies are compiled/binary despite the
@@ -103,9 +105,12 @@ for (const [dir, name, allowlist] of DIRS) {
 	console.log(`${dir}.js: ${entries.length} files, ${out.length} bytes of source`);
 }
 
+// The index lists every vendored set from DIRS (it used to be a hand list; r2276).
+const exportsList = DIRS.map(([dir, name]) => `export { ${name} } from "./${dir}.js";`).sort();
 writeFileSync(
 	join(OUT, "index.js"),
-	`// GemRB port: core/Interface.cpp:347–360 (override/<GameType> + override/shared above the game files)
+	`// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: core/Interface.cpp:347–360 (override/<GameType> + override/shared above the game files)
 /**
  * Vendored GemRB override/<gameType>/ engine data (see sibling files for
  * provenance; scripts/vendor-override.mjs regenerates them). Mounted by
@@ -115,10 +120,7 @@ writeFileSync(
  * @module data/override
  */
 
-export { OVERRIDE_BG2EE } from "./bg2ee.js";
-export { OVERRIDE_BG2 } from "./bg2.js";
-export { OVERRIDE_IWD2 } from "./iwd2.js";
-export { OVERRIDE_SHARED } from "./shared.js";
+${exportsList.join("\n")}
 `,
 );
 console.log(`total vendored source bytes: ${totalBytes}`);

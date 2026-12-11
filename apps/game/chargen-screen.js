@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pre-game GUI phase: the engine's campaign menus and character generation
-// scripts run on an engine WindowManager drawn to the
-// canvas, fed by the same EventMgr path as the in-game HUD. Upstream, Interface::Main
-// keeps running HandleFlags/DrawWindows before any game window exists
-// (Interface.cpp:1029–1100); this host loop is that slice. It ends when
-// HandleFlags' QF_ENTERGAME reaches the host enterGame seam
-// (Interface.cpp:852–884), and resolves with the protagonist it was given.
+// Pre-game GUI phase: the engine's start menu, campaign menus and character generation
+// scripts run on an engine WindowManager drawn to the canvas, fed by the same EventMgr path
+// as the in-game HUD. Upstream, Interface::Main keeps running HandleFlags/DrawWindows
+// before any game window exists (Interface.cpp:1029–1100); this host loop is that slice.
+// The script it runs is the one bootEngine armed at Init (`SetNextScript("Start")`,
+// Interface.cpp:408) — the engine decides the entry, not the host. It ends when HandleFlags'
+// QF_ENTERGAME reaches the host enterGame seam (Interface.cpp:852–884), and resolves with
+// the protagonist it was given.
 
-import { EventMgr, EventType, extToType, GEM_MB, LOG_LEVEL, mainLogger, Point } from "@grb/engine";
+import { EventMgr, EventType, GEM_MB, mainLogger, Point } from "@grb/engine";
 import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
 const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
@@ -28,10 +29,6 @@ export async function runCharGenScreen(
 	prepared,
 	{ saveConfig, signal: bootSignal } = {},
 ) {
-	if (!(await eng.scheduler.getBytes("GUICG", extToType("chu")))) {
-		mainLogger.event(LOG_LEVEL.ERROR, "CharGen", {}, "GUICG.chu is not in this installation");
-		throw new Error("GUICG.chu is not in this installation");
-	}
 	const { manager, events } = prepared;
 	eng.guiHooks.windowServices.saveConfig = saveConfig;
 
@@ -113,7 +110,6 @@ export async function runCharGenScreen(
 	});
 	const priorEnterGame = eng.guiHooks.enterGame;
 	eng.guiHooks.enterGame = (pc, saved) => resolveEntry({ pc, saved });
-	eng.guiScriptSvc().setNextScript("Start"); // bg2/Start.py:115–165
 	bootSignal?.addEventListener("abort", () => resolveEntry(null), { signal, once: true });
 	if (bootSignal?.aborted) resolveEntry(null);
 

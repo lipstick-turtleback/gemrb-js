@@ -25,7 +25,13 @@ const is3ed = (f) => f === GFFlags.RULES_3ED;
 const strings = { 100: "Fireball", [HCStrings.Casts]: "unrelated tlk row" };
 const hcStrings = { [HCStrings.Casts]: "Casts" };
 
-function scene({ third = true, roll = () => 15, neighbours = [], casterEA = IE.EA_ENEMY } = {}) {
+function scene({
+	third = true,
+	roll = () => 15,
+	neighbours = [],
+	casterEA = IE.EA_ENEMY,
+	spellLevel = 3,
+} = {}) {
 	const rolls = [];
 	const caster = {
 		Pos: new Point(100, 100),
@@ -40,7 +46,7 @@ function scene({ third = true, roll = () => 15, neighbours = [], casterEA = IE.E
 	};
 	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
 		hasFeature: third ? is3ed : () => false,
-		getSpell: () => ({ SpellLevel: 3, SpellName: 100 }),
+		getSpell: () => ({ SpellLevel: spellLevel, SpellName: 100 }),
 		getString: (ref) => strings[ref] ?? "",
 		getHCString: (idx) => hcStrings[idx] ?? "",
 		roll: (d, sides, adj) => roll(d, sides, adj),
@@ -128,6 +134,28 @@ test("SpellcraftCheck: failure, skips, first-success break (Scriptable.cpp:1194�
 	const s3 = scene({ neighbours: [first, second] });
 	s3.s.spellcraftCheck(s3.caster, "SPWI304");
 	assert.equal(secondQueried, false, "breaks after the first success");
+});
+
+test("SCA-1: Spellcraft narrows the level plus 15 to a signed DC (Scriptable.cpp:1188–1205)", () => {
+	const { s, caster, rolls } = scene({ spellLevel: 0xfffffffe, neighbours: [detective()] });
+	s.spellcraftCheck(caster, "SPWI304");
+	assert.equal(s.overHead.getText(0), ".:Casts Fireball:.");
+	assert.equal(rolls.find((r) => r.rollString)?.rollString[4], 13);
+});
+
+test("SCA-1: a stored skill penalty reduces the Spellcraft roll (Scriptable.cpp:1197–1205)", () => {
+	const d = detective({
+		spellcraft: 0xffffffff,
+		intMod: 4,
+		getSkill: () => 3,
+	});
+	const { s, caster, rolls } = scene({ neighbours: [d] });
+	s.spellcraftCheck(caster, "SPWI304");
+	assert.ok(s.overHead.empty(0), "15 - 1 + 4 ties the DC");
+	assert.equal(
+		rolls.some((r) => r.rollString),
+		false,
+	);
 });
 
 test("DisplayString overHead fallback uses SetText (DisplayMessage.cpp:199–221)", () => {

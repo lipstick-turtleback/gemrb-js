@@ -393,13 +393,30 @@ BG2 (`gemrb.ini:146`): upstream reads `THAC0Bonus` unsigned and negates it at
 `combat.js` — the same net threshold (round-308 correction; the earlier "never
 set on BG2 discs" note was wrong).
 
+### Hand modifiers and equipped armor
+
+The engine checks the off-hand slot for a weapon before selecting the
+hand-specific accuracy modifier. The off hand uses full base attack
+bonus. A main-hand attack while dual-wielding removes the off-hand strike
+from its attack index before calculating the cascade. The generic
+modifier is signed before the THAC0 sign reversal
+(`Actor.cpp:6363–6387,7070–7084,7134–7158`).
+
+IWD2's armor skill penalty uses the configured armor slot to check the
+equipped item's magical flag. Magical armor reduces its penalty by one
+to a minimum of zero. Armor sounds use the same slot and derive the
+sound family from the item's animation code, then release the item
+reference (`Actor.cpp:11384–11404,11751–11798`, `Inventory.cpp:1273–1276`).
+
 ## 11. Opcode 25 — State:Poisoned (fx_set_poisoned_state)
 
 `FXOpcodes.cpp:1921–2024`, the damage twin of op 98's heal clock; the RPD
 enum is shared (`opcode_params.h:17–26`: PERCENT 1, POINTS 2, SECONDS 3,
 ROUNDS 4, TURNS 5, SNAKE 6, "RPD_7" 7, ENVENOM 8 — the poison-only 6/7/8
 the §6 regen port noted). `parameter2` picks the mode, `parameter1` follows
-it, the interval is `tmp × adjustedTimeStep(parameter4 || 1 seconds)` and
+it. The base frequency is the 32-bit product of `Parameter4 || 1` and
+the default ticks per second. Haste or slow adjusts that frequency before
+the mode multiplies it by `tmp` in `tick_t`. The damage gate is
 the gate is **`GameTime % interval == 0`** (`:2018–2021`) — modulo, no
 anchor, no drift: unlike regen's `Parameter5 >= gameTime` clock, a poison
 cast on a boundary ticks **on the first apply** (`:1936`'s dedupe pass is
@@ -412,44 +429,43 @@ set `:1940`) is not resisted, only the damage.
 
 - **PERCENT** (`:1953–1964`): `HandlePercentageDamage` (`:958–968`) converts
   on first apply: `total = maxHP × p1 / 100`, `pts = trunc(total /
-trunc((Duration − GameTime) / tps))` clamped up from 0 to 1; then every
-  **second** (`parameter4` does not stretch it — `timeStep` only) the pool
+trunc((Duration − GameTime) / tps))` clamped up from 0 to 1. On each
+  adjusted frequency boundary the unsigned pool
   `Parameter5` is decremented by `pts` **before** the damage, and a pool
-  already ≤ 0 at a boundary aborts the effect (`:1961 FX_ABORT` → our
-  `FX_RESULT.REMOVE` = unconditional JUST_EXPIRED tombstone,
-  `EffectQueue.cpp:1256–1261`). The first-apply tick damages **without** a
+  already ≤ 0 when read as signed aborts the effect (`:1961 FX_ABORT`,
+  marked JUST_EXPIRED in `EffectQueue.cpp:1256–1261`). The first-apply tick damages **without** a
   pool decrement, so a spent pool deals `pts` one time over the total —
   upstream-faithful overshoot.
 - **POINTS** (`:1982–1985`): `p1` damage every `p4 || 1` seconds.
 - **SECONDS** (`:1978–1981`): 1 damage every `p1` rounds (6 s); `p1 = 0`
   makes `tmp` 0 and `if (tmp && GameTime % tmp)` (`:2019`) falls through —
   damage **every pass** (ported verbatim, no clamp).
-- **ROUNDS/TURNS** (`:1970–1977`): `p1` damage every round / turn (60 s).
-  The EE RPD_ROUNDS rewrite of §6 is as dead here as it is for regen.
-- **SNAKE** (`:1986–1994`): no damage at all — `STAT_SET(IE_HELD 58, 1)` +
-  `STATE_SET(STATE_HELPLESS 0x20)` every `p1` seconds (a hold that
-  refreshes its own duration).
-- **RPD_7** (`:1995–1998`): `p1` damage every `parameter3` seconds — the
-  only mode where p3 (not p1/p4) is the interval.
-- **ENVENOM** (`:1999–2007`): converts the poison into a direct
-  `NewStat(IE_CONSTITUTION, p1, MOD_ADDITIVE)` (`p1` negative in practice;
-  e.g. Shadowdancer's poison blades), `damage = 0`, and self-tombstones
-  (`FX_ABORT`-equivalent removal after one application — we return REMOVE).
-  The EE `STATE_VENOM` branch (`:2008–2013`) is dead data on BG2 like every
-  other EE gate.
+- **ROUNDS/TURNS** (`:1969–1977`): damage every round or turn, scaled by the
+  adjusted frequency. Rounds use `Parameter3` with `HAS_EE_EFFECTS` and
+  `Parameter1` otherwise. Turns use `Parameter1`.
+- **SNAKE** (`:1986–1994`): sets the held stat, icon and spell state and the
+  helpless state on each application. The first application displays the
+  held message. It deals no periodic damage.
+- **RPD_7** (`:1995–1998`): `Parameter1` damage every `Parameter3` adjusted
+  frequency intervals.
+- **ENVENOM** (`:1999–2013`): copies the poison to a transient
+  `ConstitutionModifier` with `Parameter1` and modifier mode 0. The effect
+  queue applies the copy immediately with the poison's first-apply flag.
+  The poison stays active and keeps its icon, with zero periodic damage.
 
-**Dedupe quirk** (`:1930–1939`): before applying, upstream counts live
-op-25 records matching P1/P2 (each side may be the `0xffffffff` wildcard;
-the `MATCH_RESREF` filter only runs for a **non-empty** `resource`,
-`:2221` — the 8-byte empty field of every real record never matches the
-`0xffffffff` sentinel compare) plus itself, and if `count > 1` asks
+**Dedupe quirk** (`:1930–1939`): before applying, upstream counts all
+op-25 records matching P1/P2 (a requested parameter of `0xffffffff`
+matches any value, and the resource filter only runs for a nonempty
+resource, `EffectQueue.cpp:2211–2227`), including itself when queued.
+If `count > 1` it asks
 `GetEffectOrder` — which matches the **opcode only**, ignoring the params —
 and returns `FX_APPLIED` silently when `order < count`. Net effect: two
 identical poisons both tick on first apply (the queue only receives the
 record after `ApplyEffect` returns), then only the last one keeps ticking;
 mixed-param poisons (A p1=3, B p1=5, C p1=3) can mutually silence the
 earlier wildcard-compatible one (A counts A+C=2, order 1 → silenced) —
-ported exactly, `poison.test.js` locks both patterns. The order count runs
+ported exactly. `fxopcodes.test.js` pins the identical-poison case, including
+the EE rounds override and actor poison resistance. The order count runs
 over `MATCH_LIVE_FX` (JUST_EXPIRED skipped, `core/EffectQueue.cpp:1306`),
 the param count runs over **all** records including tombstones (`:1932`).
 
@@ -459,8 +475,8 @@ the param count runs over **all** records including tombstones (`:1932`).
 state bit drops on the next `ResetStats` (it lives in `IE_STATE_ID 206`, a
 Modified stat). `fx_poison_resistance_modifier` (op 173 `0xad`,
 `:5286–5295`): `NewStat(IE_RESISTPOISON, p1, p2)` → APPLIED — a plain
-STAT_MOD feeding the dmginfo reduction; idempotent across refresh passes
-like every stat mod.
+STAT_MOD feeding the dmginfo reduction. With `HAS_EE_EFFECTS`, it uses
+additive mode regardless of `Parameter2`.
 
 **Disc evidence**: the BG2 demo KEY indexes zero ITM/SPL/EFF resources; all
 effect-bearing content is six loose override files, and the whole-disc
@@ -469,8 +485,10 @@ census of opcode 173 is **exactly three records** — one in each of
 outside `[featuresOffset, extHeadersOffset)` for rings), all
 `p1=100 p2=0 timing=INSTANT_WHILE_EQUIPPED(2) duration=0` → poison-immune
 rings, proven end-to-end (equip → RESISTPOISON 100 → 0 poison damage) by
-`poison-real-disc.test.js`. Opcode 25 and 11 have **zero users** in the
-demo, so the tick law is synthetic-record proven (`poison.test.js`).
+the archived SIM fixture `poison-real-disc.test.js`. The live
+`itm-real-disc.test.js` covers the equipping-block decode. Opcode 25 and 11
+have zero users in the demo. `fxopcodes.test.js` covers the live port with
+synthetic effect records.
 
 Ported, as in §6: the poisoned portrait icon (`:1940` third arg,
 `addPortraitIcon` in the poison handlers) and `Timers.checkHP`-style spawn

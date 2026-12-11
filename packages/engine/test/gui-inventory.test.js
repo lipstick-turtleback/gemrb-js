@@ -167,12 +167,18 @@ async function bootInventory(install) {
 		once() {},
 		getLevel: () => 0,
 	};
-	return bootEngine({
+	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,
 		config: { gamePath: path },
 		logger,
 	});
+	// This harness drives the HUD and event flags directly instead of running the pre-game
+	// start flow, so it drops the script Interface::Init armed (Interface.cpp:408) like the
+	// host's dev entries: a pending CHANGESCRIPT would make the first updateGameLoop clear
+	// the EF_OPENSTORE this suite queues.
+	eng.clearNextScript();
+	return eng;
 }
 
 test("BG2 inventory lifts stacks, swaps equipment, passes items, and drops them on close", {
@@ -484,8 +490,10 @@ test("BG2 GUISTORE opens a merchant, shows stock information and charges the sel
 	const quantity = amount.getControl(6);
 	quantity.textInput({ text: "xyz" });
 	assert.equal(quantity.queryText(), "1", "merchant quantity also rejects letters");
-	amount.getControl(6).setText("2");
-	amount.getControl(6).performAction(ControlAction.CustomAction);
+	quantity.setText("2");
+	quantity.performAction(ControlAction.CustomAction);
+	assert.equal(manager.modalWindow()?.windowId, 16, "the text action keeps the amount window open");
+	amount.getControl(2).performAction(ControlAction.Click); // Done (GUISTORE.py:1361–1364)
 	assert.equal(window.getControl(0x1000002b).text, String(2 * cost));
 
 	buy.performAction(ControlAction.Click);

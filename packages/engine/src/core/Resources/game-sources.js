@@ -22,13 +22,16 @@
 import {
 	OVERRIDE_BG2,
 	OVERRIDE_BG2EE,
+	OVERRIDE_BGEE,
 	OVERRIDE_IWD2,
 	OVERRIDE_SHARED,
 } from "../../data/override/index.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
+	UNHARDCODED_BGEE,
 	UNHARDCODED_IWD2,
+	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
@@ -168,16 +171,60 @@ export function detectGameType(filesystem, config = {}, autodetect = null) {
 			"GameType auto: no hint, falling back to engine.lua",
 		);
 	}
-	return filesystem?.existsSync?.("engine.lua") ? "bg2ee" : "bg2";
+	if (!filesystem?.existsSync?.("engine.lua")) return "bg2";
+	// r2275/r2276 (port extension, decisions.md): engine.lua names the EE game in
+	// `engine_mode` (0 = BGEE, 1 = BG2EE, 2 = IWDEE). GemRB never reads it — EE types come
+	// from GemRB.cfg — so it stands in for the config line the hosts do not have. Any other
+	// value (or none) keeps the established "bg2ee".
+	const mode = readEngineMode(readInstallText(filesystem, "engine.lua", mainLogger));
+	if (mode === 0) return "bgee";
+	return mode === 2 ? "iwdee" : "bg2ee";
+}
+
+/**
+ * engine.lua's `engine_mode = N` (port extension, r2275). Read with the same line walk as
+ * readEngineName (Interface.cpp:232–242): the first line naming `engine_mode`.
+ * @param {?string} text engine.lua content
+ * @returns {?number} the mode, or null when the file names none
+ */
+export function readEngineMode(text) {
+	if (!text) return null;
+	// bound: one pass over the file's lines
+	for (const line of String(text).split(/\r?\n/)) {
+		if (!line.includes("engine_mode")) continue;
+		const match = /engine_mode\s*=\s*(\d+)/.exec(line);
+		if (!match) {
+			logTo(
+				mainLogger,
+				LOG_LEVEL.WARNING,
+				"Resources",
+				"engine.lua engine_mode line has no number",
+			);
+			return null;
+		}
+		return Number(match[1]);
+	}
+	return null;
 }
 
 /**
  * GemRB's own `override/<gameType>/` sets, vendored (scripts/vendor-override.mjs). Upstream
  * ships these for every game type; the port vendors the types it targets and maps them here.
  */
-const OVERRIDE_BY_TYPE = Object.freeze({
+// r2280 (port deviation, decisions.md): every EE install ships the EE-format ITEMTYPE.2DA
+// (TAKESOUND/DROPSOUND/SLOT) in its BIFs, which beats GemRB's unhardcoded slot table
+// (game data precedes unhardcoded/, Interface.cpp:356–396). Read as a slot table it lets only
+// shields into equipment slots. Upstream's fix is override/bg2ee/itemtype.2da, mounted above
+// the game files; override/bgee lacks it, so BG:EE and the composed IWD:EE take it too.
+const OVERRIDE_EE_ITEMTYPE = Object.freeze({ "itemtype.2da": OVERRIDE_BG2EE["itemtype.2da"] });
+
+export const OVERRIDE_BY_TYPE = Object.freeze({
 	bg2ee: OVERRIDE_BG2EE,
 	bg2: OVERRIDE_BG2,
+	// r2276: upstream's own BG:EE set (bg2ee's EE-engine wildmag.2da), plus the EE slot table.
+	bgee: Object.freeze({ ...OVERRIDE_BGEE, ...OVERRIDE_EE_ITEMTYPE }),
+	// r2275: IWD:EE takes bgee's override set (the BG2 content fixes stay behind).
+	iwdee: Object.freeze({ ...OVERRIDE_BGEE, ...OVERRIDE_EE_ITEMTYPE }),
 	// Phase 7 item 1 (r1961): the IWD2 3ED tables (`efftext`, `skillrac`). Mounted
 	// ABOVE the game files (Interface.cpp:347–360); its 781 KB arena script is
 	// deliberately not vendored — see scripts/vendor-override.mjs and decisions.md.
@@ -199,6 +246,11 @@ const UNHARDCODED_BY_TYPE = Object.freeze({
 	// Phase 8 item 1 (r2020): PST's own 304-file set. Same licence exception and the same
 	// wiring law — a game type without an entry gets only `unhardcoded/shared`.
 	pst: UNHARDCODED_PST,
+	// r2276: upstream's own BG:EE set (unhardcoded/bgee).
+	bgee: UNHARDCODED_BGEE,
+	// r2275: IWD:EE's composed profile (data/unhardcoded/iwdee.js) — iwd + bg2ee + the
+	// four adapted files, built the way upstream built unhardcoded/bgee.
+	iwdee: UNHARDCODED_IWDEE,
 });
 
 /**

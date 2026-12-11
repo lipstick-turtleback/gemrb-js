@@ -1,11 +1,89 @@
 # Test-zone catalogue — which area to boot for what
 
-Owner directive: pick the zone by the thing under test, not by habit. Every row below is
-**measured from the shipped BG2:EE data** with [`scripts/area-census.mjs`](../../scripts/area-census.mjs)
+Owner directive: pick the zone by the thing under test. The BG2:EE rows
+are **measured from the shipped BG2:EE data** with [`scripts/area-census.mjs`](../../scripts/area-census.mjs)
 (`npm run areas:census`), so the numbers can be re-derived instead of remembered. Re-run it after a
 data change or when adding a zone; correct this table, not a chat message.
 
-## Booting one
+## Icewind Dale: Enhanced Edition
+
+The local root is `_blobs_/Icewind Dale Enhanced Edition`. Open the directory
+containing `chitin.key` and `engine.lua`, alongside `data/` and `lang/`. The
+English dialog table is `lang/en_US/dialog.tlk`.
+
+A read-only resource check on 2026-12-11 selected `gameType: "iwdee"` in
+`createGameSources`. It indexed 37,683 resources across 168 available
+archives, parsed `AR1000.ARE` and `START.CHU`, and read the 41,288-entry
+English dialog table as UTF-8. This covers the resource pipeline. Campaign
+boot and playthrough verification remain open. Debug-party area boots were checked on
+2026-12-11; see the zone list below.
+
+A separate headless check loaded `PLAT01.ITM` from the local archives.
+Placing it in an actor's armor slot selected the plate sound family
+and balanced the item cache across eight repeated lookups.
+
+### Testable IWD:EE zones (2026-12-11)
+
+Live debug-party boots pass for the areas below. Each one loads, renders and runs its area
+script. Serve the install with the `grb-dev-iwdee` launch entry
+(`GRB_DEV_GAME=<IWD:EE root>`, port 8095), then open
+`http://localhost:8095/?game=/game&debug=1&area=<AREA>`. Since r2275 the install boots
+as `iwdee` (page title "Icewind Dale EE"); the list below was first checked as `bg2ee`. Details:
+[IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md).
+
+| area   | actors / doors / containers / regions | use it for                                                    |
+| ------ | ------------------------------------- | ------------------------------------------------------------- |
+| AR1016 | 0 / 0 / 2 / 1                         | small interior, containers; the debug store screenshot        |
+| AR2102 | 1 / 0 / 0 / 1                         | small interior with one actor                                 |
+| AR6001 | 0 / 0 / 0 / 10                        | cave, many regions, own music (MX6001)                        |
+| AR1105 | cutscene on entry                     | cutscene start (`StartCutScene`, Poquelin), `DestroySelf`     |
+| AR3600 | 1 / 0 / 0 / 5                         | snow exterior, own music (MX3600)                             |
+| AR9105 | 1 / 2 / 1 / 1                         | doors and containers; `CHMB2` selection-sound table probe     |
+| AR1001 | 2 / 0 / 0 / 8                         | Easthaven-style interior, own music (MX1001)                  |
+| AR5302 | 4 / 0 / 3 / 5                         | several actors, `MoveToSavedLocationN` on entry               |
+| AR2100 | 16 / 12 / 0 / 20                      | ships `AR2100.ini` (`SpawnIni`); chapter text screen on entry |
+
+AR1016, AR2102, AR1105, AR9105 and AR5302 have no song of their own. They play the MX5000
+fallback. In a debug boot they log `Couldn't find area ''`: no master area has been entered
+yet (IWE-3, disproven).
+
+For archive and KEY inspection from the repository root:
+
+```sh
+npm run inspect -- "_blobs_/Icewind Dale Enhanced Edition"
+```
+
+The inspector checks for `dialog.tlk` at the root. The localized file is
+available at the path above.
+
+Detection selects `gameType: "iwdee"` from `engine.lua`'s `engine_mode = 2`
+(r2275); explicit probes may still pass it. The guarded `npm test` and `npm run test:data` commands still select
+their established BG2 datasets. IWD:EE uses the first game's rules and data.
+IWD2 tests for third-edition rules require IWD2 data or headless fixtures.
+
+## Baldur's Gate: Enhanced Edition
+
+The local root is `_blobs_/Baldur's Gate Enhanced Edition` (`engine.lua`
+`engine_mode = 0`, English `lang/en_US/dialog.tlk` with 34,000 entries). Since
+r2276 it boots as GemRB's own `bgee` profile (page title "Baldur's Gate 1 EE").
+Siege of Dragonspear ships unextracted as `dlc/sod-dlc.zip` and is not mounted
+(BGE-1 in [`found-issues.md`](found-issues.md)).
+
+### Testable BG:EE zones (2026-12-11)
+
+Serve with the `grb-dev-bgee` launch entry (`GRB_DEV_GAME=<BG:EE root>`, port 8096) and open `http://localhost:8096/?game=/game&debug=1&area=<AREA>`. Details:
+[BG:EE boot audit](audit-bgee-boot-2026-12-11.md).
+
+| Area   | Actors / doors / containers / regions | Use it for                                                 |
+| ------ | ------------------------------------- | ---------------------------------------------------------- |
+| AR2600 | 45 actors                             | Candlekeep — the campaign start, a dense friendly crowd    |
+| AR0700 | 90 / 12 / 13 / 32                     | Baldur's Gate centre — busiest city block, many doors      |
+| AR4800 | 29 / 9 / 7 / 62                       | Nashkel — many regions (travel and info triggers)          |
+| AR2301 | 17 / 0 / 2 / 3                        | Friendly Arm Inn interior — script-created NPC (Dorn)      |
+| AR1900 | 20 / 0 / 29 / 7                       | bandit camp — hostile actors with `RNDTRE` random treasure |
+| AR0602 | 2 / 0 / 0 / 1                         | tiny interior with no area script                          |
+
+## Booting a BG2:EE zone
 
 ```sh
 GRB_DEV_GAME="/path/to/Baldur's Gate II Enhanced Edition" npm run dev

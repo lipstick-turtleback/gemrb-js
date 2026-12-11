@@ -36,6 +36,10 @@ async function loadGame(t) {
 			getLevel: () => 0,
 		},
 	});
+	// This harness drives a game directly instead of running the start flow, so it drops the
+	// script Interface::Init armed (Interface.cpp:408) the way the host's dev entries do:
+	// HandleFlags would otherwise run Start.OnLoad on the first frame and clear EventFlag.
+	eng.clearNextScript();
 	await eng.loadCampaignTemplate();
 	return eng;
 }

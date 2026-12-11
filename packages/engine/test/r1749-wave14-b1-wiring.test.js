@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-
+import { GameData } from "../src/core/GameData.js";
 import { fillCoreSeams } from "../src/core/GameScript/GameScript.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { GFFlags } from "../src/core/globals.js";
@@ -102,6 +102,36 @@ test("r1749/S1-05: GetNumberOfAttacks' 3ed base falls back to the actor's SetBas
 	a.fxqueue = { hasEffectWithParam: () => null };
 	a.setBaseAPRandAB = () => 3;
 	assert.equal(a.getNumberOfAttacks(), 3, "base APR from the actor, not from a missing seam");
+});
+
+test("APR-1: IWD2 actors count their off-hand weapon using the live actor path (Actor.cpp:6689–6714)", () => {
+	const gameData = new GameData();
+	gameData.ItemCache.setAt("DAGGER", { Name: "DAGGER" });
+	gameData.ItemCache.setAt("SHIELD", { Name: "SHIELD" });
+	const actor = new Actor({ gameData, checkItemType: (item) => (item.Name === "DAGGER" ? 1 : 0) });
+	actor.third = true;
+	actor.setBaseAPRandAB = () => 3;
+	actor.setStat(IE.IE_NUMBEROFATTACKS, 4);
+	let resref = "DAGGER";
+	actor.inventory.getUsedWeapon = () => ({ item: { ItemResRef: resref }, slot: 123 });
+	assert.equal(actor.getNumberOfAttacks(), 6);
+
+	resref = "SHIELD";
+	actor.setStat(IE.IE_NUMBEROFATTACKS, -2);
+	assert.equal(actor.getNumberOfAttacks(), 3, "the native signed comparison keeps base APR");
+	assert.deepEqual(
+		[gameData.ItemCache.refCount("DAGGER"), gameData.ItemCache.refCount("SHIELD")],
+		[1, 1],
+	);
+});
+
+test("APR-1: IWD2 returns doubled APR at the native unsigned width (Actor.cpp:6702–6714)", () => {
+	const actor = new Actor({});
+	actor.third = true;
+	actor.setBaseAPRandAB = () => 1;
+	actor.isDualWielding = () => false;
+	actor.fxqueue = { hasEffectWithParam: () => true };
+	assert.equal(actor.getNumberOfAttacks(), 0xfffffffd);
 });
 
 test("r1749/S5-07: WillDraw calls UpdateCursor unconditionally", () => {

@@ -82,7 +82,11 @@ export function isBG2OrEE(svc) {
 
 /** IsBG2EE (GameCheck.py:42–43). */
 export function isBG2EE(svc) {
-	return gameType(svc) === "bg2ee";
+	// r2275 port extension: IWD:EE runs the bg2 scripts, and its CHU packs carry BG2:EE's
+	// window and control ids (all 33 shared packs, ~95% of windows; decisions.md r2275), so
+	// it takes every bg2ee GUI branch. BG2 *content* checks use IsBG2OrEE, which stays false.
+	const t = gameType(svc);
+	return t === "bg2ee" || t === "iwdee";
 }
 
 /** IsBGEE (GameCheck.py:45–46). */
@@ -97,7 +101,13 @@ export function isPSTEE(svc) {
 
 /** IsAnyEE (GameCheck.py:51–52). */
 export function isAnyEE(svc) {
+	// iwdee (r2275) is covered through isBG2EE above.
 	return isBG2EE(svc) || isBGEE(svc) || isPSTEE(svc);
+}
+
+/** IWD:EE (port extension, r2275; decisions.md) — no GameCheck.py counterpart. */
+export function isIWDEE(svc) {
+	return gameType(svc) === "iwdee";
 }
 
 /** IsBG2Demo (GameCheck.py:54–55) — the `BG2Demo` attribute flag. */
@@ -131,7 +141,8 @@ export function isTOB(svc) {
 /** UsesBG2GUI (GameCheck.py:68–69). */
 export function usesBG2GUI(svc) {
 	const t = gameType(svc);
-	return t === "bg2" || t === "bg2ee" || t === "bgee" || isBG2Demo(svc);
+	// iwdee (r2275, port extension): the EE CHUs are BG2-layout windows, as for bgee.
+	return t === "bg2" || t === "bg2ee" || t === "bgee" || t === "iwdee" || isBG2Demo(svc);
 }
 
 /** HasTOB (GameCheck.py:71–72). */

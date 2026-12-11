@@ -93,6 +93,31 @@ test("r1567: every 4 hours past lastRested adds FatigueDiff (:3191–3197)", () 
 	assert.equal(a.BaseStats[IE.IE_FATIGUE], 1, "NewBase wrote the base stat (:3195)");
 });
 
+test("FAT-2: a low clock after loading uses the tick_t period boundaries (Actor.cpp:3183–3192)", () => {
+	const { a } = mkActor({ gameTime: 1, conFatigueBonus: 0, luckMod: 0 });
+	a.updateFatigue();
+	assert.equal(a.Timers.lastRested, 0xfffffda9); // uint32 (1 − 600), widened to tick_t
+	a.services.game.gameTime = 601;
+	a.updateFatigue();
+	assert.equal(a.BaseStats[IE.IE_FATIGUE], 0);
+	// (2^64 − 2^32) % 1200 = 720. The next period starts at elapsed 1680.
+	a.services.game.gameTime = 1081;
+	a.updateFatigue();
+	assert.equal(a.BaseStats[IE.IE_FATIGUE], 1);
+});
+
+test("FAT-3: negative modified fatigue is floored before the luck lookup (Actor.cpp:3196–3207)", () => {
+	const { a } = mkActor({ gameTime: 10000 });
+	a.setStat(IE.IE_FATIGUE, -1);
+	let fatigueAtLuckLookup;
+	a.services.gameData.resolveStatBonus = () => {
+		fatigueAtLuckLookup = a.getStat(IE.IE_FATIGUE);
+		return 0;
+	};
+	a.updateFatigue();
+	assert.equal(fatigueAtLuckLookup, 0);
+});
+
 test("r1567: negative luck mod → FATIGUE icon + staggered complaint; countdown → Tired verbal (:3204–3227)", () => {
 	const { a, verbals } = mkActor({ gameTime: 10000, fatigue: 5, luckMod: -3, rollResult: 2 });
 	a.updateFatigue(); // load → updated=true → delay = Roll(3, 90, 0)*5 = 2*5 = 10, then same-call decrement → 9

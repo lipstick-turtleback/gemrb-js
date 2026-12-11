@@ -2863,6 +2863,62 @@ export function setSpellCore(core) {
 	spellCoreStore = core ?? null;
 }
 
+/**
+ * Installable implementations of Interface::ApplySpell and ApplySpellPoint
+ * (Interface.cpp:3648–3674). Resource and projectile services are injected.
+ */
+export function createSpellCore(gameData, services) {
+	function copySpell(spellRef) {
+		const base = gameData.getSpell(spellRef, true);
+		if (!base) {
+			Log(LogLevel.ERROR, "Core", "Could not load spell '{}'", spellRef); // rule 12
+			return null;
+		}
+		try {
+			return base.clone();
+		} finally {
+			// Port addition: release the cached lookup once the cast has its own copy.
+			gameData.freeSpell(base, spellRef, false); // GameData.cpp:206–209
+		}
+	}
+
+	return {
+		applySpell(spellRef, actor, caster, level) {
+			if (!actor) {
+				Log(LogLevel.ERROR, "Core", "ApplySpell '{}': missing target actor", spellRef); // rule 12
+				return;
+			}
+			const spell = copySpell(spellRef);
+			if (!spell) return;
+			const header = spell.getHeaderIndexFromLevel(level);
+			const block = spell.getEffectBlock(caster, actor.Pos, header, level, 0, services);
+			applyEffectQueueAt(block, actor, caster, actor.Pos);
+		},
+		applySpellPoint(spellRef, map, pos, caster, level) {
+			if (!map || !caster) {
+				Log(LogLevel.ERROR, "Core", "ApplySpellPoint '{}': missing area or caster", spellRef); // rule 12
+				return;
+			}
+			const spell = copySpell(spellRef);
+			if (!spell) return;
+			const header = spell.getHeaderIndexFromLevel(level);
+			const projectile = spell.getProjectile(caster, header, level, pos, services);
+			if (!projectile) {
+				Log(
+					LogLevel.ERROR,
+					"Core",
+					"ApplySpellPoint '{}': no projectile for header {}",
+					spellRef,
+					header,
+				);
+				return;
+			}
+			projectile.setCaster(caster.getGlobalID(), level);
+			map.addProjectile(projectile, caster.Pos, pos);
+		},
+	};
+}
+
 /** Interface::ApplySpell (Interface.cpp:3648–3659). */
 export function applySpell(spellRef, actor, caster, level) {
 	if (!spellCoreStore) {
@@ -3721,6 +3777,30 @@ export function getNextScript() {
 	return nextScript;
 }
 
+/**
+ * Drop the script Interface::Init armed (Interface.cpp:408 `SetNextScript("Start")`).
+ *
+ * Upstream has no "skip the menus" path: a process always runs `Start.OnLoad` first, and the
+ * field is only ever replaced by another SetNextScript. Host dev entries do exactly that (they
+ * arm DevStart, specs/boot-order.md §3). This seam exists only for headless harnesses — unit
+ * tests and soak probes — that build a game by hand without any GUI-script entry, where a
+ * pending `Start.OnLoad` would run over the live game on the first flag pass. Not an upstream
+ * member (rule 13; decisions.md r2281/r2282).
+ */
+export function clearNextScript() {
+	quitFlag &= ~QuitFlags.CHANGESCRIPT;
+	nextScript = "";
+}
+
+// BO-6: the in-flight async LoadGame of a HandleFlags pass, or null. While it is set the
+// main loop is "blocked inside LoadGame" (Interface.cpp:847): see mainLoopFrame.
+let pendingLoad = null;
+
+/** Whether a queued LoadGame is still in flight (BO-6). */
+export function isLoadPending() {
+	return pendingLoad !== null;
+}
+
 // Interface::gameToLoad (Interface.h:367) — queued by SetupLoadGame.
 let gameToLoad = { save: null, versionOverride: GAMVersion.GemRB };
 
@@ -3794,8 +3874,32 @@ export function handleFlags({
 
 	if (quitFlag & QuitFlags.LOADGAME) {
 		quitFlag &= ~QuitFlags.LOADGAME;
-		loadGame?.(gameToLoad.save, gameToLoad.versionOverride); // Interface.cpp:847
+		const loading = loadGame?.(gameToLoad.save, gameToLoad.versionOverride); // Interface.cpp:847
 		gameToLoad.save = null; // Interface.cpp:849 — the holder resets after the load
+		if (loading && typeof loading.then === "function") {
+			// DEVIATION (host boundary, BO-6): upstream's LoadGame is synchronous, so the
+			// QF_ENTERGAME below always sees the loaded game. The port's load awaits its
+			// resource reads; the pass stops here and resumes once it settles, exactly
+			// where upstream's blocked main loop would continue (see mainLoopFrame).
+			pendingLoad = loading.then(
+				() => {
+					pendingLoad = null;
+				},
+				(err) => {
+					pendingLoad = null;
+					// Interface.cpp:2620 error("Core", "Unable to load game.") aborts upstream;
+					// pumpLoadGame already logged that FATAL. Entering would enter an empty game.
+					Log(
+						LogLevel.ERROR,
+						"Core",
+						"HandleFlags: the queued load failed ({}); QF_ENTERGAME dropped",
+						err?.message ?? err,
+					);
+					quitFlag &= ~QuitFlags.ENTERGAME;
+				},
+			);
+			return;
+		}
 	}
 
 	if (quitFlag & QuitFlags.ENTERGAME) {
@@ -4640,9 +4744,22 @@ export function mainLoopFrame(opts = {}) {
 	const previous = clock.now ?? opts.getMilliseconds?.() ?? Date.now(); // :1024 seed
 	updateTimers(previous); // :1029–1039
 
-	// don't change scripts when quitting is pending (:1040–1043)
-	while (quitFlag && quitFlag !== QuitFlags.KILL) {
+	// BO-6: upstream's loop blocks on the synchronous load call in HandleFlags (Interface.cpp:847); only the
+	// load screen's LoadProgress draws. While the port's async load is in flight, the frame
+	// draws windows and does nothing else; the HandleFlags pass resumes once it settles.
+	if (pendingLoad) {
+		opts.drawWindows?.();
+		return false;
+	}
+
+	// don't change scripts when quitting is pending (:1040–1043); a pass that started an
+	// async load stops early (BO-6), so the loop also stops while it is pending.
+	while (quitFlag && quitFlag !== QuitFlags.KILL && !pendingLoad) {
 		handleFlags(opts.flagsSeams ?? {});
+	}
+	if (pendingLoad) {
+		opts.drawWindows?.();
+		return false;
 	}
 
 	if (opts.gameControl) {

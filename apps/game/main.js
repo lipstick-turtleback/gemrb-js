@@ -202,7 +202,9 @@ import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
+import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
+import { devEntryRecipe } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
 	loadHudWindows,
@@ -216,7 +218,6 @@ import {
 	mountLogPanel,
 	redrawDebugGeometry,
 } from "./log-console.js";
-import { createRandomHero } from "./random-hero.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
@@ -224,9 +225,6 @@ import { resolveShader, shaderRegistry } from "./shaders/index.js";
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
-/** Gold the `?debug=1` preview party starts with (host harness convenience, owner
- * request — shops/identify/temples need money; never applied to a real campaign). */
-const DEBUG_PARTY_GOLD = 9000;
 // The engine Video over this canvas. The default is the engine's own port of GemRB's
 // SDL 2 driver (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer
 // (`&sdl=pixi`: PixiJS renderer under the same SDL API). `?video=canvas` selects the
@@ -392,42 +390,6 @@ const warnMissing = (msg) => {
 	warnedResources.add(msg);
 	mainLogger.warning("CharAnimations", "missing resource: {}", msg);
 };
-
-async function readSaveSlot(filesystem, directory, worldMap) {
-	if (
-		directory
-			.split("/")
-			.some((part) => !part || part === "." || part === ".." || part.includes("\\"))
-	)
-		throw new Error("The save folder must be a relative path inside the game root");
-	const read = async (name) => {
-		const path = `${directory}/${name}`;
-		const file = await filesystem.open(path);
-		try {
-			return await (file.read?.(0, file.size) ?? file.readSync(0, file.size));
-		} finally {
-			await file.close?.();
-		}
-	};
-	// Interface.cpp:2541–2544 reads the classic loose WMP by WorldMapName.
-	// Keep accepting baldur.wmp for folders made with the earlier browser loader.
-	const map = [`${worldMap.toLowerCase()}.wmp`, "baldur.wmp"].find((name) =>
-		filesystem.existsSync(`${directory}/${name}`),
-	);
-	const [gam, sav, wmp] = await Promise.all([
-		read("baldur.gam"),
-		read("baldur.sav"),
-		map ? read(map) : undefined,
-	]);
-	mainLogger.event(
-		LOG_LEVEL.MESSAGE,
-		"SaveGame",
-		{ gam: gam.length, sav: sav.length, wmp: wmp?.length ?? 0, map: map ?? null },
-		"Read save folder {}",
-		directory,
-	);
-	return { gam, sav, wmp };
-}
 
 let activeKeyboard = null;
 // Per-boot teardown for resources that outlive the listeners' AbortSignal:
@@ -907,122 +869,74 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
 
-	const debugMode = !saveSlot && params.get("debug") === "1";
-	const randomHero = !saveSlot && !debugMode && isBG2OrEE(eng) && params.get("hero") === "random";
-	const useCharGen =
-		!saveSlot && !debugMode && isBG2OrEE(eng) && (randomHero || params.get("chargen") !== "0");
-	let loadedCampaign = Boolean(saveSlot);
+	// specs/boot-order.md: every entry runs the same pre-game loop (Interface::Main before a
+	// game window exists) and reaches play only through HandleFlags' QF_ENTERGAME. Opening a
+	// folder runs the Start script the engine armed at Init (Interface.cpp:408). A dev URL
+	// param arms the DevStart chain in its place (GemRB's demo/Start.py + SetupGame.py) with
+	// a recipe — which party, or which save — so the host never enters a game itself.
+	const { debugMode, randomHero, pregame } = bootEntry({
+		saveSlot,
+		params,
+		isBG2OrEE: isBG2OrEE(eng),
+	});
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
 	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
 	const startTable = eng.cache.peekTable("STARTARE");
 	const startArea = startTable?.getRow(startRow)?.[0];
+	if (pregame && !eng.hasStartFlow()) {
+		// A game whose own Start is not ported yet (classic iwd/how) would wait on a menu that
+		// never opens; refuse by name instead and point at the explicit dev entry.
+		const reason = `no ported start flow for game type "${eng.gameType}" — open with ?chargen=0 for the provisional party`;
+		mainLogger.event(LOG_LEVEL.ERROR, "Boot", { gameType: eng.gameType }, reason);
+		throw new Error(reason);
+	}
+	if (!pregame) {
+		eng.armDevStart(
+			devEntryRecipe(eng, {
+				saveSlot,
+				debugMode,
+				randomHero,
+				startArea,
+				onSaveQueued: () => {
+					setStatus("loading saved campaign…");
+					// bg2/Start.py:15–31 — a ToB save runs with oldgame = 0 (GameCheck.IsTOB).
+					if (worldMap === "WORLDM25") eng.guiScriptSvc().setVar("oldgame", 0);
+				},
+			}),
+		);
+	}
+	setStatus(pregame ? "start menu…" : "dev entry…");
+	emptyEl.style.display = "none";
+	const entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
+		saveConfig: saveGameplayConfig,
+		signal: keyboard.signal,
+	});
+	if (keyboard.signal.aborted) {
+		eng.cache.dispose();
+		return;
+	}
+	if (!entry) {
+		preparedHud.manager.dispose();
+		emptyEl.style.display = "";
+		setStatus("Campaign closed");
+		return;
+	}
+	const loadedCampaign = entry.saved;
 	let areaName;
 	let savedLeader = null;
-	let hero = null;
-	if (saveSlot) {
-		setStatus("loading saved campaign…");
-		await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot, worldMap));
-		if (worldMap === "WORLDM25") eng.guiScriptSvc().setVar("oldgame", 0);
-		// Interface.cpp:864–876 enters the first selected PC's area (slot 1 as fallback).
-		eng.game.consolidateParty();
-		savedLeader = eng.game.getFirstSelectedPC(true);
-	} else if (randomHero) {
-		// Dev path: the ported chargen laws with random picks, then CharGenEnd → EnterGame.
-		setStatus("creating a random hero…");
-		const result = await createRandomHero(eng);
-		if (!result) throw new Error("Random hero creation failed (see the log)");
-		hero = result.pc;
-	} else if (useCharGen) {
-		setStatus("campaign menu…");
-		emptyEl.style.display = "none";
-		const entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
-			saveConfig: saveGameplayConfig,
-			signal: keyboard.signal,
-		});
-		if (keyboard.signal.aborted) {
-			eng.cache.dispose();
-			return;
-		}
-		if (!entry) {
-			preparedHud.manager.dispose();
-			emptyEl.style.display = "";
-			setStatus("Campaign closed");
-			return;
-		}
-		loadedCampaign = entry.saved;
-		if (loadedCampaign) savedLeader = entry.pc;
-		else hero = entry.pc;
-	}
 	if (loadedCampaign) {
+		// Interface.cpp:864–876 enters the first selected PC's area (slot 1 as fallback).
+		savedLeader = entry.pc;
 		areaName = (savedLeader?.AreaName || eng.game.currentArea).toUpperCase();
+	} else if (debugMode) {
+		// The debug party waits for the chosen area (preview placement after it loads).
+		areaName = (params.get("area") || startArea).toUpperCase();
 	} else {
-		if (useCharGen) {
-			if (!hero) throw new Error("Character generation did not enter the game");
-			// CreatePlayer joined with JP_INITPOS (GameData.cpp:100–104, Game.cpp:393–431).
-			areaName = hero.AreaName.toUpperCase();
-		} else {
-			if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
-			areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
-			// Debug area jumps still need the global NPC roster from BALDUR.GAM.
-			setStatus("loading campaign and persistent characters…");
-			await eng.loadCampaignTemplate();
-		}
-		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
-		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
-		const startingParty = useCharGen
-			? []
-			: [
-					eng.createPartyMember({
-						classId: 2,
-						level: 7,
-						animId: 0x6000,
-						name: "FIGHTER",
-						abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
-					}),
-					...(debugMode
-						? [
-								eng.createPartyMember({
-									classId: 1,
-									level: 7,
-									animId: 0x6001,
-									name: "MAGE",
-									abilities: { int: 17, dex: 15, con: 12 },
-								}),
-								eng.createPartyMember({
-									classId: 3,
-									level: 7,
-									animId: 0x6003,
-									name: "CLERIC",
-									abilities: { wis: 17, str: 14, con: 14 },
-								}),
-							]
-						: []),
-				];
-		for (const pc of startingParty) {
-			eng.game.joinParty(pc);
-			if (!debugMode)
-				eng.game.initActorPos(pc); // Game.cpp:393–431
-			else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
-		}
-		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
-		// Debug harness only (owner request): the preview party starts with money so
-		// shops, identify, temples and donations are testable without loot grinding.
-		// Game::PartyGold is plain state (GAMImporter sets it from the saved GAM,
-		// GAMImporter.js:137) — this is the same field, not a new mechanism.
-		if (debugMode) {
-			// A debug area jump skips the campaign start script. Match the journal's
-			// chapter-zero display for the uninitialized chapter (GUIJRNL.py:80–82).
-			if (eng.guiScript.getGameVar("chapter") === 0xffffffff) eng.game.locals.set("CHAPTER", 0);
-			eng.game.partyGold = DEBUG_PARTY_GOLD;
-			mainLogger.event(
-				LOG_LEVEL.MESSAGE,
-				"Host",
-				{ gold: eng.game.partyGold },
-				"debug party starts with {} gold",
-				eng.game.partyGold,
-			);
-		}
-		if (!debugMode && !useCharGen) areaName = startingParty[0].AreaName.toUpperCase();
+		if (!entry.pc) throw new Error("Character generation did not enter the game");
+		// CreatePlayer joined with JP_INITPOS (GameData.cpp:100–104, Game.cpp:393–431).
+		areaName = entry.pc.AreaName.toUpperCase();
+		// New campaigns open with the compact log (the dev recipes did this before entry).
+		if (pregame) eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND);
 	}
 	const campaignLabel = loadedCampaign
 		? "Saved campaign"
@@ -1030,9 +944,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			? "Debug party"
 			: randomHero
 				? "New campaign · random hero"
-				: useCharGen
+				: pregame
 					? "New campaign"
-					: "New campaign · provisional fighter";
+					: "New campaign · provisional fighter (?chargen=0)";
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 

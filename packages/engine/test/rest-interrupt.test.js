@@ -191,16 +191,12 @@ test("hour skips apply constitution and effect regeneration during heal-only pas
 		actor.setBase(IE.IE_MAXHITPOINTS, 30);
 		actor.setBase(IE.IE_HITPOINTS, 5);
 		actor.setBase(IE.IE_CON, 20);
+		actor.services.getConstitutionBonus = (column, con) => {
+			assert.deepEqual([column, con], [3, 20]);
+			return 50;
+		};
 	}
 	game.pcs.push(enchanted);
-	const rates = {
-		getRowName: () => "1",
-		queryFieldSigned: (row, column) => {
-			assert.deepEqual([row, column], [19, 3]);
-			return 50;
-		},
-	};
-	game.services.gameData.loadTable = (name) => (name === "hpconbon" ? rates : null);
 	enchanted.fxqueue = {
 		hasEffect: (ref) => ref.name === "State:Regenerating",
 	};

@@ -20,6 +20,8 @@ import {
 	Effect,
 	FX_TARGET,
 	GFFlags,
+	IE,
+	IE_SPL,
 	Point,
 	SPLExtHeader,
 	Spell,
@@ -134,6 +136,38 @@ test("spldurat's maxDuration clamps and its special becomes the onset override",
 	};
 	assert.equal(cast("CAPPED").Duration, 30, "Spell.cpp:150–153 — min(duration, maxDuration)");
 	assert.equal(cast("ONSET").IsVariable, 4, "Spell.cpp:155–158 — the onset delay");
+});
+
+test("DUR-1: spell duration modifiers divide only the low unsigned product (Spell.cpp:245–259)", () => {
+	const spell = new Spell();
+	spell.SpellType = IE_SPL.WIZARD;
+	const duration = fx({ Target: FX_TARGET.PRESET, Duration: 0xfffffffd });
+	spell.ext_headers = [hdr({ features: [duration] })];
+	const caster = {
+		Type: 0,
+		getGlobalID: () => 1,
+		Modified: { [IE.IE_SPELLDURATIONMODMAGE]: 0x55555655 },
+	};
+	spell.getEffectBlock(caster, new Point(), 0, 1, 0);
+	assert.equal(duration.Duration, 42949665);
+});
+
+test("DUR-1: the PST override wraps before applying its maximum (Spell.cpp:145–157)", () => {
+	const spell = new Spell();
+	const duration = fx({ Target: FX_TARGET.PRESET, TimingMode: 0 });
+	spell.ext_headers = [hdr({ features: [duration] })];
+	const caster = { Type: 0, getGlobalID: () => 1, Modified: {} };
+	spell.getEffectBlock(caster, new Point(), 0, 0xffffffff, 0, {
+		pstflags: true,
+		spldurat: () => ({
+			duration: 10,
+			perLevel: 0xffffffff,
+			skipFx: 1,
+			maxDuration: 12,
+			special: 0,
+		}),
+	});
+	assert.equal(duration.Duration, 11);
 });
 
 test("the splfocus save bonus reads the caster's school stat (Spell.cpp:163–182)", () => {

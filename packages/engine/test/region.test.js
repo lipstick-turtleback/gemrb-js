@@ -148,6 +148,10 @@ test("Region Intercept vert/horiz/diagonal (Region.cpp:171–207)", () => {
 	// diagonal through the center hits a corner-ish border point
 	const d = r.intercept(new Point(20, 20));
 	assert.ok(r.pointInside(d) || d.equals(new Point(10, 10)));
+	// Region.cpp:190–192 can fuse the multiply and add on some C++ targets.
+	// Pin the result with separate float32 rounding on every JS host.
+	const viewport = new Region(0, 0, 640, 480);
+	assert.deepEqual(viewport.intercept(new Point(40, 37)), new Point(0, 8));
 });
 
 test("Region expand/scale/unscale int math (Region.cpp:209–261)", () => {

@@ -1,0 +1,14 @@
+# Delayed and periodic spell effects review · 2026-12-10
+
+| ID    | Port location                                                                           | Oracle                                                           | Finding                                                                                                                                                                                                                                                                                                      |
+| ----- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| DUR-1 | `core/Spell.js` getEffectBlock and adjustPSTDurations, `core/Effect.js` prepareDuration | `Spell.cpp:137–161,220–258`, `Effect.cpp:181–185`                | Duration products were rounded as JS numbers before narrowing. The native low 32 bits must survive before applying a cap, dividing by 100, or adding the game clock.                                                                                                                                         |
+| DUR-2 | `plugins/IWDOpcodes/IWDOpcodes.js` AreaEffect, `boot.js` opcode services                | `IWDOpcodes.cpp:2424–2476`, `GameData.cpp:179–209`               | The periodic effect could store an interval or next deadline beyond the unsigned clock, which can suppress its pulses after rollover. Each pulse also acquired a spell-cache reference without releasing it after cloning. The JS port balances that acquisition while preserving GemRB's effect-block copy. |
+| DUR-3 | `boot.js` ApplyEffectQueue suppliers                                                    | `Spell.cpp:273–287`, `Item.cpp:79–94`, `Interface.cpp:3691–3719` | Several boot suppliers added self effects straight to the target, bypassing whole-block immunity and reflection. These suppliers should use the existing interface entry point.                                                                                                                              |
+
+Verified clean: PST's first-apply onset override keeps its secondary
+duration, which the trigger later prepares in seconds. A delayed effect
+whose onset is not due returns without tombstoning. A live duration
+that expires can still run its handler once before cleanup. GemRB does
+not serialize SecondaryDelay in EFF V2, so the existing save layout is
+unchanged (`EffectQueue.cpp:1169–1224`, `EFFImporter.cpp:117–192,197–285`).

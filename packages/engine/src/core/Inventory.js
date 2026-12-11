@@ -1308,9 +1308,8 @@ export class Inventory {
 	}
 
 	// --- launcher/ammunition lookups (round 652, Batch 275) ---
-	// Upstream frees each loaded Item via gamedata->FreeItem after the read;
-	// that is RCCache plumbing — the engine cache owns the lifetime, so the
-	// port only loads (same convention as the round-540 queries above).
+	// Each search returns its item-cache reference after inspecting the header
+	// (Inventory.cpp:1107,1136,1158).
 
 	/**
 	 * FindRangedProjectile (Inventory.cpp:1095–1115) — first quiver whose
@@ -1347,7 +1346,7 @@ export class Inventory {
 		// always look for a ranged header when looking for a projectile/projector
 		const extHeader = ptr.item.getWeaponHeader(true);
 		const type = extHeader ? extHeader.ProjectileQualifier : 0;
-		this.#releaseItem(ptr); // Inventory.cpp:1128
+		this.#releaseItem(ptr); // Inventory.cpp:1136
 		return this.findTypedRangedWeapon(type);
 	}
 
@@ -1369,7 +1368,7 @@ export class Inventory {
 			) {
 				weapontype = extHeader.ProjectileQualifier;
 			}
-			this.#releaseItem(ptr); // Inventory.cpp:1159
+			this.#releaseItem(ptr); // Inventory.cpp:1158
 			if (weapontype & type) {
 				return i;
 			}

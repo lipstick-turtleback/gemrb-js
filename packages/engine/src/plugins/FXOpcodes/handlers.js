@@ -159,7 +159,7 @@ export function handlePercentageDamage(fx, target, ctx) {
 		const gameTime = coreGameTime(ctx);
 		// FXOpcodes.cpp:963–964 — ieDword sub wraps mod 2^32; stat_t*ieDword product wraps before the unsigned /100
 		const seconds = Math.trunc(((fx.Duration - gameTime) >>> 0) / ticksPerSec);
-		damage = Math.trunc(((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) >>> 0) / 100);
+		damage = Math.trunc((Math.imul(target.getStat(IE.IE_MAXHITPOINTS), fx.Parameter1) >>> 0) / 100);
 		// seconds is >= 1 for a live duration; guard 0 to avoid a divide-by-zero
 		fx.Parameter1 = Math.trunc(damage / (seconds || 1));
 	}
@@ -874,14 +874,17 @@ function fxSetDiseased(owner, target, fx, ctx) {
 	const ticksPerSec = ticksPerSecond(ctx);
 	const gameTime = coreGameTime(ctx);
 	// Parameter4 is an optional frequency multiplier
-	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:3167
 	handlePercentageDamage(fx, target, ctx);
 
 	switch (fx.Parameter2) {
 		case OpcodeParams.RPD_SECONDS:
 			damage = 1;
 			// FXOpcodes.cpp:3174 — ieDword*int product wraps mod 2^32
-			if (fx.Parameter1 && gameTime % target.getAdjustedTime((fx.Parameter1 * aRound) >>> 0))
+			if (
+				fx.Parameter1 &&
+				gameTime % target.getAdjustedTime(Math.imul(fx.Parameter1, aRound) >>> 0)
+			)
 				return FX_RESULT.APPLIED;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
@@ -967,9 +970,10 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 
 	let damage = 0;
 	let tmp = fx.Parameter1;
+	let roundScale = 1;
 	const ticksPerSec = ticksPerSecond(ctx);
 	const gameTime = coreGameTime(ctx);
-	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:1951
 	const timeStep = target.getAdjustedTime(aRound);
 	const totalDamage = handlePercentageDamage(fx, target, ctx);
 	// ensure at least 1 damage, but shorten the duration when rounding up
@@ -979,7 +983,7 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			if (fx.Parameter1 === 0) fx.Parameter1++;
 		} else if (gameTime % timeStep === 0) {
 			if ((fx.Parameter5 | 0) <= 0) return FX_RESULT.ABORT;
-			fx.Parameter5 -= fx.Parameter1;
+			fx.Parameter5 = (fx.Parameter5 - fx.Parameter1) >>> 0; // FXOpcodes.cpp:1962 — unsigned pool
 		}
 	}
 
@@ -996,7 +1000,7 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			damage = fx.Parameter1;
 			break;
 		case OpcodeParams.RPD_SECONDS:
-			tmp *= roundSec;
+			roundScale = roundSec;
 			damage = 1;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
@@ -1031,9 +1035,14 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			damage = 1;
 			break;
 	}
-	// all damage is at most per-second
-	tmp *= timeStep;
-	if (tmp && gameTime % tmp) return FX_RESULT.APPLIED;
+	// FXOpcodes.cpp:1979,2018–2021 — multiply in tick_t with no 32-bit narrowing.
+	const interval = tmp * roundScale * timeStep;
+	if (Number.isSafeInteger(interval)) {
+		if (interval && gameTime % interval) return FX_RESULT.APPLIED;
+	} else {
+		const wideInterval = BigInt.asUintN(64, BigInt(tmp) * BigInt(roundScale) * BigInt(timeStep));
+		if (wideInterval && BigInt(gameTime) % wideInterval) return FX_RESULT.APPLIED;
+	}
 	if (damage) target.damage(damage, DAMAGE.DAMAGE_POISON, caster);
 	return FX_RESULT.APPLIED;
 }
@@ -1086,7 +1095,7 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	const ticksPerSec = ticksPerSecond(ctx);
 	const roundSec = ctx.time?.round_sec ?? 0;
 	const roundsPerTurn = ctx.time?.rounds_per_turn ?? 0;
-	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:3485 — ieDword before haste/slow
 	const timeStep = target.getAdjustedTime(aRound);
 
 	if (!fx.FirstApply) {
@@ -1098,18 +1107,17 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	let damage;
 	switch (fx.Parameter2) {
 		case OpcodeParams.RPD_TURNS: // param3 hp every param1 turns (→rounds→seconds)
-			tmp *= roundsPerTurn;
-			tmp *= roundSec;
-			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			tmp = Math.imul(Math.imul(tmp, roundsPerTurn), roundSec);
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_ROUNDS: // param3 hp every param1 rounds (→seconds)
-			tmp *= roundSec;
-			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			tmp = Math.imul(tmp, roundSec);
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_SECONDS: // param3 hp every param1 seconds
-			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
@@ -1125,7 +1133,7 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	// iwd2: x hp per 1 round
 	if (fx.Parameter2 === OpcodeParams.RPD_ROUNDS && ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		damage = fx.Parameter1;
-		fx.Parameter5 = (gameTime + roundSec * timeStep) >>> 0; // FXOpcodes.cpp:3525 — ieDword wrap
+		fx.Parameter5 = (gameTime + Math.imul(roundSec, timeStep)) >>> 0; // FXOpcodes.cpp:3525 — ieDword wrap
 	}
 	// no heal on first apply (cheat-heal guard) or for just-created actors
 	if (fx.FirstApply || target.Timers.checkHP === 2) return FX_RESULT.APPLIED;
@@ -5097,10 +5105,10 @@ function fxFindTraps(_o, target, fx, ctx) {
 		case 1: // find traps
 			if (ctx.hasFeature(GFFlags.RULES_3ED)) {
 				skill = target.getSkill?.(IE.IE_SEARCH) ?? target.getStat(IE.IE_SEARCH);
-				diSkill = skill * 7;
+				diSkill = (skill * 7) >>> 0; // FXOpcodes.cpp:4847,4855
 			} else {
 				skill = target.getStat(IE.IE_TRAPS);
-				diSkill = target.getStat(IE.IE_DETECTILLUSIONS);
+				diSkill = target.getStat(IE.IE_DETECTILLUSIONS) >>> 0;
 			}
 			break;
 		case 3: // detect secret doors
@@ -5116,13 +5124,15 @@ function fxFindTraps(_o, target, fx, ctx) {
 			skill = 256;
 			break;
 	}
+	// Door.cpp:283 and Highlightable.cpp:215 accept signed detection skill.
+	const detectionSkill = skill | 0;
 	// doors: secret detection + trap notice
 	const tm = map.tileMap;
 	for (const door of tm?.getDoors() ?? []) {
 		if (!withinRange(target, door.Pos, range)) continue;
-		door.tryDetectSecret(skill, id);
+		door.tryDetectSecret(detectionSkill, id);
 		// when was the door trap noticed
-		if (detecttraps && door.visible()) door.detectTrap(skill, id);
+		if (detecttraps && door.visible()) door.detectTrap(detectionSkill, id);
 	}
 	// detect illusions?
 	if (diSkill !== 9999) {
@@ -5135,7 +5145,7 @@ function fxFindTraps(_o, target, fx, ctx) {
 				neighbour.destroySelf?.();
 				continue;
 			}
-			const check = neighbour.luckyRoll(1, 100, 0, LR.NEGATIVE);
+			const check = neighbour.luckyRoll(1, 100, 0, LR.NEGATIVE) >>> 0; // FXOpcodes.cpp:4902
 			if (diSkill < check) continue;
 			// remove all illusion effects, not just invisibility
 			neighbour.cureInvisibility();
@@ -5148,10 +5158,10 @@ function fxFindTraps(_o, target, fx, ctx) {
 	if (!detecttraps) return FX_RESULT.NOT_APPLIED;
 	// containers + trap regions
 	for (const container of tm?.getContainers() ?? []) {
-		if (withinRange(target, container.Pos, range)) container.detectTrap(skill, id);
+		if (withinRange(target, container.Pos, range)) container.detectTrap(detectionSkill, id);
 	}
 	for (const trap of tm?.getInfoPoints() ?? []) {
-		if (withinRange(target, trap.Pos, range)) trap.detectTrap(skill, id);
+		if (withinRange(target, trap.Pos, range)) trap.detectTrap(detectionSkill, id);
 	}
 	return FX_RESULT.NOT_APPLIED;
 }

@@ -175,6 +175,10 @@ holds no per-tick detector behind it.
 
 ## 3ED branches and engine verification corrections (2026-11-26)
 
+- **Stored skill values:** lockpicking and classic disarming read the skill
+  as signed. Find Traps also passes signed skill to doors and trap checks.
+  The illusion branch compares an unsigned skill and an unsigned opposing
+  roll (`Highlightable.cpp:182–193,274–293`, `FXOpcodes.cpp:4844–4864,4880–4903,4918–4929`).
 - **Bashing:** the C++ local `roll` is `unsigned int`
   (`Highlightable.cpp:138`). Both assignments (:143, :149) therefore convert to
   uint32; the JS port uses `>>> 0` rather than preserving a negative signed
@@ -260,6 +264,8 @@ FindStealableItem(victim)`. `FindStealableItem`
   `Roll(1, slotcnt, -1)`, direction `start&1 ? 1 : -1`, skip empty /
   non-container slots / equipped+shield slots / items whose
   `(flags & 0x442) != IE_INV_ITEM_MOVABLE (0x400)`.
+- BG2 reads both pickpocket skills as signed. IWD2 reads its opposing target
+  level as signed (`Actions.cpp:4701–4726`).
 - BG2 skill: `tgt = victim.GetStat(IE_PICKPOCKET)`; `tgt != 255` →
   `skill = own - tgt + LuckyRoll(1, 100, 0)`, else `skill = 0`
   (victim unarmed in stealing). GemRB fails below DC 50 or uses an authored
@@ -392,6 +398,14 @@ fist slot 10, left/shield 9, melee base 38; `GetEquippedSlot()` =
   tables (`AttackedBy`) are logged until the combat round.
 
 ## Thieving-skill dex/race bonuses (ported round 294)
+
+In the current engine, IWD2's `GetSkill` maps a stat through
+`skillsta.2da`. An unmapped stat uses index zero, and an unavailable
+skill row returns `-1`. The native method widens the unsigned stat
+before applying the training gate and ability bonus. It floors a
+negative intermediate at zero, then returns a signed int. Dexterity
+bonuses are applied separately by `GetSkillBonus`
+(`Actor.cpp:2170–2188,10397–10419`).
 
 `RefreshPCStats` (Actor.cpp:3128–3143) adjusts each thieving skill by
 `GetSkillBonus(col)`:

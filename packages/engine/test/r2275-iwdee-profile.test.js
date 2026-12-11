@@ -1,0 +1,179 @@
+// SPDX-FileCopyrightText: 2026 Contributors to the grb-js project
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// r2275: the IWD:EE game profile (decisions.md r2275). GemRB has no iwdee type
+// (GUIScript.cpp:13220–13221); the port composes it the way upstream composed bgee:
+// detection from engine.lua's engine_mode, the iwd + bg2ee unhardcoded union with four
+// adapted files, override/bgee's single wildmag.2da, and the bg2 GUI scripts.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { GUI_SCRIPT_GAME_DIR, textEncodingLabelFor } from "../src/boot.js";
+import { detectGameType, readEngineMode } from "../src/core/Resources/game-sources.js";
+import {
+	UNHARDCODED_BG2EE,
+	UNHARDCODED_IWD,
+	UNHARDCODED_IWDEE,
+} from "../src/data/unhardcoded/index.js";
+import { UNHARDCODED_IWDEE_PATCH } from "../src/data/unhardcoded/iwdee-patch.js";
+import {
+	isAnyEE,
+	isBG2EE,
+	isBG2OrEE,
+	isIWD1,
+	isIWDEE,
+	usesBG2GUI,
+} from "../src/GUIScripts/GameCheck.js";
+import { createScrollbarArgs } from "../src/GUIScripts/GUIClasses.js";
+
+/** A host filesystem holding only engine.lua (readInstallText's openSync/readSync shape). */
+function installWith(engineLua) {
+	const bytes = engineLua == null ? null : new TextEncoder().encode(engineLua);
+	return {
+		existsSync: (name) => name === "engine.lua" && bytes !== null,
+		openSync: () => ({
+			size: bytes.length,
+			readSync: (offset, length) => bytes.subarray(offset, offset + length),
+			close() {},
+		}),
+	};
+}
+
+test("readEngineMode reads engine.lua's engine_mode line", () => {
+	assert.equal(
+		readEngineMode('engine_name = "x"\nengine_mode = 2 -- 0 = BGEE, 1 = BG2EE, 2 = IWDEE'),
+		2,
+	);
+	assert.equal(readEngineMode("engine_mode=1"), 1);
+	assert.equal(readEngineMode('engine_name = "x"'), null, "no mode line");
+	assert.equal(readEngineMode(null), null);
+});
+
+test("detectGameType: engine_mode 2 is iwdee, 0 is bgee; other EE installs stay bg2ee; no engine.lua is bg2", () => {
+	assert.equal(detectGameType(installWith("engine_mode = 2 -- IWDEE")), "iwdee");
+	assert.equal(detectGameType(installWith("engine_mode = 1")), "bg2ee");
+	assert.equal(detectGameType(installWith("engine_mode = 0")), "bgee", "r2276: BG:EE");
+	assert.equal(
+		detectGameType(installWith("engine_mode = 7")),
+		"bg2ee",
+		"an unknown mode keeps bg2ee",
+	);
+	assert.equal(detectGameType(installWith('engine_name = "x"')), "bg2ee", "no mode keeps bg2ee");
+	assert.equal(detectGameType(installWith(null)), "bg2");
+	assert.equal(
+		detectGameType(installWith("engine_mode = 2"), { gameType: "bg2ee" }),
+		"bg2ee",
+		"an explicit GameType still wins",
+	);
+});
+
+test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch wins last", () => {
+	for (const name of Object.keys(UNHARDCODED_BG2EE)) {
+		// r2279 IRT-1: randitem.2da stays iwd's (r2279-iwdee-random-treasure.test.js)
+		if (name in UNHARDCODED_IWDEE_PATCH || name === "randitem.2da") continue;
+		assert.equal(UNHARDCODED_IWDEE[name], UNHARDCODED_BG2EE[name], `${name} comes from bg2ee`);
+	}
+	for (const name of Object.keys(UNHARDCODED_IWD)) {
+		if (name in UNHARDCODED_BG2EE || name in UNHARDCODED_IWDEE_PATCH) continue;
+		assert.equal(UNHARDCODED_IWDEE[name], UNHARDCODED_IWD[name], `${name} comes from iwd`);
+	}
+	assert.deepEqual(Object.keys(UNHARDCODED_IWDEE_PATCH).sort(), [
+		"clskills.2da",
+		"gemrb.ini",
+		"gender.2da",
+		"strings.2da",
+	]);
+	for (const [name, text] of Object.entries(UNHARDCODED_IWDEE_PATCH))
+		assert.equal(UNHARDCODED_IWDEE[name], text, `${name} is the adapted copy`);
+	assert.ok("vcremap.2da" in UNHARDCODED_IWDEE, "an iwd-only table is present");
+});
+
+test("the iwdee gemrb.ini is bg2ee's with WindowTitle and SpawnIni changed only", () => {
+	const ee = UNHARDCODED_BG2EE["gemrb.ini"].split(/\r?\n/);
+	const iwdee = UNHARDCODED_IWDEE["gemrb.ini"].split(/\r?\n/);
+	assert.equal(iwdee.length, ee.length);
+	const changed = iwdee.filter((line, i) => line !== ee[i]);
+	assert.deepEqual(changed, ["WindowTitle = Icewind Dale EE", "SpawnIni = 1"]);
+	assert.match(
+		UNHARDCODED_IWDEE["gemrb.ini"],
+		/^HasContinuation = 1$/m,
+		"IWD:EE song lists use -1",
+	);
+});
+
+test("the remapped strref tables keep bg2ee's rows and stay inside IWD:EE's TLK range", () => {
+	for (const name of ["strings.2da", "gender.2da"]) {
+		const rows = (text) =>
+			text
+				.split(/\r?\n/)
+				.slice(3)
+				.map((l) => l.trim().split(/\s+/)[0])
+				.filter(Boolean);
+		assert.deepEqual(rows(UNHARDCODED_IWDEE[name]), rows(UNHARDCODED_BG2EE[name]), `${name} rows`);
+		const refs = UNHARDCODED_IWDEE[name]
+			.split(/\r?\n/)
+			.slice(3)
+			.flatMap((l) => l.trim().split(/\s+/).slice(1))
+			.map(Number)
+			.filter((n) => Number.isInteger(n) && n > 0);
+		// IWD:EE's dialog.tlk has 41,288 entries (test-zones.md); BG2:EE's 103xxx refs are gone.
+		assert.ok(
+			refs.every((n) => n < 41288),
+			`${name} refs fit IWD:EE's TLK`,
+		);
+	}
+});
+
+test("GameCheck and the GUI script alias treat iwdee like bgee", () => {
+	const svc = { gameType: "iwdee" };
+	assert.equal(isIWDEE(svc), true);
+	assert.equal(isAnyEE(svc), true);
+	assert.equal(isBG2EE(svc), true, "IWD:EE takes the bg2ee GUI branches");
+	assert.equal(usesBG2GUI(svc), true);
+	assert.equal(isIWD1(svc), false, "the classic IWD GUI paths stay off");
+	assert.equal(isBG2OrEE(svc), false, "BG2 content checks stay off, as for bgee");
+	assert.equal(GUI_SCRIPT_GAME_DIR.iwdee, "bg2");
+	assert.equal(textEncodingLabelFor("iwdee"), "UTF-8", "Interface.cpp:1609–1613 ee suffix");
+	assert.deepEqual(createScrollbarArgs(svc), { bam: "GUISCRCW", frames: [0, 1, 2, 3, 5, 4] });
+});
+
+test("r2276: bgee mounts upstream's own unhardcoded/bgee and override/bgee sets", async () => {
+	const { UNHARDCODED_BGEE } = await import("../src/data/unhardcoded/index.js");
+	const { OVERRIDE_BGEE, OVERRIDE_BG2EE } = await import("../src/data/override/index.js");
+	assert.match(UNHARDCODED_BGEE["gemrb.ini"], /^WindowTitle = Baldur's Gate 1 EE$/m);
+	assert.deepEqual(Object.keys(OVERRIDE_BGEE), ["wildmag.2da"]);
+	assert.equal(
+		OVERRIDE_BGEE["wildmag.2da"],
+		OVERRIDE_BG2EE["wildmag.2da"],
+		"override/bgee = bg2ee's wildmag",
+	);
+	// iwdee's clskills.2da is upstream's bgee one verbatim (vendor-iwdee.mjs)
+	assert.equal(UNHARDCODED_IWDEE["clskills.2da"], UNHARDCODED_BGEE["clskills.2da"]);
+	assert.equal(textEncodingLabelFor("bgee"), "UTF-8");
+});
+
+// r2280: EE installs ship the EE-format ITEMTYPE.2DA (TAKESOUND/DROPSOUND/SLOT) in their BIFs,
+// which beats GemRB's unhardcoded slot table; read as one it admits only shields to equipment
+// slots. Upstream's override/bg2ee/itemtype.2da fixes BG2:EE; bgee and iwdee mount it too.
+test("r2280: every EE profile mounts upstream's EE itemtype.2da above the game data", async () => {
+	const { OVERRIDE_BG2EE } = await import("../src/data/override/index.js");
+	const { OVERRIDE_BY_TYPE } = await import("../src/core/Resources/game-sources.js");
+	const { ItemTypeTable } = await import("../src/core/Interface.js");
+	const { parse2da } = await import("../src/plugins/2DAImporter/2DAImporter.js");
+	const { Table } = await import("../src/core/Table.js");
+	for (const type of ["bg2ee", "bgee", "iwdee"]) {
+		assert.equal(
+			OVERRIDE_BY_TYPE[type]["itemtype.2da"],
+			OVERRIDE_BG2EE["itemtype.2da"],
+			`${type} mounts override/bg2ee/itemtype.2da`,
+		);
+	}
+	assert.equal(OVERRIDE_BY_TYPE.bgee["wildmag.2da"], OVERRIDE_BG2EE["wildmag.2da"]);
+	// The mounted table maps ARMOR (type 2) to the armor slot (SLOT_ARMOUR = 2), unlike the
+	// EE-format table, whose SLOT column set only the shield bit for every type.
+	const types = new ItemTypeTable(
+		new Table(parse2da(OVERRIDE_BY_TYPE.iwdee["itemtype.2da"], "itemtype.2da"), "itemtype.2da"),
+	);
+	assert.ok(types.slotmatrix[2] & 2, "armor (type 2) enters the armor slot (SLOT_ARMOUR)");
+	assert.equal(types.slotmatrix[2] & 4, 0, "and not the shield slot");
+});

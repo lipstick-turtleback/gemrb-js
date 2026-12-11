@@ -984,9 +984,10 @@ export class Game extends Scriptable {
 
 	/** AdvanceTime (Game.cpp:1429–1513) — incl. door closing + day/night tileset transition. */
 	advanceTime(ticks, fatigue = true) {
+		const elapsed = ticks >>> 0; // Game.cpp:1429 — ieDword add
 		const hourSize = this.time.hour_size;
 		const before = Math.trunc(this.gameTime / hourSize);
-		this.gameTime = (this.gameTime + ticks) >>> 0;
+		this.gameTime = (this.gameTime + elapsed) >>> 0;
 		const after = Math.trunc(this.gameTime / hourSize);
 		const map = this.getCurrentArea();
 		const healOnly =
@@ -1000,12 +1001,12 @@ export class Game extends Scriptable {
 			}
 			if (this.isDay(before) !== this.isDay(after)) this.changeSong(false, true); // Game.cpp:1452–1454
 		}
-		if (ticks >= hourSize) {
+		if (elapsed >= hourSize) {
 			for (const pc of this.pcs) {
 				pc.resetCommentTime();
 				const conRate = pc.getConHealAmount(this);
 				if (pc.fxqueue?.hasEffect(regeneration)) pc.heal(0);
-				else if (conRate) pc.heal(Math.trunc(ticks / conRate));
+				else if (conRate) pc.heal(Math.trunc(elapsed / (conRate >>> 0)) | 0); // Game.cpp:1473 — unsigned quotient passed to Heal(int)
 			}
 			if (healOnly) return;
 			// bg1 also closed doors
@@ -1015,11 +1016,11 @@ export class Game extends Scriptable {
 				this.moveFamiliars(map.getScriptRef(), this.pcs[0].Pos, -1);
 			}
 		}
-		// Game.cpp:1488–1494. A scripted time change can preserve fatigue.
+		// Game.cpp:1488–1494. A scripted time change shifts the tick_t timers (Actor.h:319–320).
 		if (!fatigue) {
 			for (const pc of this.pcs) {
-				pc.Timers.lastRested = ((pc.Timers.lastRested ?? 0) + ticks) >>> 0;
-				pc.Timers.lastFatigueCheck = ((pc.Timers.lastFatigueCheck ?? 0) + ticks) >>> 0;
+				pc.Timers.lastRested = (pc.Timers.lastRested ?? 0) + elapsed;
+				pc.Timers.lastFatigueCheck = (pc.Timers.lastFatigueCheck ?? 0) + elapsed;
 			}
 		}
 		// change the tileset if needed; play the daylight transition movie only

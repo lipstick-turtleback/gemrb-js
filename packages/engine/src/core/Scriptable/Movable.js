@@ -25,6 +25,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 // them from Movable.
 import { IE_ANI, MAX_ANIMS } from "../CharAnimations.js";
 import { distance, feet2Pixels, personalDistance, ScriptableType } from "../Core.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { angleFromPoints, squaredDistance } from "../Geometry.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
@@ -712,15 +713,79 @@ export class Movable extends Selectable {
 		if (this.fxqueue?.hasEffect?.({ name: "ModalStateCheck", opcode: -1 }))
 			if (typeof this.setModal === "function") this.setModal(0 /* Modal::None */);
 
+		// Movable.cpp:421–439 — keep the final-leg clamp in scope for the trace.
+		let collisionLookaheadRadius = (Math.max(3, this.circleSize) - 1) * 3;
+		if (this.currentStep + 1 >= this.path.length) {
+			const stepLength = f(Math.hypot(dx, dy));
+			if (stepLength > 0) {
+				collisionLookaheadRadius = Math.min(
+					collisionLookaheadRadius,
+					Math.trunc(f(f(Math.hypot(remainingX, remainingY)) / stepLength)),
+				);
+			}
+		}
+		const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
+		let blocker = null;
+		for (let n = collisionLookaheadRadius; n > 0; n--) {
+			const point = new Point(
+				Math.trunc(f(this.Pos.x + f(dx * n))),
+				Math.trunc(f(this.Pos.y + f(dy * n))),
+			);
+			blocker = area.getActorAt(point, flags, this, game);
+			if (blocker) break;
+		}
+
 		const blocks = this.blocksSearchMap();
-		const blocker = this.#findCollision(area, dx, dy, remainingX, remainingY, game);
 		if (blocks && blocker?.blocksSearchMap()) {
-			const inRange =
-				!this.requestedGoalDistance ||
-				distance(this.Destination, this) <= this.requestedGoalDistance;
-			const nearStep =
-				personalDistance(step.point, this) <= feet2Pixels(1, angleFromPoints(this.Pos, step.point));
-			if (this.path.length === 1 && inRange && nearStep) {
+			// Movable.cpp:447–479 — distance to the destination and personal distance
+			// to the step are separate checks. Path.Size() counts already-reached nodes.
+			const distToDest = distance(this.Destination, this);
+			const withinRequestedRange =
+				this.requestedGoalDistance === 0 || distToDest <= this.requestedGoalDistance;
+			const stepPersonalDist = personalDistance(step.point, this);
+			const nearGoalCutoff = feet2Pixels(1, angleFromPoints(this.Pos, step.point));
+			const nearStep = stepPersonalDist <= nearGoalCutoff;
+			const lastNode = this.path.length === 1;
+			const trace = inDebugMode(DebugMode.PATHFINDER);
+			if (trace && lastNode && nearStep && !withinRequestedRange) {
+				logDebugPathfinder(
+					"Movable::DoStep",
+					"{}: NEAR-GOAL HELD (out of requested range) at Pos={} step={} dest={} distToDest={} > requestedDist={} stepPersonalDist={} cutoff={} blocker={} at {}",
+					moveTag(this),
+					pstr(this.Pos),
+					pstr(step.point),
+					pstr(this.Destination),
+					distToDest,
+					this.requestedGoalDistance,
+					stepPersonalDist,
+					nearGoalCutoff.toFixed(1),
+					blocker.getScriptName(),
+					pstr(blocker.Pos),
+				);
+			}
+			if (lastNode && withinRequestedRange && nearStep) {
+				if (trace) {
+					logDebugPathfinder(
+						"Movable::DoStep",
+						"{}: NEAR-GOAL ABANDON at Pos={} step={} dest={} pathSize={} distToDest={} requestedDist={} (withinRequested={}) stepPersonalDist={} <= cutoff={} myRadius={} lookahead={} blocker={} at {} blockerRadius={} rawDistToBlocker={}",
+						moveTag(this),
+						pstr(this.Pos),
+						pstr(step.point),
+						pstr(this.Destination),
+						this.path.length,
+						distToDest,
+						this.requestedGoalDistance,
+						withinRequestedRange,
+						stepPersonalDist,
+						nearGoalCutoff.toFixed(1),
+						this.Type === ScriptableType.ST_ACTOR ? this.circleSize2Radius() * 4 : 0,
+						collisionLookaheadRadius,
+						blocker.getScriptName(),
+						pstr(blocker.Pos),
+						blocker.circleSize2Radius() * 4,
+						distance(blocker, this),
+					);
+				}
 				this.clearPath(true);
 				this.NewOrientation = this.Orientation;
 				Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm close to the goal"); // Movable.cpp:478
@@ -745,6 +810,27 @@ export class Movable extends Selectable {
 				blocker.bumpAway(this, dx, dy);
 			} else {
 				this.backoff();
+				// Movable.cpp:489–496 — read the rolled wait and both capabilities after backoff.
+				if (trace) {
+					logDebugPathfinder(
+						"Movable::DoStep",
+						"{}: backing off for {} ticks, {} at {} blocks me at {} (step {}/{}, dest={} distToDest={} requestedDist={} iCanBump={} blockerBumpable={} lastNode={} nearStep={})",
+						moveTag(this),
+						this.randomBackoff,
+						blocker.getScriptName(),
+						pstr(blocker.Pos),
+						pstr(this.Pos),
+						this.currentStep,
+						this.path.length,
+						pstr(this.Destination),
+						distToDest,
+						this.requestedGoalDistance,
+						this.Type === ScriptableType.ST_ACTOR && this.validTarget(GA.CAN_BUMP, null, game),
+						blocker.validTarget(GA.ONLY_BUMPABLE, null, game),
+						lastNode,
+						nearStep,
+					);
+				}
 				return;
 			}
 		}
@@ -758,6 +844,31 @@ export class Movable extends Selectable {
 			wall(x, y + 1) &&
 			wall(x + 1, y + 1)
 		) {
+			// Movable.cpp:510–519 — the radius probe only supplies the debug trace.
+			if (inDebugMode(DebugMode.PATHFINDER)) {
+				const wallProbe = new Point(x, y);
+				logDebugPathfinder(
+					"Movable::DoStep",
+					"{}: WALL ABANDON at Pos={} SM={} probe={} probeFlags={} stepTarget={} delta=({},{}) step {}/{} dest={} bumped={} probeRadiusFlags={} posFlags={} distToDest={} requestedDist={} releasingActionID={}",
+					moveTag(this),
+					pstr(this.Pos),
+					pstr(this.SMPos),
+					pstr(wallProbe),
+					area.getBlocked(wallProbe) & 0xff,
+					pstr(step.point),
+					dx,
+					dy,
+					this.currentStep,
+					this.path.length,
+					pstr(this.Destination),
+					this.bumped,
+					area.getBlockedInRadius(wallProbe, this.circleSize) & 0xff,
+					area.getBlocked(this.Pos) & 0xff,
+					distance(this.Destination, this),
+					this.requestedGoalDistance,
+					this.CurrentAction?.actionID ?? -1,
+				);
+			}
 			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm in front of a wall"); // Movable.cpp:520
 			this.clearPath(true);
 			this.releaseCurrentAction(); // otherwise MoveToPoint and others that keep retrying will loop
@@ -778,28 +889,6 @@ export class Movable extends Selectable {
 		this.setOrientation(step.orient, false);
 		this.timeStartStep = time;
 		if (this.Pos.equals(step.point)) this.#advancePastReachedStep();
-	}
-
-	#findCollision(area, dx, dy, remainingX, remainingY, game) {
-		let lookahead = (Math.max(3, this.circleSize) - 1) * 3;
-		if (this.currentStep + 1 >= this.path.length) {
-			const stepLength = f(Math.hypot(dx, dy));
-			if (stepLength > 0)
-				lookahead = Math.min(
-					lookahead,
-					Math.trunc(f(f(Math.hypot(remainingX, remainingY)) / stepLength)),
-				);
-		}
-		const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
-		for (let n = lookahead; n > 0; n--) {
-			const point = new Point(
-				Math.trunc(f(this.Pos.x + f(dx * n))),
-				Math.trunc(f(this.Pos.y + f(dy * n))),
-			);
-			const blocker = area.getActorAt(point, flags, this, game);
-			if (blocker) return blocker;
-		}
-		return null;
 	}
 
 	/** AdvancePastReachedStep (Movable.cpp:548–574). */
@@ -944,22 +1033,24 @@ export class Movable extends Selectable {
 			++this.bumpBackTries > MAX_BUMP_BACK_TRIES &&
 			squaredDistance(this.Pos, this.oldPos) < limit
 		) {
-			// Movable.cpp:300–304
-			logDebugPathfinder(
-				"Movable::BumpBack",
-				"{}: BUMP-BACK ABANDON after {} tries at {} (dest={} dist={} < cutoff={}), original spot still blocked (flags={})",
-				moveTag(this),
-				MAX_BUMP_BACK_TRIES,
-				pstr(this.Pos),
-				pstr(this.Destination),
-				distance(this.Destination, this),
-				this.circleSize * 32,
-				flags & 0xff,
-			);
 			this.oldPos = this.Pos;
 			this.bumped = false;
 			this.bumpBackTries = 0;
-			if (squaredDistance(this.Pos, this.Destination) < limit) this.clearPath(true);
+			if (squaredDistance(this.Pos, this.Destination) < limit) {
+				// Movable.cpp:300–305 — report abandoning the path only when we clear it.
+				logDebugPathfinder(
+					"Movable::BumpBack",
+					"{}: BUMP-BACK ABANDON after {} tries at {} (dest={} dist={} < cutoff={}), original spot still blocked (flags={})",
+					moveTag(this),
+					MAX_BUMP_BACK_TRIES,
+					pstr(this.Pos),
+					pstr(this.Destination),
+					distance(this.Destination, this),
+					this.circleSize * 32,
+					flags & 0xff,
+				);
+				this.clearPath(true);
+			}
 		}
 	}
 

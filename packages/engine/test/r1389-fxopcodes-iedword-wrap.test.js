@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
-import { handlePercentageDamage } from "../src/plugins/FXOpcodes/handlers.js";
+import { buildFxOpcodes, handlePercentageDamage } from "../src/plugins/FXOpcodes/handlers.js";
 
 test("r1389 HandlePercentageDamage wraps Duration-GameTime and the percent product (FXOpcodes.cpp:963–965)", () => {
 	const fx = {
@@ -48,4 +48,39 @@ test("r1389 non-percent or re-apply leaves fx alone", () => {
 	const damage = handlePercentageDamage(fx, { getStat: () => 100 }, { game: { gameTime: 0 } });
 	assert.equal(damage, 0);
 	assert.equal(fx.Parameter1, 7);
+});
+
+test("REG-3: regeneration wraps its frequency before haste and keeps the exact latch (FXOpcodes.cpp:3485–3508)", () => {
+	const ctx = { time: { defaultTicksPerSec: 15 }, game: { gameTime: 100 } };
+	const regen = buildFxOpcodes(ctx).find((d) => d.name === "State:Regenerating");
+	const fx = {
+		FirstApply: true,
+		Parameter1: 0xfffffffd,
+		Parameter2: OpcodeParams.RPD_SECONDS,
+		Parameter4: 0xffffffff,
+	};
+	let frequency;
+	const target = {
+		getAdjustedTime: (value) => {
+			frequency = value;
+			return Math.trunc(value / 2);
+		},
+	};
+	regen.fn(target, target, fx);
+	assert.equal(frequency, 0xfffffff1);
+	assert.equal(fx.Parameter5, 0x8000007c);
+});
+
+test("REG-3: percent regeneration keeps the low bits before dividing (FXOpcodes.cpp:958–967)", () => {
+	const fx = {
+		FirstApply: true,
+		Parameter1: 0xfffffffd,
+		Parameter2: OpcodeParams.RPD_PERCENT,
+		Duration: 15,
+	};
+	const ctx = { time: { defaultTicksPerSec: 15 }, game: { gameTime: 0 } };
+	// The exact low product is 0xfffffd01, rounded to 0xfffffc00 by Number multiplication.
+	const damage = handlePercentageDamage(fx, { getStat: () => 0x55555655 }, ctx);
+	assert.equal(damage, 42949665);
+	assert.equal(fx.Parameter1, damage);
 });

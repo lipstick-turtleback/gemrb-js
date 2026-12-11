@@ -16,7 +16,7 @@
 // globals, the icon BAM, the encounter RNG) arrive via injected services.
 
 import { BitOp, GFFlags, setBits } from "./globals.js";
-import { ieStrRef, resRefEquals } from "./ie_types.js";
+import { ieStrRef, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
@@ -264,48 +264,35 @@ export class WorldMap {
 
 	/** GetArea (WorldMap.cpp:171–215) — AreaName, AreaResRef, FLEXIBLE_WMAP rounded. */
 	getArea(areaName) {
-		const { hasFeature } = this.svc();
-		const key = areaName.toLowerCase();
-		const n = this.area_entries.length;
-		for (let i = n - 1; i >= 0; i--) {
-			if (key === this.area_entries[i].AreaName.toLowerCase()) return this.area_entries[i];
-		}
-		for (let i = n - 1; i >= 0; i--) {
-			if (key === this.area_entries[i].AreaResRef.toLowerCase()) return this.area_entries[i];
-		}
-		if (!hasFeature(GFFlags.FLEXIBLE_WMAP)) return null;
-		const areaID = parseInt(areaName.slice(2), 10) || 0;
-		for (let i = n - 1; i >= 0; i--) {
-			const curID = parseInt(this.area_entries[i].AreaName.slice(2), 10) || 0;
-			if (areaID > curID && areaID - curID < 100) return this.area_entries[i];
-		}
-		return null;
+		return this.getAreaIndexFlexible(areaName).entry;
 	}
 
-	/** GetArea with index out (WorldMap.cpp:171–203). */
+	/** Const GetArea with index out (WorldMap.cpp:201–221). */
 	getAreaIndex(areaName) {
-		const key = areaName.toLowerCase();
 		const n = this.area_entries.length;
 		for (let i = n - 1; i >= 0; i--) {
-			if (key === this.area_entries[i].AreaName.toLowerCase())
-				return { entry: this.area_entries[i], index: i };
+			const entry = this.area_entries[i];
+			if (resRefEquals(areaName, entry.AreaName)) return { entry, index: i };
 		}
 		for (let i = n - 1; i >= 0; i--) {
-			if (key === this.area_entries[i].AreaResRef.toLowerCase())
-				return { entry: this.area_entries[i], index: i };
+			const entry = this.area_entries[i];
+			if (resRefEquals(areaName, entry.AreaResRef)) return { entry, index: i };
 		}
 		return { entry: null, index: n };
 	}
 
 	/** FindNearestEntry (WorldMap.cpp:228–246) — decrement to the 1000 boundary. */
 	findNearestEntry(areaName) {
-		let value = parseInt(areaName.slice(2, 6), 10) || 0;
+		// WorldMap.cpp:233–236 — scanf skips leading whitespace before its
+		// four-character field; fmt pads numeric digits after a negative sign.
+		let value = Number.parseInt(areaName.slice(2, RESREF_SIZE).trimStart().slice(0, 4), 10) || 0;
 		const prefix = areaName.slice(0, 2);
 		// bound: value decreases and the sweep stops at the first multiple of 1000 (GetArea's name walk).
 		for (;;) {
-			const tmp = prefix + String(value).padStart(4, "0");
-			const ret = this.getArea(tmp);
-			if (ret) return ret;
+			const number =
+				value < 0 ? `-${String(-value).padStart(3, "0")}` : String(value).padStart(4, "0");
+			const { entry } = this.getAreaIndex(prefix + number);
+			if (entry) return entry;
 			if (value % 1000 === 0) break;
 			value--;
 		}
@@ -317,7 +304,7 @@ export class WorldMap {
 		this.updateReachableAreas();
 		this.updateAreaVisibility(areaName, direction);
 		if (direction === WMPDirection.NONE) return 0;
-		const { entry, index } = this.getAreaIndex(areaName);
+		const { entry, index } = this.getAreaIndexFlexible(areaName); // WorldMap.cpp:258 — non-const GetArea
 		if (!entry) {
 			Log(LogLevel.ERROR, "WorldMap", "CalculateDistances for invalid Area: {}", areaName); // WorldMap.cpp:259
 			return -1;
@@ -359,7 +346,7 @@ export class WorldMap {
 					if ((ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.WALKABLE) === WMP_ENTRY.WALKABLE) {
 						mydistance = (mydistance + al.DistanceScale * 4) >>> 0; // unsigned int wrap (WorldMap.cpp:296–297)
 						if (this.Distances[al.AreaIndex] >>> 0 > mydistance) {
-							this.Distances[al.AreaIndex] = mydistance;
+							this.Distances[al.AreaIndex] = mydistance | 0; // signed int storage (WorldMap.cpp:265,304)
 							this.GotHereFrom[al.AreaIndex] = j;
 							pending.push(al.AreaIndex);
 						}
@@ -399,39 +386,54 @@ export class WorldMap {
 		return null;
 	}
 
-	/** Non-const GetArea with index out (WorldMap.cpp:171–203) — includes the
-	 * FLEXIBLE_WMAP rounded-name pass; used by GetEncounterLink (non-const upstream).
-	 * getAreaIndex (const overload law) intentionally excludes it for GetDistance. */
+	/** Non-const GetArea with index out (WorldMap.cpp:171–199). */
 	getAreaIndexFlexible(areaName) {
 		const hit = this.getAreaIndex(areaName);
-		if (hit.entry) return hit;
-		const entry = this.getArea(areaName); // flexible pass
-		if (!entry) return { entry: null, index: this.area_entries.length };
-		return { entry, index: this.area_entries.indexOf(entry) };
+		if (hit.entry || !this.svc().hasFeature(GFFlags.FLEXIBLE_WMAP)) return hit;
+		const areaID = Number.parseInt(areaName.slice(2, RESREF_SIZE), 10) || 0;
+		for (let i = this.area_entries.length - 1; i >= 0; i--) {
+			const entry = this.area_entries[i];
+			const candidateID = Number.parseInt(entry.AreaName.slice(2, RESREF_SIZE), 10) || 0;
+			if (areaID > candidateID && areaID - candidateID < 100) return { entry, index: i };
+		}
+		return hit;
 	}
 
 	/** GetEncounterLink (WorldMap.cpp:361–399) — walk the path, roll encounters. */
 	getEncounterLink(areaName) {
 		const { rand } = this.svc();
-		let { index: i } = this.getAreaIndexFlexible(areaName); // WorldMap.cpp:361–366 non-const GetArea
-		if (!this.area_entries[i] || this.getArea(areaName) === null) {
+		const { entry, index } = this.getAreaIndexFlexible(areaName); // WorldMap.cpp:361–366 non-const GetArea
+		if (!entry) {
 			Log(LogLevel.ERROR, "WorldMap", "No such area: {}", areaName); // WorldMap.cpp:366
 			return { link: null, encounter: false };
 		}
 		const walkpath = [];
-		// :373–378 — upstream logs "Gathering path information", pushes each hop and, when the
-		// path is inconsistent, logs `Something has been screwed up here (incorrect path)!` and
-		// keeps indexing `area_links[GotHereFrom[-1]]`. JS has no out-of-bounds read to fall
-		// into, so the port stops the walk there — recorded in decisions.md as the deviation.
+		let i = index;
+		// WorldMap.cpp:369–383 — follow the predecessor chain. The port refuses
+		// malformed chains. Bound: a route across n areas takes at most n - 1 hops.
 		Log(LogLevel.DEBUG, "WorldMap", "Gathering path information for: {}", areaName);
 		while (this.GotHereFrom[i] !== -1) {
 			Log(LogLevel.DEBUG, "WorldMap", "Adding path to {}", i);
-			walkpath.push(this.area_links[this.GotHereFrom[i]]);
-			i = this.whoseLinkAmI(this.GotHereFrom[i]);
-			if (i === -1) {
-				Log(LogLevel.ERROR, "WorldMap", "Something has been screwed up here (incorrect path)!");
-				break;
+			const linkIndex = this.GotHereFrom[i];
+			const link = this.area_links[linkIndex];
+			const parent = link ? this.whoseLinkAmI(linkIndex) : -1;
+			if (
+				walkpath.length >= this.area_entries.length - 1 ||
+				link?.AreaIndex !== i ||
+				parent === -1
+			) {
+				Log(
+					LogLevel.ERROR,
+					"WorldMap",
+					"Something has been screwed up here (incorrect path)! Target {}, area index {}, link index {}",
+					areaName,
+					i,
+					linkIndex,
+				);
+				return { link: null, encounter: false };
 			}
+			walkpath.push(link);
+			i = parent;
 		}
 		Log(LogLevel.DEBUG, "WorldMap", "Walkpath size is: {}", walkpath.length);
 		if (walkpath.length === 0) return { link: null, encounter: false };

@@ -255,18 +255,21 @@ attackcount >>= 1;` (`:6826–6833`) — odd values alternate (S+1)/2 /
   (11%) carry bytes >5 where the fold changes behavior; byte 6 never
   occurs.
 
-`GetNumberOfAttacks` itself is `IE_NUMBEROFATTACKS + monk-fists bonus`
-(`Actor.cpp:6689–6714`) — the monk bonus is unported; haste (ported, round 51) does **not** touch `GetNumberOfAttacks`: the `Actor::RefreshEffects`
-tail block (`Actor.cpp:2837–2855` — inside the two-arg overload at :2740,
-**not** `Actor::Haste()`; the attribution here was a misnote, now fixed)
-lands the bonus in the slot itself, per "Haste" step 7. Port: area-boot applies the
-fold (field `numAttacks` + `STAT.APR` ≡ IE_NUMBEROFATTACKS seed),
-combat.js `attacksPerRound()` runs the InitRound math with the toggle kept
-on the attacker; the first pass counts as second-round (a fresh Actor's
-first InitRound flips the flag true, so the first round gets the +1). A
-stats-bearing actor without the APR write falls back to the raw field
-instead of the zero exemption — a deliberate safety net for chargen PCs,
-which carry no BaseStats import.
+`GetNumberOfAttacks` returns the doubled value as an unsigned dword.
+Classic rules read `IE_NUMBEROFATTACKS` and add a monk bonus when
+fists are equipped. Haste modifies the stat during effect refresh
+(`Actor.cpp:2837–2855,6689–6714`).
+
+IWD2 starts from base attack progression and compares it with the
+signed modified APR. Dual wielding adds two, which is one swing.
+Slow disease and contagion each subtract two, and Haste adds two
+(`Actor.cpp:6694–6707`).
+
+The first swing multiplies the configured attack-round length by
+the initiative factor and narrows the unsigned product before
+dividing by ten times the round's attack count. After that, each
+swing adds the ordinary round length divided by that attack count
+(`Actor.cpp:7455–7486`, `Interface.h:105–107`).
 
 ## Damage-type resistances (ops 27–31, 84–89) + `dmginfo.2da`
 
@@ -340,6 +343,14 @@ while `TRIGGER_TOOKDAMAGE`/`TRIGGER_HITBY` fire **unconditionally** below it
 HP write at `:4586`. Melee (`combat.js`) no longer writes HP directly:
 `damageActor` is the single HP-write path on the damage path, which is what
 makes resistances real instead of cosmetic.
+
+### IWD2 physical resistance
+
+The damage soak pass reads base enchantment from the attacking actor's
+last-used hand. Enchantment of at least five bypasses Iron Skins, and for
+effect-based physical reduction each effect supplies its own threshold.
+The signed flat resistance stat still applies after a breach. A negative
+stat increases the incoming damage (`Actor.cpp:7694–7720,7753–7756,7789–7802,7840–7854`).
 
 ## CRE → stat seeding
 
@@ -456,30 +467,14 @@ natural-attack header) and BRELM/STEALGRD flags=3 (`USESTRENGTH|BREAKABLE`
 
 ## Immobile / sleep auto-hit (round 49)
 
-**Where.** `combat.js` `immobileTarget()`, consulted by the hit-check in
-`attackRoll` before both miss limbs (`Actor::PerformAttack`,
-`core/Scriptable/Actor.cpp:7563–7574`).
-
-**The chain.** Upstream evaluates `bool success = critical;` then, inside
-`if (!critical)`:
-
-```cpp
-if (target->Immobile() || (target->GetStat(IE_STATE_ID) & STATE_SLEEP)) {
-    // autohit against immobile enemies (true for stun, sleep, timestop at least)
-    success = true;
-} else if (roll == 1) {
-    success = false;
-} else {
-    success = (roll + rollMod) > (ReverseToHit ? tohit : defense);
-}
-```
-
-The law is the **order**: the auto-hit limb runs before the natural-1 limb,
-so even a nat 1 lands on a sleeping target — only a critical hit (which is
-already auto-success) outranks it. Our `natural` flag (d20 === 20 hits by
-skipping the threshold, d20 === 1 misses) stands in for both extremes, so
-`autoHit` must veto **both** miss branches; gating only the threshold limb
-would miss a sleeper on nat 1.
+`Actor::PerformAttack` starts with the critical result. For a
+non-critical roll, an immobile or sleeping defender satisfies
+the hit check even on a natural one. For a mobile, awake defender,
+one fails and other rolls use the strict defense comparison. Later,
+the critical-miss threshold can still stop a successful preliminary
+hit. An eligible `CriticalMissModifier` contributes its dword to the
+signed threshold, which starts at one
+(`Actor.cpp:7561–7575,7604–7610`).
 
 **`Actor::Immobile()`** (`:6662–6678`): true when `IE_CASTERHOLD` (slot 70,
 `ie_stats.h:294`) or `IE_HELD` (slot 58, `:280`) is nonzero, or
@@ -490,13 +485,15 @@ the hit limb — stunned/frozen/petrified targets arrive via `Immobile()`,
 sleepers via the state bit; HELD/CASTERHOLD are effect stacks, not states.
 All three STAT slots read via `getStat`/`stateGet` (Modified values).
 
-**Not auto-hit (dug, confirmed absent):** nothing else in the chain bypasses
-the threshold on BG2 — EE's `EXTSTATE_EYE_SWORD` hit-cancel (`:7577–7582`)
-and IWD2's concealment/`IE_ETHEREALNESS` reroll limbs (`:7511–7523`) are
-outside BG2's data space and unported. `MC_LARGE_CREATURE` swaps the
-weapon's _damage_ dice for an AltDice roll (`:7551–7556`, "another bizarre
-2E feature that's unused, but working") — it is not a hit-chain limb at
-all; it landed with round 50 below.
+The concealment check runs before the attack roll and adds the
+attacker's unsigned etherealness shifted right by eight to the
+defender's stat masked with `0x64`. Blind Fight can reroll the
+concealment miss. The critical-hit bonus is signed. It contributes
+to the classic roll total and is subtracted from the IWD2 threat
+range. IWD2 rolls separately against that range and checks its
+critical immunity flag. Eye of the Sword can force a miss after
+the preliminary hit check and resets the roll to two before
+fumble handling (`Actor.cpp:7512–7542,7577–7583`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
@@ -725,6 +722,21 @@ the bucket-overwrite stand-in (two bare calls in one pass stack; the single
 caller in map.js is the law). The invisible-backstab limb reads the same
 table (not the slot), so folded defense 7 − (−3) = 10 exactly reproduces
 `GetTotal() − GetDexterityBonus()`.
+
+## Weapon damage and sneak-attack inputs
+
+`ModifyWeaponDamage` reads the stored backstab multiplier and experience level
+as signed integers. IWD2 requires a multiplier above zero, and classic rules
+require a multiplier above one. The EE-style fallback rolls `trunc(level / 4) + 1`
+d6. The unsigned defense check above still follows its own stat read
+(`Actor.cpp:7289–7292,9617–9659`).
+
+IWD2 sneak attacks use a leading star to suppress the special strike branch.
+Resetting a used payload leaves an empty reference, which allows the branch
+on the next eligible attack. There is no payload spell to load in that case,
+and Crippling Strike still applies if the attacker has the feat
+(`Actor.cpp:9736–9765`, `ie_types.h:192–196`, `Interface.cpp:3648–3653`,
+`GameData.cpp:181–184`).
 
 ## Deviations summary (this round)
 

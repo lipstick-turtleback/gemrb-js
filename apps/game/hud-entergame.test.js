@@ -193,6 +193,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 			return true;
 		},
 	});
+	// No pre-game start flow in this harness: drop the script Interface::Init armed
+	// (Interface.cpp:408) exactly like the host's dev entries (?debug=1 / ?save=). A pending
+	// CHANGESCRIPT would make the first updateGameLoop clear the EventFlag this test queues.
+	eng.clearNextScript();
 	setVideoDriver(video);
 	// The campaign exit is engine law (GUICommonWindows.returnToStart runs
 	// GemRB.QuitGame + GemRB.SetNextScript("Start"), GUIOPT.py:475–476), so the host has no

@@ -22,6 +22,8 @@ import {
 	IE_ANI,
 	IE_SPL,
 	Point,
+	Scriptable,
+	ScriptableType,
 	SPLExtHeader,
 	Spell,
 	TRIGGER,
@@ -276,4 +278,31 @@ test("Map.getScriptable: actors first, then doors/containers/infopoints (Map.cpp
 	m.tileMap = { getDoors: () => [door], getContainers: () => [], getInfoPoints: () => [] };
 	assert.equal(m.getScriptable(new Point(99, 0), 0), door);
 	assert.equal(m.getScriptable(new Point(500, 500), 0), null);
+});
+
+test("CST-1: start and early finish both release the spell reference (Scriptable.cpp:943–948,1023–1028,1348–1411)", () => {
+	const spell = new Spell();
+	let references = 0;
+	const npc = new Scriptable(ScriptableType.ST_TRIGGER, {
+		gameData: {
+			getSpell: () => {
+				references++;
+				return spell;
+			},
+			freeSpell: (resource, name) => {
+				assert.ok(resource === spell);
+				assert.equal(name, "TESTSPL");
+				references--;
+			},
+		},
+	});
+	npc.SpellResRef = "TESTSPL";
+	assert.equal(npc.spellCast(false), -1, "headerless spells abort after borrowing the spell");
+	assert.equal(references, 0);
+	for (const finish of ["castSpellPointEnd", "castSpellEnd"]) {
+		npc.SpellResRef = "TESTSPL";
+		npc.SpellHeader = -1;
+		npc[finish](0, true);
+		assert.equal(references, 0);
+	}
 });

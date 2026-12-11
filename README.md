@@ -201,9 +201,18 @@ to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
   [`scripts/extract-bg2-demo.sh`](scripts/extract-bg2-demo.sh); provenance and layout
   rationale in [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md). Its bytes stay out of
   git.
-- Everything above is commercial or extractable data and is **local only, never
-  committed**. One exception: the GemRB source backup below — free software, not game
-  data.
+- `_blobs_/Baldur's Gate II Enhanced Edition` — local BG2:EE data for the
+  real-data checks in `npm test`.
+- `_blobs_/Icewind Dale Enhanced Edition` — local Icewind Dale: Enhanced Edition
+  data for read-only resource checks. Use the
+  [IWD:EE test-data notes](docs/engine/test-zones.md#icewind-dale-enhanced-edition)
+  for the verified scope and game type.
+- `_blobs_/Baldur's Gate Enhanced Edition` — local Baldur's Gate: Enhanced Edition
+  data (boots as `bgee`; Siege of Dragonspear stays zipped in `dlc/`). See the
+  [BG:EE test-data notes](docs/engine/test-zones.md#baldurs-gate-enhanced-edition).
+
+Commercial game data is **local only and gitignored**. The redistributable
+GemRB fixtures and engine-source backup are described in this README.
 
 ## Upstream GemRB — our oracle, and our thanks
 

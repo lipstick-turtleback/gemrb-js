@@ -186,3 +186,25 @@ test("r1565: sneakatt table absent → (level/4)+1 d6 fallback (:9632–9633)", 
 	a.modifyWeaponDamage(WI, mkTarget(), 10, false);
 	assert.deepEqual(rolls[0].slice(0, 3), [3, 6, 0], "int(9/4)+1 = 3 dice");
 });
+
+test("BSD-1: a signed negative multiplier grants no backstab or sneak damage (Actor.cpp:9621–9627)", () => {
+	for (const third of [false, true]) {
+		const { a } = mkAttacker({ multiplier: 0xfffffffe, third });
+		assert.equal(a.modifyWeaponDamage(WI, mkTarget(), 10, false).damage, 12);
+	}
+});
+
+test("BSD-1: fallback sneak dice use signed level and truncate toward zero (Actor.cpp:9623–9655)", () => {
+	const { a, rolls, created } = mkAttacker({
+		multiplier: 2,
+		preferSneak: true,
+		level: 0xfffffffd,
+	});
+	a.services = { ...a.services, gameData: { loadTable: () => null } };
+	assert.equal(a.modifyWeaponDamage(WI, mkTarget(), 10, false).damage, 18);
+	assert.deepEqual(rolls[0].slice(0, 3), [1, 6, 0]);
+	assert.deepEqual(
+		created.map((fx) => fx.p1),
+		[1, 1],
+	);
+});

@@ -11,7 +11,7 @@
 
 import { ScriptableType, squaredDistance } from "./Core.js";
 import { GFFlags } from "./globals.js";
-import { variableEquals } from "./ie_types.js";
+import { resRefEquals, variableEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Size } from "./Region.js";
@@ -82,10 +82,10 @@ export class TileMap {
 
 	/** GetTravelTo (TileMap.cpp:325–336). */
 	getTravelTo(destination) {
-		const key = destination.toLowerCase();
 		return (
 			this.infoPoints.find(
-				(info) => info.Type === ScriptableType.ST_TRAVEL && info.Destination.toLowerCase() === key,
+				(info) =>
+					info.Type === ScriptableType.ST_TRAVEL && resRefEquals(info.Destination, destination),
 			) ?? null
 		);
 	}

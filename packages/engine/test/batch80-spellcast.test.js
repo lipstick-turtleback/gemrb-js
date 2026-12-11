@@ -9,6 +9,7 @@ import test from "node:test";
 
 import {
 	Actor,
+	buildFxOpcodes,
 	Effect,
 	EffectQueue,
 	FX_DURATION,
@@ -96,6 +97,43 @@ test("SpellCast: mental speed + clamp + casting-speed cap (Scriptable.cpp:1360�
 		Object.assign(s.actor.fxqueue.createEffect(200, 3, 2, FX_DURATION.INSTANT_PERMANENT), {}),
 	);
 	assert.equal(s.actor.spellCast(false), 27, "cap 3 beats mental-speed subtraction");
+});
+
+test("CSM-1: the Slow opcode lengthens a cast from zero base mental speed (Scriptable.cpp:1373)", () => {
+	const { actor } = scene();
+	const slow = buildFxOpcodes({}).find((entry) => entry.name === "State:Slowed");
+	slow.fn(actor, actor, new Effect());
+	assert.equal(actor.getStat(IE.IE_MENTALSPEED), 0xfffffffe);
+	assert.equal(actor.spellCast(false), 63);
+});
+
+test("CSM-1: casting time and the effect cap read signed dwords (Scriptable.cpp:1360–1375)", () => {
+	const negativeCap = scene();
+	const { actor } = negativeCap;
+	actor.fxqueue.addEffect(
+		actor.fxqueue.createEffect(200, 0xffffffff, 2, FX_DURATION.INSTANT_PERMANENT),
+	);
+	assert.equal(
+		actor.spellCast(false),
+		0,
+		"a signed cap of -1 takes precedence then clamps to zero",
+	);
+
+	const negativeHeader = scene();
+	negativeHeader.spl.ext_headers[0].CastingTime = 0xffffffff;
+	assert.equal(negativeHeader.actor.spellCast(false), 0, "actor casts from a signed header time");
+});
+
+test("CSM-1: casting tick multiplication wraps before integer division (Scriptable.cpp:1378–1382)", () => {
+	const { actor, game, spl } = scene();
+	game.time.round_size = 0xffffffff;
+	assert.equal(actor.spellCast(false), 429496729);
+	assert.equal(actor.spellCast(true), 0);
+
+	const trap = new Scriptable(ScriptableType.ST_TRIGGER, { game, getSpell: () => spl });
+	spl.ext_headers[0].CastingTime = 11;
+	trap.SpellResRef = "SPWI304";
+	assert.equal(trap.spellCast(false), 429496728, "non-actors do not clamp the casting time to ten");
 });
 
 test("SpellCast: casting glow on the caster, skipped for removal/instant (Scriptable.cpp:1381–1388)", () => {

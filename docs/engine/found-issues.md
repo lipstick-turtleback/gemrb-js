@@ -9,6 +9,236 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T15:55Z · random-area soak (r2284)
+
+See the [area soak audit](audit-area-soak-2026-12-11.md). 40 random BG2:EE areas, one process each: all load, tick and path. Verified clean (upstream-identical or data shape, now in `known-issues.md`): `Could not load spell '*'` (`Actor.cpp:9648`), `SPWI212 not known or memorized` (`Scriptable.cpp:1270`), `MSA2a4` (`CharAnimations.cpp:2600`), `MX1602.MUS` (`MUSImporter.cpp:76`), `ActionOverride failed: dadrow4` (`GameScript.cpp:2264`). SOAK-1, SOAK-10 and SOAK-13 are fixed (archive); no open rows remain from this audit. Batch 2 (r2285, with combat) adds `WeaponEffectiveVs` (`Triggers.cpp:4740`), WBM area animations (`AreaAnimation.h:73`) and `TAV6.MUS` as upstream-identical or data shape.
+
+## 2026-12-11T14:30Z · boot order audit (r2281 review)
+
+See the [boot order audit](audit-boot-order-2026-12-11.md) and [specs/boot-order.md](specs/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).
+
+| id   | severity | subsystem | port location             | oracle cite                                                      | finding                                                                                                                                                                                                                                                                                              | status |
+| ---- | -------- | --------- | ------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| BO-7 | P3       | engine    | `boot.js` `loadSavedGame` | `Interface.cpp:2510–2520` (`LoadGame` replaces the running game) | A load into a session that already has a game rejects ("Save loading requires a fresh game"). The browser host restarts its session to load, so only the engine-only fallback (quick-load without a host hook) reaches it; the rejection is now logged and the queued `QF_ENTERGAME` dropped (BO-6). | open   |
+
+## 2026-12-11T10:15Z · start entry and folder re-open audit
+
+See the [start entry audit](audit-start-entry-2026-12-11.md). Opening a BG:EE / IWD:EE folder
+used to quickstart into its start area with a host-built fighter because the pre-game GUI phase
+was gated on the BG2 family, and `bootEngine` left `Interface::Init`'s `SetNextScript("Start")`
+to the host. Both are fixed in r2281 (`boot-entry.test.js`, `r2281-start-entry.test.js`) and
+[archived](found-issues-archive.md). Verified clean in the same pass: `HandleFlags`'
+`QF_CHANGESCRIPT` consumption, `~Interface`'s teardown stores, and the BG2:EE/BG:EE start
+windows (`gui-start.test.js`).
+
+## 2026-12-11T11:35Z · IWD:EE random treasure audit
+
+See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md). Verified clean: the 2DA row parse and `Explode` against `2DAImporter.cpp:56–73` and `String.h:121–160`. IRT-1 and IRT-2 are fixed in r2279 and [archived](found-issues-archive.md).
+
+## 2026-12-11T11:40Z · EE item slots and debug party AI
+
+See the [EE item-slot and party AI audit](audit-ee-itemtype-party-ai-2026-12-11.md). EIT-1 and EIT-2 are fixed in r2280 and [archived](found-issues-archive.md).
+
+## 2026-12-11T11:05Z · reputation, happiness and BAM frame-table audit
+
+See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-11.md). Verified clean: `SetReputation`, `GetHappiness` and a BG:EE AR3300 boot. BFT-1 is fixed in r2278 and [archived](found-issues-archive.md).
+
+## 2026-12-11T10:45Z · death, kill XP and morale audit
+
+See the [death and morale audit](audit-death-morale-2026-12-11.md). Verified clean: `ShareXP`/`GetXPFromCR`/`AddExperience`/`ProcessKillXP`, `Die`, `CheckOnDeath`, `Resurrect`, `Heal`, `pcf_morale` and morale recovery, `SendDiedTrigger`, `Panic`, `Turn`, `EveryoneDead`, and five depth-flagged FX/Actor bodies (false positives). DMA-1 and DMA-2 are fixed in r2277 and [archived](found-issues-archive.md).
+
+## 2026-12-11T10:25Z · BG:EE profile and area boot audit
+
+See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md). Verified clean: the r2276 `bgee` profile (upstream's own tables), the BG:EE CHU UI, and boots of AR2600, AR0700, AR4800, AR2301, AR1900 and AR0602. DORN.CRE's empty item slot is upstream-identical and listed in `known-issues.md`.
+
+| id    | severity | subsystem | port location                    | oracle cite                                           | finding                                                                                                                                                                | status |
+| ----- | -------- | --------- | -------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| BGE-1 | P3       | resources | `core/Resources/game-sources.js` | `unhardcoded/bgee/strings.2da`; no DLC mount upstream | 28 of 172 `strings.2da` strrefs exceed the base TLK (34,000 entries). They live in SoD's `dlc/sod-dlc.zip` (`mod.key` + TLK), which neither GemRB nor the port mounts. | open   |
+
+## 2026-12-11T09:55Z · IWD:EE UI and area boot audit
+
+See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
+
+| id    | severity | subsystem    | port location                   | oracle cite                                    | finding                                                                                                                  | status |
+| ----- | -------- | ------------ | ------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------ |
+| IWE-2 | P2       | CHU art      | `core/GUI/ScrollBar.js:48–49`   | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE `GUISCRCW`/`GUISCRC` (64×88) and `ROUNDBUT` (128×128) are 4× art; the scrollbars widen as upstream does.          | open   |
+| IWE-4 | P3       | CHU art      | `plugins/CHUImporter`           | `CHUImporter.cpp` GetButton                    | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.                  | open   |
+| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js:957` | `WindowManager.cpp` FocusWindow                | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE. | open   |
+
+## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
+
+DTM-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: touch attack failure, protection, bypass and comparison rules, and the zero-amount creature bonus.
+
+## 2026-12-11T07:25Z · r2273 — weapon to-hit and armor penalties
+
+WTH-1–4 are fixed and [archived](found-issues-archive.md). Verified clean: armor and shield lookup ownership, proficiency order, and the ranged-target bonus hand index.
+
+## 2026-12-11T07:18Z · r2272 — stealth roll arithmetic
+
+STH-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: classic fumble, Shadowdancer eligibility, and the IWD2 movement gate for hearing.
+
+## 2026-12-11T07:11Z · r2271 — thieving skill inputs
+
+THS-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: lockpicking and disarming tie handling and the native classic and IWD2 pickpocket comparisons.
+
+## 2026-12-11T07:03Z · r2270 — spell check arithmetic
+
+SCA-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: Spellcraft detective eligibility, strict success threshold, and the Armored Arcana subtraction.
+
+## 2026-12-11T06:56Z · r2269 — casting concentration and spell learning
+
+CSC-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: Driven and enemy-nearby gates, Combat Casting bonus, and equality at the DC.
+
+## 2026-12-11T06:48Z · r2268 — physical damage reduction
+
+PDR-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: enchantment thresholds and missile opcode selection.
+
+## 2026-12-11T06:43Z · r2267 — backstab and sneak-attack damage
+
+BSD-1–2 are fixed and [archived](found-issues-archive.md). Verified clean: enchantment precedes immunity, and sneak damage bypasses the critical multiplier.
+
+## 2026-12-10T21:46Z · r2266 — critical rolls and concealment
+
+CRI-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+the target concealment mask, Blind Fight reroll, IWD2 critical immunity,
+and Eye of the Sword charge order. See the [critical roll audit](audit-critical-rolls-2026-12-10.md).
+
+## 2026-12-10T21:38Z · r2265 — attack rounds and initiative
+
+APR-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+half-attack alternation, strict round expiration, and separate clocks
+for initiative and subsequent swings. See the [attack round audit](audit-attack-rounds-2026-12-10.md).
+
+## 2026-12-10T21:31Z · r2264 — weapon quick slots and off-hand checks
+
+WRC-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+launcher selection, fist fallback, off-hand classification, and fist and
+magic-slot exclusions. See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md).
+
+## 2026-12-10T21:24Z · r2263 — actor item activation
+
+AUI-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+charge and aura ordering, daily depletion, and the launcher setup order.
+See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md).
+
+## 2026-12-10T21:16Z · r2262 — scripted item use
+
+ITU-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+slot and header selection, visibility feedback, corpse and inactive-target
+gates, range movement, and aura waits. See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md).
+
+## 2026-12-10T21:09Z · r2261 — spell disruption and action lookup
+
+DSR-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
+interruption flag feedback, corpse-target exceptions, and the draw order
+in EE concentration rules. See the [spell disruption and action lookup audit](audit-spell-disruption-and-action-lookup-2026-12-10.md).
+
+## 2026-12-10T21:01Z · r2260 — casting time
+
+CSM-1 is fixed and [archived](found-issues-archive.md). Verified clean:
+actors clamp before duration conversion, non-actors retain the
+header time, and instant casts return zero. See the [casting-time audit](audit-casting-time-2026-12-10.md).
+
+## 2026-12-10T16:07Z · r2259 — scripted casting lifecycle
+
+CST-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+non-actor header selection, trap origin selection, and the actor-target
+finish's fixed-projectile test. See the [scripted casting audit](audit-scripted-casting-2026-12-10.md).
+
+## 2026-12-10T15:57Z · r2258 — direct and point spell dispatch
+
+DSP-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+level header selection, direct target coordinates, point projectile origin
+and destination, and caster ID and level on launch. See the [spell dispatch audit](audit-spell-dispatch-2026-12-10.md).
+
+## 2026-12-10T15:45Z · r2257 — delayed and periodic spell effects
+
+DUR-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+PST onset and secondary duration, delayed effects waiting without a tombstone,
+the final handler pass at expiry, and EFF V2 persistence. See the [delayed spell effects audit](audit-delayed-spell-effects-2026-12-10.md).
+
+## 2026-12-10T15:32Z · r2256 — dispel and effect removal
+
+REM-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+magic weapon processing order, self-skip, the dispellable filter, and
+both roll endpoints. See the [effect removal audit](audit-effect-removal-2026-12-10.md).
+
+## 2026-12-10T15:16Z · r2255 — spell deflection, reflection and Spell Trap
+
+DEF-1–3 and CDG-5 are fixed and [archived](found-issues-archive.md). Verified clean:
+whole-block gate order, the Resource comparison for decrementing
+reflection, and caster redirection. See the [spell defense audit](audit-spell-defenses-2026-12-10.md).
+
+## 2026-12-10T08:42Z · r2254 — effect resistance and saving throws
+
+SV-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+probability bounds, immunity order, selective and equipped magic resistance,
+the sequencer exception, and the first-success save loop.
+See the [saving throw audit](audit-effect-saves-2026-12-10.md).
+
+## 2026-12-10T08:32Z · r2253 — poison and disease timing
+
+DOT-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+Eye of Venom and cure handling, duplicate counting and order, and damage
+dispatch through actor poison resistance. See the [timing audit](audit-poison-disease-2026-12-10.md).
+
+## 2026-12-10T08:21Z · r2252 — Constitution and effect regeneration
+
+REG-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+first-application and newly created actor guards, the repeated-tick latch,
+and the full-hour heal for a live regeneration effect.
+See the [regeneration audit](audit-regeneration-2026-12-10.md).
+
+## 2026-12-10T08:11Z · r2251 — fatigue and elapsed time
+
+FAT-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+hour-change event order, the heal-only return after regeneration, and
+the scripted tileset change that suppresses the transition movie.
+See the [fatigue and elapsed time audit](audit-fatigue-time-2026-12-10.md).
+
+## 2026-12-10T07:18Z · r2250 — world-map travel dispatch
+
+WMP-7/8 and CDG-4 are fixed and [archived](found-issues-archive.md). Verified clean:
+autosave and roster order, the default entrance, and time/feedback ordering.
+See the [dispatch audit](audit-worldmap-dispatch-2026-12-10.md).
+
+## 2026-12-09T22:13Z · r2249 — world-map route and arrival
+
+WMP-4–6 are fixed and [archived](found-issues-archive.md). Verified clean:
+source-first encounter roll order, the last-link fallback, and removal of
+the temporary encounter entry and links. See the [arrival audit](audit-worldmap-arrival-2026-12-10.md).
+
+## 2026-12-09T22:04Z · r2248 — world-map travel lookup
+
+WMP-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
+exact name precedence, reverse-order flexible matching, the const distance
+lookup, and the nearest-entry sweep's 1,000 boundary. See the
+[world-map travel audit](audit-worldmap-travel-2026-12-10.md).
+
+## 2026-12-09T21:54Z · r2247 — travel identifier matching
+
+TRV-1/2 are fixed and [archived](found-issues-archive.md). Verified clean:
+the travel veto and roster selection branches, the exit latch snapshot before
+transfer, and the trigger's pending-travel refusal. See the
+[travel identifier audit](audit-travel-identifiers-2026-12-09.md).
+
+## 2026-12-09T21:45Z · r2246 — scripted approach and escape
+
+ESC-1/2 are fixed and [archived](found-issues-archive.md). Verified clean:
+nearest travel-region selection, the offscreen escape fallback, the queued
+follow-up action and the `MNT.NoRelease` return. See the
+[approach audit](audit-scripted-approach-2026-12-09.md).
+
+## 2026-12-09T21:27Z · r2245 — movement collision traces
+
+MV-1 and MV-2 are fixed and [archived](found-issues-archive.md). Verified clean against
+`Movable.cpp:421–527`: final-leg collision clamping, out-of-range backoff
+versus in-range abandon, bump fall-through and the four-pixel wall release.
+
+The [classic demo gate review](audit-classic-demo-gate-2026-12-09.md) found two
+outdated test expectations and a worker RSS failure. CDG-1–3 are fixed and
+[archived](found-issues-archive.md).
+
 ## 2026-12-09T10:10Z · r2233 — CHU window logic review, pass 5: nothing left open
 
 Pass 5 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) read MenuWindow, GUICommonWindows, LevelUp, DualClass, CharGenCommon and GUIPortraitCommon line by line. CHU-46 to CHU-54 and the PST row CHU-41 are fixed and archived (CHU-52 to CHU-54 from a sweep of the PST scripts); no CHU row is open.
@@ -66,12 +296,7 @@ Also fixed while pinning: `r1612-movable-bumpaway`'s fake area carried `getBlock
 `getBlocked`, i.e. the fake had exactly the methods the production code happened to call — the `R20-TEST-03`
 family. It now answers both reads (and the fake bumper has the `getScriptName` the trace prints).
 
-**Still open in `MV-1` — 4 sites**, and they need a structural round rather than a transcription:
-`:460` NEAR-GOAL HELD, `:466` NEAR-GOAL ABANDON, `:489` "backing off", `:511` WALL ABANDON. Their arguments
-(`nmptStep`, `nearGoalCutoff`, `collisionLookaheadRadius`, `wallProbe`, `GetBlockedInRadius(wallProbe, …)`)
-belong to upstream's near-goal/wall branches, which `Movable.doStep` collapses into
-`path.length === 1 && inRange && nearStep` plus a four-corner wall test. Logging them faithfully means first
-porting those branches' shape; inventing the values to fill a DEBUG line would be rule 11.
+The final four sites were fixed in r2245. See the [collision review](audit-movement-collision-2026-12-09.md).
 
 ## 2026-12-09T08:05Z · r2227 — kitted characters level up identically through both `Setup*` families
 
@@ -2722,11 +2947,7 @@ Plan §4 item 1.13 (Container, Door, Highlightable, InfoPoint, Movable, Scriptab
 0 unresolved, flags 35 → 5 (four `OVERLOAD` merges and two faithful compactions), 45 cite
 lines corrected.
 
-| id   | severity | subsystem        | port location                | oracle cite                                    | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | status                                                        |
-| ---- | -------- | ---------------- | ---------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| MV-1 | low      | scriptable/debug | `core/Scriptable/Movable.js` | `core/Scriptable/Movable.cpp:21–24` + 19 sites | `MoveTag(who)` — the `[t=<ticks>] <script name>` prefix — and the `LogDebugPathfinder` lines it prefixes. **13 of 17 remaining sites ported in r2228** (bumpAway :265, bumpBack :301, doStep :370/:404/:483, trimStale :609, scheduleFindPath :694, onPathCalculated :701, walkTo :796/:816/:829/:839, clearPath :952), pinned gated in `r2228-movable-pathfinder-traces` (silent with the bit clear, exactly like `PathFinder.h:33–39`), and the old `pathAbandoned \|\| SMPos == Des` merge split into upstream's two branches. **4 sites remain**: :460 NEAR-GOAL HELD, :466 NEAR-GOAL ABANDON, :489 "backing off", :511 WALL ABANDON — their arguments belong to upstream's near-goal/wall branches, which `Movable.doStep` collapses today; porting them needs that restructuring first, not invented values. | open — 4 DEBUG-only sites, blocked on the doStep branch shape |
-
-_`S-2` (fixed r1783) moved to [the archive](found-issues-archive.md#2026-12-09--r2219--the-last-fixed-rows-leave-the-open-ledger-rule-18) by the r2219 sweep; this section keeps its open `MV-1` row._
+_`S-2` (fixed r1783) moved to [the archive](found-issues-archive.md#2026-12-09--r2219--the-last-fixed-rows-leave-the-open-ledger-rule-18) by the r2219 sweep. `MV-1` moved to the archive after r2245._
 
 The other 29 flags read: `Container`, `Highlightable` and most of `Door`/`Scriptable`/`Movable`
 were **cite hygiene** (bare `File.cpp` mentions the census cannot read, plus exact spans);

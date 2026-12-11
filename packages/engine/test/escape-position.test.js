@@ -7,6 +7,9 @@ import test from "node:test";
 
 import { findEscapePosition } from "../src/core/GameScript/ActionLinks.js";
 import { nearEdge } from "../src/core/GameScript/GSUtils.js";
+import { AreaMap } from "../src/core/Map.js";
+import { Point, Region } from "../src/core/Region.js";
+import { TileMap } from "../src/core/TileMap.js";
 
 test("FindEscapePosition: no map -> false", () => {
 	const escapee = { getCurrentArea: () => null };
@@ -31,17 +34,17 @@ test("FindEscapePosition: travel region found -> true, pos adjusted", () => {
 });
 
 test("FindEscapePosition: no travel + inside viewport -> intercept edge", () => {
-	const pos = { x: 10, y: 10 };
-	const escapee = {
-		getCurrentArea: () => ({ getTileMap: () => ({ adjustNearestTravel: () => false }) }),
-	};
-	const runtime = {
-		gameControl: {
-			getViewport: () => ({ pointInside: () => true, intercept: () => ({ x: 0, y: 10 }) }),
-		},
-	};
+	const viewport = new Region(0, 0, 640, 480);
+	const map = new AreaMap("escape", new TileMap());
+	const escapee = { getCurrentArea: () => map };
+	const runtime = { gameControl: { getViewport: () => viewport } };
+	const pos = new Point(84, 48);
 	assert.equal(findEscapePosition(pos, escapee, runtime), true);
-	assert.equal(pos.x, 0, "intercepted to edge");
+	assert.deepEqual(pos, new Point(24, 0), "the escape uses the float32 viewport intercept");
+
+	const offscreen = new Point(650, 400);
+	assert.equal(findEscapePosition(offscreen, escapee, runtime), true);
+	assert.deepEqual(offscreen, new Point(650, 400), "an offscreen actor keeps its position");
 });
 
 test("NearEdge: TRAVEL flag on SMPos tile", () => {

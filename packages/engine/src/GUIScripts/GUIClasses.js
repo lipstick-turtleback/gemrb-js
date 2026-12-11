@@ -16,7 +16,7 @@ import { getFont } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
-import { isBG1, isBG2OrEE } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isIWDEE } from "./GameCheck.js";
 
 /** GUIClasses.py:83–91 IE_GUI_* view types SelectView accepts. */
 export const ViewType = Object.freeze({
@@ -186,6 +186,9 @@ const DefaultScrollbars = Object.freeze({
 	bg2: "GUISCRCW",
 	bgee: "GUISCRCW",
 	bg2ee: "GUISCRCW",
+	// r2275 port extension: IWD:EE's CHUs use GUISCRCW in BG2:EE's frame order
+	// (0,1,2,3,5,4 on 86 of 108 controls, the same census as BG2:EE's).
+	iwdee: "GUISCRCW",
 	iwd: "GUISBR",
 	how: "GUISBR",
 	iwd2: "GBTNSCRL",
@@ -196,7 +199,8 @@ const DefaultScrollbars = Object.freeze({
 /** CreateScrollbarARGs (GUIClasses.py:26–39) — the BAM and its frame order. */
 export function createScrollbarArgs(svc, bam = null) {
 	let frames = [0, 1, 2, 3, 4, 5];
-	if (isBG2OrEE(svc)) frames = [0, 1, 2, 3, 5, 4];
+	// iwdee (r2275): same BAM and order as bg2ee — see DefaultScrollbars above.
+	if (isBG2OrEE(svc) || isIWDEE(svc)) frames = [0, 1, 2, 3, 5, 4];
 	else if (isBG1(svc)) frames = [0, 1, 2, 3, 6, 7];
 	return { bam: bam || (DefaultScrollbars[svc?.gameType] ?? "scrlbar1"), frames };
 }

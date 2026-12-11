@@ -182,6 +182,16 @@ test("r1558: CON regen heals 1 HP on schedule and shows the Heal overhead text (
 	assert.equal(b.BaseStats[IE.IE_HITPOINTS], 0, "no heal off schedule");
 });
 
+test("REG-2: a negative Constitution rate is an unsigned live tick divisor (Actor.cpp:3117–3126)", () => {
+	const { a } = mkPC({ gameTime: 30 });
+	a.getConHealAmount = () => -15;
+	a.BaseStats[IE.IE_HITPOINTS] = 10;
+	a.Modified[IE.IE_HITPOINTS] = 10;
+	a.Modified[IE.IE_MAXHITPOINTS] = 20;
+	a.refreshPCStats();
+	assert.equal(a.BaseStats[IE.IE_HITPOINTS], 10);
+});
+
 test("r1558: thieving skills get GetSkillBonus columns; tiefling +20 pickpocket only when !third (:3118–3133)", () => {
 	const { a } = mkPC({ gameTime: 0 });
 	a.third = false;

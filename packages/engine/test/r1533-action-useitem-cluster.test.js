@@ -9,13 +9,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
+import { resolveItemName } from "../src/core/GameScript/GSUtils.js";
 import { AUTOPAUSE } from "../src/core/Interface.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
 import { IE_ITEM } from "../src/core/Item.js";
 import { IF, TRIGGER } from "../src/core/Scriptable/Scriptable.js";
 import { GA, IE } from "../src/includes/ie_stats.js";
+import { SClassID } from "../src/includes/SClassID.js";
 import { HCStrings } from "../src/includes/strrefs.js";
-import { Point, ScriptableType } from "../src/index.js";
+import { GameData, Point, ScriptableType } from "../src/index.js";
 
 const { ST_ACTOR } = ScriptableType;
 const h = Object.fromEntries(actionLinksBatch.map(([n, fn]) => [n, fn]));
@@ -320,4 +322,76 @@ test("r1533: range gate — PersonalDistance > GetItemDistance → MoveNearerTo,
 	);
 	assert.equal(sender._calls.used.length, 1, "UI_NOAURA bypasses AuraPolluted");
 	assert.equal(sender._calls.released, 1);
+});
+
+test("ITU-1: item action resolution checks the slot's ITM source without loading it (GSUtils.cpp:195–203)", () => {
+	let loads = 0;
+	const gameData = new GameData({
+		exists: (ref, type) => ref === "ITEM1" && type === SClassID.IE_ITM_CLASS_ID,
+		loadItem: () => {
+			loads++;
+			return null;
+		},
+	});
+	const sender = mkSender();
+	for (let pass = 0; pass < 3; pass++) {
+		assert.deepEqual(resolveItemName(sender, 1, gameData), { ok: true, itemres: "ITEM1" });
+	}
+	assert.equal(loads, 0);
+	assert.equal(gameData.ItemCache.refCount("ITEM1"), -1);
+});
+
+test("ITU-2: targeted item use releases metadata on refusals and before moving or waiting (Actions.cpp:6872–6916)", () => {
+	const gameData = new GameData({
+		exists: (ref, type) => ref === "ITEM1" && type === SClassID.IE_ITM_CLASS_ID,
+	});
+	const item = { Flags: 0, getExtHeader: () => ({ Target: 1 }), getCastingDistance: () => 2 };
+	gameData.ItemCache.setAt("ITEM1", item);
+	const action = act({ resref0Parameter: "ITEM1" });
+	const count = () => gameData.ItemCache.refCount("ITEM1");
+
+	const hidden = mkSender();
+	h.useitem(hidden, action, rt({ tar: mkTarget({ isInvisibleTo: () => true }), gameData }));
+	assert.equal(hidden._calls.released, 1);
+	assert.equal(count(), 1, "invisible targets release the borrowed metadata");
+
+	const invalidHeader = mkSender();
+	item.getExtHeader = () => null;
+	h.useitem(invalidHeader, action, rt({ tar: mkTarget(), gameData }));
+	assert.equal(invalidHeader._calls.released, 1);
+	assert.equal(count(), 1, "missing ability headers release the borrowed metadata");
+	item.getExtHeader = () => ({ Target: 1 });
+
+	const inactive = mkSender();
+	h.useitem(inactive, action, rt({ tar: mkTarget({ getInternalFlag: () => 0 }), gameData }));
+	assert.equal(inactive._calls.released, 1);
+	assert.equal(count(), 1, "inactive targets release the borrowed metadata");
+
+	const checkRange = [];
+	item.getCastingDistance = () => {
+		checkRange.push(count());
+		return 0;
+	};
+	const approach = mkSender();
+	h.useitem(approach, action, rt({ tar: mkTarget(), gameData }));
+	assert.deepEqual(checkRange, [2], "only the distance lookup is held while evaluating range");
+	assert.equal(approach._calls.walked.length, 1);
+	assert.equal(count(), 1);
+
+	item.getCastingDistance = () => 2;
+	const checkAura = [];
+	const busy = mkSender({
+		auraPolluted: () => {
+			checkAura.push(count());
+			return true;
+		},
+	});
+	h.useitem(busy, action, rt({ tar: mkTarget(), gameData }));
+	assert.deepEqual(checkAura, [1]);
+	assert.equal(busy._calls.released, 0, "an aura wait keeps the action queued");
+
+	const ready = mkSender();
+	h.useitem(ready, action, rt({ tar: mkTarget(), gameData }));
+	assert.equal(ready._calls.used.length, 1);
+	assert.equal(count(), 1, "success releases all action lookups");
 });

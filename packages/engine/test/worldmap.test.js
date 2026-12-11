@@ -106,6 +106,14 @@ test("GetArea: name, resref, FLEXIBLE_WMAP rounding (WorldMap.cpp:159–203)", (
 	const wm = buildMap();
 	assert.equal(wm.getArea("AR0200").AreaName, "AR0200");
 	assert.equal(wm.getArea("NOPE"), null);
+	wm.addAreaEntry(
+		Object.assign(new WMPAreaEntry(), {
+			AreaName: "ar123456",
+			AreaResRef: "AR0200",
+		}),
+	);
+	assert.equal(wm.getArea("aR123456suffix").AreaName, "ar123456", "ResRef comparison is bounded");
+	assert.equal(wm.getArea("AR0200").AreaName, "AR0200", "AreaName wins before AreaResRef");
 	// FLEXIBLE_WMAP: AR0250 rounds down to AR0200
 	const flex = buildMap({ hasFeature: (f) => f === GFFlags.FLEXIBLE_WMAP });
 	assert.equal(flex.getArea("AR0250").AreaName, "AR0200");
@@ -117,6 +125,21 @@ test("FindNearestEntry decrements to the 1000 boundary (WorldMap.cpp:228–246)"
 	assert.equal(wm.findNearestEntry("AR0250").AreaName, "AR0200");
 	assert.equal(wm.findNearestEntry("AR0100").AreaName, "AR0100");
 	assert.equal(wm.findNearestEntry("AR9999"), null, "no match down to boundary");
+});
+
+test("FindNearestEntry probes exact names even on a flexible map", () => {
+	const wm = buildMap({ hasFeature: (f) => f === GFFlags.FLEXIBLE_WMAP });
+	for (const name of ["AR0205", "AR0201", "AR0999", "AR-001"]) {
+		wm.addAreaEntry(Object.assign(new WMPAreaEntry(), { AreaName: name }));
+	}
+	assert.equal(wm.getArea("AR0299").AreaName, "AR0201", "flexible lookup scans in reverse order");
+	assert.equal(
+		wm.findNearestEntry("AR0299").AreaName,
+		"AR0205",
+		"the numeric sweep finds the nearest exact name",
+	);
+	assert.equal(wm.findNearestEntry("AR1002"), null, "the sweep never crosses into AR0999");
+	assert.equal(wm.findNearestEntry("AR-1").AreaName, "AR-001", "numeric padding follows the sign");
 });
 
 test("CalculateDistances BFS ×4 scale + GetDistance (WorldMap.cpp:483)", () => {
@@ -135,6 +158,27 @@ test("CalculateDistances BFS ×4 scale + GetDistance (WorldMap.cpp:483)", () => 
 	wm3.area_entries[2].AreaStatus = WMP_ENTRY.VISIBLE; // not accessible
 	wm3.calculateDistances("AR0100", WMPDirection.EAST);
 	assert.equal(wm3.getDistance("AR0300"), -1);
+});
+
+test("CalculateDistances starts at a flexible subarea's world-map entry", () => {
+	const wm = buildMap({ hasFeature: (f) => f === GFFlags.FLEXIBLE_WMAP });
+	assert.equal(wm.calculateDistances("ar0101", WMPDirection.EAST), 0);
+	assert.equal(wm.getDistance("AR0100"), 0);
+	assert.equal(wm.getDistance("AR0101"), -1, "GetDistance still uses the const lookup");
+	assert.equal(wm.getDistance("AR0300"), 20);
+	assert.equal(
+		wm.getEncounterLink("AR0301").link?.AreaIndex,
+		2,
+		"encounters share the flexible lookup",
+	);
+});
+
+test("CalculateDistances compares unsigned costs and exposes signed distances", () => {
+	const wm = buildMap();
+	wm.area_links[0].DistanceScale = 0x20000000;
+	assert.equal(wm.calculateDistances("AR0100", WMPDirection.EAST), 0);
+	assert.equal(wm.getDistance("AR0200"), -0x80000000);
+	assert.equal(wm.getDistance("AR0300"), -0x80000000 + 12);
 });
 
 test("GetLink + GetEncounterLink walkpath (WorldMap.cpp:337–399)", () => {

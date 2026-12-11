@@ -576,11 +576,10 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   the result of BOTH additions and subtractions, and to `%` operands. ieVarsMap
   already does this centrally (ie_types.js) — prefer the central wrapper over
   sprinkling. Exception: `tick_t` is `unsigned long` (64-bit on LP64,
-  globals.h:160) — millisecond clocks do NOT wrap at 2^32, so leave tick_t
-  arithmetic as plain floats (JS doubles are exact to 2^53); only narrow when a
-  value is stored INTO an ieDword field (that's the `>>> 0`). Mixed
-  ieDword−tick_t expressions promote to 64-bit in C++ — keep them in float land
-  and only `>>> 0` at the ieDword assignment boundary.
+  globals.h:160). Keep ordinary `tick_t` arithmetic in the safe-integer
+  range. If subtraction underflows or multiplication can exceed that range,
+  divide or take the remainder on the exact value wrapped with
+  `BigInt.asUintN(64, ...)`. Apply `>>> 0` at the separate ieDword boundary.
 - **Error class (sweep tooling):** grep-shape artifacts — shim functions may be
   object properties (`SDL_X(...) {` inside a namespace object) not
   `export function`, so coverage diffs must match both shapes; likewise catch-scan
@@ -597,8 +596,8 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   (r1378). Rule: before choosing `>>> 0`, check the field's declaration in the
   upstream .h — ieDword/ieWord → `>>> 0`, plain `int` → `| 0`, ieByte/ieWord
   narrowing → `& 0xff`/`& 0xffff`. Same for percent math: `stat * percent / 100`
-  wraps the PRODUCT mod 2^32 (or as int32 for int fields) BEFORE the unsigned /
-  100 — `>>> 0`/`| 0` the product, then truncate the division (r1377:
+  wraps the PRODUCT mod 2^32 (or as int32 for int fields) BEFORE the unsigned / 100. Use `Math.imul` for the low product, then apply `>>> 0` for unsigned
+  division (r1377:
   EffectQueue.h:94/:107, Actions.cpp:481/:4971). setStat's clampStat already
   narrows, which is why STAT_ADD/SUB needed nothing.
 - **Error class (rule 12):** a silent `return GEM_ERROR` is fine ONLY if the
@@ -1335,3 +1334,32 @@ failing, i.e. exactly when you least need a Gigabyte of diff.
   in the engine (rule 21's "giant strings built in a hot path"). Log ids, names, coordinates.
 - Do not try to fix it with `util.inspect.defaultOptions`: node's assert passes its own options and
   ignores them (measured). The wrapper is the fix.
+
+## Lesson 53 — pair each resource acquisition with its owner
+
+Item and spell cache lookups increment their reference count.
+Action loops may revisit the same resource on every tick while a
+caster moves, waits on aura, or waits for a target. Look at early
+exits and resumed passes as well as successful uses.
+
+- Use the resource manager's existence check for a presence query.
+- Give every lookup an owner and a release point. Releasing without
+  eviction preserves the cached resource. Copy a mutable spell before
+  giving the cache reference back. When a caller supplies a resource,
+  its reference stays with that caller.
+- Pin the reference count around one refused action, one successful
+  action, and a repeated wait. Measure it before calling another
+  handler that might borrow the same resource.
+
+## Lesson 54 — exercise the default dispatch with real slot layouts
+
+When GemRB selects a slot through a static inventory method or a
+boolean index, preserve that access in the port. A missing instance
+method or a boolean array key can silently resolve to an empty slot.
+Similarly, a test-injected service can make a branch pass even when
+the default engine call is missing.
+
+- Use the real inventory class, distinct contents in the selected and
+  competing slots, and a selected slot other than zero.
+- Exercise the default path without optional service overrides. Pin
+  the observable result and any cache references it borrows.

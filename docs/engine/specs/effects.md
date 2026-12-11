@@ -79,6 +79,64 @@ three DIFFERENT masking rules, which is the subtlest part of the law:
 Duration*tps : 1) + GameTime` — the `+1`/`? :1` makes a 0-duration effect
 live exactly one tick, i.e. apply exactly once (tps = `Interface.h:101`, 15).
 
+### Whole-block immunity and reflection
+
+Whole-block immunity uses the first queued effect and checks projectile
+immunity before level, source, school, and secondary-type defenses. Source
+immunity can still apply to a self-cast. An effect carrying secondary type
+4 pierces the school and specified decrementing level gates. Explicit
+bypass skips reflection and the specified level and Spell Trap gates.
+Decrementing resource reflection tests the incoming effect's Resource
+field, with a nonempty SourceRef as its gate
+(`EffectQueue.cpp:774–949,2277–2303`).
+
+A matching Spell Trap record adds the incoming power to its unsigned
+absorbed-level field. The target's effect queue decrements each live
+charge pool for that opcode. The next refresh tries to recharge one
+depleted spell of the recorded level, clears the recorded level, then
+checks whether the trap still has charges. Recharge uses the original
+exact-level query. A miss can end the lookup because the spellbook query
+is read-only and the level argument never changes
+(`EffectQueue.cpp:862–875,1823–1848`, `FXOpcodes.cpp:7222–7237`,
+`Actor.cpp:9290–9312`, `Spellbook.cpp:815–837`).
+
+On reflection the target's active bounce overlay marks the bounce-hit
+overlay. Projectiles redirect to the original caster or drop the payload
+if the caster is missing. Direct effect application drops reflection
+onto a non-actor caster (`EffectQueue.cpp:2297–2303`,
+`Projectile.cpp:340–380`, `Interface.cpp:3701–3719`).
+
+Spell and item self effects enter through the same whole-block check.
+The three-argument call keeps the effect's own position through the
+`(-1, -1)` sentinel (`Spell.cpp:273–287`, `Item.cpp:79–94`,
+`Interface.cpp:3691–3719`).
+
+### Dispel and scripted expiry
+
+Opcode 58 checks the temporary magic weapon before the effect queue.
+Its low mode selects unconditional dispel, the caster's level, or an
+explicit level. Chance-based dispel skips the dispeller's own record
+and rolls only on records marked dispellable. The signed level delta
+adds 5 points per higher level or subtracts 10 per lower level from
+the threshold of 50. The roll must be strictly below that threshold,
+except that 1 always fails and 100 always succeeds
+(`FXOpcodes.cpp:2645–2681`, `EffectQueue.cpp:1697–1729`).
+
+Level-based removal uses unsigned power and type limits. School and
+secondary-type variants can lock onto the first matching nonempty
+source resref and continue through the rest of that spell's records.
+Each record still has to pass the mode's filters. Scripted expiry
+uses the game clock plus the unsigned duration, capped at the maximum
+32-bit tick, and expires nonpermanent modes whose duration has elapsed
+(`EffectQueue.cpp:1623–1695`, `Actions.cpp:5574–5594,6766–6775`).
+
+Removing all effects from a source first expires its live records,
+then uses the source spell's first header to reverse eligible permanent
+modifiers. The actor queue releases the spell lookup after this step.
+The port also releases headerless marker lookups so repeated removals
+keep the cache reference count stable
+(`EffectQueue.cpp:1421–1470`, `GameData.cpp:179–209`).
+
 ### `ApplyEffect` — the state machine (`EffectQueue.cpp:1127`)
 
 Per effect, per pass (`firstApply=1` only at application; `RefreshEffects`
@@ -88,7 +146,7 @@ Per effect, per pass (`firstApply=1` only at application; `RefreshEffects`
 first_apply:
   FirstApply=1; SetPosition(target->Pos)
   ProbabilityRangeMin==100 → roll vs stat (:1149–1151, stat-gated)
-  CheckResistances (:1161)  [MR pending]; SF_HOSTILE → AttackedBy (:1174)
+  CheckResistances (:1155); SF_HOSTILE → AttackedBy (:1163)
   if NeedPrepare(full mode):                      # :1168–1194
     SecondaryDelay = Duration                     # onset kept for re-prepare
     # TWO INDEPENDENT if-chains — mode 0 → ABSOLUTE at :1173 still falls
@@ -129,6 +187,26 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
   iterates actors in **reverse** (`while (i--)`, `Map.cpp:1602–1608`) — the order
   is load-bearing for the shared RNG stream. Pins:
   `packages/sim/test/effect-result-semantics.test.js`.
+
+### Spell duration and periodic area effects
+
+Duration preparation multiplies seconds by ticks per second modulo
+2³² and then adds the clock modulo 2³². A zero duration contributes one
+tick. Simplified spell duration uses the same width and reads
+`ROUND_SECONDS` from the game time table. The legacy type-3 branch reads
+the first live `SpellDurationModifier` with parameter 2 equal to 2 from
+the caster's effect queue. The PST override
+narrows the base plus the per-level product before applying its maximum.
+The caster's stat modifier narrows the product before integer division
+by 100 (`Effect.cpp:181–185`, `Interface.cpp:896–906`,
+`Spell.cpp:137–161,220–258`, `EffectQueue.cpp:1784–1791`).
+
+IWD AreaEffect converts its interval from seconds on first application,
+using one second for a zero interval. It only pulses once the clock
+strictly exceeds the stored deadline. Both interval conversion and
+next-deadline addition use unsigned 32-bit values. The port releases each
+borrowed spell reference after cloning the cached spell
+(`IWDOpcodes.cpp:2424–2476`, `GameData.cpp:179–209`).
 
 ### `Cleanup` / persistence / per-tick passes
 
@@ -180,13 +258,14 @@ enchantment` skips), a positive value blocks while `enchantment <= magic`,
   weapon-type gate is `(weapontype & Parameter3) == Parameter4`. The JS port
   merges the overloads by arity.
 - `SumDamageReduction` resolves the reference and sums `Parameter1` over live
-  matches (`EffectQueue.cpp:2043–2067`). `total` accumulates every match;
+  matches (`EffectQueue.cpp:2043–2067`). Both accumulators narrow to signed
+  32-bit integers. `total` accumulates every match;
   `remaining` only those whose `Parameter2` is `0` (ignores enchantment) or
   `> weaponEnchantment`. With no live match the return is `-1`. The upstream
   `int& total` out-param becomes a returned `{ remaining, total }` object; the
-  caller is `Actor::GetDamageReduction` (`Actor.cpp:7694–7721`), which adds
-  `remaining` to the stat resistance and uses `-1` to mean "no reduction
-  effects, resistance only".
+  caller is `Actor::GetDamageReduction` (`Actor.cpp:7694–7720`), which adds
+  `remaining` to the signed stat resistance. A `remaining` value of `-1`
+  leaves only the stat resistance, even when a live sum narrows to that value.
 - `IsTamingOpcode` is static upstream and returns the bound descriptor's
   `EFFECT_TAMING` flag (`EffectQueue.cpp:2354–2358`, `EffectQueue.h:153` = 64).
   The port reads it through the injected `svc().opcodeFlags`. `Spell.js`

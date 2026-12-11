@@ -4,8 +4,21 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { removeLogWriter } from "../src/core/Logging/Logging.js";
 
-import { Effect, EffectQueue, FX_DURATION, FX_RESULT } from "../src/index.js";
+import {
+	addLogWriter,
+	EFFECT_FLAGS,
+	Effect,
+	EffectQueue,
+	FX_DURATION,
+	FX_RESULT,
+	GFFlags,
+	getMainLogLevel,
+	LogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
 
@@ -26,6 +39,37 @@ function mkTarget(o = {}) {
 		setSourcePosition: () => {},
 	};
 }
+
+test("DEF-1: decreasing charges takes an unsigned amount (EffectQueue.cpp:1823–1839)", () => {
+	const target = mkTarget();
+	target.fxqueue.addEffect(fx({ Opcode: 200, Parameter1: 5 }));
+	assert.equal(target.fxqueue.decreaseParam1OfEffect(200, -1), true);
+	assert.equal(target.fxqueue.effects[0].Parameter1, 0);
+});
+
+test("DEF-3: the spell immunity trace omits any casing of the detect resref (EffectQueue.cpp:801–808)", () => {
+	const target = mkTarget();
+	target.fxqueue.services = {
+		resolveEffect: (ref) => (ref.name === "Protection:Spell2" ? 206 : -1),
+	};
+	target.fxqueue.addEffect(fx({ Opcode: 206, Resource: "DETECT" }));
+	target.fxqueue.addEffect(fx({ Opcode: 206, Resource: "OTHERSPL" }));
+	const queue = new EffectQueue();
+	const messages = [];
+	const writer = { writeLogMessage: (msg) => messages.push(msg.message), flush() {} };
+	const previous = getMainLogLevel();
+	toggleLogging(true);
+	addLogWriter(writer);
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		assert.equal(queue.checkType(target, fx({ SourceRef: "DeTeCt" })), 0);
+		assert.equal(queue.checkType(target, fx({ SourceRef: "otherSpl" })), 0);
+		assert.deepEqual(messages, ["Resisted by spell immunity2 (otherSpl)"]);
+	} finally {
+		setMainLogLevel(previous);
+		removeLogWriter(writer);
+	}
+});
 
 test("CheckProbability d100 window (EffectQueue.cpp:736–744)", () => {
 	const q = new EffectQueue();
@@ -66,6 +110,42 @@ test("CheckLevel min/max + DICED preroll (EffectQueue.cpp:695–733)", () => {
 	});
 	assert.ok(!q2.checkLevel(t, d));
 	assert.equal(d.Parameter1, 6, "dice rolled into Parameter1 (0 + 2×3)");
+});
+
+test("SV-3: PST diced effects match the NEG prefix case-insensitively (EffectQueue.cpp:695–709)", () => {
+	const q = new EffectQueue({
+		opcodeFlags: () => EFFECT_FLAGS.DICED,
+		hasFeature: (flag) => flag === GFFlags.SAVE_FOR_HALF,
+		roll: () => 1,
+	});
+	const neg = fx({ Resource: "nEg01" });
+	q.checkLevel(null, neg);
+	assert.equal(neg.IsSaveForHalfDamage, 0);
+	const other = fx({ Resource: "POS01" });
+	q.checkLevel(null, other);
+	assert.equal(other.IsSaveForHalfDamage, 1);
+});
+
+test("SV-3: dice count and result use their unsigned fields (EffectQueue.cpp:695–701)", () => {
+	const rolls = [];
+	const q = new EffectQueue({
+		opcodeFlags: () => EFFECT_FLAGS.DICED,
+		roll: (dice, sides, adjustment) => {
+			rolls.push([dice, sides, adjustment]);
+			return -2;
+		},
+	});
+	const record = fx({
+		IsVariable: 1,
+		DiceThrown: 0xffffffff,
+		CasterLevel: 2,
+		DiceSides: 6,
+		Parameter1: 0xfffffffd,
+	});
+	q.checkLevel(null, record);
+	assert.deepEqual(rolls, [[1, 6, -3]]);
+	assert.equal(record.DiceThrown, 1);
+	assert.equal(record.Parameter1, 0xfffffffe);
 });
 
 test("CheckOpcodeImmunity: op 101 → NOT_APPLIED, iwd2 → ABORT (EffectQueue.cpp:746–762)", () => {

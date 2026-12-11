@@ -783,6 +783,9 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		logger: quiet,
 		getMilliseconds: () => 0,
 	});
+	// No start flow in this harness: drop the script Interface::Init armed (Interface.cpp:408)
+	// so the first HandleFlags pass does not run Start.OnLoad over the test's HUD.
+	eng.clearNextScript();
 	await eng.loadCampaignTemplate();
 	resetCommonTables();
 	try {

@@ -235,7 +235,8 @@ parameter from the runtime slot, then returns the loaded item or null when
 the slot is empty, the resref is empty or the item load fails
 (`Inventory.cpp:64–72`). The lookup callers use the slot item when a load
 succeeds. The faithful JS helper returns a `{ creItem, item }` pair on success
-and `null` for misses, with lifetime owned by the resource cache.
+and `null` for misses. Successful callers return the acquired cache
+reference after inspecting the header.
 
 - `FindRangedProjectile` scans the ranged slot interval in ascending order,
   including both ends. It inspects item header zero and takes the first
@@ -253,6 +254,12 @@ and `null` for misses, with lifetime owned by the resource cache.
   (zero for a missing header) to `FindTypedRangedWeapon`. `FindRangedWeapon`
   returns `SLOT_FIST` when `Equipped` is nonnegative and otherwise feeds
   `GetEquippedSlot()` to `FindSlotRangedWeapon` (`Inventory.cpp:1115–1138`).
+
+Ammo quick-slot validation releases the item lookup after checking
+the matching launcher and before resetting the slot to fists. Off-hand
+classification releases its item after checking whether it fits a
+weapon slot. Fist and magic slots skip classification
+(`Actor.cpp:6102–6135,6363–6394`).
 
 **Why ammo equipped codes are negative (BG2 slot numbering).** The slot
 indices come from `slottype.2da`'s row names, dispatched by the EFFECT column
@@ -320,6 +327,20 @@ calling the shared drag and drop actions. It uses the native slot to
 read the item, tooltip and stack count. A slot table may map its rows to
 different native slots (`ActionsWindow.py:130–204`,
 `GUIScript.cpp:8993–9050,9220–9615`, `Interface.cpp:2803–2820`).
+
+## Activating and charging an item
+
+`Actor::UseItem` and `UseItemPoint` release the lookup before the
+Use Magic Device check. The cached item stays available with the
+non-evicting release. When `ChargeItem` obtains the item from the
+slot itself, the port releases that acquisition too
+(`Actor.cpp:9503–9514,9842–9853,9924–9971`).
+
+Use Magic Device tests skill plus the lucky d20 against the device
+level plus twenty. The selected ability's first effect supplies
+the level. A nonzero Power takes precedence over Parameter1 and
+the level is read as signed before the comparison or backlash roll
+(`Actor.cpp:9441–9482`, `Effect.h:90–91`).
 
 ## Creature inventories at area boot
 

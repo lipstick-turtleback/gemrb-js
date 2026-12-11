@@ -5744,39 +5744,58 @@ export const actionLinksBatch = [
 				return;
 			}
 			const itemres = r.itemres;
-			// make sure we can still see the target
-			const itm = gameData?.getItem(itemres, true);
-			if (
-				sender !== tar &&
-				!(itm?.Flags & IE_ITEM.NO_INVIS) &&
-				target &&
-				target.isInvisibleTo(sender)
-			) {
-				sender.releaseCurrentAction();
-				sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
-				runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // :6877
-				runtime.autopause?.(AUTOPAUSE.NOTARGET, sender); // :6878 (no InParty gate here, unlike GSUtils.cpp:2227)
-				return;
-			}
-			const hh = itm?.getExtHeader(header);
-			if (!hh) {
+			const itm = gameData.getItem(itemres, true);
+			if (!itm) {
+				// Port addition: a source can exist even when the item cannot be parsed.
+				(runtime.log ?? defaultRuntimeLog)(
+					"error",
+					`UseItem: could not load ${itemres} in slot ${Slot}`,
+				);
 				sender.releaseCurrentAction();
 				return;
 			}
-			const inactive =
-				(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE);
-			const removed = target && target.getStat(IE.IE_AVATARREMOVAL);
-			if (hh.Target === 3 /* TARGET_DEAD */) {
+			let canUseTarget = false;
+			try {
+				// make sure we can still see the target
 				if (
-					!target ||
-					target.validTarget(GA.NO_DEAD) ||
-					(target.InParty === 0 && (inactive || removed)) ||
-					(target.InParty && removed)
+					sender !== tar &&
+					!(itm.Flags & IE_ITEM.NO_INVIS) &&
+					target &&
+					target.isInvisibleTo(sender)
 				) {
 					sender.releaseCurrentAction();
+					sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
+					runtime.displaymsg?.displayConstantStringName(
+						HCStrings.NoSeeNoCast,
+						GUIColors.RED,
+						sender,
+					); // :6877
+					runtime.autopause?.(AUTOPAUSE.NOTARGET, sender); // :6878 (no InParty gate here, unlike GSUtils.cpp:2227)
 					return;
 				}
-			} else if ((target && target.getStat(IE.IE_AVATARREMOVAL)) || inactive) {
+				const ability = itm.getExtHeader(header);
+				if (ability) {
+					const inactive =
+						(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE);
+					const removed = target && target.getStat(IE.IE_AVATARREMOVAL);
+					if (ability.Target === 3 /* TARGET_DEAD */) {
+						canUseTarget =
+							!!target &&
+							!target.validTarget(GA.NO_DEAD) &&
+							!removed &&
+							(target.InParty !== 0 || !inactive);
+					} else {
+						canUseTarget = !removed && !inactive;
+					}
+				}
+			} finally {
+				gameData.freeItem?.(itm, itemres, false); // Actions.cpp:6879,6884,6894,6900,6905
+			}
+			if (!canUseTarget) {
+				(runtime.log ?? defaultRuntimeLog)(
+					"debug",
+					`UseItem: ${itemres} header ${header} has no usable target`,
+				);
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -6624,13 +6643,14 @@ export const actionLinksBatch = [
 				const realSlot = scr.inventory.svc().querySlot(slot);
 				checkDC = slotStealDC.queryFieldSigned(realSlot, 0);
 			}
-			let skill = snd.getStat(IE.IE_PICKPOCKET);
-			const tgt = scr.getStat(IE.IE_PICKPOCKET);
+			// Actions.cpp:4701–4707 — the skills and opposing level are signed ints.
+			let skill = snd.getStat(IE.IE_PICKPOCKET) | 0;
+			const tgt = scr.getStat(IE.IE_PICKPOCKET) | 0;
 			let check;
 			if (runtime.hasFeature(GFFlags.RULES_3ED)) {
 				skill = snd.getSkill(IE.IE_PICKPOCKET);
 				const roll = runtime.roll?.(1, 20, 0) ?? 0;
-				const level = scr.getXPLevel(true);
+				const level = scr.getXPLevel(true) | 0;
 				const wismod = scr.getAbilityBonus(IE.IE_WIS);
 				// ~Pick pocket check. (10 + skill w/Dex bonus) %d vs. ((d20 + level) + Wisdom) %d + %d.~
 				runtime.displaymsg?.displayRollStringName(

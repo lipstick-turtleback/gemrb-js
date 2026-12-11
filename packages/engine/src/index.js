@@ -1112,6 +1112,7 @@ export {
 	isIWD,
 	isIWD1,
 	isIWD2,
+	isIWDEE,
 	isPST,
 	isPSTEE,
 	isTOB,

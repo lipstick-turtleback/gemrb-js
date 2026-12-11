@@ -8,9 +8,8 @@
 
 // Faithful 1:1 port of GemRB core/Scriptable/Scriptable.h + the state/accessor/
 // trigger/timer/action-queue slice of Scriptable.cpp (round 321, wave 2),
-// plus SendTriggerToAll and ResetCastingState (round 535). The spell-cast
-// pipeline (CanCast/SpellCast/CastSpell*End/CreateProjectile/wild surges)
-// remains pending — it needs Spell/Projectile services.
+// plus the spell-cast pipeline and its trigger broadcasts. Spell and projectile
+// factories are injected through the engine's services.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Scriptable is the base for Actor/Door/Container/InfoPoint/Area. This slice
@@ -44,7 +43,14 @@ import { LogLevel } from "../Logging/Logger.js";
 import { error, log, logData } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
 import { memoSvc } from "../ServiceCache.js";
-import { defaultQueue, getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
+import {
+	defaultQueue,
+	getSpellDistance,
+	IE_SPL,
+	resolveSpellNumber,
+	SPL_FLAGS,
+	spellResourceExists,
+} from "../Spell.js";
 import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
 import { Favourite } from "./PCStatStruct.js";
@@ -363,6 +369,7 @@ export class Scriptable {
 			// injection seam still wins: a caller-supplied services.getSpell overrides it
 			// via the spread below (same convention as getSpecialSpell next to it).
 			getSpell: (ref, silent) => this.services.gameData?.getSpell(ref, silent) ?? null,
+			freeSpell: (spell, ref, free) => this.services.gameData?.freeSpell?.(spell, ref, free),
 			roll: (dice, _sides, adj) => (adj | 0) + dice,
 			// CanCast seam
 			getSpecialSpell: (ref) => this.services.gameData?.getSpecialSpell(ref) ?? 0,
@@ -1087,6 +1094,23 @@ export class Scriptable {
 		}
 	}
 
+	/** Clone before GetEffectBlock edits the cached spell's feature records (Scriptable.cpp:799–800,1348–1349). */
+	#copySpell(spellRef) {
+		const { getSpell, freeSpell } = this.svc();
+		const base = getSpell(spellRef);
+		if (!base) return null;
+		try {
+			return base.clone?.() ?? base;
+		} finally {
+			freeSpell(base, spellRef, false); // Scriptable.cpp:878,1411
+		}
+	}
+
+	/** Resource-only check (Scriptable.cpp:1221,1243,1477). */
+	#hasSpellResource(spellRef) {
+		return spellResourceExists(this.services.gameData, spellRef, this.svc());
+	}
+
 	/**
 	 * CanCast (Scriptable.cpp:1099–1180) — casting sanity: spell exists, area
 	 * and personal dead magic, indoors restriction, silence, miscast magic
@@ -1100,19 +1124,21 @@ export class Scriptable {
 	 * spell types other than priest/wizard/innate always fail the roll.
 	 */
 	canCast(spellRef, verbose = true) {
-		const { getSpell, getSpecialSpell, displaymsg } = this.svc();
+		const { getSpell, freeSpell, getSpecialSpell, displaymsg } = this.svc();
 		const spl = getSpell(spellRef);
 		if (!spl) {
 			this.SpellHeader = -1;
 			log(LogLevel.ERROR, "Scriptable", "Spell not found, aborting cast!");
 			return 0;
 		}
+		const { Flags: flags, Name: name, SpellType: type } = spl;
+		freeSpell(spl, spellRef, false); // Port addition (Scriptable.cpp:1101–1178).
 		// check for area dead magic (InternalFlags quirk, see above)
-		if (this.area.getInternalFlag() & AF_DEADMAGIC && !(spl.Flags & SPL_FLAGS.HLA)) {
+		if (this.area.getInternalFlag() & AF_DEADMAGIC && !(flags & SPL_FLAGS.HLA)) {
 			displaymsg.displayConstantStringName(HCStrings.DeadmagicFail, GUIColors.WHITE, this);
 			return 0;
 		}
-		if (spl.Flags & SPL_FLAGS.NOT_INDOORS && !(this.area.AreaType & AREA_TYPE.OUTDOOR)) {
+		if (flags & SPL_FLAGS.NOT_INDOORS && !(this.area.AreaType & AREA_TYPE.OUTDOOR)) {
 			displaymsg.displayConstantStringName(HCStrings.IndoorFail, GUIColors.WHITE, this);
 			return 0;
 		}
@@ -1120,16 +1146,13 @@ export class Scriptable {
 		if (this.Type !== ScriptableType.ST_ACTOR) return 1;
 		// check for silence — only a handful of spells lack a verbal component
 		if (this.checkSilenced()) {
-			if (
-				!(getSpecialSpell(spl.Name) & SpecialSpell.Silence) &&
-				!(spl.Flags & SPL_FLAGS.IGNORES_SILENCE)
-			) {
+			if (!(getSpecialSpell(name) & SpecialSpell.Silence) && !(flags & SPL_FLAGS.IGNORES_SILENCE)) {
 				log(LogLevel.WARNING, "Scriptable", "Tried to cast while silenced!");
 				return 0;
 			}
 		}
 		// check for personal dead magic
-		if (this.Modified[IE.IE_DEADMAGIC] && !(spl.Flags & SPL_FLAGS.HLA)) {
+		if (this.Modified[IE.IE_DEADMAGIC] && !(flags & SPL_FLAGS.HLA)) {
 			displaymsg.displayConstantStringName(HCStrings.DeadmagicFail, GUIColors.WHITE, this);
 			return 0;
 		}
@@ -1137,7 +1160,7 @@ export class Scriptable {
 		const roll = this.luckyRoll(1, 100, 0, 0);
 		let failed = false;
 		let chance = 1000;
-		switch (spl.SpellType) {
+		switch (type) {
 			case IE_SPL.PRIEST:
 				chance = this.getSpellFailure(false);
 				break;
@@ -1168,17 +1191,21 @@ export class Scriptable {
 	 * SpellcraftCheck (Scriptable.cpp:1182–1215) — IWD2: party members near an
 	 * enemy caster may identify the spell (d20 + Spellcraft + int mod vs
 	 * spell level + 15). The first successful detective announces it overhead
-	 * and logs the roll. GetSkill arrives via the actor seam (same convention
-	 * as Highlightable) until the skillstats system lands.
+	 * and logs the roll.
 	 */
 	spellcraftCheck(caster, spellRef) {
 		if (!this.third || !caster || caster.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE || !this.area)
 			return;
-		const { getSpell, roll, getString, getHCString, displaymsg } = this.svc();
+		const { getSpell, freeSpell, roll, getString, getHCString, displaymsg } = this.svc();
 		const spl = getSpell(spellRef);
 		// upstream asserts; only a bad surge could make this fail
-		if (!spl) return;
-		const adjustedSpellLevel = spl.SpellLevel + 15;
+		if (!spl) {
+			log(LogLevel.ERROR, "Scriptable", "SpellcraftCheck: missing spell '{}'", spellRef);
+			return;
+		}
+		const { SpellLevel: spellLevel, SpellName: spellNameRef } = spl;
+		freeSpell(spl, spellRef, false); // Scriptable.cpp:1214
+		const adjustedSpellLevel = (spellLevel + 15) | 0; // Scriptable.cpp:1190
 		const neighbours = this.area.getAllActorsInRadius(
 			caster.Pos,
 			GA.NO_DEAD | GA.NO_ENEMY | GA.NO_SELF | GA.NO_UNSCHEDULED,
@@ -1189,18 +1216,20 @@ export class Scriptable {
 			// disallow neutrals from helping the party
 			if (detective.getStat(IE.IE_EA) > IE.EA_CONTROLLABLE) continue;
 			if ((detective.getSkill?.(IE.IE_SPELLCRAFT) ?? 0) <= 0) continue;
-			const spellcraft = roll(1, 20, 0) + detective.getStat(IE.IE_SPELLCRAFT);
+			// Scriptable.cpp:1202 — the d20 and stored stat sum is a signed int.
+			const spellcraft = (roll(1, 20, 0) + detective.getStat(IE.IE_SPELLCRAFT)) | 0;
 			const intMod = detective.getAbilityBonus(IE.IE_INT);
-			if (spellcraft + intMod > adjustedSpellLevel) {
+			const check = spellcraft + intMod;
+			if (check > adjustedSpellLevel) {
 				// eg. .:Casts Word of Recall:.
 				const castmsg = getHCString(HCStrings.Casts);
-				const spellname = getString(spl.SpellName);
+				const spellname = getString(spellNameRef);
 				this.overHead.setText(`.:${castmsg} ${spellname}:.`);
 				displaymsg.displayRollStringName(
 					ieStrRef.ROLL15,
 					GUIColors.LIGHTGREY,
 					detective,
-					spellcraft + intMod,
+					check,
 					adjustedSpellLevel,
 					intMod,
 				);
@@ -1219,21 +1248,20 @@ export class Scriptable {
 	 * records in place — clone so repeated casts don't compound on the cache.
 	 */
 	spellCast(instant, target = null, level = 0) {
-		const { getSpell, getTime } = this.svc();
-		const splBase = getSpell(this.SpellResRef); // this was checked before we got here
+		const { getTime } = this.svc();
+		const spl = this.#copySpell(this.SpellResRef); // this was checked before we got here
 		// Port addition (rule 12, r1767): upstream copies `Spell spl(*splBase)`
 		// unconditionally (Scriptable.cpp:1348–1349) — a null there is UB/a crash in C++.
 		// A script can still name a spell this install lacks and reach SpellCast without
 		// CanCast (ForceSpellPoint sets NOINTERRUPT, Scriptable.cpp:1264–1296), so abort
 		// the cast loudly instead of throwing the whole action loop.
-		if (!splBase) {
+		if (!spl) {
 			log(LogLevel.ERROR, "Scriptable", `Spell ${this.SpellResRef} not found, aborting cast!`);
 			this.SpellResRef = "";
 			this.SpellHeader = -1;
 			if (this.Type === ScriptableType.ST_ACTOR) this.setStance(IE_ANI_READY);
 			return -1;
 		}
-		const spl = splBase?.clone?.() ?? splBase;
 		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		let casterLevel = level;
 		if (actor) {
@@ -1258,19 +1286,19 @@ export class Scriptable {
 			if (actor) actor.setStance(IE_ANI_READY);
 			return -1;
 		}
-		let castingTime = header.CastingTime;
+		let castingTime = header.CastingTime | 0; // Scriptable.cpp:1360 — signed int
 		if (actor) {
 			// mental speed shortens/lengthens; a special maximum may cap it
 			const fx = actor.fxqueue?.hasEffectWithParam("CastingSpeedModifier", 2) ?? null;
-			let max = 1000;
-			if (fx) max = fx.Parameter1;
+			const max = fx ? fx.Parameter1 | 0 : 1000; // Scriptable.cpp:1366–1368
 			if (max < 10 && castingTime > max) castingTime = max;
-			else castingTime -= actor.Modified[IE.IE_MENTALSPEED];
+			else castingTime -= actor.Modified[IE.IE_MENTALSPEED] | 0; // Scriptable.cpp:1373
 			castingTime = Math.max(0, Math.min(castingTime, 10));
 		}
 		// approximately right (same as the bg2 manual, except it may be a
 		// combat round instead)
-		let duration = Math.trunc((castingTime * (getTime()?.round_size ?? 0)) / 10);
+		const ticks = Math.imul(castingTime, getTime()?.round_size ?? 0) >>> 0; // Scriptable.cpp:1379
+		let duration = Math.trunc(ticks / 10);
 		if (instant) duration = 0;
 		if (actor) {
 			const { makeEffectQueue } = this.svc();
@@ -1413,10 +1441,15 @@ export class Scriptable {
 	 * then fire the spellcast triggers/feedback and the combat autopause.
 	 */
 	createProjectile(spellResRef, tgt, level, fake) {
-		const { getSpell } = this.svc();
-		const splBase = getSpell(spellResRef);
-		if (!splBase) return;
-		const spl = splBase.clone();
+		const spl = this.#copySpell(spellResRef);
+		if (!spl) {
+			log(LogLevel.ERROR, "Scriptable", "CreateProjectile: missing spell '{}'", spellResRef);
+			return;
+		}
+		// Spell.cpp:291–304 uses core's projectile server for actors and area scriptables.
+		const spellServices = this.services.getProjectileByIndex
+			? this.services
+			: (this.area?.services?.spellServices ?? this.services);
 		const caster = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		// PST has a weird effect, called Enoll Eva's duplication: it creates
 		// every projectile of the affected actor twice
@@ -1442,9 +1475,18 @@ export class Scriptable {
 					this.SpellHeader,
 					level,
 					this.objects.LastTargetPos,
-					this.services,
+					spellServices,
 				);
-				if (!pro) return;
+				if (!pro) {
+					log(
+						LogLevel.ERROR,
+						"Scriptable",
+						"CreateProjectile: no projectile for '{}', header {}",
+						spellResRef,
+						this.SpellHeader,
+					);
+					return;
+				}
 				pro.setCaster(this.getGlobalID(), level);
 			}
 			let origin = this.Pos;
@@ -1458,7 +1500,15 @@ export class Scriptable {
 				origin = this.TrapLaunch;
 			}
 			if (caster) pro = this.modifyProjectile(pro, spl, tgt, level);
-			if (!pro) return; // upstream asserts; a failed refetch aborts
+			if (!pro) {
+				log(
+					LogLevel.ERROR,
+					"Scriptable",
+					"CreateProjectile: could not shape projectile for '{}'",
+					spellResRef,
+				);
+				return;
+			}
 			// only one wall of the same type can be up at the same time
 			if (pro.ExtFlags & PEF_WALL && !this.area.isProjectileUnique(pro.getType())) {
 				// the games silently discarded the spell
@@ -1481,7 +1531,6 @@ export class Scriptable {
 		if (game?.combatCounter && caster && caster.isInExtendedParty()) {
 			this.services.autopause?.(AUTOPAUSE_SPELLCAST, this);
 		}
-		// upstream FreeSpell is RCCache plumbing — the engine cache owns it
 	}
 
 	/**
@@ -1493,10 +1542,14 @@ export class Scriptable {
 	 * it; the broadcast mangles it for the caster).
 	 */
 	castSpellPointEnd(level, keepStance) {
-		const { getSpell } = this.svc();
+		const { getSpell, freeSpell } = this.svc();
 		const spl = getSpell(this.SpellResRef); // this was checked before we got here
-		if (!spl) return;
-		const nSpellType = spl.SpellType;
+		if (!spl) {
+			log(LogLevel.DEBUG, "Scriptable", "castSpellPointEnd: missing spell '{}'", this.SpellResRef);
+			return;
+		}
+		const { SpellType: nSpellType, CompletionSound: completionSound } = spl;
+		freeSpell(spl, this.SpellResRef, false); // Scriptable.cpp:948
 		const caster = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		if (caster && !keepStance) caster.setStance(IE_ANI_CONJURE);
 		let casterLevel = level;
@@ -1529,12 +1582,7 @@ export class Scriptable {
 		if (!keepStance) {
 			// yep, the original didn't use the casting channel for this!
 			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
-			this.services.playSound?.(
-				spl.CompletionSound,
-				this.Pos,
-				AudioPreset.SPATIAL,
-				SFXChannel.MISSILE,
-			);
+			this.services.playSound?.(completionSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.MISSILE);
 		}
 		this.createProjectile(this.SpellResRef, 0, casterLevel, false);
 		this.#finishCast(nSpellType, () =>
@@ -1549,10 +1597,14 @@ export class Scriptable {
 	 * target unless the spell needs no distance (fake = targeting mode 3).
 	 */
 	castSpellEnd(level, keepStance) {
-		const { getSpell } = this.svc();
+		const { getSpell, freeSpell } = this.svc();
 		const spl = getSpell(this.SpellResRef); // this was checked before we got here
-		if (!spl) return;
-		const nSpellType = spl.SpellType;
+		if (!spl) {
+			log(LogLevel.DEBUG, "Scriptable", "castSpellEnd: missing spell '{}'", this.SpellResRef);
+			return;
+		}
+		const { SpellType: nSpellType, CompletionSound: completionSound } = spl;
+		freeSpell(spl, this.SpellResRef, false); // Scriptable.cpp:1028
 		const caster = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		if (caster && !keepStance) caster.setStance(IE_ANI_CONJURE);
 		let casterLevel = level;
@@ -1578,12 +1630,7 @@ export class Scriptable {
 		}
 		if (!keepStance) {
 			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
-			this.services.playSound?.(
-				spl.CompletionSound,
-				this.Pos,
-				AudioPreset.SPATIAL,
-				SFXChannel.MISSILE,
-			);
+			this.services.playSound?.(completionSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.MISSILE);
 		}
 		// if the projectile doesn't need to follow the target, use its position
 		const fake =
@@ -1641,45 +1688,54 @@ export class Scriptable {
 		if (this.Type !== ScriptableType.ST_ACTOR) return 0;
 		const gc = this.services.gameControl;
 		if (gc?.inCutSceneMode?.() ?? gc?.inCutscene?.()) return 0; // core->InCutSceneMode() (Scriptable.cpp:1431)
-		const { roll, getSpell, getString, getHCString, displaymsg } = this.svc();
+		const { roll, getSpell, freeSpell, getString, getHCString, displaymsg } = this.svc();
 		const dice = roll(1, 100, 0);
 		if (!((dice <= 5 && this.Modified[IE.IE_SURGEMOD]) || this.Modified[IE.IE_FORCESURGE])) {
 			return 0;
 		}
 		const oldSpellResRef = this.SpellResRef;
 		const spl = getSpell(oldSpellResRef); // this was checked before we got here
-		// ignore non-magic "spells"
-		if (spl.Flags & (SPL_FLAGS.HLA | SPL_FLAGS.TRIGGER)) return 0;
-		// some effects, if present, disable wild surges for the whole spell
-		if (spl.containsTamingOpcode(this.services)) return 0;
-		let check = dice + this.Modified[IE.IE_SURGEMOD];
-		if (this.Modified[IE.IE_FORCESURGE] !== 7) {
-			// skip the caster level bonus if we're already in a complicated surge
-			check += this.getCasterLevel(spl.SpellType);
+		if (!spl) {
+			log(LogLevel.ERROR, "Scriptable", "CheckWildSurge: missing spell '{}'", oldSpellResRef);
+			return 1;
 		}
-		if (this.Modified[IE.IE_CHAOSSHIELD]) {
-			// avert the surge and decrease the chaos shield counter
-			check = 0;
-			const opcode = this.fxqueue ? this.fxqueue.svc().resolveEffect("ChaosShieldModifier") : -1;
-			this.fxqueue?.decreaseParam1OfEffect(opcode, 1);
-			displaymsg?.displayConstantStringName(HCStrings.ChaosShield, GUIColors.LIGHTGREY, this);
-		}
-		// hundred or more means a normal cast; same for negative values
-		if (check > 0 && check < 100) {
-			const surgeSpell = this.services.gameData?.getSurgeSpell(check - 1);
-			if (!surgeSpell) return 0;
-			const s1 = getHCString(HCStrings.WildSurge);
-			const s2 = getString(surgeSpell.message, 0);
-			displaymsg?.displayStringName(`${s1} ${s2}`, GUIColors.WHITE, this);
-			if (!getSpell(surgeSpell.spell, true)) {
-				// handle the hardcoded cases — they'll also fail here
-				if (!this.handleHardcodedSurge(surgeSpell.spell, spl, this)) return 1;
-			} else {
-				// finally change the spell (the hardcoded bunch does it on its own)
-				this.SpellResRef = surgeSpell.spell;
+		try {
+			// ignore non-magic "spells"
+			if (spl.Flags & (SPL_FLAGS.HLA | SPL_FLAGS.TRIGGER)) return 0;
+			// some effects, if present, disable wild surges for the whole spell
+			if (spl.containsTamingOpcode(this.services)) return 0;
+			let check = dice + this.Modified[IE.IE_SURGEMOD];
+			if (this.Modified[IE.IE_FORCESURGE] !== 7) {
+				// skip the caster level bonus if we're already in a complicated surge
+				check += this.getCasterLevel(spl.SpellType);
 			}
+			if (this.Modified[IE.IE_CHAOSSHIELD]) {
+				// avert the surge and decrease the chaos shield counter
+				check = 0;
+				const opcode = this.fxqueue ? this.fxqueue.svc().resolveEffect("ChaosShieldModifier") : -1;
+				this.fxqueue?.decreaseParam1OfEffect(opcode, 1);
+				displaymsg?.displayConstantStringName(HCStrings.ChaosShield, GUIColors.LIGHTGREY, this);
+			}
+			// hundred or more means a normal cast; same for negative values
+			if (check > 0 && check < 100) {
+				const surgeSpell = this.services.gameData?.getSurgeSpell(check - 1);
+				if (!surgeSpell) return 0;
+				const s1 = getHCString(HCStrings.WildSurge);
+				const s2 = getString(surgeSpell.message, 0);
+				displaymsg?.displayStringName(`${s1} ${s2}`, GUIColors.WHITE, this);
+				if (!this.#hasSpellResource(surgeSpell.spell)) {
+					// handle the hardcoded cases — they'll also fail here
+					if (!this.handleHardcodedSurge(surgeSpell.spell, spl, this)) return 1;
+				} else {
+					// finally change the spell (the hardcoded bunch does it on its own)
+					this.SpellResRef = surgeSpell.spell;
+				}
+			}
+			return 0;
+		} finally {
+			// Scriptable.cpp:1447,1481,1491. Port addition: also release when a taming opcode prevents the surge.
+			freeSpell(spl, oldSpellResRef, false);
 		}
-		return 0;
 	}
 
 	/**
@@ -1894,14 +1950,6 @@ export class Scriptable {
 			this.objects.LastSpellTarget = target.getGlobalID();
 		}
 		if (this.checkWildSurge()) return -1;
-		// Deviation: upstream's "this was checked before we got here" holds because GetSpell loads lazily.
-		// Our resource cache is prefetch-driven, so a spell nobody prefetched (a wild-surge swap, an
-		// effect-chained cast) can be absent here; abort the cast instead of dereferencing null.
-		if (!this.svc().getSpell(this.SpellResRef, true)) {
-			log(LogLevel.ERROR, "Scriptable", `Spell ${this.SpellResRef} not found, aborting cast!`);
-			this.SpellResRef = "";
-			return -1;
-		}
 		const duration = this.spellCast(instant, target, level);
 		// Port addition (r1767): see CastSpellPoint — SpellCast's -1 abort is a failure.
 		if (duration === -1) return -1;
@@ -1919,7 +1967,10 @@ export class Scriptable {
 	 * fx_cast_spell doesn't interrupt a GUI-triggered cast (true seeing).
 	 */
 	directlyCastSpellPoint(target, spellRef, level, keepStance, deplete) {
-		if (!this.svc().getSpell(spellRef, true)) return;
+		if (!this.#hasSpellResource(spellRef)) {
+			log(LogLevel.DEBUG, "Scriptable", "DirectlyCastSpellPoint: missing spell '{}'", spellRef);
+			return;
+		}
 		// upstream copies by value — the cast invalidates the live Point
 		const tmpPos = new Point(this.objects.LastTargetPos.x, this.objects.LastTargetPos.y);
 		const tmpTarget = this.objects.LastSpellTarget;
@@ -1934,7 +1985,10 @@ export class Scriptable {
 
 	/** DirectlyCastSpell (Scriptable.cpp:1241–1262) — actor-target shortcut. */
 	directlyCastSpell(target, spellRef, level, keepStance, deplete) {
-		if (!this.svc().getSpell(spellRef, true)) return;
+		if (!this.#hasSpellResource(spellRef)) {
+			log(LogLevel.DEBUG, "Scriptable", "DirectlyCastSpell: missing spell '{}'", spellRef);
+			return;
+		}
 		// upstream copies by value — the cast invalidates the live Point
 		const tmpPos = new Point(this.objects.LastTargetPos.x, this.objects.LastTargetPos.y);
 		const tmpTarget = this.objects.LastSpellTarget;

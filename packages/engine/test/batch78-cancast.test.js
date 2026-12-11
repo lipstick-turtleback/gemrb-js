@@ -6,15 +6,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { CFGCache, Difficulty } from "../src/core/Scriptable/Actor.js";
 import {
 	Actor,
 	Feat,
+	GameData,
 	GFFlags,
 	GUIColors,
 	HCStrings,
 	IE,
 	IE_SPL,
 	ieStrRef,
+	LS_STATS,
+	LSR_FAILED,
+	LSR_OK,
 	OpcodeParams,
 	Point,
 	Scriptable,
@@ -210,4 +215,97 @@ test("CanCast: concentration failure blocks the cast (Scriptable.cpp:1175–1177
 	actor.luckyRoll = () => 10; // d20 for concentration
 	actor.getSkill = () => 0; // 10 + 0 < 18
 	assert.equal(actor.canCast("SPWI304"), 0);
+});
+
+test("CSC-1: CanCast releases the concentration borrow on success and failure (Actor.cpp:11600–11608)", () => {
+	const gameData = new GameData();
+	const ref = "SPWI304";
+	gameData.SpellCache.setAt(ref, { Flags: 0, Name: ref, SpellType: IE_SPL.WIZARD, SpellLevel: 3 });
+	const { actor } = mkCaster({
+		third: true,
+		services: {
+			getSpell: (name, silent) => gameData.getSpell(name, silent),
+			freeSpell: (spell, name, free) => gameData.freeSpell(spell, name, free),
+		},
+	});
+	actor.SpellResRef = ref;
+	actor.area = mkArea({ neighbours: [{ Pos: new Point(1, 0) }] });
+	actor.getSkill = () => 0;
+	for (const roll of [10, 18, 10, 18]) {
+		actor.luckyRoll = (_dice, size) => (size === 20 ? roll : 50);
+		assert.equal(actor.canCast(ref), Number(roll === 18));
+		assert.equal(gameData.SpellCache.refCount(ref), 1);
+	}
+});
+
+test("CSC-2: a signed spell level determines the concentration DC (Actor.cpp:11600–11608)", () => {
+	const { actor, calls } = mkCaster({
+		third: true,
+		spl: { SpellLevel: 0xffffffff },
+	});
+	actor.InParty = 1;
+	actor.area = mkArea({ neighbours: [{ Pos: new Point(1, 0) }] });
+	actor.luckyRoll = () => 14;
+	actor.getSkill = () => 0;
+	assert.equal(actor.concentrationCheck(), true);
+	assert.deepEqual(calls[0].roll.slice(3), [14, 14, 0]);
+});
+
+test("CSC-3: learning reads the live difficulty tier (Actor.cpp:6425–6440)", () => {
+	const gameData = new GameData();
+	const ref = "SPWI304";
+	gameData.SpellCache.setAt(ref, { Name: ref, SpellType: IE_SPL.WIZARD, SpellLevel: 3 });
+	gameData.getIntelligenceBonus = () => 0;
+	const actor = new Actor({ gameData, game: { difficulty: 0 } });
+	let rolls = 0;
+	actor.luckyRoll = () => {
+		rolls++;
+		return 50;
+	};
+	const previousDifficulty = CFGCache.gameDifficulty;
+	try {
+		CFGCache.gameDifficulty = Difficulty.Core;
+		assert.equal(actor.learnSpell(ref, LS_STATS), LSR_FAILED);
+		assert.equal(actor.spellbook.knowSpell(ref), false);
+		assert.equal(rolls, 1);
+
+		actor.services.game.difficulty = 5;
+		CFGCache.gameDifficulty = Difficulty.Normal;
+		assert.equal(actor.learnSpell(ref, LS_STATS), LSR_OK);
+		assert.equal(actor.spellbook.knowSpell(ref), true);
+		assert.equal(rolls, 1);
+	} finally {
+		CFGCache.gameDifficulty = previousDifficulty;
+	}
+});
+
+test("CSC-3: repeated failed learning rolls release the spell borrow (Actor.cpp:6413–6416,6438–6440)", () => {
+	const gameData = new GameData();
+	const ref = "SPWI304";
+	gameData.SpellCache.setAt(ref, { Name: ref, SpellType: IE_SPL.WIZARD, SpellLevel: 3 });
+	gameData.getIntelligenceBonus = () => 0;
+	const actor = new Actor({
+		gameData,
+		game: { difficulty: 2 },
+		gameDifficulty: Difficulty.Core,
+	});
+	actor.luckyRoll = () => 50;
+	for (let attempt = 0; attempt < 3; attempt++) {
+		assert.equal(actor.learnSpell(ref, LS_STATS), LSR_FAILED);
+		assert.equal(gameData.SpellCache.refCount(ref), 1);
+	}
+});
+
+test("SCA-2: spell failure stats wrap when penalties cross zero (Actor.cpp:2339–2361)", () => {
+	const priest = mkCaster({ third: true, spl: { Flags: 0, SpellType: IE_SPL.PRIEST } });
+	priest.actor.Modified[IE.IE_SPELLFAILUREPRIEST] = 0xfffffff1;
+	priest.actor.setSpellState(OpcodeParams.SS_DEAF);
+	assert.equal(priest.actor.canCast("SPPR101"), 1);
+	assert.equal(priest.actor.getSpellFailure(false), 5);
+
+	const wizard = mkCaster({ third: true });
+	wizard.actor.Modified[IE.IE_SPELLFAILUREMAGE] = 0xfffffffe;
+	wizard.actor.getTotalArmorFailure = () => 1;
+	assert.equal(wizard.actor.canCast("SPWI304"), 1);
+	assert.equal(wizard.actor.getSpellFailure(true), 3);
 });

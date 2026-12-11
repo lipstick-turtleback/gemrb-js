@@ -326,6 +326,7 @@ gives an audit sequence and evidence format for comparing those rules with GemRB
 | Spec                                                                                     | Content                                                                                      |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | [specs/tick-loop.md](./specs/tick-loop.md)                                               | host loop, ticks, clocks, pause/fade, update order, actor scheduling                         |
+| [specs/boot-order.md](./specs/boot-order.md)                                             | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it         |
 | [specs/area-boot-sequence.md](./specs/area-boot-sequence.md)                             | area activation, script stagger, persistent NPCs at campaign boot                            |
 | [specs/area-placement.md](./specs/area-placement.md)                                     | entrance placement, live area transfer and return trips                                      |
 | [specs/bcs-interpreter.md](./specs/bcs-interpreter.md)                                   | BCS format, slots, block/trigger/action evaluation, action queue                             |

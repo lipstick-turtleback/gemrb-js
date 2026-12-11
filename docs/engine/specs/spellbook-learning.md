@@ -53,14 +53,17 @@ if !(flags & LS_MEMO) and spellbook.HaveSpell(name, 0): return LSR_KNOWN
 spell = gamedata->GetSpell(name); if !spell: return LSR_INVALID
 if spell.SpellType == IE_SPL_INNATE: flags |= LS_MEMO   # innates always memorized
 kit = GetStat(IE_KIT)
-if (flags & LS_STATS) and difficulty > Normal:
+if (flags & LS_STATS) and CFGCache.gameDifficulty > Normal:
     roll = LuckyRoll(1, 100, 0)
     if specialist mage (GetKitIndex(kit)) and spell.PrimaryType:
         roll += (kit == 1 << (PrimaryType + 5)) ? +15 : -15
-    if roll > GetIntelligenceBonus(0, IE_INT): return LSR_FAILED
+    if roll > GetIntelligenceBonus(0, IE_INT):
+        release spell   # port addition
+        return LSR_FAILED
 if bookmask == -1: bookmask = GetBookMask()
 explev = spellbook.LearnSpell(spell, flags & LS_MEMO, bookmask, kit, level)
 if flags & LS_LEARN: message = GotAbility / GotSong / GotSpell (by SpellType)
+release spell
 if !explev: return LSR_INVALID
 if message: DisplayConstantStringName(message, XPCHANGE)
 if (flags & LS_ADDXP) and !(flags & LS_NOXP):
@@ -70,6 +73,9 @@ return LSR_OK
 
 Result codes: LSR_KNOWN / LSR_INVALID / LSR_FAILED / LSR_OK. The learn-chance table is
 `intmod` via `Interface::GetIntelligenceBonus(0, INT)` (the "learn chance" column).
+The actor's cached difficulty includes the slider offset and story-mode
+override (`Actor.cpp:1595–1607,6425–6440`). The port also releases the borrowed
+spell when the learn roll fails (`Actor.cpp:6413–6416,6438–6440,6463–6465`).
 
 ## Class and kit ability grants
 

@@ -611,7 +611,7 @@
 				"packages/engine/test/batch77-spellcraft.test.js",
 				"packages/engine/test/boot-scripts.test.js",
 				"packages/engine/test/boot-combat.test.js",
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-item-services.test.js"
 			],
 			"round": 1283,
 			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected. r863 identified the ResolveStringRef gap; r866 mechanically ported GetString with RESOLVE_TAGS; r1283 verified its exact receiver/arguments/return and pinned it in batch35-displaymessage.test.js (DisplayMessage.cpp:37–40). Boot preserves the scripted overhead flag and tags attack-roll text so the web host can present speech and combat feedback independently. · r940: boot DisplayMessage gets getString/displayMessage/displayMarkup/getPalette16 sinks (was silent).",
@@ -639,10 +639,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Effect.js",
 			"tests": [
-				"packages/engine/test/effect.test.js"
+				"packages/engine/test/effect.test.js",
+				"packages/engine/test/r1372-duration-wrap.test.js"
 			],
-			"round": 313,
-			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos",
+			"round": 2257,
+			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos · r2257: PrepareDuration preserves the low product before adding the game clock.",
 			"portPercent": 100
 		},
 		"core/Effect.h": {
@@ -1636,9 +1637,10 @@
 			"wave": 7,
 			"status": "verified",
 			"target": "packages/engine/src/core/GUI/WorldMapControl.js",
-			"round": 1042,
+			"round": 2249,
 			"notes": "r1042: full mirror — ctor colors + ColorAnimation(MAPICNBG, selected, repeat), WORLDMAP type, GRAB cursor, currentArea via game.WorldMapArea→GetAreaAlias→entry ResRef, CalculateDistances(NONE) and the ValueChange action recalculating with the value byte; WillDraw advancing the shimmer; DrawSelf (MapToScreen origin−Pos+p, MOS blit, icon pass with BLENDED/COLOR_MOD/GREY flags and visited/unvisited/hover tints, area-indicator placement with the two-match defer and JOURNAL_HAS_SECTIONS centering, caption pass with +10 width centering below the icon and MAPTXTBG background); ScrollDelta/ScrollTo (zero-pos area centering, Clamp to MOS−frame); OnMouseOver walkable hit test (icon rect + caption band, closest squared distance, GRAB/NORMAL cursors, TravelTime tooltip), OnMouseDrag delta pan, OnMouseLeave, OnMouseDown/Up cursors, wheel y-inversion, and arrow keys via 'Keyboard Scroll Speed' (default 64). Services injected: getGame/getWorldMap/getGameData/getCursorSprite/getDictionary/getString/displaymsg.hasFeature; event-space deviation documented (dispatch already gives view-local points). · r1708: GetAreaAlias through the control's GameData (:35).",
 			"tests": [
+				"packages/engine/test/gui-guima.test.js",
 				"packages/engine/test/gui-worldmap-control.test.js"
 			],
 			"portPercent": 100
@@ -2429,9 +2431,10 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Region.js",
 			"tests": [
-				"packages/engine/test/region.test.js"
+				"packages/engine/test/region.test.js",
+				"packages/engine/test/escape-position.test.js"
 			],
-			"round": 308,
+			"round": 2246,
 			"portPercent": 100
 		},
 		"core/Region.h": {
@@ -3658,11 +3661,12 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/WorldMap.js",
 			"tests": [
+				"packages/engine/test/r1673-wave10-worldlow.test.js",
 				"packages/engine/test/worldmap.test.js",
 				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 364,
-			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine) ResRef area lookup is case-insensitive.",
+			"round": 2249,
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine) ResRef area lookup is case-insensitive. r2248 preserves the exact and flexible overloads at their respective travel call sites (WMP-1–3).",
 			"portPercent": 100
 		},
 		"core/WorldMap.h": {
@@ -4351,7 +4355,7 @@
 				"packages/engine/test/cre-real-disc.test.js",
 				"packages/engine/test/boot.test.js",
 				"packages/engine/test/boot-scripts.test.js",
-				"packages/engine/test/boot-items.test.js",
+				"packages/engine/test/boot-item-services.test.js",
 				"packages/engine/test/cre-write.test.js",
 				"packages/engine/test/save-pipeline-real.test.js",
 				"packages/engine/test/gui-records.test.js"
@@ -4455,6 +4459,7 @@
 			"status": "done",
 			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names. · r999: SetSpellIcon reads spell.ext_headers (snake_case), fixing the memorized-icon lookup. · r1000: Window_SetupEquipmentIcons (10625–10710) ported into ActionsWindow.js (equipment icons, charge counts, scroll, EquipmentPressed via UseItem slot -1). · r1003: SetupQuickSpell (11039–11066) ported (setupQuickSpell) — binds a memorized spell to a quick-spell slot, returns its target type. · r1004: SetupQuickItemSlot (11068–11092) ported (setupQuickItemSlot) — quick slot item/ability header with weapon-info recache. · r1014: View_AddAlias (cpp:1087–1110) ported as viewAddAlias — overwrite evicts via the incumbent owner RemoveScriptingRef. · r1020: SetActionIcon resolves button_0_0 tooltip StrRefs through the guiScript getString seam (SetViewTooltipFromRef, cpp:1399–1405) instead of setting the raw StrRef as text; a missing seam logs a script error. · r1020b: setViewTooltip (GUIScript.cpp:1431–1447) is now the single seam for every GUI-script Tooltip call: MenuWindow option tips, PortraitWindow AI/select-all, GUIINV HP labels, ActionsWindow action/spell/item tips, InventoryCommon slot tips (12013/12011, SlotType.Tip) and GUISTORE service tips all resolve integer StrRefs through GetString; literal strings pass through, and View::SetTooltip trims (View.cpp:661). · r1040: journal bindings GetJournalSize/GetJournalEntry/SetJournalEntry (cpp:4985–5121) ported — INVALID strref clears all, section -1 deletes one, text allocated via GetNextStrRef+UpdateString, chapter -1 resolves GLOBAL CHAPTER; boot guiScript facade gains getVar/setVar/getGameVar/getGameTime and the journal calls for GUIJRNL.js. · r1061: the spellbook window bindings — GetMemorizableSpellsCount/GetKnownSpellsCount/GetKnownSpell/GetMemorizedSpellsCount/GetMemorizedSpell (GUIScript.cpp:8094–8313) + RemoveSpell/MemorizeSpell/UnmemorizeSpell (:8613–8760); the data path GUIMG/GUIPR read and write through · r1062: GUIScripts/GUIMG.js (the mage spellbook page) lands on these bindings + setSprites/setSpellIcon/setAnimation/setViewTooltip · r1064: GUIScripts/GUIPR.js ports the priest page, level navigation, memorize/unmemorize confirmations and spell-info modal; apps/game menu control 6 opens the authored pack instead of the host panel. Mage and priest spell-info windows proxy events through Window.SetEventProxy(Text), and modal load failures log context. · r1065: GUIJRNL.ToggleJournalWindow routes to the authored journal page (journal seams and IsTOB on the HUD svc); the pressed option button reaches CreateTopWinLoader so the OPTBTN/SELECTED law matches GUIMG/GUIPR; the native title= hint on CHU icon buttons is retired — WindowManager hover/DrawTooltip is the visible hint path. · r1066: GUIMA.ToggleMapWindow opens the authored GUIMAP:2 page (RevealArea/SetMapnote seams per GUIScript.cpp:10042–10054, 9845–9862); GUIMA.py:170 omits the pause parameter, so the map page disables the game window without pausing; MapControl mouse-up publishes MapControlX/Y per MapControl.cpp:199–208. · r1067: GUIOPT.ToggleOptionsWindow opens the authored GUIOPT:2 page with bindOptionsWindow; getOption/setOption dictionary seams feed GUIOPTControls.js; the difficulty slider lock follows GUIOPT.py:310–313 (Nightmare Mode) inside the engine, replacing the host seam. · r1068: GUIINV.ToggleInventoryWindow opens the authored GUIINV:2 page paused; InitInventoryWindow aliases WIN_INV per GUIINV.py:27 so InventoryCommon.getWindow/updateSlot resolve; inventory seams (getPC, vars, refresh, useItem, openBag) sit on the HUD svc. · r1069: GUIREC.ToggleRecordsWindow opens the authored GUIREC:2 page paused with the full UpdateRecordsWindow label law; CommonTables.Load now runs at the GUI-boot moment (GUICommon.py:18); Table.queryField resolves named columns for numeric rows. · r1070: the authored GUISAVE screen opens on the HUD (openSaveWindow mirrors GUISAVE.py:35–39: preview via WindowManager::GetScreenshotPreview through the Video::GetScreenshot seam, game window live only during the shot, no pause). · r1071: the authored GUILOAD screen opens on the HUD (openLoadWindow mirrors GUILOAD.py:22–67 directly — no top-window law, no pause; LoadGamePress reaches the host reload seam). · r1072: the GUIWMAP travel pane opens from the authored map page on the HUD; GemRB.CreateMovement (GUIScript.cpp:2773–2789) is ported on boot with the TEAM_MOVEMENT CT dispatch. · r1073: the authored store pane opens on the HUD (openStoreWindow: service top window first, GUISTORE:3 bar snapped below with IgnoreEvents + WIN_STORE alias, menu dimmed, pause only outside an inventory; Close restores). · r1074: the store identify window (GUISTORE:4) opens from footer radio 2 — UpdateStoreCommon labels, IsValidStoreItem ITEM_PC rows with borders and tokens, aggregate IDPrice, gold-checked IdentifyPressed. · r1075: the temple cure pane (GUISTORE:5) lands — StoreButtons per-type footer order, raisdead cure pricing, non-living shading, owner-cast raise dead, GUISTORE:14 cureinfo modal. · r1076: the donate pane (GUISTORE:9) lands — numeric entry clamp, DONATE animation, Interface::GetRumour (DLG FindRandomState) on the boot API, repmod reputation feedback. · r1077: the tavern rumour pane (GUISTORE:8) lands — TVRNQUL quality image, ITEMNAMECOST drink rows, GulpDrink intoxication + GetRumour, scroll-shifted rows. · r1078: the inn rent pane (GUISTORE:7) + GUISTORE:11 confirm modal land — room radios, restheal/RestParty, restedfor feedback; SetVar(None) now round-trips Py_NoneAsInt (GUIScript.cpp:3924). · r1079: rule-13 store stand-ins deleted — the DOM barter window, the second renderGuiWindow store projection and openAuthoredStore/openLegacyStore are gone; hudCanvas.openStore (engine GUISTORE) is the only store path, with a rule-12 warning when the HUD is not mounted. · r1080: the whole renderGuiWindow harness is deleted — openHudCanvas is the only window stack; the rail APIs (getTopPage/hasModal/giveItem/selectPC/showFeedback) delegate to InventoryCommon/GUIINV/GUIREC engine law, records export seams ride windowServices, and the DOM CharacterWin/SpellsWin plus the no-HUD keyboard fallbacks are gone. · r1081: the DOM ActionBar/Dock stand-in and the host onCast/onUseItem arming hooks are deleted — the HUD's authored ActionsWindow rows are the only action UI. · r1082: the DOM dialog panel is deleted — message-pane lines with speaker markup, SpanSelector options and the GUIW 9 continue/end pane are the only dialog path; dead record/spells/action-dock/dialog CSS sections removed. · r1083: portraits own the drag law (item drop via OnDropItemToPC, portrait swap), the status-flag label + SetIcons glyphs and Button.SetText effect rows are engine-drawn, and the DOM party rail is deleted. · r1084: Interface::SetCurrentStore sets/clears BARTER_PC (:3512–3536) so the shopping portrait icon is live; the flag label draws through the resolved States BAM font; dead DOM chrome (spell rows, slots, paperdoll, party, tabs, foot) and their tokens are deleted. · r1085: portrait hover resolves the Actor for SetLastActor (:2808–2826); host glyph-row painting deleted (engine DrawLabel owns it); tooltip unroll law dug + pinned (Tooltip.cpp:47–80). · r1086: SetupDamageInfo (PortraitWindow.py:25–81) is the visible blood/grey overlay path; host paintPortraits deleted. · r1087: portrait DOM targets are hit areas only (aria mirrors the engine tooltip); dead party-picker jsx/css deleted. · r1126: authored GUIOPT Gameplay Options binds all sliders/checkboxes with their upstream ids, strrefs, factors, help and defaults; Tooltips/Gore/Infravision/Weather are enabled and live, and BG2/EE Assign Keys dispatches the upstream logged TODO. · r1127: authored GUIOPT Character Sounds window binds Subtitles/Attack Sounds/Footsteps plus Command and Selection frequency radios, help and close-save boundaries; gameplay option writes refresh Actor config per GemRB.SetVar. · r1193: RunFunction registry gained GUICommonWindows; runGUIScript default svc (Python-API DI seam). r1309: CountEffects resolves party/global actor IDs, effect names and wildcard/resource/source filters; exposed through boot GUI services (GUIScript.cpp:11857–11871). r1457: Table_GetValue GTV_STAT now resolves through the ported TranslateStat (GUIScript.cpp:653; unknown name → -1 like PyLong_FromLong(~0)) — was a logged -1 stub. (r1457 note stands) boot getRumour percent gate now defaults to coreRoll instead of Math.random (GUIScript.cpp:7815–7823, r1458). · r1523 (verified): the GemRB.ExecuteString binding in boot.js now resolves its sender per GUIScript.cpp:7885–7896 — Slot>1000 → GetActorByGlobalID, Slot>0 → FindPC with a logged \"Actor not found!\" refusal, Slot 0 → the GameControl hover object else the current map; previously a slotless call (GUIWORLD DeathWindow's SetCursorState(0)) crashed with `sender.addActionInFront of undefined` on a party wipe. · r1599 (FIX, verified, unit-tested r1599-guicg19-voiceset.test.js, 4/4 mutants caught): GUICG19 SoundSequence was a 36-char spread incl. n,o,p,q,r; upstream GUICG19.py:16-21 has exactly 31 entries (a-l, m,s,t,u,v, _, x,y,z, 0-9). Fixed in src/GUIScripts/GUICG19.js; PlayPress scan order/limit/NextSound, ChangeVoice reset, OnLoad wiring, Next/Back flow pinned. · r1735: the Python module surface is complete — all 278 GemRB_* bindings of GUIScript.cpp:12811–13136 have a PY_BINDINGS counterpart installed by installPythonBindings; the oracle-gated coverage test (r1720-python-bindings-gui.test.js) fails on any missing name, and the no-interpreter deviation is recorded in decisions.md. · r1749 (FIX, verified, pinned): the 278/278 claim is now true — the 67 engine-facing names (ActOnPC, DisplayString, GetVar/SetVar/CheckVar, ExecuteString, SaveGame, PlaySound, …) were reachable only under the port camelCase spelling; they are PY_BINDINGS aliases onto the guiScriptSvc seams, and the oracle-gated census asserts the WHOLE table (its old family filter skipped exactly the missing names — wave-14 S5-02/S5-03/S6-02/S6-07). functions corrected 13 → 291 (the table plus the engine helpers the wave-13 row claimed).",
 			"tests": [
+				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/guiscript-spellcast.test.js",
 				"packages/engine/test/quickslot.test.js",
 				"packages/engine/test/gui-inventory.test.js",
@@ -4468,7 +4473,7 @@
 				"packages/engine/test/r1599-guicg19-voiceset.test.js"
 			],
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
-			"round": 1749,
+			"round": 2250,
 			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.h": {
@@ -5184,12 +5189,375 @@
 	},
 	"entries": [
 		{
+			"id": "r2280-ee-itemtype-party-ai",
+			"source": "core/Interface.cpp:342–396,2676–2700; override/bg2ee/itemtype.2da; GUIScripts/bg2/CharGenEnd.py:170–227; GUIScripts/demo/SetupGame.py:18",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2280,
+			"notes": "EIT-1: bgee and iwdee mount upstream override/bg2ee/itemtype.2da so the EE-format ITEMTYPE.2DA no longer limits equipping to shields. EIT-2: host-built parties start with GS_PARTYAI; the debug party is five geared level-7 members with SCRPDESC class AI scripts; GiveEquipment row body extracted as giveStartingItem (audit-ee-itemtype-party-ai-2026-12-11.md).",
+			"tests": [
+				"packages/engine/test/r2275-iwdee-profile.test.js",
+				"packages/engine/test/r2280-party-gear-ai.test.js"
+			]
+		},
+		{
+			"id": "r2279-iwdee-random-treasure",
+			"source": "core/Interface.cpp:3158–3220 (ReadItemTable, ReadRandomItems) + unhardcoded/iwd/randitem.2da",
+			"target": "packages/engine/src/data/unhardcoded/iwdee.js, packages/engine/src/core/GameData.js",
+			"status": "verified",
+			"round": 2279,
+			"notes": "IRT-1: the composed IWD:EE profile keeps GemRB's iwd randitem.2da (RND RNDTRES) instead of bg2ee's, whose RNDTREAS is malformed in IWD:EE (leading-space rows merge cells under upstream's 2DA parse; only 86 rows). IRT-2: readItemTable cuts keys and cells to 8 characters (ResRef, ie_types.h:104). audit-iwdee-random-treasure-2026-12-11.md.",
+			"tests": [
+				"packages/engine/test/r2279-iwdee-random-treasure.test.js",
+				"packages/engine/test/r2275-iwdee-profile.test.js"
+			]
+		},
+		{
+			"id": "r2278-bam-short-flt",
+			"source": "plugins/BAMImporter/BAMImporter.cpp:233–247 (CacheFLT)",
+			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
+			"status": "verified",
+			"round": 2278,
+			"notes": "BFT-1: a frame lookup table that runs past EOF (empty cycles at FirstFrame 0xFFFF size it at 65535, IWD:EE MGO2SDE) is upstream's zero-filled vector after the failed ReadArray (MemoryStream.cpp:35–37), not null; logged as a port addition. Fixes a per-frame Palette.equals TypeError in IWD:EE AR2000. SetReputation/GetHappiness verified clean (audit-reputation-bam-flt-2026-12-11.md).",
+			"tests": [
+				"packages/engine/test/bam.test.js"
+			]
+		},
+		{
+			"id": "r2277-panic-flee-log",
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1891–1911",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2277,
+			"notes": "DMA-1: fx_set_panic_state's flight lifted into panicFleeCore; logs a missing script compiler or an ungeneratable flee action where upstream asserts (:1905). DMA-2: BeginDialog refusals carry sender/type/flags and the target object (GSUtils.cpp:1122–1149). Death/XP/morale audit otherwise clean (audit-death-morale-2026-12-11.md).",
+			"tests": [
+				"packages/engine/test/r2277-panic-flee-log.test.js",
+				"packages/engine/test/r1854-gsutils-travel-dialog.test.js"
+			]
+		},
+		{
+			"id": "r2276-bgee-profile",
+			"source": "unhardcoded/bgee + override/bgee (GemRB's own BG:EE profile)",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2276,
+			"notes": "engine.lua engine_mode 0 selects bgee; upstream's unhardcoded/bgee (183 files) and override/bgee vendored verbatim. Six BG:EE areas boot clean (audit-bgee-boot-2026-12-11.md); SoD DLC zip unmounted (BGE-1).",
+			"tests": [
+				"packages/engine/test/r2275-iwdee-profile.test.js"
+			]
+		},
+		{
+			"id": "r2275-iwdee-profile",
+			"source": "unhardcoded/bgee (composition precedent) + unhardcoded/iwd + unhardcoded/bg2ee + override/bgee + GUIScripts/GUIClasses.py:15–39 + GUIScripts/GameCheck.py:39–52",
+			"target": "packages/engine/src/core/Resources/game-sources.js",
+			"status": "verified",
+			"round": 2275,
+			"notes": "IWE-1: IWD:EE detected from engine.lua engine_mode 2 as iwdee; unhardcoded = iwd ∪ bg2ee (bg2ee wins) + four adapted files (scripts/vendor-iwdee.mjs); override = wildmag.2da; bg2 GUI scripts with the bg2ee branches (CHU id census); GUISCRCW scrollbar template. Port extension, decisions.md r2275.",
+			"tests": [
+				"packages/engine/test/r2275-iwdee-profile.test.js"
+			]
+		},
+		{
+			"id": "r2274-defense-touch-signed",
+			"source": "core/Scriptable/Actor.cpp:7219–7242,11864–11874 + core/EffectQueue.cpp:1890–1930 + core/Scriptable/Actor.h:448–449",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2274,
+			"notes": "DTM-1–3: signed damage-type defense modifiers, ieDword creature-bonus sum returned as int, and the signed touch-attack critical modifier.",
+			"tests": [
+				"packages/engine/test/r2274-defense-touch-signed.test.js"
+			]
+		},
+		{
+			"id": "r2273-weapon-tohit-armor",
+			"source": "core/Scriptable/Actor.cpp:7070–7084,7134–7158,11384–11404,11751–11762 + core/Inventory.cpp:1273–1276",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2273,
+			"notes": "WTH-1–4: default dual-wield dispatch, signed generic accuracy, and the shared armor slot for magical penalties and sounds with cache release.",
+			"tests": [
+				"packages/engine/test/batch62-actor.test.js",
+				"packages/engine/test/r1544-actor-dualwield-cluster.test.js",
+				"packages/engine/test/r1603-actor-misc-laws.test.js"
+			]
+		},
+		{
+			"id": "r2272-stealth-roll-arithmetic",
+			"source": "core/Scriptable/Actor.cpp:11036–11058,11112–11166,11181–11231 + core/Scriptable/Actor.h:448–449",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2272,
+			"notes": "STH-1–3: unsigned initial stealth skill, roll and light penalty, plus the signed observer DC and unsigned IWD2 sight and hearing checks.",
+			"tests": [
+				"packages/engine/test/r1564-actor-trytohide.test.js",
+				"packages/engine/test/r1865-actor-stealth-touch.test.js",
+				"packages/engine/test/truthfulness-sweep.test.js"
+			]
+		},
+		{
+			"id": "r2271-thieving-skill-inputs",
+			"source": "core/Scriptable/Highlightable.cpp:182–193,274–293 + core/GameScript/Actions.cpp:4701–4726 + plugins/FXOpcodes/FXOpcodes.cpp:4844–4903,4918–4929",
+			"target": "packages/engine/src/core/Scriptable/Highlightable.js + packages/engine/src/core/GameScript/ActionLinks.js + packages/engine/src/plugins/FXOpcodes/handlers.js",
+			"status": "verified",
+			"round": 2271,
+			"notes": "THS-1–3: signed skill for locks, traps and classic theft, a signed opposing level for IWD2 theft, and unsigned illusion checks.",
+			"tests": [
+				"packages/engine/test/action-links.test.js",
+				"packages/engine/test/batch63-highlightable.test.js",
+				"packages/engine/test/fxopcodes.test.js"
+			]
+		},
+		{
+			"id": "r2270-spell-skill-arithmetic",
+			"source": "core/Scriptable/Actor.cpp:2339–2361,10397–10419 + core/Scriptable/Scriptable.cpp:1188–1210",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Scriptable/Scriptable.js",
+			"status": "verified",
+			"round": 2270,
+			"notes": "SCA-1–3: Spellcraft signed arithmetic, unsigned miscast sums, and native skill row fallback and return conversion.",
+			"tests": [
+				"packages/engine/test/batch77-spellcraft.test.js",
+				"packages/engine/test/batch78-cancast.test.js",
+				"packages/engine/test/r1543-actor-skill-feat-cluster.test.js"
+			]
+		},
+		{
+			"id": "r2269-casting-concentration-learning",
+			"source": "core/Scriptable/Actor.cpp:1595–1607,6413–6465,11582–11619",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2269,
+			"notes": "CSC-1–3: concentration spell ownership and signed level, the learning difficulty tier, and failed learning cleanup.",
+			"tests": [
+				"packages/engine/test/batch78-cancast.test.js",
+				"packages/engine/test/fxopcodes.test.js"
+			]
+		},
+		{
+			"id": "r2268-physical-damage-reduction",
+			"source": "core/Scriptable/Actor.cpp:7694–7720,7753–7756,7789–7802 + core/EffectQueue.cpp:2043–2065",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/EffectQueue.js",
+			"status": "verified",
+			"round": 2268,
+			"notes": "PDR-1–3: signed physical resistance and effect totals, with the striking hand's enchantment used for reduction and Iron Skins.",
+			"tests": [
+				"packages/engine/test/actor-damage.test.js",
+				"packages/engine/test/batch276-effectqueue-immunity.test.js"
+			]
+		},
+		{
+			"id": "r2267-backstab-damage",
+			"source": "core/Scriptable/Actor.cpp:9617–9659,9736–9765 + includes/ie_types.h:192–196",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2267,
+			"notes": "BSD-1–2: signed damage multipliers and levels, fallback dice, and Crippling Strike after a sneak-attack payload resets.",
+			"tests": [
+				"packages/engine/test/r1565-actor-modifyweapondamage.test.js",
+				"packages/engine/test/r1552-actor-backstab-cluster.test.js"
+			]
+		},
+		{
+			"id": "r2266-critical-rolls",
+			"source": "core/Scriptable/Actor.cpp:7512–7542,7604–7610 + core/Scriptable/Actor.h:448–449",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2266,
+			"notes": "CRI-1–3: signed critical modifiers and unsigned concealment, pinned through the full attack roll for classic and IWD2.",
+			"tests": [
+				"packages/engine/test/r1332-verify.test.js"
+			]
+		},
+		{
+			"id": "r2265-attack-rounds",
+			"source": "core/Scriptable/Actor.cpp:6689–6714,7455–7486 + core/Interface.h:105–107",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2265,
+			"notes": "APR-1–2: restore the IWD2 off-hand contribution and native attack-count and initiative arithmetic.",
+			"tests": [
+				"packages/engine/test/r1749-wave14-b1-wiring.test.js",
+				"packages/engine/test/r1332-verify.test.js"
+			]
+		},
+		{
+			"id": "r2264-weapon-checks",
+			"source": "core/Scriptable/Actor.cpp:6102–6135,6363–6394",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2264,
+			"notes": "WRC-1–2: release ammunition and off-hand items after quick-slot and weapon validation.",
+			"tests": [
+				"packages/engine/test/r1544-actor-dualwield-cluster.test.js"
+			]
+		},
+		{
+			"id": "r2263-actor-item-activation",
+			"source": "core/Scriptable/Actor.cpp:9441–9482,9503–9514,9842–9853,9924–9971",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2263,
+			"notes": "AUI-1–2: release actor item borrows before use, preserve supplied item ownership, and read the chosen device level as signed.",
+			"tests": [
+				"packages/engine/test/r1554-actor-chargeitem-cluster.test.js",
+				"packages/engine/test/r1560-actor-useitem-cluster.test.js",
+				"packages/engine/test/r1562-actor-umd-cluster.test.js"
+			]
+		},
+		{
+			"id": "r2262-scripted-item-use",
+			"source": "core/GameScript/GSUtils.cpp:195–203 + core/GameScript/Actions.cpp:6867–6916,6952–6965",
+			"target": "packages/engine/src/core/GameScript/GSUtils.js + packages/engine/src/core/GameScript/ActionLinks.js",
+			"status": "verified",
+			"round": 2262,
+			"notes": "ITU-1–2: source-only slot checks and balanced UseItem borrows on refusals and before range or aura.",
+			"tests": [
+				"packages/engine/test/r1533-action-useitem-cluster.test.js"
+			]
+		},
+		{
+			"id": "r2261-spell-disruption-and-lookup",
+			"source": "core/Scriptable/Actor.cpp:4144–4177 + core/GameScript/GSUtils.cpp:151–165 + core/Scriptable/Scriptable.cpp:1221,1243,1477",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Spell.js + packages/engine/src/core/Scriptable/Scriptable.js",
+			"status": "verified",
+			"round": 2261,
+			"notes": "DSR-1–2: release before damage-time rolls, apply signed EE Constitution checks, and resolve action spells without a cache lookup.",
+			"tests": [
+				"packages/engine/test/r1547-actor-gethit-cluster.test.js",
+				"packages/engine/test/batch75-spell-resolution.test.js"
+			]
+		},
+		{
+			"id": "r2260-casting-time",
+			"source": "core/Scriptable/Scriptable.cpp:1359–1382 + core/Spell.h:69 + core/Interface.h:105 + plugins/FXOpcodes/FXOpcodes.cpp:2247–2271",
+			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
+			"status": "verified",
+			"round": 2260,
+			"notes": "CSM-1: signed casting header, cap and mental speed, and unsigned wrap before duration division.",
+			"tests": [
+				"packages/engine/test/batch80-spellcast.test.js"
+			]
+		},
+		{
+			"id": "r2259-scripted-casting",
+			"source": "core/Scriptable/Scriptable.cpp:797–878,941–948,1021–1028,1099–1258,1301–1413,1442–1492 + core/Spell.cpp:291–304",
+			"target": "packages/engine/src/core/Scriptable/Scriptable.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2259,
+			"notes": "CST-1–3: balanced cast borrows, existence checks for shortcuts and surges, and projectile services for imported scriptables.",
+			"tests": [
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/batch82-cast-end.test.js",
+				"packages/engine/test/batch83-wild-surge.test.js"
+			]
+		},
+		{
+			"id": "r2258-spell-dispatch",
+			"source": "core/Interface.cpp:896–906,3648–3674 + core/Spell.cpp:220–258,291–304 + core/GameData.cpp:179–209",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Spell.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2258,
+			"notes": "DSP-1–3: balanced spell copies, point launches from non-actor casters, game-table round duration and live type-3 duration modifiers.",
+			"tests": [
+				"packages/engine/test/boot.test.js"
+			]
+		},
+		{
+			"id": "r2257-delayed-spell-effects",
+			"source": "core/Effect.cpp:181–185 + core/Spell.cpp:137–161,220–287 + core/Item.cpp:79–94 + plugins/IWDOpcodes/IWDOpcodes.cpp:2424–2476 + core/Interface.cpp:3691–3719",
+			"target": "packages/engine/src/core/Effect.js + packages/engine/src/core/Spell.js + packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2257,
+			"notes": "DUR-1–3: exact duration products, unsigned pulse deadlines, balanced AreaEffect spell lookups and whole-block defenses for self effects.",
+			"tests": [
+				"packages/engine/test/r1372-duration-wrap.test.js",
+				"packages/engine/test/wave17-spellfocus-duration.test.js",
+				"packages/engine/test/r1591-iwdopcodes-areaeffect-projectile.test.js",
+				"packages/engine/test/boot.test.js"
+			]
+		},
+		{
+			"id": "r2256-dispel-removal",
+			"source": "core/EffectQueue.cpp:1432–1470,1623–1729 + core/GameData.cpp:179–209",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 2256,
+			"notes": "REM-1–3: unsigned removal limits, signed dispel level difference, saturated expiry clock and balanced source spell lookup in the booted queue.",
+			"tests": [
+				"packages/engine/test/effectqueue.test.js",
+				"packages/engine/test/boot.test.js"
+			]
+		},
+		{
+			"id": "r2255-spell-defenses",
+			"source": "core/EffectQueue.cpp:801–808,833–875,916–920,1823–1848,2277–2303 + core/Scriptable/Actor.cpp:9290–9312 + core/Spellbook.cpp:815–837",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2255,
+			"notes": "DEF-1–3: target-owned charge resolution, unsigned charge, level and overlay values, and exact-level recharge with one read-only lookup.",
+			"tests": [
+				"packages/engine/test/effectqueue-resist.test.js",
+				"packages/engine/test/projectile-cluster.test.js",
+				"packages/engine/test/r1628-wave7-pins.test.js"
+			]
+		},
+		{
+			"id": "r2254-effect-saving-throws",
+			"source": "core/Scriptable/Actor.cpp:3244–3257,3314–3364 + core/EffectQueue.cpp:695–709,1000–1073",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/EffectQueue.js",
+			"status": "verified",
+			"round": 2254,
+			"notes": "SV-1–3: area-backed trap and cleric saves, native signed and unsigned save calculations, and case-insensitive PST diced resource prefix.",
+			"tests": [
+				"packages/engine/test/actor-saves.test.js",
+				"packages/engine/test/effectqueue-resist.test.js",
+				"packages/engine/test/r1636-scriptable-laws.test.js"
+			]
+		},
+		{
+			"id": "r2253-poison-disease-timing",
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1930–2023,3164–3184 + core/EffectQueue.cpp:2211–2241",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
+			"status": "verified",
+			"round": 2253,
+			"notes": "DOT-1–3: unsigned base frequencies and percent pool, exact wide poison intervals, and pins for EE round poison, actor resistance and duplicate order.",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js"
+			]
+		},
+		{
+			"id": "r2252-regeneration",
+			"source": "core/Scriptable/Actor.cpp:3117–3126,3158–3171 + core/Interface.cpp:140–163,3996–4011 + core/Game.cpp:1464–1474 + plugins/FXOpcodes/FXOpcodes.cpp:958–967,3478–3535",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Game.js + packages/engine/src/plugins/FXOpcodes/handlers.js",
+			"status": "verified",
+			"round": 2252,
+			"notes": "REG-1–3: canonical Constitution lookup and TNO dispatch, unsigned live-tick and time-skip divisors, and exact 32-bit effect frequency, latch and percent arithmetic.",
+			"tests": [
+				"packages/engine/test/gamedata.test.js",
+				"packages/engine/test/r1558-actor-refreshpcstats.test.js",
+				"packages/engine/test/r1819-game-advancetime.test.js",
+				"packages/engine/test/r1389-fxopcodes-iedword-wrap.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
+			]
+		},
+		{
+			"id": "r2251-fatigue-time-arithmetic",
+			"source": "core/Game.cpp:1429–1494 + core/Scriptable/Actor.cpp:3183–3209 + core/Scriptable/Actor.h:319–320 + includes/globals.h:160",
+			"target": "packages/engine/src/core/Game.js + packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 2251,
+			"notes": "FAT-1–3: unsigned advance duration, 64-bit fatigue timer arithmetic and signed Constitution-bonus comparison pinned in the existing time and fatigue tests.",
+			"tests": [
+				"packages/engine/test/r1819-game-advancetime.test.js",
+				"packages/engine/test/r1567-actor-updatefatigue.test.js"
+			]
+		},
+		{
 			"source": "core/GUI/GameControl.cpp:1435–1462 (hover hostility/talkability), :2282–2294 (left-click cursor mode), :1820–1841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20–40 (EA table)",
 			"target": "_archive_/sim/src/interaction.js (hoverTarget, availableActions, defaultActionFor, INTERACT_RANGE_PX)",
 			"status": "archived",
 			"tests": [
 				"packages/engine/test/actionlinks-sweep.test.js",
-				"packages/engine/test/boot-items.test.js",
+				"packages/engine/test/boot-items-ground.test.js",
 				"packages/engine/test/dialog-handler.test.js"
 			],
 			"notes": "deviations in specs/interaction.md: right click moves on ground or opens an object menu; right drag pans, left click inspects, left drag selects the party; object actions retain the 48 px approach gate r1471: dropped a test reference that no longer exists (packages/sim/test/containers.test.js). r1471: dropped a test reference that no longer exists (e2e/viewer.spec.js). r1471: test links matched by symbol search (GameControl, TryToPick, GameScript, Actions), not by the original (deleted) evidence path. · wave-15 W15-33: status in-progress → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row."
@@ -5212,7 +5580,7 @@
 			"tests": [
 				"packages/engine/test/movable.test.js",
 				"packages/engine/test/avatars.test.js",
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-items-ground.test.js"
 			],
 			"notes": "round 77: the old atan2 formula was the correct value ^8 (actors faced 180° backwards — user-reported); slow-turn NewOrientation unmodelled, renderer indexes BAM sectors by the enum directly; specs/actor-animations.md §Orientation r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (Orientation, GetOrient, Movable, CharAnimations), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row."
 		},
@@ -5246,7 +5614,9 @@
 			"tests": [
 				"packages/engine/test/gamedata-cores.test.js",
 				"packages/engine/test/r1382-ieword-charges-wrap.test.js",
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-item-services.test.js",
+				"packages/engine/test/boot-item-resources.test.js",
+				"packages/engine/test/boot-items-ground.test.js"
 			],
 			"notes": "resolved at ARE mount (same moment as GemRB's ReadItem-at-load); hasItem probe replaces the GameScript::Items registry; IWD UP/gold-bonus/nightmare-difflev paths kept or noted r1471: dropped a test reference that no longer exists (packages/sim/test/containers.test.js). r1471: test links matched by symbol search (Interface, ReadItemTable, ReadRandomItems, ResolveRandomItem), not by the original (deleted) evidence path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row."
 		},
@@ -6606,7 +6976,8 @@
 			"target": "packages/engine/src/core/GameScript/ActionParams.js + ParseText.js + ParseBCS.js + Scriptable/Actor.js + boot.js (kit) + apps/game (item bar)",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-items.test.js",
+				"packages/engine/test/boot-items-cast.test.js"
 			],
 			"notes": "r927 item use: string/resref union accessors, ChargeItem CHG constant fix (BREAK fall-through), CHG_DAY guards, kit potion POTN54→POTN08 (POTN54 has no headers on demo) with default charges (-1). Host item bar drinks via UseItem(ref,Myself). Potion heal + consumption pinned headlessly and in the browser probe. r1471: dropped a test reference that no longer exists (scripts/probe-boot-combat.mjs).",
 			"round": 927
@@ -6616,7 +6987,8 @@
 			"target": "packages/engine/src/core/GameScript/GameScript.js + boot.js (gemact fallback, useItemCommand) + apps/game (item bar scrolls)",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/boot-items.test.js"
+				"packages/engine/test/boot-items.test.js",
+				"packages/engine/test/boot-items-cast.test.js"
 			],
 			"notes": "r928 scrolls: resistance (SCRL03 +50 acid) and cast-spell (SCRL1B → SPWI217 Scorcher 3d6) verified. ScriptRuntime.generateActionDirect assigned; vendored shared gemact.ids merged under the game partial gemact (ForceSpellRES opcode 113). eng.useItemCommand helper (clean global-ID target). Host item bar lists scrolls with target mode; fighter kit carries SCRL03. r1471: dropped a test reference that no longer exists (scripts/probe-boot-combat.mjs).",
 			"round": 928
@@ -7009,7 +7381,8 @@
 			"notes": "r990: defer GAM expiry to the saved clock, keep absolute deadlines, resolve local ARE inventories at entry, and remove or replace expired actor items at the hour boundary.",
 			"tests": [
 				"packages/engine/test/inventory.test.js",
-				"packages/engine/test/save-pipeline-real.test.js"
+				"packages/engine/test/save-pipeline-expiry-classic.test.js",
+				"packages/engine/test/save-pipeline-expiry-ee.test.js"
 			]
 		},
 		{

@@ -16,6 +16,7 @@ import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
+	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
@@ -28,18 +29,20 @@ import { makeTileProps } from "./helpers/tileprops.js";
 function captureLogs(fn) {
 	const lines = [];
 	toggleLogging(true);
-	addLogWriter({
+	const writer = {
 		writeLogMessage(m) {
 			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
 		},
 		flush() {},
-	});
+	};
+	addLogWriter(writer);
 	const previous = getMainLogLevel();
 	setMainLogLevel(LogLevel.INTERNAL);
 	try {
 		return { lines, result: fn() };
 	} finally {
 		setMainLogLevel(previous);
+		removeLogWriter(writer);
 	}
 }
 
@@ -107,9 +110,40 @@ test("r1673: GetEncounterLink logs an inconsistent path instead of throwing (Wor
 		worldmap.GotHereFrom = [0, 0];
 		result = worldmap.getEncounterLink("AR0002");
 	});
-	assert.ok(result, "the call returns instead of throwing");
+	assert.deepEqual(
+		result,
+		{ link: null, encounter: false },
+		"an ownerless hop cannot route travel",
+	);
 	assert.match(lines.join("\n"), /incorrect path/i);
 });
+
+for (const [kind, predecessors] of [
+	["missing", []],
+	["cyclic", [1, 0]],
+]) {
+	test(`GetEncounterLink refuses ${kind} predecessors before rolling`, () => {
+		const worldmap = new WorldMap({ rand: () => assert.fail("an invalid path cannot roll") });
+		worldmap.addAreaEntry(entry("AR0001"));
+		worldmap.addAreaEntry(entry("AR0002"));
+		worldmap.addAreaLink({ AreaIndex: 1 });
+		worldmap.addAreaLink({ AreaIndex: 0 });
+		worldmap.area_entries[0].AreaLinksCount[WMPDirection.NORTH] = 1;
+		worldmap.area_entries[1].AreaLinksIndex[WMPDirection.NORTH] = 1;
+		worldmap.area_entries[1].AreaLinksCount[WMPDirection.NORTH] = 1;
+		const findOwner = worldmap.whoseLinkAmI.bind(worldmap);
+		let ownerLookups = 0;
+		worldmap.whoseLinkAmI = (linkIndex) => {
+			assert.ok(++ownerLookups <= 2, "the predecessor walk must stay within the two-area graph");
+			return findOwner(linkIndex);
+		};
+
+		worldmap.GotHereFrom = predecessors;
+		const { lines, result } = captureLogs(() => worldmap.getEncounterLink("AR0002"));
+		assert.deepEqual(result, { link: null, encounter: false });
+		assert.match(lines.join("\n"), /incorrect path.*AR0002/i);
+	});
+}
 
 test("r1673: GetWeather returns the named WB bits (Game.h:78–97)", () => {
 	const map = new AreaMap("weather", null, {

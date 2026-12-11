@@ -20,6 +20,7 @@
 // not songs. Upstream bug, GemRB is the oracle — kept and pinned.
 
 import { IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
 import { SFXChannel } from "./Audio/AudioSettings.js";
 import { feet2Pixels, ScriptableType } from "./Core.js";
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
@@ -111,8 +112,8 @@ export function resolveSpellNameFromNumber(number) {
 /**
  * ResolveSpellName, action overload (GSUtils.cpp:151–166) — the Spell[RES]
  * polymorphism: an explicit resref0 wins, otherwise int0 encodes type*1000+id
- * and type > 4 FAILS (no fold). Existence check: upstream gamedata->Exists;
- * the port uses a silent getSpell (same truth value, RCCache-cached).
+ * and type > 4 FAILS (no fold). GameData::Exists checks the resource sources
+ * without opening a spell.
  */
 export function resolveSpellName(action, gameData) {
 	let spellRes = action.resref0Parameter ?? "";
@@ -123,7 +124,19 @@ export function resolveSpellName(action, gameData) {
 		if (type > 4) return { ok: false, spellRes: "" };
 		spellRes = spellSuffices[type] + String(spellid).padStart(3, "0");
 	}
-	return { ok: gameData.getSpell(spellRes, true) !== null, spellRes };
+	return { ok: spellResourceExists(gameData, spellRes), spellRes };
+}
+
+/** Resource-only check (GSUtils.cpp:164, Scriptable.cpp:1221,1243,1477). */
+export function spellResourceExists(gameData, spellRef, lookup = gameData) {
+	if (typeof gameData?.exists === "function") {
+		return gameData.exists(spellRef, SClassID.IE_SPL_CLASS_ID, true);
+	}
+	// Isolated callers can provide a spell lookup without a resource manager.
+	const spell = lookup?.getSpell?.(spellRef, true);
+	if (!spell) return false;
+	lookup.freeSpell?.(spell, spellRef, false);
+	return true;
 }
 
 /**
@@ -327,7 +340,7 @@ export class Spell {
 			pstflags = false,
 			spellfocus = [],
 			spldurat = () => null,
-			round_sec = 6,
+			round_sec = services.roundSec?.() ?? 6, // Spell.cpp:222, Interface.cpp:903
 			// Spell.cpp:269 → EffectQueue::OverrideTarget (EffectQueue.cpp:2332–2338), the
 			// same law as Item.GetEffectBlock: the injected opcode table's
 			// EFFECT_PRESET_TARGET bit, warned once when no table is supplied (r1707).
@@ -347,8 +360,9 @@ export class Spell {
 			},
 			applyEffectQueue = () => {},
 			makeQueue = defaultQueue,
-			resolveEffect = () => 0,
-			hasEffectWithParam = () => null,
+			resolveEffect = () => -1,
+			hasEffectWithParam = (actor, opcode, param) =>
+				actor.fxqueue?.hasOpcodeWithParam(opcode, param),
 		} = services;
 
 		let pstFriendly = false;
@@ -380,7 +394,8 @@ export class Spell {
 			fx.CasterLevel = level;
 			// hack the effect according to Level
 			if (this.Flags & SPL_FLAGS.SIMPLIFIED_DURATION && block_index >= 0 && fx.hasDuration()) {
-				fx.Duration = ((this.TimePerLevel * block_index + this.TimeConstant) * round_sec) >>> 0; // Spell.cpp:222 ieDword wrap
+				const rounds = Math.imul(this.TimePerLevel, block_index) + this.TimeConstant;
+				fx.Duration = Math.imul(rounds, round_sec) >>> 0; // Spell.cpp:222 ieDword wrap
 			} else if (pstflags) {
 				adjustPSTDurations(this, fx, i, spldurat);
 			}
@@ -402,11 +417,12 @@ export class Spell {
 					factor = caster.Modified[IE.IE_SPELLDURATIONMODPRIEST];
 				} else if (this.SpellType === IE_SPELL_TYPE_SONG) {
 					// QUIRK: IE_SPELL_TYPE_SONG=3 matches PSION, not SONG=5
-					const durFx = hasEffectWithParam(caster, resolveEffect("SpellDurationModifier"), 2);
+					const opcode = resolveEffect("SpellDurationModifier");
+					const durFx = opcode >= 0 ? hasEffectWithParam(caster, opcode, 2) : null;
 					factor = durFx ? durFx.Parameter1 : 0;
 				}
 				if (factor) {
-					fx.Duration = Math.trunc(((fx.Duration * factor) >>> 0) / 100); // Spell.cpp:258 — ieDword*factor wraps
+					fx.Duration = Math.trunc((Math.imul(fx.Duration, factor) >>> 0) / 100); // Spell.cpp:258 — ieDword*factor wraps
 				}
 				addSpellFocusBonus(fx, caster, spellfocus);
 			}
@@ -564,7 +580,7 @@ function adjustPSTDurations(spl, fx, ignoreFx, spldurat) {
 	const row = spldurat(spl.Name);
 	if (!row) return;
 	if (row.skipFx === ignoreFx) return;
-	fx.Duration = (row.duration + row.perLevel * fx.CasterLevel) >>> 0; // Spell.cpp:152–153 ieDword wrap
+	fx.Duration = (row.duration + Math.imul(row.perLevel, fx.CasterLevel)) >>> 0; // Spell.cpp:152–153 ieDword wrap
 	if (row.maxDuration !== 0) {
 		fx.Duration = Math.min(fx.Duration, row.maxDuration);
 	}
@@ -608,7 +624,7 @@ export function buildSpellTables({
 		const rows = focusTable.getRowCount();
 		for (let i = 0; i < rows; i++) {
 			spellfocus.push({
-				stat: translateStat(focusTable.queryField(i, 0)), // :54
+				stat: translateStat(focusTable.queryField(i, 0), gameData?.services), // :54
 				val1: focusTable.queryFieldUnsigned(i, 1), // :55
 				val2: focusTable.queryFieldUnsigned(i, 2), // :56
 			});

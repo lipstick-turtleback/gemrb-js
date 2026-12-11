@@ -90,6 +90,13 @@ test("r1819 AdvanceTime heals through regeneration or the constitution rate (Gam
 	assert.ok(calls.includes("autoLock"), "doors close once the hour pass runs");
 });
 
+test("REG-2: hour skips divide by the unsigned Constitution rate (Game.cpp:1464–1474)", () => {
+	const actor = pc({ conRate: -2 });
+	const { game } = mkGame({ pcs: [actor] });
+	game.advanceTime(0xfffffffe);
+	assert.deepEqual(actor.calls, ["resetComment", ["heal", 1]]);
+});
+
 test("r1819 AdvanceTime keeps the fatigue timers in step only when asked (Game.cpp:1488–1494)", () => {
 	const tired = pc();
 	const { game } = mkGame({ pcs: [tired] });
@@ -98,6 +105,18 @@ test("r1819 AdvanceTime keeps the fatigue timers in step only when asked (Game.c
 	game.advanceTime(2 * HOUR, false);
 	assert.equal(tired.Timers.lastRested, 2 * HOUR);
 	assert.equal(tired.Timers.lastFatigueCheck, 2 * HOUR);
+});
+
+test("FAT-1/2: AdvanceTime uses an unsigned duration and preserves wide fatigue timers (Game.cpp:1429–1494)", () => {
+	const tired = pc({ conRate: 4 });
+	tired.Timers = { lastRested: 1, lastFatigueCheck: 2 };
+	const { game, calls } = mkGame({ pcs: [tired] });
+	game.advanceTime(-1, false);
+	assert.equal(game.gameTime, 10 * HOUR - 1);
+	assert.deepEqual(tired.calls, ["resetComment", ["heal", 0x3fffffff]]);
+	assert.ok(calls.includes("autoLock"));
+	assert.equal(tired.Timers.lastRested, 0x100000000);
+	assert.equal(tired.Timers.lastFatigueCheck, 0x100000001);
 });
 
 test("r1819 AdvanceTime plays the tileset-transition movie only for a real change (Game.cpp:1496–1513)", () => {

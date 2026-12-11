@@ -102,6 +102,7 @@ import {
 	attachGameControl,
 	canMoveItem,
 	compressSave,
+	createSpellCore,
 	createTooltip,
 	cursorAt,
 	destroyInterface,
@@ -160,6 +161,7 @@ import {
 	autopause as interfaceAutopause,
 	canUseItemType as interfaceCanUseItemType,
 	checkItemType as interfaceCheckItemType,
+	clearNextScript as interfaceClearNextScript,
 	closeCurrentContainer as interfaceCloseCurrentContainer,
 	closeCurrentStore as interfaceCloseCurrentStore,
 	findSlot as interfaceFindSlot,
@@ -359,7 +361,9 @@ import { GAMVersion } from "./core/versions.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
+	UNHARDCODED_BGEE,
 	UNHARDCODED_IWD2,
+	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
@@ -384,6 +388,8 @@ import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js
 import * as ConsoleGui from "./GUIScripts/Console.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
 import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
+import * as DevSetupGui from "./GUIScripts/DevSetup.js";
+import * as DevStartGui from "./GUIScripts/DevStart.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import { fixRaceTable } from "./GUIScripts/FixRaceTable.js";
 import * as GameGui from "./GUIScripts/Game.js";
@@ -534,6 +540,10 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUILOAD: GUILOADGui,
 	Start: StartGui,
 	Start2: Start2Gui,
+	// Port addition (specs/boot-order.md §3): the dev quickstart, GemRB's demo/Start.py +
+	// demo/SetupGame.py chain, armed by a host dev entry in place of Start.
+	DevStart: DevStartGui,
+	DevSetup: DevSetupGui,
 	Game: GameGui,
 	MessageWindow: MessageWindowGui,
 	GUIWORLD: GUIWORLDGui,
@@ -617,7 +627,70 @@ const GUI_SCRIPT_MODULES = Object.freeze({
  * types share another game's directory: `how` uses `iwd`, and both `bg2ee` and `bgee` use `bg2`
  * (their scripts are the BG2 ones).
  */
-export const GUI_SCRIPT_GAME_DIR = Object.freeze({ how: "iwd", bg2ee: "bg2", bgee: "bg2" });
+// iwdee (r2275, port extension): IWD:EE's CHUs are the EE (BG2-layout) windows, so it takes
+// the bg2 scripts exactly like bgee; upstream has no mapping for it (GUIScript.cpp:13220–13221).
+/**
+ * fx_set_panic_state's flight (FXOpcodes.cpp:1891–1911), "a simplified Actor::Panic": deselect,
+ * the panic verbal, then a round-long RunAwayFrom (IWD map dimensions) / RunAwayFromNoInterrupt
+ * from the caster, or RandomWalk without one, marked int2Parameter = 1 so the next round's copy
+ * replaces it. Upstream `assert(action)`s (:1905); the port logs both ways the action can be
+ * missing instead of returning silently (rule 12, DMA-1).
+ * @param {object} target the panicking actor
+ * @param {object|null} caster the effect's caster object, or null
+ * @param {{game?: object|null, vbSpecialCount?: number, compiler?: object|null,
+ *   iwdMapDimensions?: boolean, roundSize: number}} deps
+ */
+export function panicFleeCore(target, caster, deps) {
+	const {
+		game = null,
+		vbSpecialCount = 0,
+		compiler = null,
+		iwdMapDimensions = false,
+		roundSize,
+	} = deps;
+	if (target.InParty) game?.selectActor(target, false, 0 /* SELECT_NORMAL */);
+	target.verbalConstant(1 /* Verbal::Panic */, vbSpecialCount);
+	const text = caster
+		? iwdMapDimensions
+			? "RunAwayFrom([-1],300)" // iwd troll scripts are incompatible with full panic
+			: "RunAwayFromNoInterrupt([-1],300)"
+		: "RandomWalk()";
+	if (!compiler) {
+		Log(
+			LogLevel.ERROR,
+			"FXOpcodes",
+			"fx_set_panic_state: no script compiler to generate {} for {}",
+			text,
+			target.getScriptName?.() ?? "?",
+		);
+		return;
+	}
+	const action = caster
+		? compiler.generateActionDirect(text, caster)
+		: compiler.generateAction(text);
+	if (!action) {
+		Log(
+			LogLevel.ERROR,
+			"FXOpcodes",
+			"fx_set_panic_state: could not generate {} for {}",
+			text,
+			target.getScriptName?.() ?? "?",
+		);
+		return;
+	}
+	action.int0Parameter = roundSize;
+	action.int2Parameter = 1; // mark as our own
+	const current = target.getCurrentAction();
+	if (current && current.int2Parameter === 1) target.releaseCurrentAction();
+	target.addActionInFront(action);
+}
+
+export const GUI_SCRIPT_GAME_DIR = Object.freeze({
+	how: "iwd",
+	bg2ee: "bg2",
+	bgee: "bg2",
+	iwdee: "bg2",
+});
 
 /**
  * The per-game GUIScript tables, tried before the generic one (`sys.path` order,
@@ -952,6 +1025,19 @@ export function dispatchGuiScriptFunction(
 	if (moduleName === "Game" || moduleName === "LUCommon") return fn(svc, ...args);
 	const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
 	return fn(...(args.length || boundModule ? args : [svc]));
+}
+
+/**
+ * Whether the armed `Start` (Interface.cpp:408) resolves to a ported module that serves this
+ * game. Port addition: upstream always ships the game's own Start.py; a pack whose Start is not
+ * ported yet (classic iwd/how) falls back to bg2's, whose `servesGame` refuses. The host uses
+ * this to refuse the start flow loudly instead of waiting on a menu that never opens.
+ * @param {{ gameType?: string }} svc the GUIScript facade (GameCheck reads gameType, bg2Demo)
+ */
+export function hasStartFlow(svc) {
+	const mod = resolveGuiScriptModule(svc?.gameType ?? "", "Start");
+	if (!mod) return false;
+	return typeof mod.servesGame === "function" ? mod.servesGame(svc) : true;
 }
 
 export function resolveGUIScriptFunction(moduleName, fnName, gameType = null) {
@@ -2067,6 +2153,9 @@ export function createGameDataServices(cache, opts = {}) {
 		compression: cache.compression,
 		getMilliseconds: opts.getMilliseconds,
 		logger,
+		// SOAK-17 (r2288): the item loader read `services.loadSymbol`, but the bag never
+		// carried it, so IWD's zzweaps race rows silently resolved to nothing.
+		loadSymbol: opts.loadSymbol ?? null,
 		// GameData is a ResourceManager upstream: Exists / GetResourceStream (VEF objects …)
 		exists: (ref, type) =>
 			cache.scheduler?.hasSync?.(ref, type) ?? Boolean(cache.scheduler?.getBytesSync?.(ref, type)),
@@ -2258,6 +2347,8 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
 	bg2: UNHARDCODED_BG2,
 	bg2ee: UNHARDCODED_BG2EE,
 	iwd2: UNHARDCODED_IWD2,
+	bgee: UNHARDCODED_BGEE,
+	iwdee: UNHARDCODED_IWDEE,
 	pst: UNHARDCODED_PST,
 });
 
@@ -2589,7 +2680,15 @@ export async function bootEngine({
 	// windows keep their ids (the new boot's RegisterScriptingRef is refused) and retain the
 	// whole previous Game graph (memory leak across in-process boots, r1623).
 	ScriptEngine.GUIDict.clear();
-	setQuitFlag(QuitFlags.NORMAL); // A newly booted Interface starts with no quit flags.
+	// Interface::Init casts QuitFlag = QF_CHANGESCRIPT (:568) and arms the first GUI script,
+	// `SetNextScript("Start")` (:408, "Start is the first script executed"). Main's first
+	// HandleFlags pass is therefore `LoadScript("Start")` + `RunFunction("Start", "OnLoad")`:
+	// a fresh boot always lands in the game's own start flow — logo movie, campaign chooser,
+	// main menu — and never in a host-chosen campaign, area or party. A host dev entry
+	// replaces it with `armDevStart` (SetNextScript("DevStart"), specs/boot-order.md §3).
+	// Library use never arms it (`if (!config.UseAsLibrary)`, :404–408): only the flag is cast.
+	setQuitFlag(QuitFlags.CHANGESCRIPT);
+	if (!config.UseAsLibrary) interfaceSetNextScript("Start");
 	// Each new Interface starts with empty gamectrl and worldmap members
 	// (Interface.h:292,305).
 	setGameControl(null);
@@ -3043,18 +3142,9 @@ export async function bootEngine({
 				...args,
 			),
 		// Interface::ApplySpell / ApplySpellPoint / ApplyEffect (Interface.cpp:3648–3689)
-		applySpell: (ref, target, caster, level) =>
-			actorServices.applySpell(ref, target, caster, level),
-		applySpellPoint: (ref, area, pos, caster, level) => {
-			// Interface.cpp:3666 — same Spell-copy law as ApplySpell
-			const spell = gameData.getSpell(ref, true)?.clone?.() ?? gameData.getSpell(ref, true);
-			if (!spell || !area) return;
-			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
-			const pro = spell.getProjectile(caster, header, level, pos, caster.services);
-			if (!pro) return;
-			pro.setCaster(caster.getGlobalID(), level);
-			area.addProjectile(pro, caster.Pos, pos);
-		},
+		applySpell: (ref, target, caster, level) => spellCore.applySpell(ref, target, caster, level),
+		applySpellPoint: (ref, map, pos, caster, level) =>
+			spellCore.applySpellPoint(ref, map, pos, caster, level),
 		applyEffect: (fx, target, caster) => actorServices.applyEffect(fx, target, caster),
 		// the audio player's Play (sounds are a no-op seam for now; a strref's sound is skipped)
 		playSound: (ref, pos, preset, channel) => {
@@ -3128,29 +3218,21 @@ export async function bootEngine({
 		querySlot: (idx) => interfaceQuerySlot(idx),
 		querySlotEffects: (idx) => interfaceQuerySlotEffects(idx),
 		// fx_set_panic_state's flight (FXOpcodes.cpp:1891–1911): "a simplified Actor::Panic"
-		panicFlee: (_owner, target, fx) => {
-			const game = gameRef.game;
-			if (target.InParty) game?.selectActor(target, false, 0 /* SELECT_NORMAL */);
-			target.verbalConstant(1 /* Verbal::Panic */, gameData.getVBData("SPECIAL_COUNT"));
-			const caster = fxctx.getCasterObject(fx);
-			const compiler = script?.textCompiler;
-			if (!compiler) return;
-			const action = caster
-				? compiler.generateActionDirect(
-						hf(GFFlags.IWD_MAP_DIMENSIONS)
-							? "RunAwayFrom([-1],300)"
-							: "RunAwayFromNoInterrupt([-1],300)",
-						caster,
-					)
-				: compiler.generateAction("RandomWalk()");
-			if (!action) return;
-			action.int0Parameter = timeStruct.round_size;
-			action.int2Parameter = 1; // mark as our own
-			const current = target.getCurrentAction();
-			if (current && current.int2Parameter === 1) target.releaseCurrentAction();
-			target.addActionInFront(action);
-		},
+		panicFlee: (_owner, target, fx) =>
+			panicFleeCore(target, fxctx.getCasterObject(fx), {
+				game: gameRef.game,
+				vbSpecialCount: gameData.getVBData("SPECIAL_COUNT"),
+				compiler: script?.textCompiler ?? null,
+				iwdMapDimensions: hf(GFFlags.IWD_MAP_DIMENSIONS),
+				roundSize: timeStruct.round_size,
+			}),
 	};
+
+	// Interface.cpp:3691–3719 ApplyEffectQueue canonical in Interface.js — immunity
+	// check, bounce redirect onto an actor caster, owner set, AddAllEffects at the
+	// effect's own coordinates (-1,-1 sentinel).
+	const applyEffectQueueCore = (queue, actor, caster, p = { x: -1, y: -1 }) =>
+		interfaceApplyEffectQueueAt(queue, actor, caster, p, {});
 
 	// EffectQueue dispatch services shared by every actor/projectile queue.
 	const fxServices = {
@@ -3201,6 +3283,8 @@ export async function bootEngine({
 		// (EffectQueue.cpp:1679–1691's removal feedback uses the loadTable /
 		// displayRollStringName seams defined further down this same object — w9-EFFECTS-2.)
 		getSpell: (ref) => gameData.getSpell(ref, true),
+		// RemoveAllEffects by source releases the lookup (EffectQueue.cpp:1469).
+		freeSpell: (spell, ref, free) => gameData.freeSpell(spell, ref, free),
 		// core->GetString for the RESOURCE token (FXOpcodes.cpp:8253)
 		getString: (strref) => getString(strref),
 		// core->GetEffect (Interface.cpp:3721–3736) — AddWeaponEffects (EffectQueue.cpp:2034)
@@ -3209,11 +3293,9 @@ export async function bootEngine({
 		// Spell::GetEffectBlock's queue factory + application seam (Spell.cpp:295–340) —
 		// the IWD opcode handlers read these from the fx context and were falling into
 		// their logged NOT_APPLIED path (IWDOpcodes.cpp:2466–2469,2686; wired r1455).
+		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 		makeQueue: () => new EffectQueue(fxServices),
-		applyEffectQueue: (queue, target, self) => {
-			queue.setOwner(self);
-			queue.addAllEffects(target, target?.Pos);
-		},
+		applyEffectQueue: applyEffectQueueCore,
 		// EffectQueue::CreateUnsummonEffect (EffectQueue.cpp:390–405) and
 		// Interface::GetListFrom2DA (Interface.cpp:4143–4150) — the IWD summon /
 		// entropy-shield handlers reach them through the fx context (r1455).
@@ -3252,12 +3334,6 @@ export async function bootEngine({
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		gameData: null, // filled below
 	};
-
-	// Interface.cpp:3691–3719 ApplyEffectQueue canonical in Interface.js — immunity
-	// check, bounce redirect onto an actor caster, owner set, AddAllEffects at the
-	// effect's own coordinates (-1,-1 sentinel).
-	const applyEffectQueueCore = (queue, actor, caster, p = { x: -1, y: -1 }) =>
-		interfaceApplyEffectQueueAt(queue, actor, caster, p, {});
 
 	// Sound seam — AudioPlayback::Play → GetBuffer (Playback.cpp:94–122,186–205): the
 	// SoundMgr resource is read synchronously before the driver is involved, so a
@@ -3307,25 +3383,7 @@ export async function bootEngine({
 		audio: audioSvc,
 		// SecondaryTarget spawns child projectiles by index (Projectile.cpp:1246)
 		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
-		applySpell: (ref, target, owner, level) => {
-			// Interface.cpp:3648–3660 ApplySpell: `Spell spl(*splBase)` (3651) — clone the
-			// cached spell, GetEffectBlock mutates its feature records in place
-			const spell = gameData.getSpell(ref, true)?.clone?.() ?? gameData.getSpell(ref, true);
-			if (!spell?.getEffectBlock) return;
-			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
-			// Spell.getEffectBlock needs a real queue factory (its default is a bare array without
-			// checkImmunity → ApplySpell/ApplySpellRES crashed on every call) and the apply seam.
-			const block = spell.getEffectBlock(owner, target.Pos, header, level, 0, {
-				...fxServices,
-				makeQueue: () => new EffectQueue(fxServices),
-				applyEffectQueue: (queue, actor, self) => {
-					queue.setOwner(self);
-					queue.addAllEffects(actor, actor?.Pos);
-				},
-			});
-			// ApplyEffectQueue(&block, actor, caster, actor->Pos): immunity/bounce gauntlet
-			applyEffectQueueCore(block, target, owner, target.Pos);
-		},
+		applySpell: (ref, target, caster, level) => spellCore.applySpell(ref, target, caster, level),
 		// Projectile.cpp:514 calls the 3-argument Interface::ApplyEffectQueue: the effects
 		// keep their own coordinates (-1,-1 sentinel, Interface.cpp:3691–3695), and the
 		// target may be null (SecondaryTarget's self part).
@@ -3600,10 +3658,7 @@ export async function bootEngine({
 		// Spell.getEffectBlock's queue/application seams (Spell.cpp:295–340) —
 		// getProjectile passes the raw actor services, so these live here too.
 		makeQueue: () => new EffectQueue(fxServices),
-		applyEffectQueue: (queue, target, self) => {
-			queue.setOwner(self);
-			queue.addAllEffects(target, target?.Pos);
-		},
+		applyEffectQueue: applyEffectQueueCore,
 		resolveEffect: (name) => fxServices.resolveEffect(name),
 		// PCStats (favourite spells/weapons, quickslots) — CreateStats ensures it
 		// ResetStats cleanup (Actor.cpp:2669–2684): boni reset before effects
@@ -3658,10 +3713,7 @@ export async function bootEngine({
 			getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 			casterLevel: 10, // miscrule ITEM_CASTERLEVEL (read below once gameData exists)
 			makeQueue: () => new EffectQueue(fxServices),
-			applyEffectQueue: (queue, target, self) => {
-				queue.setOwner(self);
-				queue.addAllEffects(target, target.Pos);
-			},
+			applyEffectQueue: applyEffectQueueCore,
 		},
 		// --- feedback (DisplayMessage seams; the FT_* types are Interface.h:243–252, FT in DisplayMessage.js) ---
 		hasFeedback: () => true, // the harness wants all combat feedback
@@ -3763,6 +3815,9 @@ export async function bootEngine({
 			config,
 			// GameData::ResolveRandomItem's early `return true` (Interface.cpp:3409).
 			useAsLibrary: Boolean(config.UseAsLibrary),
+			// core->LoadSymbol / GetSymbol (Interface.cpp:2037–2062) — ITMImporter's zzweaps
+			// resolves its non-numeric rows through RACE.IDS (ITMImporter.cpp:43–58).
+			loadSymbol: (name) => idsAdapter(cache.peekIds(name)),
 		}),
 	);
 	// The opcode registry already exists (built above, before Game), so the lazy Item
@@ -3818,6 +3873,7 @@ export async function bootEngine({
 	});
 	const spellTableSeams = Object.freeze({
 		pstflags: spellTables.pstflags,
+		roundSec: fxServices.roundSec,
 		spellfocus: spellTables.spellfocus,
 		spldurat: spellTables.spldurat,
 	});
@@ -4079,16 +4135,11 @@ export async function bootEngine({
 	actorServices.getGameControl = () => coreGameControl;
 	// GameData::ModifyColor (:573) names the color via displaymsg->GetColorName (:575, GameData.cpp)
 	gameData.services.getColorName = (idx) => displaymsg.getColorName(idx);
-	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
-	// abilities, feat/modal spells, opcode 146 …) — wired to the projectile side's
-	// applySpell (r1455).
-	actorServices.applySpell = projectileServices.applySpell;
-	// Interface spell-application entry (Interface.cpp:3648–3674) canonical store
-	setSpellCore({
-		applySpell: (ref, actor, caster, level) => actorServices.applySpell(ref, actor, caster, level),
-		applySpellPoint: (ref, map, pos, caster, level) =>
-			fxctx.applySpellPoint(ref, map, pos, caster, level),
-	});
+	// Interface.cpp:3648–3674: actor spells, projectile spells and scripted casts
+	// use one implementation with the core's resource, queue and projectile services.
+	const spellCore = createSpellCore(gameData, fxServices);
+	actorServices.applySpell = spellCore.applySpell;
+	setSpellCore(spellCore);
 	// Load the HCStrings → TLK strref map now that gameData exists (strings.2da).
 	strRefs.loadTable("strings", (name) => gameData.loadTable(name, true));
 	// ReadDamageTypeTable (Interface.cpp:937–955) into the Actor damage services —
@@ -4442,6 +4493,9 @@ export async function bootEngine({
 		// Interface.cpp:867–882 — StartGameControl, ChangeMap(protagonist) and the
 		// game window attach: the host's map entry, given the first selected PC.
 		enterGame: null,
+		// specs/boot-order.md §3: the host's dev-entry recipe DevStart/DevSetup read (which
+		// party, or which save). Null outside a dev entry.
+		devEntry: null,
 	};
 	// Interface::winmgr (Interface.h "std::shared_ptr<WindowManager> winmgr", the one
 	// core->GetWindowManager()). Hosts attach their WindowManager through this
@@ -5045,6 +5099,8 @@ export async function bootEngine({
 				tileMap: new TileMap({ services: { useAsLibrary: Boolean(config.UseAsLibrary) } }),
 				mapServices: {
 					gameControl,
+					// Scriptable.cpp:830, Spell.cpp:298 — non-actors also use the core projectile server.
+					spellServices: fxServices,
 					// Map::IsVisible/IsExplored (Map.cpp:2716–2724) and MapControl::DrawSelf
 					// (MapControl.cpp:151) read `GameControl::DebugFlags`, a static the INI's
 					// GCDebug seeds (Interface.cpp:325) and the cheat keys flip. Nothing supplied
@@ -5199,6 +5255,7 @@ export async function bootEngine({
 		"useAsLibrary", // core->UseAsLibrary
 		"loadTable", // gamedata->LoadTable
 		"getSpell", // gamedata->GetSpell
+		"freeSpell", // gamedata->FreeSpell (balanced AreaEffect lookup)
 		"getSpellDistance", // GetSpellDistance (GSUtils.cpp)
 		"seeCore", // SeeCore (GSUtils.cpp)
 		"getDictionaryValue", // core->GetDictionary().Get
@@ -6201,6 +6258,7 @@ export async function bootEngine({
 			 * engine's own dispatch, IWD2/PST) refused level-up and dual-class (CHU-66). */
 			prepareLevelUp: prepareLevelUpSeam,
 			dualClass: dualClassSeam,
+			devEntry: guiHooks.devEntry, // DevStart/DevSetup recipe (specs/boot-order.md §3)
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
 			/** core->timer.SetMoveViewPort (GlobalTimer.cpp:43–60) — MapControl::UpdateViewport
@@ -6471,6 +6529,10 @@ export async function bootEngine({
 			deleteSaveGame:
 				guiHooks.windowServices?.deleteSaveGame ?? ((save) => saveGames.deleteSaveGame(save)),
 			loadGame: pumpLoadGame,
+			/** GemRB.LoadGame(save) (GUIScript.cpp:324–331) → Interface::SetupLoadGame
+			 * (Interface.cpp:2500–2504): queue the holder; HandleFlags loads it (BO-6 holds
+			 * QF_ENTERGAME until the port's async load settles). */
+			setupLoadGame: (save) => queueLoadGame(save),
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.
 			prepareCampaign: () =>
@@ -7295,6 +7357,10 @@ export async function bootEngine({
 		abilities = {},
 		name = "",
 		campaign = {},
+		alignment = null,
+		items = null,
+		spells = null,
+		script = "",
 	} = {}) {
 		// the charbase template carries THAC0 20 / saves 20 / the voodoo ranges
 		const actor =
@@ -7308,6 +7374,8 @@ export async function bootEngine({
 		b[IE.IE_WIS] = abilities.wis ?? 10;
 		b[IE.IE_CHR] = abilities.chr ?? 10;
 		b[IE.IE_RACE] = race;
+		// GUICG3 stores the picked ALIGNMNT value; null keeps the charbase template's.
+		if (alignment != null) b[IE.IE_ALIGNMENT] = alignment;
 		b[IE.IE_CLASS] = classId;
 		b[IE.IE_SEX] = sex;
 		b[IE.IE_LEVEL] = level;
@@ -7347,10 +7415,12 @@ export async function bootEngine({
 		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
 		// auto-learn list are the upstream source; documented deviation, like sim)
 		const startSpells =
-			classId === 1 ? ["SPWI112", "SPWI114"] : classId === 3 ? ["SPPR101", "SPPR103"] : [];
+			spells ??
+			(classId === 1 ? ["SPWI112", "SPWI114"] : classId === 3 ? ["SPPR101", "SPPR103"] : []);
 		for (const ref of startSpells) {
 			const spl = gameData.getSpell(ref, true);
 			if (spl) actor.spellbook.learnSpell(spl, 1 /* memorize usable */);
+			else logger.warning("Boot", "createPartyMember: spell {} not found for {}", ref, name);
 		}
 		if (hp != null) {
 			b[IE.IE_HITPOINTS] = hp;
@@ -7364,6 +7434,37 @@ export async function bootEngine({
 		// charbase's eqslot points at an empty weapon slot; reset to unequipped so
 		// AddSlotItem→EquipItem actually equips (and applies equipping effects).
 		actor.inventory.setEquipped(IW_NO_EQUIPPED, 0);
+		if (items) {
+			// Starting gear by the chargen law (CharGenEnd.py:170–227 GiveEquipment's rows):
+			// the free slots of each item's kind, the item's usability per slot, CreateItem.
+			// `slot` names a SLOT_* kind (Inventory.js SLOT); omitted means the inventory.
+			const svc = guiScriptSvc();
+			const state = { exclusion: 0 };
+			for (const { ref, slot, count = 0 } of items) {
+				const type = slot ? SLOT[slot] : -1;
+				if (type === undefined) {
+					logger.warning("Boot", "createPartyMember: unknown slot kind {} for {}", slot, ref);
+					continue;
+				}
+				if (
+					!CharGenEndGui.giveStartingItem(actor, type, count ? `${ref},${count}` : ref, svc, state)
+				)
+					logger.warning("Boot", "createPartyMember: {} not given to {}", ref, name);
+			}
+			actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
+		} else {
+			addDefaultPartyKit(actor, classId);
+		}
+		// GemRB.SetPlayerScript (GUIScript.cpp:6235–6245): the record screen's party-AI
+		// script choice, SetScript(ref, SCR_CLASS, true) — a .BS at AI_SCRIPT_LEVEL.
+		if (script) actor.setScript(script, SCR.CLASS, true);
+		actor.initStatsOnLoad();
+		actor.refreshEffectsNow();
+		return actor;
+	}
+
+	/** The harness's default starting kit for createPartyMember (see its notes). */
+	function addDefaultPartyKit(actor, classId) {
 		const kit = classId === 1 ? ["SW1H01", "POTN08"] : ["SW1H01", "LEAT01", "POTN08"];
 		for (const ref of kit) {
 			const slot =
@@ -7381,9 +7482,6 @@ export async function bootEngine({
 		if (classId === 2)
 			actor.inventory.addSlotItemRes("SCRL03", Inventory.getInventorySlot() + 1, -1, 0, 0);
 		actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
-		actor.initStatsOnLoad();
-		actor.refreshEffectsNow();
-		return actor;
 	}
 
 	// GameControl.cpp:1993–2033, Actions.cpp:5799–5862. The panel opens
@@ -8051,6 +8149,22 @@ export async function bootEngine({
 		// host queues a SaveGame holder, then drains flags each frame.
 		queueLoadGame,
 		pumpFlags,
+		/** Drop the armed start script (Interface.cpp:408) — headless harnesses only (tests,
+		 * soak probes); see Interface.js clearNextScript. Hosts use armDevStart. */
+		clearNextScript: interfaceClearNextScript,
+		/** Host dev entry (specs/boot-order.md §3): arm the DevStart chain in place of the
+		 * Start script Init armed — upstream's own `SetNextScript`, as GemRB's demo pack does. */
+		armDevStart(entry) {
+			guiHooks.devEntry = entry;
+			interfaceSetNextScript("DevStart");
+		},
+		/** Whether the armed `Start` (Interface.cpp:408) resolves to a ported module that serves
+		 * this game type. Port addition: upstream always ships the game's own Start.py; a pack
+		 * whose Start is not ported yet (classic iwd/how) falls back to bg2's, which refuses. The
+		 * host uses this to refuse the start flow loudly instead of waiting on a menu that never
+		 * opens. */
+		hasStartFlow: () => hasStartFlow(guiScriptSvc()),
+
 		guiScriptEngine,
 		guiScriptSvc,
 		// Interface.h:358 — the player the current movie runs on. The video driver's

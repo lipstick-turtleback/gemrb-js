@@ -12,6 +12,7 @@ import {
 	Effect,
 	EffectQueue,
 	FX_DURATION,
+	FX_RESIST,
 	FX_RESULT,
 	IE,
 	isLive,
@@ -19,6 +20,7 @@ import {
 	makeEffectDesc,
 	OpcodeRegistry,
 	Point,
+	RL,
 	TimingType,
 	triggeredEffect,
 } from "../src/index.js";
@@ -394,7 +396,50 @@ test("RollDispelChance level differential (EffectQueue.cpp:2167–2183)", () => 
 	assert.equal(mk(55).rollDispelChance(5, 7), true);
 });
 
-test("DispelEffects expires dispellable effects (EffectQueue.cpp:2185–2198)", () => {
+test("REM-1: dispel chance compares the signed level difference (EffectQueue.cpp:1713–1729)", () => {
+	const q = new EffectQueue({ roll: () => 55 });
+	assert.equal(q.rollDispelChance(0xffffffff, 1), true, "difference +2 gives threshold 60");
+	assert.equal(q.rollDispelChance(1, 0xffffffff), false, "difference −2 gives threshold 30");
+});
+
+test("REM-1: level removal accepts an unsigned maximum and keeps a whole source (EffectQueue.cpp:1655–1695)", () => {
+	const q = new EffectQueue({ loadTable: () => null });
+	const remove = (source, power) =>
+		add(
+			q,
+			fx({
+				Power: power,
+				PrimaryType: 1,
+				SourceRef: source,
+				Resistance: FX_RESIST.CAN_DISPEL,
+				TimingMode: FX_DURATION.INSTANT_LIMITED,
+			}),
+		);
+	const first = remove("WARD1", 4);
+	const other = remove("WARD2", 3);
+	const same = remove("ward1", 8);
+	q.removeLevelEffects(-1, RL.DISPELLABLE | RL.MATCHSCHOOL | RL.REMOVEFIRST, 1, null);
+	assert.equal(first.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(same.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(other.TimingMode, FX_DURATION.INSTANT_LIMITED);
+});
+
+test("REM-2: scripted expiry converts the duration, then saturates the clock (EffectQueue.cpp:1623–1642)", () => {
+	let now = 2;
+	const q = new EffectQueue({ getGameTime: () => now });
+	const due = add(q, fx({ TimingMode: FX_DURATION.INSTANT_LIMITED, Duration: 0xfffffff3 }));
+	const later = add(q, fx({ TimingMode: FX_DURATION.DELAY_LIMITED, Duration: 0xfffffff4 }));
+	const permanent = add(q, fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT, Duration: 1 }));
+	q.removeExpiredEffects(-15);
+	assert.equal(due.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(later.TimingMode, FX_DURATION.DELAY_LIMITED);
+	now = 25;
+	q.removeExpiredEffects(-15);
+	assert.equal(later.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(permanent.TimingMode, FX_DURATION.INSTANT_PERMANENT);
+});
+
+test("DispelEffects expires dispellable effects (EffectQueue.cpp:1697–1711)", () => {
 	const q = new EffectQueue({ roll: () => 100 });
 	const dispeller = fx({ Resistance: 1, CasterLevel: 1 });
 	const target = fx({ Resistance: 1, CasterLevel: 1, TimingMode: FX_DURATION.INSTANT_LIMITED });

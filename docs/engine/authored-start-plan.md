@@ -36,9 +36,12 @@ after the HUD panes and `MsgSys` log, as `Interface.cpp:868–874` orders it, so
 its loading hint reaches the message log (r1316). See the
 [area travel analysis](specs/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam).
 
-The current `apps/game` default loads the campaign template with one labelled
-provisional level-7 fighter; an explicit debug mode creates three characters
-and permits area previews. A demo-data headless test reaches the authored
+The current `apps/game` default is the game's own start flow: the engine arms
+`Start` (Interface.cpp:408) and the pre-game loop runs the logo movie, the campaign
+chooser / main menu and chargen (r2281, [audit](audit-start-entry-2026-12-11.md)).
+A dev URL picks the shortcuts instead: `?debug=1` creates the debug party and permits
+area previews, `?hero=random` rolls a hero, `?chargen=0` keeps the labelled provisional
+level-7 fighter, and `?save=` restores a save. A demo-data headless test reaches the authored
 Imoen dialogue, accepts a reply and walks out of the cell, but the full opening
 and playable campaign remain incomplete. Doors now use engine state; other
 interactions still include host-side shortcuts. Previous claims in the boot plan

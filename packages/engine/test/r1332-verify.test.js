@@ -339,6 +339,77 @@ test("PerformAttack: an unmodified critical keeps UI_CRITICAL and the feedback",
 	assert.ok(displayed.includes(HCStrings.CriticalHit));
 });
 
+test("APR-2: the initiative product wraps before dividing and the next swing uses round size (Actor.cpp:7455–7486)", () => {
+	const { ctx, used } = attackCtx({ modifyResult: { damage: 12, critical: true } });
+	ctx.Timers.roundStart = 1;
+	ctx.attackcount = 2;
+	ctx.attacksperround = 2;
+	ctx.weaponInfo[0].extHeader.Speed = 5;
+	ctx.luckyRoll = (_min, size) => (size === 6 ? 0 : size);
+	ctx.services.attackRoundSize = 0xffffffff;
+	Actor.prototype.performAttack.call(ctx, 1);
+	const firstSwing = 214748365;
+	assert.equal(ctx.Timers.nextAttack, firstSwing);
+	assert.equal(used.length, 0);
+	Actor.prototype.performAttack.call(ctx, firstSwing - 1);
+	assert.equal(used.length, 0);
+	Actor.prototype.performAttack.call(ctx, firstSwing);
+	assert.equal(used.length, 1);
+	assert.equal(ctx.Timers.nextAttack, firstSwing + 3);
+});
+
+test("CRI-1: a stored negative critical bonus leaves ordinary hits in both rulesets (Actor.cpp:7530–7542)", () => {
+	for (const third of [false, true]) {
+		const { ctx, used } = attackCtx({});
+		ctx.third = third;
+		ctx.getStat = (stat) => (stat === IE.IE_CRITICALHITBONUS ? 0xfffffffe : 0);
+		ctx.weaponInfo[0].critrange = 19;
+		ctx.luckyRoll = (_min, size) => (size === 20 ? 19 : 1);
+		ctx.modifyWeaponDamage = (_weapon, _target, damage, critical) => ({ damage, critical });
+		Actor.prototype.performAttack.call(ctx, 1);
+		assert.equal(used.length, 1);
+		assert.equal(
+			used[0].uiFlags & UI_CRITICAL,
+			0,
+			third ? "IWD2 threat roll" : "classic critical total",
+		);
+	}
+});
+
+test("CRI-2: a negative fumble modifier lets a natural one hit an immobile target (Actor.cpp:7566–7573,7604–7610)", () => {
+	const { ctx, target, used, displayed } = attackCtx({
+		modifyResult: { damage: 4, critical: false },
+	});
+	target.immobile = () => true;
+	ctx.luckyRoll = () => 1;
+	ctx.fxqueue.hasEffect = (ref) =>
+		ref.name === "CriticalMissModifier" ? { Parameter1: 0xffffffff } : null;
+	Actor.prototype.performAttack.call(ctx, 1);
+	assert.equal(used.length, 1);
+	assert.ok(!displayed.includes(HCStrings.CriticalMiss));
+});
+
+test("CRI-3: high-bit phasing concealment is evaluated before the attack roll (Actor.cpp:7512–7522)", () => {
+	const { ctx, target, used, displayed } = attackCtx({
+		modifyResult: { damage: 12, critical: false },
+	});
+	const diceSizes = [];
+	const tokens = new Map();
+	ctx.getStat = (stat) => (stat === IE.IE_ETHEREALNESS ? 0x80000000 : 0);
+	ctx.luckyRoll = (_min, size) => {
+		diceSizes.push(size);
+		return size === 6 ? 1 : size;
+	};
+	target.getDefaultName = () => "Target";
+	ctx.services.getTokenDictionary = () => tokens;
+	ctx.services.displaymsg.displayConstantStringName = (id) => displayed.push(id);
+	Actor.prototype.performAttack.call(ctx, 1);
+	assert.deepEqual(diceSizes, [6, 100]);
+	assert.equal(used.length, 0);
+	assert.equal(tokens.get("TARGETNAME"), "Target");
+	assert.deepEqual(displayed, [HCStrings.ConcealedMiss]);
+});
+
 // --- Actor::Unusable level/ability tail (Actor.cpp:10290–10327) -------------------------
 
 test("Unusable: MinLevel and ability requirements return CantUseItem (Actor.cpp:10290–10327)", () => {

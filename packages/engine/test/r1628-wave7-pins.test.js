@@ -68,6 +68,19 @@ test("r1628 V4: restoreSpellLevel/findUnchargedSpell typemask laws (Actor.cpp:92
 	assert.equal(book.getMemorizedSpell(1, 0, 1).Flags, 0, "only one level restored per call");
 });
 
+test("DEF-2: recharge checks the exact level once and rejects the signed overflow case (Actor.cpp:9290–9312)", () => {
+	const actor = new Actor();
+	const searches = [];
+	actor.spellbook.findUnchargedSpell = (type, level) => {
+		assert.ok(searches.length < 2, "the level lookup is bounded");
+		searches.push([type, level]);
+		return null;
+	};
+	assert.equal(actor.restoreSpellLevel(3, 0), 0);
+	assert.equal(actor.restoreSpellLevel(0x80000000, 0), 0);
+	assert.deepEqual(searches, [[~2, 3]]);
+});
+
 test("r1628 V4: partial rest carries the oracle loop verbatim — no spell recharge with type=-1 (Actor.cpp:9319–9333)", () => {
 	const a = new Actor({});
 	const book = a.spellbook;
