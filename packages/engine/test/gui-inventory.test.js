@@ -167,12 +167,18 @@ async function bootInventory(install) {
 		once() {},
 		getLevel: () => 0,
 	};
-	return bootEngine({
+	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,
 		config: { gamePath: path },
 		logger,
 	});
+	// This harness drives the HUD and event flags directly instead of running the pre-game
+	// start flow, so it drops the script Interface::Init armed (Interface.cpp:408) like the
+	// host's dev entries: a pending CHANGESCRIPT would make the first updateGameLoop clear
+	// the EF_OPENSTORE this suite queues.
+	eng.clearNextScript();
+	return eng;
 }
 
 test("BG2 inventory lifts stacks, swaps equipment, passes items, and drops them on close", {

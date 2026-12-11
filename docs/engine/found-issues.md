@@ -9,6 +9,16 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T10:15Z · start entry and folder re-open audit
+
+See the [start entry audit](audit-start-entry-2026-12-11.md). Opening a BG:EE / IWD:EE folder
+used to quickstart into its start area with a host-built fighter because the pre-game GUI phase
+was gated on the BG2 family, and `bootEngine` left `Interface::Init`'s `SetNextScript("Start")`
+to the host. Both are fixed in r2281 (`boot-entry.test.js`, `r2281-start-entry.test.js`) and
+[archived](found-issues-archive.md). Verified clean in the same pass: `HandleFlags`'
+`QF_CHANGESCRIPT` consumption, `~Interface`'s teardown stores, and the BG2:EE/BG:EE start
+windows (`gui-start.test.js`).
+
 ## 2026-12-11T11:35Z · IWD:EE random treasure audit
 
 See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md). Verified clean: the 2DA row parse and `Explode` against `2DAImporter.cpp:56–73` and `String.h:121–160`. IRT-1 and IRT-2 are fixed in r2279 and [archived](found-issues-archive.md).

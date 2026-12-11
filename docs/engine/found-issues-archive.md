@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T10:15Z · r2281 — start entry and folder re-open
+
+See the [start entry audit](audit-start-entry-2026-12-11.md).
+
+| id    | severity | subsystem | port location                     | oracle cite                                                            | finding                                                                                                                                                                                                                                         | status                                                          |
+| ----- | -------- | --------- | --------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| STR-1 | P1       | host      | `apps/game/main.js` pre-game gate | `Interface.cpp:408`; `GUIScripts/bg2/Start.py:115–165`; `iwd/Start.py` | The pre-game GUI phase was gated on `isBG2OrEE(eng)`, so every other folder (BG:EE, IWD:EE, IWD2, PST) fell through to the host's provisional-fighter path and landed straight in `STARTARE` gameplay; logo movie and start window never shown. | fixed r2281 — `boot-entry.test.js`, `r2281-start-entry.test.js` |
+| STR-2 | P2       | engine    | `boot.js` init, `Start.js`        | `Interface.cpp:408,568`; `Start.py:11–41,132–165`                      | `bootEngine` left `QuitFlag = QF_NORMAL` with no next script and the host set `Start` itself (BG2 only); `Start.js` refused iwdee and `RunStart2` lacked upstream's BG:EE arm (INTRO bit 2, `oldthm.mus`).                                      | fixed r2281 — `r2281-start-entry.test.js`                       |
+
 ## 2026-12-11T11:45Z · r2279 — IWD:EE random treasure
 
 See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md).

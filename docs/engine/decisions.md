@@ -320,3 +320,34 @@
   `giveStartingItem` (`GiveEquipment`'s row body), `SCRPDESC` class AI scripts
   set at `SCR_CLASS`, and looks from `UpdateAnimationID(false)`
   ([audit](audit-ee-itemtype-party-ai-2026-12-11.md)).
+- **2026-12-11 · r2281 · Opening a folder is the game's own start flow (STR-1,
+  STR-2; owner report).** Picking a BG:EE folder dropped straight into AR2600's
+  prologue with a host-built fighter — no logo movie, no START window 7 — and the
+  same happened for IWD:EE, IWD2 and PST: the pre-game GUI phase was gated on
+  `isBG2OrEE(eng)`, and every other family fell through to the "provisional
+  fighter" path (`loadCampaignTemplate` + `STARTARE`). Two laws were missing.
+  (1) `Interface::Init` arms the first GUI script itself — `QuitFlag =
+QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — so
+  `bootEngine` now does the same and a fresh boot always lands in
+  `Start.OnLoad`; the host's own `setNextScript("Start")` (BG2 only) is gone.
+  (2) `bg2/Start.py` serves every game type whose GUI pack is bg2, not just
+  BG2: `Start.js` now uses `usesBG2GUI` (bg2, bg2ee, bgee, iwdee) and follows
+  upstream's ladder (:132–165), and `RunStart2` keeps all three arms — ToB
+  `INTRO`/`ThemeT.mus`, BG:EE `INTRO`/`oldthm.mus` (:24–31), classic
+  `INTRO15F`/`Theme.mus`. The host's entry is now one decision in
+  `apps/game/boot-entry.js`: run the pre-game loop for any folder; only the
+  explicit dev entries skip it — `?debug=1`, `?save=`, `?hero=random`,
+  `?chargen=0` — and each drops the armed script through the new marked seam
+  `clearNextScript()` (Interface.js; upstream has no "skip the menus" path, so
+  this exists only for those host dev entries, rule 13). The `GUICG.chu`
+  precondition left too: a missing window is the script's own logged refusal
+  (rule 12). Re-boot was verified, not rebuilt: `~Interface`'s teardown stores
+  (`destroyInterface`, `Interface.cpp:676–699`) plus boot's cache/dictionary/
+  GUIDict resets already make a second folder behave like a new process — BG2:EE
+  → BG:EE in one page plays the logo again and shows BG:EE's own menu with empty
+  `SeenIntroVideos`/`oldgame`/`PlayMode`. Harnesses that drive a game without the
+  menus (`hud-entergame`, `gui-game-expansion`, `gui-spellbook-window`) drop the
+  armed script like a dev entry; a pending `QF_CHANGESCRIPT` would otherwise run
+  `Start.OnLoad` and clear the `EventFlag` they queue.
+  [Audit](audit-start-entry-2026-12-11.md), `r2281-start-entry.test.js`,
+  `boot-entry.test.js`.

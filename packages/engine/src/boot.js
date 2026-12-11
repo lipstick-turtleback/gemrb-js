@@ -161,6 +161,7 @@ import {
 	autopause as interfaceAutopause,
 	canUseItemType as interfaceCanUseItemType,
 	checkItemType as interfaceCheckItemType,
+	clearNextScript as interfaceClearNextScript,
 	closeCurrentContainer as interfaceCloseCurrentContainer,
 	closeCurrentStore as interfaceCloseCurrentStore,
 	findSlot as interfaceFindSlot,
@@ -2657,7 +2658,14 @@ export async function bootEngine({
 	// windows keep their ids (the new boot's RegisterScriptingRef is refused) and retain the
 	// whole previous Game graph (memory leak across in-process boots, r1623).
 	ScriptEngine.GUIDict.clear();
-	setQuitFlag(QuitFlags.NORMAL); // A newly booted Interface starts with no quit flags.
+	// Interface::Init casts QuitFlag = QF_CHANGESCRIPT (:568) and arms the first GUI script,
+	// `SetNextScript("Start")` (:408, "Start is the first script executed"). Main's first
+	// HandleFlags pass is therefore `LoadScript("Start")` + `RunFunction("Start", "OnLoad")`:
+	// a fresh boot always lands in the game's own start flow — logo movie, campaign chooser,
+	// main menu — and never in a host-chosen campaign, area or party. A host that enters a
+	// game directly (dev entries) drops the armed script through `clearNextScript`.
+	setQuitFlag(QuitFlags.CHANGESCRIPT);
+	interfaceSetNextScript("Start");
 	// Each new Interface starts with empty gamectrl and worldmap members
 	// (Interface.h:292,305).
 	setGameControl(null);
@@ -8107,6 +8115,9 @@ export async function bootEngine({
 		// host queues a SaveGame holder, then drains flags each frame.
 		queueLoadGame,
 		pumpFlags,
+		/** Drop the armed start script (Interface.cpp:408) for a host dev entry that enters a
+		 * game directly — see Interface.js clearNextScript. */
+		clearNextScript: interfaceClearNextScript,
 		guiScriptEngine,
 		guiScriptSvc,
 		// Interface.h:358 — the player the current movie runs on. The video driver's

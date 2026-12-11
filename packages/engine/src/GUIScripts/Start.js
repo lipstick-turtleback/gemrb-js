@@ -8,36 +8,54 @@ import { GFFlags } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
+import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 import { addVersionLabel } from "./Start2.js";
 
-/** RunStart2 (Start.py:11–41), BG2 and BG2:EE. */
+/**
+ * RunStart2 (Start.py:11–41): the ToB, BG:EE and classic arms differ in master script,
+ * intro movie and theme, and each memoizes its own `SeenIntroVideos` bit (2 = INTRO,
+ * 4 = INTRO15F). BG:EE shares the INTRO bit with ToB — upstream's `elif IsBGEE()` arm.
+ */
 export function runStart2(tob, svc) {
+	const bgee = !tob && isBGEE(svc);
+	const intro = tob || bgee ? 2 : 4;
+	let seen = svc.getVar("SeenIntroVideos") ?? 0;
+	const skipVideos = svc.getVar("SkipIntroVideos");
 	svc.setMasterScript(tob ? "BALDUR25" : "BALDUR", tob ? "WORLDM25" : "WORLDMAP");
 	svc.setVar("oldgame", tob ? 0 : 1);
-	const intro = tob ? 2 : 4;
-	let seen = svc.getVar("SeenIntroVideos") ?? 0;
 	const finish = () => {
-		svc.loadMusicPL(tob ? "ThemeT.mus" : "Theme.mus", 1);
+		// :24 ToB ThemeT.mus | :31 BG:EE oldthm.mus (no loop count) | :40 Theme.mus
+		if (tob) svc.loadMusicPL("ThemeT.mus", 1);
+		else if (bgee) svc.loadMusicPL("oldthm.mus");
+		else svc.loadMusicPL("Theme.mus", 1);
 		svc.setVar("SeenIntroVideos", seen);
 		if (isBG2Demo(svc)) svc.setFeature(GFFlags.ALL_STRINGS_TAGGED);
 		svc.setNextScript("Start2");
 	};
-	if (!svc.getVar("SkipIntroVideos") && !(seen & intro)) {
-		const movie = svc.playMovie(tob ? "INTRO" : "INTRO15F", 1);
+	if (!skipVideos && !(seen & intro)) {
+		const movie = svc.playMovie(tob || bgee ? "INTRO" : "INTRO15F", 1);
 		seen |= intro;
 		if (movie?.then) return movie.then(finish);
 	}
 	return finish();
 }
 
-/** OnLoad (Start.py:115–165) and RunStartEE (Start.py:43–76). */
+/** OnLoad (Start.py:115–165). */
 export function onLoad(svc) {
-	// BG:EE runs this bg2 module too (Start.py:132–134); rejecting it left BG:EE without a
-	// start menu (CHU-73).
-	if (!isBG2OrEE(svc) && !isBGEE(svc)) {
-		Log(LogLevel.WARNING, "Start", "Campaign chooser requires the BG2 script pack");
+	// This module *is* GUIScripts/bg2/Start.py, so it serves exactly the game types whose
+	// GUI-script pack is bg2 — bg2, bg2ee, bgee and iwdee (GUI_SCRIPT_GAME_DIR; the same
+	// family GameCheck.usesBG2GUI answers). Every one of them runs upstream's branches below:
+	// BG:EE its own menu (:132–134), a game without ToB straight into Start2 (:137–139), the
+	// EE campaign chooser (:141–143) and the classic SoA/ToB choice (:145–165). A type with
+	// its own pack (iwd, iwd2, pst) has its own Start, so running this one is a refusal.
+	if (!usesBG2GUI(svc)) {
+		Log(
+			LogLevel.WARNING,
+			"Start",
+			"{} does not use the BG2 GUI script pack: bg2/Start.py does not cover it",
+			svc.gameType,
+		);
 		return null;
 	}
 	if (!svc.getVar("SkipIntroVideos") && !svc.getVar("SeenIntroVideos")) {
@@ -49,11 +67,88 @@ export function onLoad(svc) {
 				: svc.playMovie(ref, 1);
 		const finish = () => {
 			svc.setVar("SeenIntroVideos", 1);
-			return openCampaignChooser(svc);
+			return openStartMenu(svc);
 		};
 		return playback?.then ? playback.then(finish) : finish();
 	}
-	return openCampaignChooser(svc);
+	return openStartMenu(svc);
+}
+
+/** The OnLoad branch ladder (Start.py:132–165), in upstream order. */
+function openStartMenu(svc) {
+	if (isBGEE(svc)) return runStartBG1EE(svc); // :132–134
+	if (!hasTOB(svc)) {
+		// :137–139 "if not detected ToB, we go right to the main SoA menu" — Start2's own
+		// New Game is what a game without an expansion (IWD:EE, the demo) gets.
+		runStart2(false, svc);
+		return null;
+	}
+	if (isBG2EE(svc)) return runStartEE(svc); // :141–143
+	return runClassicStart(svc); // :145–165
+}
+
+/** RunStartEE (Start.py:43–76) — the SoA / ToB / BP2 campaign chooser, window 11. */
+export function runStartEE(svc) {
+	const window = svc.loadWindow(11, "START");
+	if (!window) {
+		Log(LogLevel.ERROR, "Start", "RunStartEE: START window 11 is unavailable");
+		return null;
+	}
+	addVersionLabel(window, svc, 0, 1024);
+	const bind = (id, action, strref = 0) => {
+		const button = window.getControl(id);
+		if (!button) {
+			Log(LogLevel.ERROR, "Start", "START window {} is missing control {}", window.windowId, id);
+			return null;
+		}
+		if (strref) button.setText(svc.getString(strref));
+		if (action) button.setAction(ControlAction.Click, action);
+		return button;
+	};
+	// :48–50 — songlist 33 is the menu theme; a missing table is named, not silently silent.
+	const theme = svc.loadTable("songlist")?.queryField("33", "RESOURCE");
+	if (theme && theme !== "*") svc.loadMusicPL(theme, 1);
+	else Log(LogLevel.ERROR, "Start", "songlist has no campaign menu theme");
+	svc.SetToken("SaveDir", "save");
+	for (const button of [
+		bind(1, () => runStart2(false, svc)), // Shadows of Amn
+		bind(2, () => runStart2(true, svc)), // Throne of Bhaal
+		bind(3, null), // Black Pits 2 — no port yet, left as authored
+	]) {
+		button?.setAction(ControlAction.HoverBegin, () => button.setState(ButtonState.FAKEPRESSED));
+		button?.setAction(ControlAction.HoverEnd, () => button.setState(ButtonState.UNPRESSED));
+	}
+	bind(4, () => svc.setNextScript("StartOpt"), 13905); // :68–70 Options
+	bind(5, svc.quit, 13731)?.makeEscape(); // :72–75 Quit Game
+	return window;
+}
+
+/** Start.py:145–165 — the classic SoA / ToB choice (window 7). */
+function runClassicStart(svc) {
+	const window = svc.loadWindow(7, "START");
+	if (!window) {
+		Log(LogLevel.ERROR, "Start", "classic START window 7 is unavailable");
+		return null;
+	}
+	addVersionLabel(window, svc, 0, 640);
+	window.getControl(0)?.setText(svc.getString(73245));
+	window.getControl(1)?.setText(svc.getString(73246));
+	const bind = (id, action, strref) => {
+		const button = window.getControl(id);
+		if (!button) {
+			Log(LogLevel.ERROR, "Start", "START window {} is missing control {}", window.windowId, id);
+			return null;
+		}
+		button.setText(svc.getString(strref));
+		button.setAction(ControlAction.Click, action);
+		return button;
+	};
+	bind(2, () => runStart2(false, svc), 73247); // Shadows of Amn
+	bind(3, () => runStart2(true, svc), 73248); // Throne of Bhaal
+	bind(4, svc.quit, 13731)?.makeEscape();
+	window.focus();
+	svc.loadMusicPL("ThemeT.mus");
+	return window;
 }
 
 /** RunStartBG1EE (Start.py:78–111) — BG:EE's start window. */
@@ -99,53 +194,5 @@ export function runStartBG1EE(svc) {
 	control(0)?.setText(svc.getString(24346));
 	const dlc = control(9);
 	if (dlc) buttonSetPicture(svc.gs, dlc, "DLCDN"); // :110–111
-	return window;
-}
-
-function openCampaignChooser(svc) {
-	if (isBGEE(svc)) return runStartBG1EE(svc); // :132–134, before the ToB check
-	if (!hasTOB(svc)) {
-		runStart2(false, svc);
-		return null;
-	}
-	const ee = isBG2EE(svc);
-	const window = svc.loadWindow(ee ? 11 : 7, "START");
-	if (!window) {
-		Log(LogLevel.ERROR, "Start", "START campaign chooser is unavailable");
-		return null;
-	}
-	addVersionLabel(window, svc, 0, ee ? 1024 : 640);
-	const bind = (id, action, strref = 0) => {
-		const button = window.getControl(id);
-		if (!button) {
-			Log(LogLevel.ERROR, "Start", "START window {} is missing control {}", window.windowId, id);
-			return;
-		}
-		if (strref) button.setText(svc.getString(strref));
-		if (action) button.setAction(ControlAction.Click, action);
-		return button;
-	};
-	const soa = () => runStart2(false, svc);
-	const tob = () => runStart2(true, svc);
-	if (ee) {
-		const theme = svc.loadTable("songlist")?.queryField("33", "RESOURCE");
-		if (theme && theme !== "*") svc.loadMusicPL(theme, 1);
-		else Log(LogLevel.ERROR, "Start", "songlist has no campaign menu theme");
-		svc.SetToken("SaveDir", "save");
-		for (const button of [bind(1, soa), bind(2, tob), bind(3, null)]) {
-			button?.setAction(ControlAction.HoverBegin, () => button.setState(ButtonState.FAKEPRESSED));
-			button?.setAction(ControlAction.HoverEnd, () => button.setState(ButtonState.UNPRESSED));
-		}
-		bind(4, () => svc.setNextScript("StartOpt"), 13905);
-		bind(5, svc.quit, 13731)?.makeEscape(); // :76
-	} else {
-		window.getControl(0)?.setText(svc.getString(73245));
-		window.getControl(1)?.setText(svc.getString(73246));
-		bind(2, soa, 73247);
-		bind(3, tob, 73248);
-		bind(4, svc.quit, 13731)?.makeEscape(); // :160
-		window.focus();
-		svc.loadMusicPL("ThemeT.mus");
-	}
 	return window;
 }

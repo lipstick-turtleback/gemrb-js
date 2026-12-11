@@ -3777,6 +3777,21 @@ export function getNextScript() {
 	return nextScript;
 }
 
+/**
+ * Drop the script Interface::Init armed (Interface.cpp:408 `SetNextScript("Start")`).
+ *
+ * Upstream has no "skip the menus" path: a process always runs `Start.OnLoad` first, so the
+ * field is only ever replaced by another SetNextScript. The port's host has explicit dev
+ * entries that enter a game directly (a debug area, a loaded save, a random hero,
+ * `?chargen=0`); those must discard the pending script, or the first flag pass of the game
+ * loop would run `Start.OnLoad` — the start menu — over the live game. This is the seam for
+ * that host deviation (rule 13; recorded in decisions.md), not an upstream member.
+ */
+export function clearNextScript() {
+	quitFlag &= ~QuitFlags.CHANGESCRIPT;
+	nextScript = "";
+}
+
 // Interface::gameToLoad (Interface.h:367) — queued by SetupLoadGame.
 let gameToLoad = { save: null, versionOverride: GAMVersion.GemRB };
 

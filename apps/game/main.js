@@ -202,6 +202,7 @@ import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
+import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
 import {
 	createCharacterExportServices,
@@ -1037,10 +1038,16 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
 
-	const debugMode = !saveSlot && params.get("debug") === "1";
-	const randomHero = !saveSlot && !debugMode && isBG2OrEE(eng) && params.get("hero") === "random";
-	const useCharGen =
-		!saveSlot && !debugMode && isBG2OrEE(eng) && (randomHero || params.get("chargen") !== "0");
+	// Opening a folder is the ordinary entry (no quickstart): the engine armed its first
+	// GUI script at Init ("Start", Interface.cpp:408) and the pre-game loop below runs that
+	// game's own start flow. Only a dev URL param skips it.
+	const { debugMode, randomHero, provisional, pregame } = bootEntry({
+		saveSlot,
+		params,
+		isBG2OrEE: isBG2OrEE(eng),
+	});
+	// A dev entry enters a game directly, so the armed start script must not run over it.
+	if (!pregame) eng.clearNextScript();
 	let loadedCampaign = Boolean(saveSlot);
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
 	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
@@ -1062,8 +1069,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		const result = await createRandomHero(eng);
 		if (!result) throw new Error("Random hero creation failed (see the log)");
 		hero = result.pc;
-	} else if (useCharGen) {
-		setStatus("campaign menu…");
+	} else if (pregame) {
+		setStatus("start menu…");
 		emptyEl.style.display = "none";
 		const entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
 			saveConfig: saveGameplayConfig,
@@ -1086,7 +1093,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	if (loadedCampaign) {
 		areaName = (savedLeader?.AreaName || eng.game.currentArea).toUpperCase();
 	} else {
-		if (useCharGen) {
+		if (pregame) {
 			if (!hero) throw new Error("Character generation did not enter the game");
 			// CreatePlayer joined with JP_INITPOS (GameData.cpp:100–104, Game.cpp:393–431).
 			areaName = hero.AreaName.toUpperCase();
@@ -1099,7 +1106,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
 		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
-		const startingParty = useCharGen
+		const startingParty = pregame
 			? []
 			: debugMode
 				? DEBUG_PARTY.map((member) => eng.createPartyMember({ level: 7, ...member }))
@@ -1132,7 +1139,7 @@ async function boot(gameFilesystem, label, source = {}) {
 					);
 			}
 		}
-		if (!useCharGen) {
+		if (!pregame) {
 			// Host-built parties start with party AI on, as GemRB's own setup script does for
 			// its demo (demo/SetupGame.py:18 GameSetScreenFlags(GS_PARTYAI, OP_OR)). Chargen
 			// and saved games keep the GAM's ControlStatus (GAMImporter).
@@ -1156,7 +1163,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				eng.game.partyGold,
 			);
 		}
-		if (!debugMode && !useCharGen) areaName = startingParty[0].AreaName.toUpperCase();
+		if (!debugMode && !pregame) areaName = startingParty[0].AreaName.toUpperCase();
 	}
 	const campaignLabel = loadedCampaign
 		? "Saved campaign"
@@ -1164,9 +1171,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			? "Debug party"
 			: randomHero
 				? "New campaign · random hero"
-				: useCharGen
+				: pregame
 					? "New campaign"
-					: "New campaign · provisional fighter";
+					: "New campaign · provisional fighter (?chargen=0)";
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
