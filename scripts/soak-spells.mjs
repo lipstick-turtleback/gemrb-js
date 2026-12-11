@@ -45,7 +45,8 @@ const eng = await bootEngine({
 	config: { gamePath: GAME },
 	logger,
 	getMilliseconds: () => clock,
-}); // specs/boot-order.md §3: this probe builds its game by hand instead of running the start
+});
+// specs/boot-order.md §3: this probe builds its game by hand instead of running the start
 // flow, so it drops the Start script Init armed (Interface.cpp:408) like the headless test
 // harnesses; otherwise the first updateGameLoop runs Start.OnLoad over the soaked area.
 eng.clearNextScript();

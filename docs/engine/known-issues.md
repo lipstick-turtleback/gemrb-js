@@ -163,6 +163,12 @@ directory, an unreadable cache entry, a failed HTTP directory listing, a refused
 range request, a failed HEAD — now logs (`debug`/`warning`) with the path and the
 error message.
 
+## Expected on-screen behaviour (looks broken, is the game's own scripting)
+
+| What you see                                                                                                                                                 | Verdict                                          | Why                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AR0602 (BG2 new game, or `?debug=1&area=AR0602`): no CHU HUD, `controlStatus` has `GS_HIDEGUI` (16), the screen fades to black and back, `CHAPTER` becomes 1 | accepted, game data (owner-confirmed 2026-12-11) | The opening cutscene hides the GUI: NEWGAME.bcs / AR0602.bcs start the `CSJon` cutscene. Headless (`grb-tmp/probe-opening.mjs`, r2282 session) it runs ~1,400 ticks (≈94 s game time at 15 tps), then the GUI returns (`gs` 0) and Imoen's dialog opens (`GS_DIALOG`); after it she joins the party. In a hidden browser pane the page is throttled to ~1 tick/s, so the cutscene looks frozen — it is not. |
+
 ## If a NEW log line appears
 
 1. Grep this file and [`decisions.md`](decisions.md) for the message.
