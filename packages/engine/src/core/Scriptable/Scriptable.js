@@ -1191,8 +1191,7 @@ export class Scriptable {
 	 * SpellcraftCheck (Scriptable.cpp:1182–1215) — IWD2: party members near an
 	 * enemy caster may identify the spell (d20 + Spellcraft + int mod vs
 	 * spell level + 15). The first successful detective announces it overhead
-	 * and logs the roll. GetSkill arrives via the actor seam (same convention
-	 * as Highlightable) until the skillstats system lands.
+	 * and logs the roll.
 	 */
 	spellcraftCheck(caster, spellRef) {
 		if (!this.third || !caster || caster.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE || !this.area)
@@ -1206,7 +1205,7 @@ export class Scriptable {
 		}
 		const { SpellLevel: spellLevel, SpellName: spellNameRef } = spl;
 		freeSpell(spl, spellRef, false); // Scriptable.cpp:1214
-		const adjustedSpellLevel = spellLevel + 15;
+		const adjustedSpellLevel = (spellLevel + 15) | 0; // Scriptable.cpp:1190
 		const neighbours = this.area.getAllActorsInRadius(
 			caster.Pos,
 			GA.NO_DEAD | GA.NO_ENEMY | GA.NO_SELF | GA.NO_UNSCHEDULED,
@@ -1217,9 +1216,11 @@ export class Scriptable {
 			// disallow neutrals from helping the party
 			if (detective.getStat(IE.IE_EA) > IE.EA_CONTROLLABLE) continue;
 			if ((detective.getSkill?.(IE.IE_SPELLCRAFT) ?? 0) <= 0) continue;
-			const spellcraft = roll(1, 20, 0) + detective.getStat(IE.IE_SPELLCRAFT);
+			// Scriptable.cpp:1202 — the d20 and stored stat sum is a signed int.
+			const spellcraft = (roll(1, 20, 0) + detective.getStat(IE.IE_SPELLCRAFT)) | 0;
 			const intMod = detective.getAbilityBonus(IE.IE_INT);
-			if (spellcraft + intMod > adjustedSpellLevel) {
+			const check = spellcraft + intMod;
+			if (check > adjustedSpellLevel) {
 				// eg. .:Casts Word of Recall:.
 				const castmsg = getHCString(HCStrings.Casts);
 				const spellname = getString(spellNameRef);
@@ -1228,7 +1229,7 @@ export class Scriptable {
 					ieStrRef.ROLL15,
 					GUIColors.LIGHTGREY,
 					detective,
-					spellcraft + intMod,
+					check,
 					adjustedSpellLevel,
 					intMod,
 				);

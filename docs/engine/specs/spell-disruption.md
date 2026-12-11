@@ -51,3 +51,18 @@ decodes the numeric spell type and ID. It checks the resulting SPL
 source before the action proceeds. The caller that needs the parsed
 record performs its own lookup and release
 (`GSUtils.cpp:151–165,2236–2263`).
+
+## Miscast chance and Spellcraft
+
+The priest and wizard miscast chances use unsigned 32-bit addition.
+Deafness and domination modify both. For wizard spells, armor and shield
+penalties are added at five percentage points per point remaining after
+Armored Arcana. A stored negative modifier and an equal positive penalty
+therefore yield a chance of zero (`Actor.cpp:2339–2361`).
+
+IWD2 Spellcraft checks controllable actors who have a positive
+Spellcraft skill. The DC is the spell level plus 15. The raw skill stat
+plus the d20 and the adjusted spell level each narrow to signed int
+before the Intelligence modifier is applied to the check. The first
+detective whose result exceeds the DC identifies the spell
+(`Scriptable.cpp:1182–1215`).

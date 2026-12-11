@@ -5189,6 +5189,19 @@
 	},
 	"entries": [
 		{
+			"id": "r2270-spell-skill-arithmetic",
+			"source": "core/Scriptable/Actor.cpp:2339–2361,10397–10419 + core/Scriptable/Scriptable.cpp:1188–1210",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Scriptable/Scriptable.js",
+			"status": "verified",
+			"round": 2270,
+			"notes": "SCA-1–3: Spellcraft signed arithmetic, unsigned miscast sums, and native skill row fallback and return conversion.",
+			"tests": [
+				"packages/engine/test/batch77-spellcraft.test.js",
+				"packages/engine/test/batch78-cancast.test.js",
+				"packages/engine/test/r1543-actor-skill-feat-cluster.test.js"
+			]
+		},
+		{
 			"id": "r2269-casting-concentration-learning",
 			"source": "core/Scriptable/Actor.cpp:1595–1607,6413–6465,11582–11619",
 			"target": "packages/engine/src/core/Scriptable/Actor.js",

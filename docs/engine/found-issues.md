@@ -9,15 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
-## 2026-12-11T07:03Z · spell check arithmetic
+## 2026-12-11T07:11Z · thieving skill inputs
 
-See the [spell check arithmetic audit](audit-spell-check-arithmetic-2026-12-11.md). Verified clean: Spellcraft detective eligibility, strict success threshold, and the Armored Arcana subtraction.
+See the [thieving skill input audit](audit-thieving-skill-inputs-2026-12-11.md). Verified clean: lockpicking and disarming tie handling and the native classic and IWD2 pickpocket comparisons.
 
-| id    | severity | subsystem       | port location                                   | oracle cite                                                  | finding                                                                                     | status |
-| ----- | -------- | --------------- | ----------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ------ |
-| SCA-1 | P2       | IWD2 Spellcraft | `core/Scriptable/Scriptable.js` SpellcraftCheck | `Scriptable.cpp:1188–1210`, `Spell.h:110`, `Actor.h:448–449` | The adjusted level and skill roll miss signed integer narrowing.                            | open   |
-| SCA-2 | P2       | spell failure   | `core/Scriptable/Actor.js` GetSpellFailure      | `Actor.cpp:2339–2361`, `FXOpcodes.cpp:2690–2722`             | Failure chance misses unsigned wrap when combining modifiers.                               | open   |
-| SCA-3 | P2       | skill lookup    | `core/Scriptable/Actor.js` GetSkill             | `Actor.cpp:72–73,10397–10419`, `Actor.h:448–449`             | Unmapped stats cause an undefined row access, and the skill result misses signed narrowing. | open   |
+| id    | severity | subsystem                 | port location                                                | oracle cite                         | finding                                                                                    | status |
+| ----- | -------- | ------------------------- | ------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------ | ------ |
+| THS-1 | P2       | lockpicking and disarming | `core/Scriptable/Highlightable.js` TryPickLock and TryDisarm | `Highlightable.cpp:182–193,274–293` | Wrapped negative skills can pass locks or traps that should refuse them.                   | open   |
+| THS-2 | P2       | detection                 | `plugins/FXOpcodes/handlers.js` FindTraps                    | `FXOpcodes.cpp:4844–4903,4918–4929` | Trap and secret detection use signed skill, while the illusion check uses unsigned values. | open   |
+| THS-3 | P2       | pickpocket                | `core/GameScript/ActionLinks.js` PickPockets                 | `Actions.cpp:4701–4726`             | Unsigned stat and XP-level reads can change the outcome of the theft check.                | open   |
+
+## 2026-12-11T07:03Z · r2270 — spell check arithmetic
+
+SCA-1–3 are fixed and [archived](found-issues-archive.md). Verified clean: Spellcraft detective eligibility, strict success threshold, and the Armored Arcana subtraction.
 
 ## 2026-12-11T06:56Z · r2269 — casting concentration and spell learning
 

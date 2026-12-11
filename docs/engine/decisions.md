@@ -194,3 +194,9 @@
   configured difficulty tier (`Actor.cpp:1595–1607,6425–6440`). The port also
   releases the cached spell on a failed learn roll, preserving its outcome
   and allowing normal cache cleanup (`Actor.cpp:6413–6416,6438–6440,6463–6465`).
+- **2026-12-11 · r2270 · Match spell and skill arithmetic (SCA-1–3).**
+  Spellcraft narrows the adjusted level and rolled skill to signed ints.
+  Miscast chance uses unsigned arithmetic. `GetSkill` uses row zero for
+  an unmapped stat without inserting into the map, widens the stored stat
+  before applying bonuses, and narrows the return value
+  (`Scriptable.cpp:1188–1210`, `Actor.cpp:2339–2361,10397–10419`).

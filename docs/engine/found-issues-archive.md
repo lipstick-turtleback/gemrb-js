@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T07:03Z · r2270 — spell check arithmetic
+
+See the [spell check arithmetic audit](audit-spell-check-arithmetic-2026-12-11.md). Verified clean: Spellcraft detective eligibility, strict success threshold, and the Armored Arcana subtraction.
+
+| id    | severity | subsystem       | port location                                   | oracle cite                                                  | finding                                                                                     | status                                                 |
+| ----- | -------- | --------------- | ----------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| SCA-1 | P2       | IWD2 Spellcraft | `core/Scriptable/Scriptable.js` SpellcraftCheck | `Scriptable.cpp:1188–1210`, `Spell.h:110`, `Actor.h:448–449` | The adjusted level and skill roll miss signed integer narrowing.                            | fixed r2270 — `batch77-spellcraft.test.js`             |
+| SCA-2 | P2       | spell failure   | `core/Scriptable/Actor.js` GetSpellFailure      | `Actor.cpp:2339–2361`, `FXOpcodes.cpp:2690–2722`             | Failure chance misses unsigned wrap when combining modifiers.                               | fixed r2270 — `batch78-cancast.test.js`                |
+| SCA-3 | P2       | skill lookup    | `core/Scriptable/Actor.js` GetSkill             | `Actor.cpp:72–73,10397–10419`, `Actor.h:448–449`             | Unmapped stats cause an undefined row access, and the skill result misses signed narrowing. | fixed r2270 — `r1543-actor-skill-feat-cluster.test.js` |
+
 ## 2026-12-11T06:56Z · r2269 — casting concentration and spell learning
 
 See the [casting concentration audit](audit-casting-concentration-2026-12-11.md). Verified clean: Driven and enemy-nearby gates, Combat Casting bonus, and equality at the DC.

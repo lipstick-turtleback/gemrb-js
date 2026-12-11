@@ -393,6 +393,14 @@ fist slot 10, left/shield 9, melee base 38; `GetEquippedSlot()` =
 
 ## Thieving-skill dex/race bonuses (ported round 294)
 
+In the current engine, IWD2's `GetSkill` maps a stat through
+`skillsta.2da`. An unmapped stat uses index zero, and an unavailable
+skill row returns `-1`. The native method widens the unsigned stat
+before applying the training gate and ability bonus. It floors a
+negative intermediate at zero, then returns a signed int. Dexterity
+bonuses are applied separately by `GetSkillBonus`
+(`Actor.cpp:2170–2188,10397–10419`).
+
 `RefreshPCStats` (Actor.cpp:3128–3143) adjusts each thieving skill by
 `GetSkillBonus(col)`:
 

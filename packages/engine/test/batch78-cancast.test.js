@@ -295,3 +295,17 @@ test("CSC-3: repeated failed learning rolls release the spell borrow (Actor.cpp:
 		assert.equal(gameData.SpellCache.refCount(ref), 1);
 	}
 });
+
+test("SCA-2: spell failure stats wrap when penalties cross zero (Actor.cpp:2339–2361)", () => {
+	const priest = mkCaster({ third: true, spl: { Flags: 0, SpellType: IE_SPL.PRIEST } });
+	priest.actor.Modified[IE.IE_SPELLFAILUREPRIEST] = 0xfffffff1;
+	priest.actor.setSpellState(OpcodeParams.SS_DEAF);
+	assert.equal(priest.actor.canCast("SPPR101"), 1);
+	assert.equal(priest.actor.getSpellFailure(false), 5);
+
+	const wizard = mkCaster({ third: true });
+	wizard.actor.Modified[IE.IE_SPELLFAILUREMAGE] = 0xfffffffe;
+	wizard.actor.getTotalArmorFailure = () => 1;
+	assert.equal(wizard.actor.canCast("SPWI304"), 1);
+	assert.equal(wizard.actor.getSpellFailure(true), 3);
+});

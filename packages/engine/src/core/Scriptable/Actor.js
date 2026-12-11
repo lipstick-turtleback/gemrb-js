@@ -2058,14 +2058,15 @@ export class Actor extends Movable {
 			base += 20;
 			if (!this.third) base += 30;
 		}
-		if (!arcana) return base;
-		let armor = this.getTotalArmorFailure?.() ?? 0;
+		// Actor.cpp:2339–2361 — the chance and armor terms are ieDword values.
+		if (!arcana) return base >>> 0;
+		let armor = this.getTotalArmorFailure() >>> 0;
 		if (armor) {
-			const feat = this.getFeat?.(Feat.ArmoredArcana) ?? 0;
+			const feat = this.getFeat(Feat.ArmoredArcana) >>> 0;
 			if (armor < feat) armor = 0;
 			else armor -= feat;
 		}
-		return base + armor * 5;
+		return (base + armor * 5) >>> 0;
 	}
 
 	/**
@@ -7127,24 +7128,26 @@ export class Actor extends Movable {
 
 	/** GetSkill (Actor.cpp:10397–10419) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getSkill(skill, ids = false) {
-		// skillstats/stat2skill are the Actor.cpp:72–73 statics (skillsta.2da pass)
-		const skillstats = skillStatsTable;
-		const stat2skill = stat2SkillMap;
-		let s = skill;
-		if (!ids) s = stat2skill[skill]; // called with a stat, not a skill index
-		if (s >= skillstats.length) return -1;
-		let ret = this.getStat(skillstats[s][0]);
-		const base = this.getBase(skillstats[s][0]);
-		const modStat = skillstats[s][1];
+		const index = skill >>> 0;
+		// Actor.cpp:10401 — stat2skill[skill] value-initializes to zero on a miss.
+		const row = skillStatsTable[ids ? index : (stat2SkillMap[index] ?? 0)];
+		if (!row) {
+			Log(LogLevel.DEBUG, "Actor", "GetSkill: no row for {} (ids: {})", skill, ids);
+			return -1;
+		}
+		const [stat, modStat, untrained] = row;
+		// Actor.cpp:10404–10418 — widen the unsigned stat before applying bonuses.
+		let ret = this.getStat(stat) >>> 0;
+		const base = this.getBase(stat) >>> 0;
 		// only give other boni for trained skills or those that don't require it;
 		// untrained trained skills are not usable. DEX handled separately by GetSkillBonus.
-		if (base > 0 || skillstats[s][2]) {
+		if (base > 0 || untrained) {
 			if (modStat !== IE.IE_DEX) ret += this.getAbilityBonus(modStat);
 		} else {
 			ret = 0;
 		}
 		if (ret < 0) ret = 0;
-		return ret;
+		return ret | 0;
 	}
 
 	/** GetSkillBonus (Actor.cpp:11320–11352) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
