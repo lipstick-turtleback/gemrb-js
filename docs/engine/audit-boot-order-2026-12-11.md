@@ -67,3 +67,11 @@ the browser host restarts its session to load, so only the engine fallback hits 
 **Status.** BO-6 fixed r2287 as planned (pins: `r2287-async-loadgame.test.js`; the real
 BG2:EE round trip in `apps/game/dev-entry.test.js`, which fails without the fix: the
 host seam is never reached with the loaded party). BO-7 is open in `found-issues.md`.
+
+**BO-7, why it stays open (r2288 note).** Upstream swaps in a freshly loaded `Game`
+(`Interface.cpp:2580–2582`, `gamMgr->LoadGame(std::make_unique<Game>(), …)`) and drops the
+old one. The port's boot builds one `game` object and closes many seams over it, and
+`loadSavedGame` fills that object in place, hence its fresh-game guard. Loading over a
+running game needs either the session-level swap upstream does or a full `Game` reset.
+That is a structural slice of its own. The browser host already restarts its session for
+every load, which has the same effect.

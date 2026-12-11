@@ -2153,6 +2153,9 @@ export function createGameDataServices(cache, opts = {}) {
 		compression: cache.compression,
 		getMilliseconds: opts.getMilliseconds,
 		logger,
+		// SOAK-17 (r2288): the item loader read `services.loadSymbol`, but the bag never
+		// carried it, so IWD's zzweaps race rows silently resolved to nothing.
+		loadSymbol: opts.loadSymbol ?? null,
 		// GameData is a ResourceManager upstream: Exists / GetResourceStream (VEF objects …)
 		exists: (ref, type) =>
 			cache.scheduler?.hasSync?.(ref, type) ?? Boolean(cache.scheduler?.getBytesSync?.(ref, type)),
@@ -3812,6 +3815,9 @@ export async function bootEngine({
 			config,
 			// GameData::ResolveRandomItem's early `return true` (Interface.cpp:3409).
 			useAsLibrary: Boolean(config.UseAsLibrary),
+			// core->LoadSymbol / GetSymbol (Interface.cpp:2037–2062) — ITMImporter's zzweaps
+			// resolves its non-numeric rows through RACE.IDS (ITMImporter.cpp:43–58).
+			loadSymbol: (name) => idsAdapter(cache.peekIds(name)),
 		}),
 	);
 	// The opcode registry already exists (built above, before Game), so the lazy Item

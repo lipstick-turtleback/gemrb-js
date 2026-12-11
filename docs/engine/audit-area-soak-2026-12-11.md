@@ -71,3 +71,21 @@ the new surface's palette is SDL's freshly allocated one (all white), so every p
 to index 0 and every covered cell reads elevation 255 (`AREImporter.cpp:255–257`). The
 port had kept the default elevation, and its log wrongly said "raw indices". The pin
 compares the result with the `@grb/sdl` proxy's own conversion.
+
+## Batch 3 (r2288): 30 IWD:EE areas
+
+Seed 2287, 300 ticks each, one process: AR5303 AR6000 AR9710 AR1016 AR2003 AR3000
+AR3201 AR2109 AR8002 AR7004 AR1103 AR9600 AR1007 AR2001 AR5003 AR9501 AR8012 AR6011
+AR1009 AR9601 AR8014 AR6006 AR2102 AR6001 AR4005 AR1000 AR9701 AR1100 AR9714 AR1101.
+No THROW, no memory breach (peak tree RSS 688 MiB); every area loads and ticks.
+
+| ID      | Sev | Line (areas)                                                                          | Verdict                        | Why                                                                                                                                                                                                                                                                                                 |
+| ------- | --- | ------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SOAK-17 | P2  | `zzweaps.2da has non-numeric rows but no race IDS symbol; those bonuses are missing.` | **port bug — fixed r2288**     | `importItem` reads `services.loadSymbol`, but `createGameDataServices` never put it in the bag, so `core->LoadSymbol("race")` (`ITMImporter.cpp:43–58`) answered nothing and every IWD ZZ weapon bonus against a race (rows A–Z: GOLEM, TROLL, …) was dropped. Pin: `r2288-zzweaps-symbol.test.js`. |
+| SOAK-18 | —   | `IniSpawn: Missing spawn entry: lShadow2` … `lShadow15` (AR3000 and its 4 neighbours) | data shape, upstream-identical | AR3000.INI lists `critters=lShadow1,…,lShadow15,Shadow1` but defines only `[lShadow1]`; `IniSpawn::ReadCreature` logs the same (`IniSpawn.cpp:362–365`).                                                                                                                                            |
+| SOAK-19 | —   | `Nonexistent random item (bad table entry) detected: imoenhp1` (AR1103)               | data shape, upstream-identical | IMOENHP1.ITM does not exist in IWD:EE; a CRE carries the BG item. Upstream logs it verbatim (`Interface.cpp:3427`) and drops the slot.                                                                                                                                                              |
+| SOAK-20 | —   | `Failed to find CutSceneID target in cutscene "eeevect0"` (AR1101)                    | probe artifact                 | The soak drops into the area out of story order, so the cutscene's actor is not there; upstream logs the same (`GameScript.cpp:1971`).                                                                                                                                                              |
+| SOAK-21 | —   | `MGO2SDE: frame lookup table … runs past the end; using a zero table`                 | data shape, already ported     | Classified in `BAMImporter.js` (empty cycles size the table at 65535; upstream's failed `ReadArray` keeps the zero table).                                                                                                                                                                          |
+
+The `LoadProgress` / `guils` / `StartLoadScreen` lines are the headless soak's missing window
+manager, as in batches 1–2.

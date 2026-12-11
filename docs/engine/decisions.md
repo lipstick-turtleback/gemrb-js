@@ -423,3 +423,12 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   rejected load drops `QF_ENTERGAME` with a logged refusal; upstream would have aborted. BO-7
   (loading over a running game outside the host's session restart) is open.
   `r2287-async-loadgame.test.js`, `dev-entry.test.js`.
+- **2026-12-11 · r2288 · IWD:EE area soak; the item loader gets its symbol seam
+  (SOAK-17).** Thirty random IWD:EE areas loaded and ticked headlessly with no
+  throw and no memory breach ([audit](audit-area-soak-2026-12-11.md), batch 3). One port bug:
+  `importItem` reads `services.loadSymbol` for zzweaps.2da's race rows
+  (`ITMImporter.cpp:43–58`), but `createGameDataServices` never put it in the bag. The boot
+  now passes the same IDS adapter every other `loadSymbol` seam uses. The other new
+  lines are data-true or probe artifacts, recorded in `known-issues.md`. BO-7's
+  rationale (upstream swaps a new `Game`; the port fills the boot's game in place) is
+  noted in the boot-order audit. `r2288-zzweaps-symbol.test.js`.
