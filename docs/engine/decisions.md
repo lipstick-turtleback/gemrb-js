@@ -610,3 +610,11 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   32×32 buttons, so every checkbox was invisible. The frames now go through the same
   once-per-factory `Video::SpriteScaleDown` at ratio 4. No code changed beyond the table
   entry and its test.
+- **2026-12-12 · r2305 · Bound ability rolls and publish a complete set.**
+  GUICG4.py:97–144 has no retry limit. To keep input responsive even with
+  unreachable mod ranges or a stuck generator, GUICG4 checks the attainable
+  3d6 range and allows 65,536 score draws per press across both loops. This
+  safety limit can reject a very rare valid roll. On failure the engine logs
+  the reason and keeps the previous scores and labels, or returns to CharGen5
+  if no roll exists. The audit and gui-chargen-dispatch.test.js cover the
+  fixed-score exception, the 75-point threshold and the live controls.

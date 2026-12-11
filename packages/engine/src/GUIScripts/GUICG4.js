@@ -93,43 +93,71 @@ function setAbilityScoreLabel(index, score, strExtra, mod = 0) {
 	DoneButton.setState(getVar("Ability -1") === 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 }
 
-/** RollPress (GUICG4.py:97–144). */
-function rollPress() {
-	vars().set("Ability", 0);
-	vars().set("Ability -1", 0); // holds the points available to distribute
-	AbilityWindow.getControl(0x10000002)?.setText("0");
-	let e = 0;
-	if (HasStrExtra) e = AllPoints18 ? 100 : roll(1, 100, 0);
-	vars().set("StrExtra", e);
-
-	const dice = 3;
-	const size = 6;
-	let total = 0;
-	let totMax = 108; // ensure the loop will complete
-	// roll stats until total points are 75 or above
-	while (total < 75 && totMax >= 75) {
-		total = 0;
-		totMax = 0;
-		for (let i = 0; i < 6; i++) {
-			calcLimits(i);
-			totMax += Maximum;
-			let v = 0;
-			if (AllPoints18) {
-				v = 18;
-			} else if (Maximum <= Minimum) {
-				// this is what the code used to do in this degenerate situation
-				v = Maximum;
-			} else {
-				// roll until the result falls in the allowed range
-				while (v < Minimum || v > Maximum) v = roll(dice, size, Add);
-			}
-			vars().set(`Ability ${i}`, v);
-			total += v;
-			setAbilityScoreLabel(i, v, e);
+/** GUICG4.py:97–144. Port safety deviation: one shared budget bounds both
+ * rejection loops even for inconsistent mod tables or a stalled RNG. Keep
+ * the dice order, fixed scores and low-total exception of the script. */
+export function rollAbilityScores(limits, all18, dice = roll) {
+	const scores = [];
+	let ceiling = 0;
+	let reachable = 0;
+	for (const { minimum, maximum, add } of limits) {
+		ceiling += maximum;
+		const fixed = maximum <= minimum;
+		const high = fixed ? maximum : Math.min(maximum, 18 + add);
+		if (!all18 && !fixed && Math.max(minimum, 3 + add) > high) {
+			Log(LogLevel.ERROR, "GUICG4", "Cannot roll {}–{} with 3d6 + {}", minimum, maximum, add);
+			return null;
 		}
+		reachable += high;
 	}
-	updatePointsLabel(total);
+	if (!all18 && ceiling >= 75 && reachable < 75) {
+		Log(LogLevel.ERROR, "GUICG4", "Cannot roll 75 points: attainable maximum is {}", reachable);
+		return null;
+	}
+	// 3d6 has 216 outcomes. Allow many attempts even for narrow kit ranges.
+	let remaining = 65536;
+	do {
+		let total = 0;
+		for (const [i, { minimum, maximum, add }] of limits.entries()) {
+			let v = all18 ? 18 : maximum;
+			if (!all18 && maximum > minimum) {
+				do {
+					if (--remaining < 0) {
+						Log(LogLevel.ERROR, "GUICG4", "Ability roll retry limit reached at ability {}", i);
+						return null;
+					}
+					v = dice(3, 6, add);
+				} while (v < minimum || v > maximum);
+			}
+			scores[i] = v;
+			total += v;
+		}
+		if (total >= 75 || ceiling < 75) return { scores, total };
+	} while (remaining > 0);
+	Log(LogLevel.ERROR, "GUICG4", "Ability roll retry limit reached below 75 points");
+	return null;
+}
+
+/** RollPress (GUICG4.py:97–144). Publish only a complete roll. */
+function rollPress() {
+	const all18 = AllPoints18;
 	AllPoints18 = 0;
+	const e = HasStrExtra ? (all18 ? 100 : roll(1, 100, 0)) : 0;
+	const result = rollAbilityScores(
+		Array.from({ length: 6 }, (_, i) => calcLimits(i)),
+		all18,
+	);
+	if (!result) return false;
+	vars().set("Ability", 0);
+	vars().set("Ability -1", 0);
+	vars().set("StrExtra", e);
+	AbilityWindow.getControl(0x10000002)?.setText("0");
+	for (const [i, score] of result.scores.entries()) {
+		vars().set(`Ability ${i}`, score);
+		setAbilityScoreLabel(i, score, e);
+	}
+	updatePointsLabel(result.total);
+	return true;
 }
 
 /** GiveAll18 (GUICG4.py:149–153) — the hidden Ctrl+8 cheat. */
@@ -207,7 +235,12 @@ export function onLoad(svc) {
 	DoneButton.setText(svc.getString(11973));
 	DoneButton.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
 
-	rollPress();
+	if (!rollPress()) {
+		// Avoid binding Store or redistribution to stale scores after a failed first roll.
+		AbilityWindow.close();
+		services.setNextScript("CharGen5");
+		return null;
+	}
 	for (let i = 0; i < 6; i++) {
 		const button = AbilityWindow.getControl(i + 30);
 		if (button) {

@@ -6824,7 +6824,7 @@
 			"target": "packages/engine/src/GUIScripts/GUICG4.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GUIJRNL.js + packages/engine/src/GUIScripts/GUIMG.js + packages/engine/src/boot.js",
 			"status": "verified",
 			"round": 1254,
-			"notes": "GUICG4 is ported (CalcLimits over ABRACERQ/ABCLASRQ/ABRACEAD/ABCLSMOD, the 75-point reroll loop, exceptional strength, +/- redistribution with repeat interval, store/recall, the hidden Ctrl+8 GiveAll18 button, BG2-only label deletion; BG1/IWD1 continuations are logged refusals). The live main loop's flag pump (mainLoopFrame, Interface.cpp:1040–1043) now carries the GUI ScriptEngine, so SetNextScript dispatches in the browser too. GWindow.DeleteControl has one home in GUIClasses (GUIJRNL/GUIMG private copies removed). Pending: a host New Game entry (Start2.NewSingle), GUICG13/19/23/24, GUIPortraitCommon chargen mode and CharGenEnd.",
+			"notes": "GUICG4 is ported (CalcLimits over ABRACERQ/ABCLASRQ/ABRACEAD/ABCLSMOD, bounded 75-point rerolls with atomic score and label updates, exceptional strength, +/- redistribution with repeat interval, store/recall, the hidden Ctrl+8 GiveAll18 button, BG2-only label deletion; BG1/IWD1 continuations are logged refusals). The live main loop's flag pump (mainLoopFrame, Interface.cpp:1040–1043) now carries the GUI ScriptEngine, so SetNextScript dispatches in the browser too. GWindow.DeleteControl has one home in GUIClasses (GUIJRNL/GUIMG private copies removed). Pending: a host New Game entry (Start2.NewSingle), GUICG13/19/23/24, GUIPortraitCommon chargen mode and CharGenEnd.",
 			"tests": [
 				"packages/engine/test/gui-chargen-dispatch.test.js"
 			]

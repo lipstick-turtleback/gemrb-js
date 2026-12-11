@@ -17,24 +17,64 @@ import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { EventMgr, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { getGuiDictionary, getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import { GFFlags } from "../src/core/globals.js";
 import {
 	getNextScript,
 	getQuitFlag,
 	QuitFlags,
+	setFeature,
 	setNextScript,
 	setQuitFlag,
 } from "../src/core/Interface.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { getInstance } from "../src/core/RNG.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { CREVersion } from "../src/core/versions.js";
 import { getCharGenWindow, resetCharGenCommon } from "../src/GUIScripts/CharGenCommon.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { calcLimits } from "../src/GUIScripts/GUICG4.js";
+import { calcLimits, rollAbilityScores } from "../src/GUIScripts/GUICG4.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { importCharacter, putCharacter } from "../src/plugins/CREImporter/CREImporter.js";
 import { GTV, tableGetValue } from "../src/plugins/GUIScript/GUIScript.js";
+
+test("GUICG4 bounds both rejection loops and respects fixed and exceptional rolls", () => {
+	const ranges = (minimum, maximum, add = 0) =>
+		Array.from({ length: 6 }, () => ({ minimum, maximum, add }));
+	const never = () => assert.fail("unreachable or fixed rolls need no dice");
+	assert.equal(rollAbilityScores(ranges(19, 20), false, never), null);
+	assert.equal(rollAbilityScores(ranges(3, 18, -6), false, never), null);
+	assert.equal(
+		rollAbilityScores(ranges(9, 18), false, () => 3),
+		null,
+	);
+	assert.equal(
+		rollAbilityScores(ranges(3, 18), false, () => 3),
+		null,
+	);
+	assert.equal(rollAbilityScores(ranges(12, 12), false, never).total, 72);
+	assert.equal(rollAbilityScores(ranges(12, 12), true, never).total, 108);
+	const draws = [2, 12, 12, 12, 12, 12, 12, 15, 12, 12, 12, 12, 12];
+	assert.deepEqual(
+		rollAbilityScores(ranges(3, 18), false, () => draws.shift()),
+		{
+			scores: [15, 12, 12, 12, 12, 12],
+			total: 75,
+		},
+	);
+});
+
+function withStalledDice(action) {
+	const rng = getInstance();
+	const rand = rng.rand;
+	try {
+		rng.rand = () => 1;
+		action();
+	} finally {
+		rng.rand = rand;
+	}
+}
 
 const click = (button) => {
 	const ev = { button: GEM_MB.ACTION, mod: 0, repeats: 1 };
@@ -94,6 +134,8 @@ for (const [edition, install, env] of [
 		const windows = [];
 		const latest = () => windows.at(-1);
 		const isEE = edition === "EE";
+		// Start.py:35–41 sets this before Start2. The test enters CharGen directly.
+		if (!isEE) setFeature(GFFlags.ALL_STRINGS_TAGGED);
 		eng.guiHooks.windowServices = {
 			getFont: (name) => eng.getFont(name) ?? eng.cache.peekBamFont(name),
 			loadWindow(id, pack) {
@@ -108,7 +150,7 @@ for (const [edition, install, env] of [
 					{
 						windowManager: manager,
 						getString: eng.getString,
-						getFont: eng.cache.peekBamFont,
+						getFont: (name) => eng.getFont(name) ?? eng.cache.peekBamFont(name),
 						getBackgroundSprite: eng.cache.peekMosSprite,
 						getAnimationFactory: eng.cache.peekBamFactory,
 					},
@@ -274,6 +316,14 @@ for (const [edition, install, env] of [
 		pc.setBase(IE.IE_RACE, 1);
 		pc.setBase(IE.IE_CLASS, tables.ClassText.queryFieldSigned("FIGHTER", "CLASSID"));
 		pc.setBase(IE.IE_KIT, 0);
+		// An unsuccessful initial roll must leave a reachable overview.
+		withStalledDice(() => {
+			setNextScript("GUICG4");
+			eng.pumpFlags();
+		});
+		assert.equal(getNextScript(), "CharGen5");
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:4", "GUICG:0"]);
 		setNextScript("GUICG4");
 		eng.pumpFlags();
 		assert.deepEqual(loaded.splice(0), ["GUICG:4"]);
@@ -298,21 +348,70 @@ for (const [edition, install, env] of [
 		// lower an ability above its minimum: one point to distribute, Done locks
 		const lowIdx = [0, 1, 2, 3, 4, 5].find((i) => vars.get(`Ability ${i}`) > calcLimits(i).minimum);
 		const before = vars.get(`Ability ${lowIdx}`);
-		ab.getControl(lowIdx * 2 + 17).performAction(ControlAction.Click);
+		const title = () => ab.getControl(0x10000000).queryText();
+		assert.equal(title(), `${eng.getString(11976)}: ${total}`);
+		click(ab.getControl(lowIdx * 2 + 16));
+		assert.equal(vars.get(`Ability ${lowIdx}`), before, "no points to spend");
+		click(ab.getControl(lowIdx * 2 + 17));
 		assert.equal(vars.get(`Ability ${lowIdx}`), before - 1);
 		assert.equal(vars.get("Ability -1"), 1);
 		assert.equal(ab.getControl(0).state, ButtonState.DISABLED);
-		ab.getControl(37).performAction(ControlAction.Click); // store
+		assert.equal(ab.getControl(0x10000002).queryText(), "1");
+		const bounds = calcLimits(lowIdx);
+		assert.equal(eng.getTokenDictionary().get("MINIMUM"), String(bounds.minimum));
+		assert.equal(eng.getTokenDictionary().get("MAXIMUM"), String(bounds.maximum));
+		const help = ab.getControl(29).queryText();
+		assert.ok(help.trim().length > 0);
+		if (!isEE) {
+			assert.ok(help.includes(`Minimum: ${bounds.minimum}`));
+			assert.ok(help.includes(`Maximum: ${bounds.maximum}`));
+		}
+		assert.doesNotMatch(help, /<(MINIMUM|MAXIMUM)>/i);
+		const snapshot = () => ({
+			total: title(),
+			extra: vars.get("StrExtra"),
+			done: ab.getControl(0).state,
+			values: Array.from({ length: 7 }, (_, i) => vars.get(`Ability ${i - 1}`)),
+			labels: Array.from({ length: 7 }, (_, i) => ab.getControl(0x10000002 + i).queryText()),
+		});
+		const saved = snapshot();
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+		assert.deepEqual(snapshot(), saved, "Enter cannot submit unassigned points");
+		withStalledDice(() => click(ab.getControl(2)));
+		assert.deepEqual(snapshot(), saved, "stalled dice preserve the current roll");
+		for (const id of [0, 2, 3, 4, 5, 6, 7, 8, ...(isEE ? [40] : [])]) {
+			const label = ab.getControl(0x10000000 + id);
+			let blits = 0;
+			label.drawSelf(
+				{
+					blitSpriteRegion() {
+						blits++;
+					},
+				},
+				label.frame,
+			);
+			assert.ok(blits > 0, `ability label ${id} draws glyphs`);
+		}
+		click(ab.getControl(37)); // store
 		assert.equal(ab.getControl(38).state, ButtonState.UNPRESSED);
-		ab.getControl(lowIdx * 2 + 16).performAction(ControlAction.Click);
+		click(ab.getControl(lowIdx * 2 + 16));
 		assert.equal(vars.get(`Ability ${lowIdx}`), before);
 		assert.equal(vars.get("Ability -1"), 0);
-		ab.getControl(38).performAction(ControlAction.Click); // recall
+		events.dispatchEvent(EventMgr.createKeyEvent("8".charCodeAt(0), true, GEM_MOD.CTRL));
+		assert.equal(ab.getControl(0x10000003).queryText(), "18/00");
+		assert.equal(title(), `${eng.getString(11976)}: 108`);
+		click(ab.getControl(2)); // reroll
+		assert.equal(vars.get("Ability -1"), 0);
+		click(ab.getControl(38)); // recall
+		assert.deepEqual(snapshot(), saved, "recall restores every label and score");
+		assert.equal(title(), `${eng.getString(11976)}: ${total}`);
+		assert.equal(ab.getControl(0x10000002).queryText(), "1");
+		assert.equal(ab.getControl(0).state, ButtonState.DISABLED);
 		assert.equal(vars.get(`Ability ${lowIdx}`), before - 1);
 		assert.equal(vars.get("Ability -1"), 1);
-		ab.getControl(lowIdx * 2 + 16).performAction(ControlAction.Click);
+		click(ab.getControl(lowIdx * 2 + 16));
 		const rolled = [0, 1, 2, 3, 4, 5].map((i) => vars.get(`Ability ${i}`));
-		ab.getControl(0).performAction(ControlAction.Click);
+		click(ab.getControl(0));
 		eng.pumpFlags();
 		for (let i = 0; i < 6; i++)
 			assert.equal(pc.getBase(tables.Ability.queryFieldSigned(i, 3)), rolled[i]);
