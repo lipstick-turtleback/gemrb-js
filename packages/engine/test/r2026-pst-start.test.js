@@ -90,7 +90,7 @@ function fakeFacade({ skipIntro = 0, version = "GemRB v0.9.4" } = {}) {
 			},
 			loadMusicPL: (ref, once) => calls.push(["loadMusicPL", ref, once]),
 			quit: () => calls.push(["quit"]),
-			loadGame: (save) => calls.push(["loadGame", save]),
+			setupLoadGame: (save) => calls.push(["loadGame", save]),
 			setNextScript: (name) => calls.push(["setNextScript", name]),
 			// Start.py:33 reads `GemRB.Version`, which the module does not define (FA-45); the port
 			// reads the constant `GUIScript.cpp:13204` publishes.

@@ -196,7 +196,7 @@ function scene({
 		GetToken: () => "7", // a CHAPTER0 token must not reach PST's date label
 		getString: (ref) => STR[ref] ?? `str${ref}`,
 		getSaveGames: () => games,
-		loadGame: (game) => log.loaded.push(game),
+		setupLoadGame: (game) => log.loaded.push(game),
 		enterGame: () => {
 			log.entered++;
 		},

@@ -6533,12 +6533,12 @@ export async function bootEngine({
 			/** GemRB.LoadGame(save) (GUIScript.cpp:324–331) → Interface::SetupLoadGame
 			 * (Interface.cpp:2500–2504): queue the holder; HandleFlags loads it (BO-6 holds
 			 * QF_ENTERGAME until the port's async load settles). */
-			setupLoadGame: (save) => queueLoadGame(save),
+			setupLoadGame: queueLoadGame,
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.
 			prepareCampaign: () =>
 				!getWorldMap() || (!game.npcs.length && !game.pcs.length)
-					? loadCampaignTemplate(gameNameResRef, getWorldMapNames()[0])
+					? loadCampaignTemplate(gameNameResRef, ...getWorldMapNames())
 					: undefined,
 			gs: guiHooks.windowServices?.gs ?? guiScript, // GUIScript-module seams
 			hasFeature: hf,
@@ -7842,8 +7842,8 @@ export async function bootEngine({
 	// the keymap's, not only the quick-save shortcut.
 	guiHooks.resolveKey = (key, group) => keyMap.resolveKey(key, group);
 
-	const readCampaignWorldMap = (bytes, ref = worldMapRef) =>
-		buildWorldMapArray(parseWmp({ name: `${ref}.wmp`, bytes }), {
+	const readCampaignWorldMap = (bytes, ref = worldMapRef, bytes2 = null, ref2 = "") =>
+		buildWorldMapArray(parseWmp({ name: `${ref}.wmp`, bytes, bytes2, name2: `${ref2}.wmp` }), {
 			getString,
 			getMapSprite: mapImage,
 			getAnimationFactory: cache.peekBamFactory,
@@ -7851,23 +7851,53 @@ export async function bootEngine({
 			loadTable: (ref) => gameData.loadTable(ref, true),
 		});
 
-	/** Load the unmodified campaign template before entering its first area. */
-	async function loadCampaignTemplate(ref = "BALDUR", mapRef = worldMapRef) {
+	function validateGamParty(records) {
+		const slots = new Set(records.map(({ partyOrder }) => partyOrder));
+		// ConsolidateParty (Game.cpp:304–318) assumes unique, one-based byte slots.
+		if (slots.size !== records.length || [...slots].some((slot) => slot >= 0xff))
+			throw new Error("Saved party has invalid slot numbers");
+	}
+
+	function loadedGameArea(gam) {
+		return resolveSavedGameArea(gam, {
+			loadTable: (ref, silent) => gameData.loadTable(ref, silent),
+			getDictionary: (name, fallback) => dictionary.get(name) ?? fallback,
+		});
+	}
+
+	/** Load the unmodified campaign from the game resource path (Interface.cpp:2539–2545). */
+	async function loadCampaignTemplate(
+		ref = "BALDUR",
+		mapRef = worldMapRef,
+		mapRef2 = "",
+		versionOverride = GAMVersion.GemRB,
+	) {
 		if (game.maps.length || game.pcs.length || game.npcs.length)
 			throw new Error("Campaign template requires a fresh game");
 		const bytes = await scheduler.getBytes(ref, extToType("gam"));
 		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
 		const gam = parseGam({ name: `${ref}.gam`, bytes }, gamOptions);
-		if (gam.party.length) throw new Error("A saved party requires save-game loading");
-		const actors = await loadGamActors(gam.npcs, "Campaign");
+		validateGamParty(gam.party);
+		const [party, actors] = await Promise.all([
+			loadGamActors(gam.party, "Party"),
+			loadGamActors(gam.npcs, "Campaign"),
+		]);
 		await prepareNpcReplacements(actors);
 		// Interface.cpp:2507–2511,2573–2589,2607–2609 stages GAM and WMP
 		// before publishing the replacement world. The fresh-game bridge already
 		// owns its empty Game, so defer applying GAM state until both are ready.
 		const wmpBytes = await scheduler.getBytes(mapRef, extToType("wmp"));
-		if (!wmpBytes) throw new Error(`Campaign world map ${mapRef}.wmp not found`);
-		const newWorldMap = readCampaignWorldMap(wmpBytes, mapRef);
-		importCampaignTemplate(game, gam, actors);
+		const wmpBytes2 = mapRef2 ? await scheduler.getBytes(mapRef2, extToType("wmp")) : null;
+		if (!wmpBytes && !wmpBytes2) throw new Error(`Campaign world map ${mapRef}.wmp not found`);
+		const newWorldMap = wmpBytes
+			? readCampaignWorldMap(wmpBytes, mapRef, wmpBytes2, mapRef2)
+			: readCampaignWorldMap(wmpBytes2, mapRef2);
+		const options = { saveAsOriginal: config.SaveAsOriginal, versionOverride };
+		const currentArea = party.length ? loadedGameArea(gam) : null;
+		requireActiveLoad("campaign");
+		// GAMImporter.cpp:172–192 — a base GAM may contain an authored party.
+		if (party.length) importSavedGame(game, gam, party, actors, currentArea, options);
+		else importCampaignTemplate(game, gam, actors, options);
 		++auxLoad;
 		tlkImporter.closeAux();
 		logger.message(
@@ -7883,11 +7913,15 @@ export async function bootEngine({
 	}
 
 	/** Interface::LoadGame (Interface.cpp:2507–2611), with the host supplying the slot bytes. */
-	async function loadSavedGame({ gam: gamBytes, sav: savBytes, wmp: wmpBytes }) {
+	async function loadSavedGame(
+		{ gam: gamBytes, sav: savBytes, wmp: wmpBytes },
+		versionOverride = GAMVersion.GemRB,
+	) {
 		if (game.maps.length || game.pcs.length || game.npcs.length)
 			throw new Error("Save loading requires a fresh game");
 		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, gamOptions);
 		if (!gam.party.length) throw new Error("Saved game has no party");
+		validateGamParty(gam.party);
 		// Port addition (debugging aid): what is being restored.
 		logger.message(
 			"SaveGame",
@@ -7896,10 +7930,6 @@ export async function bootEngine({
 			gam.npcs.length,
 			savBytes?.length ?? 0,
 		);
-		const slots = new Set(gam.party.map(({ partyOrder }) => partyOrder));
-		// ConsolidateParty (Game.cpp:304–318) assumes unique, one-based byte slots.
-		if (slots.size !== gam.party.length || [...slots].some((slot) => slot >= 0xff))
-			throw new Error("Saved party has invalid slot numbers");
 		// LoadGame (Interface.cpp:2530): the saved files of the previous game leave the cache
 		for (const key of [...cacheDirectory.keys()])
 			if (key.toLowerCase().startsWith(`${CachePath.toLowerCase()}/`) && savedExtension(key))
@@ -7915,10 +7945,7 @@ export async function bootEngine({
 			: wmpBytes;
 		if (!mapBytes) throw new Error(`Saved world map ${mapRef}.wmp not found`);
 		const newWorldMap = readCampaignWorldMap(mapBytes, mapRef);
-		const currentArea = resolveSavedGameArea(gam, {
-			loadTable: (ref, silent) => gameData.loadTable(ref, silent),
-			getDictionary: (name, fallback) => dictionary.get(name) ?? fallback,
-		});
+		const currentArea = loadedGameArea(gam);
 		const areaType = extToType("are");
 		const areaBytes =
 			source.getResource(currentArea, areaType)?.data ??
@@ -7937,14 +7964,11 @@ export async function bootEngine({
 			readSaveAux(archive),
 		]);
 
-		// Interface.cpp:2607–2609 publishes to the Interface that ran LoadGame.
-		// A folder reopen can replace that Interface while these reads are pending.
-		if (interfaceGetGame() !== game) {
-			const error = new Error("Cannot finish loading a save from a closed game session");
-			logger.warning("SaveGame", "{}", error.message);
-			throw error;
-		}
-		importSavedGame(game, gam, party, actors, currentArea);
+		requireActiveLoad("save");
+		importSavedGame(game, gam, party, actors, currentArea, {
+			saveAsOriginal: config.SaveAsOriginal,
+			versionOverride,
+		});
 		// GemRB extracts the save into CachePath, so files written there later (SwapoutArea,
 		// SaveStore) replace the saved ones. The SAV source sits right behind the cache.
 		const searchPath = scheduler.rm.searchPath;
@@ -7957,6 +7981,15 @@ export async function bootEngine({
 		tlkImporter.overrideTlk = auxiliary;
 		publishWorldMap(newWorldMap);
 		return gam;
+	}
+
+	/** LoadGame publishes only to the Interface that ran it (Interface.cpp:2607–2609). */
+	function requireActiveLoad(resource) {
+		if (interfaceGetGame() !== game) {
+			const error = new Error(`Cannot finish loading a ${resource} from a closed game session`);
+			logger.warning("SaveGame", "{}", error.message);
+			throw error;
+		}
 	}
 
 	/** Read a stream's remaining bytes (upstream LoadGame hands whole streams to plugins). */
@@ -7986,38 +8019,39 @@ export async function bootEngine({
 		};
 	}
 
-	/** The QF_LOADGAME half (:845–851): unpack the queued holder into loadSavedGame. */
-	function pumpLoadGame(save) {
-		if (!save) {
-			logger.error("Core", "HandleFlags: QF_LOADGAME set with no queued save");
-			return null;
-		}
-		const gam = save.getGame?.() ?? null;
-		const sav = save.getSave?.() ?? null;
-		const wmpStream = save.getWmap?.(0) ?? null;
+	/** Read and close the slot's streams before handing their bytes to the async loader. */
+	function readSlotStreams(save) {
+		let gam;
+		let sav;
+		let wmp;
 		try {
-			if (!gam || !sav) {
-				logger.error("SaveGame", "Queued save '{}' has no GAM/SAV stream", save.getName?.() ?? "?");
-				// Interface.cpp:2620 — upstream error() FATAL-aborts on any load
-				// failure; the hosted engine logs FATAL verbatim and returns null
-				// instead of killing the host process (recorded deviation, r1455).
-				logTo(logger, LOG_LEVEL.FATAL, "Core", "Unable to load game.");
-				return null;
-			}
-			try {
-				return loadSavedGame({
-					gam: streamBytes(gam),
-					sav: streamBytes(sav),
-					wmp: wmpStream ? streamBytes(wmpStream) : null,
-				});
-			} catch (err) {
-				logTo(logger, LOG_LEVEL.FATAL, "Core", "Unable to load game."); // Interface.cpp:2620
-				throw err;
-			}
+			gam = save.getGame?.();
+			sav = save.getSave?.();
+			if (!gam || !sav)
+				throw new Error(`Queued save '${save.getName?.() ?? "?"}' has no GAM/SAV stream`);
+			wmp = save.getWmap?.(0);
+			return { gam: streamBytes(gam), sav: streamBytes(sav), wmp: wmp ? streamBytes(wmp) : null };
 		} finally {
 			gam?.close?.();
 			sav?.close?.();
-			wmpStream?.close?.();
+			wmp?.close?.();
+		}
+	}
+
+	/** HandleFlags (Interface.cpp:845–851) consumes a save holder or the default load. */
+	async function pumpLoadGame(save, versionOverride) {
+		try {
+			// Interface.cpp:2539–2545 — a null save loads the configured base GAM and WMPs.
+			if (save === null) {
+				const [mapRef, mapRef2] = getWorldMapNames();
+				return await loadCampaignTemplate(gameNameResRef, mapRef, mapRef2, versionOverride);
+			}
+			return await loadSavedGame(readSlotStreams(save), versionOverride);
+		} catch (err) {
+			// Interface.cpp:2620 aborts; the hosted loader rejects so the flag
+			// pump suppresses follow-up actions without terminating the host.
+			logTo(logger, LOG_LEVEL.FATAL, "Core", `Unable to load game. ${err?.message ?? err}`);
+			throw err;
 		}
 	}
 

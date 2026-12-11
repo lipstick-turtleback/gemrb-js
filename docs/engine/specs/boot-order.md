@@ -111,6 +111,12 @@ Rules for every entry:
    detach/reset (`:831–837`) have already run in that iteration. Destroying
    the Interface abandons the pass and prevents the old load from publishing
    a game or world map (`:676–699,2607–2609`, ALF-1/2).
+   Missing or invalid input rejects the pass and drops entry and script
+   change. GemRB aborts on a load error (`:2614–2620`), while the hosted
+   port logs it and leaves the process running (ALF-3).
+   With a null holder, LoadGame instead reads the configured default GAM
+   and WMPs (`:2539–2545`, ALF-4). An explicit GAM version only selects
+   the output format with SaveAsOriginal enabled (`GAMImporter.cpp:70–81`).
 4. **Library users** (CLI, data audits that never tick) — `config.UseAsLibrary = true`:
    no `Start` armed (`:404–408`). Library mode also changes gameplay paths
    (`Map.initActors` skipped, `Map.cpp:1718`; party gold pooling off, `Actor.cpp:1277`;

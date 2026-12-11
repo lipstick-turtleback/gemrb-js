@@ -476,3 +476,12 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   Interface teardown (`:676–699`), and the loader checks it still owns the
   active game before publishing (`:2607–2609`).
   `r2287-async-loadgame.test.js`, `dev-entry.test.js`.
+- **2026-12-11 · r2294 · Incomplete save rejection and queued default load (ALF-3, ALF-4).**
+  Load errors reject through one seam and suppress entry and script changes
+  (`Interface.cpp:845–893,2614–2620`). The null holder uses the configured
+  GAM and WMPs and restores an authored party when present
+  (`Interface.cpp:2539–2545,2573–2587`, `GAMImporter.cpp:172–192`).
+  IWD2 and PST hand their loads to SetupLoadGame (`GUIScript.cpp:324–331`).
+  The optional version controls writing when SaveAsOriginal is enabled
+  (`GAMImporter.cpp:70–81`). Headless pins use BG2:EE data, a synthetic
+  authored party, and the IWD2/PST script facades.

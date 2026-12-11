@@ -125,7 +125,7 @@ export function loadGamePress(svc) {
 		return;
 	}
 	StartLoadScreen(svc); // :121 — LoadScreen.StartLoadScreen()
-	svc.loadGame?.(game); // :122 — GemRB.LoadGame(Games[Pos])
+	svc.setupLoadGame?.(game); // :122 — GemRB.LoadGame(Games[Pos])
 	svc.enterGame?.(); // :123 — GemRB.EnterGame()
 }
 

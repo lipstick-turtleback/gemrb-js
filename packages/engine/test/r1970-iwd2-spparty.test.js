@@ -106,7 +106,7 @@ function spySvc(rows, { window = partyWindow() } = {}) {
 			return def;
 		},
 		loadWindow: () => window,
-		loadGame: (save, version) => calls.push(["loadGame", save, version]),
+		setupLoadGame: (save, version) => calls.push(["loadGame", save, version]),
 		setNextScript: (name) => calls.push(["setNextScript", name]),
 		createPlayer: (ref, slot, imported) => calls.push(["createPlayer", ref, slot, imported]),
 	};

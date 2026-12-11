@@ -5,14 +5,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, GS, resetCommonTables } from "@grb/engine";
+import { bootEngine, extToType, GS, parseGam, resetCommonTables, serializeGam } from "@grb/engine";
 import {
 	destroyInterface,
 	getNextScript,
 	getQuitFlag,
 	getWorldMap,
+	isLoadPending,
 	QuitFlags,
+	setNextScript,
+	setWorldMapNames,
 } from "@grb/engine/core/Interface.js";
+import { GAMVersion } from "@grb/engine/core/versions.js";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "./dev-entry.js";
@@ -63,6 +67,69 @@ const path = decodeURIComponent(
 	new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
+
+test("BG2:EE a missing save stream blocks entry, then a queued default load publishes the campaign", {
+	skip,
+}, async () => {
+	const failures = [];
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path, SaveAsOriginal: 1 },
+		logger: { ...quiet, error: (...args) => failures.push(args.join(" ")) },
+	});
+	eng.clearNextScript();
+	let entries = 0;
+	let closedStreams = 0;
+	eng.guiHooks.enterGame = () => ++entries;
+	eng.queueLoadGame({
+		getName: () => "Incomplete slot",
+		getGame: () => null,
+		getSave: () => ({ close: () => ++closedStreams }),
+	});
+	eng.guiScriptSvc().enterGame();
+	setNextScript("Start");
+	eng.updatePregameLoop();
+	await new Promise((resolve) => setImmediate(resolve));
+	eng.updatePregameLoop();
+	assert.equal(entries, 0, "missing GAM cannot enter an empty game");
+	assert.equal(closedStreams, 1, "an opened SAV is still closed on rejection");
+	assert.equal(getQuitFlag() & (QuitFlags.ENTERGAME | QuitFlags.CHANGESCRIPT), 0);
+	assert.ok(failures.some((line) => line.includes("Incomplete slot")));
+	assert.equal(getWorldMap(), null);
+
+	// IWD2 uses a 2.0 default GAM and forces 2.2 for writing. The BG2:EE GAM
+	// exercises the same input-layout / output-version split.
+	const getBytes = eng.scheduler.getBytes.bind(eng.scheduler);
+	const gamType = extToType("gam");
+	const template = parseGam(
+		{ name: "BALDUR.GAM", bytes: await getBytes("BALDUR", gamType) },
+		{ enhancedEdition: true },
+	);
+	const authoredPC = template.npcs.find((record) => record.creResRef === "MINSC7");
+	assert.ok(authoredPC);
+	const authoredGam = serializeGam({
+		...template,
+		party: [{ ...authoredPC, partyOrder: 0, selected: 1 }],
+		npcs: template.npcs.filter((record) => record !== authoredPC),
+	});
+	eng.scheduler.getBytes = (ref, type) =>
+		ref === "BALDUR" && type === gamType ? authoredGam : getBytes(ref, type);
+	setWorldMapNames("WORLDMAP", "WORLDMAP");
+	eng.queueLoadGame(null, GAMVersion.IWD2);
+	eng.updatePregameLoop();
+	assert.equal(isLoadPending(), true);
+	for (let frame = 0; frame < 400 && isLoadPending(); frame++) {
+		await new Promise((resolve) => setImmediate(resolve));
+		eng.updatePregameLoop();
+	}
+	assert.equal(isLoadPending(), false);
+	assert.ok(eng.game.npcs.some((actor) => actor.creResRef === "IMOEN10"));
+	assert.equal(eng.game.getFirstSelectedPC(true)?.creResRef, "MINSC7");
+	assert.ok(getWorldMap()?.getWorldMap(0)?.getEntryCount() > 0);
+	assert.ok(getWorldMap()?.getWorldMap(1)?.getEntryCount() > 0, "configured second WMP loaded");
+	assert.equal(eng.game.version, GAMVersion.IWD2);
+});
 
 for (const [label, opts, check] of [
 	[

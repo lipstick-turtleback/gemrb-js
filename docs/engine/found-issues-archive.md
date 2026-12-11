@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T16:32Z · r2294 — load dispatch
+
+| id    | severity | subsystem      | port location                                               | oracle cite                                                         | finding                                                                                                                            | status                            |
+| ----- | -------- | -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| ALF-3 | P2       | save load      | `boot.js` `pumpLoadGame`; `core/Interface.js` `handleFlags` | `SaveGameIterator.cpp:214–260`, `Interface.cpp:2573–2575,2614–2620` | A listed slot with a missing GAM returns `null` from the loader. The queued enter flag runs despite the failed load.               | fixed r2294 (`dev-entry.test.js`) |
+| ALF-4 | P2       | campaign entry | `boot.js` `pumpLoadGame`                                    | `Interface.cpp:2539–2545`                                           | The queued loader refuses a null holder. Upstream uses it to load the default campaign, as the IWD2 and PST start scripts request. | fixed r2294 (`dev-entry.test.js`) |
+
 ## 2026-12-11T16:18Z · r2293 — async save-load flags
 
 | id    | severity | subsystem  | port location                                                             | oracle cite                       | finding                                                                                                                                                                                                | status                                                            |

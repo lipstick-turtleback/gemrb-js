@@ -139,7 +139,7 @@ function spySvc({ hour = 12, saves = [], windows = {} } = {}) {
 		SetToken: (name, v) => calls.push(["SetToken", name, v]),
 		setNextScript: (name) => calls.push(["setNextScript", name]),
 		startLoadScreen: () => calls.push(["startLoadScreen"]),
-		loadGame: (save) => calls.push(["loadGame", save]),
+		setupLoadGame: (save) => calls.push(["loadGame", save]),
 		enterGame: () => calls.push(["enterGame"]),
 		quit: () => calls.push(["quit"]),
 		SetDefaultActions: (q, s1, s2, s3) => calls.push(["SetDefaultActions", q, s1, s2, s3]),

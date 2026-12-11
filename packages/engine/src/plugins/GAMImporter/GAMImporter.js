@@ -119,7 +119,13 @@ export function installMazeData(game, maze) {
 }
 
 /** Apply the header, rosters, globals and journal (GAMImporter.cpp:76–225,242–301). */
-function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
+function importGame(
+	game,
+	gam,
+	party,
+	npcs,
+	{ saveAsOriginal = 1, versionOverride = GAMVersion.GemRB } = {},
+) {
 	if (game.maps.length || game.pcs.length || game.npcs.length)
 		throw new Error("Campaign template requires a fresh game");
 	for (const [index, record] of gam.npcs.entries()) {
@@ -129,8 +135,12 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 		if (!party[index]) throw new Error(`Party creature ${record.creResRef} is missing`);
 	}
 	// LoadGame (GAMImporter.cpp:70–80): saving in the original version needs the loaded one.
-	if (saveAsOriginal)
-		game.version = gam.gamVersion ?? SIGNATURE_VERSION.get(gam.version) ?? game.version;
+	if (saveAsOriginal) {
+		game.version =
+			versionOverride !== GAMVersion.GemRB
+				? versionOverride
+				: (gam.gamVersion ?? SIGNATURE_VERSION.get(gam.version) ?? game.version);
+	}
 	game.gameTime = (gam.gameTimeSeconds * game.time.defaultTicksPerSec) >>> 0;
 	game.whichFormation = gam.whichFormation;
 	game.formations = [...gam.formations];
@@ -215,9 +225,9 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 }
 
 /** The fresh-template entry point expects no saved party. */
-export function importCampaignTemplate(game, gam, actors) {
+export function importCampaignTemplate(game, gam, actors, options) {
 	if (gam.party.length) throw new Error("Campaign template contains a saved party");
-	importGame(game, gam, [], actors);
+	importGame(game, gam, [], actors, options);
 }
 
 /** Resolve the area before ARE loading (GAMImporter.cpp:158–182). */
@@ -239,8 +249,8 @@ export function resolveSavedGameArea(gam, { loadTable, getDictionary }) {
 	return String(table.queryField(playMode * 3, 0) ?? "").toUpperCase();
 }
 
-export function importSavedGame(game, gam, party, npcs, currentArea) {
-	importGame(game, gam, party, npcs);
+export function importSavedGame(game, gam, party, npcs, currentArea, options) {
+	importGame(game, gam, party, npcs, options);
 	// GAMImporter.cpp:158–182: the saved area's party member overrides STARTARE, and
 	// AnotherArea follows CurrentArea only in that case — never for PST (SL-3).
 	game.currentArea = currentArea;

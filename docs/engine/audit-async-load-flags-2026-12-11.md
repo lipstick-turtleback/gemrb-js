@@ -41,3 +41,28 @@ A guarded BG2:EE boot reproduced both findings through `queueLoadGame` and
 `updatePregameLoop`. A synthetic slot with missing streams reached
 `enterGame` with an empty party. A queued null holder left the default GAM
 and WMP unloaded.
+
+## Load dispatch follow-up
+
+`GemRB.LoadGame` always queues the holder and version
+(`GUIScript.cpp:324–331`). IWD2's party chooser queues a default load before
+switching scripts (`iwd2/SPParty.py:73–98`), as does PST's New Life button
+(`pst/Start.py:59–64`). IWD2's quick load and PST's load page also queue
+before entry (`iwd2/Start.py:164–170`, `pst/GUILOAD.py:117–124`). All four
+ported call sites use the direct loader seam, so their follow-up can overtake
+the load. The default load also needs to honor the optional second WMP
+(`Interface.cpp:2539–2545,2573–2587`). IWD2's explicit version 22 selects
+the **output** save version when SaveAsOriginal is enabled, while the
+importer still reads the original GAM layout (`GAMImporter.cpp:70–81`).
+
+Fixed in r2294. The BG2:EE entry test refuses an incomplete slot, checks
+stream cleanup, then retries via a null holder with a synthetic authored PC
+and two configured map streams. The IWD2 and PST script tests check the
+queue calls and follow-up order.
+
+**ALF-5, browser status after a failed dev load.** `Interface.cpp:2614–2620`
+terminates the failed load. The port logs the failure and stops entry, but
+the browser's `?save=` boot keeps waiting for `runCharGenScreen` to resolve.
+That promise settles on entry, quit, or a thrown frame error. The queued
+load now rejects inside the engine's frame and only logs there, so the
+status can remain “loading saved campaign…” until the player reopens a folder.

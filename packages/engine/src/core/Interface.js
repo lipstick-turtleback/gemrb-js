@@ -3905,10 +3905,11 @@ export function handleFlags({
 						Log(
 							LogLevel.ERROR,
 							"Core",
-							"HandleFlags: the queued load failed ({}); QF_ENTERGAME dropped",
+							"HandleFlags: the queued load failed ({}); entry and script change dropped",
 							err?.message ?? err,
 						);
 						quitFlag &= ~QuitFlags.ENTERGAME;
+						clearNextScript();
 					},
 				);
 				return;

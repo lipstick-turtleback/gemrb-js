@@ -268,7 +268,7 @@ export function quickLoadPress(svc) {
 		return;
 	}
 	svc.startLoadScreen?.(); // LoadScreen.StartLoadScreen()
-	svc.loadGame?.(quickLoadSlot); // GemRB.LoadGame
+	svc.setupLoadGame?.(quickLoadSlot); // GemRB.LoadGame
 	svc.enterGame?.(); // GemRB.EnterGame
 }
 
