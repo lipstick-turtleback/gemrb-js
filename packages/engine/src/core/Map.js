@@ -1958,7 +1958,13 @@ export class AreaMap extends Scriptable {
 	/** AddContainer (Map.cpp:3262–3275). Verified. */
 	addContainer(name, cType, outline) {
 		const gameData = this.services.gameData ?? this.services.game?.services?.gameData;
+		// r2299 (MECH-3): a container reaches the same core seams as every other
+		// Highlightable — displaymsg, GetXPBonus, ResetTargetMode, the script runtime —
+		// so its bag starts from the map's services, as AREImporter builds a door's
+		// (`new Door({ ...map.services })`). The hand-picked bag dropped every lock/trap
+		// message ("Missing displaymsg … message dropped") and the lockpick/disarm XP.
 		const c = new Container({
+			...this.services,
 			autopauseTrap: this.services.autopauseTrap,
 			game: this.services.game,
 			hasFeature: this.services.hasFeature,

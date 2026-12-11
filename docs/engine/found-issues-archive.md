@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T22:40Z · r2299 — lockpick/disarm XP and container seams
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6.
+
+| id     | severity | subsystem | port location                                       | oracle cite                                                    | finding                                                                                                                                                                                                                                    | status                                                            |
+| ------ | -------- | --------- | --------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| MECH-2 | P2       | thieving  | `boot.js` `mapServices`, `Highlightable.js:304,401` | `Highlightable.cpp` TryPickLock/TryDisarm, `GameData.cpp:1019` | The map services gave doors, infopoints and containers no `getXPBonus` or `resetTargetMode`, so every picked lock and removed trap shared 0 XP (XPBONUS: 250–1550 per lock, 1000–3250 per trap) and the pick/disarm target mode stayed on. | fixed r2299 (`r2299-lock-trap-xp.test.js`, fails without the fix) |
+| MECH-3 | P3       | map       | `core/Map.js` `addContainer`                        | `Map.cpp:3262–3275`, `Highlightable.cpp`                       | Containers got a hand-picked services bag with no `displaymsg`, `getXPBonus`, `resetTargetMode` or `scriptRuntime`, so container lock and trap messages were dropped ("Missing displaymsg…") and their XP was lost.                        | fixed r2299 (same test)                                           |
+
 ## 2026-12-11T20:50Z · r2298 — gameplay mechanics sanity
 
 See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md).

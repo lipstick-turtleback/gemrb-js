@@ -5155,6 +5155,12 @@ export async function bootEngine({
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:53)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,
+					// r2299 (MECH-2): Highlightable::TryPickLock / TryDisarm (Highlightable.cpp)
+					// share `gamedata->GetXPBonus(XP_LOCKPICK|XP_DISARM, level)` and call
+					// `core->GetGameControl()->ResetTargetMode()`. Neither seam was supplied, so
+					// every picked lock and removed trap shared 0 XP and left the target mode on.
+					getXPBonus: (bonusType, level) => gameData.getXPBonus(bonusType, level),
+					resetTargetMode: () => coreGameControl?.resetTargetMode?.(),
 					// OverHeadMsg::Draw seams for containers/doors/info-points (:140–194)
 					video: () => video,
 					getTextFont: () => getTextFont(),

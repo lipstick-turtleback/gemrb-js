@@ -9,6 +9,21 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-11T22:40Z · thieving, trading, scripting, save/load, map objects (r2299)
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6. Verified clean:
+
+- thief skill bonuses (SKILLRAC + SKILLDEX, 63 thieves);
+- the logic of TryPickLock, TryDisarm, PickPockets and TryToHide;
+- the GetRealPrice chain;
+- every upstream trigger, action and object name, which is bound;
+- a save → reboot → load round trip of game, area, actor, door, container and party
+  state over two areas;
+- pause/resume.
+
+MECH-2 (lockpick and disarm XP) and MECH-3 (container message seams) are fixed and
+[archived](found-issues-archive.md).
+
 ## 2026-12-11T20:50Z · gameplay mechanics sanity (r2298)
 
 See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md). Verified

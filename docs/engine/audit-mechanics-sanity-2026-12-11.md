@@ -121,3 +121,68 @@ One port bug, MECH-1 (bard spell slots), fixed in r2298 and pinned by
 - priest, druid, paladin and ranger slot tables;
 - live stat, position, HP and APR invariants on 47 areas;
 - BG:EE and IWD:EE spell, item, store and dialog soaks.
+
+## 6. Second pass (r2299): thieving, trading, scripting, save/load, pause, map objects
+
+The owner asked for a check of every mechanic: spells, dialogs, trading, stealth,
+pickpocketing, traps, lockpicking, fighting, map objects, world-state scripts, and
+pause/resume/save/load/reboot.
+
+| Area                     | Method                                                                                                                                                                                                                                                 | Result                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| thief skill bonuses      | `grb-tmp/probe-skills.mjs`: 7 races × 9 DEX values, all 7 skills against `SKILLRAC` + `SKILLDEX` (`Actor.cpp:3128–3143`, `GetSkillBonus` `:11320–11351`)                                                                                               | **match** (63 thieves, 0 mismatches)                                                                                                                                                                                                                                                                                                                  |
+| lockpicking, trap disarm | side-by-side read of `Highlightable::TryPickLock`/`TryDisarm` (`Highlightable.cpp`) against `Highlightable.js`; constants `SX_DIVIDE` 1 (`Game.h:38`) and `XP_*` (`Scriptable.h:98–101`)                                                               | **match** in logic, but the services behind it are missing: MECH-2 and MECH-3                                                                                                                                                                                                                                                                         |
+| pickpocketing            | `GameScript::PickPockets` (`Actions.cpp:4647–4789`) against `ActionLinks.js`                                                                                                                                                                           | **match** (ppbehave, sltsteal DC, LuckyRoll, gold path, XP)                                                                                                                                                                                                                                                                                           |
+| stealth                  | `Actor::TryToHide` against `tryToHide`                                                                                                                                                                                                                 | **match**, including upstream's unsigned light arithmetic and the shadowdancer case                                                                                                                                                                                                                                                                   |
+| trading                  | `GUISTORE.py:1747–1801` `GetRealPrice` against `core/StorePricing.js`; CHR column through `GetCharismaBonus` (`Interface.cpp`, `chrmodst`); `repmodst` column `rep//10-1`                                                                              | **match** (Python floor division ported as `Math.floor`)                                                                                                                                                                                                                                                                                              |
+| script coverage          | `grb-tmp/probe-links.mjs`: every name in upstream's `triggernames`/`actionnames`/`objectnames` (`GameScript.cpp:56–1265`) against the port's link tables                                                                                               | triggers 426/426 and objects 139/139. Of 629 actions, 627 match by name; `createvisualeffectobjectsticky` and `setglobalrandomplus` are bound through `actionAliases` (`ScriptTables.js:92–95`). The only stubs are upstream's own (`SetCutSceneBreakable`, `MoveToCampaign`, `SetNoWaitX`; the `CutSceneBroken` trigger logs at `Triggers.cpp:4732`) |
+| save → reboot → load     | `grb-tmp/probe-roundtrip.mjs` (AR0602; a second loaded area AR0601): change globals, area and actor locals, gold, reputation, doors (open, lock), container items, trap detection, PC HP/XP and an NPC position; save; boot a fresh engine; load; diff | **match**, apart from five accounted-for differences (listed below the table)                                                                                                                                                                                                                                                                         |
+| pause / resume           | `grb-tmp/probe-pause.mjs`                                                                                                                                                                                                                              | **match**: game time frozen for 60 paused ticks while real time advances; resume continues                                                                                                                                                                                                                                                            |
+| map-object interaction   | `grb-tmp/probe-interact.mjs`: a level-20 thief runs `OpenDoor`/`CloseDoor`/`PickLock`/`RemoveTraps` on every door and trapped container of AR0602                                                                                                      | state **correct** (13 doors opened, 1 closed, 8 traps removed, 7 locks of difficulty 100 refused), but **0 XP** for the 8 disarms and `Missing displaymsg.displayMsgAtLocation` ×8: MECH-2 and MECH-3                                                                                                                                                 |
+
+The five round-trip differences, all explained:
+
+- Game time is truncated to the GAM's 15-tick unit (31556 → 31545).
+- Item flag `ACQUIRED` (0x10) is masked on save (`CREImporter.cpp:2003`, `AREImporter.cpp:2056`).
+- A container item's resref changes case.
+- PC script names: the save writes `ignoredFields.origScriptName` (`CREImporter.cpp:2310`); the probe's harness name was never persisted upstream either.
+- PC gold moves to the party pool through `pcf_gold` on the first refresh (`Actor.cpp:1277–1287`); the total is conserved. The harness sets gold before `joinParty`.
+
+The second area's variable, door and container changes come back from the SAV. Actor
+locals come back through opcode 187 on the first refresh, as upstream.
+
+Probe misuses, not bugs:
+
+- `joinParty(pc, 3)` sets `JP_INITPOS` for an actor with `InParty` 0, which places it at
+  0,0 (`STARTPOS` column −1). Upstream's `LoadCreature` sets `InParty` from the party slot
+  first (`GameData.cpp:103`, `CREImporter.cpp:816`).
+- The campaign template's AR0602 "newgame" cutscene blocks saving (reason 1) until it ends.
+
+### MECH-2: lockpicking and trap removal award no XP (P2)
+
+- **Port:** `Highlightable.js` `tryPickLock` (`:304`) and `tryDisarm` (`:401`) read
+  `this.services.getXPBonus?.(…) ?? 0`. They also call `resetTargetMode?.()`.
+- **Oracle:** `gamedata->GetXPBonus(XP_LOCKPICK|XP_DISARM, GetXPLevel(1))` and
+  `game->ShareXP(xp, SX_DIVIDE)` (`Highlightable.cpp`), plus
+  `core->GetGameControl()->ResetTargetMode()`.
+- **Data:** BG2:EE `XPBONUS.2DA` gives 250–1550 XP for `PICK_LOCK` and 1000–3250 for
+  `DISARM_TRAP`.
+- **Defect:** neither the map services (`boot.js` `mapServices`), which doors and
+  infopoints copy, nor the container bag supplies `getXPBonus` or `resetTargetMode`. Every
+  successful lockpick and disarm shared 0 XP, and the cursor stayed in pick/disarm mode.
+  Measured: 8 disarms by a level-20 thief gained 0 XP.
+- **Fix:** add both seams to `mapServices`.
+
+### MECH-3: container lock and trap feedback dropped (P3)
+
+- **Port:** `Map.addContainer` (`core/Map.js`) builds a hand-picked services bag:
+  `autopauseTrap`, `game`, `hasFeature`, `gameData`, `checkItemType`, `getItem`,
+  `freeItem`.
+- **Oracle:** containers reach the global `displaymsg` and `core` like every
+  Highlightable (`Map.cpp:3262–3275`; `Highlightable.cpp` TryPickLock and TryDisarm
+  messages).
+- **Defect:** the bag has no `displaymsg`, `getXPBonus`, `resetTargetMode` or
+  `scriptRuntime`. "Trap disarmed", "lock picked" and "lockpick failed" never showed for
+  containers, and each one logged `Missing displaymsg…; message dropped`.
+- **Fix:** build the container's bag from the map's services, as `AREImporter` does for
+  doors (`new Door({ ...map.services, … })`), then apply the container-specific seams.

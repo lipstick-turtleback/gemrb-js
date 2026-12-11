@@ -529,3 +529,22 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   found no breach on 47 areas. `soak-{spells,items,dialogs}` gained `AREA=`/`FOE=` and
   fail loudly on a missing foe, so they run on BG:EE and IWD:EE. Those soaks are clean,
   apart from the unmounted SoD DLC (BGE-1). BG2:EE area batch 8 (40 areas) is clean.
+- **2026-12-11 · r2299 · Lockpick and disarm XP; containers share the map's services (MECH-2, MECH-3).**
+  The owner asked for a check of every mechanic. The second pass of the
+  [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) (§6) found these clean:
+  - thief skill bonuses (SKILLRAC + SKILLDEX for every race and DEX value);
+  - the logic of TryPickLock, TryDisarm, PickPockets and TryToHide;
+  - the store price chain;
+  - full upstream script-name coverage (triggers, actions and objects);
+  - a save → reboot → load diff of game, area, actor, door, container and party state
+    across two areas;
+  - pause/resume.
+
+  An interaction soak (a level-20 thief opening doors and removing traps in AR0602) found
+  that every success shared 0 XP. The map services had no `getXPBonus` or
+  `resetTargetMode`, which `Highlightable.cpp` reaches through `gamedata->` and `core->`.
+  `Map.addContainer` built its own services bag without `displaymsg`, so container lock and
+  trap messages were dropped. `mapServices` now supplies both seams. A container's bag now
+  starts from the map's services, as `AREImporter` does for doors. `r2299-lock-trap-xp.test.js`
+  pins a door lockpick (1550 XP at level 20) and a container disarm (3250) on retail
+  BG2:EE, and fails without the fix.
