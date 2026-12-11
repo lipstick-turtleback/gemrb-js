@@ -148,7 +148,8 @@ AR0711 OH4230 AR0335. No THROW, no memory breach (peak tree RSS 1019 MiB).
 The four content soaks were rerun for the first time since 2026-11-19, over every resource
 in the key: `soak-spells` (1648/1648 SPL, 25 ticks, peak 269 MiB), `soak-items` (2867/2867
 ITM, peak 288 MiB), `soak-stores` (172 STO: 1568 bought, 1457 sold, peak 233 MiB) and
-`soak-creatures` (4735/4735 CRE, 40 ticks, peak 1.07 GiB). None threw.
+`soak-creatures` (4735/4735 CRE, 40 ticks, peak 1.07 GiB) and `soak-dialogs` (2884/2884 DLG
+walked both ways, 5768 runs, peak 285 MiB, only the headless window lines). None threw.
 
 | ID      | Sev | Line (where)                                                                                            | Verdict                        | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------- | --- | ------------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
