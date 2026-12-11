@@ -258,13 +258,14 @@ enchantment` skips), a positive value blocks while `enchantment <= magic`,
   weapon-type gate is `(weapontype & Parameter3) == Parameter4`. The JS port
   merges the overloads by arity.
 - `SumDamageReduction` resolves the reference and sums `Parameter1` over live
-  matches (`EffectQueue.cpp:2043–2067`). `total` accumulates every match;
+  matches (`EffectQueue.cpp:2043–2067`). Both accumulators narrow to signed
+  32-bit integers. `total` accumulates every match;
   `remaining` only those whose `Parameter2` is `0` (ignores enchantment) or
   `> weaponEnchantment`. With no live match the return is `-1`. The upstream
   `int& total` out-param becomes a returned `{ remaining, total }` object; the
-  caller is `Actor::GetDamageReduction` (`Actor.cpp:7694–7721`), which adds
-  `remaining` to the stat resistance and uses `-1` to mean "no reduction
-  effects, resistance only".
+  caller is `Actor::GetDamageReduction` (`Actor.cpp:7694–7720`), which adds
+  `remaining` to the signed stat resistance. A `remaining` value of `-1`
+  leaves only the stat resistance, even when a live sum narrows to that value.
 - `IsTamingOpcode` is static upstream and returns the bound descriptor's
   `EFFECT_TAMING` flag (`EffectQueue.cpp:2354–2358`, `EffectQueue.h:153` = 64).
   The port reads it through the injected `svc().opcodeFlags`. `Spell.js`

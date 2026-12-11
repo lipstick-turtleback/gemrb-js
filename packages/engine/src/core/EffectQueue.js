@@ -1793,6 +1793,7 @@ export class EffectQueue {
 	 * for a weapon enchantment. Returns `{ remaining, total }`: `remaining`
 	 * sums Parameter1 of live effects whose Parameter2 is 0 (ignores
 	 * enchantment) or > weaponEnchantment; `total` sums all live matches.
+	 * Both sums narrow to signed int (EffectQueue.cpp:2043–2059).
 	 * `remaining` is -1 when nothing matched. The upstream `int& total`
 	 * out-param becomes the returned object (caller: Actor::GetDamageReduction,
 	 * Actor.cpp:7704–7707).
@@ -1808,9 +1809,9 @@ export class EffectQueue {
 			count++;
 			// add up if the effect has enough enchantment (or ignores it)
 			if (!fx.Parameter2 || fx.Parameter2 > weaponEnchantment) {
-				remaining += fx.Parameter1;
+				remaining = (remaining + fx.Parameter1) | 0;
 			}
-			total += fx.Parameter1;
+			total = (total + fx.Parameter1) | 0;
 		}
 		return { remaining: count ? remaining : -1, total };
 	}

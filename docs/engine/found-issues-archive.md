@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T06:48Z · r2268 — physical damage reduction
+
+See the [physical damage reduction audit](audit-physical-damage-reduction-2026-12-11.md). Verified clean: enchantment thresholds and missile opcode selection.
+
+| id    | severity | subsystem                 | port location                                 | oracle cite                                   | finding                                                                                  | status                                                |
+| ----- | -------- | ------------------------- | --------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| PDR-1 | P2       | IWD2 physical resistance  | `core/Scriptable/Actor.js` GetDamageReduction | `Actor.cpp:7694–7719`, `Actor.h:448–449`      | Negative flat resistance can turn incoming damage into immunity.                         | fixed r2268 — `actor-damage.test.js`                  |
+| PDR-2 | P2       | physical damage reduction | `core/EffectQueue.js` SumDamageReduction      | `EffectQueue.cpp:2043–2065`, `Effect.h:90–92` | Reduction totals miss signed narrowing and can overstate reduction or hide the sentinel. | fixed r2268 — `batch276-effectqueue-immunity.test.js` |
+| PDR-3 | P2       | weapon enchantment        | `core/Scriptable/Actor.js` ModifyDamage       | `Actor.cpp:7753–7756,7790,7800–7802`          | The boolean hand is used as an array key, losing enchantment during damage soak.         | fixed r2268 — `actor-damage.test.js`                  |
+
 ## 2026-12-11T06:43Z · r2267 — backstab and sneak-attack damage
 
 See the [backstab damage audit](audit-backstab-damage-2026-12-11.md). Verified clean: enchantment precedes immunity, and sneak damage bypasses the critical multiplier.

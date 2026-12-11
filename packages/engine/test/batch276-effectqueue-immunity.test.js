@@ -147,6 +147,16 @@ test("SumDamageReduction: no live match → remaining -1 (EffectQueue.cpp:2062�
 	);
 });
 
+test("PDR-2: damage reduction accumulates into signed ints (EffectQueue.cpp:2043–2065)", () => {
+	const q = immuneQueue();
+	q.addEffect(fx({ Opcode: 20, Parameter1: 0xfffffffd }));
+	q.addEffect(fx({ Opcode: 20, Parameter1: 2, Parameter2: 3 }));
+	const ref = { name: "DamageReduction", opcode: -1 };
+
+	assert.deepEqual(q.sumDamageReduction(ref, 3), { remaining: -3, total: -1 });
+	assert.deepEqual(q.sumDamageReduction(ref, 2), { remaining: -1, total: -1 });
+});
+
 test("IsTamingOpcode: EFFECT_TAMING flag from the bound registry (EffectQueue.cpp:2354–2358)", () => {
 	const q = immuneQueue();
 	assert.equal(q.isTamingOpcode(30), true, "Tame carries EFFECT_TAMING");

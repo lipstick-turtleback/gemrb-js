@@ -344,6 +344,14 @@ HP write at `:4586`. Melee (`combat.js`) no longer writes HP directly:
 `damageActor` is the single HP-write path on the damage path, which is what
 makes resistances real instead of cosmetic.
 
+### IWD2 physical resistance
+
+The damage soak pass reads base enchantment from the attacking actor's
+last-used hand. Enchantment of at least five bypasses Iron Skins, and for
+effect-based physical reduction each effect supplies its own threshold.
+The signed flat resistance stat still applies after a breach. A negative
+stat increases the incoming damage (`Actor.cpp:7694–7720,7753–7756,7789–7802,7840–7854`).
+
 ## CRE → stat seeding
 
 CRE V1 stores effective AC/THAC0/APR directly (already ported, `cre_v1.txt`

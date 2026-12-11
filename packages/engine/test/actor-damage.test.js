@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 // the vendored GemRB engine table (packages/engine/src/data/unhardcoded/shared.js)
 import { UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
+import { OpcodeParams } from "../src/includes/opcode_params.js";
 import {
 	Actor,
 	buildFxOpcodes,
@@ -169,6 +170,66 @@ test("ModifyDamage (Actor.cpp:7723) — stoneskin soaks physical damage only", (
 	out = c.modifyDamage(null, 30, DAMAGE.DAMAGE_PIERCING);
 	assert.equal(out.damage, 0, "golem soaks piercing");
 	assert.equal(c.Modified[IE.IE_STONESKINSGOLEM], 1, "golem charge consumed");
+});
+
+test("PDR-1: IWD2 physical vulnerability increases HP damage (Actor.cpp:7694–7713,7841–7846)", () => {
+	const gd = gameDataWithDmginfo();
+	const services = {
+		hasFeature: (flag) => flag === GFFlags.RULES_3ED,
+		damageInfo: () => gd.readDamageTypeTable(),
+		resolveEffect: () => 436,
+	};
+	const attacker = mkActor(services);
+	const target = mkActor(services, {
+		[IE.IE_RESISTSLASHING]: 0xfffffffd,
+		[IE.IE_HITPOINTS]: 40,
+		[IE.IE_MAXHITPOINTS]: 40,
+	});
+
+	assert.equal(target.damage(10, DAMAGE.DAMAGE_SLASHING, attacker), 13);
+	assert.equal(target.getStat(IE.IE_HITPOINTS), 27);
+});
+
+test("PDR-3: IWD2 damage uses the striking hand's enchantment (Actor.cpp:7753–7756,7800–7802)", () => {
+	const gd = gameDataWithDmginfo();
+	const services = {
+		hasFeature: (flag) => flag === GFFlags.RULES_3ED,
+		damageInfo: () => gd.readDamageTypeTable(),
+		resolveEffect: (ref) => (ref.name === "DamageReduction" ? 436 : -1),
+	};
+	const attacker = mkActor(services);
+	const target = mkActor(services);
+	target.fxqueue.addEffect(fx({ Opcode: 436, Parameter1: 5, Parameter2: 3 }));
+	attacker.weaponInfo[0].enchantment = 3;
+	attacker.weaponInfo[1].enchantment = 2;
+
+	assert.deepEqual(target.modifyDamage(attacker, 10, DAMAGE.DAMAGE_SLASHING), {
+		damage: 10,
+		resisted: 0,
+	});
+	attacker.usedLeftHand = true;
+	assert.deepEqual(target.modifyDamage(attacker, 10, DAMAGE.DAMAGE_SLASHING), {
+		damage: 5,
+		resisted: 5,
+	});
+});
+
+test("PDR-3: an IWD2 off-hand +5 weapon bypasses Iron Skins (Actor.cpp:7753–7756,7789–7797)", () => {
+	const gd = gameDataWithDmginfo();
+	const services = {
+		hasFeature: (flag) => flag === GFFlags.RULES_3ED,
+		damageInfo: () => gd.readDamageTypeTable(),
+		resolveEffect: (ref) => (ref.name === "IronSkins" ? 218 : -1),
+	};
+	const attacker = mkActor(services);
+	const target = mkActor(services);
+	target.setSpellState(OpcodeParams.SS_STONESKIN);
+	target.fxqueue.addEffect(fx({ Opcode: 218, Parameter3: 30 }));
+	attacker.usedLeftHand = true;
+	attacker.weaponInfo[1].enchantment = 5;
+
+	assert.equal(target.modifyDamage(attacker, 15, DAMAGE.DAMAGE_SLASHING).damage, 15);
+	assert.equal(target.fxqueue.effects[0].Parameter3, 30);
 });
 
 test("Damage (Actor.cpp:4296) — guards, resistance pass, HP reduction", () => {

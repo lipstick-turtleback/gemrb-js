@@ -182,3 +182,9 @@
   (`Actor.cpp:9736–9765`, `ie_types.h:192–196`). The port skips the empty payload
   lookup and still checks Crippling Strike, matching the native lookup's
   early return (`Interface.cpp:3648–3653`, `GameData.cpp:181–184`).
+- **2026-12-11 · r2268 · Match IWD2 physical damage reduction (PDR-1–3).**
+  Use the selected hand's enchantment for damage soak. Read flat resistance
+  as signed and narrow the effect accumulators to signed ints. These keep
+  vulnerabilities and the Iron Skins and effect enchantment cutoffs on the
+  damage path (`Actor.cpp:7694–7720,7753–7756,7789–7802`,
+  `EffectQueue.cpp:2043–2065`).

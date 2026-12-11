@@ -4150,7 +4150,9 @@ export class Actor extends Movable {
 			}
 		}
 
-		const weaponEnchantment = attacker?.weaponInfo?.[attacker.usedLeftHand ?? 0]?.enchantment ?? 0;
+		// Actor.cpp:7753–7756 — the boolean hand selects a numeric WeaponInfo index.
+		const weaponEnchantment =
+			attacker?.weaponInfo?.[attacker.usedLeftHand ? 1 : 0]?.enchantment ?? 0;
 
 		// only check stone skins if damage type is physical; DAMAGE_CRUSHING is 0
 		// so we can't AND with it — instead mask OFF the physical types
@@ -6703,10 +6705,10 @@ export class Actor extends Movable {
 		return tm.queryFieldUnsigned(row, 1);
 	}
 
-	/** GetDamageReduction (Actor.cpp:7694–7722) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js; enchantment breach logs added per rule 12). */
+	/** GetDamageReduction (Actor.cpp:7694–7720) — verified, unit-tested (actor-damage.test.js). */
 	getDamageReduction(resistStat, weaponEnchantment) {
-		// this is from non-reduction effects, so it ignores enchantment
-		const resisted = this.getSafeStat(resistStat);
+		// Actor.cpp:7699–7700 — signed flat resistance ignores enchantment.
+		const resisted = this.getSafeStat(resistStat) | 0;
 		const ref =
 			resistStat === IE.IE_RESISTMISSILE
 				? FX_MISSILE_DAMAGE_REDUCTION_REF
@@ -6714,7 +6716,7 @@ export class Actor extends Movable {
 		const { remaining, total } = this.fxqueue.sumDamageReduction(ref, weaponEnchantment);
 		// no reduction effects were found, so only use resistance
 		if (remaining === -1) return resisted;
-		// port addition (rule 12): upstream logs both branches, Actor.cpp:7716–7720
+		// Actor.cpp:7714–7718 — log whether enchantment breached reduction.
 		if (remaining === total) {
 			Log(
 				LogLevel.COMBAT,
