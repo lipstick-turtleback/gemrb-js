@@ -71,14 +71,18 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Resource formats and tables
 
-| Chapter                                             | Scope                                                                        |
-| --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements |
-| [Game data tables](resources/game-data-tables.md)   | Spec: GameData table-driven lookups                                          |
-| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)           |
-| [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                   |
-| [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)       |
-| [Bitmap resources](resources/bitmap-resources.md)   | MOS and BAM resources backed by PVRZ                                         |
+| Chapter                                             | Scope                                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [Resource search](resources/resource-search.md)     | Mount priority, mod overlays, cached directories and descriptor dispatch                   |
+| [2DA format](resources/2da-format.md)               | Stream decoding, row and column boundaries, defaults and numeric search                    |
+| [IDS symbols](resources/ids-symbols.md)             | Header probes, duplicate entries, lookup direction, script prototypes and port differences |
+| [Talk tables](resources/talk-tables.md)             | TLK V1, string selection, voice playback, tokens and localization                          |
+| [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements               |
+| [Game data tables](resources/game-data-tables.md)   | Spec: GameData table-driven lookups                                                        |
+| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)                         |
+| [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                 |
+| [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)                     |
+| [Bitmap resources](resources/bitmap-resources.md)   | MOS and BAM resources backed by PVRZ                                                       |
 
 ### Areas and exploration
 

@@ -1,5 +1,7 @@
 # Spec: GameData table-driven lookups
 
+For byte decoding and the query contract, see [2DA files and table queries](2da-format.md).
+
 `GameData` is the cached 2DA/resource facade (`core/GameData.cpp`). The table
 transport is injected (`services.loadTable`); `loadTable` caches a `Table` per
 resref. Upstream `static bool ignore` latches become per-instance `_ignore*`

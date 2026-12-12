@@ -609,3 +609,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   [specification index](mechanics/index.md) stable and scan nested chapters for citations.
   The [documentation guide](../README.md) distinguishes plans, verification and history.
   The retired web design, screenshots and demo setup notes remain in Git history.
+
+- **2026-12-13 · Resource lookup and table evidence.** The
+  [search order](mechanics/resources/resource-search.md), [2DA](mechanics/resources/2da-format.md)
+  and [IDS](mechanics/resources/ids-symbols.md) chapters own the shared reader rules.
+  The [stream audit](archive/audits/audit-table-readers-2026-12-13.md) reopens the
+  interpretation of tab handling from W17-S4-03. The parser and its current tests are unchanged.

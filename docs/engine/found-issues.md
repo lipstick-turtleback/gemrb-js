@@ -2,6 +2,16 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-12T22:16Z · Table reader boundaries
+
+[Audit and reproduction cases](archive/audits/audit-table-readers-2026-12-13.md). The IDS result revisits W17-S4-03 with the full stream path.
+
+| id     | severity | port location                                | oracle cite                                       | finding                                                                                                           | status |
+| ------ | -------- | -------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------ |
+| TBLR-1 | P2       | `plugins/IDSImporter/IDSImporter.js:179–218` | `DataStream.cpp:110–145`, `IDSImporter.cpp:13–33` | Direct text splitting bypasses line normalization and the bounded probe. Tab-only separators drop valid bindings. | open   |
+| TBLR-2 | P4       | `plugins/IDSImporter/IDSImporter.js:96–100`  | `IDSImporter.cpp:100–115`                         | Maximum starts at −1 even for nonempty tables with all values below −1.                                           | open   |
+| TBLR-3 | P4       | `plugins/2DAImporter/2DAImporter.js:345–351` | `2DAImporter.cpp:69`                              | Zero header columns yield a one-split limit instead of the unsigned maximum.                                      | open   |
+
 ## 2026-12-12T03:10Z · IWD:EE start menu and chargen walk (r2301)
 
 See the [audit](archive/audits/audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2301) and IWE-9

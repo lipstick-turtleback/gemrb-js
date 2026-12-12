@@ -4,6 +4,8 @@ A pure-JavaScript reimplementation of the [GemRB](https://gemrb.org) Infinity En
 runtime, capable of loading and playing original Baldur's Gate II data files
 (starting with GemRB's own redistributable `demo/` game) without converting them.
 
+[Engine specification](docs/engine/mechanics/index.md) · [Documentation guide](docs/README.md) · [Run the engine](#usage)
+
 ## Why this exists — preservation
 
 Games like Baldur's Gate II are legendary, but the _software that runs them_ is
@@ -62,6 +64,28 @@ Findings, counts and citations: [GemRB test-suite audit](docs/engine/archive/aud
 
 See [`AGENTS.md`](AGENTS.md) for the working rules (parity law, verify chain,
 rendering and UI, doc map). This README tracks what is actually built.
+
+## A comprehensive Infinity Engine reference
+
+Our second goal is to build the **most comprehensive public specification of the
+Infinity Engine** in the same repository as the working engine. The
+[Markdown specification](docs/engine/mechanics/index.md) covers the original Baldur’s Gate,
+Baldur’s Gate II, Icewind Dale, their expansions and the Enhanced Editions. We want
+someone starting from an empty project in any language to be able to read a resource,
+reproduce a game mechanic and verify the result independently.
+
+Start with [game profiles](docs/engine/mechanics/runtime/game-profiles.md) to see how editions
+differ, [resource archives](docs/engine/mechanics/resources/resource-archives.md) to find the
+bytes behind a name, or [attack resolution](docs/engine/mechanics/combat/attack-resolution.md)
+to follow a roll through the combat rules. Chapters combine file layouts, algorithms,
+worked examples and expected outcomes. JavaScript examples make individual rules runnable.
+
+The reference is a work in progress. We trace GemRB first, cross-check IESDP, NearInfinity
+and WeiDU, then compare the results with original game data where available. The
+[evidence policy](docs/engine/reference-sources.md) explains how to read those claims.
+[Proposed rules](docs/engine/mechanics/proposals.md) identify gaps that need independent
+evidence. The [reconstruction plan](docs/engine/plans/specification-plan.md) defines what
+each subsystem must document and demonstrate.
 
 ## Status
 

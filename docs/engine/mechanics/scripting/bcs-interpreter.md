@@ -1735,33 +1735,11 @@ JS homes: actions in `ActionLinks.js`, triggers in `ScriptLinks.js`'s
 
 ## 24. The IDS symbol-table laws (round 1507, landed)
 
-Every `*.ids` file the engine reads — `ACTION`, `TRIGGER`, `OBJECT`, `SPELL`,
-`PROJECTL`, `SVtriobj`, `DLGINST`, the `gem*` overrides — is parsed by one
-importer (`IDSImporter.cpp`), and its storage rules decide how the rest of the
-engine may compare symbols. Five laws, all read off the importer:
-
-1. **Symbols are stored lower-case.** `IDSImporter::Open` splits each line on
-   the first space and calls `StringToLower(parts[1])` (`IDSImporter.cpp:32`)
-   before `pairs.emplace_back`. A `GetValue(int)`/`GetStringIndex(i)` read
-   therefore yields lower-case text: `GetStringIndex` on `ACTION.ids` gives
-   `joinparty(o:object*)`, not `JoinParty(...)`. Anything the port renders from
-   a table (the debug-action name, the no-handler warning, projectile resnames)
-   is lower-case for that reason, not by our choice.
-2. **`GetValue(text)` is case-insensitive** — a linear scan with `stricmp`
-   (`:41–48`), first match wins (duplicate values are legal: the first row for
-   a name wins, the last row for a value wins in the reverse scans). Callers may
-   pass any case; the port indexes the table by upper-case key for the same
-   effect.
-3. **`FindString` is a backward, case-insensitive _prefix_ scan**, not equality
-   (`strnicmp(pairs[i].second, str, str.length())`, `:63–72`); `FindValue` is
-   the same loop over values. `FindString("fireb")` finds `fireball`.
-4. **`AddSymbol` keeps the caller's spelling** (`:95–98` — no `StringToLower`),
-   so a registered symbol can be mixed case while parsed ones are lower-case;
-   the port indexes its prototype key by upper case to keep lookups uniform.
-5. **Out-of-range indexing is upstream UB**: `GetValueIndex` asserts
-   (`:79–83`) and `GetHighestValue` trusts the last row, while
-   `GetStringIndex` bounds-checks and returns the empty string (`:55–61`).
-   The port mirrors the empty string and the last-row assumption.
+The [IDS symbol table contract](../resources/ids-symbols.md) defines parsing,
+duplicates, prototype keys, ordered access and missing values. Use GetValue for a
+first exact symbol or numeric match. FindString instead returns the last matching
+prefix position. Check the [reader audit](../../archive/audits/audit-table-readers-2026-12-13.md)
+before assuming that a tab-separated registration is unavailable.
 
 **Consequence for name comparisons.** A resref taken from a table is a
 `ResRef` (`FixedSizeString<8, strnicmp>`, `ie_types.h:104`), i.e. its `==` is

@@ -2,6 +2,8 @@
 
 [Specification](../index.md) · [Boot](../runtime/boot-order.md) · [Bitmap consumers](bitmap-resources.md) · [Evidence register](../proposals.md)
 
+See [resource search](resource-search.md) for the choice between loose files, overrides and KEY sources.
+
 **Contract.** Given a mounted KEY V1 index, an eight-byte resource name and a 16-bit type, return a bounded byte stream or absence. This chapter covers a single KEY source, including its archive search. Selection between directory, override, DLC and KEY sources belongs to the resource manager. A positive index lookup does not promise a readable stream.
 
 ## Decode the index
