@@ -664,3 +664,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   and engine use the active dual-class or combined multiclass rate.
   The window now reads proficiency limits from the shared kit table.
   See the [audit](audit-dual-level-up-2026-12-12.md).
+- **2026-12-12 · r2313 · Classic proficiency screens.**
+  Share the classic row control lookup between input and redraw. Use
+  clasweap for eligibility and budget, profsmax for click limits, and
+  translate BG1 stat IDs once when building the rows. Synthetic controls
+  and tables exercise the classic games without retail installs.
+  See the [audit](audit-classic-proficiency-windows-2026-12-12.md).

@@ -49,8 +49,7 @@ export function nullifyProfs(gameData) {
 	}
 }
 
-/** SetupProfsWindow's BG2/EE offset ladder (:83–163). The BG1/IWD1 branches are
- * pending (those games need profsmax/clasweap); a refusal logs (rule 12). */
+/** LUProfsSelection.py:77–161 — shared control IDs and game-specific variants. */
 const OFFSETS = {
 	[LUPROFS_TYPE_LEVELUP]: {
 		sum: 36,
@@ -84,6 +83,46 @@ const OFFSETS = {
 	},
 };
 
+function proficiencyControls(type, svc) {
+	const base = OFFSETS[type];
+	if (type === LUPROFS_TYPE_LEVELUP) {
+		if (isBG1(svc)) return { ...base, press: 17, num: 8, textarea: 42 };
+		if (isIWD1(svc))
+			return {
+				...base,
+				press: -1,
+				num: 15,
+				textarea: 42,
+				second: { button1: 150, star: 115, label: 108, step: 1 },
+			};
+	}
+	if (type === LUPROFS_TYPE_DUALCLASS) {
+		if (isBG1(svc)) return { ...base, press: -1, scrollbar: null };
+		if (isIWD1(svc))
+			return {
+				...base,
+				press: -1,
+				num: 15,
+				scrollbar: null,
+				second: { button1: 78, star: 92, label: 126, step: 2 },
+			};
+	}
+	return base;
+}
+
+// LUProfsSelection.py:284–304,335–369 — the same control IDs must be
+// used when binding clicks and painting IWD's second column.
+function rowControls(offsets, i) {
+	const second = i >= 8 && offsets.second;
+	const group = second || offsets;
+	const row = second ? i - 8 : i;
+	return {
+		plus: group.button1 + row * 2,
+		label: 0x10000000 + group.label + row * (group.step ?? 1),
+		star: group.star + row * 5,
+	};
+}
+
 /** SetupProfsWindow's weapprof.2da rows (:234–279) with the per-type "current
  * stars" law (:251–261): level-up reads the actor, chargen and dual-class start
  * at zero (a ranger always gets 2 points in two-weapon style), and sorcerer
@@ -99,7 +138,17 @@ function buildRows(
 ) {
 	const table = gameData.loadTable("weapprof");
 	if (!table) return null;
-	const column = profsColumnOf(pc, gameData, className, proftype, tables, table, svc);
+	// LUProfsSelection.py:222–241,265–282,408–417. In classic games
+	// clasweap controls eligibility and budget, profsmax limits each press.
+	const classic = isBG1(svc) || isIWD1(svc);
+	const classWeapons = classic ? gameData.loadTable("clasweap") : null;
+	const maxima = classic ? gameData.loadTable("profsmax") : null;
+	const classRow = className === "SORCERER" ? "MAGE" : className;
+	const column = profsColumnOf(pc, gameData, classRow, proftype, tables, table, svc, classWeapons);
+	const pressCap = maxima?.queryFieldSigned(
+		classRow,
+		proftype === LUPROFS_TYPE_CHARGEN ? "FIRST_LEVEL" : "OTHER_LEVELS",
+	);
 	const twoWeaponIndex = table.getRowIndex("2WEAPON");
 	const rows = [];
 	for (let i = offset; i < table.getRowCount(); i++) {
@@ -107,8 +156,15 @@ function buildRows(
 		// SetupProfsWindow (:262–264) keeps invalid rows in their positions and
 		// only subtracts them from ProfCount; the projection disables them.
 		const valid = name > 0 && name <= 0x1000000;
-		const profID = table.queryFieldUnsigned(i, 0);
-		const max = Math.min(column >= 0 ? table.queryFieldUnsigned(i, column) || 0 : 0, 5);
+		// LUProfsSelection.py:249–258,433–437 — BG1 stores relative IDs.
+		const profID =
+			table.queryFieldUnsigned(i, 0) + (isBG1(svc) ? IE.IE_PROFICIENCYBASTARDSWORD : 0);
+		const capacity = classWeapons
+			? classWeapons.queryFieldSigned(column, table.getRowName(i - offset))
+			: column >= 0
+				? table.queryFieldUnsigned(i, column)
+				: 0;
+		const max = capacity > 0 && valid ? Math.min(pressCap ?? capacity, 5) : 0;
 		const current =
 			proftype === LUPROFS_TYPE_LEVELUP
 				? pc.getStat(profID) & 0x07
@@ -120,6 +176,7 @@ function buildRows(
 			name,
 			desc: table.queryFieldAsStrRef(i, 2),
 			max,
+			capacity,
 			current,
 			base: current,
 			valid,
@@ -136,19 +193,25 @@ function buildRows(
  * (`:167–173`). The port used to gate this branch on the *game data* carrying a `clasweap.2da`
  * instead, so a BG2/EE install that ships or mods one took the pre-IWD2 path and a kitted PC got
  * its base class's per-weapon ceiling and assignable budget instead of the kit's (wave-17 S6-13).
- * With the table, upstream's column is clasweap's **row ordinal** for the class — the two tables
- * are class-ordered, and the ordinal indexes weapprof (`:231–232`). Without it, a kitted,
+ * With the table, upstream's column is clasweap's **row ordinal** for the class.
+ * Each proficiency name selects a column in that row (`:268–272`). Without it, a kitted,
  * single-classed, non-dual-class PC is capped by the kit's own column — kitlist.2da `PROFICIENCY`
  * (column 5 in the C++ reader's numbering), a column *index* into weapprof.
  */
-export function profsColumnOf(pc, gameData, className, proftype, tables, weapprof, svc = null) {
+export function profsColumnOf(
+	pc,
+	gameData,
+	className,
+	proftype,
+	tables,
+	weapprof,
+	svc = null,
+	classWeapons = isIWD1(svc) || isBG1(svc) ? gameData.loadTable("clasweap") : null,
+) {
 	const classColumn = weapprof.getColumnIndex(className === "SORCERER" ? "MAGE" : className);
 	// :167–173, then :231–232 — the branch exists only on the two pre-IWD2 games, and its column
 	// is the class's clasweap row.
-	if (isIWD1(svc) || isBG1(svc)) {
-		const classWeapons = gameData.loadTable("clasweap");
-		if (classWeapons) return classWeapons.getRowIndex(className);
-	}
+	if (classWeapons) return classWeapons.getRowIndex(className);
 	const kit = getKitIndex(pc, tables);
 	if (!kit) return classColumn;
 	const multi = isMultiClassed(pc, 1, tables);
@@ -171,7 +234,7 @@ export function profsColumnOf(pc, gameData, className, proftype, tables, weappro
 }
 
 /**
- * SetupProfsWindow (LUProfsSelection.py:60–313) for BG2/EE. Builds the row set,
+ * SetupProfsWindow (LUProfsSelection.py:51–313) for BG1, IWD and BG2/EE. Builds the row set,
  * computes the point budget (:189–283), binds the +/-/press/star/label controls
  * (:284–303) and the scrollbar (:306–312), and returns the selection state the
  * caller redraws and saves through ProfsSave (:429–451).
@@ -196,7 +259,7 @@ export function setupProfsWindow(
 ) {
 	const { gameData, getString } = svc;
 	svc.setVar?.("ProfsPointsLeft", 0);
-	const offsets = OFFSETS[proftype];
+	const offsets = proficiencyControls(proftype, svc);
 	if (!offsets || !window || !gameData) {
 		Log(
 			LogLevel.WARNING,
@@ -208,10 +271,15 @@ export function setupProfsWindow(
 	}
 	// :73 — every row lookup below (and ProfsNullify) starts at this offset.
 	profsTableOffset = profTableOffset;
-	if (proftype === LUPROFS_TYPE_CHARGEN) {
+	if (proftype === LUPROFS_TYPE_CHARGEN && !isBG1(svc)) {
 		const charGenWindow = getWindow(0, "GUICG");
 		if (charGenWindow) positionCharGenWin(window, charGenWindow);
 		else Log(LogLevel.WARNING, "LUProfsSelection", "chargen main GUICG window 0 is unavailable");
+	}
+	if (
+		proftype === LUPROFS_TYPE_CHARGEN ||
+		(proftype === LUPROFS_TYPE_DUALCLASS && offsets.press === -1)
+	) {
 		window.getControl(offsets.textarea)?.setText(getString(9588));
 	}
 	// LUProfsSelection.py:176–188,228–241 — a pending class switch
@@ -266,7 +334,7 @@ export function setupProfsWindow(
 
 	// Cap the budget to what is actually assignable (:272–283).
 	let assignable = 0;
-	for (const r of rows) if (r.valid) assignable += Math.max(0, r.max - r.current);
+	for (const r of rows) if (r.valid) assignable += Math.max(0, r.capacity - r.current);
 	if (pointsLeft > assignable) pointsLeft = assignable;
 	svc.setVar?.("ProfsPointsLeft", pointsLeft);
 
@@ -284,23 +352,25 @@ export function setupProfsWindow(
 		const skipProfs = [];
 		for (let i = 0; i < num; i++) {
 			const r = rows[topIndex + i];
-			const plus = window.getControl(i * 2 + offsets.button1);
-			const minus = window.getControl(i * 2 + offsets.button1 + 1);
+			const controls = rowControls(offsets, i);
+			const plus = window.getControl(controls.plus);
+			const minus = window.getControl(controls.plus + 1);
 			if (!r || r.max === 0) {
 				plus?.setState(ButtonState.DISABLED);
 				minus?.setState(ButtonState.DISABLED);
 				plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 				minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-				if (i === 0 || skipProfs.includes(i - 1)) skipProfs.push(i);
+				if ((isBG2(svc) || isAnyEE(svc)) && (i === 0 || skipProfs.includes(i - 1)))
+					skipProfs.push(i);
 			} else {
 				plus?.setState(ButtonState.UNPRESSED);
 				minus?.setState(ButtonState.UNPRESSED);
 				plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 				minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 			}
-			window.getControl(0x10000000 + offsets.label + i)?.setText(r?.valid ? getString(r.name) : "");
+			window.getControl(controls.label)?.setText(r?.valid ? getString(r.name) : "");
 			for (let j = 0; j < 5; j++) {
-				const star = window.getControl(i * 5 + j + offsets.star);
+				const star = window.getControl(controls.star + j);
 				// Star.SetSprites("GUIPFC", 0,0,0,0,0) (:365) — one GUIPFC frame for every
 				// button state, re-set on each redraw (GemRB.Button_SetSprites,
 				// GUIScript.cpp:2386–2419; it logs its own missing-BAM error).
@@ -320,8 +390,9 @@ export function setupProfsWindow(
 				if (r?.valid) area?.setText(getString(r.desc));
 			});
 		}
-		const plus = window.getControl(i * 2 + offsets.button1);
-		const minus = window.getControl(i * 2 + offsets.button1 + 1);
+		const controls = rowControls(offsets, i);
+		const plus = window.getControl(controls.plus);
+		const minus = window.getControl(controls.plus + 1);
 		plus?.setAction(ControlAction.Click, () => {
 			// ProfsLeftPress (:399–427): description first, then spend.
 			const r = rows[topIndex + i];
@@ -354,7 +425,7 @@ export function setupProfsWindow(
 	// column, then the top-index range.
 	// :86–160 — the `if (scroll)` guards only decide whether ProfsScrollBar exists; without it
 	// the press column still works and only the bar is skipped.
-	const sb = scroll ? window.getControl(offsets.scrollbar) : null;
+	const sb = scroll && offsets.scrollbar !== null ? window.getControl(offsets.scrollbar) : null;
 	if (sb?.bindDictVariable) {
 		sb.setAction(ControlAction.ValueChange, () => {
 			topIndex = Math.max(0, Math.min(profCount, sb.value));
@@ -417,8 +488,8 @@ export function setupProfsSelection(pc, gameData, className, profPoints, svc = n
 		gameData,
 		className,
 		LUPROFS_TYPE_LEVELUP,
-		null,
-		BG2_PROFS_TABLE_OFFSET,
+		getCommonTables(),
+		isBG1(svc) || isIWD1(svc) ? 0 : BG2_PROFS_TABLE_OFFSET,
 		svc,
 	);
 	if (!rows) return null;

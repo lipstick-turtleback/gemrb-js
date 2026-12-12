@@ -7688,8 +7688,9 @@
 			"source": "GUIScripts/bg2/GUICG9.py:15–47 + GUIScripts/LUProfsSelection.py:65–163,280–312,429–451",
 			"target": "packages/engine/src/GUIScripts/GUICG9.js + packages/engine/src/GUIScripts/LUProfsSelection.js + packages/engine/src/GUIScripts/CharGenCommon.js + packages/engine/src/index.js",
 			"status": "verified",
-			"notes": "Ported the owning GUICG9 screen. setupProfsWindow remains the single allocator and now owns chargen positioning, the initial description, ProfsPointsLeft initialization/capping/publication and spend/refund updates. Done reads the published pool, stays disabled while points remain, closes before saving, and advances to CharGen7; Back closes without saving and returns to CharGen6. Synthetic and authored classic/EE tests cover allocation, refunds, positioning, disabled Done, save, reopen, Back discard, navigation, public export and logged refusals. The allocator's pre-existing BG1/IWD1 layout branches and chargen proficiency effect-dispel seam remain unfinished.",
+			"notes": "r2313: shared picker handles BG1 relative IDs, classic caps and IWD split controls. Ported the owning GUICG9 screen. setupProfsWindow remains the single allocator and now owns chargen positioning, the initial description, ProfsPointsLeft initialization/capping/publication and spend/refund updates. Done reads the published pool, stays disabled while points remain, closes before saving, and advances to CharGen7; Back closes without saving and returns to CharGen6. Synthetic and authored classic/EE tests cover allocation, refunds, positioning, disabled Done, save, reopen, Back discard, navigation, public export and logged refusals. The allocator's pre-existing BG1/IWD1 layout branches and chargen proficiency effect-dispel seam remain unfinished.",
 			"tests": [
+				"packages/engine/test/r1908-profs-offset.test.js",
 				"packages/engine/test/gui-chargen-profs.test.js"
 			]
 		},

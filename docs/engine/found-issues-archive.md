@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T08:13Z · r2313 — Classic proficiency screens
+
+See the [audit](audit-classic-proficiency-windows-2026-12-12.md).
+
+| PF-2313 | P1 | proficiencies | `LUProfsSelection.js` | `LUProfsSelection.py:96–161,284–373` | BG1 and IWD used the BG2 controls and lost rows. | fixed r2313 (r1908-profs-offset.test.js) |
+| PT-2313 | P1 | proficiencies | `LUProfsSelection.js` | `LUProfsSelection.py:228–282,399–426` | The classic availability and click limits were read from the wrong table. | fixed r2313 (r1908-profs-offset.test.js) |
+| PS-2313 | P1 | proficiencies | `GUICG9.js` | `bg1/GUICG9.py:25–33`, `LUProfsSelection.py:249–258,429–449` | BG1 skipped eight rows and wrote relative stat IDs directly. | fixed r2313 (r1908-profs-offset.test.js) |
+
 ## 2026-12-12T08:08Z · r2312 — Dual-class level-up and proficiency limits
 
 See the [audit](audit-dual-level-up-2026-12-12.md).
