@@ -1,4 +1,4 @@
-// r1652 pins — wave-10 effects/items/opcodes MED batch (docs/engine/audit-wave10-report.md):
+// r1652 pins — wave-10 effects/items/opcodes MED batch (docs/engine/archive/audits/audit-wave10-report.md):
 //  W10-FXA-2  the missing GetSpellProt seam was a silent "no id matches" (rule 12)
 //  W10-FXA-3  the area fan-out walks its lists backwards, like upstream's `while (i--)`
 //  W10-FXA-4  FindSpellInfo(resref, type) had no engine home (the GUI re-implemented it)

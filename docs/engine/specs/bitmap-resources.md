@@ -474,7 +474,7 @@ arrow keys. Closing a modal restores the previous preview window's focus
 New BG2 characters use the default biography at TLK reference 33347
 (`GUIScripts/bg2/CharGenEnd.py:103–110`). Built-in biographies resolve through
 the game TLK. Custom biographies use the current save's
-[auxiliary talk table](./savegame.md#save-local-talk-table) when it is
+[auxiliary talk table](savegame.md#save-local-talk-table) when it is
 mounted (`plugins/TLKImporter/TLKImporter.cpp:363–372`).
 
 Records control 50 opens Customize (window 17). Its Biography button opens
@@ -485,7 +485,7 @@ selection, scrolling and IME. GemRB assigns those editing operations to the
 TextContainer (`core/GUI/TextArea.cpp:360–389,739–746`,
 `core/GUI/TextSystem/TextContainer.cpp:843–925`). Clear returns focus to the
 field. The save spec describes how the buttons commit the
-[biography reference and text](./savegame.md#save-local-talk-table).
+[biography reference and text](savegame.md#save-local-talk-table).
 
 ## Inventory paperdolls
 

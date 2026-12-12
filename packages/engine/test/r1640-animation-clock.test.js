@@ -1,4 +1,4 @@
-// r1640 pins (reports: docs/engine/audit-wave7-report.md, docs/engine/audit-wave9-report.md):
+// r1640 pins (reports: docs/engine/archive/audits/audit-wave7-report.md, docs/engine/archive/audits/audit-wave9-report.md):
 //  - wave-7 F13 / w9-scriptable residual: `Animation` defaulted its time source to a fresh
 //    `Date.now()` closure, a second clock beside the engine's (Animation.cpp:64,89
 //    `GetMilliseconds()`);

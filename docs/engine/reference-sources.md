@@ -4,7 +4,7 @@ grb-js ports **behavior and structure, not code lines**. Four read-only referenc
 live under `_blobs_/` (never edited, never shipped; game bytes stay out of git —
 AGENTS.md rule 2). Each is the authority for a different layer; when they disagree,
 **GemRB wins for runtime behavior**, the structure references inform file layouts,
-and the contest + winner is recorded in [`decisions.md`](./decisions.md).
+and the contest + winner is recorded in [`decisions.md`](decisions.md).
 
 ## The sources
 
@@ -20,7 +20,7 @@ and the contest + winner is recorded in [`decisions.md`](./decisions.md).
 > strings, the VFS, the format parsers and an audio ring buffer — with nothing for `Actor`,
 > combat, effects, scripting or the GUI. A green upstream test says nothing about the ported
 > JavaScript; only a pin of our own does. Counts, coverage table and the maintenance model
-> upstream used instead: [GemRB test-suite audit](gemrb-test-suite-audit.md).
+> upstream used instead: [GemRB test-suite audit](archive/audits/gemrb-test-suite-audit.md).
 
 ## Which reference for which subsystem
 
@@ -44,7 +44,7 @@ layout is ambiguous.
 ## How to use them
 
 - **Behavior questions** (what does a spell/attack/script do?): read GemRB first;
-  the existing [`specs/`](./specs/) already trace most combat/script laws — cite the
+  the existing [`specs/`](specs) already trace most combat/script laws — cite the
   spec, not a fresh C++ dig (AGENTS.md rule 10).
 - **Structure questions** (field offset, flag bit, record size): cross-check
   NearInfinity's struct class + WeiDU's parser + IESDP's table; pin the answer with
@@ -59,7 +59,7 @@ layout is ambiguous.
 
 The references above have very different lifetimes, and knowing which one an answer came from
 matters as much as the answer. The full table and reasoning: [GemRB test-suite audit
-§6](gemrb-test-suite-audit.md).
+§6](archive/audits/gemrb-test-suite-audit.md).
 
 1. **The original binaries on period hardware/OS, in front of a player who remembers the feel** —
    the ground truth, and it is expiring: 32-bit support, period GPUs and software renderers, and

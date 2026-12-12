@@ -36,7 +36,7 @@ Matrix: **274/274 used rows pinned**; Phase 2 `CLOSED` in [`remaining-parts-plan
 
 Phase 2 is closed (r1810), so the plan's next item is Phase 1 #1.1 — `core/Scriptable/Actor.cpp` →
 `Actor.js`, the largest remaining hub and the file the boot → play loop touches every frame. The audit
-is [`audit-actor-2026-12-06.md`](../audit-actor-2026-12-06.md), opened before any fix (rule 20).
+is [`audit-actor-2026-12-06.md`](audits/audit-actor-2026-12-06.md), opened before any fix (rule 20).
 
 Census (`scripts/port-depth.mjs core/Scriptable/Actor.cpp`): 11,905 upstream LOC, 376 functions,
 **60.7 % depth**, 40 flagged (2 `FEATURE-DROP`, 6 `SHALLOW`, 32 `UNCITED`, 3 `OVERLOAD`) and **one
@@ -66,7 +66,7 @@ function across the module that owns each table — `boot.js` for the `hf(GFFlag
 flags, ability maxima, `damage`, `csound`, `mdfeats`/`featreq`, the iwd2 TOHIT tables), `Actor.js` for the instance
 tables (`stateInvisible`, `checkAbilities`, `IWDSound`, `overlay`, `qslots`/`qslot2`) and `CharGen.js` for the class
 system (`classes`/`clastext`/`xpcap`/`numwslot`, `clskills`/`kitlist` → `class2kits`, the 13 `isclass` bits). Full
-section-by-section map: [`audit-actor-2026-12-06.md`](../audit-actor-2026-12-06.md) §4.
+section-by-section map: [`audit-actor-2026-12-06.md`](audits/audit-actor-2026-12-06.md) §4.
 
 One real defect fell out of that verification (**AC-1**): `InitActorTables` rewrites two entries of the global
 `isclassnames` for iwd2 — `ISTHIEF` → `"ROGUE"`, `ISMAGE` → `"WIZARD"` (`:1664–1668`) — and `IsClassFromName`
@@ -1035,7 +1035,7 @@ false record fails `npm run check` instead of accumulating silently.
 ## 2026-12-06 — §7.2 item 1: Matching.js read in full, one silent guard (r1852)
 
 The first "never read in full" module closes with 15 rows, one divergence and no open items
-([audit](../audit-matching-2026-12-06.md)). The read was worth its cost for a reason the row count hides:
+([audit](audits/audit-matching-2026-12-06.md)). The read was worth its cost for a reason the row count hides:
 Matching has two families with **opposite** strict cutoffs read from nearly identical code —
 `ClosestEnemySummoned` keeps a summon when `EA > EA_GOODCUTOFF` (PC group) or `< EA_EVILCUTOFF` (enemy
 group), while `XthNearestEnemyOfType` drops when `EA <= EA_EVILCUTOFF` or `>= EA_GOODCUTOFF`. Both use the
@@ -2802,7 +2802,7 @@ containers included (`:1130–1133`), so with the prices above, filling a bag wo
 buy price in gold — and taking it back out charges `Purchased` (1 gp) off the same zero-markup floor.
 The rows price and label exactly like upstream; the money stays 0 in both directions (`saleQuote`
 keeps its `isBag() ? 0` arm with the reason in the code). This is deviation ST-14, recorded in
-[`audit-store-mode-flags-2026-12-07.md`](../audit-store-mode-flags-2026-12-07.md): it stops a
+[`audit-store-mode-flags-2026-12-07.md`](audits/audit-store-mode-flags-2026-12-07.md): it stops a
 free-gold loop, which is the one class of upstream behaviour this project will not reproduce.
 
 Two harness lessons from the pins: give each backpack slot its **own item object** (four slots
@@ -2966,7 +2966,7 @@ wrong: they are stale assessments whose fix needs a per-file read of the notes a
 tests. Recorded as **LB-1** rather than bumped wholesale in this round, because a percentage
 raised without that reading would be a status claim the round cannot support. The re-baseline
 is the next ledger unit of work; its evidence table is
-[`audit-ledger-baseline-2026-12-07.md`](../audit-ledger-baseline-2026-12-07.md).
+[`audit-ledger-baseline-2026-12-07.md`](audits/audit-ledger-baseline-2026-12-07.md).
 
 ## 2026-12-07 — the report publishes the method census beside the hand percentages (r1928)
 
@@ -3114,7 +3114,7 @@ Why the gate could not catch it: `check-oracle-cites` proves the file exists and
 `1 ≤ start ≤ end ≤ lines`, and a cite pointing at the neighbouring function passes both. That
 is the same lesson as r1929/r1930 one level up: an instrument checks what it was told to check.
 
-Report: [`audit-gui-cites-2026-12-07.md`](../audit-gui-cites-2026-12-07.md).
+Report: [`audit-gui-cites-2026-12-07.md`](audits/audit-gui-cites-2026-12-07.md).
 
 ## 2026-12-07 — a joint doc block is one citation for several bodies (r1933)
 

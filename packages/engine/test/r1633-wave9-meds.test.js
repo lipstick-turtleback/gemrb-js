@@ -1,4 +1,4 @@
-// r1633 — wave-9 MEDIUM sweep (report: docs/engine/audit-wave9-report.md,
+// r1633 — wave-9 MEDIUM sweep (report: docs/engine/archive/audits/audit-wave9-report.md,
 // ledger: docs/engine/found-issues.md). Pins:
 //  · w9-UI-7   CHUImporter bounds its window/control loops by the file length
 //              (rule 21; upstream CHUImporter.cpp:36–39,389–400 is unchecked)

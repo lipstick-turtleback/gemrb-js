@@ -11,7 +11,7 @@ thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
 ## 2026-12-12T22:10Z · engine service bags (r2333)
 
-See the [bag audit](audit-engine-bags-2026-12-12.md). BAG-1 is fixed and [archived](found-issues-archive.md).
+See the [bag audit](archive/audits/audit-engine-bags-2026-12-12.md). BAG-1 is fixed and [archived](found-issues-archive.md).
 Verified clean (a 600-tick melee on demo data): the other 24 missing bag reads are overrides or
 defaults that fall back to the ported law (class-level getters, dual-wield, reverse to-hit, the
 Spell/Item destructured seams, `combatCounter`/`gameTime`, `Game.rand`), and `getResDataINI` is
@@ -19,7 +19,7 @@ supplied whenever a resdata INI loads.
 
 ## 2026-12-12T22:40Z · EE water and 32-bit grey (r2334)
 
-See the [audit](audit-ee-water-grey-2026-12-12.md) and [mechanics/rendering.md](mechanics/rendering.md).
+See the [audit](archive/audits/audit-ee-water-grey-2026-12-12.md) and [mechanics/rendering.md](mechanics/rendering.md).
 WATER-1 and GREY-1 are fixed as owner-approved deviations (rule 25) and
 [archived](found-issues-archive.md). Verified unchanged: classic 8-bit water cells keep
 GemRB's DrawOverlay order, open-water cells (no secondary) draw the same way in GemRB and
@@ -27,15 +27,15 @@ in NearInfinity, and actors still grey only in a real Time Stop.
 
 ## 2026-12-12T21:25Z · on-screen text and GameControl facade (r2332)
 
-See round 3 of the [pause audit](audit-pause-2026-12-12.md#round-3--the-on-screen-pause-text-r2332) and the
-[facade audit](audit-gamecontrol-facade-2026-12-12.md). PAU-6 and GCF-1…4 are fixed and
+See round 3 of the [pause audit](archive/audits/audit-pause-2026-12-12.md#round-3--the-on-screen-pause-text-r2332) and the
+[facade audit](archive/audits/audit-gamecontrol-facade-2026-12-12.md). PAU-6 and GCF-1…4 are fixed and
 [archived](found-issues-archive.md). Verified clean: no other GameControl method called through the
 actor, map, game, script or journal bags is missing from the boot facade; MapControl reaches the real
 control through `getGameControl`.
 
 ## 2026-12-12T19:20Z · pause audit round 2 (r2331)
 
-See [round 2 of the audit](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
+See [round 2 of the audit](archive/audits/audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
 PAU-5 is fixed and [archived](found-issues-archive.md). Verified clean: the dialog refusal
 in SetPause, EndDialog clearing the pause, cutscene mode leaving it alone, the top-window
 save and restore, every GUI-script GamePause call (store, text screen, death window, map,
@@ -44,7 +44,7 @@ GameTime, and the wall-clock projectile, walk-sound and talk timers.
 
 ## 2026-12-12T18:40Z · pause and unpause (r2330)
 
-See the [audit](audit-pause-2026-12-12.md). PAU-1…4 are fixed and
+See the [audit](archive/audits/audit-pause-2026-12-12.md). PAU-1…4 are fixed and
 [archived](found-issues-archive.md). Verified clean: SetPause, TogglePause and Autopause,
 GameLoop/IsFreezed/GSUpdate and GlobalTimer::Freeze, EE grey on pause, particles, weather,
 the AlwaysCenter, last-actor arrow, ONSCREEN_TEXT, trap-click, circle, footstep and
@@ -53,13 +53,13 @@ blocking, pausing on minimise, and the wall-clock RGB pulse and VVC delay.
 
 ## 2026-12-12T15:10Z · host input paths and legacy drivers (r2324)
 
-See the [audit](audit-host-input-drivers-2026-12-12.md). HIN-1…3 are fixed and HIN-4 is
+See the [audit](archive/audits/audit-host-input-drivers-2026-12-12.md). HIN-1…3 are fixed and HIN-4 is
 disproven (the Claude browser pane dropped the first `mousedown`; a replayed first click works);
 all are [archived](found-issues-archive.md).
 
 ## 2026-12-12T13:30Z · platform portability — one answer on every host (r2323)
 
-See the [audit](audit-platform-portability-2026-12-12.md). UNI-1…7 are fixed and
+See the [audit](archive/audits/audit-platform-portability-2026-12-12.md). UNI-1…7 are fixed and
 [archived](found-issues-archive.md). Verified clean: every filesystem host agrees on doubled
 and trailing slashes, the root, empty directories, missing paths, paths through a file,
 actual-case listings, EOF and out-of-range reads and missing-path mtimes; directory mtime
@@ -68,14 +68,14 @@ actual-case listings, EOF and out-of-range reads and missing-path mtimes; direct
 
 ## 2026-12-12T12:10Z · SDL proxy round 2 — subsystems, controllers, one SDL per page (r2321)
 
-See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md). SWA-13…20 are fixed and
+See the [round-2 audit](archive/audits/audit-sdl-proxy-round2-2026-12-12.md). SWA-13…20 are fixed and
 [archived](found-issues-archive.md). Kept as is (verified): `SDL_PrivateGameControllerAxis/Button`
 have no dedupe of their own (the pad pump dedupes, as `HandleJoystickAxis/Button` do), and the
 guide-button release delay only applies to HIDAPI drivers, never Emscripten's.
 
 ## 2026-12-12T10:30Z · SDL proxy browser-side senders and web adapters (r2320)
 
-See the [audit](audit-sdl-web-adapters-2026-12-12.md). SWA-1…SWA-8 are fixed and
+See the [audit](archive/audits/audit-sdl-web-adapters-2026-12-12.md). SWA-1…SWA-8 are fixed and
 [archived](found-issues-archive.md). Verified clean:
 
 - `SDL_event_union.js`: every member offset and width against SDL 2.30 `SDL_events.h` (SWA-11);
@@ -84,11 +84,11 @@ See the [audit](audit-sdl-web-adapters-2026-12-12.md). SWA-1…SWA-8 are fixed a
 - touch senders and multigesture against `SDL_touch.c`/`SDL_gesture.c` 2.30 (SWA-12).
 
 SWA-13 and SWA-14 were closed in r2321 with the round-2 findings SWA-15…19; see the
-[round-2 audit](audit-sdl-proxy-round2-2026-12-12.md) and the [archive](found-issues-archive.md).
+[round-2 audit](archive/audits/audit-sdl-proxy-round2-2026-12-12.md) and the [archive](found-issues-archive.md).
 
 ## 2026-12-12T03:10Z · IWD:EE start menu and chargen walk (r2301)
 
-See the [audit](audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2301) and IWE-9
+See the [audit](archive/audits/audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2301) and IWE-9
 (hidden Shaman class button, r2302) are fixed and [archived](found-issues-archive.md). IWE-5 is disproven (archived).
 
 | id    | severity | subsystem | port location               | oracle cite                                          | finding                                                                                                                                                                                                                                                       | status                |
@@ -97,7 +97,7 @@ See the [audit](audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2
 
 ## 2026-12-12T01:30Z · combat pass (r2300)
 
-See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §7. Verified clean:
+See the [mechanics sanity audit](archive/audits/audit-mechanics-sanity-2026-12-11.md) §7. Verified clean:
 
 - kill XP sharing (`Actor.cpp:5585–5610`);
 - 15 duels on retail BG2:EE: every kill shares exactly its `XPVALUE`; weapon immunity,
@@ -113,7 +113,7 @@ fixed in `scripts/`.
 
 ## 2026-12-11T22:40Z · thieving, trading, scripting, save/load, map objects (r2299)
 
-See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6. Verified clean:
+See the [mechanics sanity audit](archive/audits/audit-mechanics-sanity-2026-12-11.md) §6. Verified clean:
 
 - thief skill bonuses (SKILLRAC + SKILLDEX, 63 thieves);
 - the logic of TryPickLock, TryDisarm, PickPockets and TryToHide;
@@ -128,7 +128,7 @@ MECH-2 (lockpick and disarm XP) and MECH-3 (container message seams) are fixed a
 
 ## 2026-12-11T20:50Z · gameplay mechanics sanity (r2298)
 
-See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md). Verified
+See the [mechanics sanity audit](archive/audits/audit-mechanics-sanity-2026-12-11.md). Verified
 clean against the BG2:EE tables, for all 21 classes at six levels: THAC0, saves
 (including `CLSKILLS.SAVEBONUS`), lore, HP after the delayed `checkHP` clamp, and
 priest, druid, paladin and ranger slots. Live invariants on 47 BG2:EE areas
@@ -139,20 +139,20 @@ spell, item, store and dialog soaks are clean, apart from the unmounted SoD DLC
 
 ## 2026-12-11T19:02Z · BG2:EE batch 7 and content soaks (r2297)
 
-See the [area soak audit](audit-area-soak-2026-12-11.md), batch 7. Verified clean:
+See the [area soak audit](archive/audits/audit-area-soak-2026-12-11.md), batch 7. Verified clean:
 1648 spells, 2867 items, 172 stores and 4735 creatures run without a throw; the
 new log lines SOAK-36…41 are data-true or upstream-identical. SOAK-34 (Mislead
 class script `ai` flag inverted) is fixed and [archived](found-issues-archive.md).
 
 ## 2026-12-11T16:55Z · viewport input (r2296)
 
-See the [viewport input audit](audit-viewport-input-2026-12-11.md).
+See the [viewport input audit](archive/audits/audit-viewport-input-2026-12-11.md).
 Verified clean: drag distance is truncated before testing the 10-pixel radius.
 VIN-1 and VIN-2 are fixed and [archived](found-issues-archive.md).
 
 ## 2026-12-11T16:18Z · async save-load flags (r2293)
 
-See the [async save-load flag audit](audit-async-load-flags-2026-12-11.md).
+See the [async save-load flag audit](archive/audits/audit-async-load-flags-2026-12-11.md).
 Verified clean: synchronous load and enter share one flag pass, and script
 change follows entry. ALF-1 and ALF-2 are fixed and [archived](found-issues-archive.md).
 
@@ -165,18 +165,18 @@ showed the missing-slot error and then entered a new campaign from Hero.
 
 ## 2026-12-11T16:08Z · pointer tracking (r2292)
 
-See the [pointer tracking audit](audit-pointer-tracking-2026-12-11.md).
+See the [pointer tracking audit](archive/audits/audit-pointer-tracking-2026-12-11.md).
 Verified clean: screen targeting falls back to the game window, modal targeting
 is exclusive, and controller buttons hit-test at the shared cursor position.
 PTR-1 and PTR-2 are fixed and [archived](found-issues-archive.md).
 
 ## 2026-12-11T15:55Z · random-area soak (r2284)
 
-See the [area soak audit](audit-area-soak-2026-12-11.md). 40 random BG2:EE areas, one process each: all load, tick and path. Verified clean (upstream-identical or data shape, now in `known-issues.md`): `Could not load spell '*'` (`Actor.cpp:9648`), `SPWI212 not known or memorized` (`Scriptable.cpp:1270`), `MSA2a4` (`CharAnimations.cpp:2600`), `MX1602.MUS` (`MUSImporter.cpp:76`), `ActionOverride failed: dadrow4` (`GameScript.cpp:2264`). SOAK-1, SOAK-10 and SOAK-13 are fixed (archive); no open rows remain from this audit. Batch 2 (r2285, with combat) adds `WeaponEffectiveVs` (`Triggers.cpp:4740`), WBM area animations (`AreaAnimation.h:73`) and `TAV6.MUS` as upstream-identical or data shape.
+See the [area soak audit](archive/audits/audit-area-soak-2026-12-11.md). 40 random BG2:EE areas, one process each: all load, tick and path. Verified clean (upstream-identical or data shape, now in `known-issues.md`): `Could not load spell '*'` (`Actor.cpp:9648`), `SPWI212 not known or memorized` (`Scriptable.cpp:1270`), `MSA2a4` (`CharAnimations.cpp:2600`), `MX1602.MUS` (`MUSImporter.cpp:76`), `ActionOverride failed: dadrow4` (`GameScript.cpp:2264`). SOAK-1, SOAK-10 and SOAK-13 are fixed (archive); no open rows remain from this audit. Batch 2 (r2285, with combat) adds `WeaponEffectiveVs` (`Triggers.cpp:4740`), WBM area animations (`AreaAnimation.h:73`) and `TAV6.MUS` as upstream-identical or data shape.
 
 ## 2026-12-11T14:30Z · boot order audit (r2281 review)
 
-See the [boot order audit](audit-boot-order-2026-12-11.md) and [specs/boot-order.md](specs/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).
+See the [boot order audit](archive/audits/audit-boot-order-2026-12-11.md) and [specs/boot-order.md](specs/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).
 
 | id   | severity | subsystem | port location             | oracle cite                                                      | finding                                                                                                                                                                                                                                                                                              | status |
 | ---- | -------- | --------- | ------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -184,7 +184,7 @@ See the [boot order audit](audit-boot-order-2026-12-11.md) and [specs/boot-order
 
 ## 2026-12-11T10:15Z · start entry and folder re-open audit
 
-See the [start entry audit](audit-start-entry-2026-12-11.md). Opening a BG:EE / IWD:EE folder
+See the [start entry audit](archive/audits/audit-start-entry-2026-12-11.md). Opening a BG:EE / IWD:EE folder
 used to quickstart into its start area with a host-built fighter because the pre-game GUI phase
 was gated on the BG2 family, and `bootEngine` left `Interface::Init`'s `SetNextScript("Start")`
 to the host. Both are fixed in r2281 (`boot-entry.test.js`, `r2281-start-entry.test.js`) and
@@ -194,23 +194,23 @@ windows (`gui-start.test.js`).
 
 ## 2026-12-11T11:35Z · IWD:EE random treasure audit
 
-See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md). Verified clean: the 2DA row parse and `Explode` against `2DAImporter.cpp:56–73` and `String.h:121–160`. IRT-1 and IRT-2 are fixed in r2279 and [archived](found-issues-archive.md).
+See the [IWD:EE random treasure audit](archive/audits/audit-iwdee-random-treasure-2026-12-11.md). Verified clean: the 2DA row parse and `Explode` against `2DAImporter.cpp:56–73` and `String.h:121–160`. IRT-1 and IRT-2 are fixed in r2279 and [archived](found-issues-archive.md).
 
 ## 2026-12-11T11:40Z · EE item slots and debug party AI
 
-See the [EE item-slot and party AI audit](audit-ee-itemtype-party-ai-2026-12-11.md). EIT-1 and EIT-2 are fixed in r2280 and [archived](found-issues-archive.md).
+See the [EE item-slot and party AI audit](archive/audits/audit-ee-itemtype-party-ai-2026-12-11.md). EIT-1 and EIT-2 are fixed in r2280 and [archived](found-issues-archive.md).
 
 ## 2026-12-11T11:05Z · reputation, happiness and BAM frame-table audit
 
-See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-11.md). Verified clean: `SetReputation`, `GetHappiness` and a BG:EE AR3300 boot. BFT-1 is fixed in r2278 and [archived](found-issues-archive.md).
+See the [reputation and BAM frame-table audit](archive/audits/audit-reputation-bam-flt-2026-12-11.md). Verified clean: `SetReputation`, `GetHappiness` and a BG:EE AR3300 boot. BFT-1 is fixed in r2278 and [archived](found-issues-archive.md).
 
 ## 2026-12-11T10:45Z · death, kill XP and morale audit
 
-See the [death and morale audit](audit-death-morale-2026-12-11.md). Verified clean: `ShareXP`/`GetXPFromCR`/`AddExperience`/`ProcessKillXP`, `Die`, `CheckOnDeath`, `Resurrect`, `Heal`, `pcf_morale` and morale recovery, `SendDiedTrigger`, `Panic`, `Turn`, `EveryoneDead`, and five depth-flagged FX/Actor bodies (false positives). DMA-1 and DMA-2 are fixed in r2277 and [archived](found-issues-archive.md).
+See the [death and morale audit](archive/audits/audit-death-morale-2026-12-11.md). Verified clean: `ShareXP`/`GetXPFromCR`/`AddExperience`/`ProcessKillXP`, `Die`, `CheckOnDeath`, `Resurrect`, `Heal`, `pcf_morale` and morale recovery, `SendDiedTrigger`, `Panic`, `Turn`, `EveryoneDead`, and five depth-flagged FX/Actor bodies (false positives). DMA-1 and DMA-2 are fixed in r2277 and [archived](found-issues-archive.md).
 
 ## 2026-12-11T10:25Z · BG:EE profile and area boot audit
 
-See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md). Verified clean: the r2276 `bgee` profile (upstream's own tables), the BG:EE CHU UI, and boots of AR2600, AR0700, AR4800, AR2301, AR1900 and AR0602. DORN.CRE's empty item slot is upstream-identical and listed in `known-issues.md`.
+See the [BG:EE boot audit](archive/audits/audit-bgee-boot-2026-12-11.md). Verified clean: the r2276 `bgee` profile (upstream's own tables), the BG:EE CHU UI, and boots of AR2600, AR0700, AR4800, AR2301, AR1900 and AR0602. DORN.CRE's empty item slot is upstream-identical and listed in `known-issues.md`.
 
 | id    | severity | subsystem | port location                    | oracle cite                                           | finding                                                                                                                                                                | status |
 | ----- | -------- | --------- | -------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -218,7 +218,7 @@ See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md). Verified clean: the r
 
 ## 2026-12-11T09:55Z · IWD:EE UI and area boot audit
 
-See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
+See the [IWD:EE UI and area audit](archive/audits/audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
 
 | id    | severity | subsystem | port location         | oracle cite                 | finding                                                                                                 | status |
 | ----- | -------- | --------- | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------- | ------ |
@@ -260,133 +260,133 @@ BSD-1–2 are fixed and [archived](found-issues-archive.md). Verified clean: enc
 
 CRI-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 the target concealment mask, Blind Fight reroll, IWD2 critical immunity,
-and Eye of the Sword charge order. See the [critical roll audit](audit-critical-rolls-2026-12-10.md).
+and Eye of the Sword charge order. See the [critical roll audit](archive/audits/audit-critical-rolls-2026-12-10.md).
 
 ## 2026-12-10T21:38Z · r2265 — attack rounds and initiative
 
 APR-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
 half-attack alternation, strict round expiration, and separate clocks
-for initiative and subsequent swings. See the [attack round audit](audit-attack-rounds-2026-12-10.md).
+for initiative and subsequent swings. See the [attack round audit](archive/audits/audit-attack-rounds-2026-12-10.md).
 
 ## 2026-12-10T21:31Z · r2264 — weapon quick slots and off-hand checks
 
 WRC-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
 launcher selection, fist fallback, off-hand classification, and fist and
-magic-slot exclusions. See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md).
+magic-slot exclusions. See the [weapon lookup audit](archive/audits/audit-weapon-lookup-2026-12-10.md).
 
 ## 2026-12-10T21:24Z · r2263 — actor item activation
 
 AUI-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
 charge and aura ordering, daily depletion, and the launcher setup order.
-See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md).
+See the [actor item activation audit](archive/audits/audit-actor-item-activation-2026-12-10.md).
 
 ## 2026-12-10T21:16Z · r2262 — scripted item use
 
 ITU-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
 slot and header selection, visibility feedback, corpse and inactive-target
-gates, range movement, and aura waits. See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md).
+gates, range movement, and aura waits. See the [scripted item-use audit](archive/audits/audit-scripted-item-use-2026-12-10.md).
 
 ## 2026-12-10T21:09Z · r2261 — spell disruption and action lookup
 
 DSR-1–2 are fixed and [archived](found-issues-archive.md). Verified clean:
 interruption flag feedback, corpse-target exceptions, and the draw order
-in EE concentration rules. See the [spell disruption and action lookup audit](audit-spell-disruption-and-action-lookup-2026-12-10.md).
+in EE concentration rules. See the [spell disruption and action lookup audit](archive/audits/audit-spell-disruption-and-action-lookup-2026-12-10.md).
 
 ## 2026-12-10T21:01Z · r2260 — casting time
 
 CSM-1 is fixed and [archived](found-issues-archive.md). Verified clean:
 actors clamp before duration conversion, non-actors retain the
-header time, and instant casts return zero. See the [casting-time audit](audit-casting-time-2026-12-10.md).
+header time, and instant casts return zero. See the [casting-time audit](archive/audits/audit-casting-time-2026-12-10.md).
 
 ## 2026-12-10T16:07Z · r2259 — scripted casting lifecycle
 
 CST-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 non-actor header selection, trap origin selection, and the actor-target
-finish's fixed-projectile test. See the [scripted casting audit](audit-scripted-casting-2026-12-10.md).
+finish's fixed-projectile test. See the [scripted casting audit](archive/audits/audit-scripted-casting-2026-12-10.md).
 
 ## 2026-12-10T15:57Z · r2258 — direct and point spell dispatch
 
 DSP-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 level header selection, direct target coordinates, point projectile origin
-and destination, and caster ID and level on launch. See the [spell dispatch audit](audit-spell-dispatch-2026-12-10.md).
+and destination, and caster ID and level on launch. See the [spell dispatch audit](archive/audits/audit-spell-dispatch-2026-12-10.md).
 
 ## 2026-12-10T15:45Z · r2257 — delayed and periodic spell effects
 
 DUR-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 PST onset and secondary duration, delayed effects waiting without a tombstone,
-the final handler pass at expiry, and EFF V2 persistence. See the [delayed spell effects audit](audit-delayed-spell-effects-2026-12-10.md).
+the final handler pass at expiry, and EFF V2 persistence. See the [delayed spell effects audit](archive/audits/audit-delayed-spell-effects-2026-12-10.md).
 
 ## 2026-12-10T15:32Z · r2256 — dispel and effect removal
 
 REM-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 magic weapon processing order, self-skip, the dispellable filter, and
-both roll endpoints. See the [effect removal audit](audit-effect-removal-2026-12-10.md).
+both roll endpoints. See the [effect removal audit](archive/audits/audit-effect-removal-2026-12-10.md).
 
 ## 2026-12-10T15:16Z · r2255 — spell deflection, reflection and Spell Trap
 
 DEF-1–3 and CDG-5 are fixed and [archived](found-issues-archive.md). Verified clean:
 whole-block gate order, the Resource comparison for decrementing
-reflection, and caster redirection. See the [spell defense audit](audit-spell-defenses-2026-12-10.md).
+reflection, and caster redirection. See the [spell defense audit](archive/audits/audit-spell-defenses-2026-12-10.md).
 
 ## 2026-12-10T08:42Z · r2254 — effect resistance and saving throws
 
 SV-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 probability bounds, immunity order, selective and equipped magic resistance,
 the sequencer exception, and the first-success save loop.
-See the [saving throw audit](audit-effect-saves-2026-12-10.md).
+See the [saving throw audit](archive/audits/audit-effect-saves-2026-12-10.md).
 
 ## 2026-12-10T08:32Z · r2253 — poison and disease timing
 
 DOT-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 Eye of Venom and cure handling, duplicate counting and order, and damage
-dispatch through actor poison resistance. See the [timing audit](audit-poison-disease-2026-12-10.md).
+dispatch through actor poison resistance. See the [timing audit](archive/audits/audit-poison-disease-2026-12-10.md).
 
 ## 2026-12-10T08:21Z · r2252 — Constitution and effect regeneration
 
 REG-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 first-application and newly created actor guards, the repeated-tick latch,
 and the full-hour heal for a live regeneration effect.
-See the [regeneration audit](audit-regeneration-2026-12-10.md).
+See the [regeneration audit](archive/audits/audit-regeneration-2026-12-10.md).
 
 ## 2026-12-10T08:11Z · r2251 — fatigue and elapsed time
 
 FAT-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 hour-change event order, the heal-only return after regeneration, and
 the scripted tileset change that suppresses the transition movie.
-See the [fatigue and elapsed time audit](audit-fatigue-time-2026-12-10.md).
+See the [fatigue and elapsed time audit](archive/audits/audit-fatigue-time-2026-12-10.md).
 
 ## 2026-12-10T07:18Z · r2250 — world-map travel dispatch
 
 WMP-7/8 and CDG-4 are fixed and [archived](found-issues-archive.md). Verified clean:
 autosave and roster order, the default entrance, and time/feedback ordering.
-See the [dispatch audit](audit-worldmap-dispatch-2026-12-10.md).
+See the [dispatch audit](archive/audits/audit-worldmap-dispatch-2026-12-10.md).
 
 ## 2026-12-09T22:13Z · r2249 — world-map route and arrival
 
 WMP-4–6 are fixed and [archived](found-issues-archive.md). Verified clean:
 source-first encounter roll order, the last-link fallback, and removal of
-the temporary encounter entry and links. See the [arrival audit](audit-worldmap-arrival-2026-12-10.md).
+the temporary encounter entry and links. See the [arrival audit](archive/audits/audit-worldmap-arrival-2026-12-10.md).
 
 ## 2026-12-09T22:04Z · r2248 — world-map travel lookup
 
 WMP-1–3 are fixed and [archived](found-issues-archive.md). Verified clean:
 exact name precedence, reverse-order flexible matching, the const distance
 lookup, and the nearest-entry sweep's 1,000 boundary. See the
-[world-map travel audit](audit-worldmap-travel-2026-12-10.md).
+[world-map travel audit](archive/audits/audit-worldmap-travel-2026-12-10.md).
 
 ## 2026-12-09T21:54Z · r2247 — travel identifier matching
 
 TRV-1/2 are fixed and [archived](found-issues-archive.md). Verified clean:
 the travel veto and roster selection branches, the exit latch snapshot before
 transfer, and the trigger's pending-travel refusal. See the
-[travel identifier audit](audit-travel-identifiers-2026-12-09.md).
+[travel identifier audit](archive/audits/audit-travel-identifiers-2026-12-09.md).
 
 ## 2026-12-09T21:45Z · r2246 — scripted approach and escape
 
 ESC-1/2 are fixed and [archived](found-issues-archive.md). Verified clean:
 nearest travel-region selection, the offscreen escape fallback, the queued
 follow-up action and the `MNT.NoRelease` return. See the
-[approach audit](audit-scripted-approach-2026-12-09.md).
+[approach audit](archive/audits/audit-scripted-approach-2026-12-09.md).
 
 ## 2026-12-09T21:27Z · r2245 — movement collision traces
 
@@ -394,19 +394,19 @@ MV-1 and MV-2 are fixed and [archived](found-issues-archive.md). Verified clean 
 `Movable.cpp:421–527`: final-leg collision clamping, out-of-range backoff
 versus in-range abandon, bump fall-through and the four-pixel wall release.
 
-The [classic demo gate review](audit-classic-demo-gate-2026-12-09.md) found two
+The [classic demo gate review](archive/audits/audit-classic-demo-gate-2026-12-09.md) found two
 outdated test expectations and a worker RSS failure. CDG-1–3 are fixed and
 [archived](found-issues-archive.md).
 
 ## 2026-12-09T10:10Z · r2233 — CHU window logic review, pass 5: nothing left open
 
-Pass 5 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) read MenuWindow, GUICommonWindows, LevelUp, DualClass, CharGenCommon and GUIPortraitCommon line by line. CHU-46 to CHU-54 and the PST row CHU-41 are fixed and archived (CHU-52 to CHU-54 from a sweep of the PST scripts); no CHU row is open.
+Pass 5 of [`audit-chu-windows-logic-2026-12-08.md`](archive/audits/audit-chu-windows-logic-2026-12-08.md) read MenuWindow, GUICommonWindows, LevelUp, DualClass, CharGenCommon and GUIPortraitCommon line by line. CHU-46 to CHU-54 and the PST row CHU-41 are fixed and archived (CHU-52 to CHU-54 from a sweep of the PST scripts); no CHU row is open.
 
 Verified clean in this round: **CharGenCommon; DualClass's window flow; GUICommonWindows apart from CHU-47; MenuWindow apart from CHU-46; GUIPortraitCommon apart from CHU-50; LevelUp apart from CHU-48**.
 
 ## 2026-12-09T09:58Z · r2232 — CHU window logic review, pass 4
 
-Pass 4 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) walked iwd2/Enemy, iwd2/Abilities, iwd2/CharOverview and Container line by line and swept six more scripts. CHU-33 to CHU-40 and CHU-42 to CHU-45 are fixed and archived. The PST row stays open:
+Pass 4 of [`audit-chu-windows-logic-2026-12-08.md`](archive/audits/audit-chu-windows-logic-2026-12-08.md) walked iwd2/Enemy, iwd2/Abilities, iwd2/CharOverview and Container line by line and swept six more scripts. CHU-33 to CHU-40 and CHU-42 to CHU-45 are fixed and archived. The PST row stays open:
 
 Its one open row, CHU-41, was fixed in r2233 and moved to the archive.
 
@@ -414,7 +414,7 @@ Verified clean in this round: **iwd2/Abilities; Container (apart from CHU-45); L
 
 ## 2026-12-09T07:18Z · r2230 — CHU window logic review, pass 3: all fixed
 
-Pass 3 of [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md) walked eleven more scripts (Start, StartOpt, DemoEnd, LoadScreen, GUISONGS, GUIMOVIE, GUIWORLD, LUHLASelection, Console, TextScreen, BG2 GUILOAD). CHU-28 to CHU-31 were fixed in r2230 and CHU-32 in r2231; all five rows are in the archive.
+Pass 3 of [`audit-chu-windows-logic-2026-12-08.md`](archive/audits/audit-chu-windows-logic-2026-12-08.md) walked eleven more scripts (Start, StartOpt, DemoEnd, LoadScreen, GUISONGS, GUIMOVIE, GUIWORLD, LUHLASelection, Console, TextScreen, BG2 GUILOAD). CHU-28 to CHU-31 were fixed in r2230 and CHU-32 in r2231; all five rows are in the archive.
 
 Verified clean in this round: **LoadScreen, GUISONGS, GUIMOVIE, GUIWORLD (r1102 deviation), Console, TextScreen; LUHLASelection behaviour (structure merged); BG2 GUILOAD steps (async pending/restore added)**.
 
@@ -455,7 +455,7 @@ Also fixed while pinning: `r1612-movable-bumpaway`'s fake area carried `getBlock
 `getBlocked`, i.e. the fake had exactly the methods the production code happened to call — the `R20-TEST-03`
 family. It now answers both reads (and the fake bumper has the `getScriptName` the trace prints).
 
-The final four sites were fixed in r2245. See the [collision review](audit-movement-collision-2026-12-09.md).
+The final four sites were fixed in r2245. See the [collision review](archive/audits/audit-movement-collision-2026-12-09.md).
 
 ## 2026-12-09T08:05Z · r2227 — kitted characters level up identically through both `Setup*` families
 
@@ -797,8 +797,8 @@ written against a tree that no longer exists, and several tests pin a shape rath
 
 Six independent auditors re-verified the whole engine against the oracle at `56df0800` (r2202, clean
 tree), executing wave 18's §9 ranked blind-spot list plus a fresh census. Consolidated record:
-[`audit-parity-wave19-2026-12-08.md`](audit-parity-wave19-2026-12-08.md); per-slice evidence under
-[`audit-parity-wave19-2026-12-08/`](audit-parity-wave19-2026-12-08/). Tallies: **0 P0 · 0 P1 · 14 P2 ·
+[`audit-parity-wave19-2026-12-08.md`](archive/audits/audit-parity-wave19-2026-12-08.md); per-slice evidence under
+[`audit-parity-wave19-2026-12-08/`](audit-parity-wave19-2026-12-08). Tallies: **0 P0 · 0 P1 · 14 P2 ·
 28 P3** over the 42 rows below (40 slice rows + `CO-1`/`CO-2`); `W19-S4-01` is the same finding as
 `W19-S1-01`, found independently by a second slice, so the distinct P2 count is 13.
 Machinery measured complete again: 0 missing `.cpp` modules, 7 loader headers folded, 47/48 plugin dirs,
@@ -827,8 +827,8 @@ No rows are open in this section.
 
 Six independent auditors re-verified the whole engine against the oracle at `c2a0dbe5` (r2199, clean
 tree), executing wave 17's §6 blind-spot list plus a fresh census. Consolidated record:
-[`audit-parity-wave18-2026-12-08.md`](audit-parity-wave18-2026-12-08.md); per-slice evidence under
-[`audit-parity-wave18-2026-12-08/`](audit-parity-wave18-2026-12-08/). Tallies: **0 P0 · 0 P1 · 9 P2 ·
+[`audit-parity-wave18-2026-12-08.md`](archive/audits/audit-parity-wave18-2026-12-08.md); per-slice evidence under
+[`audit-parity-wave18-2026-12-08/`](audit-parity-wave18-2026-12-08). Tallies: **0 P0 · 0 P1 · 9 P2 ·
 25 P3** — `PARITY` 10 · `STALE` 11 · `DEAD` 5 · `SILENT-FAILURE` 3 · `GAP` 2 ·
 `DEVIATION-UNDOCUMENTED` 2 · `BUG` 1. Verification only: no engine, test or docs source changed, and
 `npm test` was green on the tree that carries every row (8 280 passed / 0 failed / 211 skipped).
@@ -838,8 +838,8 @@ tree), executing wave 17's §6 blind-spot list plus a fresh census. Consolidated
 
 Six independent auditors re-verified the whole engine against the oracle at `44c07ab9` + the
 `AddAction` WIP (committed mid-wave as `6e79864a`). Consolidated record:
-[`audit-parity-wave17-2026-12-08.md`](audit-parity-wave17-2026-12-08.md); per-slice evidence under
-[`audit-parity-wave17-2026-12-08/`](audit-parity-wave17-2026-12-08/). Tallies: **0 P0 · 0 P1 · 7 P2 ·
+[`audit-parity-wave17-2026-12-08.md`](archive/audits/audit-parity-wave17-2026-12-08.md); per-slice evidence under
+[`audit-parity-wave17-2026-12-08/`](audit-parity-wave17-2026-12-08). Tallies: **0 P0 · 0 P1 · 7 P2 ·
 29 P3** — `PARITY` 9 · `STALE` 9 · `DEAD` 7 · `DEVIATION-UNDOCUMENTED` 4 · `GAP` 2 · `SILENT-FAILURE` 2
 · `BUG` 2 · `HOST-LEAK` 1 · `LOOP-OOM` 1. Verification only: no engine or test source changed.
 
@@ -1018,7 +1018,7 @@ Six independent auditors re-verified the whole engine against the oracle at `44c
 
 ## 2026-12-07 · r2091 — three upstream module calls the port had flattened onto the facade
 
-The `svc.*` census (`docs/engine/audit-svc-names-r2066.md`) names read off the facade that no
+The `svc.*` census (`docs/engine/archive/audits/audit-svc-names-r2066.md`) names read off the facade that no
 binding defines. These three are Python **module** calls (`GUICommonWindows.CloseTopWindow`,
 `Button.SetBAM`, `Button.SetSprites`), so no `GemRB.*` binding exists for them either — the port
 invented a facade member instead, and each invention also changed the law behind it.
@@ -1204,7 +1204,7 @@ it end to end and turned it into one.
 Read out of the census's `SanitizeItem` row (which turned out to be an instrument artefact, UAL-1).
 The interface thread under it found a live seam-shape bug: `core->config.UseAsLibrary` is a `bool`
 upstream, and the port delivered it as a **function** on one bag, as **nothing** on three, and as a
-`bool` `false` default on the last. Slice report: [`audit-usalibrary-2026-12-07.md`](audit-usalibrary-2026-12-07.md).
+`bool` `false` default on the last. Slice report: [`audit-usalibrary-2026-12-07.md`](archive/audits/audit-usalibrary-2026-12-07.md).
 
 | UAL-2 | P1 | `boot.js` `fxServices` / `plugins/FXOpcodes/handlers.js:3682, 5707–5708` | `FXOpcodes.cpp:5901–5911`, `:5319–5341` | `fxServices.useAsLibrary` is `() => Boolean(config.UseAsLibrary)`, and the two handlers test it as a **value** — truthy for every setting. So `Protection:Spell2` (op `0xce`) could never return `FX_ABORT`: a protection whose `Resource` equals its `SourceRef` extended its lifetime on every hit instead of stopping the re-apply. `State:HoldNoIcon`/`HoldNoIcon2/3` returned `FX_APPLIED` for a non-matching IDS without holding, where upstream returns `FX_NOT_APPLIED`. Fixed r2060: the seam is a `bool`; pinned by `r2060-use-as-library.test.js` (both handlers, both modes). | `fixed r2060` |
 | UAL-3 | P2 | `boot.js` `actorServices` (absent) → `core/Inventory.js:144,192–193` | `Interface.cpp:3262` | Library mode is the resave tool's guarantee that a save survives a round trip unchanged: `SanitizeCharges` returns early under it. The flag never reached `actorServices`, so the injected default `false` won and a resave would rewrite charge counters (`max(1, Charges)`, the 0-charged-gem hack). Fixed r2060 (`useAsLibrary: Boolean(config.UseAsLibrary)` on the bag; `pc.inventory.svc()` pin on real demo data). | `fixed r2060` |
@@ -1657,7 +1657,7 @@ Five pin files already cover it (`r1828-pathfinder-helpers`, `upstream-pathfinde
 ## 2026-12-07 · r1952 — LB-1 file 9: `Game.cpp`, and a measurement that was biased against JS
 
 `core/Game.cpp` is the largest file in the census (108 rows, 1641 body LOC) and was audited at r1819
-([`audit-game-2026-12-06.md`](audit-game-2026-12-06.md)). Every one of its six flags was re-read this
+([`audit-game-2026-12-06.md`](archive/audits/audit-game-2026-12-06.md)). Every one of its six flags was re-read this
 round and all six are artifacts; the round's finding is not in the game logic but in the instrument.
 
 | MS-1 | P4 (measurement) | `scripts/port-depth.mjs` | — | The branch count is unfair to idiomatic JS in one specific shape: an upstream `for` loop with an `if` inside costs two branch points, while the faithful port of the same scan — `arr.find(cb)`, `indexOf`, `some` — puts the comparison in a callback and scores **0**. In `core/Game.cpp` five such rows (`FindPlayer`, `InStore`, `InParty`, `FindMap`, `EveryoneStopped`) carry **30 of the file's 117 missing depth points** — a quarter of the deficit, from bodies that are exactly right. Counting the callback's branches was rejected: it would also score every `.map(x => cond ? a : b)` and inflate one-expression bodies. The bias is now written into the instrument's header and plan §3.1 so no later round reads a low depth as a verdict. | `documented r1952` |
@@ -1705,7 +1705,7 @@ census), with `54.2%` in the measured-depth table.
 
 `plugins/TTFImporter/TTFFont.cpp` and `TTFFontManager.cpp` were the two lowest depths left in the
 census (22.4 % and 32.8 %) and their records read 75 %. Both were audited at r1824
-([`audit-ttf-2026-12-06.md`](audit-ttf-2026-12-06.md)); this round re-read all nine bodies and found
+([`audit-ttf-2026-12-06.md`](archive/audits/audit-ttf-2026-12-06.md)); this round re-read all nine bodies and found
 **no new finding** — but it settled the one question the numbers raise, which is why they are recorded
 here.
 
@@ -1736,7 +1736,7 @@ so instead of leaving a reader to guess.
 ## 2026-12-07 · r1949 — LB-1 file 5: `GameData.cpp`, and a save that forgot to forget
 
 `core/GameData.cpp` is the second file whose rows were already read end to end
-([`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md): 51 rows, 0 unresolved, 4 flags → 2
+([`audit-gamedata-2026-12-06.md`](archive/audits/audit-gamedata-2026-12-06.md): 51 rows, 0 unresolved, 4 flags → 2
 documented folds + 2 fixed cite ranges). The two flags the census still reports are those folds, and
 the file's most load-bearing write path produced one rule-12 defect.
 
@@ -1761,7 +1761,7 @@ census, with `61.3%` in the measured-depth table.
 ## 2026-12-07 · r1948 — LB-1 file 4: `Inventory.cpp`, the lag LB-1 was named for
 
 No new findings: this is LB-1's own case, closed from an existing audit rather than a new read.
-[`audit-inventory-2026-12-06.md`](audit-inventory-2026-12-06.md) had already taken `core/Inventory.cpp`
+[`audit-inventory-2026-12-06.md`](archive/audits/audit-inventory-2026-12-06.md) had already taken `core/Inventory.cpp`
 through all 91 then-current rows against the oracle — 0 unresolved, 16 flags resolved to 4 recorded
 artifacts, twelve cite rows fixed, and census defect **D-5** (a template expression masked as literal
 text) fixed in the instrument. The four flags the census reports today are exactly those four, and the
@@ -1878,7 +1878,7 @@ dropped.
 ## 2026-12-07 · r1943 — the SHALLOW tail read: `ScrollBar::AxisPosFromValue` returned a number, not an axis
 
 Read of all 19 remaining SHALLOW/OVERLOAD/STUB rows in the GUI seam set, report first
-([`audit-gui-shallow-2026-12-07.md`](audit-gui-shallow-2026-12-07.md)). Eighteen are delegations,
+([`audit-gui-shallow-2026-12-07.md`](archive/audits/audit-gui-shallow-2026-12-07.md)). Eighteen are delegations,
 overload pairs or documented deviations; one is a real defect.
 
 | GUI-14 | P3 | `ScrollBar.axisPosFromValue` | `ScrollBar.cpp:71–84` | Upstream returns a **Point** with the selected axis set (`State & SLIDER_HORIZONTAL ? p.x : p.y`); the port returned a bare number and every caller applied it to `.y`. Worse, `scrollDelta`'s early-out read the Control **flags** (`this.flags & SLIDER_HORIZONTAL`) rather than `State`, so a bar whose flags happened to carry `0x1000` took the x branch, found x == 0 and returned — a horizontal bar could never scroll at all, and a vertical one could be silently pinned. Now the Point contract is back, the axis test reads `state`, and the two `.y` readers (`:144`, `:162`) keep upstream's own FIXME shape. Pinned by `gui-controls.test.js` (selected-axis test) and `gui-control-window.test.js` (thumb coordinate). | `fixed r1943` |
@@ -2122,7 +2122,7 @@ GUI file with **0 flagged rows**.
 The two drifted cites found in r1930 were the visible edge of a class: the GUI ports were written
 against an older revision of their `.cpp`, so their doc-block spans drift further the deeper into
 the file they point (`TextContainer.cpp` gained the `ContentContainer` block, so its offset grows
-+12 → +52). Report: [`audit-gui-cites-2026-12-07.md`](audit-gui-cites-2026-12-07.md).
++12 → +52). Report: [`audit-gui-cites-2026-12-07.md`](archive/audits/audit-gui-cites-2026-12-07.md).
 
 | GUI-5 | P3 | the 18 GUI port files with cites (`TextSystem/TextContainer.js` worst) | the census's C++ scanner; `check-oracle-cites --strict-names` | 182 cite/comment pairs disagree with the current oracle. **41 were provable** (the name has exactly one candidate whose body length equals the cited length, within 80 lines) and are rewritten: `TextContainer.js` 21, `TextArea.js` 5, `Console.js` 3, `View.js` 3, `Window.js` 2, `Control.js` 2, and one each in `EventMgr.js`, `GUIAnimation.js`, `GUIScriptInterface.js`, `Font.js`, `WindowManager.js`. `--strict-names` drops 1018 → 994. The other 141 are mostly _not_ drift (intentional sub-line pointers, overload pairs the probe mis-attributes, bodies that genuinely changed); they are settled per body during the §2.1 re-reads, never by mass-shifting a cite nobody read. **r2126 settled 57 more, each read against its body**: `TextContainer.js` 12 + `TextArea.js` 1 + the r1611 pin 3 (a stale header numbering — every getter's true line read out of `TextContainer.h`, e.g. `ContentFrame` 41→48, `Editable` 214→255, `TextColors` 220→279; the pin's `CursorEnd` 885→936, `FindContentForChar` 909→955), `GUIScript.js` 39 re-anchored to the true definition spans (`GetModalState` 11887→11078, `IsValidStoreItem` 7218→7206, `GetINIQuestsKey` 5230→5194, `Main`-class drifts of thousands of lines; four spans re-read line by line and verified), `Interface.js` 21 (`LoadEncoding` 3045–3093→**1607–1662** and its three in-body sub-cites, `AskAndExit` 1090→1988, `initAudio`'s whole statement map +3, `Main` 1029–1083→the do-loop 1030–1079). The tracker itself was corrected: it counted a **range inside the named function's own definition** as drift, so precise sub-line pointers (three `HandleFlags` branches, `GetSprite`'s palette lines) were reported as errors. `check-oracle-cites` now accepts that shape (definition span by brace match) and reports it separately — **131 accepted, so the honest backlog is 829, not 1017**; `--suggest` prints, under each drift, the cited line and the nearest lines that do mention the name, and `--only <path>` narrows the scan. **r2127 settled 36 more in `boot.js`** (43 rows → 9): the seams cite the _statement_ or the _definition_ they supply, so each row needed the shape read first — `core->Time.GetHour` is the DAYTIME row at `EffectQueue.cpp:2405` (cited 2425), `game->GetGlobal("CHAPTER", 0)` is the CHAPTER_CHECK row at `:2451` (cited 2444), `GlobalTimer::SetScreenShake` is `:266–278` (cited 150–156), `Interface::IsAvailable` `:1287–1290` (cited 543–546), `DisplayMarkupString` `DisplayMessage.cpp:139–144` (cited 133–138), `GameControl::SetScreenFlags` `:2775–2781` (cited 315–320), `Interface::LoadEncoding` `:1607–1662` (cited 3045–3093). Rows whose numbers were _right_ but whose shape was wrong were reworded, not renumbered (`GameGetPartyGold`/`GameGetFormation` `:4877–4887,:4931–4953`; `Projectile.cpp:222`, `:1560,1491`). Two rows are **wrong-file**, not drift and are left open for the next block: `Interface::SetEventFlag` is a header inline (`Interface.h:715`, was cited as `Interface.cpp:617–620`) and `HandleFlags (GUIScript.cpp:355–358)` names a file that never mentions it. The keyword-table class was measured before deciding anything: 25 of the 806 rows are `{ "objitemcounteq", GameScript::NumItems }` registrations whose JS name is the uppercase trigger keyword, too few to justify teaching the checker a lowercase-string rule. **r2128 took `GameScript/StatTriggerLinks.js` 25 → 0 — the first file with no drift left.** Its rows were three documented shapes, and the shape decided the edit: **registration rows** (`// ObjItemCountEQ (GameScript.cpp:360)`) cite `{ "objitemcounteq", GameScript::NumItems, 0 }` — the number was right in all 17, only the uppercase JS keyword could never match the lowercase table string, so each became `X = the registration row at GameScript.cpp:NNN, aliasing <handler>` (plain cite, range-checked); **grouped pointers** were split per name (`Race / Gender (Triggers.cpp:1898–1927), General / Specifics (:471–505)`); **real drift** was four neighbouring handlers — `Acquired` 1217–1230 → **1201–1212**, `PartyHasItemIdentified` 1246–1260 → **1232–1244**, `InventoryFull` 1262–1276 → **1246–1258**, `CalendarDay` 3231–3244 → **4237–4244**, plus `CheckItemType` 3011–3014 → **3019–3022**. Two rows named something the oracle does not have and were reworded against the evidence rather than renumbered: `Interface::Setup (Interface.cpp:322)` — there is no `Interface::Setup` (the latch is in the constructor) — and `Format truncates at the NUL (CString.h:160)`, where `NUL` is the concept on a line that does hold `str[LEN] = '\0';`. **r2129 cleared two test files (42 rows).** `test/fxopcodes.test.js` 29 → 0: its titles name an _effect_ and cite the handler line, so the two never match by name — each title now names the handler the line really is (`Protection:Projectile sets IMM_PROJECTILE — fx_protection_from_projectile (FXOpcodes.cpp:3317)`); the pass also caught a **wrong name**: `// RemoveEffectsFromLevel (EffectQueue.cpp:843)` — no such function exists, the real one is `EffectQueue::RemoveLevelEffects` at **:1655** — and three off-by-a-few spans (`FistHitModifier` 7679 is its label, the handler is 7680; `TimelessState` 7958 is `{`, the handler is 7957; `FindTraps` cited mid-body 4878, the handler starts 4840). `test/stat-trigger-links.test.js` 13 → 0: every title listed N trigger names against M≤N numbers, so the checker paired the last name with the first number; rewritten as ordered per-name pairs, which exposed three **missing/incorrect** entries — `AnyPCOnMap` had no number (2895), `HasImmunity` had none (the handler is `HasImmunityEffects`, 4169) and `ActionListEmpty` cited `ObjectActionListEmpty` (1493, correct is 1507). Every one of the ~40 numbers in those titles was then re-read against its definition. **r2130 taught the tracker Python and cleared two files.** GUIScripts are indentation-scoped, so the enclosure test (a range inside the named function's own definition) only knew C++ brace blocks — the checker now derives a `def`/`class` span from the next non-blank line indented no deeper than its header, which accepted **38** Python sub-line pointers across the tree (`CloseStoreWindow (GUISTORE.py:117–121)` really is inside `def CloseStoreWindow` at 111). `GUIScripts/GUISTORE.js` 18 → **0**: real drift was six of them — `IncreaseReputation` cited `GUIScript.cpp:7754–7769` (a `GetDrink` line; the handler is **4845–4862**), `QueryInteger` cited `GUIScript.cpp` but lives in `GUIClasses.py:266`, `ChangeStoreItem` cited 7471 (a `Flags ^=` line; handler **7605**), `IsValidStoreItem` cited 7245–7285 (true span 7206–7284), and the four `OpenStore*Window` names cited body lines instead of their `CreateTopWinLoader` assignments (535/702/804/967). `Scriptable/Actor.js` 10 → **0**: every row named _prose_ (`Time`, `EffectRefs`, `HP`, `Mage`, `Image`, `Pos`, `PCFs`) in the `Name (File:range)` shape — one real number was short (the CON-bonus block cited 2837–2840, the `newHP` math starts 2829) and the rest were reworded so the name is not pretending to be the cited symbol. **r2131 cleared `plugins/GUIScript/GUIScript.js` (49 → 0) and `core/Interface.js` (18 → 0).** The GUIScript rows were the tail of the r2126 finding — the file was written against a much older `GUIScript.cpp` — and 46 of them re-anchor cleanly onto their `static PyObject* GemRB_<Name>` definitions (`GameControlLocateActor` 3211–3229 → **3249–3266**, `AddGameTypeHint` 344–357 → **12672–12685**, `GetJournalEntry` 4707 → **5043–5064**, `ClearActions` 3136–3175 → **10740–10760**, `SaveGame_Get*` 2072–2142 → 4410–4526, `SetMap*` 4780–4925 → 9842–9984). Three needed a read: a section header whose numbers are _sections_ (`Table / Symbol`), a two-name doc block (`GetJournalSize` 5004 / `GetJournalEntry` 5043), and the `StoreActionType::Optional` enumerator (Store.h:44 is `Donate`, Optional is **38**). `core/Interface.js` had eighteen member/define cites and **four named things that do not exist** upstream: `InitSlotTypes` (the law is `struct SlotType` + the ctor's slottype block), `SetINIConfig` (the member is `INIConfig`, Interface.h:695), `Interface::Init` (the cited lines are LoadGemRBINI's `ASSIGN_RESREF` block) and `MainLoop` (`Interface::Main`). Real homes were off by hundreds of lines: `symbols` 336→**298**, `GameFeatures` 698→**306**, `SlotTypes` 80→**369**, `EventFlag` 186→**366**, `ControlStatus` Interface.h:68→**Game.h:262**, `MOUSE_ALL` InterfaceConfig.h:78→**WindowManager.h:39**, `GetCutSceneRunner` 451→**453**. **r2132 cleared four more files (41 rows).** `core/Map.js` 10 → 0 (the Map.h inline getters were cited up to 80 lines off: `GetAllActors` 363→**446**, `GetAmbients` 392→**561**, `GetAnimationCount` 417→**412**, `GetFirstAnimation` 425→**395**; `IsExplored` 720–725→**2716–2719**, `UpdateSpawns` 2210–2219→**2915–2932**, `HasActor` 1773–1795→**2578–2586**). `core/Strings/CString.js` 8 → 0 (`NoTransform` 11–14→**33–36**, `CopyFrom` 71–84→**93–106**, and the six `struct`/`using` comparators mapped by hand because a cite can name a _type_: CstrHash **38–54**, CstrHashCI **56**, CstrLess **58–70**, CstrLessCI **72**, CstrEq **74–82**, CstrEqCI **84**). `GUIScripts/GUICommonWindows.js` 10 → 0 (every function ~18 lines early: `SetTopWindow` 231–268→**224–252**, `OpenWindowOnce` 270–277→**254–260**, `ToggleWindow` 279–291→**262–273**, the four drag/portrait handlers, `SelectionChanged` 361–379→**343–363**). `GUIScripts/pst/GUIJRNL.js` 13 → 0 — and the cause was **ambiguity, not drift**: five GUIScripts ship a `GUIJRNL.py` (bg1/bg2/iwd/iwd2/pst), the port is the pst variant, and an unqualified cite resolves to whichever the checker indexed first, so every number was being read against another game's journal. The cites now say `pst/GUIJRNL.py`, and with that the ranges line up against the pst functions (`OpenQuestsWindow` **78–133**, `OpenBeastsWindow` **222–262**, `OpenLogWindow` **315–358**). **r2133 cleared thirteen files (83 rows) — 563 → 480.** The shapes were mostly positional, but four rows were not drift at all. `apps/game/gui-window.js` 9 → 0: `GUIFactory::LoadWindowPack` does not exist (the implementation is `CHUImporter::LoadWindowPack`, **CHUImporter.cpp:479–497**); `Interface::RunFunction (Game.cpp:869–872)` pointed at a `LoadProgress(100)` error return, the LoadScreen calls are **Game.cpp:856–859**; `GetSpell / PlaySound (GUIScript.cpp:8349–8377)` was a two-name block and is split per name (`GetSpell` **8349–8385**, `PlaySound` **3738–3780**); `GetRumour` 7815–7831→**10104–10115**; `SECONDS (GUIScript.cpp:4775–4782)` put a **unit** in the name slot and is now `GemRB_GetGameTime` **4775–4781** (its body is the ticks÷`defaultTicksPerSec` division); `GameControlLocateActor` is a **GUIScript binding, not a GameControl method** — `GemRB_GameControlLocateActor` **GUIScript.cpp:3249–3266** (it calls `gc->SetLastActor`); `Region (WindowManager.h:141)` is the `Region screen` **member at :71**. `GUIScripts/ActionsWindow.js` 8 → 0: seven definition re-anchors (`HasAnyActiveCasterLevel` 497–509→**1429–1439**, `CanUseActionButton` 478–495→**1405–1427**, `SetQSlotBtn` 301–322→**1382–1403**, `SetupActionButton` 324–547→**1327–1567**, `SetupItemAbilities` 201–290→**152–263**, `EquipmentPressed` 1190–1200→**1205–1214**, `SortUsableSpells` Spellbook.py 76–95→**169–185**) plus the `SELECTED` constant, whose branch sits inside `SetupActionButton` (**1356–1357**, accepted sub-line). `plugins/MVEPlayer/MVEPlayer.js` 5 → 0 — the whole `FrameResult` chain was cited one function early (`CopyFrame` 199–212→**179–190**, `ProcessChunksForFrame` 214–222→**192–201**, `ProcessSegment` 246–301→**237–278**, `UpdateFrameDuration` 303–318→**280–294**, `UpdateVideoMode` 320–331→**296–307**). `plugins/CREImporter/CREImporter.js` 5 → 0 (`ReadSpellbook` 711–758 had been pointed at `GetMemorizedSpell` → **1147–1207**; `ReadChrHeader` 438–455→**619–700**; `SetScriptName` 86–88→**83–87**; the two spell holders were **swapped** — `GetKnownSpell` 738→**721–730**, `GetMemorizedSpell` 729→**711–719**). `core/SaveGame.js` 7 → 0 — every header getter sat one neighbour up (`GetPortraitCount` 22→**26–29** through `GetSlotName` 50→**51–54**; the inline bodies make the block 26/30/34/38/42/46/51). `core/GameScript/ActionLinks.js` 7 → 0 (`RestUntilHealed` 5520–5537 is the **RestParty** line → **5566–5570**; `SetHP` 438 is `SetFaction` → **452–464**; `CreateCreatureObjectOffset` 811–814→**815–818**, `…OffScreen` 816–819→**820–823**, `ChangeAIType` 1010–1053→**7072–7115**). Two named things that do not exist upstream were reworded against the action table instead of renumbered: `Backstab` is the **`backstab` row aliasing `GameScript::Attack`** (GameScript.cpp:530) and `AllowAreaResting` is the row for `SetAreaRestFlag` (:55–64). `plugins/SDLVideo/DPadSoftKeyboard.js` 6 → 0 (all six 3–4 lines early, `StartInput` 12–19→**9–16** … `RemoveCharacter` 54–66→**51–64**). `core/OccupancyBitmap.js` 6 → 0 (`Bit` 118→**121**, `Clear` 27–32→**41–46**, `ClearRange` 34–42→**58–66**, `Set` 44–51→**68–75**, `Reset` 53–66→**77–89**, `Test` 68–73→**91–95**; the cites had been read off the template header rather than the members). `core/GameScript/DialogLinks.js` 6 → 0 — the **camelCase-keyword** shape again: `NumberOfTimesTalkedTo` can never match `{ "numberoftimestalkedto", GameScript::NumTimesTalkedTo, 0 }`, so each became `keyword → Symbol (GameScript.cpp:NNN)` with the (correct) numbers kept. `core/GUI/EventMgr.js` 6 → 0 (three `enum` cites started past their own header — `InputAxis` 65–71→**62–68**, `ControllerButton` 73–89→**70–87**, `EventTypeMask` 181–200→**177–210** — and the three controller→mouse adapters were 6–14 lines early). `core/Audio/BufferCache.js` 6 → 0 (`AudioBufferCache` alias 29→**32**; the LRUCache cites named the _eviction_ half — `Lookup` 84–90→**102–108**, `Touch` 92–103→**110–121**, `Remove` 105–118→**123–137**; the two capacity rows are **member declarations**, so `AudioPlayback`/`AmbientMgr` in the name slot had nothing to match and are now written as the members they are). `GUIScripts/GUICommon.js` 6 → 0 (`GetClassRowName` 316–331→**342–357**, `HasMultiClassBits` 333–341→**359–367**, `GetKitRowName` 305–314→**327–339**, `IsDualClassed` 343–344→**368–370**; `GUISystemVariable` is not a symbol — `SV_TOUCH` is the **enumerator at GUIScript.h:22**; `GetIniText` does not exist, the ini read is `PrepareINIKeyList` GUIOPTExtra.py:107–167). `boot.js` 6 → 0 (`EffectQueue::ResolveEffect` 141–150→**2265–2269**; `HandleFlags (GUIScript.cpp:355–358)` → **Interface.cpp:816–894**, the r2127 leftover; `GetRumour` →10104–10115; `GameData (Interface.cpp:1145)` → the ctor's audio block **1147–1150**, with `gamedata` at **302**; and a second **variant-ambiguous** cite, `LoadScreen.py:53` → `bg2/LoadScreen.py:41`). Thirty of the eighty-three were re-verified span-end-to-span-end against the oracle before writing (signature line, closing brace, blank line). **r2134 cleared five more files (25 rows) — 480 → 455.** `core/Video/Video.js` 5 → 0 and `core/Region.js` 5 → 0 were pure one-line shifts in header getters (`Size` 35→**36**, `Origin` 36→**37**, `Rect` 37→**38**, `SetOrigin` 39→**40**, `RenderOnDisplay` 46→**47**; `IsZero`/`IsInvalid` `Region.h` 41/42→**43/44** for the point and 133→**137** for the region — `Region.h` carries both overloads, so the pairing had to be read; `PointInside` 135→**139**, `Maximum` 176→**177**). `core/Projectile.js` 5 → 0: `GetName`/`GetType` off by one (319/320→**320/321**), and three rows that named the **port's own method** rather than the upstream site — `MissileSound` is the sound block inside `Projectile::Setup` (**327–332**), `ExplosionSound` is `InitExplodingPhase1`'s play plus `SpawnChildren`'s `AreaSound` branch (**1490–1492**, **1787**), and `TypeError` was a **JS error type in the name slot** (a concept cite — rewritten as prose). `core/GUI/View.js` 5 → 0 (`ViewFlags` enum 56–60→**61–65**; `SetCursor` 216–217→**254**; `BlitFlags::NONE` 150→**151**, the default-argument line; `DidDraw` 97–98→**121**; `GetScriptingRef` 962–967→**958–964**). `GUIScripts/InventoryCommon.js` 5 → 0 (`MouseEnterGround` 237–240→**234–237**, `MouseLeaveGround` 242–245→**239–242**, `GetIWD2RestrictedClassesAndKits` 332–368→**327–361**, `GetPSTPersonalizedRef` 918–926→**944–951** — it had been pointed at a _call_ of itself, and the `core->GetString` row is now `SetViewTooltipFromRef` **1399–1405**, the function that actually resolves the tooltip strref). Rule 17's refresh also landed (r2123–r2133 → `lessons-learned.md`: a reference is a claim about a _subject_, the four truthful cite forms, variant-qualified paths, grouped cites hiding omissions, the tracker itself as code, and span ends verified). **r2135 cleared five more (20 rows) — 455 → 435.** `plugins/SDLVideo/SDLVideo.js` 4 → 0 (`InCutSceneMode` 1817–1824→**2452–2463**, `DisableGameControl` 3786–3792→**3625–3629** — both cited a _neighbouring_ Interface method, not a shifted copy — and the two refresh-rate getters off by one, 58/59→**59/60**). `plugins/MUSImporter/MUSImporter.js` 4 → 0 (`Initialized` member 28→**31**, `OpenPlaylist` 50–139→**46–134**, `IsPlaying` 53→**65**, `IsCurrentPlayList` 265–269→**276–280**). `core/Strings/String.js` 4 → 0 — every helper was cited at the `template<typename STR>` line above it, so the numbers were right and the _name_ was one line early (`FindFirstOf` 30–39→**41–48**, `RTrimCopy` 93–98→**101–105**, `LTrim` 100–104→**108–111**, `TrimString` 106–111→**114–118**). `core/ScriptEngine.js` 4 → 0 (`UnregisterScriptingRef` 29–37→**26–35**; the three pure virtuals are declared one line after the cite, `Init` 196→**199**, `LoadScript` 197→**201**, `ExecString` 213→**215**). `GUIScripts/GUIOPTExtra.js` 4 → 0 (`TA_COLOR_NORMAL` GUIDefines.py 139→**63** — the cite had drifted to an unrelated `IE_FONT_ALIGN` constant; `CloseConfigWindow` 69–72→**74–76**, `GuessControlType` 148–161→**169–181**, and `OnChange` 193–195→**216**, the lambda-assignment line that _is_ the law). **r2136 cleared five test files (20 rows) — 435 → 415.** These were the r2129 shape again: a title names an _effect or stat_ while the cite lands on the _handler_ line, so the two can never match. `test/batch62-actor.test.js` 5 → 0 — the grouped `GetKitName/GetClassName/GetRaceName (Actor.cpp:2666–2693)` and `GetArmorFailure / GetTotalArmorFailure` rows were split per name and re-anchored onto the real definitions (`GetKitName` **11722–11734**, `GetClassName` **11716–11719**, `GetRaceName` **11835–11842**; `GetTotalArmorFailure` **11452–11457**, `GetArmorFailure` **11459–11475**; `CastingLevelBonus` **5276–5294** + `GetCasterLevel` **5296–5300**; `GetRacialEnemyBonus` **10984–11007**; `GetMaxEncumbrance` **10368–10379**). `test/truthfulness-sweep.test.js` 4 → 0 (`GetVEFObject` **259–280** with the VVC prose moved out of the name slot, `GetAvatarsCount` **219–222**, `TryToHide` **11099–11168** + `HideFailed` **11036–11064**, `CountItems` **224–233**). The three FX pin files (12 rows) now cite the **constant's own body line plus the handler span** — `IE_SURGEMOD` **7598** in `fx_wild_surge_modifier` **7595–7600**, `IE_DISABLECHUNKING` **6902**, `ApplyEffect` **7640** in `fx_apply_effect_curse` **7618–7645**, `FX_PERMANENT` **2487**, `HandleMainStatBonus` **895–932**, `IE_PHYSICALSPEED` **5572**, `Parameter2` **7363**, `STATE_BERSERK` **7020**, `IE_DAMAGEBONUS` **3030**, `IE_FISTDAMAGE` **7691** — because the first attempt (`— fx_handler (File:x–y)`) left those files with **zero** name-checkable cites: `NAMED` requires an uppercase start, so a lowercase `fx_*` handler is never verified. Coverage is back to 3/4/3 named cites in the three files. **r2137 cleared six source files (18 rows) — 415 → 397.** `plugins/SDLVideo/SDL20Video.js` 3 → 0 (`GetTexture` 195–198→**201–204**, `SetWindowTitle` 228→**232** — it pointed at the destructor declaration — `UpdateRenderTarget` 349–382→**344–378**). `plugins/SDLVideo/GamepadControl.js` 3 → 0 (all three ~8 lines early: `ConfigurePointer` 15–21→**7–13**, `GetPointerSpeed` 23–26→**15–18**, `SetGamepadPosition` 28–32→**20–24**). `plugins/CHUImporter/CHUImporter.js` 3 → 0 (`GetWindowsCount` 477→**473–476**; `TEXTEDIT` and `ResRefs` were **control-type and field concepts in the name slot** — the TEXTEDIT row now cites the branch lines (**248–252**, `new TextEdit` + `SetFont`) and the ResRef row is prose). `core/TraversabilityCache.js` 3 → 0 — the numbers were right and the **name was wrong**: upstream declares lowercase `CachedActorsState::clear/erase/emplace_back` (**277–283**, **285–291**, **293–300**), so the camelCase port names could never match. `core/Scriptable/OverHeadText.js` 3 → 0 (`OverHeadMsg` struct 18–26→**15–26**; `Empty` 36→**39**, `IsDisplaying` 37→**40**). `core/Scriptable/Highlightable.js` 3 → 0 (`SetCursor` 18–25→**47–50**, `GetOriginalName` 30→**58**, `CheckItemType` 118→**121**, the `core->CheckItemType` call line). **r2138 cleared five test files (15 rows) — 397 → 382.** All five are the effect-name-vs-handler-line shape, now settled with the r2136 form: `test/r1808-*` 3 → 0 (`DontJumpModifier`/`ExploreModifier` cite their **`EffectDesc` registration rows** — **534** and **543** — with the handlers noted at 5483/7339–7349; `IE_MISSILEHITBONUS` **5189** in `fx_missile_to_hit_modifier` 5185–5192; `IE_TITLE2` **7700** in `fx_title_modifier` 7697–7702). `test/r1800-*` 3 → 0 (`RL_MATCHSCHOOL` **6308**, `RL_MATCHSECTYPE` **6314**, `RL_REMOVEFIRST` **6426**, each with its handler span; the 229/230 row names both one-shot handlers, 6424–6428 and 6432–6436). `test/r1702-audit-fixes.js` 3 → 0 (`PartyHasItem` **7311** replaces the `Sender` _parameter_ in the name slot; `SHADOW_MARK_2` was a **race-range comment**, not a symbol — now prose against **7308**; `GetSequenceDuration` 181–183→**186**). `test/r1666-wave10-guis2-1-bag.js` 3 → 0 (`IE_GUI_BUTTON_DISABLED` GUISTORE.py **1703**; the `PC` concept became `SetEncumbranceLabels` **1154–1194**; `SetItemIcon` 8247–8290→**6513–6590**, the static helper, not the `Button_SetItemIcon` binding). `test/r1608-effectqueue-queries.js` 3 → 0 — its header comment cited **neighbouring** EffectQueue functions: `MaxParam1` 1936–1952→**1963–1977**, `HasOpcodeWithResource` 2296–2307→**2069–2079**, `ModifyAllEffectSources` 2324–2329→**349–354**. **r2139 cleared six more test files (18 rows) — 382 → 364.** `batch58-iwdopcodes.js` 3 → 0 (`NewStat` is the _port's_ seam, not an upstream symbol — the row now anchors on `STAT_MOD(IE_DIPLOMACY)` **1980** inside the skill-modifier block 1943–2006; `GEM_ACTIVE` 1735–1741→**1805** in `fx_cutscene` **1801–1807**; `AC` → `SetDeflectionBonus` **2036**). `batch4-image-mgr.js` 3 → 0 — the `.cpp`/`.h` pair had been written as one cite (`(ImageMgr.cpp:11, .h:26)`), so the name was checked against the **ID tag** line; split, each half lands (`ImageMgr.h:26`, `PalettedImageMgr.h:30`, `FontManager.h:23`, each the pure-virtual `GetSprite2D`/`GetFont`). `batch299-map-cursor-notes.js` 3 → 0 and `batch294-gamedata-colors.js` 3 → 0 were pure header-comment drift (`GetCursor` 1090–1102→**3277–3290**, `AddMapNote` 277–282→**2770–2773**, `RemoveMapNote` 284–292→**2787–2795**; `PreloadColors` 999–1008→**554–562**, `GetColor` 1010–1017→**564–571**, `ModifyColor` 1019–1022→**573–576** — and the `GetColorName` row, which named a _DisplayMessage_ call on the ModifyColor line, to **575**). `actor-damage.js` 3 → 0 (`HandleDamageTypeMods` 7815 was the comment above the definition → **7816–7875**; the `EA` row 4364–4372→**4360–4372**; `IF_ACTIVE` 4455–4538→**4455–4539**, one line short of the flag write). `ee-real-data.js` 3 → 0 (`SECONDS` → `GemRB_GetGameTime` **4775–4781**; two concept-in-slot rows — `WAV` and `ZLibManager` — reworded as prose). **r2140 cleared seven source files (21 rows) — 364 → 343.** `core/LRUCache.js` 3 → 0 and `core/Audio/MusicLoop.js` 3 → 0 were whole-file shifts (`Lookup` 84–90→**102–108**, `Touch` 92–103→**110–121**, `Remove` 105–118→**123–137**; `UpdateVolume` 56–59→**61–64**, `Pause` 61–64→**66–69**, `Resume` 66–69→**71–74**). `core/AreaAnimation.js` 3 → 0 (`SetPalette` 97–102→**107–112**, `Schedule` 104–112→**114–122**, `GetHeight` 114–117→**124–127**). `core/Game.js` 3 → 0 — two **grouped two-range** cites (`AddNPC / DelNPC (955–978,276–288)`, `GetGlobalActorByGlobalID / GetActorByGlobalID (207–220,2413–2420)`) where the numbers were right and only the pairing was not; split per name. `core/GameScript/GSUtils.js` 3 → 0 (`DisplayStringCore`/`DisplayStringCoreVC` 468–557/434–466 were **swapped** against their names; `TrapLaunch` is an `InfoPoint` **field** — the law is the branch at **901–902**; `CheckPointVariable` 1798–1801 was `SetPointVariable` → **1856–1860**). `GUIScripts/PortraitWindow.js` 3 → 0 (`MinimizePortraits` 239–240→**252–253** — the 239–240 range was `SetupButtonBorders`; `SetupButtonBorders` 222–237→**239–250**; `Interface::OpenStore` does not exist — `BARTER_PC` is written by **`SetCurrentStore` 3517–3539** at :3534 and cleared by `CloseCurrentStore` :3514). `GUIScripts/pst/PortraitWindow.js` 3 → 0 — `Control::SetVarAssoc` **was renamed**: the port's `bindDictVariable` mirrors **`Control::BindDictVariable` 179–200**; and `WF_BORDERLESS`/`IE_GUI_VIEW_IGNORE_EVENTS` are **GUIDefines.py** spellings of the C++ enumerators `Borderless` (Window.h:59) and `IgnoreEvents` (View.h:64). **r2141 cleared twelve GUIScripts files (18 rows) — 343 → 325.** `CharGenEnd.js` 2 → 0 (`CustomizeChar` 100–118→**95–111**, `RunGame` 120–150→**112–148**). `DualClass.js` 3 → 0 (`DCClassSelect` 351–383→**344–378**, `DCClassBackPress` 439–444→**435–442**, `DCMainSkillsPress` 446–456→**443–456**). `GUICG22.js` 1 → 0 (`KitPress` 183–216→`bg2/GUICG22.py` **175–206**). `GUICG4.js` 1 → 0 — a **three-range group** (`239–244,256–260,264–269` for Minus/Just/PlusPress) split per name (**239–243**, **256–260**, **264–282**). `GUICG6.js` and `GUICG9.js` 1 each → 0 — both cited line 18 (`RedrawSkills`) for `OnLoad`, which is **26** in bg1/bg2 GUICG6 and **20** (bg2) / 25 (bg1) in GUICG9 — now variant-qualified `bg2/…`. `Container.js` 1 → 0 (`ControlAction.RightClick` is a **port-local enum**, so the cite now names the upstream `OnPress` handler, **269–273**). `GUIMG.js` + `GUIPR.js` 1 each → 0: `View_SetText` does not exist — the binding that resolves a StrRef is **`GemRB_Control_SetText` 1332–1357** (1391–1397 was `GemRB_TextArea_Append`). `GUIOPT.js` 2 → 0 (`OpenSaveMsgWindow` 450–453→**446–451**; `OpenQuitMsgWindow` 241–273→**480–516**, bg2's own definition, not the pst one at 299). `GUIREC.js` 3 → 0 — three **section labels** (`Stats`, `Alignment`, `Gender`) in the name slot against neighbouring field lines; each is prose now with the real block (**142–184**, **197–200**, **203–208**). `GUIINV.js` 1 → 0 (`EEs` → "the enhanced editions"). **r2142 cleared fourteen small files (17 rows) — 325 → 308.** `GUIRECCommon.js` 1 → 0 (`NextSound` 214–218→**204–210**). `GUIWORLD.js` 1 → 0 (`DialogStarted` 49–56→**44–56**). `LoadScreen.js` 1 → 0 — `SetLoadScreen (Game.cpp:869–872)` was the **`LoadProgress(100)` error return**, the same wrong-address as r2133's `RunFunction` row; the calls are **856–859**. `PaperDoll.js` 1 → 0 (`ColorTable` 10→**16**). `Spellbook.js` 1 → 0 (`GetSpelldataIndex` 8446–8460→**8435–8448** — it cited the _body_ of the binding, not its signature). `iwd2/Abilities.js` 2 → 0 (`GetModColor` 66–72→**63–70**, `RollPress` 74–93→**71–93**). `iwd2/Enemy.js` 1 → 0 (`BackPress` 143–148→**140–146**). `iwd2/IDLUCommon.js` 2 → 0 (`MakeSpellCount` 170–176→**157–164**, `SetSpellFocus` 178–188→**165–188**). `iwd2/GUIINV.js` 1 → 0 — `UpdateQuickSlots` **does not exist** in any GUIINV.py; the law is `GetEquippedQuickSlot (iwd2/GUIINV.py:148)`. `iwd2/GUIREC.js` 1 → 0 (`PC` parameter concept → plain range **909–913**). `pst/QuitGame.js` 1 → 0 (a three-number `19,21,27` group that matches neither variant → `pst/QuitGame.py:19–28`). `core/Animation.js` 1 → 0 (`GetFrameCount` 64→**66**), `core/AnimationFactory.js` 2 → 0 (`GetCycleCount` 33→**35**, `GetFrameCount` 34→**36** — both cited the `GetFrame`/`GetFrameWithoutCycle` declaration above them), `core/Audio/Ambient.js` 1 → 0 (`GetSound` 28–32→**33–37**). **r2143 cleared fourteen core files (18 rows) — 308 → 290.** `Audio/AudioBackend.js` 1 → 0 (`SDLAudio` 64→**68**, the `Reclaim()` comment). `Avatars.js` 1 → 0 — `CharAnimations (CharAnimations.h:29–50)` named the class against the `#define` block; the constants stay at **29–50** and the class is cited at **150**. `BucketPriorityQueue.js` 1 → 0 (`IsEmpty` 142–145→**150–153**). `Calendar.js` 1 → 0 (`GetMonthName` 32–49→**29–44**). `CharAnimations.js` 2 → 0 — `IDs` was the **word "IDs"** in the name slot (`stance IDs`), now prose against **31–50** / **31–49**. `CharGen.js` 1 → 0 — `SetupSpellSlots` **does not exist** in any GUIScripts file; it is the port helper for `LevelUp`'s caster block (**565–591**), now prose. `Core.js` 1 → 0 (`SCHEDULE_MASK` 150→**158**). `DisplayMessage.js` 1 → 0 (`StrRefs` struct 52–62→**66–76**). `Effect.js` 1 → 0 — `DELAY_LIMITED` is the middle of `FX_DURATION_DELAY_LIMITED` (**Effect.h:36**), not the `MaxAffectedLevel` member at 124. `EffectQueue.js` 2 → 0 — `FX_RESULT` is not an enum: the results are six `#define`s at **EffectQueue.h:31–40**; and `ABORT` is `FX_ABORT` at **EffectQueue.cpp:1226**. `EnumIndex.js` 1 → 0 (`KeyIterator` 78→**88–90**). `GUI/Button.js` 2 → 0 — `EnablePulsating` **has no .cpp**: it is a header inline at **Button.h:130**; and `GUIScript` in the slot was the _binding_ that reads the `_ANIM` key, now prose. `GUI/GUIAnimation.js` 1 → 0 (`Step` 84→**86–89**). `GUI/GUIFactory.js` 2 → 0 — `WindowManager::SetGUIFactory` **does not exist** (the factory is a ctor argument, **WindowManager.h:106**; the assignment the port mirrors is `SetWindowManager` **GUIFactory.h:30**), and `SetWindowManager` 41→**30**. **r2144 cleared fourteen core files (19 rows) — 290 → 271.** `GUI/GUIScriptInterface.js` 2 → 0 (`ScriptingGroup` 34→**35**; `HasFeature` 1408→**1397–1400** — 1408 is the `GFFlags` name table, not the method). `GUI/ScrollView.js` 1 → 0 (`SBGLOB` 99→**115**). `GUI/TextArea.js` 2 → 0 (`MarkDialogStart`/`ClearDialogStart` split — the second **is not in the .cpp**, it is the header inline at **TextArea.h:167**; and `Upstream` was the literal word in the name slot). `GUI/TextEdit.js` 1 → 0 (`GetTextEdit` 255–258→**205–256**). `GUI/TextSystem/Font.js` 2 → 0 (`FontStyle` enum 24–29→**30–35**; `AtlasIndex` 96→**142**). `GUI/WindowManager.js` 1 → 0 (`CursorFeedback` enum 42–47→**38–43**). `GameScript/Matching.js` 1 → 0 (`NAND` was the `BitOp` enumerator; the law is `SetMCFlag` **4093–4098**). `GameScript/ScriptLinks.js` 2 → 0 (`NextTriggerObjectID` 305→**1592,1604** — 305 is the `NULL` dispatch row; `EnemyOfType` 1111→the `EighthNearestEnemyOfType` copy-paste rows **1130/1131/1133**). `GameScript/ScriptTables.js` 1 → 0 (`SetupSavedTriggers` 1341–1370 was `LoadActionFlags` → **1637–1664**). `GameScript/Targets.js` 1 → 0 (`Pop` 29→**30**). `GameScript/TravelLinks.js` 1 → 0 (`MoveBetweenAreasEffect` does not exist → `MoveBetweenAreas` **2671–2684**). `ImageFactory.js` 1 → 0 (`IE_BMP_CLASS_ID` 9→**12**). `IniSpawn.js` 2 → 0 (`SpawnEntry` class 58–65→**91–97**, `VariableSpec` struct 68–75→**104–111**). `InterfaceConfig.js` 1 → 0 (`CoreInitializationException` 13–16→**28–31**). **r2145 cleared fourteen core files (15 rows) — 271 → 257.** `KeyMap.js` 1 → 0 (`LookupFunction` 122–125→**130–133**). `OpcodeRegistry.js` 1 → 0 (`Flags` 1235→**1236**, the `EFFECT_NO_ACTOR` gate; 1235 is `if (!ed) {`). `PathFinder.js` 1 → 0 — `StepRadius` was camelCased in the name slot; upstream spells it **`STEP_RADIUS`** (`PathFinder.cpp:613`). `ScriptedAnimation.js` 1 → 0 (`CycleType` enum 11–20→**22–32**). `Searchmap.js` 1 → 0 — `Region` sat in the name slot over the `SEARCHMAP_TILE_*` block (**Region.h:88–90**); the constant carries it now. `Sprite2D.js` 1 → 0 (`GetPitch` 103→**99** — 103 is `UnlockSprite`). `StoreSession.js` 1 → 0 (`STODrink::Strength` 103→**105**). `Streams/FileCache.js` 1 → 0 — `ResolveCase` **is not in `FileCache.cpp`**; the case-insensitive lookup is `FileExists` (**FileCache.cpp:25**) plus `ResolveCase` (**System/VFS.cpp:349**), one name each. `Streams/PosixFile.js` 1 → 0 (`Length` 38–45→**33–40**). `Strings/StringConversion.js` 1 → 0 (`MBStringFromString` 138–148→**132–142** — the cited tail ran into `TLKStringFromString`). `Strings/StringView.js` 1 → 0 (`MakeString` 132–135→**138–141**). `System/VFS.js` 2 → 0 (`BundleDirectory` is an **enum in `VFS.h`** at **40–44**, not a `VFS.cpp` function — 139–151 is the Apple `switch` over it; `BundlePath` 133–165→**135–165**). `Table.js` 1 → 0 (`TableMgr::npos` 30→**36** — 30 is inside the class doc comment). `VEFObject.js` 1 → 0 (`CreateCell` 60–67→**71–78**). **r2146 cleared twenty port files (23 rows) — 257 → 234.** `Inventory.js` 3 → 0 (`AddSlotItem` values 27–30→**30–33**; `IDs` was the word in "extra slot IDs" over the `SLOT_AUTOEQUIP`/`SLOT_ONLYINVENTORY` defines — **36–37**; `IW_NO_EQUIPPED` 58→**62**). `Logging/Loggers/Stdio.js` 2 → 0 (`WriteLogMessage` 88–124→**77–112**; `Flush` 20–23→**27–30**). `Palette.js` 2 → 0 (`HasAlpha` 44→**47**; `TranslucentShadowColor` 81–86→**78–84**). `Particles.js` 2 → 0 — `Phase` was the prose word in upstream's comment over `P_GROW`/`P_FADE`/`P_EMPTY` (**29–31**); `Element` 18–21→**34–37**. `Scriptable/Movable.js` 2 → 0 (`CharAnimations` in the slot over the `MAX_ANIMS` block → prose at **29–50**; a three-name group `BumpAway + FindBumpSpot + IsOutOfTheWayOf (246–268)` split into three cites — **246–268** is only `BumpAway`, the others are **203–244** and **188–200**). `Spellbook.js` 2 → 0 (`CRESpellMemorization` 69–76→**85–94**; `SpellExtHeader` 77–92→**95–112**). `SrcMgr.js` 2 → 0 (`IsEmpty` 27→**33**; `SrcMgr` class 30–35→**36**). `Video/AreaView.js` 1 → 0 — **wrong file**: `GetLighting` is `Map.cpp:2288–2292`, not `AREImporter.cpp`. `Video/Pixels.js` 1 → 0 (`DIV255` 149→**152**). `globals.js` 1 → 0 (`CHARGE_COUNTERS` 134→**135**). `ie_types.js` 1 → 0 (`IsStar` 188–192→**193–196**). `includes/SClassID.js` 1 → 0 — `IDs` again ("Plugin IDs"), now the enumerator (`PLUGIN_OPCODES_CORE` **79–89**). `plugins/ACMReader/ACMReader.js` 1 → 0 (`ReadSamplesIntoChannels` 102–132→**99–125**). `plugins/AREImporter/AREFormat.js` 2 → 0 — `PutEffects`/`PutTraps` was a two-name/two-range group over `Save`'s locals (**2413–2443**/**2445–2485**), and `PutInfoPoint` **does not exist** (infopoints are written inside `PutRegions`, **2149–2163**). `plugins/BAMImporter/BAMImporter.js` 1 → 0 (`GetCycleCount` 47→**48–51**). **r2147 cleared eighteen plugin files (19 rows) — 234 → 215; every `packages/engine/src` row is now in the two files the concurrent session owns (`GameControl.js` 5, `Scriptable.js` 2).** `BIKPlayer/BIKPlayer.js` 2 → 0 (`PUT2x2` macro 1058–1062→**1072–1076**; `DC_START_BITS` 1009→**1010**, the comment line above the `#define`). `BIKPlayer/binkdata.js` 1 → 0 — `RUN_BLOCK` lives in **`BIKPlayer.h:88`**, not `binkdata.h`; the scan-pattern table stays at **108** and the enumerator is cited separately. `BIKPlayer/fft.js` 1 → 0 (`M_SQRT1_2` 201→**196**, the `sqrthalf` define). `FXOpcodes/handlers.js` 1 → 0 (`Resurrect` 1613→**1613–1615** — the whole `Parameter2 & 0x10000` branch of `fx_current_hp_modifier`). `GAMImporter/GAMImporter.js` 2 → 0 — `SyncVersion` **does not exist** (the signature dispatch is `Import`'s body, **29–65**), and a two-name/three-range group split into `GetActor` (**352–356,423–452**) + `GetPCStats` (**509–532**). `ITMImporter/ITMImporter.js` 1 → 0 (`Movable::SetAttackMoveChances` 78–82→**112–115**). `MOSImporter/MOSImporter.js` + `PVRZImporter/PVRZImporter.js` 1 each → 0 — `MOSImporter::Import`/`PVRZImporter::Import` are not `Plugin.h` names; the sentence now cites `DecompressStream` (**Plugin.h:46**) and names the importer in prose. `MVEPlayer/mve.js` 1 → 0 (`InitializeAudio` 148–155→**114–145**); `mveaudiodec.js` 1 → 0 — `MVE_AUDIO_COMPRESSED` is **`mve.h:40`**, the frame read is `MVEPlayer.cpp:371–381`. `OGGReader/OGGReader.js` 2 → 0 (`CHANNEL_SPLIT_BUFFER_SIZE` 137→**122**; `ReadSamplesIntoChannels` 139–167→**124–158**). `SAVImporter/SAVImporter.js` 1 → 0 (`CreateArchive` 57–66→**72–81**). `SDLAudio/SDLAudio.js` 2 → 0 (`SetOccluded` 56→**52**, `SetPitch` 57→**53** — both cited a blank line / `GetID`). `SDLVideo/SDLSurfaceSprite2D.js` 1 → 0 (`CreateSprite` 340–350→**351–366** — 340 is the gamepad scroll key). `STOImporter/STOImporter.js` 1 → 0 — a two-name group split into `Open` (**22–46**) + `GetStore` (**48–152**). **r2148 cleared twenty-six test files (30 rows) — 215 → 185** — the sweep moved from `packages/engine/src` (now only the concurrent session's `GameControl.js`/`Scriptable.js` rows) into the test pins, whose cites live in `test(...)` titles and section banners. Two defects dominate: a multi-name title (`SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)`) whose numbers are _positional_, so the one name the checker reads is paired with the first number — a number belonging to a different function; and a prose word in the slot (`… vs stat DC (Actor.cpp:3287–3312)`, `… 30 FPS (Particles.cpp:227–229)`, `… switches to NONE (…)`, `… PCs + controllable NPCs (Game.cpp:2606)`). Titles were rewritten to one name / one file / one range, and every span was re-read from the oracle: `GetSavingThrow` **3279–3399** (not 3287–3312), `InitActorTables` — the enclosing function of the `overlay` load — **1805–1814**, `UpdatePhase` **435–516**, `UpdateSound` **526–551**, `GetNextExplosionState` **1715–1806** (not 1400–1430, which is a light region in a different body), `Particles::Update` **237–328**, `LoadCRTable` **1190–1207**, `GetXPFromCR` **1209–1226**, `SendHotKey` **526–533**, `IncrementChapter` **1378–1389**, `IsTargeted` **2606–2619**, `LRUCache` `SetAt` **71–100** / `Lookup` **102–108**, `OccupancyBitmap` `Set` **68–75** / `Test` **91–95** / `NextSetFrom` **98–118**, `CheckCharmOverride` **3938–3967**, `WeaponImmunity` **2011–2019**, `IsMultiClassed` **10649**. `are-writer.test.js` had the wrong _resource_: `linkedInfo` is a **door** field, read by `GetDoor` (**874–884**) and written by `PutDoors` (**1962–1967**) — the comment had called it an InfoPoint NAME. `MapReverb`'s `INVALID` is `EFX_PROFILE_REVERB_INVALID` (**45**). **r2149 cleared eighteen test files (16 rows) — 185 → 169**, and refreshed the lessons list (rule 17): the sweep's six commits produced a new generic family, **Lesson 49** — a cite's name slot is an identifier that may live in another file or nowhere at all (r2143–r2148). Rows re-read from the oracle: `TileOverlay::Draw`'s tint branch **31–34**, `SpriteSheet::operator[]` **37–40**, `CoreInitializationException` **28–31**, `Sprite2D::HasTransparency` **77–80**, `ScriptEngine::UnregisterScriptingRef` **26–34**, `PathJoin` **83–98** / `PathJoinExt` **101–112**, `GameControl::SetTargetMode` **2652** / `GetTargetMode` (**GameControl.h:164**, a header inline) and `SetDialogueFlags` **2783** / `InDialog` (**GameControl.h:169**), `Spellbook` `MemorizeSpell` **746** / `HaveSpell` **281** / `CountSpells` **187**, `Game::ShareXP` **1228–1271** (cited 1573–1605), the journal trio **1009–1130**, `Map::HasActor` **2578** / `GetActorByResource` **2174** / `GetActorCount` **1987** / `GetActorByGlobalID` **1859** / `GetActorByScriptName` **2184**, `Scriptable::ResetCastingState` **930–939**, `DestroySelf` **5778**, `SPLImporter::GetExtHeader` **171**. Two rows were wrong _files_: `FT_TOHIT` is `Interface.h:244` (the GUIOPT.py cite is the checkbox that sets it) and `Mix_PlayChannel` is `plugins/SDLAudio/ChannelManager.cpp:44`, not `SDLAudio.cpp`. **r2150 cleared twenty-six test files (27 rows) — 169 → 142.** Two were relapses from r2149's own edits, caught by the immediate re-run (the discipline is: never trust an edit the checker has not re-read): `CoreInitializationException is an Error (…)` still put `Error` in the slot, and `SDLAudioBackend::LoadSound (SDLAudio.cpp:99–123)` named the method over its _caller's_ span (`LoadSound` is **371–402**; 99–123 is `CommonStream`-side setup). New spans read from the oracle: `EffectQueue::RemoveEquippingEffects` **1396** / `RemoveAllNonPermanentEffects` **1644** / `GetSavedEffectsCount` **2254** / `GetNextSavedEffect` **2186**, `InitActorPos` **393–431** with `STARTARE` as prose, `NightTint` **2194** / `DuskTint` **2195**, `DelMap` **747–810** (`PurgeArea` at 801), `ControllerButton` enum **70–86**, `EventMgr::MouseDown` **1289**, `ResolveStatBonus` **4177–4213** (the `FindTableValue` call is 4206), `ReadItemTable` **3158–3184**, `SEPIA` **175–179**, `EnablePulsating` (**Button.h:130**), `ButtonDragDestHandler` **299–314** / `SelectionChanged` **343–364**, `CreateClockButton` **10–28**, `LeftIndex is None` **264–266** (there is no `INVALID_VALUE` in any GUIScript), `AddSlotItem` **6977**, `CursorMouseUp` **518**, `Slider.cpp:51`, `Font::StringSizeWidth` **539**, `BlitFlags::NONE` **151**, `EventMgr::SetModState` **146**, `ReplaceSubview` (**GUIClasses.py:145**), `GemRB_ExecuteString` **7880**, and `CS_HIDEGUI` is **`Game.h:73`**, not `Interface.h`. `CharGenEnd (CharGenEnd.py:18–150)` was a module name in the slot; it is a bare range now. **r2151 cleared forty-eight test files (46 rows) — 142 → 96**, the largest single round of the sweep. The `Upstream (…)` family (three files) was a bare prose word in the slot — the cites now read `DisplayMessage.cpp:374–388 — upstream:`. Four names were _concepts_, not symbols: `ERRORs`/`WARNING`/`Tuning`-style prose now reads "is logged", `SPWI101` became `ResolveSpellName` (**GSUtils.cpp:151–166**), `StoredObjects IDs` became `LastTrigger .. LastProtectee` (**Objects.cpp:156–458**) and `PlayerN/PartySlotN` became `Player1 .. Player6Fill` (**482–631**). Wrong files: `FT_TOHIT` is `Interface.h:244`; `MOUSE_NONE` is `WindowManager.h:42`; `SetDisplayText` is `GameControl.cpp:2876`; `GameSetScreenFlags`'s function is **GUIScript.cpp:3136**. Neighbouring/sub-body spans re-read: `Game::SetControlStatus` **1405–1412**, `AskAndExit` **1988–2007**, `Main` **995–1081**, `LoadEncoding` **1607–1662**, `GameFeatures` **Interface.h:306**, `Map::Shout` **1623–1642**, `Map::InitActors/JumpActors/SelectActors` **1718/2001/2015**, `PlayArmorSound` **11800**, `Movable::Stop` **943–975**, `TrimStaleLeadingSteps` **585–615**, `LeftDialog` **577–580**, `PartyMemberDied` **1339–1376**, `AddProjectileImmunity` **10461**, `UpdatePosCounter` **11844**, `ForceScriptCheck` **8390–8400**, `TranslateStat` **659**, `ClearAllActions` **4915**, `TakePartyItem` **4151–4189** / `TakePartyItemAll` **4190**, `InvalidSlot` **46–49**, `Job..` and `SDLPixelIterator.h` **28**. **r2152 cleared thirty-eight test files (38 rows) — 96 → 58.** Two `Upstream (…)` relapses (r1662, and r1372's own fix a round later — the enclosing function of 1191 is `ApplyEffect`, not `AddEffect`) show the re-run discipline is load-bearing. New families: **a Python dict key or 2da row name is not a symbol** — `QuitAfterSave` is `SetVar("QuitAfterSave",1)` at **GUIOPT.py:462**, `CLERIC` is a clastext row (the keyed table is **GUICommon.py:105–106**), and `TranslucentBlt`/`StaticAnims` were one line off (**167/168**). Two **port-only names** removed: `QF_EXITGAME` (upstream calls `GemRB.Quit`, **GUIOPT.py:467–469**) and `EXT_BY_TYPE` (the upstream table is `TypeExt`; `extToType` is the port's). Bodies re-read: `TryToDefend` **1810–1814**, `TryToPick` **1819–1841**, `ReadGameTimeTable` **896–916**, `SetLastTrigger` **2575–2579**, `Control::OnKeyPress` **326–332**, `IniSpawn::IniSpawn` **51–120**, `FavouriteWeapons` **PCStatStruct.h:134**, `IE_TRAPS` **274**, `AvatarStruct` **CharAnimations.h:118**, `PLLoop` **112**, `SetStat` **2524**, `GetHighestLevel` **10803**, `pcf_stat` **1196–1207**, `DelMap` **747–826**, `HandleBonus` **876–890**, `SetSubtitles` **MoviePlayer.cpp:21**, `Length` **PosixFile.cpp:33–40**, `AddLRSuffix` **2369**, `GemRB_GetPartySize` **4754**, `PortraitButtonOnPress` **315–330**. **r2153 cleared forty-eight test files (47 rows) — 58 → 8, and every one of the 8 left is inside the two files the concurrent session owns** (`GameControl.js` 5, `Scriptable.js` 2) plus `r1464-cheat-keys.test.js`. The sweep's own scope is closed: 1 017 → 8 (from 8 228 named cites). Three of this round's rows were relapses of my own earlier edits caught by the re-run (`TranslucentBlt`/`StaticAnims` were one line below where I had moved them, `LeftTopIndex` was never in 104–109). Two **port-only identifiers** went: `TriggerClick` (a triggernames row, not a C++ symbol) and `SetAndGetColor` (upstream is `Palette::SetColor`, **55–59**). Two **row names**: `CAN_STUFF` is `ITMActions::CAN_STUFF` at **GUIScript.cpp:9110**, and `FILLBAR` is the BAM name in `PortraitWindow.py:63`. Spans re-read: `FX_PERMANENT` **2794**, `Parameter2` **7711→7713 / 7759→7761**, `RestoreSpellLevel` **7250**, `IE_BOUNCE` **5820**, `fx.Pos` **4033**, `FX_NOT_APPLIED` **5240**, `ChangeName` **3585**, `FX_DURATION_JUST_EXPIRED` **1327**, `PASSABLE` **PathFinder.h:204**, `CachedActorsState` **68**, `GetPreview` **144**, `CanMoveItem` **9407**, `DCMainSkillsPress` **443**, `GemRB.Roll` **4572**, `GemRB.GetItem` **9212**, `IE_GUI_BUTTON_PICTURE` **Button.h:29**, `EnterGame` **Game.py:12–17**, `Resource` **4985**, `CheckSynonym` **1438**, `GetGameVar` **4156**, `PointInside` **Region.h:139**, `PurchasedAmount` **320**, `Xor` **615**, `GEM_ERROR` **146**, `CreateSprite` **351–366**, `CreateStats/SetActionButtonRow/InitButtons` **6522/9081/9978**, `ContainsDamageOpcode` **357** / `ContainsTamingOpcode` **373**, `ResetMC` **10570**, `SetupFist` **10098**, `RemoveItem` **326** / `RemoveItemByName` **337**, `SEARCHMAP_TILE_DIAGONAL` **531**, `GetDistance` **483**, `WorldMapArray` **542**. | `open` — 41 fixed r1932, 839 settled r2126–r2153 (backlog 1017 → 8; all 8 sit in files the concurrent session owns, so this sweep's scope is closed) |
 
@@ -2134,7 +2134,7 @@ is now the number that tracks this finding down.
 ## 2026-12-07 · r1931 — first per-file GUI read: `View.cpp`'s flagged rows (**GUI-3, GUI-4 fixed**)
 
 Plan §8 item 4's per-file §2.1 reads begin at the census's top-ranked file. The six STUB/SHALLOW
-rows of `core/GUI/View.cpp` were read against the oracle ([audit §7](audit-gui-seams-2026-12-07.md)):
+rows of `core/GUI/View.cpp` were read against the oracle ([audit §7](archive/audits/audit-gui-seams-2026-12-07.md)):
 four are artefacts or a documented deviation, two are real gaps.
 
 | GUI-3 | P3 | `View.isDisabledCursor` | `View.cpp:145–151` | Returned `false` unconditionally, with a comment claiming "the port has no DebugMode switch" — stale: `Debug.js` has the `DebugModes` word and `inDebugMode`. Under `DebugMode::VIEWS` upstream answers `IsDisabled()`, and the cursor lookup (`WindowManager.js:516` via `Window.cpp:495–497`) consumes exactly that. Fixed: the VIEWS arm, the window-forwarded hint pinned. | `fixed r1931` (`r1931-view-gui-rows.test.js`) |
@@ -2151,7 +2151,7 @@ documented clip deviation.
 The `--seams` census (19 GUI `.cpp` records, plan §8 item 1) reported 1–2 unresolved upstream
 functions on five files. A fresh run named them; every one is a body the port keeps inside
 another function, and all are now registered in `scripts/port-resolve.mjs` `FOLDED` — see
-[`audit-gui-seams-2026-12-07.md`](audit-gui-seams-2026-12-07.md) §6 for the row-by-row table:
+[`audit-gui-seams-2026-12-07.md`](archive/audits/audit-gui-seams-2026-12-07.md) §6 for the row-by-row table:
 
 | GUI-2 | P3 | `core/GUI/Window.js`, `WindowManager.js`, `View.js`, `TextArea.js`, `TextSystem/TextContainer.js` | `WindowManager.cpp:351–358`, `Window.cpp:361–386,388–401`, `View.cpp:20–28`, `TextArea.cpp:102–105`, `TextContainer.cpp:421–441` | Seven upstream functions looked absent: `ScreenPosFromEvent`, `DispatchMouseMotion`, `DispatchMouseDown`, `View::DragOp::DragOp`, `SpanSelector::KeyEvent` and the two `EraseContent` overloads. All seven are the port's inline single-pass dispatch / class constructor / erase helpers, each with the upstream span cited at the JS site. Also fixed: `TextContainer.js:490,501` cited `:401–412`/`:414–421`, which is `RemoveContent`'s span — 20 lines off the `EraseContent` bodies. | `fixed r1930` (7 folds; cites corrected) |
 
@@ -2194,7 +2194,7 @@ note-trail reading, `core/Inventory.cpp` first) is the next ledger unit.
 
 ## 2026-12-07 · r1927 — Phase 6 §9.2 verified; the ledger's hand percentages lag it (**LB-1 open**)
 
-Report: [`audit-ledger-baseline-2026-12-07.md`](audit-ledger-baseline-2026-12-07.md).
+Report: [`audit-ledger-baseline-2026-12-07.md`](archive/audits/audit-ledger-baseline-2026-12-07.md).
 
 Verified clean in the same pass (§9.2 items 1 and 3): `Actor::CheckOnDeath` / `DestroySelf`
 (`Actor.cpp:5783–5920`) are ported (`Actor.js:5474`, `:6005`) and pinned by
@@ -2208,7 +2208,7 @@ Verified stays **966** (no ledger status changed this round).
 ## 2026-12-07 · r1925 — Phase 5 §8's named GUI-seam gaps (verified clean)
 
 Verification pass, no engine change. Report:
-[`audit-gui-seams-2026-12-07.md`](audit-gui-seams-2026-12-07.md). The §8 item-2 gap list was
+[`audit-gui-seams-2026-12-07.md`](archive/audits/audit-gui-seams-2026-12-07.md). The §8 item-2 gap list was
 carried from the r1772 notes; checked one by one against `_blobs_/gemrb-master/gemrb/` it is
 now closed — and four of its thirteen names were never gaps at all:
 
@@ -2912,7 +2912,7 @@ node while the sprite is already part-way to the next one. A test that asserts `
 
 ## 2026-12-06 · r1870 — ScriptedAnimation closed: one real type slip, two silent guards
 
-[`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § fourth slice. `loadVVC`
+[`audit-scriptedanimation-2026-12-06.md`](archive/audits/audit-scriptedanimation-2026-12-06.md) § fourth slice. `loadVVC`
 (`:191–307`), `updateSound`/`stopSound` (`:518–551`) and the four palette helpers (`:349–383`, `:704–731`)
 now read against the oracle end to end and pinned by 23 tests
 (`r1870-scriptedanimation-vvc.test.js`). Verified 871 → 879.
@@ -2942,7 +2942,7 @@ future "cleanup" of that loop cannot silently break SPBLDTOP-style 0-indexed VVC
 
 ## 2026-12-06 · r1869 — LoadAnimationFactory read and pinned: clean, cycle-type laws recorded
 
-[`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § third slice.
+[`audit-scriptedanimation-2026-12-06.md`](archive/audits/audit-scriptedanimation-2026-12-06.md) § third slice.
 `LoadAnimationFactory` (`ScriptedAnimation.cpp:80–180`) matches the oracle. Pinned by 11 tests
 (`r1869-scriptedanimation-factory.test.js`): the first-empty-cycle stop, the `gettwin` rewrites, the
 five/nine orientation folds with their mirror thresholds, the Double phase stride and twin spawn, and the
@@ -2951,7 +2951,7 @@ binding) documented in place. Verified 870 → 871.
 
 ## 2026-12-06 · r1868 — ScriptedAnimation's three bodies: all clean, now pinned
 
-[`audit-scriptedanimation-2026-12-06.md`](audit-scriptedanimation-2026-12-06.md) § second slice. `UpdatePhase`
+[`audit-scriptedanimation-2026-12-06.md`](archive/audits/audit-scriptedanimation-2026-12-06.md) § second slice. `UpdatePhase`
 (`:434–505`), `UpdateDrawingState` (`:550–568`) and `Draw` (`:586–649`) read against the oracle and pinned by
 `r1868-scriptedanimation-bodies.test.js` (20 tests) — **no divergence**. Two subtleties the pins now hold:
 `Delay` is measured in **frames** (subtracted with the frame count `inc`, `:456`), and `Draw`'s `ShaderTint`
@@ -2976,7 +2976,7 @@ pinned (`r1867-scriptedanimation-unmentioned.test.js`, 8 tests) — no divergenc
 
 ## 2026-12-06 · r1866 — CreateDerivedStats and ReinitQuickSlots pinned; the prose sweep is closed
 
-[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1866 slice. The last two
+[`audit-prose-markers-2026-12-06.md`](archive/audits/audit-prose-markers-2026-12-06.md) § r1866 slice. The last two
 prose claims read against `Actor.cpp:10586–10647` and `:5993–6099` and pinned by
 `r1866-actor-derived-quickslots.test.js` (13 tests) — **no divergence**. Noted on the way: `IE_CR` and
 `IE_XPVALUE` are the same stat id (43), which silently falsified the first draft of the HoF xp assertion.
@@ -2988,7 +2988,7 @@ each oracle body, **18 methods that had no test at all** now pinned, **1 real di
 
 ## 2026-12-06 · r1865 — TouchAttack and TryToHideIWD2: both clean, both now pinned
 
-[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1865 slice. The last two
+[`audit-prose-markers-2026-12-06.md`](archive/audits/audit-prose-markers-2026-12-06.md) § r1865 slice. The last two
 stealth/attack rolls were read against `Actor.cpp:11853–11897` and `:11171–11243` and pinned by
 `r1865-actor-stealth-touch.test.js` (12 tests) — **no divergence**. `hideFailed` is module-private, so the
 two failure arms are observed through the messages it prints (`ROLL8`/`ROLL7`) with `third` set; the
@@ -3014,7 +3014,7 @@ Two more of Actor's prose claims were pinned in the same round (`AddAnimation`'s
 
 ## 2026-12-06 · r1863 — seven of Actor's last fourteen prose claims: all clean, now pinned
 
-[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1863 slice.
+[`audit-prose-markers-2026-12-06.md`](archive/audits/audit-prose-markers-2026-12-06.md) § r1863 slice.
 `DisplayStringOrVerbalConstant`, `Gemrb2IWD2Qslot`, `GetArmorSound`, `PlayCritDamageAnimation`,
 `SetMCFlag`, `DropItem` and `UnlockPalette` read against the oracle and pinned
 (`r1863-actor-tail.test.js`, 12 tests) — **no divergence**. `GetArmorSound`'s documented quirk (the
@@ -3023,7 +3023,7 @@ seeding until both arms appear. Verified 851 → 858; 7 claims left.
 
 ## 2026-12-06 · r1862 — Actor's 55 prose claims: 41 re-pinned, 14 held for a pin
 
-[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1862 slice. 41 of the 55
+[`audit-prose-markers-2026-12-06.md`](archive/audits/audit-prose-markers-2026-12-06.md) § r1862 slice. 41 of the 55
 `verified rNNNN` doc-blocks in `Actor.js` re-pinned after a scan that requires Actor to be imported, an
 actor-shaped receiver (so `map.addAnimation(` cannot be mistaken for `Actor.addAnimation`) and a `test()`
 title naming the method. The other 14 have no such call site and stay in the prose bucket until pinned
@@ -3031,7 +3031,7 @@ title naming the method. The other 14 have no such call site and stay in the pro
 
 ## 2026-12-06 · r1861 — Projectile's 11 prose claims: five had no pin (all clean vs the oracle)
 
-[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1861 slice. All 11
+[`audit-prose-markers-2026-12-06.md`](archive/audits/audit-prose-markers-2026-12-06.md) § r1861 slice. All 11
 `verified rNNNN` doc-blocks in `Projectile.js` re-pinned; no divergence. Five had no test naming them:
 `AddTrail` (`:650–680`), `DrawChildren` (`:1455–1461`), `DrawExplosion` (`:1808–1821`), `DrawLine`
 (`:1850–1870`), `DrawPopping` (`:1902–1928`) — all pinned by `r1861-projectile-prose.test.js` (13
@@ -3039,7 +3039,7 @@ tests). Verified 799 → 810, backlog 66 → 55, all of it now in `Actor.js`.
 
 ## 2026-12-06 · r1860 — GameControl's 31 prose claims: five methods had no pin behind the claim
 
-[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1860 slice. All 31
+[`audit-prose-markers-2026-12-06.md`](archive/audits/audit-prose-markers-2026-12-06.md) § r1860 slice. All 31
 `verified rNNNN` doc-blocks in `GameControl.js` re-pinned; **no divergence from the oracle**, but five
 claimed methods had no test naming them (`TryToTalk`, `UpdateTargetMode`, `GetFormationPoints`,
 `InitFormation`, `PerformActionOn` — the last three are reached only through `onMouseUp`/`updateCursor`),
@@ -3049,7 +3049,7 @@ backlog 97 → 66.
 
 ## 2026-12-06 · r1859 — CharAnimations' 29 prose claims: all clean, all re-pinned
 
-[`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md) § r1859 slice. All 29 remaining
+[`audit-prose-markers-2026-12-06.md`](archive/audits/audit-prose-markers-2026-12-06.md) § r1859 slice. All 29 remaining
 `verified rNNNN` doc-blocks in `CharAnimations.js` read against the oracle and re-pinned to the suite that
 exercises them; **no divergence**. Three had no test at all (`SetHelmetRef`, `SetWeaponRef`,
 `SetOffhandRef` — `CharAnimations.cpp:407–437`, pinned by `r1859-charanimations-refs-and-lr2.test.js`), and
@@ -3068,11 +3068,11 @@ rule is that only a named, existing test counts — and never as reviewed, a wea
 table row, a paragraph and a console field, and `scripts/verify-status-core.test.js` pins the grammar.
 Two of the 130 (`addLRSuffix2`, `addMMR2Suffix`) were also the only ones no test named; they were read
 against `CharAnimations.cpp:2246–2309` / `:2512–2583` and pinned by
-`r1858-charanimations-suffix2.test.js`. Report: [`audit-prose-markers-2026-12-06.md`](audit-prose-markers-2026-12-06.md).
+`r1858-charanimations-suffix2.test.js`. Report: [`audit-prose-markers-2026-12-06.md`](archive/audits/audit-prose-markers-2026-12-06.md).
 
 ## 2026-12-06 · r1857 — GameControl's six unmentioned methods: all clean (735 verified)
 
-[`audit-gamecontrol-unmentioned-2026-12-06.md`](audit-gamecontrol-unmentioned-2026-12-06.md) — §7.2 item 4,
+[`audit-gamecontrol-unmentioned-2026-12-06.md`](archive/audits/audit-gamecontrol-unmentioned-2026-12-06.md) — §7.2 item 4,
 first slice. 105 methods, 99 named by a suite, six not: `getMainSelectedActor`, `getTalkInitiator`,
 `commandSelectedMovement`, `flagsChanged`, `getTargetActionCursor`, `scaleViewport`. **No divergence** —
 every branch matches the oracle, including `CommandSelectedMovement`'s party-then-summons order, its
@@ -3082,7 +3082,7 @@ every branch matches the oracle, including `CommandSelectedMovement`'s party-the
 
 ## 2026-12-06 · r1784 — TileMap + Video slices (1.14): both flipped to `ported`
 
-Report: [`audit-tilemap-video-2026-12-06.md`](audit-tilemap-video-2026-12-06.md). Plan §4 item
+Report: [`audit-tilemap-video-2026-12-06.md`](archive/audits/audit-tilemap-video-2026-12-06.md). Plan §4 item
 1.14 predicted "complete engine-side; remaining = host video seam" — the census confirms it:
 **every** row in both files scores full branch credit (`TileMap.cpp` 26/26, `Video.cpp` 27/27), so
 the residual 53.7 % / 44.5 % is comments, declarations and the pure-virtual forwarding the SDL
@@ -3101,7 +3101,7 @@ blit/clip/flag pipeline were read against their spans.
 
 ## 2026-12-06 · r1783 — Scriptable family slice (1.13): MoveTag + the TRIGGERS line
 
-Report: [`audit-scriptable-family-2026-12-06.md`](audit-scriptable-family-2026-12-06.md).
+Report: [`audit-scriptable-family-2026-12-06.md`](archive/audits/audit-scriptable-family-2026-12-06.md).
 Plan §4 item 1.13 (Container, Door, Highlightable, InfoPoint, Movable, Scriptable): 159 rows,
 0 unresolved, flags 35 → 5 (four `OVERLOAD` merges and two faithful compactions), 45 cite
 lines corrected.
@@ -3121,7 +3121,7 @@ use-point/portal/trap pair, Movable's `SetMovementState`/`MoveLine`/`TrimStaleLe
 
 ## 2026-12-06 · r1780 — GameData slice (1.10): two cite rows, file done
 
-Report: [`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md). Plan §4 item 1.10.
+Report: [`audit-gamedata-2026-12-06.md`](archive/audits/audit-gamedata-2026-12-06.md). Plan §4 item 1.10.
 Four census flags → 2: `SaveAllStores` and `AddLOS` were **cite-off-by-N** again (the ranges began
 on the `EraseStore` tail and on the blank line above the signature), fixed here; `GetEffect` and
 `GetSpecialSpell` are documented seam folds (`loadEffect`, `getSpecialSpells`) whose branch counts
@@ -3136,7 +3136,7 @@ latch, `LoadCreature`'s full path (`.chr` vs `GetCreature`, `creVersion`, stance
 
 ## 2026-12-06 · r1779 — Inventory slice (1.9): 13 cite rows + D-5, file done
 
-Report: [`audit-inventory-2026-12-06.md`](audit-inventory-2026-12-06.md). Plan §4 item 1.9.
+Report: [`audit-inventory-2026-12-06.md`](archive/audits/audit-inventory-2026-12-06.md). Plan §4 item 1.9.
 16 census flags → 4, all recorded artifacts (`Init` and `HasItemInSlot` are faithful
 compactions, `GetWeaponSlot` is the r1769 overload pair, `GetEquipExclusion` now states its
 `FreeItem` deviation at the body). Twelve rows were cite hygiene — two ranges started on the
@@ -3153,7 +3153,7 @@ spans.
 
 ## 2026-12-06 · r1778 — Projectile slice (1.8): six rows closed, file verified clean
 
-Report: [`audit-projectile-2026-12-06.md`](audit-projectile-2026-12-06.md). Plan §4 item 1.8.
+Report: [`audit-projectile-2026-12-06.md`](archive/audits/audit-projectile-2026-12-06.md). Plan §4 item 1.8.
 The eight census flags on `Projectile.cpp` all read: two are documented overload merges
 (`SetTarget`'s point/actor pair and `LineTarget`'s iterator form are one JS body each), one was
 the census's own constructor mis-pairing (**D-1**, fixed in this round — the JS index dropped
@@ -3172,7 +3172,7 @@ branch count.
 
 ## 2026-12-06 · r1770 — Actor flag slice (1 row, closed)
 
-Report: [`audit-actor-flags-2026-12-06.md`](audit-actor-flags-2026-12-06.md). Ten census flags on
+Report: [`audit-actor-flags-2026-12-06.md`](archive/audits/audit-actor-flags-2026-12-06.md). Ten census flags on
 `Actor.cpp` read and closed: nine were explained (PST branches present, the ctor's GameType guard is
 boot wiring, `InitActorTables`' feature reads live where they are consumed, two upstream TODOs, one
 split function) and one was a real gap — the pathfinder debug traces — now ported and pinned. The row
@@ -3180,7 +3180,7 @@ is in [`found-issues-archive.md`](found-issues-archive.md#2026-12-06--r1770--act
 
 ## 2026-12-06 · r1769 — Inventory equip/slot slice (3 rows, all closed)
 
-Report: [`audit-inventory-equip-2026-12-06.md`](audit-inventory-equip-2026-12-06.md). Three rows: one
+Report: [`audit-inventory-equip-2026-12-06.md`](archive/audits/audit-inventory-equip-2026-12-06.md). Three rows: one
 recorded port addition (the upstream-declared, never-defined `Inventory::GetRangedSlot`), one
 cite-hygiene fix, and one **disproven** engine finding (the census's `STUB` on `getWeaponSlot` was an
 overload pairing artifact; the tool now reports `OVERLOAD`). All three are in
@@ -3189,7 +3189,7 @@ The slot cluster's laws themselves were verified clean — see the report's §1 
 
 ## 2026-12-06 · parity wave 16 — six-auditor 1:1 re-verification (48 rows, all closed)
 
-Report: [`audit-parity-wave16-2026-12-06.md`](audit-parity-wave16-2026-12-06.md). Three rows closed in r1764
+Report: [`audit-parity-wave16-2026-12-06.md`](archive/audits/audit-parity-wave16-2026-12-06.md). Three rows closed in r1764
 (archived as `LB-01`/`LB-02`); the other 45 closed in r1766 and moved verbatim, with their status, to
 [`found-issues-archive.md`](found-issues-archive.md).
 
@@ -3203,8 +3203,8 @@ Font _selection_ on the web (TTF for `FLAGS=0` rows, BAM elsewhere) was checked 
 
 ## 2026-12-06 · code review wave 15 — 39 rows (verification-only)
 
-Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md) with six
-per-slice reports in [`audit-code-review-wave15-2026-12-06/`](audit-code-review-wave15-2026-12-06/).
+Report: [`audit-code-review-wave15-2026-12-06.md`](archive/audits/audit-code-review-wave15-2026-12-06.md) with six
+per-slice reports in [`audit-code-review-wave15-2026-12-06/`](audit-code-review-wave15-2026-12-06).
 **All 39 rows closed** — r1759b (W15-04, W15-39), r1760 (W15-01–03, W15-38), r1761 (W15-05, W15-06)
 and r1763 (the other 31: 30 fixed, W15-17 closed as a PST:EE known issue in
 [`known-issues.md`](known-issues.md)). Every row is in
@@ -3212,8 +3212,8 @@ and r1763 (the other 31: 30 fixed, W15-17 closed as a PST:EE known issue in
 
 ## 2026-12-05 · parity wave 14 — six-auditor 1:1 re-verification (61 rows, verification-only)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) with six per-slice
-reports in [`audit-parity-wave14-2026-12-05/`](audit-parity-wave14-2026-12-05/). Six parallel
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) with six per-slice
+reports in [`audit-parity-wave14-2026-12-05/`](audit-parity-wave14-2026-12-05). Six parallel
 auditors on disjoint scopes, scoped against wave 13's own blind spots (Actor deep read, spine,
 map/persistence, effects/rules, GUI/render, script layer + GUIScripts), oracle
 `_blobs_/gemrb-master/gemrb/` @ `cf82209`. Batches landed: **B1 (dead DI wiring) and B2 (the Python surface) in r1749, B3 (the two
@@ -3263,8 +3263,8 @@ are **not** defects and are recorded here so a later round does not re-dig them:
 
 ## 2026-12-05 · parity wave 13 — six-auditor 1:1 verification sweep (97 rows, verification-only)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md) with six per-slice reports in
-[`audit-parity-2026-12-05/`](audit-parity-2026-12-05/). Six parallel auditors on disjoint
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md) with six per-slice reports in
+[`audit-parity-2026-12-05/`](audit-parity-2026-12-05). Six parallel auditors on disjoint
 directory scopes (spine/platform, game/map/persistence, scriptable entities, effects/rules/items,
 GUI/render, script layer + GUIScripts), oracle `_blobs_/gemrb-master/gemrb/` @ `cf82209`.
 **No fix landed in the audit wave** — the rows were written `open`; batch order is in the report's
@@ -3296,7 +3296,7 @@ mismatches, plus `GSUtils`, `Matching`, `Targets`, `ParseBCS`, `ParseText`, `Scr
 
 ## 2026-12-04 · r1708 — whole-engine validation pass (wave 12)
 
-Report: [`audit-engine-validation-2026-12-04.md`](audit-engine-validation-2026-12-04.md).
+Report: [`audit-engine-validation-2026-12-04.md`](archive/audits/audit-engine-validation-2026-12-04.md).
 Never-audited files read function-by-function (Targets, DialogLinks, BucketPriorityQueue,
 opcode_params, ScriptEngine, GUICG2/4/22, SDLAudio; Matching re-read) plus whole-engine
 censuses (stub seams vs `boot.js`, silent `catch`, unbounded loops, RNG/clock bypass,
@@ -3321,7 +3321,7 @@ Three read-only slices compared the oracle function-by-function (every branch, c
 seam) for the three largest "partial" subsystems. The method census had already proved the
 manifest percentages stale (1073/1073 upstream method names present), so the findings are all
 behavioural depth — twelve of them seams that silently answered nothing. Report:
-[`audit-gaps-2026-12-03.md`](audit-gaps-2026-12-03.md); all 18 rows are archived with their fix
+[`audit-gaps-2026-12-03.md`](archive/audits/audit-gaps-2026-12-03.md); all 18 rows are archived with their fix
 status and pins at
 [`found-issues-archive.md`](found-issues-archive.md#2026-12-03--r1707--behavioural-gap-sweep-inventory-gamedatagame-mapscriptablemovable).
 
@@ -3332,7 +3332,7 @@ truthfulness fix (GD-5).
 
 ## 2026-12-02 · CHU window audit (all 476 BG2:EE window records: logic, parity, look)
 
-Full report: [`audit-chu-windows-look-2026-12-02.md`](audit-chu-windows-look-2026-12-02.md).
+Full report: [`audit-chu-windows-look-2026-12-02.md`](archive/audits/audit-chu-windows-look-2026-12-02.md).
 Method: every authored CHU window record of the ship install rendered through the
 port's own import+draw path and swept with input (`npm run chu:gallery` /
 `npm run chu:interact`, see [`chu-window-audit-harness.md`](chu-window-audit-harness.md)).
@@ -3406,21 +3406,21 @@ audit, not a silent edit alongside an audio fix.
 
 ## 2026-12-02 · Platform shim audit (audio, filesystem, time)
 
-The [platform shim audit](audit-platform-shims-2026-12-02.md) found 16 issues (A1–A10, F1–F6), all fixed in r1698. The rows are in the archive. Open from the same pass: none. Verified clean: the time seams (one clock), the node filesystem adapter, VFS path resolution, `FileStream.seek` bounds, and the save-overlay write seams.
+The [platform shim audit](archive/audits/audit-platform-shims-2026-12-02.md) found 16 issues (A1–A10, F1–F6), all fixed in r1698. The rows are in the archive. Open from the same pass: none. Verified clean: the time seams (one clock), the node filesystem adapter, VFS path resolution, `FileStream.seek` bounds, and the save-overlay write seams.
 
 ## 2026-12-02 · SDL proxy audit
 
-The [SDL proxy audit](audit-sdl-proxy-2026-12-02.md) found 14 issues over two rounds (S1–S14), all fixed the same day. The rows are in the archive. Verified clean: event queue, wheel accumulation, render state rules, window grab, and window events.
+The [SDL proxy audit](archive/audits/audit-sdl-proxy-2026-12-02.md) found 14 issues over two rounds (S1–S14), all fixed the same day. The rows are in the archive. Verified clean: event queue, wheel accumulation, render state rules, window grab, and window events.
 
 ## 2026-12-02 · CHU verification
 
-All 35 installed BG2:EE packs parsed under the stricter record validation. The [CHU audit](audit-chu-bg2ee-2026-12-02.md) contains the detailed census and fix status. Closed findings moved to the archive.
+All 35 installed BG2:EE packs parsed under the stricter record validation. The [CHU audit](archive/audits/audit-chu-bg2ee-2026-12-02.md) contains the detailed census and fix status. Closed findings moved to the archive.
 
 ## r1694 (2026-12-03, wave-11 six-verifier sweep — 7 P0 rows: 6 real + 1 disproven, 25 P1/MED fixed, ~24 P2 open)
 
 Six verifier subagents (world, scriptable, effects, uicore, guisc, services) audited
 their slices read-only against the oracle; the consolidated record is
-[`audit-wave11-report.md`](audit-wave11-report.md) (raw per-slice reports in `grb-tmp/`,
+[`audit-wave11-report.md`](archive/audits/audit-wave11-report.md) (raw per-slice reports in `grb-tmp/`,
 gitignored). The six real P0 rows and 25 P1/P2 rows were fixed in this round and are
 listed with their pinning tests in that report; the P2 rows that stay open are listed
 there too (item `P2 / still open`).
@@ -3443,7 +3443,7 @@ attacker), `interface-scroll-cursor.test.js` and `gui-windowmanager.test.js`
 First audit with **100 % file coverage as a deliverable** (527 source files / 188,737 lines,
 every file carrying a coverage row) and the first to separate _what is wrong_ from _what was
 read_. Full detail, per-area coverage tables, LOW/INFO rows and the disproven record live in
-[`audit-wave10-report.md`](audit-wave10-report.md); raw verifier reports in `grb-tmp/`
+[`audit-wave10-report.md`](archive/audits/audit-wave10-report.md); raw verifier reports in `grb-tmp/`
 (gitignored). Nothing was fixed in this wave (rule 20: the record first).
 
 ### HIGH (7) — all `fixed r1649` (see [`found-issues-archive.md`](found-issues-archive.md))
@@ -4012,7 +4012,7 @@ target)` exactly as EffectQueue.cpp:1679–1691 does (the real `loadTable`/
   Law from now on: assert on primitives, ids or `===` with a message — never hand the
   assertion two engine graphs. The rule-22 ceiling is the backstop if one slips in.
 
-## r1626 (2026-12-01, post-r1625 audio parity re-audit — report [`audit-r1625-audio-report.md`](audit-r1625-audio-report.md); raw subagent reports in grb-tmp/audit-r1625-*.md)
+## r1626 (2026-12-01, post-r1625 audio parity re-audit — report [`audit-r1625-audio-report.md`](archive/audits/audit-r1625-audio-report.md); raw subagent reports in grb-tmp/audit-r1625-*.md)
 
 All fixed r1626, pinned in `packages/engine/test/r1626-audio-parity.test.js` (11 pins), updated `r1625-audio-polish.test.js` / `audio-music.test.js` / `packages/platform-web/test/audio.test.js`:
 
@@ -4048,7 +4048,7 @@ All fixed r1626, pinned in `packages/engine/test/r1626-audio-parity.test.js` (11
 - 2026-12-01T00:15Z · **low** · audio seam / log truth · `platform-web/src/audio.js` ran `decodeAcm` first and, on _any_ throw, warned “ACM decode failed for …” before the native decoder — so every legitimately-Ogg EE sound produced a scary (and wrong) ACM failure line at boot. Upstream has no such step: each SoundMgr reader claims its own signature (`ACMReader.cpp:18–27`, `OGGReader.cpp:63–67`, `WAVReader.cpp:120`) and `ResourceManager::GetResource` takes the first that accepts the stream · **fixed r1630** — the adapter now calls the engine's `isAcmSound` and only ACM bytes take the `decodeAcm` path; an ACM failure (real corruption) still logs rule 12 and falls back, and a failed native decode logs `decode failed for <name>` and rethrows. Pins: `packages/platform-web/test/audio.test.js` (r1630 ×3)
 - 2026-12-01T00:15Z · info · GUI window frame · `Window frame edge 'STON10L' unavailable` is **already an accepted entry** in [`known-issues.md`](known-issues.md#gui-chrome): `WinFrameEdge` builds `STON` + `10` + edge letter (`WindowManager.cpp:765–789`) and BG2:EE ships no `STON10L`/`STONL` art at all (`grb find <game> ^ston` → STONSL10/STONSML only), upstream silently draws no frame (`:600–601`), our line is the deliberate once-per-ref rule-12 addition · **no port bug (verified clean)**
 
-## Wave 8 (2026-11-30T22:21Z CHU-UI audit: CHU construction, window/event runtime, all 79 GUIScripts, binding census) — **V1 registry + V3 + V4 + V7 fixed r1629**; report [`audit-wave8-report.md`](audit-wave8-report.md)
+## Wave 8 (2026-11-30T22:21Z CHU-UI audit: CHU construction, window/event runtime, all 79 GUIScripts, binding census) — **V1 registry + V3 + V4 + V7 fixed r1629**; report [`audit-wave8-report.md`](archive/audits/audit-wave8-report.md)
 
 Six parallel read-only audit subagents over the CHU UI surface (143 findings: 18 high / 42 medium / 61 low / 22 info; 58 disproven), plus a lead verification pass. Raw reports `grb-tmp/audit-w8-{chu-build,chu-runtime,hud,panels,screens,progression}.md`. Nothing fixed yet.
 
@@ -4060,7 +4060,7 @@ Six parallel read-only audit subagents over the CHU UI surface (143 findings: 18
 - 2026-11-30T22:21Z · disproven · GUICommon · "`setGamedaysAndHourToken` treats gameTime ticks as seconds (15× too large)": the port divides by 7200/300/60 exactly as `GUICommon.py:118–131`; inputs are ticks on both sides (`GUICommon.js:401–418`) · **disproven**
 - 2026-11-30T22:21Z · adjusted · level-up · "`maximumHP: true` makes the HP-roll branch unreachable": `LUCommon.js:294–300` does read `GetVar("Maximum HP")` + difficulty, so rolling is reachable; only the boot seam hardcodes `maximumHP: true` (`boot.js:6247,6252`) → the two level-up paths disagree (high→medium) · **fixed r1641** (boot now passes `getVar` to `CharGen.setupHP`; pin `packages/engine/test/r1641-levelup-hp.test.js`)
 
-## Wave 7 (2026-11-30T21:16Z full-engine code-quality + parity sanity audit: quality/purity, core/GUI, Scriptable+animation, core game/map/interface, effects/audio-video, plugins) — **V1–V6, V8 + save-path logs fixed r1629**; report [`audit-wave7-report.md`](audit-wave7-report.md)
+## Wave 7 (2026-11-30T21:16Z full-engine code-quality + parity sanity audit: quality/purity, core/GUI, Scriptable+animation, core game/map/interface, effects/audio-video, plugins) — **V1–V6, V8 + save-path logs fixed r1629**; report [`audit-wave7-report.md`](archive/audits/audit-wave7-report.md)
 
 Six parallel read-only audit subagents (118 findings: 4 high / 28 medium / 54 low / 32 info) + an independent lead verification pass (V-rows below are the ones I re-read against the oracle myself). Raw reports `grb-tmp/audit-w7-{quality,gui,scriptable,coregame,effects,plugins}.md`. Nothing fixed yet: the report is the record.
 
@@ -4077,7 +4077,7 @@ Six parallel read-only audit subagents (118 findings: 4 high / 28 medium / 54 lo
 - 2026-11-30T21:16Z · low · rule 14 · whole-tree grep (`packages/engine/src`): 0 hits for `document.`/`navigator`/`elementFromPoint`/`localStorage`/`requestAnimationFrame`/`innerHTML`/`getContext`/`HTMLElement`/`aria-`/`title=`/`from "node:"`; `console.*` only inside `core/Logging/*` sinks. Engine purity holds · verified clean
 - 2026-11-30T21:16Z · disproven · effect queue · `countEffects` "returns 0 where upstream uses −1/`0xffffffff` as a wildcard": there is no ref overload in `EffectQueue`; the `GUIScript.js:311–326` wrapper already maps an empty name to `0xffffffff` and an unresolved named ref to `op < 0 → 0`, exactly `EffectQueue.cpp:326–334` then `:2211–2232` · **disproven** (audit-w7-effects #1)
 
-## Wave 6 (2026-11-30T22:20Z audit: stores, GUIOPT/Start menus, GUIMG sequencer plan, fonts, core-2, GameScript 61-action/75-trigger sample) — fixed r1626; report [`audit-wave6-report.md`](audit-wave6-report.md)
+## Wave 6 (2026-11-30T22:20Z audit: stores, GUIOPT/Start menus, GUIMG sequencer plan, fonts, core-2, GameScript 61-action/75-trigger sample) — fixed r1626; report [`audit-wave6-report.md`](archive/audits/audit-wave6-report.md)
 
 Six parallel read-only audit subagents; raw reports `grb-tmp/audit-w6-{sto,guiopt,guimg,fonts,core2,gamescript2}.md`. 77 findings + verified-clean/disproven lists. Fixed this round (pinned in `packages/engine/test/r1626-wave6-pins.test.js`, 6 pins):
 
@@ -4094,7 +4094,7 @@ Fixed r1627 (G1 complete, pinned in r1627-guimg-sequencer.test.js, 6 pins): GUIM
 
 Open (deferred): guiopt lows; fonts F1 PNG decode (PST/IWD2 scope), F2 TTF iconv, F3 rule-12 logs; core2 W6-3..W6-6 lows; sto F4-F6 lows; CRE-06 non-BG2 layouts. gamescript2 verified 627/629 actions + 426/426 triggers covered, sample deep-clean.
 
-## Wave 5 (2026-11-30T20:00Z audit: CRE importer, save/load round-trip, world map, audio fidelity, missing-parts sweeps of Map/Scriptable/VVC+script links/GUIScripts) — fixed r1624 (commit pending); report [`audit-wave5-report.md`](audit-wave5-report.md)
+## Wave 5 (2026-11-30T20:00Z audit: CRE importer, save/load round-trip, world map, audio fidelity, missing-parts sweeps of Map/Scriptable/VVC+script links/GUIScripts) — fixed r1624 (commit pending); report [`audit-wave5-report.md`](archive/audits/audit-wave5-report.md)
 
 Eight parallel audit subagents; raw reports in `grb-tmp/audit-{cre,saveload,worldmap,audio2,missing-map,missing-scriptable,missing-vvc-links,missing-guiscripts}.md`. 52 verified findings + verified-clean/disproven lists. Fixed this round (pinned in `packages/engine/test/r1624-wave5-pins.test.js`):
 
@@ -4117,7 +4117,7 @@ Fixed r1625 (audio polish round, plan [`specs/audio-system.md`](specs/audio-syst
 
 Ten parallel audit subagents verified the port against the GemRB oracle
 (consolidated ledger `grb-tmp/all-audit-findings.md`; report
-[`audit-wave4-report.md`](audit-wave4-report.md)). 140 verified findings; all but
+[`audit-wave4-report.md`](archive/audits/audit-wave4-report.md)). 140 verified findings; all but
 the deferred set were fixed and pinned in r1622 (`r1622-wave4-lows.test.js` + 21
 updated pin files). The live AR0601 BF1 combat-music race was root-caused to
 `createMusicStream.hasProcessed()` ignoring pause state (music-audit F1) and fixed
@@ -4128,7 +4128,7 @@ IniSpawn INI ctor (GC-10), latent-on-BG2:EE rows (ST-3/ST-6/ST-10), iwd2 stun
 (FA-6, logged), PST src-list (FB-17), PNG decode (V-12), H-13 doc-only, and the
 host-side WebAudio-seam memory items L1–L8/F2–F4 — engine-side caches verified
 bounded. Follow-up (same round): per-test-file RSS scan
-([`test-memory-report.md`](test-memory-report.md), runner `grb-tmp/scan-test-mem.sh`)
+([`test-memory-report.md`](archive/test-memory-report.md), runner `grb-tmp/scan-test-mem.sh`)
 showed 13 multi-boot real-disc files peaking 2–5 GB in one process; root cause was
 each in-process `bootEngine` retaining the previous boot's memoized resource bytes —
 fixed centrally: `createResourceCache` gained `dispose()` and `bootEngine` disposes the
@@ -4174,7 +4174,7 @@ upstream's own ARE tile-reader stride quirk.
 - 2026-11-30 (wave 1): Store/StorePricing/StoreSession/Highlightable/Container/Door/InfoPoint vs oracle (line-level); GameScript census — all 629 actions + 426 triggers resolve; interpreter core, action queue, variable links, matching/targets, parser; combat attack chain, to-hit/AC, damage chain, CombatInfo, projectile hit path; party selection/join/XP/rest/orders/formation/Map lookup (see archive + audit reports).
 - 2026-11-30 (wave 2, per audit reports): SoundMgr/MusicMgr/Audio Playback+Settings+Ambient(Mgr)+SpatialMonitor/MusicLoop/Interface audio init/Map playAreaSong+resolveTerrainSound/Game changeSong+weather; EventMgr dispatch law, NextEventWindow/DispatchEvent, DrawCursor/DrawTooltip chains, Window dispatch, Control action keys, GameControl keys/mouse/cursor, SDL translation + sdl-input adapter, Button hotkeys, TextEdit/TextContainer editing; Logging plumbing (levels, gates, formatting, error()→throw); SaveGameIterator CanSave/slot lifecycle, SaveGameAREExtractor, SAV archive, WMP, GAM parse/write, CRE round-trip, effect serialization V1/V2, versions/CHR; journal, dialog handler/DLG parse, worldmap, spawns, spellbook/Spell/SPL/EFF/PRO importers, inventory equip/loot, chargen/levelup/dual, 2DA/IDS/TLK/WED, timers, fog, VVC/VEF. Detail in each audit's "verified clean" section (session transcripts).
 
-## Wave 9 full-coverage audit (2026-12-01 UTC — report [`audit-wave9-report.md`](audit-wave9-report.md); 8 verifier subagents, 521 files / 186 183 lines, raw reports in `grb-tmp/audit-w9-w9-*.md`)
+## Wave 9 full-coverage audit (2026-12-01 UTC — report [`audit-wave9-report.md`](archive/audits/audit-wave9-report.md); 8 verifier subagents, 521 files / 186 183 lines, raw reports in `grb-tmp/audit-w9-w9-*.md`)
 
 Statuses are as of `d24630be`; the concurrent r1629 commits closed five of the thirteen HIGH rows
 mid-wave. MED/LOW rows (45 + 87) are enumerated in the report; only the HIGHs and the ledger/hygiene
@@ -4199,7 +4199,7 @@ findings are repeated here.
 
 ## 2026-12-06 · r1821 — GameControl.cpp closes: one unwired seam, four stale spans (fixed)
 
-Phase-1 item 1.7 ([audit](audit-gamecontrol-2026-12-06.md) §5). 96 rows, **0 flags, 0 unresolved, 1
+Phase-1 item 1.7 ([audit](archive/audits/audit-gamecontrol-2026-12-06.md) §5). 96 rows, **0 flags, 0 unresolved, 1
 folded**; depth 65.8 % of the file's 66.5 % ceiling (1950 body LOC of 2931), i.e. 98.9 % of reachable.
 GC-1/GC-2 moved to the archive; CIT-1 is the new open class.
 

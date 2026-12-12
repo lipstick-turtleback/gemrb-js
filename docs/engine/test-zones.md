@@ -29,7 +29,7 @@ script. Serve the install with the `grb-dev-iwdee` launch entry
 (`GRB_DEV_GAME=<IWD:EE root>`, port 8095), then open
 `http://localhost:8095/?game=/game&debug=1&area=<AREA>`. Since r2275 the install boots
 as `iwdee` (page title "Icewind Dale EE"); the list below was first checked as `bg2ee`. Details:
-[IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md).
+[IWD:EE UI and area audit](archive/audits/audit-iwdee-ui-areas-2026-12-11.md).
 
 | area   | actors / doors / containers / regions | use it for                                                    |
 | ------ | ------------------------------------- | ------------------------------------------------------------- |
@@ -72,7 +72,7 @@ Siege of Dragonspear ships unextracted as `dlc/sod-dlc.zip` and is not mounted
 ### Testable BG:EE zones (2026-12-11)
 
 Serve with the `grb-dev-bgee` launch entry (`GRB_DEV_GAME=<BG:EE root>`, port 8096) and open `http://localhost:8096/?game=/game&debug=1&area=<AREA>`. Details:
-[BG:EE boot audit](audit-bgee-boot-2026-12-11.md).
+[BG:EE boot audit](archive/audits/audit-bgee-boot-2026-12-11.md).
 
 | Area   | Actors / doors / containers / regions | Use it for                                                 |
 | ------ | ------------------------------------- | ---------------------------------------------------------- |

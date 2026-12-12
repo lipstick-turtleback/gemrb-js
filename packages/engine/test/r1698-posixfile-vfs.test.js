@@ -1,4 +1,4 @@
-// r1698: PosixFile stdio laws and VFS FileModificationTime (docs/engine/audit-platform-shims-2026-12-02.md F3–F6).
+// r1698: PosixFile stdio laws and VFS FileModificationTime (docs/engine/archive/audits/audit-platform-shims-2026-12-02.md F3–F6).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

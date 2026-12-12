@@ -1,4 +1,4 @@
-// r1626 audio parity fixes — pins for docs/engine/audit-r1625-audio-report.md
+// r1626 audio parity fixes — pins for docs/engine/archive/audits/audit-r1625-audio-report.md
 //  EA-D1 playSpeech interrupt default · SD-1/SD-2 soundDurationMs WAV law ·
 //  SD-6 RIFF case-sensitive · EA-D3 isEqualTo by value ·
 //  (D3/D5/D9 pinned the deleted host backend; the literal SDLAudio port owns those laws now,

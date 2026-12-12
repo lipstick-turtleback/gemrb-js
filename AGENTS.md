@@ -3,7 +3,7 @@
 Guidance for anyone (human or agent) working in this repo: the idea, the
 non-negotiable rules, the tech stack, and where the authoritative docs live.
 Keep this file current and short; deeper and evolving material lives under
-[`docs/`](docs/). **Rule numbers are stable** — code, scripts and docs cite
+[`docs/`](docs). **Rule numbers are stable** — code, scripts and docs cite
 them (`AGENTS.md rule 22`), so never renumber; append new rules at the end.
 
 ## What this project is
@@ -21,7 +21,7 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   `core/`, `engine/src/plugins/` ↔ `plugins/`). One canonical home per GemRB
   module — no duplicated implementations, no scattered files. The legacy
   `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
-  that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](docs/engine/core-absorption-audit.md).
+  that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](docs/engine/archive/core-absorption-audit.md).
 - **BG2:EE first, then IWD2:EE, then PST:EE.** The stock BG2:EE game files with
   their normal **CHU UI and UI scripts** are the parity target for all UI/UX,
   cursor, CHU, window-layout and button-behaviour checks; classic BG2 and the
@@ -243,7 +243,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 20. **ALWAYS save the audit report as a file FIRST, then fix.** (owner hard
     rule, 2026-11-30) When subagents or audits report findings, the
     consolidated report is written to a docs file (e.g.
-    `docs/engine/audit-<topic>-<date>.md`) in the same session, BEFORE any
+    `docs/engine/archive/audits/audit-<topic>-<date>.md`) in the same session, BEFORE any
     fix lands. Never fix from an in-chat summary alone.
 
 21. **Review every loop and every retention for termination and bounds.**
@@ -416,7 +416,7 @@ Progress lives only in the generated report — never restate it here:
   the `port-manifest*.json` ledger by `npm run port:report`).
 - **What is left, and in what order:**
   [`remaining-parts-plan.md`](docs/engine/remaining-parts-plan.md) and
-  [`remaining-port-plan.md`](docs/engine/remaining-port-plan.md) (one slice
+  [`remaining-port-plan.md`](docs/engine/archive/remaining-port-plan.md) (one slice
   per round); the authored-campaign start:
   [`authored-start-plan.md`](docs/engine/authored-start-plan.md).
 - **Open findings:** [`found-issues.md`](docs/engine/found-issues.md).
@@ -435,17 +435,17 @@ rare high-level spells are deferred (no-op seams, implementable later).
 Start at the [engine doc guide](docs/engine/README.md); it answers "where do I
 look for X". The ones to know by heart:
 
-| Doc                                                                                   | Use it for                                                                                     |
-| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                              |
-| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; index of [`specs/`](docs/engine/specs/) (the per-subsystem law) |
-| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order, with port coverage                                  |
-| [`full-port-plan.md`](docs/engine/full-port-plan.md)                                  | C++→JS porting conventions + subsystem map                                                     |
-| [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                       |
-| [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                           |
-| [`lessons-learned.md`](docs/engine/lessons-learned.md)                                | recurring error classes + prevention checklist (rule 17)                                       |
-| [`known-issues.md`](docs/engine/known-issues.md)                                      | accepted live-boot log lines — check before re-digging a console warning                       |
-| [`test-zones.md`](docs/engine/test-zones.md)                                          | which area to boot for which live probe (`npm run areas:census` regenerates it)                |
-| [`chu-window-audit-harness.md`](docs/engine/chu-window-audit-harness.md)              | render every CHU window to PNG and sweep input over its controls                               |
-| [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                         |
-| [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                    |
+| Doc                                                                                   | Use it for                                                                                    |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                             |
+| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; index of [`specs/`](docs/engine/specs) (the per-subsystem law) |
+| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order, with port coverage                                 |
+| [`full-port-plan.md`](docs/engine/full-port-plan.md)                                  | C++→JS porting conventions + subsystem map                                                    |
+| [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                      |
+| [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                          |
+| [`lessons-learned.md`](docs/engine/lessons-learned.md)                                | recurring error classes + prevention checklist (rule 17)                                      |
+| [`known-issues.md`](docs/engine/known-issues.md)                                      | accepted live-boot log lines — check before re-digging a console warning                      |
+| [`test-zones.md`](docs/engine/test-zones.md)                                          | which area to boot for which live probe (`npm run areas:census` regenerates it)               |
+| [`chu-window-audit-harness.md`](docs/engine/chu-window-audit-harness.md)              | render every CHU window to PNG and sweep input over its controls                              |
+| [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                        |
+| [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                   |

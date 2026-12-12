@@ -1,5 +1,5 @@
 // r1694 pins — the six P0 findings of the 2026-12-02 truthfulness sweep
-// (docs/engine/audit-truthfulness-sweep-2026-12-02.md), each of which was a real
+// (docs/engine/archive/audits/audit-truthfulness-sweep-2026-12-02.md), each of which was a real
 // behavioural divergence from the oracle:
 //   1. Actor.displayCombatFeedback compared `hitter?.type` (the property is `Type`)
 //      so `damager` was always null: the "from <DAMAGER>" variants and the

@@ -1,4 +1,4 @@
-// r1644 pins (report: docs/engine/audit-wave9-report.md, wave-9 guisc rows):
+// r1644 pins (report: docs/engine/archive/audits/audit-wave9-report.md, wave-9 guisc rows):
 //  - w9-GUISC-10: `Game.enterGame` (Game.py:20–24) dropped `MessageWindow.OnLoad` and left
 //    the whole pane to the host. The ported OnLoad now loads GUIW window 12 through the
 //    facade, or binds the pane a host already mounted, and says which side owns it;

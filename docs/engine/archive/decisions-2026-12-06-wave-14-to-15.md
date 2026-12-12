@@ -539,7 +539,7 @@ Live report (web host, BG2:EE, Chateau Irenicus): message-pane and overhead text
 
 ## 2026-12-06 · r1763 — wave-15 closes: the last 31 review rows (B2–B7)
 
-Report: [`audit-code-review-wave15-2026-12-06.md`](../audit-code-review-wave15-2026-12-06.md). Every
+Report: [`audit-code-review-wave15-2026-12-06.md`](audits/audit-code-review-wave15-2026-12-06.md). Every
 row was re-read against the cited oracle line before it was changed; outcomes and pins are in
 [`found-issues-archive.md`](../found-issues-archive.md) under r1763.
 

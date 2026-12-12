@@ -878,7 +878,7 @@ verbatim with original dates and headings. Earlier entries:
 
 ## 2026-11-15 — planning the remaining method port
 
-- The [remaining port plan](../remaining-port-plan.md) applies the roadmap's
+- The [remaining port plan](remaining-port-plan.md) applies the roadmap's
   simple-first rule to individual methods and script-handler families. It
   starts with EffectQueue parameter operations and Inventory ranged lookups.
 - Draft coupled bodies together in the working batch and verify them through

@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **2334** · 2026-12-11 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **2334** · 2026-12-11 · [plan](./remaining-parts-plan.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -408,7 +408,7 @@ They are the difference between *transcribed* and *faithful*: a file can be `por
 
 ## Where everything lives
 
-- **Plan to 100%:** [full-port-roadmap.md](./full-port-roadmap.md)
+- **Plan to 100%:** [remaining-parts-plan.md](./remaining-parts-plan.md)
 - **Why a port was made:** [decisions.md](./decisions.md) (append-only history)
 - **Subsystem law:** [specs/](./specs/) (GemRB-cited behavior specs)
 - **Audit method:** [parity-recheck-plan.md](./parity-recheck-plan.md)

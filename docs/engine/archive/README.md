@@ -12,6 +12,13 @@ decision log is [decisions.md](../decisions.md).
 - [Earlier gameplay coverage table](mechanics-coverage.md)
 - [Original demo-route and subsystem audit](../specs/feature-audit.md)
 
+## Audit reports
+
+Every dated audit report (rule 20) lives in [audits/](audits), named
+`audit-<topic>-<date>.md`. New reports are written there directly. They are evidence for
+the rounds that fixed them; the maintained rules are in the
+[mechanics pages](../mechanics/index.md) (rule 25).
+
 ## Decision logs
 
 The living [decision log](../decisions.md) is append-only but is archived here

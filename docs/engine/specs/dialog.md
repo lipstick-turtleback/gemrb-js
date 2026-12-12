@@ -238,7 +238,7 @@ records are skipped (`DialogHandler.cpp:73–110,180–228,306–367,451–517`)
   the flags; `LastAttacker` checks snap charm, see effects spec).
 - `DF_POSTPONE_SCRIPTS` + the scriptable `IF_NOINT`/freeze interaction is
   exactly the interrupt matrix in the BCS spec.
-- [Journal state](./journal.md) uses the GAM entry fields and is shared by
+- [Journal state](journal.md) uses the GAM entry fields and is shared by
   dialogue transitions and journal actions.
 
 ## 7. Port mapping

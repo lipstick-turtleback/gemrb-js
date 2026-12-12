@@ -58,7 +58,7 @@ test and a line in a spec, because the chance to ask again is a one-time resourc
 not only how the next maintainer inherits the engine — they are the only part of the oracle that
 keeps.
 
-Findings, counts and citations: [GemRB test-suite audit](docs/engine/gemrb-test-suite-audit.md).
+Findings, counts and citations: [GemRB test-suite audit](docs/engine/archive/audits/gemrb-test-suite-audit.md).
 
 See [`AGENTS.md`](AGENTS.md) for the working rules (parity law, verify chain,
 rendering and UI, doc map). This README tracks what is actually built.
@@ -69,14 +69,14 @@ rendering and UI, doc map). This README tracks what is actually built.
 (generated from `port-manifest.json`, the single source of truth — regenerate with
 `npm run port:report`). The plan for porting **all** of GemRB — mechanical
 completeness ledger, 1:1 translation waves, verification ladder — is the
-[full-port roadmap](docs/engine/full-port-roadmap.md).
+[full-port roadmap](docs/engine/archive/full-port-roadmap.md).
 
 The engine boots the original BG2 demo, plays the authored opening dungeon
 (rescue Imoen, the Waste Golem quest, the keyed Jail Portal), fights, casts, trades,
 levels up, travels the world map, and saves/restores a campaign — all from original
 bytes. Behavior is ported from the GemRB C++ oracle with `File.cpp:NNNN` cites; the
 per-round history lives in [`docs/engine/decisions.md`](docs/engine/decisions.md) and
-the per-subsystem laws in [`docs/engine/specs/`](docs/engine/specs/).
+the per-subsystem laws in [`docs/engine/specs/`](docs/engine/specs).
 
 For the player-facing rules and current coverage in gameplay order, see the
 [BG2 gameplay mechanics reference](docs/engine/mechanics/index.md). For the systematic
@@ -99,7 +99,7 @@ See [port status](docs/engine/port-status.md) for the generated report.
   adapters (see [platform-interface](docs/engine/platform-interface.md)).
 - The engine is the model; hosts are the view. The engine draws its own GUI (CHU
   windows, BAM fonts, cursor, tooltips) through the video seam; hosts only present it.
-- Behavior specs live in [`docs/engine/`](docs/engine/), grounded in verified GemRB
+- Behavior specs live in [`docs/engine/`](docs/engine), grounded in verified GemRB
   source; the [engine guide](docs/engine/README.md) points at the current plans.
 - License: GPL-2.0-or-later (behavioral port of GemRB). Reference checkouts are pinned
   under `_blobs_/` (read-only, never shipped): **GemRB** (behavioral oracle),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1702 — the fixes for the 2026-12-03 quality/sanity/compatibility sweep
-// (docs/engine/audit-engine-quality-2026-12-03.md). One test per law touched:
+// (docs/engine/archive/audits/audit-engine-quality-2026-12-03.md). One test per law touched:
 //   S1  one damageInfo Map seam for Item and Actor (boot used to inject a second alias)
 //   S2  the PST laws ask CheckVariable/PartyHasItem with a null Sender, and the seam exists
 //   P0-1 fx_overlay's colour refs are the *Global family (and BriefRGB for flame walk)

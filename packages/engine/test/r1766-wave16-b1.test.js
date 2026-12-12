@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Wave-16 batch B1 pins (docs/engine/audit-parity-wave16-2026-12-06.md §10): the five live
+// Wave-16 batch B1 pins (docs/engine/archive/audits/audit-parity-wave16-2026-12-06.md §10): the five live
 // laws — the cache budget's delete path, the single speech limb, the five CFGCache options,
 // existence sounds, and the item ext header's MeleeAnimation words.
 

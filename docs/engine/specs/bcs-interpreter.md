@@ -193,7 +193,7 @@ evaluates blocks and uses ordinary response selection on the original sender
 
 The structural runner consumes decoded BCS records and receives the
 opcode handlers, text generators and game-control services from the caller.
-[Script scheduling](./tick-loop.md#5-scriptable-update-and-scheduling)
+[Script scheduling](tick-loop.md#5-scriptable-update-and-scheduling)
 drives the runner from the outer tick. Headless tests drive decoded records
 through slot evaluation and `Scriptable.processActions`.
 
@@ -263,7 +263,7 @@ malformed actions.
   string can include it (`ParseText.cpp:148–156,251–327,384–454`).
 
 The engine binds text generation by default when initializing script
-tables. The structural dialogue importer [splits dialogue text](./dialog.md#2-runtime-objects) before compilation.
+tables. The structural dialogue importer [splits dialogue text](dialog.md#2-runtime-objects) before compilation.
 The JS compiler bounds text reads and rejects opcode IDs outside the
 dispatch tables.
 
@@ -1003,7 +1003,7 @@ headless clock, then verifies the actor targets and damages the PC.
   same-area, living, visible and in-range checks, then ranks by pixel
   distance. Its LOS query uses the available pixel-ray map method.
   The direct port applies schedule and creature-protection exclusions as
-  described in [Script object matching](./script-object-matching.md). The
+  described in [Script object matching](script-object-matching.md). The
   player uses the standard 28-foot visual range (`CREImporter.cpp:827`).
 
 ### Deactivation

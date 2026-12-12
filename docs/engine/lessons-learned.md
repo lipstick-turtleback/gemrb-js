@@ -105,7 +105,7 @@ _Prevention:_ dump the live object's keys first (`controls` is a Map keyed by
 controlId; `subViews` casing); map screen coords from the canvas that actually
 receives host events (`#view`, engine-space × canvas scale); prefer **real mouse
 events** over synthetic `performAction` guesses; consult
-[`testing-areas.md`](testing-areas.md) (AR0601 UI, AR0604 dialogue, AR0602
+[`test-zones.md`](test-zones.md) (AR0601 UI, AR0604 dialogue, AR0602
 cutscene) before any live probe.
 
 ### 8. "Looks wrong" may be authored geometry
@@ -1250,7 +1250,7 @@ before believing any row that says it is blocked.
 
 ## Lesson 51 — the oracle's test suite is not our coverage; a neighbour's green proves nothing (r2175)
 
-Recorded with the audit: [`gemrb-test-suite-audit.md`](gemrb-test-suite-audit.md).
+Recorded with the audit: [`gemrb-test-suite-audit.md`](archive/audits/gemrb-test-suite-audit.md).
 
 Upstream ships tests, but they are opt-in (`USE_TESTS`, default off), they date from 2023 onto a
 2003 codebase, and they cover 20 files / 233 cases of pathfinding, strings, VFS, importers and an

@@ -111,7 +111,7 @@ const lines = [
 				`**${prose} method(s) claim verification in prose this report cannot check** (r1858): the marker`,
 				"reads `— verified r1332.` instead of naming a test file, so neither the tracker nor a reader saw it.",
 				"Each one is re-pinned to a test (`verified, unit-tested (x.test.js)`) or re-worded to `reviewed",
-				"against upstream` — never silently dropped (`docs/engine/audit-prose-markers-2026-12-06.md`).",
+				"against upstream` — never silently dropped (`docs/engine/archive/audits/audit-prose-markers-2026-12-06.md`).",
 				"",
 			]
 		: []),

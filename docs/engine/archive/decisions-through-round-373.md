@@ -4,7 +4,7 @@ Append-only history — **never rewrite existing entries.** New entries are
 appended at the **end** (newest last); the top of the file holds an older
 newest-first block kept as-is. Short entries: the decision, why, and the
 authority (GemRB source or measured data). Deep behavioral detail belongs in
-[`specs/`](../specs/); this file records _why we chose_ a porting approach.
+[`specs/`](../specs); this file records _why we chose_ a porting approach.
 
 ---
 
@@ -6429,7 +6429,7 @@ give the project ONE source of truth for done/left, and commit to a plan that po
 new e2e → then refactor". Decision: adopt that pipeline with a strangler-pattern
 architecture, and make completeness mechanical instead of rhetorical.
 
-- **The contract** ([`full-port-roadmap.md`](../full-port-roadmap.md)): every oracle
+- **The contract** ([`full-port-roadmap.md`](full-port-roadmap.md)): every oracle
   source file is accounted for; done = zero `not-started`/`partial` among must-port
   files, every seam/replaced file justified. Measured scale: **492 .cpp/.h files,
   192,072 LOC** (core 132 cpp / plugins 70 cpp). Honest starting point: 10.1% of

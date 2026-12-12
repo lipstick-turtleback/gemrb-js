@@ -1,4 +1,4 @@
-// r1698: the literal plugins/SDLAudio port over @grb/sdl (docs/engine/audit-platform-shims-2026-12-02.md).
+// r1698: the literal plugins/SDLAudio port over @grb/sdl (docs/engine/archive/audits/audit-platform-shims-2026-12-02.md).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

@@ -8,20 +8,20 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 ## 2026-12-12T22:40Z · r2334 — EE water and 32-bit grey
 
-See the [audit](audit-ee-water-grey-2026-12-12.md) and [mechanics/rendering.md](mechanics/rendering.md).
+See the [audit](archive/audits/audit-ee-water-grey-2026-12-12.md) and [mechanics/rendering.md](mechanics/rendering.md).
 
 | WATER-1 | P2 | rendering | `core/TileOverlay.js` | `TileOverlay.cpp:63–96`, `WEDImporter.cpp:57` | BG2:EE PVRZ water cells swap the primary and secondary tile roles, so GemRB's DrawOverlay order put half-transparent water over shoreline terrain as squares. | fixed r2334 as an owner-approved deviation: NearInfinity-style composition (r2334-ee-water-grey.test.js) |
 | GREY-1 | P2 | rendering | `plugins/SDLVideo/SDLSurfaceSprite2D.js` | `SDLSurfaceSprite2D.cpp:180–184,202–210`, `Map.cpp:929–932` | The default build shades only palettes, so the EE pause grey and AF_DREAM sepia missed every 32-bit PVRZ floor tile. | fixed r2334 as an owner-approved deviation: a shaded twin texture (r2334-ee-water-grey.test.js) |
 
 ## 2026-12-12T22:10Z · r2333 — Engine service bags
 
-See the [bag audit](audit-engine-bags-2026-12-12.md).
+See the [bag audit](archive/audits/audit-engine-bags-2026-12-12.md).
 
 | BAG-1 | P2 | options / actor | `core/Scriptable/Actor.js` `updateActorState` | `Actor.cpp:7905–7911` | "HP Over Head" was read through a `services.getDictionary` the actor bag never carried, so the option never showed PC hit points. | fixed r2333 (r2333-hp-over-head.test.js) |
 
 ## 2026-12-12T21:25Z · r2332 — On-screen text and the GameControl facade
 
-See round 3 of the [pause audit](audit-pause-2026-12-12.md#round-3--the-on-screen-pause-text-r2332) and the [facade audit](audit-gamecontrol-facade-2026-12-12.md).
+See round 3 of the [pause audit](archive/audits/audit-pause-2026-12-12.md#round-3--the-on-screen-pause-text-r2332) and the [facade audit](archive/audits/audit-gamecontrol-facade-2026-12-12.md).
 
 | PAU-6 | P2 | pause / PST UI | `core/GUI/GameControl.js`, `boot.js` | `GameControl.cpp:2876–2885`, `Interface.cpp:4068`, `Game.cpp:1086,1260`, `DisplayMessage.cpp:396` | Every `SetDisplayText` caller was dead: the boot facade and the DisplayMessage services lacked it, and the HCStrings overload was missing. | fixed r2332 (r2332-display-text.test.js) |
 | GCF-1 | P1 | actor draw | `boot.js` facade | `Actor.cpp:8726–8734` | A targeted actor called `drawTargetReticleForActor` on the facade, which lacked it, so it drew neither reticle nor circle. | fixed r2332 (r2332-display-text.test.js) |
@@ -31,13 +31,13 @@ See round 3 of the [pause audit](audit-pause-2026-12-12.md#round-3--the-on-scree
 
 ## 2026-12-12T19:20Z · r2331 — Pause audit round 2
 
-See [round 2 of the pause audit](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
+See [round 2 of the pause audit](archive/audits/audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
 
 | PAU-5 | P3 | autopause | `core/Map.js` | `Map.cpp:1704–1715,2412,2426` | `Map.js` had two ports of `HandleAutopauseForVisible`: the live private `#recordVisibleHostile` and the public method only tests called. | fixed r2331 (r2331-pause-round2.test.js, map-update.test.js) |
 
 ## 2026-12-12T18:40Z · r2330 — Pause and unpause
 
-See the [pause audit](audit-pause-2026-12-12.md) and [`specs/pause.md`](specs/pause.md).
+See the [pause audit](archive/audits/audit-pause-2026-12-12.md) and [`specs/pause.md`](specs/pause.md).
 
 | PAU-1 | P1 | animation | `core/Animation.js`, `core/Interface.js` | `Animation.cpp:55–124`, `Interface.cpp:1887–1890` | Nothing installed `core->IsFreezed()` into `Animation`, so actor stances, area animations, water tiles, VVCs, projectile sprites and the clock gear kept playing through the pause, and the resume gap correction never ran. | fixed r2330 (r2330-pause-freeze.test.js) |
 | PAU-2 | P3 | projectile | `boot.js` `projectileServices` | `Projectile.cpp:1315–1318` | The projectile services lacked `isFreezed`, so the freeze gate in `Projectile::Update` did nothing. | fixed r2330 (wired; gate pinned by batch18-projectile.test.js) |
@@ -46,7 +46,7 @@ See the [pause audit](audit-pause-2026-12-12.md) and [`specs/pause.md`](specs/pa
 
 ## 2026-12-12T15:04Z · r2329 — Signed character stats
 
-See the [signed stats audit](audit-signed-stats-2026-12-12.md).
+See the [signed stats audit](archive/audits/audit-signed-stats-2026-12-12.md).
 
 | AU-2329 | P1 | advancement | `LUSkillsSelection.js` | `LUSkillsSelection.py:279–296,392–423`, `GUIScript.cpp:6132–6136` | A skill penalty made the available points negative and blocked advancement. | fixed r2329 (r2329-signed-stats.test.js) |
 | AU-2329b | P2 | Records | `GUICommon.js`, `GUIREC.js`, `GUIRECCommon.js` | `GUIRECCommon.py:486–500,610–649`, `GUIREC.py:447–464,561–621` | Negative stats appeared as billions in Records and level-drained skills stayed visible. | fixed r2329 (r2329-signed-stats.test.js) |
@@ -54,28 +54,28 @@ See the [signed stats audit](audit-signed-stats-2026-12-12.md).
 
 ## 2026-12-12T14:52Z · r2328 — Records labels
 
-See the [Records audit](audit-records-labels-2026-12-12.md).
+See the [Records audit](archive/audits/audit-records-labels-2026-12-12.md).
 
 | AU-2328 | P2 | Records | `GUIREC.js` | `GUIREC.py:316–390` | The level-drain warning was blank on BG:EE and IWD:EE. | fixed r2328 (r2328-records-labels.test.js) |
 | AU-2328b | P2 | biography | `GUIRECCommon.js`, `CharGenEnd.js`, `boot.js` | `GUIRECCommon.py:308–400`, `bg2/CharGenEnd.py:103–110` | BG:EE displayed dialogue for Clear and Revert and lacked a usable default biography. | fixed r2328 (r2328-records-labels.test.js) |
 
 ## 2026-12-12T14:44Z · r2327 — Dual-class equipment
 
-See the [equipment audit](audit-dual-equipment-2026-12-12.md).
+See the [equipment audit](archive/audits/audit-dual-equipment-2026-12-12.md).
 
 | AU-2327 | P1 | dual class | `core/DualClass.js` | `DualClass.py:126–146,236–238` | Changing class with a full backpack erased unusable gear before the ground drop. | fixed r2327 (r2327-dual-equipment.test.js) |
 | AU-2327b | P2 | dual class | `GUIScripts/DualClass.js` | `GUIScript.cpp:9351–9415,9443–9615` | A refused lift could deposit an unrelated item from the cursor. | fixed r2327 (r2327-dual-equipment.test.js) |
 
 ## 2026-12-12T14:35Z · r2326 — Dual-class thief controls
 
-See the [control audit](audit-dual-skill-scroll-2026-12-12.md).
+See the [control audit](archive/audits/audit-dual-skill-scroll-2026-12-12.md).
 
 | AU-2326 | P1 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:564–572`, `LUSkillsSelection.py:170–179` | BG:EE and IWD:EE left the final three thief skills inaccessible. | fixed r2326 (r2325-dual-proficiencies.test.js) |
 | AU-2326b | P2 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:90–95` | The Back button had no caption on both layouts. | fixed r2326 (r2325-dual-proficiencies.test.js) |
 
 ## 2026-12-12T14:25Z · r2325 — Dual-class casting
 
-See the [spell audit](audit-dual-class-spell-grants-2026-12-12.md) and [proficiency audit](audit-dual-proficiency-stats-2026-12-12.md).
+See the [spell audit](archive/audits/audit-dual-class-spell-grants-2026-12-12.md) and [proficiency audit](archive/audits/audit-dual-proficiency-stats-2026-12-12.md).
 
 | AU-2325 | P1 | dual class | `boot.js` | `DualClass.py:511–534,178–182` | Direct class switches omitted level-one spell slots and priest spells. | fixed r2325 (r2325-dual-spells.test.js) |
 | AU-2325b | P1 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:178–185`, `Actor.cpp:2721–2738,2873` | Done granted priest spells after the Wisdom bonus pass. | fixed r2325 (r2325-dual-spells.test.js) |
@@ -85,7 +85,7 @@ See the [spell audit](audit-dual-class-spell-grants-2026-12-12.md) and [proficie
 
 ## 2026-12-12T15:10Z · r2324 — host input paths and legacy drivers
 
-See the [audit](audit-host-input-drivers-2026-12-12.md).
+See the [audit](archive/audits/audit-host-input-drivers-2026-12-12.md).
 
 | HIN-1 | P1 | host input | `apps/game/chargen-screen.js`, `main.js` | `Interface.cpp:1086–1092`, `SDL20Video.cpp` PollEvents | The start menu, campaign menus and chargen got input from host DOM listeners; SDL input started only with the HUD. | fixed r2324 (host-input-law.test.js HIN-1) |
 | HIN-2 | P2 | video drivers | `platform-web/src/{canvas-video,pixi-video,video-driver-seams,input}.js`, `main.js`, `harness/chu.js` | rule 13 | Two stand-in video drivers and a host-written input path kept beside the SDL driver. | fixed r2324 (deleted; host-input-law.test.js HIN-1/2) |
@@ -94,7 +94,7 @@ See the [audit](audit-host-input-drivers-2026-12-12.md).
 
 ## 2026-12-12T13:30Z · r2323 — platform portability: one answer on every host
 
-See the [audit](audit-platform-portability-2026-12-12.md).
+See the [audit](archive/audits/audit-platform-portability-2026-12-12.md).
 
 | UNI-1 | P2 | game paths | every `GameFilesystem` host | `VFS.cpp:349–372` | `.` and `..` components resolved on some hosts and not others; six private path splitters. | fixed r2323 (r2323-filesystem-conformance.test.js; `core/Resources/game-path.js`) |
 | UNI-2 | P3 | Node files | `platform-node/src/filesystem.js` | `FileStream.cpp:50–66` | `openSync` opened a directory as a file; every other host throws ENOENT. | fixed r2323 (r2323-filesystem-conformance.test.js) |
@@ -110,7 +110,7 @@ See the [audit](audit-platform-portability-2026-12-12.md).
 
 ## 2026-12-12T12:10Z · r2321 — SDL proxy round 2: subsystems, controllers, one SDL per page
 
-See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).
+See the [round-2 audit](archive/audits/audit-sdl-proxy-round2-2026-12-12.md).
 
 | SWA-13 | P3 | SDL library | `apps/game/main.js`, `platform-web/src/sdl-video.js`, `sdl/src/index.js` | rule 23 (one libSDL2 per process) | The page ran two `createSDL()` instances (audio, video): two tick bases and init states, and the error hook followed the last one. | fixed r2321 (r2321-sdl-subsystems-devices.test.js; one `createSDL` + `setVideoHost`) |
 | SWA-14 | P2 | SDL joystick | `platform-web/src/sdl-gamepad.js` | `SDL_gamecontrollerdb.h` `#ifdef SDL_JOYSTICK_EMSCRIPTEN` default mapping, `SDL_PrivateGetControllerMapping` | Only "standard" pads were game controllers; Emscripten's default mapping makes every pad one. | fixed r2321 (sdl-gamepad.test.js) |
@@ -123,7 +123,7 @@ See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).
 
 ## 2026-12-12T10:30Z · r2320 — SDL proxy browser-side senders and web adapters
 
-See the [audit](audit-sdl-web-adapters-2026-12-12.md).
+See the [audit](archive/audits/audit-sdl-web-adapters-2026-12-12.md).
 
 | SWA-1 | P1 | SDL error log | `sdl/src/index.js`, `sdl/src/SDL_error.js` | rule 12 | `createSDL()` without `log` cleared the module-wide SDL_SetError hook, silencing every instance. | fixed r2320 (r2320-sdl-senders.test.js) |
 | SWA-2 | P2 | SDL video init | `sdl/src/index.js` | `SDL_video.c` SDL_VideoInit → SDL_StartTextInput; `SDL20Video.cpp` StopTextInput comment | Text input started off; SDL turns it on when video starts. | fixed r2320 (r2320-sdl-senders.test.js, sdl20-input.test.js) |
@@ -136,20 +136,20 @@ See the [audit](audit-sdl-web-adapters-2026-12-12.md).
 
 ## 2026-12-12T08:50Z · r2319 — Dual-class XP progress
 
-See the [audit](audit-dual-xp-progress-2026-12-12.md).
+See the [audit](archive/audits/audit-dual-xp-progress-2026-12-12.md).
 
 | AU-2319 | P2 | advancement | `boot.js`, `core/CharGen.js` | `GUIREC.py:328–381`, `LUCommon.py:123–142` | XP progress split dual-class XP and used the first level slot even when the second advanced. | fixed r2319 (r2319-dual-xp-progress.test.js) |
 
 ## 2026-12-12T08:43Z · r2318 — Derived class stats and effect refresh
 
-See the [audit](audit-level-derived-stats-2026-12-12.md).
+See the [audit](archive/audits/audit-level-derived-stats-2026-12-12.md).
 
 | AU-2318 | P1 | advancement | `core/LevelUp.js`, `core/DualClass.js` | `GUIScript.cpp:250–256,6171–6184`, `Actor.cpp:10468–10532` | Level and class changes left backstab, healing and turning at the prior class level. | fixed r2318 (r2318-level-derived-stats.test.js, r2311-levelup-spells.test.js) |
 | AU-2318b | P1 | effects | `core/Scriptable/Actor.js` | `Actor.cpp:2669–2701,2890–2894` | No-argument refresh skipped ResetStats, stacking skill and effect bonuses. | fixed r2318 (actor-refresh.test.js, r2318-level-derived-stats.test.js) |
 
 ## 2026-12-12T08:36Z · r2317 — Class and resistance display in Records
 
-See the [audit](audit-record-preview-2026-12-12.md).
+See the [audit](archive/audits/audit-record-preview-2026-12-12.md).
 
 | AU-2317 | P2 | records | `GUIREC.js` | `GUIREC.py:283–396` | Demo showed raw class and XP tokens in records and preview. | fixed r2317 (gui-levelup.test.js) |
 | AU-2317b | P2 | records | `GUIREC.js` | `GUIREC.py:415–445` | Demo base THAC0 lacked a caption. | fixed r2317 (r2315-automatic-skills.test.js) |
@@ -157,7 +157,7 @@ See the [audit](audit-record-preview-2026-12-12.md).
 
 ## 2026-12-12T08:30Z · r2316 — Level-up results and Information button
 
-See the [audit](audit-level-up-result-text-2026-12-12.md).
+See the [audit](archive/audits/audit-level-up-result-text-2026-12-12.md).
 
 | AU-2316 | P1 | level-up | `LevelUp.js` | `LevelUp.py:319–440` | BG:EE displayed quest dialogue for level gains. | fixed r2316 (r1894-levelup-news.test.js, r2315-automatic-skills.test.js) |
 | AU-2316b | P2 | level-up | `LevelUp.js` | `LevelUp.py:392–412` | Spell tiers were blank or displayed a literal token. | fixed r2316 (r2315-automatic-skills.test.js) |
@@ -165,13 +165,13 @@ See the [audit](audit-level-up-result-text-2026-12-12.md).
 
 ## 2026-12-12T08:25Z · r2315 — Automatic bard and ranger advancement
 
-See the [audit](audit-automatic-level-skills-2026-12-12.md).
+See the [audit](archive/audits/audit-automatic-level-skills-2026-12-12.md).
 
 | AU-2315 | P1 | level-up | `core/LevelUp.js` | `LevelUp.py:458–483`, `LUSkillsSelection.py:298–318,417–424` | Direct level-up skipped table-driven skill gains for bards and rangers. | fixed r2315 (r2315-automatic-skills.test.js) |
 
 ## 2026-12-12T08:21Z · r2314 — Filtered skill allocation and localized records
 
-See the [audit](audit-skill-picker-2026-12-12.md).
+See the [audit](archive/audits/audit-skill-picker-2026-12-12.md).
 
 | SK-2314 | P1 | skills | `LUSkillsSelection.js` | `LUSkillsSelection.py:167–196,321–347,360–412` | Scrolling beyond filtered rows allowed points to be spent on a blank skill. | fixed r2314 (r2314-skill-scroll.test.js) |
 | SK-2315 | P2 | records | `GUIREC.js` | `GUIREC.py:475–494`, `GUIRECCommon.py:483–499` | BG:EE had missing skill captions and both BG:EE and IWD:EE omitted split skills from records. | fixed r2314 (r2314-skill-scroll.test.js) |
@@ -179,7 +179,7 @@ See the [audit](audit-skill-picker-2026-12-12.md).
 
 ## 2026-12-12T08:13Z · r2313 — Classic proficiency screens
 
-See the [audit](audit-classic-proficiency-windows-2026-12-12.md).
+See the [audit](archive/audits/audit-classic-proficiency-windows-2026-12-12.md).
 
 | PF-2313 | P1 | proficiencies | `LUProfsSelection.js` | `LUProfsSelection.py:96–161,284–373` | BG1 and IWD used the BG2 controls and lost rows. | fixed r2313 (r1908-profs-offset.test.js) |
 | PT-2313 | P1 | proficiencies | `LUProfsSelection.js` | `LUProfsSelection.py:228–282,399–426` | The classic availability and click limits were read from the wrong table. | fixed r2313 (r1908-profs-offset.test.js) |
@@ -187,7 +187,7 @@ See the [audit](audit-classic-proficiency-windows-2026-12-12.md).
 
 ## 2026-12-12T08:08Z · r2312 — Dual-class level-up and proficiency limits
 
-See the [audit](audit-dual-level-up-2026-12-12.md).
+See the [audit](archive/audits/audit-dual-level-up-2026-12-12.md).
 
 | DU-2312 | P1 | level-up | `GUIScripts/LevelUp.js` | `LUCommon.py:30–78` | Swapped duals had no second picker level, leaving a NaN counter and Done disabled. | fixed r2312 (r2312-dual-levelup.test.js) |
 | HP-2312 | P1 | level-up | `core/LevelUp.js` | `LUCommon.py:352–356` | Inactive duals copied temporary HP changes to base HP. | fixed r2312 (r2312-dual-levelup.test.js) |
@@ -195,7 +195,7 @@ See the [audit](audit-dual-level-up-2026-12-12.md).
 
 ## 2026-12-12T00:30Z · r2311 — Level-up spell progression and reactivation
 
-See the [audit](audit-level-up-spell-commit-2026-12-12.md).
+See the [audit](archive/audits/audit-level-up-spell-commit-2026-12-12.md).
 
 | LV-2311 | P1 | level-up | `boot.js` | `LevelUp.py:667–701` | Direct level-up opened divine slots without granting the spells. | fixed r2311 (r2311-levelup-spells.test.js) |
 | LV-2312 | P1 | level-up | `core/LevelUp.js` | `LevelUp.py:603–687` | Wisdom bonuses masked base slot gains and specialist extra slots were absent. | fixed r2311 (r2311-levelup-spells.test.js) |
@@ -203,9 +203,9 @@ See the [audit](audit-level-up-spell-commit-2026-12-12.md).
 
 ## 2026-12-12T00:21Z · r2310 — Record sheet ability tables
 
-See the [audit](audit-record-ability-bonuses-2026-12-12.md).
+See the [audit](archive/audits/audit-record-ability-bonuses-2026-12-12.md).
 
-See also the [priest slot audit](audit-priest-bonus-slots-2026-12-12.md).
+See also the [priest slot audit](archive/audits/audit-priest-bonus-slots-2026-12-12.md).
 
 | PR-2311 | P2 | records | `GUIRECCommon.js` | `GUIRECCommon.py:567–589` | Reading the base count twice hid all bonus priest slots. | fixed r2310 (gui-records.test.js) |
 | PR-2312 | P3 | spellbook | `Spellbook.js` | `Spellbook.cpp:660–674` | Wisdom bonuses could exceed the 16-bit slot count. | fixed r2310 (batch59-spellbook.test.js) |
@@ -216,41 +216,41 @@ See also the [priest slot audit](audit-priest-bonus-slots-2026-12-12.md).
 
 ## 2026-12-12T00:17Z · r2309 — Scribing scrolls and identification feedback
 
-See the [audit](audit-scroll-inventory-2026-12-12.md).
+See the [audit](archive/audits/audit-scroll-inventory-2026-12-12.md).
 
 | SCR-2309 | P2 | inventory | `GUIScripts/Spellbook.js` | `GUIScript.cpp:8523–8526,8667–8675` | Direct calls skipped the action refresh and unequip step on scroll use. | fixed r2309 (gui-item-description.test.js) |
 | PST-2309 | P3 | inventory | `GUIScripts/InventoryCommon.js` | `InventoryCommon.py:880–895,928–939,975–992` | PST identification and scroll results logged instead of playing the attached sound and used the BG2 close label. | fixed r2309 (r1890-inventory-tail.test.js) |
 
 ## 2026-12-12T00:09Z · r2308 — IWD2 spell learning
 
-See the [spell learning audit](audit-domain-learning-2026-12-12.md).
+See the [spell learning audit](archive/audits/audit-domain-learning-2026-12-12.md).
 
 | DOM-2308 | P2 | spells | `GUIScripts/Spellbook.js` | `Spellbook.py:738–746`, `GUIScript.cpp:8523–8525` | The extra kit argument forced every domain spell onto page zero. | fixed r2308 (r1993-iwd2-spells.test.js) |
 | SCR-2308 | P2 | spells | `GUIScripts/Spellbook.js` | `Spellbook.py:712–734,880–896` | Scrolls checked the cleric book, used a classic capacity limit and omitted the wizard destination. | fixed r2308 (r1993-iwd2-spells.test.js) |
 
 ## 2026-12-12T00:01Z · r2307 — Kit carrying capacity
 
-See the [encumbrance audit](audit-encmod-2026-12-12.md).
+See the [encumbrance audit](archive/audits/audit-encmod-2026-12-12.md).
 
 | ENC-2307 | P3 | movement | `core/Scriptable/Actor.js` | `Actor.cpp:10368–10379` | GetMaxEncumbrance skipped optional kit modifiers because the actor service bag has no loadTable. | fixed r2307 (batch62-actor.test.js) |
 
 ## 2026-12-11T23:58Z · r2306 — IWD:EE animation movement rates
 
-The [movement audit](audit-iwdee-movement-2026-12-12.md) corrects the preliminary
+The [movement audit](archive/audits/audit-iwdee-movement-2026-12-12.md) corrects the preliminary
 row counts below and compares all 216 animation IDs in the retail creature set.
 
 | IWE-8 | P3 | movement | `data/unhardcoded/iwdee.js` | `Actor.cpp:409–426` | `moverate.2da`: bg2ee's 22 BG2 animation rows win over iwd's 195 IWD rows. Missing animations fall back to the walk-animation frame count. Not changed without a speed comparison on IWD:EE creatures. | fixed r2306 (r2306-iwdee-movement.test.js) |
 
 ## 2026-12-12T05:10Z · r2304 — IWD:EE options checkboxes invisible (IWE-2 closed)
 
-See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (r2304 note). The row below is
+See the [IWD:EE UI audit](archive/audits/audit-iwdee-ui-areas-2026-12-11.md) (r2304 note). The row below is
 IWE-2 as it stood after r2303, moved verbatim, then its status.
 
 | IWE-2 | P3 | CHU art | `core/GUI/ScrollBar.js:48–49` | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE ships 4× GUI art. The scrollbar half (`GUISCRCW`/`GUISCRC`, 64×88) is fixed in r2303 ([archived](found-issues-archive.md)); `ROUNDBUT` (128×128 round buttons) is still drawn at native size. | fixed r2304: `ROUNDBUT` added to `IWDEE_GUI_ART_SCALE`; the 128×128 frames had been clipped to the 32×32 buttons, so every GUIOPT checkbox was invisible (`r2303-iwdee-gui-art-scale.test.js`) |
 
 ## 2026-12-12T04:50Z · r2303 — IWD:EE scrollbars drawn 4× too wide
 
-See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (Finding 2, r2303 note).
+See the [IWD:EE UI audit](archive/audits/audit-iwdee-ui-areas-2026-12-11.md) (Finding 2, r2303 note).
 
 | id                 | severity | subsystem | port location                                        | oracle cite                              | finding                                                                                                                                                                                                                                                                                                                          | status                                                                   |
 | ------------------ | -------- | --------- | ---------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -258,7 +258,7 @@ See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (Finding 2, r2303 
 
 ## 2026-12-12T04:20Z · r2302 — IWD:EE Shaman class button
 
-See the [audit](audit-iwdee-chargen-2026-12-12.md) (Class step).
+See the [audit](archive/audits/audit-iwdee-chargen-2026-12-12.md) (Class step).
 
 | id    | severity | subsystem  | port location                       | oracle cite       | finding                                                                                                                                                                                                                                                                           | status                                                                 |
 | ----- | -------- | ---------- | ----------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -266,16 +266,16 @@ See the [audit](audit-iwdee-chargen-2026-12-12.md) (Class step).
 
 ## 2026-12-12T03:10Z · r2301 — IWD:EE chargen portraits
 
-See the [audit](audit-iwdee-chargen-2026-12-12.md).
+See the [audit](archive/audits/audit-iwdee-chargen-2026-12-12.md).
 
-| id    | severity | subsystem    | port location               | oracle cite                                                    | finding                                                                                                                                                                                                           | status                                                                                                                                                                                                                                                                                     |
-| ----- | -------- | ------------ | --------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| IWE-6 | P2       | chargen UI   | `data/unhardcoded/iwdee.js` | `GUIPortraitCommon.py:420–424`, `unhardcoded/iwd/pictures.2da` | The iwdee profile took bg2ee's `pictures.2da` (BG2 NPC portraits, 1 of 48 names in IWD:EE), so the Appearance step showed only `NOPORTLL` and logged `no image resource 'NHORCL'`. IWD's table resolves 20 of 20. | fixed r2301 (`r2301-iwdee-portraits.test.js`, fails without the fix)                                                                                                                                                                                                                       |
-| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js` | `WindowManager.cpp:132–136,161–181`                            | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE.                                                                                          | disproven 2026-12-12: did not fire in a full IWD:EE boot → campaign → intro → chargen walk ([audit](audit-iwdee-chargen-2026-12-12.md)). The text was wrong (the modal is always `windows.front()`, `WindowManager.cpp:132–136`, so a refusal means "not open") and was corrected in r2301 |
+| id    | severity | subsystem    | port location               | oracle cite                                                    | finding                                                                                                                                                                                                           | status                                                                                                                                                                                                                                                                                                    |
+| ----- | -------- | ------------ | --------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IWE-6 | P2       | chargen UI   | `data/unhardcoded/iwdee.js` | `GUIPortraitCommon.py:420–424`, `unhardcoded/iwd/pictures.2da` | The iwdee profile took bg2ee's `pictures.2da` (BG2 NPC portraits, 1 of 48 names in IWD:EE), so the Appearance step showed only `NOPORTLL` and logged `no image resource 'NHORCL'`. IWD's table resolves 20 of 20. | fixed r2301 (`r2301-iwdee-portraits.test.js`, fails without the fix)                                                                                                                                                                                                                                      |
+| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js` | `WindowManager.cpp:132–136,161–181`                            | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE.                                                                                          | disproven 2026-12-12: did not fire in a full IWD:EE boot → campaign → intro → chargen walk ([audit](archive/audits/audit-iwdee-chargen-2026-12-12.md)). The text was wrong (the modal is always `windows.front()`, `WindowManager.cpp:132–136`, so a refusal means "not open") and was corrected in r2301 |
 
 ## 2026-12-11T22:40Z · r2299 — lockpick/disarm XP and container seams
 
-See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6.
+See the [mechanics sanity audit](archive/audits/audit-mechanics-sanity-2026-12-11.md) §6.
 
 | id     | severity | subsystem | port location                                       | oracle cite                                                    | finding                                                                                                                                                                                                                                    | status                                                            |
 | ------ | -------- | --------- | --------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
@@ -284,7 +284,7 @@ See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6.
 
 ## 2026-12-11T20:50Z · r2298 — gameplay mechanics sanity
 
-See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md).
+See the [mechanics sanity audit](archive/audits/audit-mechanics-sanity-2026-12-11.md).
 
 | id     | severity | subsystem   | port location                       | oracle cite                                                    | finding                                                                                                                                                                                                                                              | status                                                                |
 | ------ | -------- | ----------- | ----------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -292,7 +292,7 @@ See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md).
 
 ## 2026-12-11T19:02Z · r2297 — BG2:EE batch 7 and content soaks
 
-See the [area soak audit](audit-area-soak-2026-12-11.md).
+See the [area soak audit](archive/audits/audit-area-soak-2026-12-11.md).
 
 | id      | severity | subsystem | port location                                    | oracle cite                                           | finding                                                                                                                                                                                                                                         | status                                                                |
 | ------- | -------- | --------- | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -334,7 +334,7 @@ See the [area soak audit](audit-area-soak-2026-12-11.md).
 
 ## 2026-12-11T15:55Z · r2284 — random-area soak
 
-See the [area soak audit](audit-area-soak-2026-12-11.md).
+See the [area soak audit](archive/audits/audit-area-soak-2026-12-11.md).
 
 | id      | severity | subsystem | port location                                                                          | oracle cite                                                          | finding                                                                                                                                                                                                                                                                               | status                                                                                |
 | ------- | -------- | --------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -344,7 +344,7 @@ See the [area soak audit](audit-area-soak-2026-12-11.md).
 
 ## 2026-12-11T14:30Z · r2282 — boot order (r2281 review)
 
-See the [boot order audit](audit-boot-order-2026-12-11.md).
+See the [boot order audit](archive/audits/audit-boot-order-2026-12-11.md).
 
 | id      | severity | subsystem | port location                                              | oracle cite                                                | finding                                                                                                                                                                                                                                                                                                                                                                      | status                                                                                         |
 | ------- | -------- | --------- | ---------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -361,7 +361,7 @@ See the [boot order audit](audit-boot-order-2026-12-11.md).
 
 ## 2026-12-11T10:15Z · r2281 — start entry and folder re-open
 
-See the [start entry audit](audit-start-entry-2026-12-11.md).
+See the [start entry audit](archive/audits/audit-start-entry-2026-12-11.md).
 
 | id    | severity | subsystem | port location                     | oracle cite                                                            | finding                                                                                                                                                                                                                                         | status                                                          |
 | ----- | -------- | --------- | --------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -370,7 +370,7 @@ See the [start entry audit](audit-start-entry-2026-12-11.md).
 
 ## 2026-12-11T11:45Z · r2279 — IWD:EE random treasure
 
-See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md).
+See the [IWD:EE random treasure audit](archive/audits/audit-iwdee-random-treasure-2026-12-11.md).
 
 | id    | severity | subsystem | port location                      | oracle cite                                                        | finding                                                                                                                                                                                                                                                       | status                                              |
 | ----- | -------- | --------- | ---------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -379,7 +379,7 @@ See the [IWD:EE random treasure audit](audit-iwdee-random-treasure-2026-12-11.md
 
 ## 2026-12-11T11:40Z · r2280 — EE item slots and the debug party's AI
 
-See the [EE item-slot and party AI audit](audit-ee-itemtype-party-ai-2026-12-11.md).
+See the [EE item-slot and party AI audit](archive/audits/audit-ee-itemtype-party-ai-2026-12-11.md).
 
 | id    | severity | subsystem | port location                                       | oracle cite                                                      | finding                                                                                                                                                                                 | status                                                                     |
 | ----- | -------- | --------- | --------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -388,7 +388,7 @@ See the [EE item-slot and party AI audit](audit-ee-itemtype-party-ai-2026-12-11.
 
 ## 2026-12-11T11:10Z · r2278 — short BAM frame table
 
-See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-11.md).
+See the [reputation and BAM frame-table audit](archive/audits/audit-reputation-bam-flt-2026-12-11.md).
 
 | id    | severity | subsystem | port location                                  | oracle cite                                         | finding                                                                                                                                                                                                                     | status                      |
 | ----- | -------- | --------- | ---------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -396,7 +396,7 @@ See the [reputation and BAM frame-table audit](audit-reputation-bam-flt-2026-12-
 
 ## 2026-12-11T10:55Z · r2277 — panic flight logging
 
-See the [death and morale audit](audit-death-morale-2026-12-11.md).
+See the [death and morale audit](archive/audits/audit-death-morale-2026-12-11.md).
 
 | id    | severity | subsystem  | port location              | oracle cite               | finding                                                                                                                            | status                                              |
 | ----- | -------- | ---------- | -------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -405,7 +405,7 @@ See the [death and morale audit](audit-death-morale-2026-12-11.md).
 
 ## 2026-12-11T10:10Z · r2275 — IWD:EE game profile
 
-See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md).
+See the [IWD:EE UI and area audit](archive/audits/audit-iwdee-ui-areas-2026-12-11.md).
 
 | id    | severity | subsystem  | port location                                   | oracle cite                                            | finding                                                                                                                                 | status                                                                                                                                                                               |
 | ----- | -------- | ---------- | ----------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -414,7 +414,7 @@ See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md).
 
 ## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
 
-See the [defense and touch attack audit](audit-defense-touch-modifiers-2026-12-11.md). Verified clean: touch attack failure, protection, bypass and comparison rules, and the zero-amount creature bonus.
+See the [defense and touch attack audit](archive/audits/audit-defense-touch-modifiers-2026-12-11.md). Verified clean: touch attack failure, protection, bypass and comparison rules, and the zero-amount creature bonus.
 
 | id    | severity | subsystem                 | port location                              | oracle cite                                        | finding                                                                   | status                                             |
 | ----- | -------- | ------------------------- | ------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -424,7 +424,7 @@ See the [defense and touch attack audit](audit-defense-touch-modifiers-2026-12-1
 
 ## 2026-12-11T07:25Z · r2273 — weapon to-hit and armor penalties
 
-See the [weapon to-hit and armor audit](audit-weapon-tohit-inputs-2026-12-11.md). Verified clean: armor and shield lookup ownership, proficiency order, and the ranged-target bonus hand index.
+See the [weapon to-hit and armor audit](archive/audits/audit-weapon-tohit-inputs-2026-12-11.md). Verified clean: armor and shield lookup ownership, proficiency order, and the ranged-target bonus hand index.
 
 | id    | severity | subsystem          | port location                                        | oracle cite                                               | finding                                                                | status                                                |
 | ----- | -------- | ------------------ | ---------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -435,7 +435,7 @@ See the [weapon to-hit and armor audit](audit-weapon-tohit-inputs-2026-12-11.md)
 
 ## 2026-12-11T07:18Z · r2272 — stealth roll arithmetic
 
-See the [stealth roll audit](audit-stealth-roll-arithmetic-2026-12-11.md). Verified clean: classic fumble, Shadowdancer eligibility, and the IWD2 movement gate for hearing.
+See the [stealth roll audit](archive/audits/audit-stealth-roll-arithmetic-2026-12-11.md). Verified clean: classic fumble, Shadowdancer eligibility, and the IWD2 movement gate for hearing.
 
 | id    | severity | subsystem              | port location                            | oracle cite                                            | finding                                                                                               | status                                            |
 | ----- | -------- | ---------------------- | ---------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -445,7 +445,7 @@ See the [stealth roll audit](audit-stealth-roll-arithmetic-2026-12-11.md). Verif
 
 ## 2026-12-11T07:11Z · r2271 — thieving skill inputs
 
-See the [thieving skill input audit](audit-thieving-skill-inputs-2026-12-11.md). Verified clean: lockpicking and disarming tie handling and the native classic and IWD2 pickpocket comparisons.
+See the [thieving skill input audit](archive/audits/audit-thieving-skill-inputs-2026-12-11.md). Verified clean: lockpicking and disarming tie handling and the native classic and IWD2 pickpocket comparisons.
 
 | id    | severity | subsystem                 | port location                                                | oracle cite                         | finding                                                                                    | status                                        |
 | ----- | -------- | ------------------------- | ------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------- |
@@ -455,7 +455,7 @@ See the [thieving skill input audit](audit-thieving-skill-inputs-2026-12-11.md).
 
 ## 2026-12-11T07:03Z · r2270 — spell check arithmetic
 
-See the [spell check arithmetic audit](audit-spell-check-arithmetic-2026-12-11.md). Verified clean: Spellcraft detective eligibility, strict success threshold, and the Armored Arcana subtraction.
+See the [spell check arithmetic audit](archive/audits/audit-spell-check-arithmetic-2026-12-11.md). Verified clean: Spellcraft detective eligibility, strict success threshold, and the Armored Arcana subtraction.
 
 | id    | severity | subsystem       | port location                                   | oracle cite                                                  | finding                                                                                     | status                                                 |
 | ----- | -------- | --------------- | ----------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -465,7 +465,7 @@ See the [spell check arithmetic audit](audit-spell-check-arithmetic-2026-12-11.m
 
 ## 2026-12-11T06:56Z · r2269 — casting concentration and spell learning
 
-See the [casting concentration audit](audit-casting-concentration-2026-12-11.md). Verified clean: Driven and enemy-nearby gates, Combat Casting bonus, and equality at the DC.
+See the [casting concentration audit](archive/audits/audit-casting-concentration-2026-12-11.md). Verified clean: Driven and enemy-nearby gates, Combat Casting bonus, and equality at the DC.
 
 | id    | severity | subsystem          | port location                                 | oracle cite                                                 | finding                                                                     | status                                  |
 | ----- | -------- | ------------------ | --------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
@@ -475,7 +475,7 @@ See the [casting concentration audit](audit-casting-concentration-2026-12-11.md)
 
 ## 2026-12-11T06:48Z · r2268 — physical damage reduction
 
-See the [physical damage reduction audit](audit-physical-damage-reduction-2026-12-11.md). Verified clean: enchantment thresholds and missile opcode selection.
+See the [physical damage reduction audit](archive/audits/audit-physical-damage-reduction-2026-12-11.md). Verified clean: enchantment thresholds and missile opcode selection.
 
 | id    | severity | subsystem                 | port location                                 | oracle cite                                   | finding                                                                                  | status                                                |
 | ----- | -------- | ------------------------- | --------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -485,7 +485,7 @@ See the [physical damage reduction audit](audit-physical-damage-reduction-2026-1
 
 ## 2026-12-11T06:43Z · r2267 — backstab and sneak-attack damage
 
-See the [backstab damage audit](audit-backstab-damage-2026-12-11.md). Verified clean: enchantment precedes immunity, and sneak damage bypasses the critical multiplier.
+See the [backstab damage audit](archive/audits/audit-backstab-damage-2026-12-11.md). Verified clean: enchantment precedes immunity, and sneak damage bypasses the critical multiplier.
 
 | id    | severity | subsystem                 | port location                                   | oracle cite                                 | finding                                                                                              | status                                                 |
 | ----- | -------- | ------------------------- | ----------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -494,7 +494,7 @@ See the [backstab damage audit](audit-backstab-damage-2026-12-11.md). Verified c
 
 ## 2026-12-10T21:46Z · r2266 — critical rolls and concealment
 
-See the [critical roll audit](audit-critical-rolls-2026-12-10.md).
+See the [critical roll audit](archive/audits/audit-critical-rolls-2026-12-10.md).
 
 | id    | severity | subsystem       | port location                            | oracle cite                                      | finding                                                              | status                               |
 | ----- | -------- | --------------- | ---------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------ |
@@ -504,7 +504,7 @@ See the [critical roll audit](audit-critical-rolls-2026-12-10.md).
 
 ## 2026-12-10T21:38Z · r2265 — attack rounds and initiative
 
-See the [attack round audit](audit-attack-rounds-2026-12-10.md).
+See the [attack round audit](archive/audits/audit-attack-rounds-2026-12-10.md).
 
 | id    | severity | subsystem         | port location                                 | oracle cite                                  | finding                                                                                                                               | status                                         |
 | ----- | -------- | ----------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -513,7 +513,7 @@ See the [attack round audit](audit-attack-rounds-2026-12-10.md).
 
 ## 2026-12-10T21:31Z · r2264 — weapon quick slots and off-hand checks
 
-See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md).
+See the [weapon lookup audit](archive/audits/audit-weapon-lookup-2026-12-10.md).
 
 | id    | severity | subsystem          | port location                                   | oracle cite           | finding                                                                                     | status                                                |
 | ----- | -------- | ------------------ | ----------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -522,7 +522,7 @@ See the [weapon lookup audit](audit-weapon-lookup-2026-12-10.md).
 
 ## 2026-12-10T21:24Z · r2263 — actor item activation
 
-See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md).
+See the [actor item activation audit](archive/audits/audit-actor-item-activation-2026-12-10.md).
 
 | id    | severity | subsystem           | port location                                                   | oracle cite                               | finding                                                                                                       | status                                                                                        |
 | ----- | -------- | ------------------- | --------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -531,7 +531,7 @@ See the [actor item activation audit](audit-actor-item-activation-2026-12-10.md)
 
 ## 2026-12-10T21:16Z · r2262 — scripted item use
 
-See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md).
+See the [scripted item-use audit](archive/audits/audit-scripted-item-use-2026-12-10.md).
 
 | id    | severity | subsystem              | port location                                | oracle cite                                              | finding                                                                          | status                                               |
 | ----- | -------- | ---------------------- | -------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -540,7 +540,7 @@ See the [scripted item-use audit](audit-scripted-item-use-2026-12-10.md).
 
 ## 2026-12-10T21:09Z · r2261 — spell disruption and action lookup
 
-See the [spell disruption and action lookup audit](audit-spell-disruption-and-action-lookup-2026-12-10.md).
+See the [spell disruption and action lookup audit](archive/audits/audit-spell-disruption-and-action-lookup-2026-12-10.md).
 
 | id    | severity | subsystem               | port location                                   | oracle cite                                             | finding                                                                                                          | status                                             |
 | ----- | -------- | ----------------------- | ----------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -549,7 +549,7 @@ See the [spell disruption and action lookup audit](audit-spell-disruption-and-ac
 
 ## 2026-12-10T21:01Z · r2260 — casting time
 
-See the [casting-time audit](audit-casting-time-2026-12-10.md).
+See the [casting-time audit](archive/audits/audit-casting-time-2026-12-10.md).
 
 | id    | severity | subsystem    | port location                             | oracle cite                                                          | finding                                                                                                                                                        | status                                    |
 | ----- | -------- | ------------ | ----------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -557,7 +557,7 @@ See the [casting-time audit](audit-casting-time-2026-12-10.md).
 
 ## 2026-12-10T16:07Z · r2259 — scripted casting lifecycle
 
-See the [scripted casting audit](audit-scripted-casting-2026-12-10.md).
+See the [scripted casting audit](archive/audits/audit-scripted-casting-2026-12-10.md).
 
 | id    | severity | subsystem                  | port location                                                                | oracle cite                                                    | finding                                                                                                                                                       | status                                                   |
 | ----- | -------- | -------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -567,7 +567,7 @@ See the [scripted casting audit](audit-scripted-casting-2026-12-10.md).
 
 ## 2026-12-10T15:57Z · r2258 — direct and point spell dispatch
 
-See the [spell dispatch audit](audit-spell-dispatch-2026-12-10.md).
+See the [spell dispatch audit](archive/audits/audit-spell-dispatch-2026-12-10.md).
 
 | id    | severity | subsystem               | port location                  | oracle cite                                                               | finding                                                                                                         | status                       |
 | ----- | -------- | ----------------------- | ------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------- |
@@ -577,7 +577,7 @@ See the [spell dispatch audit](audit-spell-dispatch-2026-12-10.md).
 
 ## 2026-12-10T15:45Z · r2257 — delayed and periodic spell effects
 
-See the [delayed spell effects audit](audit-delayed-spell-effects-2026-12-10.md).
+See the [delayed spell effects audit](archive/audits/audit-delayed-spell-effects-2026-12-10.md).
 
 | id    | severity | subsystem             | port location                                            | oracle cite                                                      | finding                                                                                                            | status                                                                            |
 | ----- | -------- | --------------------- | -------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
@@ -587,7 +587,7 @@ See the [delayed spell effects audit](audit-delayed-spell-effects-2026-12-10.md)
 
 ## 2026-12-10T15:32Z · r2256 — dispel and effect removal
 
-See the [effect removal audit](audit-effect-removal-2026-12-10.md).
+See the [effect removal audit](archive/audits/audit-effect-removal-2026-12-10.md).
 
 | id    | severity | subsystem              | port location                                                                   | oracle cite                                                    | finding                                                                                                                                                       | status                              |
 | ----- | -------- | ---------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -597,7 +597,7 @@ See the [effect removal audit](audit-effect-removal-2026-12-10.md).
 
 ## 2026-12-10T15:16Z · r2255 — spell deflection, reflection and Spell Trap
 
-See the [spell defense audit](audit-spell-defenses-2026-12-10.md).
+See the [spell defense audit](archive/audits/audit-spell-defenses-2026-12-10.md).
 
 | id    | severity | subsystem                        | port location                                           | oracle cite                                           | finding                                                                                                                                                                              | status                                                                   |
 | ----- | -------- | -------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -608,7 +608,7 @@ See the [spell defense audit](audit-spell-defenses-2026-12-10.md).
 
 ## 2026-12-10T08:42Z · r2254 — effect resistance and saving throws
 
-See the [saving throw audit](audit-effect-saves-2026-12-10.md).
+See the [saving throw audit](archive/audits/audit-effect-saves-2026-12-10.md).
 
 | id   | severity | subsystem          | port location                                                                                   | oracle cite                                                                        | finding                                                                                                                                                                   | status                                        |
 | ---- | -------- | ------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
@@ -618,7 +618,7 @@ See the [saving throw audit](audit-effect-saves-2026-12-10.md).
 
 ## 2026-12-10T08:32Z · r2253 — poison and disease timing
 
-See the [timing audit](audit-poison-disease-2026-12-10.md).
+See the [timing audit](archive/audits/audit-poison-disease-2026-12-10.md).
 
 | id    | severity | subsystem            | port location                                 | oracle cite                                                      | finding                                                                                                                                     | status                            |
 | ----- | -------- | -------------------- | --------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -628,7 +628,7 @@ See the [timing audit](audit-poison-disease-2026-12-10.md).
 
 ## 2026-12-10T08:21Z · r2252 — Constitution and effect regeneration
 
-See the [regeneration audit](audit-regeneration-2026-12-10.md).
+See the [regeneration audit](archive/audits/audit-regeneration-2026-12-10.md).
 
 | id    | severity | subsystem            | port location                                                             | oracle cite                                              | finding                                                                                                                                       | status                                                                               |
 | ----- | -------- | -------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -638,7 +638,7 @@ See the [regeneration audit](audit-regeneration-2026-12-10.md).
 
 ## 2026-12-10T08:11Z · r2251 — fatigue and elapsed time
 
-See the [fatigue and elapsed time audit](audit-fatigue-time-2026-12-10.md).
+See the [fatigue and elapsed time audit](archive/audits/audit-fatigue-time-2026-12-10.md).
 
 | id    | severity | subsystem       | port location                                                        | oracle cite                                                                              | finding                                                                                                                                                                                 | status                                                                              |
 | ----- | -------- | --------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -648,7 +648,7 @@ See the [fatigue and elapsed time audit](audit-fatigue-time-2026-12-10.md).
 
 ## 2026-12-10T07:18Z · r2250 — world-map travel dispatch
 
-See the [dispatch audit](audit-worldmap-dispatch-2026-12-10.md).
+See the [dispatch audit](archive/audits/audit-worldmap-dispatch-2026-12-10.md).
 
 | id    | severity | subsystem                     | port location                                              | oracle cite                               | finding                                                                                                                                                                                                                | status                                                              |
 | ----- | -------- | ----------------------------- | ---------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -658,7 +658,7 @@ See the [dispatch audit](audit-worldmap-dispatch-2026-12-10.md).
 
 ## 2026-12-09T22:13Z · r2249 — world-map route and arrival
 
-See the [arrival audit](audit-worldmap-arrival-2026-12-10.md).
+See the [arrival audit](archive/audits/audit-worldmap-arrival-2026-12-10.md).
 
 | id    | severity | subsystem                  | port location                                                                           | oracle cite                                            | finding                                                                                                                                                                    | status                                                |
 | ----- | -------- | -------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -668,7 +668,7 @@ See the [arrival audit](audit-worldmap-arrival-2026-12-10.md).
 
 ## 2026-12-09T22:04Z · r2248 — world-map travel lookup
 
-See the [world-map travel audit](audit-worldmap-travel-2026-12-10.md).
+See the [world-map travel audit](archive/audits/audit-worldmap-travel-2026-12-10.md).
 
 | id    | severity | subsystem             | port location                                  | oracle cite                              | finding                                                                                                                                                       | status                           |
 | ----- | -------- | --------------------- | ---------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
@@ -678,7 +678,7 @@ See the [world-map travel audit](audit-worldmap-travel-2026-12-10.md).
 
 ## 2026-12-09T21:54Z · r2247 — travel identifier matching
 
-See the [travel identifier audit](audit-travel-identifiers-2026-12-09.md).
+See the [travel identifier audit](archive/audits/audit-travel-identifiers-2026-12-09.md).
 
 | id    | severity | subsystem          | port location                             | oracle cite                                    | finding                                                                                                                                                                    | status                                            |
 | ----- | -------- | ------------------ | ----------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -687,7 +687,7 @@ See the [travel identifier audit](audit-travel-identifiers-2026-12-09.md).
 
 ## 2026-12-09T21:45Z · r2246 — scripted approach and escape
 
-See the [approach audit](audit-scripted-approach-2026-12-09.md).
+See the [approach audit](archive/audits/audit-scripted-approach-2026-12-09.md).
 
 | id    | severity | subsystem                     | port location                                  | oracle cite                                                              | finding                                                                                                                                                                      | status                                     |
 | ----- | -------- | ----------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
@@ -696,7 +696,7 @@ See the [approach audit](audit-scripted-approach-2026-12-09.md).
 
 ## 2026-12-09T21:40Z · r2245 — classic demo gate
 
-See the [classic demo gate review](audit-classic-demo-gate-2026-12-09.md).
+See the [classic demo gate review](archive/audits/audit-classic-demo-gate-2026-12-09.md).
 
 | id    | severity | subsystem       | port location                                        | oracle cite                                       | finding                                                                                                                                                | status                                                                        |
 | ----- | -------- | --------------- | ---------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
@@ -707,7 +707,7 @@ See the [classic demo gate review](audit-classic-demo-gate-2026-12-09.md).
 ## 2026-12-09T21:27Z · r2245 — movement collision traces
 
 The last four traces are pinned by `r2228-movable-pathfinder-traces.test.js`.
-See [the collision review](audit-movement-collision-2026-12-09.md).
+See [the collision review](archive/audits/audit-movement-collision-2026-12-09.md).
 
 | id   | severity | subsystem        | port location                         | oracle cite           | finding                                                                                                                                               | status                                                  |
 | ---- | -------- | ---------------- | ------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -719,7 +719,7 @@ See [the collision review](audit-movement-collision-2026-12-09.md).
 
 ## 2026-12-09T12:00Z · r2244 — CHU window logic review, passes 6–31: 44 fixed
 
-Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md). Pins: `r2029-pst-loadscreen-autodetect` (CHU-55; the spy now answers `getImage`), `r2024-pst-guiworld-messagewindow` (CHU-56; the digit pins corrected), `r2023-pst-portrait-window` (CHU-57; 11 tests fail without the fix), `r2234-chu-pass6` (CHU-58), the PST journal/NewLife/records suites (CHU-59), `r2035-pst-guijrnl` (CHU-60, fails without the fix), `r2038-pst-guiopt` (CHU-61, CHU-62; the movie fake now holds strrefs), `r2039-pst-guirec` and `r2043-pst-guirec-levelupwindow` (CHU-63; the fakes now match the real Button, svc and Table), `wave18-facade-seams` (CHU-64, on a booted facade), `r2234-chu-pass6` (CHU-65, real 2DA tables; fails with the old read: 12 instead of 3), `wave18-facade-seams` (CHU-66, on a booted facade), `r1877-portrait-visibility` (CHU-67, the bare-facade bag), `apps/game/r2234-hud-shadow` (CHU-68, CHU-69), `wave18-facade-seams` and `r2037-pst-floatmenu` (CHU-69; the float-menu fake now returns actors), `r2234-chu-pass6` + `r1659-wave10-guiscb3` (CHU-70, CHU-71), and r1919/r1921/r1923/r1924 corrected to PST's strrefs.
+Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](archive/audits/audit-chu-windows-logic-2026-12-08.md). Pins: `r2029-pst-loadscreen-autodetect` (CHU-55; the spy now answers `getImage`), `r2024-pst-guiworld-messagewindow` (CHU-56; the digit pins corrected), `r2023-pst-portrait-window` (CHU-57; 11 tests fail without the fix), `r2234-chu-pass6` (CHU-58), the PST journal/NewLife/records suites (CHU-59), `r2035-pst-guijrnl` (CHU-60, fails without the fix), `r2038-pst-guiopt` (CHU-61, CHU-62; the movie fake now holds strrefs), `r2039-pst-guirec` and `r2043-pst-guirec-levelupwindow` (CHU-63; the fakes now match the real Button, svc and Table), `wave18-facade-seams` (CHU-64, on a booted facade), `r2234-chu-pass6` (CHU-65, real 2DA tables; fails with the old read: 12 instead of 3), `wave18-facade-seams` (CHU-66, on a booted facade), `r1877-portrait-visibility` (CHU-67, the bare-facade bag), `apps/game/r2234-hud-shadow` (CHU-68, CHU-69), `wave18-facade-seams` and `r2037-pst-floatmenu` (CHU-69; the float-menu fake now returns actors), `r2234-chu-pass6` + `r1659-wave10-guiscb3` (CHU-70, CHU-71), and r1919/r1921/r1923/r1924 corrected to PST's strrefs.
 
 | id     | sev | window / script                                                                                                                                                            | port location                                                                                                                                                                                                                | oracle                                                                                                                 | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | status                                                                                                                                       |
 | ------ | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -770,7 +770,7 @@ Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-
 
 ## 2026-12-09T10:10Z · r2233 — CHU window logic review, pass 5: 10 fixed
 
-Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md). Pins: `r2233-chu-pass5` (CHU-46, CHU-51 binding law), `r1879-topwindow-lifecycle` (CHU-47, fails without the fix), `gui-levelup` on real BG2:EE data (CHU-48), `r1912-dualclass-mainwindow` and `gui-records` (CHU-49, CHU-51), `r1620-deferred-lows` (CHU-50, the old pin corrected), `gui-partyreform` and `r1720-python-bindings-gui` (CHU-51, the old pins corrected). CHU-41 (PST portrait window, party id through the actor-only seam) is pinned by `r2023-pst-portrait-window`, whose fake now refuses an id like the real seam (11 tests fail without the fix). CHU-51 also marks the r2231 CHU-32 PartyReform pin's "a None sprite falls to NOPORTSM" as wrong: None clears.
+Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](archive/audits/audit-chu-windows-logic-2026-12-08.md). Pins: `r2233-chu-pass5` (CHU-46, CHU-51 binding law), `r1879-topwindow-lifecycle` (CHU-47, fails without the fix), `gui-levelup` on real BG2:EE data (CHU-48), `r1912-dualclass-mainwindow` and `gui-records` (CHU-49, CHU-51), `r1620-deferred-lows` (CHU-50, the old pin corrected), `gui-partyreform` and `r1720-python-bindings-gui` (CHU-51, the old pins corrected). CHU-41 (PST portrait window, party id through the actor-only seam) is pinned by `r2023-pst-portrait-window`, whose fake now refuses an id like the real seam (11 tests fail without the fix). CHU-51 also marks the r2231 CHU-32 PartyReform pin's "a None sprite falls to NOPORTSM" as wrong: None clears.
 
 | id     | sev | window / script                                          | port location                                                          | oracle                                                                                             | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | status      |
 | ------ | --- | -------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -787,7 +787,7 @@ Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-
 
 ## 2026-12-09T09:58Z · r2232 — CHU window logic review, pass 4: 12 fixed
 
-Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md). Pins: `r1990-iwd2-enemy` (CHU-33, the fake now refuses a party id like the real seam), `r2232-chu-pass4` (CHU-34, CHU-36, CHU-37, CHU-38, CHU-43), `r1975-iwd2-charoverview` (CHU-35 on a real `View`), `r1971-iwd2-options` (CHU-39), `r1889-amount-window` (CHU-40), `r1972-idlu-feat-innates` (CHU-42 on a real `Table`), `r1881-guicommonwindows-tail` (CHU-44), the IWD2 GUIREC tests and `r1891-identify-feedback` (CHU-34 through the real `TextArea_Append`), and the container/dual-class tests (CHU-45). CHU-41 stays open in [`found-issues.md`](found-issues.md).
+Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](archive/audits/audit-chu-windows-logic-2026-12-08.md). Pins: `r1990-iwd2-enemy` (CHU-33, the fake now refuses a party id like the real seam), `r2232-chu-pass4` (CHU-34, CHU-36, CHU-37, CHU-38, CHU-43), `r1975-iwd2-charoverview` (CHU-35 on a real `View`), `r1971-iwd2-options` (CHU-39), `r1889-amount-window` (CHU-40), `r1972-idlu-feat-innates` (CHU-42 on a real `Table`), `r1881-guicommonwindows-tail` (CHU-44), the IWD2 GUIREC tests and `r1891-identify-feedback` (CHU-34 through the real `TextArea_Append`), and the container/dual-class tests (CHU-45). CHU-41 stays open in [`found-issues.md`](found-issues.md).
 
 | id     | sev | window / script                                                 | port location                                                                                                     | oracle                                                                                 | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | status      |
 | ------ | --- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -814,7 +814,7 @@ Moved from [`found-issues.md`](found-issues.md). Pins: `gui-partyreform` (new NO
 
 ## 2026-12-09 · r2230 — CHU window logic review, pass 3: 4 fixed
 
-Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md). Pins: `r1632-wave9-highs` (CHU-28, CHU-29, CHU-30), `gui-loadscreen` (CHU-29), `gui-start` and `r1708-validation-pins` (CHU-31). CHU-32 stays open in [`found-issues.md`](found-issues.md).
+Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](archive/audits/audit-chu-windows-logic-2026-12-08.md). Pins: `r1632-wave9-highs` (CHU-28, CHU-29, CHU-30), `gui-loadscreen` (CHU-29), `gui-start` and `r1708-validation-pins` (CHU-31). CHU-32 stays open in [`found-issues.md`](found-issues.md).
 
 | id     | sev | window / script                                      | port location                                | oracle                                              | finding                                                                                                                                                                                                                                                                                                                                                                                                 | status |
 | ------ | --- | ---------------------------------------------------- | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -825,7 +825,7 @@ Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-
 
 ## 2026-12-09 · r2229 — CHU window logic review: 25 fixed, 2 disproven, none open
 
-Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](audit-chu-windows-logic-2026-12-08.md). Pins: `r1653-wave10-guis2` (CHU-2/3), `r1460-guioptextra` (CHU-5), `platform-web/sdl-video-display` (CHU-6), `gui-options` (CHU-7), `r1889-amount-window` (CHU-9), `r1995-iwd2-picker` (CHU-10), `chu-start2-demo` (CHU-11), `gui-save` (CHU-12), `gui-paperdoll` (CHU-13), `gui-records` (CHU-16), `gui-sound` (CHU-17), `test-assert-bounds` (CHU-18), `wave19-s6-01-actionbar-setters` (CHU-19), `boot` (CHU-21, CHU-22), `r2002-iwd2-csound` (CHU-24), `r2007-iwd2-messagewindow` (CHU-26), `r1977-iwd2-chargen9` (CHU-27).
+Moved verbatim from [`audit-chu-windows-logic-2026-12-08.md`](archive/audits/audit-chu-windows-logic-2026-12-08.md). Pins: `r1653-wave10-guis2` (CHU-2/3), `r1460-guioptextra` (CHU-5), `platform-web/sdl-video-display` (CHU-6), `gui-options` (CHU-7), `r1889-amount-window` (CHU-9), `r1995-iwd2-picker` (CHU-10), `chu-start2-demo` (CHU-11), `gui-save` (CHU-12), `gui-paperdoll` (CHU-13), `gui-records` (CHU-16), `gui-sound` (CHU-17), `test-assert-bounds` (CHU-18), `wave19-s6-01-actionbar-setters` (CHU-19), `boot` (CHU-21, CHU-22), `r2002-iwd2-csound` (CHU-24), `r2007-iwd2-messagewindow` (CHU-26), `r1977-iwd2-chargen9` (CHU-27).
 
 | id     | sev | window / script                                  | port location                                                | oracle                                                                                   | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | status    |
 | ------ | --- | ------------------------------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
@@ -934,7 +934,7 @@ Rule 18 says a fixed row moves to this file so the open ledger stays short. Twen
 
 ### 2026-12-06 · r1856 — Actor.js: the nine methods no test named (one silent guard fixed)
 
-[`audit-actor-unmentioned-2026-12-06.md`](audit-actor-unmentioned-2026-12-06.md) — §7.2 item 3, first slice.
+[`audit-actor-unmentioned-2026-12-06.md`](archive/audits/audit-actor-unmentioned-2026-12-06.md) — §7.2 item 3, first slice.
 340 methods, 331 named by a suite, 9 not.
 
 | id  | Sev | Port                             | Finding                                                                                                                                          | Status                                                                                                  |
@@ -963,7 +963,7 @@ priority": both were delegations, not ports.
 
 ### 2026-12-06 · r1781 — Spellbook slice (1.11): one real gap (S-1), file done
 
-Report: [`audit-spellbook-2026-12-06.md`](audit-spellbook-2026-12-06.md). Plan §4 item 1.11.
+Report: [`audit-spellbook-2026-12-06.md`](archive/audits/audit-spellbook-2026-12-06.md). Plan §4 item 1.11.
 
 | id  | severity | subsystem | port location                           | oracle cite                                   | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | status                                                                                                                                                                                                                                                                |
 | --- | -------- | --------- | --------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -981,7 +981,7 @@ the `DepleteLevel` sorcerer path read against their spans.
 
 ### 2026-12-06 · r1776 — one-line shims were measured as bodies (D-4)
 
-Report: [`audit-effectqueue-2026-12-06.md`](audit-effectqueue-2026-12-06.md). Plan §4 item 1.6.
+Report: [`audit-effectqueue-2026-12-06.md`](archive/audits/audit-effectqueue-2026-12-06.md). Plan §4 item 1.6.
 
 | id   | severity             | subsystem                        | port location                                                         | oracle cite                              | finding                                                                                                                                                                                                                                                                                                                                                                                               | status                                                                                                                                                                                                                                                                                                       |
 | ---- | -------------------- | -------------------------------- | --------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -990,7 +990,7 @@ Report: [`audit-effectqueue-2026-12-06.md`](audit-effectqueue-2026-12-06.md). Pl
 
 ### 2026-12-06 · r1775 — Game's restmov tables were queried, not built (G-1)
 
-Report: [`audit-game-2026-12-06.md`](audit-game-2026-12-06.md). Plan §4 item 1.5.
+Report: [`audit-game-2026-12-06.md`](archive/audits/audit-game-2026-12-06.md). Plan §4 item 1.5.
 
 | id  | severity      | subsystem           | port location                                                  | oracle cite                               | finding                                                                                                                                                                                                                                                                                                                                                                                                                        | status                                                                                                                                         |
 | --- | ------------- | ------------------- | -------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -999,7 +999,7 @@ Report: [`audit-game-2026-12-06.md`](audit-game-2026-12-06.md). Plan §4 item 1.
 
 ### 2026-12-06 · r1774 — `DrawMap` was measured against a helper (D-3)
 
-Report: [`audit-map-2026-12-06.md`](audit-map-2026-12-06.md). Plan §4 item 1.4.
+Report: [`audit-map-2026-12-06.md`](archive/audits/audit-map-2026-12-06.md). Plan §4 item 1.4.
 
 | id  | severity             | subsystem                        | port location                                           | oracle cite             | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | status                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | --- | -------------------- | -------------------------------- | ------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1007,7 +1007,7 @@ Report: [`audit-map-2026-12-06.md`](audit-map-2026-12-06.md). Plan §4 item 1.4.
 
 ### 2026-12-06 · r1773 — GameScript's 14 "unresolved" rows were the fold, not a gap (D-2)
 
-Report: [`audit-gamescript-2026-12-06.md`](audit-gamescript-2026-12-06.md). Plan §4 item 1.3.
+Report: [`audit-gamescript-2026-12-06.md`](archive/audits/audit-gamescript-2026-12-06.md). Plan §4 item 1.3.
 
 | id  | severity          | subsystem                | port location                                                              | oracle cite                                          | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | status                                                                                                                                                      |
 | --- | ----------------- | ------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1026,7 +1026,7 @@ evidence, or a recorded deviation at a platform seam.
 
 ### 2026-12-03 · Full engine quality / sanity / compatibility sweep — **closed in r1702**
 
-Full report: [`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md).
+Full report: [`audit-engine-quality-2026-12-03.md`](archive/audits/audit-engine-quality-2026-12-03.md).
 All 28 P0/P1 rows are archived in
 [`found-issues-archive.md`](found-issues-archive.md#2026-12-03--full-engine-quality--sanity--compatibility-sweep-6-slices-all-open)
 with their fix status and the test that pins each one. **Nothing from this sweep is open**
@@ -1850,7 +1850,7 @@ generated percentage said the subsystem was verified.
 ## 2026-12-07 · r1923 — GUISTORE's rumour/drinks pane (**RS-1..RS-6 fixed**, RS-6 closed r2120)
 
 Fifth store slice. Slice report:
-[`audit-store-rumour-2026-12-07.md`](audit-store-rumour-2026-12-07.md). The pane had no pins at
+[`audit-store-rumour-2026-12-07.md`](archive/audits/audit-store-rumour-2026-12-07.md). The pane had no pins at
 all before this round; the authored window was measured from the shipped BG2:EE `GUISTORE.CHU`
 (window 8) through the port's own importer to settle the scrollbar question.
 
@@ -1868,7 +1868,7 @@ Verified stays **966** (GUISTORE.js carries no `verified` markers).
 ## 2026-12-07 · r1920 — GUISTORE's mode flags (moved here r2119)
 
 The round r1919 deferred: the four laws that read `Inventory`, plus the container pricing they need.
-Slice report: [`audit-store-mode-flags-2026-12-07.md`](audit-store-mode-flags-2026-12-07.md).
+Slice report: [`audit-store-mode-flags-2026-12-07.md`](archive/audits/audit-store-mode-flags-2026-12-07.md).
 
 | Id    | Severity | Port location                            | Oracle                              | Finding                                                                                                                                                                                | Status                                           |
 | ----- | -------- | ---------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -1886,7 +1886,7 @@ Verified stays **966** (GUISTORE.js still carries no marker).
 
 The GUI-script layer was checked the other way round from `FA-22`: a live boot's facade
 (`guiScriptSvc()` + `installPythonBindings`) was compared against every `svc.<name>` the ported GUI
-scripts read. Full census and per-name table: [`audit-svc-names-r2066.md`](audit-svc-names-r2066.md).
+scripts read. Full census and per-name table: [`audit-svc-names-r2066.md`](archive/audits/audit-svc-names-r2066.md).
 Pinned by `packages/engine/test/r2066-svc-names.test.js` (shrink-only allowlist).
 
 | Id    | Severity | Port location                              | Oracle                                                                          | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -1951,7 +1951,7 @@ mosaic in the script (`svc.getMosaic("STARTOLD")`), which is a stand-in for the 
 
 ## 2026-12-06 · r1820 — the two census defects behind item 1.6's flags
 
-Report: [`audit-effectqueue-2026-12-06.md`](audit-effectqueue-2026-12-06.md) §6.2–§6.3. Both are _measurement_
+Report: [`audit-effectqueue-2026-12-06.md`](archive/audits/audit-effectqueue-2026-12-06.md) §6.2–§6.3. Both are _measurement_
 defects in `scripts/port-depth.mjs`, not engine behaviour; the round's engine finding (EQ-1, verified clean) stays
 in [`found-issues.md`](found-issues.md).
 
@@ -1974,7 +1974,7 @@ verification this row asked for is the r1820 EffectQueue pass, which is the file
 
 ## 2026-12-06 · r1787 — FX matrix: the 76 `UNCITED` rows (all closed, cite hygiene)
 
-Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §2.2. Every
+Report: [`audit-fxopcodes-depth-2026-12-06.md`](archive/audits/audit-fxopcodes-depth-2026-12-06.md) §2.2. Every
 `UNCITED` row was a _missing or unreadable_ cite, not a missing behaviour — the census only sees a
 number that directly follows the file name, and only inside the doc block that precedes the binding.
 
@@ -1990,7 +1990,7 @@ flag instances, all four `FEATURE-DROP` + six `SHALLOW` artifacts accounted for 
 
 ## 2026-12-06 · r1782 — PathFinder slice (1.12): seven cite rows (7, all closed)
 
-Report: [`audit-pathfinder-2026-12-06.md`](audit-pathfinder-2026-12-06.md). PF-1/PF-2 are recorded
+Report: [`audit-pathfinder-2026-12-06.md`](archive/audits/audit-pathfinder-2026-12-06.md). PF-1/PF-2 are recorded
 in [`found-issues.md`](found-issues.md); the cite rows:
 
 | #    | Sev | Port                                        | What (oracle)                                                                              | Status                                                                   |
@@ -2004,7 +2004,7 @@ in [`found-issues.md`](found-issues.md); the cite rows:
 
 ## 2026-12-06 · r1781 — Spellbook slice (1.11): ten cite rows + S-1 (11 rows, all closed)
 
-Report: [`audit-spellbook-2026-12-06.md`](audit-spellbook-2026-12-06.md). S-1 is recorded in
+Report: [`audit-spellbook-2026-12-06.md`](archive/audits/audit-spellbook-2026-12-06.md). S-1 is recorded in
 [`found-issues.md`](found-issues.md) with its fix; the cite rows:
 
 | #    | Sev | Port                                              | What (oracle)                                                                                                       | Status                                                                        |
@@ -2019,7 +2019,7 @@ Report: [`audit-spellbook-2026-12-06.md`](audit-spellbook-2026-12-06.md). S-1 is
 
 ## 2026-12-06 · r1780 — GameData slice (1.10): two cite rows fixed, two folds documented
 
-Report: [`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md).
+Report: [`audit-gamedata-2026-12-06.md`](archive/audits/audit-gamedata-2026-12-06.md).
 
 | #   | Sev | Port                                     | What (oracle)                                                                                                             | Status                                                                                                              |
 | --- | --- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -2030,7 +2030,7 @@ Report: [`audit-gamedata-2026-12-06.md`](audit-gamedata-2026-12-06.md).
 
 ## 2026-12-06 · r1779 — Inventory slice (1.9): thirteen cite rows + D-5 (14 rows, all closed)
 
-Report: [`audit-inventory-2026-12-06.md`](audit-inventory-2026-12-06.md).
+Report: [`audit-inventory-2026-12-06.md`](archive/audits/audit-inventory-2026-12-06.md).
 
 | #   | Sev | Port                                                           | What (oracle)                                                                                         | Status                                                                                                    |
 | --- | --- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -2049,7 +2049,7 @@ Report: [`audit-inventory-2026-12-06.md`](audit-inventory-2026-12-06.md).
 
 ## 2026-12-06 · r1778 — Projectile slice (1.8): five cite-off-by-N rows (5 rows, all closed)
 
-Report: [`audit-projectile-2026-12-06.md`](audit-projectile-2026-12-06.md) §2. Five rows reported
+Report: [`audit-projectile-2026-12-06.md`](archive/audits/audit-projectile-2026-12-06.md) §2. Five rows reported
 `UNCITED` although the body was faithful: the doc range started on the blank line or comment
 above the definition, and `extractCites` reads only the first number of a `File.cpp:A–B` range,
 so the start line fell outside the upstream span.
@@ -2073,7 +2073,7 @@ Found while measuring the 16 GUI `kind: "seam"` records for Phase 5 (plan §8 it
 
 ## 2026-12-06 · r1770 — Actor flag slice + the pathfinder traces (1 row)
 
-Report: [`audit-actor-flags-2026-12-06.md`](audit-actor-flags-2026-12-06.md).
+Report: [`audit-actor-flags-2026-12-06.md`](archive/audits/audit-actor-flags-2026-12-06.md).
 
 | #   | Sev | Port                                                                  | What (oracle)                                                                                                                                                                                                                                                                                                                                          | Status                                                                                                                                                                                                                                                                                                                                                                                                      |
 | --- | --- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2081,7 +2081,7 @@ Report: [`audit-actor-flags-2026-12-06.md`](audit-actor-flags-2026-12-06.md).
 
 ## 2026-12-06 · r1769 — Inventory equip/slot slice (3 rows, all closed)
 
-Report: [`audit-inventory-equip-2026-12-06.md`](audit-inventory-equip-2026-12-06.md).
+Report: [`audit-inventory-equip-2026-12-06.md`](archive/audits/audit-inventory-equip-2026-12-06.md).
 
 | #   | Sev | Port                                          | What (oracle)                                                                                                                                                                                                                                      | Status                                                                                                                                                                                                                                                                |
 | --- | --- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2091,7 +2091,7 @@ Report: [`audit-inventory-equip-2026-12-06.md`](audit-inventory-equip-2026-12-06
 
 ## 2026-12-06 · r1766 — parity wave 16 closed (45 rows)
 
-Report: [`audit-parity-wave16-2026-12-06.md`](audit-parity-wave16-2026-12-06.md) §10 B1–B4.
+Report: [`audit-parity-wave16-2026-12-06.md`](archive/audits/audit-parity-wave16-2026-12-06.md) §10 B1–B4.
 36 fixed, 6 closed as recorded deviations or deferrals, 1 closed as unreachable, 1 as a mislabel, 1 disproven.
 
 | #         | Sev | Port                                                                                          | What (oracle)                                                                                                                                                                                                                                      | Status                                                                                                                                                                                                                                |
@@ -2153,7 +2153,7 @@ Found from a live BG2:EE console trace (Options → hidden options).
 
 ## 2026-12-06 · r1763 — code review wave 15 (the remaining 31 rows: B2–B7)
 
-Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md) §5 B2–B7.
+Report: [`audit-code-review-wave15-2026-12-06.md`](archive/audits/audit-code-review-wave15-2026-12-06.md) §5 B2–B7.
 30 fixed; W15-17 (PST-only) closed as a known issue with a loud refusal in place of the misread.
 
 | #      | Sev | Port                                                                                                  | What (oracle)                                                                                                                                                                                                                                                                                                 | Status                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -2211,7 +2211,7 @@ harness difference, not a port deviation.
 
 ## 2026-12-06 · r1761 — code review wave 15 (batch B2, part 1: speech reads and the cache budget)
 
-Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md) §5 B2.
+Report: [`audit-code-review-wave15-2026-12-06.md`](archive/audits/audit-code-review-wave15-2026-12-06.md) §5 B2.
 
 | #      | Sev | Port                                         | What (oracle)                                                                                                                                                                                                                                               | Status                                                                                                                                                                                                                                                         |
 | ------ | --- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2234,7 +2234,7 @@ half of it as its own row (W15-04); the three rows below are the whole chain.
 
 ## 2026-12-06 · r1760 — code review wave 15 (batch B1: three laws dead on a string argument)
 
-Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026-12-06.md) §5 B1.
+Report: [`audit-code-review-wave15-2026-12-06.md`](archive/audits/audit-code-review-wave15-2026-12-06.md) §5 B1.
 
 | #      | Sev | Port                            | What (oracle)                                                                                                                                                                                                                                                | Status                                                                                                                                                                              |
 | ------ | --- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2245,7 +2245,7 @@ Report: [`audit-code-review-wave15-2026-12-06.md`](audit-code-review-wave15-2026
 
 ## 2026-12-06 · r1757 — parity wave 14 (batch B8, part 3: the last four rows)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B8.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B8.
 
 | #     | Sev | Port                            | What (oracle)                                                                                                                          | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----- | --- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -2256,7 +2256,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1756 — parity wave 14 (batch B8, part 2: the movie swap seam)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B8.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B8.
 
 | #     | Sev | Port                 | What (oracle)                                                                                                                            | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----- | --- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2264,7 +2264,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1756 — parity wave 14 (batch B8, part 1: the PST pool, feat gates, overlay)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B8.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B8.
 
 | #     | Sev | Port                                               | What (oracle)                                                                                                                                     | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ----- | --- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2275,7 +2275,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1755 — parity wave 14 (batch B6, part 2: cites, the font atlas, GameControl, GUI)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B6.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B6.
 
 | #     | Sev | Port                                                  | What (oracle)                                                                                                                                           | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ----- | --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2297,7 +2297,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1754 — parity wave 14 (batch B6: stale cites and deviation records)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B6.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B6.
 
 | #     | Sev | Port                                                                       | What (oracle)                                                                                                                                            | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----- | --- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2311,7 +2311,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1753 — parity wave 14 (batch B5, part 2: V9.1 and PST)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B5.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B5.
 
 | #     | Sev | Port                                              | What (oracle)                                                                                                                                                                             | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ----- | --- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2323,7 +2323,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1752 — parity wave 14 fixes (batch B5, part 1: the ARE writer header)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B5.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B5.
 
 | #     | Sev | Port                     | What (oracle)                                                                                                                                                     | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ----- | --- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2333,7 +2333,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1751 — parity wave 14 fixes (batch B4: the rule-21/12 debt)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B4.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B4.
 
 | #     | Sev | Port                                                       | What (oracle)                                                                                                                                                                                                     | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ----- | --- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2346,7 +2346,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1750 — parity wave 14 fixes (batch B3: the two gameplay P2s)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B3.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B3.
 
 | #     | Sev | Port                                                                   | What (oracle)                                                                                                                                                                                             | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----- | --- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2355,7 +2355,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1749 — parity wave 14 fixes (batch B2: the Python module surface)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B2.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B2.
 
 | #     | Sev | Port                                                                   | What (oracle)                                                                                                                                                    | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ----- | --- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2367,7 +2367,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1749 — parity wave 14 fixes (batch B1: the dead DI wiring)
 
-Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md) §10 batch B1.
+Report: [`audit-parity-wave14-2026-12-05.md`](archive/audits/audit-parity-wave14-2026-12-05.md) §10 batch B1.
 
 | #     | Sev | Port                                   | What (oracle)                                                                                                                                                                                                                                                                   | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ----- | --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2383,7 +2383,7 @@ Report: [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)
 
 ## 2026-12-06 · r1746 — parity wave 13 fixes (batch 22: the movie players)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                   | What                                                                                                                                                                                                                                                                                                                           | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----- | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2391,7 +2391,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1745 — parity wave 13 fixes (batch 21: the glyph atlas)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                        | What                                                         | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----- | --- | --------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2399,7 +2399,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1744 — parity wave 13 fixes (batch 20: CHU contests, draw branch, script tables)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                                                  | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Status                                                                                                                                                                                                                                                                                                                                                                                |
 | ----- | --- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2419,7 +2419,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1743 — parity wave 13 fixes (batch 19: fonts, labels, hotkeys, exclusion guards)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                         | What                                                                               | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----- | --- | -------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2432,7 +2432,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1742 — parity wave 13 fixes (batch 18: cite drift, debug dumps, guards, STORV9.0)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                        | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----- | --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -2461,7 +2461,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1741 — parity wave 13 fixes (batch 17: ARE/WED/WMP/TIS/GAM data laws)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                  | What                                                                                                                                                                                                                                                      | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----- | --- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2480,7 +2480,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1740 — parity wave 13 fixes (batch 16: movie clock, NullSound, WAV count, GemRB.log, timer sweep)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                   | What                                                                                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----- | --- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2492,7 +2492,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1739 — parity wave 13 fixes (batch 15: the memo layer)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port              | What                                                                                                                                                                                                                                          | Status                                                                                                                                                                                                                                                                                                      |
 | ----- | --- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2501,7 +2501,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1738 — parity wave 13 fixes (batch 14: streams, config, cache, vocabulary)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                               | What                                                                                                                                                                                                                                                                                                      | Status                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----- | --- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2516,7 +2516,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1737 — parity wave 13 fixes (batch 13: doc-cites)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                                                 | What                                                                                                           | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----- | --- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2524,7 +2524,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1736 — parity wave 13 fixes (batch 12: platform init)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                            | What                                                                                                                                                                                                   | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----- | --- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2533,7 +2533,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-06 · r1735 — parity wave 13 fixes (batch 11: the Python module surface)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                                                                                          | What                                                                                                       | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ----- | --- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2544,7 +2544,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1719 — parity wave 13 fixes (batch 10: cites and the ledger)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                                          | Oracle                                                                      | Finding                                                                                                         | Status                                                                                                                                                                                         |
 | ----- | --- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2556,7 +2556,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1718 — parity wave 13 fix (batch 9: the Interface destructor)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                   | Oracle | Finding                                                                                                                                                                                                            | Status                                                                                                                                                                                                                                               |
 | ----- | --- | ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2564,7 +2564,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1717 — parity wave 13 fix (batch 8: the map-load referee refresh)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                     | Oracle                                          | Finding                           | Status                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----- | --- | ---------------------------------------- | ----------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2572,7 +2572,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1716 — parity wave 13 fix (batch 7: spontaneous casting)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                  | Oracle                                                                               | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Status      |
 | ----- | --- | ------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -2580,7 +2580,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1715 — parity wave 13 fix (batch 6: text exclusion advance)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                         | Oracle                      | Finding                                                | Status      |
 | ----- | --- | -------------------------------------------- | --------------------------- | ------------------------------------------------------ | ----------- |
@@ -2588,7 +2588,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1714 — parity wave 13 fix (batch 5: the first-area feats)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                   | Oracle                                | Finding                                                                                                                                               | Status      |
 | ----- | --- | ------------------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -2596,7 +2596,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1713 — parity wave 13 fix (batch 4: the ITM THAC0 bonus)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                                     | Oracle                                             | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Status      |
 | ----- | --- | ------------------------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -2604,7 +2604,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1712 — parity wave 13 fixes (batch 3: the trigger table and the XP message)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                          | Oracle                                                                       | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Status      |
 | ----- | --- | --------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -2613,7 +2613,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-05 · r1711 — parity wave 13 fixes (batch 2: the MOS and ARE importers)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                                                 | Oracle                                        | Finding                                            | Status                                                                                                                                                                   |
 | ----- | --- | ------------------------------------------------------------------------------------ | --------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -2635,7 +2635,7 @@ divergence (R3). The sound warning is data-true — see the open ledger.
 
 ## 2026-12-05 · r1709 — parity wave 13 fixes (batch 1: the P0 and the two P1 engine fixes)
 
-Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
+Report: [`audit-parity-2026-12-05.md`](archive/audits/audit-parity-2026-12-05.md).
 
 | #     | Sev | Port                                                                                                                                                                                                     | Oracle                                                                                                                                                                                                      | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                                              |
 | ----- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2646,7 +2646,7 @@ Report: [`audit-parity-2026-12-05.md`](audit-parity-2026-12-05.md).
 
 ## 2026-12-04 · r1708 — whole-engine validation pass (wave 12)
 
-Report: [`audit-engine-validation-2026-12-04.md`](audit-engine-validation-2026-12-04.md).
+Report: [`audit-engine-validation-2026-12-04.md`](archive/audits/audit-engine-validation-2026-12-04.md).
 
 | #   | Sev | Port                                                                    | Oracle                                                      | Finding                                                                                                                                                                                                                                   | Status                                                        |
 | --- | --- | ----------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -2789,7 +2789,7 @@ Rows closed from the 2026-12-02 CHU audit's open table:
 Follow-up to the method census that proved the manifest's `portPercent` values stale (1073/1073
 upstream method names already present): three read-only slices compared the oracle's call order,
 every branch, constant and DI seam against the port. Report:
-[`audit-gaps-2026-12-03.md`](audit-gaps-2026-12-03.md). All rows below were re-checked against
+[`audit-gaps-2026-12-03.md`](archive/audits/audit-gaps-2026-12-03.md). All rows below were re-checked against
 `_blobs_/gemrb-master` before the fix; pins live in
 [`r1707-gap-audit-pins.test.js`](../../packages/engine/test/r1707-gap-audit-pins.test.js).
 
@@ -2817,7 +2817,7 @@ every branch, constant and DI seam against the port. Report:
 ## 2026-12-03 · r1703 — the bug-shaped P2s of the quality sweep + the stale-cite class
 
 Continuation of the same sweep (report
-[`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md), P2 section). Every
+[`audit-engine-quality-2026-12-03.md`](archive/audits/audit-engine-quality-2026-12-03.md), P2 section). Every
 row below was re-checked against the pinned oracle before it was touched; the ones that turned
 out not to be divergences are recorded as `disproven` with the reason, not deleted.
 
@@ -2849,7 +2849,7 @@ out not to be divergences are recorded as `disproven` with the reason, not delet
 
 ## 2026-12-03 · Full engine quality / sanity / compatibility sweep (6 slices)
 
-Full report: [`audit-engine-quality-2026-12-03.md`](audit-engine-quality-2026-12-03.md)
+Full report: [`audit-engine-quality-2026-12-03.md`](archive/audits/audit-engine-quality-2026-12-03.md)
 (read-only; per-slice evidence in the git-ignored `grb-tmp/audit-2026-12-03/`). Baseline at
 audit time: `npm test` 5 745 passed / 0 failed / 212 skipped, `check:purity` 0/0 over 438
 files. Result: 2 P0 · 26 P1 · 46 P2; the P0/P1 rows are listed here, the P2 class is
@@ -3030,7 +3030,7 @@ except 11 genuinely silent files. The cause was the mute distance.
 
 ## 2026-12-02 · Platform shim audit (r1698)
 
-Report: [audit-platform-shims-2026-12-02.md](audit-platform-shims-2026-12-02.md). Pins: `r1698-sdl-audio.test.js`, `sdl/test/r1698-sdl-audio-mixer.test.js`, `platform-web/test/sdl-audio.test.js`, `r1698-posixfile-vfs.test.js`, `block-cache.test.js`, `filesystem.test.js` (r1698 F2), `batch49-vfs.test.js` (F6).
+Report: [audit-platform-shims-2026-12-02.md](archive/audits/audit-platform-shims-2026-12-02.md). Pins: `r1698-sdl-audio.test.js`, `sdl/test/r1698-sdl-audio-mixer.test.js`, `platform-web/test/sdl-audio.test.js`, `r1698-posixfile-vfs.test.js`, `block-cache.test.js`, `filesystem.test.js` (r1698 F2), `batch49-vfs.test.js` (F6).
 
 | ID  | Sev | Port                                                                                      | Oracle                                                                   | Finding                                                                                                                                                                                                     | Status                                                                                                                          |
 | --- | --- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -3074,7 +3074,7 @@ Report: [audit-platform-shims-2026-12-02.md](audit-platform-shims-2026-12-02.md)
 
 ## 2026-12-02 12:30 UTC · SDL proxy round 2 (`@grb/sdl` union, touch, gamepads)
 
-See the [SDL proxy audit](audit-sdl-proxy-2026-12-02.md), round 2.
+See the [SDL proxy audit](archive/audits/audit-sdl-proxy-2026-12-02.md), round 2.
 
 | ID  | Sev | Port                                             | Oracle                                                  | Finding                                                                                                                 | Status                                                                                                 |
 | --- | --- | ------------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -3086,7 +3086,7 @@ See the [SDL proxy audit](audit-sdl-proxy-2026-12-02.md), round 2.
 
 ## 2026-12-02 11:41 UTC · SDL proxy (`@grb/sdl` + web adapters)
 
-See the [SDL proxy audit](audit-sdl-proxy-2026-12-02.md).
+See the [SDL proxy audit](archive/audits/audit-sdl-proxy-2026-12-02.md).
 
 | ID  | Sev | Port                                             | Oracle                                              | Finding                                                                                                                                                                                               | Status                                                                  |
 | --- | --- | ------------------------------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -3102,7 +3102,7 @@ See the [SDL proxy audit](audit-sdl-proxy-2026-12-02.md).
 
 ## 2026-12-02 11:08 UTC · CHU rendering and web session performance
 
-See the [follow-up audit](audit-chu-performance-follow-up-2026-12-02.md).
+See the [follow-up audit](archive/audits/audit-chu-performance-follow-up-2026-12-02.md).
 
 | ID          | Evidence and oracle                                                                                                                      | Finding                                                                                                                                                                                                                                                 | Status                                                                     |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -3114,7 +3114,7 @@ See the [follow-up audit](audit-chu-performance-follow-up-2026-12-02.md).
 
 ## 2026-12-02 10:38 UTC · CHU and button wiring
 
-See the [CHU audit](audit-chu-bg2ee-2026-12-02.md) for reproduction and the complete pack census. Verified clean for the census scope: all 35 installed packs parsed and all controls in normally addressable windows resolved.
+See the [CHU audit](archive/audits/audit-chu-bg2ee-2026-12-02.md) for reproduction and the complete pack census. Verified clean for the census scope: all 35 installed packs parsed and all controls in normally addressable windows resolved.
 
 | ID     | Severity | Subsystem                                                   | Port                                                                                                                                                          | Oracle                                                                                                              | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status                                                                                                      |
 | ------ | -------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -3374,7 +3374,7 @@ The last open `w10-uicore` LOW row. Pin: `packages/engine/test/r1682-wave10-rle.
 ## Wave 10 — LOW batch 7 (the debug overlays draw, the tick is 64-bit, the clamps are upstream's) — fixed r1680
 
 Pins: `packages/engine/test/r1680-wave10-uicore.test.js` (10 cases). The rows live in
-[`audit-wave10-report.md`](audit-wave10-report.md) (§ "The 166 LOW findings, by area"),
+[`audit-wave10-report.md`](archive/audits/audit-wave10-report.md) (§ "The 166 LOW findings, by area"),
 each marked `fixed r1680` there; `w10-uicore` now reads 10 fixed / 1 open
 (W10-UIC-13, the RLE seek is the next round). W10-UIC-1 and W10-UIC-14 were already
 fixed by r1650 — their report rows only now carry the marker.
@@ -3415,7 +3415,7 @@ real BG2:EE data via the engine's own `getMap` path).
 
 Pins: `packages/engine/test/r1679-wave10-worldpins.test.js` (2 cases) plus two cases appended
 to `save-writing.test.js` (which owns that harness). Rows live in
-[`audit-wave10-report.md`](audit-wave10-report.md); `w10-world` now reads 12 fixed / 0 open.
+[`audit-wave10-report.md`](archive/audits/audit-wave10-report.md); `w10-world` now reads 12 fixed / 0 open.
 
 | id           | cat | port location                                                     | what the oracle does and what the port now does                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------ | --- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -3431,7 +3431,7 @@ Pins: `packages/engine/test/r1677-wave10-lowbatch5.test.js` (5 cases) and
 `r1677-wave10-lowbatch5b.test.js` (5 cases), plus updates to `parse-text.test.js`,
 `script-variables.test.js`, `stat-trigger-links.test.js` and the r1666 bag harness (they now
 read the merged registration tables / supply `isValidStoreItem`). Rows live in
-[`audit-wave10-report.md`](audit-wave10-report.md); `w10-gamescript` now reads 13 fixed /
+[`audit-wave10-report.md`](archive/audits/audit-wave10-report.md); `w10-gamescript` now reads 13 fixed /
 0 open.
 
 | id        | cat | port location                                                                                            | what the oracle does and what the port now does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -3447,7 +3447,7 @@ read the merged registration tables / supply `isValidStoreItem`). Rows live in
 Pins: `packages/engine/test/r1676-wave10-lowbatch4.test.js` (5 cases), a rewritten
 `r1396-dialogchoose-logs.test.js` (the abort case + the new headless case) and a MsgSys
 stub in `dialog-handler.test.js`'s harness. Rows live in
-[`audit-wave10-report.md`](audit-wave10-report.md); `w10-gamescript` now reads 8 fixed /
+[`audit-wave10-report.md`](archive/audits/audit-wave10-report.md); `w10-gamescript` now reads 8 fixed /
 5 open.
 
 | id       | cat | port location                                                   | what the oracle does and what the port now does                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -3459,7 +3459,7 @@ stub in `dialog-handler.test.js`'s harness. Rows live in
 ## Wave 10 — LOW batch 3 (FATAL paths log, the action loop is bounded) — fixed r1675
 
 Pins: `packages/engine/test/r1675-wave10-lowbatch3.test.js` (4 cases). Rows live in
-[`audit-wave10-report.md`](audit-wave10-report.md); both marked `fixed r1675` there, and
+[`audit-wave10-report.md`](archive/audits/audit-wave10-report.md); both marked `fixed r1675` there, and
 `w10-scriptable` now reads 8 fixed / 0 open.
 
 | id        | cat | port location                                             | what the oracle does and what the port now does                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -3471,7 +3471,7 @@ Pins: `packages/engine/test/r1675-wave10-lowbatch3.test.js` (4 cases). Rows live
 
 Pins: `packages/engine/test/r1674-wave10-lowbatch2.test.js` (13 cases) plus one rewritten
 case in `r1630-wave9-pins.test.js` (the paperdoll warning now fires only for a missing
-_factory_). The rows themselves live in [`audit-wave10-report.md`](audit-wave10-report.md)
+_factory_). The rows themselves live in [`audit-wave10-report.md`](archive/audits/audit-wave10-report.md)
 (§ "The 166 LOW findings, by area"); each is marked `fixed r1674` there, and the section
 headers now read 6 fixed / 2 open (`w10-scriptable`) and 5 fixed / 8 open (`w10-gamescript`).
 
@@ -3493,7 +3493,7 @@ headers now read 6 fixed / 2 open (`w10-scriptable`) and 5 fixed / 8 open (`w10-
 
 Pins: `packages/engine/test/r1673-wave10-worldlow.test.js` (6) and one added case in
 `r1594-game-rest-cluster.test.js`. The rows themselves live in
-[`audit-wave10-report.md`](audit-wave10-report.md) (§ "The 166 LOW findings, by area"); each is
+[`audit-wave10-report.md`](archive/audits/audit-wave10-report.md) (§ "The 166 LOW findings, by area"); each is
 marked `fixed r1673` there, and the section header now reads 7 fixed / 5 open.
 
 | id           | cat | port location                                        | what the oracle does and what the port now does                                                                                                                                                                                                                                |
@@ -4093,7 +4093,7 @@ Pins: `packages/engine/test/r1651-wave10-meds2.test.js` (5), updated pins in for
 ## Wave 10 — 2026-12-01/02 full-project audit: the 7 HIGH rows — fixed r1649
 
 Pins: `packages/engine/test/r1648-wave10-highs.test.js` (13 tests). Report:
-[`audit-wave10-report.md`](audit-wave10-report.md).
+[`audit-wave10-report.md`](archive/audits/audit-wave10-report.md).
 
 - **W10-FXA-1 (HIGH)** — `packages/engine/src/boot.js:1395–1560 ('createGameDataServices') + 2884–2891 + 2814–2817` vs `core/ScriptedAnimation.cpp:526–538 ('UpdateSound' → 'GetAudioSettings().ConfigPresetByChannel(SFXChannel::Hits)' + 'AudioPlayback::Play'), :365–383 ('SetPalette' → 'core->GetPalett`: No VVC sound ever plays and VVC gradient palettes are always empty. 'GameData.getScriptedAnimation' builds every 'ScriptedAnimation' with 'audio: this.services.audio', 'getPalette16: this.services.getPalette16 ?? (() => [])', 'getDictionary: this.services.getDictionary', but 'createGameDataServices' never defines 'audio'…
 - **W10-GUISA-1 (HIGH)** — `packages/engine/src/GUIScripts/InventoryCommon.js:744` vs `GUIScripts/InventoryCommon.py:1120-1124 ('Button.SetTooltip (item["ItemName"])' — the Python binding resolves a strref), GUIScripts/InventoryCommon.py:1112-1119`: every occupied inventory / container slot shows the item's StrRef number as its tooltip instead of the item name. 'button.setTooltip(item.getItemName(!unknownName))' passes an integer StrRef into 'View.setTooltip', which is 'String(v).trim()'; the number-resolving wrapper exists and is used two lines earlier for the _empty_-slot tooltips ('setViewTooltip', GUIScript.js:1443-1448)…
@@ -4105,7 +4105,7 @@ Pins: `packages/engine/test/r1648-wave10-highs.test.js` (13 tests). Report:
 
 ## Wave 4 — 2026-11-30T17:05Z full-project audit (host/platform, video/sprites, importers A/B, FX 0x00–0x1FF, dialog/journal, stats/classes, game core, GUI) — fixed r1622 (commit 053f76f8)
 
-Ten parallel audit subagents compared the port against the GemRB oracle function-by-function (consolidated ledger: `grb-tmp/all-audit-findings.md`, gitignored; report: `docs/engine/audit-wave4-report.md`). 140 verified findings; all except the deferred set below were fixed and pinned in r1622 — pins in `packages/engine/test/r1622-wave4-lows.test.js` (12) plus updated pins in itm-decode, itm-real-disc, batch50-pixels, batch11, batch54-gamecontrol, batch60-game, boot-chargen, class-kits, chu-createwindow, dlg, dialog-display, fxopcodes, gui-controls, gui-control-window, gui-loadwindow, ids-decode, r1407, r1519-are-infopoint-dialogs, r1619-wave2-fixes, r1620-deferred-lows, script-tables, script-variables. The BF1 combat-music race was root-caused to `createMusicStream.hasProcessed()` ignoring pause state (music-audit F1) and fixed in `platform-web/src/audio.js`. Deferred (recorded in `decisions.md` round 1622): IA-5/7/8/9/10 (PST/IWD2 game-generic), GC-10 IniSpawn INI ctor (dormant), ST-3 MAXIMUM_VALUES runtime mutation (latent on BG2:EE), ST-6 proficiency FIRST_LEVEL/multiclass, ST-10 avatars 2DA edges (latent on stock tables), FA-6 iwd2 power-word stun (logged no-op), FB-17 PST src-list dead branch, V-12 PNG decode (IWD2/PST art gap), H-13 doc-only, and the WebAudio-seam memory items L1–L8/F1–F4 (engine-side caches verified bounded; host-side looping-source reclamation audited — not pursued further per owner: not "really huge", base commit OOMs at the 1 GB cap too).
+Ten parallel audit subagents compared the port against the GemRB oracle function-by-function (consolidated ledger: `grb-tmp/all-audit-findings.md`, gitignored; report: `docs/engine/archive/audits/audit-wave4-report.md`). 140 verified findings; all except the deferred set below were fixed and pinned in r1622 — pins in `packages/engine/test/r1622-wave4-lows.test.js` (12) plus updated pins in itm-decode, itm-real-disc, batch50-pixels, batch11, batch54-gamecontrol, batch60-game, boot-chargen, class-kits, chu-createwindow, dlg, dialog-display, fxopcodes, gui-controls, gui-control-window, gui-loadwindow, ids-decode, r1407, r1519-are-infopoint-dialogs, r1619-wave2-fixes, r1620-deferred-lows, script-tables, script-variables. The BF1 combat-music race was root-caused to `createMusicStream.hasProcessed()` ignoring pause state (music-audit F1) and fixed in `platform-web/src/audio.js`. Deferred (recorded in `decisions.md` round 1622): IA-5/7/8/9/10 (PST/IWD2 game-generic), GC-10 IniSpawn INI ctor (dormant), ST-3 MAXIMUM_VALUES runtime mutation (latent on BG2:EE), ST-6 proficiency FIRST_LEVEL/multiclass, ST-10 avatars 2DA edges (latent on stock tables), FA-6 iwd2 power-word stun (logged no-op), FB-17 PST src-list dead branch, V-12 PNG decode (IWD2/PST art gap), H-13 doc-only, and the WebAudio-seam memory items L1–L8/F1–F4 (engine-side caches verified bounded; host-side looping-source reclamation audited — not pursued further per owner: not "really huge", base commit OOMs at the 1 GB cap too).
 
 ### host/platform layer (platform-node/web, apps/game, boot.js seams) — 14 findings
 
@@ -4435,7 +4435,7 @@ All fixed in the r1618 commit; pinned by
 
 ## 2026-12-06 · r1821 — GameControl.cpp: the unwired seam and the stale-span family
 
-Report: [`audit-gamecontrol-2026-12-06.md`](audit-gamecontrol-2026-12-06.md) §5.
+Report: [`audit-gamecontrol-2026-12-06.md`](archive/audits/audit-gamecontrol-2026-12-06.md) §5.
 
 **GC-1 — `PulsateBorder` was a host seam nothing supplied.** `OnMouseOver`'s portrait-button pulse
 (`GameControl.cpp:1308–1319`, 12 branches: the party check, `GetWindow(0,"PORTWIN")`,
@@ -4456,7 +4456,7 @@ cause is a `lessons-learned.md` rule. The class is now visible up front through
 
 ## 2026-12-07 · r1926 — Phase 6 §9.1's SDL driver surface (**SD-1 fixed**)
 
-Report: [`audit-sdl-driver-2026-12-07.md`](audit-sdl-driver-2026-12-07.md). Every name in
+Report: [`audit-sdl-driver-2026-12-07.md`](archive/audits/audit-sdl-driver-2026-12-07.md). Every name in
 §9.1 checked against `plugins/SDLVideo/`:
 
 | Id   | Severity | Port location                | Oracle                                             | Finding                                                                                                                                                                                                                                                                                                                                                                                                          | Status                                          |
@@ -4476,7 +4476,7 @@ Verified stays **966** (no ledger marker changes).
 ## 2026-12-07 · r1924 — GUISTORE's rent pane + store placement (**RT-1..RT-4, ST-5 fixed**)
 
 Sixth store slice, and the one that closes §7.2 item 8 for BG2:EE. Slice report:
-[`audit-store-rent-2026-12-07.md`](audit-store-rent-2026-12-07.md). It also closes the
+[`audit-store-rent-2026-12-07.md`](archive/audits/audit-store-rent-2026-12-07.md). It also closes the
 **ST-5** placement row from r1918 — the IWD2 `WF_ALPHA_CHANNEL` half and the zero-size
 Escape button (`CreateButton(99,0,0,0,0)` + `MakeEscape`, `GUISTORE.py:151–157`), pinned
 by `r1924-store-placement.test.js`; the row is archived.
@@ -4516,7 +4516,7 @@ Verified stays **966**.
 ## 2026-12-07 · r1921 — GUISTORE's identify pane + the shared title law (**ST-15..ST-19 fixed**)
 
 Third store slice. Slice report:
-[`audit-store-identify-2026-12-07.md`](audit-store-identify-2026-12-07.md).
+[`audit-store-identify-2026-12-07.md`](archive/audits/audit-store-identify-2026-12-07.md).
 
 | Id    | Severity | Port location                 | Oracle                  | Finding                                                                                                                                                                                                   | Status                                         |
 | ----- | -------- | ----------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -4531,7 +4531,7 @@ Verified stays **966**.
 ## 2026-12-07 · r1919 — GUISTORE's shopping/steal redraw (**ST-7, ST-9 fixed**; ST-6, ST-8, ST-10 open)
 
 Second store slice: `SetupItems`' label and price laws, the two action captions, and the pane's
-`Inventory` flag. Slice report: [`audit-store-redraw-2026-12-07.md`](audit-store-redraw-2026-12-07.md).
+`Inventory` flag. Slice report: [`audit-store-redraw-2026-12-07.md`](archive/audits/audit-store-redraw-2026-12-07.md).
 
 | Id   | Severity | Port location                              | Oracle                              | Finding                                                                                                                                                                  | Status                                       |
 | ---- | -------- | ------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
@@ -4546,7 +4546,7 @@ and the captions together. Verified stays **966**.
 ## 2026-12-07 · r1918 — GUISTORE's heal pane (**ST-1..ST-4 fixed r1918**; ST-5 fixed r1924, archived)
 
 First read of the temple cure pane plus the shared `ItemButtonCount` law; the slice report is
-[`audit-store-heal-2026-12-07.md`](audit-store-heal-2026-12-07.md). Four divergences:
+[`audit-store-heal-2026-12-07.md`](archive/audits/audit-store-heal-2026-12-07.md). Four divergences:
 
 | Id    | Severity | Port location                          | Oracle                                                     | Finding                                                                                                                                                                           | Status                                                                                                                   |
 | ----- | -------- | -------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -4667,7 +4667,7 @@ carries a `verified` marker naming its four pinning tests.
 
 ## 2026-12-07 · r1887 — the item-info window: family texts and family arms (INV-10…INV-19)
 
-Item 7, inventory slice six. Audit: [audit-inventory-iteminfo-2026-12-07.md](audit-inventory-iteminfo-2026-12-07.md)
+Item 7, inventory slice six. Audit: [audit-inventory-iteminfo-2026-12-07.md](archive/audits/audit-inventory-iteminfo-2026-12-07.md)
 — `DisplayItem` (`InventoryCommon.py:369–384`), `UpdateItemDisplay` (`:386–553`),
 `OpenItemInfoWindow` (`:571–583`) and `CycleDisplayItem` (`:555–569`) against
 `openItemInfoWindow` (`InventoryCommon.js:586`). Structure was faithful; every finding was a
@@ -4712,7 +4712,7 @@ are claims the counter could not see, found by the symbol scan of r1853).
 
 ## 2026-12-06 · r1853 — GSUtils tail: a missing FreeSpell, a false doc claim (2 fixed)
 
-[`audit-gsutils-tail-2026-12-06.md`](audit-gsutils-tail-2026-12-06.md) — §7.2 item 2, first sweep.
+[`audit-gsutils-tail-2026-12-06.md`](archive/audits/audit-gsutils-tail-2026-12-06.md) — §7.2 item 2, first sweep.
 `GSUtils.js` has 66 exports; 58 were named by a suite, 8 were not. Four get pinned here, four are
 deferred one round.
 
@@ -4729,7 +4729,7 @@ scheduled for r1854.
 
 ## 2026-12-06 · r1852 — Matching.js full read: one silent guard (report-before-fix per rule 20)
 
-[`audit-matching-2026-12-06.md`](audit-matching-2026-12-06.md) — §7.2 item 1. 528 port lines vs 772 oracle
+[`audit-matching-2026-12-06.md`](archive/audits/audit-matching-2026-12-06.md) — §7.2 item 1. 528 port lines vs 772 oracle
 lines, 15 rows (`V-1…V-15`), 1 divergence, 0 open.
 
 | id   | Sev | Port                          | Finding                                                                                                                                                                                                                                                                                                   | Status                                                                                                                              |
@@ -5058,7 +5058,7 @@ step 2): bulk-translated methods whose bodies exist and which no test pins yet.
 
 ## 2026-12-06 · r1826 — SDL row closes (two census faults fixed; the KMSDRM probe ported)
 
-Plan §6 row 4 second slice ([audit](audit-sdl-drivers-2026-12-06.md) §6–§8). `SDLVideo.cpp` 59.4 % of a
+Plan §6 row 4 second slice ([audit](archive/audits/audit-sdl-drivers-2026-12-06.md) §6–§8). `SDLVideo.cpp` 59.4 % of a
 63.9 % body-LOC ceiling, `SDL20Video.cpp` 47.9 % of 50.2 %, both **0 flags**. **Phase 3 is CLOSED.**
 
 | id   | Sev | Port                        | Finding                                                                                                                                                                                                                                                                                                                 | Status                                                                                                                                                                                                                                                                                                                                             |
@@ -5069,7 +5069,7 @@ Plan §6 row 4 second slice ([audit](audit-sdl-drivers-2026-12-06.md) §6–§8)
 
 ## 2026-12-06 · r1825 — SDL drivers, first slice (16 stale cites; the soft-fullscreen law ported)
 
-Plan §6 row 4, first slice ([audit](audit-sdl-drivers-2026-12-06.md)). Both files now read **0 unresolved, 0 UNCITED, 0 cite-outside strays**: `SDLVideo.cpp` 58.2 % of a 67.3 % ceiling, `SDL20Video.cpp` 43.5 % of 61.9 %.
+Plan §6 row 4, first slice ([audit](archive/audits/audit-sdl-drivers-2026-12-06.md)). Both files now read **0 unresolved, 0 UNCITED, 0 cite-outside strays**: `SDLVideo.cpp` 58.2 % of a 67.3 % ceiling, `SDL20Video.cpp` 43.5 % of 61.9 %.
 
 | id   | Sev                | Port                           | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Status                                                                                                                                                                           |
 | ---- | ------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -5084,7 +5084,7 @@ No driver behaviour was changed to fit a host.
 
 ## 2026-12-06 · r1824 — TTF row closes (kerning cast fixed; the 0 % was a stale fold)
 
-Phase-3 row 3 ([audit](audit-ttf-2026-12-06.md)). `TTFFont.cpp` 22.4 % of a 37.2 % body-LOC ceiling,
+Phase-3 row 3 ([audit](archive/audits/audit-ttf-2026-12-06.md)). `TTFFont.cpp` 22.4 % of a 37.2 % body-LOC ceiling,
 `TTFFontManager.cpp` 32.8 % of 49.4 %, both 0 unresolved and 0 UNCITED.
 
 | id   | Sev                  | Port                            | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status                                                                                                                                                                                   |
@@ -5096,7 +5096,7 @@ Phase-3 row 3 ([audit](audit-ttf-2026-12-06.md)). `TTFFont.cpp` 22.4 % of a 37.2
 
 ## 2026-12-06 · r1823 — TlkOverride.cpp closes (compaction recorded; verified clean)
 
-Phase-3 row 2, whole-file revisit ([audit](audit-tlkoverride-2026-12-06.md)). 13 functions, **0 unresolved**
+Phase-3 row 2, whole-file revisit ([audit](archive/audits/audit-tlkoverride-2026-12-06.md)). 13 functions, **0 unresolved**
 (was 2), 4 folded, 3 `SHALLOW` rows answered. No behaviour changed; the deliverable is the recorded
 deviation and the two seam folds.
 
@@ -5110,7 +5110,7 @@ filesystem seam); `GetAuxTlk`'s size validation itself is ported in `Init`.
 
 ## 2026-12-06 · r1822 — VFS.cpp closes (one fix; the census artifact disproven)
 
-Phase-3 row 1, whole-file revisit ([audit](audit-vfs-2026-12-06.md)). 30 functions, **0 unresolved, 1 folded,
+Phase-3 row 1, whole-file revisit ([audit](archive/audits/audit-vfs-2026-12-06.md)). 30 functions, **0 unresolved, 1 folded,
 1 flagged**; depth 30.8 % (was 18.4 %). The old 350-LOC `ResolveCase` row and 4 unresolved
 `DirectoryIterator` rows were **instrument** defects, not port gaps.
 
@@ -5127,7 +5127,7 @@ Phase-3 row 1, whole-file revisit ([audit](audit-vfs-2026-12-06.md)). 30 functio
 
 ## 2026-12-06 · r1820 — EffectQueue.cpp closes (verified clean; D-4b fixed)
 
-Phase-1 item 1.6, whole-file revisit ([audit](audit-effectqueue-2026-12-06.md) §6). 102 functions, **0 flags,
+Phase-1 item 1.6, whole-file revisit ([audit](archive/audits/audit-effectqueue-2026-12-06.md) §6). 102 functions, **0 flags,
 0 unresolved, 1 folded**; depth 58.3 % against the file's own **60.4 % ceiling** (only 1522 of its 2521 lines
 are body LOC), i.e. 96.6 % of the reachable depth.
 
@@ -5282,7 +5282,7 @@ retail behaviour changes — the fix keeps GemRB's intake law exact for crafted/
 
 ## 2026-12-06 · r1788 — FX matrix: 139 used rows carry no direct test pin (open, verification debt)
 
-Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §1/§4 (plan §5
+Report: [`audit-fxopcodes-depth-2026-12-06.md`](archive/audits/audit-fxopcodes-depth-2026-12-06.md) §1/§4 (plan §5
 Phase 2). The matrix now carries the two columns §5.1 step 1 asked for, measured against real data:
 **320/334** rows resolve to a BG2:EE `effects.ids` number and **274** are used by shipped BG2:EE
 data (2,867 ITM + 1,648 SPL + 559 EFF walked through `chitin.key`, 0 parse failures). Only **157**
@@ -5300,7 +5300,7 @@ column is _text_ evidence (`Opcode: N` or `d.name === "…"`), so a `—` means 
 
 ## 2026-12-06 · r1786 — FX matrix, first read: ten behavioural flags are artifacts
 
-Report: [`audit-fxopcodes-depth-2026-12-06.md`](audit-fxopcodes-depth-2026-12-06.md) §2.1 (plan §5
+Report: [`audit-fxopcodes-depth-2026-12-06.md`](archive/audits/audit-fxopcodes-depth-2026-12-06.md) §2.1 (plan §5
 Phase 2, after r1785's matrix). The four `FEATURE-DROP` and six `SHALLOW` rows — the only ones that
 looked behavioural out of 81 — were read against their upstream bodies. **All ten are artifacts of
 indirection:**
@@ -5321,7 +5321,7 @@ only the eight artifacts above.
 
 ## 2026-12-06 · r1782 — PathFinder slice (1.12): three folds + a missing radius-0 branch
 
-Report: [`audit-pathfinder-2026-12-06.md`](audit-pathfinder-2026-12-06.md). Plan §4 item 1.12.
+Report: [`audit-pathfinder-2026-12-06.md`](archive/audits/audit-pathfinder-2026-12-06.md). Plan §4 item 1.12.
 33 rows, **0 unresolved**, 46.2 → 46.7 %, 12 flags → 1 (a documented overload merge).
 
 | id   | severity | subsystem   | port location                                 | oracle cite                            | finding                                                                                                                                                                                                                                                 | status                                                                                                                                                                                        |
@@ -5342,7 +5342,7 @@ r1231–r1236.
 
 ## 2026-12-06 · r1777 — `Formations` was engine law in the host seam (GC-1)
 
-Report: [`audit-gamecontrol-2026-12-06.md`](audit-gamecontrol-2026-12-06.md). Plan §4 item 1.7.
+Report: [`audit-gamecontrol-2026-12-06.md`](archive/audits/audit-gamecontrol-2026-12-06.md). Plan §4 item 1.7.
 
 | id   | severity | subsystem                 | port location                                                      | oracle cite                      | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                               | status                                                                                                                                                                                                                                                                                                                                                                                 |
 | ---- | -------- | ------------------------- | ------------------------------------------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

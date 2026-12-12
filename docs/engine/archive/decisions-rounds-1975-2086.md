@@ -3202,7 +3202,7 @@ four of them — `selectAll`, `readTextFile`, `openBag`, `cantUseSpellbook` — 
 quoting the Python source. Stripping comments first gives 70. A pin built on the raw-text number would
 break the day a comment was reworded.
 
-Deliverables: [`audit-svc-names-r2066.md`](../audit-svc-names-r2066.md) (report first, rule 20, with the
+Deliverables: [`audit-svc-names-r2066.md`](audits/audit-svc-names-r2066.md) (report first, rule 20, with the
 per-name table and the fix order) and `r2066-svc-names.test.js` — a shrink-only allowlist of the 70
 names over a live boot's facade, plus a check that the 20 upstream spellings behind the renames stay
 bound. Mutation-checked: adding one `svc.zzzNowhere()` call to a GUI script fails the census.
@@ -3238,7 +3238,7 @@ snapshot), and `svc.getGameTime` is `undefined` — the two objects cannot re-me
 
 Census after the slice: **69 names / 250 sites** (was 70/254), 19 of them the mechanical renames and 50
 the unported Python helpers. The shrink-only allowlist in `r2066-svc-names.test.js` and the report
-[`audit-svc-names-r2066.md`](../audit-svc-names-r2066.md) are updated together.
+[`audit-svc-names-r2066.md`](audits/audit-svc-names-r2066.md) are updated together.
 
 Verified: `npm test` **7985 passed / 0 failed / 211 skipped**; `npm run test:data` **8196 passed / 0
 failed** (three runs; one earlier run reported a single failure while the fakes were mid-edit and did

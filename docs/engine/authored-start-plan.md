@@ -38,7 +38,7 @@ its loading hint reaches the message log (r1316). See the
 
 The current `apps/game` default is the game's own start flow: the engine arms
 `Start` (Interface.cpp:408) and the pre-game loop runs the logo movie, the campaign
-chooser / main menu and chargen (r2281, [audit](audit-start-entry-2026-12-11.md)).
+chooser / main menu and chargen (r2281, [audit](archive/audits/audit-start-entry-2026-12-11.md)).
 A dev URL picks the shortcuts instead: `?debug=1` creates the debug party and permits
 area previews, `?hero=random` rolls a hero, `?chargen=0` keeps the labelled provisional
 level-7 fighter, and `?save=` restores a save. A demo-data headless test reaches the authored

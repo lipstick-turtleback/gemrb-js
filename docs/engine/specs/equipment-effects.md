@@ -14,8 +14,8 @@ Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
 Equipping effects are how an **item sitting in a slot** changes gameplay
 stats: armor AC, ring bonuses, regeneration. They are effect records stored
 in the ITM itself, stamped with the slot at equip time, kept on the owner's
-fx queue (see [`effects.md`](./effects.md)) only while the item is worn, and
-reapplied by the per-tick reset pass ([`stat-mods.md`](./stat-mods.md)) so
+fx queue (see [`effects.md`](effects.md)) only while the item is worn, and
+reapplied by the per-tick reset pass ([`stat-mods.md`](stat-mods.md)) so
 removal "just falls out" of the recompute.
 
 ## 1. Where the block lives in the ITM (V1)
@@ -365,7 +365,7 @@ Bonus sign: a "+2" weapon stores **positive** `THAC0Bonus=2` on the disc
 (BLUN17, disc test). GemRB treats it as a to-hit bonus: `SetWeaponBonus`
 into `ToHitStats` (`Actor.cpp:6994–6996`, `CombatInfo.h`) and the hit check
 is `roll + tohit > defense` in `PerformAttack` (`:7574`). Our hit check keeps
-the classic THAC0 form (`d20 >= thac0 − ac`, §[`stat-mods.md`](./stat-mods.md)
+the classic THAC0 form (`d20 >= thac0 − ac`, §[`stat-mods.md`](stat-mods.md)
 neighbors), so the same file bonus **subtracts** from the threshold
 (`packages/sim/src/combat.js`) — deviation documented at the read site.
 `DamageBonus` is additive in both models (`LuckyRoll(header->DiceThrown,

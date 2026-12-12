@@ -2,7 +2,7 @@
 
 Status: **design spec** for the Preact host UI (`apps/game/ui/`). Not a recreation of the original look: a modern,
 clean, usable HTML/CSS/Preact interface over engine state. Visual references live in
-[`docs/ui-examples/`](../ui-examples/) and are mined for _structure_ only (see [ui-layout-notes.md](./ui-layout-notes.md)).
+[`docs/ui-examples/`](../ui-examples) and are mined for _structure_ only (see [ui-layout-notes.md](ui-layout-notes.md)).
 
 ## 1. Principles
 

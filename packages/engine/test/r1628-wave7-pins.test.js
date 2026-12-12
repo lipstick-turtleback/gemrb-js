@@ -1,4 +1,4 @@
-// r1628 wave-7 HIGH-fix pins (report: docs/engine/audit-wave7-report.md):
+// r1628 wave-7 HIGH-fix pins (report: docs/engine/archive/audits/audit-wave7-report.md):
 //  - V2: WindowManager.orderRelativeTo reads frontWin AFTER the reorder, so the
 //    FocusLost/FocusGained block is live (WindowManager.cpp:206–240).
 //  - V4: Actor.rest(hours<8) now carries the oracle's RestoreSpellLevel loop

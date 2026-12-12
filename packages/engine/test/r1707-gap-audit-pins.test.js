@@ -1,5 +1,5 @@
 // Pins for the behavioural-gap audit of 2026-12-03
-// (docs/engine/audit-gaps-2026-12-03.md, round 1707): one test per finding —
+// (docs/engine/archive/audits/audit-gaps-2026-12-03.md, round 1707): one test per finding —
 // INV-n Inventory, GD-n Game/GameData, MAP-n Map/Scriptable.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

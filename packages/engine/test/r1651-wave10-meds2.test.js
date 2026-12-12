@@ -1,4 +1,4 @@
-// r1651 pins — wave-10 MED batch 2 (docs/engine/audit-wave10-report.md):
+// r1651 pins — wave-10 MED batch 2 (docs/engine/archive/audits/audit-wave10-report.md):
 //  W10-FXA-5  the live RNG was never seeded (mt19937_64's default stream forever)
 //  W10-OPC-6  EFF Parameter1/SavingThrowBonus were read signed, not as ieDword
 //  W10-OPC-5  PSTOpcodes was exported but never registered

@@ -228,7 +228,7 @@
   profile and any art-scaling seam wait on an owner decision. Eight IWD:EE
   areas boot cleanly; the zone list is in `test-zones.md`. Added the
   `grb-dev-iwdee` launch entry. Report:
-  [`audit-iwdee-ui-areas-2026-12-11.md`](audit-iwdee-ui-areas-2026-12-11.md).
+  [`audit-iwdee-ui-areas-2026-12-11.md`](archive/audits/audit-iwdee-ui-areas-2026-12-11.md).
 - **2026-12-11 · r2274 · Read dword defense and touch modifiers as signed (DTM-1–3).**
   GetDefense narrows each damage-type AC modifier into its `int` sum.
   BonusAgainstCreature accumulates an `ieDword` and returns it through
@@ -268,11 +268,11 @@
   `bg2ee`). IWD:EE's override now reuses `OVERRIDE_BGEE` instead of picking the
   file by hand. `vendor-override.mjs` writes its index from `DIRS`, as
   `vendor-unhardcoded.mjs` does since r2275. Six BG:EE areas boot clean
-  ([audit](audit-bgee-boot-2026-12-11.md)). The SoD DLC zip is not mounted:
+  ([audit](archive/audits/audit-bgee-boot-2026-12-11.md)). The SoD DLC zip is not mounted:
   GemRB has no DLC-zip mount either (BGE-1).
 - **2026-12-11 · r2277 · Log the panic flight's missing action (DMA-1).** A
   gameplay audit of kill XP, death, resurrection, morale, panic and turn undead
-  found them faithful ([audit](audit-death-morale-2026-12-11.md)); five
+  found them faithful ([audit](archive/audits/audit-death-morale-2026-12-11.md)); five
   depth-tool flags in `FXOpcodes`/`Actor` were false positives (seams and
   table-driven bodies). The one defect: `fx_set_panic_state`'s flight seam
   returned silently without a script compiler or when the flee action failed to
@@ -292,7 +292,7 @@
   back to an 83-entry identity table, so cycle 6 became 90 `null` sprites.
   `readFlt` now returns the zero table and logs a marked port warning (rule 12).
   `SetReputation` and `GetHappiness` were verified clean in the same pass
-  ([audit](audit-reputation-bam-flt-2026-12-11.md)).
+  ([audit](archive/audits/audit-reputation-bam-flt-2026-12-11.md)).
 - **2026-12-11 · r2279 · IWD:EE random treasure stays IWD's (IRT-1, IRT-2).**
   A debug boot of IWD:EE AR7001 logged `Nonexistent random item … misc21 misc18`.
   The r2275 profile laid bg2ee's `randitem.2da` over iwd's, so random treasure
@@ -304,7 +304,7 @@
   `randitem.2da`; this is a choice inside the port's own profile, since GemRB
   has none for IWD:EE. Separately, `readItemTable` now cuts keys and cells to
   8 characters, as upstream's `ResRef` (`FixedSizeString<8>`, `ie_types.h:104`)
-  does ([audit](audit-iwdee-random-treasure-2026-12-11.md)).
+  does ([audit](archive/audits/audit-iwdee-random-treasure-2026-12-11.md)).
 - **2026-12-11 · r2280 · EE slot table for every EE profile; debug party with
   party AI (EIT-1, EIT-2; owner request).** BG:EE and IWD:EE read the game's
   EE-format `ITEMTYPE.2DA` (take/drop sounds and a `SLOT` column) as the item
@@ -319,7 +319,7 @@
   classes and alignments, with spells, gear placed by the extracted
   `giveStartingItem` (`GiveEquipment`'s row body), `SCRPDESC` class AI scripts
   set at `SCR_CLASS`, and looks from `UpdateAnimationID(false)`
-  ([audit](audit-ee-itemtype-party-ai-2026-12-11.md)).
+  ([audit](archive/audits/audit-ee-itemtype-party-ai-2026-12-11.md)).
 - **2026-12-11 · r2281 · Opening a folder is the game's own start flow (STR-1,
   STR-2; owner report).** Picking a BG:EE folder dropped straight into AR2600's
   prologue with a host-built fighter — no logo movie, no START window 7 — and the
@@ -349,10 +349,10 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   menus (`hud-entergame`, `gui-game-expansion`, `gui-spellbook-window`) drop the
   armed script like a dev entry; a pending `QF_CHANGESCRIPT` would otherwise run
   `Start.OnLoad` and clear the `EventFlag` they queue.
-  [Audit](audit-start-entry-2026-12-11.md), `r2281-start-entry.test.js`,
+  [Audit](archive/audits/audit-start-entry-2026-12-11.md), `r2281-start-entry.test.js`,
   `boot-entry.test.js`.
 - **2026-12-11 · r2282 · Boot order: dev entries run GemRB's demo-pack chain
-  (BO-1…BO-4).** A review of r2281 ([audit](audit-boot-order-2026-12-11.md)) led to
+  (BO-1…BO-4).** A review of r2281 ([audit](archive/audits/audit-boot-order-2026-12-11.md)) led to
   [specs/boot-order.md](specs/boot-order.md): upstream goes `main` → `Interface` (Init) →
   `Main`, the first frame always runs `Start.OnLoad`, and play is reachable only through
   `HandleFlags` (`QF_LOADGAME` → `QF_ENTERGAME`); GemRB's own quickstart is a script pair,
@@ -376,7 +376,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-11 · r2284 · Random-area soak: TranslateStat reads hex like upstream
   (SOAK-1).** At the owner's request ("load random areas and check the game flow
   for errors"), 40 random BG2:EE areas each ran in their own process with the party
-  walking ([audit](audit-area-soak-2026-12-11.md)). All 40 load, tick and path. One
+  walking ([audit](archive/audits/audit-area-soak-2026-12-11.md)). All 40 load, tick and path. One
   engine bug: `translateStat` matched numbers with `/^\d+$/`, but upstream's
   `valid_unsignednumber` is `strtoul(base 0)` (`Interface.cpp:4157`,
   `globals.h:210–215`), so SPLPROT.2da's hex stat `0x10a` resolved to `~0` and logged
@@ -388,7 +388,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `known-issues.md`; SOAK-10 (PATHFINDER debug formatting, P4) is open.
   `r2284-translate-stat-hex.test.js`.
 - **2026-12-11 · r2285 · Area soak batch 2; FindPath debug names its caller (SOAK-10).**
-  Forty more random areas, with combat this time ([audit](audit-area-soak-2026-12-11.md)
+  Forty more random areas, with combat this time ([audit](archive/audits/audit-area-soak-2026-12-11.md)
   § Batch 2): no throws or breaches. The one fix is SOAK-10. The worker's
   `ActorPathContext` now carries the request's script name (`PathFinderScheduler.cpp:791–795`;
   `Map.findPath` sets it like `Movable.cpp:670`). `Point` gains upstream's
@@ -413,7 +413,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `GUILOAD.LoadGamePress` exactly (`GUILOAD.py:135–150`). It finds the `?save=` slot among
   `GetSaveGames`, calls the new `setupLoadGame` service (`GemRB.LoadGame` →
   `Interface::SetupLoadGame`, `GUIScript.cpp:324–331`), then `StartLoadScreen` and
-  `EnterGame`. The host's own save-folder reader is deleted. The work exposed BO-6 ([audit](audit-boot-order-2026-12-11.md)):
+  `EnterGame`. The host's own save-folder reader is deleted. The work exposed BO-6 ([audit](archive/audits/audit-boot-order-2026-12-11.md)):
   upstream's `LoadGame` is synchronous, so `QF_ENTERGAME` in the same HandleFlags
   pass sees the loaded game (`Interface.cpp:845–884`). The port's `loadSavedGame` awaits
   its CRE and aux reads, and the pass entered the empty game instead. The fix
@@ -425,7 +425,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `r2287-async-loadgame.test.js`, `dev-entry.test.js`.
 - **2026-12-11 · r2288 · IWD:EE area soak; the item loader gets its symbol seam
   (SOAK-17).** Thirty random IWD:EE areas loaded and ticked headlessly with no
-  throw and no memory breach ([audit](audit-area-soak-2026-12-11.md), batch 3). One port bug:
+  throw and no memory breach ([audit](archive/audits/audit-area-soak-2026-12-11.md), batch 3). One port bug:
   `importItem` reads `services.loadSymbol` for zzweaps.2da's race rows
   (`ITMImporter.cpp:43–58`), but `createGameDataServices` never put it in the bag. The boot
   now passes the same IDS adapter every other `loadSymbol` seam uses. The other new
@@ -434,7 +434,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   noted in the boot-order audit. `r2288-zzweaps-symbol.test.js`.
 - **2026-12-11 · r2289 · BG:EE area soak: truecolour lightmaps and short TIS files
   (SOAK-22/23).** Thirty random BG:EE areas, no throw and no memory breach
-  ([audit](audit-area-soak-2026-12-11.md), batch 4). Two port bugs:
+  ([audit](archive/audits/audit-area-soak-2026-12-11.md), batch 4). Two port bugs:
   1. The lightmap now goes through the same `loadImageAs8bit` as the heightmap
      (`AREImporter.cpp:202`): truecolour AR0607LM lights actors white like upstream
      instead of black.
@@ -447,7 +447,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 
 - **2026-12-11 · r2290 · BG2:EE combat soak: `translateStat` reaches STATS.IDS from
   every table reader (SOAK-25).** Forty random BG2:EE areas with movement and combat, no
-  throw and no memory breach ([audit](audit-area-soak-2026-12-11.md), batch 5). One port bug.
+  throw and no memory breach ([audit](archive/audits/audit-area-soak-2026-12-11.md), batch 5). One port bug.
   GameData's table readers and Spell's SPLFOCUS read called `translateStat` without
   services, so STATS.IDS-only names resolved to `~0`. Upstream's `TranslateStat` always
   has `core->LoadSymbol` (`Interface.cpp:4154–4170`). POLYSTAT's `ANIMATIONID` was the
@@ -457,19 +457,19 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-11 · r2291 · BO-5 closed: IWD:EE's start flow checked against its own
   data.** Upstream has no IWD:EE game type, so the r2275 port extension, which runs
   `bg2/Start.py`, cannot be checked against an oracle flow. It was checked against
-  the data instead ([audit](audit-boot-order-2026-12-11.md)). IWD:EE's START and GUICONN CHUs
+  the data instead ([audit](archive/audits/audit-boot-order-2026-12-11.md)). IWD:EE's START and GUICONN CHUs
   have BG2:EE's window sets. BALDUR.GAM, WORLDMAP.WMP and theme.mus ship, and there is no
   EXPMAP. Only `INTRO15F` was missing, so `RunStart2` now plays `INTRO` for IWD:EE, the
   movie classic IWD's own Start plays (`iwd/Start.py:30`). `r2281-start-entry.test.js`.
 - **2026-12-11 · r2292 · Cursor follows captured motion and release (PTR-1, PTR-2).**
-  The [pointer tracking audit](audit-pointer-tracking-2026-12-11.md) found a
+  The [pointer tracking audit](archive/audits/audit-pointer-tracking-2026-12-11.md) found a
   duplicate position in WindowManager. Drawing and reorder hit-testing now read
   EventMgr's shared position (`EventMgr.cpp:279–282,308–323`,
   `WindowManager.cpp:230–235,478–496`). Controller button release dispatches
   before clearing capture as in `WindowManager.cpp:430–436`.
   Both cases are pinned through EventMgr in `gui-windowmanager.test.js`.
 - **2026-12-11 · r2293 · Resume the same save-load flag pass (ALF-1, ALF-2).**
-  The [async save-load audit](audit-async-load-flags-2026-12-11.md) found that
+  The [async save-load audit](archive/audits/audit-async-load-flags-2026-12-11.md) found that
   BO-6 swept timers while waiting and repeated the detach on resumption.
   Main and the direct flag pump now wait at LoadGame and continue from
   `Interface.cpp:853`. The async host seam discards the suspended pass at
@@ -486,7 +486,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   (`GAMImporter.cpp:70–81`). Headless pins use BG2:EE data, a synthetic
   authored party, and the IWD2/PST script facades.
 - **2026-12-11 · r2295 · Failed save entry reaches the browser status (ALF-5).**
-  The [async load audit](audit-async-load-flags-2026-12-11.md) traced both a
+  The [async load audit](archive/audits/audit-async-load-flags-2026-12-11.md) traced both a
   missing save slot and a rejected queued load. The pre-game host now observes
   the failure at the load boundary (`Interface.cpp:2614–2620`) or in the dev
   recipe, releases its prepared windows, and uses the existing boot failure
@@ -494,7 +494,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   browser check reached the missing-slot error, then started a random hero
   and entered AR0602.
 - **2026-12-11 · r2296 · Preserve screen coordinates through viewport input (VIN-1, VIN-2).**
-  The [viewport input audit](audit-viewport-input-2026-12-11.md) found missing
+  The [viewport input audit](archive/audits/audit-viewport-input-2026-12-11.md) found missing
   View conversions for clicks at 100% zoom and for edge scrolling
   (`GameControl.cpp:1682–1704,2916–2927`). View now passes the screen
   position through touch and controller presses and releases, keeping
@@ -504,7 +504,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-11 · r2297 · Mislead copies load the right class script (SOAK-34).** BG2:EE
   area batch 7 (40 areas, movement and combat) and the four content soaks over every
   key resource (1648 SPL, 2867 ITM, 172 STO, 4735 CRE) ran with no throw and no memory
-  breach ([audit](audit-area-soak-2026-12-11.md), batch 7). Tracing the Mislead copy's
+  breach ([audit](archive/audits/audit-area-soak-2026-12-11.md), batch 7). Tracing the Mislead copy's
   `Invalid item equipped...` (upstream-identical: `CopySelf(true)` gives no fist) found the
   port bug: `fx_puppet_master` passes `ai = target->InParty != 0` when it sets a non-ally
   copy's `"{:.7}m"` class script (`FXOpcodes.cpp:6850–6851`), and `ai` selects `.BS` over
@@ -514,7 +514,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   set max HP before HP (SOAK-35, a probe bug).
 - **2026-12-11 · r2298 · Bard spell slots read by row label (MECH-1); mechanics sanity audit.**
   The owner asked for a recheck of gameplay mechanics. The
-  [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) checked the port's
+  [mechanics sanity audit](archive/audits/audit-mechanics-sanity-2026-12-11.md) checked the port's
   created characters against BG2:EE's own 2DA tables, for all 21 classes at six levels.
   THAC0, saves (including `CLSKILLS.SAVEBONUS`), lore and HP all match. HP matches once
   the delayed `checkHP` clamp has run, which upstream also needs (`Actor.cpp:2824–2833`).
@@ -531,7 +531,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   apart from the unmounted SoD DLC (BGE-1). BG2:EE area batch 8 (40 areas) is clean.
 - **2026-12-11 · r2299 · Lockpick and disarm XP; containers share the map's services (MECH-2, MECH-3).**
   The owner asked for a check of every mechanic. The second pass of the
-  [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) (§6) found these clean:
+  [mechanics sanity audit](archive/audits/audit-mechanics-sanity-2026-12-11.md) (§6) found these clean:
   - thief skill bonuses (SKILLRAC + SKILLDEX for every race and DEX value);
   - the logic of TryPickLock, TryDisarm, PickPockets and TryToHide;
   - the store price chain;
@@ -573,7 +573,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 
 - **2026-12-12 · r2301 · IWD:EE chargen portraits use IWD's `pictures.2da` (IWE-6).**
   A live walk of IWD:EE's start flow and chargen
-  ([audit](audit-iwdee-chargen-2026-12-12.md)) found that the Appearance step showed only
+  ([audit](archive/audits/audit-iwdee-chargen-2026-12-12.md)) found that the Appearance step showed only
   the empty portrait. The r2275 profile lets every bg2ee table replace the iwd one, so
   `pictures.2da` listed BG2's NPC portraits, which IWD:EE doesn't ship. The profile now
   keeps iwd's table, as r2279 did for `randitem.2da`. The choice is measured: across every
@@ -624,77 +624,77 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   INI when the mounted table matches the inherited BG2:EE default. The
   per-boot lookup holds at most 256 rates or misses. Missing or invalid
   rates keep the normal table and frame fallback. Zero means stationary.
-  The [audit](audit-iwdee-movement-2026-12-12.md) explains why substituting
+  The [audit](archive/audits/audit-iwdee-movement-2026-12-12.md) explains why substituting
   the classic IWD table would still give incorrect speeds.
 - **2026-12-12 · r2307 · Kit carrying capacity.**
   GetMaxEncumbrance now loads optional encmod through GameData as in
   Actor.cpp:10368–10379. The regression test exercises named kit rows,
   percentage truncation, Strong Back and movement thresholds using a
-  parsed 2DA. See the [audit](audit-encmod-2026-12-12.md).
+  parsed 2DA. See the [audit](archive/audits/audit-encmod-2026-12-12.md).
 - **2026-12-12 · r2308 · IWD2 domain spells and wizard scrolls.**
   Follow the four-argument actor call in GUIScript.cpp:8523–8525. Domain
   spells retain the level assigned by the cleric kit. IWD2 scrolls check
   the wizard book and skip the classic count limit. A character with
   mage levels learns into the wizard book (Spellbook.py:712–734,884–887).
-  See the [spell learning audit](audit-domain-learning-2026-12-12.md).
+  See the [spell learning audit](archive/audits/audit-domain-learning-2026-12-12.md).
 - **2026-12-12 · r2309 · Scribing scrolls and identification feedback.**
   Use the existing LearnSpell and RemoveItem bindings for scrolls.
   The original GUI slot reaches RemoveItem, which reads the running game
   and translates the index once. PST feedback uses the flag-aware string
   reader and the PST close label (InventoryCommon.py:880–895,928–939).
-  See the [audit](audit-scroll-inventory-2026-12-12.md).
+  See the [audit](archive/audits/audit-scroll-inventory-2026-12-12.md).
 - **2026-12-12 · r2310 · Record sheet ability tables.**
   Use the GUI ability binding for every row, including exceptional strength,
   and calculate reaction from the selected actor through GetReaction.
   PST uses the fighter name check for the warrior CON column. Classic BG2
   and BG2:EE tests check both the numeric rows and localized text.
-  See the [audit](audit-record-ability-bonuses-2026-12-12.md).
+  See the [audit](archive/audits/audit-record-ability-bonuses-2026-12-12.md).
   Priest bonuses use the total minus base slots. The classic demo lacks
   detection fonts so the label explicitly asks the flag-aware string binding
-  to resolve its level tag. See the [priest slot audit](audit-priest-bonus-slots-2026-12-12.md).
+  to resolve its level tag. See the [priest slot audit](archive/audits/audit-priest-bonus-slots-2026-12-12.md).
 - **2026-12-12 · r2311 · Level-up spell progression and reactivation.**
   The engine takes the window's spell changes before writing levels and
   applies them after the level write. Reuse its proficiency and spell
   callbacks for reactivation. PST and IWD2 keep their separate paths.
   Both BG2 editions recovered priest slots and spells after a class switch.
-  See the [audit](audit-level-up-spell-commit-2026-12-12.md).
+  See the [audit](archive/audits/audit-level-up-spell-commit-2026-12-12.md).
 - **2026-12-12 · r2312 · Dual-class level-up and proficiency limits.**
   Preserve the three picker levels, including the former class, and skip
   HP updates until the advancing class surpasses it. Both the picker
   and engine use the active dual-class or combined multiclass rate.
   The window now reads proficiency limits from the shared kit table.
-  See the [audit](audit-dual-level-up-2026-12-12.md).
+  See the [audit](archive/audits/audit-dual-level-up-2026-12-12.md).
 - **2026-12-12 · r2313 · Classic proficiency screens.**
   Share the classic row control lookup between input and redraw. Use
   clasweap for eligibility and budget, profsmax for click limits, and
   translate BG1 stat IDs once when building the rows. Synthetic controls
   and tables exercise the classic games without retail installs.
-  See the [audit](audit-classic-proficiency-windows-2026-12-12.md).
+  See the [audit](archive/audits/audit-classic-proficiency-windows-2026-12-12.md).
 - **2026-12-12 · r2314 · Filtered skill allocation and localized records.**
   Follow the reference redraw's filtered skill list for the scrollbar
   and all button handlers. This corrects an upstream mismatch when a kit
   excludes a row. The BG:EE profile uses its own TLK references for
   four skill rows. BG:EE and IWD:EE records show the same split skills
   as their pickers. Verified saving Detect Illusion in three EE games.
-  See the [audit](audit-skill-picker-2026-12-12.md).
+  See the [audit](archive/audits/audit-skill-picker-2026-12-12.md).
 - **2026-12-12 · r2315 · Automatic bard and ranger advancement.**
   Share the window's class checks and automatic skill rows with engine
   advancement. Save positive grants before the level write and leave
   manual allocations untouched. Compared the window and engine on
   classic BG2 demo, BG2:EE, BG:EE and IWD:EE.
-  See the [audit](audit-automatic-level-skills-2026-12-12.md).
+  See the [audit](archive/audits/audit-automatic-level-skills-2026-12-12.md).
 - **2026-12-12 · r2316 · Level-up results and Information button.**
   Use each game's localized results and spell-tier entries and resolve LEVEL on every line. Initialize Information at 1 per LevelUp.py:25 so the first press shows the overview and the next restores the gains.
-  See the [audit](audit-level-up-result-text-2026-12-12.md).
+  See the [audit](archive/audits/audit-level-up-result-text-2026-12-12.md).
 - **2026-12-12 · r2317 · Class and resistance display in Records.**
   Expand class names and XP templates per class, retain the combined THAC0 format when the separate label is absent and select resistance labels by edition. The classic demo lacks the loose detection fonts, so the record view also checks the classic TLK for the spell template and missing late captions.
-  See the [audit](audit-record-preview-2026-12-12.md).
+  See the [audit](archive/audits/audit-record-preview-2026-12-12.md).
 - **2026-12-12 · r2318 · Derived class stats and effect refresh.**
   Rebuild class-derived stats once the new level layout is complete. Route no-argument refresh through ResetStats and keep the two-argument pass for callers with a prepared snapshot. Two refreshes of a +4 effect now keep Strength at 14 from a base of 10.
-  See the [audit](audit-level-derived-stats-2026-12-12.md).
+  See the [audit](archive/audits/audit-level-derived-stats-2026-12-12.md).
 - **2026-12-12 · r2319 · Dual-class XP progress.**
   Share the advancing-class lookup with the level-up check. Show full earned XP on the new class and the level minimum on the former class. Keep the primary-class threshold and divided XP for multiclass characters.
-  See the [audit](audit-dual-xp-progress-2026-12-12.md).
+  See the [audit](archive/audits/audit-dual-xp-progress-2026-12-12.md).
 - **2026-12-12 · r2320 · SDL proxy input senders and web adapters.**
   The proxy now owns SDL's input bookkeeping through the senders a video backend calls:
   relative motion, click counts, key state and repeat, focus dedupe and text splitting
@@ -703,7 +703,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   one script processor, and no instance clears the SDL error hook. Engine tests that need
   GemRB's StopTextInput give the display a refresh rate, since CreateSDLDisplay returns
   before the stop at 0 Hz, as upstream does.
-  See the [audit](audit-sdl-web-adapters-2026-12-12.md).
+  See the [audit](archive/audits/audit-sdl-web-adapters-2026-12-12.md).
 - **2026-12-12 · r2321 · One SDL per page, reference-counted subsystems and controller lifecycle.**
   `apps/game` now makes one `createSDL()` that the audio and video plugins share, as GemRB
   links one libSDL2. The video side attaches through a new `setVideoHost()` seam.
@@ -714,7 +714,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   the audio output. A page that boots hidden now measures its refresh rate once visible,
   because GemRB leaves text input on at 0 Hz. Two older pins changed to the verified SDL behaviour: no device before
   SDL_INIT_JOYSTICK, and recenter events before REMOVED.
-  See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).
+  See the [round-2 audit](archive/audits/audit-sdl-proxy-round2-2026-12-12.md).
 - **2026-12-12 · r2322 · Display size in the host config.**
   Upstream builds the display from config.Width/Height (Interface.cpp:458–466), so
   SV_WIDTH/SV_HEIGHT always name the screen. The web host and the CHU harness built a
@@ -733,7 +733,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   trailer, so `ZLibManager` seeks padding back in browsers too. The retired round-206
   `VideoService`/`AudioService`/`InputService` contracts and their unused stand-ins are
   deleted (rule 13). `platform-interface.md` now describes the engine, SDL and the
-  remaining services. See the [audit](audit-platform-portability-2026-12-12.md).
+  remaining services. See the [audit](archive/audits/audit-platform-portability-2026-12-12.md).
 - **2026-12-12 · r2324 · One input path and one video driver.** GemRB gives the video driver
   its one `EventMgr` at Init (Interface.cpp:1086–1092), and every event comes through
   `SDLVideoDriver::PollEvents`. The web host now does the same before the start menu. Until
@@ -742,13 +742,13 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   drivers, their host input fallback and the DOM key translation are deleted (rule 13). The
   CHU harness page runs on an SDL display, and TrueType rastering lives in `font-face.js`.
   The first-click problem seen in the Claude browser pane was the pane: it never delivered
-  the `mousedown`. See the [audit](audit-host-input-drivers-2026-12-12.md).
-- **2026-12-12 · r2325 · Dual-class spell grants.** Validate the class switch before saving ranks and skills. Grant divine spells after removing the former class's casting and before the Wisdom refresh. The direct entry uses the same slot tables without selecting wizard spells. See the [audit](audit-dual-class-spell-grants-2026-12-12.md).
-- **2026-12-12 · r2326 · Dual-class thief controls.** Use the BG2 window layout for Back and skill scrolling in BG:EE and IWD:EE. The [control audit](audit-dual-skill-scroll-2026-12-12.md) traces the point saved by the last visible button against DualClass.py:90–95,564–572 and LUSkillsSelection.py:170–179.
-- **2026-12-12 · r2327 · Dual-class equipment.** Both engine and window callers supply DumpUnusableItems after the new saves are set (DualClass.py:126–146,236–238). The [equipment audit](audit-dual-equipment-2026-12-12.md) shows why the earlier inventory pass lost overflow. GUIScript.cpp:9351–9415 refuses a second drag, so a busy cursor stops the equipment pass to preserve its contents. Actors outside the party pass directly to the usability check.
-- **2026-12-12 · r2328 · Records labels.** Use the edition's level-drain warning across all class layouts (GUIREC.py:316–390). Share BG:EE's stock biography between character creation and Revert so Done preserves its original reference (bg2/CharGenEnd.py:103–110, GUIRECCommon.py:308–400). The [Records audit](audit-records-labels-2026-12-12.md) lists the dialog.tlk references for both fixes.
-  Use the BG2 GUI layout for proficiency selection, display and reactivation on BG:EE and IWD:EE. The eight legacy IDs overlap health and defense stats. Direct switches store former ranks using the same routine as the picker. See the [proficiency audit](audit-dual-proficiency-stats-2026-12-12.md).
-- **2026-12-12 · r2329 · Signed character stats.** Read skill values, saving throws, AC, lore and resistances through GetPlayerStat (GUIScript.cpp:6132–6136). The [signed stats audit](audit-signed-stats-2026-12-12.md) shows how a penalty consumed the entire skill budget before the first press (LUSkillsSelection.py:279–296). Compare signed snapshots for Level Up gains (LevelUp.py:86–91,373–388).
+  the `mousedown`. See the [audit](archive/audits/audit-host-input-drivers-2026-12-12.md).
+- **2026-12-12 · r2325 · Dual-class spell grants.** Validate the class switch before saving ranks and skills. Grant divine spells after removing the former class's casting and before the Wisdom refresh. The direct entry uses the same slot tables without selecting wizard spells. See the [audit](archive/audits/audit-dual-class-spell-grants-2026-12-12.md).
+- **2026-12-12 · r2326 · Dual-class thief controls.** Use the BG2 window layout for Back and skill scrolling in BG:EE and IWD:EE. The [control audit](archive/audits/audit-dual-skill-scroll-2026-12-12.md) traces the point saved by the last visible button against DualClass.py:90–95,564–572 and LUSkillsSelection.py:170–179.
+- **2026-12-12 · r2327 · Dual-class equipment.** Both engine and window callers supply DumpUnusableItems after the new saves are set (DualClass.py:126–146,236–238). The [equipment audit](archive/audits/audit-dual-equipment-2026-12-12.md) shows why the earlier inventory pass lost overflow. GUIScript.cpp:9351–9415 refuses a second drag, so a busy cursor stops the equipment pass to preserve its contents. Actors outside the party pass directly to the usability check.
+- **2026-12-12 · r2328 · Records labels.** Use the edition's level-drain warning across all class layouts (GUIREC.py:316–390). Share BG:EE's stock biography between character creation and Revert so Done preserves its original reference (bg2/CharGenEnd.py:103–110, GUIRECCommon.py:308–400). The [Records audit](archive/audits/audit-records-labels-2026-12-12.md) lists the dialog.tlk references for both fixes.
+  Use the BG2 GUI layout for proficiency selection, display and reactivation on BG:EE and IWD:EE. The eight legacy IDs overlap health and defense stats. Direct switches store former ranks using the same routine as the picker. See the [proficiency audit](archive/audits/audit-dual-proficiency-stats-2026-12-12.md).
+- **2026-12-12 · r2329 · Signed character stats.** Read skill values, saving throws, AC, lore and resistances through GetPlayerStat (GUIScript.cpp:6132–6136). The [signed stats audit](archive/audits/audit-signed-stats-2026-12-12.md) shows how a penalty consumed the entire skill budget before the first press (LUSkillsSelection.py:279–296). Compare signed snapshots for Level Up gains (LevelUp.py:86–91,373–388).
 - **2026-12-12 · Archive and original plan deleted.** Owner directive: remove `_archive_/` (old web UI, e2e suites, Playwright config, old scripts, FNT copy, legacy `@grb/sim`) and the outdated `_plan_/plan.md`. Both last exist in `26dbfabf`; recover a file with `git show 26dbfabf:<path>`. Ledger rows that name `_archive_/…` paths stay as historical hints, so the port-status hygiene check and `port-ledger-targets.test.js` no longer test those paths on disk. Doc links into the archive became plain path references, and biome, Prettier, gitignore and the gate skip lists no longer mention either folder.
 - **2026-12-12 · Host shadow census merged.** The r2234 `apps/game/r2234-hud-shadow.test.js` checked the same law as `host-facade-shadow.test.js` (r2113), so its runtime check against the booted `guiScriptSvc()` moved into that file and the duplicate was deleted. The source scan cannot see facade members missing from the `const svc = {` literal, so the runtime check stays. Each bag's allowlist must now match exactly instead of acting as an upper bound. That exposed a stale HUD entry, `gameSelectPCSingle`, which `gui-window.js` no longer declares, so it was removed.
 - **2026-12-12 · r2330 · Pause freezes game animations.** `Animation` now reads one
@@ -762,7 +762,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   and the host pause action uses the same unforced toggle, which a cutscene refuses. Nine
   real-data tests called `GlobalTimer::Update` directly, without GameLoop, a state upstream
   cannot reach. Their projectiles and VVCs froze, so after boot they now call `setUpdateScripts(true)`
-  (the harness was wrong, rule 13). See the [audit](audit-pause-2026-12-12.md) and
+  (the harness was wrong, rule 13). See the [audit](archive/audits/audit-pause-2026-12-12.md) and
   [`specs/pause.md`](specs/pause.md).
 - **2026-12-12 · r2331 · Pause audit, round 2.** One `HandleAutopauseForVisible`: `#setPriority`
   now calls the public method, as `Map.cpp:2412,2426` do, and the private copy that actually
@@ -771,7 +771,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   the player's pause. Top windows save and restore it. Every GUI-script `GamePause` call and
   all 14 autopause callers match. Wall-clock timers (projectile travel, walk sounds, talk
   circles) keep running through a pause, as upstream's do. `specs/pause.md` now records
-  this. See [round 2](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
+  this. See [round 2](archive/audits/audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
 - **2026-12-12 · r2332 · On-screen text and the GameControl facade.** `GameControl.setDisplayText`
   gains the HCStrings overload (GameControl.cpp:2882–2885) through a `getHCString` seam. The boot
   facade and the DisplayMessage services now supply `setDisplayText`, so SetPause, journal changes,
@@ -780,13 +780,13 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   found three more dead laws: the actor's target reticle and the map's destination reticles were never
   drawn, and Bash never set the Attack target mode (GCF-1…3). The facade now delegates those calls, and
   the actor reticle reads `Selectable::Over` (GCF-4). See the
-  [facade audit](audit-gamecontrol-facade-2026-12-12.md).
+  [facade audit](archive/audits/audit-gamecontrol-facade-2026-12-12.md).
 - **2026-12-12 · r2333 · Engine service bags.** A probe wrapped the actor, map and game bags in
   recording proxies through a demo melee and listed every member read but not supplied. Of the 25,
   one law was dead: the "HP Over Head" option (Actor.cpp:7907) read `services.getDictionary`, which the
   actor bag never carries. It now reads Interface's dictionary directly, like "GUI Feedback Level"
   (CHU-98) and "Gore". The rest are overrides with ported fallbacks. See the
-  [bag audit](audit-engine-bags-2026-12-12.md).
+  [bag audit](archive/audits/audit-engine-bags-2026-12-12.md).
 - **2026-12-12 · r2334 · EE water and 32-bit grey (owner-approved deviations, rule 25).**
   On BG2:EE, PVRZ water cells swap the roles of the primary and secondary tiles, so
   GemRB's classic `DrawOverlay` order drew water over the shoreline terrain as squares. A
@@ -797,4 +797,14 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   a shaded twin texture with the same `ShaderGreyscale`/`ShaderSepia`, kept only while the
   effect is on. Classic 8-bit data keeps GemRB's paths. The new
   [mechanics/rendering.md](mechanics/rendering.md) is the maintained page. See the
-  [audit](audit-ee-water-grey-2026-12-12.md).
+  [audit](archive/audits/audit-ee-water-grey-2026-12-12.md).
+- **2026-12-12 · Docs archive pass (owner directive, rule 25).** All 146 dated
+  `audit-*.md` reports moved from `docs/engine/` into
+  [`archive/audits/`](archive/README.md#audit-reports), where rule 20 now writes new ones.
+  So did the GemRB test-suite audit. Archived as superseded or historical: the web-UI hint
+  mine, the constant-table and core-absorption audits, the test memory report, the full-port
+  roadmap (port-status and the ledger now point at `remaining-parts-plan.md`), the PixiJS
+  plan and the old slice procedure. The `testing-areas.md` redirect stub is deleted, and
+  `test-zones.md` is the catalogue. Every relative link and every `docs/engine/audit-…` path
+  in code comments was rewritten, so `docs/engine/` keeps 19 living documents. Next:
+  `specs/` merges into `mechanics/` topic by topic.

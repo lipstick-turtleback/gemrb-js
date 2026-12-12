@@ -2802,7 +2802,7 @@ closed: 35 P3 rows are the tail.
 
 The round's question was whether GemRB ships unit tests, and behind it whether upstream's
 tests can carry any of our verification weight. They cannot — and the dig is written down so it
-is not repeated (rule 10): [`gemrb-test-suite-audit.md`](../gemrb-test-suite-audit.md).
+is not repeated (rule 10): [`gemrb-test-suite-audit.md`](audits/gemrb-test-suite-audit.md).
 
 What the checkout actually says. `USE_TESTS` is `OFF` by default (`CMakeLists.txt:64`), so a
 default build compiles none of it; `CMakeLists.txt:122–128` finds GoogleTest and enables CTest
@@ -3379,7 +3379,7 @@ The round the user asked for a project-wide quality and completeness review, wit
 question — do all the game mechanics and all the UI windows work? — so the round was **behavioural**
 rather than another reading pass: the gates, every permanent soak harness against a retail BG2:EE
 install, the real host driven in headless Chromium, and seven auditors who had to produce executable
-evidence. Report: [`audit-review-2026-12-08.md`](../audit-review-2026-12-08.md).
+evidence. Report: [`audit-review-2026-12-08.md`](audits/audit-review-2026-12-08.md).
 
 Breadth came out clean: 8 611 tests green; `npm run check` green across fifteen gates; every item
 (2 867), spell (1 648), store (172), dialog (2 884) and creature (4 735) of the retail install ran

@@ -1,4 +1,4 @@
-// r1645 pins (report: docs/engine/audit-wave9-report.md, w9-GUISC-9): the quick-spell slot
+// r1645 pins (report: docs/engine/archive/audits/audit-wave9-report.md, w9-GUISC-9): the quick-spell slot
 // law (ActionsWindow.py:1336–1380) — "is it memorized" is HasSpellinfoSpell (Spellbook.py:
 // 150–152), the count is GetUsableMemorizedSpells, an active battlesong slot is SELECTED,
 // and an IWD2 bookType 0 remaps to the innate book. The port used the usable count for both

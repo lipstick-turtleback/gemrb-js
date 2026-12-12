@@ -12,7 +12,7 @@
 // rule 23). Every channel, fade, loop, volume, position and stream decision is made here
 // or in SDL_mixer, as upstream does.
 //
-// Two host limits, both recorded in docs/engine/audit-platform-shims-2026-12-02.md:
+// Two host limits, both recorded in docs/engine/archive/audits/audit-platform-shims-2026-12-02.md:
 // - No blocking. Feed waits in SDL_Delay(5) for ring space (:246–248) while the
 //   SDL_mixer callback drains the ring on another thread. In a JS host the callback runs
 //   on the same thread, so a literal wait never ends. The port parks the rest of the

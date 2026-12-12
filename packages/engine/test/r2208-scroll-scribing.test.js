@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2208 — scroll scribing asks the intmod table, not `Actor::GetAbilityBonus`
-// (R20-MAGIC-01, audit: docs/engine/audit-review-2026-12-08/02-magic.md).
+// (R20-MAGIC-01, audit: docs/engine/archive/audits/audit-review-2026-12-08/02-magic.md).
 //
 // Spellbook.py:722/:729 call `GemRB.GetAbilityBonus (IE_INT, column, dumbness)`, the GUIScript
 // binding (GUIScript.cpp:10373–10415 → Interface::GetIntelligenceBonus → `intmod[column*(MaximumAbility+1)

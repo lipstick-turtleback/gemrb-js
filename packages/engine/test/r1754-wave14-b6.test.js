@@ -8,7 +8,7 @@
 //   S3-07  FindPath reuses one generation-stamped searchState "so a search allocates nothing"
 //          (PathFinder.cpp:100–131, :347–366): no per-call arrays, no clearing, a gen bump.
 //   S4-06  the three opcode plugins register *every* active EffectDesc row (census in
-//          docs/engine/audit-parity-wave14-2026-12-05/04-rules-effects-items.md §4.1), which is
+//          docs/engine/archive/audits/audit-parity-wave14-2026-12-05/04-rules-effects-items.md §4.1), which is
 //          what the corrected headers now claim. A dropped registration makes an opcode
 //          unreachable, so the table size is the law.
 // SPDX-License-Identifier: GPL-2.0-or-later

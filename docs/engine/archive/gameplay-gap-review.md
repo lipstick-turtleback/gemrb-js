@@ -3,8 +3,8 @@
 # Gameplay gap review — GemRB feature parity (desktop web)
 
 > **Status lives elsewhere (round 308).** The canonical "what is left" queue is
-> `port-manifest.json → pending`, rendered in [port-status.md](.././port-status.md);
-> the plan to close it is the [full-port roadmap](.././full-port-roadmap.md). This
+> `port-manifest.json → pending`, rendered in [port-status.md](../port-status.md);
+> the plan to close it is the [full-port roadmap](full-port-roadmap.md). This
 > document keeps the **detailed analysis** (cites, mechanics, landing history) —
 > its ✅/🟡 marks are historical annotations, not the live status.
 
@@ -194,8 +194,8 @@ round 308 (`itm-equip-census.test.js`, demo-disc gated).
 ## Recommended order of attack (remaining)
 
 Superseded (round 308): the work queue is `port-manifest.json → pending`
-(rendered in [port-status.md](.././port-status.md)), ordered by the
-[full-port roadmap](.././full-port-roadmap.md) waves. The historical list below is
+(rendered in [port-status.md](../port-status.md)), ordered by the
+[full-port roadmap](full-port-roadmap.md) waves. The historical list below is
 kept for context; most of it landed in rounds 237–307.
 
 1. **P0 concentration/interrupt + casting time** (combat depth; target re-eval on

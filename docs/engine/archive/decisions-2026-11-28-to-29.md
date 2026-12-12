@@ -6172,7 +6172,7 @@ Ten parallel audit subagents (host/platform, video/sprites, importers A: ARE/WED
 importers B: DLG/EFF/PRO/tables/KEY/BIF/streams/codecs, FX opcodes 0x00–0x80 and 0x81–0x1FF,
 dialog/journal, actor stats/classes, game core, GUI controls/windows/CHU) compared the port
 against the GemRB oracle function-by-function. Consolidated ledger:
-`grb-tmp/all-audit-findings.md` (gitignored); report: `docs/engine/audit-wave4-report.md`;
+`grb-tmp/all-audit-findings.md` (gitignored); report: `docs/engine/archive/audits/audit-wave4-report.md`;
 per-finding rows: `found-issues-archive.md` wave-4 section. New pins:
 `packages/engine/test/r1622-wave4-lows.test.js` (12 pins: 2DA read-line/explode laws, IDS
 base-0 + exact valueOf, Actor negative-stat guard, Game unsigned guards, PCStatStruct

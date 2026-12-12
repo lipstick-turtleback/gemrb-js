@@ -131,7 +131,7 @@ window state. A missing behaviour is fixed in the proxy, never in the driver.
 
 The canvas-2D and Pixi drivers that once implemented this native half directly, with a
 host-written input path of their own, were retired in r2324
-([audit](audit-host-input-drivers-2026-12-12.md)); so was the round-206 `VideoService`.
+([audit](archive/audits/audit-host-input-drivers-2026-12-12.md)); so was the round-206 `VideoService`.
 
 ### audio
 
@@ -199,7 +199,7 @@ through GemRB's `Log(LEVEL, "Owner", fmt)` (`core/Logging/Logging.js`, routed in
 console in the browser. It also sets which categories and levels pass:
 `window.__grbLog` and Debug tools › Log filter in `apps/game`, saved in
 localStorage. The fixed categories, owner mapping, DebugMode sync and every log
-site are in [`specs/logging.md`](./specs/logging.md).
+site are in [`specs/logging.md`](specs/logging.md).
 
 ## Rules
 

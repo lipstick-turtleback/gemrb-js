@@ -1,4 +1,4 @@
-// r1638 pins (report: docs/engine/audit-wave9-report.md):
+// r1638 pins (report: docs/engine/archive/audits/audit-wave9-report.md):
 //  - w9-UI-6: GUICommon.OpenFloatMenuWindow (GUICommon.py:88–92) was missing, so
 //    GameControl's right-click RunFunction (GameControl.cpp:2176) fell into the
 //    dispatcher's "not available" log and never cleared the target mode (r2037 ported

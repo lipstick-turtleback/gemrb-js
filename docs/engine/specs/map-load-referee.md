@@ -3,7 +3,7 @@
 Side-by-side of `AREImporter::GetMap` / `Game::LoadMap` / `Map::DrawMap` against our
 `importArea` (`packages/engine/src/plugins/AREImporter/AREImporter.js`), `composeAreaView`
 and the host's `drawWorld` (`apps/game/main.js`). Cites are GemRB paths relative to its
-`gemrb/` dir. Companion to [`map-loading-and-drawing.md`](./map-loading-and-drawing.md).
+`gemrb/` dir. Companion to [`map-loading-and-drawing.md`](map-loading-and-drawing.md).
 
 ## A. Load sequence
 
@@ -109,4 +109,4 @@ Still open:
 | circle visibility      | `ShouldDrawCircle` (visibility, cutscene, feedback mode, `Actor.cpp:8493–8548`)                                                                                                             | drawn for every selected actor                                                                                                                                                         |
 | VVC flags              | `TRANSPARENT`→HALFTRANS, `SEPIA`, `TINT`→COLOR_MOD+ALPHA_MOD, `BLENDED`→ONE_MINUS_DST (`ScriptedAnimation.cpp:599–613`)                                                                     | HALFTRANS (alpha .5) and BLENDED (`screen`) **done**; SEPIA/TINT missing                                                                                                               |
 
-Painter order, queue membership and pile rules: [`rendering-order.md`](./rendering-order.md) (corrected).
+Painter order, queue membership and pile rules: [`rendering-order.md`](rendering-order.md) (corrected).

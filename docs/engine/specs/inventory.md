@@ -4,8 +4,8 @@ Canonical implementation: `packages/engine/src/plugins/ITMImporter/ITMImporter.j
 `packages/engine/src/core/Item.js` and `packages/engine/src/core/Inventory.js`;
 the active host is `apps/game`. Tests live under `packages/engine/test/`.
 Cites are GemRB master (`_blobs_/gemrb-master/gemrb/`). Container
-_blocking/trap/lock_ law lives in [containers.md](./containers.md) and thieving
-verbs in [thieving.md](./thieving.md); this file covers item data, stacks, icons,
+_blocking/trap/lock_ law lives in [containers.md](containers.md) and thieving
+verbs in [thieving.md](thieving.md); this file covers item data, stacks, icons,
 and the view. Older sim/Preact implementation notes below are historical context,
 not the canonical port; progress status lives in [port-status.md](../port-status.md).
 

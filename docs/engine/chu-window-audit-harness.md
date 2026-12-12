@@ -142,8 +142,8 @@ scrollbar template.` is the `WindowManager` constructor building the borderless
 ## Where this fits
 
 The audit it was built for is
-[`audit-chu-windows-look-2026-12-02.md`](audit-chu-windows-look-2026-12-02.md);
+[`audit-chu-windows-look-2026-12-02.md`](archive/audits/audit-chu-windows-look-2026-12-02.md);
 the earlier structural census is
-[`audit-chu-bg2ee-2026-12-02.md`](audit-chu-bg2ee-2026-12-02.md). Findings go to
+[`audit-chu-bg2ee-2026-12-02.md`](archive/audits/audit-chu-bg2ee-2026-12-02.md). Findings go to
 [`found-issues.md`](found-issues.md) per rule 18, and per-window port coverage
 belongs in the ledger (`port-manifest*.json`).

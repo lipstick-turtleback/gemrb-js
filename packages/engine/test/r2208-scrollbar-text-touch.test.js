@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2208 — the SBGLOB scrollbar template is per game, and the dialog option spacing reads the
-// EventMgr class static (R20-S6-02, R20-TXT-01; audit: docs/engine/audit-review-2026-12-08/).
+// EventMgr class static (R20-S6-02, R20-TXT-01; audit: docs/engine/archive/audits/audit-review-2026-12-08/).
 //
 // 1. GUIClasses.py:15–39 `DefaultScrollbars` picks the BAM per game and `CreateScrollbarARGs`
 //    picks its frame order. `createScrollbarTemplate` hardcoded BG2/EE's pair, so every non-BG2

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2208 — the PVRZ page name must keep the night marker (R20-CO-01, audit:
-// docs/engine/audit-review-2026-12-08.md §3).
+// docs/engine/archive/audits/audit-review-2026-12-08.md §3).
 //
 // TISImporter.cpp:110–121 builds the page resref from "the first character of the TIS filename,
 // the four digits of the area code, the optional 'N' from night tilesets, this page value as a

@@ -11,7 +11,7 @@ files in it are `core/GUI/GameControl.js` and `core/Scriptable/Scriptable.js`, n
 `cf82209` (read-only), cited relative to its `gemrb/` dir.
 
 Prior waves read: 13/14/15 verdicts, wave 16's S1 slice
-(`docs/engine/audit-parity-wave16-2026-12-06/01-spine-boot-io.md`), the open ledger
+(`docs/engine/archive/audits/audit-parity-wave16-2026-12-06/01-spine-boot-io.md`), the open ledger
 `docs/engine/found-issues.md` (rows touching this slice: DOC-7/8/12–17, SF-1/2/4/5, FA-* facade
 family, ENC-1, DBG-1, GUI-5) and `found-issues-archive.md` (all 45 wave-16 rows). No row below
 re-reports an open or archived item; where one is in this slice I say "confirmed fixed" / "confirmed

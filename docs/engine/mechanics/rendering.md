@@ -53,7 +53,7 @@ Cells with no secondary are open water: their primary is fully opaque and the wa
 draws at half over it, in the port, in GemRB and in NearInfinity alike. Classic 8-bit
 tiles and BG1's path keep GemRB's order. Pinned by `r2334-ee-water-grey.test.js` (pixel
 results through the SDL driver) and checked live in AR0300. Records: WATER-1,
-[audit](../audit-ee-water-grey-2026-12-12.md).
+[audit](../archive/audits/audit-ee-water-grey-2026-12-12.md).
 
 ## Grey and sepia (pause, Time Stop, dreams)
 
@@ -83,4 +83,4 @@ with the same formula while the effect is on, and drops the twin as soon as the 
 ends. Alpha is kept, so transparent pixels stay transparent. Pinned by
 `r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
 and its colour returns on unpause). Records: GREY-1,
-[audit](../audit-ee-water-grey-2026-12-12.md).
+[audit](../archive/audits/audit-ee-water-grey-2026-12-12.md).

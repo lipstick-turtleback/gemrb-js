@@ -1,7 +1,7 @@
 # Map loading, memory/caching, and the world draw (GemRB ground truth + grb-js gaps)
 
 Dug once from `_blobs_/gemrb-master` on 2026-11-18 (cite paths relative to its
-`gemrb/` dir). Complements [`rendering-order.md`](./rendering-order.md) (layer stack,
+`gemrb/` dir). Complements [`rendering-order.md`](rendering-order.md) (layer stack,
 depth keys, actor draw parts) — this spec adds what that one lacks: **how an area is
 loaded and kept in memory, how terrain is drawn, how walls occlude (stencils, not
 painter sorting), lighting, transparency/blend flags, and animated map parts** — and

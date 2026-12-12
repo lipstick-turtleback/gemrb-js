@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1887 — the item-info window's family texts and family-only arms
-// (audit: docs/engine/audit-inventory-iteminfo-2026-12-07.md).
+// (audit: docs/engine/archive/audits/audit-inventory-iteminfo-2026-12-07.md).
 //   INV-10: the seven caption strrefs are per family (InventoryCommon.py:386–395);
 //   INV-11: BG2/EE recolours the description's initials (:410–413);
 //   INV-12: PST cycles through the slot's items from the description window (:544–569);

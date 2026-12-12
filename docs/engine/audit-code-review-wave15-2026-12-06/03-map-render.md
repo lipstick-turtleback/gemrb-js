@@ -9,7 +9,7 @@ Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only, cited as `core/Foo
 1. Read `AGENTS.md` (rules 1, 10–15, 21), `docs/engine/lessons-learned.md` (the meta-rule, error
    classes 1–13, lessons 25, 28, 44, 46), `docs/engine/known-issues.md` (no row here is an accepted
    log line), `docs/engine/decisions.md` r1752/r1756 entries (the ARE-writer layout claim and the §S5-11 /
-   §S5-13 `AreaView` contract), and `docs/engine/audit-parity-wave14-2026-12-05.md` §6 (S3 verified
+   §S5-13 `AreaView` contract), and `docs/engine/archive/audits/audit-parity-wave14-2026-12-05.md` §6 (S3 verified
    clean: `Tile`, `TileOverlay`, `MapMgr`, the ARE V1.0 writer, WED door indices, TIS — **not** re-audited
    here) and §9 (residual risk: `PROImporter`'s layout, the Serializer/ARE V9.1 paths).
 2. Re-read every wave-14 hunk in the slice (`git diff 7abb769a..HEAD`): only five slice files changed —

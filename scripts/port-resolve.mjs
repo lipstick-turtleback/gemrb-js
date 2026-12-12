@@ -90,7 +90,7 @@ export const FOLDED = {
 		"Interface::Main is the boot sequence, ported as bootEngine() (Interface.cpp:355–640)",
 	// The symbol-table setup family: three near-identical per-kind loops upstream,
 	// one generic factory in the port. Each entry names the factory and the span it
-	// mirrors; the diagnostics are audited in docs/engine/audit-gamescript-2026-12-06.md.
+	// mirrors; the diagnostics are audited in docs/engine/archive/audits/audit-gamescript-2026-12-06.md.
 	"core/GameScript/GameScript.cpp:SetupTriggers":
 		"generic createOpcodeTable('trigger') loop, ScriptTables.js:107 (GameScript.cpp:1383–1446)",
 	"core/GameScript/GameScript.cpp:SetupActions":
