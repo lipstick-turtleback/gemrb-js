@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T21:25Z · r2332 — On-screen text and the GameControl facade
+
+See round 3 of the [pause audit](audit-pause-2026-12-12.md#round-3--the-on-screen-pause-text-r2332) and the [facade audit](audit-gamecontrol-facade-2026-12-12.md).
+
+| PAU-6 | P2 | pause / PST UI | `core/GUI/GameControl.js`, `boot.js` | `GameControl.cpp:2876–2885`, `Interface.cpp:4068`, `Game.cpp:1086,1260`, `DisplayMessage.cpp:396` | Every `SetDisplayText` caller was dead: the boot facade and the DisplayMessage services lacked it, and the HCStrings overload was missing. | fixed r2332 (r2332-display-text.test.js) |
+| GCF-1 | P1 | actor draw | `boot.js` facade | `Actor.cpp:8726–8734` | A targeted actor called `drawTargetReticleForActor` on the facade, which lacked it, so it drew neither reticle nor circle. | fixed r2332 (r2332-display-text.test.js) |
+| GCF-2 | P1 | map draw | `boot.js` facade | `Map.cpp:980–981` | `DrawTargetReticles` was missing on the facade, so the destination reticles of selected characters were never drawn. | fixed r2332 (r2332-display-text.test.js) |
+| GCF-3 | P2 | Bash action | `boot.js` facade | `Actions.cpp:6631–6633` | Bash's `SetTargetMode(Attack)` was missing on the facade. | fixed r2332 (r2332-display-text.test.js) |
+| GCF-4 | P2 | reticle colour | `core/GUI/GameControl.js` | `GameControl.cpp:397–404` | `drawTargetReticleForActor` read `target.over` instead of `Selectable::Over`. | fixed r2332 (r2332-display-text.test.js) |
+
 ## 2026-12-12T19:20Z · r2331 — Pause audit round 2
 
 See [round 2 of the pause audit](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).

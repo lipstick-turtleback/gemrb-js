@@ -171,6 +171,7 @@ import {
 	getCutSceneRunner as interfaceGetCutSceneRunner,
 	getEffect as interfaceGetEffect,
 	getGame as interfaceGetGame,
+	getGameControl as interfaceGetGameControl,
 	getItemTypeTable as interfaceGetItemTypeTable,
 	getListFrom2DA as interfaceGetListFrom2DA,
 	getResRefFrom2DA as interfaceGetResRefFrom2DA,
@@ -4169,6 +4170,13 @@ export async function bootEngine({
 		// `dictionary` bag is the same store), called directly so an early boot call cannot hit
 		// the binding's TDZ.
 		getDictionary: (name, def = 0) => getDictionary().get(name) ?? def,
+		// DisplayMsgCentered's core->GetGameControl()->SetDisplayText (DisplayMessage.cpp:396),
+		// through Interface's canonical store: displaymsg is built before the GameControl (PAU-6).
+		setDisplayText: (idx, time) => {
+			const gc = interfaceGetGameControl();
+			if (gc) gc.setDisplayText(idx, time);
+			else logger.warning("DisplayMessage", "SetDisplayText: no GameControl yet ({})", idx);
+		},
 		// the message-window sinks (DisplayMessage.cpp:133–221). Without them every engine-side
 		// displaymsg call (roll strings, constant strings, rest messages) went nowhere.
 		getString: (strref, flags) => getString(strref, flags),
@@ -4665,6 +4673,8 @@ export async function bootEngine({
 				getFormation,
 				getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
 				displaymsg,
+				// core->GetString(HCStrings) for SetDisplayText's overload (GameControl.cpp:2882–2885)
+				getHCString: (idx) => hcString(idx),
 				hasFeature: hf,
 				// CheckVariable (GSUtils.cpp:1803) — GameControl.cpp:2212 reads
 				// `CheckVariable(pc, "AR0500_Visited", "GLOBAL")`, the PST global-travel key.
@@ -4833,6 +4843,18 @@ export async function bootEngine({
 		inDialog: () => coreGameControl.inDialog(),
 		getDialogueFlags: () => coreGameControl.getDialogueFlags(),
 		setDialogueFlags: (flags, op) => coreGameControl.setDialogueFlags(flags, op),
+		// GameControl::SetDisplayText (GameControl.cpp:2876–2885) — SetPause, the journal and
+		// Game::AddExperience write the ONSCREEN_TEXT line through this bag (PAU-6).
+		setDisplayText: (text, time) => coreGameControl.setDisplayText(text, time),
+		// core->GetGameControl() reticle and target-mode calls made through the actor, map
+		// and script bags (audit-gamecontrol-facade-2026-12-12 GCF-1…3):
+		// Actor::Draw → DrawTargetReticle (Actor.cpp:8731), Map::DrawMap → DrawTargetReticles
+		// (Map.cpp:981), Bash → SetTargetMode(Attack) (Actions.cpp:6633).
+		drawTargetReticleForActor: (target, p, offset) =>
+			coreGameControl.drawTargetReticleForActor(target, p, offset),
+		drawTargetReticles: () => coreGameControl.drawTargetReticles(),
+		getTargetMode: () => coreGameControl.getTargetMode(),
+		setTargetMode: (mode) => coreGameControl.setTargetMode(mode),
 		hasDialogParticipant: (entity) => dialogHandler?.inDialog(entity) ?? false,
 		// ScreenFlags::Cutscene only (GameControl.cpp:2699–2703; Scriptable.cpp:282)
 		inCutscene: () => hasScreenFlag(ScreenFlags.Cutscene),

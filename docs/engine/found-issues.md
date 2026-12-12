@@ -9,6 +9,20 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T21:45Z · EE water cells (open, upstream gap)
+
+| id      | severity | subsystem | port location         | oracle                                        | finding                                                                                                                                                                                                                                                            | status                                                                                                  |
+| ------- | -------- | --------- | --------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| WATER-1 | P2       | rendering | `core/TileOverlay.js` | `TileOverlay.cpp:63–96`, `WEDImporter.cpp:57` | BG2:EE PVRZ water cells swap the primary and secondary tile roles, so upstream's draw order puts half-transparent water over shoreline terrain as stepped squares (AR0300). The port matches upstream; see [`specs/rendering-order.md`](specs/rendering-order.md). | open — upstream draws it the same way; a fix is a deviation from rule 11 and needs the owner's decision |
+
+## 2026-12-12T21:25Z · on-screen text and GameControl facade (r2332)
+
+See round 3 of the [pause audit](audit-pause-2026-12-12.md#round-3--the-on-screen-pause-text-r2332) and the
+[facade audit](audit-gamecontrol-facade-2026-12-12.md). PAU-6 and GCF-1…4 are fixed and
+[archived](found-issues-archive.md). Verified clean: no other GameControl method called through the
+actor, map, game, script or journal bags is missing from the boot facade; MapControl reaches the real
+control through `getGameControl`.
+
 ## 2026-12-12T19:20Z · pause audit round 2 (r2331)
 
 See [round 2 of the audit](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).

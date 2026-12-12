@@ -772,3 +772,12 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   all 14 autopause callers match. Wall-clock timers (projectile travel, walk sounds, talk
   circles) keep running through a pause, as upstream's do. `specs/pause.md` now records
   this. See [round 2](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
+- **2026-12-12 · r2332 · On-screen text and the GameControl facade.** `GameControl.setDisplayText`
+  gains the HCStrings overload (GameControl.cpp:2882–2885) through a `getHCString` seam. The boot
+  facade and the DisplayMessage services now supply `setDisplayText`, so SetPause, journal changes,
+  XP changes and centred messages reach the ONSCREEN_TEXT line (PST). The four callers had been
+  dead behind `?.()` (PAU-6). A scan of every `?.()` call made through the bags that hold the facade
+  found three more dead laws: the actor's target reticle and the map's destination reticles were never
+  drawn, and Bash never set the Attack target mode (GCF-1…3). The facade now delegates those calls, and
+  the actor reticle reads `Selectable::Over` (GCF-4). See the
+  [facade audit](audit-gamecontrol-facade-2026-12-12.md).
