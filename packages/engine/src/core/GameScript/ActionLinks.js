@@ -6607,7 +6607,7 @@ export const actionLinksBatch = [
 				reportFailure = reportFailure && ppBehave.queryFieldSigned("REPORT_FAILURE", "VALUE") === 1;
 				breakInvisibility = ppBehave.queryFieldSigned("BREAK_INVISIBILITY", "VALUE") === 1;
 			}
-			// Port addition (specs/logging.md): each PickPockets outcome is logged
+			// Port addition (mechanics/logging.md): each PickPockets outcome is logged
 			// under the "PickPockets" owner (steal category); upstream is silent.
 			const ppLog = (level, outcome, extra = {}) =>
 				logData(

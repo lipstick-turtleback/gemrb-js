@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Host projection of the engine log (docs/engine/specs/logging.md): a live
+// Host projection of the engine log (docs/engine/mechanics/logging.md): a live
 // category/level filter for the browser dev console (`window.__grbLog`), saved
 // in localStorage, plus a small "Log filter" panel under Debug tools. The
 // engine owns the events and their shape; this file only filters and shows them.

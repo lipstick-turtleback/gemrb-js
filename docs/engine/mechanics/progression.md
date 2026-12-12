@@ -13,8 +13,8 @@ pauses. Authored BCS actions and scoped globals, actor locals,
 and area locals carry quest progress between conversations and
 areas. `core/DialogHandler.cpp:51–115,259–369`,
 `core/GameScript/GameScript.cpp:1859–1926,2142–2173`.
-[Dialogue runtime](../specs/dialog.md) ·
-[Compiled variable scopes](../specs/bcs-interpreter.md#16-compiled-variable-scopes)
+[Dialogue runtime](dialog.md) ·
+[Compiled variable scopes](bcs-interpreter.md#16-compiled-variable-scopes)
 
 The sim deduplicates journal entries by string reference and
 section. Changing section can update chapter, group and time,
@@ -23,7 +23,7 @@ browser projects the journal, a current objective, and a
 completion cue. These displays follow the authored records.
 `core/Game.cpp:1029–1100`.
 Journal tests (`_archive_/sim/test/journal.test.js`) ·
-[Opening quest integration](../specs/feature-audit.md#integrated-dungeon-encounter)
+[Opening quest integration](../archive/audits/feature-audit.md#integrated-dungeon-encounter)
 
 ## Companions and party scripts
 
@@ -37,8 +37,8 @@ tables, so their port is exercised with synthetic data. The
 broader dismissal, rejoining, and companion relationship paths
 are incomplete. `core/GameScript/Actions.cpp:3097–3139`,
 `core/Game.cpp:433–507,2496–2576`.
-[Opening recruitment](../specs/bcs-interpreter.md#recruitment-after-the-rescue) ·
-[Banter and verbal rules](../specs/banter.md)
+[Opening recruitment](bcs-interpreter.md#recruitment-after-the-rescue) ·
+[Banter and verbal rules](banter.md)
 
 ## XP awards and level-up
 

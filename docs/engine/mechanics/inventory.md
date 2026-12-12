@@ -12,8 +12,8 @@ item stacks or has charges. The browser shows the identified or
 unidentified description from the item and TLK data as available.
 `plugins/ITMImporter/ITMImporter.cpp:267–330`,
 `core/Interface.cpp:3229–3354`.
-[ITM fields and icons](../specs/inventory.md#itm-v1-header-layout-what-the-parser-reads) ·
-[CRE item records](../specs/cre-format.md#4-section-entries)
+[ITM fields and icons](item-icons-and-trade.md#itm-v1-header-layout-what-the-parser-reads) ·
+[CRE item records](cre-format.md#4-section-entries)
 
 The sim's stack merge fills existing stacks of the same resref up
 to a caller-supplied cap and appends the remainder as a new entry.
@@ -30,8 +30,8 @@ charge write. `usages[0]` can be zero on a real quest item.
 Taking it still transfers the item, even if a message formats
 the usage field as a zero stack count.
 `plugins/CREImporter/CREImporter.cpp:1088–1135`.
-[Creature inventories](../specs/inventory.md#creature-inventories-at-area-boot) ·
-[Opening route observations](../specs/feature-audit.md#integrated-dungeon-encounter)
+[Creature inventories](item-icons-and-trade.md#creature-inventories-at-area-boot) ·
+[Opening route observations](../archive/audits/feature-audit.md#integrated-dungeon-encounter)
 
 ## Equipment slots and effects
 
@@ -45,7 +45,7 @@ Equipping enforces slot masks and a subset of two-handed and
 off-hand restrictions. Class, race, proficiency, and special
 usability rules are incomplete. `core/Interface.cpp:2740–2780`,
 `core/Inventory.cpp:610–652,2002–2062,2108`.
-[Slot and auto-equip rules](../specs/inventory.md#the-equipment-slot-domain--slottype-rows-are-the-slots-round-77)
+[Slot and auto-equip rules](item-icons-and-trade.md#the-equipment-slot-domain--slottype-rows-are-the-slots-round-77)
 
 The held weapon's eligible ITM header sets reach, damage dice,
 speed, and hit bonus. Equipping-effect blocks attach effects
@@ -54,8 +54,8 @@ stat refresh rebuilds effective values. Armor modifiers and
 regeneration use this same pipeline. The browser projects worn
 items on the paperdoll and packed items in the backpack.
 `core/Inventory.cpp:610–652,1483–1534`, `core/Item.cpp:119–138`.
-[Weapon headers](../specs/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header) ·
-[Equipping and unequipping](../specs/equipment-effects.md)
+[Weapon headers](equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header) ·
+[Equipping and unequipping](equipment-effects.md)
 
 ## Loot, keys, and item transfers
 
@@ -68,8 +68,8 @@ following resource and table indirection. Scripted transfers
 cover item rewards, quest hand-ins, creation, and destruction.
 `core/TileMap.cpp:175–197`, `core/Interface.cpp:3229–3254,3427`,
 `core/GameScript/Actions.cpp:4151–4160,4207–4240,5820–5862`.
-[Containers and treasure](../specs/containers.md) ·
-[Scripted inventory transfer rules](../specs/bcs-interpreter.md#19-the-takegive-family-and-the-shared-moveitemcore-rounds-9799-landed)
+[Containers and treasure](containers.md) ·
+[Scripted inventory transfer rules](bcs-interpreter.md#19-the-takegive-family-and-the-shared-moveitemcore-rounds-9799-landed)
 
 ## Consuming an item
 

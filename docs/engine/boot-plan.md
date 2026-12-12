@@ -190,7 +190,7 @@ and live use over new transcription.
    `Interface.cpp:878–882` attach happens (`gui-window.js` adds it as a gameWin
    subview) and pointer hover, press and drag already reach the WindowManager
    chain (window-level mousemove tap + the preview overlays' captured press/move
-   dispatch; `DrawCursor` draws the mode cursor, `specs/thieving.md`). The World
+   dispatch; `DrawCursor` draws the mode cursor, `mechanics/thieving.md`). The World
    Map travel pane (`GUIWMAP:0`) now rides the engine chain: the map page's
    control 1 opens it (`GUIMA.py:65, 174–182`) and travel runs
    `GUIMACommon.MoveToNewArea` through the boot `createMovement` port of

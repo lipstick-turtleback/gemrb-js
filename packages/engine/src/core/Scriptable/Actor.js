@@ -4844,7 +4844,7 @@ export class Actor extends Movable {
 		// (the sim `services.die` override must not bypass it)
 		if (this.InternalFlags & IF.REALLYDIED) return; // can die only once
 		if (this.services.die) return this.services.die(this, killer, giveXP);
-		// Port addition (specs/logging.md): the death, for the combat category.
+		// Port addition (mechanics/logging.md): the death, for the combat category.
 		logData(
 			LogLevel.COMBAT,
 			"Actor",
@@ -8236,7 +8236,7 @@ export class Actor extends Movable {
 		this.Timers.lastAttack = gameTime;
 		// debug messages (Actor.cpp:7488–7499): the "Attack" COMBAT line is built up
 		// and emitted once the outcome is known. `attackLog` also carries the
-		// structured payload (port addition, specs/logging.md).
+		// structured payload (port addition, mechanics/logging.md).
 		let buffer = this.usedLeftHand ? "(Off) " : "(Main) ";
 		if (this.attacksperround) {
 			buffer += `Left: ${this.attackcount} | `;

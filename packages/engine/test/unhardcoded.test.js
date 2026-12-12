@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tests for the vendored unhardcoded/ data plumbing: base64 codec, StaticDirectoryImporter
 // (the vendored GemRB unhardcoded/ dirs as a ResourceSource), precedence, and the avatar-table convenience
-// loader. Parity cites: docs/engine/specs/avatar-animation.md; Interface.cpp:393-401.
+// loader. Parity cites: docs/engine/mechanics/avatar-animation.md; Interface.cpp:393-401.
 
 import assert from "node:assert/strict";
 import test from "node:test";

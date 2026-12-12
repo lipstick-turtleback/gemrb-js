@@ -694,7 +694,7 @@ queued while `InMove()`, releases the instant the walk refused to start
 **`Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch) —
 shared by doors and containers** (`sim/thieving.js highlightableBash`):
 `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (the `strmod` col-2 row,
-`specs/stat-mods.md`; `LuckyRoll(1, 10, bonus, 0)`; **fail iff `roll <
+`mechanics/stat-mods.md`; `LuckyRoll(1, 10, bonus, 0)`; **fail iff `roll <
 LockDifficulty || LockDifficulty == 100`** (`:152` — 100 is bash-proof,
 difficulty 0 is bash-friendly). Fail → `DisplayMsgAtLocation(failStr, FT_ANY,
 XPCHANGE)` at the target, **nothing else** (the mount stays locked and
@@ -719,7 +719,7 @@ and once in range: `if (lockMount->IsLocked()) lockMount->TryBashLock
 **also for an unlocked mount** (`:1594`), so attacking an open door never
 swings and never bashes: it just ends the action.
 
-**`Door` model (`sim/doors.js`, record from `specs/are-entities.md`).**
+**`Door` model (`sim/doors.js`, record from `mechanics/are-entities.md`).**
 `scriptName` = ARE longName with whitespace stripped, 32 B truncated, **case
 preserved** (`MakeVariable`, `ie_types.h:198–209`; `TileMap::GetDoor/
 GetContainer` compare `ieVariable` case-insensitively `:96–102/:162–168`,
@@ -749,14 +749,14 @@ Both release after a successful call. Full state machine (SetDoorOpen legs,
 UpdateDoor paint + InfoPoint `INFO_DOOR`, ToggleTiles, TryUnlock party scan
 
 - `DOOR_KEY` consumption, `tryPickDoorLock`, load-time paint):
-  `specs/doors.md`.
+  `mechanics/doors.md`.
 
 **ToggleDoor + PickLock (round 71).** `ToggleDoor` (`Actions.cpp:2612–2655`,
 registered `"nidspecial9"` + `AF_BLOCKING`, `GameScript.cpp:834` — an internal
 hack with **no ACTION.ids entry**, table index 772) is the engine's door-**use**
 action, queued only by `GameControl::HandleDoor` (`GameControl.cpp:2036–2064`)
 after `door->AddTrigger(trigger_clicked 0x70, actor)` with
-`int0Parameter = door->GetGlobalID()`. Law (full text `specs/doors.md` §8):
+`int0Parameter = door->GetGlobalID()`. Law (full text `mechanics/doors.md` §8):
 door looked up **by global ID** in the sender's area (`GetDoorByGlobalID
 :2622`); **null door and unlock refusal both RELEASE** (unlike OpenDoor's
 keep-running quirk); out of range **walks** (`MoveNearerTo` Point overload,
@@ -773,14 +773,14 @@ RemoveTraps instead): ST_DOOR already-open → **silent release**, door pos via
 `GetClosestApproach`, container pos = its `Pos` with the plain **no-radius**
 `Distance` (`:2543–2546`), other types release; in range the pick runs **only
 under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
-`specs/thieving.md`), same walk branch, then `SetWait(1)` + release.
+`mechanics/thieving.md`), same walk branch, then `SetWait(1)` + release.
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `thieving.js tryDisarm` (a fail springs
-the trap), ST_PROXIMITY unported (`specs/doors.md` §12). Correction (also
+the trap), ST_PROXIMITY unported (`mechanics/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
 `Trigger()` override**; doors only change state via scripts/GUI/boot/
-BG1-`AutoLockDoors` (`specs/doors.md` §9).
+BG1-`AutoLockDoors` (`mechanics/doors.md` §9).
 
 ## 14. The RealTime clock, AI-script swapping and the operating distance (round 76, landed)
 
@@ -907,7 +907,7 @@ only for entries marked `IE_INV_ITEM_STACKED` (`Inventory.cpp:263–290`).
 
 Tests in `script-inventory.test.js` cover a live transfer, required flags,
 the dead-slot quirk, and the compiled DOOREXIT and AR1512 triggers against
-demo resources. CRE item mounting is documented in [inventory.md](inventory.md).
+demo resources. CRE item mounting is documented in [inventory.md](item-icons-and-trade.md).
 
 ## 16. Compiled variable scopes
 

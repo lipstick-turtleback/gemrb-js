@@ -192,7 +192,7 @@ Full rows with cites are in the raw reports; the recurring families:
 ## Verified clean (stop re-auditing these)
 
 - **Opcodes:** 354/354 BG2:EE-registered opcodes implemented (census built independently of
-  `specs/effects.md`, by joining `unhardcoded/bg2ee/effects.ids` to the three builders); 513 descriptors'
+  `mechanics/effects.md`, by joining `unhardcoded/bg2ee/effects.ids` to the three builders); 513 descriptors'
   `EFFECT_*` flag words bit-identical to upstream (0 diffs).
 - **Script language:** 629/629 oracle action names and 426/426 trigger names resolve; **0/1045 flag
   mismatches** on `AF_BLOCKING`/`AF_INSTANT`/`AF_ALIVE`/`AF_CONTINUE`.

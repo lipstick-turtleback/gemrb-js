@@ -216,7 +216,7 @@ Status:  open
   pack. I also checked the instrument's weakest assumption, `chu-live`'s `topWindow()` comment that
   windows index 0 is the FRONT: that is correct — `windows.front()` is the front window
   (`WindowManager.cpp:134,187,204`), so the sweep reads the right window.
-- **verified clean: `docs/engine/specs/message-window-hud.md`** — the pack choice (`GUIW10` at
+- **verified clean: `docs/engine/mechanics/message-window-hud.md`** — the pack choice (`GUIW10` at
   1024×768: `h≥768 && w>1200` fails → GUIW10, spec §pack chain) and the `MSGWIN`/`MsgSys:0` aliases
   the spec names are what I measured (window 12 opened at 855×50 under GUIW10; `MsgSys` resolves).
 

@@ -59,7 +59,7 @@ Archived 2026-11-25 once the living log passed the ~500–700-line threshold
   ToggleMenuWindow, the branch law and the HIDE_CUT EF_CONTROL round-trip
   (fake loop flag + `runGUIScript` mirror). Deviations recorded in the spec:
   host width cap and contract x clamp in `setMWSize` remain (browser layout,
-  `specs/message-window-hud.md`), and `mwBackgroundName` returns null instead
+  `mechanics/message-window-hud.md`), and `mwBackgroundName` returns null instead
   of raising.
 
 ## 2026-11-23 — Message-window display resize law; AR0604 dialog pane fixed
@@ -75,7 +75,7 @@ Archived 2026-11-25 once the living log passed the ~500–700-line threshold
   resizes the pane video with the canvas — our thinnest seam for upstream's
   viewport resize (`Interface.cpp:1094` `ResizeSDLViewport`). Pinned
   headlessly by a `canvas-video.test.js` test; all laws recorded in the new
-  [`specs/message-window-hud.md`](../specs/message-window-hud.md).
+  [`mechanics/message-window-hud.md`](../mechanics/message-window-hud.md).
 - Data gap classified as lawful, not a bug: the BG2 demo lacks the `GUIW10`
   message-window backgrounds (`guwbtp20`, `guwbtp30`, `guiwdmb0`), so
   `MWinBG` (`MessageWindow.py:85–122`) falls back to the 800-px `GUIW08` art
@@ -101,7 +101,7 @@ Archived 2026-11-25 once the living log passed the ~500–700-line threshold
   and the `EF_CONTROL` slice of `Interface::HandleEvents` (`:746–755`), plus the
   five `MessageWindow.py:22–79` `OnLoad` alias blocks (MSGWIN, MsgSys, HIDE_CUT
   0–3, OPTWIN, NOT_DLG — BG2 uses the shared script, no own copy).
-  Laws in [`specs/message-window-hud.md`](../specs/message-window-hud.md), pinned by
+  Laws in [`mechanics/message-window-hud.md`](../mechanics/message-window-hud.md), pinned by
   `packages/engine/test/gui-hide-cut.test.js`. `RegisterScriptableControl`/
   `ModifiedCtrlIdForWin` (`core/GUIScriptInterface.cpp:8–16,58–78`) stay deferred
   until GUI scripts fetch aliased controls.
@@ -130,7 +130,7 @@ Archived 2026-11-25 once the living log passed the ~500–700-line threshold
   case-insensitively, null on miss; `getTextFont`/`getButtonFont`
   (:1674–1682) follow the `TextFont`/`ButtonFont` ini keys read like the
   `ASSIGN_RESREF` lines (:1518, :1522, boot `setFontConfigResRefs`).
-  Spec: [`specs/gui-fonts.md`](../specs/gui-fonts.md); pinned by
+  Spec: [`mechanics/gui-fonts.md`](../mechanics/gui-fonts.md); pinned by
   `packages/engine/test/fonts-table.test.js`.
 - **Fatal semantics kept fatal**: missing table → throw `"Cannot find
 fonts.2da."` (:1249 ThrowException); unresolvable FONT_NAME → FATAL log +
@@ -202,7 +202,7 @@ overlay (Window.cpp:158–168); `WindowManager::DrawWindows` composes
 back-to-front with gameWin, fade rect, modal shadow and modal-on-top
 (WindowManager.cpp:624–712). Pinned by `gui-draw.test.js`,
 `gui-control-window.test.js`, `gui-windowmanager.test.js`; law in
-[`specs/gui-draw-chain.md`](../specs/gui-draw-chain.md).
+[`mechanics/gui-draw-chain.md`](../mechanics/gui-draw-chain.md).
 
 - **Deviation — screen-absolute convert terminus**: upstream
   `ConvertPointToWindow` stops at the window and the window origin is folded
@@ -292,7 +292,7 @@ back-to-front with gameWin, fade rect, modal shadow and modal-on-top
   world canvas retires their `drawView` mirror.
 - Pinned by `gui-button-draw.test.js` (23 tests: all four animation classes,
   10 Button draw laws, label laws, Will/DidDraw, both ScrollBar draw laws);
-  law in [specs/gui-controls-draw.md](../specs/gui-controls-draw.md).
+  law in [mechanics/gui-controls-draw.md](../mechanics/gui-controls-draw.md).
 
 ## 2026-11-23 — Canvas HUD: OptionsWin + PortraitWin engine-drawn (r1019)
 
@@ -2169,7 +2169,7 @@ check`) scans every `packages/engine/src/**/*.js` file. `error` (fails the gate)
   I/O in the browser" → "synchronous file I/O stays outside the engine"). The guard is now green at
   both severities and will keep it green.
 - **Hint/cursor law dug and documented** (rule 10) into
-  [`specs/interaction.md`](../specs/interaction.md) § 8: `WindowManager::DrawMouse`
+  [`mechanics/interaction.md`](../mechanics/interaction.md) § 8: `WindowManager::DrawMouse`
   (`core/GUI/WindowManager.cpp:476–497`) puts the hint **centered on the pointer** by design
   (`Tooltip::Draw` `core/GUI/Tooltip.cpp:109–130`), lifts it only for `ONSCREEN_TEXT` (`:486–490`,
   `Interface.cpp:1446` — BG2 unset), and **does not draw the arrow at all while a text hint is up**
@@ -2302,7 +2302,7 @@ oracle end to end (`Actions.cpp:4647–4790`, `Highlightable.cpp:171–213`,
 `GameControl.cpp:1349–1499,1819–1850,2276–2300,2650–2658`, `Door.cpp:327–341`,
 `Container.cpp:64–78`, `Interface.cpp:832,878–882`) and checked every link against this port.
 
-**Verdict on the mechanics.** Already ported and pinned — `specs/thieving.md` holds the law
+**Verdict on the mechanics.** Already ported and pinned — `mechanics/thieving.md` holds the law
 (distance 10 approach, `ppbehave`/`sltsteal`, the `RandomNumValue` slot choice, the AD&D
 `skill − tgt + LuckyRoll(1,100)` vs DC (default 50) branch, the gold quirk, noticed-attempt
 → cure invisibility + hostile/trigger, XP; and for locks `difficulty == 100` unpickable,
@@ -2319,7 +2319,7 @@ only drag art trumps, and the mode cursor arrives through
 — which works only because `Interface::EnterGameWorld` attaches the GameControl **as a
 subview of the game window** (`Interface.cpp:878–882`, torn down at `:832`), and the grey
 "illegal target" state rides `Window::IsDisabledCursor()` → `GameControl::IsDisabledCursor()`.
-Written into `specs/thieving.md` § "How the Pick-mode cursor reaches the pointer".
+Written into `mechanics/thieving.md` § "How the Pick-mode cursor reaches the pointer".
 
 **Gaps found (recorded, not fixed).** `GameControl` is not a `View` subclass in this port and
 nothing performs that attach, so the world shows the default arrow instead of
@@ -2514,7 +2514,7 @@ boot plan; no host-side stand-in was retained.
 The full gate also exposed two stale GUI test doubles: the container interaction
 pin expected an unmatched press to be dropped, but `NextEventWindow` deliberately
 falls back to the game window (`WindowManager.cpp:457–461`, documented in
-`specs/thieving.md`); the window-position video double lacked the draw stack's
+`mechanics/thieving.md`); the window-position video double lacked the draw stack's
 `popDrawingBuffer`. The demo's real-container boot fixture also lacked the
 logger's `event` hook now used by `boot.js` event dispatch. These pins now
 assert/model the established engine contracts.

@@ -88,7 +88,7 @@ Construct a small caster/target pair with each defense alone, then pairs of defe
 
 ## 20. Effect processing
 
-> **grb-js review — Partial.** The draft’s single-effect sketch hides shared state. [AddAllEffects](../../specs/saving-throws.md) draws once on 0–99 for the application. With a fixed draw of 49, ordinary inclusive ranges (EffectQueue.cpp:737–744) 0–49 and 49–99 both admit it. Compare with 50. Refreshing an already admitted effect must not repeat initial damage.
+> **grb-js review — Partial.** The draft’s single-effect sketch hides shared state. [AddAllEffects](../saving-throws.md) draws once on 0–99 for the application. With a fixed draw of 49, ordinary inclusive ranges (EffectQueue.cpp:737–744) 0–49 and 49–99 both admit it. Compare with 50. Refreshing an already admitted effect must not repeat initial damage.
 
 **Source draft**
 

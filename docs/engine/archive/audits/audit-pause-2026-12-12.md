@@ -3,7 +3,7 @@
 Scope: every place GemRB reads or changes the soft pause (`DF_FREEZE_SCRIPTS` /
 `Interface::IsFreezed`) and what the pause changes: scripts, time, animations,
 palettes, projectiles, input and HUD feedback. Each site was compared with the
-port. The behaviour law is in [`specs/pause.md`](../../specs/pause.md).
+port. The behaviour law is in [`mechanics/pause.md`](../../mechanics/pause.md).
 
 ## Oracle sites and port status
 

@@ -160,7 +160,7 @@ Python-facing surface is the finding; the equivalence for shipped flows is the m
 **Suggested fix.** Either (a) add thin `gemRB.<name>` wrappers in `boot.js` for the 95 that
 delegate to the existing direct seams and `Log(ERROR, …)` for the genuinely unported ones, or
 (b) record the replacement contract (which names are replaced, which are dropped and why) in
-`decisions.md` and in `docs/engine/specs/gui-script-bridge.md`, and pin it with a test that
+`decisions.md` and in `docs/engine/mechanics/gui-script-bridge.md`, and pin it with a test that
 asserts the table diff (closes S5-17 too).
 
 ### S5-02 — no recorded deviation for the Python-GUI replacement (P2, DEVIATION-UNDOCUMENTED)

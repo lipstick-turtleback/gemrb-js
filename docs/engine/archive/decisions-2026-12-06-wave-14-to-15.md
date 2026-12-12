@@ -534,7 +534,7 @@ Live report (web host, BG2:EE, Chateau Irenicus): message-pane and overhead text
   buffer, and a refusing driver is logged instead of drawn into. Five of the six fail on the
   pre-fix code.
 - **Docs:** the atlas law and its two invisible halves are written up in
-  [`specs/gui-fonts.md`](../specs/gui-fonts.md) § "The glyph atlas and its upload law" (which also
+  [`mechanics/gui-fonts.md`](../mechanics/gui-fonts.md) § "The glyph atlas and its upload law" (which also
   drops the stale r1016 "no glyph atlas" note).
 
 ## 2026-12-06 · r1763 — wave-15 closes: the last 31 review rows (B2–B7)

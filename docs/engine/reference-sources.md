@@ -44,7 +44,7 @@ layout is ambiguous.
 ## How to use them
 
 - **Behavior questions** (what does a spell/attack/script do?): read GemRB first;
-  the existing [`specs/`](specs) already trace most combat/script laws — cite the
+  the existing [`mechanics/`](mechanics/index.md) pages already trace most combat/script laws — cite the
   spec, not a fresh C++ dig (AGENTS.md rule 10).
 - **Structure questions** (field offset, flag bit, record size): cross-check
   NearInfinity's struct class + WeiDU's parser + IESDP's table; pin the answer with

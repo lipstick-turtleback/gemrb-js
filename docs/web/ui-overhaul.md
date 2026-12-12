@@ -410,16 +410,16 @@ Emoji elsewhere retire to SVG as surfaces are rebuilt; game content never uses e
 
 ## 27. Deviation register (web-native, documented per rule 1)
 
-| Deviation                                   | Reason / cite                                                                                        |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Frosted-glass chrome instead of stone GUI   | user law 2026-11-11; GemRB itself separates core/GUI from world raster (AGENTS.md split)             |
-| Body-drag + free resize on every window     | user law 2026-11-10; upstream IE windows resized only where allowed (decisions.md 2026-11-07/10)     |
-| `I` = inspect, `G` = inventory              | existing documented deviation (`specs/inventory.md`); BG2 binds I to inventory                       |
-| Log always pinned by default                | user law 2026-11-10; v1 smart-unpin kept as opt-in                                                   |
-| F9/M/B/?/F10 hotkeys, touch drag, min/shelf | web-native conveniences; no upstream key equivalents                                                 |
-| Cheat detect always available in dev        | existing deviation (debug host ≡ cheats on, `GameControl.cpp:945–952` cite in main.js)               |
-| Debug panel as `<details>` rectangle        | user law 2026-11-11; HTML5-native open/close keeps e2e selector                                      |
-| Actor hover tooltip                         | existing deviation (`specs/interaction.md` §8; upstream tooltips are GUI-only, `Interface.cpp:1973`) |
+| Deviation                                   | Reason / cite                                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Frosted-glass chrome instead of stone GUI   | user law 2026-11-11; GemRB itself separates core/GUI from world raster (AGENTS.md split)                 |
+| Body-drag + free resize on every window     | user law 2026-11-10; upstream IE windows resized only where allowed (decisions.md 2026-11-07/10)         |
+| `I` = inspect, `G` = inventory              | existing documented deviation (`mechanics/item-icons-and-trade.md`); BG2 binds I to inventory            |
+| Log always pinned by default                | user law 2026-11-10; v1 smart-unpin kept as opt-in                                                       |
+| F9/M/B/?/F10 hotkeys, touch drag, min/shelf | web-native conveniences; no upstream key equivalents                                                     |
+| Cheat detect always available in dev        | existing deviation (debug host ≡ cheats on, `GameControl.cpp:945–952` cite in main.js)                   |
+| Debug panel as `<details>` rectangle        | user law 2026-11-11; HTML5-native open/close keeps e2e selector                                          |
+| Actor hover tooltip                         | existing deviation (`mechanics/interaction.md` §8; upstream tooltips are GUI-only, `Interface.cpp:1973`) |
 
 **Final design rule (v1, kept):** the interface disappears while exploring, becomes informative on demand, and never competes with the world for attention.
 

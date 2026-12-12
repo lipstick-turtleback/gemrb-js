@@ -854,7 +854,7 @@ and therefore reports failure until that platform implementation is supplied.
   in `door-verify.test.js`. The pins cover the ACTOR-bit gate, the
   one-search-tile navmap rect with `GA_NO_DEAD|GA_NO_UNSCHEDULED`, the
   `DNJ_JUMP` flag that skips actors already marked, and flagging before the
-  `DOOR_SLIDE`/ForceOpen early false. `specs/doors.md` dropped its stale
+  `DOOR_SLIDE`/ForceOpen early false. `mechanics/doors.md` dropped its stale
   round-73/74 backlog, because the click path, GetCursor, ST_PROXIMITY
   RemoveTraps, the InfoPoint proximity trap entry, UpdateDoors/SetNewOverlay
   and TryDisarm XP have all landed. Only audio remains a deliberate seam.
@@ -1134,7 +1134,7 @@ SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
   triangle rasterizer uses the GPU top-left fill rule.
 - The stale `pixi-video.test.js` colour test is re-pinned to its documented 0xRRGGBB law.
 - Pending: `ProcessEvent` input translation, gamepad, and the GL branch (`BlitRGBA.glsl`).
-- Spec: [`specs/sdl-compat.md`](../specs/sdl-compat.md). Tests: `sdl20-video.test.js` (11),
+- Spec: [`mechanics/sdl-compat.md`](../mechanics/sdl-compat.md). Tests: `sdl20-video.test.js` (11),
   `packages/sdl/test/sdl-render.test.js` (9 + the fill-rule case).
 
 ## SDL input: ProcessEvent ported, ?video=sdl input goes through SDL (2026-11-28, r1328)
@@ -2171,7 +2171,7 @@ seam now routes to the host `WindowManager` (`Interface::winmgr`) and logs when
 no manager is attached (rule 12).
 
 **Stale-spec sweep (no code change, but the docs were lying).**
-`docs/engine/specs/avatar-animation.md` still declared `ONE_FILE`,
+`docs/engine/mechanics/avatar-animation.md` still declared `ONE_FILE`,
 `FOUR_FILES_3` and "the rest of the type enum" unported, `bodyLayout` the
 fallback for them, and weapon/ranged stances `null` because equipment was not
 parsed. Verified false against the port: `getAnimResRef` covers **every** upstream
@@ -2347,7 +2347,7 @@ Gates: unit 4385, EE 4474, demo 4584, `npm run check` clean, web build ok.
 
 ## Round 1468 — the area-extension projectile lifecycle was already ported (spec/ledger correction)
 
-**How it surfaced.** Reading `docs/engine/specs/projectiles.md` §7 ("Area extension
+**How it surfaced.** Reading `docs/engine/mechanics/projectiles.md` §7 ("Area extension
 unported … no explosion visuals/children exist") against the engine: the whole state
 machine is there — `checkTrigger`/`getNextExplosionState` (`Projectile.cpp:1715–1805`),
 `initExplodingPhase1` (`:1490–1557`), `spawnChildren`/`spawnFragments`,
@@ -2366,7 +2366,7 @@ real game loop runs `NEW → TRAVELLING → EXPLODING → BURNING_DOWN → EXPIR
 
 **Landed.** `r1468-fireball-explosion-lifecycle.test.js` pins that lifecycle on real data
 and both `Update` gates (frozen: nothing moves; timestop: `doStep` is not reached unless
-`PTF_TIMELESS`). `specs/projectiles.md` §7 now describes the ported behaviour with cites
+`PTF_TIMELESS`). `mechanics/projectiles.md` §7 now describes the ported behaviour with cites
 and keeps only the genuine remaining gaps — display-side (BAM/trail/VVC, `ProHeights`,
 screen shake, sound emission are host raster/audio seams, rule 5) and the tick-stepped
 `speed/2` motion. The ledger's projectile entry was re-pointed from the archived
@@ -2426,7 +2426,7 @@ behaviours are worth recording because they are easy to get wrong later:
 selected point, the per-critter re-arm, the hour mask (no bits / wrong hour / matching
 hour), and `SelectSpawnPoint`'s modes (`e` returns before the point list, `s` takes the
 first entry, `i` uses `point_select_var % count`) with the `Orientation2` →
-`Roll(1, 16, -1)` facing fallbacks. `specs/area-spawns.md` gained a section documenting
+`Roll(1, 16, -1)` facing fallbacks. `mechanics/area-spawns.md` gained a section documenting
 the `spawn.ini` pipeline, which the spec previously omitted entirely.
 Gates: unit 4395, EE 4484, demo 4597, `npm run check` clean, web build ok.
 
@@ -2524,7 +2524,7 @@ real mechanism). An entry describing a stand-in has no place in a 1:1 ledger.
 - Engine change: `WB_TYPEMASK` is now a named constant beside `fxChangeWeather`
   (Game.h:82) instead of a bare `& 3`.
 
-**Spec fixups (rule 10).** `specs/effects.md` § ChangeWeather and § CastingGlow still
+**Spec fixups (rule 10).** `mechanics/effects.md` § ChangeWeather and § CastingGlow still
 described `spells.js`, sim seams (`onWeatherChange`, `onCastingGlow`) and test files that do
 not exist (`weather.test.js`, `casting-glow.test.js`). Both sections now name the engine
 implementations, the real code cites and the tests that actually run.
@@ -3700,7 +3700,7 @@ The pins are proved to bite, not merely green: replacing `isVisibleLOS`'s `SIDEW
 pixels with the tests' own `Tiles(n) = n * 20` conversion, so the units of every upstream caller now
 have a citation.
 
-Two stale things in `docs/engine/specs/movement-pathfinding.md` were corrected while there (rule 10):
+Two stale things in `docs/engine/mechanics/movement-pathfinding.md` were corrected while there (rule 10):
 §1's per-cell flag vocabulary described a pre-`PathMapFlags` GemRB (`WALKABLE`/`UNREACHABLE`,
 `mask<<8 | cost`) that no longer exists upstream — it is now `PathMapFlags : uint8_t`
 (`TileProps.h:25–42`) in the top byte of the packed prop (`:52–60`), with the two fixup tables at
@@ -3791,7 +3791,7 @@ law through the wrong handle — the queue's own entry is the thing that changed
 kind of repair a faithful store always forces; the alias had merely made it unnecessary.
 
 `core/EffectQueue`'s ledger entry is re-pointed from the archived `packages/sim` target to the
-engine files and promoted to `verified`. `docs/engine/specs/effects.md` gains an "Effect ownership"
+engine files and promoted to `verified`. `docs/engine/mechanics/effects.md` gains an "Effect ownership"
 section so the next port of a container of C++ values starts from the rule instead of rediscovering
 it.
 
@@ -3819,7 +3819,7 @@ which is required, because `Interface`'s SaveConfig writes `kvMap` keys back to 
 not rewrite the file's own casing (`StringMap::Set` keeps the first spelling on update).
 
 Bite-proved: reverting the lookup to exact match fails 5 of the 8 cases. Ledger gains a
-`verified` entry for the importer (round 1506) and `specs/gamedata-tables.md` a section on the
+`verified` entry for the importer (round 1506) and `mechanics/gamedata-tables.md` a section on the
 INI laws so the next reader does not have to rediscover them.
 
 ## Round 1507 — IDS symbols are lower-case upstream; name comparisons must be ResRef comparisons
@@ -3855,7 +3855,7 @@ the change exposed:
 
 Bite-proved twice: reverting `toLowerCase()` to store the file spelling fails both oracle IDS
 tests, and reverting the projectile comparison to `===` fails the new pin. Gates: unit
-4525/0/304, EE 4614/0/215, demo 4740/0/89. `specs/bcs-interpreter.md` § 24 records the five
+4525/0/304, EE 4614/0/215, demo 4740/0/89. `mechanics/bcs-interpreter.md` § 24 records the five
 importer laws and the "a table-sourced name is a ResRef, compare it as one" rule so the next
 reader starts from the law.
 
@@ -3932,7 +3932,7 @@ the fallback returns the floor to 0 non-black pixels and the nine warnings, and 
 at all; an explicit service still wins; no codec and no service still refuses) and a
 `GRB_TEST_EE=1` case in `ee-real-data.test.js` that composes `AR0600` with `compression` left out
 and requires zero PVRZ warnings plus a painted floor. Laws recorded in
-`specs/bitmap-resources.md`.
+`mechanics/bitmap-resources.md`.
 
 Gates: unit 4536/0/305, EE 4626/0/215, demo 4751/0/90.
 
@@ -3960,7 +3960,7 @@ control count falls from 50,881 garbage records to 4,449 real ones with no unmod
 Pins: `chu-parse.test.js` builds a synthetic 36-byte pack (names read, 28-byte tail intact) and
 the same panels at 28 bytes (unchanged), bite-proved by fixing the stride back to 0x1c; the
 `GRB_TEST_EE=1` suite pins the authored `WORLD` names/ids/regions and the 54-control table.
-Law recorded in `specs/gui-draw-chain.md`. Note for PST:EE later: the 36-byte form is exactly the
+Law recorded in `mechanics/gui-draw-chain.md`. Note for PST:EE later: the 36-byte form is exactly the
 PST/IWD2 window-pack layout, so this is that target's parser too.
 
 Gates: unit 4537/0/306, EE 4628/0/215, demo 4752/0/91.
@@ -3991,7 +3991,7 @@ Pins: `mos.test.js` (a synthetic `MOSCV1` opens with no options once the codec i
 explicit service still wins, no codec still refuses — bite-proved by disabling the inflate) and a
 `GRB_TEST_EE=1` case that opens `BAR-FINL`, `GMPMAPWB`, `GMPNIPXE` (V1) and `CH01AJON` (V2)
 through the engine with no options and requires painted pixels (bite-proved by removing the page
-install). Laws recorded in `specs/bitmap-resources.md`.
+install). Laws recorded in `mechanics/bitmap-resources.md`.
 
 Gates: unit 4538/0/307, EE 4630/0/215, demo 4753/0/92.
 
@@ -4018,7 +4018,7 @@ Pins: `bam.test.js` builds a two-frame BAM whose FLT is `[0xffff, 0, 0xffff, 1]`
 holes return null, the real slots decode their pixels, the factory's cycle keeps four logical
 slots, and a non-hole out-of-range entry still throws (bite-proved by disabling the hole check);
 `GRB_TEST_EE=1` pins the shipped `WPLBWSAE` (12 frames, 51 logical slots, leading holes, 8
-cycles). Law recorded in `specs/bitmap-resources.md`.
+cycles). Law recorded in `mechanics/bitmap-resources.md`.
 
 Gates: unit 4539/0/308, EE 4632/0/215, demo 4754/0/93.
 
@@ -4055,7 +4055,7 @@ removing a registration fails it; bite-proved by deleting the four rows (all 5 t
 The last test is a source-level guard that keeps the class closed: every `fx_` function in
 `IWDOpcodes.js` must be reachable from its builder or be listed as a non-opcode helper.
 
-Also fixed while here: `specs/effects.md` § 5 still mapped the subsystem onto the archived
+Also fixed while here: `mechanics/effects.md` § 5 still mapped the subsystem onto the archived
 `packages/sim` files (rule 7 drift); it now points at the live homes and carries the registration
 law above.
 

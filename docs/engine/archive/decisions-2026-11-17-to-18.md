@@ -219,7 +219,7 @@ Add engine diagnostic events for this failure and successful cross-area actor
 transfers, and log them in the browser. Same-area placement emits neither;
 idle ticks produce no transfer messages. These diagnostics do not implement
 the missing async retry, an authored-campaign blocker documented in
-`specs/area-boot-sequence.md`.
+`mechanics/area-boot-sequence.md`.
 
 ## 2026-11-17 — scripted destination loading and BG2 new-game audit
 
@@ -237,7 +237,7 @@ ordering, failure, entry parameters and an overridden target.
 Audited the BG2 entry path from `GUIScripts/bg2/Start2.py:124–131`,
 `CharGen.py:10–22`, `CharGenEnd.py:26–140`, `Game.py:20–24`,
 `core/Interface.cpp:853–875,2507–2609`, and `core/Game.cpp:393–430`.
-Recorded the reference sequence and browser gaps in `specs/bg2-new-game-audit.md`.
+Recorded the reference sequence and browser gaps in `mechanics/bg2-new-game-audit.md`.
 In particular, the provisional protagonist, incomplete save path, permissive
 missing campaign resources and changed map/roster initialization order remain
 to be resolved and validated in the live browser.
@@ -606,7 +606,7 @@ temporary canvas host advances the area and actor queues through their engine
 methods before presenting the current frames. This prevents a refresh from
 replaying a one-shot visual and lets sticky cells finish when their effect ends.
 The demo regression exercises the original opening spells and advances game and
-animation clocks headlessly. See [PlayVisualEffect](../specs/effects.md#playvisualeffect-opcode-215).
+animation clocks headlessly. See [PlayVisualEffect](../mechanics/effects.md#playvisualeffect-opcode-215).
 
 ## 2026-11-18 — actor health, speech and combat labels in the web host
 
@@ -614,7 +614,7 @@ Use one DOM stack above the BAM cycle for the actor's name, HP ratio and health
 bar. Keep speech and damage in dedicated rows with independent lifetimes.
 Carry the script's overhead flag through boot feedback and drive damage labels
 from positive damage events on the target. The combat log uses the structured
-attack result, roll and modifier. See [Overhead speech](../specs/rendering-order.md#overhead-speech).
+attack result, roll and modifier. See [Overhead speech](../mechanics/rendering-order.md#overhead-speech).
 
 ## 2026-11-18 — dialog UI redesign, cutscene camera/fade/shake, audio, area narration
 
@@ -916,7 +916,7 @@ dwarf, halfling) never applied; GemRB uses `racetext.2da` (now vendored from the
 Dug GemRB's area lifetime (`MAX_MAPS_LOADED 1`, synchronous `LoadMap`, swapout to save cache), TIS/WED terrain
 (per-64×64 paletted tile sprites, animated at 15 fps, never pre-baked), stencil-buffer wall occlusion with dithering,
 lightmap tinting, `AreaAnimation` draw/update, and the GameData factory/palette caches. All recorded in
-[`specs/map-loading-and-drawing.md`](../specs/map-loading-and-drawing.md) with a 12-row gap table for the web host.
+[`mechanics/map-loading-and-drawing.md`](../mechanics/map-loading-and-drawing.md) with a 12-row gap table for the web host.
 Host changes this round: FPS/TPS overlay + 60 fps frame cap; wall redraws culled to sprite footprints (a `clip()` per wall per
 frame dominated draw cost); parsed body BAMs and decoded cycle frames cached across stance/orientation/actors (previously one entry
 per actor, re-decoded on every turn); area-animation BlendBlack now `screen` (ONE_MINUS_DST) instead of `lighter`.
@@ -951,7 +951,7 @@ per-frame draw (C++ batches cheaply; JS per-cell canvas calls + `FogPoint` alloc
 
 ## 2026-11-18 — Referee report; draw-flow fixes; icon tiles
 
-[`specs/map-load-referee.md`](../specs/map-load-referee.md) compares `GetMap`/`DrawMap` with our importer and host. Two discrepancies fixed in the
+[`mechanics/map-load-referee.md`](audits/map-load-referee.md) compares `GetMap`/`DrawMap` with our importer and host. Two discrepancies fixed in the
 host straight away: actors are drawn only when explored **and** visible (birds/dead/party exempt — `Map.cpp:1048–1056`), and the selection circle is
 drawn under the sprite in its depth slot (`Actor.cpp:8726–8742`) instead of over everything after the fog. BAM spell/item icons are 1-bit-alpha art
 authored for BG2's sand UI, so the UI seats them on a sand tile rather than recolouring them.
@@ -988,7 +988,7 @@ contains no night variants, so tests pin only the selection logic.
 
 Re-read `Map.cpp:86–140,2402–2485`. Host now draws only queued actors (`displayQueue ∪ runQueue`; Priority::Ignore is not drawn), paints Display-queue
 (dead) actors first, then pile markers, then everything else by depth — correcting an earlier note that put piles on top. See
-[`specs/rendering-order.md`](../specs/rendering-order.md) (pile + queue rules).
+[`mechanics/rendering-order.md`](../mechanics/rendering-order.md) (pile + queue rules).
 
 ## 2026-11-18 — Browser-storage read cache (OPFS)
 

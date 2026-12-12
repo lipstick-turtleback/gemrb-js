@@ -10,7 +10,7 @@ decision log is [decisions.md](../decisions.md).
 - [Desktop gameplay gap review](gameplay-gap-review.md)
 - [Format and fixture coverage audit](format-coverage.md)
 - [Earlier gameplay coverage table](mechanics-coverage.md)
-- [Original demo-route and subsystem audit](../specs/feature-audit.md)
+- [Original demo-route and subsystem audit](audits/feature-audit.md)
 
 ## Audit reports
 

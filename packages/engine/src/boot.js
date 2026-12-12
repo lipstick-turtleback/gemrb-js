@@ -549,7 +549,7 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUILOAD: GUILOADGui,
 	Start: StartGui,
 	Start2: Start2Gui,
-	// Port addition (specs/boot-order.md §3): the dev quickstart, GemRB's demo/Start.py +
+	// Port addition (mechanics/boot-order.md §3): the dev quickstart, GemRB's demo/Start.py +
 	// demo/SetupGame.py chain, armed by a host dev entry in place of Start.
 	DevStart: DevStartGui,
 	DevSetup: DevSetupGui,
@@ -1423,7 +1423,7 @@ export function logRef(scr) {
 const refName = (scr) => logRef(scr)?.name ?? "-";
 
 /**
- * Project the structured onDebugEvent seam into the log (specs/logging.md):
+ * Project the structured onDebugEvent seam into the log (mechanics/logging.md):
  * each event type → (level, owner, message, data). attack-roll and damage are
  * not here — Actor.js logs them at the upstream Log(COMBAT, "Attack"/"Actor")
  * sites (Actor.cpp:7502–7664, 4604).
@@ -2754,7 +2754,7 @@ export async function bootEngine({
 	// HandleFlags pass is therefore `LoadScript("Start")` + `RunFunction("Start", "OnLoad")`:
 	// a fresh boot always lands in the game's own start flow — logo movie, campaign chooser,
 	// main menu — and never in a host-chosen campaign, area or party. A host dev entry
-	// replaces it with `armDevStart` (SetNextScript("DevStart"), specs/boot-order.md §3).
+	// replaces it with `armDevStart` (SetNextScript("DevStart"), mechanics/boot-order.md §3).
 	// Library use never arms it (`if (!config.UseAsLibrary)`, :404–408): only the flag is cast.
 	setQuitFlag(QuitFlags.CHANGESCRIPT);
 	if (!config.UseAsLibrary) interfaceSetNextScript("Start");
@@ -4590,7 +4590,7 @@ export async function bootEngine({
 		// game window attach: the host's map entry, given the first selected PC.
 		enterGame: null,
 		entryFailed: null, // hosted failure at the pre-game entry boundary (Interface.cpp:2620)
-		// specs/boot-order.md §3: the host's dev-entry recipe DevStart/DevSetup read (which
+		// mechanics/boot-order.md §3: the host's dev-entry recipe DevStart/DevSetup read (which
 		// party, or which save). Null outside a dev entry.
 		devEntry: null,
 	};
@@ -6398,7 +6398,7 @@ export async function bootEngine({
 			 * engine's own dispatch, IWD2/PST) refused level-up and dual-class (CHU-66). */
 			prepareLevelUp: prepareLevelUpSeam,
 			dualClass: dualClassSeam,
-			devEntry: guiHooks.devEntry, // DevStart/DevSetup recipe (specs/boot-order.md §3)
+			devEntry: guiHooks.devEntry, // DevStart/DevSetup recipe (mechanics/boot-order.md §3)
 			entryFailed: guiHooks.entryFailed,
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
@@ -7494,7 +7494,7 @@ export async function bootEngine({
 		// MusicLoop::Loop (MusicLoop.cpp:85–113) — threaded upstream; same
 		// frame-driven deviation (r1190), pacing kept inside tick().
 		getMusicLoop()?.tick(getMilliseconds());
-		// Port addition (specs/logging.md): the per-tick trace for the loop category.
+		// Port addition (mechanics/logging.md): the per-tick trace for the loop category.
 		// Guarded so a muted loop category costs one comparison per tick.
 		if (logger.isEnabled?.(LOG_LEVEL.DEBUG, "loop"))
 			logger.event(
@@ -8364,7 +8364,7 @@ export async function bootEngine({
 		/** Drop the armed start script (Interface.cpp:408) — headless harnesses only (tests,
 		 * soak probes); see Interface.js clearNextScript. Hosts use armDevStart. */
 		clearNextScript: interfaceClearNextScript,
-		/** Host dev entry (specs/boot-order.md §3): arm the DevStart chain in place of the
+		/** Host dev entry (mechanics/boot-order.md §3): arm the DevStart chain in place of the
 		 * Start script Init armed — upstream's own `SetNextScript`, as GemRB's demo pack does. */
 		armDevStart(entry) {
 			guiHooks.devEntry = entry;

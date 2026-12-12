@@ -547,7 +547,7 @@ size*dice − 1` — luck can never fake a natural 20 (raw 15 + luck 10 scores
 19, not 20). Both damage calls pass `LR_DAMAGELUCK` **only**, so damage
 dice never get the critical forcing. Saving throws do **not** use
 LuckyRoll: they roll a raw d20 and add `GetStat(IE_LUCK)` afterwards
-(`:3238`/`:3288`, `specs/saving-throws.md`).
+(`:3238`/`:3288`, `mechanics/saving-throws.md`).
 
 Full port landed round 55 (`sim/combat.js` `luckyRoll`, tests
 `test/lucky-roll.test.js`), replacing the thieving port's argument-luck
@@ -970,7 +970,7 @@ in sanctuary-overlay.test.js.
 
 ## Second-edition combat checks for the BG2:EE draft
 
-The [chapter review](../mechanics/bg2ee/README.md) includes worked examples. These distinctions affect how a fixture should be constructed.
+The [chapter review](bg2ee/README.md) includes worked examples. These distinctions affect how a fixture should be constructed.
 
 - At Strength 18, add the exceptional adjustment to the ordinary row. Other scores skip the extension (`core/Interface.cpp:3955–3971`).
 - Weapon specialization contributes damage and speed through columns 1 and 2 of WSPECIAL (`core/Scriptable/Actor.cpp:7018–7023`). With both headers available, the second-edition hand index is the parity of attacks per round minus attacks remaining. The last-swing-only offhand branch belongs to third edition (`core/Scriptable/Actor.cpp:7424–7439`).

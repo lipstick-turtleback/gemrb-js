@@ -3,7 +3,7 @@
 Use this checklist to audit classic Baldur’s Gate II: Shadows of Amn
 behavior against the local GemRB oracle. Audit Throne of Bhaal,
 Enhanced Edition, and other game branches separately. Start with the
-[gameplay reference](../mechanics/index.md) and the existing subsystem
+[gameplay reference](index.md) and the existing subsystem
 specs. Priorities below follow the dependency order for a playable
 campaign.
 
@@ -50,7 +50,7 @@ implement a correction.
 
 ## P0 — character creation, data, and opening
 
-Use [character creation](../mechanics/character-creation.md),
+Use [character creation](character-creation.md),
 [area boot](area-boot-sequence.md), [CRE](cre-format.md), and
 [placement](area-placement.md).
 
@@ -84,7 +84,7 @@ Use [character creation](../mechanics/character-creation.md),
 ## P0 — world clock, script execution, and player orders
 
 Use [tick loop](tick-loop.md), [BCS](bcs-interpreter.md),
-[interaction](interaction.md), and [exploration](../mechanics/exploration.md).
+[interaction](interaction.md), and [exploration](exploration.md).
 
 - [ ] **SIM-01 Time.** Separate GameTime and RealTime. Compare script,
       movement, effects, projectile, and combat order during play, pause,
@@ -112,7 +112,7 @@ Use [tick loop](tick-loop.md), [BCS](bcs-interpreter.md),
 
 ## P0 — melee, ranged combat, defenses, and damage
 
-Use [combat](../mechanics/combat.md), [stat mods](stat-mods.md),
+Use [combat](combat.md), [stat mods](stat-mods.md),
 [equipment effects](equipment-effects.md), and [attack reach](bcs-interpreter.md#12-weapon-reach-and-the-attackcore-walk-or-swing-round-65-landed).
 
 - [ ] **COM-01 Attack scheduling.** Check pursuit, range, visual range,
@@ -141,7 +141,7 @@ Use [combat](../mechanics/combat.md), [stat mods](stat-mods.md),
 
 ## P0 — casting, saves, effects, and rest
 
-Use [magic](../mechanics/magic.md), [projectiles](projectiles.md),
+Use [magic](magic.md), [projectiles](projectiles.md),
 [saving throws](saving-throws.md), and [effects](effects.md).
 
 - [ ] **MAG-01 Spellbook.** Distinguish known, memorized, usable, and
@@ -172,7 +172,7 @@ Use [magic](../mechanics/magic.md), [projectiles](projectiles.md),
 
 ## P1 — items, thieving, stores, and travel
 
-Use [inventory](../mechanics/inventory.md), [commerce](../mechanics/commerce.md),
+Use [inventory](inventory.md), [commerce](commerce.md),
 [thieving](thieving.md), [containers](containers.md), and [placement](area-placement.md).
 
 - [ ] **ITEM-01 Inventory.** Verify CRE/GAM/ARE ownership, stacks and
@@ -207,7 +207,7 @@ Use [inventory](../mechanics/inventory.md), [commerce](../mechanics/commerce.md)
 
 ## P1 — dialogue, advancement, and persistence
 
-Use [progression](../mechanics/progression.md), [dialogue](dialog.md),
+Use [progression](progression.md), [dialogue](dialog.md),
 [banter](banter.md), and [savegame](savegame.md).
 
 - [ ] **QUEST-01 DLG.** Verify start target, state and reply eligibility,

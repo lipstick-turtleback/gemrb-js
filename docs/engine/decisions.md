@@ -353,7 +353,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `boot-entry.test.js`.
 - **2026-12-11 · r2282 · Boot order: dev entries run GemRB's demo-pack chain
   (BO-1…BO-4).** A review of r2281 ([audit](archive/audits/audit-boot-order-2026-12-11.md)) led to
-  [specs/boot-order.md](specs/boot-order.md): upstream goes `main` → `Interface` (Init) →
+  [mechanics/boot-order.md](mechanics/boot-order.md): upstream goes `main` → `Interface` (Init) →
   `Main`, the first frame always runs `Start.OnLoad`, and play is reachable only through
   `HandleFlags` (`QF_LOADGAME` → `QF_ENTERGAME`); GemRB's own quickstart is a script pair,
   `demo/Start.py` (`LoadGame(None)` + `SetNextScript("SetupGame")`) and
@@ -763,14 +763,14 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   real-data tests called `GlobalTimer::Update` directly, without GameLoop, a state upstream
   cannot reach. Their projectiles and VVCs froze, so after boot they now call `setUpdateScripts(true)`
   (the harness was wrong, rule 13). See the [audit](archive/audits/audit-pause-2026-12-12.md) and
-  [`specs/pause.md`](specs/pause.md).
+  [`mechanics/pause.md`](mechanics/pause.md).
 - **2026-12-12 · r2331 · Pause audit, round 2.** One `HandleAutopauseForVisible`: `#setPriority`
   now calls the public method, as `Map.cpp:2412,2426` do, and the private copy that actually
   ran is deleted (PAU-5). The rest of round 2 was clean. Soft pause is refused in dialogs as
   well as cutscenes (`InCutSceneMode(checkDialog = true)`, Interface.h:457). EndDialog clears
   the player's pause. Top windows save and restore it. Every GUI-script `GamePause` call and
   all 14 autopause callers match. Wall-clock timers (projectile travel, walk sounds, talk
-  circles) keep running through a pause, as upstream's do. `specs/pause.md` now records
+  circles) keep running through a pause, as upstream's do. `mechanics/pause.md` now records
   this. See [round 2](archive/audits/audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
 - **2026-12-12 · r2332 · On-screen text and the GameControl facade.** `GameControl.setDisplayText`
   gains the HCStrings overload (GameControl.cpp:2882–2885) through a `getHCString` seam. The boot
@@ -808,3 +808,13 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `test-zones.md` is the catalogue. Every relative link and every `docs/engine/audit-…` path
   in code comments was rewritten, so `docs/engine/` keeps 19 living documents. Next:
   `specs/` merges into `mechanics/` topic by topic.
+- **2026-12-12 · `specs/` merged into `mechanics/` (owner directive, rule 25).** The 59
+  subsystem specs moved into `docs/engine/mechanics/`, so it is the one home for rendering
+  and gameplay-mechanics knowledge. `specs/inventory.md` became `item-icons-and-trade.md`
+  because `mechanics/inventory.md` already existed. Three pages that were audits rather
+  than law (`feature-audit`, `bg2-new-game-audit`, `map-load-referee`) went to
+  `archive/audits/`. `mechanics/index.md` now lists the gameplay pages in play order, then
+  the engine-law pages by subsystem; `overview.md`'s spec index is a pointer to it.
+  `check-spec-cites` scans `mechanics/` (2980 cites, 0 unresolvable), and every link and
+  every `specs/` path in code, scripts and rules 10 and 25 is rewritten. Next: merge the
+  short gameplay overviews with the engine-law pages they summarise, topic by topic.

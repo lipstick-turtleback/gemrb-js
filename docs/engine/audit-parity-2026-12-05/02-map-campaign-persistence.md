@@ -5,11 +5,11 @@ Wave 13 (2026-12-05), scope **S2**. Oracle: `_blobs_/gemrb-master/gemrb/` (pinne
 (§1 inventory, §2 cite check, §3 risk-priority deep read, §4 sentence rules).
 Finding ids: `S2-nn`. Port paths are relative to `packages/engine/src` unless stated.
 
-Specs used (cross-checked, not re-derived): `docs/engine/specs/map-loading-and-drawing.md`,
+Specs used (cross-checked, not re-derived): `docs/engine/mechanics/map-loading-and-drawing.md`,
 `map-load-referee.md`, `area-boot-sequence.md`, `area-placement.md`, `area-spawns.md`,
 `doors.md`, `containers.md`, `fog-exploration.md`, `game-area-lookup.md`, `savegame.md`,
 `movement-pathfinding.md`, `are-entities.md`, `feature-audit.md` (no `travel*.md` exists in
-`docs/engine/specs/` — the travel law lives in `WorldMap.js`/`Game.js` and in
+`docs/engine/mechanics/` — the travel law lives in `WorldMap.js`/`Game.js` and in
 `area-boot-sequence.md`).
 
 Depth legend: **Deep** = line-by-line against the oracle function bodies;
@@ -100,7 +100,7 @@ MISSING-FEATURE 2, DEVIATION-UNDOCUMENTED 2, QUIRK-not-reproduced 1 (see S2-09).
 | S2-01 | P2     | BUG                    | `plugins/MOSImporter/MOSImporter.js:88`                                                      | `plugins/MOSImporter/MOSImporter.cpp:120–170`                                     | MOS V1 block palettes are read with a red/blue swap (`Palette.fromBGRA`) where upstream reads the 1024-byte table verbatim into `Color{r,g,b,a}`                                                                                                        |
 | S2-04 | P2     | BUG                    | `plugins/AREImporter/AREImporter.js:417`                                                     | `plugins/AREImporter/AREImporter.cpp:1170`                                        | the area entry's dialog is applied only when non-empty; upstream calls `act->SetDialog(dialog)` unconditionally, so an empty area dialog _clears_ the CRE's dialog                                                                                      |
 | S2-12 | **P1** | BUG                    | `core/Searchmap.js:120–138` (+ `core/Video/AreaView.js:509`)                                 | `plugins/AREImporter/AREImporter.cpp:89–111,250`; `unhardcoded/bg2ee/terrain.2da` | `terrain.2da` is never consulted — `parseSearchmap`'s `terrainTable` parameter has no caller — and the built-in defaults disagree with the table GemRB ships at terrain ids 0, 11 and 13                                                                |
-| S2-08 | P2     | STALE                  | `docs/engine/specs/map-load-referee.md` §A                                                   | `AREImporter.cpp:1475–1636`, `Map.js:266–353,273`                                 | the referee's §A rows (object order, spawn/traps/tiles, door-state placement, header fields, `Map` ctor) describe the pre-r1707 importer, not the code                                                                                                  |
+| S2-08 | P2     | STALE                  | `docs/engine/mechanics/map-load-referee.md` §A                                               | `AREImporter.cpp:1475–1636`, `Map.js:266–353,273`                                 | the referee's §A rows (object order, spawn/traps/tiles, door-state placement, header fields, `Map` ctor) describe the pre-r1707 importer, not the code                                                                                                  |
 | S2-02 | P2     | BUG                    | `plugins/AREImporter/AREImporter.js:232–236`; `plugins/AREImporter/AREFormat.js:118,177`     | `AREImporter.cpp:301–320,1482`                                                    | `AreaDifficulty` is forced to 1 for every ARE **V1.0** area (upstream leaves 0), re-enabling the `CF_NO_DIFF_MASK` spawn filter and the `AreaCheck` trigger on BG2:EE                                                                                   |
 | S2-03 | P3     | BUG                    | `core/Map.js:296`; `plugins/AREImporter/AREFormat.js:165`                                    | `AREImporter.cpp:292,1481`                                                        | the ARE `LastSave` dword is decoded and then dropped: `Map.LastSaveTime` is never populated                                                                                                                                                             |
 | S2-05 | P3     | DEVIATION-UNDOCUMENTED | `plugins/AREImporter/AREImporter.js:330,525`                                                 | `AREImporter.cpp:928–960`; `core/TileMap.cpp:54–65`                               | ARE doors are created without their WED tile indices or `closedIndex` (the `AddDoor(…, baseClosed, indices, …)` arguments), so `Door::ToggleTiles` has no state and `REVERSE_DOOR` has nothing to flip                                                  |
@@ -110,7 +110,7 @@ MISSING-FEATURE 2, DEVIATION-UNDOCUMENTED 2, QUIRK-not-reproduced 1 (see S2-09).
 | S2-10 | P3     | BUG                    | `plugins/TISImporter/TISImporter.js:200–215`                                                 | `TISImporter.cpp:147–166`                                                         | the corrupt-tile error is logged on every tile access; upstream logs once per file (`static const TISImporter* last_corrupt`)                                                                                                                           |
 | S2-11 | P3     | BUG                    | `plugins/WEDImporter/WEDImporter.js:385`                                                     | `WEDImporter.cpp:302–346`                                                         | a HOVER polygon with exactly 4 vertices becomes a 2-point polygon upstream (built, then point-tested) but is dropped here by `points.length < 3`                                                                                                        |
 | S2-13 | P3     | MISSING-FEATURE        | `plugins/AREImporter/AREImporter.js:539` (`exportArea`)                                      | `AREImporter.cpp:1790–1792,2493–2511`                                             | the ARE writer omits the tiled-object section (declared "pending" in the doc comment), so a port-written save drops it where upstream writes `TileCount` records                                                                                        |
-| S2-14 | P3     | STALE                  | `docs/engine/specs/feature-audit.md:319`                                                     | `AREImporter.cpp:970–983,795–798`; `Map.js:800`                                   | the row claims door scripts "remain unslotted", infopoint scripts are "data-only" and containers "do not run a script slot", and links to the **archived** `packages/sim/src/…`; all four ARE implemented                                               |
+| S2-14 | P3     | STALE                  | `docs/engine/mechanics/feature-audit.md:319`                                                 | `AREImporter.cpp:970–983,795–798`; `Map.js:800`                                   | the row claims door scripts "remain unslotted", infopoint scripts are "data-only" and containers "do not run a script slot", and links to the **archived** `packages/sim/src/…`; all four ARE implemented                                               |
 | S2-15 | P3     | STALE                  | `plugins/AREImporter/AREFormat.js:508`                                                       | `AREImporter.cpp:970–983`                                                         | the comment calls the empty-open/close-sound default fallback "unported"; `AREImporter.js:361–366` implements it                                                                                                                                        |
 | S2-16 | P3     | DEVIATION-UNDOCUMENTED | `core/Game.js:411`, `:902,:936,:967`                                                         | `Game.cpp:685–715,1429–1513,1920–2025`                                            | two port-added behaviors (`getMap(change)` re-running `placePersistents`; `#restHealOnly`) carry a code comment but no `docs/engine/decisions.md` entry                                                                                                 |
 | S2-17 | P3     | MISSING-FEATURE        | `plugins/GAMImporter/GAMImporter.js:823–831`                                                 | `GAMImporter.cpp:357–421`                                                         | the IWD2/GemRB extended `PCStats` layout (8 weapon slots, 9 quick spells, quick-spell book types, `QSlots`) is unported; declared and logged, but IWD2 saves then mis-read name/statistics offsets                                                      |
@@ -190,7 +190,7 @@ as the documented fallback only.
 
 ### S2-08 — `map-load-referee.md` §A is stale (P2, STALE, confidence high)
 
-`docs/engine/specs/map-load-referee.md:18–26` still asserts, against the current importer:
+`docs/engine/mechanics/map-load-referee.md:18–26` still asserts, against the current importer:
 
 - **object order** "actors → area script → entrances → infopoints → doors (each `setDoorOpen`
   immediately) → containers → animations" — `AREImporter.js:259–273` follows upstream's order
@@ -298,7 +298,7 @@ record is asymmetric — the reader consumes `0x68` per record (`GetTile`, `:140
 
 ### S2-14 / S2-15 — stale doc and code claims (P3, STALE)
 
-`docs/engine/specs/feature-audit.md:319` (map-object scripts row): "Container scripts are
+`docs/engine/mechanics/feature-audit.md:319` (map-object scripts row): "Container scripts are
 decoded but `GroundContainer` does not run a script slot. Door scripts remain unslotted despite
 the door update hook. InfoPoint scripts and trap/trigger activation are largely data-only" — all
 four are implemented: door script slots `AREImporter.js:396–397`, container slots `:302–305`,

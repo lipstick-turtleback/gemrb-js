@@ -233,7 +233,7 @@ as `HIT`, then expires.
   `PEF_RGB` → color modulation (display); then `ProcessEffects(projQueue,
 Owner, target, true)` and `AddAllEffects(target, Destination)` — the queue
   lands in the target's effect queue on the next actor refresh (the
-  EffectQueue law, `docs/engine/specs/effects.md`). Effects cleared.
+  EffectQueue law, `docs/engine/mechanics/effects.md`). Effects cleared.
 
 `ProcessEffects` (`:495–517`): effects with `fx->Target ==
 FX_TARGET_PRESET (2)` or `FX_TARGET_ORIGINAL (9)` stay in the queue that is
@@ -243,7 +243,7 @@ projectiles like webs/cloudkills aren't broken — comments cite spwish30).
 
 `EffectQueue::AddAllEffects`/`ApplyEffect` semantics (shared probability roll,
 timings, opcode dispatch) are the law already documented in
-`docs/engine/specs/effects.md`.
+`docs/engine/mechanics/effects.md`.
 
 ## 7. This port and its deviations
 

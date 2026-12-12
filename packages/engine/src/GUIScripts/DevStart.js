@@ -3,7 +3,7 @@
 // DevStart / DevSetup — the developer quickstart, modelled 1:1 on GemRB's own demo pack:
 // demo/Start.py `NewGame()` = `GemRB.LoadGame(None)` + `GemRB.SetNextScript("SetupGame")`, and
 // demo/SetupGame.py `OnLoad` = create the party, `GameSetScreenFlags(GS_PARTYAI, OP_OR)`,
-// `GemRB.EnterGame()`. Port addition (specs/boot-order.md §3): upstream ships these only for its
+// `GemRB.EnterGame()`. Port addition (mechanics/boot-order.md §3): upstream ships these only for its
 // demo game; the port runs the same two-script chain for any game when a host dev entry arms
 // `DevStart` with `SetNextScript` in place of `Start`. The host supplies only the recipe — which
 // party, or which save — through `svc.devEntry`; every step into play still goes through

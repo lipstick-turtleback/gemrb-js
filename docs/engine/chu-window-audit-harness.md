@@ -118,7 +118,7 @@ answered.
 
 - Geometry: compare `manifest.json` against the authored CHU record
   (`plugins/CHUImporter/CHUImporter.js`, oracle `plugins/CHUImporter/CHUImporter.cpp`)
-  and against `docs/engine/specs/gui-controls-draw.md` /
+  and against `docs/engine/mechanics/gui-controls-draw.md` /
   `gui-draw-chain.md` / `gui-fonts.md`.
 - Look: open the pack's contact sheet, then individual PNGs where a tile looks
   wrong. A window rendered at 1:1 with its authored backdrop, control art per

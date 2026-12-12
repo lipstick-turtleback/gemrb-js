@@ -16,7 +16,7 @@ opening dungeon using the same world state for rendering, scripts, combat,
 inventory, and area transitions. The browser must not silently substitute a
 pre-made party or an area preview for that flow.
 
-The [new-game setup audit](specs/bg2-new-game-audit.md) compares the active
+The [new-game setup audit](archive/audits/bg2-new-game-audit.md) compares the active
 browser path with GemRB's BG2 entry sequence and identifies the remaining
 startup and save-loading gaps. Direct scripted travel defers while the browser
 prepares an uncached destination, including when an area-local actor falls back
@@ -34,7 +34,7 @@ HUD-era uncached loads now receive the authored `guils` loading window through
 the HUD's `WindowManager`. The first New Game or saved-game area now loads
 after the HUD panes and `MsgSys` log, as `Interface.cpp:868–874` orders it, so
 its loading hint reaches the message log (r1316). See the
-[area travel analysis](specs/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam).
+[area travel analysis](mechanics/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam).
 
 The current `apps/game` default is the game's own start flow: the engine arms
 `Start` (Interface.cpp:408) and the pre-game loop runs the logo movie, the campaign
@@ -109,8 +109,8 @@ that the active host already satisfies them.
 - Exercise area `OnCreation`, `AR0602:NEWGAME`, `StartCutSceneMode`,
   `StartCutScene`, `ActionOverride`, queued blocking actions, scripted creature
   creation, movement, unlock/open and `EndCutSceneMode`. The ordering and gates
-  are specified in [area boot sequence](specs/area-boot-sequence.md) and
-  [cutscene runner](specs/bcs-interpreter.md#cutscene-runner)
+  are specified in [area boot sequence](mechanics/area-boot-sequence.md) and
+  [cutscene runner](mechanics/bcs-interpreter.md#cutscene-runner)
   (`Scriptable.cpp:187–190`, `GameScript.cpp:1936–1991,2180–2272`,
   `Actions.cpp:840–855`). Validate the active engine independently of the
   archived sim.
@@ -130,8 +130,8 @@ that the active host already satisfies them.
 - Verify dialogue state against GemRB rather than pausing everything
   unconditionally. `DialogHandler` uses DLG pause bits and the
   `ForceDialogPause` game feature; `DF_IN_DIALOG` and `DF_FREEZE_SCRIPTS`
-  affect different things. See [dialog](specs/dialog.md) and
-  [area boot sequence](specs/area-boot-sequence.md). Test a dialogue that
+  affect different things. See [dialog](mechanics/dialog.md) and
+  [area boot sequence](mechanics/area-boot-sequence.md). Test a dialogue that
   freezes scripts and one that does not, as well as user pause/resume and
   command suppression. Verify the actual BG2 install's feature settings.
 - Run the opening rescue dialogue through a real choice and verify the world
@@ -160,7 +160,7 @@ that the active host already satisfies them.
 - Fix horizontal sprite mirroring using the animation type and facing, including
   mirrored frame anchors and equipment layers. GemRB flips the east half for
   `CODE_MIRROR` and `VHR2` (`CharAnimations.cpp`, documented in
-  [avatar animation](specs/avatar-animation.md#horizontal-reflection)); other
+  [avatar animation](mechanics/avatar-animation.md#horizontal-reflection)); other
   families may use separate east files. Test both sides, stance changes and
   orientation-specific art rather than flipping every right-facing sprite.
 - Connect the existing engine animation timing and stance state; check world

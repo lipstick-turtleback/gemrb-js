@@ -26,7 +26,7 @@ pools included), and rest recharges memorized copies and rebuilds
 spontaneous memory (`core/Rest.js`). Scroll learning, priest access and
 the class/kit eligibility paths are the GUIScripts side
 (`GUIScripts/Spellbook.js`, `Spellbook.py:515–675,706–775,860–896`).
-[CRE spell records](../specs/cre-format.md#4-section-entries) ·
+[CRE spell records](cre-format.md#4-section-entries) ·
 [Scroll-scribing pin](../../../packages/engine/test/r2208-scroll-scribing.test.js) ·
 [Casting code](../../../packages/engine/src/core/Scriptable/Scriptable.js)
 
@@ -50,7 +50,7 @@ spend the copy through the spellbook (`directlyCastSpell(..., deplete)`,
 concentration run through the same `CanCast`/`SpellCore` gates as the GUI.
 `core/Spell.cpp:62–75`, `core/GameScript/GSUtils.cpp:2236–2403`,
 `core/Scriptable/Scriptable.cpp:1100–1169,1346–1390`.
-[Casting-time spec](../specs/casting-time.md)
+[Casting-time spec](casting-time.md)
 
 GemRB delivers the cast through a projectile, including an
 invisible default where required. Self-targeted effects go to the
@@ -64,7 +64,7 @@ definitions, and the bam/aoe scale factor (`core/Projectile.js:1029,
 :1104, :2101, :2231`). Area-target selection is `SpecialSpell.AreaTarget`
 (32) at both click-to-cast gates (`core/GUI/GameControl.js:2411–2415`).
 `core/Spell.cpp:234–290`, `core/Projectile.cpp:411–517,555–646,1303–1355,1490–2044`.
-[Projectile spec](../specs/projectiles.md) ·
+[Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../packages/engine/test/r1340-combat-ee.test.js)
 
 ## Saving throws, probability, and resistance
@@ -81,7 +81,7 @@ behavior and are absent from the sampled classic BG2 effects.
 Typed damage resistance is applied by the damage path.
 `core/EffectQueue.cpp:659–664,994–1076`,
 `core/Scriptable/Actor.cpp:3233–3312`.
-[Saving throw details](../specs/saving-throws.md) ·
+[Saving throw details](saving-throws.md) ·
 [Resistance and damage types](combat.md#damage-ranged-attacks-and-recovery)
 
 ## Effects, stats, and duration
@@ -95,15 +95,15 @@ opcode's own write rules. The effect queue also distinguishes
 single-application effects from recurring effects and can remove
 a record explicitly. `core/EffectQueue.cpp:1127–1280`,
 `core/Scriptable/Actor.cpp:2740–2855`.
-[Timing and persistence](../specs/effects.md) ·
-[Stat stacks and states](../specs/stat-mods.md)
+[Timing and persistence](effects.md) ·
+[Stat stacks and states](stat-mods.md)
 
-| Family                                 | Implemented behavior and detailed reference                                                                                                                                                                                                                                                                                                         |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Damage, healing, AC, and hit modifiers | Shared damage path, HP changes, opcode 0 AC and damage-type buckets, opcode 54 to-hit stack, and several stat and resistance modifiers. [Equipment effects](../specs/equipment-effects.md) · [Stat mods](../specs/stat-mods.md)                                                                                                                     |
-| Haste, slow, hold, and unconsciousness | Haste APR recalculation and movement modifiers, caster hold for the Radiant Mephit, and sleep/helplessness from stunning damage. [State mods](../specs/stat-mods.md) · [Casting pause](../specs/effects.md#radiant-mephit-casting-pause)                                                                                                            |
-| Poison, cures, and regeneration        | Poison's modulo gate, deduplication, poison resistance and cure, opcode 98 regeneration cadence, and Constitution regeneration when the table exists. [Poison](../specs/equipment-effects.md#11-opcode-25--statepoisoned-fx_set_poisoned_state) · [Regeneration](../specs/equipment-effects.md#6-opcode-98--regeneration-fx_set_regenerating_state) |
-| Opening cutscene effects               | Position-aware Dimension Door, IDS-gated Disintegrate, spell hit visuals, and PlaySound are exercised in the opening slice. [Opening effects](../specs/effects.md#opening-effects-on-the-bg2-demo-disc)                                                                                                                                             |
+| Family                                 | Implemented behavior and detailed reference                                                                                                                                                                                                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Damage, healing, AC, and hit modifiers | Shared damage path, HP changes, opcode 0 AC and damage-type buckets, opcode 54 to-hit stack, and several stat and resistance modifiers. [Equipment effects](equipment-effects.md) · [Stat mods](stat-mods.md)                                                                                                                     |
+| Haste, slow, hold, and unconsciousness | Haste APR recalculation and movement modifiers, caster hold for the Radiant Mephit, and sleep/helplessness from stunning damage. [State mods](stat-mods.md) · [Casting pause](effects.md#radiant-mephit-casting-pause)                                                                                                            |
+| Poison, cures, and regeneration        | Poison's modulo gate, deduplication, poison resistance and cure, opcode 98 regeneration cadence, and Constitution regeneration when the table exists. [Poison](equipment-effects.md#11-opcode-25--statepoisoned-fx_set_poisoned_state) · [Regeneration](equipment-effects.md#6-opcode-98--regeneration-fx_set_regenerating_state) |
+| Opening cutscene effects               | Position-aware Dimension Door, IDS-gated Disintegrate, spell hit visuals, and PlaySound are exercised in the opening slice. [Opening effects](effects.md#opening-effects-on-the-bg2-demo-disc)                                                                                                                                    |
 
 The supported opcode set lives in the
 [handler registry](../../../packages/engine/src/plugins/FXOpcodes/handlers.js).

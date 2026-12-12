@@ -1,7 +1,7 @@
 # BG2 HUD behavior for the web host
 
 [Web UI and window spec](ui-overhaul.md) ·
-[Engine verification checklist](../engine/specs/mechanics-verification-checklist.md)
+[Engine verification checklist](../engine/mechanics/mechanics-verification-checklist.md)
 
 Use GemRB's gameplay actions and selection rules as the reference for
 the HUD. Keep the browser's frosted glass, movable and resizable Preact
@@ -105,5 +105,5 @@ actor whose order is protected. Check the same control while paused,
 during dialogue or travel, with no selection, and at a narrow width.
 For quick actions inspect the actor's weapon, spell or item usage
 after the action as well as the visible HUD. Use
-[HUD-01 through HUD-04](../engine/specs/mechanics-verification-checklist.md#p1--hud-and-interaction-parity)
+[HUD-01 through HUD-04](../engine/mechanics/mechanics-verification-checklist.md#p1--hud-and-interaction-parity)
 for the audit.

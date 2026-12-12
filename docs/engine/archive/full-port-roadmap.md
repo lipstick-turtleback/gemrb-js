@@ -55,7 +55,7 @@ adapters → new e2e → then refactor.** How each step lands here:
      (CRE stat seeding, ARE entity boot) lands with its wave-2 consumer.
 2. **Mass unit tests.** Every ported file lands with tests in the same commit
    (AGENTS.md rule 8). Three test sources, in priority order: (a) the existing
-   [specs/](../specs) laws — 300 rounds of dug behavior become test cases against
+   [specs/](../mechanics/index.md) laws — 300 rounds of dug behavior become test cases against
    the faithful code; (b) the existing 187 sim/core test files, re-pointed at the
    faithful counterparts as they land; (c) new structural tests for branches the
    specs never covered (the point of 1:1: no branch unexercised).

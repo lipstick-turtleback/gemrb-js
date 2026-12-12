@@ -326,7 +326,7 @@ tables as Actor.wasClass defaults, wired the dictionary through ScriptRuntime
 (a runtime without a game dictionary uses zero), and used the shared IMM.GUARDIAN
 mask. Added AreaRestDisabled, FallenPaladin, FallenRanger and IsPlayerNumber and
 pinned the flag, actor and roster edge cases through the same dispatcher.
-The source-cited behavior is in specs/bcs-interpreter.md §22. The Triggers.cpp
+The source-cited behavior is in mechanics/bcs-interpreter.md §22. The Triggers.cpp
 file remains partial.
 
 ## 2026-11-16 — round 852: spell and interaction event trigger dispatch
@@ -339,7 +339,7 @@ alongside the EE SecretDoorDetected path. Pinned all ten bindings in
 event-triggers.test.js through IDS dispatch, including real trap, turning and
 door event producers. Corrected the preceding round's AreaRestDisabled test
 to pass the area flags in the AreaMap services argument. Source citations and
-matching rules are in specs/bcs-interpreter.md §23.
+matching rules are in mechanics/bcs-interpreter.md §23.
 
 ## 2026-11-16 — round 853: area, identity, flags and movement predicates
 
@@ -351,7 +351,7 @@ use real map and party resolution, and the visibility test reads an actual
 fog bitmap. ResRef and variable operands are read from the script record's raw
 string when a typed view is absent. Detached targets return false for predicates
 whose upstream body assumes a current map. Recorded the source behavior in
-specs/bcs-interpreter.md §24 and updated the Triggers.cpp ledger estimate.
+mechanics/bcs-interpreter.md §24 and updated the Triggers.cpp ledger estimate.
 
 ## 2026-11-16 — round 854: inventory aliases and actor state triggers
 
@@ -363,7 +363,7 @@ item refs. Verified the equipped-type bitset, exact equipped mask, ranged and
 cursed slot checks, signed internal stats, low-word animation IDs, overhead
 display state, and returned disabled-button bit. Out-of-range button indices
 return zero. CurrentAmmo's slot-table dependency and the runtime laws are
-recorded in specs/bcs-interpreter.md §25.
+recorded in mechanics/bcs-interpreter.md §25.
 
 ## 2026-11-16 — round 855: class, timer, visibility and turning predicates
 
@@ -375,7 +375,7 @@ the UnselectableVariable family, CombatCounterGT/LT, AnyPCSeesEnemy over loaded
 maps, and CanTurn. The tests use actual Actor class lookups, a non-actor timer
 target, and a separate loaded map with a real visible-fog bit. Map visibility
 reads the live clock from the Game that owns the loaded map. Documented the
-source laws and slot table indexing for CurrentAmmo in specs/bcs-interpreter.md §26.
+source laws and slot table indexing for CurrentAmmo in mechanics/bcs-interpreter.md §26.
 
 ## 2026-11-16 — round 856: slot table initialization and CurrentAmmo
 
@@ -388,7 +388,7 @@ HasItemInSlot through standard IDS dispatch. The 2DA parser now preserves
 repeated rows for indexed queries alongside its existing last-wins named map.
 Verified synthetic aliases, the default and out-of-range queries, inventory
 setup and ammo dispatch. Also exercised the local GemRB BG2 and PST tables
-through Game construction. Source details are in specs/inventory.md.
+through Game construction. Source details are in mechanics/item-icons-and-trade.md.
 
 ## 2026-11-16 — round 857: creature counts, spellbook aliases and help events
 
@@ -401,7 +401,7 @@ AssaltedBy, Help and HelpEX, and exercised the help paths with the real
 map shout producer. Headless tests cover script dispatch, differing
 count and level modes, signed party differences, and a noncanonical spell
 resource that the numeric spell ID finds. Source rules are in
-specs/bcs-interpreter.md §27.
+mechanics/bcs-interpreter.md §27.
 
 ## 2026-11-16 — round 858: dialogue and sight trigger aliases
 
@@ -413,7 +413,7 @@ TLK encoding (default Windows-1252).
 Missing dialog handlers represent an inactive conversation in headless runs.
 Tests exercise normal IDS dispatch, real dialog participant transitions,
 LOS and GD_CHECK gates, and non-ASCII display names. Source rules are in
-specs/bcs-interpreter.md §28.
+mechanics/bcs-interpreter.md §28.
 
 ## 2026-11-16 — chore (between rounds 858 and 859): Prettier owns Markdown
 

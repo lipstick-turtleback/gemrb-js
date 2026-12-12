@@ -57,7 +57,7 @@ test("every flagged area-extension PRO decodes; real fields pin the layout", { s
 	assert.equal(flagged, 94, "94 of 140 demo projectiles carry an area extension");
 
 	// Field pins read out of real bytes: offsets + normalizations are the
-	// PROImporter::GetAreaExtension reads documented in specs/projectiles.md §3.
+	// PROImporter::GetAreaExtension reads documented in mechanics/projectiles.md §3.
 	const arrowEx = parsed.get("ARROWEX");
 	assert.ok(arrowEx);
 	assert.equal(arrowEx.speed, 40);

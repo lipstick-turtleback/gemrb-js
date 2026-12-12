@@ -195,7 +195,7 @@ This is a candidate rounding policy [P]. Need verify whether applied before resi
 
 ## 28. Projectile mechanics
 
-> **grb-js review — Partial.** The normalized distance examples are arithmetically correct. [Projectile motion](../../specs/projectiles.md) uses path steps, speed and flags. A line projectile can apply effects during travel without moving its position. Compare a line and ordinary projectile aimed at the same point before using distance to predict impact.
+> **grb-js review — Partial.** The normalized distance examples are arithmetically correct. [Projectile motion](../projectiles.md) uses path steps, speed and flags. A line projectile can apply effects during travel without moving its position. Compare a line and ordinary projectile aimed at the same point before using distance to predict impact.
 
 **Source draft**
 

@@ -80,7 +80,7 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   not**: they grey only through `Game::TimeStoppedFor` (`:1056–1060`), which is a real
   Time Stop, never the pause.
   How the grey is applied to 8-bit and 32-bit sprites, and the port's deviation for
-  32-bit EE tiles, is in [mechanics/rendering.md](../mechanics/rendering.md#grey-and-sepia-pause-time-stop-dreams).
+  32-bit EE tiles, is in [mechanics/rendering.md](rendering.md#grey-and-sepia-pause-time-stop-dreams).
 - **Selection circles** are always drawn (`Actor.cpp:8511–8530`), and the
   last-actor green arrow is hidden (`GameControl.cpp:596–601`).
 - **Cutscene input.** `BlocksEvents` lets events through during a cutscene while

@@ -912,7 +912,7 @@ verbatim with original dates and headings. Earlier entries:
   `Interface.cpp:2771–2800`): quiver slots 11–14 sit _below_ melee slots 35–38,
   so ammo equipped codes `slot − SLOT_MELEE` are negative — the sign that
   `FindRangedWeapon`'s `Equipped >= 0 → fist` guard tests. Recorded in
-  `specs/inventory.md` with `Interface.h:222–225` EFFECT cites.
+  `mechanics/item-icons-and-trade.md` with `Interface.h:222–225` EFFECT cites.
 - **Tooling fix:** the method census (`port-methods.mjs`) and stub generator
   (`port-stubs.mjs`) now count `#private` methods as implemented (regex `#?`),
   so private upstream helpers ported as `#name` no longer read as gaps or get
@@ -1063,7 +1063,7 @@ verbatim with original dates and headings. Earlier entries:
   `*` default accordingly.
 - **TranslateStat** reused the `readDamageTypeTable` convention (resolve against
   the transcribed `IE` registry; numeric cell = index; unknown → 0). Documented in
-  the new `specs/gamedata-tables.md`.
+  the new `mechanics/gamedata-tables.md`.
 - GameData.cpp portPercent 52 → 56 (stubs 20 → 15).
 
 ## 2026-11-15 — round 661: GameData itemsnd / itemuse readers (Batch 284)
@@ -1100,7 +1100,7 @@ verbatim with original dates and headings. Earlier entries:
   (`:25–29`) and `GetTile` (`:45–51`, bounds-checked). Added the
   `overlays`/`rainOverlays`/`tiles` storage fields to the constructor. Four
   headless tests (`batch286-tilemap-overlays.test.js`) pin them; law recorded in
-  `specs/rendering-order.md` (the data side of the DrawOverlays layer).
+  `mechanics/rendering-order.md` (the data side of the DrawOverlays layer).
 - Deferred `AddTile` (the largely-unused `TileObject` class) and `UpdateDoors`
   (needs `Door.SetNewOverlay`).
 - TileMap.cpp portPercent 65 → 70 (stubs 8 → 4).
@@ -1112,7 +1112,7 @@ verbatim with original dates and headings. Earlier entries:
   (`Game.cpp:292–300`, current hour = `GameTime / hour_size` integer division,
   applied to every PC then NPC inventory). Added the `familiars` field to the
   constructor. Four headless tests (`batch287-game-familiar-expiry.test.js`) pin
-  them; law recorded in `specs/tick-loop.md`.
+  them; law recorded in `mechanics/tick-loop.md`.
 - Scouted `IncrementChapter` (needs `locals` + `PCStats.incrementChapter`) and
   `EffectQueue.RemoveBonusMemorizations` (needs the `RemoveMemo` helper) — both
   longer chains, deferred.
@@ -1170,7 +1170,7 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   falling back to the fist. Six headless tests
   (`batch290-inventory-usedweapon.test.js`) pin them on the BG2 slot layout.
 - Added the `SLOT_EFFECT` enum (`Interface.h:220–228`) that `QuerySlotEffects`
-  returns; law recorded in `specs/inventory.md`.
+  returns; law recorded in `mechanics/item-icons-and-trade.md`.
 - Inventory.cpp portPercent 57 → 60 (stubs 19 → 17).
 
 ## 2026-11-15 — round 668: Inventory GetEquipmentInfo (Batch 291)
@@ -1182,7 +1182,7 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   per-header charges rule (`0xffff` when the header has no charges, else
   `Usages[ehc]`). The upstream pre-sized `headerList[pos]` becomes a push. Five
   headless tests (`batch291-inventory-equipmentinfo.test.js`) pin it; law recorded
-  in `specs/inventory.md`.
+  in `mechanics/item-icons-and-trade.md`.
 - Inventory.cpp portPercent 60 → 62 (stubs 17 → 16).
 
 ## 2026-11-15 — round 669: Game LoadCRTable (Batch 292)
@@ -1219,7 +1219,7 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   and `ModifyColor` (`:1019–1022`, override by GUI index via the injected
   `getColorName` service standing in for `DisplayMessage.GetColorName`). Added the
   `colors` map field. Four headless tests (`batch294-gamedata-colors.test.js`) pin
-  them; law recorded in `specs/gamedata-tables.md`.
+  them; law recorded in `mechanics/gamedata-tables.md`.
 - GameData.cpp portPercent 60 → 63 (stubs 11 → 8).
 
 ## 2026-11-15 — round 672: Game SelectActor (Batch 295)
@@ -1230,7 +1230,7 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   NPC-area-viewer update, first-selection sound, `EF_SELECTION` (128) event and
   the `Infravision` re-run. Added the `SELECT_NORMAL/REPLACE/QUIET` flags
   (`Game.h:56–58`) and `EF_SELECTION`. Nine headless tests
-  (`batch295-game-selectactor.test.js`) pin it; law recorded in `specs/interaction.md`.
+  (`batch295-game-selectactor.test.js`) pin it; law recorded in `mechanics/interaction.md`.
 - **Kept the int contract:** `Selectable.Select` takes an int upstream, so the port
   passes `1`/`0` (not booleans) — `isSelected()` tests `Selected === 1`.
 - Scouted the dual-class chain (`GetActiveClass`→`IsDualInactive`→`IsDualSwap`) and
@@ -1257,7 +1257,7 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   modulation when `COLOR_MOD` is set, else set `COLOR_MOD` and take the tint at
   full alpha. The upstream `Color&`/`BlitFlags&` out-params become the returned
   `{ tint, flags }`. Three headless tests (`batch297-game-globaltint.test.js`) pin
-  it; law recorded in `specs/rendering-order.md`.
+  it; law recorded in `mechanics/rendering-order.md`.
 - Game.cpp portPercent 76 → 77 (stubs 15 → 14).
 
 ## 2026-11-15 — round 675: Map global-ID entity lookups (Batch 298)

@@ -4,7 +4,7 @@
 //   GRB_TEST_DATA=1 npm test
 //
 // This is the suite that validates the byte table in
-// docs/engine/specs/cre-format.md against all 3154 classic CREs in the
+// docs/engine/mechanics/cre-format.md against all 3154 classic CREs in the
 // demo's Creature.bif — byte-identical round-trips plus semantic spot
 // checks on hand-picked creatures (MONTARES the mage, an effect-bearing
 // creature, a stub).

@@ -12,7 +12,7 @@ and authored AI alike. Equipped weapon headers supply speed,
 reach, THAC0 bonus, and damage dice. With no weapon the port uses a
 1d2 fist fallback. `core/GameScript/GSUtils.cpp:1638–1641`,
 `core/Inventory.cpp:1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7672`.
-[Attack action and reach](../specs/bcs-interpreter.md#12-weapon-reach-and-the-attackcore-walk-or-swing-round-65-landed)
+[Attack action and reach](bcs-interpreter.md#12-weapon-reach-and-the-attackcore-walk-or-swing-round-65-landed)
 
 APR is stored doubled. CRE import doubles the raw byte and subtracts
 11 when the result exceeds 10. Each round flips a per-actor bit and
@@ -36,7 +36,7 @@ Monk unarmed APR is
 `GameData.cpp:820–858`).
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:2837–2855,6689–6712,6814–6849,7455–7486`.
-[APR and Haste details](../specs/stat-mods.md#reversetohit-and-the-thac0apr-import-round-45)
+[APR and Haste details](stat-mods.md#reversetohit-and-the-thac0apr-import-round-45)
 
 ## Hit roll and defense
 
@@ -76,7 +76,7 @@ Weapon proficiency stars feed the specialisation table, and
 applies its multiplier from an invisible attacker (`Actor.js:4779`;
 `Actor.cpp:4781–4949`).
 `core/Scriptable/Actor.cpp:7162–7300,7530–7574,10866–10919`.
-[Defense, stat buckets, and invisibility](../specs/stat-mods.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56) ·
+[Defense, stat buckets, and invisibility](stat-mods.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56) ·
 [Hit-law pin](../../../packages/engine/test/r2210-attack-hit-law.test.js)
 
 ## Damage, ranged attacks, and recovery
@@ -90,8 +90,8 @@ The shared damage routine converts weapon damage type, applies the
 100% can absorb damage, and the supported over-100% rule can heal
 from it. A lethal stunning hit can leave a living, sleeping target
 at 1 HP. `core/Scriptable/Actor.cpp:4438–4454,7548–7558,7675–7689,9888`.
-[Damage types and resistances](../specs/stat-mods.md#damage-type-resistances-ops-2731-8489--dmginfo2da) ·
-[Stunning damage](../specs/stat-mods.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
+[Damage types and resistances](stat-mods.md#damage-type-resistances-ops-2731-8489--dmginfo2da) ·
+[Stunning damage](stat-mods.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
 
 Ranged attacks go through the ported projectile system: `UseItem`
 launches the missile (`Projectile`, `core/Projectile.js`), the map
@@ -100,7 +100,7 @@ with the same hit comparison as melee. Launcher/ammunition selection
 and consumption follow the item's extended headers, ranged modifiers
 are the ITM's own, and the travel law (speed, area of effect, traps,
 dormant projectiles written into a save) is the one in
-[Projectile behavior](../specs/projectiles.md).
+[Projectile behavior](projectiles.md).
 [Combat tests](../../../packages/engine/test/r1340-combat-ee.test.js)
 
 Lethal ordinary damage runs `Actor::Die` in full: the `REALLYDIED`
@@ -114,4 +114,4 @@ Healing, poisons, regeneration, and their timings are covered under
 [recovery path](commerce.md#rooms-and-rest).
 `core/Scriptable/Actor.cpp:5613–5722`.
 [Combat test](../../../packages/engine/test/r1340-combat-ee.test.js) ·
-[Weapon dice and bonuses](../specs/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)
+[Weapon dice and bonuses](equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)

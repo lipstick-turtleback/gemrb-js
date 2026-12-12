@@ -269,6 +269,6 @@ resources. An area preview uses its first entrance or the map center
 and adjusts blocked landings. Travel keeps the same live hero and uses
 the exit's destination placement. Loading a save uses the saved area,
 coordinates, and party. The normal-start test is independent of travel
-and preview placement. [Placement law and vectors](../specs/area-placement.md) ·
+and preview placement. [Placement law and vectors](area-placement.md) ·
 Resolver tests (`_archive_/sim/test/entrance.test.js`) ·
-[Opening route](../specs/feature-audit.md#integrated-dungeon-encounter)
+[Opening route](../archive/audits/feature-audit.md#integrated-dungeon-encounter)

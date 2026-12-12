@@ -88,7 +88,7 @@ Current work lives in [port status](../port-status.md).
   exact upstream law — the reroll chaining, the (-1,-1) targetpos quirk, the
   WMLevelMod save/restore, and the correction that CastSpellPoint _does_ call
   CheckWildSurge — is documented in
-  [wild-surge.md](../specs/wild-surge.md) so the port need not re-dig.
+  [wild-surge.md](../mechanics/wild-surge.md) so the port need not re-dig.
 
 ## 2026-11-14 — round 378: breadth-first Batch 2 — manager/loader contracts
 

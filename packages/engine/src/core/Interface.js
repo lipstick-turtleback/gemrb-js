@@ -3787,7 +3787,7 @@ export function getNextScript() {
  *
  * Upstream has no "skip the menus" path: a process always runs `Start.OnLoad` first, and the
  * field is only ever replaced by another SetNextScript. Host dev entries do exactly that (they
- * arm DevStart, specs/boot-order.md §3). This seam exists only for headless harnesses — unit
+ * arm DevStart, mechanics/boot-order.md §3). This seam exists only for headless harnesses — unit
  * tests and soak probes — that build a game by hand without any GUI-script entry, where a
  * pending `Start.OnLoad` would run over the live game on the first flag pass. Not an upstream
  * member (rule 13; decisions.md r2281/r2282).

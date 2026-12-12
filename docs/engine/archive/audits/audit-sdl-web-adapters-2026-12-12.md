@@ -14,7 +14,7 @@ References (SDL2 `release-2.30.x`, zlib): `src/video/emscripten/SDL_emscriptenev
 `SDL_ResetKeyboard`), `src/events/SDL_windowevents.c`, `src/video/SDL_video.c`
 (`SDL_VideoInit`), `src/joystick/emscripten/SDL_sysjoystick.c`,
 `src/audio/emscripten/SDL_emscriptenaudio.c`; the rules in
-[`specs/sdl-compat.md`](../../specs/sdl-compat.md); AGENTS.md rules 12, 21, 23.
+[`mechanics/sdl-compat.md`](../../mechanics/sdl-compat.md); AGENTS.md rules 12, 21, 23.
 
 Findings are numbered SWA-n (SDL web adapters). Severity: P1 = silent failure or leak,
 P2 = SDL semantics/data-shape divergence the driver can observe, P3 = shape divergence

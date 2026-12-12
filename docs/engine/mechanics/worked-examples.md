@@ -1,7 +1,7 @@
 # Worked gameplay examples
 
 [Gameplay index](index.md) ·
-[Verification checklist](../specs/mechanics-verification-checklist.md)
+[Verification checklist](mechanics-verification-checklist.md)
 
 These examples isolate rules that are easy to confuse when several systems
 run in the same tick. Values marked synthetic are inputs to a test or a
@@ -23,7 +23,7 @@ calculation. The opening and quest examples use authored BG2 demo resources.
    center fallback.
 
 `core/Game.cpp:393–431`, `core/Map.cpp:285–330`.
-[Real placement measurements](../specs/feature-audit.md#player-start-and-rendering-details) ·
+[Real placement measurements](../archive/audits/feature-audit.md#player-start-and-rendering-details) ·
 Entrance tests (`_archive_/sim/test/entrance.test.js`)
 
 ## Attack resolution with fractional APR and typed damage
@@ -52,7 +52,7 @@ the actor remains at 1 HP. A matching live effect extends its duration
 by the additional term instead. The upcoming actor effect pass
 asserts sleep and helplessness.
 `core/Scriptable/Actor.cpp:4438–4454`.
-[Stunning and duration details](../specs/stat-mods.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
+[Stunning and duration details](stat-mods.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
 
 ## Casting, saves, and recurring effects
 
@@ -75,7 +75,7 @@ drops a normal effect. This uses two categories from one cached
 set of d20s. Damage resistance is a later calculation for a
 damage effect that reaches its target.
 `core/EffectQueue.cpp:994–1076`, `core/Scriptable/Actor.cpp:3233–3312`.
-[Saving throw vectors](../specs/saving-throws.md)
+[Saving throw vectors](saving-throws.md)
 
 At logical tick 30, consider a poison with a one-second cadence
 on a 15-tick clock. It can tick immediately because 30 is a
@@ -86,7 +86,7 @@ regeneration tick is 62. This separates poison's clock boundary
 from regeneration's per-record timer. It also separates poison
 damage resistance from the poisoned state.
 `plugins/FXOpcodes/FXOpcodes.cpp:1921–2024,3478–3535`.
-[Poison and regeneration](../specs/equipment-effects.md)
+[Poison and regeneration](equipment-effects.md)
 
 ## Access checks, inventory, and merchant price
 
@@ -97,7 +97,7 @@ Test the trap's detected flag, the lock, and the open state
 independently. When a trap fires, verify its trigger and script
 execution as well as the visible cue.
 `core/Scriptable/Highlightable.cpp:53–79,171–239,270–316`.
-[Thieving mechanics](../specs/thieving.md)
+[Thieving mechanics](thieving.md)
 
 For a synthetic pack with 7 units of one resref and a cap of 10,
 adding 5 through the cap-aware merge leaves stacks of 10 and 2.
@@ -135,5 +135,5 @@ visited area to exercise restored ARE state as well as GAM
 party state. `core/GameScript/Actions.cpp:2988–2992,4151–4160`,
 `core/GameScript/GameScript.cpp:1859–1926`,
 `core/Game.cpp:1228–1270`.
-[Authored script trace](../specs/bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602) ·
-[Campaign integration](../specs/feature-audit.md#integrated-dungeon-encounter)
+[Authored script trace](bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602) ·
+[Campaign integration](../archive/audits/feature-audit.md#integrated-dungeon-encounter)

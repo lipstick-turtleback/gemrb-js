@@ -2159,7 +2159,7 @@ back for one minute.
 
 ## 2026-12-08 — the specs are the law, so their cites get a guard (r2159)
 
-Rule 10 makes `docs/engine/specs/` authoritative: "later work cites the docs and must not re-read
+Rule 10 makes `docs/engine/mechanics/` authoritative: "later work cites the docs and must not re-read
 upstream C++ for questions the docs already answer". That only holds if the cite can be opened. But
 `check-oracle-cites` deliberately skips `docs/`, for a good reason — the decision log and the audit
 reports record history, and a dated entry quoting a range as it stood must not be rewritten. The
@@ -2268,7 +2268,7 @@ Two boundaries are stated rather than silently tolerated:
 - **The twelve port-only fields are host wrappers, not extra settings.** The guard prints them so the
   next round can see the shape of the divergence instead of a bare pass.
 
-`docs/engine/specs/interface-config.md` carries the law the guard cannot see (rule 10: dig once). The
+`docs/engine/mechanics/interface-config.md` carries the law the guard cannot see (rule 10: dig once). The
 CFG reader is line-oriented with its own quirks worth writing down — blank and `#` lines skipped, the
 split on the **first** `=` only, both sides trimmed; the search order that ends in `./GemRB.cfg` and
 treats "no config at all" as legal; the three consuming lambdas that **erase** every key they take, so
@@ -3558,19 +3558,19 @@ the first version happened:
   real class (`CheckTrigger`, AOE pass, cones); `Actor::Die` is implemented in full. The page now
   describes the engine with its own line cites, and its hit-roll section names
   `resolveNonCriticalAttack` (r2210's extracted, pinned comparison).
-- **`specs/stat-mods.md` + `specs/equipment-effects.md`** called weapon-style AC "dead / unported".
+- **`mechanics/stat-mods.md` + `mechanics/equipment-effects.md`** called weapon-style AC "dead / unported".
   Both halves were false: the block is ported (`Actor.js:4749–4760`) and `stylbonu.2da` answers
   0/1/1 AC for 0/1/2 stars on the retail disc. The original mistake was reading "no shipped CRE
   carries the pips" (0 of 4 735) as "nothing writes them" — BG2 trains proficiency stats 111–114 at
   level-up. The same pass found _five more_ stale "unported" claims in `equipment-effects.md`
   (resistances, `WEAPON_BYPASS`, the invisibility/DEX strip, `Timers.checkHP`, portrait icons, the
   rest fast-forward): all ported. That file now contains zero "unported" assertions.
-- **`mechanics/magic.md` + `specs/casting-time.md`** claimed no slot expenditure, no countdown,
+- **`mechanics/magic.md` + `mechanics/casting-time.md`** claimed no slot expenditure, no countdown,
   `HaveSpell` ignoring the usable flag, no area detonation, and `round_size = 60`. All false:
   `haveSpell(resref, flags)` honours the flag and spends under `HS_DEPLETE`;
   `Scriptable.spellCast` applies mental speed and `clamp(0,10) × round_size / 10`; `Projectile` has
   the explode/AOE/cone passes; `round_size` is **90** (so N → N × 9 ticks), `attack_round_size`
-  **100**. `specs/casting-window.md` is a round-261 design record, so it is now annotated as
+  **100**. `mechanics/casting-window.md` is a round-261 design record, so it is now annotated as
   historical — naming `castSpellNow`/`sim.game.worldTick` as belonging to the deleted package and
   pointing at `Scriptable.spellCast` instead.
 

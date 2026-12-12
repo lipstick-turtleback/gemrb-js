@@ -4,7 +4,7 @@
 
 ## 01. Dice and probability
 
-> **grb-js review — Partial.** Fair independent dice give the stated mean and variance. The 45% example assumes 12 is already the first successful face. At THAC0 10 against AC −2, GemRB needs 13, giving 8/20 or 40% under ordinary conditions. The sample function never checks the returned face, so a scripted 7 on a d6 slips through. See [hit rolls](../combat.md) and [shared probability](../../specs/saving-throws.md).
+> **grb-js review — Partial.** Fair independent dice give the stated mean and variance. The 45% example assumes 12 is already the first successful face. At THAC0 10 against AC −2, GemRB needs 13, giving 8/20 or 40% under ordinary conditions. The sample function never checks the returned face, so a scripted 7 on a d6 slips through. See [hit rolls](../combat.md) and [shared probability](../saving-throws.md).
 
 **Source draft**
 

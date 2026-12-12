@@ -11,7 +11,7 @@ party leaves the area, provided the destination permits saving.
 The browser captures the live state at the request and publishes the
 complete slot to storage afterward.
 
-[Save eligibility and autosave rules](../specs/savegame.md#8-scripted-bg2-autosave)
+[Save eligibility and autosave rules](savegame.md#8-scripted-bg2-autosave)
 
 ## Slots and files
 
@@ -30,7 +30,7 @@ keeps the world map alongside them. BG2:EE stores it inside the archive.
 GAM holds campaign and party records. SAV holds changed areas and other
 resources.
 
-[Native save formats and slot flow](../specs/savegame.md)
+[Native save formats and slot flow](savegame.md)
 
 ## State that survives reload
 
@@ -43,4 +43,4 @@ effects are rebuilt from worn items after loading.
 The SAV also carries saved stores and unchanged areas retained from an
 earlier load. Check effect contributions after the next effect refresh.
 
-[Serialization and archive carry-forward](../specs/savegame.md#2-save-flow-dosavegame-savegameiteratorcpp387-verbatim)
+[Serialization and archive carry-forward](savegame.md#2-save-flow-dosavegame-savegameiteratorcpp387-verbatim)

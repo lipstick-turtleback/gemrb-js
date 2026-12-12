@@ -27,14 +27,14 @@ covers yet.
 
 ### Relationship to the sibling audits
 
-| Doc                                                                              | Axis                                          | This plan's use                                  |
-| -------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| [full-port-plan.md](full-port-plan.md)                                           | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there    |
-| [Archived format audit](archive/format-coverage.md)                              | per-format **byte** audit (parsers)           | historical audit evidence for format consumers   |
-| [correctness-audit.md](archive/correctness-audit.md)                             | constant **tables** vs oracle headers         | every table found in a pass gets a row there     |
-| [Port status](port-status.md)                                                    | Current feature gaps and priorities           | Record findings in the ledger pending queue      |
-| [mechanics-verification-checklist.md](specs/mechanics-verification-checklist.md) | gameplay **rules** evidence format            | reuse its evidence format for behavior pins      |
-| [port-manifest.json](../../port-manifest.json)                                   | machine-readable source→target status         | every pass updates it; it is the progress ledger |
+| Doc                                                                                  | Axis                                          | This plan's use                                  |
+| ------------------------------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------ |
+| [full-port-plan.md](full-port-plan.md)                                               | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there    |
+| [Archived format audit](archive/format-coverage.md)                                  | per-format **byte** audit (parsers)           | historical audit evidence for format consumers   |
+| [correctness-audit.md](archive/correctness-audit.md)                                 | constant **tables** vs oracle headers         | every table found in a pass gets a row there     |
+| [Port status](port-status.md)                                                        | Current feature gaps and priorities           | Record findings in the ledger pending queue      |
+| [mechanics-verification-checklist.md](mechanics/mechanics-verification-checklist.md) | gameplay **rules** evidence format            | reuse its evidence format for behavior pins      |
+| [port-manifest.json](../../port-manifest.json)                                       | machine-readable source→target status         | every pass updates it; it is the progress ledger |
 
 ## 2. The recursion
 
@@ -110,18 +110,18 @@ Priority follows full-port-plan §"Priority order" — the update-order spine fi
 because that is where selective-port gaps hide. Each pass = one or more rounds;
 each round ends with the rule-8 verify chain and a `Totals:` commit.
 
-| #   | L0 subsystem                         | GemRB scope (core/)                                                                                                                                                                | grb-js scope                                                                                                                                 | Spec anchor                                                                                                                                              |
-| --- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Tick/update spine**                | `Interface.cpp` (Main/GSUpdate), `GlobalTimer.cpp`, `Game.cpp` (UpdateScripts/AdvanceTime), `Map.cpp` (Update*), `Scriptable/Scriptable.cpp` (Update/TickScripting/ProcessActions) | `game.js`, `map.js`, `world.js`, `time.js`, `scriptable.js`, `script-runner.js`                                                              | [tick-loop](specs/tick-loop.md), [area-boot-sequence](specs/area-boot-sequence.md)                                                                       |
-| 2   | **Effects & stat rebuild**           | `EffectQueue.cpp`, `Effect.cpp`, `FXOpcodes.cpp` (plugin), `Actor.cpp` (RefreshEffects/RefreshPCStats/InitRound)                                                                   | `effects.js`, `spells.js`, `stats.js`, `equip-effects.js`, `dmginfo.js`, `ability-bonuses.js`                                                | [effects](specs/effects.md), [stat-mods](specs/stat-mods.md), [equipment-effects](specs/equipment-effects.md)                                            |
-| 3   | **Combat**                           | `Actor.cpp` (PerformAttack/GetDefense/LuckyRoll/Damage/HandleDamageTypeMods), `CombatInfo.cpp`, `Projectile.cpp` hit path                                                          | `combat.js`, `projectiles.js`, `orientation.js`                                                                                              | [stat-mods](specs/stat-mods.md), [saving-throws](specs/saving-throws.md), [projectiles](specs/projectiles.md)                                            |
-| 4   | **GameScript census**                | `GameScript/{Actions,Triggers,GSUtils,Objects,Matching,Targets,GameScript,ParseBCS}.cpp`                                                                                           | `script-actions.js`, `script-triggers.js`, `script-variables.js`, `script-registry.js`, `script-loader.js`, `script-text.js`                 | [bcs-interpreter](specs/bcs-interpreter.md)                                                                                                              |
-| 5   | **Movement & world entities**        | `Scriptable/Movable.cpp`, `PathFinder*.cpp`, `TraversabilityCache.cpp`, `Scriptable/{Door,Container,InfoPoint,Highlightable}.cpp`, `IniSpawn.cpp`                                  | `movable.js`, `pathfinder.js`, `searchmap.js`, `doors.js`, `containers.js`, `interaction.js`, `entrance.js`, `area-boot.js`, `encounters.js` | [movement-pathfinding](specs/movement-pathfinding.md), [doors](specs/doors.md), [containers](specs/containers.md), [are-entities](specs/are-entities.md) |
-| 6   | **Inventory, items, stores, spells** | `Inventory.cpp`, `Item.cpp`, `Store.cpp`, `Spellbook.cpp`, `Spell.cpp`, `ProjectileServer.cpp`                                                                                     | `inventory.js`, `equip.js`, `store.js`, `spells.js` (book side), `random-treasure.js`, `thieving.js`                                         | [inventory](specs/inventory.md), [thieving](specs/thieving.md)                                                                                           |
-| 7   | **Dialog, display, banter, journal** | `DialogHandler.cpp`, `Dialog.cpp`, `DisplayMessage.cpp`, `Scriptable/OverHeadText.cpp`, `Game.cpp` (journal/banter timers)                                                         | `dialog.js`, `display.js`, `banter.js`, `journal.js`, `log.js`                                                                               | [dialog](specs/dialog.md), [banter](specs/banter.md)                                                                                                     |
-| 8   | **Persistence & campaign**           | `SaveGameIterator.cpp`, `SaveGameAREExtractor.cpp`, GAM/SAV/WMP importers (plugins), `WorldMap.cpp`, `Calendar.cpp`                                                                | `save.js`, `actor-save.js`, `levelup.js`, `chargen.js`, core `gam/sav/wmp`                                                                   | [savegame](specs/savegame.md), mechanics pages                                                                                                           |
-| 9   | **Animation & render law**           | `CharAnimations.cpp`, `Animation*.cpp`, `ScriptedAnimation.cpp`, `TileMap.cpp`, `FogRenderer.cpp`, `Palette.cpp`                                                                   | core `avatars.js`, `render/`, `formats/bam                                                                                                   | vvc                                                                                                                                                      | vef`, host canvas | [actor-animations](specs/actor-animations.md), [avatar-animation](specs/avatar-animation.md), [rendering-order](specs/rendering-order.md) |
-| 10  | **Platform seams & host**            | `Video/`, `Audio/`, `GUI/` boundaries, `Interface` config/initvars                                                                                                                 | `packages/platform-{node,web}`, `apps/web` seams                                                                                             | [platform-interface](platform-interface.md), [ui-overhaul](../web/ui-overhaul.md), [hud-parity](../web/hud-parity.md)                                    |
+| #   | L0 subsystem                         | GemRB scope (core/)                                                                                                                                                                | grb-js scope                                                                                                                                 | Spec anchor                                                                                                                                                              |
+| --- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | **Tick/update spine**                | `Interface.cpp` (Main/GSUpdate), `GlobalTimer.cpp`, `Game.cpp` (UpdateScripts/AdvanceTime), `Map.cpp` (Update*), `Scriptable/Scriptable.cpp` (Update/TickScripting/ProcessActions) | `game.js`, `map.js`, `world.js`, `time.js`, `scriptable.js`, `script-runner.js`                                                              | [tick-loop](mechanics/tick-loop.md), [area-boot-sequence](mechanics/area-boot-sequence.md)                                                                               |
+| 2   | **Effects & stat rebuild**           | `EffectQueue.cpp`, `Effect.cpp`, `FXOpcodes.cpp` (plugin), `Actor.cpp` (RefreshEffects/RefreshPCStats/InitRound)                                                                   | `effects.js`, `spells.js`, `stats.js`, `equip-effects.js`, `dmginfo.js`, `ability-bonuses.js`                                                | [effects](mechanics/effects.md), [stat-mods](mechanics/stat-mods.md), [equipment-effects](mechanics/equipment-effects.md)                                                |
+| 3   | **Combat**                           | `Actor.cpp` (PerformAttack/GetDefense/LuckyRoll/Damage/HandleDamageTypeMods), `CombatInfo.cpp`, `Projectile.cpp` hit path                                                          | `combat.js`, `projectiles.js`, `orientation.js`                                                                                              | [stat-mods](mechanics/stat-mods.md), [saving-throws](mechanics/saving-throws.md), [projectiles](mechanics/projectiles.md)                                                |
+| 4   | **GameScript census**                | `GameScript/{Actions,Triggers,GSUtils,Objects,Matching,Targets,GameScript,ParseBCS}.cpp`                                                                                           | `script-actions.js`, `script-triggers.js`, `script-variables.js`, `script-registry.js`, `script-loader.js`, `script-text.js`                 | [bcs-interpreter](mechanics/bcs-interpreter.md)                                                                                                                          |
+| 5   | **Movement & world entities**        | `Scriptable/Movable.cpp`, `PathFinder*.cpp`, `TraversabilityCache.cpp`, `Scriptable/{Door,Container,InfoPoint,Highlightable}.cpp`, `IniSpawn.cpp`                                  | `movable.js`, `pathfinder.js`, `searchmap.js`, `doors.js`, `containers.js`, `interaction.js`, `entrance.js`, `area-boot.js`, `encounters.js` | [movement-pathfinding](mechanics/movement-pathfinding.md), [doors](mechanics/doors.md), [containers](mechanics/containers.md), [are-entities](mechanics/are-entities.md) |
+| 6   | **Inventory, items, stores, spells** | `Inventory.cpp`, `Item.cpp`, `Store.cpp`, `Spellbook.cpp`, `Spell.cpp`, `ProjectileServer.cpp`                                                                                     | `inventory.js`, `equip.js`, `store.js`, `spells.js` (book side), `random-treasure.js`, `thieving.js`                                         | [inventory](mechanics/item-icons-and-trade.md), [thieving](mechanics/thieving.md)                                                                                        |
+| 7   | **Dialog, display, banter, journal** | `DialogHandler.cpp`, `Dialog.cpp`, `DisplayMessage.cpp`, `Scriptable/OverHeadText.cpp`, `Game.cpp` (journal/banter timers)                                                         | `dialog.js`, `display.js`, `banter.js`, `journal.js`, `log.js`                                                                               | [dialog](mechanics/dialog.md), [banter](mechanics/banter.md)                                                                                                             |
+| 8   | **Persistence & campaign**           | `SaveGameIterator.cpp`, `SaveGameAREExtractor.cpp`, GAM/SAV/WMP importers (plugins), `WorldMap.cpp`, `Calendar.cpp`                                                                | `save.js`, `actor-save.js`, `levelup.js`, `chargen.js`, core `gam/sav/wmp`                                                                   | [savegame](mechanics/savegame.md), mechanics pages                                                                                                                       |
+| 9   | **Animation & render law**           | `CharAnimations.cpp`, `Animation*.cpp`, `ScriptedAnimation.cpp`, `TileMap.cpp`, `FogRenderer.cpp`, `Palette.cpp`                                                                   | core `avatars.js`, `render/`, `formats/bam                                                                                                   | vvc                                                                                                                                                                      | vef`, host canvas | [actor-animations](mechanics/actor-animations.md), [avatar-animation](mechanics/avatar-animation.md), [rendering-order](mechanics/rendering-order.md) |
+| 10  | **Platform seams & host**            | `Video/`, `Audio/`, `GUI/` boundaries, `Interface` config/initvars                                                                                                                 | `packages/platform-{node,web}`, `apps/web` seams                                                                                             | [platform-interface](platform-interface.md), [ui-overhaul](../web/ui-overhaul.md), [hud-parity](../web/hud-parity.md)                                                    |
 
 Passes 1–3 are the P0 spine; 4–8 are breadth; 9–10 are presentation/host contracts
 (the sim-side of each still gets the full checklist — presentation deviations are
@@ -129,7 +129,7 @@ Passes 1–3 are the P0 spine; 4–8 are breadth; 9–10 are presentation/host c
 
 **Status:** pass 1 (tick/update spine) **closed round 233** — 11 branch-diff gaps
 found, fixed + pinned in `tick-spine.test.js`, laws recorded in
-[tick-loop.md §3.5](specs/tick-loop.md), leftovers in the gap review
+[tick-loop.md §3.5](mechanics/tick-loop.md), leftovers in the gap review
 (StateOverrideTime, CanFree, hibernate partition, AdvanceTime ≥1h limbs);
 the §6 manifest finding closed (74 entries, all 48 sim modules, vocabulary
 normalized). Pass 2 (effects & stat rebuild) **core closed rounds 234–235** —
@@ -145,31 +145,31 @@ copy-based memorization; mxsplwis.2da, Spellbook.cpp:660–688); the PCF
 post-change loop, charm snap-out (needs op 5), EFFECT_REINIT_ON_LOAD (needs those
 opcodes), checkHP hack and FirstApply/SetPosition are latent on unported handlers.
 Next: pass 3 (combat) — **started round 237** with BG2 spell disruption
-(damage interrupts casting, specs/spell-disruption.md) and **round 238** casting
-time (mental speed + op 189 CastingSpeedModifier, specs/casting-time.md) and
+(damage interrupts casting, mechanics/spell-disruption.md) and **round 238** casting
+time (mental speed + op 189 CastingSpeedModifier, mechanics/casting-time.md) and
 **round 239** State:Stun/Cure:Stun (op 45/46), **round 240** State:Hold/
 Cure:Hold (op 175/185/162) + match_ids IDS gate, and **round 241** State:Panic/
 fear (op 24) + the flee movement chain, and **round 242** State:Feeblemind/
 Cure:Feeblemind (op 76/77), and **round 243** Overlay:Web (op 157)
-(specs/condition-states.md) — **all five P1 crowd-control setters are now ported**;
+(mechanics/condition-states.md) — **all five P1 crowd-control setters are now ported**;
 **round 245** aligned op 102 to the effect-queue absorption gate and landed the
-globe overlays (op 155/156, specs/spell-protection.md), and **round 246**
+globe overlays (op 155/156, mechanics/spell-protection.md), and **round 246**
 LoreModifier (op 21, mode 2 = guaranteed identify), and **round 247**
 MagicResistanceModifier (op 166, closes the MR loop), and **round 248**
 Protection:Projectile (op 83, live-record projectile-immunity gate), and **round
 250** Protection:Creature (op 100, isProtectedFromCreature wired into seeCore /
 nearest), and **round 252** the weapon-enchantment/item-flags model +
-Protection:Weapons (op 120, specs/weapon-immunity.md) — the protection family is
+Protection:Weapons (op 120, mechanics/weapon-immunity.md) — the protection family is
 complete — and **round 254** Cure:Death (op 32, Raise Dead / Resurrect,
-specs/resurrection.md), and **round 256** Spell:Cast (op 146, via the
+mechanics/resurrection.md), and **round 256** Spell:Cast (op 146, via the
 ForceSpell/ReallyForceSpell action bridge + the name-dispatch case fix) and **round
 257** Spell:CastPoint (op 148, ForceSpellPoint/ReallyForceSpellPoint bridge), and
-**round 261** landed the spellbook casting window (option B, specs/casting-window.md —
+**round 261** landed the spellbook casting window (option B, mechanics/casting-window.md —
 deplete at cast start, interruptible SpellbookCast action, completion promise keeps the
 host .then() contract). The P0 spellcasting core is now faithful; **round 262** added
 Identify (op 149, IDENTIFYMODE stat and onIdentify seam) and **round 263** Spell:Learn
 (op 147, core learnSpell — known-spell array and innate memorization,
-specs/spellbook-learning.md). Remaining depth is the full book-type/level/slot spellbook
+mechanics/spellbook-learning.md). Remaining depth is the full book-type/level/slot spellbook
 model.
 
 ## 6. Known starting findings (seed the queue)
@@ -219,7 +219,7 @@ grep -n "export function" packages/sim/src/<module>.js
 grep -c "\.cpp:\|\.h:" packages/sim/src/<module>.js
 
 # stale-claim sweep in the subsystem's docs
-grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/specs/<spec>.md
+grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<spec>.md
 
 # dead-limb re-verification (example pattern)
 grep -rn "STATE_EXPLODING" _blobs_/gemrb-master/gemrb/

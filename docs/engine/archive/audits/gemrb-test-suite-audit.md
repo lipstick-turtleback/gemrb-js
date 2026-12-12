@@ -170,7 +170,7 @@ The sources therefore stack into three tiers with very different lifetimes:
 | ----- | --------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | **1** | the original binaries on period hardware/OS, plus a player who remembers the feel | expiring, unrecoverable      | once gone, a question about the original's behaviour is **unanswerable**                                            |
 | **2** | GemRB's C++ (`_blobs_/gemrb-master`, pinned)                                      | durable, readable, greppable | it is a _derived_ reading: right where it agrees with tier 1, wrong where it does not — and it cannot tell us which |
-| **3** | our specs (`docs/engine/specs/`) + headless pins (`packages/engine/test/`)        | durable, machine-checked     | only as good as what was captured from tiers 1 and 2                                                                |
+| **3** | our specs (`docs/engine/mechanics/`) + headless pins (`packages/engine/test/`)    | durable, machine-checked     | only as good as what was captured from tiers 1 and 2                                                                |
 
 Three obligations follow, and they are the practical core of this page:
 

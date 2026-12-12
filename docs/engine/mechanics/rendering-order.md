@@ -248,7 +248,7 @@ TileMap is now complete on the engine side.
 
 ### EE water cells
 
-Moved to [mechanics/rendering.md](../mechanics/rendering.md#area-tiles-and-water) (rule 25):
+Moved to [mechanics/rendering.md](rendering.md#area-tiles-and-water) (rule 25):
 the classic three-layer order, the role swap on BG2:EE PVRZ tiles, and the port's
 NearInfinity-style composition.
 

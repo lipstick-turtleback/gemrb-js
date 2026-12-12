@@ -4,7 +4,7 @@ A behavioral description of the engine, reverse-anchored to the GemRB source
 (checked out read-only at `_blobs_/gemrb-master`, treated here by paths
 relative to its `gemrb/` directory, e.g. `core/Interface.cpp:995`).
 It is the reference document for our port: every subsystem described here
-has a concrete spec in [`specs/`](specs) and a place in the
+has a concrete page in [`mechanics/`](mechanics/index.md) and a place in the
 [full-port roadmap](archive/full-port-roadmap.md).
 
 Where GemRB knowingly deviates from the original BG2 engine (Pathfinder
@@ -158,7 +158,7 @@ forced (it is on screen & explored, just got a trigger, or is idle > 15
 ticks). Off-screen neutral actors between `EA_CONTROLLABLE` and
 `EA_EVILCUTOFF` may skip entirely in BG2. A fired trigger sets
 `TriggerCountdown = 5` (5 more evaluation ticks). Full rules:
-[`specs/tick-loop.md`](specs/tick-loop.md).
+[`mechanics/tick-loop.md`](mechanics/tick-loop.md).
 
 ## 6. Scripts: slots, BCS, triggers, actions
 
@@ -197,7 +197,7 @@ game tables (`scrinst`, `dlginst`, `instant`, `actsleep`, `chase` —
 delayed in dialogs per game.
 
 Full semantics, including dialog interaction:
-[`specs/bcs-interpreter.md`](specs/bcs-interpreter.md).
+[`mechanics/bcs-interpreter.md`](mechanics/bcs-interpreter.md).
 
 ## 7. Stats, effects, magic
 
@@ -221,12 +221,12 @@ Timing modes (the single most important effect spec, `core/Effect.h:33-44`):
 permanent, 5 delayed→unsaved, 6 pending(duration, absolute onset), 7
 expired-hook, 8 unsaved permanent, 9 permanent-after-death, 10 limited-in-
 ticks. Conversion table (e.g. 3→0, 4→9, 5→8) and cleanup/FirstApply rules:
-[`specs/effects.md`](specs/effects.md).
+[`mechanics/effects.md`](mechanics/effects.md).
 
 Combat math itself (THAC0, damage roll vs AC, saving throws) lives in
 `Actor::PerformAttack`, `GetDefense`, `LuckyRoll`, and `Projectile::hit`
-callbacks — ported and pinned in [`specs/stat-mods.md`](specs/stat-mods.md)
-and [`specs/saving-throws.md`](specs/saving-throws.md).
+callbacks — ported and pinned in [`mechanics/stat-mods.md`](mechanics/stat-mods.md)
+and [`mechanics/saving-throws.md`](mechanics/saving-throws.md).
 
 ## 8. Movement & pathfinding
 
@@ -245,7 +245,7 @@ their footprint into the searchmap (opaque/impassable) via
 `Door::UpdateDoor` (`core/Scriptable/Door.cpp:65`).
 
 Full spec incl. flags, repathing, and the actor-vs-actor blocking:
-[`specs/movement-pathfinding.md`](specs/movement-pathfinding.md).
+[`mechanics/movement-pathfinding.md`](mechanics/movement-pathfinding.md).
 
 ## 9. Projectiles, spells, animations
 
@@ -273,7 +273,7 @@ journal section, solved/unsolved, and BGEE "immediate/delayed actions"
 semantics. During dialog the engine freezes scriptable AI except the
 interlocutors, and the Python GUI runs the dialogue UI — our port replaces
 that GUI with a plain-JS one (plan §mocks).
-[`specs/dialog.md`](specs/dialog.md).
+[`mechanics/dialog.md`](mechanics/dialog.md).
 
 ## 11. GUI & input (GemRB-specific, ported as plain JS)
 
@@ -304,7 +304,7 @@ worldmap, **zlib-compress the `.ARE`/`.STO` cache files**, write `.gam`,
 preview images. Loading = reverse: GAM parses headers, then each referenced
 ARE rehydrates actors (embedded or CRE files), globals (`kaputz`) restored,
 `game->AdvanceTime` etc.
-[`specs/savegame.md`](specs/savegame.md).
+[`mechanics/savegame.md`](mechanics/savegame.md).
 
 ## 13. Audio, video, ambience (mock targets)
 
@@ -319,62 +319,11 @@ except the _tick hooks_ they share; ported as silent recording mocks.
 
 ## Spec index
 
-The [BG2 gameplay mechanics reference](mechanics/index.md) follows the player-facing rules in gameplay order.
-The [mechanics verification checklist](specs/mechanics-verification-checklist.md)
-gives an audit sequence and evidence format for comparing those rules with GemRB.
+Every subsystem's law now lives in [`mechanics/`](mechanics/index.md) (AGENTS.md
+rule 25): the gameplay pages in play order, then the engine-law pages by subsystem.
+Related method docs:
 
-| Spec                                                                                   | Content                                                                                      |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| [specs/tick-loop.md](specs/tick-loop.md)                                               | host loop, ticks, clocks, pause/fade, update order, actor scheduling                         |
-| [specs/pause.md](specs/pause.md)                                                       | soft pause: what freezes, what greys, what keeps running                                     |
-| [specs/boot-order.md](specs/boot-order.md)                                             | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it         |
-| [specs/area-boot-sequence.md](specs/area-boot-sequence.md)                             | area activation, script stagger, persistent NPCs at campaign boot                            |
-| [specs/area-placement.md](specs/area-placement.md)                                     | entrance placement, live area transfer and return trips                                      |
-| [specs/bcs-interpreter.md](specs/bcs-interpreter.md)                                   | BCS format, slots, block/trigger/action evaluation, action queue                             |
-| [specs/are-entities.md](specs/are-entities.md)                                         | ARE layout + every entity record (verified strides from real BG2 data)                       |
-| [specs/cre-format.md](specs/cre-format.md)                                             | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)                           |
-| [specs/effects.md](specs/effects.md)                                                   | effect record, timing modes, queue lifecycle, opcode dispatch                                |
-| [specs/stat-mods.md](specs/stat-mods.md)                                               | combat hit chain: THAC0/APR/GetDefense/LuckyRoll, typed damage, ability rows                 |
-| [specs/saving-throws.md](specs/saving-throws.md)                                       | SavingThrowType bitmask, five-d20 cache, C-unsigned halving                                  |
-| [specs/equipment-effects.md](specs/equipment-effects.md)                               | ITM equipping fx, AC/weapon dice, regeneration, poison                                       |
-| [specs/projectiles.md](specs/projectiles.md)                                           | PRO decode, flight, impact, cast-through-projectile                                          |
-| [specs/movement-pathfinding.md](specs/movement-pathfinding.md)                         | DoStep math, navmap, searchmap flags, pathfinding, LOS                                       |
-| [specs/doors.md](specs/doors.md)                                                       | door state machine, bash/pick/disarm, art swap                                               |
-| [specs/containers.md](specs/containers.md)                                             | ground containers, random treasure, TileMap pick law                                         |
-| [specs/inventory.md](specs/inventory.md)                                               | stack model, slot-matrix equip, icons, paperdoll                                             |
-| [specs/thieving.md](specs/thieving.md)                                                 | lockpick/bash/trap-detect/disarm/pickpocket laws                                             |
-| [specs/interaction.md](specs/interaction.md)                                           | GemRB click law, cursor, right-click menu, mouse controls                                    |
-| [specs/dialog.md](specs/dialog.md)                                                     | DLG runtime model + DialogHandler flow                                                       |
-| [specs/banter.md](specs/banter.md)                                                     | banter + area-comment timer, verbal constants                                                |
-| [specs/rendering-order.md](specs/rendering-order.md)                                   | draw/z-order stack, ground circles                                                           |
-| [specs/logging.md](specs/logging.md)                                                   | LogEvent shape, fixed categories, live dev-console filter, every log site                    |
-| [specs/map-loading-and-drawing.md](specs/map-loading-and-drawing.md)                   | area load/memory, terrain tiles, wall stencils, lighting, area animations, caches, host gaps |
-| [specs/map-load-referee.md](specs/map-load-referee.md)                                 | referee: area load order + DrawMap vs our port, with prioritised actions                     |
-| [specs/actor-animations.md](specs/actor-animations.md)                                 | stance/facing/orientation enum, walk cycles                                                  |
-| [specs/avatar-animation.md](specs/avatar-animation.md)                                 | avatars.2da lookup, BAM blocks, horizontal reflection                                        |
-| [specs/savegame.md](specs/savegame.md)                                                 | save dir layout, GAM/ARE/WMP, compression, port round-trip                                   |
-| [specs/casting-time.md](specs/casting-time.md)                                         | casting-time initiative, speed factor, interruption window                                   |
-| [specs/casting-window.md](specs/casting-window.md)                                     | spell-cast timing/sequencer window, concentration                                            |
-| [specs/spell-cast-opcode.md](specs/spell-cast-opcode.md)                               | Spell:Cast (op 146) forced casts via the action bridge                                       |
-| [specs/spell-disruption.md](specs/spell-disruption.md)                                 | hit/damage disruption, concentration checks                                                  |
-| [specs/spell-protection.md](specs/spell-protection.md)                                 | spell protections, op 146/147 interactions, spell shield                                     |
-| [specs/spellbook-learning.md](specs/spellbook-learning.md)                             | known/memorized bookkeeping, learn/scribe rules                                              |
-| [specs/wild-surge.md](specs/wild-surge.md)                                             | wild surge roll, surge table, Nahal's reckoning                                              |
-| [specs/modal-states.md](specs/modal-states.md)                                         | modal actions (bard song, turn undead, stealth), timing                                      |
-| [specs/condition-states.md](specs/condition-states.md)                                 | STATE_* bitmask, condition application/removal                                               |
-| [specs/feats.md](specs/feats.md)                                                       | IWD2 feat table, feat effects on combat/saves                                                |
-| [specs/weapon-immunity.md](specs/weapon-immunity.md)                                   | weapon immunity, enchantment threshold, damage type                                          |
-| [specs/resurrection.md](specs/resurrection.md)                                         | raise dead / resurrection, constitution loss                                                 |
-| [specs/area-spawns.md](specs/area-spawns.md)                                           | spawn points, schedules, creature appearance                                                 |
-| [specs/fog-exploration.md](specs/fog-exploration.md)                                   | fog of war, exploration, visibility rays                                                     |
-| [specs/game-area-lookup.md](specs/game-area-lookup.md)                                 | area lookup, master area, area transitions                                                   |
-| [specs/script-object-matching.md](specs/script-object-matching.md)                     | BCS object selectors, IDS matching, target resolution                                        |
-| [specs/journal.md](specs/journal.md)                                                   | journal entries, sections, quest grouping                                                    |
-| [specs/feature-audit.md](specs/feature-audit.md)                                       | playable-slice audit, integrated opening encounter                                           |
-| [specs/mechanics-verification-checklist.md](specs/mechanics-verification-checklist.md) | gameplay-rule audit sequence + evidence format                                               |
-| [specs/message-window-hud.md](specs/message-window-hud.md)                             | message-window CHU geometry, MWinBG art, scrollbar + display resize laws                     |
-| [specs/gui-controls-draw.md](specs/gui-controls-draw.md)                               | Button/ScrollBar DrawSelf + GUIAnimation laws, DI seams                                      |
-| [specs/gui-draw-chain.md](specs/gui-draw-chain.md)                                     | View::Draw chain, screen-absolute convert terminus, event-space law, WM composition          |
-| [specs/gui-fonts.md](specs/gui-fonts.md)                                               | fonts.2da + LoadFonts/GetFont resolution, glyph/color blit laws                              |
-| [archive/implementation-plan.md](archive/implementation-plan.md)                       | (historical) early build/test order and mock boundaries                                      |
-| [parity-recheck-plan.md](parity-recheck-plan.md)                                       | recursive code-vs-GemRB parity re-audit                                                      |
+| Doc                                                              | Content                                                 |
+| ---------------------------------------------------------------- | ------------------------------------------------------- |
+| [archive/implementation-plan.md](archive/implementation-plan.md) | (historical) early build/test order and mock boundaries |
+| [parity-recheck-plan.md](parity-recheck-plan.md)                 | recursive code-vs-GemRB parity re-audit                 |

@@ -71,7 +71,7 @@ export function overlayCellBlend(layeredWater, cell, indices) {
  * @property {Array<{name: string, closed: boolean, cells: Array<{x: number, y: number, secondary?: Uint8Array}>}>} doorArt
  *   WED door entries: `name` upper-case short name (ARE doors match on it,
  *   `closed` = BaseClosed; the secondary (anim[1]) art run shows iff
- *   `isDoorOpen() !== closed`, specs/doors.md §14), `cells` are overlay-0 tile
+ *   `isDoorOpen() !== closed`, mechanics/doors.md §14), `cells` are overlay-0 tile
  *   coordinates with the anim[1] tile RGBA where the cell has a secondary.
  */
 
@@ -275,7 +275,7 @@ export async function composeAreaView({
 	// `closedIndex` is irrelevant to the swap and only picks WHICH run is the
 	// closed art: on BG2's typical DoorClosed=1 doors the primary anim[0] run
 	// we bake into the floor is the OPEN doorway and anim[1] is the closed
-	// door — pinned on the AR0602/DOOR01 tile (54,19), specs/doors.md §14).
+	// door — pinned on the AR0602/DOOR01 tile (54,19), mechanics/doors.md §14).
 	// Net law for the renderer: blit the secondary over the baked floor iff
 	// `isDoorOpen() !== closed`. Deviation (same phase scope as the missing
 	// MOS background): the secondary composites over the baked primary tile,

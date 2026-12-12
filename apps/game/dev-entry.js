@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Host dev entries (specs/boot-order.md §3): the recipes the engine's DevStart/DevSetup chain
+// Host dev entries (mechanics/boot-order.md §3): the recipes the engine's DevStart/DevSetup chain
 // (GemRB's demo/Start.py + demo/SetupGame.py) runs for `?save=`, `?debug=1`, `?chargen=0` and
 // `?hero=random`. A recipe only says which party or which save; DevStart/DevSetup raise the
 // flags, and HandleFlags' QF_ENTERGAME enters the game exactly as a real start does.

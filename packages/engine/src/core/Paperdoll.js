@@ -20,7 +20,7 @@ import { Palette } from "./Palette.js";
 // plus the BMP row-palette loader ("palettes16") it consumes.
 // Ported from GemRB core/CharAnimations.cpp:2930–2986 (SetupPaperdollColours)
 // and core/Interface.h:643–662 (LoadPalette<SIZE>) + Interface.h:400
-// (GetPalette16). Behavior law: docs/engine/specs/avatar-animation.md.
+// (GetPalette16). Behavior law: docs/engine/mechanics/avatar-animation.md.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /**

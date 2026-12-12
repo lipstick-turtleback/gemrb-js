@@ -212,7 +212,7 @@ Keep candidate, guaranteed-hit status, suppression, critical multiplier and feed
 
 ## 12. Saving throws
 
-> **grb-js review — Conflict.** The single-category comparison works with zero Luck and no extra modifiers. [Save masks](../../specs/saving-throws.md) use cached dice per category and accept any successful eligible save. Against targets 8 and 13, rolls of 7 and 14 succeed through the second category. Choosing only the lower target would fail. Mask order starts with spell, then breath, death, wands and polymorph.
+> **grb-js review — Conflict.** The single-category comparison works with zero Luck and no extra modifiers. [Save masks](../saving-throws.md) use cached dice per category and accept any successful eligible save. Against targets 8 and 13, rolls of 7 and 14 succeed through the second category. Choosing only the lower target would fail. Mask order starts with spell, then breath, death, wands and polymorph.
 
 **Source draft**
 
@@ -252,7 +252,7 @@ Effect semantics determine consequences: successful save usually rejects an effe
 
 ## 13. Resistances and immunities
 
-> **grb-js review — Aligned.** For eligible second-edition effects, 49 fails against 50% MR and 50 passes. [Resistance checks](../../specs/saving-throws.md) reuse the application’s probability draw. Test an equipped effect and a self-cast with selective resistance separately. Bypassing MR can still leave a saving throw.
+> **grb-js review — Aligned.** For eligible second-edition effects, 49 fails against 50% MR and 50 passes. [Resistance checks](../saving-throws.md) reuse the application’s probability draw. Test an equipped effect and a self-cast with selective resistance separately. Bypassing MR can still leave a saving throw.
 
 **Source draft**
 

@@ -3581,7 +3581,7 @@ design substitutes"). One real IWD2 `.CRE` answers it in a minute, and a synthet
 a _test_ of the reader instead of a mirror of it.
 
 So item 2 becomes 2a/2b/2c ([`remaining-parts-plan.md`](../remaining-parts-plan.md) §10):
-[`specs/cre-v22.md`](../specs/cre-v22.md) is **2a, done this round** — dispatch table, the fixed part byte
+[`mechanics/cre-v22.md`](../mechanics/cre-v22.md) is **2a, done this round** — dispatch table, the fixed part byte
 by byte (60 → 944) with both sources side by side, the 63-dword spell-page table, the section sizes, and
 the list of BG-only branches V2.2 must bypass (the ×2/`>10→−11` APR fold, `STREXTRA`, the kit word swap,
 the `"NONE"` portrait fill). 2b is the reader, 2c the writer. **The owner is asked for an IWD2:EE

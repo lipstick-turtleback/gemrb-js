@@ -60,7 +60,7 @@ Merchant preview and transaction dispatch (`_archive_/web-ui/main.js:638`)
   The browser merchant's Steal service opens the authored stock and
   backpack window. Select the thief's portrait, choose a stock item,
   and press Steal. Creature
-  pickpocketing is [covered separately](../specs/thieving.md#pickpocket--actionscpp46474790-pickpockets-action).
+  pickpocketing is [covered separately](thieving.md#pickpocket--actionscpp46474790-pickpockets-action).
   `GUIScripts/GUISTORE.py:1584–1600`.
 - **Drinks.** GemRB refuses when intoxication is already over 80,
   charges the listed price, adds the drink strength to intoxication,

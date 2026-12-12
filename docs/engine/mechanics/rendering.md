@@ -3,7 +3,7 @@
 How an area is drawn, layer by layer, and where the port departs from GemRB to
 render the original data correctly. This page is the maintained source for rendering
 knowledge (AGENTS.md rule 25). The detailed layer stack is still in
-[`specs/rendering-order.md`](../specs/rendering-order.md), until that spec migrates here.
+[`mechanics/rendering-order.md`](rendering-order.md), until that spec migrates here.
 
 ## Area tiles and water
 

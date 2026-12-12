@@ -126,16 +126,16 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/evidence links
-Port:    docs/engine/mechanics/combat.md:57, :77, :89; docs/engine/mechanics/magic.md:58, :98; docs/engine/specs/saving-throws.md:15, :137, :146
+Port:    docs/engine/mechanics/combat.md:57, :77, :89; docs/engine/mechanics/magic.md:58, :98; docs/engine/mechanics/saving-throws.md:15, :137, :146
 Oracle:  n/a (port-side tree)
-Finding: 90 references under `docs/engine/specs/` + `docs/engine/mechanics/` point into
+Finding: 90 references under `docs/engine/mechanics/` + `docs/engine/mechanics/` point into
          `packages/sim/…` (`src/spells.js`, `src/script-actions.js`, `test/defense.test.js`,
          `test/combat.test.js`, `test/saving-throws.test.js`, …). `packages/sim` does not exist
          (`ls packages/` → engine, platform-node, platform-web, sdl). The whole "evidence" half of
          the combat and magic mechanics pages therefore cites nothing, so a reader cannot check
          any claim in them — which is how the four stale claims above survived.
 Evidence: `ls packages/sim` → "No such file or directory"; `grep -rn packages/sim
-         docs/engine/specs/*.md docs/engine/mechanics/*.md | wc -l` → 90.
+         docs/engine/mechanics/*.md docs/engine/mechanics/*.md | wc -l` → 90.
 Status:  open
 ```
 
@@ -145,7 +145,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: combat/AC (docs)
-Port:    docs/engine/specs/stat-mods.md:815–817 (item 20)
+Port:    docs/engine/mechanics/stat-mods.md:815–817 (item 20)
 Oracle:  core/Scriptable/Actor.cpp:7243–7263 (GetDefense style block), core/GameData.cpp:858–875
 Finding: "The weapon-style AC block (`Actor.cpp:7247–7263`) is documented dead (no
          proficiency-star writers on BG2) rather than ported." Both halves are false. It *is*
@@ -171,7 +171,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: combat/damage, defence (docs)
-Port:    docs/engine/specs/equipment-effects.md:186–191
+Port:    docs/engine/mechanics/equipment-effects.md:186–191
 Oracle:  core/Scriptable/Actor.cpp:4729–4782 (ConvertDamageType), :7243–7300 (GetDefense)
 Finding: One paragraph carries four wrong "unported" claims plus a citation of a symbol that does
          not exist: "resistances are unported" (they are: `convertDamageType` reads `getResistance`

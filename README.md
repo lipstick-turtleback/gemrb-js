@@ -76,7 +76,7 @@ The engine boots the original BG2 demo, plays the authored opening dungeon
 levels up, travels the world map, and saves/restores a campaign — all from original
 bytes. Behavior is ported from the GemRB C++ oracle with `File.cpp:NNNN` cites; the
 per-round history lives in [`docs/engine/decisions.md`](docs/engine/decisions.md) and
-the per-subsystem laws in [`docs/engine/specs/`](docs/engine/specs).
+the per-subsystem laws in [`docs/engine/mechanics/`](docs/engine/mechanics/index.md).
 
 For the player-facing rules and current coverage in gameplay order, see the
 [BG2 gameplay mechanics reference](docs/engine/mechanics/index.md). For the systematic

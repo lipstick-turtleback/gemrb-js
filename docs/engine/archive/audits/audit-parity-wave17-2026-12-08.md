@@ -385,7 +385,7 @@ hide it). `W17-S5-01`'s fix is a merge of the two facade bags, which needs a dec
 
 - **Plan to 100%:** [full-port-roadmap.md](../full-port-roadmap.md)
 - **Why a port was made:** [decisions.md](../../decisions.md) (append-only history)
-- **Subsystem law:** [specs/](../../specs)
+- **Subsystem law:** [specs/](../../mechanics/index.md)
 - **Audit method:** [parity-recheck-plan.md](../../parity-recheck-plan.md)
 - **Prior waves:** [wave 16](audit-parity-wave16-2026-12-06.md) ·
   [wave 15](audit-code-review-wave15-2026-12-06.md) ·

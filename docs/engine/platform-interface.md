@@ -27,7 +27,7 @@ GemRB, it reaches the machine in two ways:
   injected SDL2 API object the way upstream links libSDL2. `@grb/sdl` is that library: one
   instance per page (`createSDL()`), fed by the browser adapters
   (`@grb/platform-web/sdl-*`) or run without hooks under Node. See
-  [`specs/sdl-compat.md`](specs/sdl-compat.md).
+  [`mechanics/sdl-compat.md`](mechanics/sdl-compat.md).
 - **`PlatformServices`** (`core/Resources/contracts.js`): what upstream takes from the C
   library and the OS directly — the file seam, zlib, a clock.
 
@@ -121,7 +121,7 @@ uses, with a raw WebGL2 renderer (browser default), an opt-in PixiJS renderer an
 renderer (Node, tests); the three are byte-identical on the parity probe. Hosts build it
 with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`).
 With this path the platform boundary is the SDL API itself. See
-[`specs/sdl-compat.md`](specs/sdl-compat.md).
+[`mechanics/sdl-compat.md`](mechanics/sdl-compat.md).
 
 **Proxy contract (AGENTS.md rule 23).** On the SDL path, the driver code is GemRB's and is
 not edited for the web. `@grb/sdl` owns every input and output capability the driver
@@ -151,7 +151,7 @@ close() })`:
 
 Sounds and music are decoded by GemRB's own readers, synchronously (`createSoundMgr` in
 boot: ACMReader, OGGReader over the `vorbisfile.js` shim, WAVReader). Specs and limits:
-[`specs/sdl-compat.md`](specs/sdl-compat.md) § Audio.
+[`mechanics/sdl-compat.md`](mechanics/sdl-compat.md) § Audio.
 
 ### input
 
@@ -199,7 +199,7 @@ through GemRB's `Log(LEVEL, "Owner", fmt)` (`core/Logging/Logging.js`, routed in
 console in the browser. It also sets which categories and levels pass:
 `window.__grbLog` and Debug tools › Log filter in `apps/game`, saved in
 localStorage. The fixed categories, owner mapping, DebugMode sync and every log
-site are in [`specs/logging.md`](specs/logging.md).
+site are in [`mechanics/logging.md`](mechanics/logging.md).
 
 ## Rules
 

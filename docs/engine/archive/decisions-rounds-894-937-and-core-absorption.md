@@ -321,7 +321,7 @@ Uint8ClampedArray (decodeFrame returns Uint8Array). Added click-to-select + clic
 (any creature; the selected one becomes the controllable party member).
 
 **Viewport rendering (owner: render only what's in view, at location + zoom; check the
-original):** dug the GemRB model into specs/rendering-order.md — viewport=Region(origin,
+original):** dug the GemRB model into mechanics/rendering-order.md — viewport=Region(origin,
 frame.size) (GameControl.cpp:101), DrawSelf→Map::DrawMap(viewport) (:577,:591), terrain
 culled via TileMap::DrawOverlays(viewport) (Map.cpp:975), actors at Pos−viewport.origin
 (Actor.cpp:8761), camera centers on the protagonist (GameControl.cpp:422–435). Host: the
@@ -382,13 +382,13 @@ click takes priority over select/move: a **door toggles open/closed** (openPolyg
 - bbox swap), a container reports its item count, an info-point reports its destination.
   Verified in headless Chromium: DOOR01 click flips closed→open, all 101 objects registered,
   party movement unaffected. This is a host-side demo interaction — the faithful
-  Door::SetDoorOpen state machine (specs/doors.md: triggers, searchmap repaint, unlock/pick) and
-  the door tile-art open/close repaint (specs/doors.md §14 secondary-over-floor blit) are the
+  Door::SetDoorOpen state machine (mechanics/doors.md: triggers, searchmap repaint, unlock/pick) and
+  the door tile-art open/close repaint (mechanics/doors.md §14 secondary-over-floor blit) are the
   next wiring steps. Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).
 
 ## 2026-11-16 — doors really open/close: tile-art repaint + searchmap collision
 
-Doors now both LOOK and BEHAVE open/closed. **Tile-art** (specs/doors.md §14): each ARE door
+Doors now both LOOK and BEHAVE open/closed. **Tile-art** (mechanics/doors.md §14): each ARE door
 is matched to its WED doorArt by short name; the secondary (alternate-state) tile cells are
 pre-rendered to a per-door offscreen canvas and blitted over the baked floor in drawWorld iff
 `isOpen !== art.closed` — the documented GemRB law (floor bakes one state, secondary shows the
@@ -1150,7 +1150,7 @@ ResetState (8), EquipBestWeapon (6), Projectile.GetTarget/ProcessEffects (5),
 UpdateShieldAnimation/SetupQuickSlot/TryUsingMagicDevice (3), WeaponDamageBonus /
 AddWeaponEffects / CreateIteration (2), Map.InitActors / ProcessKillXP /
 SetEffectsCopy (1). Level-loading mechanics are already specified in
-[`specs/area-boot-sequence.md`](../specs/area-boot-sequence.md) (boot order, per-tick
+[`mechanics/area-boot-sequence.md`](../mechanics/area-boot-sequence.md) (boot order, per-tick
 script gate, stagger, activation table, dialog freeze, persistent NPCs) +
 area-placement.md / area-spawns.md / savegame.md.
 
@@ -1317,7 +1317,7 @@ matches upstream despite the bbox entry fallback (`AREImporter.cpp:615–635`).
 
 The opening dungeon now plays through its authored exits. The travel law is
 ported end to end and documented in
-[area-boot-sequence.md](../specs/area-boot-sequence.md) § "Area travel":
+[area-boot-sequence.md](../mechanics/area-boot-sequence.md) § "Area travel":
 
 - **Click gate.** ST_TRAVEL regions fire only after the player clicks the exit:
   `GameControl::PerformSelectedAction` calls `Actor::UseExit(exitID)` on each

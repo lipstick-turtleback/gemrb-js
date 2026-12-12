@@ -27,12 +27,77 @@ For Enhanced Edition, see the [BG2:EE rules review](bg2ee/README.md). It compare
 
 The source locations use paths relative to the read-only GemRB checkout's
 `gemrb/` directory. The linked [engine specs](../overview.md#spec-index) carry
-detailed edge cases and tests. The [opening encounter audit](../specs/feature-audit.md#integrated-dungeon-encounter)
+detailed edge cases and tests. The [opening encounter audit](../archive/audits/feature-audit.md#integrated-dungeon-encounter)
 traces a playable slice using original data. Use [port status](../port-status.md) for current implementation priorities.
 
 The [worked examples](worked-examples.md) trace concrete starting positions,
 combat rolls, saving throws, effect clocks, merchant prices, and the Waste
-Golem quest. Use the [verification checklist](../specs/mechanics-verification-checklist.md)
+Golem quest. Use the [verification checklist](mechanics-verification-checklist.md)
 to compare these and other mechanics with GemRB. The
 [HUD behavior spec](../../web/hud-parity.md) covers how the same actions
 are presented and dispatched in the browser.
+
+## Engine law, by subsystem
+
+The detailed rules the port is written against, each with GemRB cites (AGENTS.md rules
+10 and 25). The gameplay pages above summarise and link to these. When a topic is
+covered twice, merge it into one page instead of adding a second.
+
+| Page                                                                       | Content                                                                                      |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [tick-loop.md](tick-loop.md)                                               | host loop, ticks, clocks, pause/fade, update order, actor scheduling                         |
+| [pause.md](pause.md)                                                       | soft pause: what freezes, what greys, what keeps running                                     |
+| [boot-order.md](boot-order.md)                                             | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it         |
+| [area-boot-sequence.md](area-boot-sequence.md)                             | area activation, script stagger, persistent NPCs at campaign boot                            |
+| [area-placement.md](area-placement.md)                                     | entrance placement, live area transfer and return trips                                      |
+| [bcs-interpreter.md](bcs-interpreter.md)                                   | BCS format, slots, block/trigger/action evaluation, action queue                             |
+| [are-entities.md](are-entities.md)                                         | ARE layout + every entity record (verified strides from real BG2 data)                       |
+| [cre-format.md](cre-format.md)                                             | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)                           |
+| [effects.md](effects.md)                                                   | effect record, timing modes, queue lifecycle, opcode dispatch                                |
+| [stat-mods.md](stat-mods.md)                                               | combat hit chain: THAC0/APR/GetDefense/LuckyRoll, typed damage, ability rows                 |
+| [saving-throws.md](saving-throws.md)                                       | SavingThrowType bitmask, five-d20 cache, C-unsigned halving                                  |
+| [equipment-effects.md](equipment-effects.md)                               | ITM equipping fx, AC/weapon dice, regeneration, poison                                       |
+| [projectiles.md](projectiles.md)                                           | PRO decode, flight, impact, cast-through-projectile                                          |
+| [movement-pathfinding.md](movement-pathfinding.md)                         | DoStep math, navmap, searchmap flags, pathfinding, LOS                                       |
+| [doors.md](doors.md)                                                       | door state machine, bash/pick/disarm, art swap                                               |
+| [containers.md](containers.md)                                             | ground containers, random treasure, TileMap pick law                                         |
+| [item-icons-and-trade.md](item-icons-and-trade.md)                         | stack model, slot-matrix equip, icons, paperdoll                                             |
+| [thieving.md](thieving.md)                                                 | lockpick/bash/trap-detect/disarm/pickpocket laws                                             |
+| [interaction.md](interaction.md)                                           | GemRB click law, cursor, right-click menu, mouse controls                                    |
+| [dialog.md](dialog.md)                                                     | DLG runtime model + DialogHandler flow                                                       |
+| [banter.md](banter.md)                                                     | banter + area-comment timer, verbal constants                                                |
+| [rendering-order.md](rendering-order.md)                                   | draw/z-order stack, ground circles                                                           |
+| [logging.md](logging.md)                                                   | LogEvent shape, fixed categories, live dev-console filter, every log site                    |
+| [map-loading-and-drawing.md](map-loading-and-drawing.md)                   | area load/memory, terrain tiles, wall stencils, lighting, area animations, caches, host gaps |
+| [actor-animations.md](actor-animations.md)                                 | stance/facing/orientation enum, walk cycles                                                  |
+| [avatar-animation.md](avatar-animation.md)                                 | avatars.2da lookup, BAM blocks, horizontal reflection                                        |
+| [savegame.md](savegame.md)                                                 | save dir layout, GAM/ARE/WMP, compression, port round-trip                                   |
+| [casting-time.md](casting-time.md)                                         | casting-time initiative, speed factor, interruption window                                   |
+| [casting-window.md](casting-window.md)                                     | spell-cast timing/sequencer window, concentration                                            |
+| [spell-cast-opcode.md](spell-cast-opcode.md)                               | Spell:Cast (op 146) forced casts via the action bridge                                       |
+| [spell-disruption.md](spell-disruption.md)                                 | hit/damage disruption, concentration checks                                                  |
+| [spell-protection.md](spell-protection.md)                                 | spell protections, op 146/147 interactions, spell shield                                     |
+| [spellbook-learning.md](spellbook-learning.md)                             | known/memorized bookkeeping, learn/scribe rules                                              |
+| [wild-surge.md](wild-surge.md)                                             | wild surge roll, surge table, Nahal's reckoning                                              |
+| [modal-states.md](modal-states.md)                                         | modal actions (bard song, turn undead, stealth), timing                                      |
+| [condition-states.md](condition-states.md)                                 | STATE_* bitmask, condition application/removal                                               |
+| [feats.md](feats.md)                                                       | IWD2 feat table, feat effects on combat/saves                                                |
+| [weapon-immunity.md](weapon-immunity.md)                                   | weapon immunity, enchantment threshold, damage type                                          |
+| [resurrection.md](resurrection.md)                                         | raise dead / resurrection, constitution loss                                                 |
+| [area-spawns.md](area-spawns.md)                                           | spawn points, schedules, creature appearance                                                 |
+| [fog-exploration.md](fog-exploration.md)                                   | fog of war, exploration, visibility rays                                                     |
+| [game-area-lookup.md](game-area-lookup.md)                                 | area lookup, master area, area transitions                                                   |
+| [script-object-matching.md](script-object-matching.md)                     | BCS object selectors, IDS matching, target resolution                                        |
+| [journal.md](journal.md)                                                   | journal entries, sections, quest grouping                                                    |
+| [mechanics-verification-checklist.md](mechanics-verification-checklist.md) | gameplay-rule audit sequence + evidence format                                               |
+| [message-window-hud.md](message-window-hud.md)                             | message-window CHU geometry, MWinBG art, scrollbar + display resize laws                     |
+| [gui-controls-draw.md](gui-controls-draw.md)                               | Button/ScrollBar DrawSelf + GUIAnimation laws, DI seams                                      |
+| [gui-draw-chain.md](gui-draw-chain.md)                                     | View::Draw chain, screen-absolute convert terminus, event-space law, WM composition          |
+| [gui-fonts.md](gui-fonts.md)                                               | fonts.2da + LoadFonts/GetFont resolution, glyph/color blit laws                              |
+| [audio-system.md](audio-system.md)                                         | Audio system — architecture law, port map, and polish plan (r1625)                           |
+| [bitmap-resources.md](bitmap-resources.md)                                 | MOS and BAM resources backed by PVRZ                                                         |
+| [cre-v22.md](cre-v22.md)                                                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                   |
+| [gamedata-tables.md](gamedata-tables.md)                                   | Spec: GameData table-driven lookups                                                          |
+| [interface-config.md](interface-config.md)                                 | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps                  |
+| [movies.md](movies.md)                                                     | Movie law — the player seam, `Interface::PlayMovie`, and the two codecs                      |
+| [sdl-compat.md](sdl-compat.md)                                             | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                  |

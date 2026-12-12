@@ -102,7 +102,7 @@ Legend for verdict: ✅ parity · 🌀 quirk kept · ⚠️ documented deviation
 | 70  | `plugins/SDLVideo/{GLSLProgram,OpenGLEnv,SDL12Video,SDL12GamepadMappings,SDLSpriteRendererRLE,SDLSurfaceDrawing}.js`         | same names `.cpp/.h`                                                                                                           | 💀 metadata-only, manifest `replaced`: the GL branch (`OPENGL_BACKEND=None`) and the SDL1.2 driver are dead on this path; the drawing primitives live in `SDL20Video.js` (`drawRectImp` etc.)                                                                                                                          | mechanical                                                                                                  |
 | 71  | `packages/platform-node/src/{filesystem,compression,pathfinder-worker,pathfinder-worker-entry}.js`                           | host adapter (no oracle)                                                                                                       | ✅ all seven write seams + case-insensitive resolve + `EEXIST`-is-success law; `openSync` throws ENOENT (caught by `openRO`, one uncaught site → S1-20)                                                                                                                                                                | sweep                                                                                                       |
 | 72  | `packages/platform-web/src/*` (18 files)                                                                                     | host adapter (no oracle)                                                                                                       | ✅ filesystem/compression/save-overlay seams complete; ❌ `canvas-video.js` S1-14; `sdl-*` adapters verified against the proxy (19/19 calls)                                                                                                                                                                           | sweep                                                                                                       |
-| 73  | `packages/sdl/src/*` (13 files + 3 render backends)                                                                          | libSDL2 / SDL_mixer semantics                                                                                                  | ✅ **all 167 `SDL.*` names the driver calls exist on `createSDL()`'s api object** (0 missing), and all 19 proxy functions the web adapters call exist; SDL_mixer laws per `specs/sdl-compat.md` verified at the call sites used by `SDLAudio`/`SDL20Video`                                                             | runtime key census + sweep                                                                                  |
+| 73  | `packages/sdl/src/*` (13 files + 3 render backends)                                                                          | libSDL2 / SDL_mixer semantics                                                                                                  | ✅ **all 167 `SDL.*` names the driver calls exist on `createSDL()`'s api object** (0 missing), and all 19 proxy functions the web adapters call exist; SDL_mixer laws per `mechanics/sdl-compat.md` verified at the call sites used by `SDLAudio`/`SDL20Video`                                                         | runtime key census + sweep                                                                                  |
 
 ### S1-01 — `destroyInterface` omits two `~Interface` resets: `Spellbook::ReleaseMemory` and the two `WindowManager` cursor statics
 
@@ -377,7 +377,7 @@ the true value falls inside that band (roughly a third of all angles). The adjac
 correct arithmetic, which is how the slip is visible.
 
 Impact: `SDL.Mix_SetPosition(channel, angle, distance)`; stereo panning quantises by quadrant
-(`effect_position.c`, per `specs/sdl-compat.md`), so most differences are inaudible, but the quadrant
+(`effect_position.c`, per `mechanics/sdl-compat.md`), so most differences are inaudible, but the quadrant
 boundaries are exactly where a 1° error flips the pan, and >2-channel hardware pans per degree. Every
 spatial sound (footsteps, combat, voiced positions) goes through this call.
 
@@ -426,7 +426,7 @@ Two matter on the live path:
 guard logs `Cannot initialize video driver: Init method unavailable` and throws.
 
 Fix: either complete the canvas driver (at minimum `blitVideoBufferFully`, the text-input trio and
-`init`) or delete it and make the SDL driver the only video path (`specs/sdl-compat.md` already calls
+`init`) or delete it and make the SDL driver the only video path (`mechanics/sdl-compat.md` already calls
 the canvas/pixi drivers "the older drivers"); a driver that fails 12 pure-virtual members should not be
 selectable.
 
@@ -649,7 +649,7 @@ contract it implements.
   have no uncontested upstream counterpart and no host vocabulary.
 - **`SDL20Video.cpp`'s 1121 lines** — my pass was a 36/39 method census plus the `swapBuffersImp` /
   blit / draw-primitive sites that `Video.js` calls; the stencil/`BlitSpriteNativeClipped` pixel loop
-  bodies were not re-derived (the `specs/sdl-compat.md` law is the reference and the three backends are
+  bodies were not re-derived (the `mechanics/sdl-compat.md` law is the reference and the three backends are
   pinned byte-identical by a prior probe).
 - **Live/probe evidence** — none: per the BRIEF I ran no engine boot, no test suite, no browser probe.
   Every "impact" statement above is a code-path argument, not an observation.

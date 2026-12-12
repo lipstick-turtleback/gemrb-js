@@ -133,10 +133,10 @@ Rules are numbered for citation and the numbers never change. By theme:
     oracle (mechanics, z-order/draw rules, stance/animation selection,
     data-layout answers, magic constants) is written **in the same session**
     into the right doc with `File.cpp:NNNN` cites: behavior detail →
-    `docs/engine/specs/`, porting choices → a dated entry in `decisions.md`.
+    `docs/engine/mechanics/`, porting choices → a dated entry in `decisions.md`.
     Later work cites the docs and must not re-read upstream C++ for questions
     the docs already answer (example:
-    [`specs/rendering-order.md`](docs/engine/specs/rendering-order.md)).
+    [`mechanics/rendering-order.md`](docs/engine/mechanics/rendering-order.md)).
 
 11. **Stay as close to the GemRB sources as possible — no home-grown
     solutions.** (owner directive, 2026-11-19) The engine is too large and too
@@ -318,7 +318,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     - Every capability lands as proxy code + web adapter + headless test;
       `createSDL()` without hooks keeps Node runs working. A capability the
       host lacks fails like SDL would (`SDL_Unsupported`, logged per rule 12).
-    - Spec and gap list: [`specs/sdl-compat.md`](docs/engine/specs/sdl-compat.md).
+    - Spec and gap list: [`mechanics/sdl-compat.md`](docs/engine/mechanics/sdl-compat.md).
 
 24. **Commit pending work regularly — never let the working tree pile up.**
     (owner directive, 2026-12-09) Once the rule-8 gates are green, commit
@@ -336,8 +336,8 @@ Rules are numbered for citation and the numbers never change. By theme:
       water, shading, pause grey, fog, animation) and how the game plays (combat,
       magic, movement, dialog, stores, progression…) lives in
       [`docs/engine/mechanics/`](docs/engine/mechanics/index.md), one page per topic.
-      `specs/` pages migrate into it, and duplicated, stale or superseded pages are
-      merged or deleted, never kept side by side. Audits, `decisions.md` and
+      The former `specs/` pages now live there (2026-12-12); duplicated, stale or
+      superseded pages are merged or deleted, never kept side by side. Audits, `decisions.md` and
       `found-issues.md` record history; they link to the mechanics page and never
       restate it.
     - **Keep it current.** Every round that ports, fixes or verifies a mechanic updates
@@ -403,7 +403,7 @@ apps/game                browser host: engine-driven canvas + minimal chrome; ha
 apps/cli                 `grb` inspect CLI
 scripts                  permanent tooling: test/memory guards, repo gates, ledger + report, build, dev server
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
-docs                     engine docs (specs, mechanics, audits, decisions) — start at docs/engine/README.md
+docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
 _blobs_                  local-only oracle + references + game data — never committed (rule 2)
 ```
@@ -435,17 +435,17 @@ rare high-level spells are deferred (no-op seams, implementable later).
 Start at the [engine doc guide](docs/engine/README.md); it answers "where do I
 look for X". The ones to know by heart:
 
-| Doc                                                                                   | Use it for                                                                                    |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                             |
-| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; index of [`specs/`](docs/engine/specs) (the per-subsystem law) |
-| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order, with port coverage                                 |
-| [`full-port-plan.md`](docs/engine/full-port-plan.md)                                  | C++→JS porting conventions + subsystem map                                                    |
-| [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                      |
-| [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                          |
-| [`lessons-learned.md`](docs/engine/lessons-learned.md)                                | recurring error classes + prevention checklist (rule 17)                                      |
-| [`known-issues.md`](docs/engine/known-issues.md)                                      | accepted live-boot log lines — check before re-digging a console warning                      |
-| [`test-zones.md`](docs/engine/test-zones.md)                                          | which area to boot for which live probe (`npm run areas:census` regenerates it)               |
-| [`chu-window-audit-harness.md`](docs/engine/chu-window-audit-harness.md)              | render every CHU window to PNG and sweep input over its controls                              |
-| [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                        |
-| [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                   |
+| Doc                                                                                   | Use it for                                                                                                |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                                         |
+| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](docs/engine/mechanics/index.md) |
+| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order, with port coverage                                             |
+| [`full-port-plan.md`](docs/engine/full-port-plan.md)                                  | C++→JS porting conventions + subsystem map                                                                |
+| [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                  |
+| [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                      |
+| [`lessons-learned.md`](docs/engine/lessons-learned.md)                                | recurring error classes + prevention checklist (rule 17)                                                  |
+| [`known-issues.md`](docs/engine/known-issues.md)                                      | accepted live-boot log lines — check before re-digging a console warning                                  |
+| [`test-zones.md`](docs/engine/test-zones.md)                                          | which area to boot for which live probe (`npm run areas:census` regenerates it)                           |
+| [`chu-window-audit-harness.md`](docs/engine/chu-window-audit-harness.md)              | render every CHU window to PNG and sweep input over its controls                                          |
+| [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                    |
+| [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                               |

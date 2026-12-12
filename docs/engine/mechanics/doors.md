@@ -7,7 +7,7 @@
 `packages/sim/test/doors.test.js` + `packages/sim/test/pathfinder.test.js`.
 All cited lines are GemRB master (oracle `_blobs_/gemrb-master/gemrb/`).
 The ARE record layout and the `TryBashLock`/`BashDoor` law live in
-`specs/are-entities.md` §3.10 and `specs/bcs-interpreter.md` §13; this file
+`mechanics/are-entities.md` §3.10 and `mechanics/bcs-interpreter.md` §13; this file
 covers the **state machine**: opening, closing, searchmap repaint, InfoPoint
 linking, unlocking, picking, and the two BCS actions.
 
@@ -153,7 +153,7 @@ if (Highlightable::TryPickLock(...)) SetDoorLocked(false, true);
 ```
 
 Ported as `thieving.js tryPickDoorLock(door, …)` wrapping the shared
-`tryPickLock` core (`specs/thieving.md`) with `notPickableStr =
+`tryPickLock` core (`mechanics/thieving.md`) with `notPickableStr =
 HC.DoorNotPickable` (67, not the container string) and `onUnlock =
 door.setDoorLocked(false)`. The core's custom-fail branch (`:361–378`) uses
 the door's ARE `openFailureText` (`Door::LockedStrRef`,
@@ -274,7 +274,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   (`Door.cpp:47–50` — ARE open/closed trigger polygons are the faithful
   ones; WED walls are `SetDisabled` stencils only): backlog.
 - `TryDetectSecret` landed round 75 (§13, together with `Door::CanDetectTrap`
-  and the Ctrl+D cheat path; full law in `specs/thieving.md`). The
+  and the Ctrl+D cheat path; full law in `mechanics/thieving.md`). The
   `FindTraps` modal (`Actions.cpp:6025–6032` → `Modal::DetectTraps`) is a
   GUI cursor state only — upstream has no per-tick detector behind it — and
   the modal subsystem is backlog.
@@ -316,7 +316,7 @@ surface lives in [`interaction.md`](interaction.md) §9.
 exactly `28 RemoveTraps(O:Trap*)`). It is the engine action the GUI's
 "Remove traps" verb queues — `GameControl::TryToPick` takes the RemoveTraps
 limb only where `Trapped && TrapDetected` (`GameControl.cpp:1833`,
-`docs/engine/specs/interaction.md` §9), which is also the menu gate, so the
+`docs/engine/mechanics/interaction.md` §9), which is also the menu gate, so the
 verb never fires on the silent limb below in practice.
 
 - Non-Actor sender (`:2442–2446`) and unresolved operand (`:2447–2451`) → release.
@@ -340,7 +340,7 @@ CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
   action stays running (`:2513–2514`); a walk that never started (`InMove`
   false) releases — the GSUtils law (§8).
 - The roll/triggers/messages law is `Highlightable::TryDisarm` — already
-  ported as `thieving.js tryDisarm` (`specs/thieving.md`: strict `skill+roll >
+  ported as `thieving.js tryDisarm` (`mechanics/thieving.md`: strict `skill+roll >
 TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
     reset-target-mode; failure → DisarmFail + `TRIGGER_DISARM_FAILED` 0x5f and
@@ -362,7 +362,7 @@ The round-74 deviations (decisions.md 2026-11-10) are resolved:
 
 Door half of the law; the full trap-detection law (virtual table,
 `DetectTrap` roll, cheat-key routing, `FindTraps` modal) lives in
-`specs/thieving.md` — do not re-dig `Highlightable.cpp` / `GameControl.cpp`
+`mechanics/thieving.md` — do not re-dig `Highlightable.cpp` / `GameControl.cpp`
 for it.
 
 - `Door::CanDetectTrap` (`Door.cpp:137–142`): `(Flags & DOOR_DETECTABLE)
@@ -435,7 +435,7 @@ tile store (no per-frame re-bake cost; same output). The door/chest color
 law for the **debug outlines** (`#ents` + `#hl-doors`/`#hl-chests`): open =
 green `#40ff80`, openable-closed = orange `#ffb000`, locked/unopenable =
 red `#ff3030` (door `DOOR_LOCKED 2` `Door.h:19`; container `CONT_LOCKED`
-bit 0 — see `specs/containers.md`). GemRB itself draws no colored door
+bit 0 — see `mechanics/containers.md`). GemRB itself draws no colored door
 outlines — its interactable feedback is the tooltip/cursor path
 (§11/`interaction.js`) — so this is a stated host convenience, debug-gated
 by rule 5.

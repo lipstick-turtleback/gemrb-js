@@ -353,7 +353,7 @@ traces (`Debug.h:14`, `InDebugMode(ACTIONS)` at `GameScript.cpp:2276`, `ScriptDe
   set, only, all, reset, recent, debugMode), saved in localStorage, plus Debug tools › Log filter.
   The host's own `console.*` lines were removed; it only filters and projects.
 
-Spec: [`specs/logging.md`](../specs/logging.md). Pinned by `logging.test.js`, `log-sites.test.js`,
+Spec: [`mechanics/logging.md`](../mechanics/logging.md). Pinned by `logging.test.js`, `log-sites.test.js`,
 and `apps/game/log-console.test.js`.
 Totals: unit 2592/2459/0 (GRB_TEST_DATA=1: 2592/2580/0).
 
@@ -461,7 +461,7 @@ against the code and the oracle.
 ## 2026-11-19 — Moving world drawing into the engine: state and plan
 
 Owner asked to move drawing out of `apps/game/main.js` into the engine. The behavior law is
-`specs/rendering-order.md`. This entry records what the engine actually has, dug from
+`mechanics/rendering-order.md`. This entry records what the engine actually has, dug from
 `Map.cpp`, `SDLVideo.cpp` and `SDL20Video.cpp`.
 
 **Upstream mechanics (not yet in the spec):**

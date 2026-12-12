@@ -13,7 +13,7 @@ use a travel region. Party AI is a separate campaign flag. With it
 disabled, recruited actors retain their override slot and execute their
 queued actions. `core/GUI/GameControl.cpp:2274–2340`,
 `core/Scriptable/Scriptable.cpp:335–337`.
-[Interaction spec](../specs/interaction.md) ·
+[Interaction spec](interaction.md) ·
 [Party AI and control](../archive/decisions-through-round-373.md#2026-11-11--round-102-manual-party-control-and-the-opening-bird)
 
 GameTime runs scripts, movement, projectiles, effects, and combat.
@@ -24,7 +24,7 @@ freeze scripts according to its flags. Day/night tint and developer
 time jumps in the browser expose the clock. GemRB also has area
 light-map and time-driven behavior. `core/GlobalTimer.cpp:122–170`,
 `core/Interface.cpp:895–915`.
-[Tick order and clocks](../specs/tick-loop.md) ·
+[Tick order and clocks](tick-loop.md) ·
 [Day/night port](../archive/decisions-through-round-373.md#2026-11-12--round-148-daynight-ambient-tint)
 
 The pending HUD patch shares pause state between the web status
@@ -50,8 +50,8 @@ between script `See` and `Detect` for invisible actors.
 `core/Scriptable/Movable.cpp:783,838–843`,
 `core/PathFinder.cpp:611,970`, `core/Map.cpp:2314–2322`,
 `core/Scriptable/Actor.cpp:11482–11512`.
-[Pathfinding and line of sight](../specs/movement-pathfinding.md) ·
-[Script vision and selectors](../specs/bcs-interpreter.md#10-vision-time-identity-and-queue-housekeeping-rounds-5963-landed)
+[Pathfinding and line of sight](movement-pathfinding.md) ·
+[Script vision and selectors](bcs-interpreter.md#10-vision-time-identity-and-queue-housekeeping-rounds-5963-landed)
 
 Exploration remembers cells the party has seen. Current visibility is
 recomputed from party positions and obstruction. The browser fog
@@ -70,14 +70,14 @@ rather than skipping the renderer.
   keys and lock rules. The browser exposes opening, picking, bashing,
   and disarming through world interaction.
   `core/Scriptable/Door.cpp:65–124,231–281,310–315`.
-  [Door and secret-door behavior](../specs/doors.md)
+  [Door and secret-door behavior](doors.md)
 - In BG2 a pickable lock opens at lockpicking skill ≥ difficulty.
   Difficulty 100 is unpickable. Bashing uses a Strength-derived roll.
   Detection, disarm, and trap firing have separate checks, triggers,
   and feedback. The browser exposes manual detection, including a
   developer control. A full recurring search-mode workflow is pending.
   `core/Scriptable/Highlightable.cpp:134–239,270–316`.
-  [Thieving rules and XP](../specs/thieving.md)
+  [Thieving rules and XP](thieving.md)
 - Pickpocketing a creature resolves skill and item eligibility
   separately from shop theft. Stealth is its own modal action upstream
   and checks hiding conditions. The port models invisibility for
@@ -98,7 +98,7 @@ state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–388`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,
 `core/GameScript/Actions.cpp:3216–3235,3263–3275`.
-[Local travel and portal rules](../specs/area-placement.md#live-area-transfer-and-return-trips)
+[Local travel and portal rules](area-placement.md#live-area-transfer-and-return-trips)
 
 **Overland routes.** GemRB refreshes WMP reachability and visibility,
 finds routes across walkable nodes, and adds `DistanceScale × 4` per
@@ -123,6 +123,6 @@ Scripts can create or move creatures and change allegiances. The ARE
 also carries autonomous spawn points and a rest-encounter table. Their
 records are parsed. Timed spawn populations and rest interruptions
 remain incomplete in the sim. `plugins/AREImporter/AREImporter.cpp:522–543,996–1020,1041–1178`.
-[Area records](../specs/are-entities.md) ·
-[Spawn and interruption spec](../specs/tick-loop.md#6-spawn-points--rest-interrupts) ·
+[Area records](are-entities.md) ·
+[Spawn and interruption spec](tick-loop.md#6-spawn-points--rest-interrupts) ·
 [Inn rest and recovery](commerce.md#rooms-and-rest)

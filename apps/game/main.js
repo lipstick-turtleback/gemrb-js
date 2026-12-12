@@ -45,7 +45,7 @@ import {
 	TYPE_BY_EXT,
 } from "@grb/engine";
 
-// Engine log projection (docs/engine/specs/logging.md): every engine and host
+// Engine log projection (docs/engine/mechanics/logging.md): every engine and host
 // line is a LogEvent in mainLogger; `window.__grbLog` filters categories/levels
 // live (saved in localStorage) and Debug tools › Log filter is the same as a form.
 // ?grbLog=<level> overrides the global level for one page load.
@@ -872,7 +872,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	video.setEventMgr(preparedHud.events);
 
-	// specs/boot-order.md: every entry runs the same pre-game loop (Interface::Main before a
+	// mechanics/boot-order.md: every entry runs the same pre-game loop (Interface::Main before a
 	// game window exists) and reaches play only through HandleFlags' QF_ENTERGAME. Opening a
 	// folder runs the Start script the engine armed at Init (Interface.cpp:408). A dev URL
 	// param arms the DevStart chain in its place (GemRB's demo/Start.py + SetupGame.py) with

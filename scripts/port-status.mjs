@@ -606,7 +606,9 @@ L.push(`## Where everything lives`);
 L.push(``);
 L.push(`- **Plan to 100%:** [remaining-parts-plan.md](./remaining-parts-plan.md)`);
 L.push(`- **Why a port was made:** [decisions.md](./decisions.md) (append-only history)`);
-L.push(`- **Subsystem law:** [specs/](./specs/) (GemRB-cited behavior specs)`);
+L.push(
+	`- **Subsystem law:** [mechanics/](./mechanics/index.md) (GemRB-cited rendering and gameplay mechanics, rule 25)`,
+);
 L.push(`- **Audit method:** [parity-recheck-plan.md](./parity-recheck-plan.md)`);
 L.push(`- **Player-facing rules:** [mechanics/index.md](./mechanics/index.md)`);
 L.push(`- **Format parser coverage:** [archive/format-coverage.md](./archive/format-coverage.md)`);
