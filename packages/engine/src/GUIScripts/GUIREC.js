@@ -11,11 +11,21 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Color, ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
+import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
 import { buttonSetPicture, getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
-import { isBG1, isBG2Demo, isBG2OrEE, isBGEE, isIWD1, isIWD2, isIWDEE } from "./GameCheck.js";
+import {
+	isBG1,
+	isBG2,
+	isBG2Demo,
+	isBG2OrEE,
+	isBGEE,
+	isIWD1,
+	isIWD2,
+	isIWDEE,
+} from "./GameCheck.js";
 import {
 	canDualClass,
 	displayAC,
@@ -428,8 +438,11 @@ function initRecordsWindow(window, svc) {
  * `Interface::GetString` substitutes from the same dictionary. */
 function getClassTitles(pc, levelDiff, svc, tables) {
 	const getString = (ref) => svc.getString?.(ref) ?? "";
+	// GUIREC.py:316–390 — resolve each class before its tokens are
+	// replaced, including TLK entries without the tag flag in the demo.
+	const classText = (ref) => svc.gs?.getString?.(ref, STRING_FLAGS.RESOLVE_TAGS) ?? getString(ref);
 	const stats = [];
-	const classTitle = getActorClassTitle(pc, svc.gameData, getString, tables);
+	const classTitle = getActorClassTitle(pc, svc.gameData, classText, tables);
 	svc.SetToken?.("CLASS", classTitle);
 	const cls = getClassRowName(pc, -1, tables);
 	const dual = isDualClassedDetailed(pc, true, tables);
@@ -443,7 +456,7 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 	}
 
 	const levels = [pc.getStat(IE.IE_LEVEL), pc.getStat(IE.IE_LEVEL2), pc.getStat(IE.IE_LEVEL3)];
-	const mixedTitle = (table, row) => getString(table?.queryFieldAsStrRef(row, "MIXED") ?? -1);
+	const mixedTitle = (table, row) => classText(table?.queryFieldAsStrRef(row, "MIXED") ?? -1);
 
 	if (multi[0] > 1) {
 		stats.push([19721, 1, "c"]); // Multiclassed
@@ -463,14 +476,14 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 			);
 			svc.SetToken?.("EXPERIENCE", String(Math.floor(xp / multi[0])));
 			if (levelDrain) {
-				stats.push([getString(19720), 1, "d"]);
+				stats.push([classText(19720), 1, "d"]);
 				stats.push([getString(57435), 1, "d"]); // LEVEL DRAINED
 			} else {
 				svc.SetToken?.(
 					"NEXTLEVEL",
 					String(getNextLevelExp(levels[i] + (levelDiff[i] ?? 0), classRow, tables)),
 				);
-				stats.push([getString(16480), "", "d"]);
+				stats.push([classText(16480), "", "d"]);
 			}
 			stats.push("\n");
 		}
@@ -487,11 +500,11 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		svc.SetToken?.("LEVEL", String(newLevel - levelDrain));
 		svc.SetToken?.("EXPERIENCE", String(xp));
 		if (levelDrain) {
-			stats.push([getString(19720), 1, "d"]);
+			stats.push([classText(19720), 1, "d"]);
 			stats.push([getString(57435), 1, "d"]);
 		} else {
 			svc.SetToken?.("NEXTLEVEL", String(getNextLevelExp(newLevel, newClass, tables)));
-			stats.push([getString(16480), "", "d"]);
+			stats.push([classText(16480), "", "d"]);
 		}
 		stats.push("\n");
 
@@ -504,18 +517,18 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		const xpEntry = tables?.NextLevel?.queryField(oldClass, String(oldLevel)) ?? "0";
 		const { ok, val } = validSignedNumber(xpEntry, 54); // GetValue's automatic type, GUIScript.cpp:660–671
 		svc.SetToken?.("EXPERIENCE", ok ? String(val) : xpEntry);
-		stats.push([newLevel <= oldLevel ? 19719 : 19720, 1, "c"]); // inactive / active
+		stats.push([classText(newLevel <= oldLevel ? 19719 : 19720), 1, "d"]); // inactive / active
 		stats.push("\n");
 	} else {
 		const level = pc.getStat(IE.IE_LEVEL) + (levelDiff[0] ?? 0);
 		svc.SetToken?.("LEVEL", String(level - levelDrain));
 		svc.SetToken?.("EXPERIENCE", String(xp));
 		if (levelDrain) {
-			stats.push([19720, 1, "c"]);
+			stats.push([classText(19720), 1, "d"]);
 			stats.push([57435, 1, "c"]); // LEVEL DRAINED
 		} else {
 			svc.SetToken?.("NEXTLEVEL", String(getNextLevelExp(level, cls, tables)));
-			stats.push([16480, 1, "c"]);
+			stats.push([classText(16480), 1, "d"]);
 		}
 		stats.push("\n");
 	}
@@ -558,9 +571,14 @@ function getProficiencies(pc, cdet, svc) {
 	const stats = [];
 	const tohit = cdet.ToHitStats ?? { Base: 0, Total: 0 };
 	stats.push([8442, 1, "c"]); // proficiencies
-	if (isBG2OrEE(svc)) {
-		stats.push([61932, tohit.Base, "0"]); // base THAC0
-		if (pc.isDualWielding?.()) {
+	// GUIREC.py:424–434 — the demo lacks 61932. Use the combined
+	// base (total) format there while retaining both hands when equipped.
+	const separateBase = isBG2OrEE(svc) && svc.getString?.(61932);
+	const dual = isBG2OrEE(svc) && pc.isDualWielding?.();
+	if (separateBase || dual) {
+		if (separateBase) stats.push([61932, tohit.Base, "0"]);
+		else stats.push([9457, tohit.Base, "0"]);
+		if (dual) {
 			stats.push([56911, tohit.Total, "0"]); // main hand
 			// GemRB.GetCombatDetails(pc, hand) (GUIScript.cpp:12089–12179).
 			const off = svc.GetCombatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
@@ -690,34 +708,49 @@ function getACBonuses(pc, svc) {
 	return typeSetStats(stats, pc, svc);
 }
 
+// bg2/Autodetect.py:18–29 identifies demos by two loose fonts.
+// A stripped demo can lack both. Scope the alternate captions to the
+// classic TLK that has the spell template but neither late record label.
+function usesDemoRecordLabels(svc) {
+	return (
+		isBG2Demo(svc) ||
+		(isBG2(svc) && !!svc.getString?.(61269) && !svc.getString(61932) && !svc.getString(62146))
+	);
+}
+
 /** GetResistances (GUIREC.py:578–637): BG2/EE shows the full block with its own
  * headings; other games use the smaller strref set. */
 function getResistances(pc, svc) {
 	const stats = [];
-	if (isBG2OrEE(svc)) stats.push(RESISTANCES);
-	else if (!isBG1(svc)) stats.push(15544);
-	if (isBG2OrEE(svc)) {
-		stats.push([32213, pc.getStat(IE.IE_RESISTFIRE), "%"]);
-		stats.push([32222, pc.getStat(IE.IE_RESISTMAGICFIRE), "%"]);
-		stats.push([32214, pc.getStat(IE.IE_RESISTCOLD), "%"]);
-		stats.push([32223, pc.getStat(IE.IE_RESISTMAGICCOLD), "%"]);
-	} else if (isBG1(svc)) {
-		stats.push([14012, pc.getStat(IE.IE_RESISTFIRE), "%"]);
-		stats.push([14077, pc.getStat(IE.IE_RESISTMAGICFIRE), "%"]);
-		stats.push([14014, pc.getStat(IE.IE_RESISTCOLD), "%"]);
-		stats.push([14078, pc.getStat(IE.IE_RESISTMAGICCOLD), "%"]);
-	} else {
-		stats.push([15545, pc.getStat(IE.IE_RESISTFIRE), "%"]);
-		stats.push([15579, pc.getStat(IE.IE_RESISTMAGICFIRE), "%"]);
-		stats.push([15546, pc.getStat(IE.IE_RESISTCOLD), "%"]);
-		stats.push([15580, pc.getStat(IE.IE_RESISTMAGICCOLD), "%"]);
+	// GUIREC.py:578–621. BG:EE groups the resistance rows at 24445–53.
+	// The BG2 demo uses BG1's labels, without a section title (AU-2317c).
+	const demo = usesDemoRecordLabels(svc);
+	const bgee = isBGEE(svc);
+	const bg1 = isBG1(svc) || demo;
+	const full = !demo && (isBG2OrEE(svc) || isIWDEE(svc));
+	if (!bg1) stats.push(bgee ? 24445 : full ? RESISTANCES : 15544);
+	const [fire, magicFire, cold, magicCold] = bgee
+		? [24446, 24451, 24447, 24452]
+		: full
+			? [32213, 32222, 32214, 32223]
+			: bg1
+				? [14012, 14077, 14014, 14078]
+				: [15545, 15579, 15546, 15580];
+	stats.push([fire, pc.getStat(IE.IE_RESISTFIRE), "%"]);
+	stats.push([magicFire, pc.getStat(IE.IE_RESISTMAGICFIRE), "%"]);
+	stats.push([cold, pc.getStat(IE.IE_RESISTCOLD), "%"]);
+	stats.push([magicCold, pc.getStat(IE.IE_RESISTMAGICCOLD), "%"]);
+	const classic = bg1 || isIWD1(svc);
+	stats.push([bgee ? 24448 : classic ? 14013 : 32220, pc.getStat(IE.IE_RESISTELECTRICITY), "%"]);
+	stats.push([bgee ? 24449 : classic ? 14015 : 32221, pc.getStat(IE.IE_RESISTACID), "%"]);
+	if (full || bgee || demo) {
+		const magic = bgee ? 24450 : demo ? 19224 : isIWDEE(svc) ? 15581 : 62146;
+		stats.push([magic, pc.getStat(IE.IE_RESISTMAGIC), "%"]);
 	}
-	const elecRef = isBG1(svc) || isIWD1(svc) ? 14013 : 32220;
-	const acidRef = isBG1(svc) || isIWD1(svc) ? 14015 : 32221;
-	stats.push([elecRef, pc.getStat(IE.IE_RESISTELECTRICITY), "%"]);
-	stats.push([acidRef, pc.getStat(IE.IE_RESISTACID), "%"]);
-	if (isBG2OrEE(svc)) stats.push([62146, pc.getStat(IE.IE_RESISTMAGIC), "%"]);
-	stats.push([isIWD2(svc) ? 40319 : 32233, pc.getStat(IE.IE_MAGICDAMAGERESISTANCE), "%"]);
+	const damage = pc.getStat(IE.IE_MAGICDAMAGERESISTANCE);
+	if (demo) {
+		if (damage) stats.push([`${svc.getString(14011)} ${svc.getString(10336)}`, `${damage}%`, "b"]);
+	} else stats.push([bgee ? 24453 : isIWD2(svc) ? 40319 : 32233, damage, "%"]);
 	stats.push([11767, pc.getStat(IE.IE_RESISTMISSILE), "%"]);
 	stats.push([11768, pc.getStat(IE.IE_RESISTSLASHING), "%"]);
 	stats.push([11769, pc.getStat(IE.IE_RESISTPIERCING), "%"]);
@@ -731,7 +764,8 @@ function getResistances(pc, svc) {
 function getWeaponStyleBonuses(pc, cdet, svc) {
 	const stats = [];
 	if (isBG2OrEE(svc)) {
-		stats.push(32131); // Weapon Style bonuses
+		const demo = usesDemoRecordLabels(svc);
+		if (!demo) stats.push(32131); // Weapon Style bonuses
 		const style = cdet.Style ?? 0;
 		const profCount = Math.floor(style / 1000);
 		if (profCount) {
@@ -746,8 +780,8 @@ function getWeaponStyleBonuses(pc, cdet, svc) {
 				THAC0_LEFT: 56910,
 				DAMAGE_RIGHT: 10336,
 				DAMAGE_LEFT: 10336,
-				CRITICALROLL: 32140,
-				SPEED: 32141,
+				CRITICALROLL: demo ? 16462 : 32140,
+				SPEED: demo ? 13976 : 32141,
 				AC_BASE: 10339,
 				AC_MISSILE: 10340,
 			};

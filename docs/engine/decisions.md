@@ -686,3 +686,6 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-12 · r2316 · Level-up results and Information button.**
   Use each game's localized results and spell-tier entries and resolve LEVEL on every line. Initialize Information at 1 per LevelUp.py:25 so the first press shows the overview and the next restores the gains.
   See the [audit](audit-level-up-result-text-2026-12-12.md).
+- **2026-12-12 · r2317 · Class and resistance display in Records.**
+  Expand class names and XP templates per class, retain the combined THAC0 format when the separate label is absent and select resistance labels by edition. The classic demo lacks the loose detection fonts, so the record view also checks the classic TLK for the spell template and missing late captions.
+  See the [audit](audit-record-preview-2026-12-12.md).

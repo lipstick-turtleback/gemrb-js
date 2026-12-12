@@ -7,6 +7,7 @@ import { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } f
 import { getNextLevelExp } from "../src/core/CharGen.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
+import { getStatOverview } from "../src/GUIScripts/GUIREC.js";
 import { openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
@@ -106,6 +107,23 @@ for (const install of [
 			const toggle = () => win.getControl(125).performAction(ControlAction.Click);
 			toggle();
 			assert.notEqual(text(), news);
+			if (book === "Mage") {
+				// GUIREC.py:283–396 — level preview and current record use
+				// different NEXTLEVEL values until Done commits the level.
+				pc.setBase(IE.IE_RESISTFIRE, 17);
+				pc.setBase(IE.IE_RESISTMAGIC, 23);
+				pc.setBase(IE.IE_MAGICDAMAGERESISTANCE, 31);
+				const record = getStatOverview(pc, [0, 0, 0], eng.guiScriptSvc());
+				assert.match(record, /Mage: Level 1\nExperience: 2500\nNext Level: 2500/);
+				assert.match(text(), /Mage: Level 2\nExperience: 2500\nNext Level: 5000/);
+				assert.doesNotMatch(text(), /^: /m);
+				assert.match(record, /Fire: 17%/);
+				assert.match(record, /Magic( Resistance)?: 23%/);
+				assert.match(record, /Magic Damage: 31%/);
+				assert.doesNotMatch(record, /Leave him as is|Low profile/);
+				if (!classic) assert.match(record, /Resistances\nFire: 17%/);
+				if (classic) assert.match(text(), /THAC0: 20 \(\d+\)/);
+			}
 			toggle();
 			assert.equal(text(), news);
 			win.getControl(0).performAction(ControlAction.Click);

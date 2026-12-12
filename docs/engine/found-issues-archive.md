@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T08:36Z · r2317 — Class and resistance display in Records
+
+See the [audit](audit-record-preview-2026-12-12.md).
+
+| AU-2317 | P2 | records | `GUIREC.js` | `GUIREC.py:283–396` | Demo showed raw class and XP tokens in records and preview. | fixed r2317 (gui-levelup.test.js) |
+| AU-2317b | P2 | records | `GUIREC.js` | `GUIREC.py:415–445` | Demo base THAC0 lacked a caption. | fixed r2317 (r2315-automatic-skills.test.js) |
+| AU-2317c | P2 | records | `GUIREC.js` | `GUIREC.py:578–657` | Resistance and style captions referenced dialogue and spells, and EE magic resistance was missing. | fixed r2317 (r2315-automatic-skills.test.js) |
+
 ## 2026-12-12T08:30Z · r2316 — Level-up results and Information button
 
 See the [audit](audit-level-up-result-text-2026-12-12.md).

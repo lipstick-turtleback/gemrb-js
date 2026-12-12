@@ -387,6 +387,7 @@ for (const [edition, install, env] of [
 		eng.game.selectActor(pc, true, 0);
 		eng.game.selectPCSingle(pc.InParty);
 		bindRecordsWindow(records, pc, {
+			gs: eng.guiScriptSvc().gs,
 			GetAbilityBonus: eng.guiScriptSvc().GetAbilityBonus,
 			loadWindow,
 			getString: eng.getString,
@@ -444,8 +445,13 @@ for (const [edition, install, env] of [
 			"preview uses the strength table",
 		);
 		assert.ok(overview.includes(eng.getString(17379)), "saving throws heading");
-		assert.ok(overview.includes(eng.getString(32204)), "BG2 resistances heading");
-		assert.ok(overview.includes(eng.getString(16480)), "<CLASS>: Level <LEVEL> header");
+		assert.equal(
+			overview.includes(eng.getString(32204)),
+			edition === "EE",
+			"32204 is dialogue in the demo",
+		);
+		const header = /Fighter: Level 6\nExperience: 32000\nNext Level: 64000/i;
+		assert.match(overview, header);
 		assert.equal(eng.getTokenDictionary().get("LEVEL"), "6", "preview adds the level gain once");
 		assert.equal(lu.getControl(0).text, eng.getString(11962), "Done labeled accept");
 		// LevelUp.py:228 — no HLA picks: IE_GUI_BUTTON_DISABLED (3) is ORed into the *flags*,
@@ -489,7 +495,7 @@ for (const [edition, install, env] of [
 		assert.ok(manager.modalWindow() === null, "Done closes the window");
 		assert.equal(pc.getStat(IE.IE_LEVEL), 6, "Done commits the new level");
 		assert.equal(portraitRefreshes, 1);
-		assert.ok(description.queryText().includes(eng.getString(16480)), "the Record pane refreshes");
+		assert.match(description.queryText(), header, "the Record pane refreshes");
 	});
 }
 
