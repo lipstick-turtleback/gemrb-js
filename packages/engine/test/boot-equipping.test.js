@@ -1,4 +1,4 @@
-// Boot equipping pins (docs/engine/boot-plan.md "equipping"): the ported
+// Boot equipping pins (docs/engine/plans/boot-plan.md "equipping"): the ported
 // equipping chain — AddSlotItem→EquipItem→AddSlotEffects, the first-area SetMap
 // init (Actor.cpp:5081–5135), and the AC natural-cap branch of op 0 — on the
 // real demo disc. Leather armor must actually protect.

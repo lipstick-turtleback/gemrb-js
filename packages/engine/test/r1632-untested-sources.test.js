@@ -1,5 +1,5 @@
 // r1632 — L-5: the gameplay-relevant sources that no test mentioned (wave-9 audit
-// `docs/engine/audit-wave9-report.md` L-5). Each module here carries real behavior
+// `docs/engine/archive/audits/audit-wave9-report.md` L-5). Each module here carries real behavior
 // and was reachable from the engine with nothing pinning it:
 //   core/ServiceCache.js    memoSvc — the Scriptable svc() memoiser every actor uses
 //   core/Video/RgbaSurface.js the software RGBA blitter (host-independent reference)

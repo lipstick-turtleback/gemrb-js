@@ -1,0 +1,169 @@
+# Game profiles, detection and expansion checks
+
+[Specification](../index.md) · [Configuration](configuration.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
+
+**Question.** Given a configuration, an installation and available resources, which behavior should run? Preserve four independent answers. A game can share another game's window layout while loading its own tables and campaign.
+
+| Value          | Owner and lifetime                                                 | Consumers                                                     |
+| -------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
+| GameType       | Configuration string selected for this boot                        | Directory overlays, game-specific tables, capability defaults |
+| GameProfile    | User-data directory name resolved for the installation             | Profile overrides and user files                              |
+| GUI directory  | Alias derived from GameType                                        | Module lookup before generic scripts                          |
+| Campaign state | Resource availability plus game variables at the time of the query | Expansion menu, campaign selection, story branches            |
+
+Use the internal names literally. `bgee` means the first Baldur's Gate Enhanced Edition. `how` is the Heart of Winter profile for IWD. `iwdee` is the port's Icewind Dale Enhanced Edition extension. `iwd2` is a separate ruleset. An expansion predicate can be true even if its campaign is inactive.
+
+## GemRB detection
+
+In the GUI script initialization path, run detection only for GameType exactly equal to `auto`. An explicit string bypasses the vote. The detector enumerates subdirectories of GUIScripts and attempts their Autodetect.py files. The check is per module, so finding a match does not stop enumeration. If directory enumeration cannot begin, return false. If no hint wins, report failure and leave the configuration unchanged. If a hint wins, assign its type and return true. The caller proceeds to resolve the script path.
+
+GemRB `plugins/GUIScript/GUIScript.cpp:13215–13233` and `GUIScript.cpp:13256–13280`. Hint state is external to the enumeration loop (`GUIScript.cpp:12654–12684`). On a fresh process the winner is empty and its weight is zero. Replace both only for a strictly greater weight. An equal weight keeps the first result. Record traversal order for ambiguous data. Re-running a loop with retained hint state is different from a fresh process.
+
+### Resource probes
+
+Build an uppercase set of immediate names under GamePath. For a root entry whose uppercase name is DATA, add the immediate names inside it instead. Do not descend again. For each requested triple of name, extension and resource type, check the uppercase filename first. On a miss ask HasResource(name, type, true). The final argument requests a silent probe. Stop that list on the first failure. An empty list passes. A KEY listing alone does not model this operation. See `GUIScripts/AutodetectCommon.py:10–34`.
+
+Let **base** mean all three of START.CHU, STARTPOS.2DA and STARTARE.2DA. Each row describes its own module. A successful BG1 row can coexist with the other rows.
+
+| Candidate | Required in addition to base                        | Weight and other effects                                                                                                                                            |
+| --------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| bg1       | Nothing                                             | 80                                                                                                                                                                  |
+| bg2       | KITLIST.2DA and SONGLIST.2DA                        | 90. Clear BG2Demo before testing. After a match, set it only if both BENEVENT.TTF and FEINE22.TTF pass. The dummy type 1 is deliberate for those loose-file probes. |
+| iwd       | EXPTABLE.2DA and MUSIC.2DA                          | 90 if either HoW marker below is missing                                                                                                                            |
+| how       | IWD prerequisites plus CHMB1A1.BAM and TRACKING.2DA | 95 instead of the iwd hint                                                                                                                                          |
+
+GemRB `GUIScripts/bg1/Autodetect.py:9–17`, `GUIScripts/bg2/Autodetect.py:9–29`, `GUIScripts/iwd/Autodetect.py:9–27`. Other games have independent modules. This checkout has no separate bgee, bg2ee or iwdee detector. Passing the classic BG2 test cannot disambiguate the EE installations below.
+
+### Executable example for the three modules
+
+Supply a set of uppercase **effective probe successes** for these particular triples. The set already includes successful resource fallbacks. This example starts with fresh hint state and accepts the directory order as input. It deliberately omits unrelated game modules.
+
+```js
+function classicHints(present, order) {
+  const all = (...files) => files.every((file) => present.has(file));
+  const base = all("START.CHU", "STARTPOS.2DA", "STARTARE.2DA");
+  let type = "",
+    weight = 0,
+    demo = false;
+  function hint(name, score) {
+    if (score > weight) {
+      type = name;
+      weight = score;
+    }
+  }
+  for (const module of order) {
+    if (module === "bg1" && base) hint("bg1", 80);
+    if (module === "bg2" && base && all("KITLIST.2DA", "SONGLIST.2DA")) {
+      hint("bg2", 90);
+      demo = all("BENEVENT.TTF", "FEINE22.TTF");
+    }
+    if (module === "iwd" && base && all("EXPTABLE.2DA", "MUSIC.2DA")) {
+      if (all("CHMB1A1.BAM", "TRACKING.2DA")) hint("how", 95);
+      else hint("iwd", 90);
+    }
+  }
+  return { type, weight, demo };
+}
+
+const probes = new Set([
+  "START.CHU",
+  "STARTPOS.2DA",
+  "STARTARE.2DA",
+  "KITLIST.2DA",
+  "SONGLIST.2DA",
+  "EXPTABLE.2DA",
+  "MUSIC.2DA",
+]);
+console.assert(classicHints(probes, ["bg1", "iwd", "bg2"]).type === "iwd");
+console.assert(classicHints(probes, ["bg2", "iwd", "bg1"]).type === "bg2");
+probes.add("TRACKING.2DA");
+probes.add("CHMB1A1.BAM");
+console.assert(classicHints(probes, ["bg2", "iwd"]).type === "how");
+probes.delete("START.CHU");
+console.assert(classicHints(probes, ["bg1", "bg2", "iwd"]).weight === 0);
+```
+
+All weights in this example are small positive integers. The JavaScript binding narrows submitted weights to signed 32 bits. No clocks or random draws participate. The demo flag is separate from the winning hint.
+
+## grb-js selection and differences
+
+Read [detectGameType and readEngineMode](../../../../packages/engine/src/core/Resources/game-sources.js), [boot registry](../../../../packages/engine/src/boot.js) and [hint state](../../../../packages/engine/src/plugins/GUIScript/GUIScript.js) together. The implemented branch order supersedes older comments that describe an engine.lua-only heuristic.
+
+1. Return any nonempty configured gameType other than the exact string `auto` unchanged. This branch does not validate membership or normalize case.
+2. Only explicit `auto` invokes the injected detector for selection. A nonempty hint wins before any Lua probe. The boot registry currently runs bg2, iwd2 and pst, in that order. It supplies AddGameTypeHint but no HasResource at this point, so these checks see the file dictionary. The classic bg1 and iwd votes above are missing from this registry. A failed vote logs the fallback. An unset type skips voting altogether.
+3. Without engine.lua return bg2. If present, decode the bytes as Windows-1252 and scan the text top to bottom for the first line containing the case-sensitive substring `engine_mode`. Search that line for the token followed by optional whitespace, an equals sign, optional whitespace and one or more decimal digits. Return the numeric prefix. A malformed first candidate warns and ends the search. No candidate gives no mode. This is a line scanner, so commented assignments can win.
+4. Mode 0 selects bgee, 2 selects iwdee. Every other result with the file present selects bg2ee, including 1, missing text or an unknown mode. A classic BG1 or IWD installation without a recognized hint therefore requires explicit configuration. Selecting a string alone does not supply missing tables.
+5. For classic bg2 selected without explicit auto, boot also runs the probe for its demo flag. Its vote does not replace the chosen type. The runner retains module state. Isolate independent replay cases using a fresh runtime or the test reset functions.
+
+| Configuration | Available evidence                                     | Selected type                  |
+| ------------- | ------------------------------------------------------ | ------------------------------ |
+| bg1           | Lua mode 2                                             | bg1                            |
+| auto          | winner bg2 and mode 0                                  | bg2                            |
+| auto          | no winner and mode 0                                   | bgee, with fallback diagnostic |
+| unset         | possible bg2 hint and mode 2                           | iwdee, no vote for selection   |
+| unset         | first candidate malformed, later mode 2                | bg2ee                          |
+| unset         | first line is a Lua comment containing engine_mode = 0 | bgee                           |
+| unset         | no engine.lua                                          | bg2                            |
+
+[Detection tests](../../../../packages/engine/test/r2004-gametype-autodetect.test.js) cover precedence, weights and failure. [EE profile tests](../../../../packages/engine/test/r2275-iwdee-profile.test.js) cover the modes and table composition.
+
+## Profile, script and table selection
+
+GemRB uses the engine_name entry to locate home overrides (`core/Interface.cpp:217–253`). Start at the user profile root. Stop this home branch if the root is empty or the installation lacks engine.lua. Read the first line containing engine_name and extract its double-quoted value using the line scanner. For an empty result or failed open use the folder named `Infinity Engine - Enhanced Edition` and attempt to create it. For a nonempty name append it directly. Require an existing directory before setting GameProfile. An invalid home path does not choose a different GameType.
+
+Look up game-specific GUI modules before generic modules. Never use the GUI alias to select the data overlay. GemRB `GUIScript.cpp:13220–13245`, `Interface.cpp:347–360` and `Interface.cpp:388–402`. The table below describes the JS maps, including missing per-type entries. Shared sources still apply.
+
+| Type  | GUI directory | High-priority port override | Low-priority port tables                          |
+| ----- | ------------- | --------------------------- | ------------------------------------------------- |
+| bg1   | bg1           | no named set                | no named set                                      |
+| bg2   | bg2           | bg2                         | bg2                                               |
+| iwd   | iwd           | no named set                | no named set                                      |
+| how   | iwd           | no named set                | no named set                                      |
+| bgee  | bg2           | bgee with EE itemtype       | bgee                                              |
+| bg2ee | bg2           | bg2ee                       | bg2ee                                             |
+| iwdee | bg2           | bgee with EE itemtype       | iwd, overlaid with bg2ee, then IWD:EE adaptations |
+
+The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
+
+## Campaign predicates
+
+Use the effective resource lookup, including active overrides. Evaluate game variables on demand. See `GUIScripts/GameCheck.py:15–89` and [the JS counterpart](../../../../packages/engine/src/GUIScripts/GameCheck.js).
+
+| Query            | Test                                                                              |
+| ---------------- | --------------------------------------------------------------------------------- |
+| IsIWD1           | iwd or how                                                                        |
+| IsBG1OrEE        | bg1 or bgee                                                                       |
+| IsBG2OrEE        | bg2 or bg2ee                                                                      |
+| IsBG2EE          | bg2ee in GemRB. The port also accepts iwdee for GUI branches.                     |
+| IsAnyEE          | IsBG2EE, IsBGEE or IsPSTEE                                                        |
+| UsesBG2GUI       | bg2, bg2ee, bgee or demo flag. The port adds iwdee.                               |
+| HasTOB           | type differs from bgee and WORLDM25.WMP exists                                    |
+| IsTOB            | WORLDM25.WMP exists and oldgame equals zero                                       |
+| HasHOW / HasTOTL | EXPMAP.WMP / AR9700.ARE, respectively                                             |
+| HasTOTSC         | TOSCST.2DA exists                                                                 |
+| HasBGT / HasTutu | AR7200.ARE / FW0125.ARE, respectively                                             |
+| IsBGT(mode)      | either conversion marker plus PlayMode equal to 0 for bg1, 1 for soa or 2 for tob |
+
+Counterexamples for a new implementation:
+
+- For bgee with WORLDM25.WMP and oldgame = 0, HasTOB is false while IsTOB is true. Do not implement one by calling the other.
+- For bg2ee with that map and oldgame = 1, HasTOB is true and IsTOB is false.
+- For iwdee, the JS GUI predicates IsBG2EE and UsesBG2GUI are true. Both IsBG2OrEE and IsIWD1 are false. Do not infer the campaign from the GUI.
+- With only AR9700.ARE, HasTOTL is true and HasHOW is false. These probes are independent.
+
+## Cross-checks and measured installations
+
+IESDP `files/2da/` documents STARTARE and STARTPOS in the tots, tob, totl and bgee directories. The shared table names support a common startup contract. They cannot select an edition. NearInfinity `src/org/infinity/resource/Profile.java` lines 1818–1871 checks root and DLC markers including howseer.wbm for IWD:EE, pocketzz.wbm for BG2:EE with EET checks, sodcin01.wbm for SoD and bgenter.wbm for BG:EE. WeiDU `src/load.ml` lines 446–470 starts with generic BG1 and replaces its result for every matching KEY marker in order. The last match wins, unlike GemRB's weighted hints. Its final four tests are OH1000.ARE, OH6000.ARE, PSTCHAR.2DA and HOWPARTY.2DA. All four use BG2 script style.
+
+Read-only observations on 2026-12-13. Count raw KEY rows before filtering. For each marker compare uppercase name and type in the [resource table](../resources/resource-archives.md#decode-the-index). Inspect installation-root engine.lua and the immediate movies directory separately. These measurements do not mount DLC or run any retail executable.
+
+| Installation | KEY rows | Mode   | Movie marker           | WeiDU EE marker | Other indexed evidence         |
+| ------------ | -------: | ------ | ---------------------- | --------------- | ------------------------------ |
+| BG2 demo     |    31024 | absent | none of the four above | none            | no WORLDM25                    |
+| BG:EE        |    37342 | 0      | bgenter                | OH1000          | WORLDM25 and TOSCST            |
+| BG2:EE       |    62575 | 1      | pocketzz               | OH6000          | WORLDM25                       |
+| IWD:EE       |    37684 | 2      | howseer                | HOWPARTY        | WORLDM25 and AR9700, no EXPMAP |
+
+All four indices contain every base marker, KITLIST and SONGLIST. None contains EXPTABLE.2DA or MUSIC.2DA. A detector limited to the five classic BG2 KEY markers would therefore vote bg2 for every row. That is a counterfactual using raw indices, not a claim about a live boot. Classic BG1, full classic BG2 and classic IWD were not measured here.
+
+The demo KEY SHA-256 is `09ca36c33160a888c9fc7fe584e45f08e01c675a2ac809c5aaa92790b766f9df`. BG:EE is `728f50c48187f3a095e262fc2cc9e43004b4519ae9b96dd6c2615aeae4f85bce`. See [the archive survey](../resources/resource-archives.md#reproducible-installation-observations) for BG2:EE and IWD:EE fingerprints.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Phase-2 FX pin batch 3 (plan §5.2): the protection/icon cluster — the next rows of
-// docs/engine/audit-fxopcodes-depth-2026-12-06.md §4 by BG2:EE usage after batch 2
+// docs/engine/archive/audits/audit-fxopcodes-depth-2026-12-06.md §4 by BG2:EE usage after batch 2
 // (Icon:Remove 563 · Protection:Spell3-adjacent Protection:SpellLevelDec 413 ·
 // ScriptingState 395 · Protection:SpellLevel 303).
 

@@ -9,7 +9,7 @@
 // Faithful 1:1 port of GemRB core/Region.h + core/Region.cpp (round 308, wave 0).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Translation conventions (docs/engine/full-port-plan.md):
+// Translation conventions (docs/engine/plans/full-port-plan.md):
 // - Upstream class/method names kept verbatim (PascalCase) for 1:1 auditability.
 // - C++ operators map to named methods: operator+ → add, operator- → sub,
 //   operator+= → iadd, operator-= → isub, operator/ → div, operator== → equals,

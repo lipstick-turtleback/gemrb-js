@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Spec-cite guard: `docs/engine/specs/**` is the *law* the port is written against
+// Spec-cite guard: `docs/engine/mechanics/**` is the *law* the port is written against
 // (AGENTS.md rule 10 — "later work cites the docs and must not re-read upstream C++ for
 // questions the docs already answer"), so a cite in a spec has to be resolvable against
 // the vendored oracle. `scripts/check-oracle-cites.mjs` deliberately leaves `docs/` out
@@ -36,8 +36,8 @@ const ROOT = join(import.meta.dirname, "..");
 /** The oracle checkout (read-only, local only — never shipped). */
 export const ORACLE = resolve(ROOT, "_blobs_/gemrb-master/gemrb");
 
-/** The specs are the law; the decision log and audit reports are history. */
-export const SCAN_DIR = join(ROOT, "docs/engine/specs");
+/** The mechanics pages are the law (rule 25); the decision log and audit reports are history. */
+export const SCAN_DIR = join(ROOT, "docs/engine/mechanics");
 
 /** `File.cpp:123`, `File.cpp:123–130`, `File.cpp:123-130`. */
 export const CITE = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids)):(\d+)(?:[–-](\d+))?/gu;
@@ -121,11 +121,11 @@ export function specProblems(text, index, file = "<inline>") {
 }
 
 /** Every spec file, in a deterministic order. */
-export function specFiles() {
-	return readdirSync(SCAN_DIR)
-		.filter((name) => name.endsWith(".md"))
-		.sort()
-		.map((name) => join(SCAN_DIR, name));
+export function specFiles(root = SCAN_DIR) {
+	return readdirSync(root, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+		.map((entry) => join(entry.parentPath, entry.name))
+		.sort();
 }
 
 function main() {

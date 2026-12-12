@@ -156,3 +156,21 @@ test("the real specs resolve completely and the parse is not empty", () => {
 	assert.ok(cites >= FLOORS.cites, `only ${cites} cites parsed`);
 	assert.ok(files.length >= FLOORS.files, `only ${files.length} spec files`);
 });
+
+test("the spec inventory includes nested chapters and skips non-Markdown files", () => {
+	const { root, cleanup } = fixture({
+		"index.md": 1,
+		"magic/effects.md": 1,
+		"world/areas/doors.md": 1,
+		"world/areas/fixtures.json": 1,
+	});
+	try {
+		assert.deepEqual(specFiles(root), [
+			join(root, "index.md"),
+			join(root, "magic", "effects.md"),
+			join(root, "world", "areas", "doors.md"),
+		]);
+	} finally {
+		cleanup();
+	}
+});

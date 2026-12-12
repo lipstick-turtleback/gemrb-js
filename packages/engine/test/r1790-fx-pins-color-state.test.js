@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Phase-2 FX pin batch 2 (plan §5.2): the colour opcodes and State:Set — the next
-// three rows of docs/engine/audit-fxopcodes-depth-2026-12-06.md §4 by BG2:EE usage
+// three rows of docs/engine/archive/audits/audit-fxopcodes-depth-2026-12-06.md §4 by BG2:EE usage
 // (Color:SetPalette 2,549 · State:Set 1,204 · Color:PulseRGB 506 · Color:SetRGB 305).
 
 import assert from "node:assert/strict";

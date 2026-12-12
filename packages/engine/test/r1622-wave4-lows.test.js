@@ -1,6 +1,6 @@
 // r1622 wave-4 low-severity sweep — pins for the fixes verified against the GemRB
 // oracle this round (full ledger: grb-tmp/all-audit-findings.md, report:
-// docs/engine/audit-wave4-report.md):
+// docs/engine/archive/audits/audit-wave4-report.md):
 //  - 2DAImporter: ReadLine tab→space + lone-\r split (DataStream.cpp:107–145), raw
 //    line[0] comment test, raw default-value line, Explode last-cell-absorbs +
 //    trailing-empty pop (String.h:122–156).

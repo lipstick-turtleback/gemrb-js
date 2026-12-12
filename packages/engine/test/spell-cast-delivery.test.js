@@ -14,6 +14,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setUpdateScripts } from "../src/core/Interface.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -42,6 +43,7 @@ async function bootArena() {
 		logger: quiet,
 		getMilliseconds: () => now,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602" });
 	eng.cache.setSearchmap("AR0602", area.searchmap);

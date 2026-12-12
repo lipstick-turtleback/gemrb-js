@@ -24,7 +24,7 @@ const MANIFEST = join(ROOT, "port-manifest.json");
 const DRY = process.argv.includes("--dry");
 
 if (!existsSync(ORACLE)) {
-	console.error("oracle checkout missing: _blobs_/gemrb-master (see docs/bg2-demo-data.md)");
+	console.error("oracle checkout missing: _blobs_/gemrb-master (see README.md, Upstream GemRB)");
 	process.exit(1);
 }
 
@@ -356,7 +356,7 @@ for (const [rel, rec] of Object.entries(files)) {
 }
 
 manifest.$comment =
-	"Single source of truth for porting progress. `files` = mechanical completeness ledger (regenerate: npm run port:ledger; report: npm run port:status). File status: not-started | partial (behavioral coverage exists, no 1:1 counterpart) | ported (faithful counterpart) | verified (ported + unit tests). kind: port | parser | seam | replaced. `entries` = curated behavioral source→target mappings. `pending` = prioritized work queue. See docs/engine/full-port-roadmap.md.";
+	"Single source of truth for porting progress. `files` = mechanical completeness ledger (regenerate: npm run port:ledger; report: npm run port:status). File status: not-started | partial (behavioral coverage exists, no 1:1 counterpart) | ported (faithful counterpart) | verified (ported + unit tests). kind: port | parser | seam | replaced. `entries` = curated behavioral source→target mappings. `pending` = prioritized work queue. See docs/engine/remaining-parts-plan.md.";
 manifest.files = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
 manifest.meta = {
 	...(manifest.meta ?? {}),

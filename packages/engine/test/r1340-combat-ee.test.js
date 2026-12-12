@@ -10,7 +10,7 @@ import test from "node:test";
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
 import { FT } from "../src/core/DisplayMessage.js";
-import { getDictionary, setFeedbackLevel } from "../src/core/Interface.js";
+import { getDictionary, setFeedbackLevel, setUpdateScripts } from "../src/core/Interface.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -75,6 +75,10 @@ async function arenaEE(errors) {
 	await eng.cache.prefetchArea("AR0602");
 	const map = eng.game.getMap("AR0602", true);
 	map.Scripts.fill(null); // detach the AR0602 intro script (it PlayDeads the PC)
+	// This harness calls GlobalTimer::Update directly; upstream reaches it only through
+	// GSUpdate(update_scripts = true) (Interface.cpp:1898–1900), so the frozen-state gates
+	// (Projectile.cpp:1315, Animation.cpp:85) must see the unpaused answer (r2330).
+	setUpdateScripts(true);
 	return { eng, map, tick };
 }
 

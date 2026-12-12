@@ -1,5 +1,5 @@
 // Pins for the small core utilities that had neither an audit nor a test before the
-// r1708 coverage pass (docs/engine/audit-engine-validation-2026-12-04.md, "Coverage").
+// r1708 coverage pass (docs/engine/archive/audits/audit-engine-validation-2026-12-04.md, "Coverage").
 // Each test pins the upstream law of its header.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

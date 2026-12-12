@@ -601,7 +601,7 @@ export class ScriptRuntime {
 		// action start (blocking actions re-dispatch every tick; same filter as the
 		// debug event above) and at MESSAGE, not WARNING: upstream picks WARNING only
 		// to survive its single global LogLevel; the per-category filter makes that
-		// unnecessary and warnings stay reserved for problems (specs/logging.md).
+		// unnecessary and warnings stay reserved for problems (mechanics/runtime/logging.md).
 		const firstDispatch =
 			(sender.CurrentAction !== action || !sender.CurrentActionTicks) && !QUIET_ACTIONS.has(verb);
 		if (firstDispatch && inDebugMode(DebugMode.ACTIONS)) {

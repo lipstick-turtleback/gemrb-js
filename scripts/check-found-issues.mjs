@@ -33,18 +33,9 @@ const ROOT = join(import.meta.dirname, "..");
 export const LIVE = "docs/engine/found-issues.md";
 export const ARCHIVE = "docs/engine/found-issues-archive.md";
 
-/**
- * Floors: live 150 rows / archive 280 after the r2160 migration moved 78 all-fixed sections
- * (1 203 lines) to the archive; before it the pair was 200/90. Below them the parse is broken.
- */
-export const FLOORS = { live: 145, archive: 270 };
-
-/**
- * Fixed rows still allowed in the open ledger (r2219). The legacy population from r1773–r1930 is
- * 136; every round since r2215 archives its own rows, so the ceiling may only go down. Lower it
- * whenever a round drains some — the number is the instrument, not a target.
- */
-export const FIXED_CEILING = 136;
+// Closing findings transfers rows between files. The combined floor survives an empty live ledger.
+export const FLOORS = { total: 967, archive: 957 };
+export const FIXED_CEILING = 0;
 
 // Three id schemes: the subsystem ids (`FA-23`, `ST-10`, `UAL-1`), the six-auditor waves'
 // per-slice ids (`W16-S1-01`, `W17-S6-10`), and the review rounds' scoped ids
@@ -90,7 +81,7 @@ export function parseRows(text) {
 /**
  * Check the two ledgers against each other.
  * @param {string} root repository root
- * @param {{ floors?: { live: number, archive: number }, fixedCeiling?: number }} [options]
+ * @param {{ floors?: { total: number, archive: number }, fixedCeiling?: number }} [options]
  * @returns {{
  *   live: ReturnType<typeof parseRows>, archive: ReturnType<typeof parseRows>,
  *   problems: { file: string, id: string, why: string }[]
@@ -100,11 +91,11 @@ export function scanLedger(root, { floors = FLOORS, fixedCeiling = FIXED_CEILING
 	const live = parseRows(readFileSync(join(root, LIVE), "utf8"));
 	const archive = parseRows(readFileSync(join(root, ARCHIVE), "utf8"));
 	const problems = [];
-	if (live.length < floors.live) {
+	if (live.length + archive.length < floors.total) {
 		problems.push({
 			file: LIVE,
 			id: "—",
-			why: `${live.length} rows, below the ${floors.live} floor — the parse is broken`,
+			why: `${live.length + archive.length} combined rows, below the ${floors.total} floor — the parse is broken`,
 		});
 	}
 	if (archive.length < floors.archive) {
@@ -126,10 +117,6 @@ export function scanLedger(root, { floors = FLOORS, fixedCeiling = FIXED_CEILING
 	const liveById = byId(live);
 	const archiveById = byId(archive);
 	// Rule 18: a fixed row belongs in the archive, so the open file stays short and readable.
-	// Nothing used to notice one left behind, and 136 accumulated between r1773 and r1930 (each
-	// round's own rows were moved, the legacy ones were not). A hard zero would mean archiving all
-	// of them in one commit; a ratchet — the same instrument `check-bare-cites` uses — forbids new
-	// strays and lets rounds drain the backlog. Lower the ceiling as rows move.
 	const fixedCount = live.filter((row) => row.disposition === "fixed").length;
 	if (fixedCount > fixedCeiling) {
 		problems.push({

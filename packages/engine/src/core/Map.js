@@ -879,8 +879,10 @@ export class AreaMap extends Scriptable {
 		const flags = actor.getInternalFlag();
 		const scheduled = actor.schedule(game.gameTime, false, game.time);
 		if (flags & IF.ACTIVE) {
-			if (this.isVisible(actor.Pos) && !actor.getStat(IE.IE_AVATARREMOVAL))
-				this.#recordVisibleHostile(actor, game);
+			if (this.isVisible(actor.Pos) && !actor.getStat(IE.IE_AVATARREMOVAL)) {
+				// Map.cpp:2412 hostilesNew |= HandleAutopauseForVisible(actor, !hostilesVisible)
+				if (this.handleAutopauseForVisible(actor, !this.hostilesVisible)) this.#hostilesNew = true;
+			}
 			if (stance === IE_ANI.TWITCH && flags & IF.IDLE) return Priority.Display;
 			return scheduled ? Priority.RunScripts : Priority.Ignore;
 		}
@@ -891,24 +893,10 @@ export class AreaMap extends Scriptable {
 		if (visible && !actor.getStat(IE.IE_AVATARREMOVAL)) {
 			// ActorSpottedByPlayer's avatar/bestiary table lookup (Map.cpp:1684–1698).
 			this.actorSpottedByPlayer(actor);
-			this.#recordVisibleHostile(actor, game);
+			// Map.cpp:2426 — the same call (audit-pause-2026-12-12 PAU-5: one port, not two)
+			if (this.handleAutopauseForVisible(actor, !this.hostilesVisible)) this.#hostilesNew = true;
 		}
 		return Priority.RunScripts;
-	}
-
-	/** HandleAutopauseForVisible (Map.cpp:1704–1715). */
-	#recordVisibleHostile(actor, game) {
-		const flags = actor.getInternalFlag();
-		if (
-			actor.getStat(IE.IE_EA) <= IE.EA_EVILCUTOFF ||
-			flags & IF.STOPATTACK ||
-			(this.#isThirdEdition(game) && actor.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_ENABLED)
-		)
-			return;
-		if (!this.hostilesVisible && !(flags & IF.TRIGGER_AP))
-			this.services.autopause?.(AUTOPAUSE.ENEMY, actor);
-		actor.InternalFlags |= IF.TRIGGER_AP;
-		this.#hostilesNew = true;
 	}
 
 	#hostilesNew = false;
@@ -2264,7 +2252,7 @@ export class AreaMap extends Scriptable {
 
 	/**
 	 * DrawMap (Map.cpp:920–1180) — the area render loop. Layer order, the SelectObject
-	 * painter merge and the wall stencils follow specs/rendering-order.md. `viewport` is a
+	 * painter merge and the wall stencils follow mechanics/presentation/draw-order.md. `viewport` is a
 	 * Region in world coordinates; everything draws through the video driver at
 	 * `world - viewport.origin`.
 	 */
@@ -2974,19 +2962,21 @@ export class AreaMap extends Scriptable {
 		return WB.NORMAL;
 	}
 
-	/** HandleAutopauseForVisible (Map.cpp:1704–1716) — verified. */
+	/** HandleAutopauseForVisible (Map.cpp:1704–1716) — the one port; SetPriority calls it
+	 * (Map.cpp:2412,2426). core->HasFeature comes from the map's services or, as
+	 * #isThirdEdition reads it, the game's. — verified. */
 	handleAutopauseForVisible(actor, doPause) {
+		const hasFeature = this.services.hasFeature ?? this.services.game?.svc?.().hasFeature;
 		// this MC_ENABLED use looks more like MC_BEENINPARTY it replaced; leftover?
 		if (
-			actor.Modified[IE.IE_EA] > 200 /* EA_EVILCUTOFF */ &&
-			!(actor.getInternalFlag?.() & IF.STOPATTACK) &&
-			(!this.services.hasFeature?.(GFFlags.RULES_3ED) ||
-				!(actor.getSafeStat?.(IE.IE_MC_FLAGS) & IE.MC_ENABLED))
+			actor.Modified[IE.IE_EA] > IE.EA_EVILCUTOFF &&
+			!(actor.getInternalFlag() & IF.STOPATTACK) &&
+			(!hasFeature?.(GFFlags.RULES_3ED) || !(actor.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_ENABLED))
 		) {
-			if (doPause && !(actor.getInternalFlag?.() & IF.TRIGGER_AP)) {
+			if (doPause && !(actor.getInternalFlag() & IF.TRIGGER_AP)) {
 				this.services.autopause?.(AUTOPAUSE.ENEMY, actor);
 			}
-			actor.setInternalFlag?.(IF.TRIGGER_AP, BitOp.OR);
+			actor.setInternalFlag(IF.TRIGGER_AP, BitOp.OR);
 			return true;
 		}
 		return false;

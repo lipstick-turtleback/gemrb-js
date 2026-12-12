@@ -4844,7 +4844,7 @@ export class Actor extends Movable {
 		// (the sim `services.die` override must not bypass it)
 		if (this.InternalFlags & IF.REALLYDIED) return; // can die only once
 		if (this.services.die) return this.services.die(this, killer, giveXP);
-		// Port addition (specs/logging.md): the death, for the combat category.
+		// Port addition (mechanics/runtime/logging.md): the death, for the combat category.
 		logData(
 			LogLevel.COMBAT,
 			"Actor",
@@ -8236,7 +8236,7 @@ export class Actor extends Movable {
 		this.Timers.lastAttack = gameTime;
 		// debug messages (Actor.cpp:7488–7499): the "Attack" COMBAT line is built up
 		// and emitted once the outcome is known. `attackLog` also carries the
-		// structured payload (port addition, specs/logging.md).
+		// structured payload (port addition, mechanics/runtime/logging.md).
 		let buffer = this.usedLeftHand ? "(Off) " : "(Main) ";
 		if (this.attacksperround) {
 			buffer += `Left: ${this.attackcount} | `;
@@ -10361,7 +10361,9 @@ export class Actor extends Movable {
 			this.setCircleSize();
 		}
 		// display pc hitpoints if requested (limit invocation count to save resources)
-		const overheadHP = this.services.getDictionary?.("HP Over Head", 0) ?? 0;
+		// Actor.cpp:7907 core->GetDictionary().Get("HP Over Head", 0). The port read a
+		// `services.getDictionary` the actor bag never carried, so the option was dead (BAG-1).
+		const overheadHP = interfaceGetDictionary().get("HP Over Head") ?? 0;
 		if (
 			overheadHP &&
 			this.persistent() &&
@@ -10399,7 +10401,7 @@ export class Actor extends Movable {
 				// showed a cast animation). Emulate the animation clock instead: CAST loops until
 				// CastSpellEnd switches to CONJURE; CONJURE is a one-shot (~9 frames at 15 fps)
 				// that then falls back to READY. Deviation documented in
-				// docs/engine/archive/decisions-2026-11-17-to-18.md ("Cast stance", 2026-11-18).
+				// docs/engine/archive/decisions/2026-11-17-to-18.md ("Cast stance", 2026-11-18).
 				const st = this.getStance();
 				if (st === IE_ANI.CAST) {
 					this.fallbackStanceTicks = 0;

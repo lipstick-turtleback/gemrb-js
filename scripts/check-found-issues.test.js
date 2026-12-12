@@ -29,7 +29,7 @@ import {
 const ROOT = join(import.meta.dirname, "..");
 const HEAD =
 	"| Id | Severity | Port location | Oracle | Finding | Status |\n| -- | -- | -- | -- | -- | -- |\n";
-const NO_FLOORS = { live: 0, archive: 0 };
+const NO_FLOORS = { total: 0, archive: 0 };
 
 /** A ledger row with the pipes the real file uses. */
 const row = (id, status, finding = "A finding.") =>
@@ -52,7 +52,7 @@ test("the repository's ledgers are consistent", () => {
 	assert.deepEqual(problems, []);
 	// The r2160 migration moved 78 all-fixed sections to the archive, so the two counts
 	// crossed; both floors live in the guard and are asserted below.
-	assert.ok(live.length >= FLOORS.live, `live rows ${live.length}`);
+	assert.ok(live.length + archive.length >= FLOORS.total, `live rows ${live.length}`);
 	assert.ok(archive.length >= FLOORS.archive, `archive rows ${archive.length}`);
 	assert.equal(disposition("*`open` (blocked: needs IWD2 data)*"), "open");
 });
@@ -67,7 +67,7 @@ test("the status is the last cell, even when the finding quotes a pipe", () => {
 });
 
 test("one Id open and resolved in the live file is a contradiction", () => {
-	const root = fixture([row("ST-10", "`fixed r1920`"), row("ST-10", "`open`")], []);
+	const root = fixture([row("ST-10", "`disproven`"), row("ST-10", "`open`")], []);
 	try {
 		const { problems } = scanLedger(root, { floors: NO_FLOORS });
 		assert.equal(problems.length, 1);
@@ -118,9 +118,9 @@ test("a parse that finds too few rows fails instead of reporting a clean ledger"
 	try {
 		const { problems } = scanLedger(root);
 		assert.equal(problems.length, 2);
-		assert.match(problems[0].why, new RegExp(`below the ${FLOORS.live} floor`, "u"));
+		assert.match(problems[0].why, new RegExp(`below the ${FLOORS.total} floor`, "u"));
 		assert.match(problems[1].why, new RegExp(`below the ${FLOORS.archive} floor`, "u"));
-		assert.deepEqual(FLOORS, { live: 145, archive: 270 });
+		assert.deepEqual(FLOORS, { total: 967, archive: 957 });
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -160,15 +160,13 @@ test("a wave row is a row: the audit id scheme is parsed and checked", () => {
 });
 
 test("a fixed row left in the open ledger is refused once the ceiling is passed", () => {
-	// r2219: 136 legacy fixed rows sit in the open file; the ratchet forbids a 137th, so a round
-	// that fixes a row must archive it instead of leaving it behind (rule 18).
 	const rows = (n) => Array.from({ length: n }, (_, i) => row(`FX-${i}`, "`fixed r2000`", "Done."));
 	const ceiling = fixture(rows(FIXED_CEILING), []);
 	assert.deepEqual(scanLedger(ceiling, { floors: NO_FLOORS }).problems, []);
 	const over = fixture(rows(FIXED_CEILING + 1), []);
 	const { problems } = scanLedger(over, { floors: NO_FLOORS });
 	assert.equal(problems.length, 1);
-	assert.match(problems[0].why, /above the 136 ceiling/);
+	assert.match(problems[0].why, /above the 0 ceiling/);
 	rmSync(ceiling, { recursive: true, force: true });
 	rmSync(over, { recursive: true, force: true });
 });

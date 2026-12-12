@@ -1,0 +1,205 @@
+# Boot plan — make the game actually start
+
+Date: 2026-11-16 · **Owner pivot:** stop polishing the ledger for its own sake and get
+the game **bootable** — read all files from a real game folder, render the map/UI, take
+mouse input, and start gameplay. This supersedes the old full-port roadmap as the active
+priority (the mechanical copy continues, but **ordered by what boot needs**).
+
+> **Correction, 2026-11-17:** The active host currently starts a debug sandbox,
+> not the authored campaign. The authoritative implementation checklist for the
+> original opening and the separate debug-party mode is
+> [authored-start-plan.md](authored-start-plan.md). The historical round-936
+> summary below does not establish current campaign playability.
+
+## What "bootable" means here
+
+A new host drives the **ported engine** (`@grb/engine`) against a real game install:
+
+1. Pick/mount a game root (folder) → the resource pipeline indexes `chitin.key` + BIFs +
+   override/data (`createGameSources`, already ported in `@grb/core`).
+2. The engine reads resources through **platform proxies** (the strict
+   [platform interface](../platform-interface.md)): filesystem, compression, video, input,
+   time, ui — and a **no-op audio proxy** for now.
+3. Load a saved game (GAM) or start a new one, load the starting area, spawn the party.
+4. Render the area floor (ARE→WED→TIS) + actors (BAM) through the video proxy; draw UI.
+5. Run the tick loop (time proxy) and route mouse/keyboard (input proxy) into the engine.
+
+## Explicitly skipped for now (owner)
+
+- **Movies** — skipped entirely.
+- **Sounds/music** — a no-op proxy seam now; must be implementable later (do not remove
+  the seam).
+- **Rare / high-level spells and non-essential gameplay** — defer; prioritize the boot
+  path and common gameplay.
+
+## The central wiring problem: sync engine, async files
+
+GemRB is synchronous (C++ blocking reads); the ported subsystems keep that shape
+(`GameData.loadTable/getItem/...` are sync). Browser/Node file reads are async. The bridge
+is a **prefetch + peek cache**: the host `await`s resources into a cache, and the engine's
+sync importers `peek` it. Boot pre-fetches the critical path; the host pre-fetches more
+before the engine asks. (Same pattern as the sim's `createTableLoader`.)
+
+## Architecture (unchanged law)
+
+```
+new host (apps/game)            ← swaps per device; owns DOM/canvas/fs
+  └ PlatformServices proxies    ← fs/compression/video/audio(no-op)/input/time/ui
+      └ @grb/engine (ported)    ← GameData/Game/Map/Actor… sync, platform-free
+          └ @grb/core parsers   ← KEY/BIF/2DA/CRE/ITM/SPL/ARE/WED/TIS/BAM…
+```
+
+`packages/engine/src/boot.js` assembles the proxies + resource cache + `GameData`/`Game`
+by injection (no platform imports in the engine). The old `apps/web` UI is archived as
+reference; the new host is built fresh around the engine, not the sim walk-demo.
+
+## Phases (ordered by boot dependency)
+
+1. **Read files** — resource cache + `GameData` services (tables first, then
+   item/spell/creature/store/effect importers building engine objects from parsed data).
+2. **Game/Map boot** — load GAM or new game, load the starting area, spawn actors.
+3. **Render** — video proxy draws area floor + actors + map; UI overlay seam.
+4. **Input** — browser mouse/keyboard → engine game control.
+5. **Boot loop** — time-driven tick + present; verify a headless boot reads a real folder.
+6. **Sound** — fill the audio proxy (later); movies stay skipped.
+
+Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
+then the gate. Progress is recorded in the split ledger + decisions log as before.
+
+## Current status (round 936) — playable dungeon sandbox + zone loader + mechanical-port verification sweep: combat, AI, dialog, party, spells, equipping, items, scrolls, loot, animation, depth sort, projectile art, fog of war, area animations
+
+The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
+by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
+end-to-end, each verified in headless Chromium (`scripts/probe-boot-combat.mjs`) + pinned
+headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
+
+- **Read files** — `bootEngine` indexes `chitin.key` (31k resources), prefetch+peek cache
+  (tables/IDS/PRO/CRE/ITM/ARE), `GameData` sync services; ITM/CRE/ARE importers build engine
+  objects; TLK string cache for feedback.
+- **Game/Map boot** — starting area from `startare.2da` (**AR0602**, not hardcoded), actors
+  placed, searchmap wired for pathfinding; gametime.2da clock; GlobalTimer tick order.
+- **Render** — GemRB-style **viewport** (camera origin + zoom, culled to the visible region,
+  per-frame clear + sprite-bitmap cleanup); area floor + **31/31 BAM sprites** via the
+  avatar-law stance→cycle path (stance-aware: death/corpse poses re-decode); doors/
+  containers/info-point outlines; HP bars over selected/hit actors.
+- **Party** — `createPartyMember` spawns a fighter/mage/cleric at the start position,
+  `game.joinParty` rosters them; fighter starts with SW1H01; multi-select (click /
+  shift-click / box-drag) + group movement (ring spread).
+- **Combat** — click a hostile → the selected PCs attack via the faithful command path
+  (`NIDSpecial3` = the gemact Attack override, GameControl.cpp:1803): action queue →
+  AttackCore (walk into range) → PerformAttack (APR/initiative/THAC0 vs AC under
+  ReverseToHit) → attack projectile → fx_damage → death (Die → CheckOnDeath → STATE_DEAD).
+  Combat log panel (roll logs via the TLK-backed feedback seams).
+- **Authored AI** — CRE/ARE BCS scripts load and run: creatures see the party, equip
+  their CRE weapons (items + combat stats imported: AC/THAC0/APR/saves/resists/profs),
+  and attack uncommanded; the AR0602 area script executes the opening dungeon beats.
+  Script-less creatures fall back to the interim retaliate-AI.
+- **Actor animation** — stance BAM cycles play over time (walk loops, attack/death
+  once-plays hold last frame); interim fixed frame rate, faithful cycle/once rules.
+- **Depth-sorted painter pass** — actors + projectiles merged by feet Pos.y
+  (back-to-front occlusion); projectiles render their real BAM art (SPMAGMIS etc.).
+- **Fog of war** — explored/visible masks (Map.updateFog) render via FogRenderer:
+  unexplored black, shrouded half-black, visible clear; the dungeon reveals on explore.
+- **Area animations** — AR0602 scenery (water bubbles, torch flames, portal) loads
+  height-ordered and renders its BAM cycles in the painter pass.
+- **Loot loop** — dying creatures drop droppable gear + gold into ground piles
+  (sanitizeItem/GetPile/DropItemAtLocation wired); host pile markers + click-to-loot.
+- **Zone loader** — toolbar dropdown lists every game area (358 demo); selecting one
+  reloads into it (?area=); picked folders persist via IndexedDB.
+- **Item use** — potions drink and scrolls cast (resistance + cast-spell via
+  ForceSpellRES); UseItem → projectile → effects → ChargeItem breaks the spent item;
+  host item bar with scroll target mode; the string/resref action-parameter union
+  and the vendored gemact fallback (ForceSpellRES) ported.
+- **Equipping** — armor protects (leather AC 8 via the op-0 natural-cap branch), weapon
+  equipping effects apply; AddSlotItem→EquipItem→AddSlotEffects wired, Actor::SetMap
+  first-area init ported; unequip removes slot effects.
+- **Spellcasting** — the Spell action chain casts through projectiles: Magic Missile
+  (hostile, damage + memorization depletion) and Bless (party area buff) verified;
+  spellbook + rule-derived slots (MXSPLWIZ/MXSPLPRS); host spell bar + click-to-cast.
+  Touch spells (Cure Light Wounds) work too — the r924 "pathfinder edge" was a
+  PersonalDistance overload bug (one circle vs both), fixed in r925.
+- **Rule-derived party** — createPartyMember builds PCs from the charbase.cre template +
+  the ported chargen laws (InitActorTables class system, LUCommon saves/THAC0/lore/HP,
+  CharGenEnd gold/APR/XP, class abilities, starting kit); TLK creature names resolve.
+- **Dialog** — click a friendly/neutral creature or party member → TryToTalk
+  (NIDSpecial1) → the ported DialogHandler runs the DLG tree; a DOM panel shows lines
+  and trigger-filtered options; choices execute transition actions + journal entries;
+  continue/end windows close the talk. BG2 parity: time flows during dialog
+  (ForceDialogPause=0). PARTY1 protagonist dialog is story-gated (globals).
+- **Doors** — really open/close: tile-art repaint (`isOpen !== art.closed`) + searchmap
+  collision (`DOOR_IMPASSABLE`), so closed doors block and open doors let you walk through.
+- **Containers** — minimal loot panel: view items, take into a party member's inventory.
+- **Test harnesses** — isolated Preact pages under `apps/game/harness/` (sprites, icons,
+  sound, combat, inventory, dialog, charbuilder) for mechanics/asset checks.
+
+## UI strategy (owner decision, round 919)
+
+**For now: a super-minimal HTML/CSS/Preact temp UI** — just enough to test game
+mechanics/logic (loot panel, status line, selection). It is a _test harness_, not the final
+look; keep it as small and easy as possible. **Later: port the real game UI** — its logic,
+look (CHU/BAM windows, controls, BAM fonts) and GUI scripts. The assets (`GUIINV`/`GUIMG`/…)
+and much of the GUI logic (`WindowManager`, `CHUImporter`, controls, fonts) are already
+present/ported, so that is a dedicated future milestone, not a blocker now. This relaxes the
+old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state is the real GUI.
+
+## Since round 936 (summary; numbers live in port-status.md)
+
+- **Saved campaigns boot**: native classic and EE slots load (GAM roster, SAV
+  areas/stores/WMP, save-local TOH/TOT, EE header, startup camera) from the URL or
+  the authored **Load** menu (GUILOAD over `SaveGameIterator`).
+- **Real GUI started**: authored CHU windows render and take input through the engine
+  GUI (Button/Label/TextArea/ScrollBar/Window, focus, hotkeys, wheel). Records
+  Information, Biography viewing and editing, and the Load and Save menus are wired.
+- **Input parity**: mouse scroll speed derived as `Interface::Main` does; wheel deltas
+  scaled per `View::MouseWheelScroll`.
+- **BG2EE boot**: clab tables load lazily, as in GemRB; BG2EE's empty
+  `gemtrig.ids` shadows the shared overrides. The remaining AR0701 log lines
+  are data gaps that GemRB also reports.
+
+## Coverage quality (round 976)
+
+Read the numbers in [port-status.md](../port-status.md). In short: structural
+coverage is high (about 91% of must-port LOC realistically ported, every partial
+file assessed). Proof is the weak spot: about a fifth of the mechanically
+transcribed methods are still unchecked, the GUI seam files have no assessed
+port percentage, and much behavior is pinned only by its own unit tests, not by
+the real game run in a browser. "Has a body" is not "works": prefer verification
+and live use over new transcription.
+
+## Next moves (ordered; ids from the ledger `pending` queue)
+
+1. **`verify-unchecked-live` (P1)**: review and test the unchecked ports that BG2
+   actually runs. StatTriggerLinks, the Actor CLAB path, GetSpellDistance's cache
+   release, GameData's resource-access laws, DataStream's write/endian laws,
+   VFS's constants/host-path seams, TlkOverride's lifecycle/accessor laws, and
+   FXOpcodes' explicit unknown handler are now pinned (r1263–r1285); continue
+   with native mmap and the remaining GSUtils seams.
+   Leave IWDOpcodes for last.
+2. **`save-writing` (P1)**: audit the remaining edition-specific save state
+   (ARE projectile traps landed in round 991).
+3. **`authored-bg2-gui` (P1)**: GUIOPT (scroll speed and other options), then
+   Records actions. Assess the GUI seam files.
+4. **`interface-hub-slices` (P1)**: the BG2-relevant pieces of `Interface.cpp`, the
+   largest remaining file (rumours, tokens, item-type checks, WriteGame).
+5. **`gsutils-gamescript-h` (P1)**: GSUtils.cpp/GameScript.h residue, ported by
+   what BG2 scripts use.
+6. **Render fidelity** (carried over): faithful frame timing, PRO orientation
+   cycles, area-animation flags, VVC layers, fog borders, wall occlusion (see
+   `rendering-order.md`).
+7. **Make target modes visible**: `GameControl` is View-derived here, so the
+   `Interface.cpp:878–882` attach happens (`gui-window.js` adds it as a gameWin
+   subview) and pointer hover, press and drag already reach the WindowManager
+   chain (window-level mousemove tap + the preview overlays' captured press/move
+   dispatch; `DrawCursor` draws the mode cursor, `mechanics/characters/thieving.md`). The World
+   Map travel pane (`GUIWMAP:0`) now rides the engine chain: the map page's
+   control 1 opens it (`GUIMA.py:65, 174–182`) and travel runs
+   `GUIMACommon.MoveToNewArea` through the boot `createMovement` port of
+   `GemRB.CreateMovement` (`GUIScript.cpp:2773–2789` — the binding, not
+   `Map.cpp`; the Thieving button already rides `setupControls`' action row —
+   `ActionsWindow.py:1245–1252, 1259–1321`).
+
+## Archive
+
+The previous web UI (`apps/web`), its e2e suite, and the old plan docs are archived under
+`_archive_/` as reference examples (owner directive). The engine/core/sim packages and the
+platform adapters stay — they are the foundation the new host wires up.

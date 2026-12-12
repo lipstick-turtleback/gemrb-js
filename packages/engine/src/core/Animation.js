@@ -18,7 +18,10 @@
 // The clock is the engine's ONE clock (setAnimationClock, installed by
 // Interface::SetTimerClock): an Animation built without an explicit
 // `getMilliseconds` follows it instead of opening a second `Date.now()` clock.
-// IsFreezed defaults to never frozen. The MESSAGE "inactive" Log calls are
+// IsFreezed is likewise the engine's ONE freeze query (setAnimationFreezeProbe,
+// installed by Interface.js with its IsFreezed); an Animation built without an
+// explicit `isFreezed` follows it, and a harness that never loads Interface sees
+// "never frozen" (audit-pause-2026-12-12 PAU-1). The MESSAGE "inactive" Log calls are
 // presentation (omitted). Frames are Sprite2D objects (Frame region + renderFlags);
 // the raster is host-side.
 
@@ -55,11 +58,27 @@ export function setAnimationClock(fn) {
 	animationClock = fn ?? (() => Date.now());
 }
 
+/**
+ * The engine's freeze query (Animation.cpp:61,85 `core->IsFreezed()`). Interface.js installs
+ * its IsFreezed (Interface.cpp:1887–1890) here at module load, so every gameAnimation holds
+ * its frame while the soft pause is on and shifts its start time by the gap on resume
+ * (Animation.cpp:94–99). Before that install (a harness without Interface) nothing is frozen.
+ */
+let animationFreezeProbe = () => false;
+
+/** Install the IsFreezed query Animation::NextFrame/LastFrame read (port DI seam). */
+export function setAnimationFreezeProbe(fn) {
+	animationFreezeProbe = fn ?? (() => false);
+}
+
+/** The installed probe, read at call time so install order does not matter. */
+const engineIsFreezed = () => animationFreezeProbe();
+
 /** Animation (Animation.h:21–79). */
 export class Animation {
 	constructor(frames = [], customFPS = ANI_DEFAULT_FRAMERATE, options = {}) {
 		this.getMilliseconds = options.getMilliseconds ?? animationClock;
-		this.isFreezed = options.isFreezed ?? (() => false);
+		this.isFreezed = options.isFreezed ?? engineIsFreezed;
 		this.frames = frames; // Animation.h:76
 		this.starttime = 0; // Animation.h:77
 		this.lastTime = 0; // Animation.h:78

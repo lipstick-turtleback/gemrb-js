@@ -24,7 +24,7 @@ const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
 const GAME = decodeURIComponent(
 	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
-const DOC = new URL("../../../docs/engine/known-issues.md", import.meta.url);
+const DOC = new URL("../../../docs/engine/verification/known-issues.md", import.meta.url);
 
 /**
  * The accepted families a campaign-template boot may print, each with the `known-issues.md` text

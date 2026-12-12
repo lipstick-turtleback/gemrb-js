@@ -1,5 +1,5 @@
 // Pins for the whole-engine validation pass of 2026-12-04
-// (docs/engine/audit-engine-validation-2026-12-04.md, round 1708): one test per
+// (docs/engine/archive/audits/audit-engine-validation-2026-12-04.md, round 1708): one test per
 // code finding (V12-2 … V12-5). V12-1 is the HUD test fix itself.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

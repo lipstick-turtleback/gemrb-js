@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// specs/boot-order.md: library use never arms Start (Interface.cpp:404–408); a host dev entry
+// mechanics/runtime/boot-order.md: library use never arms Start (Interface.cpp:404–408); a host dev entry
 // arms the DevStart → DevSetup chain (GemRB's demo/Start.py + demo/SetupGame.py) with
 // SetNextScript instead of erasing the armed script; a game whose Start is not ported says so.
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Phase-2 FX pin batch 1 (plan §5.2): the protection family's top-used rows get a
-// direct pin each. Rows come from docs/engine/audit-fxopcodes-depth-2026-12-06.md §4
+// direct pin each. Rows come from docs/engine/archive/audits/audit-fxopcodes-depth-2026-12-06.md §4
 // (used by shipped BG2:EE data, no test applied the opcode before this file).
 
 import assert from "node:assert/strict";

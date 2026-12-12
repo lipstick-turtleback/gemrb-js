@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Wave-16 batches B2 (IWD2 / Python surface) and B3 (records with behaviour) pins —
-// docs/engine/audit-parity-wave16-2026-12-06.md §10. Each test names its row.
+// docs/engine/archive/audits/audit-parity-wave16-2026-12-06.md §10. Each test names its row.
 
 import assert from "node:assert/strict";
 import test from "node:test";

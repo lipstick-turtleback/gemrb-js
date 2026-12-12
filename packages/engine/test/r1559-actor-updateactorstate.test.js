@@ -9,6 +9,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getDictionary } from "../src/core/Interface.js";
 import { Actor, IE, IE_ANI } from "../src/index.js";
 
 function mkActor(services = {}) {
@@ -28,8 +29,10 @@ function baseActor({ gameTime = 0, ms = 0, dictionary = {}, anim = [{ first: {} 
 	const a = new Actor({
 		game: { gameTime, selectActor: (...args) => selections.push(args) },
 		getMilliseconds: () => ms,
-		getDictionary: (k, d) => dictionary[k] ?? d,
 	});
+	// core->GetDictionary() is Interface's store (Actor.cpp:7907); the actor bag carries no
+	// dictionary seam, and pinning one here hid the dead read (r2333 BAG-1).
+	getDictionary().set("HP Over Head", dictionary["HP Over Head"] ?? 0);
 	a.Timers = {};
 	a.objects = {};
 	a.Pos = { x: 1, y: 2 };

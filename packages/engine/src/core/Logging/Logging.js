@@ -201,7 +201,7 @@ export function log(level, owner, message, ...args) {
 }
 
 /**
- * Log with a structured payload (port addition, specs/logging.md): the same
+ * Log with a structured payload (port addition, mechanics/runtime/logging.md): the same
  * Log() dispatch, plus `data` on the LogMessage for the host console. Call
  * sites keep GemRB's level/owner/fmt; `data` carries names/ids, never live objects.
  */

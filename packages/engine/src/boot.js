@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: no upstream counterpart — the composition root that wires the ported
-// engine to injected platform services (docs/engine/boot-plan.md); GemRB's equivalent is
+// engine to injected platform services (docs/engine/plans/boot-plan.md); GemRB's equivalent is
 // the C++ main/Interface construction, which is a host concern here.
 // Boot wiring — connects the ported GemRB engine to the platform proxies and the
-// resource pipeline so the game can actually start (docs/engine/boot-plan.md,
+// resource pipeline so the game can actually start (docs/engine/plans/boot-plan.md,
 // docs/engine/platform-interface.md). The engine stays platform-free: this module
 // receives injected services (filesystem/compression/video/audio/input/time/ui) and
 // assembles a bootable engine. Audio is wired end to end (AudioBackend + the preset/SFX
@@ -171,6 +171,7 @@ import {
 	getCutSceneRunner as interfaceGetCutSceneRunner,
 	getEffect as interfaceGetEffect,
 	getGame as interfaceGetGame,
+	getGameControl as interfaceGetGameControl,
 	getItemTypeTable as interfaceGetItemTypeTable,
 	getListFrom2DA as interfaceGetListFrom2DA,
 	getResRefFrom2DA as interfaceGetResRefFrom2DA,
@@ -179,6 +180,7 @@ import {
 	getToken as interfaceGetToken,
 	getUseContainer as interfaceGetUseContainer,
 	hasFeature as interfaceHasFeature,
+	isFreezed as interfaceIsFreezed,
 	loadProgress as interfaceLoadProgress,
 	playMovie as interfacePlayMovie,
 	querySlot as interfaceQuerySlot,
@@ -193,6 +195,7 @@ import {
 	setCutSceneRunner as interfaceSetCutSceneRunner,
 	setNextScript as interfaceSetNextScript,
 	setPause as interfaceSetPause,
+	togglePause as interfaceTogglePause,
 	updateString as interfaceUpdateString,
 	updateWorldMap as interfaceUpdateWorldMap,
 	isPlayingMovie,
@@ -205,6 +208,7 @@ import {
 	mainLoopFrame,
 	mouseScrollSpeed,
 	PauseFlags,
+	PauseState,
 	QuitFlags,
 	quitGame,
 	readItemServices,
@@ -545,7 +549,7 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUILOAD: GUILOADGui,
 	Start: StartGui,
 	Start2: Start2Gui,
-	// Port addition (specs/boot-order.md §3): the dev quickstart, GemRB's demo/Start.py +
+	// Port addition (mechanics/runtime/boot-order.md §3): the dev quickstart, GemRB's demo/Start.py +
 	// demo/SetupGame.py chain, armed by a host dev entry in place of Start.
 	DevStart: DevStartGui,
 	DevSetup: DevSetupGui,
@@ -1419,7 +1423,7 @@ export function logRef(scr) {
 const refName = (scr) => logRef(scr)?.name ?? "-";
 
 /**
- * Project the structured onDebugEvent seam into the log (specs/logging.md):
+ * Project the structured onDebugEvent seam into the log (mechanics/runtime/logging.md):
  * each event type → (level, owner, message, data). attack-roll and damage are
  * not here — Actor.js logs them at the upstream Log(COMBAT, "Attack"/"Actor")
  * sites (Actor.cpp:7502–7664, 4604).
@@ -2750,7 +2754,7 @@ export async function bootEngine({
 	// HandleFlags pass is therefore `LoadScript("Start")` + `RunFunction("Start", "OnLoad")`:
 	// a fresh boot always lands in the game's own start flow — logo movie, campaign chooser,
 	// main menu — and never in a host-chosen campaign, area or party. A host dev entry
-	// replaces it with `armDevStart` (SetNextScript("DevStart"), specs/boot-order.md §3).
+	// replaces it with `armDevStart` (SetNextScript("DevStart"), mechanics/runtime/boot-order.md §3).
 	// Library use never arms it (`if (!config.UseAsLibrary)`, :404–408): only the flag is cast.
 	setQuitFlag(QuitFlags.CHANGESCRIPT);
 	if (!config.UseAsLibrary) interfaceSetNextScript("Start");
@@ -3443,6 +3447,9 @@ export async function bootEngine({
 		getMilliseconds,
 		getGame: () => gameRef.game,
 		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		// Projectile::Update's core->IsFreezed() gate (Projectile.cpp:1315–1318) — it covers the
+		// Update calls outside the timer (:194, :1446, :1660); audit-pause-2026-12-12 PAU-2.
+		isFreezed: interfaceIsFreezed,
 		// MissileSound/ExplosionSound canonical path (Projectile.cpp:327–332,
 		// 1492, 1787): AudioSettings preset + AudioPlayback::Play.
 		audio: audioSvc,
@@ -4163,6 +4170,13 @@ export async function bootEngine({
 		// `dictionary` bag is the same store), called directly so an early boot call cannot hit
 		// the binding's TDZ.
 		getDictionary: (name, def = 0) => getDictionary().get(name) ?? def,
+		// DisplayMsgCentered's core->GetGameControl()->SetDisplayText (DisplayMessage.cpp:396),
+		// through Interface's canonical store: displaymsg is built before the GameControl (PAU-6).
+		setDisplayText: (idx, time) => {
+			const gc = interfaceGetGameControl();
+			if (gc) gc.setDisplayText(idx, time);
+			else logger.warning("DisplayMessage", "SetDisplayText: no GameControl yet ({})", idx);
+		},
 		// the message-window sinks (DisplayMessage.cpp:133–221). Without them every engine-side
 		// displaymsg call (roll strings, constant strings, rest messages) went nowhere.
 		getString: (strref, flags) => getString(strref, flags),
@@ -4576,7 +4590,7 @@ export async function bootEngine({
 		// game window attach: the host's map entry, given the first selected PC.
 		enterGame: null,
 		entryFailed: null, // hosted failure at the pre-game entry boundary (Interface.cpp:2620)
-		// specs/boot-order.md §3: the host's dev-entry recipe DevStart/DevSetup read (which
+		// mechanics/runtime/boot-order.md §3: the host's dev-entry recipe DevStart/DevSetup read (which
 		// party, or which save). Null outside a dev entry.
 		devEntry: null,
 	};
@@ -4659,6 +4673,8 @@ export async function bootEngine({
 				getFormation,
 				getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
 				displaymsg,
+				// core->GetString(HCStrings) for SetDisplayText's overload (GameControl.cpp:2882–2885)
+				getHCString: (idx) => hcString(idx),
 				hasFeature: hf,
 				// CheckVariable (GSUtils.cpp:1803) — GameControl.cpp:2212 reads
 				// `CheckVariable(pc, "AR0500_Visited", "GLOBAL")`, the PST global-travel key.
@@ -4714,11 +4730,8 @@ export async function bootEngine({
 					setEventFlag(flag);
 				},
 				setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
-				togglePause: () => {
-					// Interface::TogglePause (Interface.cpp:4042–4049)
-					const pause = !(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
-					setPauseImpl(pause);
-				},
+				// Interface::TogglePause (Interface.cpp:4042–4049) — GameControl.cpp:779–781 space key
+				togglePause: () => togglePauseImpl(),
 				// Interface.h:723–727: resetting the level and requesting a redraw are distinct.
 				resetActionBar,
 				displayHeadHPNames: (show, viewport) => coreGameControl.displayHeadHPNames(show, viewport),
@@ -4830,6 +4843,18 @@ export async function bootEngine({
 		inDialog: () => coreGameControl.inDialog(),
 		getDialogueFlags: () => coreGameControl.getDialogueFlags(),
 		setDialogueFlags: (flags, op) => coreGameControl.setDialogueFlags(flags, op),
+		// GameControl::SetDisplayText (GameControl.cpp:2876–2885) — SetPause, the journal and
+		// Game::AddExperience write the ONSCREEN_TEXT line through this bag (PAU-6).
+		setDisplayText: (text, time) => coreGameControl.setDisplayText(text, time),
+		// core->GetGameControl() reticle and target-mode calls made through the actor, map
+		// and script bags (audit-gamecontrol-facade-2026-12-12 GCF-1…3):
+		// Actor::Draw → DrawTargetReticle (Actor.cpp:8731), Map::DrawMap → DrawTargetReticles
+		// (Map.cpp:981), Bash → SetTargetMode(Attack) (Actions.cpp:6633).
+		drawTargetReticleForActor: (target, p, offset) =>
+			coreGameControl.drawTargetReticleForActor(target, p, offset),
+		drawTargetReticles: () => coreGameControl.drawTargetReticles(),
+		getTargetMode: () => coreGameControl.getTargetMode(),
+		setTargetMode: (mode) => coreGameControl.setTargetMode(mode),
 		hasDialogParticipant: (entity) => dialogHandler?.inDialog(entity) ?? false,
 		// ScreenFlags::Cutscene only (GameControl.cpp:2699–2703; Scriptable.cpp:282)
 		inCutscene: () => hasScreenFlag(ScreenFlags.Cutscene),
@@ -6373,7 +6398,7 @@ export async function bootEngine({
 			 * engine's own dispatch, IWD2/PST) refused level-up and dual-class (CHU-66). */
 			prepareLevelUp: prepareLevelUpSeam,
 			dualClass: dualClassSeam,
-			devEntry: guiHooks.devEntry, // DevStart/DevSetup recipe (specs/boot-order.md §3)
+			devEntry: guiHooks.devEntry, // DevStart/DevSetup recipe (mechanics/runtime/boot-order.md §3)
 			entryFailed: guiHooks.entryFailed,
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
@@ -6821,10 +6846,7 @@ export async function bootEngine({
 			// GemRB.GamePause (GUIScript.cpp:10138–10160): toggle, or set and report
 			// whether the scripts are frozen; `quiet` carries the PF_* flags.
 			gamePause: (pause, quiet = 0) => {
-				if (pause === 2 /* PauseState::Toggle */) {
-					setPauseImpl(!(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS));
-					return coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS ? 1 : 0;
-				}
+				if (pause === 2 /* PauseState::Toggle */) return togglePauseImpl(); // GUIScript.cpp:10150
 				if (pause === 0 || pause === 1) {
 					setPauseImpl(pause === 1, {
 						quiet: Boolean(quiet & PauseFlags.QUIET),
@@ -7124,16 +7146,20 @@ export async function bootEngine({
 	/** Interface::SetPause (Interface.cpp:4051–4074) — canonical core/Interface.js law;
 	 * this wrapper maps the host options to PF_* flags and projects the red constant
 	 * through the async TLK/host seams. Shared by the host API and the script runtime. */
-	function setPauseImpl(on, { quiet = false, forced = false } = {}) {
-		const flags = (quiet ? PauseFlags.QUIET : 0) | (forced ? PauseFlags.FORCED : 0);
-		const changed = interfaceSetPause(Boolean(on), flags, {
+	// a hoisted builder, not a const: SetPause may run before this line during boot
+	function pauseSeams() {
+		return {
 			getGameControl: () => gameControl,
 			displayConstantString: (idx) => {
 				prefetchString(strRefs.loadedTable ? strRefs.get(idx, null) : idx)
 					.catch(() => "")
 					.then(() => emitString(hcString(idx), null, { color: "red" }));
 			},
-		});
+		};
+	}
+	function setPauseImpl(on, { quiet = false, forced = false } = {}) {
+		const flags = (quiet ? PauseFlags.QUIET : 0) | (forced ? PauseFlags.FORCED : 0);
+		const changed = interfaceSetPause(Boolean(on), flags, pauseSeams());
 		if (changed) {
 			logTo(logger, LOG_LEVEL.MESSAGE, "Pause", on ? "game paused" : "game unpaused", {
 				paused: Boolean(on),
@@ -7142,6 +7168,32 @@ export async function bootEngine({
 			});
 		}
 		return changed;
+	}
+
+	/** Interface::TogglePause (Interface.cpp:4042–4049) — the canonical core/Interface.js law
+	 * over the same seams; a refused toggle (cutscene, dialog, no GameControl) is logged (rule 12).
+	 * @returns {0|1} PauseState after the toggle */
+	function togglePauseImpl() {
+		const before = Boolean(gameControl?.getDialogueFlags() & DF_FREEZE_SCRIPTS);
+		const state = interfaceTogglePause(pauseSeams());
+		const after = state === PauseState.On;
+		if (after !== before) {
+			logTo(logger, LOG_LEVEL.MESSAGE, "Pause", after ? "game paused" : "game unpaused", {
+				paused: after,
+				toggled: true,
+			});
+		} else {
+			logTo(
+				logger,
+				LOG_LEVEL.WARNING,
+				"Pause",
+				"TogglePause refused (no GameControl, cutscene or dialog)",
+				{
+					paused: after,
+				},
+			);
+		}
+		return after ? 1 : 0;
 	}
 
 	// The GUIScript module's `core` and `displaymsg` services.
@@ -7442,7 +7494,7 @@ export async function bootEngine({
 		// MusicLoop::Loop (MusicLoop.cpp:85–113) — threaded upstream; same
 		// frame-driven deviation (r1190), pacing kept inside tick().
 		getMusicLoop()?.tick(getMilliseconds());
-		// Port addition (specs/logging.md): the per-tick trace for the loop category.
+		// Port addition (mechanics/runtime/logging.md): the per-tick trace for the loop category.
 		// Guarded so a muted loop category costs one comparison per tick.
 		if (logger.isEnabled?.(LOG_LEVEL.DEBUG, "loop"))
 			logger.event(
@@ -8312,7 +8364,7 @@ export async function bootEngine({
 		/** Drop the armed start script (Interface.cpp:408) — headless harnesses only (tests,
 		 * soak probes); see Interface.js clearNextScript. Hosts use armDevStart. */
 		clearNextScript: interfaceClearNextScript,
-		/** Host dev entry (specs/boot-order.md §3): arm the DevStart chain in place of the
+		/** Host dev entry (mechanics/runtime/boot-order.md §3): arm the DevStart chain in place of the
 		 * Start script Init armed — upstream's own `SetNextScript`, as GemRB's demo pack does. */
 		armDevStart(entry) {
 			guiHooks.devEntry = entry;
@@ -8424,6 +8476,9 @@ export async function bootEngine({
 		 * (PF_FORCED). @returns {boolean} whether the state changed
 		 */
 		setPause: (on, opts) => setPauseImpl(on, opts),
+		/** Interface::TogglePause (Interface.cpp:4042–4049): the unforced toggle every player
+		 * pause control uses (space, controller START, the clock dial). @returns {0|1} */
+		togglePause: () => togglePauseImpl(),
 		isPaused: () => Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS),
 		/** GameSetFormation(Which): choose one of the 5 preset formations (Game.WhichFormation). */
 		setFormation: (which) => {

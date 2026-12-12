@@ -1,4 +1,4 @@
-// Boot chargen pins (docs/engine/boot-plan.md "full party"): the ported numeric
+// Boot chargen pins (docs/engine/plans/boot-plan.md "full party"): the ported numeric
 // laws (CharGenEnd.py / LUCommon.py / InitActorTables) derive real PC stats from
 // the demo disc tables — THAC0/saves/HP/lore/gold/APR per class, the charbase
 // template, and the class-system mapping.

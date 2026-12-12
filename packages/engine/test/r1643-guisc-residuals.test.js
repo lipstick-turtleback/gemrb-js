@@ -1,4 +1,4 @@
-// r1643 pins (report: docs/engine/audit-wave9-report.md, wave-9 guisc rows):
+// r1643 pins (report: docs/engine/archive/audits/audit-wave9-report.md, wave-9 guisc rows):
 //  - w9-GUISC-14: `GUICommon.LocationPressed` (GUICommon.py:73–83) had no port, so the
 //    `Location` keymap row (the `X` "where am I" key, unhardcoded/shared keymap) resolved to
 //    the dispatcher's "not available" warning and did nothing;

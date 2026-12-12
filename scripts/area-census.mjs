@@ -1,7 +1,7 @@
 // Area census — what a zone actually contains, so a live probe picks the right one.
 //
 // Listing every section of an ARE through the engine's own readers keeps the catalogue
-// in `docs/engine/test-zones.md` derived from the shipped data instead of memory: doors,
+// in `docs/engine/verification/test-zones.md` derived from the shipped data instead of memory: doors,
 // secret doors, traps (door + info-point flags), containers, info points, actor stubs and
 // the area-type bits (AREA_TYPE, AREFormat.js:54–64).
 //

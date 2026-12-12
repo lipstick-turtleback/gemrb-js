@@ -823,7 +823,7 @@ export const actionLinksBatch = [
 	// EE-only actions GemRB leaves as TODO stubs (Actions.cpp:7884–7890,7947–7952: no function is
 	// bound, so its action table logs "Couldn't assign function"). We bind them so EE area/script
 	// loading is warning-free — the documented deviation in
-	// docs/engine/archive/decisions-2026-12-03-to-2026-12-06.md (r1744
+	// docs/engine/archive/decisions/2026-12-03-to-2026-12-06.md (r1744
 	// S6-02). FollowPath (action 37, IESDP `unknown: true`) is NOT bound: upstream has no
 	// implementation and neither do we, so it keeps upstream's unbound warning instead of
 	// silently swallowing the action.
@@ -6607,7 +6607,7 @@ export const actionLinksBatch = [
 				reportFailure = reportFailure && ppBehave.queryFieldSigned("REPORT_FAILURE", "VALUE") === 1;
 				breakInvisibility = ppBehave.queryFieldSigned("BREAK_INVISIBILITY", "VALUE") === 1;
 			}
-			// Port addition (specs/logging.md): each PickPockets outcome is logged
+			// Port addition (mechanics/runtime/logging.md): each PickPockets outcome is logged
 			// under the "PickPockets" owner (steal category); upstream is silent.
 			const ppLog = (level, outcome, extra = {}) =>
 				logData(

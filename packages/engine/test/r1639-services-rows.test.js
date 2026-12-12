@@ -1,4 +1,4 @@
-// r1639 pins (report: docs/engine/audit-wave9-report.md, wave-7 report):
+// r1639 pins (report: docs/engine/archive/audits/audit-wave9-report.md, wave-7 report):
 //  - w9-SERVICES-1 / wave-7 #10: `ResourceManager.exists` merged upstream's two overloads
 //    and logged the TypeID arm as "'x.'" with no candidate list (ResourceManager.cpp:112–163);
 //  - w9-SERVICES-2: the empty-directory guard tested "a first entry" while upstream's

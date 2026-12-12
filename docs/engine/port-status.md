@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **2329** · 2026-12-11 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **2334** · 2026-12-11 · [plan](./remaining-parts-plan.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -245,11 +245,11 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 **Focus:** Remaining: none identified in the VVC/phase law (vvc-full closed r1514, pinned by r1868/r1870)
 
-**Source:** [docs/engine/authored-start-plan.md](./authored-start-plan.md)
+**Source:** [docs/engine/plans/authored-start-plan.md](./plans/authored-start-plan.md)
 
 <details><summary>Full detail and 4 oracle cites</summary>
 
-Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). Live EE probes now revalidate AR0602 <-> AR0601 direct exits, area-local NPC deferral/resume, and MoveGlobalsTo, ExitPocketPlane and RestorePartyLocations batch travel, including forced uncached return trips (2026-11-28). TeleportParty remains headless-only because BG2:EE does not expose that action symbol. The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). BG2/EE chargen and level-up proficiency saves now dispel old Proficiency effects, commit through SetPlayerStat and reapply one permanent effect per nonzero non-dual allocation; dual-class back bits remain unchanged (r1311). Saved-area restoration now mirrors GAMImporter's NPCAreaViewed fallback: a matching non-PST party record wins, otherwise STARTARE row 0 is used except for nine-row tables, where PlayMode selects a three-row normal/tutorial/extension group (r1312). Synthetic, authored classic/EE and live BG2:EE Chromium checks cover allocation, replacement and navigation. HUD-era uncached loads now receive the authored guils loading window through the HUD WindowManager facade; a composed boot test and live BG2:EE probe verify progress 100 and delayed close (r1315). The forced AR0603 stall was headless Chromium animation-frame delivery loss: preparation, map load, party transfer and selection completed, and a delivered frame finished the host swap (r1314). The first New Game/saved area now loads after the HUD panes and MsgSys log (Interface.cpp:868–874), so EndLoadScreen appends its hint (r1316). A fresh forced-uncached MoveGlobalsTo probe to AR0604 arrived with the whole party and selection (r1317). Combat revalidated end-to-end on the retail BG2:EE disc (r1340): hit chain (PerformAttack → UseItem projectile → fx_damage → HP loss) and killing blow (STATE_DEAD + REALLYDIED) pinned by packages/engine/test/r1340-combat-ee.test.js with a rule-12 no-combat-ERROR sweep. Dialogue choices revalidated on the retail BG2:EE disc (r1343): the authored Imoen10 tree in EE AR0602 opens with trigger-filtered options, and walking the choices has observable consequences (reply lines, journal entries, JoinParty, clean DF_IN_DIALOG teardown) pinned by packages/engine/test/r1343-dialog-ee.test.js. Render-fidelity slices audited r1351: PRO orientation cycles (CreateOrientedAnimations, r1332), area-animation flags, fog borders (r1321), wall occlusion, the 25-160% zoom law (SetScalePercent), VVC painter-queue layering and Map::GetLightLevel (unsigned-return fix r1351) all match upstream; host-side GLSL post-processing landed r1341/r1344. Remaining: none identified in the VVC/phase law (vvc-full closed r1514, pinned by r1868/r1870). Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.
+Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). Live EE probes now revalidate AR0602 <-> AR0601 direct exits, area-local NPC deferral/resume, and MoveGlobalsTo, ExitPocketPlane and RestorePartyLocations batch travel, including forced uncached return trips (2026-11-28). TeleportParty remains headless-only because BG2:EE does not expose that action symbol. The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). BG2/EE chargen and level-up proficiency saves now dispel old Proficiency effects, commit through SetPlayerStat and reapply one permanent effect per nonzero non-dual allocation; dual-class back bits remain unchanged (r1311). Saved-area restoration now mirrors GAMImporter's NPCAreaViewed fallback: a matching non-PST party record wins, otherwise STARTARE row 0 is used except for nine-row tables, where PlayMode selects a three-row normal/tutorial/extension group (r1312). Synthetic, authored classic/EE and live BG2:EE Chromium checks cover allocation, replacement and navigation. HUD-era uncached loads now receive the authored guils loading window through the HUD WindowManager facade; a composed boot test and live BG2:EE probe verify progress 100 and delayed close (r1315). The forced AR0603 stall was headless Chromium animation-frame delivery loss: preparation, map load, party transfer and selection completed, and a delivered frame finished the host swap (r1314). The first New Game/saved area now loads after the HUD panes and MsgSys log (Interface.cpp:868–874), so EndLoadScreen appends its hint (r1316). A fresh forced-uncached MoveGlobalsTo probe to AR0604 arrived with the whole party and selection (r1317). Combat revalidated end-to-end on the retail BG2:EE disc (r1340): hit chain (PerformAttack → UseItem projectile → fx_damage → HP loss) and killing blow (STATE_DEAD + REALLYDIED) pinned by packages/engine/test/r1340-combat-ee.test.js with a rule-12 no-combat-ERROR sweep. Dialogue choices revalidated on the retail BG2:EE disc (r1343): the authored Imoen10 tree in EE AR0602 opens with trigger-filtered options, and walking the choices has observable consequences (reply lines, journal entries, JoinParty, clean DF_IN_DIALOG teardown) pinned by packages/engine/test/r1343-dialog-ee.test.js. Render-fidelity slices audited r1351: PRO orientation cycles (CreateOrientedAnimations, r1332), area-animation flags, fog borders (r1321), wall occlusion, the 25-160% zoom law (SetScalePercent), VVC painter-queue layering and Map::GetLightLevel (unsigned-return fix r1351) all match upstream; host-side GLSL post-processing landed r1341/r1344. Remaining: none identified in the VVC/phase law (vvc-full closed r1514, pinned by r1868/r1870). Keep debug-party previews separate. See docs/engine/plans/authored-start-plan.md and docs/engine/archive/audits/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.
 
 **Oracle cites:** `GAMImporter.cpp`, `Game.cpp`, `GameScript.cpp`, `AREImporter.cpp`
 
@@ -259,7 +259,7 @@ Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit
 
 **Focus:** Named and numbered slots, scripted and travel autosaves, quicksave history, authored Save and Biography, and serialized area eviction work in classic BG2 and EE. Native round trips pin item expiry on the saved clock and at later area…
 
-**Source:** [docs/engine/specs/savegame.md](./specs/savegame.md)
+**Source:** [docs/engine/mechanics/persistence/save-files.md](./mechanics/persistence/save-files.md)
 
 <details><summary>Full detail and 13 oracle cites</summary>
 
@@ -291,7 +291,7 @@ GFFlags sweep (r1521): flag-level matrix across the tree shows 91 upstream flags
 
 **Focus:** Authored HUD, inventory, records, store, journal, map, spellbook, dialogue, item-info, level-up, dual-class, customization and options flows are wired to their CHU packs. Gameplay and Character Sounds controls carry their authored tooltips, help, live values and defaults; Assign Keys keeps GemRB's enabled logged-TODO behavior. Remaining: specialist item actions, outstanding Records/LevelUp seams, residual GUIOPT edge cases and other late parity gaps. The linked spec and decision history carry the per-window law.
 
-**Source:** [docs/engine/specs/bitmap-resources.md](./specs/bitmap-resources.md)
+**Source:** [docs/engine/mechanics/resources/bitmap-resources.md](./mechanics/resources/bitmap-resources.md)
 
 <details><summary>38 oracle cites</summary>
 
@@ -342,7 +342,7 @@ Registered-name parity is closed (r1514): buildIwdOpcodes now names every Effect
 
 **Focus:** The import and export halves are ported (r1518): GAMEV1.1 resolves PST by feature, the 184-byte header is read and written as its own layout, the packed 1720-byte maze round-trips through Game.mazedata (28-byte in-memory strides), the…
 
-**Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
+**Source:** [docs/engine/archive/audits/bg2-new-game-audit.md](./archive/audits/bg2-new-game-audit.md)
 
 <details><summary>Full detail and 3 oracle cites</summary>
 
@@ -396,7 +396,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-381 source→target mappings: 256 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2329); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+381 source→target mappings: 256 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2334); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
@@ -408,9 +408,9 @@ They are the difference between *transcribed* and *faithful*: a file can be `por
 
 ## Where everything lives
 
-- **Plan to 100%:** [full-port-roadmap.md](./full-port-roadmap.md)
+- **Plan to 100%:** [remaining-parts-plan.md](./remaining-parts-plan.md)
 - **Why a port was made:** [decisions.md](./decisions.md) (append-only history)
-- **Subsystem law:** [specs/](./specs/) (GemRB-cited behavior specs)
+- **Subsystem law:** [mechanics/](./mechanics/index.md) (GemRB-cited rendering and gameplay mechanics, rule 25)
 - **Audit method:** [parity-recheck-plan.md](./parity-recheck-plan.md)
 - **Player-facing rules:** [mechanics/index.md](./mechanics/index.md)
 - **Format parser coverage:** [archive/format-coverage.md](./archive/format-coverage.md)

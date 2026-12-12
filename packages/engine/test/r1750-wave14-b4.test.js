@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Wave-14 batch B4 — the rule-21/12 debt of docs/engine/audit-parity-wave14-2026-12-05.md:
+// Wave-14 batch B4 — the rule-21/12 debt of docs/engine/archive/audits/audit-parity-wave14-2026-12-05.md:
 //   S2-01: the GemRB.log sink accumulated the whole session in one string and rewrote the
 //          file on every message (O(n²) sync I/O); upstream flushes a bounded FILE* buffer
 //          (Logging.cpp:98–118, Logger.cpp:48–60).

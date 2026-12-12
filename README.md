@@ -58,7 +58,7 @@ test and a line in a spec, because the chance to ask again is a one-time resourc
 not only how the next maintainer inherits the engine — they are the only part of the oracle that
 keeps.
 
-Findings, counts and citations: [GemRB test-suite audit](docs/engine/gemrb-test-suite-audit.md).
+Findings, counts and citations: [GemRB test-suite audit](docs/engine/archive/audits/gemrb-test-suite-audit.md).
 
 See [`AGENTS.md`](AGENTS.md) for the working rules (parity law, verify chain,
 rendering and UI, doc map). This README tracks what is actually built.
@@ -69,14 +69,14 @@ rendering and UI, doc map). This README tracks what is actually built.
 (generated from `port-manifest.json`, the single source of truth — regenerate with
 `npm run port:report`). The plan for porting **all** of GemRB — mechanical
 completeness ledger, 1:1 translation waves, verification ladder — is the
-[full-port roadmap](docs/engine/full-port-roadmap.md).
+[full-port roadmap](docs/engine/archive/full-port-roadmap.md).
 
 The engine boots the original BG2 demo, plays the authored opening dungeon
 (rescue Imoen, the Waste Golem quest, the keyed Jail Portal), fights, casts, trades,
 levels up, travels the world map, and saves/restores a campaign — all from original
 bytes. Behavior is ported from the GemRB C++ oracle with `File.cpp:NNNN` cites; the
 per-round history lives in [`docs/engine/decisions.md`](docs/engine/decisions.md) and
-the per-subsystem laws in [`docs/engine/specs/`](docs/engine/specs/).
+the per-subsystem laws in [`docs/engine/mechanics/`](docs/engine/mechanics/index.md).
 
 For the player-facing rules and current coverage in gameplay order, see the
 [BG2 gameplay mechanics reference](docs/engine/mechanics/index.md). For the systematic
@@ -84,7 +84,7 @@ code-vs-oracle audit, see the [parity recheck plan](docs/engine/parity-recheck-p
 
 ### Engine status
 
-Use the [engine guide](docs/engine/README.md) to find current priorities,
+Use the [documentation guide](docs/README.md) to find current priorities,
 per-file readiness, implementation rules, and historical evidence.
 See [port status](docs/engine/port-status.md) for the generated report.
 
@@ -99,7 +99,7 @@ See [port status](docs/engine/port-status.md) for the generated report.
   adapters (see [platform-interface](docs/engine/platform-interface.md)).
 - The engine is the model; hosts are the view. The engine draws its own GUI (CHU
   windows, BAM fonts, cursor, tooltips) through the video seam; hosts only present it.
-- Behavior specs live in [`docs/engine/`](docs/engine/), grounded in verified GemRB
+- Behavior specs live in [`docs/engine/`](docs/engine), grounded in verified GemRB
   source; the [engine guide](docs/engine/README.md) points at the current plans.
 - License: GPL-2.0-or-later (behavioral port of GemRB). Reference checkouts are pinned
   under `_blobs_/` (read-only, never shipped): **GemRB** (behavioral oracle),
@@ -196,18 +196,16 @@ to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
   copied from here into `packages/engine/test/fixtures/gemrb-demo/`).
 - `_blobs_/bg2-demo/game` — canonical BG2 demo data root (chitin.key, dialog.tlk,
   `data/*.bif`, `override/`). Build it from the original ISO with
-  [`scripts/extract-bg2-demo.sh`](scripts/extract-bg2-demo.sh); provenance and layout
-  rationale in [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md). Its bytes stay out of
-  git.
+  [`scripts/extract-bg2-demo.sh`](scripts/extract-bg2-demo.sh). Keep game data out of Git.
 - `_blobs_/Baldur's Gate II Enhanced Edition` — local BG2:EE data for the
   real-data checks in `npm test`.
 - `_blobs_/Icewind Dale Enhanced Edition` — local Icewind Dale: Enhanced Edition
   data for read-only resource checks. Use the
-  [IWD:EE test-data notes](docs/engine/test-zones.md#icewind-dale-enhanced-edition)
+  [IWD:EE test-data notes](docs/engine/verification/test-zones.md#icewind-dale-enhanced-edition)
   for the verified scope and game type.
 - `_blobs_/Baldur's Gate Enhanced Edition` — local Baldur's Gate: Enhanced Edition
   data (boots as `bgee`; Siege of Dragonspear stays zipped in `dlc/`). See the
-  [BG:EE test-data notes](docs/engine/test-zones.md#baldurs-gate-enhanced-edition).
+  [BG:EE test-data notes](docs/engine/verification/test-zones.md#baldurs-gate-enhanced-edition).
 
 Commercial game data is **local only and gitignored**. The redistributable
 GemRB fixtures and engine-source backup are described in this README.

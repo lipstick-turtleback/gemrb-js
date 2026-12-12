@@ -327,7 +327,7 @@ L.push(``);
 L.push(`# Port status — single source of truth`);
 L.push(``);
 L.push(
-	`Round **${round ?? "?"}** · ${meta.updated ?? meta.ledgerGenerated ?? ""} · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)`,
+	`Round **${round ?? "?"}** · ${meta.updated ?? meta.ledgerGenerated ?? ""} · [plan](./remaining-parts-plan.md) · [decision history](./decisions.md)`,
 );
 L.push(``);
 L.push(
@@ -604,9 +604,11 @@ if (broken.length) {
 }
 L.push(`## Where everything lives`);
 L.push(``);
-L.push(`- **Plan to 100%:** [full-port-roadmap.md](./full-port-roadmap.md)`);
+L.push(`- **Plan to 100%:** [remaining-parts-plan.md](./remaining-parts-plan.md)`);
 L.push(`- **Why a port was made:** [decisions.md](./decisions.md) (append-only history)`);
-L.push(`- **Subsystem law:** [specs/](./specs/) (GemRB-cited behavior specs)`);
+L.push(
+	`- **Subsystem law:** [mechanics/](./mechanics/index.md) (GemRB-cited rendering and gameplay mechanics, rule 25)`,
+);
 L.push(`- **Audit method:** [parity-recheck-plan.md](./parity-recheck-plan.md)`);
 L.push(`- **Player-facing rules:** [mechanics/index.md](./mechanics/index.md)`);
 L.push(`- **Format parser coverage:** [archive/format-coverage.md](./archive/format-coverage.md)`);

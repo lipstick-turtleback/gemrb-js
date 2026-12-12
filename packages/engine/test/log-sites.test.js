@@ -1,4 +1,4 @@
-// Engine log sites (docs/engine/specs/logging.md): the GemRB-owner Log() lines
+// Engine log sites (docs/engine/mechanics/runtime/logging.md): the GemRB-owner Log() lines
 // and port additions route into the LogEvent stream with the documented
 // category, level and payload — GameScript ACTIONS trace (GameScript.cpp:2276),
 // missing action targets, unported opcodes (EffectQueue.cpp:1231), the

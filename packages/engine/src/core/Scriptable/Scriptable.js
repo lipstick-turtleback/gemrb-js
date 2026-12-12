@@ -1873,7 +1873,7 @@ export class Scriptable {
 		// upstream Point assignment copies by value — sharing the reference would
 		// let ResetCastingState's invalidate() corrupt the caller's live Point.
 		this.objects.LastTargetPos = new Point(target.x, target.y);
-		// Port addition (specs/logging.md): the cast start, for the spell category.
+		// Port addition (mechanics/runtime/logging.md): the cast start, for the spell category.
 		logData(
 			LogLevel.MESSAGE,
 			"Spell",
@@ -1927,7 +1927,7 @@ export class Scriptable {
 			return -1;
 		}
 		this.objects.LastTargetPos = new Point(target.Pos.x, target.Pos.y); // value copy
-		// Port addition (specs/logging.md): the cast start, for the spell category.
+		// Port addition (mechanics/runtime/logging.md): the cast start, for the spell category.
 		logData(
 			LogLevel.MESSAGE,
 			"Spell",

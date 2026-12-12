@@ -1,4 +1,4 @@
-// r1632 — wave-9 HIGH follow-ups (report: docs/engine/audit-wave9-report.md,
+// r1632 — wave-9 HIGH follow-ups (report: docs/engine/archive/audits/audit-wave9-report.md,
 // ledger: docs/engine/found-issues.md). Pins:
 //  · w9-GUISC-28  GUIScript name aliasing bridges an uppercase acronym run
 //                 (MenuWindow.AIPress → aiPress, GUICommon.GetGUISpellButtonCount)

@@ -1,5 +1,5 @@
 // r1626 wave-6 audit pins — fixes verified against the GemRB oracle this round
-// (consolidated report: docs/engine/audit-wave6-report.md, raw: grb-tmp/audit-w6-*.md):
+// (consolidated report: docs/engine/archive/audits/audit-wave6-report.md, raw: grb-tmp/audit-w6-*.md):
 //  - w6-gamescript2 W6-A1: givepartygoldglobal passes the ieDword gold to AddGold as a
 //    SIGNED int (Game.cpp:1414) — gold | 0, same law as givepartygold (Actions.cpp:2864–2877).
 //  - w6-core2 W6-1: badSpellProtEntry.stat is USHRT_MAX (GameData.h:43), not 0 — the

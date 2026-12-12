@@ -1,4 +1,4 @@
-// r1650 pins — the first wave-10 MED batch (docs/engine/audit-wave10-report.md):
+// r1650 pins — the first wave-10 MED batch (docs/engine/archive/audits/audit-wave10-report.md):
 //  W10-UIC-1  Slider had no drawSelf, so a knob was never painted
 //  W10-UIC-2  TextEdit background lookup read a `services` no View carries
 //  W10-UIC-3  the invented services.displayMessage sink replaced target.overHead

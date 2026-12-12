@@ -1,4 +1,4 @@
-// r1648 pins — the wave-10 audit's HIGH findings (docs/engine/audit-wave10-report.md):
+// r1648 pins — the wave-10 audit's HIGH findings (docs/engine/archive/audits/audit-wave10-report.md):
 //  W10-PLG-2  MUSImporter `@`-alias stored the {value,consumed} record instead of .value
 //  W10-GUISB-1 Button.MakeEscape/MakeDefault did not exist (StartOpt Options page threw)
 //  W10-GUISA-1 an occupied inventory slot's tooltip was a raw StrRef number

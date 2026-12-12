@@ -6,6 +6,7 @@ import { bootEngine } from "../src/boot.js";
 import { Effect, SF } from "../src/core/Effect.js";
 import { GameData } from "../src/core/GameData.js";
 import { GFFlags } from "../src/core/globals.js";
+import { setUpdateScripts } from "../src/core/Interface.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { Cre, importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 import { encodeCreEffectV2, importEffect } from "../src/plugins/EFFImporter/EFFImporter.js";
@@ -162,6 +163,7 @@ async function boot() {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	const tick = () => {
 		clock += 67;
 		eng.game.updateScripts();

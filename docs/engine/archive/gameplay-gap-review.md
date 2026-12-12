@@ -3,8 +3,8 @@
 # Gameplay gap review — GemRB feature parity (desktop web)
 
 > **Status lives elsewhere (round 308).** The canonical "what is left" queue is
-> `port-manifest.json → pending`, rendered in [port-status.md](.././port-status.md);
-> the plan to close it is the [full-port roadmap](.././full-port-roadmap.md). This
+> `port-manifest.json → pending`, rendered in [port-status.md](../port-status.md);
+> the plan to close it is the [full-port roadmap](full-port-roadmap.md). This
 > document keeps the **detailed analysis** (cites, mechanics, landing history) —
 > its ✅/🟡 marks are historical annotations, not the live status.
 
@@ -48,14 +48,14 @@ brawl, party brawl, spell mid-fight).
   mental speed (signed IE_MENTALSPEED subtract) and the CastingSpeedModifier cap
   (op 189, round 238 — Scriptable.cpp:1346–1390); Slow now lengthens casts.
   Spellbook casts (`castSpellNow`) now ride the casting window (round 261, option B —
-  specs/casting-window.md): deplete at start, interruptible SpellbookCast action, promise
+  mechanics/magic/casting-window.md): deplete at start, interruptible SpellbookCast action, promise
   resolves on delivery (host contract kept).
   The EE/IWD2 concentration roll (concentr.2da) is dead on BG2 — not ported.
 - 🟡 **Spell failure / wild magic**: ForceSurgeModifier (op 280) / WildSurgeModifier
   (op 281) landed r271 (IE_FORCESURGE / IE_SURGEMOD; STAT_MOD_VAR quirk ported). The
   surge **check** landed r276 (CheckWildSurge Scriptable.cpp:1425 — roll gate, check
   arithmetic, HLA/trigger/taming skips, chaos-shield avert, wildmag.2da lookup + spell
-  replacement; specs/wild-surge.md). **HandleHardcodedSurge + wildSurgeMods spell-shaping**
+  replacement; mechanics/magic/wild-surge.md). **HandleHardcodedSurge + wildSurgeMods spell-shaping**
   landed r277 (cases 0/1/2/4/5/6/8/'+'/default + ModifyProjectile target/saves/projectile/
   speed/num_castings shaping) + **random-known-spell ('7')** r304 (flat known-spell level
   filter → replacement_spell) + **chaos-shield counter decrement** r305 (op 299
@@ -83,16 +83,16 @@ decrementing, 259 spell-trap) and the full magic-resistance check (rounds
 
 **Still missing high-impact opcodes:**
 
-| Opcode          | Effect                                     | Impact                                                                                                                                                                                                                                                                                                                                 |
-| --------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 155/156         | globe overlays (MinorGlobe/ShieldGlobe)    | **landed r245:** op 102 aligned to the effect-queue absorption gate (hasOpcodeWithParam1), so the op-155 bit-0 marker is presentation-only and cannot mis-protect level 0; op 156 SHIELDGLOBE is a pure marker (no consumer). specs/spell-protection.md                                                                                |
-| —               | true seeing                                | no separate opcode — a spell bundling op 193 see-invisible (fxSeeInvisible, already ported); illusion-immunity limbs unported                                                                                                                                                                                                          |
-| —               | crowd-control setters **complete**         | Stun 45/46 r239, Hold 175/185/162 + match_ids r240, Panic/fear 24 + flee movement r241, Feeblemind 76/77 r242, Web 157 r243 all landed (specs/condition-states.md)                                                                                                                                                                     |
-| 32              | raise dead / resurrect (Cure:Death)        | **landed r254:** fx_cure_dead_state (FXOpcodes.cpp:2128) → combat.js resurrectActor (Actor.cpp:5455, HP=1, death flags cleared). The old 57/58 numbers were wrong (0x39=Alignment:Change, 0x3a=DispelEffects)                                                                                                                          |
-| 27-31/84-89/166 | resistance family                          | physical/elemental (27-30/84-89) + magic damage (31) + Magic Resistance (166, r247) all landed; the MR CheckMagicResistance reader predates op 166 (rounds 216-231)                                                                                                                                                                    |
-| —               | protection family **complete**             | Projectile (83) r248, Creature (100, isProtectedFromCreature wired into seeCore/nearest) r250, Weapons (120, weapon-enchantment/item-flags model) r252 all landed (specs/weapon-immunity.md)                                                                                                                                           |
-| 149/21          | identify / lore                            | LoreModifier op 21 landed r246 (mode 2 = guaranteed identify, lore 100); Identify op 149 landed r262 (IDENTIFYMODE stat + onIdentify seam; identify screen host-side)                                                                                                                                                                  |
-| 146/147/148     | Spell:Cast / Spell:Learn / Spell:CastPoint | **Spell:Cast (146) r256 + Spell:CastPoint (148) r257 landed** via the ForceSpell/ForceSpellPoint action bridges. Spell:Learn (147) landed r263 (learnSpell: known-spell array + innate memorization, hot-cache/async load; learn-chance roll skipped at Normal difficulty, full book/slot model unported), specs/spellbook-learning.md |
+| Opcode          | Effect                                     | Impact                                                                                                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 155/156         | globe overlays (MinorGlobe/ShieldGlobe)    | **landed r245:** op 102 aligned to the effect-queue absorption gate (hasOpcodeWithParam1), so the op-155 bit-0 marker is presentation-only and cannot mis-protect level 0; op 156 SHIELDGLOBE is a pure marker (no consumer). mechanics/magic/spell-protection.md                                                                                    |
+| —               | true seeing                                | no separate opcode — a spell bundling op 193 see-invisible (fxSeeInvisible, already ported); illusion-immunity limbs unported                                                                                                                                                                                                                        |
+| —               | crowd-control setters **complete**         | Stun 45/46 r239, Hold 175/185/162 + match_ids r240, Panic/fear 24 + flee movement r241, Feeblemind 76/77 r242, Web 157 r243 all landed (mechanics/characters/conditions.md)                                                                                                                                                                          |
+| 32              | raise dead / resurrect (Cure:Death)        | **landed r254:** fx_cure_dead_state (FXOpcodes.cpp:2128) → combat.js resurrectActor (Actor.cpp:5455, HP=1, death flags cleared). The old 57/58 numbers were wrong (0x39=Alignment:Change, 0x3a=DispelEffects)                                                                                                                                        |
+| 27-31/84-89/166 | resistance family                          | physical/elemental (27-30/84-89) + magic damage (31) + Magic Resistance (166, r247) all landed; the MR CheckMagicResistance reader predates op 166 (rounds 216-231)                                                                                                                                                                                  |
+| —               | protection family **complete**             | Projectile (83) r248, Creature (100, isProtectedFromCreature wired into seeCore/nearest) r250, Weapons (120, weapon-enchantment/item-flags model) r252 all landed (mechanics/combat/weapon-immunity.md)                                                                                                                                              |
+| 149/21          | identify / lore                            | LoreModifier op 21 landed r246 (mode 2 = guaranteed identify, lore 100); Identify op 149 landed r262 (IDENTIFYMODE stat + onIdentify seam; identify screen host-side)                                                                                                                                                                                |
+| 146/147/148     | Spell:Cast / Spell:Learn / Spell:CastPoint | **Spell:Cast (146) r256 + Spell:CastPoint (148) r257 landed** via the ForceSpell/ForceSpellPoint action bridges. Spell:Learn (147) landed r263 (learnSpell: known-spell array + innate memorization, hot-cache/async load; learn-chance roll skipped at Normal difficulty, full book/slot model unported), mechanics/magic/spellbook-and-learning.md |
 
 **Item equip/effects — 🟡** registered opcodes apply through the shared queue;
 unregistered ones stay inert (upstream `EffectQueue.cpp:1228` parity). Growing the
@@ -119,30 +119,30 @@ round 308 (`itm-equip-census.test.js`, demo-disc gated).
   recalc, level-up cue (synthetic-proven; demo ships no XPLEVEL).
 - ✅ **Rest recharge** (round 189): heal + revive + re-memorize. **Rest interrupt /
   spawn-on-rest** landed r286 (CheckRestInterruptsAndPassTime Map.cpp:2943 — day/night
-  chance, difficulty-budget spawns, interrupt shortens sleep; specs/tick-loop.md §6).
+  chance, difficulty-budget spawns, interrupt shortens sleep; mechanics/runtime/tick-loop.md §6).
   The actual CRE load from the rest header is a follow-up (synthetic spawn seam).
 - ✅ **Travel time** (round 192) + **random encounters / ambush** (round 194,
   synthetic monster AI). ❌ authored encounter-area loading (retail data).
 - 🟡 **Turn undead / bard song**: the modal state machine foundation landed r279
-  (SetModal Actor.cpp:6557, MODAL enum, specs/modal-states.md); the per-tick modal-spell
+  (SetModal Actor.cpp:6557, MODAL enum, mechanics/characters/modal-states.md); the per-tick modal-spell
   processing + ModalStates table landed r280–282. **Turn-undead resolution** landed r288
   (op 110 fx_turn_undead + Actor::Turn destroy/panic thresholds) + **evil-cleric control**
   r289 (ControlCreature op 241) + **LingeringSong** r290 (SetModal Actor.cpp:6588) +
-  **the IE_FEATS feat bitfield** r292 (HasFeat/SetFeat + Feat enum, specs/feats.md).
+  **the IE_FEATS feat bitfield** r292 (HasFeat/SetFeat + Feat enum, mechanics/characters/feats.md).
   Individual feat-consuming mechanics land with their subsystems.
 - 🟡 **Stealth / hide / detect illusion**: backstab + invis exist; the modal state layer
   landed r279 (MODAL.STEALTH/DETECT_TRAPS), TryToHide r284, modal-spell processing
   r282–283; **thieving-skill dex/race bonuses** (incl. detect-illusion skill) landed r294
-  (GetSkillBonus + RefreshPCStats, specs/thieving.md). The detect-illusion resolution
+  (GetSkillBonus + RefreshPCStats, mechanics/characters/thieving.md). The detect-illusion resolution
   (skill vs illusion level) remains unported.
 - 🟡 **Traps**: detect/disarm exist; **walk-triggered trap regions** landed r285
   (InfoPoint::Entered ST_PROXIMITY arm, TRAP_NPC XOR party, IF_INTRAP guard, triggers →
-  region script; specs/thieving.md). The trap spell damage is script-driven (fires via the
+  region script; mechanics/characters/thieving.md). The trap spell damage is script-driven (fires via the
   BCS script); firing VVC partial.
 - ✅ **Dialogue companion checks / reputation reactions**: reputation feeds prices +
   donation; **GetReaction + GetHappiness** landed r291 (GSUtils.cpp:69/100 — rmodrep/
   rmodchr/happy injectable tables) + **UpdateHappiness companion approval** r299
-  (Actor.cpp:870 — happiness verbal feedback + breaking-point leave, specs/dialog.md).
+  (Actor.cpp:870 — happiness verbal feedback + breaking-point leave, mechanics/scripting/dialog.md).
   Interjections: the 0x20 flag is unknown/dead in GemRB itself (Dialog.h:22) — nothing to port.
 - ✅ **Store steal / pickpocket**: the success/chance law is ported (thieving.js
   pickpocket — skill−victim + LuckyRoll vs checkDC 50, the 255 undroppable sentinel,
@@ -194,8 +194,8 @@ round 308 (`itm-equip-census.test.js`, demo-disc gated).
 ## Recommended order of attack (remaining)
 
 Superseded (round 308): the work queue is `port-manifest.json → pending`
-(rendered in [port-status.md](.././port-status.md)), ordered by the
-[full-port roadmap](.././full-port-roadmap.md) waves. The historical list below is
+(rendered in [port-status.md](../port-status.md)), ordered by the
+[full-port roadmap](full-port-roadmap.md) waves. The historical list below is
 kept for context; most of it landed in rounds 237–307.
 
 1. **P0 concentration/interrupt + casting time** (combat depth; target re-eval on

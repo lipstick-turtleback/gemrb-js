@@ -1,4 +1,4 @@
-// r1647 pins (report: docs/engine/audit-wave7-report.md): the wave-7 Actor residuals that were
+// r1647 pins (report: docs/engine/archive/audits/audit-wave7-report.md): the wave-7 Actor residuals that were
 // still open — F8 (`svc()` froze `realTime`/`ticks` at 0, so the "fresh out of chargen" HP guard
 // stayed true forever, Actor.cpp:2837–2840), F9 (the plot-critical `DeathWindowPlot` call sat
 // before Die()'s tail, Actor.cpp:5746–5749) and F17 (`Math.floor` where upstream's C++ integer

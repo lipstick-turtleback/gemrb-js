@@ -48,7 +48,7 @@ test("the actor variant blends overColor when hovering (:382–388)", () => {
 		circleSize2Radius: () => 4,
 		selectedColor: { r: 0, g: 200, b: 0, a: 255 },
 		overColor: { r: 200, g: 0, b: 0, a: 255 },
-		over: true,
+		Over: true, // Selectable::Over (GameControl.cpp:401, GCF-4)
 	};
 	gc.drawTargetReticleForActor(actor, new Point(20, 20));
 	assert.equal(video.points[0].c.r, 100);

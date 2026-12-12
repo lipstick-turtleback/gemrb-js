@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Wave-15 batches B2–B7 (the rows left after r1759b–r1762) — docs/engine/audit-code-review-wave15-2026-12-06.md.
+// Wave-15 batches B2–B7 (the rows left after r1759b–r1762) — docs/engine/archive/audits/audit-code-review-wave15-2026-12-06.md.
 // Each case pins one row's law against the GemRB line it cites; the host-side rows (W15-11…14)
 // are pinned in apps/game/host-input-law.test.js, the node adapter row (W15-08) in
 // platform-node/test/filesystem-write.test.js, the map rows (W15-09/10) in map-stencil.test.js.

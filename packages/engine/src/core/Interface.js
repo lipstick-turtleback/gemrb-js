@@ -24,7 +24,7 @@ import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
-import { ANI_DEFAULT_FRAMERATE, setAnimationClock } from "./Animation.js";
+import { ANI_DEFAULT_FRAMERATE, setAnimationClock, setAnimationFreezeProbe } from "./Animation.js";
 import { ScriptableType } from "./Core.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
@@ -2194,6 +2194,11 @@ export function isFreezed() {
 	return !updateScriptsValue;
 }
 
+// Animation.cpp:61,85 read core->IsFreezed(): every Animation follows this one answer
+// (audit-pause-2026-12-12 PAU-1 — the seam was never installed, so game animations ran
+// through the pause).
+setAnimationFreezeProbe(isFreezed);
+
 /** GSUpdate (Interface.cpp:2466–2473) — run the timer only while unpaused. */
 export function gsUpdate(update, timer) {
 	if (update) {
@@ -3782,7 +3787,7 @@ export function getNextScript() {
  *
  * Upstream has no "skip the menus" path: a process always runs `Start.OnLoad` first, and the
  * field is only ever replaced by another SetNextScript. Host dev entries do exactly that (they
- * arm DevStart, specs/boot-order.md §3). This seam exists only for headless harnesses — unit
+ * arm DevStart, mechanics/runtime/boot-order.md §3). This seam exists only for headless harnesses — unit
  * tests and soak probes — that build a game by hand without any GUI-script entry, where a
  * pending `Start.OnLoad` would run over the live game on the first flag pass. Not an upstream
  * member (rule 13; decisions.md r2281/r2282).

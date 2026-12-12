@@ -3,11 +3,12 @@
 // AreaExtension is 3 (PROImporter.cpp:88–91) travels, explodes, burns down and
 // expires — core/Projectile.cpp:1303–1355 (Update) + :1715–1805
 // (GetNextExplosionState) + :1490–1557 (InitExplodingPhase1). The frozen and
-// timestop gates at :1315–1323 are pinned here too, because specs/projectiles.md
+// timestop gates at :1315–1323 are pinned here too, because mechanics/magic/projectiles.md
 // §7 used to claim the whole area extension was unported.
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
+import { setUpdateScripts } from "../src/core/Interface.js";
 import { ProjectileState, PTF } from "../src/core/Projectile.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
@@ -37,6 +38,7 @@ async function bootArena() {
 		logger: quiet,
 		getMilliseconds: () => now,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602" });
 	eng.cache.setSearchmap("AR0602", area.searchmap);

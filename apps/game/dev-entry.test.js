@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// specs/boot-order.md §3: a dev entry never enters a game from host code. It arms the
+// mechanics/runtime/boot-order.md §3: a dev entry never enters a game from host code. It arms the
 // engine's DevStart chain (GemRB's demo/Start.py + SetupGame.py) with a recipe, and the
 // pre-game loop's HandleFlags runs LoadGame(None) → DevSetup → EnterGame like a real start.
 

@@ -1,4 +1,4 @@
-// r1641 pins (reports: docs/engine/audit-wave7-report.md, docs/engine/audit-wave9-report.md):
+// r1641 pins (reports: docs/engine/archive/audits/audit-wave7-report.md, docs/engine/archive/audits/audit-wave9-report.md):
 //  - wave-8 #15 / w9-ui residual: boot hard-coded `maximumHP: true` on the level-up path while
 //    GUIScripts/LUCommon.js reads `GetVar("Maximum HP")` — the two level-up paths disagreed
 //    and the host's could never roll (LUCommon.py:434–436);

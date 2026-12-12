@@ -1,0 +1,273 @@
+# 1. Character creation and campaign start
+
+[Gameplay index](../index.md)
+
+## Identity, race, class, and alignment
+
+In the BG2 and BG2:EE race window, Back is two control IDs past the last
+visible race button. The stock packs have seven race buttons at controls
+2–8 and Back at control 10 (`GUICG8.py:25–46`).
+
+**GemRB.** The BG2 character creation overview sequences gender and portrait,
+race, class and kit, alignment, abilities, skills, appearance, and name.
+Import and biography are separate options. The class screen filters options
+through `clsrcreq.2da` by race and records the class and kit before deriving
+levels. Alignment uses the class or kit's permitted choices from
+`ALIGNMNT.2DA`. The protagonist's alignment row in `repstart.2da`
+supplies starting reputation
+in tenths of a point. Imported characters take the early finalize path,
+preserving most of their existing stats while still applying BG2's
+reputation initialization. `GUIScripts/bg2/CharGenCommon.py:27–120`,
+`GUIScripts/bg2/GUICG2.py:61–79,124–172`,
+`GUIScripts/bg2/GUICG3.py:23–39,71–79`, `GUIScripts/BGCommon.py:11–27`,
+`GUIScripts/bg2/CharGenEnd.py:18–48`.
+
+The shared overview uses `GUICG:0`. Steps one through eight enable and
+focus the corresponding choice button, and step nine enables Accept and
+Biography. Step six opens `GUICG15` while retaining the overview underneath.
+Back closes the overview before scheduling the preceding step.
+`GUIScripts/bg2/CharGenCommon.py:27–120,236–276,307–345`.
+
+Biography opens `GUICG:23` from the final review. It replaces control 3
+with an editable NORMAL-font text area, prefilled from `BIO` or string 15882. Clear empties and refocuses the editor. Done updates `BIO`;
+Escape and Cancel discard edits. Both paths return to final review.
+Campaign finalization writes a custom biography to string 62016 and
+uses the stock biography for an empty token.
+`GUIScripts/bg2/GUICG23.py:11–68`, `GUIScripts/bg2/CharGenEnd.py:100–118`.
+
+The first-step Import button opens the `GUICG:24` source chooser. Import
+from File lists character exports in `GUICG:20`. After selection, it
+loads the export into the active party slot, records the actor's name and
+portraits, and continues at step seven with `ImportedChar` set. The
+character loader searches the profile before the installation and reads
+the name and quick-slot fields alongside the embedded BG2 CRE. The
+saved-game option opens GemRB's unpopulated list with Done disabled.
+`GUIScripts/bg2/GUICG24.py:10–51`, `GUIScripts/bg2/ImportFile.py:13–65`,
+`GUIScripts/bg2/ImportGame.py:12–55`, `core/GameData.cpp:60–105`,
+`plugins/CREImporter/CREImporter.cpp:438–455,619–654,702–709,925–931`.
+
+Accepting a character for a campaign writes the `gembak` export before
+entering the game. BG2 exports wrap the existing CRE bytes in a
+`CHR V2.0` header with the character name and quick slots. Export also
+writes the biography text as a separate file.
+`GUIScripts/bg2/CharGenEnd.py:120–150`, `plugins/GUIScript/GUIScript.cpp:4272–4281`,
+`core/Interface.cpp:3780–3818`, `plugins/CREImporter/CREImporter.cpp:503–579,2625–2643`.
+
+When `PlayMode` is unset, finalization opens the export-only `GUICG:21`
+modal. The filename field starts focused. Picking a previous export
+copies its filename, and either selection or editing enables Done.
+Done saves the current party slot, while Escape cancels. Both queue the
+start script stored in `NextScript`.
+`GUIScripts/bg2/CharGenEnd.py:112–147`, `GUIScripts/ExportFile.py:16–80`.
+
+The expansion event grants a fresh ToB protagonist the class or kit's
+`25stweap` equipment. The item rows choose equipment slots, then inventory
+space. Stack counts come from comma-separated cells. Items that conflict
+with earlier equipment go to inventory. Imported or transitioning
+characters receive an identified Amulet of Seldarine and, at or below the
+minimum XP, the corresponding bag and XP adjustment. ToB switches the
+master script and world map and updates party scripts and innate spells.
+The SoA compatibility upgrade adds the areas and links from
+`xnewarea` without switching campaigns.
+`GUIScripts/bg2/CharGenEnd.py:149–229`, `GUIScripts/bg2/Game.py:49–183`,
+`plugins/GUIScript/GUIScript.cpp:2642–2751,9713–9751`,
+`core/Interface.cpp:778–781,857`.
+
+**grb-js.** `CharGenCommon.js` ports the whole overview hub
+(`displayOverview`, the step-button law and the Back/Next/Import/Cancel/
+Biography handlers), and `CharGen.js`/`CharGen2–9.js` port the step entries.
+`CharGen.onLoad` creates the `charbase` actor through the ported
+`GemRB.CreatePlayer`. Boot registers the authored BG2/EE GUI modules and
+`setNextScript` dispatch; the `?chargen=1` host runs `Start` through the
+actual CHU windows. Gender, class/multiclass/kit, alignment, abilities,
+name, appearance, import, biography and `CharGenEnd` are implemented.
+Authored classic and EE tests drive `GUICG:0` through every step, and a live
+BG2:EE probe reaches Accept, `CharGenEnd` and `QF_ENTERGAME` into AR0602.
+
+The New Game handoff is composed: the authored Start menu's New Game row
+dispatches through the same path the rest of the menus use
+(`packages/engine/test/gui-start.test.js` clicks it for both BG2 and EE).
+What is _not_ the authored flow is the non-chargen host path, which may still
+supply its own explicitly labelled provisional character; it must not be
+confused with the authored chargen.
+
+## Ability scores and exceptional Strength
+
+**GemRB.** Start with limits 3 and 18. Raise the lower and upper bounds from
+the race requirement table where applicable and raise the lower bound from
+the class or kit minimum. Add the racial modifier to both bounds and the
+die total, apply the optional class modifier to the upper bound and die
+total, and cap the allowed range to the engine's outer bounds. For each
+of the six scores, roll `3d6 + modifier` until the value is legal. Reroll
+the whole set while it totals under 75 and the allowed maxima can reach 75. If the class enables exceptional Strength, roll a separate d100.
+The display uses it at Strength 18, with 100 displayed as `00`. A roll
+starts with zero available redistribution points: lowering a score above its
+minimum frees one point, and raising a score below its maximum spends one, so
+the six-score total stays fixed. Store preserves the six scores, the available
+point budget and exceptional Strength; recall restores them and displays the
+score total plus the unspent budget. Tables are `ABRACERQ`, `ABCLASRQ`,
+`ABRACEAD`, and optional `ABCLSMOD`.
+`GUIScripts/GUICG4.py:26–67,82–147,155–173,239–307,315–340`;
+an unkitted character uses its class row for the requirement and modifier
+tables (`GUIScripts/GUICommon.py:327–338`).
+
+**grb-js.** The engine's `getAbilityLimits`, `rollAbilities`,
+`adjustAbilityPoints`, `storeAbilityRoll`, `recallAbilityRoll`, and
+`applyAbilityRoll` implement `CalcLimits`, `RollPress`,
+`PlusPress`/`MinusPress`, `StorePress`/`RecallPress`, and `NextPress`: race and class/kit
+minima, racial and optional class modifiers, rejection-rolled 3d6 values,
+the 75-point whole-set reroll, a separate d100 exceptional-Strength roll,
+point redistribution within the legal bounds, an isolated saved-roll snapshot,
+restoration of scores/points/exceptional Strength, and final `ABILITY.2DA`
+stat-id assignment. An unkitted character uses the class row for both
+requirement tables, matching `GUICommon.GetKitRowName`; the all-18 debug
+path sets exceptional Strength to 100 without rolling dice. The numeric
+redistribution, store/recall and assignment laws are ported, but the creation
+screens, store/recall controls, and replacement of the explicitly provisional host
+protagonist remain unfinished. [Engine law](../../../../packages/engine/src/core/CharGen.js) ·
+[Tests](../../../../packages/engine/test/boot-chargen.test.js)
+
+## Starting XP, level, and derived stats
+
+**GemRB.** The class row in `CLSKILLS.2DA` supplies `STARTXP` for normal
+SoA and `STARTXP2` for ToB. Multiclass characters divide that pool across
+their classes. For each class, the first higher threshold in the
+`XPLEVEL` table determines its current level, with equality reaching
+the next level. Starting level is therefore data-driven.
+`GUIScripts/bg2/GUICG2.py:140–172`, `GUIScripts/LUCommon.py:250–260`.
+
+**grb-js.** `getStartingXP` and `setupStartingXP` implement `SetClass`: ToB
+uses `STARTXP2`, BGT's BG1 mode uses zero, Classic Adventures uses 100, and
+normal SoA uses `STARTXP`; barbarians read the fighter row. `getLevelFromExp`
+ports `GetNextLevelFromExp`, including threshold equality and the table cap.
+`setupStartingXP` divides XP across the class-row components and assigns
+`IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3`. `finishChargen` runs this before HP,
+THAC0, saves, lore, class abilities and gold so those rules see the derived
+levels. The explicit-level `createPartyMember` harness preserves its requested
+level; the creation screens and provisional protagonist remain unfinished.
+[Engine law](../../../../packages/engine/src/core/CharGen.js) ·
+[Tests](../../../../packages/engine/test/boot-chargen.test.js)
+
+| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                         | grb-js behavior                                                                                                                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`. | Follows `hpclass` to each class's HP table, sums gained-level sides × rolls + bonus, divides and rounds for multiclass, and defaults to maximum HP. The difficulty ≥3 branch can roll with the Constitution minimum-roll floor; there is no hard-coded dice fallback. |
+| THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                    | Reads `thac0.2da` at each class's level column, caps to the table, and retains the lowest eligible value. There is no hard-coded progression fallback.                                                                                                                |
+| Saves and lore | Each class supplies a save table, with level-indexed entries for the five categories. Setup selects the best class values and applies applicable racial Constitution and class adjustments. Lore progression reads the class row in `lore`. `GUIScripts/LUCommon.py:192–248,297–327`.                                                                                                     | Initializes saves from each class table at level −1, selects the best values, and applies racial Constitution and summed class bonuses. Lore sums each class's gained levels × `lore.RATE`, with sorcerer→mage and monk→cleric row substitutions.                     |
+| AC and APR     | The character starts with doubled APR 2, or one attack per round before bonuses. Equipment and Dexterity contribute to effective defense. `GUIScripts/bg2/CharGenEnd.py:34–45`, `core/Scriptable/Actor.cpp:2803–2807,7219–7300`.                                                                                                                                                          | Base AC 10 and doubled APR 2. [Effective defense and attack cadence](../combat/attack-resolution.md).                                                                                                                                                                 |
+| Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`. A zero multiplier sends monk to the fighter row and sorcerer to the mage row. `GUIScripts/bg2/CharGenEnd.py:56–71`.                                                                                                                                                                                                         | Reads `strtgold` rolls, sides, modifier and multiplier. A zero multiplier sends monk to the fighter row and sorcerer to the mage row; a missing table yields zero rather than hard-coded demo gold.                                                                   |
+
+The active `createPartyMember` harness still accepts an explicit level and
+defaults to a provisional level-7 fighter. It assigns the campaign starting XP
+but deliberately preserves the requested level; for example, a requested
+level-7 fighter reads THAC0 14 from column `7`. This is a debug/provisional
+path, not canonical character creation. Canonical `setupStartingXP` derives
+the level from `XPLEVEL`, and the real-disc tests exercise SoA, ToB and
+fighter/mage starts. [Chargen tests](../../../../packages/engine/test/boot-chargen.test.js)
+
+The engine's HP loader follows `HPCLASS.TABLE` to the per-class table and
+uses its sides, rolls and flat bonus; it does not substitute hard-coded class
+dice when a table is missing. Demo coverage includes `HPWAR`, `HPWIZ` and the
+thief `HPROG` alias. [Engine law](../../../../packages/engine/src/core/CharGen.js)
+
+## Skills, spells, and equipment
+
+**GemRB.** The skills screen passes actual class levels into the chargen
+allocator. The initial and per-level point budgets come from `thiefskl`,
+with skill eligibility and initial skill values taken from the skill
+tables. Weapon proficiency selection has its own starting budget and
+per-proficiency limits. Arcane selection uses the class's `MAGESPELL`
+table and casting-class level, with specialist rules influencing the
+choices. Class and kit abilities are applied separately from ordinary
+arcane spell selection. The ToB setup adds equipment using class or kit
+columns in `25stweap`. `GUIScripts/bg2/GUICG6.py:26–75`,
+`GUIScripts/LUSkillsSelection.py:199–319`,
+`GUIScripts/LUProfsSelection.py:169–281,409–453`,
+`GUIScripts/bg2/GUICG7.py:16–60`, `GUIScripts/GUICommon.py:137–207`,
+`GUIScripts/bg2/CharGenEnd.py:112–140,149–211`.
+
+**grb-js.** The `CharGen6` entry point clears thief skill stats and
+temporary skill, proficiency, and racial-enemy choices. It clears known
+priest and wizard spells and their base slots, then uses the first
+applicable multiclass component's level to rebuild each book. A
+cleric/druid caster uses the cleric slot table and can learn from both
+divine lists. Priest spells are learned through the first gap in base
+slots before handing off to overview step 6
+(`GUIScripts/bg2/CharGen6.py:16–97`,
+`GUIScripts/LUSkillsSelection.py:426–433`,
+`GUIScripts/LUProfsSelection.py:453–459`).
+
+The canonical `GUICG6` skills screen is ported. It resolves the
+main `GUICG:0` window through the scripting registry, bottom-aligns `GUICG:6`,
+passes all three class-level stats to `setupSkillsWindow`, and mirrors the
+remaining pool into `SkillPointsLeft`. Done stays disabled until every point
+is spent, saves the allocation before advancing to `GUICG9`, and Back discards
+unsaved picks before returning to `CharGen6`; classes with no assignable points
+skip directly to `GUICG9`. Authored classic and EE tests exercise allocation,
+saving, reopening and Back against both window packs.
+
+The canonical `GUICG9` weapon-proficiency screen is also ported. It delegates to
+`setupProfsWindow`, which resolves and bottom-aligns `GUICG:0`, initializes the
+description, publishes the capped point pool through `ProfsPointsLeft`, and
+updates it after every spend or refund. Done remains disabled until the pool is
+zero, closes before writing the proficiency stats, and advances to `CharGen7`.
+Back closes without writing and returns to `CharGen6`. On BG2/EE, saving first
+dispels existing Proficiency effects for each stat, writes through
+`SetPlayerStat` (including derived-stat refresh), then applies one
+instant-permanent-after-bonuses Proficiency effect for every nonzero value.
+Zero therefore removes the old effect without applying a replacement; dual-class
+saves retain their separate back-bit/no-effect branch. Synthetic and authored
+classic/EE tests cover allocation, refunds, positioning, save, reopen, discard,
+effect replacement and navigation; a live BG2:EE Chromium probe saved twice
+through `GUICG:9` and confirmed one live effect after replacement.
+`GUIScripts/LUProfsSelection.py:429–451`,
+`plugins/GUIScript/GUIScript.cpp:8547–8558,11790–11825`,
+`plugins/FXOpcodes/FXOpcodes.cpp:6706–6717`.
+
+The preceding `GUICG15` racial-enemy step opens only for classes with a
+`HATERACE` table. The authored window displays eleven rows and forwards
+scroll input to the list scrollbar. The scrollbar's variable binding
+starts at `max(0, row count − 11)`. Rebinding the radio buttons writes
+`HatedRace`, and pressing a race button looks up the description by race
+ID and enables Done. Done saves the bound ID and advances to `GUICG7`.
+Back clears the actor's racial enemy and returns to `CharGen6`.
+Classes without the table go directly to `GUICG7`
+(`GUIScripts/bg2/GUICG15.py:21–108`, `GUIScripts/GUIClasses.py:320–322`,
+`core/GUI/Control.cpp:148–199`, `core/GUI/Button.cpp:564–595`).
+
+The `GUICG7` arcane step opens the shared picker with its own 24-slot grid
+and applies each page to the wizard book on Done. Recommended choices
+use `splautop` (or `splautos` for a divine spontaneous book). On
+completion it advances to `GUICG6`. Cancel removes the wizard picks and
+slots and returns to `CharGen6`. BG2:EE places Cancel at control 42 and
+the scrollbar at 40 in its CHU pack
+(`GUIScripts/bg2/GUICG7.py:16–60`,
+`GUIScripts/LUSpellSelection.py:47–223,246–321,567–635`).
+[Skills engine law](../../../../packages/engine/src/GUIScripts/GUICG6.js) ·
+[Skills tests](../../../../packages/engine/test/gui-chargen-skills.test.js) ·
+[Proficiency engine law](../../../../packages/engine/src/GUIScripts/GUICG9.js) ·
+[Proficiency allocator](../../../../packages/engine/src/GUIScripts/LUProfsSelection.js) ·
+[Proficiency tests](../../../../packages/engine/test/gui-chargen-profs.test.js) ·
+[Character creation tests](../../../../packages/engine/test/boot-chargen.test.js)
+
+## Starting area, position, and facing
+
+**GemRB.** Joining with `JP_INITPOS` invokes `Game::InitActorPos`. The
+play mode selects `NORMAL`, `TUTORIAL`, or `EXPANSION` in
+`START.2DA`. Its `AREA` entry selects the row in `STARTARE.2DA`,
+and column 0 gives the area resref. If `STARTARE` is unavailable,
+GemRB uses the current area. The `XPOS`, `YPOS`, and `ROT` entries
+select rows in `STARTPOS.2DA`, each read at column `party slot − 1`.
+These are absolute map pixels and an orientation. The rotation is clamped
+to the orientation enum. `core/Game.cpp:393–441`.
+
+**grb-js.** A fresh campaign uses the `NORMAL` row. On the demo,
+slot 1 starts in **AR0602 at (3741, 2801), facing 0** (south). The
+browser reads the campaign NPC roster and control flags from
+`BALDUR.GAM`; the opening cutscene and recruitment run from the original
+resources. An area preview uses its first entrance or the map center
+and adjusts blocked landings. Travel keeps the same live hero and uses
+the exit's destination placement. Loading a save uses the saved area,
+coordinates, and party. The normal-start test is independent of travel
+and preview placement. [Placement law and vectors](../world/area-placement.md) ·
+[Travel tests](../../../../packages/engine/test/boot-scripts.test.js) ·
+[Opening route](../../archive/audits/feature-audit.md#integrated-dungeon-encounter)

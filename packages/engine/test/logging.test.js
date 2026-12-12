@@ -163,7 +163,7 @@ describe("resource read logging (game-sources.js ResourceBytes)", () => {
 	});
 });
 
-describe("LogEvent shape (specs/logging.md)", () => {
+describe("LogEvent shape (mechanics/runtime/logging.md)", () => {
 	it("carries time, level, levelName, category, owner, message, data and text", () => {
 		const { logger, lines } = captureLogger(LOG_LEVEL.DEBUG);
 		logger.event(

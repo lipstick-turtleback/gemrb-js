@@ -12,7 +12,7 @@
 // Fidelity note: SDL 2.30's SDL_ConvertAudio resamples with a windowed-sinc filter
 // (SDL_audiocvt.c). SDL's sources are not in _blobs_. This proxy converts formats and
 // channel layouts exactly and resamples linearly. The gap is recorded in
-// docs/engine/audit-platform-shims-2026-12-02.md.
+// docs/engine/archive/audits/audit-platform-shims-2026-12-02.md.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { SDL_SetError } from "./SDL_error.js";

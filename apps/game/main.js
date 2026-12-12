@@ -1,4 +1,4 @@
-// GemRB.js boot host (docs/engine/boot-plan.md). Mounts a real game folder, boots the
+// GemRB.js boot host (docs/engine/plans/boot-plan.md). Mounts a real game folder, boots the
 // ported engine through the platform proxies, loads the starting area, and draws it.
 // Movies skipped; audio is a no-op proxy for now. Actor BAM sprites are a later render
 // step — for now actors are marked at their ARE positions over the area floor.
@@ -45,7 +45,7 @@ import {
 	TYPE_BY_EXT,
 } from "@grb/engine";
 
-// Engine log projection (docs/engine/specs/logging.md): every engine and host
+// Engine log projection (docs/engine/mechanics/runtime/logging.md): every engine and host
 // line is a LogEvent in mainLogger; `window.__grbLog` filters categories/levels
 // live (saved in localStorage) and Debug tools › Log filter is the same as a form.
 // ?grbLog=<level> overrides the global level for one page load.
@@ -872,7 +872,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	video.setEventMgr(preparedHud.events);
 
-	// specs/boot-order.md: every entry runs the same pre-game loop (Interface::Main before a
+	// mechanics/runtime/boot-order.md: every entry runs the same pre-game loop (Interface::Main before a
 	// game window exists) and reaches play only through HandleFlags' QF_ENTERGAME. Opening a
 	// folder runs the Start script the engine armed at Init (Interface.cpp:408). A dev URL
 	// param arms the DevStart chain in its place (GemRB's demo/Start.py + SetupGame.py) with
@@ -1385,7 +1385,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		map: () => hudCanvas?.toggleMap() ?? warnNoHud("MapWindow"),
 		wizard: () => hudCanvas?.toggleSpellbook() ?? warnNoHud("SpellbookWindow"),
 		priest: () => hudCanvas?.togglePriestSpellbook() ?? warnNoHud("PriestSpellbookWindow"),
-		pause: () => eng.setPause(!eng.isPaused(), { forced: true }),
+		// The unforced Interface::TogglePause every upstream pause control uses (space,
+		// controller START, Clock.py:20 GamePause(2, 0)) — refused in cutscenes (PAU-4).
+		pause: () => eng.togglePause(),
 		rest() {
 			hudCanvas?.closeTop();
 			void eng.restParty();

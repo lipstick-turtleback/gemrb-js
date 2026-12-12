@@ -1,0 +1,19 @@
+# Proposed behavior register
+
+[Specification](index.md) · [Evidence order](../plans/specification-plan.md#evidence-order-for-every-rule)
+
+A proposal is an authored answer to an unresolved behavior question. It is provisional. It cannot establish GemRB parity or authorize a code change. Existing chapters predating this register still need a provenance pass.
+
+## Register
+
+| ID                                                            | State    | Scope                                        | Evidence needed to retire it                                                                             |
+| ------------------------------------------------------------- | -------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [PROPOSED-0001](resources/resource-archives.md#proposed-0001) | proposed | Atomic refusal of inconsistent archive spans | Compare both reader paths on truncated payloads and overflow, record a reviewed malformed-input contract |
+
+## Lifecycle
+
+1. Trace GemRB, then IESDP, NearInfinity and WeiDU. Record which question each answers. Check local data without distributing it. If the answer is known, cite it directly. Record a port divergence separately.
+2. If a necessary behavior remains undecided, assign the next unused four-digit ID. Use a level-three heading containing just the ID at the point of use. State the assumed rule, why it is reasonable, affected profiles, counterexample and how to disprove it. Add a row here. Link to it from dependent rules and label any proposed test expectations with the same ID.
+3. Keep IDs forever. Move from proposed to confirmed, replaced or rejected with dated evidence and a decision link. Preserve the heading as a pointer to the resolution. A test written from a proposal cannot independently confirm it.
+
+List proposal definitions, including untracked drafts, from the repository root with `grep -rnE '^### PROPOSED-[0-9]{4}$' -- docs/engine/mechanics`. Compare the set with the register, including retired IDs. Check for duplicate definitions before assigning a new ID.

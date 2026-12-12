@@ -1,4 +1,4 @@
-// Boot combat pins (docs/engine/boot-plan.md "combat / interaction loop"): the
+// Boot combat pins (docs/engine/plans/boot-plan.md "combat / interaction loop"): the
 // faithful attack chain end-to-end on the real demo disc — PerformAttack's hit
 // resolution (Actor.cpp:7548–7666) → UseItem attack projectile → Projectile
 // travel/payload (Projectile.cpp:411–493,681–792) → fx_damage → Actor.damage →
@@ -9,7 +9,7 @@ import test from "node:test";
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
 import { FT } from "../src/core/DisplayMessage.js";
-import { getDictionary, setFeedbackLevel } from "../src/core/Interface.js";
+import { getDictionary, setFeedbackLevel, setUpdateScripts } from "../src/core/Interface.js";
 import { Projectile } from "../src/core/Projectile.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
@@ -41,6 +41,7 @@ async function bootCombat() {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	return { eng, tick: (ms = 66) => (clock += ms) };
 }
 

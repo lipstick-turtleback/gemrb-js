@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Wave-14 batch B3 — the two gameplay P2s of docs/engine/audit-parity-wave14-2026-12-05.md:
+// Wave-14 batch B3 — the two gameplay P2s of docs/engine/archive/audits/audit-parity-wave14-2026-12-05.md:
 //   S2-02: MoviePlayer::Play never installed the MoviePlayerControls overlay it builds
 //          (MoviePlayer.cpp:41–45,73,94 + MoviePlayer.h:104–122), so a running movie
 //          could not be skipped: no key and no click reached OnKeyPress/OnMouseDown.

@@ -428,8 +428,26 @@ export class GameControl extends View {
 	/** SetDisplayText (GameControl.cpp:2882–2886,2882–2885) — the second span is the
 	 * HCStrings overload, which delegates. */
 	setDisplayText(text, time) {
+		// GameControl.cpp:2882–2885 — the HCStrings overload resolves through
+		// core->GetString(text, STRING_FLAGS::NONE); `getHCString` is that seam
+		// (audit-pause-2026-12-12 PAU-6).
+		let shown = text;
+		if (typeof text === "number") {
+			const getHCString = this.services.getHCString;
+			if (!getHCString) {
+				Log(
+					LogLevel.WARNING,
+					"GameControl",
+					"SetDisplayText: no getHCString seam for HCStrings {}",
+					text,
+				);
+				shown = "";
+			} else {
+				shown = getHCString(text) ?? "";
+			}
+		}
 		this.DisplayTextTime = time;
-		this.DisplayText = text;
+		this.DisplayText = shown;
 	}
 
 	/** SetTracker (GameControl.cpp:94–98). */
@@ -980,7 +998,7 @@ export class GameControl extends View {
 	drawTargetReticleForActor(target, p, offset = 0) {
 		const size = target.circleSize2Radius?.() ?? 0;
 		const green = target.selectedColor;
-		const color = target.over ? globalColorCycle.blend(target.overColor, green) : green;
+		const color = target.Over ? globalColorCycle.blend(target.overColor, green) : green; // GameControl.cpp:401 — Selectable::Over (GCF-4)
 		this.drawTargetReticle(size, color, p, offset);
 	}
 

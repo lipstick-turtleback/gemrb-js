@@ -38,7 +38,7 @@
  *   sim emits per-subsystem so a verbose run doesn't repeat them.
  * - sink injection + `GRB_LOG_LEVEL` env / `?grbLog=` URL param bootstrap.
  * - the LogEvent shape + fixed LogCategory set + per-category live filter
- *   (docs/engine/specs/logging.md). GemRB filters by LogLevel per writer and
+ *   (docs/engine/mechanics/runtime/logging.md). GemRB filters by LogLevel per writer and
  *   gates verbose traces with DebugMode bits (Debug.h:14); it has no category
  *   axis. The category is DERIVED from GemRB's Log() owner (OWNER_CATEGORY) so
  *   engine call sites keep the upstream `Log(LEVEL, "Owner", fmt)` form
@@ -105,7 +105,7 @@ export function logFormat(fmt, ...args) {
 }
 
 /**
- * The fixed event categories (port addition, see specs/logging.md). Every log
+ * The fixed event categories (port addition, see mechanics/runtime/logging.md). Every log
  * line belongs to exactly one; the category is derived from the GemRB owner.
  * @type {Readonly<Record<string, string>>}
  */
@@ -334,7 +334,7 @@ export function logLevelName(level) {
 }
 
 /**
- * @typedef {object} LogEvent — the one documented log-line shape (specs/logging.md)
+ * @typedef {object} LogEvent — the one documented log-line shape (mechanics/runtime/logging.md)
  * @property {number} time       ms timestamp (injected clock)
  * @property {number} level      GemRB LogLevel (Logger.h:31)
  * @property {string} levelName  "fatal" | "error" | "warning" | "message" | "combat" | "debug" | "internal"

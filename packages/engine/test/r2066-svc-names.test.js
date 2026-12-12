@@ -7,7 +7,7 @@
 // on the window path that uses it, and the unit suite cannot see it because each GUI-script test
 // builds its own svc fake that authors the names the module reads (the FA-22 hiding mechanism).
 //
-// The census (docs/engine/audit-svc-names-r2066.md): 255 distinct names read, 60 unbound, 217 sites.
+// The census (docs/engine/archive/audits/audit-svc-names-r2066.md): 255 distinct names read, 60 unbound, 217 sites.
 // The allowlist below is that read-out and is shrink-only: a rename to the upstream name or a ported
 // helper removes entries, and a new unbound call fails this test.
 // SPDX-License-Identifier: GPL-2.0-or-later

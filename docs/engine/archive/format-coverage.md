@@ -4,7 +4,7 @@
 
 Date: 2026-11-12 (round 202) · Goal: every byte of every Infinity Engine resource
 type reads correctly into well-named properties, with a usage scenario and a test,
-cross-checked against the [reference sources](.././reference-sources.md) (GemRB =
+cross-checked against the [reference sources](../reference-sources.md) (GemRB =
 behavior, NearInfinity/WeiDU/IESDP = structure).
 
 Type IDs are the GemRB `SClassID.h` / `ResourceManager.cpp TypeExt()` table, ported

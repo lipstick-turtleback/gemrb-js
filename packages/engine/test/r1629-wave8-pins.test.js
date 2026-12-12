@@ -1,4 +1,4 @@
-// r1629 wave-8 V1 pins (report: docs/engine/audit-wave8-report.md): the modules the
+// r1629 wave-8 V1 pins (report: docs/engine/archive/audits/audit-wave8-report.md): the modules the
 // engine itself dispatches to by name are registered in GUI_SCRIPT_MODULES, so
 // RunFunction resolves them instead of logging "not available" and no-oping.
 // SPDX-License-Identifier: GPL-2.0-or-later

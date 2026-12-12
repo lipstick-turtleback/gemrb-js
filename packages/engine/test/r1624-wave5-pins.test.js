@@ -1,5 +1,5 @@
 // r1624 wave-5 audit pins — fixes verified against the GemRB oracle this round
-// (consolidated report: docs/engine/audit-wave5-report.md, raw: grb-tmp/audit-*.md):
+// (consolidated report: docs/engine/archive/audits/audit-wave5-report.md, raw: grb-tmp/audit-*.md):
 //  - WorldMap D1: getEncounterLink uses the non-const flexible GetArea pass
 //    (WorldMap.cpp:361–366) — FLEXIBLE_WMAP rounded names resolve there.
 //  - WorldMap D2: DistanceScale*4 BFS accumulation wraps mod 2^32 (WorldMap.cpp:296–297)
