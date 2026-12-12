@@ -1,6 +1,6 @@
 # SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2
 
-Status: drawing and input paths ported and pinned (2026-11-28). Gamepad, touch and the GL branch pending.
+Status: drawing and input paths ported and pinned (2026-11-28); input senders follow SDL_mouse.c/SDL_keyboard.c (2026-12-12, r2320). The GL branch is pending.
 
 ## Idea
 
@@ -103,6 +103,33 @@ SDL behaviour the input path keeps (round r1330):
   (first button press). CONTROLLERDEVICEADDED carries the device index and REMOVED the
   instance id. Axis and button events go to opened controllers only.
 - Mouse buttons: only DOM buttons 0–2 (`Emscripten_HandleMouseButton` ignores the rest).
+- Senders (r2320, [audit](../audit-sdl-web-adapters-2026-12-12.md)): the adapter calls the
+  functions a video backend calls and the proxy keeps SDL's bookkeeping.
+  `sendMouseMotion` is `SDL_PrivateSendMouseMotion` (absolute): `xrel/yrel` against the last
+  position (0 on the first), a motion that does not move the mouse is dropped, `state` is
+  SDL's button mask. `sendMouseButton` is `SDL_PrivateSendMouseButton`: a redundant state is
+  dropped, `clicks` counts presses within `SDL_MOUSE_DOUBLE_CLICK_TIME` (500 ms) and
+  `_RADIUS` (32 px), capped at 255, and x/y are SDL's stored mouse position (the adapter
+  sends a motion to the press point first). `SDL_GetMouseState` reads that state. Wheel
+  events carry `mouseX/mouseY` (the stored position) and `windowID`.
+- Keyboard: `sendKeyboardKey(state, scancode, sym, mod)` keeps `SDL_GetKeyboardState`
+  (512 scancodes); repeat is a press of a key already down, a release of a key that is not
+  down and scancode 0 are dropped. The backend syncs `mod` from the host per event, with
+  left/right bits from which modifier keys are held. `resetKeyboard` (`SDL_ResetKeyboard`,
+  window blur) releases every held key and clears its modifier bit; lock bits stay.
+- Text: `sendKeyboardText` is `SDL_SendKeyboardText`: posted only while text input is on,
+  dropped when the first byte is a control character, split into 31-byte pieces on UTF-8
+  boundaries. The adapter types one code point per keydown (astral characters included),
+  except Ctrl or Cmd shortcuts; Ctrl+Alt (AltGr) types. `SDL_InitSubSystem(SDL_INIT_VIDEO)`
+  starts text input as `SDL_VideoInit` does; GemRB stops it in `CreateSDLDisplay` once the
+  refresh rate is known (`SDL20Video.cpp`, port :421).
+- Window events: `sendWindowEvent` drops ENTER/LEAVE when `SDL_WINDOW_MOUSE_FOCUS` already
+  matches and FOCUS_GAINED/LOST when `SDL_WINDOW_INPUT_FOCUS` does. The adapter listens to
+  `mouseenter`/`mouseleave` (motion to the crossing point first, `Emscripten_HandleMouseFocus`)
+  and window `focus`/`blur` (`Emscripten_HandleFocus`: blur resets the keyboard, then
+  FOCUS_LOST). Events carry the window id (`SDL_GetWindowID`, first window 1).
+- Errors: one `SDL_GetError` string per process, as in SDL. An instance created without
+  `log` installs a `console.error` hook rather than clearing the hook (rule 12).
 - Event queue: bounded at `SDL_MAX_QUEUED_EVENTS` (65535); a full queue refuses the push
   with "Event queue is full", logged once per full episode.
 - The clipboard: `@grb/sdl` keeps a mirror of the system clipboard that the host feeds
@@ -176,5 +203,7 @@ Host limits (recorded in the driver header and in decisions.md r1698):
   thread. The rest of the chunk is parked and `MusicLoop.tick` resumes it.
 - There are no destructors, so `Stop`/`Mix_FreeChunk` on the last `Holder` are not modelled.
 - `SDL_ConvertAudio` resamples linearly. SDL 2.30 uses a windowed-sinc filter.
+- One script processor at a time: a reopen detaches the previous one first, and a refused
+  `createScriptProcessor` fails the open with a logged reason (r2320).
 - The browser device runs at 22050 Hz (SDLAudio's rate). At other rates, SDLAudio's
   `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:240).

@@ -695,3 +695,12 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-12 · r2319 · Dual-class XP progress.**
   Share the advancing-class lookup with the level-up check. Show full earned XP on the new class and the level minimum on the former class. Keep the primary-class threshold and divided XP for multiclass characters.
   See the [audit](audit-dual-xp-progress-2026-12-12.md).
+- **2026-12-12 · r2320 · SDL proxy input senders and web adapters.**
+  The proxy now owns SDL's input bookkeeping through the senders a video backend calls:
+  relative motion, click counts, key state and repeat, focus dedupe and text splitting
+  (SDL_mouse.c, SDL_keyboard.c, SDL_windowevents.c, 2.30). The web adapter only translates
+  host events. Video init starts text input as SDL_VideoInit does. The audio adapter keeps
+  one script processor, and no instance clears the SDL error hook. Engine tests that need
+  GemRB's StopTextInput give the display a refresh rate, since CreateSDLDisplay returns
+  before the stop at 0 Hz, as upstream does.
+  See the [audit](audit-sdl-web-adapters-2026-12-12.md).

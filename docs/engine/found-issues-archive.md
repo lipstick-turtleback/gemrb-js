@@ -6,6 +6,19 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T10:30Z · r2320 — SDL proxy browser-side senders and web adapters
+
+See the [audit](audit-sdl-web-adapters-2026-12-12.md).
+
+| SWA-1 | P1 | SDL error log | `sdl/src/index.js`, `sdl/src/SDL_error.js` | rule 12 | `createSDL()` without `log` cleared the module-wide SDL_SetError hook, silencing every instance. | fixed r2320 (r2320-sdl-senders.test.js) |
+| SWA-2 | P2 | SDL video init | `sdl/src/index.js` | `SDL_video.c` SDL_VideoInit → SDL_StartTextInput; `SDL20Video.cpp` StopTextInput comment | Text input started off; SDL turns it on when video starts. | fixed r2320 (r2320-sdl-senders.test.js, sdl20-input.test.js) |
+| SWA-3 | P2 | SDL mouse | `platform-web/src/sdl-input.js`, `sdl/src/index.js` | `SDL_mouse.c` SDL_PrivateSendMouseMotion/Button, SDL_SendMouseWheel | No xrel/yrel, no unchanged-motion drop, DOM `detail` as clicks, no redundant-button drop, wheel mouseX/Y and windowID 0. | fixed r2320 (r2320-sdl-senders.test.js, r2320-sdl-web-adapters.test.js) |
+| SWA-4 | P2 | SDL keyboard | `platform-web/src/sdl-input.js`, `sdl/src/index.js` | `SDL_keyboard.c` SDL_SendKeyboardKeyInternal, SDL_ResetKeyboard | Right modifiers reported left bits, repeat came from the DOM, stray key-ups were queued, no SDL_GetKeyboardState. | fixed r2320 (r2320-sdl-senders.test.js, r2320-sdl-web-adapters.test.js) |
+| SWA-5 | P2 | SDL window events | `platform-web/src/sdl-input.js`, `sdl/src/index.js` | `SDL_emscriptenevents.c` Emscripten_HandleMouseFocus/HandleFocus, `SDL_windowevents.c` | ENTER/LEAVE not deduped and sent for touch pointers without the crossing motion; no FOCUS_GAINED/LOST. | fixed r2320 (r2320-sdl-senders.test.js, r2320-sdl-web-adapters.test.js) |
+| SWA-6 | P2 | SDL text input | `platform-web/src/sdl-input.js`, `sdl/src/index.js` | `Emscripten_HandleKeyPress`, `SDL_SendKeyboardText` | Astral characters and AltGr text were dropped; no 31-byte splitting. | fixed r2320 (r2320-sdl-senders.test.js, r2320-sdl-web-adapters.test.js) |
+| SWA-7 | P1 | web audio | `platform-web/src/sdl-audio.js` | rule 21, `SDL_emscriptenaudio.c` | A reopen left the old ScriptProcessor running; processor creation errors escaped unlogged; initial volume unclamped. | fixed r2320 (r2320-sdl-web-adapters.test.js) |
+| SWA-8 | P3 | web video | `platform-web/src/sdl-video.js` | rule 12 | The refresh-rate warning bypassed the adapter's log hook. | fixed r2320 (r2320-sdl-web-adapters.test.js) |
+
 ## 2026-12-12T08:50Z · r2319 — Dual-class XP progress
 
 See the [audit](audit-dual-xp-progress-2026-12-12.md).

@@ -6,11 +6,24 @@
 // upstream does with libSDL2.
 //
 // SDL behaviour kept:
+// The adapter only translates host events into the senders a video backend calls
+// (createSDL's sendMouseMotion/sendMouseButton/sendMouseWheel, sendKeyboardKey/Text,
+// resetKeyboard, sendWindowEvent, sendTouch); SDL's own bookkeeping — relative motion,
+// click counts, key state and repeat, focus dedupe — is the proxy's (audit SWA-3…6).
+//
 // - coordinates are logical renderer pixels (SDL_RenderSetLogicalSize mouse scaling);
 // - a pressed button captures the mouse (SDL_HINT_MOUSE_AUTO_CAPTURE): motion and the
 //   release keep arriving outside the window, with coordinates outside the window;
-// - keysym.sym is the layout's unshifted key, keysym.scancode the physical key;
-// - SDL_TEXTINPUT follows a printable SDL_KEYDOWN while text input is active;
+// - a press is delivered at its own point: a motion to it goes first (dropped by SDL when
+//   the mouse is already there), then SDL_SendMouseButton;
+// - mouseenter/mouseleave are Emscripten_HandleMouseFocus: a motion to the crossing
+//   point, then SDL_WINDOWEVENT_ENTER/LEAVE; window focus/blur are Emscripten_HandleFocus
+//   (blur resets the keyboard first, then FOCUS_LOST);
+// - keysym.sym is the layout's unshifted key, keysym.scancode the physical key; the
+//   modifier state is synced from the host per event, with left/right bits taken from
+//   which modifier keys SDL holds down (SDL_SendKeyboardKeyInternal's KMOD_L*/KMOD_R*);
+// - SDL_TEXTINPUT follows a printable SDL_KEYDOWN, like Emscripten_HandleKeyPress after
+//   the keydown (SDL_SendKeyboardText posts it only while text input is on);
 // - the clipboard: a browser reveals clipboard text only in the paste event that FOLLOWS
 //   the Ctrl+V keydown, while GemRB reads SDL_GetClipboardText ON that keydown
 //   (SDL20Video.cpp:1015–1027). So the Ctrl+V keydown is held until its paste event has
@@ -37,7 +50,8 @@ function scancodeOf(code, S) {
 	m = /^Digit([0-9])$/.exec(code);
 	if (m) return m[1] === "0" ? S.N0 : S.N1 + Number(m[1]) - 1;
 	m = /^F([0-9]+)$/.exec(code);
-	if (m && Number(m[1]) <= 12) return S.F1 + Number(m[1]) - 1;
+	if (m && Number(m[1]) >= 1 && Number(m[1]) <= 12) return S.F1 + Number(m[1]) - 1;
+	if (m && Number(m[1]) >= 13 && Number(m[1]) <= 24) return S.F13 + Number(m[1]) - 13;
 	m = /^Numpad([0-9])$/.exec(code);
 	if (m) return m[1] === "0" ? S.KP_0 : S.KP_1 + Number(m[1]) - 1;
 	const named = {
@@ -57,6 +71,12 @@ function scancodeOf(code, S) {
 		Comma: 54,
 		Period: 55,
 		Slash: 56,
+		IntlBackslash: S.NONUSBACKSLASH,
+		IntlRo: S.INTERNATIONAL1,
+		IntlYen: S.INTERNATIONAL3,
+		ContextMenu: S.APPLICATION,
+		PrintScreen: S.PRINTSCREEN,
+		NumpadEqual: S.KP_EQUALS,
 		CapsLock: S.CAPSLOCK,
 		ScrollLock: S.SCROLLLOCK,
 		Pause: S.PAUSE,
@@ -89,18 +109,23 @@ function scancodeOf(code, S) {
 	return named[code] ?? 0;
 }
 
+/** Keys whose keycode is the layout's character rather than fixed by the scancode. */
+function isCharacterKey(scancode, S) {
+	return (
+		(scancode >= S.A && scancode <= S.N0) ||
+		(scancode >= 45 && scancode <= 56) ||
+		scancode === S.NONUSBACKSLASH ||
+		scancode === S.INTERNATIONAL1 ||
+		scancode === S.INTERNATIONAL3 ||
+		[S.RETURN, S.ESCAPE, S.BACKSPACE, S.TAB, S.SPACE, S.DELETE].includes(scancode)
+	);
+}
+
 /** SDL_Keycode for a DOM key event: printable keys are the unshifted layout key. */
 function symOf(ev, scancode, SDL) {
 	const S = SDL.SDL_SCANCODE;
 	// non-character keys are fixed by their scancode (SDL_SCANCODE_TO_KEYCODE)
-	if (
-		scancode &&
-		!(scancode >= S.A && scancode <= S.N0) &&
-		![S.RETURN, S.ESCAPE, S.BACKSPACE, S.TAB, S.SPACE, S.DELETE].includes(scancode) &&
-		!(scancode >= 45 && scancode <= 56)
-	) {
-		return SDL.SDL_SCANCODE_TO_KEYCODE(scancode);
-	}
+	if (scancode && !isCharacterKey(scancode, S)) return SDL.SDL_SCANCODE_TO_KEYCODE(scancode);
 	if (scancode) {
 		// the layout's unshifted character for this physical key
 		if (ev.key.length === 1 && !ev.shiftKey) return ev.key.toLowerCase().charCodeAt(0);
@@ -133,10 +158,22 @@ export function wheelSteps(ev) {
 }
 
 /**
+ * Whether a keydown carries text, as the browser's keypress would (Emscripten_HandleKeyPress):
+ * one code point (astral ones are two UTF-16 units), and no Ctrl or Cmd shortcut —
+ * Ctrl+Alt is AltGr on Windows layouts and does type text (audit SWA-6).
+ * @param {{ key: string, ctrlKey: boolean, altKey: boolean, metaKey: boolean }} ev
+ */
+export function keyText(ev) {
+	if ([...ev.key].length !== 1) return "";
+	if (ev.metaKey || (ev.ctrlKey && !ev.altKey)) return "";
+	return ev.key;
+}
+
+/**
  * Feed `SDL` from host input on `canvas`.
  * @param {Record<string, any>} SDL a createSDL() instance
  * @param {HTMLCanvasElement} canvas the SDL window's canvas
- * @param {{ signal?: AbortSignal, log?: (m: string) => void, macPaste?: boolean }} [opts]
+ * @param {{ signal?: AbortSignal, macPaste?: boolean }} [opts]
  *   macPaste: deliver Cmd+V as Ctrl+V (default: detected from the host platform)
  * @returns {{ stop: () => void }}
  */
@@ -148,31 +185,44 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	const on = (target, type, fn, extra = {}) =>
 		target.addEventListener(type, fn, { signal, ...extra });
 	const S = SDL.SDL_SCANCODE;
-	let buttons = 0; // SDL_BUTTON mask held (auto capture)
-	const held = new Map(); // scancode -> sym of keys down (reset on blur)
-	let heldPaste = null; // the Ctrl+V SDL_KEYDOWN waiting for its paste event
+	let heldPaste = null; // the Ctrl+V key ({ scancode, sym, mod }) waiting for its paste event
 	let heldPasteTimer = 0;
 	const releasePaste = () => {
 		clearTimeout(heldPasteTimer);
-		const ev = heldPaste;
+		const held = heldPaste;
 		heldPaste = null;
-		if (!ev) return;
-		// the driver reads SDL_GetModState when it handles the key (SDL20Video.cpp:1015)
-		SDL.setModState(ev.key.keysym.mod);
-		SDL.SDL_PushEvent(ev);
+		if (!held) return;
+		// the driver reads SDL_GetModState when it handles the key (SDL20Video.cpp:1015);
+		// sendKeyboardKey installs the event's mod as the modifier state
+		SDL.sendKeyboardKey(SDL.SDL_PRESSED, held.scancode, held.sym, held.mod);
 	};
 	const nav = globalThis.navigator;
 	const macPaste =
 		opts.macPaste ?? /mac/i.test(nav?.userAgentData?.platform ?? nav?.platform ?? "");
 
-	const modsOf = (ev) =>
-		(ev.shiftKey ? SDL.KMOD_LSHIFT : 0) |
-		(ev.ctrlKey ? SDL.KMOD_LCTRL : 0) |
-		(ev.altKey ? SDL.KMOD_LALT : 0) |
-		(ev.metaKey ? SDL.KMOD_LGUI : 0) |
-		(ev.getModifierState?.("NumLock") ? SDL.KMOD_NUM : 0) |
-		(ev.getModifierState?.("CapsLock") ? SDL.KMOD_CAPS : 0);
-	/** Window pixels → logical renderer coordinates. */
+	/**
+	 * The host modifier flags as KMOD_* bits. Left/right come from which modifier keys SDL
+	 * holds (counting the key this event is about); a flag with neither key held (pressed
+	 * before the page had focus) reports the left bit.
+	 */
+	const modsOf = (ev, scancode = 0, down = false) => {
+		const ks = SDL.SDL_GetKeyboardState();
+		const isDown = (sc) => (sc === scancode ? down : ks[sc] === 1);
+		const side = (flag, left, right, lsc, rsc) => {
+			if (!flag) return 0;
+			return (isDown(lsc) ? left : 0) | (isDown(rsc) ? right : 0) || left;
+		};
+		return (
+			side(ev.shiftKey, SDL.KMOD_LSHIFT, SDL.KMOD_RSHIFT, S.LSHIFT, S.RSHIFT) |
+			side(ev.ctrlKey, SDL.KMOD_LCTRL, SDL.KMOD_RCTRL, S.LCTRL, S.RCTRL) |
+			side(ev.altKey, SDL.KMOD_LALT, SDL.KMOD_RALT, S.LALT, S.RALT) |
+			side(ev.metaKey, SDL.KMOD_LGUI, SDL.KMOD_RGUI, S.LGUI, S.RGUI) |
+			(ev.getModifierState?.("NumLock") ? SDL.KMOD_NUM : 0) |
+			(ev.getModifierState?.("CapsLock") ? SDL.KMOD_CAPS : 0) |
+			(ev.getModifierState?.("ScrollLock") ? SDL.KMOD_SCROLL : 0)
+		);
+	};
+	/** Window pixels → logical renderer coordinates (the canvas backing size). */
 	const logical = (ev) => {
 		const r = canvas.getBoundingClientRect();
 		return {
@@ -180,28 +230,36 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 			y: Math.trunc((ev.clientY - r.top) * (canvas.height / r.height)),
 		};
 	};
-	const inForm = (ev) => ev.target?.closest?.("input, textarea, select, [contenteditable]");
-	const domButton = (b) =>
-		[SDL.SDL_BUTTON_LEFT, SDL.SDL_BUTTON_MIDDLE, SDL.SDL_BUTTON_RIGHT][b] ?? 0;
-
-	on(canvas, "pointerenter", () =>
-		SDL.SDL_PushEvent({ type: SDL.SDL_WINDOWEVENT, window: { event: SDL.SDL_WINDOWEVENT_ENTER } }),
-	);
-	on(canvas, "pointerleave", () =>
-		SDL.SDL_PushEvent({ type: SDL.SDL_WINDOWEVENT, window: { event: SDL.SDL_WINDOWEVENT_LEAVE } }),
-	);
-	// --- touch (SDL_emscriptenevents.c Emscripten_HandleTouch) ---
-	const TOUCH_ID = 1;
-	if (canvas.style) canvas.style.touchAction = "none"; // the page must not pan or zoom
-	const norm = (ev) => {
+	/** Window pixels → 0..1 over the canvas (Emscripten_HandleTouch: targetX / client_w). */
+	const normalized = (ev) => {
 		const r = canvas.getBoundingClientRect();
 		return { x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height };
 	};
+	const motionTo = (ev) => {
+		const p = logical(ev);
+		SDL.sendMouseMotion(p.x, p.y);
+	};
+	const inForm = (ev) => ev.target?.closest?.("input, textarea, select, [contenteditable]");
+	const domButton = (b) =>
+		[SDL.SDL_BUTTON_LEFT, SDL.SDL_BUTTON_MIDDLE, SDL.SDL_BUTTON_RIGHT][b] ?? 0;
+	const heldButton = (button) => SDL.SDL_GetMouseState() & SDL.SDL_BUTTON(button);
+
+	// --- mouse focus (Emscripten_HandleMouseFocus) ---
+	const crossing = (windowevent) => (ev) => {
+		motionTo(ev);
+		SDL.sendWindowEvent(windowevent);
+	};
+	on(canvas, "mouseenter", crossing(SDL.SDL_WINDOWEVENT_ENTER));
+	on(canvas, "mouseleave", crossing(SDL.SDL_WINDOWEVENT_LEAVE));
+
+	// --- touch (SDL_emscriptenevents.c Emscripten_HandleTouch) ---
+	const TOUCH_ID = 1;
+	if (canvas.style) canvas.style.touchAction = "none"; // the page must not pan or zoom
 	const touchHandler = (down) => (ev) => {
 		if (ev.pointerType !== "touch") return;
 		ev.preventDefault(); // no compatibility mouse events for this touch
 		SDL.addTouch(TOUCH_ID);
-		const p = norm(ev);
+		const p = normalized(ev);
 		if (down === null) SDL.sendTouchMotion(TOUCH_ID, ev.pointerId, p.x, p.y, 1);
 		else SDL.sendTouch(TOUCH_ID, ev.pointerId, down, p.x, p.y, 1);
 	};
@@ -210,39 +268,28 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	on(canvas, "pointerup", touchHandler(false));
 	on(canvas, "pointercancel", touchHandler(false));
 
+	// --- mouse (Emscripten_HandleMouseButton / _HandleMouseMove) ---
 	on(canvas, "mousedown", (ev) => {
-		SDL.setModState(modsOf(ev));
 		const button = domButton(ev.button);
 		if (!button) return;
+		SDL.setModState(modsOf(ev));
 		if (button === SDL.SDL_BUTTON_MIDDLE) ev.preventDefault(); // no browser autoscroll
-		buttons |= SDL.SDL_BUTTON(button);
 		canvas.focus?.({ preventScroll: true });
-		const p = logical(ev);
-		SDL.SDL_PushEvent({
-			type: SDL.SDL_MOUSEBUTTONDOWN,
-			button: { which: 0, button, x: p.x, y: p.y, clicks: ev.detail || 1 },
-		});
+		motionTo(ev);
+		SDL.sendMouseButton(SDL.SDL_PRESSED, button);
 	});
 	on(window, "mouseup", (ev) => {
 		const button = domButton(ev.button);
-		if (!button || !(buttons & SDL.SDL_BUTTON(button))) return;
+		if (!button || !heldButton(button)) return; // SDL drops a release of a button it never saw
 		SDL.setModState(modsOf(ev));
-		buttons &= ~SDL.SDL_BUTTON(button);
-		const p = logical(ev);
-		SDL.SDL_PushEvent({
-			type: SDL.SDL_MOUSEBUTTONUP,
-			button: { which: 0, button, x: p.x, y: p.y, clicks: ev.detail || 1 },
-		});
+		motionTo(ev);
+		SDL.sendMouseButton(SDL.SDL_RELEASED, button);
 	});
 	on(window, "mousemove", (ev) => {
 		// outside the window SDL only reports motion while a button captures the mouse
-		if (ev.target !== canvas && !buttons) return;
+		if (ev.target !== canvas && !SDL.SDL_GetMouseState()) return;
 		SDL.setModState(modsOf(ev));
-		const p = logical(ev);
-		SDL.SDL_PushEvent({
-			type: SDL.SDL_MOUSEMOTION,
-			motion: { which: 0, state: buttons, x: p.x, y: p.y },
-		});
+		motionTo(ev);
 	});
 	on(
 		canvas,
@@ -256,35 +303,30 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	);
 	on(canvas, "contextmenu", (ev) => ev.preventDefault());
 
+	// --- keyboard (Emscripten_HandleKey / _HandleKeyPress) ---
 	const key = (ev, down) => {
 		if (inForm(ev)) return;
-		SDL.setModState(modsOf(ev));
 		const scancode = scancodeOf(ev.code, S);
-		const sym = down ? symOf(ev, scancode, SDL) : (held.get(scancode) ?? symOf(ev, scancode, SDL));
-		if (scancode && sym < 0x40000000) SDL.setKeymapEntry(scancode, sym);
-		if (down) held.set(scancode, sym);
-		else held.delete(scancode);
+		// a release reports the keycode SDL's keymap holds now (SDL_SendKeyboardKey)
+		const sym = down ? symOf(ev, scancode, SDL) : SDL.SDL_GetKeyFromScancode(scancode);
+		if (down && scancode && sym < 0x40000000) SDL.setKeymapEntry(scancode, sym);
 		releasePaste(); // keep event order: a held Ctrl+V goes before anything later
-		const sdlEvent = {
-			type: down ? SDL.SDL_KEYDOWN : SDL.SDL_KEYUP,
-			key: { repeat: ev.repeat ? 1 : 0, keysym: { scancode, sym, mod: modsOf(ev) } },
-		};
+		let mod = modsOf(ev, scancode, down);
+		const state = down ? SDL.SDL_PRESSED : SDL.SDL_RELEASED;
 		const cmdPaste = macPaste && ev.metaKey && !ev.ctrlKey;
 		if (down && (ev.ctrlKey || cmdPaste) && !ev.altKey && sym === SDL.SDLK_v) {
-			if (cmdPaste) {
-				const mod = (sdlEvent.key.keysym.mod & ~SDL.KMOD_GUI) | SDL.KMOD_LCTRL;
-				sdlEvent.key.keysym.mod = mod;
-			}
+			if (cmdPaste) mod = (mod & ~SDL.KMOD_GUI) | SDL.KMOD_LCTRL;
 			// leave the browser's paste default in place; its paste event (same task)
 			// fills the mirror and releases the key, the timer covers "no paste event"
-			heldPaste = sdlEvent;
+			heldPaste = { scancode, sym, mod };
 			heldPasteTimer = setTimeout(releasePaste, 0);
 			return;
 		}
-		SDL.SDL_PushEvent(sdlEvent);
-		// SDL_TEXTINPUT follows a printable key while text input is on
-		if (down && SDL.SDL_IsTextInputActive() && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) {
-			SDL.SDL_PushEvent({ type: SDL.SDL_TEXTINPUT, text: { text: ev.key } });
+		if (!scancode) SDL.setModState(mod); // SDL drops an unknown key; the sync still holds
+		SDL.sendKeyboardKey(state, scancode, sym, mod);
+		if (down) {
+			const text = keyText(ev);
+			if (text) SDL.sendKeyboardText(text);
 		}
 		// the window owns its keys; host shortcuts with the platform key still work
 		if (!ev.metaKey) ev.preventDefault();
@@ -307,17 +349,15 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	};
 	on(window, "copy", mirrorSelection);
 	on(window, "cut", mirrorSelection);
+
+	// --- window focus (Emscripten_HandleFocus) ---
+	on(window, "focus", () => SDL.sendWindowEvent(SDL.SDL_WINDOWEVENT_FOCUS_GAINED));
 	on(window, "blur", () => {
 		releasePaste();
-		// SDL_ResetKeyboard: release every held key
-		for (const [scancode, sym] of held) {
-			SDL.SDL_PushEvent({
-				type: SDL.SDL_KEYUP,
-				key: { repeat: 0, keysym: { scancode, sym, mod: 0 } },
-			});
-		}
-		held.clear();
-		SDL.setModState(0);
+		SDL.resetKeyboard(); // key-ups for every held key
+		// modifiers synced from mouse events have no key to release: keep only the locks
+		SDL.setModState(SDL.SDL_GetModState() & (SDL.KMOD_NUM | SDL.KMOD_CAPS | SDL.KMOD_SCROLL));
+		SDL.sendWindowEvent(SDL.SDL_WINDOWEVENT_FOCUS_LOST);
 	});
 
 	signal.addEventListener("abort", () => clearTimeout(heldPasteTimer), { once: true });

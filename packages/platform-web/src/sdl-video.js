@@ -31,17 +31,27 @@ import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
 const REFRESH_SAMPLES = 31;
 const REFRESH_TIMEOUT_MS = 1500;
 
+const defaultLog = (message) => console.error(`SDL: ${message}`);
+
 /**
  * The display refresh rate in Hz from the median requestAnimationFrame interval —
  * what SDL_GetCurrentDisplayMode reports natively. Resolves 0 (unknown, which GemRB
- * handles: SDL20Video.cpp:245–248) when rAF is missing or stalls past the bound.
+ * handles: SDL20Video.cpp:245–248) when rAF is missing or stalls past the bound,
+ * logging why (rule 12).
+ * @param {((cb: (t: number) => void) => unknown)|undefined} [raf]
+ * @param {number} [timeoutMs]
+ * @param {(message: string) => void} [log]
  * @returns {Promise<number>}
  */
 export function measureRefreshRate(
 	raf = globalThis.requestAnimationFrame,
 	timeoutMs = REFRESH_TIMEOUT_MS,
+	log = defaultLog,
 ) {
-	if (typeof raf !== "function") return Promise.resolve(0);
+	if (typeof raf !== "function") {
+		log("no requestAnimationFrame in this host; display refresh rate unknown (0)");
+		return Promise.resolve(0);
+	}
 	return new Promise((resolve) => {
 		const intervals = [];
 		let last = 0;
@@ -50,7 +60,7 @@ export function measureRefreshRate(
 			if (done) return;
 			done = true;
 			clearTimeout(timer);
-			if (!rate) console.warn("sdl-video: no display refresh rate from requestAnimationFrame");
+			if (!rate) log("no display refresh rate from requestAnimationFrame (stalled or 0 interval)");
 			resolve(rate);
 		};
 		const timer = setTimeout(() => finish(0), timeoutMs);
@@ -81,7 +91,7 @@ export function measureRefreshRate(
  */
 export async function createSDLVideo(canvas, opts = {}) {
 	const kind = opts.backend ?? "webgl";
-	const log = (message) => console.error(`SDL: ${message}`);
+	const log = defaultLog;
 	let backend = kind;
 	if (kind === "pixi") {
 		const PIXI = await import("pixi.js");
@@ -94,7 +104,11 @@ export async function createSDLVideo(canvas, opts = {}) {
 		backend = () => pixi;
 	}
 	// SDL reads the display refresh rate (SDL20Video.cpp:241–249).
-	const refreshRate = await measureRefreshRate();
+	const refreshRate = await measureRefreshRate(
+		globalThis.requestAnimationFrame,
+		REFRESH_TIMEOUT_MS,
+		log,
+	);
 	const SDL = createSDL({
 		backend,
 		canvas,
