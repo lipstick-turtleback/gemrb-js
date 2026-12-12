@@ -764,3 +764,11 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   cannot reach. Their projectiles and VVCs froze, so after boot they now call `setUpdateScripts(true)`
   (the harness was wrong, rule 13). See the [audit](audit-pause-2026-12-12.md) and
   [`specs/pause.md`](specs/pause.md).
+- **2026-12-12 · r2331 · Pause audit, round 2.** One `HandleAutopauseForVisible`: `#setPriority`
+  now calls the public method, as `Map.cpp:2412,2426` do, and the private copy that actually
+  ran is deleted (PAU-5). The rest of round 2 was clean. Soft pause is refused in dialogs as
+  well as cutscenes (`InCutSceneMode(checkDialog = true)`, Interface.h:457). EndDialog clears
+  the player's pause. Top windows save and restore it. Every GUI-script `GamePause` call and
+  all 14 autopause callers match. Wall-clock timers (projectile travel, walk sounds, talk
+  circles) keep running through a pause, as upstream's do. `specs/pause.md` now records
+  this. See [round 2](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).

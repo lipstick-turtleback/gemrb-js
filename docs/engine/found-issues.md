@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T19:20Z · pause audit round 2 (r2331)
+
+See [round 2 of the audit](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
+PAU-5 is fixed and [archived](found-issues-archive.md). Verified clean: the dialog refusal
+in SetPause, EndDialog clearing the pause, cutscene mode leaving it alone, the top-window
+save and restore, every GUI-script GamePause call (store, text screen, death window, map,
+load screen), GamePause modes, the AUTOPAUSE enum and all 14 callers, overhead text on
+GameTime, and the wall-clock projectile, walk-sound and talk timers.
+
 ## 2026-12-12T18:40Z · pause and unpause (r2330)
 
 See the [audit](audit-pause-2026-12-12.md). PAU-1…4 are fixed and

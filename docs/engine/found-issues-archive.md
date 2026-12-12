@@ -6,6 +6,12 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T19:20Z · r2331 — Pause audit round 2
+
+See [round 2 of the pause audit](audit-pause-2026-12-12.md#round-2--transitions-gui-scripts-autopause-wall-clock-timers-r2331).
+
+| PAU-5 | P3 | autopause | `core/Map.js` | `Map.cpp:1704–1715,2412,2426` | `Map.js` had two ports of `HandleAutopauseForVisible`: the live private `#recordVisibleHostile` and the public method only tests called. | fixed r2331 (r2331-pause-round2.test.js, map-update.test.js) |
+
 ## 2026-12-12T18:40Z · r2330 — Pause and unpause
 
 See the [pause audit](audit-pause-2026-12-12.md) and [`specs/pause.md`](specs/pause.md).

@@ -12,18 +12,37 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
 ## Entering and leaving
 
 - `SetPause(state, flags)` (`Interface.cpp:4051–4074`). Without `PF_FORCED` it is
-  refused in cutscene mode. A real change flips the bit. Unless `PF_QUIET`, it
+  refused in cutscene mode **and in a dialog**: it calls `InCutSceneMode()`, whose
+  `checkDialog` defaults to true (`Interface.h:457`). A real change flips the bit. Unless `PF_QUIET`, it
   shows `HCStrings::Paused` / `Unpaused` in red, and when pausing it also sets the
   ONSCREEN_TEXT display text with time 0, which unpausing removes at once (PST).
 - `TogglePause` (`:4042–4049`) is the space key (`GameControl.cpp:779–781`), the
   controller START button (`View.cpp:854–857`) and the clock dial
   (`Clock.py:20`, `GamePause(2, 0)`). All of them are unforced, so they do nothing
-  in a cutscene.
+  in a cutscene or dialog. Autopause is refused there too.
 - `Autopause` (`:4076–4110`) does a quiet `SetPause`, then shows
   `ApUnusable + flag` in red and may centre on the target.
 - `PauseGame` (`Actions.cpp:6540–6551`) ORs the bit directly, bypassing the
   cutscene refusal, shows `ScriptPaused`, and gives the sender a 1-tick wait.
 - `TextScreen` (`Actions.cpp:3698–3700`) does a quiet pause.
+- **Dialog end unpauses.** `EndDialog` clears every dialogue flag with
+  `SetDialogueFlags(0, SET)` (`DialogHandler.cpp:172`), so a pause the player
+  set before the dialog is gone afterwards. Cutscene mode never touches the bit
+  (`Interface.cpp:2435–2449`).
+- **GUI scripts.** A top window opened with `pause=True` (inventory, journal,
+  records, mage/priest books, options) saves `GamePause(3, 1)`, forces a quiet
+  pause and restores the saved state on close (`GUICommonWindows.py:149,198–199`).
+  The map windows don't pause, and map travel unpauses (`GUIMA.py:26,56`). A store
+  pauses unless it was opened over the inventory (`GUISTORE.py:139,211–213`). Text
+  screens and the death window pause (`TextScreen.py:38`, `GUIWORLD.py:123`). Closing
+  the load screen unpauses with the visible "Unpaused" message
+  (`bg2/LoadScreen.py:70`, `GamePause(0, 0)`), because a new GameControl starts paused.
+- **Autopause reasons** (`Interface.h:170–182`) fire from `Actor.cpp`
+  (UNUSABLE, ATTACKED, HIT, WOUNDED, DEAD, NOTARGET, ENDROUND),
+  `Scriptable.cpp:875` (SPELLCAST), `Highlightable.cpp:266` (TRAP) and
+  `Map::HandleAutopauseForVisible` (ENEMY, `Map.cpp:1704–1715`). ENEMY pauses only
+  when no hostile was visible on the previous frame (`hostilesVisible`), and only
+  once per actor (`IF_TRIGGER_AP`).
 
 ## Frozen while paused
 
@@ -45,6 +64,8 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   called outside the timer.
 - **Particles** update only when `GameTime` has moved since the last draw
   (`Map.cpp:1130`). **Weather** is drawn without updating (`Map.cpp:1152–1153`).
+- **Overhead text** runs on GameTime (`OverHeadText.cpp:140–165`), so it stays on
+  screen for the whole pause.
 - **ONSCREEN_TEXT** does not count down (`GameControl.cpp:611–620`).
 - **AlwaysCenter** does not follow the selected actor (`GameControl.cpp:419–426`).
 - **Footsteps** are not played (`Actor.cpp:7964`). A trap click does not trigger
@@ -66,6 +87,9 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
 - `CharAnimations::PulseRGBModifiers` (`CharAnimations.cpp:2723–2760`): palette
   colour pulses (glow effects) keep pulsing.
 - The VVC start delay (`ScriptedAnimation.cpp:443–457`).
+- Projectile travel steps on wall-clock ms (`Projectile.cpp:744–754`). A projectile
+  in flight therefore catches up all at once on resume. This is upstream behaviour.
+- Walk-sound spacing and the talk-circle timer (`Actor.cpp:4684`, `:7893`).
 - The global GUI colour cycle (`Interface.cpp:1061`), the cursor, tooltips and
   every non-game GUI animation.
 

@@ -7149,7 +7149,7 @@ export async function bootEngine({
 	}
 
 	/** Interface::TogglePause (Interface.cpp:4042–4049) — the canonical core/Interface.js law
-	 * over the same seams; a refused toggle (cutscene, no GameControl) is logged (rule 12).
+	 * over the same seams; a refused toggle (cutscene, dialog, no GameControl) is logged (rule 12).
 	 * @returns {0|1} PauseState after the toggle */
 	function togglePauseImpl() {
 		const before = Boolean(gameControl?.getDialogueFlags() & DF_FREEZE_SCRIPTS);
@@ -7165,7 +7165,7 @@ export async function bootEngine({
 				logger,
 				LOG_LEVEL.WARNING,
 				"Pause",
-				"TogglePause refused (no GameControl or cutscene)",
+				"TogglePause refused (no GameControl, cutscene or dialog)",
 				{
 					paused: after,
 				},
