@@ -148,6 +148,92 @@ test("the host bags carry no member that shadows an engine GUI-script binding", 
 });
 
 /**
+ * The same census against the facade a real boot hands out (CHU-68, CHU-69; merged from the r2234
+ * test). `guiScriptSvc()` carries members the `const svc = {` literal does not spell out (game
+ * checks, `getView`, `getPartySize`, …), so the source scan above cannot see those overlaps. CHU-68
+ * found the HUD bag's `onDropItemToPC` copy gating item drops on the inventory page being open,
+ * which upstream's OnDropItemToPC (InventoryCommon.py:161–171) never does; CHU-69 found the window
+ * bag's copies of GameSelectPCSingle, HasResource (which dropped the `silent` flag, so a miss never
+ * logged), UpdatePortraitWindow and CloseContainerWindow. Both lists are shrink-only: each entry is
+ * the same read as the facade's, or a host-owned value or boundary.
+ */
+const RUNTIME_SHADOWED = {
+	"const hudServices = hud && {": new Set([
+		"gs", // eng.guiScript — the same object
+		"game",
+		"isEE",
+		"isBG1",
+		"isBG2",
+		"isIWD1",
+		"isIWD2",
+		"isPST",
+		"isBG2OrEE",
+		"hasHOW",
+		"getView", // hudView: the scripting view first, then the HUD pane manager
+		"getPartySize", // game.getPartySize(false), as GemRB.GetPartySize
+	]),
+	"const hostWindowServices = {": new Set([
+		"gs",
+		"game",
+		"gameType",
+		"isEE",
+		"isBG1",
+		"isBG2",
+		"isBG2OrEE",
+		"isGemRBDemo",
+		"isIWD1",
+		"isIWD2",
+		"isPST",
+		"isTOB",
+		"getWindowPack", // the host owns the CHU pack it resolved
+		"loadWindow", // the facade's own loadWindow defers to this host manager
+		"getPartySize",
+		"maxPartySize", // the same MaxPartySize variable
+		"getView",
+		"getString",
+		"gameData",
+		"saveConfig", // the browser's settings storage (filesystem boundary)
+		"loadGame", // the page reload that loads a save (host boundary)
+	]),
+};
+
+test("the host bags shadow no binding of the booted facade outside the allowlist", async () => {
+	const { bootEngine } = await import("../../packages/engine/src/boot.js");
+	const { MemoryFilesystem } = await import(
+		"../../packages/engine/src/core/Resources/memory-fs.js"
+	);
+	const { buildTlk } = await import("../../packages/engine/test/helpers/fixtures.js");
+	const filesystem = new MemoryFilesystem()
+		.addFile("dialog.tlk", buildTlk({ strings: [{ text: "" }], encode: () => Uint8Array.of(0x41) }))
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n");
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const engine = await bootEngine({ filesystem, config: { gameType: "bg2" }, logger: quiet });
+	const facade = engine.guiScriptSvc();
+	const host = stripComments(read("apps/game/gui-window.js"));
+	for (const [marker, allowed] of Object.entries(RUNTIME_SHADOWED)) {
+		const names = memberNames(objectBody(host, marker));
+		assert.ok(names.size > 10, `the census read ${marker} (${names.size})`);
+		// Exact, not a subset: a stale entry fails too, so the list really only shrinks.
+		const shadows = [...names].filter((k) => k in facade).sort();
+		assert.deepEqual(
+			shadows,
+			[...allowed].sort(),
+			`${marker} members that override a facade binding`,
+		);
+	}
+	const hud = memberNames(objectBody(host, "const hudServices = hud && {"));
+	for (const name of ["onDropItemToPC", "gameSelectPC", "actOnPC", "maxPartySize"])
+		assert.ok(!hud.has(name), `the HUD bag takes ${name} from the facade`);
+});
+
+/**
  * The other half of the same trap (FA-81, FA-83): a *harness* that binds the raw hook bag as if it
  * were a script bag. Production hands the scripts `{ ...eng.guiScriptSvc(), ...host }`
  * (`apps/game/gui-window.js:594`, `:602`); `guiHooks.windowServices` is only what the host injects.
