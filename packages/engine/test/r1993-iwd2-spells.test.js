@@ -675,7 +675,7 @@ test("IWD2 scrolls check the wizard book and retain the difficulty level gate", 
 	const svc = {
 		gameType: "iwd2",
 		getSpell,
-		gs: { getVar: () => 0 },
+		gs: { getVar: () => 0, getGame: () => ({ slotTable: { querySlot: (i) => i } }) },
 		GetAbilityBonus: (_stat, column) => (column === 1 ? 1 : 0),
 	};
 	const ref = "TESTSPL";
@@ -693,13 +693,14 @@ test("IWD2 scrolls check the wizard book and retain the difficulty level gate", 
 	svc.gs.getVar = () => 0;
 	const stack = new CREItem();
 	stack.ItemResRef = "SCROLL";
-	stack.Flags = IE_INV_ITEM.STACKED;
+	stack.Flags = IE_INV_ITEM.STACKED | IE_INV_ITEM.EQUIPPED;
 	stack.Usages[0] = 3;
 	stack.Weight = 0;
 	pc.inventory.Slots[4] = stack;
 	pc.getBookMask = () => assert.fail("a wizard has an explicit destination");
 	assert.equal(learnFromScroll(svc, pc, 4, "SCROLL", ref), LSR_OK);
 	assert.equal(pc.inventory.getSlotItem(4).Usages[0], 2);
+	assert.equal(stack.Flags & IE_INV_ITEM.EQUIPPED, 0);
 	assert.equal(book.getKnownSpellsCount(IE_IWD2_SPELL_WIZARD, 1), 1);
 	assert.equal(cannotLearnSlotSpell(svc, pc, ref.toLowerCase()), LSR_KNOWN);
 	pc.Modified[IE.IE_LEVELMAGE] = 0;

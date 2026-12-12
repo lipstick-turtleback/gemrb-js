@@ -31,7 +31,7 @@ import {
 	LSR_STAT,
 } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
-import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import { GTV, PY_BINDINGS, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, getKitIndex } from "./GUICommon.js";
@@ -280,9 +280,11 @@ function intelligenceBonus(svc, column, value) {
  * ttscrl01. Actor::LearnSpell (Actor.cpp:6405–6445) answers 0 (LSR_OK) on success. */
 export function learnFromScroll(svc, pc, slot, itemResRef, spellRef) {
 	// Spellbook.py:884–887 and GUIScript.cpp:8523–8525: force the wizard book for IWD2 mages.
-	const mask = isIWD2(svc) && pc.getStat(IE.IE_LEVELMAGE) ? 1 << IE_IWD2_SPELL_WIZARD : -1;
-	const ret = pc.learnSpell(spellRef, LS_STATS | LS_ADDXP, mask);
-	pc.inventory.removeItem(slot, 1);
+	const book = isIWD2(svc) && pc.getStat(IE.IE_LEVELMAGE) ? IE_IWD2_SPELL_WIZARD : -1;
+	// GUIScript.cpp:8523–8526,8667–8675: refresh actions on success, then
+	// translate the GUI slot and unequip before spending one scroll on either roll outcome.
+	const ret = PY_BINDINGS.LearnSpell(svc.gs, pc, spellRef, LS_STATS | LS_ADDXP, book);
+	PY_BINDINGS.RemoveItem(svc.gs, pc, slot, 1);
 	if (String(itemResRef).toLowerCase() === "ttscrl01") {
 		svc.SetGlobal?.("TutorialLesson", "GLOBAL", 20);
 	}

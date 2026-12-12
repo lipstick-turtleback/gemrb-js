@@ -4409,7 +4409,7 @@ export const PY_BINDINGS = Object.freeze({
 	RemoveItem: (gs, globalID, slot, count = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.inventory) return scriptError("RemoveItem", "actor not found", String(globalID));
-		const slots = gs.game?.slotTable;
+		const slots = (gs.getGame?.() ?? gs.game)?.slotTable;
 		if (!slots) return scriptError("RemoveItem", "no slot table");
 		const real = slots.querySlot(slot);
 		actor.inventory.unEquipItem(real, false);

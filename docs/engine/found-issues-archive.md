@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T00:17Z · r2309 — Scribing scrolls and identification feedback
+
+See the [audit](audit-scroll-inventory-2026-12-12.md).
+
+| SCR-2309 | P2 | inventory | `GUIScripts/Spellbook.js` | `GUIScript.cpp:8523–8526,8667–8675` | Direct calls skipped the action refresh and unequip step on scroll use. | fixed r2309 (gui-item-description.test.js) |
+| PST-2309 | P3 | inventory | `GUIScripts/InventoryCommon.js` | `InventoryCommon.py:880–895,928–939,975–992` | PST identification and scroll results logged instead of playing the attached sound and used the BG2 close label. | fixed r2309 (r1890-inventory-tail.test.js) |
+
 ## 2026-12-12T00:09Z · r2308 — IWD2 spell learning
 
 See the [spell learning audit](audit-domain-learning-2026-12-12.md).

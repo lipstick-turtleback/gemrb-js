@@ -8772,10 +8772,11 @@
 			"tests": [
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/gui-item-description.test.js",
+				"packages/engine/test/r1890-inventory-tail.test.js",
 				"apps/game/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--inventory-item-art-and-nested-dialogs",
-			"notes": "The stock item details window loads the real ITM description art and handles Enter. Identify and Abilities preserve the details beneath them. The real-data mouse and key test covers Escape, spending an Identify spell and refreshing the item."
+			"notes": "r2309: scrolls use LearnSpell/RemoveItem and PST plays personalized feedback. The stock item details window loads the real ITM description art and handles Enter. Identify and Abilities preserve the details beneath them. The real-data mouse and key test covers Escape, spending an Identify spell and refreshing the item."
 		},
 		{
 			"source": "GUIScripts/GUISTORE.py:502–531,1027–1032,1385–1496 + plugins/GUIScript/GUIScript.cpp:8993–9050",

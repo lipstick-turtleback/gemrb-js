@@ -175,19 +175,27 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 test("LearnFromScroll learns with the stats flags, consumes one scroll, fires the tutorial (Spellbook.py:880–896)", () => {
 	const calls = [];
 	const pc = {
+		getStat: () => 0,
 		learnSpell: (ref, flags, bookmask) => {
 			calls.push({ ref, flags, bookmask });
 			return LSR_OK;
 		},
-		inventory: { removeItem: (slot, count) => calls.push({ slot, count }) },
+		inventory: {
+			unEquipItem: (slot, force) => calls.push({ slot, force }),
+			removeItem: (slot, count) => calls.push({ slot, count }),
+		},
 	};
 	const globals = [];
-	const svc = { SetGlobal: (name, area, value) => globals.push({ name, area, value }) };
+	const svc = {
+		gs: { getGame: () => ({ slotTable: { querySlot: (i) => i } }) },
+		SetGlobal: (name, area, value) => globals.push({ name, area, value }),
+	};
 	assert.equal(learnFromScroll(svc, pc, 12, "scr01", "spcl701"), LSR_OK);
 	assert.equal(calls[0].ref, "spcl701");
 	assert.equal(calls[0].flags, 4 | 1); // LS_STATS | LS_ADDXP
 	assert.equal(calls[0].bookmask, -1);
-	assert.deepEqual(calls[1], { slot: 12, count: 1 });
+	assert.deepEqual(calls[1], { slot: 12, force: false });
+	assert.deepEqual(calls[2], { slot: 12, count: 1 });
 	assert.deepEqual(globals, []);
 
 	// the BG2 tutorial scroll sets the global (Spellbook.py:893–895)
@@ -291,7 +299,13 @@ test("The item description window dispatches special uses in the upstream order 
 				Usages: [0, 0, 0],
 				Flags: IE_INV_ITEM.IDENTIFIED,
 			}),
-			removeItem: () => {},
+			unEquipItem: (slot) => {
+				press.unequipped = slot;
+			},
+			removeItem: (slot, count) => {
+				press.removed = [slot, count];
+				return true;
+			},
 		},
 		learnSpell: () => LSR_OK,
 		spellbook: { getKnownSpellsCount: () => 0, getKnownSpell: () => null },
@@ -306,6 +320,8 @@ test("The item description window dispatches special uses in the upstream order 
 	const use = windows[5].getControl(9);
 	assert.equal(use.text, "str17104");
 	use.fn();
+	assert.equal(press.unequipped, 14);
+	assert.deepEqual(press.removed, [14, 1]);
 	assert.equal(press.sound, "GAM_44"); // success sound
 	assert.equal(made.at(-1), 7); // the error window
 	assert.equal(windows[7].getControl(3).text, "str10830");
@@ -623,3 +639,61 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 	resetEventFlag(EventFlags.OPENSTORE);
 	closeCurrentStore();
 });
+
+// Spellbook.py:880–896, GUIScript.cpp:8523–8526 and :8667–8675.
+for (const [install, flag] of [
+	["bg2-demo/game", "GRB_TEST_DATA"],
+	["Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`Scribing a real scroll consumes one copy and refreshes actions in ${install}`, {
+		skip: process.env[flag] !== "1",
+	}, async (t) => {
+		const { bootEngine } = await import("../src/boot.js");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { quiet } = await import("./helpers/boot-item-arena.js");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		resetCommonTables();
+		loadCommonTables(eng.gameData);
+		t.after(() => {
+			resetCommonTables();
+			resetEventFlag(EventFlags.ACTION);
+		});
+		const pc = eng.createPartyMember({
+			classId: 1,
+			level: 7,
+			name: "MAGE",
+			abilities: { int: 18 },
+		});
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 0);
+		const svc = eng.guiScriptSvc();
+		const table = eng.game.slotTable;
+		const idx = table.slots.findIndex((_, i) => {
+			const slot = table.querySlot(i);
+			return table.querySlotType(slot) & SLOT.INVENTORY && !pc.inventory.getSlotItem(slot);
+		});
+		assert.ok(idx >= 0);
+		const slot = table.querySlot(idx);
+		const ref = "SCRL67";
+		const { spell } = itemFunction(svc.gs, eng.gameData.getItem(ref, true));
+		assert.ok(spell);
+		pc.inventory.addSlotItemRes(ref, slot, 3, 0, 0);
+		assert.equal(pc.inventory.getSlotItem(slot).Usages[0], 3);
+		assert.equal(cannotLearnSlotSpell(svc, pc, spell), LSR_OK);
+		pc.luckyRoll = () => 1;
+		resetEventFlag(EventFlags.ACTION);
+		assert.equal(learnFromScroll(svc, pc, idx, ref, spell), LSR_OK);
+		assert.equal(pc.inventory.getSlotItem(slot).Usages[0], 2);
+		assert.equal(cannotLearnSlotSpell(svc, pc, spell), LSR_KNOWN);
+		assert.ok(getEventFlag() & EventFlags.ACTION);
+	});
+}

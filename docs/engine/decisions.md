@@ -637,3 +637,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   the wizard book and skip the classic count limit. A character with
   mage levels learns into the wizard book (Spellbook.py:712–734,884–887).
   See the [spell learning audit](audit-domain-learning-2026-12-12.md).
+- **2026-12-12 · r2309 · Scribing scrolls and identification feedback.**
+  Use the existing LearnSpell and RemoveItem bindings for scrolls.
+  The original GUI slot reaches RemoveItem, which reads the running game
+  and translates the index once. PST feedback uses the flag-aware string
+  reader and the PST close label (InventoryCommon.py:880–895,928–939).
+  See the [audit](audit-scroll-inventory-2026-12-12.md).
