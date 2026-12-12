@@ -16,11 +16,17 @@ import { Color } from "../core/RGBAColor.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
+import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { GTV, tableGetValue, textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
+import {
+	GTV,
+	getPlayerStat,
+	tableGetValue,
+	textAreaListResources,
+} from "../plugins/GUIScript/GUIScript.js";
 
-import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isBGEE, isIWD1, isIWD2, isIWDEE, isPST } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import {
 	addDefaultVoiceSet,
@@ -33,6 +39,13 @@ import { openPortraitWindow } from "./GUIPortraitCommon.js";
 import { colorStatsFromPC, openPaperDollWindow } from "./PaperDoll.js";
 
 const DEFAULT_BIOGRAPHY = 33347;
+
+/** bg2/CharGenEnd.py:103–110 and GUIRECCommon.py:308–332,392–400
+ * share a stock biography. BG:EE relocated it in dialog.tlk. */
+export function defaultBiographyRef(services) {
+	return isBGEE(services) ? 24415 : DEFAULT_BIOGRAPHY;
+}
+
 // ScriptsTable (GUIRECCommon.py:20) — OpenCustomizeWindow loads it (:63) for the
 // script sub-window's titles and descriptions (:229–254).
 let ScriptsTable = null;
@@ -92,9 +105,9 @@ export function openCustomizeWindow(actor, services) {
 }
 
 /** RevertBiography's strref (GUIRECCommon.py:308–321): IWD2 reads the class's stock
- * biography from bios.2da; the rest use 33347. The port used 33347 on IWD2 too (CHU-75). */
+ * biography from bios.2da; the other games use their stock reference (CHU-75). */
 export function revertBiographyRef(actor, services) {
-	if (!isIWD2(services)) return DEFAULT_BIOGRAPHY;
+	if (!isIWD2(services)) return defaultBiographyRef(services);
 	const bioTable = services.gs?.gameData?.loadTable?.("bios") ?? null;
 	if (!bioTable) {
 		// Upstream's GetValue on a missing table raises; rule 12 names it instead.
@@ -134,18 +147,20 @@ function openBiographyEditWindow(actor, services) {
 	}
 	area.setFlags(TextAreaFlags.Editable, BitOp.OR); // GUIRECCommon.py:366–367
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIRECCommon.py:368
+	const stock = defaultBiographyRef(services);
+	const bgee = isBGEE(services);
 	let ref = actor.getVerbalConstant(Verbal.Bio);
 	area.setText(getString(ref));
 
 	// :353–356 — Revert is control 6 in IWD's window 51, 3 elsewhere.
-	const revert = bindButton(window, iwd ? 6 : 3, getString(2240), () => {
+	const revert = bindButton(window, iwd ? 6 : 3, getString(bgee ? 24193 : 2240), () => {
 		ref = revertBiographyRef(actor, services);
 		area.setText(getString(ref));
 		revert.setState(ButtonState.DISABLED);
 	});
-	if (ref === DEFAULT_BIOGRAPHY) revert?.setState(ButtonState.DISABLED);
-	// :346–349 — Clear reads 34881 on BG2/EE and 18622 elsewhere.
-	bindButton(window, 5, getString(isBG2OrEE(services) ? 34881 : 18622), () => {
+	if (ref === stock) revert?.setState(ButtonState.DISABLED);
+	// GUIRECCommon.py:345–356 — BG:EE moved both Clear and Revert.
+	bindButton(window, 5, getString(bgee ? 24412 : isBG2OrEE(services) ? 34881 : 18622), () => {
 		ref = ieStrRef.BIO_START + actor.InParty - 1;
 		area.setText("");
 		window.setFocused(area);
@@ -154,7 +169,7 @@ function openBiographyEditWindow(actor, services) {
 	bindButton(window, 1, getString(11973), () => {
 		// GUIScript.cpp:5525–5534,5553–5570. Use CreateString's returned reference
 		// when an imported PC has a non-reserved reference that requires allocation.
-		if (ref !== DEFAULT_BIOGRAPHY) {
+		if (ref !== stock) {
 			const savedRef = createString(ref, area.queryText());
 			if (savedRef !== ieStrRef.INVALID) ref = savedRef;
 		}
@@ -497,12 +512,13 @@ export function openScriptWindow(svc) {
 /** SkillStatNames (GUIRECCommon.py:481–485): the thiefscl row backing each skill
  * stat. BG2 renames MOVE_SILENTLY for IE_STEALTH (:484–485), resolved per call so
  * every game keeps its own mapping. */
-function skillStatName(stat, svc) {
+export function skillStatName(stat, svc) {
 	const names = {
 		[IE.IE_PICKPOCKET]: "PICK_POCKETS",
 		[IE.IE_LOCKPICKING]: "OPEN_LOCKS",
 		[IE.IE_TRAPS]: "FIND_TRAPS",
-		[IE.IE_STEALTH]: isBG2OrEE(svc) ? "MOVE_SILENTLY" : "STEALTH",
+		// Port addition: BG:EE and IWD:EE also use the split skills table.
+		[IE.IE_STEALTH]: isBG2OrEE(svc) || isBGEE(svc) || isIWDEE(svc) ? "MOVE_SILENTLY" : "STEALTH",
 		[IE.IE_HIDEINSHADOWS]: "HIDE_IN_SHADOWS",
 		[IE.IE_DETECTILLUSIONS]: "DETECT_ILLUSION",
 		[IE.IE_SETTRAPS]: "SET_TRAPS",
@@ -513,7 +529,7 @@ function skillStatName(stat, svc) {
 /** GetValidSkill (GUIRECCommon.py:486–500): a skill stat only counts when the class
  * or kit actually grants it (kits like dark moon monks exceed the base class). */
 export function getValidSkill(pc, stat, svc, skillsTable, tables) {
-	const val = pc.getStat(stat);
+	const val = getPlayerStat(pc, stat, 0, svc.hasFeature); // GUIScript.cpp:6132–6136
 	if (val < 0 || !skillsTable) return 0;
 	const row = skillStatName(stat, svc);
 	const classSkill = skillsTable.queryFieldSigned(row, getClassRowName(pc, -1, tables));
@@ -540,8 +556,8 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 			: isPST(svc)
 				? getString(41275)
 				: getString(17093);
-	const GB = (stat) => pc.getBase(stat); // GUIRECCommon.py:611; GUIScript.cpp:6122–6132
-	const GS = (stat) => pc.getStat(stat);
+	const GB = (stat) => getPlayerStat(pc, stat, 1); // GUIRECCommon.py:611, GUIScript.cpp:6132–6136
+	const GS = (stat) => getPlayerStat(pc, stat, 0, svc.hasFeature);
 
 	for (const s of stats) {
 		try {
@@ -613,7 +629,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 }
 
 /** GetAbilityBonuses (GUIRECCommon.py:510–565): the strength/dexterity/con/int
- * bonus block of the record sheet. GA is Actor::GetAbilityBonus on the stat value. */
+ * bonus block of the record sheet. GA (GUIRECCommon.py:507–508) reads an ability table column via GemRB.GetAbilityBonus. */
 export function getAbilityBonuses(pc, svc, expand = true) {
 	const isPst = isPST(svc);
 	const names = isPst
@@ -621,13 +637,18 @@ export function getAbilityBonuses(pc, svc, expand = true) {
 		: [10315, 10332, 10336, 10337, 10338, 10339, 10340, 10341, 10342, 10343, 10347];
 	const stats = [];
 	stats.push(names[0]); // Ability bonuses
-	const ga = (stat, col) => pc.getAbilityBonus?.(stat, col, pc.getStat(stat)) ?? 0;
+	if (!svc.GetAbilityBonus) {
+		Log(LogLevel.WARNING, "GUIRECCommon", "GetAbilityBonuses: missing GetAbilityBonus binding");
+		return expand ? "" : [];
+	}
+	const ga = (stat, col) => svc.GetAbilityBonus(stat, col, pc.getStat(stat));
 	const str = pc.getStat(IE.IE_STR);
 	const ex = pc.getStat(IE.IE_STREXTRA);
-	stats.push([names[1], pc.getAbilityBonus?.(IE.IE_STR, 0, str, ex) ?? 0, "p"]); // to hit
-	stats.push([names[2], pc.getAbilityBonus?.(IE.IE_STR, 1, str, ex) ?? 0, "p"]); // damage
-	stats.push([names[3], pc.getAbilityBonus?.(IE.IE_STR, 2, str, ex) ?? 0, "0"]); // open doors
-	stats.push([names[4], pc.getAbilityBonus?.(IE.IE_STR, 3, str, ex) ?? 0, "0"]); // weight allowance
+	const strength = (col) => svc.GetAbilityBonus(IE.IE_STR, col, str, ex);
+	stats.push([names[1], strength(0), "p"]); // to hit
+	stats.push([names[2], strength(1), "p"]); // damage
+	stats.push([names[3], strength(2), "0"]); // open doors
+	stats.push([names[4], strength(3), "0"]); // weight allowance
 	stats.push([names[5], ga(IE.IE_DEX, 2), "0"]); // AC
 	stats.push([names[6], ga(IE.IE_DEX, 1), "p"]); // missile adjustment
 	if (!isPst) stats.push([names[7], ga(IE.IE_DEX, 0), "p"]); // reaction
@@ -659,9 +680,14 @@ export function getBonusSpells(pc, svc, expand = true) {
 	for (let level = 0; level < 7; level++) {
 		svc.SetToken?.("SPELLLEVEL", String(level + 1));
 		const base = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level, 0);
-		const bonus = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level) - base;
-		if (bonus)
-			stats.push(isPST(svc) ? [4239, bonus, "p"] : [svc.getString?.(10345) ?? "", bonus, "p"]);
+		// GUIScript.cpp:8094–8102 defaults Bonus to 1. The core method defaults to false.
+		const bonus = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level, true) - base;
+		if (!bonus) continue;
+		// GUIRECCommon.py:577–585. Port addition: request tag resolution for the
+		// untagged level label even when a stripped demo lacks the font markers
+		// that enable it globally (Start.py:37–40, TLKImporter.cpp:400).
+		const label = isPST(svc) ? 4239 : svc.gs.getString(10345, STRING_FLAGS.RESOLVE_TAGS);
+		stats.push([label, bonus, "p"]);
 	}
 	if (expand) {
 		stats.push("\n");

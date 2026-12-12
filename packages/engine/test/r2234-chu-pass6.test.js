@@ -206,8 +206,19 @@ test("identifying speaks PST's personalised line instead of DEF_IDENTIFY (Invent
 	const pc = { getStat: () => 2 }; // SPECIFIC 2: the Nameless One, offset 0
 	identifySound({ gameType: "bg2", PlaySound: (i) => played.push(i) }, pc);
 	assert.deepEqual(played, [30], "DEF_IDENTIFY on the rest");
-	identifySound({ gameType: "pst", PlaySound: (i) => played.push(i) }, pc);
-	assert.deepEqual(played, [30], "PST plays the strref's own sound, not the default one");
+	identifySound(
+		{
+			gameType: "pst",
+			gs: { getString: (ref, flags) => played.push([ref, flags]) },
+			PlaySound: (i) => played.push(i),
+		},
+		pc,
+	);
+	assert.deepEqual(
+		played,
+		[30, [35685, 2]],
+		"PST plays the strref's own sound, not the default one",
+	);
 });
 
 test("BG:EE gets its own start window, before the ToB check (Start.py:78–111, :132–134, CHU-73)", () => {

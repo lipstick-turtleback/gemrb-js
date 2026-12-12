@@ -56,7 +56,8 @@ const dlgs = [...key.resources.values()]
 	)
 	.map((e) => e.resRef)
 	.sort();
-const area = "AR0604";
+// AREA= picks the host area so the soak runs on other games (BG:EE, IWD:EE).
+const area = process.env.AREA ?? "AR0604";
 const view = await composeAreaView({
 	scheduler: eng.scheduler,
 	name: area,
@@ -77,8 +78,11 @@ const pc = eng.createPartyMember({
 pc.setPos(new Point(1200, 1000), true);
 map.addActor(pc, true);
 eng.game.joinParty(pc);
-await eng.cache.prefetchCreature("MEPFIR01");
-const npc = eng.gameData.getCreature("MEPFIR01");
+// FOE= picks the counterpart creature (MEPFIR01 is BG2-only).
+const FOE = process.env.FOE ?? "MEPFIR01";
+await eng.cache.prefetchCreature(FOE);
+const npc = eng.gameData.getCreature(FOE);
+if (!npc) throw new Error(`soak: creature ${FOE} not found in ${GAME}`);
 npc.setPos(new Point(1230, 1000), true);
 map.addActor(npc, true);
 npc.Scripts.fill(null);

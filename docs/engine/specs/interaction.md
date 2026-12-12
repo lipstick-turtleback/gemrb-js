@@ -43,9 +43,13 @@ side may refuse but the click always queues.
 
 ## 4. Mouse and keyboard (GameControl, draw-move milestone 5)
 
-The host turns DOM events into GemRB's `MouseEvent`/`KeyboardEvent` (`EventMgr.h:31–58`) in
-canvas pixels and calls the ported `GameControl` handlers; picking, selection, movement and
-the click actions are the engine's.
+The platform feeds `EventMgr` in logical screen pixels. `WindowManager` routes events to
+CHU views and to `GameControl`. At 100% zoom, GameControl removes the view and window
+origins. At other zoom levels it scales the raw screen coordinates
+(`GameControl.cpp:2916–2927`). Edge scrolling always uses the unscaled View
+conversion (`GameControl.cpp:1682–1704`). Touch and controller clicks retain the source
+screen position in the synthesized mouse event, and touch keeps its modifiers
+(`View.cpp:773–809,814–833,846–851,875–880`).
 
 | Input                           | Behaviour (GameControl.cpp)                                                                                                                                                       |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -9,6 +9,125 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T15:10Z · host input paths and legacy drivers (r2324)
+
+See the [audit](audit-host-input-drivers-2026-12-12.md). HIN-1…3 are fixed and HIN-4 is
+disproven (the Claude browser pane dropped the first `mousedown`; a replayed first click works);
+all are [archived](found-issues-archive.md).
+
+## 2026-12-12T13:30Z · platform portability — one answer on every host (r2323)
+
+See the [audit](audit-platform-portability-2026-12-12.md). UNI-1…7 are fixed and
+[archived](found-issues-archive.md). Verified clean: every filesystem host agrees on doubled
+and trailing slashes, the root, empty directories, missing paths, paths through a file,
+actual-case listings, EOF and out-of-range reads and missing-path mtimes; directory mtime
+(Node real, others null) is accepted by the contract; the pathfinder worker slots, the
+`TimeService`, `blob-sync.js` and `block-cache.js` need no change.
+
+## 2026-12-12T12:10Z · SDL proxy round 2 — subsystems, controllers, one SDL per page (r2321)
+
+See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md). SWA-13…20 are fixed and
+[archived](found-issues-archive.md). Kept as is (verified): `SDL_PrivateGameControllerAxis/Button`
+have no dedupe of their own (the pad pump dedupes, as `HandleJoystickAxis/Button` do), and the
+guide-button release delay only applies to HIDAPI drivers, never Emscripten's.
+
+## 2026-12-12T10:30Z · SDL proxy browser-side senders and web adapters (r2320)
+
+See the [audit](audit-sdl-web-adapters-2026-12-12.md). SWA-1…SWA-8 are fixed and
+[archived](found-issues-archive.md). Verified clean:
+
+- `SDL_event_union.js`: every member offset and width against SDL 2.30 `SDL_events.h` (SWA-11);
+- `sdl-gamepad.js`: `EMSCRIPTEN_JoystickUpdate` timestamp gate, digital buttons, axis truncation,
+  trigger button→axis binding, bounded device map (SWA-10);
+- touch senders and multigesture against `SDL_touch.c`/`SDL_gesture.c` 2.30 (SWA-12).
+
+SWA-13 and SWA-14 were closed in r2321 with the round-2 findings SWA-15…19; see the
+[round-2 audit](audit-sdl-proxy-round2-2026-12-12.md) and the [archive](found-issues-archive.md).
+
+## 2026-12-12T03:10Z · IWD:EE start menu and chargen walk (r2301)
+
+See the [audit](audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2301) and IWE-9
+(hidden Shaman class button, r2302) are fixed and [archived](found-issues-archive.md). IWE-5 is disproven (archived).
+
+| id    | severity | subsystem | port location               | oracle cite                                          | finding                                                                                                                                                                                                                                                       | status                |
+| ----- | -------- | --------- | --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| IWE-7 | P2       | party UI  | `data/unhardcoded/iwdee.js` | `GUIPortraitCommon.py:276–279`, `Button.cpp:603–608` | IWD:EE ships only `L` (420×660) and `M` (169×266) portraits, no `S`. `SmallPortrait` = row + `S` names a missing BMP, so the party bar shows the empty portrait. `M` would downscale to fit, but the oracle has no IWD:EE profile to say which suffix to use. | open (owner decision) |
+
+## 2026-12-12T01:30Z · combat pass (r2300)
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §7. Verified clean:
+
+- kill XP sharing (`Actor.cpp:5585–5610`);
+- 15 duels on retail BG2:EE: every kill shares exactly its `XPVALUE`; weapon immunity,
+  troll regeneration and Intelligence-drain death behave as in the original;
+- attacks per round across 125 class/level/proficiency cases (`WSPATCK`,
+  `GETS_PROF_APR`);
+- `InitRound`/`PerformAttack` timing;
+- a 40-area fight soak with 0 throws.
+
+There are no engine findings. The soak harness itself had three defects (headless melee
+never fired its attack projectile, a per-area HP grace period, a wrong APR bound); all are
+fixed in `scripts/`.
+
+## 2026-12-11T22:40Z · thieving, trading, scripting, save/load, map objects (r2299)
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6. Verified clean:
+
+- thief skill bonuses (SKILLRAC + SKILLDEX, 63 thieves);
+- the logic of TryPickLock, TryDisarm, PickPockets and TryToHide;
+- the GetRealPrice chain;
+- every upstream trigger, action and object name, which is bound;
+- a save → reboot → load round trip of game, area, actor, door, container and party
+  state over two areas;
+- pause/resume.
+
+MECH-2 (lockpick and disarm XP) and MECH-3 (container message seams) are fixed and
+[archived](found-issues-archive.md).
+
+## 2026-12-11T20:50Z · gameplay mechanics sanity (r2298)
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md). Verified
+clean against the BG2:EE tables, for all 21 classes at six levels: THAC0, saves
+(including `CLSKILLS.SAVEBONUS`), lore, HP after the delayed `checkHP` clamp, and
+priest, druid, paladin and ranger slots. Live invariants on 47 BG2:EE areas
+(integer stats, position, HP ≤ max, APR) have no breach. The BG:EE and IWD:EE
+spell, item, store and dialog soaks are clean, apart from the unmounted SoD DLC
+(BGE-1). MECH-1 (bard wizard slots read by row index) is fixed and
+[archived](found-issues-archive.md).
+
+## 2026-12-11T19:02Z · BG2:EE batch 7 and content soaks (r2297)
+
+See the [area soak audit](audit-area-soak-2026-12-11.md), batch 7. Verified clean:
+1648 spells, 2867 items, 172 stores and 4735 creatures run without a throw; the
+new log lines SOAK-36…41 are data-true or upstream-identical. SOAK-34 (Mislead
+class script `ai` flag inverted) is fixed and [archived](found-issues-archive.md).
+
+## 2026-12-11T16:55Z · viewport input (r2296)
+
+See the [viewport input audit](audit-viewport-input-2026-12-11.md).
+Verified clean: drag distance is truncated before testing the 10-pixel radius.
+VIN-1 and VIN-2 are fixed and [archived](found-issues-archive.md).
+
+## 2026-12-11T16:18Z · async save-load flags (r2293)
+
+See the [async save-load flag audit](audit-async-load-flags-2026-12-11.md).
+Verified clean: synchronous load and enter share one flag pass, and script
+change follows entry. ALF-1 and ALF-2 are fixed and [archived](found-issues-archive.md).
+
+ALF-3 and ALF-4 are fixed in r2294 and [archived](found-issues-archive.md).
+
+## 2026-12-11T16:34Z · failed browser save entry (r2294)
+
+ALF-5 is fixed in r2295 and [archived](found-issues-archive.md). The browser
+showed the missing-slot error and then entered a new campaign from Hero.
+
+## 2026-12-11T16:08Z · pointer tracking (r2292)
+
+See the [pointer tracking audit](audit-pointer-tracking-2026-12-11.md).
+Verified clean: screen targeting falls back to the game window, modal targeting
+is exclusive, and controller buttons hit-test at the shared cursor position.
+PTR-1 and PTR-2 are fixed and [archived](found-issues-archive.md).
+
 ## 2026-12-11T15:55Z · random-area soak (r2284)
 
 See the [area soak audit](audit-area-soak-2026-12-11.md). 40 random BG2:EE areas, one process each: all load, tick and path. Verified clean (upstream-identical or data shape, now in `known-issues.md`): `Could not load spell '*'` (`Actor.cpp:9648`), `SPWI212 not known or memorized` (`Scriptable.cpp:1270`), `MSA2a4` (`CharAnimations.cpp:2600`), `MX1602.MUS` (`MUSImporter.cpp:76`), `ActionOverride failed: dadrow4` (`GameScript.cpp:2264`). SOAK-1, SOAK-10 and SOAK-13 are fixed (archive); no open rows remain from this audit. Batch 2 (r2285, with combat) adds `WeaponEffectiveVs` (`Triggers.cpp:4740`), WBM area animations (`AreaAnimation.h:73`) and `TAV6.MUS` as upstream-identical or data shape.
@@ -59,11 +178,9 @@ See the [BG:EE boot audit](audit-bgee-boot-2026-12-11.md). Verified clean: the r
 
 See the [IWD:EE UI and area audit](audit-iwdee-ui-areas-2026-12-11.md). Verified clean: CHU scrollbar import and `ScrollBar::Init` widening, the `View::Draw` clip, and boots of eight IWD:EE areas (AR1016, AR2102, AR6001, AR1105, AR3600, AR9105, AR1001, AR5302). IWE-1 is fixed and IWE-3 disproven in r2275 (both [archived](found-issues-archive.md)).
 
-| id    | severity | subsystem    | port location                   | oracle cite                                    | finding                                                                                                                  | status |
-| ----- | -------- | ------------ | ------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------ |
-| IWE-2 | P2       | CHU art      | `core/GUI/ScrollBar.js:48–49`   | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE `GUISCRCW`/`GUISCRC` (64×88) and `ROUNDBUT` (128×128) are 4× art; the scrollbars widen as upstream does.          | open   |
-| IWE-4 | P3       | CHU art      | `plugins/CHUImporter`           | `CHUImporter.cpp` GetButton                    | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream.                  | open   |
-| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js:957` | `WindowManager.cpp` FocusWindow                | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE. | open   |
+| id    | severity | subsystem | port location         | oracle cite                 | finding                                                                                                 | status |
+| ----- | -------- | --------- | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------- | ------ |
+| IWE-4 | P3       | CHU art   | `plugins/CHUImporter` | `CHUImporter.cpp` GetButton | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent and the log matches upstream. | open   |
 
 ## 2026-12-11T09:58Z · r2274 — defense and touch attack modifiers
 

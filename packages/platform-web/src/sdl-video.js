@@ -23,7 +23,7 @@ import { SDL20VideoDriver } from "@grb/engine";
 import { createSDL } from "@grb/sdl";
 import { createPixiBackend } from "@grb/sdl/pixi";
 import { createWebGLBackend } from "@grb/sdl/webgl";
-import { loadFontFace } from "./canvas-video.js";
+import { loadFontFace } from "./font-face.js";
 import { createGamepadPump } from "./sdl-gamepad.js";
 import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
 
@@ -31,17 +31,46 @@ import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
 const REFRESH_SAMPLES = 31;
 const REFRESH_TIMEOUT_MS = 1500;
 
+const defaultLog = (message) => console.error(`SDL: ${message}`);
+
 /**
  * The display refresh rate in Hz from the median requestAnimationFrame interval —
  * what SDL_GetCurrentDisplayMode reports natively. Resolves 0 (unknown, which GemRB
- * handles: SDL20Video.cpp:245–248) when rAF is missing or stalls past the bound.
+ * handles: SDL20Video.cpp:245–248) when rAF is missing or stalls past the bound,
+ * logging why (rule 12).
+ *
+ * A hidden page gets no rAF callbacks, yet its display still has a rate. Sampling then
+ * would report 0, and GemRB's CreateSDLDisplay returns before its SDL_StopTextInput at
+ * 0 Hz (SDL20Video.cpp:246–255), leaving text input on and swallowing printable hotkeys.
+ * So a hidden page waits until it is visible before sampling (audit SWA-20).
+ * @param {((cb: (t: number) => void) => unknown)|undefined} [raf]
+ * @param {number} [timeoutMs] bound on the sampling once it starts
+ * @param {(message: string) => void} [log]
+ * @param {{ hidden?: boolean, addEventListener?: Function, removeEventListener?: Function }} [doc]
+ *   the host page, for its visibility (none in Node)
  * @returns {Promise<number>}
  */
-export function measureRefreshRate(
+export async function measureRefreshRate(
 	raf = globalThis.requestAnimationFrame,
 	timeoutMs = REFRESH_TIMEOUT_MS,
+	log = defaultLog,
+	doc = globalThis.document,
 ) {
-	if (typeof raf !== "function") return Promise.resolve(0);
+	if (typeof raf !== "function") {
+		log("no requestAnimationFrame in this host; display refresh rate unknown (0)");
+		return 0;
+	}
+	if (doc?.hidden && typeof doc.addEventListener === "function") {
+		log("page hidden: measuring the display refresh rate once it is visible");
+		await new Promise((resolve) => {
+			const onChange = () => {
+				if (doc.hidden) return;
+				doc.removeEventListener?.("visibilitychange", onChange);
+				resolve();
+			};
+			doc.addEventListener("visibilitychange", onChange);
+		});
+	}
 	return new Promise((resolve) => {
 		const intervals = [];
 		let last = 0;
@@ -50,7 +79,7 @@ export function measureRefreshRate(
 			if (done) return;
 			done = true;
 			clearTimeout(timer);
-			if (!rate) console.warn("sdl-video: no display refresh rate from requestAnimationFrame");
+			if (!rate) log("no display refresh rate from requestAnimationFrame (stalled or 0 interval)");
 			resolve(rate);
 		};
 		const timer = setTimeout(() => finish(0), timeoutMs);
@@ -77,11 +106,14 @@ export function measureRefreshRate(
  *   backend?: "webgl"|"pixi"|"software",
  *   width?: number, height?: number,
  *   config?: Record<string, any>,
- * }} [opts] width/height: the video mode (default 1024×768); config: core->config
+ *   SDL?: Record<string, any>,
+ * }} [opts] width/height: the video mode (default 1024×768); config: core->config;
+ *   SDL: the page's one SDL instance (createSDL) to attach to — real SDL is one library
+ *   shared by the audio and video plugins (audit SWA-13); omitted, a new one is made
  */
 export async function createSDLVideo(canvas, opts = {}) {
 	const kind = opts.backend ?? "webgl";
-	const log = (message) => console.error(`SDL: ${message}`);
+	const log = defaultLog;
 	let backend = kind;
 	if (kind === "pixi") {
 		const PIXI = await import("pixi.js");
@@ -94,8 +126,13 @@ export async function createSDLVideo(canvas, opts = {}) {
 		backend = () => pixi;
 	}
 	// SDL reads the display refresh rate (SDL20Video.cpp:241–249).
-	const refreshRate = await measureRefreshRate();
-	const SDL = createSDL({
+	const refreshRate = await measureRefreshRate(
+		globalThis.requestAnimationFrame,
+		REFRESH_TIMEOUT_MS,
+		log,
+		canvas.ownerDocument,
+	);
+	const videoHost = {
 		backend,
 		canvas,
 		createWebGLBackend,
@@ -109,8 +146,10 @@ export async function createSDLVideo(canvas, opts = {}) {
 		setWindowTitle: (title) => {
 			if (canvas.ownerDocument) canvas.ownerDocument.title = title; // Emscripten_SetWindowTitle
 		},
-		log,
-	});
+	};
+	let SDL = opts.SDL;
+	if (SDL) SDL.setVideoHost(videoHost);
+	else SDL = createSDL({ ...videoHost, log });
 	const video = new SDL20VideoDriver(SDL);
 	video.core = { config: opts.config ?? {} }; // the host replaces it with the full seam later
 	// Interface::InitVideo + CreateDisplay (Interface.cpp:458–466, 1083–1092) belong to boot,

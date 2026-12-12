@@ -31,7 +31,7 @@ import {
 	RestChecks,
 } from "../../core/Game.js";
 import { translateStat } from "../../core/GameData.js";
-import { createItemCore, diffCore } from "../../core/GameScript/GSUtils.js";
+import { createItemCore, diffCore, getReaction } from "../../core/GameScript/GSUtils.js";
 import { Button, ButtonFlags, ButtonImage, ButtonState } from "../../core/GUI/Button.js";
 import {
 	Control,
@@ -4370,8 +4370,14 @@ export const PY_BINDINGS = Object.freeze({
 				return data?.getConstitutionBonus?.(column, value) ?? 0;
 			case IE.IE_CHR:
 				return data?.getCharismaBonus?.(column, value) ?? 0;
+			case IE.IE_LORE:
+				return data.getLoreBonus(column, value);
+			case IE.IE_REPUTATION:
+				return getReaction(actor, null, data, gs.game, gs.hasFeature);
+			case IE.IE_WIS:
+				return data.getWisdomBonus(column, value);
 			default:
-				return data?.getAbilityBonus?.(stat, column, value, ex) ?? 0;
+				return scriptError("GetAbilityBonus", "Invalid ability!", String(stat));
 		}
 	},
 	/** GetCombatDetails (GUIScript.cpp:12089–12179) — the report the record and
@@ -4409,7 +4415,7 @@ export const PY_BINDINGS = Object.freeze({
 	RemoveItem: (gs, globalID, slot, count = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.inventory) return scriptError("RemoveItem", "actor not found", String(globalID));
-		const slots = gs.game?.slotTable;
+		const slots = (gs.getGame?.() ?? gs.game)?.slotTable;
 		if (!slots) return scriptError("RemoveItem", "no slot table");
 		const real = slots.querySlot(slot);
 		actor.inventory.unEquipItem(real, false);

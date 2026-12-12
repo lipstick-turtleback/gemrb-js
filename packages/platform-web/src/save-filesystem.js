@@ -3,14 +3,12 @@
 // Publish its native save files together through an OPFS manifest after the engine
 // finishes writing a slot. A copy of the same installation shares the save store.
 
+import { normalizeGamePath } from "@grb/engine/core/Resources/game-path.js";
+
 const MANIFEST = "__saves.json";
 
-function normalize(path) {
-	return path
-		.split("/")
-		.filter((part) => part && part !== ".")
-		.join("/");
-}
+/** One path grammar for every host (audit-platform-portability UNI-1). */
+const normalize = normalizeGamePath;
 
 const lower = (path) => normalize(path).toLowerCase();
 const parentOf = (path) => normalize(path).split("/").slice(0, -1).join("/");

@@ -447,12 +447,11 @@ export class GameControl extends View {
 
 	/**
 	 * ConvertPointFromScreen (GameControl.cpp:2916–2927): screen pixels to game pixels at
-	 * the zoom. View::ConvertPointFromScreen is the identity here — the host hands over
-	 * points relative to the control's frame.
+	 * the zoom. At 100%, View's conversion includes the owning window's origin.
 	 */
 	convertPointFromScreen(p) {
 		const scale = this.getScalePercent();
-		if (scale === 100) return new Point(p.x, p.y);
+		if (scale === 100) return super.convertPointFromScreen(p);
 		return new Point(Math.trunc((p.x * scale) / 100), Math.trunc((p.y * scale) / 100));
 	}
 
@@ -1748,7 +1747,7 @@ export class GameControl extends View {
 		// HUD's event tap, so every hover/click resolved at the screen origin.
 		const pos = e.pos ?? { x: e.x, y: e.y };
 		this.screenMousePos = new Point(pos.x, pos.y);
-		const mp = new Point(pos.x, pos.y); // View::ConvertPointFromScreen, unscaled
+		const mp = super.convertPointFromScreen(pos); // GameControl.cpp:1686 uses View's unscaled conversion
 		let mousescrollspd = this.services.getMouseScrollSpeed?.() ?? 0;
 		mousescrollspd = Math.trunc((mousescrollspd * this.getScalePercent()) / 100);
 		if (mp.x < mask.x) this.vpVector.x = -mousescrollspd;

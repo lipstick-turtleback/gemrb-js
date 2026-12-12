@@ -11,7 +11,9 @@ import { setMouseScrollSpeed, setUpdateScripts } from "../src/core/Interface.js"
 import { SDL20VideoDriver } from "../src/plugins/SDLVideo/SDL20Video.js";
 
 function driver({ screenFlags = 0, GUIEnhancements = 0 } = {}) {
-	const SDL = createSDL({ now: () => 0, log: () => {} });
+	// a known refresh rate lets CreateSDLDisplay reach its SDL_StopTextInput (SDL20Video.cpp,
+	// port :421): SDL_VideoInit starts text input, and a 0 Hz display returns before the stop
+	const SDL = createSDL({ now: () => 0, log: () => {}, refreshRate: () => 60 });
 	const video = new SDL20VideoDriver(SDL);
 	video.init();
 	video.createDisplay({ w: 64, h: 48 }, 32, false, "t", false);

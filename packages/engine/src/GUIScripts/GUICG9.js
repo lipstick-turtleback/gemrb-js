@@ -14,6 +14,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import { slotActor } from "./CharGenCommon.js";
+import { isBG1 } from "./GameCheck.js";
 import { LUPROFS_TYPE_CHARGEN, setupProfsWindow } from "./LUProfsSelection.js";
 
 /** RedrawSkills (GUICG9.py:17–20) — Done unlocks only when no points remain. */
@@ -49,8 +50,8 @@ export function openProfsWindow(pc, services) {
 		[0, 0, 0],
 		levels,
 		0,
-		true, // bg2/GUICG9.py:27–28 passes the defaults: scrollbar on, weapprof from row 8
-		8,
+		!isBG1(services), // bg1/GUICG9.py:33, bg2/GUICG9.py:27–28
+		isBG1(services) ? 0 : 8,
 		services,
 	);
 	if (!selection) {

@@ -37,7 +37,6 @@ import {
 	getClabForKitRow,
 	getClassProgress,
 	getIWD2KitIndex,
-	getNextLevelExp,
 	ISCLASS,
 	ISCLASS_NAMES,
 	initActorTables,
@@ -171,6 +170,7 @@ import {
 	getCurrentStore as interfaceGetCurrentStore,
 	getCutSceneRunner as interfaceGetCutSceneRunner,
 	getEffect as interfaceGetEffect,
+	getGame as interfaceGetGame,
 	getItemTypeTable as interfaceGetItemTypeTable,
 	getListFrom2DA as interfaceGetListFrom2DA,
 	getResRefFrom2DA as interfaceGetResRefFrom2DA,
@@ -277,7 +277,7 @@ import {
 } from "./core/Inventory.js";
 import { ieStrRef, isStar, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
-import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
+import { canLevelUp, dualClassInfo, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
 import {
 	addGemRBLog,
@@ -359,6 +359,7 @@ import { loadAreaSearchmap } from "./core/Video/AreaView.js";
 import { setVideoDriver, VideoDriver } from "./core/Video/Video.js";
 import { GAMVersion } from "./core/versions.js";
 import {
+	IWDEE_GUI_ART_SCALE,
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_BGEE,
@@ -390,6 +391,7 @@ import * as ContainerGui from "./GUIScripts/Container.js";
 import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
 import * as DevSetupGui from "./GUIScripts/DevSetup.js";
 import * as DevStartGui from "./GUIScripts/DevStart.js";
+import { dumpUnusableItems, grantDualClassSpells } from "./GUIScripts/DualClass.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import { fixRaceTable } from "./GUIScripts/FixRaceTable.js";
 import * as GameGui from "./GUIScripts/Game.js";
@@ -441,6 +443,7 @@ import * as GUIOPTGui from "./GUIScripts/GUIOPT.js";
 import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
 import * as GUIPRGui from "./GUIScripts/GUIPR.js";
 import * as GUIRECGui from "./GUIScripts/GUIREC.js";
+import { defaultBiographyRef } from "./GUIScripts/GUIRECCommon.js";
 import * as GUISAVEGui from "./GUIScripts/GUISAVE.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUISONGSGui from "./GUIScripts/GUISONGS.js";
@@ -488,8 +491,10 @@ import * as SPPartyFormationIwd2Gui from "./GUIScripts/iwd2/SPPartyFormation.js"
 import * as SpellsIwd2Gui from "./GUIScripts/iwd2/Spells.js";
 import * as StartIwd2Gui from "./GUIScripts/iwd2/Start.js";
 import * as SubRacesIwd2Gui from "./GUIScripts/iwd2/SubRaces.js";
+import { levelUpServices } from "./GUIScripts/LevelUp.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
+import { saveDualClassProfs } from "./GUIScripts/LUProfsSelection.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
@@ -1794,12 +1799,40 @@ export function createResourceCache(
 		});
 	}
 
+	// r2303 (IWE-2, port addition): the game's oversized GUI art (GUI_ART_SCALE_BY_TYPE).
+	const guiArtScale = GUI_ART_SCALE_BY_TYPE[gameType] ?? null;
+	const scaledGuiArt = new WeakSet(); // factories already scaled; weak, so never a leak
+	const guiArtWarned = new Set(); // bounded by the scale table's few keys
+	function scaleGuiArt(key, factory) {
+		const ratio = guiArtScale?.[key];
+		if (!ratio || !factory || scaledGuiArt.has(factory)) return factory;
+		if (!VideoDriver) {
+			// Headless consumers without a video driver keep the native frames.
+			if (!guiArtWarned.has(key)) {
+				guiArtWarned.add(key);
+				Log(
+					LogLevel.WARNING,
+					"ResourceCache",
+					"{}: no video driver, GUI art stays at native size",
+					key,
+				);
+			}
+			return factory;
+		}
+		if (factory.scaleFramesDown(ratio, VideoDriver)) scaledGuiArt.add(factory);
+		return factory;
+	}
+
 	function loadBamFactory(ref) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
 		// Once GameData exists, its Factory is the canonical BAM registry
 		// (GameData.cpp:310–328). The fallback serves standalone cache consumers.
-		if (bamFactoryResolver) return bamFactoryResolver(key);
+		if (bamFactoryResolver) return scaleGuiArt(key, bamFactoryResolver(key));
+		return scaleGuiArt(key, loadBamFactoryUncached(key));
+	}
+
+	function loadBamFactoryUncached(key) {
 		return memo(bamFactories, key, "BAM", () => {
 			const bytes = scheduler.getBytesSync(key, extToType("bam"));
 			if (!bytes) return null;
@@ -2343,6 +2376,38 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  * setup is always the running game's own. The port mounts the same sets as data, and this map
  * is the resref lookup over them.
  */
+/**
+ * IWE-8: Actor.cpp:399–429 notes EE per-animation INIs, but upstream has no
+ * IWD:EE profile. Its general.move_scale is a movement rate, not the inverse
+ * PST walkscale. Only replace the inherited stock table, never a mod's table.
+ */
+export function createAnimationRateLookup(gameType, scheduler) {
+	if (gameType !== "iwdee") return null;
+	const table = scheduler.getTextSync("MOVERATE", extToType("2da"));
+	if (table !== UNHARDCODED_IWDEE["moverate.2da"]) return null;
+	const rates = new Map();
+	return (id) => {
+		if (!Number.isInteger(id) || id < 0 || id > 0xffff) return null;
+		if (rates.has(id)) return rates.get(id);
+		const ref = id.toString(16).padStart(4, "0").toUpperCase();
+		const text = scheduler.getTextSync(ref, extToType("ini"));
+		const raw = text ? parseIni(text).getKeyAsString("general", "move_scale", "").trim() : "";
+		const rate = /^\d+$/.test(raw) && Number(raw) <= 255 ? Number(raw) : null;
+		if (raw && rate === null)
+			Log(LogLevel.WARNING, "Boot", "Invalid move_scale {} in {}.ini", raw, ref);
+		return rememberBounded(rates, id, rate, 256);
+	};
+}
+
+/**
+ * Port addition (r2303, IWE-2; decisions.md): per game type, the GUI BAMs shipped at an
+ * integer multiple of their CHU size, which the resource cache scales down once
+ * (`AnimationFactory.scaleFramesDown`). Only IWD:EE needs one.
+ */
+const GUI_ART_SCALE_BY_TYPE = Object.freeze({
+	iwdee: IWDEE_GUI_ART_SCALE,
+});
+
 const GEMRB_INI_BY_TYPE = Object.freeze({
 	bg2: UNHARDCODED_BG2,
 	bg2ee: UNHARDCODED_BG2EE,
@@ -3606,6 +3671,7 @@ export async function bootEngine({
 		// CharAnimations services: GetAnimation loads parts through the BAM factory
 		// (CharAnimations.cpp:958), SetupColors reads core->GetPalette16 and named palettes.
 		createCharAnimations: charAnimationsFactory,
+		getAnimationMovementRate: createAnimationRateLookup(gameType, scheduler),
 		gameData: null,
 		game: null, // filled below
 		// core->LoadSymbol + GetSymbol (Interface.cpp): the racial kill counter (KILL_<RACE>_CNT,
@@ -4174,6 +4240,22 @@ export async function bootEngine({
 	// DoStep denominator, Movable.cpp:499), GroundCircleBAM*, TextScreenSpeed, the PST voodoo
 	// range, MaxFXOpcode and the MinWidth/MinHeight floor — from the game type's gemrb.ini.
 	loadGemRBINIScalars(gameIni, { gameData, features, config });
+	// Port addition (rule 12): upstream builds the display from config.Width/Height
+	// (Interface.cpp:458–466), so the two can never differ there. Here the host's driver
+	// owns the display size, so a config that disagrees would make every script reading
+	// GetSystemVariable(SV_WIDTH/SV_HEIGHT) lay out for the wrong screen (GUIOPTExtra.py:81's
+	// full-screen window shrank to 640×480 on a 1024×768 display) — say so.
+	{
+		const shown = getVideoDriver()?.screenSize;
+		if (shown && (shown.w !== config.Width || shown.h !== config.Height)) {
+			logTo(
+				logger,
+				LOG_LEVEL.WARNING,
+				"Core",
+				`config Width/Height ${config.Width}x${config.Height} differ from the ${shown.w}x${shown.h} display; SV_WIDTH/SV_HEIGHT will not match the screen`,
+			);
+		}
+	}
 
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);
@@ -4493,6 +4575,7 @@ export async function bootEngine({
 		// Interface.cpp:867–882 — StartGameControl, ChangeMap(protagonist) and the
 		// game window attach: the host's map entry, given the first selected PC.
 		enterGame: null,
+		entryFailed: null, // hosted failure at the pre-game entry boundary (Interface.cpp:2620)
 		// specs/boot-order.md §3: the host's dev-entry recipe DevStart/DevSetup read (which
 		// party, or which save). Null outside a dev entry.
 		devEntry: null,
@@ -5153,6 +5236,12 @@ export async function bootEngine({
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:53)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,
+					// r2299 (MECH-2): Highlightable::TryPickLock / TryDisarm (Highlightable.cpp)
+					// share `gamedata->GetXPBonus(XP_LOCKPICK|XP_DISARM, level)` and call
+					// `core->GetGameControl()->ResetTargetMode()`. Neither seam was supplied, so
+					// every picked lock and removed trap shared 0 XP and left the target mode on.
+					getXPBonus: (bonusType, level) => gameData.getXPBonus(bonusType, level),
+					resetTargetMode: () => coreGameControl?.resetTargetMode?.(),
 					// OverHeadMsg::Draw seams for containers/doors/info-points (:140–194)
 					video: () => video,
 					getTextFont: () => getTextFont(),
@@ -6244,9 +6333,35 @@ export async function bootEngine({
 		});
 	}
 
+	// GUIREC.py:328–381 — the advancing class is displayed first even
+	// when its level lives in IE_LEVEL2 (LUCommon.py:134–142).
+	function classProgress(pc) {
+		const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
+		if (!row) return [];
+		const levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((s) => pc.getStat(s));
+		return getClassProgress(
+			gameData,
+			row,
+			levels,
+			pc.getStat(IE.IE_XP),
+			dualClassInfo(pc, gameData, classTables),
+		);
+	}
+
 	/** DCMainDonePress's numeric class switch (DualClass.py:148–240), run by core/DualClass.js. */
 	async function dualClassSeam(pc, newClassName, opts = {}) {
-		const r = dualClass(pc, gameData, classTables, newClassName, opts);
+		// DualClass.py:511–534 — the window supplies its picks. A direct
+		// switch uses the same slot tables without opening a picker.
+		const family = guiGameFamilyFlags();
+		const grants =
+			family.isPST || family.isIWD2
+				? {}
+				: {
+						saveProfs: (actor) => saveDualClassProfs(actor, newClassName, guiScriptSvc()),
+						dumpItems: (actor) => dumpUnusableItems(actor, guiScriptSvc()),
+						grantSpells: (actor, name) => grantDualClassSpells(actor, name, guiScriptSvc()),
+					};
+		const r = dualClass(pc, gameData, classTables, newClassName, { ...grants, ...opts });
 		if (r.ok) pc.refreshEffects?.();
 		return r;
 	}
@@ -6259,6 +6374,7 @@ export async function bootEngine({
 			prepareLevelUp: prepareLevelUpSeam,
 			dualClass: dualClassSeam,
 			devEntry: guiHooks.devEntry, // DevStart/DevSetup recipe (specs/boot-order.md §3)
+			entryFailed: guiHooks.entryFailed,
 			...dialogGuiSvc(),
 			...scriptCoreSeams,
 			/** core->timer.SetMoveViewPort (GlobalTimer.cpp:43–60) — MapControl::UpdateViewport
@@ -6532,12 +6648,12 @@ export async function bootEngine({
 			/** GemRB.LoadGame(save) (GUIScript.cpp:324–331) → Interface::SetupLoadGame
 			 * (Interface.cpp:2500–2504): queue the holder; HandleFlags loads it (BO-6 holds
 			 * QF_ENTERGAME until the port's async load settles). */
-			setupLoadGame: (save) => queueLoadGame(save),
+			setupLoadGame: queueLoadGame,
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.
 			prepareCampaign: () =>
 				!getWorldMap() || (!game.npcs.length && !game.pcs.length)
-					? loadCampaignTemplate(gameNameResRef, getWorldMapNames()[0])
+					? loadCampaignTemplate(gameNameResRef, ...getWorldMapNames())
 					: undefined,
 			gs: guiHooks.windowServices?.gs ?? guiScript, // GUIScript-module seams
 			hasFeature: hf,
@@ -7287,6 +7403,7 @@ export async function bootEngine({
 				quitGame: pumpQuitGame,
 				closeAllWindows: pumpCloseWindows,
 				enterGame: runEnterGame,
+				loadFailed: guiHooks.entryFailed,
 				resetTimer,
 				guiscript: guiScriptEngine,
 			},
@@ -7399,7 +7516,8 @@ export async function bootEngine({
 		// CustomizeChar (bg2/CharGenEnd.py:103–110): use the standard biography
 		// for a newly created character without a custom BIO token.
 		// GameCheck.IsBG2OrEE (GameCheck.py:39–40) — the one home for the family test.
-		if (guiGameFamilyFlags().isBG2OrEE) actor.StrRefs[Verbal.Bio] = 33347;
+		if (guiGameFamilyFlags().isBG2OrEE || guiGameFamilyFlags().isBGEE)
+			actor.StrRefs[Verbal.Bio] = defaultBiographyRef(guiFamilyFlagsProbe());
 		// the spellbook comes from the Actor ctor (Actor.h:479 by-value member);
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
@@ -7841,8 +7959,8 @@ export async function bootEngine({
 	// the keymap's, not only the quick-save shortcut.
 	guiHooks.resolveKey = (key, group) => keyMap.resolveKey(key, group);
 
-	const readCampaignWorldMap = (bytes, ref = worldMapRef) =>
-		buildWorldMapArray(parseWmp({ name: `${ref}.wmp`, bytes }), {
+	const readCampaignWorldMap = (bytes, ref = worldMapRef, bytes2 = null, ref2 = "") =>
+		buildWorldMapArray(parseWmp({ name: `${ref}.wmp`, bytes, bytes2, name2: `${ref2}.wmp` }), {
 			getString,
 			getMapSprite: mapImage,
 			getAnimationFactory: cache.peekBamFactory,
@@ -7850,23 +7968,53 @@ export async function bootEngine({
 			loadTable: (ref) => gameData.loadTable(ref, true),
 		});
 
-	/** Load the unmodified campaign template before entering its first area. */
-	async function loadCampaignTemplate(ref = "BALDUR", mapRef = worldMapRef) {
+	function validateGamParty(records) {
+		const slots = new Set(records.map(({ partyOrder }) => partyOrder));
+		// ConsolidateParty (Game.cpp:304–318) assumes unique, one-based byte slots.
+		if (slots.size !== records.length || [...slots].some((slot) => slot >= 0xff))
+			throw new Error("Saved party has invalid slot numbers");
+	}
+
+	function loadedGameArea(gam) {
+		return resolveSavedGameArea(gam, {
+			loadTable: (ref, silent) => gameData.loadTable(ref, silent),
+			getDictionary: (name, fallback) => dictionary.get(name) ?? fallback,
+		});
+	}
+
+	/** Load the unmodified campaign from the game resource path (Interface.cpp:2539–2545). */
+	async function loadCampaignTemplate(
+		ref = "BALDUR",
+		mapRef = worldMapRef,
+		mapRef2 = "",
+		versionOverride = GAMVersion.GemRB,
+	) {
 		if (game.maps.length || game.pcs.length || game.npcs.length)
 			throw new Error("Campaign template requires a fresh game");
 		const bytes = await scheduler.getBytes(ref, extToType("gam"));
 		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
 		const gam = parseGam({ name: `${ref}.gam`, bytes }, gamOptions);
-		if (gam.party.length) throw new Error("A saved party requires save-game loading");
-		const actors = await loadGamActors(gam.npcs, "Campaign");
+		validateGamParty(gam.party);
+		const [party, actors] = await Promise.all([
+			loadGamActors(gam.party, "Party"),
+			loadGamActors(gam.npcs, "Campaign"),
+		]);
 		await prepareNpcReplacements(actors);
 		// Interface.cpp:2507–2511,2573–2589,2607–2609 stages GAM and WMP
 		// before publishing the replacement world. The fresh-game bridge already
 		// owns its empty Game, so defer applying GAM state until both are ready.
 		const wmpBytes = await scheduler.getBytes(mapRef, extToType("wmp"));
-		if (!wmpBytes) throw new Error(`Campaign world map ${mapRef}.wmp not found`);
-		const newWorldMap = readCampaignWorldMap(wmpBytes, mapRef);
-		importCampaignTemplate(game, gam, actors);
+		const wmpBytes2 = mapRef2 ? await scheduler.getBytes(mapRef2, extToType("wmp")) : null;
+		if (!wmpBytes && !wmpBytes2) throw new Error(`Campaign world map ${mapRef}.wmp not found`);
+		const newWorldMap = wmpBytes
+			? readCampaignWorldMap(wmpBytes, mapRef, wmpBytes2, mapRef2)
+			: readCampaignWorldMap(wmpBytes2, mapRef2);
+		const options = { saveAsOriginal: config.SaveAsOriginal, versionOverride };
+		const currentArea = party.length ? loadedGameArea(gam) : null;
+		requireActiveLoad("campaign");
+		// GAMImporter.cpp:172–192 — a base GAM may contain an authored party.
+		if (party.length) importSavedGame(game, gam, party, actors, currentArea, options);
+		else importCampaignTemplate(game, gam, actors, options);
 		++auxLoad;
 		tlkImporter.closeAux();
 		logger.message(
@@ -7882,11 +8030,15 @@ export async function bootEngine({
 	}
 
 	/** Interface::LoadGame (Interface.cpp:2507–2611), with the host supplying the slot bytes. */
-	async function loadSavedGame({ gam: gamBytes, sav: savBytes, wmp: wmpBytes }) {
+	async function loadSavedGame(
+		{ gam: gamBytes, sav: savBytes, wmp: wmpBytes },
+		versionOverride = GAMVersion.GemRB,
+	) {
 		if (game.maps.length || game.pcs.length || game.npcs.length)
 			throw new Error("Save loading requires a fresh game");
 		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, gamOptions);
 		if (!gam.party.length) throw new Error("Saved game has no party");
+		validateGamParty(gam.party);
 		// Port addition (debugging aid): what is being restored.
 		logger.message(
 			"SaveGame",
@@ -7895,10 +8047,6 @@ export async function bootEngine({
 			gam.npcs.length,
 			savBytes?.length ?? 0,
 		);
-		const slots = new Set(gam.party.map(({ partyOrder }) => partyOrder));
-		// ConsolidateParty (Game.cpp:304–318) assumes unique, one-based byte slots.
-		if (slots.size !== gam.party.length || [...slots].some((slot) => slot >= 0xff))
-			throw new Error("Saved party has invalid slot numbers");
 		// LoadGame (Interface.cpp:2530): the saved files of the previous game leave the cache
 		for (const key of [...cacheDirectory.keys()])
 			if (key.toLowerCase().startsWith(`${CachePath.toLowerCase()}/`) && savedExtension(key))
@@ -7914,10 +8062,7 @@ export async function bootEngine({
 			: wmpBytes;
 		if (!mapBytes) throw new Error(`Saved world map ${mapRef}.wmp not found`);
 		const newWorldMap = readCampaignWorldMap(mapBytes, mapRef);
-		const currentArea = resolveSavedGameArea(gam, {
-			loadTable: (ref, silent) => gameData.loadTable(ref, silent),
-			getDictionary: (name, fallback) => dictionary.get(name) ?? fallback,
-		});
+		const currentArea = loadedGameArea(gam);
 		const areaType = extToType("are");
 		const areaBytes =
 			source.getResource(currentArea, areaType)?.data ??
@@ -7936,7 +8081,11 @@ export async function bootEngine({
 			readSaveAux(archive),
 		]);
 
-		importSavedGame(game, gam, party, actors, currentArea);
+		requireActiveLoad("save");
+		importSavedGame(game, gam, party, actors, currentArea, {
+			saveAsOriginal: config.SaveAsOriginal,
+			versionOverride,
+		});
 		// GemRB extracts the save into CachePath, so files written there later (SwapoutArea,
 		// SaveStore) replace the saved ones. The SAV source sits right behind the cache.
 		const searchPath = scheduler.rm.searchPath;
@@ -7949,6 +8098,15 @@ export async function bootEngine({
 		tlkImporter.overrideTlk = auxiliary;
 		publishWorldMap(newWorldMap);
 		return gam;
+	}
+
+	/** LoadGame publishes only to the Interface that ran it (Interface.cpp:2607–2609). */
+	function requireActiveLoad(resource) {
+		if (interfaceGetGame() !== game) {
+			const error = new Error(`Cannot finish loading a ${resource} from a closed game session`);
+			logger.warning("SaveGame", "{}", error.message);
+			throw error;
+		}
 	}
 
 	/** Read a stream's remaining bytes (upstream LoadGame hands whole streams to plugins). */
@@ -7978,38 +8136,39 @@ export async function bootEngine({
 		};
 	}
 
-	/** The QF_LOADGAME half (:845–851): unpack the queued holder into loadSavedGame. */
-	function pumpLoadGame(save) {
-		if (!save) {
-			logger.error("Core", "HandleFlags: QF_LOADGAME set with no queued save");
-			return null;
-		}
-		const gam = save.getGame?.() ?? null;
-		const sav = save.getSave?.() ?? null;
-		const wmpStream = save.getWmap?.(0) ?? null;
+	/** Read and close the slot's streams before handing their bytes to the async loader. */
+	function readSlotStreams(save) {
+		let gam;
+		let sav;
+		let wmp;
 		try {
-			if (!gam || !sav) {
-				logger.error("SaveGame", "Queued save '{}' has no GAM/SAV stream", save.getName?.() ?? "?");
-				// Interface.cpp:2620 — upstream error() FATAL-aborts on any load
-				// failure; the hosted engine logs FATAL verbatim and returns null
-				// instead of killing the host process (recorded deviation, r1455).
-				logTo(logger, LOG_LEVEL.FATAL, "Core", "Unable to load game.");
-				return null;
-			}
-			try {
-				return loadSavedGame({
-					gam: streamBytes(gam),
-					sav: streamBytes(sav),
-					wmp: wmpStream ? streamBytes(wmpStream) : null,
-				});
-			} catch (err) {
-				logTo(logger, LOG_LEVEL.FATAL, "Core", "Unable to load game."); // Interface.cpp:2620
-				throw err;
-			}
+			gam = save.getGame?.();
+			sav = save.getSave?.();
+			if (!gam || !sav)
+				throw new Error(`Queued save '${save.getName?.() ?? "?"}' has no GAM/SAV stream`);
+			wmp = save.getWmap?.(0);
+			return { gam: streamBytes(gam), sav: streamBytes(sav), wmp: wmp ? streamBytes(wmp) : null };
 		} finally {
 			gam?.close?.();
 			sav?.close?.();
-			wmpStream?.close?.();
+			wmp?.close?.();
+		}
+	}
+
+	/** HandleFlags (Interface.cpp:845–851) consumes a save holder or the default load. */
+	async function pumpLoadGame(save, versionOverride) {
+		try {
+			// Interface.cpp:2539–2545 — a null save loads the configured base GAM and WMPs.
+			if (save === null) {
+				const [mapRef, mapRef2] = getWorldMapNames();
+				return await loadCampaignTemplate(gameNameResRef, mapRef, mapRef2, versionOverride);
+			}
+			return await loadSavedGame(readSlotStreams(save), versionOverride);
+		} catch (err) {
+			// Interface.cpp:2620 aborts; the hosted loader rejects so the flag
+			// pump suppresses follow-up actions without terminating the host.
+			logTo(logger, LOG_LEVEL.FATAL, "Core", `Unable to load game. ${err?.message ?? err}`);
+			throw err;
 		}
 	}
 
@@ -8038,6 +8197,7 @@ export async function bootEngine({
 			quitGame: pumpQuitGame,
 			closeAllWindows: pumpCloseWindows,
 			enterGame: runEnterGame,
+			resetTimer,
 			guiscript: guiScriptEngine, // :889–893 CHANGESCRIPT → LoadScript + OnLoad
 		});
 	}
@@ -8477,35 +8637,27 @@ export async function bootEngine({
 		// (wave-8 #15 / w9-ui residual, fixed r1641).
 		prepareLevelUp: prepareLevelUpSeam,
 		levelUp: async (pc) => {
+			const family = guiGameFamilyFlags();
 			const result = levelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
-				isAnyEE: guiGameFamilyFlags().isAnyEE, // see prepareLevelUp above
-				isBG1: guiGameFamilyFlags().isBG1,
-				// LevelUp.py:532–533 asks GameCheck.IsBG2OrEE for the proficiency arm; the
-				// families are disjoint, so the engine-side default is a logged refusal and
-				// this is the answer (wave-18 W18-S3-02).
-				isBG2OrEE: guiGameFamilyFlags().isBG2OrEE,
+				isAnyEE: family.isAnyEE,
+				// LevelUp.py:458–498 is the shared 2E flow. PST and IWD2 have
+				// their own scripts and spellbook rules.
+				...(family.isPST || family.isIWD2
+					? { isBG1: family.isBG1, isBG2OrEE: family.isBG2OrEE }
+					: levelUpServices(guiScriptSvc())),
 			});
 			if (result.ok) pc.refreshEffects?.();
 			return result;
 		},
 		/** CanDualClass (GUICommon.py:545): eligibility and the classes the character may switch to. */
 		canDualClass: (pc) => canDualClass(pc, gameData, classTables),
-		/** Dual-class the PC into `newClassName` (the numeric core of DCMainDonePress; no pick screens). */
 		dualClass: dualClassSeam,
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
-		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
-		classProgress: (pc) => {
-			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
-			if (!row) return [];
-			const levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((s) => pc.getStat(s));
-			return getClassProgress(gameData, row, levels, pc.getStat(IE.IE_XP));
-		},
-		/** XP needed for the next level of the PC's primary class (0 when capped/unknown). */
-		nextLevelXP: (pc) => {
-			const name = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)]?.split("_")[0];
-			return name ? getNextLevelExp(gameData, name, pc.getStat(IE.IE_LEVEL)) : 0;
-		},
+		/** Records order, with the original class frozen on a dual. */
+		classProgress,
+		/** Next threshold of the primary or advancing class (0 when capped/unknown). */
+		nextLevelXP: (pc) => classProgress(pc)[0]?.next ?? 0,
 		getHCStringAsync,
 		canUseItemType: (slottype, item, actor, feedback, equipped, say) =>
 			interfaceCanUseItemType(slottype, item, actor, feedback, equipped, say),

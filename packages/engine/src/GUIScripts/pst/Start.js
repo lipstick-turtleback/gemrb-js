@@ -156,7 +156,7 @@ export function quitPress(svc) {
  */
 export function newLifePress(svc) {
 	svc.setVar?.("PlayMode", 0); // :61
-	svc.loadGame?.(null); // :62 LoadGame(None) — the base game
+	svc.setupLoadGame?.(null); // :62 LoadGame(None) — the base game
 	svc.setNextScript?.("NewLife"); // :63
 }
 

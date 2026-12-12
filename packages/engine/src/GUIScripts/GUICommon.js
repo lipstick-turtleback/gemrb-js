@@ -13,7 +13,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import { GTV, getPlayerStat, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isBG1, isBG2OrEE, isHOW, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { RES } from "./ieRestype.js";
@@ -245,7 +245,8 @@ export function displayAC(actor, window, labelId, svc) {
 	if (!label) return;
 	label.setText(
 		String(
-			actor.getStat(IE.IE_ARMORCLASS) + getACStyleBonus(actor, svc.gameData, svc.GetCombatDetails),
+			getPlayerStat(actor, IE.IE_ARMORCLASS) +
+				getACStyleBonus(actor, svc.gameData, svc.GetCombatDetails),
 		),
 	);
 	label.setTooltip(svc.getString(17183));
@@ -637,7 +638,7 @@ export function isWarrior(actor, svc, tables = null) {
 	const className = getClassRowName(actor, -1, t);
 	const hasWarriorName = (name) =>
 		["FIGHTER", "PALADIN", "RANGER", "MONK", "BARBARIAN"].some((c) => name.includes(c));
-	if (isPST(svc)) return hasWarriorName(className); // no column there (:646–648)
+	if (isPST(svc)) return className.includes("FIGHTER"); // GUICommon.py:644–648
 	const warrior = hasWarriorName(className);
 	if (isDualClassed(actor, t)) {
 		const dualedFrom = actor.getStat(IE.IE_MC_FLAGS) & MC_WAS_ANY_CLASS;

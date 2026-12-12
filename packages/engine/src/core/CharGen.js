@@ -634,10 +634,26 @@ export function getStartingXP(
 /**
  * Per-class progress for a (multi)class character (LUCommon.GetNextLevels/GetNextLevelExp): the class
  * names come from the class row name ("FIGHTER_DRUID"), levels ride IE_LEVEL/2/3 in that order, and XP
- * is divided evenly between the classes. Dual-classed characters are not modelled (first class only).
+ * is divided evenly between the classes. Dual classes advance only their new class.
  * @returns {{name: string, level: number, xp: number, next: number}[]}
  */
-export function getClassProgress(gameData, classRowName, levels, totalXp) {
+export function getClassProgress(gameData, classRowName, levels, totalXp, dual = null) {
+	// GUIREC.py:328–381 — the former class keeps its level minimum,
+	// even after reactivation. Only the new class has a next threshold.
+	if (dual) {
+		const { newName, newIdx, oldName, oldIdx } = dual;
+		const level = levels[newIdx];
+		const oldLevel = levels[oldIdx];
+		return [
+			{ name: newName, level, xp: totalXp, next: getNextLevelExp(gameData, newName, level) },
+			{
+				name: oldName,
+				level: oldLevel,
+				xp: oldLevel > 0 ? getNextLevelExp(gameData, oldName, oldLevel - 1) : 0,
+				next: 0,
+			},
+		];
+	}
 	const names = classRowName.split("_").filter(Boolean);
 	const share = Math.floor(totalXp / Math.max(1, names.length));
 	return names.map((name, i) => ({
@@ -1081,10 +1097,18 @@ export function resolveClassAbilities(
 }
 
 /**
- * the memorization-slot block of the level-up path (LevelUp.py:565–591) — the slots each
- * caster class gets at its level: wizard
- * from clskills MAGESPELL (MXSPLWIZ, row=level, col=spell level), priest from CLERICSPELL/DRUIDSPELL
- * (MXSPLPRS…). Only raises counts, never lowers.
+ * The memorization slots each caster class gets at its level, for the facade's chargen
+ * (`finishChargen`) and level-up commit. The wizard table comes from clskills MAGESPELL
+ * (MXSPLWIZ, MXSPLBRD…) and the priest table from CLERICSPELL/DRUIDSPELL (MXSPLPRS…).
+ * Only raises counts, never lowers.
+ *
+ * Both tables are read by row and column **label** (`str(Level)`, `str(i+1)`), as chargen's
+ * `SetupSpellLevels` (Spellbook.py:648, called from bg2/CharGen6.py:49,89) and level-up's
+ * `GetNewSpells` (LevelUp.py:638–639) do. Some tables omit low levels: MXSPLBRD starts at row
+ * `2`. r2298 (MECH-1): the wizard branch used to read `GetValue(Level-1, i)` by row index, the
+ * addressing of ReactivateBaseClass (LevelUp.py:572), which a bard never reaches. That gave a
+ * bard the next level's slots (a level-1 bard had a first-level slot). Reactivation keeps its
+ * own index-addressed copy (core/LevelUp.js reactivateBaseClass).
  */
 export function setupSpellSlots(actor, gameData, tables, classes = actorClasses(actor, tables)) {
 	const book = actor.spellbook;
@@ -1096,8 +1120,8 @@ export function setupSpellSlots(actor, gameData, tables, classes = actorClasses(
 		if (mageTable && mageTable !== "*") {
 			const tm = gameData.loadTable(mageTable, true);
 			if (!tm) continue;
-			for (let i = 0; i < 9; i++) {
-				const num = tm.queryFieldSigned(level - 1, i);
+			for (let i = 0; i < tm.getColumnCount(); i++) {
+				const num = tm.queryFieldSigned(String(level), String(i + 1));
 				if (num > book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, i, true))
 					book.setMemorizableSpellsCount(num, IE_SPELL_TYPE_WIZARD, i);
 			}

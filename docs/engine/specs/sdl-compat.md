@@ -1,6 +1,6 @@
 # SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2
 
-Status: drawing and input paths ported and pinned (2026-11-28). Gamepad, touch and the GL branch pending.
+Status: drawing and input paths ported and pinned (2026-11-28); input senders follow SDL_mouse.c/SDL_keyboard.c (2026-12-12, r2320). The GL branch is pending.
 
 ## Idea
 
@@ -90,6 +90,8 @@ SDL behaviour the input path keeps (round r1330):
   aliases read as in C (`event.jdevice.which`, `event.key.keysym.sym` on any event) and a
   reused event never keeps stale members. Floats are C floats. `makeSDLEvent()` builds one
   for tests.
+- Touch: FINGERUP reports the finger's last position (`SDL_SendTouch`: `finger->x/y`) and
+  finger events carry the window id (r2321).
 - Touch: the adapter feeds touch pointers as SDL touch device 1 (`Emscripten_HandleTouch`:
   pointer id = finger, coordinates normalized to the canvas, pressure 1) and cancels the
   browser's compatibility mouse events. The proxy runs SDL_touch.c: finger state for
@@ -97,12 +99,58 @@ SDL behaviour the input path keeps (round r1330):
   `which = SDL_TOUCH_MOUSEID` (`SDL_HINT_TOUCH_MOUSE_EVENTS`, default on), unchanged
   motion dropped. It also runs SDL_gesture.c's multigesture inside `SDL_PushEvent`.
 - Game controllers: `sdl-gamepad.js` reads the Gamepad API inside `SDL_PumpEvents` (which
-  `SDL_PollEvent` runs) while the joystick subsystem is up. A "standard" pad is a game
-  controller: axes are `(Sint16)(v * 32767)`, the triggers map button→axis, and the
-  buttons follow the standard layout. Devices appear only after the browser exposes them
-  (first button press). CONTROLLERDEVICEADDED carries the device index and REMOVED the
-  instance id. Axis and button events go to opened controllers only.
+  `SDL_PollEvent` runs) while the joystick subsystem is up. Every pad is a game controller:
+  SDL2 for Emscripten has one mapping, the `default,Standard Gamepad,…` line under
+  `#ifdef SDL_JOYSTICK_EMSCRIPTEN` (`SDL_gamecontrollerdb.h`), which
+  `SDL_PrivateGetControllerMapping` uses for any joystick without its own, so
+  `SDL_GameControllerName` is "Standard Gamepad". Axes are `(Sint16)(v * 32767)`, the
+  triggers map button→axis (0/32767), and the buttons follow the standard layout. A pad
+  state is read when its timestamp changed or is 0. Devices appear only after the browser
+  exposes them (first button press). CONTROLLERDEVICEADDED carries the device index and
+  REMOVED the instance id. `SDL_GameControllerInit` announces controllers already attached.
+  A removal first recenters an opened controller (`RecenterGameController`: button-ups,
+  non-zero axes to 0), then REMOVED goes out for any removed joystick while the
+  game-controller subsystem is up. Axis and button events go to opened controllers only;
+  `SDL_GameControllerGetButton/GetAxis` read the last values sent (r2321).
+- Subsystems (r2321, `SDL.c`): reference counted per flag (`SDL_SubsystemRefCount`,
+  saturating at 255), in SDL's init order (EVENTS, TIMER, VIDEO, AUDIO, JOYSTICK,
+  GAMECONTROLLER) and quit order. VIDEO, AUDIO and JOYSTICK imply EVENTS; GAMECONTROLLER
+  implies JOYSTICK. `SDL_WasInit` answers per flag (0 asks about everything). A real video
+  init starts text input; a real audio quit closes every open device; a real joystick quit
+  forgets the devices (the pad pump enumerates them again on the next init).
+- One SDL per page (r2321): `apps/game` creates one `createSDL()` with its logger.
+  `createSDLAudio({ SDL })` and `createSDLVideo(canvas, { SDL })` attach to it, the video
+  side through `setVideoHost()` (canvas, backend, refresh rate, fullscreen, capture, cursor,
+  title, event pump). GemRB links one libSDL2, so audio and video share one tick base, one
+  subsystem table and one error string.
 - Mouse buttons: only DOM buttons 0–2 (`Emscripten_HandleMouseButton` ignores the rest).
+- Senders (r2320, [audit](../audit-sdl-web-adapters-2026-12-12.md)): the adapter calls the
+  functions a video backend calls and the proxy keeps SDL's bookkeeping.
+  `sendMouseMotion` is `SDL_PrivateSendMouseMotion` (absolute): `xrel/yrel` against the last
+  position (0 on the first), a motion that does not move the mouse is dropped, `state` is
+  SDL's button mask. `sendMouseButton` is `SDL_PrivateSendMouseButton`: a redundant state is
+  dropped, `clicks` counts presses within `SDL_MOUSE_DOUBLE_CLICK_TIME` (500 ms) and
+  `_RADIUS` (32 px), capped at 255, and x/y are SDL's stored mouse position (the adapter
+  sends a motion to the press point first). `SDL_GetMouseState` reads that state. Wheel
+  events carry `mouseX/mouseY` (the stored position) and `windowID`.
+- Keyboard: `sendKeyboardKey(state, scancode, sym, mod)` keeps `SDL_GetKeyboardState`
+  (512 scancodes); repeat is a press of a key already down, a release of a key that is not
+  down and scancode 0 are dropped. The backend syncs `mod` from the host per event, with
+  left/right bits from which modifier keys are held. `resetKeyboard` (`SDL_ResetKeyboard`,
+  window blur) releases every held key and clears its modifier bit; lock bits stay.
+- Text: `sendKeyboardText` is `SDL_SendKeyboardText`: posted only while text input is on,
+  dropped when the first byte is a control character, split into 31-byte pieces on UTF-8
+  boundaries. The adapter types one code point per keydown (astral characters included),
+  except Ctrl or Cmd shortcuts; Ctrl+Alt (AltGr) types. `SDL_InitSubSystem(SDL_INIT_VIDEO)`
+  starts text input as `SDL_VideoInit` does; GemRB stops it in `CreateSDLDisplay` once the
+  refresh rate is known (`SDL20Video.cpp`, port :421).
+- Window events: `sendWindowEvent` drops ENTER/LEAVE when `SDL_WINDOW_MOUSE_FOCUS` already
+  matches and FOCUS_GAINED/LOST when `SDL_WINDOW_INPUT_FOCUS` does. The adapter listens to
+  `mouseenter`/`mouseleave` (motion to the crossing point first, `Emscripten_HandleMouseFocus`)
+  and window `focus`/`blur` (`Emscripten_HandleFocus`: blur resets the keyboard, then
+  FOCUS_LOST). Events carry the window id (`SDL_GetWindowID`, first window 1).
+- Errors: one `SDL_GetError` string per process, as in SDL. An instance created without
+  `log` installs a `console.error` hook rather than clearing the hook (rule 12).
 - Event queue: bounded at `SDL_MAX_QUEUED_EVENTS` (65535); a full queue refuses the push
   with "Event queue is full", logged once per full episode.
 - The clipboard: `@grb/sdl` keeps a mirror of the system clipboard that the host feeds
@@ -123,7 +171,9 @@ SDL behaviour the input path keeps (round r1330):
   installs the config before `Init`.
 - The display is created at the host's video mode (`createSDLVideo` `width`/`height`),
   with the refresh rate measured from `requestAnimationFrame` beforehand (bounded, 0 if
-  rAF stalls).
+  rAF stalls). A hidden page waits until it is visible before sampling: at 0 Hz GemRB's
+  `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:246–255`), and
+  text input would stay on (r2321, SWA-20).
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.
@@ -151,8 +201,9 @@ backends. Result (2026-11-28, Chromium): software, raw WebGL2 and Pixi are byte-
 Two rules had to match the GPU first: the software rasterizer uses the top-left fill rule
 for triangle edges, and untextured GL draws sample a 1×1 white texture so a render
 target's own texture is never on a sampler (WebGL refuses that feedback loop).
-The older `pixi-video.js` driver (Pixi display objects, approximate blends) stays as a
-separate option.
+The older `pixi-video.js` and `canvas-video.js` drivers (approximate blends, their own host
+input path) were retired in r2324; the SDL driver is the only one
+([audit](../audit-host-input-drivers-2026-12-12.md)).
 
 ## Audio (r1698)
 
@@ -176,5 +227,9 @@ Host limits (recorded in the driver header and in decisions.md r1698):
   thread. The rest of the chunk is parked and `MusicLoop.tick` resumes it.
 - There are no destructors, so `Stop`/`Mix_FreeChunk` on the last `Holder` are not modelled.
 - `SDL_ConvertAudio` resamples linearly. SDL 2.30 uses a windowed-sinc filter.
+- The host output belongs to the device that opened it last; another device's close or
+  pause leaves it alone (`close_audio_device` touches only its own device, r2321).
+- One script processor at a time: a reopen detaches the previous one first, and a refused
+  `createScriptProcessor` fails the open with a logged reason (r2320).
 - The browser device runs at 22050 Hz (SDLAudio's rate). At other rates, SDLAudio's
   `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:240).

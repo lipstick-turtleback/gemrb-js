@@ -30,6 +30,7 @@ import { Region, Size } from "../core/Region.js";
 import { Color, ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
 import { StoreActionFlags } from "../core/Store.js";
+import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import {
@@ -189,7 +190,7 @@ export function tryAutoIdentification(
 /** :975–979 / :988–992 — PST speaks the PC's personalised "identified" line (35685 plus the
  * SPECIFIC offset) through GetString(ref, 2); the rest play DEF_IDENTIFY (CHU-72). */
 export function identifySound(svc, pc) {
-	if (isPST(svc)) playAttachedStringSound(getPSTPersonalizedRef(pc, 35685));
+	if (isPST(svc)) svc.gs.getString(getPSTPersonalizedRef(pc, 35685), STRING_FLAGS.SOUND);
 	else svc.PlaySound?.(DEF_IDENTIFY);
 }
 
@@ -1037,7 +1038,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			window,
 			9,
 			svc.getString(strrefs[4]),
-			itemPress(window, () => readItemWindow(svc, pc, entry, nativeSlot, fn.spell)),
+			itemPress(window, () => readItemWindow(svc, pc, entry, slot, fn.spell)),
 		);
 	} else if (container) {
 		// GE_ALWAYS_OPEN_CONTAINER_ITEMS (:504–507): skip the page, open the store.
@@ -1214,16 +1215,8 @@ export function getPSTPersonalizedRef(pc, baseRef) {
 }
 
 /**
- * `GemRB.GetString(strref, 2)` — the PST calls fetch a string with its attached sound
- * played. Sounds are the documented no-op seam, so the request is logged instead.
- */
-function playAttachedStringSound(strref) {
-	Log(LogLevel.DEBUG, "GUIScript", "GetString({}, 2): the attached sound is a no-op seam", strref);
-}
-
-/**
  * ReadItemWindow (InventoryCommon.py:897–945). The failures are soft — the scroll is not
- * destroyed; only a successful learn consumes one copy. PST has its own refs and its
+ * destroyed. Attempting the roll consumes one copy even on failure. PST has its own refs and its
  * per-member variant, and TOB (not the BG2 family) gates the three 72xxx/48806 strings.
  * — verified, unit-tested (r1890-inventory-tail.test.js).
  */
@@ -1239,7 +1232,7 @@ export function readItemWindow(svc, pc, entry, slot, spellRef) {
 		svc.playSound?.("GAM_44"); // success!
 		if (isPST(svc)) {
 			const strref = getPSTPersonalizedRef(pc, 35645); // :929 "Spell has been copied"
-			playAttachedStringSound(strref);
+			svc.gs.getString(strref, STRING_FLAGS.SOUND);
 			openErrorWindow(svc, strref);
 			return;
 		}
@@ -1249,7 +1242,7 @@ export function readItemWindow(svc, pc, entry, slot, spellRef) {
 	svc.playSound?.("EFF_M10"); // failure!
 	if (isPST(svc)) {
 		const strref = getPSTPersonalizedRef(pc, 35629); // :936 "Spell has failed…"
-		playAttachedStringSound(strref);
+		svc.gs.getString(strref, STRING_FLAGS.SOUND);
 		openErrorWindow(svc, strref);
 		return;
 	}
@@ -1277,7 +1270,9 @@ export function scrollFailureRef(svc, ret) {
 function openErrorWindow(svc, strref) {
 	// InventoryCommon.py:883 — the item name window lives in the GUIINV pack.
 	const window = svc.loadWindow(7, "GUIINV");
-	bindDialogButton(window, 0, svc.getString(11973), () => window.close()).makeDefault();
+	bindDialogButton(window, 0, svc.getString(isPST(svc) ? 1403 : 11973), () =>
+		window.close(),
+	).makeDefault();
 	window.getControl(3).setText(svc.getString(strref));
 	window.displayModal(ModalShadow.Gray);
 }

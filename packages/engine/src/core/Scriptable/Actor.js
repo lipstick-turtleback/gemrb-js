@@ -2551,7 +2551,7 @@ export class Actor extends Movable {
 	getMaxEncumbrance() {
 		const s = this.services;
 		let max = s.getStrengthBonus?.(3, this.getStat(IE.IE_STR), this.getStat(IE.IE_STREXTRA)) ?? 0;
-		const encMod = s.loadTable?.("encmod");
+		const encMod = s.gameData?.loadTable?.("encmod", true); // Actor.cpp:10371 — optional kit table
 		if (encMod) {
 			const kit = this.getStat(IE.IE_KIT);
 			const mod = encMod.queryFieldSigned?.(this.getKitName?.(kit), "ENCUMBRANCE_MOD_PERCENT") ?? 0;
@@ -3847,9 +3847,15 @@ export class Actor extends Movable {
 	 * Deep game/animation/PCStats limbs ride injected seams (documented per
 	 * branch); everything BG2-critical — 1–6, 9–13 — is faithful law here.
 	 */
-	refreshEffects(first = false, previous = null) {
+	refreshEffects(preparedFirst, previous = null) {
+		// Actor.cpp:2890–2894 — the no-argument overload resets Modified.
+		// AddEffects supplies the already-reset pair (Actor.cpp:2702–2718).
+		const first = preparedFirst ?? !(this.InternalFlags & IF.INITIALIZED);
+		const prev =
+			preparedFirst === undefined
+				? this.resetStats(first)
+				: (previous ?? this.PrevStats ?? this.BaseStats);
 		const s = this.svc();
-		const prev = previous ?? this.PrevStats ?? this.BaseStats;
 
 		// 0. special cleanup (Actor.cpp:2670–2676): reset the bonus spell slots
 		// before the effects re-apply them (AddBonusSpells runs at the tail).
@@ -3984,9 +3990,7 @@ export class Actor extends Movable {
 	 * (ResetStats) before the orchestration re-applies every effect.
 	 */
 	refreshEffectsNow() {
-		const first = !(this.InternalFlags & IF.INITIALIZED);
-		const prev = this.resetStats(first);
-		this.refreshEffects(first, prev);
+		this.refreshEffects();
 	}
 
 	/** `PCStats->States != previousStates` (Actor.cpp:2884) — elementwise State==. */
@@ -6480,14 +6484,15 @@ export class Actor extends Movable {
 		for (let newclass = 1, mask = 1; mask <= newclassmask; newclass++, mask <<= 1) {
 			if (newclassmask === mask) return newclass;
 		}
-		// Actor.cpp:11657–11688 — fall-through logs ERROR (and error()-fatals
-		// when !oldclass); fall back to old class.
+		// Actor.cpp:11678–11681 — can be hit when starting a dual class (and by EE CREs
+		// that carry an MC_WAS flag on a single class, e.g. ARTEMIS); upstream's text.
 		Log(
 			LogLevel.ERROR,
 			"Actor",
-			"wrong multiclass bits: {} (oldclass {})!",
-			this.multiclass ?? 0,
+			"Dual-classed actor {} (old class {}) has wrong multiclass bits ({}), using old class!",
+			this.getName?.() ?? "",
 			oldclass,
+			this.multiclass ?? 0,
 		);
 		return oldclass;
 	}
@@ -9387,6 +9392,14 @@ export class Actor extends Movable {
 		// PST and EE 2.0+ use an ini to define animation data, including walk and run speed
 		this.setBase(IE.IE_MOVEMENTRATE, 9); // just a fallback
 		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
+			this.setSpeed(false);
+			return;
+		}
+		// Actor.cpp:399–429: a profile may supply a native animation rate
+		// before the stock table and walk-frame fallback (IWE-8).
+		const animationRate = this.services.getAnimationMovementRate?.(animID);
+		if (animationRate != null) {
+			this.setBase(IE.IE_MOVEMENTRATE, animationRate);
 			this.setSpeed(false);
 			return;
 		}

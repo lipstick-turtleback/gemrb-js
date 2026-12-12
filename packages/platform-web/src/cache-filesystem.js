@@ -12,6 +12,7 @@
 // - Quota-aware: files are skipped when they would push usage past 90 % of the origin quota.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { splitGamePath } from "@grb/engine/core/Resources/game-path.js";
 import { BlobRandomAccessFile } from "./blob-sync.js";
 
 const CHUNK = 8 * 1024 * 1024;
@@ -476,7 +477,7 @@ export class ImportedFilesystem {
 		if (!this.tree) throw new Error("ImportedFilesystem: call prepareSync() first");
 		let node = this.tree;
 		const out = [];
-		for (const part of relPosix.split("/").filter(Boolean)) {
+		for (const part of splitGamePath(relPosix)) {
 			node = node.dir ? node.children.get(part.toLowerCase()) : undefined;
 			if (!node) return null;
 			out.push(node.name);

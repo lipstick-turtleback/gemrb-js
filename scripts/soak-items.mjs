@@ -58,7 +58,8 @@ const items = [...key.resources.values()]
 	)
 	.map((e) => e.resRef)
 	.sort();
-const area = "AR0604";
+// AREA= picks the host area so the soak runs on other games (BG:EE, IWD:EE).
+const area = process.env.AREA ?? "AR0604";
 const view = await composeAreaView({
 	scheduler: eng.scheduler,
 	name: area,
@@ -79,8 +80,11 @@ const caster = eng.createPartyMember({
 caster.setPos(new Point(1200, 1000), true);
 map.addActor(caster, true);
 eng.game.joinParty(caster);
-await eng.cache.prefetchCreature("MEPFIR01");
-const foe = eng.gameData.getCreature("MEPFIR01");
+// FOE= picks the counterpart creature (MEPFIR01 is BG2-only).
+const FOE = process.env.FOE ?? "MEPFIR01";
+await eng.cache.prefetchCreature(FOE);
+const foe = eng.gameData.getCreature(FOE);
+if (!foe) throw new Error(`soak: creature ${FOE} not found in ${GAME}`);
 foe.setPos(new Point(1250, 1000), true);
 map.addActor(foe, true);
 foe.Scripts.fill(null);
@@ -137,8 +141,9 @@ for (const ref of items) {
 				caster.fxqueue.effects.length + foe.fxqueue.effects.length - fx0,
 			);
 		caster.clearActions?.();
-		foe.setBase(IE.IE_HITPOINTS, 200);
+		// max first: pcf_hitpoint clamps HP to the current max (Actor.cpp pcf_hitpoint)
 		foe.setBase(IE.IE_MAXHITPOINTS, 200);
+		foe.setBase(IE.IE_HITPOINTS, 200);
 		foe.Modified[IE.IE_HITPOINTS] = 200;
 		foe.Modified[IE.IE_MAXHITPOINTS] = 200;
 		done++;

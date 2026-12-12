@@ -23,4 +23,29 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 	// BG2-style RNDTREAS, whose rows start with a space, so upstream's 2DA parse
 	// (2DAImporter.cpp:56–73) merges their last two cells, and it stops at row 86.
 	"randitem.2da": UNHARDCODED_IWD["randitem.2da"],
+	// r2301 IWE-6: the chargen portrait list stays IWD's. bg2ee's pictures.2da lists BG2's
+	// NPC portraits (NCERND, NKELDOR, …), and IWD:EE ships none of them (1 of its 48 names
+	// resolve), so GUIPortraitCommon.PortraitSetPicture (GUIPortraitCommon.py:420–424) showed
+	// only the NOPORTLL placeholder. IWD's rows (DFF_, DMC_, …) + the "L" set suffix name
+	// IWD:EE's own DFF_L.bmp etc. (20 of 20 resolve). Only GENDER is read for EE games:
+	// paper-doll colours come from racecolr/clascolr (PaperDoll.py:23–24).
+	"pictures.2da": UNHARDCODED_IWD["pictures.2da"],
+});
+
+/**
+ * Port addition (r2303, IWE-2; owner decision 2026-12-12; decisions.md): GUI BAMs that
+ * IWD:EE ships at a multiple of their CHU size. Its `GUISCRCW` and `GUISCRC` frames are
+ * 64×88, where BG2:EE's (and the CHU controls they sit in) are 16×22: the art was redrawn
+ * for IWD:EE's own scaled `.menu` UI. `ScrollBar::Init` widens a control to its widest frame
+ * (ScrollBar.h:70–83), so on the CHU path every scrollbar drew 4× too large. The resource
+ * cache scales these frames down once, by the integer ratio given here, through
+ * `Video::SpriteScaleDown`.
+ */
+export const IWDEE_GUI_ART_SCALE = Object.freeze({
+	GUISCRCW: 4,
+	GUISCRC: 4,
+	// r2303b: the options checkboxes (GUIOPT, 32×32 and 44×44 controls). IWD:EE's frames are
+	// 128×128 (BG2:EE: 32×32), and a button clips its sprite to its own frame, so only
+	// the art's blank top-left corner showed and every checkbox was invisible.
+	ROUNDBUT: 4,
 });

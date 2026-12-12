@@ -25,13 +25,15 @@ import {
 } from "../src/core/System/VFS.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
+import { getActorClassTitle, isWarrior } from "../src/GUIScripts/GUICommon.js";
 import {
 	bindRecordsWindow,
 	getStatOverview,
 	updateRecordsWindow,
 } from "../src/GUIScripts/GUIREC.js";
 import {
+	getAbilityBonuses,
+	getBonusSpells,
 	getValidSkill,
 	openCustomizeWindow,
 	openExportWindow,
@@ -622,6 +624,84 @@ for (const [edition, install, env] of [
 	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
 	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
 ]) {
+	test(`BG2 ${edition} records show exceptional strength and spell learning from the tables`, {
+		skip: process.env[env] !== "1",
+	}, async (t) => {
+		const { bootEngine } = await import("@grb/engine");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { quiet } = await import("./helpers/boot-item-arena.js");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		resetCommonTables();
+		t.after(resetCommonTables);
+		loadCommonTables(eng.guiScriptSvc());
+		const pc = eng.createPartyMember({
+			classId: 1,
+			level: 7,
+			name: "MAGE",
+			abilities: { int: 18, str: 18, dex: 18, con: 18 },
+		});
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 0);
+		eng.game.selectPCSingle(1);
+		pc.setBase(IE.IE_STREXTRA, 100);
+		const svc = eng.guiScriptSvc();
+		assert.deepEqual(getBonusSpells(pc, svc, false), []);
+		const rows = getAbilityBonuses(pc, svc, false);
+		assert.deepEqual(
+			rows.slice(1, 10).map((row) => row[1]),
+			[3, 6, 45, 400, -4, 2, 2, 2, 85],
+		);
+		const text = getAbilityBonuses(pc, svc);
+		assert.ok(text.includes(eng.getString(10332) + ": +3"));
+		assert.ok(text.includes(eng.getString(10338) + ": 400"));
+		assert.ok(text.includes(eng.getString(10343) + ": 85%"));
+		pc.setBase(IE.IE_STREXTRA, 0);
+		assert.equal(getAbilityBonuses(pc, svc, false)[4][1], 200);
+	});
+
+	test(`BG2 ${edition} records show Wisdom bonus slots by spell level`, {
+		skip: process.env[env] !== "1",
+	}, async () => {
+		const { bootEngine } = await import("@grb/engine");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { quiet } = await import("./helpers/boot-item-arena.js");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		const svc = eng.guiScriptSvc();
+		const cleric = eng.createPartyMember({
+			classId: 3,
+			level: 7,
+			name: "CLERIC",
+			abilities: { wis: 18 },
+		});
+		eng.game.joinParty(cleric);
+		const rows = getBonusSpells(cleric, svc, false);
+		assert.deepEqual(
+			rows.slice(1).map((row) => row[1]),
+			[2, 2, 1, 1],
+		);
+		const text = getBonusSpells(cleric, svc);
+		assert.ok(text.includes("Level 1: +2\nLevel 2: +2\nLevel 3: +1\nLevel 4: +1"), text);
+		cleric.spellbook.clearBonus();
+		assert.deepEqual(getBonusSpells(cleric, svc, false), [10344]);
+	});
 	test(`BG2 ${edition} Records Kit Info shows the class description`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
@@ -1108,4 +1188,27 @@ test("the kit info window assembles the dual-class previous+current texts (GUIRE
 	});
 	// dual status 2: previous class + blank line + current class (:787–795)
 	assert.equal(area.queryText(), "d1000\n\nd1001");
+});
+
+test("PST records limit warrior CON to fighter classes and omit DEX reaction and spell chance", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	loadCommonTables({ loadTable, hasResource: (name) => classTables.has(name) });
+	const pc = {
+		getStat: (stat) => (stat === IE.IE_CLASS ? 2 : 18),
+		spellbook: { getMemorizableSpellsCount: () => 1 },
+	};
+	const svc = {
+		gameType: "pst",
+		GetAbilityBonus: (stat, column) => (stat === IE.IE_CON ? column + 2 : 1),
+	};
+	const rows = getAbilityBonuses(pc, svc, false);
+	assert.deepEqual(
+		rows.slice(1).map((row) => row[0]),
+		[4229, 4230, 4231, 4232, 4233, 4234, 4236, 4240],
+	);
+	assert.deepEqual(rows.at(-2), [4236, 3, "p"]);
+	assert.deepEqual(rows.at(-1), [4240, 1, "p"]);
+	const tables = { ClassText: new Table("2DA V1.0\n*\nCLASSID\nRANGER 2") };
+	assert.equal(isWarrior(pc, svc, tables), false);
 });

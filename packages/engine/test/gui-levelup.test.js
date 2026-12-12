@@ -383,7 +383,12 @@ for (const [edition, install, env] of [
 		const description = records.getControl(45);
 		description.setText("Old record");
 		let portraitRefreshes = 0;
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 0);
+		eng.game.selectPCSingle(pc.InParty);
 		bindRecordsWindow(records, pc, {
+			gs: eng.guiScriptSvc().gs,
+			GetAbilityBonus: eng.guiScriptSvc().GetAbilityBonus,
 			loadWindow,
 			getString: eng.getString,
 			SetToken: (name, value) => eng.getTokenDictionary().set(name, value),
@@ -421,19 +426,32 @@ for (const [edition, install, env] of [
 		assert.equal(pc.getStat(IE.IE_LEVEL), 5, "opening does not commit the level");
 		assert.ok(pc.getStat(IE.IE_MAXHITPOINTS) > oldHP, "HP is prepared before Done");
 		assert.ok(lu.getControl(110).queryText().length > 0, "news shown");
-		// LevelUpInfoPress (:442–456): the second press shows the post-level-up
+		// LevelUpInfoPress (LevelUp.py:25,442–456): the first press shows the post-level-up
 		// stat overview (GUIREC.GetStatOverview), not the news.
 		const area = lu.getControl(110);
-		click(lu.getControl(125));
-		assert.ok(area.queryText().includes(eng.getString(5259)), "first press keeps the news");
+		assert.ok(area.queryText().includes(eng.getString(5259)), "initial news");
 		click(lu.getControl(125));
 		const overview = area.queryText();
 		// the [p] markup is consumed by TextArea::SetText (:446–515), not echoed back
 		assert.ok(!overview.includes("[p]"), "paragraph markup parsed, not literal");
 		assert.ok(overview.includes(eng.getString(10315)), "ability bonuses heading");
+		const allowance = eng.gameData.getStrengthBonus(
+			3,
+			pc.getStat(IE.IE_STR),
+			pc.getStat(IE.IE_STREXTRA),
+		);
+		assert.ok(
+			overview.includes(eng.getString(10338) + ": " + allowance),
+			"preview uses the strength table",
+		);
 		assert.ok(overview.includes(eng.getString(17379)), "saving throws heading");
-		assert.ok(overview.includes(eng.getString(32204)), "BG2 resistances heading");
-		assert.ok(overview.includes(eng.getString(16480)), "<CLASS>: Level <LEVEL> header");
+		assert.equal(
+			overview.includes(eng.getString(32204)),
+			edition === "EE",
+			"32204 is dialogue in the demo",
+		);
+		const header = /Fighter: Level 6\nExperience: 32000\nNext Level: 64000/i;
+		assert.match(overview, header);
 		assert.equal(eng.getTokenDictionary().get("LEVEL"), "6", "preview adds the level gain once");
 		assert.equal(lu.getControl(0).text, eng.getString(11962), "Done labeled accept");
 		// LevelUp.py:228 — no HLA picks: IE_GUI_BUTTON_DISABLED (3) is ORed into the *flags*,
@@ -477,7 +495,7 @@ for (const [edition, install, env] of [
 		assert.ok(manager.modalWindow() === null, "Done closes the window");
 		assert.equal(pc.getStat(IE.IE_LEVEL), 6, "Done commits the new level");
 		assert.equal(portraitRefreshes, 1);
-		assert.ok(description.queryText().includes(eng.getString(16480)), "the Record pane refreshes");
+		assert.match(description.queryText(), header, "the Record pane refreshes");
 	});
 }
 

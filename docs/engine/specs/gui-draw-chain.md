@@ -72,6 +72,13 @@ does the same root conversion. Drag origin (`dragOrigin`) is stored screen;
 capture release reconverts screen→local so a dragged control gets the
 pressed-space point.
 
+`EventMgr` updates the shared cursor position before invoking event taps
+(`EventMgr.cpp:279–282,308–323`). `DrawMouse` and the hover refresh after
+reordering read that same position, including while a window owns pointer
+capture (`WindowManager.cpp:230–235,478–496`). A tracked controller release
+dispatches while the tracking window is still set, and then clears it
+(`WindowManager.cpp:430–436`).
+
 ## Window / WindowManager composition
 
 - `Window::DrawAfterSubviews` (Window.cpp:158–168): disabled window →

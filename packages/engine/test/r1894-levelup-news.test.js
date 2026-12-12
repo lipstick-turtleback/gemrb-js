@@ -253,3 +253,17 @@ test("the class-skills row is the one the CommonTables globals hold", () => {
 	resetCommonTables();
 	assert.equal(getCommonTables(), null, "test isolation");
 });
+
+test("BG:EE level-up news uses the local results block for gains and reactivation", () => {
+	const h = harness({ stat: { [IE.IE_TOHIT]: 9, [IE.IE_MAXHITPOINTS]: 41, [IE.IE_LORE]: 11 } });
+	h.services.gameType = "bgee";
+	h.old.saves.fill(11);
+	const news = getLevelUpNews(h.pc, h.old, getString, 1, emptySpells, h.services, {
+		reactivatedClass: "MAGE",
+		skillPoints: 20,
+	});
+	assert.deepEqual(
+		news.match(/<\d+>/g),
+		[24589, 24590, 24591, 24592, 24593, 24594, 24595, 24597, 24596, 24602, 24603].map(getString),
+	);
+});

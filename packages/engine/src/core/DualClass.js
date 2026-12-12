@@ -1,8 +1,7 @@
 // Dual-classing a character (GUICommon.CanDualClass + DualClass.DCMainDonePress numeric core): the eligibility
 // rules (race, alignment, ability minimums, level) and the class switch — old class deactivated and its abilities
 // removed, the combined class row chosen, levels moved into the dual layout, XP reset, THAC0/saves reset to the new
-// class's level 1 and new class abilities granted. The proficiency/spell/skill selection screens of the original
-// GUI are not part of this port: the new class starts without picks, and kits are not considered.
+// class's level 1 and new class abilities granted. The caller supplies the selection and equipment callbacks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUICommon.py (CanDualClass) + GUIScripts/DualClass.py
 // (DCMainDonePress) — the dual-class eligibility rules and the class switch.
@@ -145,6 +144,10 @@ function removeOldClassCasting(actor, { newMageSpells = false } = {}) {
 /**
  * DCMainDonePress's numeric core.
  * @param {object} [opts]
+ * @param {Function} [opts.saveProfs] save selected ranks after validation
+ * @param {Function} [opts.grantSpells] grant casting before the class write
+ * @param {Function} [opts.saveSkills] commit the new skills after casting
+ * @param {Function} [opts.dumpItems] move unusable equipment after the switch
  * @param {boolean} [opts.newMageSpells] the dual flow's "new class casts mage spells" pick
  *   (DualClass.py `NewMageSpells`) — false strips the old wizard slots
  * @returns {{ok: boolean, reason?: string, classRow?: string}}
@@ -166,6 +169,8 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 			comboRow = classes.getRowName(i);
 	const comboId = comboRow && tables.className2ID[comboRow];
 	if (!comboId) return { ok: false, reason: "no-combo" };
+	// DualClass.py:156–157 — save ranks before removing the old abilities.
+	opts.saveProfs?.(actor);
 	// remove the old class abilities
 	actor.applyKit(true);
 	// DualClass.py:167–172 — and the old class's casting (r1689 W10-ITEM-7)
@@ -177,6 +182,9 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 	// class's (r1648 W10-ITEM-5). The core twin is CharGen.resolveClassAbilities (core/ may
 	// not import GUIScripts/, so GUICommon.AddClassAbilities cannot be called here).
 	resolveClassAbilities(actor, gameData, tables, [{ name: newClassName, level: 1, diff: 1 }]);
+	// DualClass.py:178–182 — after old casting is cleared, before the class write.
+	opts.grantSpells?.(actor, newClassName);
+	opts.saveSkills?.(actor); // DualClass.py:184–185
 	// mark the dual class, then move the levels into the dual layout (order matters, see DCMainDonePress)
 	const was = classes.queryFieldSigned(oldName, "MC_WAS_ID");
 	actor.setBase(IE.IE_MC_FLAGS, actor.getBase(IE.IE_MC_FLAGS) | was);
@@ -190,6 +198,9 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 	actor.setBase(IE.IE_CLASS, comboId);
 	if (oldIdx === 1) actor.setBaseNoPCF(IE.IE_LEVEL2, oldLevel);
 	actor.setBase(LEVEL_STATS[newIdx], 1);
+	// GUIScript.cpp:250–256,6171–6184 — SetPlayerStat rebuilds class
+	// stats. Recompute once after the complete level layout is in place.
+	actor.createDerivedStats?.();
 	actor.setBase(IE.IE_XP, 0);
 	// DualClass.py:228–229 — `ThacoTable.GetValue(NewClassId - 1, 0, GTV_INT)`: the row is the
 	// *zero-based* class id (ClassText's CLASSID is 1-based) and the column is 0. The port
@@ -210,6 +221,9 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 		stats.forEach((s, i) => {
 			actor.setBase(s, saves.queryFieldSigned(i, 0));
 		});
-	actor.inventory?.enforceUsability?.();
+	// DualClass.py:236–238 — DumpUnusableItems needs the occupied equipment
+	// slots to drag overflow to the ground. Only bare core callers lack it.
+	if (opts.dumpItems) opts.dumpItems(actor);
+	else actor.inventory?.enforceUsability?.();
 	return { ok: true, classRow: comboRow };
 }

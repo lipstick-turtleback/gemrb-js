@@ -5385,7 +5385,10 @@ function fxProjectImage(_o, target, fx, ctx) {
 			// :6848–6852 — a mislead copy of a non-ally gets the "{:.7}m" class script
 			if (copy.getBase(IE.IE_EA) !== IE.EA_ALLY) {
 				const classScript = String(target.getScript(SCR.CLASS) ?? "").slice(0, 7) + "m";
-				copy.setScript(classScript, SCR.CLASS, !target.InParty);
+				// :6850–6851 — `target->InParty != 0`: a party caster's copy loads the party AI
+				// script (.BS, GameScript.cpp:1816–1818) that the AI toggle governs; anyone
+				// else's loads the plain .BCS. (r2297: the port had the test inverted.)
+				copy.setScript(classScript, SCR.CLASS, target.InParty !== 0);
 			}
 			break;
 		case 2: // project image

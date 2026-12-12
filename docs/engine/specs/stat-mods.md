@@ -967,3 +967,11 @@ seam (handle_overlay → active:true, RemoveVVCells → active:false). The Refre
 re-assert is wired into `refreshActorEffects` (map.js): modified IE_SANCTUARY ≠ base →
 pcfSanctuary. OV_SANCTUARY=0 / OV_SHIELDGLOBE=3 / OV_MINORGLOBE=6 (overlays.h). 5 pins
 in sanctuary-overlay.test.js.
+
+## Second-edition combat checks for the BG2:EE draft
+
+The [chapter review](../mechanics/bg2ee/README.md) includes worked examples. These distinctions affect how a fixture should be constructed.
+
+- At Strength 18, add the exceptional adjustment to the ordinary row. Other scores skip the extension (`core/Interface.cpp:3955–3971`).
+- Weapon specialization contributes damage and speed through columns 1 and 2 of WSPECIAL (`core/Scriptable/Actor.cpp:7018–7023`). With both headers available, the second-edition hand index is the parity of attacks per round minus attacks remaining. The last-swing-only offhand branch belongs to third edition (`core/Scriptable/Actor.cpp:7424–7439`).
+- For eligible hostile sources, add the signed difficulty adjustment truncated toward zero (`core/Scriptable/Actor.cpp:4357–4365`). For ordinary percentage resistance, subtract the truncated resisted amount (`core/Scriptable/Actor.cpp:7856–7864`). Starting at 5, a −25% difficulty adjustment alone leaves 4 and 50% resistance alone leaves 3.

@@ -464,14 +464,35 @@ test("GetAnims returns the CharAnimations instance (Actor.cpp:2740–2743)", () 
 });
 
 test("r1367 GetMaxEncumbrance kit percent is C++ trunc (Actor.cpp:10375)", () => {
-	const a = new Actor();
-	a.services = {
+	const gameData = new GameData({
+		loadTable(name, silent) {
+			assert.equal(name, "encmod");
+			assert.equal(silent, true);
+			return "2DA V1.0\n0\n ENCUMBRANCE_MOD_PERCENT\nKIT 50\nLIGHT -25\n";
+		},
+	});
+	const a = new Actor({
+		gameData,
 		getStrengthBonus: () => 105,
-		loadTable: () => ({ queryFieldSigned: () => 50 }), // +50%
-	};
-	a.getStat = (s) => (s === IE.IE_KIT ? 1 : 0);
-	a.getKitName = () => "KIT";
+		class2kits: [{ ids: [1, 2], kitNames: ["KIT", "LIGHT"] }],
+	});
+	a.Modified[IE.IE_KIT] = 1;
+	a.Modified[IE.IE_MOVEMENTRATE] = 9;
 	a.hasFeat = () => false;
-	// 105 * 150 / 100 = 157.5 -> trunc 157 (C++ int division)
 	assert.equal(a.getMaxEncumbrance(), 157);
+	let weight = 157;
+	a.inventory = { getWeight: () => weight };
+	assert.equal(a.calculateSpeed(false), 166);
+	weight++;
+	assert.equal(a.calculateSpeed(false), 375);
+	weight = 315;
+	assert.equal(a.calculateSpeed(false), 0);
+	a.hasFeat = () => true;
+	assert.equal(a.getMaxEncumbrance(), 235, "Strong Back applies after truncation");
+	assert.equal(a.calculateSpeed(false), 375);
+	a.hasFeat = () => false;
+	a.Modified[IE.IE_KIT] = 2;
+	assert.equal(a.getMaxEncumbrance(), 78);
+	a.Modified[IE.IE_KIT] = 0;
+	assert.equal(a.getMaxEncumbrance(), 105, "unknown kit uses the default modifier");
 });

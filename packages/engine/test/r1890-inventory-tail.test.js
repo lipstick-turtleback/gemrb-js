@@ -8,6 +8,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import {
+	EventFlags,
+	getAudioPlayback,
+	getEventFlag,
+	getStrrefHandle,
+	setAudioPlayback,
+	setEventFlagValue,
+	setStrrefHandle,
+} from "../src/core/Interface.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -15,15 +24,24 @@ import {
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
-import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_STAT } from "../src/core/Spellbook.js";
+import {
+	LSR_FAILED,
+	LSR_FULL,
+	LSR_KNOWN,
+	LSR_LEVEL,
+	LSR_OK,
+	LSR_STAT,
+} from "../src/core/Spellbook.js";
 import {
 	getPSTPersonalizedRef,
+	identifySound,
 	openAbilitiesWindow,
 	readItemWindow,
 	scrollFailureRef,
 	setEncumbranceLabels,
 } from "../src/GUIScripts/InventoryCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
 
 const lines = [];
 addLogWriter({
@@ -244,17 +262,64 @@ test("INV-22: GetPSTPersonalizedRef shifts by SPECIFIC and holds an odd value", 
 	assert.match(taken().join("\n"), /GetPSTPersonalizedRef: SPECIFIC 42 has no offset/);
 });
 
-test("INV-22: a PST read reports the personalised ref and the sound seam", () => {
-	const h = harness({ gameType: "pst", specific: 3 });
-	const entry = { ItemResRef: "SCR01", Usages: [1, 0, 0], Flags: 0 };
-	// cannotLearnSlotSpell answers "" for a learnable scroll: drive the success path.
-	h.svc.cannotLearn = 0;
-	h.pc.spellbook = { getKnownSpellsCount: () => 0 };
-	withDebug(() => readItemWindow(h.svc, h.pc, entry, 4, "SPWI112"));
-	// The port's LearnFromScroll still gates on the pc's stats; whichever way it answers,
-	// the ref must be a PST one (4250/50394/50395 family) or the personalised pair.
-	const shown = h.controls.get(3).text;
-	assert.match(shown ?? "", /^s(4250|50394|50395|35645|35652|10830|10831)$/, `ref was ${shown}`);
+test("PST scrolls refresh actions on success, consume only on attempted learning and speak once", (t) => {
+	const oldFlags = getEventFlag();
+	const previous = getAudioPlayback();
+	const handle = getStrrefHandle();
+	t.after(() => {
+		setEventFlagValue(oldFlags);
+		setAudioPlayback(previous);
+		setStrrefHandle(handle);
+	});
+	const played = [];
+	setAudioPlayback({
+		play: (name) => {
+			played.push(name);
+			return null;
+		},
+	});
+	const tlk = new TLKImporter({
+		getEntry: (ref) => ({ text: "s" + ref, flags: 3, soundRef: "V" + ref }),
+	});
+	for (const [result, ref] of [
+		[LSR_OK, 35652],
+		[LSR_FAILED, 35636],
+		[LSR_KNOWN, 50394],
+	]) {
+		const h = harness({ gameType: "pst", specific: 3, worlds: [] });
+		h.svc.gs.getString = (id, flags) => tlk.getString(id, flags);
+		h.svc.getString = (id) => tlk.getString(id);
+		h.svc.getSpell = () => ({ SpellLevel: 1 });
+		h.svc.GetAbilityBonus = () => 12;
+		h.pc.spellbook = {
+			getKnownSpellsCount: () => Number(result === LSR_KNOWN),
+			getKnownSpell: () => ({ SpellResRef: "SPWI112" }),
+		};
+		const actions = [];
+		h.pc.learnSpell = () => {
+			actions.push("learn");
+			return result;
+		};
+		h.pc.inventory.unEquipItem = (slot, force) => actions.push(["unequip", slot, force]);
+		h.pc.inventory.removeItem = (slot, count) => actions.push(["remove", slot, count]);
+		h.svc.gs.getGame = () => ({ slotTable: { querySlot: (slot) => slot + 10 } });
+		delete h.svc.gs.game;
+		setEventFlagValue(EventFlags.PORTRAIT);
+		withDebug(() => readItemWindow(h.svc, h.pc, { ItemResRef: "SCR01" }, 4, "SPWI112"));
+		assert.equal(getEventFlag(), EventFlags.PORTRAIT | (result === LSR_OK ? EventFlags.ACTION : 0));
+		assert.deepEqual(
+			actions,
+			result === LSR_KNOWN ? [] : ["learn", ["unequip", 14, false], ["remove", 14, 1]],
+		);
+		assert.equal(h.controls.get(3).text, "s" + ref);
+		assert.equal(h.controls.get(0).text, "s1403");
+		h.controls.get(0).action();
+		assert.ok(h.windows.at(-1).closed);
+		assert.deepEqual(h.sounds, [result === LSR_OK ? "GAM_44" : "EFF_M10"]);
+		assert.deepEqual(played.splice(0), result === LSR_KNOWN ? [] : ["V" + ref]);
+		identifySound(h.svc, h.pc);
+		assert.deepEqual(played.splice(0), ["V35692"]);
+	}
 });
 
 test("INV-24/25/26: the abilities window is a BG2 radio group and clears an empty header", () => {

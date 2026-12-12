@@ -8,12 +8,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Button } from "../src/core/GUI/Button.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 
+import { ControlAction } from "../src/core/GUI/Control.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { dcOpenProfsWindowIn } from "../src/GUIScripts/DualClass.js";
-import { LUPROFS_TYPE_LEVELUP, setupProfsWindow } from "../src/GUIScripts/LUProfsSelection.js";
+import { openProfsWindow } from "../src/GUIScripts/GUICG9.js";
+import {
+	LUPROFS_TYPE_DUALCLASS,
+	LUPROFS_TYPE_LEVELUP,
+	setupProfsWindow,
+} from "../src/GUIScripts/LUProfsSelection.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 /** 12 weapprof rows; the last one is 2WEAPON so getRowIndex has a target. */
 function weapprof() {
@@ -30,9 +37,15 @@ function control(id) {
 		id,
 		value: 0,
 		frame: { x: 0, y: 0, w: 10, h: 10 },
-		setText() {},
-		setState() {},
-		setAction() {},
+		setText(value) {
+			c.text = value;
+		},
+		setState(value) {
+			c.state = value;
+		},
+		setAction(action, handler) {
+			if (action === ControlAction.Click) c.click = handler;
+		},
 		setActionInterval() {},
 		setVisible() {},
 		bindDictVariable() {},
@@ -216,4 +229,116 @@ test("ProfsRedraw gives every star GUIPFC's frame in all four states, via Button
 			assert.ok(type >= 0 && type <= 3, `button image slot ${type}`);
 		}
 	}
+});
+
+// LUProfsSelection.py:96–146,249–282,315–373,399–449.
+function classicPicker(gameType) {
+	const f = fixture();
+	const win = fakeWindow(f.touched);
+	const offset = gameType === "bg1" ? IE.IE_PROFICIENCYBASTARDSWORD : 0;
+	const names = Array.from({ length: 15 }, (_, i) => "ROW" + i);
+	const ids = gameType === "bg1" ? 0 : IE.IE_PROFICIENCYBASTARDSWORD;
+	const tables = {
+		weapprof: new Table(
+			[
+				"2DA V1.0",
+				"0",
+				"ID NAME DESC",
+				...names.map((name, i) => name + " " + (ids + i) + " " + (1000 + i) + " " + (2000 + i)),
+			].join("\n"),
+		),
+		clasweap: new Table(
+			[
+				"2DA V1.0",
+				"0",
+				names.slice().reverse().join(" "),
+				"FIGHTER " +
+					names
+						.map((_, i) => ([0, 7, 8, 14].includes(i) ? 4 : 0))
+						.reverse()
+						.join(" "),
+			].join("\n"),
+		),
+		profsmax: new Table("2DA V1.0\n0\nFIRST_LEVEL OTHER_LEVELS\nFIGHTER 2 3"),
+	};
+	const load = f.gameData.loadTable;
+	f.gameData.loadTable = (name) => tables[name] ?? load(name);
+	const stats = new Map([
+		[IE.IE_CLASS, 2],
+		[IE.IE_LEVEL, 1],
+		[IE.IE_PROFICIENCYBASTARDSWORD, 1],
+	]);
+	const pc = {
+		getStat: (stat) => stats.get(stat) ?? 0,
+		setBase: (stat, value) => stats.set(stat, value),
+		createDerivedStats() {},
+	};
+	const svc = { ...f.svc, gameType, loadWindow: () => win, getVar: () => null, setNextScript() {} };
+	const setup = (type) =>
+		setupProfsWindow(pc, type, win, () => {}, [1, 0, 0], [16, 0, 0], 0, false, 0, svc);
+	return { pc, win, svc, setup, stats, offset };
+}
+
+test("BG1 reads and saves relative proficiency IDs, respects class limits and uses the eighth row", () => {
+	const { win, pc, setup, offset, stats } = classicPicker("bg1");
+	const picker = setup(LUPROFS_TYPE_LEVELUP);
+	assert.equal(picker.rows[0].current, 1);
+	assert.equal(picker.pointsLeft, 4);
+	assert.equal(win.getControl(3).state, ButtonState.DISABLED);
+	win.getControl(24).click();
+	assert.equal(win.getControl(42).text, "s:2007");
+	win.getControl(15).click();
+	assert.equal(picker.rows[7].current, 1);
+	for (let i = 0; i < 3; i++) win.getControl(1).click();
+	assert.equal(picker.rows[0].current, 3);
+	assert.equal(picker.pointsLeft, 1);
+	picker.save(pc);
+	assert.equal(stats.get(offset), 3);
+	assert.equal(stats.get(offset + 7), 1);
+	assert.equal(stats.has(0), false);
+});
+
+test("BG1 chargen starts at row zero with the first-level cap and no scrollbar", () => {
+	const { win, pc, svc } = classicPicker("bg1");
+	win.focus = () => {};
+	const { selection } = openProfsWindow(pc, svc);
+	assert.equal(selection.rows[0].profID, IE.IE_PROFICIENCYBASTARDSWORD);
+	assert.ok(!win.controls.has(78));
+	for (let i = 0; i < 3; i++) win.getControl(11).click();
+	assert.equal(selection.rows[0].current, 2);
+	assert.equal(selection.pointsLeft, 2);
+});
+
+for (const [type, plus, label, star, area] of [
+	[LUPROFS_TYPE_LEVELUP, 150, 108, 115, 42],
+	[LUPROFS_TYPE_DUALCLASS, 78, 126, 92, 74],
+]) {
+	test(`IWD proficiency second column paints and binds the same rows (type ${type})`, () => {
+		const { win, setup } = classicPicker("how");
+		const picker = setup(type);
+		assert.equal(win.getControl(0x10000000 + label).text, "s:1008");
+		assert.equal(
+			win.getControl(0x10000000 + label + (type === LUPROFS_TYPE_LEVELUP ? 6 : 12)).text,
+			"s:1014",
+		);
+		assert.ok(win.controls.has(star + 34));
+		assert.equal(win.getControl(plus + 2).state, ButtonState.DISABLED);
+		win.getControl(plus + 12).click();
+		assert.equal(win.getControl(area).text, "s:2014");
+		assert.equal(picker.rows[14].current, 1);
+		win.getControl(plus + 13).click();
+		assert.equal(picker.rows[14].current, 0);
+		assert.equal(picker.pointsLeft, 4);
+	});
+}
+
+test("BG1 dual-class save moves previous ranks to the high bits", () => {
+	const { win, pc, setup, stats, offset } = classicPicker("bg1");
+	const picker = setup(LUPROFS_TYPE_DUALCLASS);
+	assert.equal(win.getControl(74).text, "s:9588");
+	assert.ok(!win.controls.has(66));
+	win.getControl(50).click();
+	picker.save(pc);
+	assert.equal(stats.get(offset), 9);
+	assert.equal(stats.has(0), false);
 });

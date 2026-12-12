@@ -2,7 +2,7 @@
 // `dcMainDonePressIn` with every effect injected. The round's fix: `:240`'s
 // `GUIREC.UpdateActorDescription (GemRB.GetView ("WIN_TOP"))` was missing entirely, so a
 // dual-classed character kept its old class description on the record sheet.
-// The pins are the *order*: profs save → skills save → switch → priest grant → dump → refresh →
+// The pins are the *order*: validate → profs save → priest grant → skills save → dump → refresh →
 // close, and that a refused switch stops before any of the later steps.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -48,6 +48,12 @@ function harness({
 	const deps = {
 		dualClass: (pc, name, opts) => {
 			log.push(["dualClass", name, opts.newMageSpells]);
+			if (switchOk) {
+				opts.saveProfs(pc);
+				opts.grantSpells(pc, name);
+				opts.saveSkills(pc);
+				opts.dumpItems(pc);
+			}
 			return { ok: switchOk, reason: switchOk ? undefined : "bad-choice" };
 		},
 		learnPriest: (...a) => log.push(["learnPriest", ...a.slice(1)]),
@@ -82,11 +88,11 @@ test("the tail runs in upstream's order and refreshes the record sheet (:148–2
 
 	assert.equal(completed, true, "a completed switch reports completion (so the flow resets)");
 	assert.deepEqual(h.log, [
-		["profs.save", true],
-		["skills.save", true],
 		["dualClass", "CLERIC", true],
+		["profs.save", true],
 		["learnPriest", 1, 0x4000, h.state.svc],
 		["memorizable", 1, IE_SPELL_TYPE_PRIEST, 0],
+		["skills.save", true],
 		["dump", true],
 		["record", "WIN_TOP", true],
 		"window.close",
@@ -118,15 +124,7 @@ test("a refused switch stops before the dump, the refresh and the close (:156)",
 	});
 
 	assert.equal(completed, false, "a refusal must NOT reset the flow — the window stays open");
-	assert.deepEqual(
-		h.log,
-		[
-			["profs.save", true],
-			["skills.save", true],
-			["dualClass", "CLERIC", true],
-		],
-		"nothing after the refusal",
-	);
+	assert.deepEqual(h.log, [["dualClass", "CLERIC", true]], "nothing after the refusal");
 	assert.ok(
 		logs.some(([, msg]) => /class switch refused \(bad-choice\)/.test(msg)),
 		"the refusal is logged (rule 12)",

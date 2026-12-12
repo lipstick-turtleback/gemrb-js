@@ -31,7 +31,7 @@ import {
 	LSR_STAT,
 } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
-import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import { GTV, PY_BINDINGS, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, getKitIndex } from "./GUICommon.js";
@@ -232,7 +232,10 @@ export function cannotLearnSlotSpell(svc, pc, spellRef) {
 	}
 	const level = spell.SpellLevel;
 	// maybe she already knows this spell
-	if (hasSpell(pc, IE_SPELL_TYPE_WIZARD, level - 1, spellRef) !== -1) return LSR_KNOWN;
+	// Spellbook.py:712–724: book 1 holds cleric spells in IWD2.
+	const iwd2 = isIWD2(svc);
+	const bookType = iwd2 ? IE_IWD2_SPELL_WIZARD : IE_SPELL_TYPE_WIZARD;
+	if (hasSpell(pc, bookType, level - 1, spellRef) !== -1) return LSR_KNOWN;
 	// core+ difficulties need enough intelligence for this level of spell
 	const intelligence = pc.getStat(IE.IE_INT);
 	const hard = (svc.gs?.getVar?.("Difficulty Level") ?? 0) >= 3;
@@ -242,8 +245,8 @@ export function cannotLearnSlotSpell(svc, pc, spellRef) {
 	// always true and every scroll reported "spellbook full" (r2208, R20-MAGIC-01).
 	const intBonus = (column) => intelligenceBonus(svc, column, intelligence);
 	if (hard && level > intBonus(1)) return LSR_LEVEL;
-	const known = pc.spellbook?.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, level - 1) ?? 0;
-	if (known >= intBonus(2)) return LSR_FULL;
+	const known = pc.spellbook?.getKnownSpellsCount(bookType, level - 1) ?? 0;
+	if (!iwd2 && known >= intBonus(2)) return LSR_FULL;
 	return 0;
 }
 
@@ -276,8 +279,12 @@ function intelligenceBonus(svc, column, value) {
  * destroy exactly one scroll from the stack, and fire the BG2 tutorial global for
  * ttscrl01. Actor::LearnSpell (Actor.cpp:6405–6445) answers 0 (LSR_OK) on success. */
 export function learnFromScroll(svc, pc, slot, itemResRef, spellRef) {
-	const ret = pc.learnSpell(spellRef, LS_STATS | LS_ADDXP, -1);
-	pc.inventory.removeItem(slot, 1);
+	// Spellbook.py:884–887 and GUIScript.cpp:8523–8525: force the wizard book for IWD2 mages.
+	const book = isIWD2(svc) && pc.getStat(IE.IE_LEVELMAGE) ? IE_IWD2_SPELL_WIZARD : -1;
+	// GUIScript.cpp:8523–8526,8667–8675: refresh actions on success, then
+	// translate the GUI slot and unequip before spending one scroll on either roll outcome.
+	const ret = PY_BINDINGS.LearnSpell(svc.gs, pc, spellRef, LS_STATS | LS_ADDXP, book);
+	PY_BINDINGS.RemoveItem(svc.gs, pc, slot, 1);
 	if (String(itemResRef).toLowerCase() === "ttscrl01") {
 		svc.SetGlobal?.("TutorialLesson", "GLOBAL", 20);
 	}
@@ -529,12 +536,13 @@ export function getLearnablePriestSpells(classFlag, alignment, level, svc, bookt
  * IWD2 always names the book, and a domain spell is also pinned to its level, because IWD2
  * cleric schools grant some spells at a different level than `listspll` lists them at. The
  * classic form passes every default (`GemRB.LearnSpell(pc, spell)`), and the binding turns a
- * book type of -1 into the all-books mask -1 (GUIScript.cpp:6005–6030), so the classic call
+ * book type of -1 into the all-books mask -1 (GUIScript.cpp:8523–8525), so the classic call
  * keeps that mask rather than a 0 that would mean "no book".
  */
 export function learnPriestSpell(pc, spell, bookType, level, svc) {
 	if (isIWD2(svc)) {
-		if (bookType === IE_IWD2_SPELL_DOMAIN) return pc.learnSpell(spell, 0, 1 << bookType, 0, level);
+		// GUIScript.cpp:8523–8525 passes the level fourth. Actor.cpp:6423,6447 supplies the kit.
+		if (bookType === IE_IWD2_SPELL_DOMAIN) return pc.learnSpell(spell, 0, 1 << bookType, level);
 		return pc.learnSpell(spell, 0, 1 << bookType);
 	}
 	return pc.learnSpell(spell, 0, -1);

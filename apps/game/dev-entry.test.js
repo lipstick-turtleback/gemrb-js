@@ -5,10 +5,29 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, GS, resetCommonTables } from "@grb/engine";
-import { getNextScript, getQuitFlag, QuitFlags } from "@grb/engine/core/Interface.js";
+import {
+	bootEngine,
+	extToType,
+	GS,
+	IE,
+	parseGam,
+	resetCommonTables,
+	serializeGam,
+} from "@grb/engine";
+import {
+	destroyInterface,
+	getNextScript,
+	getQuitFlag,
+	getWorldMap,
+	isLoadPending,
+	QuitFlags,
+	setNextScript,
+	setWorldMapNames,
+} from "@grb/engine/core/Interface.js";
+import { GAMVersion } from "@grb/engine/core/versions.js";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { runCharGenScreen } from "./chargen-screen.js";
 import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "./dev-entry.js";
 
 /** mulberry32 — a seeded [0,1) source (a constant one would never pass GUICG4's reroll law). */
@@ -57,6 +76,138 @@ const path = decodeURIComponent(
 	new URL("../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
 );
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
+
+test("BG2:EE pre-game stops and reports missing or unreadable saves", { skip }, async (t) => {
+	const frames = new Map();
+	let nextFrame = 0;
+	const platform = {
+		window: new EventTarget(),
+		requestAnimationFrame: (frame) => {
+			frames.set(++nextFrame, frame);
+			return nextFrame;
+		},
+		cancelAnimationFrame: (id) => frames.delete(id),
+	};
+	for (const [key, value] of Object.entries(platform)) {
+		const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+		Object.defineProperty(globalThis, key, { configurable: true, value });
+		t.after(() => {
+			if (previous) Object.defineProperty(globalThis, key, previous);
+			else Reflect.deleteProperty(globalThis, key);
+		});
+	}
+
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	eng.guiHooks.windowServices = {};
+	const prepared = { manager: { drawWindows() {} }, events: {} };
+	const canvas = new EventTarget();
+	const video = { swapBuffers() {} };
+	const observeFailure = async () => {
+		const abort = new AbortController();
+		let outcome;
+		const entry = runCharGenScreen(eng, canvas, video, prepared, { signal: abort.signal }).then(
+			(result) => {
+				outcome = { result };
+			},
+			(error) => {
+				outcome = { error };
+			},
+		);
+		try {
+			// Each explicit frame leaves time for a rejected LoadGame promise to settle.
+			for (let i = 0; i < 4 && !outcome; i++) {
+				const [id, frame] = frames.entries().next().value;
+				frames.delete(id);
+				frame();
+				await new Promise((resolve) => setImmediate(resolve));
+			}
+			assert.ok(outcome?.error, "a failed save must reject entry without waiting for abort");
+			assert.equal(frames.size, 0, "pre-game rendering stops");
+			assert.equal(eng.guiHooks.enterGame, null, "pre-game restores the entry hook");
+			assert.equal(eng.guiHooks.entryFailed, null, "pre-game restores the failure hook");
+			return outcome.error.message;
+		} finally {
+			abort.abort();
+			await entry;
+		}
+	};
+
+	eng.armDevStart(devEntryRecipe(eng, { saveSlot: "missing-slot" }));
+	assert.match(await observeFailure(), /missing-slot/);
+
+	eng.queueLoadGame({ getName: () => "Unreadable slot", getGame: () => null });
+	eng.guiScriptSvc().enterGame();
+	assert.match(await observeFailure(), /Unreadable slot/);
+	assert.equal(eng.game.pcs.length, 0);
+});
+
+test("BG2:EE a missing save stream blocks entry, then a queued default load publishes the campaign", {
+	skip,
+}, async () => {
+	const failures = [];
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path, SaveAsOriginal: 1 },
+		logger: { ...quiet, error: (...args) => failures.push(args.join(" ")) },
+	});
+	eng.clearNextScript();
+	let entries = 0;
+	let closedStreams = 0;
+	eng.guiHooks.enterGame = () => ++entries;
+	eng.queueLoadGame({
+		getName: () => "Incomplete slot",
+		getGame: () => null,
+		getSave: () => ({ close: () => ++closedStreams }),
+	});
+	eng.guiScriptSvc().enterGame();
+	setNextScript("Start");
+	eng.updatePregameLoop();
+	await new Promise((resolve) => setImmediate(resolve));
+	eng.updatePregameLoop();
+	assert.equal(entries, 0, "missing GAM cannot enter an empty game");
+	assert.equal(closedStreams, 1, "an opened SAV is still closed on rejection");
+	assert.equal(getQuitFlag() & (QuitFlags.ENTERGAME | QuitFlags.CHANGESCRIPT), 0);
+	assert.ok(failures.some((line) => line.includes("Incomplete slot")));
+	assert.equal(getWorldMap(), null);
+
+	// IWD2 uses a 2.0 default GAM and forces 2.2 for writing. The BG2:EE GAM
+	// exercises the same input-layout / output-version split.
+	const getBytes = eng.scheduler.getBytes.bind(eng.scheduler);
+	const gamType = extToType("gam");
+	const template = parseGam(
+		{ name: "BALDUR.GAM", bytes: await getBytes("BALDUR", gamType) },
+		{ enhancedEdition: true },
+	);
+	const authoredPC = template.npcs.find((record) => record.creResRef === "MINSC7");
+	assert.ok(authoredPC);
+	const authoredGam = serializeGam({
+		...template,
+		party: [{ ...authoredPC, partyOrder: 0, selected: 1 }],
+		npcs: template.npcs.filter((record) => record !== authoredPC),
+	});
+	eng.scheduler.getBytes = (ref, type) =>
+		ref === "BALDUR" && type === gamType ? authoredGam : getBytes(ref, type);
+	setWorldMapNames("WORLDMAP", "WORLDMAP");
+	eng.queueLoadGame(null, GAMVersion.IWD2);
+	eng.updatePregameLoop();
+	assert.equal(isLoadPending(), true);
+	for (let frame = 0; frame < 400 && isLoadPending(); frame++) {
+		await new Promise((resolve) => setImmediate(resolve));
+		eng.updatePregameLoop();
+	}
+	assert.equal(isLoadPending(), false);
+	assert.ok(eng.game.npcs.some((actor) => actor.creResRef === "IMOEN10"));
+	assert.equal(eng.game.getFirstSelectedPC(true)?.creResRef, "MINSC7");
+	assert.ok(getWorldMap()?.getWorldMap(0)?.getEntryCount() > 0);
+	assert.ok(getWorldMap()?.getWorldMap(1)?.getEntryCount() > 0, "configured second WMP loaded");
+	assert.equal(eng.game.version, GAMVersion.IWD2);
+});
 
 for (const [label, opts, check] of [
 	[
@@ -146,12 +297,25 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	// the host hook's ChangeMap (Interface.cpp:871–878); the test stub replaces it
 	first.game.getMap(firstEntry.pc.AreaName, true);
 	first.game.partyGold = 4242;
+	// Game.cpp:304–320, Actor.cpp:1277–1287 — the already initialized
+	// hero still carries starting gold when this fixture saves.
+	const carried = firstEntry.pc.getBase(IE.IE_GOLD);
+	assert.ok(carried > 0);
+	const total = first.game.partyGold + carried;
 	let written;
 	first.onSaveRequested = (write) => {
 		written = fs1.commitNow(() => write(null));
 	};
 	first.control.onKeyPress({ keycode: first.quickSaveKey, character: "q" }, 0);
 	assert.equal(await written, 0);
+
+	const abandoned = await boot(filesystem());
+	const abandonedSlot = abandoned.getSaveGames().find((save) => save.getName() === "Quick-Save");
+	assert.ok(abandonedSlot, "the old session can read the quick-save");
+	const abandonedLoad = abandoned.guiScriptSvc().loadGame(abandonedSlot);
+	destroyInterface();
+	await assert.rejects(abandonedLoad, /closed game session/);
+	assert.equal(getWorldMap(), null, "the abandoned load cannot publish its world map");
 
 	resetCommonTables();
 	const second = await boot(filesystem());
@@ -167,6 +331,9 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	assert.equal(entry.saved, true, "entered from the save");
 	assert.equal(second.game.pcs.length, 1, "the loaded party, not an empty game");
 	assert.equal(entry.pc.AreaName, firstEntry.pc.AreaName);
-	assert.equal(second.game.partyGold, 4242);
+	assert.equal(second.game.partyGold, total, "entry pools the saved gold");
+	assert.equal(entry.pc.getBase(IE.IE_GOLD), 0);
+	second.game.consolidateParty();
+	assert.equal(second.game.partyGold, total, "no second donation");
 	assert.equal(getQuitFlag() & (QuitFlags.LOADGAME | QuitFlags.ENTERGAME), 0);
 });

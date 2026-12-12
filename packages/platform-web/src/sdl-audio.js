@@ -62,14 +62,29 @@ export function createSDLAudio(opts = {}) {
 	} else {
 		log("warning", "no Web Audio in this host; SDL audio runs on the dummy driver (silent)");
 	}
-	let volume = opts.masterVolume ?? DEFAULT_MASTER_VOLUME;
+	const clampVolume = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+	let volume = clampVolume(opts.masterVolume ?? DEFAULT_MASTER_VOLUME);
 	let muted = false;
 	const gain = context ? context.createGain() : null;
+	const applyGain = () => {
+		if (gain) gain.gain.value = muted ? 0 : volume;
+	};
 	if (gain) {
-		gain.gain.value = volume;
+		applyGain();
 		gain.connect(context.destination);
 	}
 	let node = null;
+	/** Detach the script processor so it stops pulling the device (one output at a time). */
+	const closeNode = () => {
+		if (!node) return;
+		node.onaudioprocess = null;
+		try {
+			node.disconnect();
+		} catch (err) {
+			log("debug", `disconnect: ${err?.message ?? err}`);
+		}
+		node = null;
+	};
 
 	if (context) {
 		SDL.setAudioHost({
@@ -90,7 +105,22 @@ export function createSDLAudio(opts = {}) {
 				}
 				const size = processorSize(spec.samples);
 				const channels = spec.channels;
-				node = context.createScriptProcessor(size, 0, channels);
+				// SDL_emscriptenaudio.c keeps one script processor; a second open must not
+				// leave the first one running and pulling (audit SWA-7, rule 21)
+				if (node) {
+					log("warning", "audio device reopened; closing the previous output first");
+					closeNode();
+				}
+				try {
+					node = context.createScriptProcessor(size, 0, channels);
+				} catch (err) {
+					log(
+						"error",
+						`createScriptProcessor(${size}, 0, ${channels}) failed: ${err?.message ?? err}`,
+					);
+					node = null;
+					return false;
+				}
 				node.onaudioprocess = (e) => {
 					const out = e.outputBuffer;
 					const frames = out.length;
@@ -106,17 +136,7 @@ export function createSDLAudio(opts = {}) {
 				node.connect(gain);
 				return true;
 			},
-			close() {
-				if (node) {
-					node.onaudioprocess = null;
-					try {
-						node.disconnect();
-					} catch (err) {
-						log("debug", `disconnect: ${err?.message ?? err}`);
-					}
-					node = null;
-				}
-			},
+			close: closeNode,
 		});
 	}
 
@@ -129,12 +149,12 @@ export function createSDLAudio(opts = {}) {
 			}
 		},
 		setMasterVolume(v) {
-			volume = Math.max(0, Math.min(1, Number(v) || 0));
-			if (gain) gain.gain.value = muted ? 0 : volume;
+			volume = clampVolume(v);
+			applyGain();
 		},
 		setMuted(m) {
 			muted = Boolean(m);
-			if (gain) gain.gain.value = muted ? 0 : volume;
+			applyGain();
 		},
 		close() {
 			SDL.setAudioHost(null);

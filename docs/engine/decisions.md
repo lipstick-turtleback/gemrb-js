@@ -461,3 +461,291 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   have BG2:EE's window sets. BALDUR.GAM, WORLDMAP.WMP and theme.mus ship, and there is no
   EXPMAP. Only `INTRO15F` was missing, so `RunStart2` now plays `INTRO` for IWD:EE, the
   movie classic IWD's own Start plays (`iwd/Start.py:30`). `r2281-start-entry.test.js`.
+- **2026-12-11 · r2292 · Cursor follows captured motion and release (PTR-1, PTR-2).**
+  The [pointer tracking audit](audit-pointer-tracking-2026-12-11.md) found a
+  duplicate position in WindowManager. Drawing and reorder hit-testing now read
+  EventMgr's shared position (`EventMgr.cpp:279–282,308–323`,
+  `WindowManager.cpp:230–235,478–496`). Controller button release dispatches
+  before clearing capture as in `WindowManager.cpp:430–436`.
+  Both cases are pinned through EventMgr in `gui-windowmanager.test.js`.
+- **2026-12-11 · r2293 · Resume the same save-load flag pass (ALF-1, ALF-2).**
+  The [async save-load audit](audit-async-load-flags-2026-12-11.md) found that
+  BO-6 swept timers while waiting and repeated the detach on resumption.
+  Main and the direct flag pump now wait at LoadGame and continue from
+  `Interface.cpp:853`. The async host seam discards the suspended pass at
+  Interface teardown (`:676–699`), and the loader checks it still owns the
+  active game before publishing (`:2607–2609`).
+  `r2287-async-loadgame.test.js`, `dev-entry.test.js`.
+- **2026-12-11 · r2294 · Incomplete save rejection and queued default load (ALF-3, ALF-4).**
+  Load errors reject through one seam and suppress entry and script changes
+  (`Interface.cpp:845–893,2614–2620`). The null holder uses the configured
+  GAM and WMPs and restores an authored party when present
+  (`Interface.cpp:2539–2545,2573–2587`, `GAMImporter.cpp:172–192`).
+  IWD2 and PST hand their loads to SetupLoadGame (`GUIScript.cpp:324–331`).
+  The optional version controls writing when SaveAsOriginal is enabled
+  (`GAMImporter.cpp:70–81`). Headless pins use BG2:EE data, a synthetic
+  authored party, and the IWD2/PST script facades.
+- **2026-12-11 · r2295 · Failed save entry reaches the browser status (ALF-5).**
+  The [async load audit](audit-async-load-flags-2026-12-11.md) traced both a
+  missing save slot and a rejected queued load. The pre-game host now observes
+  the failure at the load boundary (`Interface.cpp:2614–2620`) or in the dev
+  recipe, releases its prepared windows, and uses the existing boot failure
+  status. Both failures are pinned in `dev-entry.test.js`. A local BG2:EE
+  browser check reached the missing-slot error, then started a random hero
+  and entered AR0602.
+- **2026-12-11 · r2296 · Preserve screen coordinates through viewport input (VIN-1, VIN-2).**
+  The [viewport input audit](audit-viewport-input-2026-12-11.md) found missing
+  View conversions for clicks at 100% zoom and for edge scrolling
+  (`GameControl.cpp:1682–1704,2916–2927`). View now passes the screen
+  position through touch and controller presses and releases, keeping
+  touch modifiers (`View.cpp:773–809,814–833,846–851,875–880`).
+  `gamecontrol-input.test.js` drives all three inputs through an offset
+  game window and checks the unscaled edge calculation at 50% zoom.
+- **2026-12-11 · r2297 · Mislead copies load the right class script (SOAK-34).** BG2:EE
+  area batch 7 (40 areas, movement and combat) and the four content soaks over every
+  key resource (1648 SPL, 2867 ITM, 172 STO, 4735 CRE) ran with no throw and no memory
+  breach ([audit](audit-area-soak-2026-12-11.md), batch 7). Tracing the Mislead copy's
+  `Invalid item equipped...` (upstream-identical: `CopySelf(true)` gives no fist) found the
+  port bug: `fx_puppet_master` passes `ai = target->InParty != 0` when it sets a non-ally
+  copy's `"{:.7}m"` class script (`FXOpcodes.cpp:6850–6851`), and `ai` selects `.BS` over
+  `.BCS` (`GameScript.cpp:1816–1818`). The port had `!InParty`, so an enemy's illusion
+  looked for a missing `.BS` and stood idle. The ProjectImage pin now records the flag.
+  `GetActiveClass`'s log uses upstream's text, naming the actor. The spell and item soaks
+  set max HP before HP (SOAK-35, a probe bug).
+- **2026-12-11 · r2298 · Bard spell slots read by row label (MECH-1); mechanics sanity audit.**
+  The owner asked for a recheck of gameplay mechanics. The
+  [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) checked the port's
+  created characters against BG2:EE's own 2DA tables, for all 21 classes at six levels.
+  THAC0, saves (including `CLSKILLS.SAVEBONUS`), lore and HP all match. HP matches once
+  the delayed `checkHP` clamp has run, which upstream also needs (`Actor.cpp:2824–2833`).
+  The wizard slots of the facade's chargen and level-up law (`core/CharGen.js`
+  `setupSpellSlots`) were read by row **index**, copied from ReactivateBaseClass
+  (`LevelUp.py:572`), while chargen's `SetupSpellLevels` (`Spellbook.py:648`) and level-up's
+  `GetNewSpells` (`LevelUp.py:638–639`) read by **label**. MXSPLBRD starts at row "2", so
+  every bard got the next level's slots. The wizard branch now reads by label over the
+  table's own columns. `r2298-bard-spell-slots.test.js` pins it with a synthetic table and
+  on retail BG2:EE, and fails without the fix. `soak-area.mjs` gained `INVARIANTS=1`:
+  integer stats, in-bounds position, HP ≤ max and APR range on every actor every tick. It
+  found no breach on 47 areas. `soak-{spells,items,dialogs}` gained `AREA=`/`FOE=` and
+  fail loudly on a missing foe, so they run on BG:EE and IWD:EE. Those soaks are clean,
+  apart from the unmounted SoD DLC (BGE-1). BG2:EE area batch 8 (40 areas) is clean.
+- **2026-12-11 · r2299 · Lockpick and disarm XP; containers share the map's services (MECH-2, MECH-3).**
+  The owner asked for a check of every mechanic. The second pass of the
+  [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) (§6) found these clean:
+  - thief skill bonuses (SKILLRAC + SKILLDEX for every race and DEX value);
+  - the logic of TryPickLock, TryDisarm, PickPockets and TryToHide;
+  - the store price chain;
+  - full upstream script-name coverage (triggers, actions and objects);
+  - a save → reboot → load diff of game, area, actor, door, container and party state
+    across two areas;
+  - pause/resume.
+
+  An interaction soak (a level-20 thief opening doors and removing traps in AR0602) found
+  that every success shared 0 XP. The map services had no `getXPBonus` or
+  `resetTargetMode`, which `Highlightable.cpp` reaches through `gamedata->` and `core->`.
+  `Map.addContainer` built its own services bag without `displaymsg`, so container lock and
+  trap messages were dropped. `mapServices` now supplies both seams. A container's bag now
+  starts from the map's services, as `AREImporter` does for doors. `r2299-lock-trap-xp.test.js`
+  pins a door lockpick (1550 XP at level 20) and a container disarm (3250) on retail
+  BG2:EE, and fails without the fix.
+
+- **2026-12-12 · r2300 · Combat pass; the soak harness runs the draw pass.** The owner
+  confirmed continuing with fighting. Audit §7 found no engine bug:
+  - kill XP sharing;
+  - 15 retail duels (each kill shares exactly its `XPVALUE`; immunities, regeneration and
+    Intelligence-drain death behave as in the original);
+  - APR across 125 class/level/proficiency cases;
+  - melee timing;
+  - a 40-area fight soak.
+
+  The soak harness was wrong in three places:
+  - **Draw pass.** Melee damage rides the attack projectile, which fires on attack
+    animation frame 8 (`Actor.cpp:7915–7931`), and frames advance only in the draw pass
+    (`Map.cpp:1051`). `soak-area.mjs` and `soak-creatures.mjs` now call
+    `updateDrawingState` on every actor each tick, as the combat tests do. Before this,
+    every `FIGHT=1` soak logged hits that dealt no damage.
+  - **HP grace period.** It now counts from each actor's first tick, because of the
+    delayed checkHP clamp.
+  - **APR bound.** The invariant now allows 0–40. APR is stored doubled and improved haste
+    doubles it after the style bonus, so 26–28 is reachable.
+
+  BO-7 stays open (r2288 reason).
+
+- **2026-12-12 · r2301 · IWD:EE chargen portraits use IWD's `pictures.2da` (IWE-6).**
+  A live walk of IWD:EE's start flow and chargen
+  ([audit](audit-iwdee-chargen-2026-12-12.md)) found that the Appearance step showed only
+  the empty portrait. The r2275 profile lets every bg2ee table replace the iwd one, so
+  `pictures.2da` listed BG2's NPC portraits, which IWD:EE doesn't ship. The profile now
+  keeps iwd's table, as r2279 did for `randitem.2da`. The choice is measured: across every
+  overlapping table, `pictures.2da` was the clear outlier (1/48 bg2ee names resolve in
+  IWD:EE, 20/20 iwd).
+  - IWE-5 is disproven, and its `FocusWindow refused` text now says what it means: the
+    window is not open.
+  - IWE-7 (IWD:EE has no `S` small portraits) waits on an owner decision.
+  - IWE-8 (`moverate.2da`) waits on a speed comparison.
+- **2026-12-12 · r2302 · The created Shaman class button takes the slot below control 17 (IWE-9).**
+  `GUICG2.py:45–49` creates the EE Shaman button at BG2:EE's literal (22, 416, 340, 32),
+  because bg2ee's GUICG window 2 has no control 18. IWD:EE's window 2 is laid out
+  differently, so the button landed under Barbarian and Shaman could not be picked. The
+  literal is exactly "one pixel below the shifted control 17" on BG2:EE, so the port
+  derives it that way: same numbers on BG2:EE, and a free slot on IWD:EE. The literal
+  remains the fallback (rule 15: no BG2:EE layout baked in for other games).
+  `r2302-class-shaman-slot.test.js` pins both games.
+- **2026-12-12 · r2303 · IWD:EE scrollbar art is scaled down to its CHU size (IWE-2; owner decision).**
+  IWD:EE redrew `GUISCRCW`/`GUISCRC` at 4× (64×88) for its own scaled `.menu` UI.
+  GemRB's `ScrollBar::Init` widens a control to its widest frame (`ScrollBar.h:70–83`),
+  so every CHU scrollbar drew 64 px wide over its list or text box. Upstream would do the
+  same, which is why r2275 left it open. The owner has now asked for the fix. The seam is
+  data plus one hook: the IWD:EE profile's `IWDEE_GUI_ART_SCALE` (`{GUISCRCW: 4, GUISCRC: 4}`),
+  and the resource cache's `loadBamFactory`, which scales those factories' frames once
+  through the ported `Video::SpriteScaleDown` (`AnimationFactory.scaleFramesDown`). No core
+  GUI code checks the game (rule 15), and other games' tables are empty. Without a video
+  driver (headless tools) the frames stay native and the cache logs it once per BAM. The
+  set of scaled factories is a `WeakSet`, and the warning set is bounded by the table's
+  keys (rule 21). `ROUNDBUT` stays at native size for now.
+  `r2303-iwdee-gui-art-scale.test.js` pins it.
+- **2026-12-12 · r2304 · `ROUNDBUT` joins the IWD:EE art scale table (IWE-2 closed).**
+  The owner asked for the round buttons to be scaled like the scrollbars (r2303). IWD:EE's
+  128×128 `ROUNDBUT` frames are the GUIOPT checkboxes, and they were clipped to their
+  32×32 buttons, so every checkbox was invisible. The frames now go through the same
+  once-per-factory `Video::SpriteScaleDown` at ratio 4. No code changed beyond the table
+  entry and its test.
+- **2026-12-12 · r2305 · Bound ability rolls and publish a complete set.**
+  GUICG4.py:97–144 has no retry limit. To keep input responsive even with
+  unreachable mod ranges or a stuck generator, GUICG4 checks the attainable
+  3d6 range and allows 65,536 score draws per press across both loops. This
+  safety limit can reject a very rare valid roll. On failure the engine logs
+  the reason and keeps the previous scores and labels, or returns to CharGen5
+  if no roll exists. The audit and gui-chargen-dispatch.test.js cover the
+  fixed-score exception, the 75-point threshold and the live controls.
+- **2026-12-12 · r2306 · IWD:EE movement rates (IWE-8).**
+  Actor.cpp:399–429 notes EE animation INIs. GemRB lacks an iwdee profile.
+  The port reads general.move_scale from the installed four-digit animation
+  INI when the mounted table matches the inherited BG2:EE default. The
+  per-boot lookup holds at most 256 rates or misses. Missing or invalid
+  rates keep the normal table and frame fallback. Zero means stationary.
+  The [audit](audit-iwdee-movement-2026-12-12.md) explains why substituting
+  the classic IWD table would still give incorrect speeds.
+- **2026-12-12 · r2307 · Kit carrying capacity.**
+  GetMaxEncumbrance now loads optional encmod through GameData as in
+  Actor.cpp:10368–10379. The regression test exercises named kit rows,
+  percentage truncation, Strong Back and movement thresholds using a
+  parsed 2DA. See the [audit](audit-encmod-2026-12-12.md).
+- **2026-12-12 · r2308 · IWD2 domain spells and wizard scrolls.**
+  Follow the four-argument actor call in GUIScript.cpp:8523–8525. Domain
+  spells retain the level assigned by the cleric kit. IWD2 scrolls check
+  the wizard book and skip the classic count limit. A character with
+  mage levels learns into the wizard book (Spellbook.py:712–734,884–887).
+  See the [spell learning audit](audit-domain-learning-2026-12-12.md).
+- **2026-12-12 · r2309 · Scribing scrolls and identification feedback.**
+  Use the existing LearnSpell and RemoveItem bindings for scrolls.
+  The original GUI slot reaches RemoveItem, which reads the running game
+  and translates the index once. PST feedback uses the flag-aware string
+  reader and the PST close label (InventoryCommon.py:880–895,928–939).
+  See the [audit](audit-scroll-inventory-2026-12-12.md).
+- **2026-12-12 · r2310 · Record sheet ability tables.**
+  Use the GUI ability binding for every row, including exceptional strength,
+  and calculate reaction from the selected actor through GetReaction.
+  PST uses the fighter name check for the warrior CON column. Classic BG2
+  and BG2:EE tests check both the numeric rows and localized text.
+  See the [audit](audit-record-ability-bonuses-2026-12-12.md).
+  Priest bonuses use the total minus base slots. The classic demo lacks
+  detection fonts so the label explicitly asks the flag-aware string binding
+  to resolve its level tag. See the [priest slot audit](audit-priest-bonus-slots-2026-12-12.md).
+- **2026-12-12 · r2311 · Level-up spell progression and reactivation.**
+  The engine takes the window's spell changes before writing levels and
+  applies them after the level write. Reuse its proficiency and spell
+  callbacks for reactivation. PST and IWD2 keep their separate paths.
+  Both BG2 editions recovered priest slots and spells after a class switch.
+  See the [audit](audit-level-up-spell-commit-2026-12-12.md).
+- **2026-12-12 · r2312 · Dual-class level-up and proficiency limits.**
+  Preserve the three picker levels, including the former class, and skip
+  HP updates until the advancing class surpasses it. Both the picker
+  and engine use the active dual-class or combined multiclass rate.
+  The window now reads proficiency limits from the shared kit table.
+  See the [audit](audit-dual-level-up-2026-12-12.md).
+- **2026-12-12 · r2313 · Classic proficiency screens.**
+  Share the classic row control lookup between input and redraw. Use
+  clasweap for eligibility and budget, profsmax for click limits, and
+  translate BG1 stat IDs once when building the rows. Synthetic controls
+  and tables exercise the classic games without retail installs.
+  See the [audit](audit-classic-proficiency-windows-2026-12-12.md).
+- **2026-12-12 · r2314 · Filtered skill allocation and localized records.**
+  Follow the reference redraw's filtered skill list for the scrollbar
+  and all button handlers. This corrects an upstream mismatch when a kit
+  excludes a row. The BG:EE profile uses its own TLK references for
+  four skill rows. BG:EE and IWD:EE records show the same split skills
+  as their pickers. Verified saving Detect Illusion in three EE games.
+  See the [audit](audit-skill-picker-2026-12-12.md).
+- **2026-12-12 · r2315 · Automatic bard and ranger advancement.**
+  Share the window's class checks and automatic skill rows with engine
+  advancement. Save positive grants before the level write and leave
+  manual allocations untouched. Compared the window and engine on
+  classic BG2 demo, BG2:EE, BG:EE and IWD:EE.
+  See the [audit](audit-automatic-level-skills-2026-12-12.md).
+- **2026-12-12 · r2316 · Level-up results and Information button.**
+  Use each game's localized results and spell-tier entries and resolve LEVEL on every line. Initialize Information at 1 per LevelUp.py:25 so the first press shows the overview and the next restores the gains.
+  See the [audit](audit-level-up-result-text-2026-12-12.md).
+- **2026-12-12 · r2317 · Class and resistance display in Records.**
+  Expand class names and XP templates per class, retain the combined THAC0 format when the separate label is absent and select resistance labels by edition. The classic demo lacks the loose detection fonts, so the record view also checks the classic TLK for the spell template and missing late captions.
+  See the [audit](audit-record-preview-2026-12-12.md).
+- **2026-12-12 · r2318 · Derived class stats and effect refresh.**
+  Rebuild class-derived stats once the new level layout is complete. Route no-argument refresh through ResetStats and keep the two-argument pass for callers with a prepared snapshot. Two refreshes of a +4 effect now keep Strength at 14 from a base of 10.
+  See the [audit](audit-level-derived-stats-2026-12-12.md).
+- **2026-12-12 · r2319 · Dual-class XP progress.**
+  Share the advancing-class lookup with the level-up check. Show full earned XP on the new class and the level minimum on the former class. Keep the primary-class threshold and divided XP for multiclass characters.
+  See the [audit](audit-dual-xp-progress-2026-12-12.md).
+- **2026-12-12 · r2320 · SDL proxy input senders and web adapters.**
+  The proxy now owns SDL's input bookkeeping through the senders a video backend calls:
+  relative motion, click counts, key state and repeat, focus dedupe and text splitting
+  (SDL_mouse.c, SDL_keyboard.c, SDL_windowevents.c, 2.30). The web adapter only translates
+  host events. Video init starts text input as SDL_VideoInit does. The audio adapter keeps
+  one script processor, and no instance clears the SDL error hook. Engine tests that need
+  GemRB's StopTextInput give the display a refresh rate, since CreateSDLDisplay returns
+  before the stop at 0 Hz, as upstream does.
+  See the [audit](audit-sdl-web-adapters-2026-12-12.md).
+- **2026-12-12 · r2321 · One SDL per page, reference-counted subsystems and controller lifecycle.**
+  `apps/game` now makes one `createSDL()` that the audio and video plugins share, as GemRB
+  links one libSDL2. The video side attaches through a new `setVideoHost()` seam.
+  Subsystems use SDL.c's reference counts and implications. Controllers follow
+  SDL_gamecontroller.c: init announces attached pads, removal recenters and then reports
+  every joystick, and Emscripten's default mapping makes every pad a "Standard Gamepad".
+  FINGERUP keeps the finger's last position, and only the owning device closes or pauses
+  the audio output. A page that boots hidden now measures its refresh rate once visible,
+  because GemRB leaves text input on at 0 Hz. Two older pins changed to the verified SDL behaviour: no device before
+  SDL_INIT_JOYSTICK, and recenter events before REMOVED.
+  See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).
+- **2026-12-12 · r2322 · Display size in the host config.**
+  Upstream builds the display from config.Width/Height (Interface.cpp:458–466), so
+  SV_WIDTH/SV_HEIGHT always name the screen. The web host and the CHU harness built a
+  1024×768 display and left the config at 640×480. GUIOPTExtra's Hidden options window
+  (GUIOPTExtra.py:81) then shrank from 864×710 to 640×480, and
+  ScrollView::ContentView::SizeChanged scrolled it to (−65, −190). That pushed the title,
+  help and Done/Cancel off screen. Both hosts now pass the display size as Width/Height,
+  and boot logs a mismatch. The ScrollView law is unchanged.
+- **2026-12-12 · r2323 · One answer on every host.** A conformance test now serves one game
+  tree from the Node, memory, File System Access, HTTP and save-overlay filesystems and
+  requires identical answers. All hosts now split paths with the engine's `splitGamePath()`:
+  `.` is dropped and `..` pops one component, as the OS does for GemRB's `access()`-first
+  `ResolveCase` (VFS.cpp:349–372). A directory is never opened as a file
+  (FileStream.cpp:50–66), and opened files carry their actual-case name. The web zlib
+  codec reports consumed input as Node's does, finding the stream end from its Adler-32
+  trailer, so `ZLibManager` seeks padding back in browsers too. The retired round-206
+  `VideoService`/`AudioService`/`InputService` contracts and their unused stand-ins are
+  deleted (rule 13). `platform-interface.md` now describes the engine, SDL and the
+  remaining services. See the [audit](audit-platform-portability-2026-12-12.md).
+- **2026-12-12 · r2324 · One input path and one video driver.** GemRB gives the video driver
+  its one `EventMgr` at Init (Interface.cpp:1086–1092), and every event comes through
+  `SDLVideoDriver::PollEvents`. The web host now does the same before the start menu. Until
+  now, the pre-game screens took DOM events directly, so menus and chargen had none of SDL's
+  click counting, key repeat, lock keys or text-input switching. The canvas-2D and Pixi
+  drivers, their host input fallback and the DOM key translation are deleted (rule 13). The
+  CHU harness page runs on an SDL display, and TrueType rastering lives in `font-face.js`.
+  The first-click problem seen in the Claude browser pane was the pane: it never delivered
+  the `mousedown`. See the [audit](audit-host-input-drivers-2026-12-12.md).
+- **2026-12-12 · r2325 · Dual-class spell grants.** Validate the class switch before saving ranks and skills. Grant divine spells after removing the former class's casting and before the Wisdom refresh. The direct entry uses the same slot tables without selecting wizard spells. See the [audit](audit-dual-class-spell-grants-2026-12-12.md).
+- **2026-12-12 · r2326 · Dual-class thief controls.** Use the BG2 window layout for Back and skill scrolling in BG:EE and IWD:EE. The [control audit](audit-dual-skill-scroll-2026-12-12.md) traces the point saved by the last visible button against DualClass.py:90–95,564–572 and LUSkillsSelection.py:170–179.
+- **2026-12-12 · r2327 · Dual-class equipment.** Both engine and window callers supply DumpUnusableItems after the new saves are set (DualClass.py:126–146,236–238). The [equipment audit](audit-dual-equipment-2026-12-12.md) shows why the earlier inventory pass lost overflow. GUIScript.cpp:9351–9415 refuses a second drag, so a busy cursor stops the equipment pass to preserve its contents. Actors outside the party pass directly to the usability check.
+- **2026-12-12 · r2328 · Records labels.** Use the edition's level-drain warning across all class layouts (GUIREC.py:316–390). Share BG:EE's stock biography between character creation and Revert so Done preserves its original reference (bg2/CharGenEnd.py:103–110, GUIRECCommon.py:308–400). The [Records audit](audit-records-labels-2026-12-12.md) lists the dialog.tlk references for both fixes.
+  Use the BG2 GUI layout for proficiency selection, display and reactivation on BG:EE and IWD:EE. The eight legacy IDs overlap health and defense stats. Direct switches store former ranks using the same routine as the picker. See the [proficiency audit](audit-dual-proficiency-stats-2026-12-12.md).
+- **2026-12-12 · r2329 · Signed character stats.** Read skill values, saving throws, AC, lore and resistances through GetPlayerStat (GUIScript.cpp:6132–6136). The [signed stats audit](audit-signed-stats-2026-12-12.md) shows how a penalty consumed the entire skill budget before the first press (LUSkillsSelection.py:279–296). Compare signed snapshots for Level Up gains (LevelUp.py:86–91,373–388).

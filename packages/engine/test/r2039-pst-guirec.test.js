@@ -741,7 +741,7 @@ test("GetStatOverview adds the free-slot row for TNO and the bonus-spell block f
 	});
 	const spells = {
 		// priest slots: 3 base + 1 bonus at every level (0 = first level)
-		getMemorizableSpellsCount: (...args) => (args[0] !== 0 ? 0 : args.length > 2 ? 3 : 4),
+		getMemorizableSpellsCount: (type, _level, bonus = false) => (type !== 0 ? 0 : bonus ? 4 : 3),
 	};
 	const second = setup({ pc: cleric, spells });
 	const clericText = getStatOverview(second.svc, cleric);

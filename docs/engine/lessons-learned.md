@@ -1363,3 +1363,16 @@ the default engine call is missing.
   competing slots, and a selected slot other than zero.
 - Exercise the default path without optional service overrides. Pin
   the observable result and any cache references it borrows.
+
+## Lesson 55 — verify what the importer returns for uncommon resource layouts
+
+A parsed file can take a different route before it reaches gameplay. Check the
+conversion and fallback at the consumer, including nonstandard but shipped
+formats.
+
+- Follow the upstream loader through its conversion and initialization steps.
+  A truecolour map raster still has to go through the engine's indexed image
+  conversion before lighting or elevation can read its pixels.
+- Pin the value the consumer receives. A boot that completes can still give
+  actors the wrong lighting or elevation. Use representative fixtures for the
+  unusual layout and check the resulting value at the downstream read.

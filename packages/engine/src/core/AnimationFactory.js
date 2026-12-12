@@ -18,6 +18,8 @@
 import { SClassID } from "../includes/SClassID.js";
 import { ANI_DEFAULT_FRAMERATE, Animation } from "./Animation.js";
 import { FactoryObject } from "./FactoryObject.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 /** AnimationFactory::CycleEntry (AnimationFactory.h:21–24). */
 export class CycleEntry {
@@ -41,6 +43,33 @@ export class AnimationFactory extends FactoryObject {
 		// Animation::NextFrame reads core's GetMilliseconds (Animation.cpp:71–121): the
 		// engine's injected time service, so animations follow the game clock.
 		this.getMilliseconds = options.getMilliseconds ?? null;
+	}
+
+	/**
+	 * Port addition (r2303, IWE-2; decisions.md): replace every frame with its
+	 * `Video::SpriteScaleDown` copy (Video.cpp:217–240, the call `Button::SetPicture` makes at
+	 * Button.cpp:603–608). The game profile asks for it for GUI BAMs it ships at a multiple of
+	 * their CHU size; upstream has no counterpart. It runs once per factory, over the factory's
+	 * own fixed frame list.
+	 * @param {number} ratio integer downscale ratio (> 1)
+	 * @param {{spriteScaleDown(sprite: object, ratio: number): object|null}} video
+	 * @returns {boolean} whether the frames were replaced
+	 */
+	scaleFramesDown(ratio, video) {
+		if (!Number.isInteger(ratio) || ratio <= 1 || typeof video?.spriteScaleDown !== "function") {
+			Log(
+				LogLevel.ERROR,
+				"AnimationFactory",
+				"{}: cannot scale frames down by {}",
+				this.resRef,
+				ratio,
+			);
+			return false;
+		}
+		this.frames = this.frames.map((sprite) =>
+			sprite ? (video.spriteScaleDown(sprite, ratio) ?? sprite) : sprite,
+		);
+		return true;
 	}
 
 	/** GetCycle (AnimationFactory.cpp:26–41). */

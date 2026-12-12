@@ -12,7 +12,10 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
-import { reactivateBaseClass as reactivateBaseClassCore } from "../core/LevelUp.js";
+import {
+	levelUpPickerLevels,
+	reactivateBaseClass as reactivateBaseClassCore,
+} from "../core/LevelUp.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import {
@@ -20,16 +23,17 @@ import {
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 } from "../core/Spellbook.js";
+import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
-import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
+import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG1, isBG2, isBG2OrEE, isIWD1 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBGEE, isIWD1, isIWDEE, usesBG2GUI } from "./GameCheck.js";
 import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
 import { LUPROFS_TYPE_LEVELUP, setupProfsWindow } from "./LUProfsSelection.js";
-import { setupSkillsWindow } from "./LUSkillsSelection.js";
+import { saveAutomaticSkills, setupSkillsWindow } from "./LUSkillsSelection.js";
 import { openSpellsWindow } from "./LUSpellSelection.js";
 import {
 	getClassFlag,
@@ -38,6 +42,39 @@ import {
 	hasSpell,
 	learnPriestSpells,
 } from "./Spellbook.js";
+
+// LevelUp.py:319–440 uses BG2 strrefs. BG:EE dialog.tlk stores the
+// same result labels together at 24588–24603 (see AU-2316).
+const bg2News = {
+	header: 5259,
+	reactivated: 5261,
+	prof: 5271,
+	saves: [5277, 5278, 5279, 5282, 5292],
+	hp: 5293,
+	thaco: 5305,
+	divine: 5373,
+	wizard: 5374,
+	backstab: 5375,
+	layHands: 5376,
+	lore: 5377,
+	skills: 5378,
+	tier: 61269,
+};
+const bgeeNews = {
+	header: 24588,
+	reactivated: 24589,
+	prof: 24590,
+	saves: [24591, 24592, 24593, 24594, 24595],
+	hp: 24596,
+	thaco: 24597,
+	divine: 24598,
+	wizard: 24599,
+	backstab: 24600,
+	layHands: 24601,
+	lore: 24602,
+	skills: 24603,
+	tier: 24327,
+};
 
 /**
  * GetLevelUpNews (LevelUp.py:319–440) — the "what you gained" text: the 5259 header (or
@@ -61,38 +98,48 @@ export function getLevelUpNews(
 	services = null,
 	{ classes = [], reactivatedClass = null, skillPoints = 0 } = {},
 ) {
-	const base = (stat) => pc.getBase?.(stat) ?? pc.getStat(stat);
-	let news = `${getString(reactivatedClass ? 5261 : 5259)}\n\n`;
-	if (profPoints > 0) news += `${getString(5271)}: ${profPoints}\n\n`;
-	const saveRefs = [5277, 5278, 5279, 5282, 5292];
+	// LevelUp.py:373–388,431–433 and GUIScript.cpp:6132–6136 — use
+	// the same signed values for both sides of each improvement.
+	const base = (stat) => getPlayerStat(pc, stat, pc.getBase ? 1 : 0);
+	const refs = isBGEE(services) ? bgeeNews : bg2News;
+	// LevelUp.py:392–412. Force tag expansion even when the TLK
+	// entry lacks the tag flag. IWD:EE has its own spell template.
+	function spellTier(level) {
+		services?.SetToken?.("LEVEL", String(level));
+		const ref = isIWDEE(services) ? 34688 : refs.tier;
+		return services?.gs?.getString?.(ref, STRING_FLAGS.RESOLVE_TAGS) ?? getString(ref);
+	}
+	let news = `${getString(reactivatedClass ? refs.reactivated : refs.header)}\n\n`;
+	if (profPoints > 0) news += `${getString(refs.prof)}: ${profPoints}\n\n`;
+
 	let changed = false;
 	for (let i = 0; i < 5; i++) {
 		const cur = base(IE.IE_SAVEVSDEATH + i);
 		if (cur < old.saves[i]) {
-			news += `${getString(saveRefs[i])}: ${old.saves[i] - cur}\n`;
+			news += `${getString(refs.saves[i])}: ${old.saves[i] - cur}\n`;
 			changed = true;
 		}
 	}
 	if (changed) news += "\n";
 	const thaco = base(IE.IE_TOHIT);
-	if (thaco < old.thaco) news += `${getString(5305)}: ${old.thaco - thaco}\n\n`;
+	if (thaco < old.thaco) news += `${getString(refs.thaco)}: ${old.thaco - thaco}\n\n`;
 	// New spell slots (GetLevelUpNews :392–412): 5373 divine / 5374 wizard, then
 	// "Level <LEVEL> Spells" (61269) per level with a new count.
 	if (spells?.deltaD > 0) {
-		news += `${getString(5373)}\n`;
+		news += `${getString(refs.divine)}\n`;
 		for (let i = 0; i < spells.newD.length; i++) {
 			if (spells.newD[i] - spells.oldD[i] === 0) continue;
-			services?.SetToken?.("LEVEL", String(i + 1));
-			news += `${getString(61269)}: ${spells.newD[i] - spells.oldD[i]}\n`;
+
+			news += `${spellTier(i + 1)}: ${spells.newD[i] - spells.oldD[i]}\n`;
 		}
 		news += "\n";
 	}
 	if (spells?.deltaW > 0) {
-		news += `${getString(5374)}\n`;
+		news += `${getString(refs.wizard)}\n`;
 		for (let i = 0; i < spells.newW.length; i++) {
 			if (spells.newW[i] - spells.oldW[i] === 0) continue;
-			services?.SetToken?.("LEVEL", String(i + 1));
-			news += `${getString(61269)}: ${spells.newW[i] - spells.oldW[i]}\n`;
+
+			news += `${spellTier(i + 1)}: ${spells.newW[i] - spells.oldW[i]}\n`;
 		}
 		news += "\n";
 	}
@@ -115,13 +162,13 @@ export function getLevelUpNews(
 			else Log(LogLevel.WARNING, "LevelUp", "GetLevelUpNews: {} table missing", ref);
 		}
 	}
-	if (backstabGain > 0) news += `${getString(5375)}: ${backstabGain}\n\n`;
-	if (layHandsGain > 0) news += `${getString(5376)}: ${layHandsGain}\n\n`;
+	if (backstabGain > 0) news += `${getString(refs.backstab)}: ${backstabGain}\n\n`;
+	if (layHandsGain > 0) news += `${getString(refs.layHands)}: ${layHandsGain}\n\n`;
 	const hp = base(IE.IE_MAXHITPOINTS);
-	if (hp !== old.hp) news += `${getString(5293)}: ${hp - old.hp}\n`;
+	if (hp !== old.hp) news += `${getString(refs.hp)}: ${hp - old.hp}\n`;
 	const lore = base(IE.IE_LORE);
-	if (lore > old.lore) news += `${getString(5377)}: ${lore - old.lore}\n\n`;
-	if (skillPoints > 0) news += `${getString(5378)}: ${skillPoints}\n`;
+	if (lore > old.lore) news += `${getString(refs.lore)}: ${lore - old.lore}\n\n`;
+	if (skillPoints > 0) news += `${getString(refs.skills)}: ${skillPoints}\n`;
 	return news;
 }
 
@@ -201,10 +248,10 @@ export function openLevelUpWindow(pc, services) {
 	// hide the "Character Generation" title (LevelUp.py:65–70, BG2/EE only)
 	if (chrome.hideCharGenTitle) window.getControl(0x1000007e)?.removeFromSuperview();
 	const old = {
-		hp: pc.getBase(IE.IE_MAXHITPOINTS),
-		thaco: pc.getBase(IE.IE_TOHIT),
-		lore: pc.getBase(IE.IE_LORE),
-		saves: [0, 1, 2, 3, 4].map((i) => pc.getBase(IE.IE_SAVEVSDEATH + i)),
+		hp: getPlayerStat(pc, IE.IE_MAXHITPOINTS, 1),
+		thaco: getPlayerStat(pc, IE.IE_TOHIT, 1),
+		lore: getPlayerStat(pc, IE.IE_LORE, 1),
+		saves: [0, 1, 2, 3, 4].map((i) => getPlayerStat(pc, IE.IE_SAVEVSDEATH + i, 1)),
 	};
 	// LevelUp.py:86–182 prepares the gains during the Records press, before
 	// another input can start a second preparation.
@@ -226,7 +273,7 @@ export function openLevelUpWindow(pc, services) {
 	// ships those numbers inside the stat overview, so the controls do not exist there.
 	if (chrome.statLabels) {
 		const ac = window.getControl(0x10000057);
-		ac?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
+		ac?.setText(String(getPlayerStat(pc, IE.IE_ARMORCLASS)));
 		ac?.setTooltip?.(getString(17183)); // :189 SetTooltip (17183) — a strref (CHU-58)
 		const hpNow = window.getControl(0x10000058);
 		hpNow?.setText(String(pc.getStat(IE.IE_HITPOINTS)));
@@ -239,8 +286,7 @@ export function openLevelUpWindow(pc, services) {
 	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
 	// carries both per class.
 	const classes = result?.classes ?? [{ name: "", level: 0, newLevel: 0 }];
-	const level1 = classes.map((c) => c.level);
-	const level2 = classes.map((c) => c.newLevel);
+	const { level1, level2 } = levelUpPickerLevels(pc, classes);
 
 	const done = window.getControl(0);
 	const hla = chrome.ee ? window.getControl(126) : null; // :224 — BG2/EE only
@@ -278,7 +324,10 @@ export function openLevelUpWindow(pc, services) {
 	// disabled BEFORE the setup runs, because LUSkillsSelection's own redraw only
 	// hides rows it knows about (a non-thief would otherwise show dead buttons).
 	for (let i = 0; i < 4; i++) hideSkills(window, i);
-	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services);
+	// LevelUp.py:256–259 — classic windows have no skill scrollbar.
+	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services, {
+		scroll: bg2OrEE,
+	});
 	const gains = {
 		classes,
 		reactivatedClass: result.reactivatedClass,
@@ -292,7 +341,7 @@ export function openLevelUpWindow(pc, services) {
 	const area = window.getControl(chrome.textArea);
 	area?.setText(chrome.ee ? getNews() : getStatOverview(pc, levelDiff, services));
 	// LevelUpInfoPress (:442–456) alternates the news and the post-level preview.
-	let infoCounter = 0;
+	let infoCounter = 1; // LevelUp.py:25 — the first press shows the preview.
 	const info = chrome.info ? window.getControl(125) : null;
 	info?.setText(getString(13707));
 	info?.setAction(ControlAction.Click, () => {
@@ -366,14 +415,32 @@ export function openLevelUpWindow(pc, services) {
  * The law lives in the engine core (`core/LevelUp.js reactivateBaseClass`, r1689
  * W10-ITEM-8); this wrapper supplies the GUIScripts-only seams it needs. */
 function reactivateBaseClass(pc, reactivated, svc) {
-	return reactivateBaseClassCore(pc, svc.gameData, getCommonTables(), reactivated, {
-		isBG2OrEE: isBG2OrEE(svc),
+	return reactivateBaseClassCore(
+		pc,
+		svc.gameData,
+		getCommonTables(),
+		reactivated,
+		levelUpServices(svc),
+	);
+}
+
+/** LevelUp.py:161,458–498 — engine advancement uses the same slot calculation,
+ * spell grants and reactivation services as the Level Up window. */
+export function levelUpServices(svc) {
+	return {
+		saveAutomaticSkills: (actor, classes) => saveAutomaticSkills(actor, classes, svc),
+		prepareSpellChanges: (actor, classes) => {
+			const spells = getNewSpells(actor, classes, svc);
+			return () => saveNewSpells(actor, spells, svc);
+		},
+		// LevelUp.py:532–548 — use the same proficiency rows as the picker.
+		isBG2OrEE: usesBG2GUI(svc),
 		isBG1: isBG1(svc),
 		applyNamedEffect,
 		getPriestSpellTable: (table) => getPriestSpellTable(table, svc),
 		getClassFlag,
 		learnPriestSpells: (actor, level, mask) => learnPriestSpells(actor, level, mask, svc),
-	});
+	};
 }
 
 /**

@@ -6386,6 +6386,34 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	assert.equal(copy.getBase(IE.IE_SEX), IE.SEX_ILLUSION);
 	// r1622 FB-5: mislead copy of a non-ally gets the "{:.7}m" class script (cpp:6848–6852)
 	assert.equal(copy.Scripts[4]?.getName?.(), "FIGHTERm", "class script truncated to 7 + m");
+	// r2297 (FXOpcodes.cpp:6850–6851): the class script's ai flag is `target->InParty != 0`,
+	// so a non-party caster's copy loads the .BCS (ai false) and a party caster's the .BS
+	// (GameScript.cpp:1816–1818). The fake above ignored the flag, which hid an inversion.
+	for (const [inParty, wantAi] of [
+		[0, false],
+		[1, true],
+	]) {
+		const made = [];
+		const caster = wiredActor(reg);
+		caster.fxqueue = { createUnsummonEffect: () => null, createEffect: () => null };
+		caster.InParty = inParty;
+		caster.Scripts[4] = { getName: () => "MAGE10", running: false, dispose() {} };
+		const twin = wiredActor(reg, {
+			scriptRuntime: {
+				isSavedTrigger: () => false,
+				createScript: (name, _owner, level, ai) => {
+					made.push([name, level, ai]);
+					return { getName: () => name, running: false, dispose() {} };
+				},
+			},
+		});
+		twin.applyEffectCopy = () => {};
+		twin.setBase(IE.IE_EA, IE.EA_ENEMY); // not EA_ALLY, so the branch runs for both
+		buildFxOpcodes({ ...ctx, copySelf: () => twin, applySpell: () => {} })
+			.find((d) => d.name === "ProjectImage")
+			.fn(caster, caster, fx({ Parameter2: 1 }));
+		assert.deepEqual(made, [["MAGE10m", 4, wantAi]], `InParty ${inParty}`);
+	}
 	// StaticCharge: dead veto
 	const dead = wiredActor(reg);
 	dead.stateSet(IE.STATE_DEAD);

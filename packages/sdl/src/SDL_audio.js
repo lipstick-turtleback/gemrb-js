@@ -364,6 +364,10 @@ export function SDL_MixAudioFormat(dst, src, format, len, volume) {
 export function createAudioDevices(api, getHost) {
 	const devices = new Map(); // id -> device
 	let nextId = 2; // SDL: device id 1 is the legacy SDL_OpenAudio device
+	// The platform has one output (SDL_emscriptenaudio.c keeps one script processor): it
+	// belongs to the device that opened it last, and only that device's pause or close
+	// reaches it — close_audio_device touches its own device only (audit SWA-19).
+	let hostOwner = 0;
 
 	/** Run one device callback into a fresh `len`-byte buffer (SDL's FeedAudioDevice). */
 	const feed = (dev, len) => {
@@ -384,7 +388,7 @@ export function createAudioDevices(api, getHost) {
 		return 0;
 	};
 
-	return {
+	const deviceApi = {
 		SDL_OpenAudioDevice(device, iscapture, desired, obtained, allowed_changes = 0) {
 			if (!(api.SDL_WasInit(0x10) & 0x10)) return openFailed("Audio subsystem is not initialized");
 			if (iscapture) return openFailed("Audio capture is not supported");
@@ -407,6 +411,7 @@ export function createAudioDevices(api, getHost) {
 			if (host) {
 				const ok = host.open(spec, (len) => feed(dev, len));
 				if (!ok) return openFailed("Couldn't open the host audio output");
+				hostOwner = dev.id;
 			}
 			devices.set(dev.id, dev);
 			if (obtained) Object.assign(obtained, spec);
@@ -417,7 +422,7 @@ export function createAudioDevices(api, getHost) {
 			const dev = devices.get(id);
 			if (!dev) return;
 			dev.paused = Boolean(pause_on);
-			getHost()?.pause?.(dev.paused);
+			if (id === hostOwner) getHost()?.pause?.(dev.paused);
 		},
 		SDL_GetAudioDeviceStatus(id) {
 			const dev = devices.get(id);
@@ -432,7 +437,13 @@ export function createAudioDevices(api, getHost) {
 			const dev = devices.get(id);
 			if (!dev) return;
 			devices.delete(id);
+			if (id !== hostOwner) return;
+			hostOwner = 0;
 			getHost()?.close?.();
+		},
+		/** SDL_AudioQuit (not SDL API): close every open device when the subsystem stops. */
+		audioQuit() {
+			for (const id of [...devices.keys()]) deviceApi.SDL_CloseAudioDevice(id);
 		},
 		/**
 		 * Host seam (not SDL API): pull `len` bytes from a device, as the audio hardware
@@ -444,4 +455,5 @@ export function createAudioDevices(api, getHost) {
 			return feed(dev, len);
 		},
 	};
+	return deviceApi;
 }

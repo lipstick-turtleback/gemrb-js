@@ -8,15 +8,12 @@
 // QF_ENTERGAME reaches the host enterGame seam (Interface.cpp:852–884), and resolves with
 // the protagonist it was given.
 
-import { EventMgr, EventType, GEM_MB, mainLogger, Point } from "@grb/engine";
-import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
-
-const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
+import { mainLogger } from "@grb/engine";
 
 /**
- * Run the campaign menus until the scripts enter or quit the game.
+ * Run the campaign menus until the scripts enter, fail, or quit the game.
  * @param {object} eng boot result
- * @param {HTMLCanvasElement} canvas the fixed 1024×768 frame
+ * @param {HTMLCanvasElement} _canvas the fixed 1024×768 frame (input reaches the engine through SDL)
  * @param {object} video the engine Video over the canvas
  * @param {{manager: object, events: EventMgr}} prepared the shared CHU stack
  * @param {{ saveConfig?: () => boolean, signal?: AbortSignal }} [options]
@@ -24,83 +21,19 @@ const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GE
  */
 export async function runCharGenScreen(
 	eng,
-	canvas,
+	_canvas,
 	video,
 	prepared,
 	{ saveConfig, signal: bootSignal } = {},
 ) {
-	const { manager, events } = prepared;
+	const { manager } = prepared;
 	eng.guiHooks.windowServices.saveConfig = saveConfig;
 
-	const toScreen = (ev) => {
-		const rect = canvas.getBoundingClientRect();
-		return new Point(
-			Math.trunc((ev.clientX - rect.left) * (canvas.width / rect.width)),
-			Math.trunc((ev.clientY - rect.top) * (canvas.height / rect.height)),
-		);
-	};
-	let last = null;
-	const mouse = (type, ev, fields) => {
-		const pos = toScreen(ev);
-		const e = {
-			type,
-			pos,
-			button: BUTTON[ev.button] ?? 0,
-			buttonStates:
-				(ev.buttons & 1 ? GEM_MB.ACTION : 0) |
-				(ev.buttons & 4 ? GEM_MB.MIDDLE : 0) |
-				(ev.buttons & 2 ? GEM_MB.MENU : 0),
-			mod: modifiersFromDom(ev),
-			repeats: ev.detail || 1,
-			delta: { x: last ? last.x - pos.x : 0, y: last ? last.y - pos.y : 0 },
-			...fields,
-		};
-		last = pos;
-		events.dispatchEvent(e);
-	};
+	// Input arrives the upstream way: boot gave the SDL driver this same EventMgr
+	// (Interface.cpp:1086–1092), and `video.swapBuffers()` below runs PollEvents/ProcessEvent
+	// on what sdl-input.js fed @grb/sdl (audit-host-input-drivers HIN-1). No host listeners.
 	const listeners = new AbortController();
 	const { signal } = listeners;
-	canvas.addEventListener("mousedown", (ev) => mouse(EventType.MouseDown, ev), { signal });
-	window.addEventListener("mousemove", (ev) => mouse(EventType.MouseMove, ev), { signal });
-	window.addEventListener("mouseup", (ev) => mouse(EventType.MouseUp, ev), { signal });
-	canvas.addEventListener(
-		"wheel",
-		(ev) => {
-			ev.preventDefault();
-			// SDL20Video.cpp:919–938: one wheel step scaled by mouse scroll speed.
-			const speed = eng.getMouseScrollSpeed();
-			mouse(EventType.MouseScroll, ev, {
-				deltaX: Math.sign(ev.deltaX) * speed,
-				deltaY: -Math.sign(ev.deltaY) * speed,
-			});
-		},
-		{ signal, passive: false },
-	);
-	window.addEventListener(
-		"keydown",
-		(ev) => {
-			// Only a host text field keeps its own keys; a focused toolbar button must
-			// not swallow typing meant for the engine's TextEdit (SDL delivers every
-			// key and SDL_TEXTINPUT to the GemRB window, SDL20Video.cpp).
-			if (ev.target.closest?.("input, textarea, select, video, [contenteditable]")) return;
-			const key = keyEventFromDom(ev);
-			if (!key) return;
-			ev.preventDefault();
-			events.dispatchEvent(key);
-			// SDL_TEXTINPUT arrives separately for printable keys (SDL20Video.cpp).
-			if (key.character && !ev.ctrlKey && !ev.metaKey && !ev.altKey)
-				events.dispatchEvent(EventMgr.createTextEvent(ev.key));
-		},
-		{ signal },
-	);
-	window.addEventListener(
-		"keyup",
-		(ev) => {
-			const key = keyEventFromDom(ev);
-			if (key) events.dispatchEvent(key);
-		},
-		{ signal },
-	);
 
 	let resolveEntry;
 	let rejectEntry;
@@ -109,7 +42,9 @@ export async function runCharGenScreen(
 		rejectEntry = reject;
 	});
 	const priorEnterGame = eng.guiHooks.enterGame;
+	const priorEntryFailed = eng.guiHooks.entryFailed;
 	eng.guiHooks.enterGame = (pc, saved) => resolveEntry({ pc, saved });
+	eng.guiHooks.entryFailed = rejectEntry;
 	bootSignal?.addEventListener("abort", () => resolveEntry(null), { signal, once: true });
 	if (bootSignal?.aborted) resolveEntry(null);
 
@@ -139,5 +74,6 @@ export async function runCharGenScreen(
 		cancelAnimationFrame(frameRequest);
 		listeners.abort();
 		eng.guiHooks.enterGame = priorEnterGame;
+		eng.guiHooks.entryFailed = priorEntryFailed;
 	}
 }

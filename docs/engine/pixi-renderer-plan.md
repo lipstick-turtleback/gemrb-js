@@ -1,5 +1,11 @@
 # BG2 renderer migration: PixiJS v8
 
+> **Historical (r2324).** The separate Pixi and canvas-2D drivers this plan describes were
+> retired; the game draws only through GemRB's ported SDL driver on `@grb/sdl`, whose
+> renderers are WebGL2 (default), PixiJS (`&sdl=pixi`) and software. See
+> [`specs/sdl-compat.md`](specs/sdl-compat.md) and the
+> [retirement audit](audit-host-input-drivers-2026-12-12.md). The text below is kept as a record.
+
 Status: **verified against this repository (2026-11-28) — phases 1–2 in scope; higher-level
 scene-graph phases (5–10) are future work for the host layer.** The original plan text
 follows the verification section, verbatim.
@@ -26,7 +32,7 @@ concretizations:
   `blitVideoBuffer`, `draw{Rect,Line,Lines,Point,Points,Polygon,Ellipse,Circle}Imp`,
   `swapBuffersImp`, `getScreenshot`, `getMilliseconds`, `pollEvents`, `wait`.
 - The current browser driver is
-  [`packages/platform-web/src/canvas-video.js`](../../packages/platform-web/src/canvas-video.js)
+  `packages/platform-web/src/canvas-video.js` (since deleted)
   (`createCanvasVideo(canvas)`) — it **is** the plan's "Canvas reference backend".
   The Pixi renderer is therefore not a new architecture: it is a **second driver
   implementing the same services bag** (`createPixiVideo(canvas)` in

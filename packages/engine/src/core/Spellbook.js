@@ -748,7 +748,9 @@ export class Spellbook {
 		for (let i = 0; i < level; i++) {
 			const sm = this.getSpellMemorization(type, i);
 			// don't grant access to new spell levels through these boni.
-			if (sm.SlotCountWithBonus) sm.SlotCountWithBonus += bonuses[i];
+			// Spellbook.h:85–89 stores the result in an ieWord.
+			if (sm.SlotCountWithBonus)
+				sm.SlotCountWithBonus = (sm.SlotCountWithBonus + bonuses[i]) & 0xffff;
 		}
 	}
 

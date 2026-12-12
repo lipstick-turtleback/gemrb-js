@@ -38,6 +38,7 @@ export const SDL_CONTROLLER_AXIS_RIGHTX = 2;
 export const SDL_CONTROLLER_AXIS_RIGHTY = 3;
 export const SDL_CONTROLLER_AXIS_TRIGGERLEFT = 4;
 export const SDL_CONTROLLER_AXIS_TRIGGERRIGHT = 5;
+export const SDL_CONTROLLER_AXIS_MAX = 6;
 
 // SDL_GameControllerButton (SDL_gamecontroller.h) — same numbering as EventMgr's ControllerButton
 export const SDL_CONTROLLER_BUTTON_A = 0;
@@ -55,12 +56,16 @@ export const SDL_CONTROLLER_BUTTON_DPAD_UP = 11;
 export const SDL_CONTROLLER_BUTTON_DPAD_DOWN = 12;
 export const SDL_CONTROLLER_BUTTON_DPAD_LEFT = 13;
 export const SDL_CONTROLLER_BUTTON_DPAD_RIGHT = 14;
+/** SDL_CONTROLLER_BUTTON_MAX (SDL 2.0.14+: MISC1, PADDLE1–4, TOUCHPAD follow DPAD_RIGHT) */
+export const SDL_CONTROLLER_BUTTON_MAX = 21;
 
 // SDL_WindowEventID
 export const SDL_WINDOWEVENT_MINIMIZED = 7;
 export const SDL_WINDOWEVENT_RESTORED = 9;
 export const SDL_WINDOWEVENT_ENTER = 10;
 export const SDL_WINDOWEVENT_LEAVE = 11;
+export const SDL_WINDOWEVENT_FOCUS_GAINED = 12;
+export const SDL_WINDOWEVENT_FOCUS_LOST = 13;
 
 /** SDL_events.c: the queue never holds more than this many events. */
 export const SDL_MAX_QUEUED_EVENTS = 65535;
@@ -89,10 +94,15 @@ export const KMOD_LGUI = 0x0400;
 export const KMOD_RGUI = 0x0800;
 export const KMOD_NUM = 0x1000;
 export const KMOD_CAPS = 0x2000;
+export const KMOD_MODE = 0x4000;
+export const KMOD_SCROLL = 0x8000;
 export const KMOD_SHIFT = KMOD_LSHIFT | KMOD_RSHIFT;
 export const KMOD_CTRL = KMOD_LCTRL | KMOD_RCTRL;
 export const KMOD_ALT = KMOD_LALT | KMOD_RALT;
 export const KMOD_GUI = KMOD_LGUI | KMOD_RGUI;
+
+/** SDL_NUM_SCANCODES — the size of SDL_GetKeyboardState's array (SDL_scancode.h). */
+export const SDL_NUM_SCANCODES = 512;
 
 /** SDLK_SCANCODE_MASK / SDL_SCANCODE_TO_KEYCODE */
 export const SDLK_SCANCODE_MASK = 1 << 30;
@@ -113,6 +123,7 @@ export const SDL_SCANCODE = Object.freeze({
 	CAPSLOCK: 57,
 	F1: 58,
 	F12: 69,
+	PRINTSCREEN: 70,
 	SCROLLLOCK: 71,
 	PAUSE: 72,
 	INSERT: 73,
@@ -135,6 +146,13 @@ export const SDL_SCANCODE = Object.freeze({
 	KP_9: 97,
 	KP_0: 98,
 	KP_PERIOD: 99,
+	NONUSBACKSLASH: 100,
+	APPLICATION: 101,
+	KP_EQUALS: 103,
+	F13: 104,
+	F24: 115,
+	INTERNATIONAL1: 135,
+	INTERNATIONAL3: 137,
 	LCTRL: 224,
 	LSHIFT: 225,
 	LALT: 226,

@@ -117,9 +117,8 @@ from a full BG2EE install, which ships the `GUIW10` art.
   `SetMWSize` grows the pane canvas the host must call `video.resize(w, h)`
   on that pane's video** or the clip keeps the pre-growth height and every
   blit below it (expand/contract buttons, bottom frame row, lower text rows)
-  is silently dropped. Regression-pinned in
-  `packages/platform-web/test/canvas-video.test.js`
-  ("resize() follows a grown display and reopens the full screen clip").
+  is silently dropped. (The canvas-2D driver's `resize()` regression pin was retired with
+  that driver in r2324; the SDL driver keeps one display at the video mode.)
 - `ScrollView` wraps its content in a `ContentView`; `addSubviewInFrontOfView`
   on the scroll view delegates to the content view, so controls live under
   `contentView`, not directly in the window's `subViews` — expected, not a

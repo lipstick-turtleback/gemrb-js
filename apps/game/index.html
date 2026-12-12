@@ -35,7 +35,7 @@
 							<option value="150">150%</option>
 							<option value="200">200%</option>
 						</select></label>
-						<label class="row" title="GLSL post-processing shader over the rendered game canvas (libretro-style shaders, cheapest first; works with the default SDL driver and ?video=canvas, not Pixi; remembered across reloads)"><span>Shader</span><select id="shader"><option value="off">Off</option></select></label>
+						<label class="row" title="GLSL post-processing shader over the rendered game canvas (libretro-style shaders, cheapest first; remembered across reloads)"><span>Shader</span><select id="shader"><option value="off">Off</option></select></label>
 						<h3>Sound</h3>
 						<label class="row" title="Music volume — GUIOPT 'Volume Music' dictionary entry (GUIOPT.py:286–338); the engine re-applies it live on every MusicLoop tick (MusicLoop.cpp:96)"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" value="100"><output for="vol-music">100%</output></label>
 						<label class="row" title="Sound-effects volume — GUIOPT 'Volume SFX' dictionary entry (GUIOPT.py:286–338); AudioSettings applies it to each newly played sound (AudioSettings.cpp:181–198)"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"><output for="vol-sfx">100%</output></label>

@@ -8,7 +8,7 @@
 // (`apps/game/main.js`'s game-copy path, which painted the status bar and returned).
 // Every other body either logged, rethrew, or called a helper that logs
 // (`GameData.js`'s `error(…)`, the pathfinder workers' `fail(…)`,
-// `video-driver-seams.js`'s `warnOnce(…)`, `Interface.js`'s `failed(…)`).
+// the retired `video-driver-seams.js`'s `warnOnce(…)`, `Interface.js`'s `failed(…)`).
 //
 // The guard is deliberately narrow — it checks that a catch body *says something*,
 // not that the message is good. A body passes when it contains one of:

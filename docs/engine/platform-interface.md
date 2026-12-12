@@ -1,41 +1,42 @@
 # Platform interface — the strict portability layer
 
-Date: 2026-11-12 (round 206) · **Architecture law (user):** minimize changes to the
-original GemRB logic. All platform-dependent operations (drawing primitives, file
-read/write, sound, mouse/keyboard events, timing) go through a **strict interface**
-— an outer compatibility layer above the ported GemRB logic + files. The same
-engine code must run on any device (browser, Node, SDL, …) by **replacing only this
-layer**.
-
-This extends AGENTS.md rules 4–5: `packages/core` and `packages/sim` never import
-`node:*` or touch DOM/canvas/audio globals; they receive platform services by
-injection. The host (`apps/web`, `apps/cli`, future hosts) supplies the concrete
-implementation.
+First written 2026-11-12 (round 206); rewritten 2026-12-12 (r2323) for today's packages.
+**Architecture law (owner):** minimize changes to the original GemRB logic. Everything
+platform-dependent (drawing, sound, mouse and keyboard, files, time) goes through a closed
+boundary below the ported engine, so the same engine code runs on any device by replacing
+only that boundary (AGENTS.md rules 4, 13, 14, 23).
 
 ## Layering
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│ Host (apps/web, apps/cli, future SDL/Node host)          │  ← swaps per device
-│   implements PlatformServices with browser/Node/SDL APIs │
-├─────────────────────────────────────────────────────────┤
-│ PlatformServices (strict interface — this doc)           │  ← the only seam
-│   filesystem · compression · video · audio · input · time│
-├─────────────────────────────────────────────────────────┤
-│ packages/sim  (faithful GemRB logic: Game/Map/Actor/…)   │  ← portable, no I/O
-│ packages/core (formats: KEY/BIF/CRE/ITM/SPL/… parsers)   │  ← portable, no I/O
-└─────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ Host: apps/game (browser), apps/cli + tests (Node), a native host later │  ← swaps per device
+├──────────────────────────────────────────────────────────────────────┤
+│ Platform: @grb/platform-web · @grb/platform-node · @grb/sdl (libSDL2)    │  ← the only seam
+│   files · zlib · clock · SDL video/audio/input/events · pathfinder slots │
+├──────────────────────────────────────────────────────────────────────┤
+│ packages/engine: GemRB core/ + plugins/ (incl. SDLVideo, SDLAudio)      │  ← portable, no I/O
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-The engine asks the platform to _do_ things (blit this BAM frame, play this WAV,
-read this resource, tell me the mouse state); it never calls a browser/Node API
-directly. GemRB itself has this shape (`Video`/`Audio`/`Interface` plugins behind
-`PluginMgr`); we mirror it with injected JS services.
+The engine never calls a browser or Node API; `npm run check:purity` enforces it. Like
+GemRB, it reaches the machine in two ways:
 
-## The interface (PlatformServices)
+- **The SDL library.** Drawing, sound, mouse, keyboard, touch, gamepads, clipboard and the
+  window are GemRB's own SDL drivers (`plugins/SDLVideo`, `plugins/SDLAudio`), calling an
+  injected SDL2 API object the way upstream links libSDL2. `@grb/sdl` is that library: one
+  instance per page (`createSDL()`), fed by the browser adapters
+  (`@grb/platform-web/sdl-*`) or run without hooks under Node. See
+  [`specs/sdl-compat.md`](specs/sdl-compat.md).
+- **`PlatformServices`** (`core/Resources/contracts.js`): what upstream takes from the C
+  library and the OS directly — the file seam, zlib, a clock.
 
-Typedefs live in `packages/engine/src/core/Resources/contracts.js`. A host passes a
-`PlatformServices` object into the engine at boot.
+Every host must answer the same engine call the same way. The filesystems are pinned
+against each other by one conformance test
+(`platform-web/test/r2323-filesystem-conformance.test.js`) and the zlib codecs by
+`r2323-platform-portability.test.js`.
+
+## The seams
 
 ### filesystem (synchronous — GemRB's read path)
 
@@ -56,7 +57,11 @@ only through VFS `makeDirectory`/`delTree`/`unlinkFile`/`removeDirectory`/`renam
 `MemoryFilesystem` and `platform-node/filesystem.js` implement it directly;
 `platform-web/save-filesystem.js` provides the browser's persistent save overlay.
 `RandomAccessFile`: `name`, `size`, `readSync(offset, length) → Uint8Array`, `close()`.
-Case-insensitive resolution like GemRB `ResolveFilePath`. Implementations:
+Case-insensitive resolution like GemRB `ResolveFilePath`. Every host splits a path with
+the engine's `splitGamePath()` (`core/Resources/game-path.js`): empty and `.` components
+are dropped and `..` removes the one before it (never above the root), as the OS does for
+upstream's `access()`-first `ResolveCase` (`VFS.cpp:349–372`). `openSync` on a directory
+throws ENOENT on every host, as `FileStream::Open` refuses it (`FileStream.cpp:50–66`). Implementations:
 `platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
 XHR with 256 KiB range blocks; dev server `/game` mount, `/-/ls?long=1` listings),
 `platform-web/filesystem.js` (File System Access picker) and `platform-web/cache-filesystem.js`
@@ -83,7 +88,11 @@ Persistent caching of raw bytes is platform work (outside the engine copy).
 
 `CompressionService`: `inflateSync(bytes) → Uint8Array` (zlib, for BIF/BIFC, BAMCV1, PVRZ —
 the codec under `ZLibManager`), optional `deflateSync`; async `inflate/deflate` remain for host
-tooling. Implementations: node `zlib.*Sync`, web `fflate` (`unzlibSync`/`zlibSync`).
+tooling. Optional `inflateSyncInfo(bytes) → {out, consumed}` reports the input the zlib
+stream used, so `ZLibManager` seeks a padded chunk's tail back like upstream
+(`ZLibManager.cpp:67–68`). Implementations: node `zlib.*Sync` (consumed from the zlib
+engine), web `fflate` (`unzlibSync`/`zlibSync`; consumed found from the stream's Adler-32
+trailer). Both report the same `consumed` for the same input.
 
 ### video (drawing primitives)
 
@@ -104,17 +113,13 @@ only the native half as `services`:
 - `swapBuffersImp(buffers)`, `getMilliseconds()`, `getVirtualRefreshCap()`,
   `canDrawRawGeometry()`
 
-The browser implementation is `@grb/platform-web/canvas-video` (`createCanvasVideo(canvas)`).
-It mirrors SDL20VideoDriver and the GL shader law of `Shaders/BlitRGBA.glsl`. The fog of war
-already draws through it.
-
-**SDL compatibility layer (2026-11-28).** The native half can instead be GemRB's own driver:
+**The SDL driver (2026-11-28; the only driver since r2324).** The native half is GemRB's own driver:
 `plugins/SDLVideo/SDL20Video.js` is a mechanical port of `SDL20Video.cpp` (non-GL branch)
 that calls an injected SDL2 API object, the way upstream links libSDL2. The platform
 supplies that object: `@grb/sdl` (`createSDL()`) implements the SDL2 subset the plugin
 uses, with a raw WebGL2 renderer (browser default), an opt-in PixiJS renderer and a software
 renderer (Node, tests); the three are byte-identical on the parity probe. Hosts build it
-with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`, the `apps/game` default; `?video=canvas` / `?video=pixi` select the older drivers).
+with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`).
 With this path the platform boundary is the SDL API itself. See
 [`specs/sdl-compat.md`](specs/sdl-compat.md).
 
@@ -124,23 +129,9 @@ uses, and it emulates SDL2's semantics and data shapes, including the `SDL_Event
 The browser adapters feed it: video, mouse, keyboard, clipboard, touch, gamepad and
 window state. A missing behaviour is fixed in the proxy, never in the driver.
 
-`VideoService` below is the older, simpler raster seam (GemRB `Video` plugin). It stays
-until the remaining drawing milestones retire it:
-
-- `createCanvas(w, h) → Surface` (offscreen RGBA target)
-- `blit(src, dx, dy, opts?)` — draw a surface/frame (BAM frame, MOS, TIS tile)
-- `blitScaled(src, dx, dy, dw, dh, opts?)`
-- `fillRect(x, y, w, h, rgba)`, `drawLine(x0,y0,x1,y1,rgba)`, `drawRect(...)`
-- `drawText(text, x, y, style)` — glyph raster (or a DOM-text seam, see below)
-- `setPalette(pal)`, `setTint(rgba)`, `setClip(rect?)`
-- `present()` — flush the frame to the screen
-- `screenSize() → {w,h}`, `setScreenSize(w,h)`
-
-`Surface`: `{ width, height, data: Uint8Array (RGBA) }` plus host handle. BAM/MOS/
-TIS decode to `Surface` in core; the host only blits. **Pixels-vs-DOM law**
-(AGENTS.md): world raster goes through `VideoService`; text/windows may use a DOM
-overlay seam (`UiService`) — both are platform services, so a non-DOM host can
-implement `UiService` with its own widget toolkit.
+The canvas-2D and Pixi drivers that once implemented this native half directly, with a
+host-written input path of their own, were retired in r2324
+([audit](audit-host-input-drivers-2026-12-12.md)); so was the round-206 `VideoService`.
 
 ### audio
 
@@ -164,24 +155,20 @@ boot: ACMReader, OGGReader over the `vorbisfile.js` shim, WAVReader). Specs and 
 
 ### input
 
-`InputService` (GemRB `Interface` event pump):
-
-- `pollEvents() → InputEvent[]` (mouse move/down/up/wheel, key down/up)
-- `mouseState() → { x, y, buttons }`
-- `setCursor(kind)` — the cursor-shape law (attack/talk/door/…)
-- `keyState(code) → bool`
-- video-side input seams live on the video service: `captureMouse(bool)`,
-  `startTextInput()`/`stopTextInput()` (CHU text fields, H-2)
-  The engine translates events into GemRB `GameControl` actions; the host only
-  reports raw events.
+Input is SDL's: the browser adapter `@grb/platform-web/sdl-input` turns DOM events into
+`@grb/sdl` sender calls (`sendMouseMotion`, `sendKeyboardKey`, `sendKeyboardText`, …), and
+`plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does, from
+the first start-menu frame on (the driver gets the one `EventMgr` before the pre-game loop,
+`Interface.cpp:1086–1092`). Gamepads come from `sdl-gamepad`, pumped by `SDL_PumpEvents`.
+There is no other input path: the round-206 `InputService` (r2323) and the DOM key
+translation of the retired drivers (r2324) are gone.
 
 ### time
 
-`TimeService` (GemRB `GlobalTimer`):
-
-- `now() → ms` (monotonic)
-- `schedule(cb, ms) → id`, `cancel(id)` — the host drives the tick loop; the sim
-  exposes `advanceTicks(n)` so the engine is also drivable headlessly (tests).
+`TimeService` (`createTimeService()` in `@grb/platform-web/time`): `now()` monotonic
+milliseconds, `schedule(cb, ms)` / `cancel(id)`. The host drives the tick loop with it;
+tests drive the engine tick by tick instead. Inside the engine, time is SDL's
+(`SDL_GetTicks`, which `@grb/sdl` takes from an injectable `now`).
 
 ### pathfinding workers (optional)
 
@@ -203,11 +190,6 @@ Call `scheduler.stop()` when the host tears down the game. A host without a
 worker factory can select zero-worker `"immediate"` (default) or
 `"queued"` mode.
 
-### ui (optional, deferred)
-
-`UiService` — windows/text/widgets (the DOM overlay today). A headless or SDL host
-can supply a no-op or native implementation. The sim never requires it.
-
 ### logging (engine-owned events, host-owned filter)
 
 Logging is not a platform service. The engine produces every line as one
@@ -221,33 +203,12 @@ site are in [`specs/logging.md`](./specs/logging.md).
 
 ## Rules
 
-1. **No platform imports in core/sim.** Enforced by review + the zero-dep rule.
-2. **Services are injected, not global.** The engine receives `PlatformServices`;
-   tests inject fakes (a fake video/audio/input) to run headlessly.
-3. **One implementation per device.** Browser host = browser APIs; a future Node
-   CLI = fs + a software rasterizer; SDL = native. The engine code is identical.
-4. **Faithful logic stays in the engine.** The platform layer only _renders/plays/
-   reads/reports_ — it never decides game behavior (rule 5).
-
-## Migration status
-
-- filesystem + compression: ✅ injected (node/web/http implementations exist).
-- video: 🟡 `platform-web/video.js` `createVideoService(canvas)` implements the
-  contract (blit/blitScaled/fillRect/drawLine/drawText/setClip/present/screenSize)
-  with a recording-canvas unit test; the host still draws directly — wiring it in
-  is the next migration step.
-- time: 🟡 `platform-web/time.js` `createTimeService(deps?)` (performance.now +
-  setTimeout, injectable for tests) + unit test.
-- input: 🟡 `platform-web/input.js` `createInputService(target, keyTarget?)` queues
-  raw DOM pointer/key events, tracks mouse/keyboard state, sets the cursor + unit
-  test. The engine interprets; the service only reports.
-- audio: ✅ (r1698) GemRB's `plugins/SDLAudio` on `@grb/sdl` SDL_mixer; the browser output
-  is `platform-web/sdl-audio.js` (`createSDLAudio`, ScriptProcessorNode pull). The old
-  Web Audio `AudioService` stand-in (`platform-web/audio.js`) is deleted.
-- **Host wiring (in progress):** `apps/web/platform.js` `createPlatformServices`
-  assembles the full PlatformServices object; main.js builds it at boot
-  (`window.__grbPlatform`) and the hover cursor now goes through
-  `platform.input.setCursor`. The remaining direct canvas/audio/clock calls in
-  main.js are being moved onto the seams incrementally.
-- The sim already runs headlessly (tests drive `advanceTicks`), proving the logic
-  is platform-free; the remaining work is routing the host's I/O through services.
+1. **No platform API in the engine.** `packages/engine` imports no `node:*` module and
+   names no browser concept (rules 4, 14; `npm run check:purity`).
+2. **Services are injected.** The SDL library and `PlatformServices` are handed to the
+   engine at boot; tests inject fakes or run SDL without hooks.
+3. **One answer on every host.** A host may be slower or lack a capability (and then fails
+   like SDL or the OS would, logged — rule 12), but it never answers the same call
+   differently. A new host or adapter joins the conformance tests.
+4. **The platform renders, plays, reads and reports.** It never decides game behaviour
+   (rule 5), and it never stands in for an engine mechanism (rule 13).

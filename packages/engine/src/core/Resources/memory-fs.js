@@ -6,6 +6,8 @@
  * materialize their own cached contents. Case-insensitive, POSIX-style paths.
  */
 
+import { normalizeGamePath } from "./game-path.js";
+
 /** @implements {import("./contracts.js").RandomAccessFile} */
 class MemoryFile {
 	constructor(name, bytes) {
@@ -186,29 +188,16 @@ export class MemoryFilesystem {
 		return [...names];
 	}
 
+	/** Async twin of existsSync: directories count, as on every other host (audit UNI-5). */
 	async exists(path) {
-		return this.files.has(normalizePath(path).toLowerCase());
+		return this.existsSync(path);
 	}
 
-	/** Names of files directly inside `directory` (no subdirectory descent). */
+	/** Async twin of listSync: direct children, files and directories (audit UNI-5). */
 	async list(directory) {
-		const dir = normalizePath(directory).toLowerCase();
-		const names = [];
-		for (const { path } of this.files.values()) {
-			const lower = path.toLowerCase();
-			const prefix = dir === "" || dir === "." ? "" : `${dir}/`;
-			if (!lower.startsWith(prefix)) continue;
-			const rest = path.slice(prefix.length);
-			if (rest !== "" && !rest.includes("/")) names.push(rest);
-		}
-		return names;
+		return this.listSync(directory);
 	}
 }
 
-/** @param {string} p */
-function normalizePath(p) {
-	return p
-		.split("/")
-		.filter((s) => s !== "" && s !== ".")
-		.join("/");
-}
+/** One path grammar for every host (game-path.js, audit UNI-1). */
+const normalizePath = normalizeGamePath;

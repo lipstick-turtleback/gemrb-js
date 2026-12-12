@@ -9,13 +9,11 @@ import {
 	createTlkStringCache,
 	createWindowFromChu,
 	DebugMode,
-	EventType,
+	EventMgr,
 	extToType,
 	GameData,
-	GEM_MB,
 	getFont,
 	loadGameFonts,
-	Point,
 	parseChu,
 	setAnimation,
 	setBAM,
@@ -27,7 +25,8 @@ import {
 	WindowFlags,
 	WindowManager,
 } from "@grb/engine";
-import { createCanvasVideo } from "@grb/platform-web/canvas-video";
+import { createSDLInput } from "@grb/platform-web/sdl-input";
+import { createSDLVideo } from "@grb/platform-web/sdl-video";
 import { redrawDebugGeometry } from "../log-console.js";
 import { mountGame, webCompression } from "./common.js";
 
@@ -38,7 +37,18 @@ const id = document.getElementById("window-id");
 const fixture = document.getElementById("fixture");
 const geometry = document.getElementById("geometry");
 const status = document.getElementById("status");
-const video = createCanvasVideo(canvas);
+// The page owns what boot does in the game (Interface::InitVideo + CreateDisplay,
+// Interface.cpp:458–466, 1083–1092): one SDL display at the video mode, `?width=&height=`
+// (default 1024×768). The window draws at its CHU origin inside it, and input reaches it the
+// upstream way, SDL events → SDLVideoDriver::ProcessEvent → EventMgr (audit HIN-2).
+const screen = {
+	w: Number(params.get("width")) || 1024,
+	h: Number(params.get("height")) || 768,
+};
+const video = await createSDLVideo(canvas, { width: screen.w, height: screen.h });
+if (video.init() !== 0 || video.createDisplay(screen, 32, false, "CHU harness", false) !== 0)
+	throw new Error("CHU harness: the SDL display could not be created");
+createSDLInput(video.SDL, canvas);
 let win;
 let manager;
 let loadRequest = 0;
@@ -141,7 +151,6 @@ async function loadWindow() {
 		});
 		if (!preview) throw new Error("Could not create the CHU window");
 		try {
-			preview.setFrameOrigin(new Point(0, 0));
 			preview.setFlags(WindowFlags.Borderless, BitOp.OR);
 			applyFixture(preview, data, gs);
 		} catch (error) {
@@ -150,7 +159,10 @@ async function loadWindow() {
 		}
 		manager = next;
 		win = preview;
-		video.resize(Math.max(1, win.frame.w), Math.max(1, win.frame.h));
+		// WindowManager::eventMgr (WindowManager.h:76); Video::SetEventMgr (Video.cpp:166–171)
+		const events = new EventMgr({ windowManager: next, getMilliseconds: () => performance.now() });
+		next.setEventMgr(events);
+		video.setEventMgr(events);
 		const record = chu.windows[index];
 		const controls = chu.controls.slice(
 			record.firstControlIndex,
@@ -171,40 +183,9 @@ document.getElementById("window-form").addEventListener("submit", (event) => {
 	void loadWindow();
 });
 document.getElementById("apply").addEventListener("click", loadWindow);
-for (const [name, type] of [
-	["pointermove", EventType.MouseMove],
-	["pointerdown", EventType.MouseDown],
-	["pointerup", EventType.MouseUp],
-	["wheel", EventType.MouseScroll],
-]) {
-	canvas.addEventListener(
-		name,
-		(event) => {
-			if (!win) return;
-			const bounds = canvas.getBoundingClientRect();
-			const pos = new Point(
-				((event.clientX - bounds.left) * canvas.width) / bounds.width,
-				((event.clientY - bounds.top) * canvas.height) / bounds.height,
-			);
-			if (
-				win.dispatchEvent({
-					type,
-					pos,
-					button: event.button === 2 ? GEM_MB.MENU : GEM_MB.ACTION,
-					deltaX: 0,
-					deltaY: Math.sign(event.deltaY ?? 0),
-				})
-			)
-				event.preventDefault();
-		},
-		{ passive: false },
-	);
-}
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 function frame() {
 	if (win) {
-		video.display.clear();
-		video.pushDrawingBuffer(video.display);
 		manager.drawWindows(video);
 		video.swapBuffers();
 	}

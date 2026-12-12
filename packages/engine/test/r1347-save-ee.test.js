@@ -21,7 +21,8 @@ const EE = decodeURIComponent(
 );
 
 // "Unable to open save game directory" is the fresh-install condition (empty save dir
-// on first boot; upstream SaveGameIterator logs it too) — not a save-path failure.
+// on first boot) — not a save-path failure. Upstream returns silently there
+// (SaveGameIterator.cpp:278–280); the log is the port's rule-12 addition.
 const BENIGN =
 	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|Unable to open save game directory|no window manager attached/i;
 

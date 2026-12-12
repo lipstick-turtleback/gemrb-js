@@ -379,3 +379,14 @@ test("BonusSpells short wisdom row: logged refusal, no NaN slot (Spellbook.cpp:6
 		`the refusal names the row — ${lines.join(" | ")}`,
 	);
 });
+
+test("Wisdom bonuses wrap at ieWord width and never unlock an empty spell level", () => {
+	const sb = new Spellbook({ gameData: { getBonusSpells: () => [1, 2] } });
+	sb.setMemorizableSpellsCount(0xffff, IE_SPELL_TYPE_PRIEST, 0);
+	sb.setMemorizableSpellsCount(0, IE_SPELL_TYPE_PRIEST, 1);
+	sb.bonusSpells(IE_SPELL_TYPE_PRIEST, 18);
+	assert.equal(sb.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, 0, true), 0);
+	assert.equal(sb.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, 1, true), 0);
+	sb.clearBonus();
+	assert.equal(sb.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, 0, true), 0xffff);
+});

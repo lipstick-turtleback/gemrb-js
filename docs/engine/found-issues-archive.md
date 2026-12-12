@@ -6,6 +6,294 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T15:04Z · r2329 — Signed character stats
+
+See the [signed stats audit](audit-signed-stats-2026-12-12.md).
+
+| AU-2329 | P1 | advancement | `LUSkillsSelection.js` | `LUSkillsSelection.py:279–296,392–423`, `GUIScript.cpp:6132–6136` | A skill penalty made the available points negative and blocked advancement. | fixed r2329 (r2329-signed-stats.test.js) |
+| AU-2329b | P2 | Records | `GUICommon.js`, `GUIREC.js`, `GUIRECCommon.js` | `GUIRECCommon.py:486–500,610–649`, `GUIREC.py:447–464,561–621` | Negative stats appeared as billions in Records and level-drained skills stayed visible. | fixed r2329 (r2329-signed-stats.test.js) |
+| AU-2329c | P2 | advancement | `LevelUp.js` | `LevelUp.py:86–91,373–388` | Level Up omitted improvements crossing zero. | fixed r2329 (r2329-signed-stats.test.js) |
+
+## 2026-12-12T14:52Z · r2328 — Records labels
+
+See the [Records audit](audit-records-labels-2026-12-12.md).
+
+| AU-2328 | P2 | Records | `GUIREC.js` | `GUIREC.py:316–390` | The level-drain warning was blank on BG:EE and IWD:EE. | fixed r2328 (r2328-records-labels.test.js) |
+| AU-2328b | P2 | biography | `GUIRECCommon.js`, `CharGenEnd.js`, `boot.js` | `GUIRECCommon.py:308–400`, `bg2/CharGenEnd.py:103–110` | BG:EE displayed dialogue for Clear and Revert and lacked a usable default biography. | fixed r2328 (r2328-records-labels.test.js) |
+
+## 2026-12-12T14:44Z · r2327 — Dual-class equipment
+
+See the [equipment audit](audit-dual-equipment-2026-12-12.md).
+
+| AU-2327 | P1 | dual class | `core/DualClass.js` | `DualClass.py:126–146,236–238` | Changing class with a full backpack erased unusable gear before the ground drop. | fixed r2327 (r2327-dual-equipment.test.js) |
+| AU-2327b | P2 | dual class | `GUIScripts/DualClass.js` | `GUIScript.cpp:9351–9415,9443–9615` | A refused lift could deposit an unrelated item from the cursor. | fixed r2327 (r2327-dual-equipment.test.js) |
+
+## 2026-12-12T14:35Z · r2326 — Dual-class thief controls
+
+See the [control audit](audit-dual-skill-scroll-2026-12-12.md).
+
+| AU-2326 | P1 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:564–572`, `LUSkillsSelection.py:170–179` | BG:EE and IWD:EE left the final three thief skills inaccessible. | fixed r2326 (r2325-dual-proficiencies.test.js) |
+| AU-2326b | P2 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:90–95` | The Back button had no caption on both layouts. | fixed r2326 (r2325-dual-proficiencies.test.js) |
+
+## 2026-12-12T14:25Z · r2325 — Dual-class casting
+
+See the [spell audit](audit-dual-class-spell-grants-2026-12-12.md) and [proficiency audit](audit-dual-proficiency-stats-2026-12-12.md).
+
+| AU-2325 | P1 | dual class | `boot.js` | `DualClass.py:511–534,178–182` | Direct class switches omitted level-one spell slots and priest spells. | fixed r2325 (r2325-dual-spells.test.js) |
+| AU-2325b | P1 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:178–185`, `Actor.cpp:2721–2738,2873` | Done granted priest spells after the Wisdom bonus pass. | fixed r2325 (r2325-dual-spells.test.js) |
+| AU-2325c | P2 | dual class | `core/DualClass.js` | `DualClass.py:156–185` | Refused switches committed pending ranks and skills. | fixed r2325 (r1913-dualclass-done.test.js, r2325-dual-spells.test.js) |
+| AU-2325d | P1 | dual class | `GUIScripts/DualClass.js`, `GUIREC.js`, `LevelUp.js` | `DualClass.py:464–471`, `LevelUp.py:529–550` | BG:EE and IWD:EE used HP and defense stats as proficiency rows. | fixed r2325 (r2325-dual-proficiencies.test.js) |
+| AU-2325e | P1 | dual class | `LUProfsSelection.js` | `LUProfsSelection.py:443–448` | Direct class switches left former ranks active. | fixed r2325 (r2325-dual-proficiencies.test.js) |
+
+## 2026-12-12T15:10Z · r2324 — host input paths and legacy drivers
+
+See the [audit](audit-host-input-drivers-2026-12-12.md).
+
+| HIN-1 | P1 | host input | `apps/game/chargen-screen.js`, `main.js` | `Interface.cpp:1086–1092`, `SDL20Video.cpp` PollEvents | The start menu, campaign menus and chargen got input from host DOM listeners; SDL input started only with the HUD. | fixed r2324 (host-input-law.test.js HIN-1) |
+| HIN-2 | P2 | video drivers | `platform-web/src/{canvas-video,pixi-video,video-driver-seams,input}.js`, `main.js`, `harness/chu.js` | rule 13 | Two stand-in video drivers and a host-written input path kept beside the SDL driver. | fixed r2324 (deleted; host-input-law.test.js HIN-1/2) |
+| HIN-3 | P3 | SDL input | `platform-web/src/sdl-input.js` | SWA-9 | Two canvas-rect reads and repeated modifier/motion code. | fixed r2324 (sdl-input.test.js, r2320-sdl-web-adapters.test.js) |
+| HIN-4 | P3 | first click | browser pane | `SDL_emscriptenevents.c` | First click after load did nothing. | disproven: the pane delivered no `mousedown`; a replayed first click opens Options |
+
+## 2026-12-12T13:30Z · r2323 — platform portability: one answer on every host
+
+See the [audit](audit-platform-portability-2026-12-12.md).
+
+| UNI-1 | P2 | game paths | every `GameFilesystem` host | `VFS.cpp:349–372` | `.` and `..` components resolved on some hosts and not others; six private path splitters. | fixed r2323 (r2323-filesystem-conformance.test.js; `core/Resources/game-path.js`) |
+| UNI-2 | P3 | Node files | `platform-node/src/filesystem.js` | `FileStream.cpp:50–66` | `openSync` opened a directory as a file; every other host throws ENOENT. | fixed r2323 (r2323-filesystem-conformance.test.js) |
+| UNI-3 | P3 | Node files | `platform-node/src/filesystem.js` | — | Opened files were named by the requested path, not the actual-case path the other hosts report. | fixed r2323 (r2323-filesystem-conformance.test.js) |
+| UNI-4 | P2 | web zlib | `platform-web/src/compression.js` | `ZLibManager.cpp:67–68` | No `inflateSyncInfo`, so the browser could not seek a padded zlib chunk's tail back as Node and upstream do. | fixed r2323 (r2323-platform-portability.test.js) |
+| UNI-5 | P3 | async fs forms | `memory-fs.js`, `http-filesystem.js` | rule 12 | Memory's async `exists`/`list` ignored directories; an HTTP listing error returned `[]` silently. | fixed r2323 (r2323-filesystem-conformance.test.js, r2323-platform-portability.test.js) |
+| UNI-6 | P3 | docs | `platform-interface.md` | rule 7 | Described `packages/core`/`sim`, `apps/web`, a DOM `UiService` and a round-206 migration list. | fixed r2323 (rewritten) |
+| UNI-7 | P3 | dead seams | `contracts.js`, `platform-web/src/{video,input}.js` | rule 13 | `VideoService`/`AudioService`/`InputService` typedefs and the `createVideoService`/`createInputService` stand-ins were used by nothing but their own tests. | fixed r2323 (deleted with their tests) |
+
+## 2026-12-12T12:20Z · r2322 — Hidden options window size
+
+| SCR-1 | P2 | host config / GUI | `apps/game/main.js`, `tools/chu-harness.mjs`, `boot.js` | `Interface.cpp:458–466`, `GUIOPTExtra.py:81`, `ScrollView.cpp:15–27` | The hosts built a 1024×768 display but left config.Width/Height at 640×480, so SV_WIDTH/SV_HEIGHT were wrong. The full-screen Hidden options window shrank to 640×480 and scrolled its content out of view. | fixed r2322 (r2322-screen-size-config.test.js) |
+
+## 2026-12-12T12:10Z · r2321 — SDL proxy round 2: subsystems, controllers, one SDL per page
+
+See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).
+
+| SWA-13 | P3 | SDL library | `apps/game/main.js`, `platform-web/src/sdl-video.js`, `sdl/src/index.js` | rule 23 (one libSDL2 per process) | The page ran two `createSDL()` instances (audio, video): two tick bases and init states, and the error hook followed the last one. | fixed r2321 (r2321-sdl-subsystems-devices.test.js; one `createSDL` + `setVideoHost`) |
+| SWA-14 | P2 | SDL joystick | `platform-web/src/sdl-gamepad.js` | `SDL_gamecontrollerdb.h` `#ifdef SDL_JOYSTICK_EMSCRIPTEN` default mapping, `SDL_PrivateGetControllerMapping` | Only "standard" pads were game controllers; Emscripten's default mapping makes every pad one. | fixed r2321 (sdl-gamepad.test.js) |
+| SWA-15 | P2 | SDL init | `sdl/src/index.js` | `SDL.c` SDL_InitSubSystem/QuitSubSystem/WasInit | Init state was one bit mask: no reference counts, no SDL_INIT_EVENTS, GAMECONTROLLER quit left JOYSTICK up. | fixed r2321 (r2321-sdl-subsystems-devices.test.js) |
+| SWA-16 | P2 | SDL controller | `sdl/src/index.js` | `SDL_GameControllerInit` | No CONTROLLERDEVICEADDED for controllers attached before the subsystem started. | fixed r2321 (r2321-sdl-subsystems-devices.test.js, r1696-sdl-union-touch-pad.test.js) |
+| SWA-17 | P2 | SDL controller | `sdl/src/index.js` | `SDL_GameControllerEventWatcher` JOYDEVICEREMOVED, `RecenterGameController` | REMOVED only for opened controllers and without recentering; no SDL_GameControllerGetButton/GetAxis. | fixed r2321 (r2321-sdl-subsystems-devices.test.js, sdl-gamepad.test.js) |
+| SWA-18 | P3 | SDL touch | `sdl/src/index.js` | `SDL_SendTouch` FINGERUP `finger->x/y`, `SDL_GetWindowID(window)` | FINGERUP used the release coordinates; finger windowID was hard-coded 1. | fixed r2321 (r2321-sdl-subsystems-devices.test.js) |
+| SWA-20 | P2 | web video | `platform-web/src/sdl-video.js` | `SDL20Video.cpp:246–255`, SWA-2 | A page booted hidden measured 0 Hz (no rAF), so CreateSDLDisplay skipped SDL_StopTextInput and printable hotkeys became text. | fixed r2321 (r2320-sdl-web-adapters.test.js) |
+| SWA-19 | P2 | SDL audio | `sdl/src/SDL_audio.js` | `close_audio_device`, `SDL_PauseAudioDevice` | Closing or pausing any device closed or paused the host output another device owned. | fixed r2321 (r2321-sdl-subsystems-devices.test.js) |
+
+## 2026-12-12T10:30Z · r2320 — SDL proxy browser-side senders and web adapters
+
+See the [audit](audit-sdl-web-adapters-2026-12-12.md).
+
+| SWA-1 | P1 | SDL error log | `sdl/src/index.js`, `sdl/src/SDL_error.js` | rule 12 | `createSDL()` without `log` cleared the module-wide SDL_SetError hook, silencing every instance. | fixed r2320 (r2320-sdl-senders.test.js) |
+| SWA-2 | P2 | SDL video init | `sdl/src/index.js` | `SDL_video.c` SDL_VideoInit → SDL_StartTextInput; `SDL20Video.cpp` StopTextInput comment | Text input started off; SDL turns it on when video starts. | fixed r2320 (r2320-sdl-senders.test.js, sdl20-input.test.js) |
+| SWA-3 | P2 | SDL mouse | `platform-web/src/sdl-input.js`, `sdl/src/index.js` | `SDL_mouse.c` SDL_PrivateSendMouseMotion/Button, SDL_SendMouseWheel | No xrel/yrel, no unchanged-motion drop, DOM `detail` as clicks, no redundant-button drop, wheel mouseX/Y and windowID 0. | fixed r2320 (r2320-sdl-senders.test.js, r2320-sdl-web-adapters.test.js) |
+| SWA-4 | P2 | SDL keyboard | `platform-web/src/sdl-input.js`, `sdl/src/index.js` | `SDL_keyboard.c` SDL_SendKeyboardKeyInternal, SDL_ResetKeyboard | Right modifiers reported left bits, repeat came from the DOM, stray key-ups were queued, no SDL_GetKeyboardState. | fixed r2320 (r2320-sdl-senders.test.js, r2320-sdl-web-adapters.test.js) |
+| SWA-5 | P2 | SDL window events | `platform-web/src/sdl-input.js`, `sdl/src/index.js` | `SDL_emscriptenevents.c` Emscripten_HandleMouseFocus/HandleFocus, `SDL_windowevents.c` | ENTER/LEAVE not deduped and sent for touch pointers without the crossing motion; no FOCUS_GAINED/LOST. | fixed r2320 (r2320-sdl-senders.test.js, r2320-sdl-web-adapters.test.js) |
+| SWA-6 | P2 | SDL text input | `platform-web/src/sdl-input.js`, `sdl/src/index.js` | `Emscripten_HandleKeyPress`, `SDL_SendKeyboardText` | Astral characters and AltGr text were dropped; no 31-byte splitting. | fixed r2320 (r2320-sdl-senders.test.js, r2320-sdl-web-adapters.test.js) |
+| SWA-7 | P1 | web audio | `platform-web/src/sdl-audio.js` | rule 21, `SDL_emscriptenaudio.c` | A reopen left the old ScriptProcessor running; processor creation errors escaped unlogged; initial volume unclamped. | fixed r2320 (r2320-sdl-web-adapters.test.js) |
+| SWA-8 | P3 | web video | `platform-web/src/sdl-video.js` | rule 12 | The refresh-rate warning bypassed the adapter's log hook. | fixed r2320 (r2320-sdl-web-adapters.test.js) |
+
+## 2026-12-12T08:50Z · r2319 — Dual-class XP progress
+
+See the [audit](audit-dual-xp-progress-2026-12-12.md).
+
+| AU-2319 | P2 | advancement | `boot.js`, `core/CharGen.js` | `GUIREC.py:328–381`, `LUCommon.py:123–142` | XP progress split dual-class XP and used the first level slot even when the second advanced. | fixed r2319 (r2319-dual-xp-progress.test.js) |
+
+## 2026-12-12T08:43Z · r2318 — Derived class stats and effect refresh
+
+See the [audit](audit-level-derived-stats-2026-12-12.md).
+
+| AU-2318 | P1 | advancement | `core/LevelUp.js`, `core/DualClass.js` | `GUIScript.cpp:250–256,6171–6184`, `Actor.cpp:10468–10532` | Level and class changes left backstab, healing and turning at the prior class level. | fixed r2318 (r2318-level-derived-stats.test.js, r2311-levelup-spells.test.js) |
+| AU-2318b | P1 | effects | `core/Scriptable/Actor.js` | `Actor.cpp:2669–2701,2890–2894` | No-argument refresh skipped ResetStats, stacking skill and effect bonuses. | fixed r2318 (actor-refresh.test.js, r2318-level-derived-stats.test.js) |
+
+## 2026-12-12T08:36Z · r2317 — Class and resistance display in Records
+
+See the [audit](audit-record-preview-2026-12-12.md).
+
+| AU-2317 | P2 | records | `GUIREC.js` | `GUIREC.py:283–396` | Demo showed raw class and XP tokens in records and preview. | fixed r2317 (gui-levelup.test.js) |
+| AU-2317b | P2 | records | `GUIREC.js` | `GUIREC.py:415–445` | Demo base THAC0 lacked a caption. | fixed r2317 (r2315-automatic-skills.test.js) |
+| AU-2317c | P2 | records | `GUIREC.js` | `GUIREC.py:578–657` | Resistance and style captions referenced dialogue and spells, and EE magic resistance was missing. | fixed r2317 (r2315-automatic-skills.test.js) |
+
+## 2026-12-12T08:30Z · r2316 — Level-up results and Information button
+
+See the [audit](audit-level-up-result-text-2026-12-12.md).
+
+| AU-2316 | P1 | level-up | `LevelUp.js` | `LevelUp.py:319–440` | BG:EE displayed quest dialogue for level gains. | fixed r2316 (r1894-levelup-news.test.js, r2315-automatic-skills.test.js) |
+| AU-2316b | P2 | level-up | `LevelUp.js` | `LevelUp.py:392–412` | Spell tiers were blank or displayed a literal token. | fixed r2316 (r2315-automatic-skills.test.js) |
+| AU-2316c | P2 | level-up | `LevelUp.js` | `LevelUp.py:25,442–456` | First Information click repeated the initial results. | fixed r2316 (gui-levelup.test.js, r2315-automatic-skills.test.js) |
+
+## 2026-12-12T08:25Z · r2315 — Automatic bard and ranger advancement
+
+See the [audit](audit-automatic-level-skills-2026-12-12.md).
+
+| AU-2315 | P1 | level-up | `core/LevelUp.js` | `LevelUp.py:458–483`, `LUSkillsSelection.py:298–318,417–424` | Direct level-up skipped table-driven skill gains for bards and rangers. | fixed r2315 (r2315-automatic-skills.test.js) |
+
+## 2026-12-12T08:21Z · r2314 — Filtered skill allocation and localized records
+
+See the [audit](audit-skill-picker-2026-12-12.md).
+
+| SK-2314 | P1 | skills | `LUSkillsSelection.js` | `LUSkillsSelection.py:167–196,321–347,360–412` | Scrolling beyond filtered rows allowed points to be spent on a blank skill. | fixed r2314 (r2314-skill-scroll.test.js) |
+| SK-2315 | P2 | records | `GUIREC.js` | `GUIREC.py:475–494`, `GUIRECCommon.py:483–499` | BG:EE had missing skill captions and both BG:EE and IWD:EE omitted split skills from records. | fixed r2314 (r2314-skill-scroll.test.js) |
+| SK-2316 | P3 | level-up | `LevelUp.js` | `LevelUp.py:256–259`, `GUIREC.py:546–551` | Classic previews requested an absent scrollbar and used the wrong IWD caption column. | fixed r2314 (r2314-skill-scroll.test.js) |
+
+## 2026-12-12T08:13Z · r2313 — Classic proficiency screens
+
+See the [audit](audit-classic-proficiency-windows-2026-12-12.md).
+
+| PF-2313 | P1 | proficiencies | `LUProfsSelection.js` | `LUProfsSelection.py:96–161,284–373` | BG1 and IWD used the BG2 controls and lost rows. | fixed r2313 (r1908-profs-offset.test.js) |
+| PT-2313 | P1 | proficiencies | `LUProfsSelection.js` | `LUProfsSelection.py:228–282,399–426` | The classic availability and click limits were read from the wrong table. | fixed r2313 (r1908-profs-offset.test.js) |
+| PS-2313 | P1 | proficiencies | `GUICG9.js` | `bg1/GUICG9.py:25–33`, `LUProfsSelection.py:249–258,429–449` | BG1 skipped eight rows and wrote relative stat IDs directly. | fixed r2313 (r1908-profs-offset.test.js) |
+
+## 2026-12-12T08:08Z · r2312 — Dual-class level-up and proficiency limits
+
+See the [audit](audit-dual-level-up-2026-12-12.md).
+
+| DU-2312 | P1 | level-up | `GUIScripts/LevelUp.js` | `LUCommon.py:30–78` | Swapped duals had no second picker level, leaving a NaN counter and Done disabled. | fixed r2312 (r2312-dual-levelup.test.js) |
+| HP-2312 | P1 | level-up | `core/LevelUp.js` | `LUCommon.py:352–356` | Inactive duals copied temporary HP changes to base HP. | fixed r2312 (r2312-dual-levelup.test.js) |
+| PF-2312 | P2 | proficiencies | `GUIScripts/LUProfsSelection.js` | `LUProfsSelection.py:176–218,228–241` | Dual and multiclass rates came from incorrect rows and the window missed kit limits. | fixed r2312 (r2312-dual-levelup.test.js) |
+
+## 2026-12-12T00:30Z · r2311 — Level-up spell progression and reactivation
+
+See the [audit](audit-level-up-spell-commit-2026-12-12.md).
+
+| LV-2311 | P1 | level-up | `boot.js` | `LevelUp.py:667–701` | Direct level-up opened divine slots without granting the spells. | fixed r2311 (r2311-levelup-spells.test.js) |
+| LV-2312 | P1 | level-up | `core/LevelUp.js` | `LevelUp.py:603–687` | Wisdom bonuses masked base slot gains and specialist extra slots were absent. | fixed r2311 (r2311-levelup-spells.test.js) |
+| LV-2313 | P2 | level-up | `boot.js` | `LevelUp.py:515–601` | The engine lacked the callbacks for reactivated proficiencies and priest spells. | fixed r2311 (r2311-levelup-spells.test.js) |
+
+## 2026-12-12T00:21Z · r2310 — Record sheet ability tables
+
+See the [audit](audit-record-ability-bonuses-2026-12-12.md).
+
+See also the [priest slot audit](audit-priest-bonus-slots-2026-12-12.md).
+
+| PR-2311 | P2 | records | `GUIRECCommon.js` | `GUIRECCommon.py:567–589` | Reading the base count twice hid all bonus priest slots. | fixed r2310 (gui-records.test.js) |
+| PR-2312 | P3 | spellbook | `Spellbook.js` | `Spellbook.cpp:660–674` | Wisdom bonuses could exceed the 16-bit slot count. | fixed r2310 (batch59-spellbook.test.js) |
+| PR-2313 | P3 | records | `GUIRECCommon.js` | `TLKImporter.cpp:400` | Untagged demo labels exposed the spell level token. | fixed r2310 (gui-records.test.js) |
+| REC-2310 | P2 | records | `GUIScripts/GUIRECCommon.js` | `GUIRECCommon.py:507–565` | Ability table columns became scores and exceptional strength was lost. | fixed r2310 (gui-records.test.js) |
+| AB-2310 | P2 | GUI bindings | `plugins/GUIScript/GUIScript.js` | `GUIScript.cpp:10373–10415` | Missing lore, wisdom and reaction cases silently returned zero. | fixed r2310 (r1720-python-bindings-gui.test.js) |
+| WAR-2310 | P3 | records | `GUIScripts/GUICommon.js` | `GUICommon.py:644–648` | PST granted warrior CON to non-fighter warrior names. | fixed r2310 (gui-records.test.js) |
+
+## 2026-12-12T00:17Z · r2309 — Scribing scrolls and identification feedback
+
+See the [audit](audit-scroll-inventory-2026-12-12.md).
+
+| SCR-2309 | P2 | inventory | `GUIScripts/Spellbook.js` | `GUIScript.cpp:8523–8526,8667–8675` | Direct calls skipped the action refresh and unequip step on scroll use. | fixed r2309 (gui-item-description.test.js) |
+| PST-2309 | P3 | inventory | `GUIScripts/InventoryCommon.js` | `InventoryCommon.py:880–895,928–939,975–992` | PST identification and scroll results logged instead of playing the attached sound and used the BG2 close label. | fixed r2309 (r1890-inventory-tail.test.js) |
+
+## 2026-12-12T00:09Z · r2308 — IWD2 spell learning
+
+See the [spell learning audit](audit-domain-learning-2026-12-12.md).
+
+| DOM-2308 | P2 | spells | `GUIScripts/Spellbook.js` | `Spellbook.py:738–746`, `GUIScript.cpp:8523–8525` | The extra kit argument forced every domain spell onto page zero. | fixed r2308 (r1993-iwd2-spells.test.js) |
+| SCR-2308 | P2 | spells | `GUIScripts/Spellbook.js` | `Spellbook.py:712–734,880–896` | Scrolls checked the cleric book, used a classic capacity limit and omitted the wizard destination. | fixed r2308 (r1993-iwd2-spells.test.js) |
+
+## 2026-12-12T00:01Z · r2307 — Kit carrying capacity
+
+See the [encumbrance audit](audit-encmod-2026-12-12.md).
+
+| ENC-2307 | P3 | movement | `core/Scriptable/Actor.js` | `Actor.cpp:10368–10379` | GetMaxEncumbrance skipped optional kit modifiers because the actor service bag has no loadTable. | fixed r2307 (batch62-actor.test.js) |
+
+## 2026-12-11T23:58Z · r2306 — IWD:EE animation movement rates
+
+The [movement audit](audit-iwdee-movement-2026-12-12.md) corrects the preliminary
+row counts below and compares all 216 animation IDs in the retail creature set.
+
+| IWE-8 | P3 | movement | `data/unhardcoded/iwdee.js` | `Actor.cpp:409–426` | `moverate.2da`: bg2ee's 22 BG2 animation rows win over iwd's 195 IWD rows. Missing animations fall back to the walk-animation frame count. Not changed without a speed comparison on IWD:EE creatures. | fixed r2306 (r2306-iwdee-movement.test.js) |
+
+## 2026-12-12T05:10Z · r2304 — IWD:EE options checkboxes invisible (IWE-2 closed)
+
+See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (r2304 note). The row below is
+IWE-2 as it stood after r2303, moved verbatim, then its status.
+
+| IWE-2 | P3 | CHU art | `core/GUI/ScrollBar.js:48–49` | `ScrollBar.h:70–83`, `CHUImporter.cpp:337–373` | IWD:EE ships 4× GUI art. The scrollbar half (`GUISCRCW`/`GUISCRC`, 64×88) is fixed in r2303 ([archived](found-issues-archive.md)); `ROUNDBUT` (128×128 round buttons) is still drawn at native size. | fixed r2304: `ROUNDBUT` added to `IWDEE_GUI_ART_SCALE`; the 128×128 frames had been clipped to the 32×32 buttons, so every GUIOPT checkbox was invisible (`r2303-iwdee-gui-art-scale.test.js`) |
+
+## 2026-12-12T04:50Z · r2303 — IWD:EE scrollbars drawn 4× too wide
+
+See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (Finding 2, r2303 note).
+
+| id                 | severity | subsystem | port location                                        | oracle cite                              | finding                                                                                                                                                                                                                                                                                                                          | status                                                                   |
+| ------------------ | -------- | --------- | ---------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| IWE-2 (scrollbars) | P2       | CHU art   | `boot.js` resource cache, `core/AnimationFactory.js` | `ScrollBar.h:70–83`, `Video.cpp:217–240` | IWD:EE's `GUISCRCW`/`GUISCRC` frames are 64×88 (BG2:EE: 16×22), so `ScrollBar::Init` widened every CHU scrollbar to 64 px over the text and list boxes. Owner decision 2026-12-12: fix it. The IWD:EE profile lists both BAMs at ratio 4, and the resource cache scales their frames down once through `Video::SpriteScaleDown`. | fixed r2303 (`r2303-iwdee-gui-art-scale.test.js`, fails without the fix) |
+
+## 2026-12-12T04:20Z · r2302 — IWD:EE Shaman class button
+
+See the [audit](audit-iwdee-chargen-2026-12-12.md) (Class step).
+
+| id    | severity | subsystem  | port location                       | oracle cite       | finding                                                                                                                                                                                                                                                                           | status                                                                 |
+| ----- | -------- | ---------- | ----------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| IWE-9 | P2       | chargen UI | `GUIScripts/GUICG2.js` (class step) | `GUICG2.py:45–49` | The created Shaman button (control 18) used BG2:EE's literal slot (22, 416). IWD:EE's GUICG window 2 has a different layout, so Shaman sat under Barbarian and could not be chosen. It is now derived from control 17's shifted frame (+h+1), which equals the literal on BG2:EE. | fixed r2302 (`r2302-class-shaman-slot.test.js`, fails without the fix) |
+
+## 2026-12-12T03:10Z · r2301 — IWD:EE chargen portraits
+
+See the [audit](audit-iwdee-chargen-2026-12-12.md).
+
+| id    | severity | subsystem    | port location               | oracle cite                                                    | finding                                                                                                                                                                                                           | status                                                                                                                                                                                                                                                                                     |
+| ----- | -------- | ------------ | --------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| IWE-6 | P2       | chargen UI   | `data/unhardcoded/iwdee.js` | `GUIPortraitCommon.py:420–424`, `unhardcoded/iwd/pictures.2da` | The iwdee profile took bg2ee's `pictures.2da` (BG2 NPC portraits, 1 of 48 names in IWD:EE), so the Appearance step showed only `NOPORTLL` and logged `no image resource 'NHORCL'`. IWD's table resolves 20 of 20. | fixed r2301 (`r2301-iwdee-portraits.test.js`, fails without the fix)                                                                                                                                                                                                                       |
+| IWE-5 | P3       | window focus | `core/GUI/WindowManager.js` | `WindowManager.cpp:132–136,161–181`                            | `FocusWindow refused: window 0 is behind the modal window` fires on every boot. It is still unclassified against BG2:EE.                                                                                          | disproven 2026-12-12: did not fire in a full IWD:EE boot → campaign → intro → chargen walk ([audit](audit-iwdee-chargen-2026-12-12.md)). The text was wrong (the modal is always `windows.front()`, `WindowManager.cpp:132–136`, so a refusal means "not open") and was corrected in r2301 |
+
+## 2026-12-11T22:40Z · r2299 — lockpick/disarm XP and container seams
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md) §6.
+
+| id     | severity | subsystem | port location                                       | oracle cite                                                    | finding                                                                                                                                                                                                                                    | status                                                            |
+| ------ | -------- | --------- | --------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| MECH-2 | P2       | thieving  | `boot.js` `mapServices`, `Highlightable.js:304,401` | `Highlightable.cpp` TryPickLock/TryDisarm, `GameData.cpp:1019` | The map services gave doors, infopoints and containers no `getXPBonus` or `resetTargetMode`, so every picked lock and removed trap shared 0 XP (XPBONUS: 250–1550 per lock, 1000–3250 per trap) and the pick/disarm target mode stayed on. | fixed r2299 (`r2299-lock-trap-xp.test.js`, fails without the fix) |
+| MECH-3 | P3       | map       | `core/Map.js` `addContainer`                        | `Map.cpp:3262–3275`, `Highlightable.cpp`                       | Containers got a hand-picked services bag with no `displaymsg`, `getXPBonus`, `resetTargetMode` or `scriptRuntime`, so container lock and trap messages were dropped ("Missing displaymsg…") and their XP was lost.                        | fixed r2299 (same test)                                           |
+
+## 2026-12-11T20:50Z · r2298 — gameplay mechanics sanity
+
+See the [mechanics sanity audit](audit-mechanics-sanity-2026-12-11.md).
+
+| id     | severity | subsystem   | port location                       | oracle cite                                                    | finding                                                                                                                                                                                                                                              | status                                                                |
+| ------ | -------- | ----------- | ----------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| MECH-1 | P2       | progression | `core/CharGen.js` `setupSpellSlots` | `Spellbook.py:648`, `bg2/CharGen6.py:49`, `LevelUp.py:638–639` | The facade's chargen/level-up wizard slots read `MXSPL*` by row index (`Level-1`, the ReactivateBaseClass addressing of `LevelUp.py:572`). MXSPLBRD has no row "1", so every bard got the next level's slots; a level-1 bard had a first-level slot. | fixed r2298 (`r2298-bard-spell-slots.test.js`, fails without the fix) |
+
+## 2026-12-11T19:02Z · r2297 — BG2:EE batch 7 and content soaks
+
+See the [area soak audit](audit-area-soak-2026-12-11.md).
+
+| id      | severity | subsystem | port location                                    | oracle cite                                           | finding                                                                                                                                                                                                                                         | status                                                                |
+| ------- | -------- | --------- | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| SOAK-34 | P2       | effects   | `plugins/FXOpcodes/handlers.js` `fxProjectImage` | `FXOpcodes.cpp:6850–6851`, `GameScript.cpp:1816–1818` | A non-ally Mislead copy's `"{:.7}m"` class script was set with `ai = !InParty`, the inverse of upstream's `InParty != 0`: an enemy caster's copy loaded a `.BS` that does not exist and stood idle, and a party caster's ignored the AI toggle. | fixed r2297 (`fxopcodes.test.js` ProjectImage, fails without the fix) |
+
+## 2026-12-11T16:55Z · r2296 — viewport input
+
+| id    | severity | subsystem            | port location             | oracle cite                                                             | finding                                                                                                                                            | status                                    |
+| ----- | -------- | -------------------- | ------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| VIN-1 | P2       | movement and camera  | `core/GUI/GameControl.js` | `GameControl.cpp:1682–1704,2916–2927`, `View.cpp:348–356`               | Movement at 100% zoom and edge scroll omit the owning window's origin from the screen-to-view conversion.                                          | fixed r2296 (`gamecontrol-input.test.js`) |
+| VIN-2 | P2       | touch and controller | `core/GUI/View.js`        | `View.cpp:773–809,814–833,846–851,875–880`, `EventMgr.cpp:60–73,90–113` | Synthesized clicks and GameControl touch gestures lose their screen coordinates. Touch clicks also lose modifiers and cannot add a Shift waypoint. | fixed r2296 (`gamecontrol-input.test.js`) |
+
+## 2026-12-11T16:41Z · r2295 — failed browser save entry
+
+| id    | severity | subsystem  | port location                                                 | oracle cite               | finding                                                                                                                               | status                                                 |
+| ----- | -------- | ---------- | ------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| ALF-5 | P2       | game entry | `apps/game/main.js` save entry; `apps/game/chargen-screen.js` | `Interface.cpp:2614–2620` | A failed queued `?save=` load logs and drops entry, but the browser's pre-game promise keeps waiting and the status stays on loading. | fixed r2295 (`dev-entry.test.js`, browser smoke check) |
+
+## 2026-12-11T16:32Z · r2294 — load dispatch
+
+| id    | severity | subsystem      | port location                                               | oracle cite                                                         | finding                                                                                                                            | status                            |
+| ----- | -------- | -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| ALF-3 | P2       | save load      | `boot.js` `pumpLoadGame`; `core/Interface.js` `handleFlags` | `SaveGameIterator.cpp:214–260`, `Interface.cpp:2573–2575,2614–2620` | A listed slot with a missing GAM returns `null` from the loader. The queued enter flag runs despite the failed load.               | fixed r2294 (`dev-entry.test.js`) |
+| ALF-4 | P2       | campaign entry | `boot.js` `pumpLoadGame`                                    | `Interface.cpp:2539–2545`                                           | The queued loader refuses a null holder. Upstream uses it to load the default campaign, as the IWD2 and PST start scripts request. | fixed r2294 (`dev-entry.test.js`) |
+
+## 2026-12-11T16:18Z · r2293 — async save-load flags
+
+| id    | severity | subsystem  | port location                                                             | oracle cite                       | finding                                                                                                                                                                                                | status                                                            |
+| ----- | -------- | ---------- | ------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| ALF-1 | P2       | game entry | `core/Interface.js` `handleFlags`, `mainLoopFrame`; `boot.js` `pumpFlags` | `Interface.cpp:831–853,1030–1043` | Waiting frames still sweep timers. The direct pump can enter before the load, and the frame loop repeats the detach and timer reset when the load settles. The direct pump omits the timer reset seam. | fixed r2293 (`r2287-async-loadgame.test.js`)                      |
+| ALF-2 | P2       | game entry | `core/Interface.js` `destroyInterface`; `boot.js` `loadSavedGame`         | `Interface.cpp:676–699,2607–2609` | An abandoned save load can stall the next Interface, clear its enter flag on rejection, or publish the old world map after the old Interface is destroyed.                                             | fixed r2293 (`r2287-async-loadgame.test.js`, `dev-entry.test.js`) |
+
+## 2026-12-11T16:08Z · r2292 — pointer tracking
+
+| id    | severity | subsystem  | port location                                              | oracle cite                                                         | finding                                                                                                                                                       | status                                    |
+| ----- | -------- | ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| PTR-1 | P2       | cursor     | `core/GUI/WindowManager.js` `drawMouse`, `orderRelativeTo` | `EventMgr.cpp:279–282,308–323`, `WindowManager.cpp:230–235,478–496` | Captured motion and release skip updates to the manager's private pointer copy. Cursor drawing and hover hit-testing after a reorder read the press position. | fixed r2292 (`gui-windowmanager.test.js`) |
+| PTR-2 | P3       | controller | `core/GUI/WindowManager.js` `dispatchEvent`                | `WindowManager.cpp:430–436`                                         | Controller release clears the tracking window before dispatch, so the release callback sees capture already dropped.                                          | fixed r2292 (`gui-windowmanager.test.js`) |
+
 ## 2026-12-11T15:55Z · r2284 — random-area soak
 
 See the [area soak audit](audit-area-soak-2026-12-11.md).

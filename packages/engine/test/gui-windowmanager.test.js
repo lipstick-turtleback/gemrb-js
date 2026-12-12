@@ -6,7 +6,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Button } from "../src/core/GUI/Button.js";
 import { Control, ControlAction } from "../src/core/GUI/Control.js";
-import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import {
+	ControllerButton,
+	EventMgr,
+	EventType,
+	GEM_KEY,
+	GEM_MB,
+} from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
@@ -122,6 +128,47 @@ test("WindowManager: modal controls receive press and release while the world is
 	assert.equal(manager.modalWindow(), null);
 	assert.equal(manager.trackingWin, null);
 	assert.equal(worldDowns, 0);
+});
+
+test("WindowManager draws and reorders at the live pointer position during and after capture", () => {
+	const manager = new WindowManager();
+	const events = new EventMgr({ windowManager: manager });
+	manager.createWindow(1, new Region(10, 10, 50, 50));
+	const other = manager.createWindow(2, new Region(100, 100, 100, 100));
+	const cursorPoints = [];
+	manager.drawCursor = (_video, pos) => cursorPoints.push(pos);
+
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(20, 20), GEM_MB.ACTION, true));
+	events.dispatchEvent(EventMgr.createMouseMotionEvent(new Point(120, 120), 0));
+	manager.drawMouse(null);
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(140, 140), GEM_MB.ACTION, false));
+	manager.drawMouse(null);
+	manager.orderFront(other);
+
+	assert.deepEqual(cursorPoints, [new Point(120, 120), new Point(140, 140)]);
+	assert.ok(manager.hoverWin === other, "reorder hit-tests at the release position");
+});
+
+test("WindowManager clears controller capture after the tracked release callback", () => {
+	const manager = new WindowManager();
+	const events = new EventMgr({ windowManager: manager });
+	const win = manager.createWindow(1, new Region(10, 10, 50, 50));
+	const control = new Control(new Region(0, 0, 50, 50));
+	win.addSubview(control);
+	let trackedDuringRelease = false;
+	control.controllerButtonUp = () => {
+		trackedDuringRelease = manager.trackingWin === win;
+	};
+
+	events.dispatchEvent(EventMgr.createMouseMotionEvent(new Point(20, 20), 0));
+	events.dispatchEvent(EventMgr.createControllerButtonEvent(ControllerButton.A, true));
+	assert.ok(manager.trackingWin === win);
+	assert.equal(
+		events.dispatchEvent(EventMgr.createControllerButtonEvent(ControllerButton.A, false)),
+		true,
+	);
+	assert.equal(trackedDuringRelease, true);
+	assert.equal(manager.trackingWin, null);
 });
 
 test("WindowManager treats disabled and modal windows as input barriers", () => {

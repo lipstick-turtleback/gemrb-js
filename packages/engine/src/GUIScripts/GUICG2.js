@@ -75,7 +75,17 @@ export function onLoad(svc) {
 				const frame = button.frame;
 				button.setFrameOrigin(new Point(frame.x, frame.y - 10));
 			} else {
-				button = createButton(classWindow, j + 7, 22, 416, 340, 32, svc);
+				// GUICG2.py:46 creates it at the literal (22, 416, 340, 32), BG2:EE's slot just
+				// below control 17: (22, 393 − 10) + h 32 + 1. r2302 (IWE-9): IWD:EE's window 2
+				// is laid out differently (buttons from y=100, ~33 px apart), so the literal put
+				// Shaman under Barbarian. Deriving the slot from the previous (already shifted)
+				// button gives upstream's exact numbers on BG2:EE and the free slot on IWD:EE;
+				// without a previous button the literal stays.
+				const prev = classWindow.getControl(classControlId(j - 1))?.frame;
+				const [x, y, w, h] = prev
+					? [prev.x, prev.y + prev.h + 1, prev.w, prev.h]
+					: [22, 416, 340, 32];
+				button = createButton(classWindow, j + 7, x, y, w, h, svc);
 				setSprites(svc, button, "guichlng", 0, 0, 1, 2, 3);
 				button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
 				button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);

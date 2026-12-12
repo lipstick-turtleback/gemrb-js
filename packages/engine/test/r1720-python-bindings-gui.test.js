@@ -1456,3 +1456,26 @@ test("CreateView builds a control at runtime; RemoveView/RemoveScriptingRef tomb
 	// out-of-range types are refused
 	assert.equal(svc.CreateView(713, 300, [0, 0, 1, 1]), null);
 });
+
+test("GetAbilityBonus reads lore and wisdom and uses the selected PC's charisma and party reputation", () => {
+	const pc = { getStat: (stat) => (stat === IE.IE_EA ? IE.EA_PC : stat === IE.IE_CHR ? 17 : 10) };
+	const game = {
+		getSelectedPCSingle: () => 2,
+		findPC: (id) => (id === 2 ? pc : null),
+		reputation: 150,
+	};
+	const gameData = {
+		getLoreBonus: (col, value) => value - col,
+		getWisdomBonus: (col, value) => value + col,
+		loadTable: (name) => ({
+			getColumnCount: () => 20,
+			queryFieldSigned: (row, col) =>
+				name === "rmodrep" && col === 14 ? 3 : name === "rmodchr" && col === 16 ? 4 : 0,
+		}),
+	};
+	const svc = facade({ game, gameData });
+	assert.equal(svc.GetAbilityBonus(IE.IE_LORE, 0, 15), 15);
+	assert.equal(svc.GetAbilityBonus(IE.IE_WIS, 0, 18), 18);
+	assert.equal(svc.GetAbilityBonus(IE.IE_REPUTATION, 0, 10), 17);
+	assert.equal(svc.GetAbilityBonus(-1, 0, 10), null);
+});

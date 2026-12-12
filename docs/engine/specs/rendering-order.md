@@ -151,7 +151,7 @@ lighting, global tint.
 
 The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
 `Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
-`@grb/platform-web/canvas-video`). `apps/game` calls GameControl's outline passes and
+`@grb/platform-web/sdl-video`, GemRB's SDL driver on `@grb/sdl`). `apps/game` calls GameControl's outline passes and
 `map.drawMap(viewport, fogRenderer, debugFlags)` once per frame, into a driver buffer the
 size of the visible world rect, then scales that buffer onto the canvas. Zoom is a host
 feature GemRB doesn't have; it is a view transform only. The "Highlight objects" checkbox is

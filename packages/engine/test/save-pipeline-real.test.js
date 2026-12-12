@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { IE } from "../src/includes/ie_stats.js";
 import { loadFromCampaignMenu, mountGame, quiet } from "./save-pipeline-fixtures.js";
 
 const skip =
@@ -32,6 +33,7 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	const read = (slot, name) => new Uint8Array(readFileSync(join(root, "save", slot, name)));
 
 	const controls = new WeakSet();
+	let carried;
 	{
 		const eng = await boot();
 		assert.ok(eng.game.services.saveGameAREExtractor, "fresh games own an empty extractor");
@@ -46,6 +48,7 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 		source.addActor(pc);
 		source.locals.set("ORIGINAL_SAVE", 190);
 		eng.game.partyGold = 1234;
+		carried = pc.getBase(IE.IE_GOLD);
 		eng.gameData.getStore("BAG01");
 		assert.equal(eng.saveGame("First"), 0);
 		controls.add(eng.control);
@@ -68,11 +71,13 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	assert.equal(slot.getName(), "First");
 	await loadFromCampaignMenu(next, { name: "First" });
 	assert.ok(next.game.services.saveGameAREExtractor.saveGame, "loading installs the SAV extractor");
-	assert.equal(next.game.partyGold, 1234);
+	// Game.cpp:320, Actor.cpp:1277–1287 — personal gold joins the pool at entry.
+	assert.equal(next.game.partyGold, 1234 + carried);
 	assert.equal(next.game.pcs.length, 1);
 	// visit another area and save from the loaded game: AR0602 is not swapped out, so it
 	// comes from the running save (copyRetainedAREs), and the new area from the cache
 	const restored = next.game.getPC(0, true);
+	assert.equal(restored.getBase(IE.IE_GOLD), 0);
 	restored.AreaName = "AR0601";
 	restored.setPos({ x: 3046, y: 451 });
 	next.game.getMap("AR0601", true);

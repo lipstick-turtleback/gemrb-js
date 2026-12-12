@@ -26,9 +26,10 @@ import {
 	getSlotItem,
 	getSlots,
 	getSlotType,
+	isDraggingItem,
 	PY_BINDINGS,
 } from "../plugins/GUIScript/GUIScript.js";
-import { isBG2OrEE } from "./GameCheck.js";
+import { usesBG2GUI } from "./GameCheck.js";
 import { getActorClassTitle, getKitRowName } from "./GUICommon.js";
 import { updateActorDescription } from "./GUIREC.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
@@ -150,7 +151,12 @@ export function dumpUnusableItems(pc, svc) {
 			}
 			// GemRB.CanUseItemType(slottype, resref, pc) (the resref form of the binding):
 			// 0 means the new class cannot use it.
-			if (PY_BINDINGS.CanUseItemType(gs, type.Type, ci.ItemResRef, pc.InParty)) continue;
+			// GUIScript.cpp:3288–3310 — a zero party index skips the actor
+			// check. Direct callers may be switching a character before joining.
+			if (PY_BINDINGS.CanUseItemType(gs, type.Type, ci.ItemResRef, pc.InParty || pc)) continue;
+			// GUIScript.cpp:9351–9415 — DragItem refuses a second lift.
+			// Never deposit a different item already held by the player.
+			if (isDraggingItem(gs)) return;
 			dragItem(gs, pc, slot, 0, 0);
 			if (!dropDraggedItem(gs, pc, -3)) {
 				Log(
@@ -231,9 +237,9 @@ export function openDualClassWindow(pc, svc) {
 		(ctrl) => ctrl.makeDefault(),
 	);
 	button(4, 17372, () => dcMainSkillsPress(), false);
-	// :85–91 — only the **text** is BG2/EE-conditional; `OnPress` and `SetState (ENABLED)` sit
+	// :90–95 — only the **text** is BG2-layout specific; `OnPress` and `SetState (ENABLED)` sit
 	// outside the `if`, so every game gets a working Back button.
-	button(5, isBG2OrEE(svc) ? 15416 : null, () => dcMainBackPress(), true);
+	button(5, usesBG2GUI(svc) ? 15416 : null, () => dcMainBackPress(), true);
 
 	// DualClass.py:97–101, GUIScript.cpp:3385–3397 — portrait with NOPORTMD fallback.
 	const picture = window.getControl(6);
@@ -427,7 +433,9 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 	const redraw = () => dcProfsRedrawWindow(window, state.profsSel?.pointsLeft ?? -1);
 	// :462–471 — the EE call passes only `classid`, i.e. the defaults (scroll on, offset 8);
 	// every other game passes the level vectors explicitly and then `False, 0`.
-	const bg2OrEE = isBG2OrEE(state.svc);
+	// BG:EE and IWD:EE share BG2's layout. Rows 0–7 are relative
+	// BG1 IDs and would otherwise overwrite HP, AC and THAC0.
+	const bg2OrEE = usesBG2GUI(state.svc);
 	state.profsSel = setup(
 		state.pc,
 		LUPROFS_TYPE_DUALCLASS,
@@ -514,7 +522,7 @@ export function dualClassSpellPicks({
 	const mageTable = clskills?.queryField(className, "MAGESPELL") ?? "*";
 	if (mageTable !== "*") {
 		// :515–519 — the picker opens *before* the wizard slots are set.
-		openSpells(pc, mageTable, 1, 1, 0, svc);
+		openSpells?.(pc, mageTable, 1, 1, 0, svc);
 		const table = svc?.gameData?.loadTable(mageTable, true);
 		pc?.spellbook?.setMemorizableSpellsCount(
 			table?.queryFieldSigned(0, 0) ?? 0,
@@ -536,6 +544,25 @@ export function dualClassSpellPicks({
 		break;
 	}
 	return picks;
+}
+
+// DualClass.py:178–182 — the first priest tier is automatic.
+function grantPriestSpells(pc, mask, svc, learnPriest = learnPriestSpells) {
+	if (!mask) return;
+	learnPriest(pc, 1, mask, svc);
+	pc.spellbook?.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
+}
+
+/** DualClass.py:511–534,178–182 — direct advancement has no picker.
+ * Grant wizard capacity without choosing spells on the player's behalf. */
+export function grantDualClassSpells(pc, className, svc) {
+	const clskills = svc.gameData.loadTable("clskills", true);
+	if (!clskills) {
+		Log(LogLevel.WARNING, "DualClass", "Cannot grant spells without clskills.2da");
+		return;
+	}
+	const { newPriestMask } = dualClassSpellPicks({ pc, className, svc, clskills, openSpells: null });
+	grantPriestSpells(pc, newPriestMask, svc);
 }
 
 /**
@@ -591,7 +618,7 @@ function dcProfsCancelPress() {
  * OpenSkillsWindow (DualClass.py:556–596) — the skill window (GUIREC 7).
  *
  * The setup call is the same two-shape call as the profs window: `classid` always, `scroll` only
- * for BG2/EE (`:566–572`). Then the gate that matters: when the dictionary says there is nothing
+ * for the BG2 layout (`:565–572`). Then the gate that matters: when the dictionary says there is nothing
  * to assign the window is closed and the handler **returns** (`:574–577`) — no buttons wired, no
  * modal, no redraw — which is why `LUSkillsSelection` publishing `SkillPointsLeft` is load-bearing
  * (r1909). Otherwise Back 24 (15416/Escape), Done 25 (11973, `DISABLED`, Return), the authored
@@ -614,7 +641,7 @@ export function openSkillsWindowIn(state, { setup = setupSkillsWindow } = {}) {
 		[0, 0, 0],
 		[1, 1, 1],
 		state.svc,
-		{ classid: state.newClassId, scroll: isBG2OrEE(state.svc) },
+		{ classid: state.newClassId, scroll: usesBG2GUI(state.svc) },
 	);
 	if (!state.svc?.getVar?.("SkillPointsLeft")) {
 		// :574–577 — "just go back if we can't assign skills".
@@ -778,10 +805,9 @@ function dcMainCancelPress() {
  * The numeric class switch runs through the engine core (`core/DualClass.js::dualClass`): MC
  * flags, combo row, dual level layout, XP, THAC0/saves and the old/new class abilities and
  * casting are its laws, and the GUI reports the `NewMageSpells` pick through the seam so the
- * core can honour it. What stays here is the window flow, in upstream's order: save the
- * proficiencies (`:148`), save the thief skills (`:184–185`), switch, learn the new priest
- * spells when a divine table was picked (`:179–182`), dump the now-unusable equipment
- * (`:238`), refresh the record sheet (`:240`) and close.
+ * core can honour it. The core runs the window's callbacks after validation,
+ * in DualClass.py:156–185 order. Once the switch succeeds, dump unusable
+ * equipment, refresh the record sheet and close (:238–245).
  *
  * r1913: the record refresh was missing entirely, so a dual-classed character kept its old
  * class description on the sheet until something else happened to redraw it.
@@ -803,12 +829,14 @@ export async function dcMainDonePressIn(
 		Log(LogLevel.WARNING, "DualClass", "DCMainDonePress: no class was selected");
 		return false;
 	}
-	state.profsSel?.save(pc); // LUProfsSelection.ProfsSave (dualclass back-bits law :438–444)
-	// DualClass.py:167–172 — the old class's casting is stripped by the core seam, which now
-	// owns that law (r1689 W10-ITEM-7).
-	state.skillsSel?.save?.(pc); // DualClass.py:184–185
 	const result = await dualClass(pc, state.className, {
 		newMageSpells: Boolean(state.newMageSpells),
+		saveProfs: (actor) => state.profsSel?.save(actor),
+		// DualClass.py:178–182 — the book must exist when the refresh
+		// applies Wisdom bonuses (Actor.cpp:2721–2738,2873).
+		grantSpells: (actor) => grantPriestSpells(actor, state.newPriestMask, svc, learnPriest),
+		saveSkills: (actor) => state.skillsSel?.save?.(actor),
+		dumpItems: (actor) => dumpItems(actor, svc), // DualClass.py:236–238
 	});
 	if (!result?.ok) {
 		Log(
@@ -819,17 +847,6 @@ export async function dcMainDonePressIn(
 		);
 		return false;
 	}
-	// DualClass.py:178–182 learns the new priest spells AFTER the old class's casting was
-	// stripped (:171) but BEFORE the class write (:214) — in this port the strip lives inside
-	// the core seam, so the grant must follow a successful switch or the spells it just learned
-	// are wiped and the PC ends up with none.
-	if (state.newPriestMask) {
-		learnPriest(pc, 1, state.newPriestMask, svc);
-		pc.spellbook?.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
-	}
-	// DualClass.py:236–238 — after the new THAC0/saves are in place, every equipped item the new
-	// class cannot use is dumped before the window closes.
-	dumpItems(pc, svc);
 	// DualClass.py:240 — `GUIREC.UpdateActorDescription (GemRB.GetView ("WIN_TOP"))`; the
 	// record sheet has to show the new class before the window goes away.
 	const records = topWindow();

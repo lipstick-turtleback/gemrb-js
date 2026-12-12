@@ -13,6 +13,7 @@ import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { BitOp } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
+import { GAMVersion } from "../../core/versions.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
 import { MAX_PARTY_SIZE } from "../GameCheck.js";
 import { createButton } from "../GUIClasses.js";
@@ -32,8 +33,6 @@ const CANCEL_BUTTON = 11;
 const MODIFY_BUTTON = 12;
 const SCROLLBAR = 8;
 const ROW_COUNT = 6;
-/** SPParty.py:99 — "the last version of the GAM file" (LoadGame's second argument). */
-const GAM_VERSION_22 = 22;
 
 /** The party button for row `i` (SPParty.py:59), or null when the window lacks it. */
 function rowButton(i) {
@@ -83,7 +82,7 @@ export function partyButtonPress(svc) {
 /** The shared tail of ModifyPress/DonePress (:75–79, :85–89): close, queue, next script. */
 function leaveFor(script, svc) {
 	partySelectWindow?.close?.();
-	svc.loadGame?.(null, GAM_VERSION_22);
+	svc.setupLoadGame?.(null, GAMVersion.IWD2); // SPParty.py:78,88,93
 	svc.setNextScript?.(script);
 }
 

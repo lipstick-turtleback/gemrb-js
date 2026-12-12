@@ -15,6 +15,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { IE } from "../includes/ie_stats.js";
+import { getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG2, isIWD2, isPST } from "./GameCheck.js";
@@ -55,6 +56,61 @@ function skillRule(table, row, column) {
 	const text = table.queryField(row, column);
 	const { ok, val } = validSignedNumber(text);
 	return ok ? val : text;
+}
+
+// LUSkillsSelection.py:241–258 — manual skill allocation takes precedence.
+function manualSkillIndex(classes, classSkills) {
+	return classes.findIndex(({ name }) => {
+		const ref = classSkills?.queryField?.(name, "THIEFSKILL");
+		return ref && ref !== "*";
+	});
+}
+
+// LUSkillsSelection.py:298–318 — ranger and bard skill values are
+// absolute, keyed by each component's target level and the skill row name.
+function automaticSkills(classes, services, skillsTable, classSkills) {
+	const rows = [];
+	for (const { name, newLevel } of classes) {
+		for (const column of ["RANGERSKILL", "BARDSKILL"]) {
+			const ref = classSkills?.queryField?.(name, column);
+			if (!ref || ref === "*") continue;
+			const special = services.gameData.loadTable(ref, true);
+			if (!special) {
+				Log(LogLevel.WARNING, "LUSkillsSelection", "special skills table {} missing", ref);
+				break;
+			}
+			for (let c = 0; c < special.getColNamesCount(); c++) {
+				const skill = special.getColumnName(c);
+				const index = skillsTable.getRowIndex(skill);
+				if (index >= 0) rows.push([index, special.queryFieldSigned(String(newLevel), skill)]);
+			}
+			break;
+		}
+	}
+	return rows;
+}
+
+// LUSkillsSelection.py:417–424 — only positive values are committed.
+function saveSkill(pc, table, index, value) {
+	if (value > 0) pc.setBase(table.queryFieldUnsigned(table.getRowName(index), "ID"), value);
+}
+
+/** LevelUp.py:469, LUSkillsSelection.py:241–265,298–318. For advancement
+ * without a window, preserve manual skills and apply only table grants. */
+export function saveAutomaticSkills(pc, classes, services) {
+	const classSkills = services.gameData.loadTable("clskills", true);
+	if (!classSkills) {
+		Log(LogLevel.WARNING, "LUSkillsSelection", "clskills.2da missing during level-up");
+		return;
+	}
+	if (manualSkillIndex(classes, classSkills) >= 0) return;
+	const table = services.gameData.loadTable("skills", true);
+	if (!table) {
+		Log(LogLevel.WARNING, "LUSkillsSelection", "skills.2da missing during level-up");
+		return;
+	}
+	for (const [index, value] of automaticSkills(classes, services, table, classSkills))
+		saveSkill(pc, table, index, value);
 }
 
 /**
@@ -270,17 +326,11 @@ export function setupSkillsWindow(
 	}
 	const mapKitName = kit && !cols.includes(kitName) ? className : kitName;
 
-	// Thief (or monk) detection (:241–248): the first class row with a THIEFSKILL entry.
-	let thiefIndex = -1;
-	for (let i = 0; i < numClasses; i++) {
-		const rowName = numClasses > 1 ? getClassRowName(multi[i + 1], "class", tables) : className;
-		const skillRef = tables?.ClassSkills?.queryField(rowName, "THIEFSKILL");
-		if (skillRef && skillRef !== "*") {
-			thiefIndex = i;
-			break;
-		}
-	}
-
+	const classes = Array.from({ length: numClasses }, (_, i) => ({
+		name: numClasses > 1 ? getClassRowName(multi[i + 1], "class", tables) : className,
+		newLevel: l2[i],
+	}));
+	const thiefIndex = manualSkillIndex(classes, tables?.ClassSkills);
 	if (thiefIndex >= 0 && skillMapTable) {
 		assignable = 1;
 		for (let i = 0; i < skillsTable.getRowCount(); i++) {
@@ -304,8 +354,10 @@ export function setupSkillsWindow(
 			// Read the current skills; the display shows value incl. mods (:277–289).
 			for (let i = 0; i < skillsTable.getRowCount(); i++) {
 				const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
-				const value = pc.getStat(skillID);
-				const base = pc.getBase(skillID);
+				// GUIScript.cpp:201–221,6132–6136 — convert penalties before
+				// calculating capacity or a single negative skill consumes the budget.
+				const value = getPlayerStat(pc, skillID, 0, services.hasFeature);
+				const base = getPlayerStat(pc, skillID, 1);
 				skillValues[i] = value;
 				skillBase[i] = base;
 				skillDisplayMod[i] = value - base;
@@ -317,30 +369,14 @@ export function setupSkillsWindow(
 		// :296 — publish the capped budget.
 		services.setVar?.("SkillPointsLeft", pointsLeft);
 	} else {
-		// Ranger / bard special skills (:300–316): values come from the class table
-		// at the new level, not from actor stats.
-		for (let i = 0; i < numClasses; i++) {
-			const rowName = numClasses > 1 ? getClassRowName(multi[i + 1], "class", tables) : className;
-			for (const tblName of ["RANGERSKILL", "BARDSKILL"]) {
-				const ref = tables?.ClassSkills?.queryField?.(rowName, tblName);
-				if (ref !== "*" && ref) {
-					const special = services.gameData.loadTable?.(ref, true);
-					if (!special) {
-						Log(LogLevel.WARNING, "LUSkillsSelection", "special skills table {} missing", ref);
-						break;
-					}
-					for (let c = 0; c < special.getColNamesCount?.(); c++) {
-						const skillName = special.getColumnName(c);
-						const value = special.queryFieldSigned(String(l2[i]), skillName);
-						const rowIdx = skillsTable.getRowIndex(skillName);
-						if (rowIdx >= 0) {
-							skillValues[rowIdx] = value;
-							indices.push(rowIdx);
-						}
-					}
-					break;
-				}
-			}
+		for (const [index, value] of automaticSkills(
+			classes,
+			services,
+			skillsTable,
+			tables?.ClassSkills,
+		)) {
+			skillValues[index] = value;
+			indices.push(index);
 		}
 	}
 
@@ -359,6 +395,10 @@ export function setupSkillsWindow(
 		};
 	}
 
+	// LUSkillsSelection.py:167–196,321–347,360–412. Port correction:
+	// use the filtered rows for both scrolling and clicks, just as redraw
+	// does. A kit can omit skills anywhere in the table (e.g. Shadowdancer).
+	const visibleSkill = (row) => indices[topIndex + row];
 	// Scrollbar (:170–179): OnChange → SkillsRedraw, range over the hidden rows,
 	// proxy over the press column when the window has one.
 	if (indices.length > offsets.num) {
@@ -368,7 +408,7 @@ export function setupSkillsWindow(
 				topIndex = getGuiDictionary().get("SkillsTopIndex") ?? 0;
 				redraw();
 			});
-			sb.bindDictVariable("SkillsTopIndex", 0, [0, skillsTable.getRowCount() - offsets.num]);
+			sb.bindDictVariable("SkillsTopIndex", 0, [0, indices.length - offsets.num]);
 			const press = window.getControl(offsets.press);
 			if (press) {
 				addScrollbarProxy(window, sb, press);
@@ -399,18 +439,17 @@ export function setupSkillsWindow(
 		];
 	});
 	for (let i = 0; i < Math.min(indices.length, offsets.num); i++) {
-		const skillIndex = indices[i]; // SetVarAssoc (:177–192), then add SkillsTopIndex on press.
 		if (offsets.press !== -1) {
 			const press = window.getControl(offsets.press + i);
 			press?.setAction(ControlAction.Click, () => {
-				justPress(skillIndex + topIndex);
+				justPress(visibleSkill(i));
 			});
 		}
 		const [plus, minus] = buttons[i];
 		plus?.setActionInterval(20);
 		minus?.setActionInterval(20);
-		plus?.setAction(ControlAction.Click, () => increase(skillIndex + topIndex));
-		minus?.setAction(ControlAction.Click, () => decrease(skillIndex + topIndex));
+		plus?.setAction(ControlAction.Click, () => increase(visibleSkill(i)));
+		minus?.setAction(ControlAction.Click, () => decrease(visibleSkill(i)));
 	}
 
 	// Upstream's double-speed counting (:352–357): repeated presses in the same
@@ -426,7 +465,7 @@ export function setupSkillsWindow(
 				hideSkill(i);
 				continue;
 			}
-			const pos = indices[topIndex + i];
+			const pos = visibleSkill(i);
 			const rowName = skillsTable.getRowName(pos);
 			window
 				.getControl(0x10000000 + offsets.name + i * offsets.labelIncrement)
@@ -504,9 +543,8 @@ export function setupSkillsWindow(
 	/** SkillsSave (:420–423): write the allocated value minus the display mods. */
 	function save() {
 		for (let i = 0; i < skillsTable.getRowCount(); i++) {
-			const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
 			const value = (skillValues[i] ?? 0) - (skillDisplayMod[i] ?? 0);
-			if (value > 0) pc.setBase(skillID, value);
+			saveSkill(pc, skillsTable, i, value);
 		}
 	}
 

@@ -22,20 +22,29 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { GS } from "./MessageWindow.js";
 
+/** Port addition: a refused dev entry must settle the host's pre-game wait. */
+function fail(svc, moduleName, error) {
+	const failure = error instanceof Error ? error : new Error(String(error));
+	Log(LogLevel.ERROR, moduleName, "Dev entry failed: {}", failure.message);
+	svc.entryFailed?.(failure);
+	return false;
+}
+
 /** demo/Start.py OnLoad → NewGame (:37–41), or GUILOAD.LoadGamePress (:135–150) for a save. */
 export async function onLoad(svc) {
 	const entry = svc.devEntry;
-	if (!entry) {
-		Log(LogLevel.ERROR, "DevStart", "DevStart armed without a dev entry recipe");
-		return false;
-	}
+	if (!entry) return fail(svc, "DevStart", "DevStart armed without a dev entry recipe");
 	try {
 		if (entry.saveSlot) {
 			// GUILOAD.LoadGamePress (GUILOAD.py:135–150): GemRB.LoadGame (Games[Pos]) queues
 			// the slot (SetupLoadGame), then StartLoadScreen and EnterGame; HandleFlags loads
 			// it and enters the loaded game (Interface.cpp:845–884).
 			const save = findSaveSlot(svc.getSaveGames?.() ?? [], entry.saveSlot);
-			if (!save) return false;
+			if (!save) {
+				// findSaveSlot already logs the requested slot and the available slots.
+				svc.entryFailed?.(new Error(`Save slot "${entry.saveSlot}" was not found`));
+				return false;
+			}
 			svc.setupLoadGame(save);
 			entry.onSaveQueued?.(save);
 			svc.startLoadScreen?.();
@@ -49,31 +58,25 @@ export async function onLoad(svc) {
 		svc.setNextScript("DevSetup");
 		return true;
 	} catch (error) {
-		Log(LogLevel.ERROR, "DevStart", "dev entry failed: {}", error?.message ?? error);
-		return false;
+		return fail(svc, "DevStart", error);
 	}
 }
 
 /** demo/SetupGame.py OnLoad (:8–22): the recipe builds the party, then party AI and EnterGame. */
 export async function setupOnLoad(svc) {
 	const entry = svc.devEntry;
-	if (!entry?.setupParty) {
-		Log(LogLevel.ERROR, "DevSetup", "DevSetup armed without a party recipe");
-		return false;
-	}
+	if (!entry?.setupParty) return fail(svc, "DevSetup", "DevSetup armed without a party recipe");
 	try {
 		const result = await entry.setupParty(svc);
 		if (result === "script") return true;
 		if (result !== "enter") {
-			Log(LogLevel.ERROR, "DevSetup", "the dev party recipe refused (see the log above)");
-			return false;
+			return fail(svc, "DevSetup", "The party setup could not finish");
 		}
 		svc.setGUIFlags(GS.PARTYAI, BitOp.OR); // demo/SetupGame.py:18
 		svc.enterGame(); // demo/SetupGame.py:21
 		return true;
 	} catch (error) {
-		Log(LogLevel.ERROR, "DevSetup", "dev party recipe failed: {}", error?.message ?? error);
-		return false;
+		return fail(svc, "DevSetup", error);
 	}
 }
 
