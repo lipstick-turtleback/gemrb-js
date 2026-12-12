@@ -7,6 +7,8 @@ Bhaal called out where it changes the rules. Within each page, **GemRB**
 describes the upstream rule and **grb-js** describes the JavaScript port observed when the page was written. The real-data tests use the original BG2 demo, which has a smaller
 resource set than a full installation.
 
+For Enhanced Edition, see the [BG2:EE rules review](bg2ee/README.md). It compares 30 chapters of the supplied research draft with GemRB, flags conflicting examples and links to the relevant rules and tests.
+
 ## Gameplay order
 
 | Priority | Mechanic                                                       | Start here                                                                                                                                                      |
