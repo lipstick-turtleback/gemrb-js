@@ -366,14 +366,30 @@ export function openLevelUpWindow(pc, services) {
  * The law lives in the engine core (`core/LevelUp.js reactivateBaseClass`, r1689
  * W10-ITEM-8); this wrapper supplies the GUIScripts-only seams it needs. */
 function reactivateBaseClass(pc, reactivated, svc) {
-	return reactivateBaseClassCore(pc, svc.gameData, getCommonTables(), reactivated, {
+	return reactivateBaseClassCore(
+		pc,
+		svc.gameData,
+		getCommonTables(),
+		reactivated,
+		levelUpServices(svc),
+	);
+}
+
+/** LevelUp.py:161,458–498 — engine advancement uses the same slot calculation,
+ * spell grants and reactivation services as the Level Up window. */
+export function levelUpServices(svc) {
+	return {
+		prepareSpellChanges: (actor, classes) => {
+			const spells = getNewSpells(actor, classes, svc);
+			return () => saveNewSpells(actor, spells, svc);
+		},
 		isBG2OrEE: isBG2OrEE(svc),
 		isBG1: isBG1(svc),
 		applyNamedEffect,
 		getPriestSpellTable: (table) => getPriestSpellTable(table, svc),
 		getClassFlag,
 		learnPriestSpells: (actor, level, mask) => learnPriestSpells(actor, level, mask, svc),
-	});
+	};
 }
 
 /**

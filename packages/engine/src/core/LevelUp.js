@@ -491,7 +491,11 @@ export function levelUpActor(actor, gameData, tables, opts = {}) {
 		tables,
 		opts,
 	);
-	commit?.(true);
+	// LevelUp.py:161,472–483 — read both class progressions before writing
+	// levels. Only bare core callers without GUI services use the slot helper.
+	const saveSpells = commit && opts.prepareSpellChanges?.(actor, result.classes);
+	commit?.(!saveSpells);
+	saveSpells?.();
 	// LevelUp.py:485–491 — after the level write, the new class may have overtaken the old one
 	result.reactivated = reactivatedClass
 		? reactivateBaseClass(actor, gameData, tables, reactivatedClass, opts)

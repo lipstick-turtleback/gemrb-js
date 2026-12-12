@@ -652,3 +652,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   Priest bonuses use the total minus base slots. The classic demo lacks
   detection fonts so the label explicitly asks the flag-aware string binding
   to resolve its level tag. See the [priest slot audit](audit-priest-bonus-slots-2026-12-12.md).
+- **2026-12-12 · r2311 · Level-up spell progression and reactivation.**
+  The engine takes the window's spell changes before writing levels and
+  applies them after the level write. Reuse its proficiency and spell
+  callbacks for reactivation. PST and IWD2 keep their separate paths.
+  Both BG2 editions recovered priest slots and spells after a class switch.
+  See the [audit](audit-level-up-spell-commit-2026-12-12.md).

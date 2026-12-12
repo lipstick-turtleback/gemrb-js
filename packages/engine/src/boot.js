@@ -490,6 +490,7 @@ import * as SPPartyFormationIwd2Gui from "./GUIScripts/iwd2/SPPartyFormation.js"
 import * as SpellsIwd2Gui from "./GUIScripts/iwd2/Spells.js";
 import * as StartIwd2Gui from "./GUIScripts/iwd2/Start.js";
 import * as SubRacesIwd2Gui from "./GUIScripts/iwd2/SubRaces.js";
+import { levelUpServices } from "./GUIScripts/LevelUp.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
@@ -8591,14 +8592,15 @@ export async function bootEngine({
 		// (wave-8 #15 / w9-ui residual, fixed r1641).
 		prepareLevelUp: prepareLevelUpSeam,
 		levelUp: async (pc) => {
+			const family = guiGameFamilyFlags();
 			const result = levelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
-				isAnyEE: guiGameFamilyFlags().isAnyEE, // see prepareLevelUp above
-				isBG1: guiGameFamilyFlags().isBG1,
-				// LevelUp.py:532–533 asks GameCheck.IsBG2OrEE for the proficiency arm; the
-				// families are disjoint, so the engine-side default is a logged refusal and
-				// this is the answer (wave-18 W18-S3-02).
-				isBG2OrEE: guiGameFamilyFlags().isBG2OrEE,
+				isAnyEE: family.isAnyEE,
+				// LevelUp.py:458–498 is the shared 2E flow. PST and IWD2 have
+				// their own scripts and spellbook rules.
+				...(family.isPST || family.isIWD2
+					? { isBG1: family.isBG1, isBG2OrEE: family.isBG2OrEE }
+					: levelUpServices(guiScriptSvc())),
 			});
 			if (result.ok) pc.refreshEffects?.();
 			return result;

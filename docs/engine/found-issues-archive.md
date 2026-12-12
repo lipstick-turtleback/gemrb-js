@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T00:30Z · r2311 — Level-up spell progression and reactivation
+
+See the [audit](audit-level-up-spell-commit-2026-12-12.md).
+
+| LV-2311 | P1 | level-up | `boot.js` | `LevelUp.py:667–701` | Direct level-up opened divine slots without granting the spells. | fixed r2311 (r2311-levelup-spells.test.js) |
+| LV-2312 | P1 | level-up | `core/LevelUp.js` | `LevelUp.py:603–687` | Wisdom bonuses masked base slot gains and specialist extra slots were absent. | fixed r2311 (r2311-levelup-spells.test.js) |
+| LV-2313 | P2 | level-up | `boot.js` | `LevelUp.py:515–601` | The engine lacked the callbacks for reactivated proficiencies and priest spells. | fixed r2311 (r2311-levelup-spells.test.js) |
+
 ## 2026-12-12T00:21Z · r2310 — Record sheet ability tables
 
 See the [audit](audit-record-ability-bonuses-2026-12-12.md).
