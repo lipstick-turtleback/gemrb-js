@@ -618,3 +618,11 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   the reason and keeps the previous scores and labels, or returns to CharGen5
   if no roll exists. The audit and gui-chargen-dispatch.test.js cover the
   fixed-score exception, the 75-point threshold and the live controls.
+- **2026-12-12 · r2306 · IWD:EE movement rates (IWE-8).**
+  Actor.cpp:399–429 notes EE animation INIs. GemRB lacks an iwdee profile.
+  The port reads general.move_scale from the installed four-digit animation
+  INI when the mounted table matches the inherited BG2:EE default. The
+  per-boot lookup holds at most 256 rates or misses. Missing or invalid
+  rates keep the normal table and frame fallback. Zero means stationary.
+  The [audit](audit-iwdee-movement-2026-12-12.md) explains why substituting
+  the classic IWD table would still give incorrect speeds.

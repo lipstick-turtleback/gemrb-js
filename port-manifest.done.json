@@ -5252,9 +5252,10 @@
 			"target": "packages/engine/src/core/Resources/game-sources.js",
 			"status": "verified",
 			"round": 2275,
-			"notes": "IWE-1: IWD:EE detected from engine.lua engine_mode 2 as iwdee; unhardcoded = iwd ∪ bg2ee (bg2ee wins) + four adapted files (scripts/vendor-iwdee.mjs); override = wildmag.2da; bg2 GUI scripts with the bg2ee branches (CHU id census); GUISCRCW scrollbar template. Port extension, decisions.md r2275.",
+			"notes": "IWE-1: IWD:EE detected from engine.lua engine_mode 2 as iwdee; unhardcoded = iwd ∪ bg2ee (bg2ee wins) + four adapted files (scripts/vendor-iwdee.mjs); override = wildmag.2da; bg2 GUI scripts with the bg2ee branches (CHU id census); GUISCRCW scrollbar template. Port extension, decisions.md r2275. IWE-8 r2306 uses native animation INI movement rates over the inherited stock table.",
 			"tests": [
-				"packages/engine/test/r2275-iwdee-profile.test.js"
+				"packages/engine/test/r2275-iwdee-profile.test.js",
+				"packages/engine/test/r2306-iwdee-movement.test.js"
 			]
 		},
 		{

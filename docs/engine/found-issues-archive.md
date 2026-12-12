@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-11T23:58Z · r2306 — IWD:EE animation movement rates
+
+The [movement audit](audit-iwdee-movement-2026-12-12.md) corrects the preliminary
+row counts below and compares all 216 animation IDs in the retail creature set.
+
+| IWE-8 | P3 | movement | `data/unhardcoded/iwdee.js` | `Actor.cpp:409–426` | `moverate.2da`: bg2ee's 22 BG2 animation rows win over iwd's 195 IWD rows. Missing animations fall back to the walk-animation frame count. Not changed without a speed comparison on IWD:EE creatures. | fixed r2306 (r2306-iwdee-movement.test.js) |
+
 ## 2026-12-12T05:10Z · r2304 — IWD:EE options checkboxes invisible (IWE-2 closed)
 
 See the [IWD:EE UI audit](audit-iwdee-ui-areas-2026-12-11.md) (r2304 note). The row below is

@@ -2374,6 +2374,29 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  * is the resref lookup over them.
  */
 /**
+ * IWE-8: Actor.cpp:399–429 notes EE per-animation INIs, but upstream has no
+ * IWD:EE profile. Its general.move_scale is a movement rate, not the inverse
+ * PST walkscale. Only replace the inherited stock table, never a mod's table.
+ */
+export function createAnimationRateLookup(gameType, scheduler) {
+	if (gameType !== "iwdee") return null;
+	const table = scheduler.getTextSync("MOVERATE", extToType("2da"));
+	if (table !== UNHARDCODED_IWDEE["moverate.2da"]) return null;
+	const rates = new Map();
+	return (id) => {
+		if (!Number.isInteger(id) || id < 0 || id > 0xffff) return null;
+		if (rates.has(id)) return rates.get(id);
+		const ref = id.toString(16).padStart(4, "0").toUpperCase();
+		const text = scheduler.getTextSync(ref, extToType("ini"));
+		const raw = text ? parseIni(text).getKeyAsString("general", "move_scale", "").trim() : "";
+		const rate = /^\d+$/.test(raw) && Number(raw) <= 255 ? Number(raw) : null;
+		if (raw && rate === null)
+			Log(LogLevel.WARNING, "Boot", "Invalid move_scale {} in {}.ini", raw, ref);
+		return rememberBounded(rates, id, rate, 256);
+	};
+}
+
+/**
  * Port addition (r2303, IWE-2; decisions.md): per game type, the GUI BAMs shipped at an
  * integer multiple of their CHU size, which the resource cache scales down once
  * (`AnimationFactory.scaleFramesDown`). Only IWD:EE needs one.
@@ -3645,6 +3668,7 @@ export async function bootEngine({
 		// CharAnimations services: GetAnimation loads parts through the BAM factory
 		// (CharAnimations.cpp:958), SetupColors reads core->GetPalette16 and named palettes.
 		createCharAnimations: charAnimationsFactory,
+		getAnimationMovementRate: createAnimationRateLookup(gameType, scheduler),
 		gameData: null,
 		game: null, // filled below
 		// core->LoadSymbol + GetSymbol (Interface.cpp): the racial kill counter (KILL_<RACE>_CNT,

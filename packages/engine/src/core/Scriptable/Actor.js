@@ -9391,6 +9391,14 @@ export class Actor extends Movable {
 			this.setSpeed(false);
 			return;
 		}
+		// Actor.cpp:399–429: a profile may supply a native animation rate
+		// before the stock table and walk-frame fallback (IWE-8).
+		const animationRate = this.services.getAnimationMovementRate?.(animID);
+		if (animationRate != null) {
+			this.setBase(IE.IE_MOVEMENTRATE, animationRate);
+			this.setSpeed(false);
+			return;
+		}
 		// handle default speed and per-animation overrides
 		let row = -1;
 		const extspeed = this.services.gameData?.loadTable?.("moverate", true);
