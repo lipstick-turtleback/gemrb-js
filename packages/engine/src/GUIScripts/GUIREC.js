@@ -450,6 +450,9 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 	const multi = isMultiClassed(pc, 1, tables, isIWD2(svc));
 	const xp = pc.getStat(IE.IE_XP);
 	const levelDrain = pc.getStat(IE.IE_LEVELDRAIN);
+	// GUIREC.py:321,352,388 — BG:EE and IWD:EE store the same
+	// level-drain warning at different offsets in dialog.tlk.
+	const drainedRef = isBGEE(svc) ? 24372 : isIWDEE(svc) ? 34670 : 57435;
 
 	if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) {
 		stats.push([11829, 1, "c"]); // DEAD
@@ -478,7 +481,7 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 			svc.SetToken?.("EXPERIENCE", String(Math.floor(xp / multi[0])));
 			if (levelDrain) {
 				stats.push([classText(19720), 1, "d"]);
-				stats.push([getString(57435), 1, "d"]); // LEVEL DRAINED
+				stats.push([getString(drainedRef), 1, "d"]); // LEVEL DRAINED
 			} else {
 				svc.SetToken?.(
 					"NEXTLEVEL",
@@ -502,7 +505,7 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		svc.SetToken?.("EXPERIENCE", String(xp));
 		if (levelDrain) {
 			stats.push([classText(19720), 1, "d"]);
-			stats.push([getString(57435), 1, "d"]);
+			stats.push([getString(drainedRef), 1, "d"]);
 		} else {
 			svc.SetToken?.("NEXTLEVEL", String(getNextLevelExp(newLevel, newClass, tables)));
 			stats.push([classText(16480), "", "d"]);
@@ -526,7 +529,7 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		svc.SetToken?.("EXPERIENCE", String(xp));
 		if (levelDrain) {
 			stats.push([classText(19720), 1, "d"]);
-			stats.push([57435, 1, "c"]); // LEVEL DRAINED
+			stats.push([drainedRef, 1, "c"]); // LEVEL DRAINED
 		} else {
 			svc.SetToken?.("NEXTLEVEL", String(getNextLevelExp(level, cls, tables)));
 			stats.push([classText(16480), 1, "d"]);

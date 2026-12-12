@@ -443,6 +443,7 @@ import * as GUIOPTGui from "./GUIScripts/GUIOPT.js";
 import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
 import * as GUIPRGui from "./GUIScripts/GUIPR.js";
 import * as GUIRECGui from "./GUIScripts/GUIREC.js";
+import { defaultBiographyRef } from "./GUIScripts/GUIRECCommon.js";
 import * as GUISAVEGui from "./GUIScripts/GUISAVE.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUISONGSGui from "./GUIScripts/GUISONGS.js";
@@ -7515,7 +7516,8 @@ export async function bootEngine({
 		// CustomizeChar (bg2/CharGenEnd.py:103–110): use the standard biography
 		// for a newly created character without a custom BIO token.
 		// GameCheck.IsBG2OrEE (GameCheck.py:39–40) — the one home for the family test.
-		if (guiGameFamilyFlags().isBG2OrEE) actor.StrRefs[Verbal.Bio] = 33347;
+		if (guiGameFamilyFlags().isBG2OrEE || guiGameFamilyFlags().isBGEE)
+			actor.StrRefs[Verbal.Bio] = defaultBiographyRef(guiFamilyFlagsProbe());
 		// the spellbook comes from the Actor ctor (Actor.h:479 by-value member);
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)

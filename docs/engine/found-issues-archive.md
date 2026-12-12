@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T14:52Z · r2328 — Records labels
+
+See the [Records audit](audit-records-labels-2026-12-12.md).
+
+| AU-2328 | P2 | Records | `GUIREC.js` | `GUIREC.py:316–390` | The level-drain warning was blank on BG:EE and IWD:EE. | fixed r2328 (r2328-records-labels.test.js) |
+| AU-2328b | P2 | biography | `GUIRECCommon.js`, `CharGenEnd.js`, `boot.js` | `GUIRECCommon.py:308–400`, `bg2/CharGenEnd.py:103–110` | BG:EE displayed dialogue for Clear and Revert and lacked a usable default biography. | fixed r2328 (r2328-records-labels.test.js) |
+
 ## 2026-12-12T14:44Z · r2327 — Dual-class equipment
 
 See the [equipment audit](audit-dual-equipment-2026-12-12.md).

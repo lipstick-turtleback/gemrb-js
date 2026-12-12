@@ -32,6 +32,7 @@ import {
 	getKitRowName,
 	resolveClassAbilities,
 } from "./GUICommon.js";
+import { defaultBiographyRef } from "./GUIRECCommon.js";
 import { setupHP, setupLore, setupSavingThrows, setupThaco } from "./LUCommon.js";
 import { hasSorcererBook } from "./Spellbook.js";
 
@@ -147,7 +148,7 @@ export function customizeChar(myChar, svc) {
 
 	// biography
 	const bio = svc.GetToken?.("BIO");
-	let bioStrRef = 33347;
+	let bioStrRef = defaultBiographyRef(svc);
 	if (bio) {
 		bioStrRef = 62016;
 		call(svc, "createString", bioStrRef, bio);

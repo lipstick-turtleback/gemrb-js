@@ -34,6 +34,13 @@ import { openPortraitWindow } from "./GUIPortraitCommon.js";
 import { colorStatsFromPC, openPaperDollWindow } from "./PaperDoll.js";
 
 const DEFAULT_BIOGRAPHY = 33347;
+
+/** bg2/CharGenEnd.py:103–110 and GUIRECCommon.py:308–332,392–400
+ * share a stock biography. BG:EE relocated it in dialog.tlk. */
+export function defaultBiographyRef(services) {
+	return isBGEE(services) ? 24415 : DEFAULT_BIOGRAPHY;
+}
+
 // ScriptsTable (GUIRECCommon.py:20) — OpenCustomizeWindow loads it (:63) for the
 // script sub-window's titles and descriptions (:229–254).
 let ScriptsTable = null;
@@ -93,9 +100,9 @@ export function openCustomizeWindow(actor, services) {
 }
 
 /** RevertBiography's strref (GUIRECCommon.py:308–321): IWD2 reads the class's stock
- * biography from bios.2da; the rest use 33347. The port used 33347 on IWD2 too (CHU-75). */
+ * biography from bios.2da; the other games use their stock reference (CHU-75). */
 export function revertBiographyRef(actor, services) {
-	if (!isIWD2(services)) return DEFAULT_BIOGRAPHY;
+	if (!isIWD2(services)) return defaultBiographyRef(services);
 	const bioTable = services.gs?.gameData?.loadTable?.("bios") ?? null;
 	if (!bioTable) {
 		// Upstream's GetValue on a missing table raises; rule 12 names it instead.
@@ -135,18 +142,20 @@ function openBiographyEditWindow(actor, services) {
 	}
 	area.setFlags(TextAreaFlags.Editable, BitOp.OR); // GUIRECCommon.py:366–367
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIRECCommon.py:368
+	const stock = defaultBiographyRef(services);
+	const bgee = isBGEE(services);
 	let ref = actor.getVerbalConstant(Verbal.Bio);
 	area.setText(getString(ref));
 
 	// :353–356 — Revert is control 6 in IWD's window 51, 3 elsewhere.
-	const revert = bindButton(window, iwd ? 6 : 3, getString(2240), () => {
+	const revert = bindButton(window, iwd ? 6 : 3, getString(bgee ? 24193 : 2240), () => {
 		ref = revertBiographyRef(actor, services);
 		area.setText(getString(ref));
 		revert.setState(ButtonState.DISABLED);
 	});
-	if (ref === DEFAULT_BIOGRAPHY) revert?.setState(ButtonState.DISABLED);
-	// :346–349 — Clear reads 34881 on BG2/EE and 18622 elsewhere.
-	bindButton(window, 5, getString(isBG2OrEE(services) ? 34881 : 18622), () => {
+	if (ref === stock) revert?.setState(ButtonState.DISABLED);
+	// GUIRECCommon.py:345–356 — BG:EE moved both Clear and Revert.
+	bindButton(window, 5, getString(bgee ? 24412 : isBG2OrEE(services) ? 34881 : 18622), () => {
 		ref = ieStrRef.BIO_START + actor.InParty - 1;
 		area.setText("");
 		window.setFocused(area);
@@ -155,7 +164,7 @@ function openBiographyEditWindow(actor, services) {
 	bindButton(window, 1, getString(11973), () => {
 		// GUIScript.cpp:5525–5534,5553–5570. Use CreateString's returned reference
 		// when an imported PC has a non-reserved reference that requires allocation.
-		if (ref !== DEFAULT_BIOGRAPHY) {
+		if (ref !== stock) {
 			const savedRef = createString(ref, area.queryText());
 			if (savedRef !== ieStrRef.INVALID) ref = savedRef;
 		}
