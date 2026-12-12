@@ -692,3 +692,6 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-12 · r2318 · Derived class stats and effect refresh.**
   Rebuild class-derived stats once the new level layout is complete. Route no-argument refresh through ResetStats and keep the two-argument pass for callers with a prepared snapshot. Two refreshes of a +4 effect now keep Strength at 14 from a base of 10.
   See the [audit](audit-level-derived-stats-2026-12-12.md).
+- **2026-12-12 · r2319 · Dual-class XP progress.**
+  Share the advancing-class lookup with the level-up check. Show full earned XP on the new class and the level minimum on the former class. Keep the primary-class threshold and divided XP for multiclass characters.
+  See the [audit](audit-dual-xp-progress-2026-12-12.md).

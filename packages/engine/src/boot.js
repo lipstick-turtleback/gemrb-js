@@ -37,7 +37,6 @@ import {
 	getClabForKitRow,
 	getClassProgress,
 	getIWD2KitIndex,
-	getNextLevelExp,
 	ISCLASS,
 	ISCLASS_NAMES,
 	initActorTables,
@@ -278,7 +277,7 @@ import {
 } from "./core/Inventory.js";
 import { ieStrRef, isStar, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
-import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
+import { canLevelUp, dualClassInfo, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
 import {
 	addGemRBLog,
@@ -6315,6 +6314,21 @@ export async function bootEngine({
 		});
 	}
 
+	// GUIREC.py:328–381 — the advancing class is displayed first even
+	// when its level lives in IE_LEVEL2 (LUCommon.py:134–142).
+	function classProgress(pc) {
+		const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
+		if (!row) return [];
+		const levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((s) => pc.getStat(s));
+		return getClassProgress(
+			gameData,
+			row,
+			levels,
+			pc.getStat(IE.IE_XP),
+			dualClassInfo(pc, gameData, classTables),
+		);
+	}
+
 	/** DCMainDonePress's numeric class switch (DualClass.py:148–240), run by core/DualClass.js. */
 	async function dualClassSeam(pc, newClassName, opts = {}) {
 		const r = dualClass(pc, gameData, classTables, newClassName, opts);
@@ -8610,18 +8624,10 @@ export async function bootEngine({
 		/** Dual-class the PC into `newClassName` (the numeric core of DCMainDonePress; no pick screens). */
 		dualClass: dualClassSeam,
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
-		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
-		classProgress: (pc) => {
-			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
-			if (!row) return [];
-			const levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((s) => pc.getStat(s));
-			return getClassProgress(gameData, row, levels, pc.getStat(IE.IE_XP));
-		},
-		/** XP needed for the next level of the PC's primary class (0 when capped/unknown). */
-		nextLevelXP: (pc) => {
-			const name = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)]?.split("_")[0];
-			return name ? getNextLevelExp(gameData, name, pc.getStat(IE.IE_LEVEL)) : 0;
-		},
+		/** Records order, with the original class frozen on a dual. */
+		classProgress,
+		/** Next threshold of the primary or advancing class (0 when capped/unknown). */
+		nextLevelXP: (pc) => classProgress(pc)[0]?.next ?? 0,
 		getHCStringAsync,
 		canUseItemType: (slottype, item, actor, feedback, equipped, say) =>
 			interfaceCanUseItemType(slottype, item, actor, feedback, equipped, say),

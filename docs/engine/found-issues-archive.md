@@ -6,6 +6,12 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T08:50Z · r2319 — Dual-class XP progress
+
+See the [audit](audit-dual-xp-progress-2026-12-12.md).
+
+| AU-2319 | P2 | advancement | `boot.js`, `core/CharGen.js` | `GUIREC.py:328–381`, `LUCommon.py:123–142` | XP progress split dual-class XP and used the first level slot even when the second advanced. | fixed r2319 (r2319-dual-xp-progress.test.js) |
+
 ## 2026-12-12T08:43Z · r2318 — Derived class stats and effect refresh
 
 See the [audit](audit-level-derived-stats-2026-12-12.md).

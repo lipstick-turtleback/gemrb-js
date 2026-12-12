@@ -634,10 +634,26 @@ export function getStartingXP(
 /**
  * Per-class progress for a (multi)class character (LUCommon.GetNextLevels/GetNextLevelExp): the class
  * names come from the class row name ("FIGHTER_DRUID"), levels ride IE_LEVEL/2/3 in that order, and XP
- * is divided evenly between the classes. Dual-classed characters are not modelled (first class only).
+ * is divided evenly between the classes. Dual classes advance only their new class.
  * @returns {{name: string, level: number, xp: number, next: number}[]}
  */
-export function getClassProgress(gameData, classRowName, levels, totalXp) {
+export function getClassProgress(gameData, classRowName, levels, totalXp, dual = null) {
+	// GUIREC.py:328–381 — the former class keeps its level minimum,
+	// even after reactivation. Only the new class has a next threshold.
+	if (dual) {
+		const { newName, newIdx, oldName, oldIdx } = dual;
+		const level = levels[newIdx];
+		const oldLevel = levels[oldIdx];
+		return [
+			{ name: newName, level, xp: totalXp, next: getNextLevelExp(gameData, newName, level) },
+			{
+				name: oldName,
+				level: oldLevel,
+				xp: oldLevel > 0 ? getNextLevelExp(gameData, oldName, oldLevel - 1) : 0,
+				next: 0,
+			},
+		];
+	}
 	const names = classRowName.split("_").filter(Boolean);
 	const share = Math.floor(totalXp / Math.max(1, names.length));
 	return names.map((name, i) => ({
