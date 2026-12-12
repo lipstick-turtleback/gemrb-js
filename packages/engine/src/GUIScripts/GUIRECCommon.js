@@ -21,7 +21,7 @@ import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { GTV, tableGetValue, textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
-import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isBGEE, isIWD1, isIWD2, isIWDEE, isPST } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import {
 	addDefaultVoiceSet,
@@ -498,12 +498,13 @@ export function openScriptWindow(svc) {
 /** SkillStatNames (GUIRECCommon.py:481–485): the thiefscl row backing each skill
  * stat. BG2 renames MOVE_SILENTLY for IE_STEALTH (:484–485), resolved per call so
  * every game keeps its own mapping. */
-function skillStatName(stat, svc) {
+export function skillStatName(stat, svc) {
 	const names = {
 		[IE.IE_PICKPOCKET]: "PICK_POCKETS",
 		[IE.IE_LOCKPICKING]: "OPEN_LOCKS",
 		[IE.IE_TRAPS]: "FIND_TRAPS",
-		[IE.IE_STEALTH]: isBG2OrEE(svc) ? "MOVE_SILENTLY" : "STEALTH",
+		// Port addition: BG:EE and IWD:EE also use the split skills table.
+		[IE.IE_STEALTH]: isBG2OrEE(svc) || isBGEE(svc) || isIWDEE(svc) ? "MOVE_SILENTLY" : "STEALTH",
 		[IE.IE_HIDEINSHADOWS]: "HIDE_IN_SHADOWS",
 		[IE.IE_DETECTILLUSIONS]: "DETECT_ILLUSION",
 		[IE.IE_SETTRAPS]: "SET_TRAPS",

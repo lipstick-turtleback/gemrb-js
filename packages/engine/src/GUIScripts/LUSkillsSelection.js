@@ -359,6 +359,10 @@ export function setupSkillsWindow(
 		};
 	}
 
+	// LUSkillsSelection.py:167–196,321–347,360–412. Port correction:
+	// use the filtered rows for both scrolling and clicks, just as redraw
+	// does. A kit can omit skills anywhere in the table (e.g. Shadowdancer).
+	const visibleSkill = (row) => indices[topIndex + row];
 	// Scrollbar (:170–179): OnChange → SkillsRedraw, range over the hidden rows,
 	// proxy over the press column when the window has one.
 	if (indices.length > offsets.num) {
@@ -368,7 +372,7 @@ export function setupSkillsWindow(
 				topIndex = getGuiDictionary().get("SkillsTopIndex") ?? 0;
 				redraw();
 			});
-			sb.bindDictVariable("SkillsTopIndex", 0, [0, skillsTable.getRowCount() - offsets.num]);
+			sb.bindDictVariable("SkillsTopIndex", 0, [0, indices.length - offsets.num]);
 			const press = window.getControl(offsets.press);
 			if (press) {
 				addScrollbarProxy(window, sb, press);
@@ -399,18 +403,17 @@ export function setupSkillsWindow(
 		];
 	});
 	for (let i = 0; i < Math.min(indices.length, offsets.num); i++) {
-		const skillIndex = indices[i]; // SetVarAssoc (:177–192), then add SkillsTopIndex on press.
 		if (offsets.press !== -1) {
 			const press = window.getControl(offsets.press + i);
 			press?.setAction(ControlAction.Click, () => {
-				justPress(skillIndex + topIndex);
+				justPress(visibleSkill(i));
 			});
 		}
 		const [plus, minus] = buttons[i];
 		plus?.setActionInterval(20);
 		minus?.setActionInterval(20);
-		plus?.setAction(ControlAction.Click, () => increase(skillIndex + topIndex));
-		minus?.setAction(ControlAction.Click, () => decrease(skillIndex + topIndex));
+		plus?.setAction(ControlAction.Click, () => increase(visibleSkill(i)));
+		minus?.setAction(ControlAction.Click, () => decrease(visibleSkill(i)));
 	}
 
 	// Upstream's double-speed counting (:352–357): repeated presses in the same
@@ -426,7 +429,7 @@ export function setupSkillsWindow(
 				hideSkill(i);
 				continue;
 			}
-			const pos = indices[topIndex + i];
+			const pos = visibleSkill(i);
 			const rowName = skillsTable.getRowName(pos);
 			window
 				.getControl(0x10000000 + offsets.name + i * offsets.labelIncrement)

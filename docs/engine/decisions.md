@@ -670,3 +670,10 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   translate BG1 stat IDs once when building the rows. Synthetic controls
   and tables exercise the classic games without retail installs.
   See the [audit](audit-classic-proficiency-windows-2026-12-12.md).
+- **2026-12-12 · r2314 · Filtered skill allocation and localized records.**
+  Follow the reference redraw's filtered skill list for the scrollbar
+  and all button handlers. This corrects an upstream mismatch when a kit
+  excludes a row. The BG:EE profile uses its own TLK references for
+  four skill rows. BG:EE and IWD:EE records show the same split skills
+  as their pickers. Verified saving Detect Illusion in three EE games.
+  See the [audit](audit-skill-picker-2026-12-12.md).

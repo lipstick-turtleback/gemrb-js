@@ -280,7 +280,10 @@ export function openLevelUpWindow(pc, services) {
 	// disabled BEFORE the setup runs, because LUSkillsSelection's own redraw only
 	// hides rows it knows about (a non-thief would otherwise show dead buttons).
 	for (let i = 0; i < 4; i++) hideSkills(window, i);
-	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services);
+	// LevelUp.py:256–259 — classic windows have no skill scrollbar.
+	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services, {
+		scroll: bg2OrEE,
+	});
 	const gains = {
 		classes,
 		reactivatedClass: result.reactivatedClass,

@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T08:21Z · r2314 — Filtered skill allocation and localized records
+
+See the [audit](audit-skill-picker-2026-12-12.md).
+
+| SK-2314 | P1 | skills | `LUSkillsSelection.js` | `LUSkillsSelection.py:167–196,321–347,360–412` | Scrolling beyond filtered rows allowed points to be spent on a blank skill. | fixed r2314 (r2314-skill-scroll.test.js) |
+| SK-2315 | P2 | records | `GUIREC.js` | `GUIREC.py:475–494`, `GUIRECCommon.py:483–499` | BG:EE had missing skill captions and both BG:EE and IWD:EE omitted split skills from records. | fixed r2314 (r2314-skill-scroll.test.js) |
+| SK-2316 | P3 | level-up | `LevelUp.js` | `LevelUp.py:256–259`, `GUIREC.py:546–551` | Classic previews requested an absent scrollbar and used the wrong IWD caption column. | fixed r2314 (r2314-skill-scroll.test.js) |
+
 ## 2026-12-12T08:13Z · r2313 — Classic proficiency screens
 
 See the [audit](audit-classic-proficiency-windows-2026-12-12.md).

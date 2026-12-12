@@ -15,7 +15,7 @@ import { IE } from "../includes/ie_stats.js";
 import { buttonSetPicture, getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
-import { isBG1, isBG2Demo, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isBG1, isBG2Demo, isBG2OrEE, isBGEE, isIWD1, isIWD2, isIWDEE } from "./GameCheck.js";
 import {
 	canDualClass,
 	displayAC,
@@ -37,6 +37,7 @@ import {
 	openBiographyWindow,
 	openCustomizeWindow,
 	openExportWindow,
+	skillStatName,
 	typeSetStats,
 } from "./GUIRECCommon.js";
 import { openLevelUpWindow } from "./LevelUp.js";
@@ -613,7 +614,15 @@ function getSkills(pc, svc, tables) {
 	stats.push([9460, skill(IE.IE_LOCKPICKING), ""]);
 	stats.push([9462, skill(IE.IE_TRAPS), ""]);
 	stats.push([9463, skill(IE.IE_PICKPOCKET), ""]);
-	stats.push([9461, skill(IE.IE_STEALTH), ""]);
+	// GUIREC.py:475–494. Port extension: the two EE profiles also
+	// split stealth and use their own skills.2da captions.
+	const splitEE = isBGEE(svc) || isIWDEE(svc);
+	const captions = splitEE ? svc.gameData?.loadTable?.("skills") : null;
+	const appendSkill = (stat, ref) => {
+		const label = captions?.queryFieldAsStrRef(skillStatName(stat, svc), "CAP_REF") ?? ref;
+		stats.push([label, skill(stat), ""]);
+	};
+	appendSkill(IE.IE_STEALTH, 9461);
 	const hated = pc.getStat(IE.IE_HATEDRACE);
 	if (hated) {
 		const hateTable = svc.gameData?.loadTable?.("haterace");
@@ -622,10 +631,10 @@ function getSkills(pc, svc, tables) {
 			stats.push([15982, svc.getString?.(hateTable.queryFieldAsStrRef(row, 0)) ?? "", ""]);
 		}
 	}
-	if (isBG2OrEE(svc) || isIWD1(svc)) {
-		stats.push([34120, skill(IE.IE_HIDEINSHADOWS), ""]);
-		stats.push([34121, skill(IE.IE_DETECTILLUSIONS), ""]);
-		stats.push([34122, skill(IE.IE_SETTRAPS), ""]);
+	if (isBG2OrEE(svc) || isIWD1(svc) || splitEE) {
+		appendSkill(IE.IE_HIDEINSHADOWS, 34120);
+		appendSkill(IE.IE_DETECTILLUSIONS, 34121);
+		appendSkill(IE.IE_SETTRAPS, 34122);
 	}
 	stats.push([12128, pc.getStat(IE.IE_BACKSTABDAMAGEMULTIPLIER), "x"]);
 	stats.push([12126, pc.getStat(IE.IE_TURNUNDEADLEVEL), ""]);
@@ -660,7 +669,7 @@ function getWeaponProficiencies(pc, svc) {
 	}
 	const offset = isBG2OrEE(svc) ? 8 : 0;
 	for (let i = offset; i < table.getRowCount(); i++) {
-		const text = table.queryFieldSigned(i, 1); // strref of the weapon name
+		const text = table.queryFieldSigned(i, isIWD1(svc) ? 3 : 1); // GUIREC.py:546–551
 		let stat = Number.parseInt(table.queryField(i, 0), 10) || 0;
 		if (isBG1(svc)) stat += IE.IE_PROFICIENCYBASTARDSWORD;
 		stats.push([text, pc.getStat(stat) & 0x07, "+"]);

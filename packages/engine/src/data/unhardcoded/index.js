@@ -10,7 +10,27 @@
 
 export { UNHARDCODED_BG2 } from "./bg2.js";
 export { UNHARDCODED_BG2EE } from "./bg2ee.js";
-export { UNHARDCODED_BGEE } from "./bgee.js";
+
+import { UNHARDCODED_BGEE as bgee } from "./bgee.js";
+
+// Port correction to unhardcoded/bgee/skills.2da:1–10. BG:EE's TLK
+// uses different references for the four split stealth and trap rows.
+// Keep the original table's priority so installed overrides still win.
+export const UNHARDCODED_BGEE = Object.freeze({
+	...bgee,
+	"skills.2da": `2DA V1.0
+-1
+                 DESC_REF    CAP_REF     ID
+PICK_POCKETS     9597        9463        29
+OPEN_LOCKS       9598        9460        26
+FIND_TRAPS       9599        9462        28
+MOVE_SILENTLY    24332       24183       27
+HIDE_IN_SHADOWS  24334       24184       135
+DETECT_ILLUSION  24335       24185       136
+SET_TRAPS        24336       24186       137
+`,
+});
+
 export { UNHARDCODED_IWD } from "./iwd.js";
 export { UNHARDCODED_IWD2 } from "./iwd2.js";
 export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";
