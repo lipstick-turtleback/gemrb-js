@@ -57,6 +57,61 @@ function skillRule(table, row, column) {
 	return ok ? val : text;
 }
 
+// LUSkillsSelection.py:241–258 — manual skill allocation takes precedence.
+function manualSkillIndex(classes, classSkills) {
+	return classes.findIndex(({ name }) => {
+		const ref = classSkills?.queryField?.(name, "THIEFSKILL");
+		return ref && ref !== "*";
+	});
+}
+
+// LUSkillsSelection.py:298–318 — ranger and bard skill values are
+// absolute, keyed by each component's target level and the skill row name.
+function automaticSkills(classes, services, skillsTable, classSkills) {
+	const rows = [];
+	for (const { name, newLevel } of classes) {
+		for (const column of ["RANGERSKILL", "BARDSKILL"]) {
+			const ref = classSkills?.queryField?.(name, column);
+			if (!ref || ref === "*") continue;
+			const special = services.gameData.loadTable(ref, true);
+			if (!special) {
+				Log(LogLevel.WARNING, "LUSkillsSelection", "special skills table {} missing", ref);
+				break;
+			}
+			for (let c = 0; c < special.getColNamesCount(); c++) {
+				const skill = special.getColumnName(c);
+				const index = skillsTable.getRowIndex(skill);
+				if (index >= 0) rows.push([index, special.queryFieldSigned(String(newLevel), skill)]);
+			}
+			break;
+		}
+	}
+	return rows;
+}
+
+// LUSkillsSelection.py:417–424 — only positive values are committed.
+function saveSkill(pc, table, index, value) {
+	if (value > 0) pc.setBase(table.queryFieldUnsigned(table.getRowName(index), "ID"), value);
+}
+
+/** LevelUp.py:469, LUSkillsSelection.py:241–265,298–318. For advancement
+ * without a window, preserve manual skills and apply only table grants. */
+export function saveAutomaticSkills(pc, classes, services) {
+	const classSkills = services.gameData.loadTable("clskills", true);
+	if (!classSkills) {
+		Log(LogLevel.WARNING, "LUSkillsSelection", "clskills.2da missing during level-up");
+		return;
+	}
+	if (manualSkillIndex(classes, classSkills) >= 0) return;
+	const table = services.gameData.loadTable("skills", true);
+	if (!table) {
+		Log(LogLevel.WARNING, "LUSkillsSelection", "skills.2da missing during level-up");
+		return;
+	}
+	for (const [index, value] of automaticSkills(classes, services, table, classSkills))
+		saveSkill(pc, table, index, value);
+}
+
 /**
  * SetupSkillsWindow (LUSkillsSelection.py:50–200). Mirrors the offset branches;
  * the window is NOT shown here. The dictionary copy of the budget is the module's public
@@ -270,17 +325,11 @@ export function setupSkillsWindow(
 	}
 	const mapKitName = kit && !cols.includes(kitName) ? className : kitName;
 
-	// Thief (or monk) detection (:241–248): the first class row with a THIEFSKILL entry.
-	let thiefIndex = -1;
-	for (let i = 0; i < numClasses; i++) {
-		const rowName = numClasses > 1 ? getClassRowName(multi[i + 1], "class", tables) : className;
-		const skillRef = tables?.ClassSkills?.queryField(rowName, "THIEFSKILL");
-		if (skillRef && skillRef !== "*") {
-			thiefIndex = i;
-			break;
-		}
-	}
-
+	const classes = Array.from({ length: numClasses }, (_, i) => ({
+		name: numClasses > 1 ? getClassRowName(multi[i + 1], "class", tables) : className,
+		newLevel: l2[i],
+	}));
+	const thiefIndex = manualSkillIndex(classes, tables?.ClassSkills);
 	if (thiefIndex >= 0 && skillMapTable) {
 		assignable = 1;
 		for (let i = 0; i < skillsTable.getRowCount(); i++) {
@@ -317,30 +366,14 @@ export function setupSkillsWindow(
 		// :296 — publish the capped budget.
 		services.setVar?.("SkillPointsLeft", pointsLeft);
 	} else {
-		// Ranger / bard special skills (:300–316): values come from the class table
-		// at the new level, not from actor stats.
-		for (let i = 0; i < numClasses; i++) {
-			const rowName = numClasses > 1 ? getClassRowName(multi[i + 1], "class", tables) : className;
-			for (const tblName of ["RANGERSKILL", "BARDSKILL"]) {
-				const ref = tables?.ClassSkills?.queryField?.(rowName, tblName);
-				if (ref !== "*" && ref) {
-					const special = services.gameData.loadTable?.(ref, true);
-					if (!special) {
-						Log(LogLevel.WARNING, "LUSkillsSelection", "special skills table {} missing", ref);
-						break;
-					}
-					for (let c = 0; c < special.getColNamesCount?.(); c++) {
-						const skillName = special.getColumnName(c);
-						const value = special.queryFieldSigned(String(l2[i]), skillName);
-						const rowIdx = skillsTable.getRowIndex(skillName);
-						if (rowIdx >= 0) {
-							skillValues[rowIdx] = value;
-							indices.push(rowIdx);
-						}
-					}
-					break;
-				}
-			}
+		for (const [index, value] of automaticSkills(
+			classes,
+			services,
+			skillsTable,
+			tables?.ClassSkills,
+		)) {
+			skillValues[index] = value;
+			indices.push(index);
 		}
 	}
 
@@ -507,9 +540,8 @@ export function setupSkillsWindow(
 	/** SkillsSave (:420–423): write the allocated value minus the display mods. */
 	function save() {
 		for (let i = 0; i < skillsTable.getRowCount(); i++) {
-			const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
 			const value = (skillValues[i] ?? 0) - (skillDisplayMod[i] ?? 0);
-			if (value > 0) pc.setBase(skillID, value);
+			saveSkill(pc, skillsTable, i, value);
 		}
 	}
 

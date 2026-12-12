@@ -677,3 +677,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   four skill rows. BG:EE and IWD:EE records show the same split skills
   as their pickers. Verified saving Detect Illusion in three EE games.
   See the [audit](audit-skill-picker-2026-12-12.md).
+- **2026-12-12 · r2315 · Automatic bard and ranger advancement.**
+  Share the window's class checks and automatic skill rows with engine
+  advancement. Save positive grants before the level write and leave
+  manual allocations untouched. Compared the window and engine on
+  classic BG2 demo, BG2:EE, BG:EE and IWD:EE.
+  See the [audit](audit-automatic-level-skills-2026-12-12.md).

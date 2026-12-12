@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// LevelUp.py:458–483 and LUSkillsSelection.py:298–318,417–424.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import test from "node:test";
+import { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } from "@grb/engine";
+import { getNextLevelExp } from "../src/core/CharGen.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
+import { openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
+import { IE } from "../src/includes/ie_stats.js";
+import { quiet } from "./helpers/boot-item-arena.js";
+
+for (const install of [
+	"bg2-demo/game",
+	"Baldur's Gate II Enhanced Edition",
+	"Baldur's Gate Enhanced Edition",
+	"Icewind Dale Enhanced Edition",
+]) {
+	const path = decodeURIComponent(
+		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+	);
+	const classic = install === "bg2-demo/game";
+	test(`Bard and ranger level-up grants agree with Done in ${install}`, {
+		skip:
+			process.env[classic ? "GRB_TEST_DATA" : "GRB_TEST_EE"] !== "1" ||
+			!existsSync(path + "chitin.key"),
+	}, async (t) => {
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		resetCommonTables();
+		t.after(resetCommonTables);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		for (const [name, stat, expected] of [
+			["BARD", IE.IE_PICKPOCKET, 30],
+			["RANGER", IE.IE_STEALTH, classic ? 20 : 21],
+		]) {
+			const classId = eng.gameData.loadTable("clastext").queryFieldSigned(name, "CLASSID");
+			const make = () => {
+				const actor = eng.createPartyMember({ classId, level: 1, name });
+				eng.game.joinParty(actor);
+				actor.setBase(IE.IE_XP, eng.nextLevelXP(actor));
+				return actor;
+			};
+			const preview = make();
+			eng.game.selectActor(preview, true, 0);
+			eng.game.selectPCSingle(preview.InParty);
+			openLevelUpWindow(preview, { ...eng.guiScriptSvc(), loadWindow });
+			const win = manager.modalWindow();
+			assert.equal(Number(win.getControl(0x1000002b).queryText()), expected);
+			win.getControl(0).performAction(ControlAction.Click);
+			assert.equal(preview.getBase(stat), expected);
+			const pc = make();
+			assert.equal((await eng.levelUp(pc)).to, 2);
+			assert.equal(pc.getBase(stat), preview.getBase(stat), name);
+			const ref = eng.gameData.loadTable("clskills").queryField(name, name + "SKILL");
+			const progression = eng.gameData.loadTable(ref);
+			pc.setBase(IE.IE_XP, getNextLevelExp(eng.gameData, name, 4));
+			assert.equal((await eng.levelUp(pc)).to, 5);
+			assert.equal(
+				pc.getBase(stat),
+				progression.queryFieldSigned("5", progression.getColumnName(0)),
+			);
+			pc.setBase(stat, 7);
+			assert.equal((await eng.levelUp(pc)).ok, false);
+			assert.equal(pc.getBase(stat), 7, "no writes on refused advancement");
+		}
+		const thief = eng.createPartyMember({ classId: 4, level: 1, name: "THIEF" });
+		thief.setBase(IE.IE_PICKPOCKET, 41);
+		thief.setBase(IE.IE_XP, eng.nextLevelXP(thief));
+		assert.equal((await eng.levelUp(thief)).to, 2);
+		assert.equal(thief.getBase(IE.IE_PICKPOCKET), 41);
+	});
+}

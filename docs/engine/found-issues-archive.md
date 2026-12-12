@@ -6,6 +6,12 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T08:25Z · r2315 — Automatic bard and ranger advancement
+
+See the [audit](audit-automatic-level-skills-2026-12-12.md).
+
+| AU-2315 | P1 | level-up | `core/LevelUp.js` | `LevelUp.py:458–483`, `LUSkillsSelection.py:298–318,417–424` | Direct level-up skipped table-driven skill gains for bards and rangers. | fixed r2315 (r2315-automatic-skills.test.js) |
+
 ## 2026-12-12T08:21Z · r2314 — Filtered skill allocation and localized records
 
 See the [audit](audit-skill-picker-2026-12-12.md).

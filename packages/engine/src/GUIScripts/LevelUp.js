@@ -32,7 +32,7 @@ import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
 import { LUPROFS_TYPE_LEVELUP, setupProfsWindow } from "./LUProfsSelection.js";
-import { setupSkillsWindow } from "./LUSkillsSelection.js";
+import { saveAutomaticSkills, setupSkillsWindow } from "./LUSkillsSelection.js";
 import { openSpellsWindow } from "./LUSpellSelection.js";
 import {
 	getClassFlag,
@@ -384,6 +384,7 @@ function reactivateBaseClass(pc, reactivated, svc) {
  * spell grants and reactivation services as the Level Up window. */
 export function levelUpServices(svc) {
 	return {
+		saveAutomaticSkills: (actor, classes) => saveAutomaticSkills(actor, classes, svc),
 		prepareSpellChanges: (actor, classes) => {
 			const spells = getNewSpells(actor, classes, svc);
 			return () => saveNewSpells(actor, spells, svc);
