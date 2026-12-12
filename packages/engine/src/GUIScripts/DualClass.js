@@ -28,7 +28,7 @@ import {
 	getSlotType,
 	PY_BINDINGS,
 } from "../plugins/GUIScript/GUIScript.js";
-import { isBG2OrEE, usesBG2GUI } from "./GameCheck.js";
+import { usesBG2GUI } from "./GameCheck.js";
 import { getActorClassTitle, getKitRowName } from "./GUICommon.js";
 import { updateActorDescription } from "./GUIREC.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
@@ -231,9 +231,9 @@ export function openDualClassWindow(pc, svc) {
 		(ctrl) => ctrl.makeDefault(),
 	);
 	button(4, 17372, () => dcMainSkillsPress(), false);
-	// :85–91 — only the **text** is BG2/EE-conditional; `OnPress` and `SetState (ENABLED)` sit
+	// :90–95 — only the **text** is BG2-layout specific; `OnPress` and `SetState (ENABLED)` sit
 	// outside the `if`, so every game gets a working Back button.
-	button(5, isBG2OrEE(svc) ? 15416 : null, () => dcMainBackPress(), true);
+	button(5, usesBG2GUI(svc) ? 15416 : null, () => dcMainBackPress(), true);
 
 	// DualClass.py:97–101, GUIScript.cpp:3385–3397 — portrait with NOPORTMD fallback.
 	const picture = window.getControl(6);
@@ -612,7 +612,7 @@ function dcProfsCancelPress() {
  * OpenSkillsWindow (DualClass.py:556–596) — the skill window (GUIREC 7).
  *
  * The setup call is the same two-shape call as the profs window: `classid` always, `scroll` only
- * for BG2/EE (`:566–572`). Then the gate that matters: when the dictionary says there is nothing
+ * for the BG2 layout (`:565–572`). Then the gate that matters: when the dictionary says there is nothing
  * to assign the window is closed and the handler **returns** (`:574–577`) — no buttons wired, no
  * modal, no redraw — which is why `LUSkillsSelection` publishing `SkillPointsLeft` is load-bearing
  * (r1909). Otherwise Back 24 (15416/Escape), Done 25 (11973, `DISABLED`, Return), the authored
@@ -635,7 +635,7 @@ export function openSkillsWindowIn(state, { setup = setupSkillsWindow } = {}) {
 		[0, 0, 0],
 		[1, 1, 1],
 		state.svc,
-		{ classid: state.newClassId, scroll: isBG2OrEE(state.svc) },
+		{ classid: state.newClassId, scroll: usesBG2GUI(state.svc) },
 	);
 	if (!state.svc?.getVar?.("SkillPointsLeft")) {
 		// :574–577 — "just go back if we can't assign skills".

@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T14:35Z · r2326 — Dual-class thief controls
+
+See the [control audit](audit-dual-skill-scroll-2026-12-12.md).
+
+| AU-2326 | P1 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:564–572`, `LUSkillsSelection.py:170–179` | BG:EE and IWD:EE left the final three thief skills inaccessible. | fixed r2326 (r2325-dual-proficiencies.test.js) |
+| AU-2326b | P2 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:90–95` | The Back button had no caption on both layouts. | fixed r2326 (r2325-dual-proficiencies.test.js) |
+
 ## 2026-12-12T14:25Z · r2325 — Dual-class casting
 
 See the [spell audit](audit-dual-class-spell-grants-2026-12-12.md) and [proficiency audit](audit-dual-proficiency-stats-2026-12-12.md).

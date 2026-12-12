@@ -7,7 +7,11 @@ import { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } f
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { dcOpenProfsWindowIn } from "../src/GUIScripts/DualClass.js";
+import {
+	dcOpenProfsWindowIn,
+	openDualClassWindow,
+	openSkillsWindowIn,
+} from "../src/GUIScripts/DualClass.js";
 import { getStatOverview } from "../src/GUIScripts/GUIREC.js";
 
 import { IE } from "../src/includes/ie_stats.js";
@@ -23,7 +27,7 @@ for (const install of [
 		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 	);
 	const classic = install === "bg2-demo/game";
-	test(`Dual-class proficiency storage in ${install}`, {
+	test(`Dual-class controls and proficiency storage in ${install}`, {
 		skip:
 			process.env[classic ? "GRB_TEST_DATA" : "GRB_TEST_EE"] !== "1" ||
 			!existsSync(path + "chitin.key"),
@@ -68,6 +72,33 @@ for (const install of [
 			pc.setBase(stat, 2);
 			return pc;
 		};
+		// DualClass.py:90–95,564–572 and LUSkillsSelection.py:170–179.
+		await t.test("Back is labeled and the bottom skill button saves the seventh skill", () => {
+			const pc = make();
+			const state = openDualClassWindow(pc, svc);
+			assert.equal(state.window.getControl(5).text, svc.getString(15416));
+			state.newClassId = 4;
+			openSkillsWindowIn(state);
+			const win = state.skillsWindow;
+			const bar = win.getControl(26);
+			assert.equal(bar.max, 3);
+			assert.equal(state.skillsSel.pointsLeft, 40);
+			bar.setValue(3);
+			assert.equal(svc.getVar("SkillsTopIndex"), 3);
+			const click = (id) => win.getControl(id).performAction(ControlAction.Click);
+			click(20);
+			assert.equal(state.skillsSel.pointsLeft, 39);
+			click(21);
+			assert.equal(state.skillsSel.pointsLeft, 40);
+			click(20);
+			state.skillsSel.save();
+			const skills = eng.gameData.loadTable("skills");
+			const rank = (i) => pc.getBase(skills.queryFieldUnsigned(i, "ID"));
+			assert.equal(rank(3), 0);
+			assert.equal(rank(6), 1);
+			win.close();
+			state.window.close();
+		});
 		await t.test("the first enabled plus changes only a proficiency", () => {
 			const pc = make();
 			const state = { pc, svc, className: "MAGE" };
