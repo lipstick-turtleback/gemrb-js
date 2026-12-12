@@ -9,6 +9,14 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T22:10Z · engine service bags (r2333)
+
+See the [bag audit](audit-engine-bags-2026-12-12.md). BAG-1 is fixed and [archived](found-issues-archive.md).
+Verified clean (a 600-tick melee on demo data): the other 24 missing bag reads are overrides or
+defaults that fall back to the ported law (class-level getters, dual-wield, reverse to-hit, the
+Spell/Item destructured seams, `combatCounter`/`gameTime`, `Game.rand`), and `getResDataINI` is
+supplied whenever a resdata INI loads.
+
 ## 2026-12-12T21:45Z · EE water cells (open, upstream gap)
 
 | id      | severity | subsystem | port location         | oracle                                        | finding                                                                                                                                                                                                                                                            | status                                                                                                  |

@@ -6,6 +6,12 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T22:10Z · r2333 — Engine service bags
+
+See the [bag audit](audit-engine-bags-2026-12-12.md).
+
+| BAG-1 | P2 | options / actor | `core/Scriptable/Actor.js` `updateActorState` | `Actor.cpp:7905–7911` | "HP Over Head" was read through a `services.getDictionary` the actor bag never carried, so the option never showed PC hit points. | fixed r2333 (r2333-hp-over-head.test.js) |
+
 ## 2026-12-12T21:25Z · r2332 — On-screen text and the GameControl facade
 
 See round 3 of the [pause audit](audit-pause-2026-12-12.md#round-3--the-on-screen-pause-text-r2332) and the [facade audit](audit-gamecontrol-facade-2026-12-12.md).

@@ -781,3 +781,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   drawn, and Bash never set the Attack target mode (GCF-1…3). The facade now delegates those calls, and
   the actor reticle reads `Selectable::Over` (GCF-4). See the
   [facade audit](audit-gamecontrol-facade-2026-12-12.md).
+- **2026-12-12 · r2333 · Engine service bags.** A probe wrapped the actor, map and game bags in
+  recording proxies through a demo melee and listed every member read but not supplied. Of the 25,
+  one law was dead: the "HP Over Head" option (Actor.cpp:7907) read `services.getDictionary`, which the
+  actor bag never carries. It now reads Interface's dictionary directly, like "GUI Feedback Level"
+  (CHU-98) and "Gore". The rest are overrides with ported fallbacks. See the
+  [bag audit](audit-engine-bags-2026-12-12.md).

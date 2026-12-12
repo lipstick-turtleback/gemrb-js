@@ -55,7 +55,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 | ------------------------ | -------------------------------------- |
 | Porting law              | 1, 3, 4, 5, 10, 11, 12, 13, 14, 15, 23 |
 | Licensing and data       | 2                                      |
-| Docs and records         | 7, 17, 18, 20                          |
+| Docs and records         | 7, 17, 18, 20, 25                      |
 | Verification and commits | 8, 9, 16, 24                           |
 | Memory safety            | 19, 21, 22                             |
 | Host                     | 6                                      |
@@ -329,6 +329,29 @@ Rules are numbered for citation and the numbers never change. By theme:
     does not cover pushing, which still needs the owner's request. (The
     failure it prevents: 108 uncommitted files across fourteen CHU passes,
     2026-12-09.)
+
+25. **One maintained home for rendering and gameplay-mechanics knowledge.**
+    (owner directive, 2026-12-12)
+    - **Single source of truth.** How the engine renders (draw order, blending, tiles,
+      water, shading, pause grey, fog, animation) and how the game plays (combat,
+      magic, movement, dialog, stores, progression…) lives in
+      [`docs/engine/mechanics/`](docs/engine/mechanics/index.md), one page per topic.
+      `specs/` pages migrate into it, and duplicated, stale or superseded pages are
+      merged or deleted, never kept side by side. Audits, `decisions.md` and
+      `found-issues.md` record history; they link to the mechanics page and never
+      restate it.
+    - **Keep it current.** Every round that ports, fixes or verifies a mechanic updates
+      its mechanics page in the same commit: what upstream does (`File.cpp:NNNN`), what the
+      port does, and every known deviation and why. A finding left only in chat or an
+      audit is lost (rule 10).
+    - **Saner sources when GemRB falls short.** GemRB remains the behaviour oracle
+      (rule 11), but where it is visibly wrong or incomplete for the data (BG2:EE PVRZ
+      water, 32-bit pause grey), the owner allows a better-grounded implementation
+      checked against the other references: IESDP (`_blobs_/iesdp-master`), NearInfinity
+      (`_blobs_/NearInfinity-devel`) and WeiDU. The deviation must be proven (a test, plus
+      a live check where it is visible). It is marked `Port deviation (owner directive …)`
+      in code, has a `found-issues.md` row and a `decisions.md` entry, and is described on
+      its mechanics page with the sources that justify it.
 
 ## Rendering and UI
 

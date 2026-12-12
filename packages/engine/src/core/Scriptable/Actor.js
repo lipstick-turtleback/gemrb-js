@@ -10361,7 +10361,9 @@ export class Actor extends Movable {
 			this.setCircleSize();
 		}
 		// display pc hitpoints if requested (limit invocation count to save resources)
-		const overheadHP = this.services.getDictionary?.("HP Over Head", 0) ?? 0;
+		// Actor.cpp:7907 core->GetDictionary().Get("HP Over Head", 0). The port read a
+		// `services.getDictionary` the actor bag never carried, so the option was dead (BAG-1).
+		const overheadHP = interfaceGetDictionary().get("HP Over Head") ?? 0;
 		if (
 			overheadHP &&
 			this.persistent() &&
