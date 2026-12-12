@@ -63,14 +63,17 @@ for (const [install, flag] of [
 		pc.setBase(IE.IE_RACE, 1);
 		pc.setBase(IE.IE_ALIGNMENT, 0x11);
 		assert.equal((await eng.dualClass(pc, "FIGHTER")).ok, true);
+		assert.equal(pc.getStat(IE.IE_TURNUNDEADLEVEL), 0);
 		assert.deepEqual(slots(), [0, 0, 0]);
 		await advance(8000, 4);
 		assert.deepEqual(slots(), [0, 0, 0], "equal levels keep the cleric inactive");
+		assert.equal(pc.getStat(IE.IE_TURNUNDEADLEVEL), 0);
 		// LevelUp.py:532–548 stores the prior rank in bits 3–5.
 		pc.setBase(IE.IE_PROFICIENCYMACE, 1 << 3);
 		const result = await advance(16000, 5);
 		assert.equal(pc.getStat(IE.IE_PROFICIENCYMACE), 9);
 		assert.deepEqual(result.reactivated, { name: "CLERIC", level: 4 });
+		assert.equal(pc.getStat(IE.IE_TURNUNDEADLEVEL), 4);
 		assert.deepEqual(slots(), [3, 2, 0]);
 		assert.ok(known() > 0, "the recovered cleric can choose priest spells");
 

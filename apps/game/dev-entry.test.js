@@ -5,7 +5,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, extToType, GS, parseGam, resetCommonTables, serializeGam } from "@grb/engine";
+import {
+	bootEngine,
+	extToType,
+	GS,
+	IE,
+	parseGam,
+	resetCommonTables,
+	serializeGam,
+} from "@grb/engine";
 import {
 	destroyInterface,
 	getNextScript,
@@ -289,6 +297,11 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	// the host hook's ChangeMap (Interface.cpp:871–878); the test stub replaces it
 	first.game.getMap(firstEntry.pc.AreaName, true);
 	first.game.partyGold = 4242;
+	// Game.cpp:304–320, Actor.cpp:1277–1287 — the already initialized
+	// hero still carries starting gold when this fixture saves.
+	const carried = firstEntry.pc.getBase(IE.IE_GOLD);
+	assert.ok(carried > 0);
+	const total = first.game.partyGold + carried;
 	let written;
 	first.onSaveRequested = (write) => {
 		written = fs1.commitNow(() => write(null));
@@ -318,6 +331,9 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	assert.equal(entry.saved, true, "entered from the save");
 	assert.equal(second.game.pcs.length, 1, "the loaded party, not an empty game");
 	assert.equal(entry.pc.AreaName, firstEntry.pc.AreaName);
-	assert.equal(second.game.partyGold, 4242);
+	assert.equal(second.game.partyGold, total, "entry pools the saved gold");
+	assert.equal(entry.pc.getBase(IE.IE_GOLD), 0);
+	second.game.consolidateParty();
+	assert.equal(second.game.partyGold, total, "no second donation");
 	assert.equal(getQuitFlag() & (QuitFlags.LOADGAME | QuitFlags.ENTERGAME), 0);
 });

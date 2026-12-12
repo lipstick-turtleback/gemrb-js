@@ -190,6 +190,9 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 	actor.setBase(IE.IE_CLASS, comboId);
 	if (oldIdx === 1) actor.setBaseNoPCF(IE.IE_LEVEL2, oldLevel);
 	actor.setBase(LEVEL_STATS[newIdx], 1);
+	// GUIScript.cpp:250–256,6171–6184 — SetPlayerStat rebuilds class
+	// stats. Recompute once after the complete level layout is in place.
+	actor.createDerivedStats?.();
 	actor.setBase(IE.IE_XP, 0);
 	// DualClass.py:228–229 — `ThacoTable.GetValue(NewClassId - 1, 0, GTV_INT)`: the row is the
 	// *zero-based* class id (ClassText's CLASSID is 1-based) and the column is 0. The port

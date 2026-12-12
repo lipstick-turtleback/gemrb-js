@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T08:43Z · r2318 — Derived class stats and effect refresh
+
+See the [audit](audit-level-derived-stats-2026-12-12.md).
+
+| AU-2318 | P1 | advancement | `core/LevelUp.js`, `core/DualClass.js` | `GUIScript.cpp:250–256,6171–6184`, `Actor.cpp:10468–10532` | Level and class changes left backstab, healing and turning at the prior class level. | fixed r2318 (r2318-level-derived-stats.test.js, r2311-levelup-spells.test.js) |
+| AU-2318b | P1 | effects | `core/Scriptable/Actor.js` | `Actor.cpp:2669–2701,2890–2894` | No-argument refresh skipped ResetStats, stacking skill and effect bonuses. | fixed r2318 (actor-refresh.test.js, r2318-level-derived-stats.test.js) |
+
 ## 2026-12-12T08:36Z · r2317 — Class and resistance display in Records
 
 See the [audit](audit-record-preview-2026-12-12.md).

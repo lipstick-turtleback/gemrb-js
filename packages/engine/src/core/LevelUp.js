@@ -337,6 +337,9 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 			if (committed) return;
 			committed = true;
 			for (const c of check.classes) actor.setBase(LEVEL_STATS[c.idx], c.newLevel);
+			// GUIScript.cpp:250–256,6171–6184 — SetPlayerStat rebuilds class
+			// stats. Recompute once after the complete level layout is in place.
+			actor.createDerivedStats?.();
 			if (withSpellSlots) setupSpellSlots(actor, gameData, tables, classes);
 		},
 	};

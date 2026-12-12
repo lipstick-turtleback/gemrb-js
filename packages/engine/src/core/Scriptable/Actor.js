@@ -3847,9 +3847,15 @@ export class Actor extends Movable {
 	 * Deep game/animation/PCStats limbs ride injected seams (documented per
 	 * branch); everything BG2-critical — 1–6, 9–13 — is faithful law here.
 	 */
-	refreshEffects(first = false, previous = null) {
+	refreshEffects(preparedFirst, previous = null) {
+		// Actor.cpp:2890–2894 — the no-argument overload resets Modified.
+		// AddEffects supplies the already-reset pair (Actor.cpp:2702–2718).
+		const first = preparedFirst ?? !(this.InternalFlags & IF.INITIALIZED);
+		const prev =
+			preparedFirst === undefined
+				? this.resetStats(first)
+				: (previous ?? this.PrevStats ?? this.BaseStats);
 		const s = this.svc();
-		const prev = previous ?? this.PrevStats ?? this.BaseStats;
 
 		// 0. special cleanup (Actor.cpp:2670–2676): reset the bonus spell slots
 		// before the effects re-apply them (AddBonusSpells runs at the tail).
@@ -3984,9 +3990,7 @@ export class Actor extends Movable {
 	 * (ResetStats) before the orchestration re-applies every effect.
 	 */
 	refreshEffectsNow() {
-		const first = !(this.InternalFlags & IF.INITIALIZED);
-		const prev = this.resetStats(first);
-		this.refreshEffects(first, prev);
+		this.refreshEffects();
 	}
 
 	/** `PCStats->States != previousStates` (Actor.cpp:2884) — elementwise State==. */

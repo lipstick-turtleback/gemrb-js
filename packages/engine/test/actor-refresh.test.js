@@ -76,6 +76,10 @@ test("RefreshEffects rebuilds Modified from Base + re-applies all queued effects
 	// the no-arg overload (Actor.cpp:2890) resets Modified from Base first
 	a.refreshEffectsNow();
 	assert.equal(a.getStat(IE.IE_STR), 14, "base 10 + queued effect's +4");
+	// GUIScript.cpp:9393,9599 — drag and swap use the no-argument overload.
+	a.refreshEffects();
+	a.refreshEffects();
+	assert.equal(a.getStat(IE.IE_STR), 14, "refreshing twice does not stack the same +4");
 	// hand-corrupt Modified, then refresh → the effect is re-derived, not kept
 	a.Modified[IE.IE_STR] = 999;
 	a.refreshEffectsNow();

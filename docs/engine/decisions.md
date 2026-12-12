@@ -689,3 +689,6 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-12 · r2317 · Class and resistance display in Records.**
   Expand class names and XP templates per class, retain the combined THAC0 format when the separate label is absent and select resistance labels by edition. The classic demo lacks the loose detection fonts, so the record view also checks the classic TLK for the spell template and missing late captions.
   See the [audit](audit-record-preview-2026-12-12.md).
+- **2026-12-12 · r2318 · Derived class stats and effect refresh.**
+  Rebuild class-derived stats once the new level layout is complete. Route no-argument refresh through ResetStats and keep the two-argument pass for callers with a prepared snapshot. Two refreshes of a +4 effect now keep Strength at 14 from a base of 10.
+  See the [audit](audit-level-derived-stats-2026-12-12.md).
