@@ -24,7 +24,7 @@ calculation. The opening and quest examples use authored BG2 demo resources.
 
 `core/Game.cpp:393–431`, `core/Map.cpp:285–330`.
 [Real placement measurements](../specs/feature-audit.md#player-start-and-rendering-details) ·
-[Entrance tests](../../../_archive_/sim/test/entrance.test.js)
+Entrance tests (`_archive_/sim/test/entrance.test.js`)
 
 ## Attack resolution with fractional APR and typed damage
 
@@ -42,7 +42,7 @@ falls by 6. At 100% resistance, a hit can connect and leave HP unchanged.
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:6814–6849,7530–7574`.
 [Damage and APR details](combat.md) ·
-[Damage resistance tests](../../../_archive_/sim/test/damage-resistance.test.js)
+Damage resistance tests (`_archive_/sim/test/damage-resistance.test.js`)
 
 A separate synthetic case starts at 4 HP with no minimum-HP effect.
 A stunning hit of 6 computes `below1hp = 6 − 4 + 1 = 3`. With no

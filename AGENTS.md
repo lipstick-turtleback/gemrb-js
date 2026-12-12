@@ -20,8 +20,8 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   file names, module structure and method names (`engine/src/core/` ↔ GemRB
   `core/`, `engine/src/plugins/` ↔ `plugins/`). One canonical home per GemRB
   module — no duplicated implementations, no scattered files. The legacy
-  `@grb/sim` (`_archive_/sim`, hints-only) and the `@grb/core` package are
-  retired; see [`core-absorption-audit.md`](docs/engine/core-absorption-audit.md).
+  `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
+  that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](docs/engine/core-absorption-audit.md).
 - **BG2:EE first, then IWD2:EE, then PST:EE.** The stock BG2:EE game files with
   their normal **CHU UI and UI scripts** are the parity target for all UI/UX,
   cursor, CHU, window-layout and button-behaviour checks; classic BG2 and the
@@ -382,7 +382,6 @@ scripts                  permanent tooling: test/memory guards, repo gates, ledg
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 docs                     engine docs (specs, mechanics, audits, decisions) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
-_archive_                archived reference (old web UI, e2e, old server, legacy sim) — excluded from gates
 _blobs_                  local-only oracle + references + game data — never committed (rule 2)
 ```
 

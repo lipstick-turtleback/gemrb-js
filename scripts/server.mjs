@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// GemRB.js web server — recreated from zero (the old scripts/dev-web.js is archived in
-// _archive_/scripts/). Serves the engine-driven boot host (apps/game) at the root, mounts
+// GemRB.js web server — recreated from zero (the old scripts/dev-web.js lived in the
+// deleted _archive_/scripts/, last in 26dbfabf). Serves the engine-driven boot host (apps/game) at the root, mounts
 // a real game folder read-only at /game/** when GRB_DEV_GAME is set, and watches the
 // esbuild bundle with a live-reload SSE stream. Loopback-only dev tool, not a LAN server.
 //

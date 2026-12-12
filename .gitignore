@@ -1,11 +1,6 @@
 /_blobs_/gemrb-master
 /_blobs_/gemrb-master.zip
 
-# Archived reference code (old web UI + e2e + old server + legacy sim) IS committed
-# as durable hints for the engine port, but stays out of the gate: biome excludes
-# **/_archive_, .prettierignore lists it, and the test glob (packages/** + apps/**)
-# and web build (apps/game only) never touch it. Not built, linted, or tested.
-
 node_modules/
 dist/
 .DS_Store

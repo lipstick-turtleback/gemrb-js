@@ -53,8 +53,6 @@ test("the repository's own tree is clean and the walk is not vacuous", () => {
 			`${skipped} leaked into the walk`,
 		);
 	}
-	// `_archive_` is committed GPL code and is scanned even though the gate skips it.
-	assert.ok(files.some((file) => file.startsWith("_archive_/")));
 });
 
 test("every accepted placement of the identifier is found", () => {

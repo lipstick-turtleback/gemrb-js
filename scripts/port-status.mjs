@@ -183,8 +183,8 @@ const WAVE_NAMES = {
 // Live opcode census — @grb/engine: the faithful 1:1 FXOpcodes port (the single
 // live behavioral layer). Counted by binding buildFxOpcodes() against the real
 // bg2 effects.ids and tallying how many of the 324 opcodes resolve to a handler.
-// @grb/sim is archived to _archive_/sim (hints-only, owner directive); its
-// behavioral ledger entries are re-mapped to engine incrementally.
+// @grb/sim was archived to _archive_/sim and the whole _archive_ tree was deleted
+// after 26dbfabf (owner directive); its ledger rows are historical hints.
 // ---------------------------------------------------------------------------
 
 // Parse bg2 effects.ids → { opcode: name } + the total count.
@@ -220,7 +220,7 @@ try {
 // @grb/sim is archived (hints-only); no live census. The faithful engine above
 // is the single behavioral layer now.
 const simLine =
-	"archived to `_archive_/sim` (hints-only) — superseded by the faithful `@grb/engine` port; its behavioral ledger entries are re-mapped to engine incrementally.";
+	"retired — superseded by the faithful `@grb/engine` port; the `_archive_/` tree was deleted after commit `26dbfabf` (recover it from git history), and its ledger rows stay as historical hints.";
 
 // ---------------------------------------------------------------------------
 // Hygiene: curated entries pointing at missing files
@@ -245,6 +245,9 @@ for (const e of entries) {
 		for (const m of String(t).matchAll(
 			/(?:_archive_\/sim|(?:_archive_\/)?(?:packages|apps|e2e))\/[\w./-]+\.(?:jsx|js|mjs|html)/g,
 		)) {
+			// `_archive_/…` paths name the deleted archive tree (last in 26dbfabf): they are
+			// history, not files that can be checked on disk.
+			if (m[0].startsWith("_archive_/")) continue;
 			if (!existsSync(join(ROOT, m[0])))
 				broken.push(`\`${String(e.source).slice(0, 60)}…\` → ${m[0]}`);
 		}
@@ -577,7 +580,7 @@ L.push(
 L.push(``);
 if (archivedSimEntries) {
 	L.push(
-		`> ${archivedSimEntries} legacy \`@grb/sim\` entries are archived hints (\`_archive_/sim\`), re-mapped to \`@grb/engine\` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.`,
+		`> ${archivedSimEntries} legacy \`@grb/sim\` entries are archived hints (\`_archive_/sim\`, deleted after commit \`26dbfabf\`), re-mapped to \`@grb/engine\` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.`,
 	);
 	L.push(``);
 }

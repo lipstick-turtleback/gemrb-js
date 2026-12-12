@@ -116,7 +116,7 @@ Every upstream method name of the class-based partial files, resolved against th
 ### Effect-queue opcode census (live)
 
 - **Faithful engine** (`@grb/engine`): **324 / 324** BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
-- **Legacy sim:** archived to `_archive_/sim` (hints-only) — superseded by the faithful `@grb/engine` port; its behavioral ledger entries are re-mapped to engine incrementally.
+- **Legacy sim:** retired — superseded by the faithful `@grb/engine` port; the `_archive_/` tree was deleted after commit `26dbfabf` (recover it from git history), and its ledger rows stay as historical hints.
 
 Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).
 
@@ -398,7 +398,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 381 source→target mappings: 256 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2329); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
-> 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
+> 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
 ### Open verification findings
 

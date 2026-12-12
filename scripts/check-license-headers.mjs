@@ -9,9 +9,7 @@
 //
 // The rule: every `.js`/`.mjs` in the repository has an
 // `SPDX-License-Identifier: GPL-2.0-or-later` line within its first
-// HEADER_WINDOW lines. `_archive_/` is included (it is committed GPL code, even
-// though the gate excludes it from build/lint/test per rule 6) and so are tests;
-// only the excluded trees below are skipped. There is no allowlist: a file without
+// HEADER_WINDOW lines. Tests are included; only the excluded trees below are skipped. There is no allowlist: a file without
 // the line is a bug to fix, not an exception to record.
 //
 // Where the line sits is deliberately not fixed. Most files put it first, some put

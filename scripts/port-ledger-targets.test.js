@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Gate (wave-15 W15-33, AGENTS.md rule 7): every path the split port ledger names as a
 // target or test exists, and no row points into the deleted @grb/core or the live-looking
-// packages/sim (archived to _archive_/sim). 89 rows did, so the active queue and the
+// packages/sim (archived to _archive_/sim, deleted with the whole archive after 26dbfabf). 89 rows did, so the active queue and the
 // generated report described work nobody could do.
 
 import assert from "node:assert/strict";
@@ -38,8 +38,10 @@ test("every ledger target/test path exists on disk", () => {
 	for (const { label, refs } of rows())
 		for (const t of refs) {
 			if (!t) continue;
+			// `_archive_/…` names the deleted archive tree (last in 26dbfabf): history only.
 			for (const m of String(t).matchAll(PATH))
-				if (!existsSync(join(ROOT, m[0]))) missing.push(`${label} → ${m[0]}`);
+				if (!m[0].startsWith("_archive_/") && !existsSync(join(ROOT, m[0])))
+					missing.push(`${label} → ${m[0]}`);
 		}
 	assert.deepEqual(missing, []);
 });
