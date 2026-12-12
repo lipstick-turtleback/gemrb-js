@@ -683,3 +683,6 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   manual allocations untouched. Compared the window and engine on
   classic BG2 demo, BG2:EE, BG:EE and IWD:EE.
   See the [audit](audit-automatic-level-skills-2026-12-12.md).
+- **2026-12-12 · r2316 · Level-up results and Information button.**
+  Use each game's localized results and spell-tier entries and resolve LEVEL on every line. Initialize Information at 1 per LevelUp.py:25 so the first press shows the overview and the next restores the gains.
+  See the [audit](audit-level-up-result-text-2026-12-12.md).

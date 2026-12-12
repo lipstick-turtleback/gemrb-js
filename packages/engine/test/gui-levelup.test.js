@@ -425,11 +425,10 @@ for (const [edition, install, env] of [
 		assert.equal(pc.getStat(IE.IE_LEVEL), 5, "opening does not commit the level");
 		assert.ok(pc.getStat(IE.IE_MAXHITPOINTS) > oldHP, "HP is prepared before Done");
 		assert.ok(lu.getControl(110).queryText().length > 0, "news shown");
-		// LevelUpInfoPress (:442–456): the second press shows the post-level-up
+		// LevelUpInfoPress (LevelUp.py:25,442–456): the first press shows the post-level-up
 		// stat overview (GUIREC.GetStatOverview), not the news.
 		const area = lu.getControl(110);
-		click(lu.getControl(125));
-		assert.ok(area.queryText().includes(eng.getString(5259)), "first press keeps the news");
+		assert.ok(area.queryText().includes(eng.getString(5259)), "initial news");
 		click(lu.getControl(125));
 		const overview = area.queryText();
 		// the [p] markup is consumed by TextArea::SetText (:446–515), not echoed back

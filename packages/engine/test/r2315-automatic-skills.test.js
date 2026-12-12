@@ -21,7 +21,7 @@ for (const install of [
 		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 	);
 	const classic = install === "bg2-demo/game";
-	test(`Bard and ranger level-up grants agree with Done in ${install}`, {
+	test(`Level-up grants and spell gain labels agree with game data in ${install}`, {
 		skip:
 			process.env[classic ? "GRB_TEST_DATA" : "GRB_TEST_EE"] !== "1" ||
 			!existsSync(path + "chitin.key"),
@@ -83,6 +83,33 @@ for (const install of [
 			pc.setBase(stat, 7);
 			assert.equal((await eng.levelUp(pc)).ok, false);
 			assert.equal(pc.getBase(stat), 7, "no writes on refused advancement");
+		}
+		// LevelUp.py:262–267,392–412,442–456 — Information regenerates
+		// the result text after the overview has changed the LEVEL token.
+		for (const [classId, book] of [
+			[1, "Mage"],
+			[3, "Priest"],
+		]) {
+			const pc = eng.createPartyMember({ classId, level: 1, name: book });
+			eng.game.joinParty(pc);
+			pc.setBase(IE.IE_XP, eng.nextLevelXP(pc));
+			eng.game.selectActor(pc, true, 0);
+			eng.game.selectPCSingle(pc.InParty);
+			openLevelUpWindow(pc, { ...eng.guiScriptSvc(), loadWindow });
+			const win = manager.modalWindow();
+			const text = () => win.getControl(110).queryText();
+			const news = text();
+			assert.match(news, /^Level[- ]up results/i);
+			assert.ok(news.includes("Additional " + book + " Spells\nLevel 1 Spells: 1\n"), news);
+			assert.match(news, /Additional Hit Points Gained: \d+/);
+			assert.match(news, /Lore increased by: \d+/i);
+			const toggle = () => win.getControl(125).performAction(ControlAction.Click);
+			toggle();
+			assert.notEqual(text(), news);
+			toggle();
+			assert.equal(text(), news);
+			win.getControl(0).performAction(ControlAction.Click);
+			assert.equal(pc.getBase(IE.IE_LEVEL), 2);
 		}
 		const thief = eng.createPartyMember({ classId: 4, level: 1, name: "THIEF" });
 		thief.setBase(IE.IE_PICKPOCKET, 41);

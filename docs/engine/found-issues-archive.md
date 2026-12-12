@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T08:30Z · r2316 — Level-up results and Information button
+
+See the [audit](audit-level-up-result-text-2026-12-12.md).
+
+| AU-2316 | P1 | level-up | `LevelUp.js` | `LevelUp.py:319–440` | BG:EE displayed quest dialogue for level gains. | fixed r2316 (r1894-levelup-news.test.js, r2315-automatic-skills.test.js) |
+| AU-2316b | P2 | level-up | `LevelUp.js` | `LevelUp.py:392–412` | Spell tiers were blank or displayed a literal token. | fixed r2316 (r2315-automatic-skills.test.js) |
+| AU-2316c | P2 | level-up | `LevelUp.js` | `LevelUp.py:25,442–456` | First Information click repeated the initial results. | fixed r2316 (gui-levelup.test.js, r2315-automatic-skills.test.js) |
+
 ## 2026-12-12T08:25Z · r2315 — Automatic bard and ranger advancement
 
 See the [audit](audit-automatic-level-skills-2026-12-12.md).
