@@ -13,7 +13,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import { GTV, getPlayerStat, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isBG1, isBG2OrEE, isHOW, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { RES } from "./ieRestype.js";
@@ -245,7 +245,8 @@ export function displayAC(actor, window, labelId, svc) {
 	if (!label) return;
 	label.setText(
 		String(
-			actor.getStat(IE.IE_ARMORCLASS) + getACStyleBonus(actor, svc.gameData, svc.GetCombatDetails),
+			getPlayerStat(actor, IE.IE_ARMORCLASS) +
+				getACStyleBonus(actor, svc.gameData, svc.GetCombatDetails),
 		),
 	);
 	label.setTooltip(svc.getString(17183));

@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T15:04Z · r2329 — Signed character stats
+
+See the [signed stats audit](audit-signed-stats-2026-12-12.md).
+
+| AU-2329 | P1 | advancement | `LUSkillsSelection.js` | `LUSkillsSelection.py:279–296,392–423`, `GUIScript.cpp:6132–6136` | A skill penalty made the available points negative and blocked advancement. | fixed r2329 (r2329-signed-stats.test.js) |
+| AU-2329b | P2 | Records | `GUICommon.js`, `GUIREC.js`, `GUIRECCommon.js` | `GUIRECCommon.py:486–500,610–649`, `GUIREC.py:447–464,561–621` | Negative stats appeared as billions in Records and level-drained skills stayed visible. | fixed r2329 (r2329-signed-stats.test.js) |
+| AU-2329c | P2 | advancement | `LevelUp.js` | `LevelUp.py:86–91,373–388` | Level Up omitted improvements crossing zero. | fixed r2329 (r2329-signed-stats.test.js) |
+
 ## 2026-12-12T14:52Z · r2328 — Records labels
 
 See the [Records audit](audit-records-labels-2026-12-12.md).

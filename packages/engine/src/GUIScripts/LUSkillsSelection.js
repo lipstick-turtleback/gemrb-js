@@ -15,6 +15,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { IE } from "../includes/ie_stats.js";
+import { getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG2, isIWD2, isPST } from "./GameCheck.js";
@@ -353,8 +354,10 @@ export function setupSkillsWindow(
 			// Read the current skills; the display shows value incl. mods (:277–289).
 			for (let i = 0; i < skillsTable.getRowCount(); i++) {
 				const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
-				const value = pc.getStat(skillID);
-				const base = pc.getBase(skillID);
+				// GUIScript.cpp:201–221,6132–6136 — convert penalties before
+				// calculating capacity or a single negative skill consumes the budget.
+				const value = getPlayerStat(pc, skillID, 0, services.hasFeature);
+				const base = getPlayerStat(pc, skillID, 1);
 				skillValues[i] = value;
 				skillBase[i] = base;
 				skillDisplayMod[i] = value - base;

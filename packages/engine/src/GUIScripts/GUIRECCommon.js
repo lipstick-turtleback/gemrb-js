@@ -19,7 +19,12 @@ import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js
 import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
-import { GTV, tableGetValue, textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
+import {
+	GTV,
+	getPlayerStat,
+	tableGetValue,
+	textAreaListResources,
+} from "../plugins/GUIScript/GUIScript.js";
 
 import { isBG1, isBG2OrEE, isBGEE, isIWD1, isIWD2, isIWDEE, isPST } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
@@ -524,7 +529,7 @@ export function skillStatName(stat, svc) {
 /** GetValidSkill (GUIRECCommon.py:486–500): a skill stat only counts when the class
  * or kit actually grants it (kits like dark moon monks exceed the base class). */
 export function getValidSkill(pc, stat, svc, skillsTable, tables) {
-	const val = pc.getStat(stat);
+	const val = getPlayerStat(pc, stat, 0, svc.hasFeature); // GUIScript.cpp:6132–6136
 	if (val < 0 || !skillsTable) return 0;
 	const row = skillStatName(stat, svc);
 	const classSkill = skillsTable.queryFieldSigned(row, getClassRowName(pc, -1, tables));
@@ -551,8 +556,8 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 			: isPST(svc)
 				? getString(41275)
 				: getString(17093);
-	const GB = (stat) => pc.getBase(stat); // GUIRECCommon.py:611; GUIScript.cpp:6122–6132
-	const GS = (stat) => pc.getStat(stat);
+	const GB = (stat) => getPlayerStat(pc, stat, 1); // GUIRECCommon.py:611, GUIScript.cpp:6132–6136
+	const GS = (stat) => getPlayerStat(pc, stat, 0, svc.hasFeature);
 
 	for (const s of stats) {
 		try {

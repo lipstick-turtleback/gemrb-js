@@ -25,7 +25,7 @@ import {
 } from "../core/Spellbook.js";
 import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
-import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
+import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG1, isBG2, isBGEE, isIWD1, isIWDEE, usesBG2GUI } from "./GameCheck.js";
@@ -98,7 +98,9 @@ export function getLevelUpNews(
 	services = null,
 	{ classes = [], reactivatedClass = null, skillPoints = 0 } = {},
 ) {
-	const base = (stat) => pc.getBase?.(stat) ?? pc.getStat(stat);
+	// LevelUp.py:373–388,431–433 and GUIScript.cpp:6132–6136 — use
+	// the same signed values for both sides of each improvement.
+	const base = (stat) => getPlayerStat(pc, stat, pc.getBase ? 1 : 0);
 	const refs = isBGEE(services) ? bgeeNews : bg2News;
 	// LevelUp.py:392–412. Force tag expansion even when the TLK
 	// entry lacks the tag flag. IWD:EE has its own spell template.
@@ -246,10 +248,10 @@ export function openLevelUpWindow(pc, services) {
 	// hide the "Character Generation" title (LevelUp.py:65–70, BG2/EE only)
 	if (chrome.hideCharGenTitle) window.getControl(0x1000007e)?.removeFromSuperview();
 	const old = {
-		hp: pc.getBase(IE.IE_MAXHITPOINTS),
-		thaco: pc.getBase(IE.IE_TOHIT),
-		lore: pc.getBase(IE.IE_LORE),
-		saves: [0, 1, 2, 3, 4].map((i) => pc.getBase(IE.IE_SAVEVSDEATH + i)),
+		hp: getPlayerStat(pc, IE.IE_MAXHITPOINTS, 1),
+		thaco: getPlayerStat(pc, IE.IE_TOHIT, 1),
+		lore: getPlayerStat(pc, IE.IE_LORE, 1),
+		saves: [0, 1, 2, 3, 4].map((i) => getPlayerStat(pc, IE.IE_SAVEVSDEATH + i, 1)),
 	};
 	// LevelUp.py:86–182 prepares the gains during the Records press, before
 	// another input can start a second preparation.
@@ -271,7 +273,7 @@ export function openLevelUpWindow(pc, services) {
 	// ships those numbers inside the stat overview, so the controls do not exist there.
 	if (chrome.statLabels) {
 		const ac = window.getControl(0x10000057);
-		ac?.setText(String(pc.getStat(IE.IE_ARMORCLASS)));
+		ac?.setText(String(getPlayerStat(pc, IE.IE_ARMORCLASS)));
 		ac?.setTooltip?.(getString(17183)); // :189 SetTooltip (17183) — a strref (CHU-58)
 		const hpNow = window.getControl(0x10000058);
 		hpNow?.setText(String(pc.getStat(IE.IE_HITPOINTS)));

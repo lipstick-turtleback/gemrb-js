@@ -13,7 +13,11 @@ import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
 import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
-import { buttonSetPicture, getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
+import {
+	buttonSetPicture,
+	getPlayerPortrait,
+	getPlayerStat,
+} from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
 import {
@@ -600,13 +604,14 @@ function getProficiencies(pc, cdet, svc) {
 	return typeSetStats(stats, pc, svc);
 }
 
+// GUIScript.cpp:6132–6136 — read signed lore, AC modifiers and resistances.
 function getLore(pc, svc) {
-	return typeSetStats([[LORE, Math.max(pc.getStat(IE.IE_LORE), 0), "0"]], pc, svc); // GUIREC.py:447–453
+	return typeSetStats([[LORE, Math.max(getPlayerStat(pc, IE.IE_LORE), 0), "0"]], pc, svc); // GUIREC.py:447–453
 }
 
 function getMagicResistance(pc, svc) {
 	const stats = [];
-	if (isBG1(svc) || isIWD1(svc)) stats.push([19224, pc.getStat(IE.IE_RESISTMAGIC), ""]); // :457–464
+	if (isBG1(svc) || isIWD1(svc)) stats.push([19224, getPlayerStat(pc, IE.IE_RESISTMAGIC), ""]); // :457–464
 	return typeSetStats(stats, pc, svc);
 }
 
@@ -703,10 +708,10 @@ function getWeaponProficiencies(pc, svc) {
 function getACBonuses(pc, svc) {
 	const stats = [
 		11766,
-		[11770, pc.getStat(IE.IE_ACCRUSHINGMOD), "p"],
-		[11767, pc.getStat(IE.IE_ACMISSILEMOD), "p"],
-		[11769, pc.getStat(IE.IE_ACPIERCINGMOD), "p"],
-		[11768, pc.getStat(IE.IE_ACSLASHINGMOD), "p"],
+		[11770, getPlayerStat(pc, IE.IE_ACCRUSHINGMOD), "p"],
+		[11767, getPlayerStat(pc, IE.IE_ACMISSILEMOD), "p"],
+		[11769, getPlayerStat(pc, IE.IE_ACPIERCINGMOD), "p"],
+		[11768, getPlayerStat(pc, IE.IE_ACSLASHINGMOD), "p"],
 		"\n",
 	]; // GUIREC.py:561–576
 	return typeSetStats(stats, pc, svc);
@@ -740,26 +745,30 @@ function getResistances(pc, svc) {
 			: bg1
 				? [14012, 14077, 14014, 14078]
 				: [15545, 15579, 15546, 15580];
-	stats.push([fire, pc.getStat(IE.IE_RESISTFIRE), "%"]);
-	stats.push([magicFire, pc.getStat(IE.IE_RESISTMAGICFIRE), "%"]);
-	stats.push([cold, pc.getStat(IE.IE_RESISTCOLD), "%"]);
-	stats.push([magicCold, pc.getStat(IE.IE_RESISTMAGICCOLD), "%"]);
+	stats.push([fire, getPlayerStat(pc, IE.IE_RESISTFIRE), "%"]);
+	stats.push([magicFire, getPlayerStat(pc, IE.IE_RESISTMAGICFIRE), "%"]);
+	stats.push([cold, getPlayerStat(pc, IE.IE_RESISTCOLD), "%"]);
+	stats.push([magicCold, getPlayerStat(pc, IE.IE_RESISTMAGICCOLD), "%"]);
 	const classic = bg1 || isIWD1(svc);
-	stats.push([bgee ? 24448 : classic ? 14013 : 32220, pc.getStat(IE.IE_RESISTELECTRICITY), "%"]);
-	stats.push([bgee ? 24449 : classic ? 14015 : 32221, pc.getStat(IE.IE_RESISTACID), "%"]);
+	stats.push([
+		bgee ? 24448 : classic ? 14013 : 32220,
+		getPlayerStat(pc, IE.IE_RESISTELECTRICITY),
+		"%",
+	]);
+	stats.push([bgee ? 24449 : classic ? 14015 : 32221, getPlayerStat(pc, IE.IE_RESISTACID), "%"]);
 	if (full || bgee || demo) {
 		const magic = bgee ? 24450 : demo ? 19224 : isIWDEE(svc) ? 15581 : 62146;
-		stats.push([magic, pc.getStat(IE.IE_RESISTMAGIC), "%"]);
+		stats.push([magic, getPlayerStat(pc, IE.IE_RESISTMAGIC), "%"]);
 	}
-	const damage = pc.getStat(IE.IE_MAGICDAMAGERESISTANCE);
+	const damage = getPlayerStat(pc, IE.IE_MAGICDAMAGERESISTANCE);
 	if (demo) {
 		if (damage) stats.push([`${svc.getString(14011)} ${svc.getString(10336)}`, `${damage}%`, "b"]);
 	} else stats.push([bgee ? 24453 : isIWD2(svc) ? 40319 : 32233, damage, "%"]);
-	stats.push([11767, pc.getStat(IE.IE_RESISTMISSILE), "%"]);
-	stats.push([11768, pc.getStat(IE.IE_RESISTSLASHING), "%"]);
-	stats.push([11769, pc.getStat(IE.IE_RESISTPIERCING), "%"]);
-	stats.push([11770, pc.getStat(IE.IE_RESISTCRUSHING), "%"]);
-	stats.push([14017, pc.getStat(IE.IE_RESISTPOISON), "%"]);
+	stats.push([11767, getPlayerStat(pc, IE.IE_RESISTMISSILE), "%"]);
+	stats.push([11768, getPlayerStat(pc, IE.IE_RESISTSLASHING), "%"]);
+	stats.push([11769, getPlayerStat(pc, IE.IE_RESISTPIERCING), "%"]);
+	stats.push([11770, getPlayerStat(pc, IE.IE_RESISTCRUSHING), "%"]);
+	stats.push([14017, getPlayerStat(pc, IE.IE_RESISTPOISON), "%"]);
 	stats.push("\n");
 	return typeSetStats(stats, pc, svc);
 }
