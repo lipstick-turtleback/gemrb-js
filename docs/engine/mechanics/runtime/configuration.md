@@ -67,6 +67,8 @@ Then the **clamps**, which are laws rather than conveniences:
 
 ## 4. The game-path probe and the version check
 
+See [game profiles](game-profiles.md) for the later choice of type, GUI directory and expansion predicates.
+
 - `LoadFromDictionary` probes `GamePath/chitin.key`; if that is missing it tries `../chitin.key` and
   `../../chitin.key`, adopting the parent that works, else falls back to the `demo` layouts and sets
   `GameType = "demo"` (`:252–284`). That is why a config with no `GamePath` can still boot.

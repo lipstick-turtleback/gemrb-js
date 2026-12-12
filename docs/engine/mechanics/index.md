@@ -61,6 +61,7 @@ covered twice, merge it into one page instead of adding a second.
 
 | Chapter                                           | Scope                                                                                |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [Game profiles](runtime/game-profiles.md)         | BG1, BG2, IWD and EE detection, GUI aliases, table overlays and expansion checks     |
 | [Boot order](runtime/boot-order.md)               | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it |
 | [Configuration](runtime/configuration.md)         | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps          |
 | [Tick loop](runtime/tick-loop.md)                 | host loop, ticks, clocks, pause/fade, update order, actor scheduling                 |
