@@ -80,8 +80,6 @@ import {
 	WindowManager,
 	WindowPosition,
 } from "@grb/engine";
-import { createCanvasVideo } from "@grb/platform-web/canvas-video";
-import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
 export function createSaveWindowServices(eng, saves, runSave) {
 	const unavailable = (operation, name) => {

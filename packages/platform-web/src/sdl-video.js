@@ -23,7 +23,7 @@ import { SDL20VideoDriver } from "@grb/engine";
 import { createSDL } from "@grb/sdl";
 import { createPixiBackend } from "@grb/sdl/pixi";
 import { createWebGLBackend } from "@grb/sdl/webgl";
-import { loadFontFace } from "./canvas-video.js";
+import { loadFontFace } from "./font-face.js";
 import { createGamepadPump } from "./sdl-gamepad.js";
 import { canvasMouseCapture, setCanvasFullscreen } from "./video.js";
 

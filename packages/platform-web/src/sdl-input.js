@@ -222,22 +222,26 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 			(ev.getModifierState?.("ScrollLock") ? SDL.KMOD_SCROLL : 0)
 		);
 	};
-	/** Window pixels → logical renderer coordinates (the canvas backing size). */
-	const logical = (ev) => {
-		const r = canvas.getBoundingClientRect();
-		return {
-			x: Math.trunc((ev.clientX - r.left) * (canvas.width / r.width)),
-			y: Math.trunc((ev.clientY - r.top) * (canvas.height / r.height)),
-		};
-	};
-	/** Window pixels → 0..1 over the canvas (Emscripten_HandleTouch: targetX / client_w). */
+	/** Window pixels → 0..1 over the canvas, the one rect read per event
+	 * (Emscripten_HandleTouch: targetX / client_w). */
 	const normalized = (ev) => {
 		const r = canvas.getBoundingClientRect();
 		return { x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height };
 	};
+	/** Window pixels → logical renderer coordinates (the canvas backing size). */
+	const logical = (ev) => {
+		const p = normalized(ev);
+		return { x: Math.trunc(p.x * canvas.width), y: Math.trunc(p.y * canvas.height) };
+	};
 	const motionTo = (ev) => {
 		const p = logical(ev);
 		SDL.sendMouseMotion(p.x, p.y);
+	};
+	/** A mouse event's modifiers become SDL's, then the pointer moves to it: every mouse
+	 * report starts here (Emscripten_HandleMouseButton/Move read the event's modifiers). */
+	const track = (ev) => {
+		SDL.setModState(modsOf(ev));
+		motionTo(ev);
 	};
 	const inForm = (ev) => ev.target?.closest?.("input, textarea, select, [contenteditable]");
 	const domButton = (b) =>
@@ -272,24 +276,21 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	on(canvas, "mousedown", (ev) => {
 		const button = domButton(ev.button);
 		if (!button) return;
-		SDL.setModState(modsOf(ev));
 		if (button === SDL.SDL_BUTTON_MIDDLE) ev.preventDefault(); // no browser autoscroll
 		canvas.focus?.({ preventScroll: true });
-		motionTo(ev);
+		track(ev);
 		SDL.sendMouseButton(SDL.SDL_PRESSED, button);
 	});
 	on(window, "mouseup", (ev) => {
 		const button = domButton(ev.button);
 		if (!button || !heldButton(button)) return; // SDL drops a release of a button it never saw
-		SDL.setModState(modsOf(ev));
-		motionTo(ev);
+		track(ev);
 		SDL.sendMouseButton(SDL.SDL_RELEASED, button);
 	});
 	on(window, "mousemove", (ev) => {
 		// outside the window SDL only reports motion while a button captures the mouse
 		if (ev.target !== canvas && !SDL.SDL_GetMouseState()) return;
-		SDL.setModState(modsOf(ev));
-		motionTo(ev);
+		track(ev);
 	});
 	on(
 		canvas,

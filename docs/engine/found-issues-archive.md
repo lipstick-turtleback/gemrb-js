@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T15:10Z · r2324 — host input paths and legacy drivers
+
+See the [audit](audit-host-input-drivers-2026-12-12.md).
+
+| HIN-1 | P1 | host input | `apps/game/chargen-screen.js`, `main.js` | `Interface.cpp:1086–1092`, `SDL20Video.cpp` PollEvents | The start menu, campaign menus and chargen got input from host DOM listeners; SDL input started only with the HUD. | fixed r2324 (host-input-law.test.js HIN-1) |
+| HIN-2 | P2 | video drivers | `platform-web/src/{canvas-video,pixi-video,video-driver-seams,input}.js`, `main.js`, `harness/chu.js` | rule 13 | Two stand-in video drivers and a host-written input path kept beside the SDL driver. | fixed r2324 (deleted; host-input-law.test.js HIN-1/2) |
+| HIN-3 | P3 | SDL input | `platform-web/src/sdl-input.js` | SWA-9 | Two canvas-rect reads and repeated modifier/motion code. | fixed r2324 (sdl-input.test.js, r2320-sdl-web-adapters.test.js) |
+| HIN-4 | P3 | first click | browser pane | `SDL_emscriptenevents.c` | First click after load did nothing. | disproven: the pane delivered no `mousedown`; a replayed first click opens Options |
+
 ## 2026-12-12T13:30Z · r2323 — platform portability: one answer on every host
 
 See the [audit](audit-platform-portability-2026-12-12.md).

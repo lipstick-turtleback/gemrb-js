@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T15:10Z · host input paths and legacy drivers (r2324)
+
+See the [audit](audit-host-input-drivers-2026-12-12.md). HIN-1…3 are fixed and HIN-4 is
+disproven (the Claude browser pane dropped the first `mousedown`; a replayed first click works);
+all are [archived](found-issues-archive.md).
+
 ## 2026-12-12T13:30Z · platform portability — one answer on every host (r2323)
 
 See the [audit](audit-platform-portability-2026-12-12.md). UNI-1…7 are fixed and

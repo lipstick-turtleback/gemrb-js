@@ -113,17 +113,13 @@ only the native half as `services`:
 - `swapBuffersImp(buffers)`, `getMilliseconds()`, `getVirtualRefreshCap()`,
   `canDrawRawGeometry()`
 
-The browser implementation is `@grb/platform-web/canvas-video` (`createCanvasVideo(canvas)`).
-It mirrors SDL20VideoDriver and the GL shader law of `Shaders/BlitRGBA.glsl`. The fog of war
-already draws through it.
-
-**SDL compatibility layer (2026-11-28).** The native half can instead be GemRB's own driver:
+**The SDL driver (2026-11-28; the only driver since r2324).** The native half is GemRB's own driver:
 `plugins/SDLVideo/SDL20Video.js` is a mechanical port of `SDL20Video.cpp` (non-GL branch)
 that calls an injected SDL2 API object, the way upstream links libSDL2. The platform
 supplies that object: `@grb/sdl` (`createSDL()`) implements the SDL2 subset the plugin
 uses, with a raw WebGL2 renderer (browser default), an opt-in PixiJS renderer and a software
 renderer (Node, tests); the three are byte-identical on the parity probe. Hosts build it
-with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`, the `apps/game` default; `?video=canvas` / `?video=pixi` select the older drivers).
+with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`).
 With this path the platform boundary is the SDL API itself. See
 [`specs/sdl-compat.md`](specs/sdl-compat.md).
 
@@ -133,10 +129,9 @@ uses, and it emulates SDL2's semantics and data shapes, including the `SDL_Event
 The browser adapters feed it: video, mouse, keyboard, clipboard, touch, gamepad and
 window state. A missing behaviour is fixed in the proxy, never in the driver.
 
-Older browser drawing drivers remain selectable for comparison: `?video=canvas`
-(`@grb/platform-web/canvas-video`) and `?video=pixi` (`pixi-video`) implement the same
-native half of `core/Video` directly. The round-206 `VideoService` raster seam is gone
-(r2323): nothing drew through it.
+The canvas-2D and Pixi drivers that once implemented this native half directly, with a
+host-written input path of their own, were retired in r2324
+([audit](audit-host-input-drivers-2026-12-12.md)); so was the round-206 `VideoService`.
 
 ### audio
 
@@ -162,10 +157,11 @@ boot: ACMReader, OGGReader over the `vorbisfile.js` shim, WAVReader). Specs and 
 
 Input is SDL's: the browser adapter `@grb/platform-web/sdl-input` turns DOM events into
 `@grb/sdl` sender calls (`sendMouseMotion`, `sendKeyboardKey`, `sendKeyboardText`, …), and
-`plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does.
-Gamepads come from `sdl-gamepad`, pumped by `SDL_PumpEvents`. The host's own screens
-outside the engine (the toolbar's character builder) use `keyEventFromDom` from
-`@grb/platform-web/input`. The round-206 `InputService` event queue is gone (r2323).
+`plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does, from
+the first start-menu frame on (the driver gets the one `EventMgr` before the pre-game loop,
+`Interface.cpp:1086–1092`). Gamepads come from `sdl-gamepad`, pumped by `SDL_PumpEvents`.
+There is no other input path: the round-206 `InputService` (r2323) and the DOM key
+translation of the retired drivers (r2324) are gone.
 
 ### time
 

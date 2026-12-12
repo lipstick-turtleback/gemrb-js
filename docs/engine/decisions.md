@@ -734,3 +734,12 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   `VideoService`/`AudioService`/`InputService` contracts and their unused stand-ins are
   deleted (rule 13). `platform-interface.md` now describes the engine, SDL and the
   remaining services. See the [audit](audit-platform-portability-2026-12-12.md).
+- **2026-12-12 · r2324 · One input path and one video driver.** GemRB gives the video driver
+  its one `EventMgr` at Init (Interface.cpp:1086–1092), and every event comes through
+  `SDLVideoDriver::PollEvents`. The web host now does the same before the start menu. Until
+  now, the pre-game screens took DOM events directly, so menus and chargen had none of SDL's
+  click counting, key repeat, lock keys or text-input switching. The canvas-2D and Pixi
+  drivers, their host input fallback and the DOM key translation are deleted (rule 13). The
+  CHU harness page runs on an SDL display, and TrueType rastering lives in `font-face.js`.
+  The first-click problem seen in the Claude browser pane was the pane: it never delivered
+  the `mousedown`. See the [audit](audit-host-input-drivers-2026-12-12.md).

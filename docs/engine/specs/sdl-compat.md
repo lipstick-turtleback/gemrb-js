@@ -201,8 +201,9 @@ backends. Result (2026-11-28, Chromium): software, raw WebGL2 and Pixi are byte-
 Two rules had to match the GPU first: the software rasterizer uses the top-left fill rule
 for triangle edges, and untextured GL draws sample a 1×1 white texture so a render
 target's own texture is never on a sampler (WebGL refuses that feedback loop).
-The older `pixi-video.js` driver (Pixi display objects, approximate blends) stays as a
-separate option.
+The older `pixi-video.js` and `canvas-video.js` drivers (approximate blends, their own host
+input path) were retired in r2324; the SDL driver is the only one
+([audit](../audit-host-input-drivers-2026-12-12.md)).
 
 ## Audio (r1698)
 

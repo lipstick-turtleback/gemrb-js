@@ -187,7 +187,7 @@ inverted sheet too, growth rebuilding the sheet).
 - **video is a method parameter** (`print(rgn, string, alignment, colors,
 video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
   `BlitSpriteRegion` — keeps the engine platform-free (rule 4); hosts pass
-  their Video proxy (`canvas-video.js` `blitSpriteRegion` is the ported
+  their Video proxy (the SDL driver's `blitSpriteRegion` is the ported
   signature, and it subtracts `spr.Frame.x/y` from dst, hence the glyph
   sprites carry `Frame.x/y = 0`).
 - `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor

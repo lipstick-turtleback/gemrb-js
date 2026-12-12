@@ -15,11 +15,8 @@ import {
 	Color,
 	CoreSettings,
 	composeAreaView,
-	EventType,
 	FogMapData,
 	GEM_ERROR,
-	GEM_KEY,
-	GEM_MB,
 	GEM_OK,
 	GS,
 	gameplayOptionDefaults,
@@ -194,11 +191,9 @@ import { createSDL } from "@grb/sdl";
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
 
-import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
-import { keyEventFromDom, modifiersFromDom as modOf } from "@grb/platform-web/input";
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video";
@@ -226,22 +221,17 @@ import { resolveShader, shaderRegistry } from "./shaders/index.js";
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
-// The engine Video over this canvas. The default is the engine's own port of GemRB's
-// SDL 2 driver (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer
-// (`&sdl=pixi`: PixiJS renderer under the same SDL API). `?video=canvas` selects the
-// older canvas 2D driver, `?video=pixi` the PixiJS driver (docs/engine/pixi-renderer-plan.md).
-// GL drivers are created asynchronously at the start of boot(), before any draw,
-// because one canvas element cannot hold a 2d and a GL context at once.
-const videoParam = new URLSearchParams(location.search).get("video");
-const videoBackend = videoParam === "canvas" || videoParam === "pixi" ? videoParam : "sdl";
-let video = videoBackend === "canvas" ? createCanvasVideo(canvas) : null;
+// The engine Video over this canvas: the engine's port of GemRB's SDL 2 driver
+// (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer (`&sdl=pixi`: the PixiJS
+// renderer under the same SDL API, `&sdl=software` the software one). It is created at the
+// start of boot(), before anything could take a 2d context on the canvas. The older
+// canvas-2D and Pixi drivers are retired (audit-host-input-drivers HIN-2, rule 13).
+let video = null;
 
 // --- GLSL post-processing over the rendered game canvas (host-only) ---
 // A WebGL overlay canvas (shader-post.js) samples the game canvas every frame and runs
-// libretro-style shaders over it. Works with the canvas 2D driver and with the default
-// SDL WebGL2 driver (preserveDrawingBuffer: true, so the presented frame is readable);
-// only the Pixi backend is excluded. We must not grab a 2d context on the game canvas
-// before the GL driver does, hence the backend check in applyShaderPost.
+// libretro-style shaders over it. The SDL renderers preserve their drawing buffer, so the
+// presented frame is readable; the overlay never takes a context on the game canvas itself.
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
 const SHADER_STORAGE_KEY = "grb.shader";
@@ -285,18 +275,9 @@ async function applyShaderPost(value) {
 		mainLogger.event(LOG_LEVEL.MESSAGE, "ShaderPost", {}, "post-processing off");
 		return;
 	}
-	// The overlay samples the game canvas as a texture. That works for the canvas 2D
-	// driver and for the default SDL WebGL2 driver (packages/sdl/src/render/webgl.js
-	// creates its context with preserveDrawingBuffer: true, so the presented frame
-	// stays readable after SDL_RenderPresent). The Pixi backend does not preserve its
-	// drawing buffer, so it cannot be re-sampled — use the default driver instead.
-	if (videoBackend === "pixi") {
-		log(
-			`shader "${value}" skipped: the Pixi backend does not preserve its drawing buffer — use the default SDL driver or ?video=canvas`,
-		);
-		if (shaderEl) shaderEl.value = "off";
-		return;
-	}
+	// The overlay samples the game canvas as a texture: both SDL renderers create their
+	// context with preserveDrawingBuffer: true (packages/sdl/src/render/{webgl,pixi}.js), so
+	// the presented frame stays readable after SDL_RenderPresent.
 	try {
 		const { passes } = await resolveShader(value);
 		const overrides = parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam"));
@@ -415,38 +396,21 @@ async function boot(gameFilesystem, label, source = {}) {
 	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
-	// A GL driver (SDL or Pixi) must exist before anything grabs a 2d context on
-	// `canvas`; on failure the canvas driver takes over (plan §4 fallback, logged per rule 12).
+	// The SDL driver must exist before anything grabs a 2d context on `canvas`. GemRB stops
+	// when its video driver cannot start (Interface::Init returns GEM_ERROR); so does boot,
+	// through reportBootFailure (rule 12).
 	if (!video) {
-		try {
-			if (videoBackend === "sdl") {
-				const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
-				// the default is @grb/sdl's own WebGL2 renderer; ?sdl=pixi opts into PixiJS
-				// the GUIW10 frame below is the video mode; CoreSettings defaults stand in for
-				// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
-				video = await createSDLVideo(canvas, {
-					backend: params.get("sdl") ?? "webgl",
-					SDL: sdl,
-					width: 1024,
-					height: 768,
-					config: new CoreSettings(),
-				});
-			} else {
-				const { createPixiVideo } = await import("@grb/platform-web/pixi-video");
-				video = await createPixiVideo(canvas);
-			}
-			console.info(`${videoBackend} video driver active`, video.getStats());
-		} catch (error) {
-			mainLogger.event(
-				LOG_LEVEL.ERROR,
-				"Boot",
-				{ stack: error?.stack },
-				"{} video driver failed: {} — falling back to the canvas driver",
-				videoBackend,
-				error?.message ?? String(error),
-			);
-			video = createCanvasVideo(canvas);
-		}
+		const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
+		// the GUIW10 frame below is the video mode; CoreSettings defaults stand in for
+		// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
+		video = await createSDLVideo(canvas, {
+			backend: params.get("sdl") ?? "webgl",
+			SDL: sdl,
+			width: 1024,
+			height: 768,
+			config: new CoreSettings(),
+		});
+		console.info("SDL video driver active", video.getStats());
 	}
 	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
 	// Keep GUIW10's authored frame. Viewport changes only affect the host letterbox.
@@ -886,6 +850,28 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
 
+	// Interface::Init (Interface.cpp:1086–1092, Video::SetEventMgr Video.cpp:166–171): the
+	// driver gets the one EventMgr before the first frame, so the start menu, campaign menus
+	// and chargen read input through SDLVideoDriver::PollEvents/ProcessEvent exactly like the
+	// HUD later does (audit-host-input-drivers HIN-1). sdl-input.js turns DOM events into
+	// SDL events on @grb/sdl.
+	createSDLInput(video.SDL, canvas, { signal: keyboard.signal });
+	// the driver's `core->` seam (SDLVideo.js header)
+	video.core = {
+		config: eng.config ?? {},
+		getGameControl: () => gc,
+		// GetMoviePlayer (SDLVideo.cpp:135) — `core->`'s answer is the Interface's live player
+		// (Interface.h:358), so the driver's `PlayingMovie()` gate blocks compositing and events
+		// while the movie the web factory is playing runs (wave-17 S1-01).
+		getMoviePlayer: () => eng.getMoviePlayer?.() ?? null,
+		askAndExit: () => eng.askAndExit(),
+		setPause: (on) => eng.setPause(on),
+		// SDL20Video.cpp:973–978 core->GetMusicLoop().Pause()/Resume()
+		pauseMusic: () => getMusicLoop()?.pause(),
+		resumeMusic: () => getMusicLoop()?.resume(),
+	};
+	video.setEventMgr(preparedHud.events);
+
 	// specs/boot-order.md: every entry runs the same pre-game loop (Interface::Main before a
 	// game window exists) and reaches play only through HandleFlags' QF_ENTERGAME. Opening a
 	// folder runs the Start script the engine armed at Init (Interface.cpp:408). A dev URL
@@ -1166,34 +1152,11 @@ async function boot(gameFilesystem, label, source = {}) {
 	// masks (Map.updateFog each tick) and draws the fog. The layer is rebuilt only when the
 	// camera cell window or the masks change (GemRB redraws every frame; per-cell canvas calls
 	// are too costly in JS to repeat 60 times a second).
-	// The engine's Video over the viewport canvas (canvas driver, @grb/platform-web/canvas-video).
+	// The engine's Video over the viewport canvas (the SDL driver, @grb/platform-web/sdl-video).
 	// Milestone 1 of moving world drawing into the engine (decisions.md 2026-11-19): the fog
 	// layer is drawn by the engine FogRenderer through it — FillFog rects and the fogowar BAM
 	// borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393).
 	const gameVideo = video; // one engine Video for the whole screen (SDLVideo.cpp:368–482)
-	// ?video=sdl: input runs the upstream way — host input becomes SDL events
-	// (platform-web sdl-input.js), SDLVideoDriver::PollEvents/ProcessEvent (run in
-	// SwapBuffers) dispatches them to EventMgr. The host listeners below stand down.
-	const sdlInput = gameVideo.SDL
-		? createSDLInput(gameVideo.SDL, canvas, { signal: keyboard.signal })
-		: null;
-	if (sdlInput) {
-		// the driver's `core->` seam (SDLVideo.js header)
-		gameVideo.core = {
-			config: eng.config ?? {},
-			getGameControl: () => gc,
-			// GetMoviePlayer (SDLVideo.cpp:135) — `core->`'s answer is the Interface's live player
-			// (Interface.h:358), so the driver's `PlayingMovie()` gate blocks compositing and events
-			// while the movie the web factory is playing runs. It was `() => null`, which made the gate
-			// permanently false and left the ported MoviePlayer law unreachable (wave-17 S1-01).
-			getMoviePlayer: () => eng.getMoviePlayer?.() ?? null,
-			askAndExit: () => eng.askAndExit(),
-			setPause: (on) => eng.setPause(on),
-			// SDL20Video.cpp:973–978 core->GetMusicLoop().Pause()/Resume()
-			pauseMusic: () => getMusicLoop()?.pause(),
-			resumeMusic: () => getMusicLoop()?.resume(),
-		};
-	}
 	window.__grbVideo = gameVideo; // debug handle
 	// No display push: upstream keeps the display as the render target and SwapBuffers
 	// composites only the pushed buffers onto it (SDL20Video.cpp:293–313).
@@ -1595,9 +1558,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
-		// Video::SetEventMgr (Video.cpp:166–171, Interface.cpp:1086–1092): the driver's
-		// ProcessEvent dispatches to the HUD's EventMgr from now on.
-		if (sdlInput) gameVideo.setEventMgr(hudCanvas.events);
 		window.__grbHud = hudCanvas; // debug handle
 		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites
 		if (hudCanvas.msgWin) {
@@ -1858,316 +1818,16 @@ async function boot(gameFilesystem, label, source = {}) {
 	window.__grbObjects = { interactives, shapeOf }; // debug handle
 	window.__grbControl = gc; // debug handle
 
-	// --- Input through the engine's GameControl (draw-move milestone 5, decisions.md
-	// 2026-11-20). The host only turns DOM events into GemRB's MouseEvent/KeyboardEvent
-	// (EventMgr.h) in canvas pixels; the ported OnMouseOver/Down/Drag/Up, OnKeyPress/Release
-	// and WillDraw pick, select, move, open, talk and attack. Kept host-side: the BG2 GUI
-	// hotkeys (keymap.ini → GUIScript windows), the Preact action bar's spell/item target
-	// clicks, and TAB as a names toggle (owner preference; GemRB shows them while held).
-	const toScreen = (ev) => {
-		const rect = canvas.getBoundingClientRect();
-		return {
-			x: Math.trunc((ev.clientX - rect.left) * (canvas.width / rect.width)),
-			y: Math.trunc((ev.clientY - rect.top) * (canvas.height / rect.height)),
-		};
-	};
-	const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
-	const statesOf = (ev) =>
-		(ev.buttons & 1 ? GEM_MB.ACTION : 0) |
-		(ev.buttons & 4 ? GEM_MB.MIDDLE : 0) |
-		(ev.buttons & 2 ? GEM_MB.MENU : 0);
-	let pressed = 0; // buttons pressed on the canvas (drags and ups go to GameControl)
-	let auxiliaryPress = null;
-	let lastMouse = null;
-	const mouseEvent = (ev, extra = {}) => {
-		const p = toScreen(ev);
-		const me = {
-			x: p.x,
-			y: p.y,
-			button: BUTTON[ev.button] ?? 0,
-			buttonStates: statesOf(ev),
-			repeats: ev.detail || 1,
-			// EventMgr::CreateMouseMotionEvent (EventMgr.cpp:397–399): previous − current
-			deltaX: lastMouse ? lastMouse.x - p.x : 0,
-			deltaY: lastMouse ? lastMouse.y - p.y : 0,
-			mod: modOf(ev),
-			...extra,
-		};
-		lastMouse = p;
-		return me;
-	};
-	// Every input event runs through the one engine EventMgr (EventMgr.cpp:175–334):
-	// WindowManager dispatches to CHU windows and the real gameWin/GameControl View;
-	// the two GameControl taps observe MouseMove/KeyDown (GameControl.cpp:116–118).
-	// Only events the manager reports unconsumed reach the no-HUD world fallback below.
-	const engineEvent = (type, me, extra = {}) => ({
-		type,
-		pos: new Point(me.x, me.y),
-		button: me.button,
-		buttonStates: me.buttonStates,
-		mod: me.mod,
-		repeats: me.repeats,
-		deltaX: me.deltaX ?? 0, // MouseEvent::Delta() reads these (EventMgr.h:103)
-		deltaY: me.deltaY ?? 0,
-		...extra,
-	});
-	const dispatchEngine = (e) => hudCanvas?.events.dispatchEvent(e) ?? false;
+	// Input is SDL's alone (audit-host-input-drivers HIN-2): sdl-input.js feeds @grb/sdl and
+	// the driver's PollEvents/ProcessEvent dispatch to the one EventMgr set at boot. The host
+	// only tracks whether the pointer is over the canvas, for GameControl's world gate.
 	gc.setPointerOverWorld(false);
-	canvas.addEventListener(
-		"pointerenter",
-		(event) => {
-			gc.setPointerOverWorld(true);
-			if (!hudCanvas && !sdlInput) gc.onGlobalMouseMove(mouseEvent(event));
-		},
-		{ signal: keyboard.signal },
-	);
-	canvas.addEventListener(
-		"pointerleave",
-		() => {
-			gc.setPointerOverWorld(false);
-			// A pointer leaving the canvas produces a motion event at an
-			// off-screen position upstream (WindowManager.cpp:444–449 clears
-			// hoverWin) — the HUD tooltip must not linger over DOM windows.
-			if (sdlInput) return; // SDL reports the leave as SDL_WINDOWEVENT_LEAVE
-			dispatchEngine({
-				type: EventType.MouseMove,
-				pos: new Point(-1, -1),
-				button: 0,
-				buttonStates: 0,
-				mod: 0,
-			});
-		},
-		{ signal: keyboard.signal },
-	);
-	canvas.addEventListener(
-		"mousedown",
-		(ev) => {
-			if (sdlInput) return; // SDL input owns the canvas (?video=sdl)
-			const me = mouseEvent(ev);
-			// The CHU windows hit first: a consumed press means no world action
-			// (upstream EventMgr law — GameControl only sees unconsumed events).
-			if (dispatchEngine(engineEvent(EventType.MouseDown, me))) {
-				if (ev.button === 1) ev.preventDefault();
-				return;
-			}
-			if (isWorldInputBlocked()) {
-				ev.preventDefault();
-				return;
-			}
-			if (!eng.canIssuePlayerCommand()) return;
-			if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
-			pressed |= BUTTON[ev.button] ?? 0;
-			if (me.button === GEM_MB.MENU || me.button === GEM_MB.MIDDLE) {
-				auxiliaryPress = { down: me, dragging: false };
-			} else {
-				gc.onMouseDown(me, me.mod);
-			}
-		},
-		{ signal: keyboard.signal },
-	);
-	window.addEventListener(
-		"mousemove",
-		(ev) => {
-			if (sdlInput) return;
-			const me = mouseEvent(ev);
-			// The GameControl OnGlobalMouseMove tap (edge scroll) observes every move
-			// inside dispatchEngine; without a HUD the host feeds it directly.
-			const consumed = dispatchEngine(engineEvent(EventType.MouseMove, me));
-			if (!hudCanvas) gc.onGlobalMouseMove(me);
-			if (isWorldInputBlocked()) return;
-			const onCanvas = ev.target === canvas;
-			if (!pressed && !onCanvas) return;
-			if (consumed) return; // a HUD window took the hover/drag motion
-			if (auxiliaryPress) {
-				const { down } = auxiliaryPress;
-				if (!auxiliaryPress.dragging) {
-					const dx = down.x - me.x;
-					const dy = down.y - me.y;
-					if (Math.hypot(dx, dy) <= 4) return;
-					auxiliaryPress.dragging = true;
-					// Start at the press point without the native right-press Talk action.
-					gc.onMouseDown({ ...down, button: GEM_MB.MIDDLE }, down.mod);
-					me.deltaX = dx;
-					me.deltaY = dy;
-				}
-				// Host preference swaps only the drag phases of GameControl.cpp:1523–1565.
-				me.buttonStates = down.button === GEM_MB.MENU ? GEM_MB.MIDDLE : GEM_MB.MENU;
-				gc.onMouseDrag(me);
-			} else if (pressed) gc.onMouseDrag(me);
-			else gc.onMouseOver(me);
-		},
-		{ signal: keyboard.signal },
-	);
-	window.addEventListener(
-		"mouseup",
-		(ev) => {
-			if (sdlInput) return;
-			const button = BUTTON[ev.button] ?? 0;
-			const me = mouseEvent(ev);
-			// A press owned by a CHU window releases there; the world clears any own
-			// tracking so a press that started before the window opened cannot stick.
-			if (dispatchEngine(engineEvent(EventType.MouseUp, me))) {
-				pressed &= ~button;
-				return;
-			}
-			if (!(pressed & button)) return;
-			pressed &= ~button;
-			const press = auxiliaryPress?.down.button === button ? auxiliaryPress : null;
-			if (press) auxiliaryPress = null;
-			if (!eng.canIssuePlayerCommand()) {
-				gc.clearMouseState();
-				return;
-			}
-			if (press?.dragging && button === GEM_MB.MENU) {
-				gc.clearMouseState(); // panning has no click-release action
-				return;
-			}
-			if (press?.dragging) me.button = GEM_MB.MENU;
-			else if (press) gc.onMouseDown(press.down, press.down.mod);
-			gc.onMouseUp(me, me.mod);
-		},
-		{ signal: keyboard.signal },
-	);
-	canvas.addEventListener(
-		"wheel",
-		(ev) => {
-			if (sdlInput) return;
-			ev.preventDefault();
-			// SDL's wheel convention: positive y scrolls away from the user (zoom in).
-			// Each DOM event is one click, scaled by the speed (SDL20Video.cpp:919–938).
-			const delta = { x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() };
-			// CHU scrollbars and text areas consume the wheel first
-			// (Window.js:274 MouseWheel → onMouseWheelScroll chain); unconsumed
-			// events keep zooming the world. The Event carries the wheel step as
-			// deltaX/deltaY (MouseEvent::Delta(), EventMgr.h:103).
-			if (
-				dispatchEngine(
-					engineEvent(EventType.MouseScroll, mouseEvent(ev), {
-						deltaX: delta.x,
-						deltaY: delta.y,
-					}),
-				)
-			)
-				return;
-			if (isWorldInputBlocked()) return;
-			gc.onMouseWheelScroll(delta);
-		},
-		{ passive: false, signal: keyboard.signal },
-	);
-	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault(), { signal: keyboard.signal });
-	const onGameKeyDown = (ev) => {
-		if (sdlInput || ev.defaultPrevented) return;
-		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
-		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
-		// F1–F12 are not a host shortcut: keyEventFromDom spells them
-		// GEM_FUNCTIONX(n) (SDLVideo.cpp:118) and the action bar's SetActionIcon
-		// registered those as Button hotkeys (GUIScript.cpp:10563), so
-		// dispatchEngine below reaches them through EventMgr (wave-15 W15-13).
-		// GameControl.cpp:697 resets the row even when a HUD button has focus. The
-		// CHU HUD is part of the canvas, so any non-widget Escape reaches it.
-		if (ev.key === "Escape" && ev.target === canvas && !isWorldInputBlocked()) {
-			const key = keyEventFromDom(ev);
-			gc.dispatchEvent(key);
-			ev.preventDefault();
-			return;
-		}
-		// Keep normal keyboard navigation in the host controls. World hotkeys
-		// apply on the canvas/body; Shift-Tab can always leave the canvas.
-		const guiKey = ev.key.toLowerCase();
-		if (ev.target.closest?.("button, select, summary")) return;
-		// No world-input gate here: keymap hotkeys run through the EventMgr hotkey
-		// table regardless of an open top window (EventMgr.cpp:196–213,
-		// Button::HandleHotKey Button.cpp:713–722), so pressing 'j' again closes the
-		// journal. The gate is for world mouse input, not for keys.
-		if (ev.key === "Tab" && ev.shiftKey) return;
-		const key = keyEventFromDom(ev);
-		// The authored keymap takes precedence over the temporary browser shortcuts.
-		if (ev.metaKey && key?.keycode === eng.quickSaveKey) return;
-		if (plain && key && key.keycode === eng.quickSaveKey) {
-			if (saves && !ev.repeat && !pendingLoads.size && !swapping) gc.onKeyPress(key, key.mod);
-			ev.preventDefault();
-			return;
-		}
-		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows.
-		// With the CHU HUD the authored keymap owns these keys (KeyMap → RunFunction →
-		// MenuWindow.RestPress etc.), so the interim host shortcuts stand down —
-		// BG2:EE binds `Quick Load=L` (GUILOAD.QuickLoadPressed), wave-15 W15-11.
-		if (!hudCanvas && guiKey === "l" && plain) {
-			window.dispatchEvent(new Event("grb-toggle-log"));
-			ev.preventDefault();
-			return;
-		}
-		if (!key) return;
-		// EventMgr → WindowManager → focused View, then the GameControl KeyDown tap
-		// (DispatchEvent: TAB/ESCAPE — GameControl.cpp:687–701) observes the key regardless.
-		// With a HUD, the real gameWin/GameControl chain owns OnKeyPress; only the
-		// no-HUD fallback calls it directly.
-		const consumed = dispatchEngine(key);
-		// SDL20Video.cpp:948–952 supplies text separately from the key event.
-		// The Canvas and Pixi input path needs the same notification for GUI editors.
-		const textConsumed =
-			isWorldInputBlocked() &&
-			key.character &&
-			ev.key.length === 1 &&
-			!ev.ctrlKey &&
-			!ev.metaKey &&
-			!ev.altKey &&
-			dispatchEngine({ type: EventType.TextInput, text: ev.key, isScreen: false });
-		if (!hudCanvas) gc.dispatchEvent(key);
-		if (consumed || textConsumed) {
-			ev.preventDefault();
-			return;
-		}
-		// SpanSelector's numbered hotkeys (TextArea.cpp:92–99 registers a KeyDown
-		// monitor when the options are numbered): digits 1–9 pick an option after
-		// the window chain, so they never reach the game hotkeys.
-		const selectOptions = hudCanvas?.messageArea?.selectOptions;
-		if (selectOptions && plain && /^[1-9]$/.test(ev.key)) {
-			selectOptions.onKeyPress(ev.key);
-			ev.preventDefault();
-			return;
-		}
-		if (!hudCanvas && gc.onKeyPress(key, key.mod)) ev.preventDefault();
-	};
-	const onGameKeyUp = (ev) => {
-		if (sdlInput) return;
-		// Releases go to the engine regardless of an open top window (GameControl's
-		// KeyDown tap observes every event — GameControl.cpp:116–118), so held
-		// scroll keys clear while a page is open.
-		if (ev.defaultPrevented) return;
-		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
-		const key = keyEventFromDom(ev);
-		if (!key) return;
-		if (!dispatchEngine(key) && !hudCanvas && gc.onKeyRelease(key, key.mod)) ev.preventDefault();
-	};
-	window.addEventListener("keydown", onGameKeyDown, { signal: keyboard.signal });
-	window.addEventListener("keyup", onGameKeyUp, { signal: keyboard.signal });
-	// Match the SDL input adapter's SDL_ResetKeyboard on focus loss.
-	window.addEventListener(
-		"blur",
-		() => {
-			pressed = 0;
-			auxiliaryPress = null;
-			gc.clearMouseState();
-			releaseScrollKeys();
-			gc.onKeyRelease({ keycode: GEM_KEY.TAB }, 0);
-		},
-		{ signal: keyboard.signal },
-	);
-	// Leaving the window stops mousemove reports (SDL behaves the same), so an
-	// edge-scroll vector computed on the last move would keep panning forever.
-	// Drop mouse state and the viewport vector unless a drag is still in progress.
-	document.addEventListener(
-		"mouseleave",
-		(ev) => {
-			if (ev.buttons) return;
-			pressed = 0;
-			auxiliaryPress = null;
-			gc.vpVector.x = 0;
-			gc.vpVector.y = 0;
-		},
-		{ signal: keyboard.signal },
-	);
+	canvas.addEventListener("pointerenter", () => gc.setPointerOverWorld(true), {
+		signal: keyboard.signal,
+	});
+	canvas.addEventListener("pointerleave", () => gc.setPointerOverWorld(false), {
+		signal: keyboard.signal,
+	});
 	// Register this boot's teardown once the frame loop is armed below.
 	const teardown = () => {
 		if (loopCtl) loopCtl.stopped = true; // frame() returns without re-arming
