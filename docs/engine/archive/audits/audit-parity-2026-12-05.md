@@ -61,7 +61,7 @@ Per file, in order: (1) inventory against the oracle (missing file / missing met
 export / registration-name diff); (2) cite check (`scripts/check-oracle-cites.mjs` plus a hand
 check that the cited lines say what the comment claims); (3) deep read of the largest and
 least-audited files, branch by branch; (4) the sentence-level trap families from
-[`lessons-learned.md`](../../lessons-learned.md) (signed vs unsigned reads, `| 0` vs `>>> 0`,
+[`lessons-learned.md`](../../verification/lessons-learned.md) (signed vs unsigned reads, `| 0` vs `>>> 0`,
 `Math.imul`, sentinels, iterator off-by-one, silent catches, unbounded loops/caches, host
 vocabulary, unresolved promises); (5) a row per finding with severity, kind, port location, oracle
 cite, evidence and confidence. Classification vocabulary is the plan's (`PARITY`, `QUIRK`,

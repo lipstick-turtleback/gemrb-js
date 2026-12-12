@@ -6,7 +6,7 @@ boot of eight IWD:EE areas, and the console of each boot. The rows it produced a
 `IWE-1`–`IWE-5` in [`found-issues.md`](../../found-issues.md). Nothing was fixed in this pass.
 
 Data: `_blobs_/Icewind Dale Enhanced Edition` (see
-[`test-zones.md`](../../test-zones.md#icewind-dale-enhanced-edition)). Oracle:
+[`test-zones.md`](../../verification/test-zones.md#icewind-dale-enhanced-edition)). Oracle:
 `_blobs_/gemrb-master/gemrb/`.
 
 ## Method
@@ -121,7 +121,7 @@ Each area booted with the debug party, rendered and ran its scripts. Areas, as l
 | AR5302 | 4/0/3/5           | MX5000 (fallback) | `Couldn't find area ''`; `MoveToSavedLocationN` runs              |
 
 Every boot also logs a common baseline. These lines are accepted in
-[`known-issues.md`](../../known-issues.md) or come from IWE-1:
+[`known-issues.md`](../../verification/known-issues.md) or come from IWE-1:
 
 - accepted: `missing default scrollbar template`, `COADBAR` knob, `STON10L` frame edge,
   `followpath` / `applyspellpointres` / `leaveareaname` action binding, the 2DA

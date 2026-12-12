@@ -28,7 +28,7 @@ test("vendored avatars.2da parses, sorts ascending, and keeps known rows", () =>
 		assert.equal(r.prefixes[0], prefix);
 		assert.equal(r.animType, animType);
 	};
-	// Demo census (docs/engine/mechanics/avatar-animation.md): every demo creature.
+	// Demo census (docs/engine/mechanics/presentation/avatar-selection.md): every demo creature.
 	check(0x2300, "MDKN", AV_TYPE.LR); // Cambion (IDEMON01/02)
 	check(0x7f03, "MIMP", AV_TYPE.VHR2); // all seven demo mephits
 	check(0x7f05, "MDJI", AV_TYPE.VHR2); // Aasimar (AATAQAH)

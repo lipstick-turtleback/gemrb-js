@@ -66,7 +66,7 @@ Six auditors ran in parallel on disjoint, directory-level scopes, each following
 2. **Cite check** — every port comment's cited oracle range opened and compared; the range gate cannot
    see a right-range/wrong-function cite, a nameless cite, or a `struct` header.
 3. **Deep read** — the largest and least-audited files, branch by branch.
-4. **Trap sweep** — the families in [`lessons-learned.md`](../../lessons-learned.md), plus the two this wave
+4. **Trap sweep** — the families in [`lessons-learned.md`](../../verification/lessons-learned.md), plus the two this wave
    added: a **service name supplied on a sibling bag**, and **Python iteration/comparison semantics**.
 5. One row per finding with severity, kind, port location, oracle cite, evidence and confidence; plus a
    coverage table naming what was read, how deep, and what was only censused.

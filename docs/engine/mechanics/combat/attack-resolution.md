@@ -1,0 +1,134 @@
+# 3. Combat and survival
+
+[Gameplay index](../index.md)
+
+## From attack order to swing
+
+An Attack action resolves its target, walks to weapon reach when needed,
+and resumes the attack when close enough. The ITM header's range
+contributes `range + 1` feet and the reach calculation accounts for the
+actors' footprints. One persistent Attack action serves manual orders
+and authored AI alike. Equipped weapon headers supply speed,
+reach, THAC0 bonus, and damage dice. With no weapon the port uses a
+1d2 fist fallback. `core/GameScript/GSUtils.cpp:1638–1641`,
+`core/Inventory.cpp:1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7672`.
+[Attack action and reach](../scripting/bcs-interpreter.md#12-weapon-reach-and-the-attackcore-walk-or-swing-round-65-landed)
+
+APR is stored doubled. CRE import doubles the raw byte and subtracts
+11 when the result exceeds 10. Each round flips a per-actor bit and
+computes `(APR + bit) >> 1`, giving two swings in the first round and
+one in the next for doubled APR 3. A true zero-APR actor gets zero
+swings. Haste can alter the doubled value after normal stat modifiers.
+The engine runs GemRB's own schedule: a round lasts
+`ATTACK_ROUND` from the game's ini (`core/Core.js`, `ATTACK_ROUND` →
+`DURATION`; BG2:EE ships **100** ticks, 6.7 s at 15 Hz), the first swing
+waits for the initiative delay. It uses
+`attack_round_size × speed factor / (attacksperround × 10)`, with the
+unsigned product narrowed before division. Weapon speed plus its
+bonus floors at zero before the luck-adjusted roll is added. The
+resulting speed factor is clamped to 0–10.
+Later swings add `round_size / attacksperround`.
+IWD2 dual wielding adds a single off-hand swing, assigned at the end
+of the round (`Actor.cpp:6694–6707,7424–7439,7455–7486`).
+Monk unarmed APR is
+`GetMonkBonus(0, level, actor)` — class levels divided by the
+`clswpbon` `UNARMED_DIVISOR`, capped at 6 (`core/GameData.js:1566–1594`;
+`GameData.cpp:820–858`).
+`plugins/CREImporter/CREImporter.cpp:1302–1305`,
+`core/Scriptable/Actor.cpp:2837–2855,6689–6712,6814–6849,7455–7486`.
+[APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
+
+## Hit roll and defense
+
+**Boundary.** Start after the swing has been scheduled and a hitting header chosen. End at the call to ModifyWeaponDamage or an early miss return. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+
+### Inputs and draw order
+
+Use signed integers for adjusted hit, defense and bonuses. Interpret the critical-hit stat as signed before addition. S is the positive attack die size from ATTACK_ROLL_DICE_SIDES, normally 20. The third-edition feature controls the second draw. ReverseToHit independently controls the comparison. Never infer one flag from the other.
+
+1. Draw R with LuckyRoll(1, S, 0, critical). Classic critical score = R + signed attacker critical-hit stat + prepared critical bonus. Use the bonus with its existing sign. Luck preserves natural extremes in this mode.
+2. With third-edition rules, discard that score and draw a second critical-mode die. Threat minimum = weapon critical range − signed critical-hit stat. Score becomes 1 if this second roll is below the minimum or the **attacker** has SPECF_CRITIMMUNITY, otherwise S. The first R remains the comparison and fumble die.
+3. Compute preliminary damage **before** testing success, even on a miss. Start at zero. If DiceThrown is below 256, use damage-luck mode. For a non-third-edition large target with nonzero AltDiceSides, use AltDiceThrown, AltDiceSides and prepared damage bonus − header DamageBonus + AltDamageBonus. Otherwise use normal dice and the prepared bonus. Floor the rolled result at one inside this branch only. A skipped branch leaves zero and consumes no damage roll.
+4. Set critical = (score ≥ S). Obtain target defense D for the header damage type, weapon flags and attacker even for a critical. Let H be the effective attack value assembled before this comparison. With reverse scoring the modifier M is D and threshold T is H. Otherwise M is H and T is D.
+
+GemRB `core/Scriptable/Actor.cpp:7355`, `Actor.cpp:7530–7565`. Draws here are calls to LuckyRoll. A multi-die call can consume multiple generator values. Record both call order and results when replaying.
+
+### Ordered decision and side effects
+
+Apply only the first matching comparison row, then process every subsequent gate in order. The comparison itself draws nothing and changes no actor state.
+
+| First matching condition                | Provisional success           |
+| --------------------------------------- | ----------------------------- |
+| Critical                                | true                          |
+| Defender is immobile or has STATE_SLEEP | true                          |
+| R = 1                                   | false                         |
+| Otherwise                               | R + M strictly greater than T |
+
+1. **Eye of the Sword.** If the defender has EXTSTATE_EYE_SWORD, remove all matching eye effects, remove the corresponding Seven Eyes spell, clear the base bit, force failure and overwrite R with 2. This happens even on an already failed comparison.
+2. **Feedback.** With to-hit feedback enabled outside dialogue, show the hand-specific string if available, the possibly rewritten roll, signed modifier, sum and provisional outcome. This happens before the fumble check.
+3. **Fumble.** Begin at threshold 1. Find the attacker's CriticalMissModifier effect. If present and eligible for this weapon, add Parameter1 with signed 32-bit interpretation. Do not clamp to one. If R ≤ threshold, log a critical miss, emit the combat message and voice outside dialogue, then apply critical-failure effects. Ranged weapons still use the item with header −2 and MISS plus NOAURA. For a melee party member with breakable-weapons enabled and a breakable weapon, roll 1d10. Only a 1 breaks the slot and equips the best melee weapon. Reset state and return.
+4. **Ordinary miss.** On remaining failure, perform the same ranged miss launch if ranged, reset state, log the miss and return. No weapon-break roll.
+5. **Hit.** Pass damage and mutable critical status to ModifyWeaponDamage. Protection can still clear the critical. Under third-edition rules the invulnerable target flag then zeros damage. Continue to [damage resolution](#damage-ranged-attacks-and-recovery).
+
+GemRB `Actor.cpp:7566–7651`, `Actor.cpp:9674–9691`. The [port](../../../../packages/engine/src/core/Scriptable/Actor.js) separates resolveNonCriticalAttack from performAttack. The former accepts an already chosen modifier. Testing that helper alone cannot establish draw order or final damage.
+
+### Boundary vectors
+
+Unless overridden, use classic rules with S = 20, zero critical bonuses, no Eye, no fumble modifier, a mobile awake target and an unbreakable melee weapon. Supply a normal one-die damage result of 4 for each row, consumed even on a miss. These are expected decision traces. The [comparison tests](../../../../packages/engine/test/r2210-attack-hit-law.test.js) pin the isolated comparator. The full traces below are source-derived.
+
+| Mode    |   H |   D |   R | Additional state                          | Provisional → final branch                    |
+| ------- | --: | --: | --: | ----------------------------------------- | --------------------------------------------- |
+| Reverse |  17 |   5 |  11 | none                                      | 16 < 17, miss → ordinary miss                 |
+| Reverse |  17 |   5 |  12 | none                                      | tie, miss → ordinary miss                     |
+| Reverse |  17 |   5 |  13 | none                                      | 18 > 17, hit → damage processing              |
+| Normal  |   5 |  15 |  10 | none                                      | tie, miss → ordinary miss                     |
+| Normal  |   5 |  15 |  11 | none                                      | 16 > 15, hit → damage processing              |
+| Normal  |  50 |  15 |   1 | asleep                                    | hit → fumble, despite hit feedback            |
+| Normal  |  50 |  15 |   1 | asleep, eligible modifier −1              | hit → damage processing                       |
+| Reverse |  17 |   5 |  20 | Eye, eligible modifier +1                 | critical → Eye consumed, R becomes 2 → fumble |
+| Normal  |   1 |  30 |   4 | third edition, minimum 19, second roll 19 | critical → damage processing                  |
+| Normal  |   1 |  30 |   4 | same, attacker has critical immunity flag | 5 < 30, miss → ordinary miss                  |
+
+### Evidence limits
+
+GemRB resolves equality explicitly at `Actor.cpp:7573`. IESDP `file_formats/ie_formats/cre_v1.htm` records THAC0 at 0x52. NearInfinity `src/org/infinity/resource/cre/CreResource.java` readOther uses one byte at body offset 74 after the eight-byte prefix. WeiDU `src/cre.ml` reads the CRE version and sections. These structures do not settle the runtime comparison. The [archived draft](../../archive/bg2ee/verification/README.md) accepts ties in two examples. Use the strict comparison for GemRB parity. Retail executable behavior remains unmeasured.
+
+## Damage, ranged attacks, and recovery
+
+Reuse the preliminary damage roll from the comparison phase. Do not roll the weapon dice a second time. The
+Strength damage column applies to eligible weapon flags. A valid
+alternate dice header can replace the dice and weapon bonus against
+`MC_LARGE_CREATURE`. Luck can modify individual damage dice.
+The shared damage routine converts weapon damage type, applies the
+`dmginfo.2da` resistance mapping, and writes HP. A resistance of
+100% can absorb damage, and the supported over-100% rule can heal
+from it. A lethal stunning hit can leave a living, sleeping target
+at 1 HP. `core/Scriptable/Actor.cpp:4438–4454,7548–7558,7675–7689,9888`.
+[Damage types and resistances](../characters/stat-modifiers.md#damage-type-resistances-ops-2731-8489--dmginfo2da) ·
+[Stunning damage](../characters/stat-modifiers.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
+
+Resolve the weapon hit **before launch**. After ModifyWeaponDamage, a surviving
+critical logs a critical hit, emits feedback and voice outside dialogue and
+applies critical-hit effects. An ordinary success logs a hit. Call UseItem with
+the computed damage, header −2 for ranged or −1 for melee, NOAURA and the
+surviving critical flag. Reset the attack state (`Actor.cpp:7652–7668`).
+The map carries a ranged projectile to impact. Do not repeat the attack
+comparison when delivering its payload. Launcher/ammunition selection
+and consumption follow the item's extended headers, ranged modifiers
+are the ITM's own, and the travel law (speed, area of effect, traps,
+dormant projectiles written into a save) is the one in
+[Projectile behavior](../magic/projectiles.md).
+[Combat tests](../../../../packages/engine/test/r1340-combat-ee.test.js)
+
+Lethal ordinary damage runs `Actor::Die` in full: the `REALLYDIED`
+once-only guard, kill credit and the party XP split, morale and
+reputation side effects, the death animation and the removal from the
+search map (`core/Scriptable/Actor.js:4815`+; `Actor.cpp:5613–5722`).
+Chunky deaths, the fallen-party overlay and the game-over path follow
+the same law.
+Healing, poisons, regeneration, and their timings are covered under
+[effects](../magic/spellcasting.md#effects-stats-and-duration). Inn rest is a separate
+[recovery path](../items/commerce.md#rooms-and-rest).
+`core/Scriptable/Actor.cpp:5613–5722`.
+[Combat test](../../../../packages/engine/test/r1340-combat-ee.test.js) ·
+[Weapon dice and bonuses](../items/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)

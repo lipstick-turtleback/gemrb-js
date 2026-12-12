@@ -3,7 +3,7 @@
 Owner report behind r2281: opening a random game folder did not start the game correctly
 and took the debug quickstart by default. This audit reviews r2281's fix against the
 oracle (`_blobs_/gemrb-master/gemrb`) and records the boot-order design it led to,
-[mechanics/boot-order.md](../../mechanics/boot-order.md).
+[mechanics/runtime/boot-order.md](../../mechanics/runtime/boot-order.md).
 
 ## Verified clean
 
@@ -24,7 +24,7 @@ oracle (`_blobs_/gemrb-master/gemrb`) and records the boot-order design it led t
 
 ## Fix (r2282)
 
-Slices 1–2 of [mechanics/boot-order.md](../../mechanics/boot-order.md) §4: library mode arms no script;
+Slices 1–2 of [mechanics/runtime/boot-order.md](../../mechanics/runtime/boot-order.md) §4: library mode arms no script;
 `GUIScripts/DevStart.js` + `DevSetup.js` (GemRB's demo pack chain) carry every host dev
 entry through `HandleFlags`; `apps/game/dev-entry.js` holds the host recipes;
 `hasStartFlow` refuses unported packs by name. Behaviour change: the `?hero=random` dev hero

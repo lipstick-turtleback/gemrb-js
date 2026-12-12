@@ -62,8 +62,8 @@ the engine class.
 
 Archive `sprites.js` + `anim-harness.js` confirm the law already re-ported into
 `apps/game/sprites.js` and specified in
-[`mechanics/actor-animations.md`](../mechanics/actor-animations.md) /
-[`mechanics/avatar-animation.md`](../mechanics/avatar-animation.md):
+[`mechanics/presentation/animation-stances.md`](../mechanics/presentation/animation-stances.md) /
+[`mechanics/presentation/avatar-selection.md`](../mechanics/presentation/avatar-selection.md):
 
 - **Block roles** (`one_file[MAX_ANIMS]`, `CharAnimations.cpp:1242`):
   b0 CAST/CONJURE/HEAD_TURN/SHOOT (+attack fallback), b1 READY/WALK/AWAKE/HIDE (idle
@@ -87,7 +87,7 @@ resolve each trigger/action id through the IDS tables, and report ids with no
 ported handler. This is how to find the _next_ script actions/triggers to port,
 per area, without throwaway probes. The active engine's script allowlist lives in
 `core/GameScript/ActionLinks.js` / `TriggerLinks.js`; see
-[`mechanics/bcs-interpreter.md`](../mechanics/bcs-interpreter.md).
+[`mechanics/scripting/bcs-interpreter.md`](../mechanics/scripting/bcs-interpreter.md).
 
 ## First-load `unverified` worklist (round 936)
 
@@ -118,7 +118,7 @@ a headless unit test exercising the law (real-disc where it needs data) → drop
 
 ## See also
 
-- [`boot-plan.md`](../boot-plan.md) — active boot plan + render-fidelity next moves.
-- [`mechanics/rendering-order.md`](../mechanics/rendering-order.md) — the painter pass / depth law.
-- [`mechanics/actor-animations.md`](../mechanics/actor-animations.md), [`mechanics/avatar-animation.md`](../mechanics/avatar-animation.md) — animation law.
+- [`boot-plan.md`](../plans/boot-plan.md) — active boot plan + render-fidelity next moves.
+- [`mechanics/presentation/draw-order.md`](../mechanics/presentation/draw-order.md) — the painter pass / depth law.
+- [`mechanics/presentation/animation-stances.md`](../mechanics/presentation/animation-stances.md), [`mechanics/presentation/avatar-selection.md`](../mechanics/presentation/avatar-selection.md) — animation law.
 - [`decisions.md`](../decisions.md) — round 929 (interim `ANIM_FRAME_MS`), round 936 (this doc).

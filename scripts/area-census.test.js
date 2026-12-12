@@ -1,6 +1,6 @@
 // Pins the test-zone catalogue's tool: `scripts/area-census.mjs` must refuse to run without
 // a game folder (rule 12 — no silent nothing-output) and, on the mounted BG2:EE install, must
-// report the numbers `docs/engine/test-zones.md` quotes for AR0706 (the owner's
+// report the numbers `docs/engine/verification/test-zones.md` quotes for AR0706 (the owner's
 // dialogue/trading/highlighting zone).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

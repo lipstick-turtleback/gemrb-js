@@ -93,7 +93,7 @@ entry index). `ResourceManager` caches decoded objects (`gamedata->Get*`
 families: `GetResource`, `GetResourceStream`, `Exists`, `GetSpriteForResRef`,
 `GetCreature`, `GetScript` …). The TLK (`dialog.tlk`) sits outside BIFs and
 backs every string; `game->GetStrRef(id)` resolves text lazily.
-See [test data locations](../../README.md#test-data-locations) and [KEY and BIFF lookup](mechanics/resource-archives.md).
+See [test data locations](../../README.md#test-data-locations) and [KEY and BIFF lookup](mechanics/resources/resource-archives.md).
 
 ## 4. Game → Maps → Actors object graph
 
@@ -158,7 +158,7 @@ forced (it is on screen & explored, just got a trigger, or is idle > 15
 ticks). Off-screen neutral actors between `EA_CONTROLLABLE` and
 `EA_EVILCUTOFF` may skip entirely in BG2. A fired trigger sets
 `TriggerCountdown = 5` (5 more evaluation ticks). Full rules:
-[`mechanics/tick-loop.md`](mechanics/tick-loop.md).
+[`mechanics/runtime/tick-loop.md`](mechanics/runtime/tick-loop.md).
 
 ## 6. Scripts: slots, BCS, triggers, actions
 
@@ -197,7 +197,7 @@ game tables (`scrinst`, `dlginst`, `instant`, `actsleep`, `chase` —
 delayed in dialogs per game.
 
 Full semantics, including dialog interaction:
-[`mechanics/bcs-interpreter.md`](mechanics/bcs-interpreter.md).
+[`mechanics/scripting/bcs-interpreter.md`](mechanics/scripting/bcs-interpreter.md).
 
 ## 7. Stats, effects, magic
 
@@ -221,12 +221,12 @@ Timing modes (the single most important effect spec, `core/Effect.h:33-44`):
 permanent, 5 delayed→unsaved, 6 pending(duration, absolute onset), 7
 expired-hook, 8 unsaved permanent, 9 permanent-after-death, 10 limited-in-
 ticks. Conversion table (e.g. 3→0, 4→9, 5→8) and cleanup/FirstApply rules:
-[`mechanics/effects.md`](mechanics/effects.md).
+[`mechanics/magic/effects.md`](mechanics/magic/effects.md).
 
 Combat math itself (THAC0, damage roll vs AC, saving throws) lives in
 `Actor::PerformAttack`, `GetDefense`, `LuckyRoll`, and `Projectile::hit`
-callbacks — ported and pinned in [`mechanics/stat-mods.md`](mechanics/stat-mods.md)
-and [`mechanics/saving-throws.md`](mechanics/saving-throws.md).
+callbacks — ported and pinned in [`mechanics/characters/stat-modifiers.md`](mechanics/characters/stat-modifiers.md)
+and [`mechanics/combat/saving-throws.md`](mechanics/combat/saving-throws.md).
 
 ## 8. Movement & pathfinding
 
@@ -245,7 +245,7 @@ their footprint into the searchmap (opaque/impassable) via
 `Door::UpdateDoor` (`core/Scriptable/Door.cpp:65`).
 
 Full spec incl. flags, repathing, and the actor-vs-actor blocking:
-[`mechanics/movement-pathfinding.md`](mechanics/movement-pathfinding.md).
+[`mechanics/world/movement-and-pathfinding.md`](mechanics/world/movement-and-pathfinding.md).
 
 ## 9. Projectiles, spells, animations
 
@@ -273,7 +273,7 @@ journal section, solved/unsolved, and BGEE "immediate/delayed actions"
 semantics. During dialog the engine freezes scriptable AI except the
 interlocutors, and the Python GUI runs the dialogue UI — our port replaces
 that GUI with a plain-JS one (plan §mocks).
-[`mechanics/dialog.md`](mechanics/dialog.md).
+[`mechanics/scripting/dialog.md`](mechanics/scripting/dialog.md).
 
 ## 11. GUI & input (GemRB-specific, ported as plain JS)
 
@@ -304,7 +304,7 @@ worldmap, **zlib-compress the `.ARE`/`.STO` cache files**, write `.gam`,
 preview images. Loading = reverse: GAM parses headers, then each referenced
 ARE rehydrates actors (embedded or CRE files), globals (`kaputz`) restored,
 `game->AdvanceTime` etc.
-[`mechanics/savegame.md`](mechanics/savegame.md).
+[`mechanics/persistence/save-files.md`](mechanics/persistence/save-files.md).
 
 ## 13. Audio, video, ambience (mock targets)
 

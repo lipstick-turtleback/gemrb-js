@@ -1,4 +1,4 @@
-// Boot dialog pins (docs/engine/boot-plan.md "dialog / interaction"): the ported
+// Boot dialog pins (docs/engine/plans/boot-plan.md "dialog / interaction"): the ported
 // DialogHandler + DLGImporter driven through the Interface.cpp:1915–1955 pump on
 // the real demo disc — Imoen's authored tree opens, options filter by trigger,
 // replies/journal/transitions execute, and the conversation ends cleanly.

@@ -28,8 +28,8 @@ Review-only: no engine/test/source file was modified by this slice. Probes live 
    handler, 0 FX handler declared-but-unbound-though-in-`effects.ids`, and all 42 `ctx` seams the
    handlers dereference are supplied before the bag is snapshotted. The dead names that remain
    (Bane, EyeOf*, Death2 …) are upstream-dead too.
-5. Three **docs in my slice are materially false** (mechanics/magic.md, mechanics/casting-time.md,
-   mechanics/casting-window.md): they describe `packages/sim/src/spells.js`, `castSpellNow`,
+5. Three **docs in my slice are materially false** (mechanics/magic/spellcasting.md, mechanics/magic/casting-time.md,
+   mechanics/magic/casting-window.md): they describe `packages/sim/src/spells.js`, `castSpellNow`,
    `continueCast` — none of which exist — and a 60-tick round that is really 90.
 
 Counts: **P0 0 · P1 1 · P2 1 · P3 7** (9 rows).
@@ -157,7 +157,7 @@ UTC:     2026-12-08T18:48Z
 Severity: P3
 Kind:    STALE
 Subsystem: magic/docs (mechanics page)
-Port:    docs/engine/mechanics/magic.md:24–34, :36–48, :50–61, :96–102
+Port:    docs/engine/mechanics/magic/spellcasting.md:24–34, :36–48, :50–61, :96–102
 Oracle:  core/Scriptable/Scriptable.cpp:1301–1344, :1346–1423; core/GameScript/GSUtils.cpp:2236–2404
 Finding: The page describes the archived `packages/sim` behaviour and three of its "grb-js"
          sentences are false today. (a) "Its spellbook and target picker call `castSpellNow`,
@@ -186,7 +186,7 @@ UTC:     2026-12-08T18:49Z
 Severity: P3
 Kind:    STALE
 Subsystem: magic/casting-time (spec)
-Port:    docs/engine/mechanics/casting-time.md:30–31, :3, :14
+Port:    docs/engine/mechanics/magic/casting-time.md:30–31, :3, :14
 Oracle:  core/Interface.cpp:903–907; core/GlobalTimer.h `round_size`
 Finding: The spec states "the clamp is `[0, 10]`; `round_size = 60` ticks (6 s × 10 Hz), so
          casting time N → `N × 6` ticks". The real value is 90: `round_size = round_sec *
@@ -209,7 +209,7 @@ UTC:     2026-12-08T18:50Z
 Severity: P3
 Kind:    STALE
 Subsystem: magic/casting-window (spec)
-Port:    docs/engine/mechanics/casting-window.md:36–46, :50–56, :60–112
+Port:    docs/engine/mechanics/magic/casting-window.md:36–46, :50–56, :60–112
 Oracle:  core/GameScript/GSUtils.cpp:2236–2404; core/Scriptable/Scriptable.cpp:1301–1423
 Finding: The whole "Current state" / "Port infrastructure" / "Implementation subtleties"
          section is written against `spells.js`: `castSpellNow(game, caster, resRef, target)`

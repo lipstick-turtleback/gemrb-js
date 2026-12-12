@@ -11,7 +11,7 @@ commit contains exactly the WIP — `git diff --stat 44c07ab9..HEAD` = the nine 
 line number below is valid for both states. The WIP is audited as-is and its result is in §5.
 Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, cited relative to
 `gemrb/`. Method: `grb-tmp/audit17/BRIEF.md` §Method 1–5; project law `AGENTS.md`; error families
-`docs/engine/lessons-learned.md`.
+`docs/engine/verification/lessons-learned.md`.
 
 **Scope (files I owned, 60 engine files).**
 
@@ -73,7 +73,7 @@ after folds. Census script: `grb-tmp/audit17/census-s5.mjs` (parked, read-only).
 | -------------------------------------- | ----------------------------- | ----------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `core/GUI/WindowManager.js`            | `WindowManager.cpp` (807)     | 29 / 0                              | **D**       | All 1 076 lines both sides. `DrawWindows`/`DrawMouse`/`DrawCursor`/`DrawTooltip`/`DrawWindowFrame`/`NextEventWindow`/`DispatchEvent`/`OrderRelativeTo`/`FocusWindow`/`CloseWindow` faithful; **W17-S5-03** (CloseWindow cancels tracking). §5 lists the equivalences proved                                              |
 | `core/GUI/Window.js`                   | `Window.cpp` (737)            | 46 / 0 (8 renamed, cited)           | M           | `hitTest`, `dispatchEvent` mouse/touch/controller machine, `onMouseLeave`, `onMouseDrag`, `cursor`, `tooltipText`, `setFrame`/`flagsChanged` read against `Window.cpp:326–345,350–470,485–616,656–671` — faithful                                                                                                        |
-| `core/GUI/View.js`                     | `View.cpp` (966)              | 77 / 0 (3 inline/ctor)              | M           | `hitTest`/`subviewAt`/`convertPoint*`/`convertRegion*`/`setFrame*`/`resizeSubviews`/`DragOp` read; `convertPointFromWindow`'s root behaviour differs from `View.cpp:329–336` but is the **documented** law (`mechanics/gui-draw-chain.md:48–67`) → §5                                                                    |
+| `core/GUI/View.js`                     | `View.cpp` (966)              | 77 / 0 (3 inline/ctor)              | M           | `hitTest`/`subviewAt`/`convertPoint*`/`convertRegion*`/`setFrame*`/`resizeSubviews`/`DragOp` read; `convertPointFromWindow`'s root behaviour differs from `View.cpp:329–336` but is the **documented** law (`mechanics/interface/window-drawing.md:48–67`) → §5                                                          |
 | `core/GUI/Control.js`                  | `Control.cpp` (352)           | 27 / 0                              | C           | census + the `dragCursor`/`tracksMouseDown`/`Control::DragOp` ctor pair spot-checked                                                                                                                                                                                                                                     |
 | `core/GUI/Button.js`                   | `Button.cpp` (724)            | 35 / 0                              | M           | `drawSelf` read line-by-line vs `Button.cpp:107–240` (state matrix, CLIPPING overlay, animation offsets) — faithful; rest census                                                                                                                                                                                         |
 | `core/GUI/TextArea.js`                 | `TextArea.cpp` (753)          | 47 / 4 (inline class)               | M           | `setScrollbar` (W17-S5-04), `updateStateWithSelection`, `queryText` region read; `SpanSelector` read at the class level; edit bodies via TextContainer                                                                                                                                                                   |
@@ -352,7 +352,7 @@ fold has no comment; `SDLSurfaceSprite2D.js:148,155,214` is one consumer that wo
 - `Window.hitTest` ↔ `Window.cpp:326–339` + `View::HitTest` ↔ `View.cpp:500–515`; the coordinate chain is the
   **documented** deviation: `View.convertPointFromWindow` at a root applies `convertPointFromSuper`
   (`View.js:661–664`) where `View.cpp:329–336` returns the point unchanged, which makes it behave like
-  `ConvertPointFromScreen` for a screen-positioned window. `docs/engine/mechanics/gui-draw-chain.md:48–67` states
+  `ConvertPointFromScreen` for a screen-positioned window. `docs/engine/mechanics/interface/window-drawing.md:48–67` states
   the law and the reason; every in-tree call site passes screen coordinates. **Not a finding** — recorded here
   so wave 18 does not re-flag it.
 - `DispatchEvent` ↔ `:399–474`: the RedrawRequest short circuit, the `MouseDown/FingerDown/isControllerButton`

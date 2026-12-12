@@ -6,7 +6,7 @@ Wave-18 parity audit · 2026-12-08 · slice S5 · **verification only** (no engi
 report directory (untracked, created by this wave); no engine/test/docs file was dirty. Every port line below
 was read at `c2a0dbe5`. Oracle: `_blobs_/gemrb-master/gemrb/` @
 `cf82209b9b668ffb3ff888dc64080214044cc304`, cited relative to `gemrb/`. Method: `grb-tmp/audit18/BRIEF.md`
-§Method 1–5. Laws: `AGENTS.md`; error families: `docs/engine/lessons-learned.md`.
+§Method 1–5. Laws: `AGENTS.md`; error families: `docs/engine/verification/lessons-learned.md`.
 
 **Scope (58 engine files I owned).**
 

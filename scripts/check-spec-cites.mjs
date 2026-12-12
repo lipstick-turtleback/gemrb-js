@@ -121,11 +121,11 @@ export function specProblems(text, index, file = "<inline>") {
 }
 
 /** Every spec file, in a deterministic order. */
-export function specFiles() {
-	return readdirSync(SCAN_DIR)
-		.filter((name) => name.endsWith(".md"))
-		.sort()
-		.map((name) => join(SCAN_DIR, name));
+export function specFiles(root = SCAN_DIR) {
+	return readdirSync(root, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+		.map((entry) => join(entry.parentPath, entry.name))
+		.sort();
 }
 
 function main() {

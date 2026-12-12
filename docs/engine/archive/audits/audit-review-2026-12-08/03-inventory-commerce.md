@@ -143,7 +143,7 @@ UTC:     2026-12-08T18:52Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics (inventory.md, commerce.md)
-Port:    docs/engine/mechanics/inventory.md:23–24,84–85; docs/engine/mechanics/commerce.md:23–25,95
+Port:    docs/engine/mechanics/items/inventory.md:23–24,84–85; docs/engine/mechanics/items/commerce.md:23–25,95
 Oracle:  core/Store.cpp:280–324, GUIScripts/GUISTORE.py:1747–1801 (what the pages claim grb-js does)
 Finding: Both pages describe `packages/sim` as the port under review. There is no `packages/sim`
          and no `apps/web/main.js` (packages/ holds engine, platform-node, platform-web, sdl; apps/

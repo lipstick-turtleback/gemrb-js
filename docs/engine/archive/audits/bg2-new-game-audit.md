@@ -2,7 +2,7 @@
 
 2026-11-17. This compares the active browser host with the local GemRB BG2
 entry path. It is a source audit, not proof that the whole campaign is playable.
-The active implementation plan is [authored-start-plan.md](../../authored-start-plan.md).
+The active implementation plan is [authored-start-plan.md](../../plans/authored-start-plan.md).
 Movies are intentionally skipped and sound output is deferred by owner request;
 the original scripts, timing and state transitions still execute.
 
@@ -147,7 +147,7 @@ to isolate the shared container interaction.
   the item directly. This skips the engine's approach, unlock, opened trigger
   and trap checks. GemRB queues `UseContainer` from the click and performs
   those checks before opening the panel (`GameControl.cpp:2032`,
-  `Actions.cpp:5799–5862`). See [container rules](../../mechanics/thieving.md#opening--usecontainer-tail-gamescriptactionscpp58205862).
+  `Actions.cpp:5799–5862`). See [container rules](../../mechanics/characters/thieving.md#opening--usecontainer-tail-gamescriptactionscpp58205862).
 - **The action bar accepts commands during the opening cutscene.** Clicking
   a potion button with cutscene mode active changed the protagonist's empty
   queue to a queued `UseItem`. The canvas click path already checks the

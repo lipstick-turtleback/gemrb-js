@@ -13,7 +13,7 @@ real data `_blobs_/Baldur's Gate II Enhanced Edition` (BG2:EE).
    death/REALLYDIED/chunking and resurrection — produced the upstream answer on real BG2:EE data.
 2. **No P0/P1/P2 finding.** I found no game-breaking, mechanic-wrong or visibly-wrong behaviour
    in this slice. The defects are all in the _record_: the mechanics page that documents combat
-   (`docs/engine/mechanics/combat.md`) describes a superseded, much weaker implementation, and 90
+   (`docs/engine/mechanics/combat/attack-resolution.md`) describes a superseded, much weaker implementation, and 90
    evidence links across `specs/`+`mechanics/` point at a `packages/sim/` tree that no longer exists.
 3. **The "weapon-style AC is dead on BG2" claim is false**, on both halves: the block is ported
    (`Actor.js:4709–4725`) and live (probe p7: single-weapon 2 stars takes defense 8 → 6), and
@@ -32,7 +32,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: combat/APR (docs)
-Port:    docs/engine/mechanics/combat.md:24–26
+Port:    docs/engine/mechanics/combat/attack-resolution.md:24–26
 Oracle:  core/Scriptable/Actor.cpp:6814–6850 (InitRound), core/Scriptable/Actor.cpp:7367 (round gate)
 Finding: The page says "The sim batches the swings once per 60 GameTime ticks. It omits the
          individual initiative delays and dual-wield and monk APR bonuses." All three statements
@@ -58,7 +58,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: combat/critical, proficiency, backstab (docs)
-Port:    docs/engine/mechanics/combat.md:50–54
+Port:    docs/engine/mechanics/combat/attack-resolution.md:50–54
 Oracle:  plugins/FXOpcodes/FXOpcodes.cpp:980–1035 (style/AC), Actor.cpp:9620–9695 (ModifyWeaponDamage crit), GameData.cpp:858–875 (stylbonu)
 Finding: "Natural-20 success in the sim does not model GemRB's full critical-hit handling …
          Weapon specialization, style bonuses, and full backstab damage are further port gaps."
@@ -83,7 +83,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: combat/ranged (docs)
-Port:    docs/engine/mechanics/combat.md:73–76
+Port:    docs/engine/mechanics/combat/attack-resolution.md:73–76
 Oracle:  core/Scriptable/Actor.cpp:9880–9920 (UseItem ranged payload), core/Inventory.cpp (find*Ranged*)
 Finding: "The browser's ranged path uses a reach heuristic to launch a projectile … Launcher/
          ammunition selection, consumption, ranged attack modifiers, and full projectile-hit
@@ -105,7 +105,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: combat/death (docs)
-Port:    docs/engine/mechanics/combat.md:80–84
+Port:    docs/engine/mechanics/combat/attack-resolution.md:80–84
 Oracle:  core/Scriptable/Actor.cpp:5613–5752 (Die)
 Finding: "GemRB's `Actor::Die` also has kill credit, XP, morale, and reputation side effects; that
          full chain is outside the current combat port." It is inside: `die()` (Actor.js:4781–4949)
@@ -126,7 +126,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/evidence links
-Port:    docs/engine/mechanics/combat.md:57, :77, :89; docs/engine/mechanics/magic.md:58, :98; docs/engine/mechanics/saving-throws.md:15, :137, :146
+Port:    docs/engine/mechanics/combat/attack-resolution.md:57, :77, :89; docs/engine/mechanics/magic/spellcasting.md:58, :98; docs/engine/mechanics/combat/saving-throws.md:15, :137, :146
 Oracle:  n/a (port-side tree)
 Finding: 90 references under `docs/engine/mechanics/` + `docs/engine/mechanics/` point into
          `packages/sim/…` (`src/spells.js`, `src/script-actions.js`, `test/defense.test.js`,
@@ -145,7 +145,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: combat/AC (docs)
-Port:    docs/engine/mechanics/stat-mods.md:815–817 (item 20)
+Port:    docs/engine/mechanics/characters/stat-modifiers.md:815–817 (item 20)
 Oracle:  core/Scriptable/Actor.cpp:7243–7263 (GetDefense style block), core/GameData.cpp:858–875
 Finding: "The weapon-style AC block (`Actor.cpp:7247–7263`) is documented dead (no
          proficiency-star writers on BG2) rather than ported." Both halves are false. It *is*
@@ -171,7 +171,7 @@ UTC:     2026-12-08T21:20Z
 Severity: P3
 Kind:    STALE
 Subsystem: combat/damage, defence (docs)
-Port:    docs/engine/mechanics/equipment-effects.md:186–191
+Port:    docs/engine/mechanics/items/equipment-effects.md:186–191
 Oracle:  core/Scriptable/Actor.cpp:4729–4782 (ConvertDamageType), :7243–7300 (GetDefense)
 Finding: One paragraph carries four wrong "unported" claims plus a citation of a symbol that does
          not exist: "resistances are unported" (they are: `convertDamageType` reads `getResistance`

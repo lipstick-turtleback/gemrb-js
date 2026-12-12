@@ -5,7 +5,7 @@ Wave-16 parity audit · 2026-12-06 · slice S5 · verification only (no engine/t
 Tree state: `git rev-parse --short HEAD` = **6c98bad5 (r1763)**, clean working tree (`git status --porcelain` empty).
 Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, cited relative to `gemrb/`.
 Method: `grb-tmp/audit16/BRIEF.md` §Method 1–5; project law `AGENTS.md`; error families
-`docs/engine/lessons-learned.md` classes 1–48.
+`docs/engine/verification/lessons-learned.md` classes 1–48.
 
 **Scope (files I owned, 58 engine files):**
 

@@ -13,7 +13,7 @@ See the [audit](archive/audits/audit-iwdee-chargen-2026-12-12.md). IWE-6 (charge
 
 ## 2026-12-11T14:30Z · boot order audit (r2281 review)
 
-See the [boot order audit](archive/audits/audit-boot-order-2026-12-11.md) and [mechanics/boot-order.md](mechanics/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).
+See the [boot order audit](archive/audits/audit-boot-order-2026-12-11.md) and [mechanics/runtime/boot-order.md](mechanics/runtime/boot-order.md). Verified clean: r2281's Init arming and `Start.js` against `bg2/Start.py:11–165`. BO-1…BO-4 are fixed in r2282 and [archived](found-issues-archive.md).
 
 | id   | severity | subsystem | port location             | oracle cite                                                      | finding                                                                                                                                                                                                                                                                                              | status |
 | ---- | -------- | --------- | ------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -65,11 +65,11 @@ written against a tree that no longer exists, and several tests pin a shape rath
 
 ## 2026-12-07 · r1963 — the V2.2 CRE tail: GemRB and NearInfinity disagree by two bytes
 
-Recorded while writing [`mechanics/cre-v22.md`](mechanics/cre-v22.md), before any V2.2 reader exists. It is a
+Recorded while writing [`mechanics/resources/cre-v2-2.md`](mechanics/resources/cre-v2-2.md), before any V2.2 reader exists. It is a
 **source contest**, not a port bug yet: the two references describe the IWD2 creature record's tail at
 different offsets, and the third reference is silent.
 
-| CR-1 | P3 (blocks 2b) | `docs/engine/mechanics/cre-v22.md` §4 | `CREImporter.cpp:1599–1602` vs `NearInfinity: src/org/infinity/resource/cre/CreResource.java:1370–1382` | Counting from byte 60, GemRB's sequential reads put the EA/general/race/class/specific/sex block at **894**; NearInfinity's offset table puts the same six bytes at **892**. The difference is one extra `u16` read after the 746-based 15-byte unknown block: NI has unknown(15) + 4 one-byte fields + `u16` + skill points + 124 unknown; GemRB has the same plus a second `u16` (`str->ReadScalar(tmpWord)` twice). IESDP's `cre_v2.2.htm` documents only the first ~0x62 bytes, so it cannot arbitrate. A two-byte drift would misread EA/class/alignment/scriptname for every IWD2 creature, which an engine that ships IWD2 cannot have — so one reading of the preceding bytes is wrong. Settling it needs one real IWD2 CRE (read the NUL-padded scripting name at 908 vs 910; the IDS bytes before it identify the true offset). No IWD2 data exists in `_blobs_` (rule 2), so the question is recorded rather than guessed. | `open (blocked: needs IWD2 data)` |
+| CR-1 | P3 (blocks 2b) | `docs/engine/mechanics/resources/cre-v2-2.md` §4 | `CREImporter.cpp:1599–1602` vs `NearInfinity: src/org/infinity/resource/cre/CreResource.java:1370–1382` | Counting from byte 60, GemRB's sequential reads put the EA/general/race/class/specific/sex block at **894**; NearInfinity's offset table puts the same six bytes at **892**. The difference is one extra `u16` read after the 746-based 15-byte unknown block: NI has unknown(15) + 4 one-byte fields + `u16` + skill points + 124 unknown; GemRB has the same plus a second `u16` (`str->ReadScalar(tmpWord)` twice). IESDP's `cre_v2.2.htm` documents only the first ~0x62 bytes, so it cannot arbitrate. A two-byte drift would misread EA/class/alignment/scriptname for every IWD2 creature, which an engine that ships IWD2 cannot have — so one reading of the preceding bytes is wrong. Settling it needs one real IWD2 CRE (read the NUL-padded scripting name at 908 vs 910; the IDS bytes before it identify the true offset). No IWD2 data exists in `_blobs_` (rule 2), so the question is recorded rather than guessed. | `open (blocked: needs IWD2 data)` |
 
 ## 2026-12-07 · r1932 — the GUI cites point at an older upstream (**GUI-5: 41 fixed, remainder open**)
 

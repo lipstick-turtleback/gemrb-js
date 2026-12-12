@@ -12,7 +12,7 @@ Start with `core/EffectQueue.cpp` → `packages/engine/src/core/EffectQueue.js`.
 These three stubs share the existing opcode resolver and queue fixtures, and
 their behavior can be exercised without bringing in Actor, Map or GameControl.
 Use [effectqueue.test.js](../../../packages/engine/test/effectqueue.test.js) and
-the [queue rules](../mechanics/effects.md#parameter-based-effect-queue-operations).
+the [queue rules](../mechanics/magic/effects.md#parameter-based-effect-queue-operations).
 
 | Order | JavaScript method            | Existing prerequisites                             | First assertions                                                                                                                                                                                     |
 | ----- | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,7 +27,7 @@ has `#getItemPointer`, exercised through shield, armor and equipment queries.
 Check public references and the existing private helper's contract before
 removing the generated duplicate. Then work in the order below, using
 [inventory.test.js](../../../packages/engine/test/inventory.test.js) and the
-[launcher and ammunition rules](../mechanics/item-icons-and-trade.md#launcher-and-ammunition-lookups).
+[launcher and ammunition rules](../mechanics/items/item-icons-and-trade.md#launcher-and-ammunition-lookups).
 
 | Order | JavaScript method       | Existing or preceding prerequisites                                | First assertions                                                                                             |
 | ----- | ----------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |

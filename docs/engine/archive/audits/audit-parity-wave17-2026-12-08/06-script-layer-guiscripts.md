@@ -390,7 +390,7 @@ reads any more.
 
 | Row       | Verdict             | Evidence                                                                                                                                                                                                             |
 | --------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| W16-S6-03 | **confirmed fixed** | `ActionLinks.js:808–813` now points at `docs/engine/archive/decisions-2026-12-03-to-2026-12-06.md`; that file holds the r1744 S6-02 entry at `:964–976` (the five EE names + `followpath`'s removal)                 |
+| W16-S6-03 | **confirmed fixed** | `ActionLinks.js:808–813` now points at `docs/engine/archive/decisions/2026-12-03-to-2026-12-06.md`; that file holds the r1744 S6-02 entry at `:964–976` (the five EE names + `followpath`'s removal)                 |
 | W16-S6-04 | **confirmed fixed** | the `VariableLinks.js` `incrementglobal` copy is gone (`:89–91` carries the "lives in ActionLinks.js only" note); the single home is the stat-table row `ActionLinks.js:745–751` with the `(value ?? 0) + int` guard |
 | W16-S6-05 | **confirmed fixed** | all nine `nullptr` rows are `null` (`ActionLinks.js:7051,7625–7627,7679`; `StatTriggerLinks.js:2966`) and `executeAction` still logs `Unknown Action:` + swaps in `noAction` (`GameScript.js:638–643`)               |
 

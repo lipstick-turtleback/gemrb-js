@@ -24,7 +24,7 @@ Review only: no engine/test/doc source was changed; the probes below live in `gr
    BG2/EE `Proficiency` effect (`LUProfsSelection.js:412`), and the **four Setup\* stat laws existing
    twice** (`core/CharGen.js` vs `GUIScripts/LUCommon.js`) with the tests pinning the copy the GUI does
    not run.
-5. `docs/engine/mechanics/progression.md` is written against the archived `@grb/sim` port ("The sim
+5. `docs/engine/mechanics/characters/progression.md` is written against the archived `@grb/sim` port ("The sim
    starts at 100 … persistence of the live reputation value are still open") and is now false in three
    places; `character-creation.md` contradicts itself about whether the creation screens exist.
 
@@ -133,7 +133,7 @@ UTC:     2026-12-08T21:40Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics (character creation, HP)
-Port:    docs/engine/mechanics/character-creation.md:169 (HP row: "…divides and rounds for multiclass,
+Port:    docs/engine/mechanics/characters/character-creation.md:169 (HP row: "…divides and rounds for multiclass,
          and defaults to maximum HP"); packages/engine/src/core/CharGen.js:29–31 (header comment)
 Oracle:  GUIScripts/LUCommon.py:434–436; unhardcoded/shared/defaults.ini `Difficulty Level = 3`
 Finding: "defaults to maximum HP" is false in the shipped configuration: the roll branch runs whenever
@@ -151,7 +151,7 @@ UTC:     2026-12-08T21:40Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics (character creation, self-contradiction)
-Port:    docs/engine/mechanics/character-creation.md:122–126 vs :78–90
+Port:    docs/engine/mechanics/characters/character-creation.md:122–126 vs :78–90
 Oracle:  GUIScripts/GUICG4.py:239–340 (store/recall), plugins/GUIScript/GUIScript.cpp:8547–8558
 Finding: The Ability-scores paragraph still says "the creation screens, store/recall controls, and
          replacement of the explicitly provisional host protagonist remain unfinished", while the
@@ -171,7 +171,7 @@ UTC:     2026-12-08T21:40Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics (New Game handoff)
-Port:    docs/engine/mechanics/character-creation.md:87–89 ("The remaining integration work is the
+Port:    docs/engine/mechanics/characters/character-creation.md:87–89 ("The remaining integration work is the
          composed New Game handoff and the post-chargen loading-screen seam")
 Oracle:  GUIScripts/bg2/Start2.py:124–131 (NewSingle), GUIScripts/bg2/CharGen.py:10–24
 Finding: The composed New Game handoff exists and is pinned: `gui-start.test.js` clicks the EE campaign
@@ -189,7 +189,7 @@ UTC:     2026-12-08T21:40Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics (reputation)
-Port:    docs/engine/mechanics/progression.md:108–115
+Port:    docs/engine/mechanics/characters/progression.md:108–115
 Oracle:  core/Game.cpp:1391–1407 (SetReputation), :471 (join picks the party reputation),
          core/Scriptable/Actor.cpp:870–931 (UpdateHappiness/pcf_reputation),
          plugins/GAMImporter/GAMImporter.cpp:811–825 (Reputation in the GAM),
@@ -213,7 +213,7 @@ UTC:     2026-12-08T21:40Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics (journal)
-Port:    docs/engine/mechanics/progression.md:19–25 ("The sim deduplicates journal entries by string
+Port:    docs/engine/mechanics/characters/progression.md:19–25 ("The sim deduplicates journal entries by string
          reference and section… The browser projects the journal, a current objective, and a completion
          cue.")
 Oracle:  core/Game.cpp:1009–1127 (journal), GUIScripts/bg2/GUIJRNL.py:179–251 (the window)
@@ -255,7 +255,7 @@ UTC:     2026-12-08T21:40Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs (brink link to the deleted package)
-Port:    docs/engine/mechanics/character-creation.md:249
+Port:    docs/engine/mechanics/characters/character-creation.md:249
          ("Default hero implementation (`_archive_/sim/src/chargen.js`)")
 Oracle:  n/a (repo structure; AGENTS.md: `@grb/sim` was archived to `_archive_/sim` and `@grb/core` deleted)
 Finding: `packages/sim` does not exist, so the link is dead and the sentence it supports ("The

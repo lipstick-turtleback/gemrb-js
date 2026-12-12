@@ -84,7 +84,7 @@ code-vs-oracle audit, see the [parity recheck plan](docs/engine/parity-recheck-p
 
 ### Engine status
 
-Use the [engine guide](docs/engine/README.md) to find current priorities,
+Use the [documentation guide](docs/README.md) to find current priorities,
 per-file readiness, implementation rules, and historical evidence.
 See [port status](docs/engine/port-status.md) for the generated report.
 
@@ -201,11 +201,11 @@ to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
   real-data checks in `npm test`.
 - `_blobs_/Icewind Dale Enhanced Edition` — local Icewind Dale: Enhanced Edition
   data for read-only resource checks. Use the
-  [IWD:EE test-data notes](docs/engine/test-zones.md#icewind-dale-enhanced-edition)
+  [IWD:EE test-data notes](docs/engine/verification/test-zones.md#icewind-dale-enhanced-edition)
   for the verified scope and game type.
 - `_blobs_/Baldur's Gate Enhanced Edition` — local Baldur's Gate: Enhanced Edition
   data (boots as `bgee`; Siege of Dragonspear stays zipped in `dlc/`). See the
-  [BG:EE test-data notes](docs/engine/test-zones.md#baldurs-gate-enhanced-edition).
+  [BG:EE test-data notes](docs/engine/verification/test-zones.md#baldurs-gate-enhanced-edition).
 
 Commercial game data is **local only and gitignored**. The redistributable
 GemRB fixtures and engine-source backup are described in this README.

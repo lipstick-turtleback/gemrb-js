@@ -69,7 +69,7 @@ Six auditors ran in parallel on disjoint, directory-level scopes, each following
    is range-only and cannot see a right-range/wrong-function cite; three slices found those, and one
    found the systematic early-by-N family the guard cannot see at all).
 3. **Deep read** — the largest and least-audited files, branch by branch against the oracle.
-4. **Trap sweep** — the families in [`lessons-learned.md`](../../lessons-learned.md): dropped seam
+4. **Trap sweep** — the families in [`lessons-learned.md`](../../verification/lessons-learned.md): dropped seam
    arguments, `| 0` vs `>>> 0`, `Math.imul`, ieDword wrap, C-union aliasing, return-by-value vs JS
    reference, iterator off-by-one, silent catches, unbounded loops/caches, facade members nobody
    supplies, unread `Parameter1..6`, and (new this wave) **effect-reference string literals**.

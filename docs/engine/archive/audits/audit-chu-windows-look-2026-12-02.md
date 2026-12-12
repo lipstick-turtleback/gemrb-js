@@ -11,7 +11,7 @@ own import and draw path, rendered to PNG, and swept with input. Two questions p
 window: _does it look right_ and _does it behave right_.
 
 The tooling this audit needed did not exist, so it was built and is now permanent
-([`chu-window-audit-harness.md`](../../chu-window-audit-harness.md)):
+([`chu-window-audit-harness.md`](../../verification/chu-window-audit-harness.md)):
 
 - `npm run chu:gallery` — `tools/chu-gallery.mjs`: one PNG per window record
   (engine-drawn: `parseChu` → `createWindowFromChu` → `WindowManager::DrawWindows`

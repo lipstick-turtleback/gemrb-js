@@ -170,7 +170,7 @@ The only records are `AGENTS.md:72` ("we knowingly deviate (no Python GUI, …)"
 `port-manifest`'s own `$comment` list), and an inline note in the header of `boot.js`. Neither
 states the _scope_ of equivalence (which bindings are replaced, which dropped) nor links a spec.
 `grep -in "Python GUI\|GUIScript.*replace" docs/engine/decisions.md` → **0 hits**; the archived
-decision that does exist (`archive/decisions-2026-11-20-drawing-and-parity.md:167–174`) covers
+decision that does exist (`archive/decisions/2026-11-20-drawing-and-parity.md:167–174`) covers
 only `spellCast`/`useItem`. Per the brief, ⚠️ DEVIATION is legal only with a `decisions.md` entry.
 
 ### S5-03 — ledger row for GUIScript.cpp is stale and self-contradictory (P2, STALE)

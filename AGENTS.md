@@ -136,7 +136,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     `docs/engine/mechanics/`, porting choices → a dated entry in `decisions.md`.
     Later work cites the docs and must not re-read upstream C++ for questions
     the docs already answer (example:
-    [`mechanics/rendering-order.md`](docs/engine/mechanics/rendering-order.md)).
+    [`mechanics/presentation/draw-order.md`](docs/engine/mechanics/presentation/draw-order.md)).
 
 11. **Stay as close to the GemRB sources as possible — no home-grown
     solutions.** (owner directive, 2026-11-19) The engine is too large and too
@@ -209,7 +209,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     delete stale items when they stop mattering.
 
 17. **Lessons-learned loop.** (owner directive, 2026-11-25) Before porting or
-    UI work, consult [`lessons-learned.md`](docs/engine/lessons-learned.md)
+    UI work, consult [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)
     (recurring error classes + prevention checklist). **Every 10–20 commits**,
     re-audit the commits since the last refresh and append any new recurring
     error family as a generic prevention rule there; per-round detail stays
@@ -318,7 +318,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     - Every capability lands as proxy code + web adapter + headless test;
       `createSDL()` without hooks keeps Node runs working. A capability the
       host lacks fails like SDL would (`SDL_Unsupported`, logged per rule 12).
-    - Spec and gap list: [`mechanics/sdl-compat.md`](docs/engine/mechanics/sdl-compat.md).
+    - Spec and gap list: [`mechanics/runtime/sdl-compatibility.md`](docs/engine/mechanics/runtime/sdl-compatibility.md).
 
 24. **Commit pending work regularly — never let the working tree pile up.**
     (owner directive, 2026-12-09) Once the rule-8 gates are green, commit
@@ -372,7 +372,7 @@ windows, controls and BAM fonts, composited through the video seam (`@grb/sdl`
 - **Polish** (4K-crisp text, styled tooltips, themes) is layered later by
   overriding parts of the proven 1:1 port at a seam (rule 13), never by
   editing the engine toward it. Any remaining host stand-in is retired in
-  rule 13's order. Background: [`boot-plan.md`](docs/engine/boot-plan.md)
+  rule 13's order. Background: [`boot-plan.md`](docs/engine/plans/boot-plan.md)
   § "UI strategy".
 
 ## Tech stack
@@ -418,7 +418,7 @@ Progress lives only in the generated report — never restate it here:
   [`remaining-parts-plan.md`](docs/engine/remaining-parts-plan.md) and
   [`remaining-port-plan.md`](docs/engine/archive/remaining-port-plan.md) (one slice
   per round); the authored-campaign start:
-  [`authored-start-plan.md`](docs/engine/authored-start-plan.md).
+  [`authored-start-plan.md`](docs/engine/plans/authored-start-plan.md).
 - **Open findings:** [`found-issues.md`](docs/engine/found-issues.md).
 - **Per-round history:** [`decisions.md`](docs/engine/decisions.md).
 
@@ -440,12 +440,12 @@ look for X". The ones to know by heart:
 | [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                                         |
 | [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](docs/engine/mechanics/index.md) |
 | [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order, with port coverage                                             |
-| [`full-port-plan.md`](docs/engine/full-port-plan.md)                                  | C++→JS porting conventions + subsystem map                                                                |
+| [`full-port-plan.md`](docs/engine/plans/full-port-plan.md)                            | C++→JS porting conventions + subsystem map                                                                |
 | [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                  |
 | [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                      |
-| [`lessons-learned.md`](docs/engine/lessons-learned.md)                                | recurring error classes + prevention checklist (rule 17)                                                  |
-| [`known-issues.md`](docs/engine/known-issues.md)                                      | accepted live-boot log lines — check before re-digging a console warning                                  |
-| [`test-zones.md`](docs/engine/test-zones.md)                                          | which area to boot for which live probe (`npm run areas:census` regenerates it)                           |
-| [`chu-window-audit-harness.md`](docs/engine/chu-window-audit-harness.md)              | render every CHU window to PNG and sweep input over its controls                                          |
+| [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                  |
+| [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                  |
+| [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`npm run areas:census` regenerates it)                           |
+| [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                          |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                    |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                               |

@@ -285,7 +285,7 @@ S3-10: `AREImporter.cpp:2493–2506` writes five dwords (`flags, openCount, 0, c
 in the port (`AREFormat.js:1248–1262`, `:826–840`); the asymmetry is upstream's, so reproducing it
 is correct — but a port-written save silently turns a door-tile object into an index-less one and
 nothing logs it (rule 12). Fix: no behaviour change; log once (DEBUG) in `PutTiles` and record the
-asymmetry in `docs/engine/mechanics/are-entities.md`.
+asymmetry in `docs/engine/mechanics/resources/are-entities.md`.
 
 ### S3-11 — PST's animation-flag remap is missing (P3, MISSING-FEATURE, confidence high)
 

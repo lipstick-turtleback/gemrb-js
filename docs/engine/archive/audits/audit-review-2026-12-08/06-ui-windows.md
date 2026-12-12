@@ -210,13 +210,13 @@ Status:  open
   directory (`SaveGameIterator: Unable to open save game directory 'save'`).
 - **verified clean: no double-open leak** — `probe-alias.mjs`: `openInventoryWindow` twice →
   second returns none, `stack grew 0`, GUIINV windows 1 (`openWindowOnce` + `createTopWinLoader`).
-- **verified clean: the CHU audit harness's own claims** — `docs/engine/chu-window-audit-harness.md`
+- **verified clean: the CHU audit harness's own claims** — `docs/engine/verification/chu-window-audit-harness.md`
   holds as written: every pack in chitin.key plus `override/*.chu` is walked, per-record diagnostics
   are drained and filtered to FATAL/ERROR/WARNING, one PNG per record (476) plus a contact sheet per
   pack. I also checked the instrument's weakest assumption, `chu-live`'s `topWindow()` comment that
   windows index 0 is the FRONT: that is correct — `windows.front()` is the front window
   (`WindowManager.cpp:134,187,204`), so the sweep reads the right window.
-- **verified clean: `docs/engine/mechanics/message-window-hud.md`** — the pack choice (`GUIW10` at
+- **verified clean: `docs/engine/mechanics/interface/message-window-and-action-bar.md`** — the pack choice (`GUIW10` at
   1024×768: `h≥768 && w>1200` fails → GUIW10, spec §pack chain) and the `MSGWIN`/`MsgSys:0` aliases
   the spec names are what I measured (window 12 opened at 855×50 under GUIW10; `MsgSys` resolves).
 

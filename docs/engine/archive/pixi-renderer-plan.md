@@ -3,7 +3,7 @@
 > **Historical (r2324).** The separate Pixi and canvas-2D drivers this plan describes were
 > retired; the game draws only through GemRB's ported SDL driver on `@grb/sdl`, whose
 > renderers are WebGL2 (default), PixiJS (`&sdl=pixi`) and software. See
-> [`mechanics/sdl-compat.md`](../mechanics/sdl-compat.md) and the
+> [`mechanics/runtime/sdl-compatibility.md`](../mechanics/runtime/sdl-compatibility.md) and the
 > [retirement audit](audits/audit-host-input-drivers-2026-12-12.md). The text below is kept as a record.
 
 Status: **verified against this repository (2026-11-28) — phases 1–2 in scope; higher-level

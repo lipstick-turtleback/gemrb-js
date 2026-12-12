@@ -5,7 +5,7 @@ Wave 13 (2026-12-05), scope **S2**. Oracle: `_blobs_/gemrb-master/gemrb/` (pinne
 (§1 inventory, §2 cite check, §3 risk-priority deep read, §4 sentence rules).
 Finding ids: `S2-nn`. Port paths are relative to `packages/engine/src` unless stated.
 
-Specs used (cross-checked, not re-derived): `docs/engine/mechanics/map-loading-and-drawing.md`,
+Specs used (cross-checked, not re-derived): `docs/engine/mechanics/presentation/map-rendering.md`,
 `map-load-referee.md`, `area-boot-sequence.md`, `area-placement.md`, `area-spawns.md`,
 `doors.md`, `containers.md`, `fog-exploration.md`, `game-area-lookup.md`, `savegame.md`,
 `movement-pathfinding.md`, `are-entities.md`, `feature-audit.md` (no `travel*.md` exists in

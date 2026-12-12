@@ -478,14 +478,14 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	const hasCone = eng.scheduler.hasSync("SPCONEFI", extToType("pro"));
 	// Which of the accepted lines appear depends on how much of the game a previous test
 	// already loaded (the cache and the 2DA store are shared), so this asserts the *set*:
-	// every line must be one of the audited ones (docs/engine/known-issues.md), and the
+	// every line must be one of the audited ones (docs/engine/verification/known-issues.md), and the
 	// unconditional ones must all be there. A line coming back from the dead — e.g. the
 	// GUIScript-only `UpdateMasterScript: worldmap pair …` warning boot used to emit (r1473)
 	// — is not in the set and fails here.
 	const KNOWN = new Set([
 		"WARN [Core] No Video Driver Available (headless harness).",
 		// r1625: rule-12 boot line when the harness injects no audio service
-		// (docs/engine/known-issues.md, Platform / host).
+		// (docs/engine/verification/known-issues.md, Platform / host).
 		"WARN [Core] No Audio Driver Available (headless harness).",
 		"WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'.",
 		// BG2:EE ships these tables with a "2DA V2.0" signature; upstream warns on
@@ -512,7 +512,7 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [ResourceManager] Invalid path given: override (Override)",
 		// r1744 (wave-13 S6-02): FollowPath (action 37) is unbound in GemRB too — IESDP marks
 		// it `unknown: true` and Actions.cpp has no entry, so a BG2:EE script that issues it
-		// logs the same line upstream. Recorded in docs/engine/known-issues.md.
+		// logs the same line upstream. Recorded in docs/engine/verification/known-issues.md.
 		// The line prints through printFunction (GameScript.cpp:1323–1331), which prints the
 		// IDS symbol whole — the fmt field's width equals the paren index, so it never truncates
 		// (W17-S6-09; r1773 had wrongly cut the parameter list off).
@@ -528,13 +528,13 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [ResourceManager] Invalid path given: /usr/share/fonts/TTF (CustomFonts)",
 	]);
 	// The user-profile probe is machine-specific: macOS TCC denies ~/Documents, so VFS reports
-	// the EPERM instead of answering (docs/engine/known-issues.md, "The EE user-profile probe").
+	// the EPERM instead of answering (docs/engine/verification/known-issues.md, "The EE user-profile probe").
 	// Upstream's silent DirExists means the same thing — no profile folder, nothing mounted.
 	const PROFILE_PROBE = /^WARN \[VFS\] (?:ResolveCase|DirExists) failed for .*Documents.*EPERM/;
 	assert.deepEqual(
 		[...new Set(seen)].filter((line) => !KNOWN.has(line) && !PROFILE_PROBE.test(line)),
 		[],
-		"no startup diagnostic outside docs/engine/known-issues.md",
+		"no startup diagnostic outside docs/engine/verification/known-issues.md",
 	);
 	assert.ok(seen.includes("WARN [Core] No Video Driver Available (headless harness)."));
 	assert.ok(seen.includes("WARN [KeyMap] Ignoring key a"));

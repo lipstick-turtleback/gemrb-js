@@ -5,7 +5,7 @@
 // (unhardcoded/shared/console.chu) — so it is an engine feature, not a host one. The port had
 // `GUIScripts/Console.js` with a tested `onLoad`, but the module was missing from
 // `GUI_SCRIPT_MODULES`, so RunFunction logged `Console.OnLoad not available` and the console window
-// was never created (`docs/engine/known-issues.md` carried it as an "interim host gap").
+// was never created (`docs/engine/verification/known-issues.md` carried it as an "interim host gap").
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";

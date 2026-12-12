@@ -200,7 +200,7 @@ UTC:     2026-12-08T18:56Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics — overland travel
-Port:    docs/engine/mechanics/exploration.md §"Overland routes" ("Campaign routing, travel time,
+Port:    docs/engine/mechanics/world/exploration.md §"Overland routes" ("Campaign routing, travel time,
          visit-state progression and ambush resolution are pending. The picker calls the host area
          loader directly.")
 Oracle:  core/WorldMap.cpp:248–315 (CalculateDistances), 361–395 (GetEncounterLink),
@@ -225,7 +225,7 @@ UTC:     2026-12-08T18:56Z
 Severity: P3
 Kind:    STALE
 Subsystem: docs/mechanics — fog default
-Port:    docs/engine/mechanics/exploration.md §"Movement, sight, and discovery" ("The browser fog
+Port:    docs/engine/mechanics/world/exploration.md §"Movement, sight, and discovery" ("The browser fog
          option … defaults off in the browser")
 Oracle:  core/Map.cpp:3086–3119 (UpdateFog), core/FogRenderer.cpp:60–80
 Finding: The browser draws fog by default and offers `?nofog` to switch it *off*

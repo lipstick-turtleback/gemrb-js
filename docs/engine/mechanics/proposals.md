@@ -1,14 +1,14 @@
 # Proposed behavior register
 
-[Specification](index.md) · [Evidence order](../specification-plan.md#evidence-order-for-every-rule)
+[Specification](index.md) · [Evidence order](../plans/specification-plan.md#evidence-order-for-every-rule)
 
 A proposal is an authored answer to an unresolved behavior question. It is provisional. It cannot establish GemRB parity or authorize a code change. Existing chapters predating this register still need a provenance pass.
 
 ## Register
 
-| ID                                                  | State    | Scope                                        | Evidence needed to retire it                                                                             |
-| --------------------------------------------------- | -------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [PROPOSED-0001](resource-archives.md#proposed-0001) | proposed | Atomic refusal of inconsistent archive spans | Compare both reader paths on truncated payloads and overflow, record a reviewed malformed-input contract |
+| ID                                                            | State    | Scope                                        | Evidence needed to retire it                                                                             |
+| ------------------------------------------------------------- | -------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [PROPOSED-0001](resources/resource-archives.md#proposed-0001) | proposed | Atomic refusal of inconsistent archive spans | Compare both reader paths on truncated payloads and overflow, record a reviewed malformed-input contract |
 
 ## Lifecycle
 

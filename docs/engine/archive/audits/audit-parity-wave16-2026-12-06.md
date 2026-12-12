@@ -50,7 +50,7 @@ Six auditors ran in parallel on disjoint, directory-level scopes, each following
 2. **Cite check** — every port comment's cited oracle range opened and compared (`check-oracle-cites`
    is range-only, so it cannot see a right-range/wrong-function cite; three slices found those).
 3. **Deep read** — the largest and least-audited files, branch by branch against the oracle.
-4. **Trap sweep** — the families in [`lessons-learned.md`](../../lessons-learned.md) (dropped seam
+4. **Trap sweep** — the families in [`lessons-learned.md`](../../verification/lessons-learned.md) (dropped seam
    arguments, `| 0` vs `>>> 0`, `Math.imul`, sentinels, iterator off-by-one, silent catches,
    unbounded loops/caches, host vocabulary, unresolved promises, optional calls to misspelt seams).
 5. One row per finding with severity, kind, port location, oracle cite, evidence, confidence; plus a

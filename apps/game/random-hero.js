@@ -38,7 +38,7 @@ const NAMES = [
 
 /**
  * Build a random hero and arm CharGenEnd (which raises EnterGame itself). The caller's
- * game loop runs it: the DevSetup dev entry (mechanics/boot-order.md §3) or createRandomHero.
+ * game loop runs it: the DevSetup dev entry (mechanics/runtime/boot-order.md §3) or createRandomHero.
  * @param {object} eng boot result
  * @param {{ rand?: () => number, campaignReady?: boolean }} [options] rand: a [0,1) source
  *   (tests seed it); campaignReady: LoadGame(None) already ran (DevStart did it)

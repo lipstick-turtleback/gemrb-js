@@ -65,7 +65,7 @@ Ordered by gameplay reachability. "Status" is as of `d24630be`.
 | 11  | **W9-UI-4** (reported HIGH→MED; kept for the record) | ui         | `boot.js:4131–4135`, `:5137–5160`                                                                                 | `Interface.cpp:737–744,774–778`; `GameControl.cpp:2176`                           | Host stand-ins for two engine dispatch mechanisms (`EF_OPENSTORE`→`storeEvents.onOpen` before `setEventFlag`; `ActionsWindow.UpdateActionsWindow`/`SelectionChanged`→`guiHooks`) plus a faked `getWindow("ACTWIN")` so the slice runs at all. The ported `GUISTORE` window chain stays unreachable while the diversion stands                               | open                                                                                                                                                                                                                                                                                                                                                              |
 
 **Downgraded on lead review (kept for traceability):** _W9-GUISC-2_ — the "main-menu **Options**
-dead-ends" half is an **accepted known issue** ([`known-issues.md:69`](../../known-issues.md), StartOpt needs the
+dead-ends" half is an **accepted known issue** ([`known-issues.md:69`](../../verification/known-issues.md), StartOpt needs the
 GUIOPT tree = future real-CHU-GUI milestone, and the refusal is the rule-12 log). The residual is real and
 new: `GUIScripts/bg2/QuitGame.py` exists upstream and has no port, so `TextScreen.js:297`'s
 `SetNextScript("QuitGame")` cannot resolve and the credits screen never quits → **MED**. This also corrects
@@ -192,7 +192,7 @@ Full rows with cites are in the raw reports; the recurring families:
 ## Verified clean (stop re-auditing these)
 
 - **Opcodes:** 354/354 BG2:EE-registered opcodes implemented (census built independently of
-  `mechanics/effects.md`, by joining `unhardcoded/bg2ee/effects.ids` to the three builders); 513 descriptors'
+  `mechanics/magic/effects.md`, by joining `unhardcoded/bg2ee/effects.ids` to the three builders); 513 descriptors'
   `EFFECT_*` flag words bit-identical to upstream (0 diffs).
 - **Script language:** 629/629 oracle action names and 426/426 trigger names resolve; **0/1045 flag
   mismatches** on `AF_BLOCKING`/`AF_INSTANT`/`AF_ALIVE`/`AF_CONTINUE`.

@@ -3,7 +3,7 @@
 // AreaExtension is 3 (PROImporter.cpp:88–91) travels, explodes, burns down and
 // expires — core/Projectile.cpp:1303–1355 (Update) + :1715–1805
 // (GetNextExplosionState) + :1490–1557 (InitExplodingPhase1). The frozen and
-// timestop gates at :1315–1323 are pinned here too, because mechanics/projectiles.md
+// timestop gates at :1315–1323 are pinned here too, because mechanics/magic/projectiles.md
 // §7 used to claim the whole area extension was unported.
 import assert from "node:assert/strict";
 import path from "node:path";

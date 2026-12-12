@@ -33,8 +33,8 @@ write, a reboot-only cache bug and four host-input leaks.
 Six parallel reviewers on disjoint scopes, each reading the port against the cited GemRB C++
 (oracle `_blobs_/gemrb-master/gemrb/` @ `cf82209`, read-only). Every reviewer was told to:
 
-- read `AGENTS.md`, [`lessons-learned.md`](../../lessons-learned.md) and
-  [`known-issues.md`](../../known-issues.md) first (accepted log lines are not findings);
+- read `AGENTS.md`, [`lessons-learned.md`](../../verification/lessons-learned.md) and
+  [`known-issues.md`](../../verification/known-issues.md) first (accepted log lines are not findings);
 - work from wave-14's own blind-spot list (§9 of
   [`audit-parity-wave14-2026-12-05.md`](audit-parity-wave14-2026-12-05.md)), not from §6's
   verified-clean list;

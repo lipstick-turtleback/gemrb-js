@@ -20,7 +20,7 @@ three parts:
    function-by-function against the oracle. A sample of the least-audited large files was
    also re-read.
 2. **Whole-engine mechanical checks.** Scripted censuses that cover all 438 files at once,
-   aimed at the failure classes recorded in [`lessons-learned.md`](../../lessons-learned.md):
+   aimed at the failure classes recorded in [`lessons-learned.md`](../../verification/lessons-learned.md):
    unwired DI stubs, silent `catch` blocks, unbounded loops, RNG/clock bypasses, host
    vocabulary, stale cites and missing upstream method names.
 3. **Gate truth.** A full `npm test` baseline (memory-guarded, BG2:EE data) before any

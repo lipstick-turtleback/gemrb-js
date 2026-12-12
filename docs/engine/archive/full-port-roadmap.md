@@ -1,13 +1,13 @@
 # Full-port roadmap — how every line of GemRB gets ported
 
 > **Superseded as the active priority (owner pivot, 2026-11-16).** The active plan is
-> now [boot-plan.md](../boot-plan.md) — make the game bootable. The mechanical copy this
+> now [boot-plan.md](../plans/boot-plan.md) — make the game bootable. The mechanical copy this
 > roadmap describes continues, but is ordered by what boot needs. Kept as the reference
 > for the completeness contract / waves / per-file loop.
 
 Date: 2026-11-13 (round 308) · Status: **reference (superseded by boot-plan)** ·
 Progress: [port-status.md](../port-status.md) (generated — the single source of truth) ·
-Conventions: [full-port-plan.md](../full-port-plan.md) · History: [decisions.md](../decisions.md)
+Conventions: [full-port-plan.md](../plans/full-port-plan.md) · History: [decisions.md](../decisions.md)
 
 ## 0. The contract
 
@@ -38,7 +38,7 @@ adapters → new e2e → then refactor.** How each step lands here:
 1. **1:1 port.** Translate file-by-file, class-for-class, method-for-method,
    keeping upstream names (`Actor.getStat`, `EffectQueue.applyEffect`,
    `GameScript` action tables). The C++→JS conventions are already law
-   ([full-port-plan.md](../full-port-plan.md)): integer masking at the exact points
+   ([full-port-plan.md](../plans/full-port-plan.md)): integer masking at the exact points
    GemRB masks (`>>> 0`, `& 0xffff`, signed reads), `Holder<T>`→GC objects,
    `core->Roll`→injected RNG, GUI/Video/Audio calls→host seams. **Quirk law:**
    every odd branch (unsigned compare, off-by-one, sign flip, "unused but

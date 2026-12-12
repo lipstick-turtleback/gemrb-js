@@ -8,7 +8,7 @@
 
 // Faithful 1:1 transcription of GemRB includes/ie_feats.h (round 311, wave 0).
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The IE_FEATS bitfield indices (mechanics/feats.md in the sim) — three ieDword
+// The IE_FEATS bitfield indices (mechanics/characters/feats.md in the sim) — three ieDword
 // stats hold them; count = 96 = 3 * 32 upstream.
 
 export const Feat = Object.freeze({

@@ -2252,7 +2252,7 @@ export class AreaMap extends Scriptable {
 
 	/**
 	 * DrawMap (Map.cpp:920–1180) — the area render loop. Layer order, the SelectObject
-	 * painter merge and the wall stencils follow mechanics/rendering-order.md. `viewport` is a
+	 * painter merge and the wall stencils follow mechanics/presentation/draw-order.md. `viewport` is a
 	 * Region in world coordinates; everything draws through the video driver at
 	 * `world - viewport.origin`.
 	 */

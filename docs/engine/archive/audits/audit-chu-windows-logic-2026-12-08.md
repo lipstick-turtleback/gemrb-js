@@ -6,7 +6,7 @@ December 8, 2026 · branch `truthfulness-sweep` · base `a21bf50b` · GemRB orac
 Follow-up to [`audit-chu-windows-look-2026-12-02.md`](audit-chu-windows-look-2026-12-02.md).
 That audit proved the CHU import and draw law. This pass reviews the **logic** each
 ported GUI script runs on its window against the matching `GUIScripts/*.py`, with the
-real-data harness ([`chu-window-audit-harness.md`](../../chu-window-audit-harness.md)) as
+real-data harness ([`chu-window-audit-harness.md`](../../verification/chu-window-audit-harness.md)) as
 evidence: `npm run chu:live` (party panels, click sweep) and `npm run chu:gallery`
 (every authored record). Every engine `Log()` line raised while a window opens or is
 clicked was treated as a lead (rule 12 makes them the cheapest signal).
@@ -130,7 +130,7 @@ clicked was treated as a lead (rule 12 makes them the cheapest signal).
   port uses closures.
 - After the fixes, `chu:live` over inventory / records / journal / mage / priest / map /
   options raises no GUI or SDL diagnostic; the remaining lines are boot/data noise
-  already listed in [`known-issues.md`](../../known-issues.md).
+  already listed in [`known-issues.md`](../../verification/known-issues.md).
 - GUICG23 (biography), GUICG24 (import chooser), GUICG6 (skills), GUICG8 (race), GUICG9
   (proficiencies) match `bg2/GUICG*.py`: control ids, strrefs, Back/Next scripts,
   MakeDefault/MakeEscape. GUICG8 mirrors `SetVarAssoc` radio state by hand, with the same

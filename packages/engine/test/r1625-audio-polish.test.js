@@ -1,4 +1,4 @@
-// r1625 audio polish pins (plan: docs/engine/mechanics/audio-system.md):
+// r1625 audio polish pins (plan: docs/engine/mechanics/presentation/audio.md):
 //  A9 Ambient ieWord/ieDword unsigned wraps (Ambient.cpp:13–21, :33–40)
 //  A8 WAVReader zero-filled fmt fields beyond fmtLen (WAVReader.cpp:139–143)
 //  (the A2/A3/A5 driver-seam pins moved to r1698-sdl-audio.test.js with the literal SDLAudio port)

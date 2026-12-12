@@ -6,7 +6,7 @@ Wave-19 parity audit · 2026-12-08 · slice S5 · **verification only** (no engi
 `git status --short` was **empty** at the start and at the end of every read below — no engine/test/docs file
 was dirty. Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, every cite
 relative to its `gemrb/` dir. Method: `grb-tmp/audit19/BRIEF.md` §Method 1–5. Laws: `AGENTS.md`; trap
-catalogue: `docs/engine/lessons-learned.md`.
+catalogue: `docs/engine/verification/lessons-learned.md`.
 
 **Scope (58 engine files I owned).**
 

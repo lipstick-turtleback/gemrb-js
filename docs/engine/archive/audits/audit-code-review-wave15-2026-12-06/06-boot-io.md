@@ -2,9 +2,9 @@
 
 ## Method
 
-Read in order: `AGENTS.md` (rules 1, 10–15, 21), `docs/engine/lessons-learned.md` (the
+Read in order: `AGENTS.md` (rules 1, 10–15, 21), `docs/engine/verification/lessons-learned.md` (the
 contract-bug families, esp. §1 dropped/defaulted seams, §3 two clocks, §11/§30 silent
-refusals, §46 unsupplied names), `docs/engine/known-issues.md` (accepted log lines — none
+refusals, §46 unsupplied names), `docs/engine/verification/known-issues.md` (accepted log lines — none
 of the findings below match an accepted line), and `audit-parity-wave14-2026-12-05.md`
 §6 (verified clean) / §9 (residual risk). Nothing in §6 was re-audited blindly;
 §9 items 3 and 4 (movie-decoder bodies, ACMReader tables) were only spot-read, as the
