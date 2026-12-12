@@ -658,3 +658,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   callbacks for reactivation. PST and IWD2 keep their separate paths.
   Both BG2 editions recovered priest slots and spells after a class switch.
   See the [audit](audit-level-up-spell-commit-2026-12-12.md).
+- **2026-12-12 · r2312 · Dual-class level-up and proficiency limits.**
+  Preserve the three picker levels, including the former class, and skip
+  HP updates until the advancing class surpasses it. Both the picker
+  and engine use the active dual-class or combined multiclass rate.
+  The window now reads proficiency limits from the shared kit table.
+  See the [audit](audit-dual-level-up-2026-12-12.md).

@@ -235,6 +235,23 @@ export function canLevelUp(actor, gameData, tables, opts = {}) {
 	return any ? { can: true, classes: out, dual: null } : { can: false, reason: "not-enough-xp" };
 }
 
+/** LUCommon.py:30–78, LevelUp.py:244–256 — picker levels are in class
+ * order. A dual's advancing class is first even when stored in IE_LEVEL2.
+ * Its former class stays in the second entry on both sides of the gain. */
+export function levelUpPickerLevels(actor, classes) {
+	const level1 = [0, 0, 0];
+	const level2 = [0, 0, 0];
+	for (const [i, entry] of classes.entries()) {
+		level1[i] = entry.level;
+		level2[i] = entry.newLevel;
+	}
+	if (classes.length === 1 && actor.isDualClassed?.()) {
+		const oldStat = classes[0].idx === 1 ? IE.IE_LEVEL : IE.IE_LEVEL2;
+		level1[1] = level2[1] = actor.getStat(oldStat);
+	}
+	return { level1, level2 };
+}
+
 /** LevelUp.py:148–182 prepares gains on open. Levels and their CLAB callbacks
  * are written by Done (:471–478), after the proficiency and skill picks. */
 export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
@@ -252,8 +269,12 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 		check.dual && check.classes[0].level <= oldLevel && classes[0].level > oldLevel
 			? { name: check.dual.oldName, level: oldLevel }
 			: null;
-	const hpClasses = check.dual && classes[0].level <= oldLevel ? [] : classes;
-	const hp = setupHP(actor, gameData, tables, { ...opts, classes: hpClasses }) ?? 0;
+	// LUCommon.py:352–356 returns before either HP write. Even a zero
+	// gain would otherwise copy temporary HP modifiers into the base stat.
+	const hp =
+		check.dual && classes[0].level <= oldLevel
+			? 0
+			: (setupHP(actor, gameData, tables, { ...opts, classes }) ?? 0);
 	setupSavingThrows(actor, gameData, tables, classes);
 	setupThaco(actor, gameData, tables, classes);
 	setupLore(actor, gameData, tables, classes);
@@ -271,12 +292,14 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 			firstCol >= 0
 				? profsTable.queryFieldUnsigned(profsTable.getRowIndex(name), firstCol) || 0
 				: 0;
-		const className = check.classes[0].name; // active class row name
+		// LUProfsSelection.py:176–188 uses the combined row for a multi
+		// and the new class for a dual.
+		const className =
+			check.classes.length > 1
+				? tables.id2ClassName[actor.getStat(IE.IE_CLASS)]
+				: check.classes[0].name;
 		const rate = rateOf(className);
-		// level1/level2 over the IE_LEVEL* slots, like the Python's slot arrays
-		const level1 = LEVEL_STATS.map((st) => actor.getBase(st));
-		const level2 = [...level1];
-		for (const c of check.classes) if (c.idx >= 0 && c.idx < 3) level2[c.idx] = c.newLevel;
+		const { level1, level2 } = levelUpPickerLevels(actor, check.classes);
 		const sum1 = level1.reduce((a, b) => a + b, 0);
 		if (sum1 === 0) profPoints = firstOf(className); // :190–191 chargen/dual start
 		if (check.classes.length > 1) {

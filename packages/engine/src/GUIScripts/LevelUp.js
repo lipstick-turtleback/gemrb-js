@@ -12,7 +12,10 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
-import { reactivateBaseClass as reactivateBaseClassCore } from "../core/LevelUp.js";
+import {
+	levelUpPickerLevels,
+	reactivateBaseClass as reactivateBaseClassCore,
+} from "../core/LevelUp.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import {
@@ -239,8 +242,7 @@ export function openLevelUpWindow(pc, services) {
 	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
 	// carries both per class.
 	const classes = result?.classes ?? [{ name: "", level: 0, newLevel: 0 }];
-	const level1 = classes.map((c) => c.level);
-	const level2 = classes.map((c) => c.newLevel);
+	const { level1, level2 } = levelUpPickerLevels(pc, classes);
 
 	const done = window.getControl(0);
 	const hla = chrome.ee ? window.getControl(126) : null; // :224 — BG2/EE only

@@ -6,6 +6,14 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T08:08Z · r2312 — Dual-class level-up and proficiency limits
+
+See the [audit](audit-dual-level-up-2026-12-12.md).
+
+| DU-2312 | P1 | level-up | `GUIScripts/LevelUp.js` | `LUCommon.py:30–78` | Swapped duals had no second picker level, leaving a NaN counter and Done disabled. | fixed r2312 (r2312-dual-levelup.test.js) |
+| HP-2312 | P1 | level-up | `core/LevelUp.js` | `LUCommon.py:352–356` | Inactive duals copied temporary HP changes to base HP. | fixed r2312 (r2312-dual-levelup.test.js) |
+| PF-2312 | P2 | proficiencies | `GUIScripts/LUProfsSelection.js` | `LUProfsSelection.py:176–218,228–241` | Dual and multiclass rates came from incorrect rows and the window missed kit limits. | fixed r2312 (r2312-dual-levelup.test.js) |
+
 ## 2026-12-12T00:30Z · r2311 — Level-up spell progression and reactivation
 
 See the [audit](audit-level-up-spell-commit-2026-12-12.md).

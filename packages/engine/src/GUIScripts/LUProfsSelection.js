@@ -16,6 +16,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
+import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { isAnyEE, isBG1, isBG2, isIWD1 } from "./GameCheck.js";
 import {
@@ -213,14 +214,15 @@ export function setupProfsWindow(
 		else Log(LogLevel.WARNING, "LUProfsSelection", "chargen main GUICG window 0 is unavailable");
 		window.getControl(offsets.textarea)?.setText(getString(9588));
 	}
-	// CommonTables.py:41–54 — the shared 2DA cache is the module's own globals; the helpers
-	// resolve it themselves when the bag is omitted (r2090).
-	const classTables = null;
-	// Class name (:176–184): a dual-class window cannot read the class being
-	// switched to, so the caller passes classid.
+	// LUProfsSelection.py:176–188,228–241 — a pending class switch
+	// supplies classid. Once switched, use the active class for rate and caps.
+	const classTables = getCommonTables();
+	const dual = isDualClassedDetailed(pc, true, classTables);
 	const className = classid
 		? getClassRowName(classid, "class", classTables)
-		: getClassRowName(pc.getStat(IE.IE_CLASS), "class", classTables);
+		: dual[0]
+			? dual[2]
+			: getClassRowName(pc, -1, classTables);
 	if (!className) {
 		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: no class row for the actor");
 		return null;
