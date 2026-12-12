@@ -179,6 +179,7 @@ import {
 	getToken as interfaceGetToken,
 	getUseContainer as interfaceGetUseContainer,
 	hasFeature as interfaceHasFeature,
+	isFreezed as interfaceIsFreezed,
 	loadProgress as interfaceLoadProgress,
 	playMovie as interfacePlayMovie,
 	querySlot as interfaceQuerySlot,
@@ -193,6 +194,7 @@ import {
 	setCutSceneRunner as interfaceSetCutSceneRunner,
 	setNextScript as interfaceSetNextScript,
 	setPause as interfaceSetPause,
+	togglePause as interfaceTogglePause,
 	updateString as interfaceUpdateString,
 	updateWorldMap as interfaceUpdateWorldMap,
 	isPlayingMovie,
@@ -205,6 +207,7 @@ import {
 	mainLoopFrame,
 	mouseScrollSpeed,
 	PauseFlags,
+	PauseState,
 	QuitFlags,
 	quitGame,
 	readItemServices,
@@ -3443,6 +3446,9 @@ export async function bootEngine({
 		getMilliseconds,
 		getGame: () => gameRef.game,
 		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		// Projectile::Update's core->IsFreezed() gate (Projectile.cpp:1315–1318) — it covers the
+		// Update calls outside the timer (:194, :1446, :1660); audit-pause-2026-12-12 PAU-2.
+		isFreezed: interfaceIsFreezed,
 		// MissileSound/ExplosionSound canonical path (Projectile.cpp:327–332,
 		// 1492, 1787): AudioSettings preset + AudioPlayback::Play.
 		audio: audioSvc,
@@ -4714,11 +4720,8 @@ export async function bootEngine({
 					setEventFlag(flag);
 				},
 				setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
-				togglePause: () => {
-					// Interface::TogglePause (Interface.cpp:4042–4049)
-					const pause = !(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
-					setPauseImpl(pause);
-				},
+				// Interface::TogglePause (Interface.cpp:4042–4049) — GameControl.cpp:779–781 space key
+				togglePause: () => togglePauseImpl(),
 				// Interface.h:723–727: resetting the level and requesting a redraw are distinct.
 				resetActionBar,
 				displayHeadHPNames: (show, viewport) => coreGameControl.displayHeadHPNames(show, viewport),
@@ -6821,10 +6824,7 @@ export async function bootEngine({
 			// GemRB.GamePause (GUIScript.cpp:10138–10160): toggle, or set and report
 			// whether the scripts are frozen; `quiet` carries the PF_* flags.
 			gamePause: (pause, quiet = 0) => {
-				if (pause === 2 /* PauseState::Toggle */) {
-					setPauseImpl(!(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS));
-					return coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS ? 1 : 0;
-				}
+				if (pause === 2 /* PauseState::Toggle */) return togglePauseImpl(); // GUIScript.cpp:10150
 				if (pause === 0 || pause === 1) {
 					setPauseImpl(pause === 1, {
 						quiet: Boolean(quiet & PauseFlags.QUIET),
@@ -7124,16 +7124,20 @@ export async function bootEngine({
 	/** Interface::SetPause (Interface.cpp:4051–4074) — canonical core/Interface.js law;
 	 * this wrapper maps the host options to PF_* flags and projects the red constant
 	 * through the async TLK/host seams. Shared by the host API and the script runtime. */
-	function setPauseImpl(on, { quiet = false, forced = false } = {}) {
-		const flags = (quiet ? PauseFlags.QUIET : 0) | (forced ? PauseFlags.FORCED : 0);
-		const changed = interfaceSetPause(Boolean(on), flags, {
+	// a hoisted builder, not a const: SetPause may run before this line during boot
+	function pauseSeams() {
+		return {
 			getGameControl: () => gameControl,
 			displayConstantString: (idx) => {
 				prefetchString(strRefs.loadedTable ? strRefs.get(idx, null) : idx)
 					.catch(() => "")
 					.then(() => emitString(hcString(idx), null, { color: "red" }));
 			},
-		});
+		};
+	}
+	function setPauseImpl(on, { quiet = false, forced = false } = {}) {
+		const flags = (quiet ? PauseFlags.QUIET : 0) | (forced ? PauseFlags.FORCED : 0);
+		const changed = interfaceSetPause(Boolean(on), flags, pauseSeams());
 		if (changed) {
 			logTo(logger, LOG_LEVEL.MESSAGE, "Pause", on ? "game paused" : "game unpaused", {
 				paused: Boolean(on),
@@ -7142,6 +7146,32 @@ export async function bootEngine({
 			});
 		}
 		return changed;
+	}
+
+	/** Interface::TogglePause (Interface.cpp:4042–4049) — the canonical core/Interface.js law
+	 * over the same seams; a refused toggle (cutscene, no GameControl) is logged (rule 12).
+	 * @returns {0|1} PauseState after the toggle */
+	function togglePauseImpl() {
+		const before = Boolean(gameControl?.getDialogueFlags() & DF_FREEZE_SCRIPTS);
+		const state = interfaceTogglePause(pauseSeams());
+		const after = state === PauseState.On;
+		if (after !== before) {
+			logTo(logger, LOG_LEVEL.MESSAGE, "Pause", after ? "game paused" : "game unpaused", {
+				paused: after,
+				toggled: true,
+			});
+		} else {
+			logTo(
+				logger,
+				LOG_LEVEL.WARNING,
+				"Pause",
+				"TogglePause refused (no GameControl or cutscene)",
+				{
+					paused: after,
+				},
+			);
+		}
+		return after ? 1 : 0;
 	}
 
 	// The GUIScript module's `core` and `displaymsg` services.
@@ -8424,6 +8454,9 @@ export async function bootEngine({
 		 * (PF_FORCED). @returns {boolean} whether the state changed
 		 */
 		setPause: (on, opts) => setPauseImpl(on, opts),
+		/** Interface::TogglePause (Interface.cpp:4042–4049): the unforced toggle every player
+		 * pause control uses (space, controller START, the clock dial). @returns {0|1} */
+		togglePause: () => togglePauseImpl(),
 		isPaused: () => Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS),
 		/** GameSetFormation(Which): choose one of the 5 preset formations (Game.WhichFormation). */
 		setFormation: (which) => {

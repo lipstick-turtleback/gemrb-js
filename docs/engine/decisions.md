@@ -751,3 +751,16 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-12 · r2329 · Signed character stats.** Read skill values, saving throws, AC, lore and resistances through GetPlayerStat (GUIScript.cpp:6132–6136). The [signed stats audit](audit-signed-stats-2026-12-12.md) shows how a penalty consumed the entire skill budget before the first press (LUSkillsSelection.py:279–296). Compare signed snapshots for Level Up gains (LevelUp.py:86–91,373–388).
 - **2026-12-12 · Archive and original plan deleted.** Owner directive: remove `_archive_/` (old web UI, e2e suites, Playwright config, old scripts, FNT copy, legacy `@grb/sim`) and the outdated `_plan_/plan.md`. Both last exist in `26dbfabf`; recover a file with `git show 26dbfabf:<path>`. Ledger rows that name `_archive_/…` paths stay as historical hints, so the port-status hygiene check and `port-ledger-targets.test.js` no longer test those paths on disk. Doc links into the archive became plain path references, and biome, Prettier, gitignore and the gate skip lists no longer mention either folder.
 - **2026-12-12 · Host shadow census merged.** The r2234 `apps/game/r2234-hud-shadow.test.js` checked the same law as `host-facade-shadow.test.js` (r2113), so its runtime check against the booted `guiScriptSvc()` moved into that file and the duplicate was deleted. The source scan cannot see facade members missing from the `const svc = {` literal, so the runtime check stays. Each bag's allowlist must now match exactly instead of acting as an upper bound. That exposed a stale HUD entry, `gameSelectPCSingle`, which `gui-window.js` no longer declares, so it was removed.
+- **2026-12-12 · r2330 · Pause freezes game animations.** `Animation` now reads one
+  engine-wide freeze probe (`setAnimationFreezeProbe`), installed the same way as the clock.
+  `Interface.js` installs its `isFreezed` (Interface.cpp:1887–1890) at module load, so every
+  `gameAnimation` holds its frame during a pause and resumes without skipping
+  (Animation.cpp:55–124). Before this, actors, area animations, water, VVCs, projectile sprites
+  and the clock gear kept moving. Before the first GameLoop, `update_scripts` is false
+  (Interface.h:342), so game animations start frozen, as they do upstream. Boot also gives
+  `Projectile::Update` its freeze gate, the controller START button reaches `TogglePause`,
+  and the host pause action uses the same unforced toggle, which a cutscene refuses. Nine
+  real-data tests called `GlobalTimer::Update` directly, without GameLoop, a state upstream
+  cannot reach. Their projectiles and VVCs froze, so after boot they now call `setUpdateScripts(true)`
+  (the harness was wrong, rule 13). See the [audit](audit-pause-2026-12-12.md) and
+  [`specs/pause.md`](specs/pause.md).

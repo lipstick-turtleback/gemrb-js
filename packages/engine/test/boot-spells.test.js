@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
+import { setUpdateScripts } from "../src/core/Interface.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { importSpell } from "../src/plugins/SPLImporter/SPLImporter.js";
 
@@ -25,6 +26,7 @@ async function bootSpellArena() {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");

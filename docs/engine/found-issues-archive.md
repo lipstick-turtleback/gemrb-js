@@ -6,6 +6,15 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T18:40Z · r2330 — Pause and unpause
+
+See the [pause audit](audit-pause-2026-12-12.md) and [`specs/pause.md`](specs/pause.md).
+
+| PAU-1 | P1 | animation | `core/Animation.js`, `core/Interface.js` | `Animation.cpp:55–124`, `Interface.cpp:1887–1890` | Nothing installed `core->IsFreezed()` into `Animation`, so actor stances, area animations, water tiles, VVCs, projectile sprites and the clock gear kept playing through the pause, and the resume gap correction never ran. | fixed r2330 (r2330-pause-freeze.test.js) |
+| PAU-2 | P3 | projectile | `boot.js` `projectileServices` | `Projectile.cpp:1315–1318` | The projectile services lacked `isFreezed`, so the freeze gate in `Projectile::Update` did nothing. | fixed r2330 (wired; gate pinned by batch18-projectile.test.js) |
+| PAU-3 | P3 | input | `apps/game/gui-window.js`, `core/GUI/View.js` | `View.cpp:854–857` | The host WindowManager had no `togglePause`, so controller START did nothing and logged nothing. | fixed r2330 (r2330-pause-freeze.test.js, autopause.test.js) |
+| PAU-4 | P3 | host | `apps/game/main.js` | `Interface.cpp:4053–4056` | The host `pause` menu action forced the pause and so paused during cutscenes. | fixed r2330 (autopause.test.js) |
+
 ## 2026-12-12T15:04Z · r2329 — Signed character stats
 
 See the [signed stats audit](audit-signed-stats-2026-12-12.md).

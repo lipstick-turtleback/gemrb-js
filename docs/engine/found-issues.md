@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T18:40Z · pause and unpause (r2330)
+
+See the [audit](audit-pause-2026-12-12.md). PAU-1…4 are fixed and
+[archived](found-issues-archive.md). Verified clean: SetPause, TogglePause and Autopause,
+GameLoop/IsFreezed/GSUpdate and GlobalTimer::Freeze, EE grey on pause, particles, weather,
+the AlwaysCenter, last-actor arrow, ONSCREEN_TEXT, trap-click, circle, footstep and
+party-overflow gates, the dialog pause bits, TextScreen and PauseGame, cutscene event
+blocking, pausing on minimise, and the wall-clock RGB pulse and VVC delay.
+
 ## 2026-12-12T15:10Z · host input paths and legacy drivers (r2324)
 
 See the [audit](audit-host-input-drivers-2026-12-12.md). HIN-1…3 are fixed and HIN-4 is

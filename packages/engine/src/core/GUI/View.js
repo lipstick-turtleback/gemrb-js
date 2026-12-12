@@ -352,7 +352,16 @@ export class View {
 			return this.onMouseDown?.(...this.#mouseArgs(mouseEventFromController(ce, true))) ?? false;
 		}
 		if (btn === ControllerButton.START) {
-			this.window?.manager?.services?.togglePause?.();
+			const togglePause = this.window?.manager?.services?.togglePause;
+			if (togglePause) togglePause();
+			// core->TogglePause() always exists upstream (View.cpp:855); a missing seam is
+			// logged (rule 12, audit-pause-2026-12-12 PAU-3).
+			else
+				Log(
+					LogLevel.WARNING,
+					"View",
+					"controller START: no TogglePause seam on the window manager",
+				);
 			return true;
 		}
 		if (btn === ControllerButton.GUIDE) {

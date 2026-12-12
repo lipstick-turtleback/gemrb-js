@@ -24,7 +24,7 @@ import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
-import { ANI_DEFAULT_FRAMERATE, setAnimationClock } from "./Animation.js";
+import { ANI_DEFAULT_FRAMERATE, setAnimationClock, setAnimationFreezeProbe } from "./Animation.js";
 import { ScriptableType } from "./Core.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
@@ -2193,6 +2193,11 @@ export function setUpdateScripts(value) {
 export function isFreezed() {
 	return !updateScriptsValue;
 }
+
+// Animation.cpp:61,85 read core->IsFreezed(): every Animation follows this one answer
+// (audit-pause-2026-12-12 PAU-1 — the seam was never installed, so game animations ran
+// through the pause).
+setAnimationFreezeProbe(isFreezed);
 
 /** GSUpdate (Interface.cpp:2466–2473) — run the timer only while unpaused. */
 export function gsUpdate(update, timer) {

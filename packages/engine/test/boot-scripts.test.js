@@ -14,6 +14,7 @@ import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_MB, TargetMode } from "../src/core/GUI/GameControl.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { setUpdateScripts } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { CONT_LOCKED } from "../src/core/Scriptable/Container.js";
@@ -62,6 +63,7 @@ async function bootArena(classId = 2) {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	dialogWindowStack(eng);
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
@@ -341,6 +343,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	const guiManager = dialogWindowStack(eng);
 	const events = [];
 	const feedback = [];
@@ -557,6 +560,7 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	const events = [];
 	const centers = [];
 	eng.onDebugEvent = (event) => events.push(event);
@@ -839,6 +843,7 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 		audio,
 		getMilliseconds: () => 0,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");

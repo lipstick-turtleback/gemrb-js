@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../../src/boot.js";
+import { setUpdateScripts } from "../../src/core/Interface.js";
 
 export const quiet = {
 	warning() {},
@@ -24,6 +25,7 @@ export async function bootItemArena() {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");

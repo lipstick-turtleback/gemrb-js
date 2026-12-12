@@ -195,6 +195,9 @@ export function prepareHudWindowManager(eng, services = {}) {
 		// the fullscreen and input-grab toggles (Video.js:270,308).
 		toggleFullscreenMode: () => eng.video?.toggleFullscreenMode?.() ?? false,
 		toggleGrabInput: () => eng.video?.toggleGrabInput?.() ?? false,
+		// View::OnControllerButtonDown START → core->TogglePause() (View.cpp:854–857);
+		// audit-pause-2026-12-12 PAU-3 — the manager had no seam, so START did nothing.
+		togglePause: () => eng.togglePause(),
 		// EventMgr.cpp:247–249/263–265 (CaptureMouse on press/release) and
 		// TextContainer.cpp:818/824/848/924 (Start/StopTextInput) — the video driver owns them
 		captureMouse: (on) => eng.video?.captureMouse?.(on),

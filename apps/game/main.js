@@ -1385,7 +1385,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		map: () => hudCanvas?.toggleMap() ?? warnNoHud("MapWindow"),
 		wizard: () => hudCanvas?.toggleSpellbook() ?? warnNoHud("SpellbookWindow"),
 		priest: () => hudCanvas?.togglePriestSpellbook() ?? warnNoHud("PriestSpellbookWindow"),
-		pause: () => eng.setPause(!eng.isPaused(), { forced: true }),
+		// The unforced Interface::TogglePause every upstream pause control uses (space,
+		// controller START, Clock.py:20 GamePause(2, 0)) — refused in cutscenes (PAU-4).
+		pause: () => eng.togglePause(),
 		rest() {
 			hudCanvas?.closeTop();
 			void eng.restParty();
