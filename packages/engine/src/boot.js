@@ -4237,6 +4237,22 @@ export async function bootEngine({
 	// DoStep denominator, Movable.cpp:499), GroundCircleBAM*, TextScreenSpeed, the PST voodoo
 	// range, MaxFXOpcode and the MinWidth/MinHeight floor — from the game type's gemrb.ini.
 	loadGemRBINIScalars(gameIni, { gameData, features, config });
+	// Port addition (rule 12): upstream builds the display from config.Width/Height
+	// (Interface.cpp:458–466), so the two can never differ there. Here the host's driver
+	// owns the display size, so a config that disagrees would make every script reading
+	// GetSystemVariable(SV_WIDTH/SV_HEIGHT) lay out for the wrong screen (GUIOPTExtra.py:81's
+	// full-screen window shrank to 640×480 on a 1024×768 display) — say so.
+	{
+		const shown = getVideoDriver()?.screenSize;
+		if (shown && (shown.w !== config.Width || shown.h !== config.Height)) {
+			logTo(
+				logger,
+				LOG_LEVEL.WARNING,
+				"Core",
+				`config Width/Height ${config.Width}x${config.Height} differ from the ${shown.w}x${shown.h} display; SV_WIDTH/SV_HEIGHT will not match the screen`,
+			);
+		}
+	}
 
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);

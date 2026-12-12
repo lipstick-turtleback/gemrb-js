@@ -265,7 +265,9 @@ export async function openHarness(opts = {}) {
 		filesystem: new NodeFilesystem(root),
 		compression: nodeCompression,
 		video,
-		config: { gamePath: root },
+		// GemRB.cfg Width/Height = the display size (Interface.cpp:458–466), so the GUI
+		// scripts' SV_WIDTH/SV_HEIGHT name the canvas the harness renders.
+		config: { gamePath: root, Width: width, Height: height },
 		logger: harnessLogger(diagnostics),
 		getMilliseconds: () => 0,
 	});

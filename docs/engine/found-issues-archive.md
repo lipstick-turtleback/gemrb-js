@@ -6,6 +6,10 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T12:20Z · r2322 — Hidden options window size
+
+| SCR-1 | P2 | host config / GUI | `apps/game/main.js`, `tools/chu-harness.mjs`, `boot.js` | `Interface.cpp:458–466`, `GUIOPTExtra.py:81`, `ScrollView.cpp:15–27` | The hosts built a 1024×768 display but left config.Width/Height at 640×480, so SV_WIDTH/SV_HEIGHT were wrong. The full-screen Hidden options window shrank to 640×480 and scrolled its content out of view. | fixed r2322 (r2322-screen-size-config.test.js) |
+
 ## 2026-12-12T12:10Z · r2321 — SDL proxy round 2: subsystems, controllers, one SDL per page
 
 See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).

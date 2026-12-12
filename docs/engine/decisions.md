@@ -715,3 +715,11 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   because GemRB leaves text input on at 0 Hz. Two older pins changed to the verified SDL behaviour: no device before
   SDL_INIT_JOYSTICK, and recenter events before REMOVED.
   See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).
+- **2026-12-12 · r2322 · Display size in the host config.**
+  Upstream builds the display from config.Width/Height (Interface.cpp:458–466), so
+  SV_WIDTH/SV_HEIGHT always name the screen. The web host and the CHU harness built a
+  1024×768 display and left the config at 640×480. GUIOPTExtra's Hidden options window
+  (GUIOPTExtra.py:81) then shrank from 864×710 to 640×480, and
+  ScrollView::ContentView::SizeChanged scrolled it to (−65, −190). That pushed the title,
+  help and Done/Cancel off screen. Both hosts now pass the display size as Width/Height,
+  and boot logs a mismatch. The ScrollView law is unchanged.

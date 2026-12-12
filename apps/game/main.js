@@ -519,6 +519,14 @@ async function boot(gameFilesystem, label, source = {}) {
 		filesystem,
 		compression: webCompression,
 		config: {
+			// GemRB.cfg Width/Height (InterfaceConfig.h:81–82): upstream builds the display
+			// from these (Interface.cpp:458–466), so GetSystemVariable(SV_WIDTH/SV_HEIGHT)
+			// always names the real screen. The host's display is the frame above; leaving
+			// them unset reported 640×480 on a 1024×768 screen, and GUIOPTExtra's
+			// full-screen "Hidden options" window shrank to 640×480 and scrolled its content
+			// out of view.
+			Width: frameWidth,
+			Height: frameHeight,
 			worldMap,
 			globalScript: worldMap === "WORLDM25" ? "BALDUR25" : "BALDUR",
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
