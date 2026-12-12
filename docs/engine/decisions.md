@@ -643,3 +643,12 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   and translates the index once. PST feedback uses the flag-aware string
   reader and the PST close label (InventoryCommon.py:880–895,928–939).
   See the [audit](audit-scroll-inventory-2026-12-12.md).
+- **2026-12-12 · r2310 · Record sheet ability tables.**
+  Use the GUI ability binding for every row, including exceptional strength,
+  and calculate reaction from the selected actor through GetReaction.
+  PST uses the fighter name check for the warrior CON column. Classic BG2
+  and BG2:EE tests check both the numeric rows and localized text.
+  See the [audit](audit-record-ability-bonuses-2026-12-12.md).
+  Priest bonuses use the total minus base slots. The classic demo lacks
+  detection fonts so the label explicitly asks the flag-aware string binding
+  to resolve its level tag. See the [priest slot audit](audit-priest-bonus-slots-2026-12-12.md).

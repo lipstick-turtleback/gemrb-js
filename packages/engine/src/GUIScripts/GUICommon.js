@@ -637,7 +637,7 @@ export function isWarrior(actor, svc, tables = null) {
 	const className = getClassRowName(actor, -1, t);
 	const hasWarriorName = (name) =>
 		["FIGHTER", "PALADIN", "RANGER", "MONK", "BARBARIAN"].some((c) => name.includes(c));
-	if (isPST(svc)) return hasWarriorName(className); // no column there (:646–648)
+	if (isPST(svc)) return className.includes("FIGHTER"); // GUICommon.py:644–648
 	const warrior = hasWarriorName(className);
 	if (isDualClassed(actor, t)) {
 		const dualedFrom = actor.getStat(IE.IE_MC_FLAGS) & MC_WAS_ANY_CLASS;

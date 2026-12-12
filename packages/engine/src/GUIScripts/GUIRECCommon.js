@@ -16,6 +16,7 @@ import { Color } from "../core/RGBAColor.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
+import { STRING_FLAGS } from "../core/StringMgr.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { GTV, tableGetValue, textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
@@ -613,7 +614,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 }
 
 /** GetAbilityBonuses (GUIRECCommon.py:510–565): the strength/dexterity/con/int
- * bonus block of the record sheet. GA is Actor::GetAbilityBonus on the stat value. */
+ * bonus block of the record sheet. GA (GUIRECCommon.py:507–508) reads an ability table column via GemRB.GetAbilityBonus. */
 export function getAbilityBonuses(pc, svc, expand = true) {
 	const isPst = isPST(svc);
 	const names = isPst
@@ -621,13 +622,18 @@ export function getAbilityBonuses(pc, svc, expand = true) {
 		: [10315, 10332, 10336, 10337, 10338, 10339, 10340, 10341, 10342, 10343, 10347];
 	const stats = [];
 	stats.push(names[0]); // Ability bonuses
-	const ga = (stat, col) => pc.getAbilityBonus?.(stat, col, pc.getStat(stat)) ?? 0;
+	if (!svc.GetAbilityBonus) {
+		Log(LogLevel.WARNING, "GUIRECCommon", "GetAbilityBonuses: missing GetAbilityBonus binding");
+		return expand ? "" : [];
+	}
+	const ga = (stat, col) => svc.GetAbilityBonus(stat, col, pc.getStat(stat));
 	const str = pc.getStat(IE.IE_STR);
 	const ex = pc.getStat(IE.IE_STREXTRA);
-	stats.push([names[1], pc.getAbilityBonus?.(IE.IE_STR, 0, str, ex) ?? 0, "p"]); // to hit
-	stats.push([names[2], pc.getAbilityBonus?.(IE.IE_STR, 1, str, ex) ?? 0, "p"]); // damage
-	stats.push([names[3], pc.getAbilityBonus?.(IE.IE_STR, 2, str, ex) ?? 0, "0"]); // open doors
-	stats.push([names[4], pc.getAbilityBonus?.(IE.IE_STR, 3, str, ex) ?? 0, "0"]); // weight allowance
+	const strength = (col) => svc.GetAbilityBonus(IE.IE_STR, col, str, ex);
+	stats.push([names[1], strength(0), "p"]); // to hit
+	stats.push([names[2], strength(1), "p"]); // damage
+	stats.push([names[3], strength(2), "0"]); // open doors
+	stats.push([names[4], strength(3), "0"]); // weight allowance
 	stats.push([names[5], ga(IE.IE_DEX, 2), "0"]); // AC
 	stats.push([names[6], ga(IE.IE_DEX, 1), "p"]); // missile adjustment
 	if (!isPst) stats.push([names[7], ga(IE.IE_DEX, 0), "p"]); // reaction
@@ -659,9 +665,14 @@ export function getBonusSpells(pc, svc, expand = true) {
 	for (let level = 0; level < 7; level++) {
 		svc.SetToken?.("SPELLLEVEL", String(level + 1));
 		const base = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level, 0);
-		const bonus = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level) - base;
-		if (bonus)
-			stats.push(isPST(svc) ? [4239, bonus, "p"] : [svc.getString?.(10345) ?? "", bonus, "p"]);
+		// GUIScript.cpp:8094–8102 defaults Bonus to 1. The core method defaults to false.
+		const bonus = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level, true) - base;
+		if (!bonus) continue;
+		// GUIRECCommon.py:577–585. Port addition: request tag resolution for the
+		// untagged level label even when a stripped demo lacks the font markers
+		// that enable it globally (Start.py:37–40, TLKImporter.cpp:400).
+		const label = isPST(svc) ? 4239 : svc.gs.getString(10345, STRING_FLAGS.RESOLVE_TAGS);
+		stats.push([label, bonus, "p"]);
 	}
 	if (expand) {
 		stats.push("\n");

@@ -6,6 +6,19 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T00:21Z · r2310 — Record sheet ability tables
+
+See the [audit](audit-record-ability-bonuses-2026-12-12.md).
+
+See also the [priest slot audit](audit-priest-bonus-slots-2026-12-12.md).
+
+| PR-2311 | P2 | records | `GUIRECCommon.js` | `GUIRECCommon.py:567–589` | Reading the base count twice hid all bonus priest slots. | fixed r2310 (gui-records.test.js) |
+| PR-2312 | P3 | spellbook | `Spellbook.js` | `Spellbook.cpp:660–674` | Wisdom bonuses could exceed the 16-bit slot count. | fixed r2310 (batch59-spellbook.test.js) |
+| PR-2313 | P3 | records | `GUIRECCommon.js` | `TLKImporter.cpp:400` | Untagged demo labels exposed the spell level token. | fixed r2310 (gui-records.test.js) |
+| REC-2310 | P2 | records | `GUIScripts/GUIRECCommon.js` | `GUIRECCommon.py:507–565` | Ability table columns became scores and exceptional strength was lost. | fixed r2310 (gui-records.test.js) |
+| AB-2310 | P2 | GUI bindings | `plugins/GUIScript/GUIScript.js` | `GUIScript.cpp:10373–10415` | Missing lore, wisdom and reaction cases silently returned zero. | fixed r2310 (r1720-python-bindings-gui.test.js) |
+| WAR-2310 | P3 | records | `GUIScripts/GUICommon.js` | `GUICommon.py:644–648` | PST granted warrior CON to non-fighter warrior names. | fixed r2310 (gui-records.test.js) |
+
 ## 2026-12-12T00:17Z · r2309 — Scribing scrolls and identification feedback
 
 See the [audit](audit-scroll-inventory-2026-12-12.md).

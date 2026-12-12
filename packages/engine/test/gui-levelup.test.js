@@ -383,7 +383,11 @@ for (const [edition, install, env] of [
 		const description = records.getControl(45);
 		description.setText("Old record");
 		let portraitRefreshes = 0;
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 0);
+		eng.game.selectPCSingle(pc.InParty);
 		bindRecordsWindow(records, pc, {
+			GetAbilityBonus: eng.guiScriptSvc().GetAbilityBonus,
 			loadWindow,
 			getString: eng.getString,
 			SetToken: (name, value) => eng.getTokenDictionary().set(name, value),
@@ -431,6 +435,15 @@ for (const [edition, install, env] of [
 		// the [p] markup is consumed by TextArea::SetText (:446–515), not echoed back
 		assert.ok(!overview.includes("[p]"), "paragraph markup parsed, not literal");
 		assert.ok(overview.includes(eng.getString(10315)), "ability bonuses heading");
+		const allowance = eng.gameData.getStrengthBonus(
+			3,
+			pc.getStat(IE.IE_STR),
+			pc.getStat(IE.IE_STREXTRA),
+		);
+		assert.ok(
+			overview.includes(eng.getString(10338) + ": " + allowance),
+			"preview uses the strength table",
+		);
 		assert.ok(overview.includes(eng.getString(17379)), "saving throws heading");
 		assert.ok(overview.includes(eng.getString(32204)), "BG2 resistances heading");
 		assert.ok(overview.includes(eng.getString(16480)), "<CLASS>: Level <LEVEL> header");
