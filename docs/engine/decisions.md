@@ -743,3 +743,5 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   CHU harness page runs on an SDL display, and TrueType rastering lives in `font-face.js`.
   The first-click problem seen in the Claude browser pane was the pane: it never delivered
   the `mousedown`. See the [audit](audit-host-input-drivers-2026-12-12.md).
+- **2026-12-12 · r2325 · Dual-class spell grants.** Validate the class switch before saving ranks and skills. Grant divine spells after removing the former class's casting and before the Wisdom refresh. The direct entry uses the same slot tables without selecting wizard spells. See the [audit](audit-dual-class-spell-grants-2026-12-12.md).
+  Use the BG2 GUI layout for proficiency selection, display and reactivation on BG:EE and IWD:EE. The eight legacy IDs overlap health and defense stats. Direct switches store former ranks using the same routine as the picker. See the [proficiency audit](audit-dual-proficiency-stats-2026-12-12.md).

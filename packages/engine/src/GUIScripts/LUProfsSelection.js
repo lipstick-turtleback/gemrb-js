@@ -18,7 +18,7 @@ import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js"
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG1, isBG2, isIWD1 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isIWD1, usesBG2GUI } from "./GameCheck.js";
 import {
 	getClassRowName,
 	getKitIndex,
@@ -183,6 +183,31 @@ function buildRows(
 		});
 	}
 	return rows;
+}
+
+// DualClass.py:464–471, LUProfsSelection.py:429–448 — save the old
+// ranks in bits 3–5. Without a picker only automatic starting ranks apply.
+export function saveDualClassProfs(actor, className, svc, picks = null) {
+	const offset = usesBG2GUI(svc) ? BG2_PROFS_TABLE_OFFSET : 0;
+	const rows =
+		picks ??
+		buildRows(
+			actor,
+			svc.gameData,
+			className,
+			LUPROFS_TYPE_DUALCLASS,
+			getCommonTables(),
+			offset,
+			svc,
+		);
+	if (!rows) {
+		Log(LogLevel.WARNING, "LUProfsSelection", "Cannot store old ranks without weapprof.2da");
+		return;
+	}
+	for (const { profID, current } of rows) {
+		const old = actor.getStat(profID) & 7;
+		setPlayerStat(svc, actor, profID, (old << 3) | current);
+	}
 }
 
 /**
@@ -448,18 +473,18 @@ export function setupProfsWindow(
 		},
 		/** ProfsSave (:429–451): BG2/EE dispel/reapply, dual-class back bits, SetPlayerStat. */
 		save(actor) {
+			if (proftype === LUPROFS_TYPE_DUALCLASS)
+				return saveDualClassProfs(actor, className, svc, rows);
 			const proficiencyEffect = isBG2(svc) || isAnyEE(svc);
 			for (const r of rows) {
 				let saveProf = r.current;
 				if (proftype === LUPROFS_TYPE_CHARGEN && proficiencyEffect) {
 					actor.fxqueue.removeAllEffectsWithParam("Proficiency", r.profID);
-				} else if (proftype !== LUPROFS_TYPE_DUALCLASS) {
-					saveProf = (actor.getStat(r.profID) & 0x38) | saveProf;
 				} else {
-					saveProf = ((actor.getStat(r.profID) & 0x07) << 3) | saveProf;
+					saveProf = (actor.getStat(r.profID) & 0x38) | saveProf;
 				}
 				setPlayerStat(svc, actor, r.profID, saveProf);
-				if (proficiencyEffect && proftype !== LUPROFS_TYPE_DUALCLASS && saveProf) {
+				if (proficiencyEffect && saveProf) {
 					applyNamedEffect(actor, "Proficiency", saveProf, r.profID);
 				}
 			}

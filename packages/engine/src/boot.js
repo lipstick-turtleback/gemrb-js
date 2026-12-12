@@ -391,6 +391,7 @@ import * as ContainerGui from "./GUIScripts/Container.js";
 import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
 import * as DevSetupGui from "./GUIScripts/DevSetup.js";
 import * as DevStartGui from "./GUIScripts/DevStart.js";
+import { grantDualClassSpells } from "./GUIScripts/DualClass.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import { fixRaceTable } from "./GUIScripts/FixRaceTable.js";
 import * as GameGui from "./GUIScripts/Game.js";
@@ -492,6 +493,7 @@ import * as SubRacesIwd2Gui from "./GUIScripts/iwd2/SubRaces.js";
 import { levelUpServices } from "./GUIScripts/LevelUp.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as LUCommonGui from "./GUIScripts/LUCommon.js";
+import { saveDualClassProfs } from "./GUIScripts/LUProfsSelection.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
@@ -6347,7 +6349,17 @@ export async function bootEngine({
 
 	/** DCMainDonePress's numeric class switch (DualClass.py:148–240), run by core/DualClass.js. */
 	async function dualClassSeam(pc, newClassName, opts = {}) {
-		const r = dualClass(pc, gameData, classTables, newClassName, opts);
+		// DualClass.py:511–534 — the window supplies its picks. A direct
+		// switch uses the same slot tables without opening a picker.
+		const family = guiGameFamilyFlags();
+		const grants =
+			family.isPST || family.isIWD2
+				? {}
+				: {
+						saveProfs: (actor) => saveDualClassProfs(actor, newClassName, guiScriptSvc()),
+						grantSpells: (actor, name) => grantDualClassSpells(actor, name, guiScriptSvc()),
+					};
+		const r = dualClass(pc, gameData, classTables, newClassName, { ...grants, ...opts });
 		if (r.ok) pc.refreshEffects?.();
 		return r;
 	}
@@ -8637,7 +8649,6 @@ export async function bootEngine({
 		},
 		/** CanDualClass (GUICommon.py:545): eligibility and the classes the character may switch to. */
 		canDualClass: (pc) => canDualClass(pc, gameData, classTables),
-		/** Dual-class the PC into `newClassName` (the numeric core of DCMainDonePress; no pick screens). */
 		dualClass: dualClassSeam,
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
 		/** Records order, with the original class frozen on a dual. */

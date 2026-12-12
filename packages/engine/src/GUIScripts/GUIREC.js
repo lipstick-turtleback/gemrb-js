@@ -25,6 +25,7 @@ import {
 	isIWD1,
 	isIWD2,
 	isIWDEE,
+	usesBG2GUI,
 } from "./GameCheck.js";
 import {
 	canDualClass,
@@ -685,7 +686,7 @@ function getWeaponProficiencies(pc, svc) {
 		stats.push("\n");
 		return typeSetStats(stats, pc, svc);
 	}
-	const offset = isBG2OrEE(svc) ? 8 : 0;
+	const offset = usesBG2GUI(svc) ? 8 : 0;
 	for (let i = offset; i < table.getRowCount(); i++) {
 		const text = table.queryFieldSigned(i, isIWD1(svc) ? 3 : 1); // GUIREC.py:546–551
 		let stat = Number.parseInt(table.queryField(i, 0), 10) || 0;

@@ -145,6 +145,9 @@ function removeOldClassCasting(actor, { newMageSpells = false } = {}) {
 /**
  * DCMainDonePress's numeric core.
  * @param {object} [opts]
+ * @param {Function} [opts.saveProfs] save selected ranks after validation
+ * @param {Function} [opts.grantSpells] grant casting before the class write
+ * @param {Function} [opts.saveSkills] commit the new skills after casting
  * @param {boolean} [opts.newMageSpells] the dual flow's "new class casts mage spells" pick
  *   (DualClass.py `NewMageSpells`) — false strips the old wizard slots
  * @returns {{ok: boolean, reason?: string, classRow?: string}}
@@ -166,6 +169,8 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 			comboRow = classes.getRowName(i);
 	const comboId = comboRow && tables.className2ID[comboRow];
 	if (!comboId) return { ok: false, reason: "no-combo" };
+	// DualClass.py:156–157 — save ranks before removing the old abilities.
+	opts.saveProfs?.(actor);
 	// remove the old class abilities
 	actor.applyKit(true);
 	// DualClass.py:167–172 — and the old class's casting (r1689 W10-ITEM-7)
@@ -177,6 +182,9 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 	// class's (r1648 W10-ITEM-5). The core twin is CharGen.resolveClassAbilities (core/ may
 	// not import GUIScripts/, so GUICommon.AddClassAbilities cannot be called here).
 	resolveClassAbilities(actor, gameData, tables, [{ name: newClassName, level: 1, diff: 1 }]);
+	// DualClass.py:178–182 — after old casting is cleared, before the class write.
+	opts.grantSpells?.(actor, newClassName);
+	opts.saveSkills?.(actor); // DualClass.py:184–185
 	// mark the dual class, then move the levels into the dual layout (order matters, see DCMainDonePress)
 	const was = classes.queryFieldSigned(oldName, "MC_WAS_ID");
 	actor.setBase(IE.IE_MC_FLAGS, actor.getBase(IE.IE_MC_FLAGS) | was);

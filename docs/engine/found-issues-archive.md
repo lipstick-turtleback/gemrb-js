@@ -6,6 +6,16 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T14:25Z · r2325 — Dual-class casting
+
+See the [spell audit](audit-dual-class-spell-grants-2026-12-12.md) and [proficiency audit](audit-dual-proficiency-stats-2026-12-12.md).
+
+| AU-2325 | P1 | dual class | `boot.js` | `DualClass.py:511–534,178–182` | Direct class switches omitted level-one spell slots and priest spells. | fixed r2325 (r2325-dual-spells.test.js) |
+| AU-2325b | P1 | dual class | `GUIScripts/DualClass.js` | `DualClass.py:178–185`, `Actor.cpp:2721–2738,2873` | Done granted priest spells after the Wisdom bonus pass. | fixed r2325 (r2325-dual-spells.test.js) |
+| AU-2325c | P2 | dual class | `core/DualClass.js` | `DualClass.py:156–185` | Refused switches committed pending ranks and skills. | fixed r2325 (r1913-dualclass-done.test.js, r2325-dual-spells.test.js) |
+| AU-2325d | P1 | dual class | `GUIScripts/DualClass.js`, `GUIREC.js`, `LevelUp.js` | `DualClass.py:464–471`, `LevelUp.py:529–550` | BG:EE and IWD:EE used HP and defense stats as proficiency rows. | fixed r2325 (r2325-dual-proficiencies.test.js) |
+| AU-2325e | P1 | dual class | `LUProfsSelection.js` | `LUProfsSelection.py:443–448` | Direct class switches left former ranks active. | fixed r2325 (r2325-dual-proficiencies.test.js) |
+
 ## 2026-12-12T15:10Z · r2324 — host input paths and legacy drivers
 
 See the [audit](audit-host-input-drivers-2026-12-12.md).

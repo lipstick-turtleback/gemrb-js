@@ -28,7 +28,7 @@ import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isAnyEE, isBG1, isBG2, isBG2OrEE, isBGEE, isIWD1, isIWDEE } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBGEE, isIWD1, isIWDEE, usesBG2GUI } from "./GameCheck.js";
 import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
 import { getHLACount, openHLAWindow } from "./LUHLASelection.js";
@@ -431,7 +431,8 @@ export function levelUpServices(svc) {
 			const spells = getNewSpells(actor, classes, svc);
 			return () => saveNewSpells(actor, spells, svc);
 		},
-		isBG2OrEE: isBG2OrEE(svc),
+		// LevelUp.py:532–548 — use the same proficiency rows as the picker.
+		isBG2OrEE: usesBG2GUI(svc),
 		isBG1: isBG1(svc),
 		applyNamedEffect,
 		getPriestSpellTable: (table) => getPriestSpellTable(table, svc),
