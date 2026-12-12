@@ -24,7 +24,7 @@ const MANIFEST = join(ROOT, "port-manifest.json");
 const DRY = process.argv.includes("--dry");
 
 if (!existsSync(ORACLE)) {
-	console.error("oracle checkout missing: _blobs_/gemrb-master (see docs/bg2-demo-data.md)");
+	console.error("oracle checkout missing: _blobs_/gemrb-master (see README.md, Upstream GemRB)");
 	process.exit(1);
 }
 

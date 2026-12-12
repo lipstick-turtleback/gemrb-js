@@ -93,7 +93,7 @@ entry index). `ResourceManager` caches decoded objects (`gamedata->Get*`
 families: `GetResource`, `GetResourceStream`, `Exists`, `GetSpriteForResRef`,
 `GetCreature`, `GetScript` …). The TLK (`dialog.tlk`) sits outside BIFs and
 backs every string; `game->GetStrRef(id)` resolves text lazily.
-`docs/bg2-demo-data.md` documents our on-disk layout mirror.
+See [test data locations](../../README.md#test-data-locations) and [KEY and BIFF lookup](mechanics/resource-archives.md).
 
 ## 4. Game → Maps → Actors object graph
 

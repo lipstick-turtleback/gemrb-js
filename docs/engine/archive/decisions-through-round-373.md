@@ -3739,7 +3739,7 @@ when a route is pending.
 
 ## 2026-11-11 — round 111: web UI overhaul spec (v2)
 
-Land [`docs/web/ui-overhaul.md`](../../web/ui-overhaul.md) as the law for the
+Land the original web redesign plan (since retired) as the law for the
 browser overlay rebuild: frosted-glass Preact chrome (SCSS design tokens,
 esbuild sass plugin), the top debug row retired into a movable,
 open/close rectangular `#devtools` panel open by default in dev/debug
@@ -4403,7 +4403,7 @@ also clears its pending protagonist interaction when stopping
 that actor. Modal abilities remain outside this command's current
 model. Quick equipment and consumable actions still use the
 protagonist's inventory, so the dock displays them only for a
-sole protagonist selection. The [HUD spec](../../web/hud-parity.md)
+sole protagonist selection. The original HUD spec (since retired)
 records the target mode, actor-specific slots, and group formation
 work needed for broader parity.
 

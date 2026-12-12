@@ -46,9 +46,8 @@ traces a playable slice using original data. Use [port status](../port-status.md
 The [worked examples](worked-examples.md) trace concrete starting positions,
 combat rolls, saving throws, effect clocks, merchant prices, and the Waste
 Golem quest. Use the [verification checklist](mechanics-verification-checklist.md)
-to compare these and other mechanics with GemRB. The
-[HUD behavior spec](../../web/hud-parity.md) covers how the same actions
-are presented and dispatched in the browser.
+to compare these and other mechanics with GemRB. See [HUD and action bar](message-window-hud.md)
+for presentation and [interaction](interaction.md) for command dispatch.
 
 ## Engine law, by subsystem
 

@@ -196,9 +196,7 @@ to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
   copied from here into `packages/engine/test/fixtures/gemrb-demo/`).
 - `_blobs_/bg2-demo/game` — canonical BG2 demo data root (chitin.key, dialog.tlk,
   `data/*.bif`, `override/`). Build it from the original ISO with
-  [`scripts/extract-bg2-demo.sh`](scripts/extract-bg2-demo.sh); provenance and layout
-  rationale in [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md). Its bytes stay out of
-  git.
+  [`scripts/extract-bg2-demo.sh`](scripts/extract-bg2-demo.sh). Keep game data out of Git.
 - `_blobs_/Baldur's Gate II Enhanced Edition` — local BG2:EE data for the
   real-data checks in `npm test`.
 - `_blobs_/Icewind Dale Enhanced Edition` — local Icewind Dale: Enhanced Edition

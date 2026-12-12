@@ -235,7 +235,7 @@ Use [progression](progression.md), [dialogue](dialog.md),
 
 ## P1 — HUD and interaction parity
 
-Use the [HUD behavior spec](../../web/hud-parity.md) and
+Use the [HUD and action bar](message-window-hud.md) and
 [interaction spec](interaction.md).
 
 - [ ] **HUD-01 Selection and input.** Compare no selection, one,

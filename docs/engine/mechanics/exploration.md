@@ -36,7 +36,7 @@ the protagonist, it also clears the browser's pending interaction
 so stopping outside a chest cannot open it on the next tick.
 `GUIScripts/Clock.py:10–26`, `GUIScripts/ActionsWindow.py:1231–1234`,
 `plugins/GUIScript/GUIScript.cpp:10740–10759`.
-[HUD and actor commands](../../web/hud-parity.md)
+[Actor commands](interaction.md) · [HUD and action bar](message-window-hud.md)
 
 ## Movement, sight, and discovery
 

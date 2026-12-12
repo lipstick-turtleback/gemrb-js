@@ -377,7 +377,7 @@ These figures describe this install, rather than retail BG2 or all mods.
 The eight checked viewer floors are AR0601–AR0607 and AR0714. The source
 documentation's claim that this demo KEY omits ITM, SPL and EFF is
 contradicted by the current install's counts. Earlier negative opcode
-censuses that relied on that premise need revalidation. [Demo data notes](../../../bg2-demo-data.md)
+censuses that relied on that premise need revalidation. [Test data locations](../../../../README.md#test-data-locations)
 
 ### Scripts
 
