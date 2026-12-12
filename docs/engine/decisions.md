@@ -631,3 +631,9 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   Actor.cpp:10368–10379. The regression test exercises named kit rows,
   percentage truncation, Strong Back and movement thresholds using a
   parsed 2DA. See the [audit](audit-encmod-2026-12-12.md).
+- **2026-12-12 · r2308 · IWD2 domain spells and wizard scrolls.**
+  Follow the four-argument actor call in GUIScript.cpp:8523–8525. Domain
+  spells retain the level assigned by the cleric kit. IWD2 scrolls check
+  the wizard book and skip the classic count limit. A character with
+  mage levels learns into the wizard book (Spellbook.py:712–734,884–887).
+  See the [spell learning audit](audit-domain-learning-2026-12-12.md).

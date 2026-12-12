@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T00:09Z · r2308 — IWD2 spell learning
+
+See the [spell learning audit](audit-domain-learning-2026-12-12.md).
+
+| DOM-2308 | P2 | spells | `GUIScripts/Spellbook.js` | `Spellbook.py:738–746`, `GUIScript.cpp:8523–8525` | The extra kit argument forced every domain spell onto page zero. | fixed r2308 (r1993-iwd2-spells.test.js) |
+| SCR-2308 | P2 | spells | `GUIScripts/Spellbook.js` | `Spellbook.py:712–734,880–896` | Scrolls checked the cleric book, used a classic capacity limit and omitted the wizard destination. | fixed r2308 (r1993-iwd2-spells.test.js) |
+
 ## 2026-12-12T00:01Z · r2307 — Kit carrying capacity
 
 See the [encumbrance audit](audit-encmod-2026-12-12.md).

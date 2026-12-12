@@ -4,6 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "../src/core/globals.js";
+import { CREItem, IE_INV_ITEM } from "../src/core/Inventory.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -11,6 +13,8 @@ import {
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
+import { IE_SPL } from "../src/core/Spell.js";
 import {
 	IE_IWD2_SPELL_CLERIC,
 	IE_IWD2_SPELL_DOMAIN,
@@ -18,6 +22,10 @@ import {
 	IE_IWD2_SPELL_SHAPE,
 	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_WIZARD,
+	LSR_KNOWN,
+	LSR_LEVEL,
+	LSR_OK,
+	Spellbook,
 } from "../src/core/Spellbook.js";
 import {
 	getCommonTables,
@@ -27,9 +35,11 @@ import {
 import { LEVELS, learnAnySpells } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { setupSpellsWindow } from "../src/GUIScripts/iwd2/Spells.js";
 import {
+	cannotLearnSlotSpell,
 	getIWD2Spells,
 	getLearnableDomainSpells,
 	getLearnablePriestSpells,
+	learnFromScroll,
 	learnPriestSpell,
 	learnPriestSpells,
 	unsetupSpellLevels,
@@ -389,7 +399,7 @@ test("Spellbook.py:738–748 — the three LearnPriestSpell forms", () => {
 	// classic: LearnSpell(pc, spell) — the defaults plus the binding's -1 (all books) mask
 	learnPriestSpell(pc, "SPPR101", 0x4000, 2, fakeSvc({ gameType: "bg2" }));
 	assert.deepEqual(svc.book.learned, [
-		["SPPR101", 0, 128, 0, 2], // 1 << IE_IWD2_SPELL_DOMAIN
+		["SPPR101", 0, 128, 2], // 1 << IE_IWD2_SPELL_DOMAIN
 		["SPPR101", 0, 2], // 1 << IE_IWD2_SPELL_CLERIC
 		["SPPR101", 0, -1], // the classic form: LearnSpell's defaults, the all-books mask
 	]);
@@ -589,4 +599,113 @@ test("Spells.py:68–72 — a sorcerer book opens the picker with the book type 
 		lines.every((l) => !l.message.includes("not ported yet")),
 		"the picker itself is ported now",
 	);
+});
+
+test("domain spells use the kit's assigned page through Actor.LearnSpell, once per level", (t) => {
+	Spellbook.releaseMemory();
+	t.after(() => {
+		Spellbook.releaseMemory();
+		resetCommonTables();
+	});
+	const tables = {
+		classes: classesTable(),
+		clskills: classSkillsTable(),
+		listdomn: table(["0", "1", "DOMAIN_RESREF"], {
+			DOMAIN: { 0: 3, 1: 2, DOMAIN_RESREF: "DOMAIN" },
+		}),
+	};
+	installTables(tables);
+	for (const [kit, page] of [
+		[64, 2],
+		[32, 1],
+	]) {
+		let reads = 0;
+		const gameData = {
+			loadTable: (name) => tables[name],
+			getSpell(Name) {
+				reads++;
+				return { Name, SpellType: IE_SPL.PRIEST, SpellLevel: 5 };
+			},
+			freeSpell() {},
+		};
+		const pc = new Actor({ gameData, hasFeature: (flag) => flag === GFFlags.HAS_SPELLLIST });
+		pc.Modified[IE.IE_KIT] = kit;
+		const svc = { gameType: "iwd2", gameData };
+		const book = pc.spellbook;
+		assert.ok(book.isIWDSpellBook());
+		for (let i = 0; i < 5; i++) book.setMemorizableSpellsCount(1, IE_IWD2_SPELL_DOMAIN, i);
+		learnPriestSpells(pc, page, IE_IWD2_SPELL_DOMAIN, svc, "CLERIC");
+		assert.equal(book.getTotalKnownSpellsCount(), 0);
+		learnPriestSpells(pc, page + 1, IE_IWD2_SPELL_DOMAIN, svc, "CLERIC");
+		assert.equal(book.getKnownSpellsCount(IE_IWD2_SPELL_DOMAIN, page), 1);
+		const known = book.getKnownSpell(IE_IWD2_SPELL_DOMAIN, page, 0);
+		assert.equal(known.SpellResRef, "DOMAIN");
+		assert.equal(book.memorizeSpell(known, true), true);
+		assert.equal(book.getMemorizedSpell(IE_IWD2_SPELL_DOMAIN, page, 0).SpellResRef, "DOMAIN");
+		assert.equal(book.memorizeSpell(known, true), false, "only one domain slot");
+		learnPriestSpells(pc, 5, IE_IWD2_SPELL_DOMAIN, svc, "CLERIC");
+		assert.equal(reads, 1, "the second walk sees the already learned spell");
+		assert.equal(book.getTotalKnownSpellsCount(), 1);
+		learnPriestSpell(pc, "NORMAL", IE_IWD2_SPELL_CLERIC, 0, svc);
+		assert.equal(book.getKnownSpellsCount(IE_IWD2_SPELL_CLERIC, 4), 1);
+	}
+});
+
+test("IWD2 scrolls check the wizard book and retain the difficulty level gate", (t) => {
+	Spellbook.releaseMemory();
+	t.after(() => {
+		Spellbook.releaseMemory();
+		resetCommonTables();
+	});
+	installTables({ classes: classesTable(), clskills: classSkillsTable() });
+	const getSpell = (Name) => ({ Name, SpellType: IE_SPL.WIZARD, SpellLevel: 2 });
+	const gameData = {
+		getSpell,
+		freeSpell() {},
+		getXPBonus: () => 0,
+		getIntelligenceBonus: () => 100,
+	};
+	const pc = new Actor({
+		gameData,
+		gameDifficulty: 0,
+		hasFeature: (flag) => flag === GFFlags.HAS_SPELLLIST,
+	});
+	pc.Modified[IE.IE_LEVELMAGE] = 1;
+	pc.Modified[IE.IE_CLASS] = 3;
+	const svc = {
+		gameType: "iwd2",
+		getSpell,
+		gs: { getVar: () => 0 },
+		GetAbilityBonus: (_stat, column) => (column === 1 ? 1 : 0),
+	};
+	const ref = "TESTSPL";
+	const book = pc.spellbook;
+	pc.learnSpell(ref, 0, 1 << IE_IWD2_SPELL_CLERIC);
+	assert.equal(book.getKnownSpellsCount(IE_IWD2_SPELL_CLERIC, 1), 1);
+	assert.equal(
+		cannotLearnSlotSpell(svc, pc, ref),
+		LSR_OK,
+		"a cleric copy does not block the wizard",
+	);
+	assert.equal(cannotLearnSlotSpell(svc, pc, "OTHER"), LSR_OK, "no classic count cap");
+	svc.gs.getVar = () => 3;
+	assert.equal(cannotLearnSlotSpell(svc, pc, ref), LSR_LEVEL);
+	svc.gs.getVar = () => 0;
+	const stack = new CREItem();
+	stack.ItemResRef = "SCROLL";
+	stack.Flags = IE_INV_ITEM.STACKED;
+	stack.Usages[0] = 3;
+	stack.Weight = 0;
+	pc.inventory.Slots[4] = stack;
+	pc.getBookMask = () => assert.fail("a wizard has an explicit destination");
+	assert.equal(learnFromScroll(svc, pc, 4, "SCROLL", ref), LSR_OK);
+	assert.equal(pc.inventory.getSlotItem(4).Usages[0], 2);
+	assert.equal(book.getKnownSpellsCount(IE_IWD2_SPELL_WIZARD, 1), 1);
+	assert.equal(cannotLearnSlotSpell(svc, pc, ref.toLowerCase()), LSR_KNOWN);
+	pc.Modified[IE.IE_LEVELMAGE] = 0;
+	pc.learnSpell = (_ref, _flags, mask) => {
+		assert.equal(mask, -1);
+		return LSR_OK;
+	};
+	learnFromScroll(svc, pc, 4, "SCROLL", "OTHER");
 });
