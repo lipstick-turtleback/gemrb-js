@@ -11,6 +11,7 @@
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { splitGamePath } from "@grb/engine/core/Resources/game-path.js";
 
 const APP_STORE_CONTAINERS = [
 	"com.beamdog.baldursgateenhancededition",
@@ -146,10 +147,10 @@ export class NodeFilesystem {
 	 */
 	#locate(posix) {
 		if (!path.isAbsolute(posix)) {
-			return { base: this.root, parts: posix.split("/").filter(Boolean) };
+			return { base: this.root, parts: splitGamePath(posix) };
 		}
 		const base = path.parse(posix).root;
-		return { base, parts: posix.slice(base.length).split(/[\\/]/).filter(Boolean) };
+		return { base, parts: splitGamePath(posix.slice(base.length).replaceAll("\\", "/")) };
 	}
 
 	/** @private */
@@ -201,14 +202,29 @@ export class NodeFilesystem {
 		return cur;
 	}
 
+	/**
+	 * Open a file. A directory is no file: GemRB's FileStream::Open refuses whatever FileExists
+	 * rejects (FileStream.cpp:50–66), and the other hosts throw ENOENT for it too (audit UNI-2).
+	 * The file is named by its resolved actual-case path, relative to the root when inside it,
+	 * so log lines read the same on every host (UNI-3).
+	 */
 	openSync(posix) {
 		const abs = this.resolveSync(posix);
-		if (abs === null) {
-			const err = new Error(`No such file: ${posix} (under ${this.root})`);
+		const stat = abs === null ? null : fsSync.statSync(abs);
+		if (!stat || stat.isDirectory()) {
+			const what = stat ? "Not a file" : "No such file";
+			const err = new Error(`${what}: ${posix} (under ${this.root})`);
 			err.code = "ENOENT";
 			throw err;
 		}
-		return new NodeRandomAccessFile(abs, fsSync.statSync(abs).size, posix);
+		return new NodeRandomAccessFile(abs, stat.size, this.#displayName(abs));
+	}
+
+	/** Actual-case path relative to the root when inside it, else the absolute path (UNI-3). */
+	#displayName(abs) {
+		const rel = path.relative(this.root, abs);
+		if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return abs;
+		return rel.split(path.sep).join("/");
 	}
 
 	existsSync(posix) {
@@ -422,8 +438,13 @@ export class NodeFilesystem {
 			err.code = "ENOENT";
 			throw err;
 		}
-		const { size } = await fs.stat(abs);
-		return new NodeRandomAccessFile(abs, size, posix);
+		const stat = await fs.stat(abs);
+		if (stat.isDirectory()) {
+			const err = new Error(`Not a file: ${posix} (under ${this.root})`);
+			err.code = "ENOENT";
+			throw err;
+		}
+		return new NodeRandomAccessFile(abs, stat.size, this.#displayName(abs));
 	}
 
 	async exists(posix) {

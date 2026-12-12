@@ -6,6 +6,18 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T13:30Z · r2323 — platform portability: one answer on every host
+
+See the [audit](audit-platform-portability-2026-12-12.md).
+
+| UNI-1 | P2 | game paths | every `GameFilesystem` host | `VFS.cpp:349–372` | `.` and `..` components resolved on some hosts and not others; six private path splitters. | fixed r2323 (r2323-filesystem-conformance.test.js; `core/Resources/game-path.js`) |
+| UNI-2 | P3 | Node files | `platform-node/src/filesystem.js` | `FileStream.cpp:50–66` | `openSync` opened a directory as a file; every other host throws ENOENT. | fixed r2323 (r2323-filesystem-conformance.test.js) |
+| UNI-3 | P3 | Node files | `platform-node/src/filesystem.js` | — | Opened files were named by the requested path, not the actual-case path the other hosts report. | fixed r2323 (r2323-filesystem-conformance.test.js) |
+| UNI-4 | P2 | web zlib | `platform-web/src/compression.js` | `ZLibManager.cpp:67–68` | No `inflateSyncInfo`, so the browser could not seek a padded zlib chunk's tail back as Node and upstream do. | fixed r2323 (r2323-platform-portability.test.js) |
+| UNI-5 | P3 | async fs forms | `memory-fs.js`, `http-filesystem.js` | rule 12 | Memory's async `exists`/`list` ignored directories; an HTTP listing error returned `[]` silently. | fixed r2323 (r2323-filesystem-conformance.test.js, r2323-platform-portability.test.js) |
+| UNI-6 | P3 | docs | `platform-interface.md` | rule 7 | Described `packages/core`/`sim`, `apps/web`, a DOM `UiService` and a round-206 migration list. | fixed r2323 (rewritten) |
+| UNI-7 | P3 | dead seams | `contracts.js`, `platform-web/src/{video,input}.js` | rule 13 | `VideoService`/`AudioService`/`InputService` typedefs and the `createVideoService`/`createInputService` stand-ins were used by nothing but their own tests. | fixed r2323 (deleted with their tests) |
+
 ## 2026-12-12T12:20Z · r2322 — Hidden options window size
 
 | SCR-1 | P2 | host config / GUI | `apps/game/main.js`, `tools/chu-harness.mjs`, `boot.js` | `Interface.cpp:458–466`, `GUIOPTExtra.py:81`, `ScrollView.cpp:15–27` | The hosts built a 1024×768 display but left config.Width/Height at 640×480, so SV_WIDTH/SV_HEIGHT were wrong. The full-screen Hidden options window shrank to 640×480 and scrolled its content out of view. | fixed r2322 (r2322-screen-size-config.test.js) |

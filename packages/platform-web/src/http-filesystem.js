@@ -12,6 +12,7 @@
 // travel as an x-user-defined string (each char's low byte is one byte). Reads go through the
 // shared block cache (block-cache.js): one request per 1 MiB block of an original file.
 
+import { normalizeGamePath, splitGamePath } from "@grb/engine/core/Resources/game-path.js";
 import { blockCache } from "./block-cache.js";
 
 const inWorker =
@@ -95,7 +96,7 @@ export class HttpFilesystem {
 	}
 
 	#url(relPosix) {
-		const clean = relPosix.split("/").filter(Boolean).map(encodeURIComponent).join("/");
+		const clean = splitGamePath(relPosix).map(encodeURIComponent).join("/");
 		return `${this.base}/${clean}`;
 	}
 
@@ -105,7 +106,7 @@ export class HttpFilesystem {
 	}
 
 	#key(relPosix) {
-		return relPosix.toLowerCase();
+		return normalizeGamePath(relPosix).toLowerCase();
 	}
 
 	/** @param {string} relPosix */
@@ -215,7 +216,7 @@ export class HttpFilesystem {
 
 	/** Case-insensitive resolution (GemRB ResolveFilePath): the entry or null. */
 	#statSync(relPosix) {
-		const parts = relPosix.split("/").filter(Boolean);
+		const parts = splitGamePath(relPosix);
 		if (parts.length === 0) return { name: "", dir: true, size: 0, path: "" };
 		const out = [];
 		let entry = null;
@@ -273,7 +274,11 @@ export class HttpFilesystem {
 		const qs = relPosix ? `?dir=${encodeURIComponent(relPosix)}` : "";
 		try {
 			const res = await fetch(`${this.base}/-/ls${qs}`);
-			if (!res.ok) return [];
+			if (!res.ok) {
+				// rule 12 (audit UNI-5): an HTTP error is a failed listing, not an empty folder
+				this.log?.("warning", `directory listing ${relPosix || "."} returned HTTP ${res.status}`);
+				return [];
+			}
 			return await res.json();
 		} catch (err) {
 			// r1690 W10-PLG-20 (rule 12): a failed listing is an empty one, and it says so

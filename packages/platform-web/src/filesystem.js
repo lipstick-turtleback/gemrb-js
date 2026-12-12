@@ -12,6 +12,7 @@
  * @module filesystem
  */
 
+import { normalizeGamePath, splitGamePath } from "@grb/engine/core/Resources/game-path.js";
 import { BlobRandomAccessFile } from "./blob-sync.js";
 
 /**
@@ -75,12 +76,12 @@ export class WebFilesystem {
 
 	/** @private */
 	async #listing(dirRel) {
-		const cacheKey = dirRel.toLowerCase();
+		const cacheKey = normalizeGamePath(dirRel).toLowerCase();
 		const cached = this.listingCache.get(cacheKey);
 		if (cached) return cached;
 		/** @type {Map<string, string>} */
 		const map = new Map();
-		const parts = dirRel.split("/").filter(Boolean);
+		const parts = splitGamePath(dirRel);
 		let dir = this.root;
 		let found = true;
 		for (let i = 0; i < parts.length; i++) {
@@ -112,7 +113,7 @@ export class WebFilesystem {
 	 * @returns {Promise<string|null>}
 	 */
 	async resolve(relPosix) {
-		const parts = relPosix.split("/").filter(Boolean);
+		const parts = splitGamePath(relPosix);
 		const out = [];
 		let dir = this.root;
 		for (const part of parts) {
@@ -175,7 +176,7 @@ export class WebFilesystem {
 		}
 		let node = this.syncTree;
 		const out = [];
-		for (const part of relPosix.split("/").filter(Boolean)) {
+		for (const part of splitGamePath(relPosix)) {
 			node = node.dir ? node.children.get(part.toLowerCase()) : undefined;
 			if (!node) return null;
 			out.push(node.name);

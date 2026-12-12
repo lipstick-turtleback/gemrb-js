@@ -9,6 +9,15 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T13:30Z · platform portability — one answer on every host (r2323)
+
+See the [audit](audit-platform-portability-2026-12-12.md). UNI-1…7 are fixed and
+[archived](found-issues-archive.md). Verified clean: every filesystem host agrees on doubled
+and trailing slashes, the root, empty directories, missing paths, paths through a file,
+actual-case listings, EOF and out-of-range reads and missing-path mtimes; directory mtime
+(Node real, others null) is accepted by the contract; the pathfinder worker slots, the
+`TimeService`, `blob-sync.js` and `block-cache.js` need no change.
+
 ## 2026-12-12T12:10Z · SDL proxy round 2 — subsystems, controllers, one SDL per page (r2321)
 
 See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md). SWA-13…20 are fixed and

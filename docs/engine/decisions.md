@@ -723,3 +723,14 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   ScrollView::ContentView::SizeChanged scrolled it to (−65, −190). That pushed the title,
   help and Done/Cancel off screen. Both hosts now pass the display size as Width/Height,
   and boot logs a mismatch. The ScrollView law is unchanged.
+- **2026-12-12 · r2323 · One answer on every host.** A conformance test now serves one game
+  tree from the Node, memory, File System Access, HTTP and save-overlay filesystems and
+  requires identical answers. All hosts now split paths with the engine's `splitGamePath()`:
+  `.` is dropped and `..` pops one component, as the OS does for GemRB's `access()`-first
+  `ResolveCase` (VFS.cpp:349–372). A directory is never opened as a file
+  (FileStream.cpp:50–66), and opened files carry their actual-case name. The web zlib
+  codec reports consumed input as Node's does, finding the stream end from its Adler-32
+  trailer, so `ZLibManager` seeks padding back in browsers too. The retired round-206
+  `VideoService`/`AudioService`/`InputService` contracts and their unused stand-ins are
+  deleted (rule 13). `platform-interface.md` now describes the engine, SDL and the
+  remaining services. See the [audit](audit-platform-portability-2026-12-12.md).
