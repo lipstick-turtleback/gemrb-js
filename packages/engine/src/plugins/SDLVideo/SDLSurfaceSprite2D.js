@@ -360,10 +360,91 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 		this.texFormat ??= SDL.SDL_PIXELFORMAT_UNKNOWN;
 		this.texture ??= null;
 		this.staleTexture ??= false;
+		// Port deviation (owner directive 2026-12-12): the shaded twin of a 32-bit sprite.
+		this.shadedMode = BlitFlags.NONE;
+		this.shadedTexture = null;
+		this.staleShaded = false;
+	}
+
+	/**
+	 * Port deviation (owner directive 2026-12-12; not in the default GemRB build).
+	 * Upstream's non-GL build greys and sepias only paletted sprites, through
+	 * ShadePalette (.cpp:180–184). For `Bpp > 1` PrepareForRendering returns NONE
+	 * (:202–210), and only the GL shader's u_greyMode (SDL20Video.cpp:478–485) reaches
+	 * 32-bit textures. On EE the PVRZ tiles are 32-bit, so the pause grey
+	 * (Map.cpp:929–932) and AF_DREAM sepia missed the whole floor. Here a 32-bit sprite
+	 * draws from a twin texture with the same per-pixel shader (Pixels.h ShaderGreyscale /
+	 * ShaderSepia), and reports GREY/SEPIA as consumed. The twin lives only while the
+	 * effect is on, so at most one per sprite.
+	 */
+	prepareForRendering(renderflags, tint = null) {
+		const consumed = super.prepareForRendering(renderflags, tint);
+		if (this.format.Bpp <= 1) return consumed;
+		let shade = BlitFlags.NONE;
+		if (renderflags & BlitFlags.GREY) shade = BlitFlags.GREY;
+		else if (renderflags & BlitFlags.SEPIA) shade = BlitFlags.SEPIA;
+		if (shade !== this.shadedMode) {
+			this.shadedMode = shade;
+			this.staleShaded = true;
+			if (!shade) this.#dropShaded();
+		}
+		return consumed | shade;
+	}
+
+	#dropShaded() {
+		if (this.shadedTexture) {
+			textureReaper?.unregister(this.shadedToken);
+			SDL.SDL_DestroyTexture(this.shadedTexture);
+		}
+		this.shadedTexture = null;
+		this.shadedToken = null;
+	}
+
+	/** The shaded twin texture, rebuilt when the mode or the pixels change. */
+	#getShadedTexture(renderer) {
+		if (this.shadedTexture && !this.staleShaded) return this.shadedTexture;
+		const temp = SDL.SDL_ConvertSurfaceFormat(this.getSurface(), SDL.SDL_PIXELFORMAT_RGBA32, 0);
+		if (!temp) {
+			Log(LogLevel.ERROR, "SDLTextureSprite2D", `shaded texture: ${SDL.SDL_GetError()}`);
+			this.shadedMode = BlitFlags.NONE;
+			return this.getTexture(renderer);
+		}
+		const px = temp.pixels;
+		const c = new Color();
+		const shader = this.shadedMode === BlitFlags.GREY ? shaderGreyscale : shaderSepia;
+		for (let y = 0; y < temp.h; y++) {
+			let o = y * temp.pitch;
+			for (let x = 0; x < temp.w; x++, o += 4) {
+				c.r = px[o];
+				c.g = px[o + 1];
+				c.b = px[o + 2];
+				shader(c);
+				px[o] = c.r;
+				px[o + 1] = c.g;
+				px[o + 2] = c.b;
+			}
+		}
+		if (this.shadedTexture) {
+			SDL.SDL_UpdateTexture(this.shadedTexture, null, temp.pixels, temp.pitch);
+		} else {
+			this.shadedTexture = SDL.SDL_CreateTextureFromSurface(renderer, temp);
+			if (this.shadedTexture) {
+				this.shadedToken = {};
+				textureReaper?.register(this, this.shadedTexture, this.shadedToken);
+			} else {
+				// rule 12: log, then draw unshaded rather than retry every frame
+				Log(LogLevel.ERROR, "SDLTextureSprite2D", `shaded texture: ${SDL.SDL_GetError()}`);
+				this.shadedMode = BlitFlags.NONE;
+			}
+		}
+		SDL.SDL_FreeSurface(temp);
+		this.staleShaded = false;
+		return this.shadedTexture ?? this.getTexture(renderer);
 	}
 
 	/** ~SDLTextureSprite2D (.cpp:296–299). */
 	dispose() {
+		this.#dropShaded();
 		textureReaper?.unregister(this);
 		SDL.SDL_DestroyTexture(this.texture);
 		this.texture = null;
@@ -378,8 +459,9 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 		return s;
 	}
 
-	/** GetTexture (.cpp:310–326). */
+	/** GetTexture (.cpp:310–326), plus the shaded twin (port deviation above). */
 	getTexture(renderer) {
+		if (this.shadedMode && this.format.Bpp > 1) return this.#getShadedTexture(renderer);
 		if (this.texture === null) {
 			this.texture = SDL.SDL_CreateTextureFromSurface(renderer, this.getSurface());
 			this.texFormat = SDL.SDL_QueryTexture(this.texture).format;
@@ -403,6 +485,7 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 	/** OnSurfaceUpdate (.cpp:328–331). */
 	onSurfaceUpdate() {
 		this.staleTexture = true;
+		this.staleShaded = true;
 	}
 
 	/**

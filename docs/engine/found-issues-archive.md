@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T22:40Z · r2334 — EE water and 32-bit grey
+
+See the [audit](audit-ee-water-grey-2026-12-12.md) and [mechanics/rendering.md](mechanics/rendering.md).
+
+| WATER-1 | P2 | rendering | `core/TileOverlay.js` | `TileOverlay.cpp:63–96`, `WEDImporter.cpp:57` | BG2:EE PVRZ water cells swap the primary and secondary tile roles, so GemRB's DrawOverlay order put half-transparent water over shoreline terrain as squares. | fixed r2334 as an owner-approved deviation: NearInfinity-style composition (r2334-ee-water-grey.test.js) |
+| GREY-1 | P2 | rendering | `plugins/SDLVideo/SDLSurfaceSprite2D.js` | `SDLSurfaceSprite2D.cpp:180–184,202–210`, `Map.cpp:929–932` | The default build shades only palettes, so the EE pause grey and AF_DREAM sepia missed every 32-bit PVRZ floor tile. | fixed r2334 as an owner-approved deviation: a shaded twin texture (r2334-ee-water-grey.test.js) |
+
 ## 2026-12-12T22:10Z · r2333 — Engine service bags
 
 See the [bag audit](audit-engine-bags-2026-12-12.md).

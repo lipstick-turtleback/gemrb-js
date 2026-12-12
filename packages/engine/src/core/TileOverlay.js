@@ -64,7 +64,35 @@ export class TileOverlay {
 				const tile = this.tiles[y * this.size.w + x];
 				const anim = tile.getAnimation(); // :35 — door tiles if any
 				const p = new Point(x * 64 - viewport.x, y * 64 - viewport.y); // :39
-				this.videoDriver?.blitGameSprite(anim.nextFrame(), p, blitFlags, tintcol);
+				const frame = anim.nextFrame();
+
+				// Port deviation (owner directive 2026-12-12, WATER-1): EE water cells are
+				// composed, not stacked (see eeWaterCell / drawEEWaterOverlay).
+				if (tile.om && !tile.tileIndex && this.eeWaterCell(tile, frame)) {
+					let drew = false;
+					let eeMask = 2;
+					for (let z = 1; z < overlays.length; z++) {
+						if (
+							this.drawEEWaterOverlay(
+								tile,
+								overlays[z],
+								eeMask,
+								p,
+								frame,
+								tintcol,
+								blitFlags,
+								!drew,
+							)
+						) {
+							drew = true;
+						}
+						eeMask <<= 1;
+					}
+					if (!drew) this.videoDriver?.blitGameSprite(frame, p, blitFlags, tintcol);
+					continue;
+				}
+
+				this.videoDriver?.blitGameSprite(frame, p, blitFlags, tintcol);
 
 				if (!tile.om || tile.tileIndex) continue; // :42
 
@@ -75,6 +103,50 @@ export class TileOverlay {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Port deviation (owner directive 2026-12-12, WATER-1; not in GemRB): an EE (PVRZ)
+	 * layered-water cell. BG2:EE swaps the roles of a water cell's two tiles: the primary
+	 * is the terrain with transparent holes where the water shows, and the secondary is
+	 * opaque only inside those holes. Upstream's DrawOverlay order (primary, water at
+	 * HALFTRANS over the whole square, secondary BLENDED) was made for classic paletted
+	 * tiles, where the secondary is the terrain mask; on EE data it leaves water over the
+	 * terrain as 64-pixel squares. Classic tiles are 8-bit, so `Bpp > 1` picks EE data.
+	 * @returns {boolean}
+	 */
+	eeWaterCell(tile, frame) {
+		return (
+			(frame?.format?.Bpp ?? 1) > 1 &&
+			Boolean(tile.getAnimation(1)) &&
+			this.hasFeature(GFFlags.LAYERED_WATER_TILES)
+		);
+	}
+
+	/**
+	 * Port deviation (WATER-1): compose one EE water cell the way NearInfinity's
+	 * TilesetRenderer.drawTileBlended does per pixel. Where the primary is opaque, only the
+	 * terrain shows. Where both tiles are transparent, the water shows. Where the secondary
+	 * is opaque, it blends half and half with the water. As draw calls: the water
+	 * (opaque on the first overlay, half over earlier passes), then the secondary at half
+	 * alpha, then the primary blended over everything.
+	 * @returns {boolean} whether this overlay applied to the cell
+	 */
+	drawEEWaterOverlay(tile, overlay, mask, p, primary, tintCol, flags, first) {
+		if (!overlay || overlay.tiles.length === 0) return false;
+		if (!(tile.om & mask)) return false;
+		const water = overlay.tiles[0].getAnimation(0).nextFrame();
+		const waterFlags = first ? flags : flags | BlitFlags.BLENDED | BlitFlags.HALFTRANS;
+		this.videoDriver?.blitGameSprite(water, p, waterFlags, tintCol);
+		const secondary = tile.getAnimation(1).nextFrame();
+		this.videoDriver?.blitGameSprite(
+			secondary,
+			p,
+			flags | BlitFlags.BLENDED | BlitFlags.HALFTRANS,
+			tintCol,
+		);
+		this.videoDriver?.blitGameSprite(primary, p, flags | BlitFlags.BLENDED, tintCol);
+		return true;
 	}
 
 	/** DrawOverlay (TileOverlay.cpp:63–96). */

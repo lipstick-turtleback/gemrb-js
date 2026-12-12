@@ -79,16 +79,8 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   area animations, piles and scripted animations get `BlitFlags::GREY`. **Actors do
   not**: they grey only through `Game::TimeStoppedFor` (`:1056–1060`), which is a real
   Time Stop, never the pause.
-  - **Only paletted sprites turn grey in the default build.** With `OPENGL_BACKEND=None`
-    (`CMakeLists.txt:53`, the build this port mirrors), GREY is applied by
-    `SDLSurfaceSprite2D::ShadePalette` (`SDLSurfaceSprite2D.cpp:180–181`). For 32-bit
-    sprites `PrepareForRendering` returns `NONE` (`:202–210`), and the non-GL
-    `RenderCopyShaded` (`SDL20Video.cpp:565–587`) never reads GREY; only the GL shader's
-    `u_greyMode` (`:478–485`) greys them. The EE TIS tiles are 32-bit PVRZ, so on BG2:EE
-    the floor stays in colour while 8-bit BAM area animations (and any floor they carry
-    in their own frames) turn grey. The colour key (index 0) is never shaded (`:167`).
-    Live check of AR0300 on 2026-12-12: the tiles are `Bpp 4` and the area animations
-    are `Bpp 1`.
+  How the grey is applied to 8-bit and 32-bit sprites, and the port's deviation for
+  32-bit EE tiles, is in [mechanics/rendering.md](../mechanics/rendering.md#grey-and-sepia-pause-time-stop-dreams).
 - **Selection circles** are always drawn (`Actor.cpp:8511–8530`), and the
   last-actor green arrow is hidden (`GameControl.cpp:596–601`).
 - **Cutscene input.** `BlocksEvents` lets events through during a cutscene while

@@ -21,6 +21,7 @@ For Enhanced Edition, see the [BG2:EE rules review](bg2ee/README.md). It compare
 | 6        | [Merchants, inns, and temples](commerce.md)                    | Buy/sell prices, stock and restrictions, identification, stealing, drinks, rooms, cures, and donations.                                                         |
 | 7        | [Dialogue, quests, and advancement](progression.md)            | Scripted choices, recruitment, journal entries, XP sharing, level-up, class progression, and reputation.                                                        |
 | 8        | [Saving and restoring a campaign](persistence.md)              | Save eligibility, autosave, quicksave, area state, portable files, and the state that survives reload.                                                          |
+| 9        | [Rendering the game world](rendering.md)                       | Tiles, EE water composition, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB.                                         |
 
 ## How to verify a rule
 

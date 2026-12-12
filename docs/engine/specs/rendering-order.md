@@ -246,33 +246,11 @@ squared distance, snaps the out-param point) and `UpdateDoors`
 seam (rule 5) — the host blits the overlay lists; the engine only owns them.
 TileMap is now complete on the engine side.
 
-### EE water cells draw as squares (upstream gap, 2026-12-12)
+### EE water cells
 
-`TileOverlay::DrawOverlay` (`TileOverlay.cpp:63–96`) draws a water cell as three
-layers. First the primary tile, then the water at `HALFTRANS` over the whole 64×64
-square, then (with `LayeredWaterTiles`, which bg2/bg2ee `gemrb.ini:129` set) the
-secondary tile with `BLENDED`. This fits classic BG2, where the secondary tile is the
-terrain with a colour-keyed hole where the water shows.
-
-BG2:EE's PVRZ tilesets swap the two tiles' roles. In AR0300 a cell with a secondary
-tile has a primary that is transparent on 1054 pixels, and a secondary that is opaque
-on exactly those 1054 pixels and transparent everywhere else. The draw order above
-therefore leaves half-transparent water over the primary's 3042 opaque terrain
-pixels. Water reaches terrain along every shoreline cell, as stepped 64-pixel squares
-(live probe, 2026-12-12).
-
-NearInfinity's `TilesetRenderer.drawTileBlended` composes a non-paletted cell by
-per-pixel alpha:
-
-- primary opaque, secondary transparent: primary only;
-- both transparent: water;
-- secondary opaque: the secondary blended with the water.
-
-The Beamdog modding threads record the same role swap. The WED overlay's
-`MovementType` field (NearInfinity `wed/Overlay.java:27`, "Alternate rendering" = 2)
-is read by `WEDImporter.cpp:57` and never used. The port mirrors upstream, so the
-artefact is upstream's own. Fixing it is a deviation from rule 11 and waits on the
-owner (found-issues WATER-1).
+Moved to [mechanics/rendering.md](../mechanics/rendering.md#area-tiles-and-water) (rule 25):
+the classic three-layer order, the role swap on BG2:EE PVRZ tiles, and the port's
+NearInfinity-style composition.
 
 ## Viewport, culling and camera (boot host, round 913)
 

@@ -787,3 +787,14 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   actor bag never carries. It now reads Interface's dictionary directly, like "GUI Feedback Level"
   (CHU-98) and "Gore". The rest are overrides with ported fallbacks. See the
   [bag audit](audit-engine-bags-2026-12-12.md).
+- **2026-12-12 · r2334 · EE water and 32-bit grey (owner-approved deviations, rule 25).**
+  On BG2:EE, PVRZ water cells swap the roles of the primary and secondary tiles, so
+  GemRB's classic `DrawOverlay` order drew water over the shoreline terrain as squares. A
+  layered cell with a 32-bit primary is now composed as NearInfinity's
+  `TilesetRenderer.drawTileBlended` does: the water, then the secondary at half alpha,
+  then the primary blended over both. GemRB's default build shades only palettes, so the EE
+  pause grey and dream sepia missed every 32-bit floor tile. `SDLTextureSprite2D` now draws
+  a shaded twin texture with the same `ShaderGreyscale`/`ShaderSepia`, kept only while the
+  effect is on. Classic 8-bit data keeps GemRB's paths. The new
+  [mechanics/rendering.md](mechanics/rendering.md) is the maintained page. See the
+  [audit](audit-ee-water-grey-2026-12-12.md).

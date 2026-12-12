@@ -17,11 +17,13 @@ defaults that fall back to the ported law (class-level getters, dual-wield, reve
 Spell/Item destructured seams, `combatCounter`/`gameTime`, `Game.rand`), and `getResDataINI` is
 supplied whenever a resdata INI loads.
 
-## 2026-12-12T21:45Z · EE water cells (open, upstream gap)
+## 2026-12-12T22:40Z · EE water and 32-bit grey (r2334)
 
-| id      | severity | subsystem | port location         | oracle                                        | finding                                                                                                                                                                                                                                                            | status                                                                                                  |
-| ------- | -------- | --------- | --------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| WATER-1 | P2       | rendering | `core/TileOverlay.js` | `TileOverlay.cpp:63–96`, `WEDImporter.cpp:57` | BG2:EE PVRZ water cells swap the primary and secondary tile roles, so upstream's draw order puts half-transparent water over shoreline terrain as stepped squares (AR0300). The port matches upstream; see [`specs/rendering-order.md`](specs/rendering-order.md). | open — upstream draws it the same way; a fix is a deviation from rule 11 and needs the owner's decision |
+See the [audit](audit-ee-water-grey-2026-12-12.md) and [mechanics/rendering.md](mechanics/rendering.md).
+WATER-1 and GREY-1 are fixed as owner-approved deviations (rule 25) and
+[archived](found-issues-archive.md). Verified unchanged: classic 8-bit water cells keep
+GemRB's DrawOverlay order, open-water cells (no secondary) draw the same way in GemRB and
+in NearInfinity, and actors still grey only in a real Time Stop.
 
 ## 2026-12-12T21:25Z · on-screen text and GameControl facade (r2332)
 
