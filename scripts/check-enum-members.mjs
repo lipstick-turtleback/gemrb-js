@@ -29,7 +29,7 @@ const ROOT = join(import.meta.dirname, "..");
 export const SCAN_DIRS = ["packages/engine/src", "apps/game"];
 
 /** Directories under a scanned tree that hold no hand-written source. */
-export const SKIP_DIRS = new Set(["node_modules", "dist", "data", "_archive_", "harness"]);
+export const SKIP_DIRS = new Set(["node_modules", "dist", "data", "harness"]);
 
 /** `import { … } from "./x.js"` — named imports from a relative module. */
 const NAMED_IMPORT = /import\s*\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"']+\.js)["']/gu;

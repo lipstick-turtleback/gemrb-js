@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Web build for the boot host (apps/game) — recreated from zero after archiving the old
-// apps/web UI (_archive_/web-ui). esbuild bundles the engine-driven host (plain ESM) plus
+// apps/web UI (the deleted _archive_/web-ui, last in 26dbfabf). esbuild bundles the engine-driven host (plain ESM) plus
 // the minimal Preact test harnesses (.jsx). `npm run build:web` / `npm run watch:web` run
 // this file; scripts/server.mjs imports gameOptions() so the dev server and CLI build never drift.
 //   node scripts/build-web.mjs [--watch] [--dev]

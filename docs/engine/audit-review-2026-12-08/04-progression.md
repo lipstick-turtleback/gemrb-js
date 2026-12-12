@@ -256,7 +256,7 @@ Severity: P3
 Kind:    STALE
 Subsystem: docs (brink link to the deleted package)
 Port:    docs/engine/mechanics/character-creation.md:249
-         ("[Default hero implementation](../../../_archive_/sim/src/chargen.js)")
+         ("Default hero implementation (`_archive_/sim/src/chargen.js`)")
 Oracle:  n/a (repo structure; AGENTS.md: `@grb/sim` was archived to `_archive_/sim` and `@grb/core` deleted)
 Finding: `packages/sim` does not exist, so the link is dead and the sentence it supports ("The
          provisional host still generates its hero separately") points at a file nobody can open. The

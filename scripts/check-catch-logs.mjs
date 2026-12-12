@@ -40,7 +40,7 @@ export const SCAN_DIRS = [
 ];
 
 /** Directories under a scanned tree that hold no hand-written source. */
-export const SKIP_DIRS = new Set(["node_modules", "dist", "data", "_archive_"]);
+export const SKIP_DIRS = new Set(["node_modules", "dist", "data"]);
 
 /**
  * A callee that reports. Any call whose *name* carries a logging word counts:

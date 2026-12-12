@@ -2,7 +2,7 @@
 
 # Implementation & testing plan — crucial engine parts first
 
-Companion to (not a copy of) [`_plan_/plan.md`](../../../_plan_/plan.md):
+Companion to (not a copy of) `_plan_/plan.md` (deleted after `26dbfabf`):
 that document is the high-level architecture and milestones; this one is
 the **execution order driven by the behavior specs in
 [`specs/`](.././specs/)** — what to build, in what order, what to mock, and

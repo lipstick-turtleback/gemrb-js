@@ -50,7 +50,7 @@ export function fileBucket(rec) {
 
 /** Attention bucket for a curated behavioral `entries` record (by its own status). */
 export function entryBucket(e) {
-	// `archived`: a legacy @grb/sim record whose target now lives only in _archive_/sim —
+	// `archived`: a legacy @grb/sim record whose target lived in _archive_/sim (deleted after 26dbfabf) —
 	// a historical hint, not work anyone can do (wave-15 W15-33), so no attention bucket.
 	if (e.status === "verified" || e.status === "archived") return "done";
 	if (e.status === "ported") return "unverified";

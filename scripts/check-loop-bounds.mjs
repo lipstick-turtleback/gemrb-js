@@ -40,7 +40,7 @@ export const SCAN_DIRS = [
 ];
 
 /** Directories under a scanned tree that hold no hand-written source. */
-export const SKIP_DIRS = new Set(["node_modules", "dist", "data", "_archive_"]);
+export const SKIP_DIRS = new Set(["node_modules", "dist", "data"]);
 
 /** An unbounded-looking loop header. */
 export const UNBOUNDED = /\b(?:while\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\))/gu;

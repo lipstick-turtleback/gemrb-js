@@ -1,8 +1,9 @@
 # Archived web UI — logic & hints for the active host
 
 > **Status:** reference / hint mine (round 936). The old Preact host (`apps/web` +
-> `e2e`) was archived to [`_archive_/web-ui`](../../_archive_/web-ui) in round 913 (owner
-> directive). The active host is `apps/game`. This file extracts what the archive
+> `e2e`) was archived to `_archive_/web-ui` in round 913 (owner
+> directive), and the whole `_archive_/` tree was deleted after commit `26dbfabf`
+> (recover any file with `git show 26dbfabf:<path>`). The active host is `apps/game`. This file extracts what the archive
 > still teaches us — chiefly about **animation pacing, the stance/cycle law, and
 > script coverage** — and turns the first-area-load `unverified, mechanically
 translated` warnings into a verification worklist.

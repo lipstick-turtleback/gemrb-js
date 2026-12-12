@@ -61,8 +61,7 @@ keeps.
 Findings, counts and citations: [GemRB test-suite audit](docs/engine/gemrb-test-suite-audit.md).
 
 See [`AGENTS.md`](AGENTS.md) for the working rules (parity law, verify chain,
-rendering and UI, doc map), and [`_plan_/plan.md`](_plan_/plan.md) for the original
-architecture specification. This README tracks what is actually built.
+rendering and UI, doc map). This README tracks what is actually built.
 
 ## Status
 
@@ -121,7 +120,6 @@ apps/cli                 `grb` inspect CLI
 scripts                  test/memory guards, repo gates, ledger + status report, build, dev server
 tools                    CHU window audit harness (gallery, interaction sweep, live)
 docs                     engine docs: specs, mechanics, audits, decision log
-_archive_                retired code kept as reference (old web UI, e2e, legacy sim)
 port-manifest*.json      the completeness ledger (active / unverified / done), merged by scripts/manifest-io.mjs
 ```
 
