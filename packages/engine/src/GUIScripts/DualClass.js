@@ -26,6 +26,7 @@ import {
 	getSlotItem,
 	getSlots,
 	getSlotType,
+	isDraggingItem,
 	PY_BINDINGS,
 } from "../plugins/GUIScript/GUIScript.js";
 import { usesBG2GUI } from "./GameCheck.js";
@@ -150,7 +151,12 @@ export function dumpUnusableItems(pc, svc) {
 			}
 			// GemRB.CanUseItemType(slottype, resref, pc) (the resref form of the binding):
 			// 0 means the new class cannot use it.
-			if (PY_BINDINGS.CanUseItemType(gs, type.Type, ci.ItemResRef, pc.InParty)) continue;
+			// GUIScript.cpp:3288–3310 — a zero party index skips the actor
+			// check. Direct callers may be switching a character before joining.
+			if (PY_BINDINGS.CanUseItemType(gs, type.Type, ci.ItemResRef, pc.InParty || pc)) continue;
+			// GUIScript.cpp:9351–9415 — DragItem refuses a second lift.
+			// Never deposit a different item already held by the player.
+			if (isDraggingItem(gs)) return;
 			dragItem(gs, pc, slot, 0, 0);
 			if (!dropDraggedItem(gs, pc, -3)) {
 				Log(
@@ -830,6 +836,7 @@ export async function dcMainDonePressIn(
 		// applies Wisdom bonuses (Actor.cpp:2721–2738,2873).
 		grantSpells: (actor) => grantPriestSpells(actor, state.newPriestMask, svc, learnPriest),
 		saveSkills: (actor) => state.skillsSel?.save?.(actor),
+		dumpItems: (actor) => dumpItems(actor, svc), // DualClass.py:236–238
 	});
 	if (!result?.ok) {
 		Log(
@@ -840,9 +847,6 @@ export async function dcMainDonePressIn(
 		);
 		return false;
 	}
-	// DualClass.py:236–238 — after the new THAC0/saves are in place, every equipped item the new
-	// class cannot use is dumped before the window closes.
-	dumpItems(pc, svc);
 	// DualClass.py:240 — `GUIREC.UpdateActorDescription (GemRB.GetView ("WIN_TOP"))`; the
 	// record sheet has to show the new class before the window goes away.
 	const records = topWindow();

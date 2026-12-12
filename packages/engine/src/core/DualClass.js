@@ -1,8 +1,7 @@
 // Dual-classing a character (GUICommon.CanDualClass + DualClass.DCMainDonePress numeric core): the eligibility
 // rules (race, alignment, ability minimums, level) and the class switch — old class deactivated and its abilities
 // removed, the combined class row chosen, levels moved into the dual layout, XP reset, THAC0/saves reset to the new
-// class's level 1 and new class abilities granted. The proficiency/spell/skill selection screens of the original
-// GUI are not part of this port: the new class starts without picks, and kits are not considered.
+// class's level 1 and new class abilities granted. The caller supplies the selection and equipment callbacks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUICommon.py (CanDualClass) + GUIScripts/DualClass.py
 // (DCMainDonePress) — the dual-class eligibility rules and the class switch.
@@ -148,6 +147,7 @@ function removeOldClassCasting(actor, { newMageSpells = false } = {}) {
  * @param {Function} [opts.saveProfs] save selected ranks after validation
  * @param {Function} [opts.grantSpells] grant casting before the class write
  * @param {Function} [opts.saveSkills] commit the new skills after casting
+ * @param {Function} [opts.dumpItems] move unusable equipment after the switch
  * @param {boolean} [opts.newMageSpells] the dual flow's "new class casts mage spells" pick
  *   (DualClass.py `NewMageSpells`) — false strips the old wizard slots
  * @returns {{ok: boolean, reason?: string, classRow?: string}}
@@ -221,6 +221,9 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 		stats.forEach((s, i) => {
 			actor.setBase(s, saves.queryFieldSigned(i, 0));
 		});
-	actor.inventory?.enforceUsability?.();
+	// DualClass.py:236–238 — DumpUnusableItems needs the occupied equipment
+	// slots to drag overflow to the ground. Only bare core callers lack it.
+	if (opts.dumpItems) opts.dumpItems(actor);
+	else actor.inventory?.enforceUsability?.();
 	return { ok: true, classRow: comboRow };
 }

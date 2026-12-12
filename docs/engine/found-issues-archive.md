@@ -6,6 +6,13 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T14:44Z · r2327 — Dual-class equipment
+
+See the [equipment audit](audit-dual-equipment-2026-12-12.md).
+
+| AU-2327 | P1 | dual class | `core/DualClass.js` | `DualClass.py:126–146,236–238` | Changing class with a full backpack erased unusable gear before the ground drop. | fixed r2327 (r2327-dual-equipment.test.js) |
+| AU-2327b | P2 | dual class | `GUIScripts/DualClass.js` | `GUIScript.cpp:9351–9415,9443–9615` | A refused lift could deposit an unrelated item from the cursor. | fixed r2327 (r2327-dual-equipment.test.js) |
+
 ## 2026-12-12T14:35Z · r2326 — Dual-class thief controls
 
 See the [control audit](audit-dual-skill-scroll-2026-12-12.md).

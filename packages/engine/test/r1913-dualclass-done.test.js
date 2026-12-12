@@ -52,6 +52,7 @@ function harness({
 				opts.saveProfs(pc);
 				opts.grantSpells(pc, name);
 				opts.saveSkills(pc);
+				opts.dumpItems(pc);
 			}
 			return { ok: switchOk, reason: switchOk ? undefined : "bad-choice" };
 		},

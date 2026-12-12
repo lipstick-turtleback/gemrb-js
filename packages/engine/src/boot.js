@@ -391,7 +391,7 @@ import * as ContainerGui from "./GUIScripts/Container.js";
 import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
 import * as DevSetupGui from "./GUIScripts/DevSetup.js";
 import * as DevStartGui from "./GUIScripts/DevStart.js";
-import { grantDualClassSpells } from "./GUIScripts/DualClass.js";
+import { dumpUnusableItems, grantDualClassSpells } from "./GUIScripts/DualClass.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import { fixRaceTable } from "./GUIScripts/FixRaceTable.js";
 import * as GameGui from "./GUIScripts/Game.js";
@@ -6357,6 +6357,7 @@ export async function bootEngine({
 				? {}
 				: {
 						saveProfs: (actor) => saveDualClassProfs(actor, newClassName, guiScriptSvc()),
+						dumpItems: (actor) => dumpUnusableItems(actor, guiScriptSvc()),
 						grantSpells: (actor, name) => grantDualClassSpells(actor, name, guiScriptSvc()),
 					};
 		const r = dualClass(pc, gameData, classTables, newClassName, { ...grants, ...opts });
