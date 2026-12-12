@@ -1,6 +1,8 @@
-# BG2:EE rules review
+# Archived BG2:EE rules review
 
-[Gameplay mechanics](../index.md) · [GemRB references](../../reference-sources.md)
+Historical research. Use the [current specification](../../mechanics/index.md) for implementation.
+
+[Gameplay mechanics](../../mechanics/index.md) · [GemRB references](../../reference-sources.md)
 
 The supplied **BG2EE-rules-specification** v0.1.0 is a research draft for unmodded BG2:EE 2.6. Its 37 Markdown documents also appear in `BG2EE-rules-complete.md`. This edition groups the 30 chapters by subject and retains the folder’s examples, opcode notes and verification files.
 

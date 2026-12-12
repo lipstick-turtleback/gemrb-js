@@ -124,5 +124,5 @@ also carries autonomous spawn points and a rest-encounter table. Their
 records are parsed. Timed spawn populations and rest interruptions
 remain incomplete in the sim. `plugins/AREImporter/AREImporter.cpp:522–543,996–1020,1041–1178`.
 [Area records](are-entities.md) ·
-[Spawn and interruption spec](tick-loop.md#6-spawn-points--rest-interrupts) ·
+[Spawn and interruption spec](tick-loop.md#6-spawn-points-and-rest-interruptions) ·
 [Inn rest and recovery](commerce.md#rooms-and-rest)

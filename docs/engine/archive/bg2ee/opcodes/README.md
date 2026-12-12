@@ -2,7 +2,7 @@
 
 [Rules review](../README.md)
 
-Use these lists as questions to check against [GemRB effects](../../effects.md) and the [handler registry](../../../../../packages/engine/src/plugins/FXOpcodes/handlers.js). The original template describes an independent implementation. The review covers representative cases, without certifying each opcode or measuring installation coverage.
+Use these lists as questions to check against [GemRB effects](../../../mechanics/effects.md) and the [handler registry](../../../../../packages/engine/src/plugins/FXOpcodes/handlers.js). The original template describes an independent implementation. The review covers representative cases, without certifying each opcode or measuring installation coverage.
 
 ## Source draft
 

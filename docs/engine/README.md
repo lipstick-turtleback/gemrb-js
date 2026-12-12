@@ -1,5 +1,7 @@
 # Engine documentation
 
+Start with the [engine specification](mechanics/index.md), [reconstruction plan](specification-plan.md) and [proposed rules](mechanics/proposals.md).
+
 | Question                                         | Open                                                                                                                                                                                                                        |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | What is done, pending, and prioritized?          | [Port status](port-status.md)                                                                                                                                                                                               |

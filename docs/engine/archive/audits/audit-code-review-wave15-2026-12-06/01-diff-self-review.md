@@ -3,8 +3,8 @@
 ## Method
 
 Read first, in the order the brief gives: `AGENTS.md` (rules 1, 10–15, 21),
-[`lessons-learned.md`](../lessons-learned.md) (classes 1–16 + 17–20),
-[`known-issues.md`](../known-issues.md) (accepted live-boot lines), wave-14's §6 (verified clean) and
+[`lessons-learned.md`](../../../lessons-learned.md) (classes 1–16 + 17–20),
+[`known-issues.md`](../../../known-issues.md) (accepted live-boot lines), wave-14's §6 (verified clean) and
 §9 (residual risk). Scope came from §10's batch table, not §6.
 
 Then the diff itself: `git diff 7abb769a..HEAD -- packages/engine/src packages/engine/test apps/game`

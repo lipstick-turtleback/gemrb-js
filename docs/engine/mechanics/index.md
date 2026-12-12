@@ -1,13 +1,26 @@
-# Baldur’s Gate II gameplay mechanics
+# Infinity Engine specification
+
+[Reconstruction plan](../specification-plan.md) · [Source policy](../reference-sources.md) · [Proposed rules](proposals.md) · [Port status](../port-status.md)
+
+## Reading the specification
+
+Check the [chapter migration map](coverage.md) for historical implementation references. Use the subsystem chapters for exact behavior. The gameplay paths below connect them. Archived research and historical progress notes can disagree with the maintained rules. Check the game profile before transferring a result.
+
+### Implementation paths
+
+- **From bytes to a running area.** [KEY and BIFF](resource-archives.md) → [boot](boot-order.md) → [area initialization](area-boot-sequence.md) → [simulation clocks](tick-loop.md).
+- **From command to damage.** [Script dispatch](bcs-interpreter.md) → [attack scheduling](combat.md#from-attack-order-to-swing) → [hit and fumble gates](combat.md#hit-roll-and-defense) → [resistances](stat-mods.md).
+- **From a disputed claim to evidence.** [Source hierarchy](../reference-sources.md) → [verification checklist](mechanics-verification-checklist.md) → [unresolved proposals](proposals.md) or [implementation findings](../found-issues.md).
+
+### Campaign walkthrough
 
 This reference follows a game from character creation through the opening
 dungeon, combat, magic, equipment, commerce, progression, and persistence.
 It covers classic BG2: Shadows of Amn as implemented by GemRB, with Throne of
 Bhaal called out where it changes the rules. Within each page, **GemRB**
-describes the upstream rule and **grb-js** describes the JavaScript port observed when the page was written. The real-data tests use the original BG2 demo, which has a smaller
-resource set than a full installation.
+describes the upstream rule and **grb-js** describes the JavaScript port observed when the page was written. Data checks use separate installations. Distinguish the classic BG2 demo from BG2:EE and IWD:EE. The [archive survey](resource-archives.md#reproducible-installation-observations) records the exact EE index fingerprints.
 
-For Enhanced Edition, see the [BG2:EE rules review](bg2ee/README.md). It compares 30 chapters of the supplied research draft with GemRB, flags conflicting examples and links to the relevant rules and tests.
+For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/README.md). It compares 30 chapters of the supplied research draft with GemRB, flags conflicting examples and links to the relevant rules and tests.
 
 ## Gameplay order
 

@@ -242,13 +242,12 @@ slots and returns to `CharGen6`. BG2:EE places Cancel at control 42 and
 the scrollbar at 40 in its CHU pack
 (`GUIScripts/bg2/GUICG7.py:16–60`,
 `GUIScripts/LUSpellSelection.py:47–223,246–321,567–635`).
-The provisional host still generates its hero separately.
 [Skills engine law](../../../packages/engine/src/GUIScripts/GUICG6.js) ·
 [Skills tests](../../../packages/engine/test/gui-chargen-skills.test.js) ·
 [Proficiency engine law](../../../packages/engine/src/GUIScripts/GUICG9.js) ·
 [Proficiency allocator](../../../packages/engine/src/GUIScripts/LUProfsSelection.js) ·
 [Proficiency tests](../../../packages/engine/test/gui-chargen-profs.test.js) ·
-Default hero implementation (`_archive_/sim/src/chargen.js`)
+[Character creation tests](../../../packages/engine/test/boot-chargen.test.js)
 
 ## Starting area, position, and facing
 
@@ -270,5 +269,5 @@ and adjusts blocked landings. Travel keeps the same live hero and uses
 the exit's destination placement. Loading a save uses the saved area,
 coordinates, and party. The normal-start test is independent of travel
 and preview placement. [Placement law and vectors](area-placement.md) ·
-Resolver tests (`_archive_/sim/test/entrance.test.js`) ·
+[Travel tests](../../../packages/engine/test/boot-scripts.test.js) ·
 [Opening route](../archive/audits/feature-audit.md#integrated-dungeon-encounter)

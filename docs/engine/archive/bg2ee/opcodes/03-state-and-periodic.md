@@ -2,7 +2,7 @@
 
 [Rules review](../README.md)
 
-**Review.** Check poison and regeneration at the due tick and again at the same game time. Their cadence and duplicate handling differ. See [equipment effects](../../equipment-effects.md).
+**Review.** Check poison and regeneration at the due tick and again at the same game time. Their cadence and duplicate handling differ. See [equipment effects](../../../mechanics/equipment-effects.md).
 
 ## Source draft
 

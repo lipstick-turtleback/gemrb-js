@@ -16,13 +16,9 @@ areas. `core/DialogHandler.cpp:51–115,259–369`,
 [Dialogue runtime](dialog.md) ·
 [Compiled variable scopes](bcs-interpreter.md#16-compiled-variable-scopes)
 
-The sim deduplicates journal entries by string reference and
-section. Changing section can update chapter, group and time,
-and a solved transition can replace an existing group. The
-browser projects the journal, a current objective, and a
-completion cue. These displays follow the authored records.
-`core/Game.cpp:1029–1100`.
-Journal tests (`_archive_/sim/test/journal.test.js`) ·
+Use the [journal transition rules](journal.md) for matching, section changes,
+group replacement and duplicate records on load. See the
+[journal tests](../../../packages/engine/test/journal.test.js) and
 [Opening quest integration](../archive/audits/feature-audit.md#integrated-dungeon-encounter)
 
 ## Companions and party scripts
@@ -75,7 +71,6 @@ live Proficiency effect per nonzero non-dual allocation; dual-class saves keep
 the back-bit/no-effect branch. Authored classic/EE tests cover the window,
 spell progression, reactivation and high-level abilities.
 [Level-up tests](../../../packages/engine/test/gui-levelup.test.js) ·
-Quest action tests (`_archive_/sim/test/quest-actions.test.js`) ·
 [Starting stats](character-creation.md#starting-xp-level-and-derived-stats)
 
 **IWD2 challenge-rating XP (round 669).** `Game::LoadCRTable`

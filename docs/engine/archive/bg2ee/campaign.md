@@ -43,7 +43,7 @@ Create CREs with varied morale and threshold values; compare panic trigger at eq
 
 ## 24. Resting and recovery
 
-> **grb-js review — Aligned.** [Rest](../commerce.md#rooms-and-rest) can be interrupted. Compare a full eight hours with an interrupted camp. Record elapsed time, HP, spell availability and fatigue. Partial recovery can leave fatigue intact. Room healing comes from RESTHEAL and a successful rest need not fill HP.
+> **grb-js review — Aligned.** [Rest](../../mechanics/commerce.md#rooms-and-rest) can be interrupted. Compare a full eight hours with an interrupted camp. Record elapsed time, HP, spell availability and fatigue. Partial recovery can leave fatigue intact. Room healing comes from RESTHEAL and a successful rest need not fill HP.
 
 **Source draft**
 
@@ -80,7 +80,7 @@ This is a transaction boundary [D]. Recovery includes current HP subject to max 
 
 ## 25. Reputation and reactions
 
-> **grb-js review — Conflict.** [Reputation](../progression.md#reputation) is stored in tenths. Internal 135 compares as 13 in whole-point triggers. Adding one displayed point gives 145. Clamping to 1–20 would destroy the fraction. SetReputation uses the caller’s minimum and 200. Vectors `25-048` and `25-049` exercise only the draft’s display units.
+> **grb-js review — Conflict.** [Reputation](../../mechanics/progression.md#reputation) is stored in tenths. Internal 135 compares as 13 in whole-point triggers. Adding one displayed point gives 145. Clamping to 1–20 would destroy the fraction. SetReputation uses the caller’s minimum and 200. Vectors `25-048` and `25-049` exercise only the draft’s display units.
 
 **Source draft**
 
@@ -119,7 +119,7 @@ This is an ordinary bounded update; special script/opcode pathways and below-bou
 
 ## 26. Economy and trading
 
-> **grb-js review — Partial.** [Store pricing](../commerce.md#buy-and-sell-prices) uses SellMarkup when buying from a store. A 100 gp item at 150% and 90% reputation adjustment costs 135 gp with neutral Charisma. Selling it at 60% with two counted copies and 10 points depreciation each pays 40 gp. Repeat with an exempt gem and compare the actual gold change.
+> **grb-js review — Partial.** [Store pricing](../../mechanics/commerce.md#buy-and-sell-prices) uses SellMarkup when buying from a store. A 100 gp item at 150% and 90% reputation adjustment costs 135 gp with neutral Charisma. Selling it at 60% with two counted copies and 10 points depreciation each pays 40 gp. Repeat with an exempt gem and compare the actual gold change.
 
 **Source draft**
 
@@ -195,7 +195,7 @@ This is a candidate rounding policy [P]. Need verify whether applied before resi
 
 ## 28. Projectile mechanics
 
-> **grb-js review — Partial.** The normalized distance examples are arithmetically correct. [Projectile motion](../projectiles.md) uses path steps, speed and flags. A line projectile can apply effects during travel without moving its position. Compare a line and ordinary projectile aimed at the same point before using distance to predict impact.
+> **grb-js review — Partial.** The normalized distance examples are arithmetically correct. [Projectile motion](../../mechanics/projectiles.md) uses path steps, speed and flags. A line projectile can apply effects during travel without moving its position. Compare a line and ordinary projectile aimed at the same point before using distance to predict impact.
 
 **Source draft**
 
@@ -227,7 +227,7 @@ This is a normalized geometric distance [D], not verified for all collision and 
 
 ## 29. Death and resurrection
 
-> **grb-js review — Partial.** [Death handling](../combat.md) guards repeated death and kill credit. Contrast lethal ordinary damage with lethal stunning damage, which can leave the victim asleep at 1 HP. Count XP once on repeat requests. The draft does not establish which resurrection resources restore which effects.
+> **grb-js review — Partial.** [Death handling](../../mechanics/combat.md) guards repeated death and kill credit. Contrast lethal ordinary damage with lethal stunning damage, which can leave the victim asleep at 1 HP. Count XP once on repeat requests. The draft does not establish which resurrection resources restore which effects.
 
 **Source draft**
 

@@ -3,7 +3,7 @@
 Owner request: a full 1:1 port-parity verification, run by six independent auditors, with a detailed
 report of **missed files / methods / functionality** and of **other bugs and issues**. This file is the
 consolidated record; the six per-slice reports hold the evidence
-([`audit-parity-wave19-2026-12-08/`](../../audit-parity-wave19-2026-12-08)), and every row below is also in
+([`audit-parity-wave19-2026-12-08/`](audit-parity-wave19-2026-12-08)), and every row below is also in
 [`found-issues.md`](../../found-issues.md) per AGENTS.md rule 18.
 
 - Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only).
@@ -93,14 +93,14 @@ Six auditors ran in parallel on disjoint, directory-level scopes, each following
 5. One row per finding with severity, kind, port location, oracle cite, evidence and confidence; plus a
    coverage table naming what was read, how deep, and what was only censused.
 
-| Slice | Scope                                                                                                                                                                    | Report                                                                          |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| S1    | spine (`Core`, `Interface`, globals, resources/streams/strings/VFS/logging, video/audio core), `boot.js`, IO + media/archive plugins, `packages/{sdl,platform-*}`, hosts | [01-s1-spine.md](../../audit-parity-wave19-2026-12-08/01-s1-spine.md)           |
-| S2    | `Game`, `Map`, world map, area formats (ARE/WED/TIS/WMP/GAM/SAV), pathfinding, spawns, persistence                                                                       | [02-s2-world.md](../../audit-parity-wave19-2026-12-08/02-s2-world.md)           |
-| S3    | `Scriptable/*`, dialog/journal/display, chargen & progression, DLG + CRE importers                                                                                       | [03-s3-scriptable.md](../../audit-parity-wave19-2026-12-08/03-s3-scriptable.md) |
-| S4    | effects & opcodes, rules/tables, items/inventory/stores, spells, projectiles, `data/**`                                                                                  | [04-s4-effects.md](../../audit-parity-wave19-2026-12-08/04-s4-effects.md)       |
-| S5    | `core/GUI` (all 26), animation/render, fonts/images/CHU/BAM/PLT/TTF/PVRZ/MOS plugins, the Python bridge surface                                                          | [05-s5-gui.md](../../audit-parity-wave19-2026-12-08/05-s5-gui.md)               |
-| S6    | `GameScript` link tables + BCS compiler/engine, `ScriptEngine`, all 147 `GUIScripts`                                                                                     | [06-s6-scripts.md](../../audit-parity-wave19-2026-12-08/06-s6-scripts.md)       |
+| Slice | Scope                                                                                                                                                                    | Report                                                                    |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| S1    | spine (`Core`, `Interface`, globals, resources/streams/strings/VFS/logging, video/audio core), `boot.js`, IO + media/archive plugins, `packages/{sdl,platform-*}`, hosts | [01-s1-spine.md](audit-parity-wave19-2026-12-08/01-s1-spine.md)           |
+| S2    | `Game`, `Map`, world map, area formats (ARE/WED/TIS/WMP/GAM/SAV), pathfinding, spawns, persistence                                                                       | [02-s2-world.md](audit-parity-wave19-2026-12-08/02-s2-world.md)           |
+| S3    | `Scriptable/*`, dialog/journal/display, chargen & progression, DLG + CRE importers                                                                                       | [03-s3-scriptable.md](audit-parity-wave19-2026-12-08/03-s3-scriptable.md) |
+| S4    | effects & opcodes, rules/tables, items/inventory/stores, spells, projectiles, `data/**`                                                                                  | [04-s4-effects.md](audit-parity-wave19-2026-12-08/04-s4-effects.md)       |
+| S5    | `core/GUI` (all 26), animation/render, fonts/images/CHU/BAM/PLT/TTF/PVRZ/MOS plugins, the Python bridge surface                                                          | [05-s5-gui.md](audit-parity-wave19-2026-12-08/05-s5-gui.md)               |
+| S6    | `GameScript` link tables + BCS compiler/engine, `ScriptEngine`, all 147 `GUIScripts`                                                                                     | [06-s6-scripts.md](audit-parity-wave19-2026-12-08/06-s6-scripts.md)       |
 
 ## 3. Gate baseline (coordinator, rule 22 guard, at `56df0800`, clean tree)
 
@@ -133,7 +133,7 @@ which is the point — every P2 here is a limb no test exercises. Instruments re
 
 Every row is in [`found-issues.md`](../../found-issues.md) with its evidence; the slices carry the quotes.
 
-### S1 — spine, boot, IO/media, platforms (2 P2, 7 P3) · [report](../../audit-parity-wave19-2026-12-08/01-s1-spine.md)
+### S1 — spine, boot, IO/media, platforms (2 P2, 7 P3) · [report](audit-parity-wave19-2026-12-08/01-s1-spine.md)
 
 | Id        | Sev | Kind                   | Finding (short)                                                                                                                       | Oracle                      |
 | --------- | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -147,7 +147,7 @@ Every row is in [`found-issues.md`](../../found-issues.md) with its evidence; th
 | W19-S1-08 | P3  | DEAD + TEST-GAP        | `report-unsupplied-services` does not strip comments — 5 of its 17 baseline names are prose                                           | (instrument)                |
 | W19-S1-09 | P3  | STALE                  | `ACMReader.js:369`'s cite is 7 lines late (value right, line wrong)                                                                   | `ACMReader.cpp:97`          |
 
-### S2 — world, formats, pathfinding, persistence (1 P2, 4 P3) · [report](../../audit-parity-wave19-2026-12-08/02-s2-world.md)
+### S2 — world, formats, pathfinding, persistence (1 P2, 4 P3) · [report](audit-parity-wave19-2026-12-08/02-s2-world.md)
 
 | Id        | Sev | Kind   | Finding (short)                                                                                                           | Oracle                             |
 | --------- | --- | ------ | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
@@ -157,7 +157,7 @@ Every row is in [`found-issues.md`](../../found-issues.md) with its evidence; th
 | W19-S2-04 | P3  | PARITY | traversability-cache refresh gate uses `#incoming.size` where upstream uses the frame-number comparison                   | `PathFinderScheduler.cpp:449–452`  |
 | W19-S2-05 | P3  | PARITY | `RequestPath` applies the old-request cancel eagerly; upstream defers it to the next `Sync`                               | `PathFinderScheduler.cpp:66–91`    |
 
-### S3 — Scriptable, dialog/display, chargen, CRE/DLG importers (2 P2, 3 P3) · [report](../../audit-parity-wave19-2026-12-08/03-s3-scriptable.md)
+### S3 — Scriptable, dialog/display, chargen, CRE/DLG importers (2 P2, 3 P3) · [report](audit-parity-wave19-2026-12-08/03-s3-scriptable.md)
 
 | Id        | Sev | Kind           | Finding (short)                                                                                                         | Oracle                       |
 | --------- | --- | -------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
@@ -167,7 +167,7 @@ Every row is in [`found-issues.md`](../../found-issues.md) with its evidence; th
 | W19-S3-04 | P3  | PARITY         | PST personalized strrefs are not wrapped to `ieStrRef` width                                                            | `DisplayMessage.cpp:107–109` |
 | W19-S3-05 | P3  | STALE          | a `#if 0`'d upstream body carries the "verified, unit-tested" marker                                                    | `Actor.cpp:4990–5003`        |
 
-### S4 — effects, opcodes, items/stores, spells, projectiles (4 P2, 1 P3) · [report](../../audit-parity-wave19-2026-12-08/04-s4-effects.md)
+### S4 — effects, opcodes, items/stores, spells, projectiles (4 P2, 1 P3) · [report](audit-parity-wave19-2026-12-08/04-s4-effects.md)
 
 | Id        | Sev | Kind   | Finding (short)                                                                                                                        | Oracle                    |
 | --------- | --- | ------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
@@ -177,7 +177,7 @@ Every row is in [`found-issues.md`](../../found-issues.md) with its evidence; th
 | W19-S4-04 | P2  | PARITY | wave 18's store fix is incomplete: 4 call sites still pass a bag with no `game`, and `anyProvider` treats `{game: null}` as a provider | `Store.cpp:59`            |
 | W19-S4-05 | P3  | DEAD   | three of the four shopper fallbacks are unreachable; the doc block describes a caller that does not exist                              | `Store.cpp:59`            |
 
-### S5 — GUI, animation, render, image plugins, Python bridge (3 P2, 6 P3) · [report](../../audit-parity-wave19-2026-12-08/05-s5-gui.md)
+### S5 — GUI, animation, render, image plugins, Python bridge (3 P2, 6 P3) · [report](audit-parity-wave19-2026-12-08/05-s5-gui.md)
 
 | Id        | Sev | Kind           | Finding (short)                                                                                                                     | Oracle                      |
 | --------- | --- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -191,7 +191,7 @@ Every row is in [`found-issues.md`](../../found-issues.md) with its evidence; th
 | W19-S5-08 | P3  | PARITY + STALE | PLT colour key folded into the decoder with an invented predicate; upstream decodes `Amask 0` and lets the blitter test the key     | `PLTImporter.cpp:44–70`     |
 | W19-S5-09 | P3  | STALE          | the unsupplied-service gate still cannot see `this.services.<name>?.(` — the family has now survived four waves                     | (instrument)                |
 
-### S6 — link tables, BCS engine, 147 GUIScripts (2 P2, 5 P3) · [report](../../audit-parity-wave19-2026-12-08/06-s6-scripts.md)
+### S6 — link tables, BCS engine, 147 GUIScripts (2 P2, 5 P3) · [report](audit-parity-wave19-2026-12-08/06-s6-scripts.md)
 
 | Id        | Sev | Kind   | Finding (short)                                                                                                                     | Oracle                     |
 | --------- | --- | ------ | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |

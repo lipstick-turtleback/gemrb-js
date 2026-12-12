@@ -3,7 +3,7 @@
 Owner request: a full 1:1 port-parity verification run by six independent auditors, with a detailed
 report of **missed files / methods / functionality** and of **other bugs and issues**. This file is
 the consolidated record; the six per-slice reports hold the evidence
-([`audit-parity-wave16-2026-12-06/`](../../audit-parity-wave16-2026-12-06)), and every row below is also
+([`audit-parity-wave16-2026-12-06/`](audit-parity-wave16-2026-12-06)), and every row below is also
 in [`found-issues.md`](../../found-issues.md).
 
 - Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only).
@@ -56,14 +56,14 @@ Six auditors ran in parallel on disjoint, directory-level scopes, each following
 5. One row per finding with severity, kind, port location, oracle cite, evidence, confidence; plus a
    coverage table naming what was read, how deep, and what was only censused.
 
-| Slice | Scope                                                                                                                                                              | Report                                                                                                  |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| S1    | spine (`Core`, `Interface`, globals, resources/streams/strings/VFS/logging, video/audio core), `boot.js`, IO + media/archive plugins, `packages/platform-*`, hosts | [01-spine-boot-io.md](../../audit-parity-wave16-2026-12-06/01-spine-boot-io.md)                         |
-| S2    | `Game`, `Map`, world map, area formats (ARE/WED/TIS/WMP/GAM/SAV), pathfinding, spawns, persistence                                                                 | [02-world-map-persistence.md](../../audit-parity-wave16-2026-12-06/02-world-map-persistence.md)         |
-| S3    | `Scriptable/*`, dialog/journal/display, chargen & progression, DLG + CRE importers                                                                                 | [03-scriptable-dialog-chargen.md](../../audit-parity-wave16-2026-12-06/03-scriptable-dialog-chargen.md) |
-| S4    | effects & opcodes, rules/tables, items/inventory/stores, spells, projectiles, unhardcoded tables                                                                   | [04-rules-effects-items.md](../../audit-parity-wave16-2026-12-06/04-rules-effects-items.md)             |
-| S5    | `core/GUI` (26 files), animation/render law, fonts/images/CHU/BAM/PLT/TTF/PVRZ plugins, the Python bridge surface                                                  | [05-gui-render-animation.md](../../audit-parity-wave16-2026-12-06/05-gui-render-animation.md)           |
-| S6    | the scripting layer: `GameScript` link tables + BCS compiler/engine, `ScriptEngine`, all 82 `GUIScripts`                                                           | [06-script-layer-guiscripts.md](../../audit-parity-wave16-2026-12-06/06-script-layer-guiscripts.md)     |
+| Slice | Scope                                                                                                                                                              | Report                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| S1    | spine (`Core`, `Interface`, globals, resources/streams/strings/VFS/logging, video/audio core), `boot.js`, IO + media/archive plugins, `packages/platform-*`, hosts | [01-spine-boot-io.md](audit-parity-wave16-2026-12-06/01-spine-boot-io.md)                         |
+| S2    | `Game`, `Map`, world map, area formats (ARE/WED/TIS/WMP/GAM/SAV), pathfinding, spawns, persistence                                                                 | [02-world-map-persistence.md](audit-parity-wave16-2026-12-06/02-world-map-persistence.md)         |
+| S3    | `Scriptable/*`, dialog/journal/display, chargen & progression, DLG + CRE importers                                                                                 | [03-scriptable-dialog-chargen.md](audit-parity-wave16-2026-12-06/03-scriptable-dialog-chargen.md) |
+| S4    | effects & opcodes, rules/tables, items/inventory/stores, spells, projectiles, unhardcoded tables                                                                   | [04-rules-effects-items.md](audit-parity-wave16-2026-12-06/04-rules-effects-items.md)             |
+| S5    | `core/GUI` (26 files), animation/render law, fonts/images/CHU/BAM/PLT/TTF/PVRZ plugins, the Python bridge surface                                                  | [05-gui-render-animation.md](audit-parity-wave16-2026-12-06/05-gui-render-animation.md)           |
+| S6    | the scripting layer: `GameScript` link tables + BCS compiler/engine, `ScriptEngine`, all 82 `GUIScripts`                                                           | [06-script-layer-guiscripts.md](audit-parity-wave16-2026-12-06/06-script-layer-guiscripts.md)     |
 
 ## 3. Gate baseline and whole-engine mechanical evidence
 
@@ -317,7 +317,7 @@ DrawCursor/DrawTooltip` bodies verified in waves 13/15; `View`, `Control`, `Text
 
 ## 11. Artifacts
 
-- Per-slice reports: [`audit-parity-wave16-2026-12-06/`](../../audit-parity-wave16-2026-12-06)
+- Per-slice reports: [`audit-parity-wave16-2026-12-06/`](audit-parity-wave16-2026-12-06)
   (`01` spine/boot/IO, `02` world/map/persistence, `03` scriptable/dialog/chargen, `04`
   rules/effects/items, `05` GUI/render/animation, `06` script layer/GUIScripts).
 - Coordinator evidence (gitignored, `grb-tmp/audit16/`): `BRIEF.md`, `inventory.mjs` +

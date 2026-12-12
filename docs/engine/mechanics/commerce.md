@@ -13,16 +13,10 @@ buy. `core/Store.cpp:84–153`,
 `plugins/STOImporter/STOImporter.cpp` (`GetStore`).
 [STO codec](../../../packages/engine/src/plugins/STOImporter/STOImporter.js)
 
-grb-js opens a merchant through `StartStore` or the developer panel.
-Buying checks stock and available gold, subtracts the payment, and
-adds an item stack to the protagonist's inventory. Finite stock
-drops by one sale unit. Selling removes items and credits the
-same gold pool. The current merchant tracks stock and resale
-depreciation within the open session. It does not fully enforce
-GemRB's trade restrictions or carry session changes across reopen
-or reload. `core/GameScript/Actions.cpp:5428–5437`.
-Store model (`_archive_/sim/src/store.js`) ·
-Store tests (`_archive_/sim/test/store.test.js`)
+StartStore enters the shop through the script action
+(`core/GameScript/Actions.cpp:5428–5437`). Trace the [store model](../../../packages/engine/src/core/Store.js),
+[session](../../../packages/engine/src/core/StoreSession.js) and [store tests](../../../packages/engine/test/store.test.js)
+separately from the window. A displayed quote is not evidence that a transfer succeeded.
 
 ## Buy and sell prices
 
@@ -39,13 +33,10 @@ At 60% BuyMarkup, 10 percentage points of depreciation, and two
 counted items already in stock, GemRB pays 40 gp for a third.
 `GUIScripts/GUISTORE.py:1747–1800`.
 
-Audit the price shown in the browser and the amount transferred
-as separate values. The selling preview passes the stack's usage
-count into the price helper and multiplies by stack count again.
-The sell handler currently passes the stack cap without the usage
-count. This can show a different total from the actual gold
-change when selling a multi-unit stack.
-Merchant preview and transaction dispatch (`_archive_/web-ui/main.js:638`)
+Compare the preview, selected quantity, transferred units, stock change and
+gold delta separately. The [store UI](../../../packages/engine/src/GUIScripts/GUISTORE.js)
+distinguishes merchant and bag transfers. Check the [pricing function](../../../packages/engine/src/core/StorePricing.js)
+before applying any quantity multiplier a second time.
 
 ## Identification, theft, and drinks
 
@@ -85,14 +76,10 @@ can restore a smaller pool without clearing fatigue.
 `core/Game.cpp:1744–1812,1849–1948`,
 `core/Scriptable/Actor.cpp:9315–9346`.
 
-The browser offers STO room tiers peasant, merchant, noble, and royal
-according to the room flags and prices. Its current service restores
-the party to full HP and clears the internal death flag for any
-offered tier. It does not pass campaign time, apply room-specific
-healing, or recharge spells and items. The developer rest control
-is a separate test convenience. Camping, ambushes, fatigue, dreams,
-and full resurrection behavior remain open.
-Inn implementation (`_archive_/sim/src/store.js:127`)
+For room selection and affordability see the [room controls](../../../packages/engine/test/gui-store-rent.test.js).
+Confirmation debits gold before RestParty. A refused rest can leave the stay
+paid. Check gold and healed HP independently and close the store if a cutscene
+starts. [Rent confirmation tests](../../../packages/engine/test/r1924-store-rent.test.js).
 
 ## Temple cures and donations
 
@@ -100,8 +87,8 @@ Temple cures usually charge the listed price for an SPL resource.
 GemRB prices Raise Dead from the selected actor's class level sum
 using `raisdead.2da` and charges 150% of that for Resurrection.
 It uses the store owner as caster for cures targeting the dead.
-The browser charges the listed STO price and applies the resource
-to the protagonist through its instant cast path.
+The [cure tests](../../../packages/engine/test/r1918-store-heal.test.js) cover the
+missing-table fallback, affordability and caster selection.
 GemRB's donation flow charges the amount and rolls for a rumour with
 `min(donarumr.RUMORRATE × donation, 100)`. The current reputation
 row in `reputati.2da` supplies the threshold (column 8) and the

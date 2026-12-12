@@ -52,7 +52,7 @@ A hit roll does not guarantee HP loss. Test weapon enchantment immunity and Ston
 
 ## 08. Attack resolution
 
-> **grb-js review — Partial.** The [attack path](../combat.md) distinguishes walking into reach, swing scheduling and projectile impact. The sketch inherits chapter 07’s equality error. For a moving ranged target, record the release tick, ammo count, impact tick and HP separately. A miss and a fully absorbed hit can both leave HP unchanged.
+> **grb-js review — Partial.** The [attack path](../../mechanics/combat.md) distinguishes walking into reach, swing scheduling and projectile impact. The sketch inherits chapter 07’s equality error. For a moving ranged target, record the release tick, ammo count, impact tick and HP separately. A miss and a fully absorbed hit can both leave HP unchanged.
 
 **Source draft**
 
@@ -97,7 +97,7 @@ These stages express dependencies, not proven total ordering of EE protections. 
 
 ## 09. Attacks per round
 
-> **grb-js review — Partial.** The CRE decoder agrees for 0–10. Raw 7 means three half-attacks. [GemRB’s round bit](../combat.md) gives **two then one** on fresh uninterrupted rounds. A credit accumulator that starts with one would reverse the sequence. Check haste and table modifiers independently of decoding.
+> **grb-js review — Partial.** The CRE decoder agrees for 0–10. Raw 7 means three half-attacks. [GemRB’s round bit](../../mechanics/combat.md) gives **two then one** on fresh uninterrupted rounds. A credit accumulator that starts with one would reverse the sequence. Check haste and table modifiers independently of decoding.
 
 **Source draft**
 
@@ -175,7 +175,7 @@ Opcode 12 includes modes for ordinary damage, setting HP to a value or percentag
 
 ## 11. Critical hits and misses
 
-> **grb-js review — Partial.** The 9→18 example works for a normal doubled critical before mitigation. [Hit resolution](../combat.md) uses the critical bonus and a later fumble check. Compare an expanded threat at 19 with and without helmet protection. Record hit success and critical damage separately, including a separate elemental effect.
+> **grb-js review — Partial.** The 9→18 example works for a normal doubled critical before mitigation. [Hit resolution](../../mechanics/combat.md) uses the critical bonus and a later fumble check. Compare an expanded threat at 19 with and without helmet protection. Record hit success and critical damage separately, including a separate elemental effect.
 
 **Source draft**
 
@@ -212,7 +212,7 @@ Keep candidate, guaranteed-hit status, suppression, critical multiplier and feed
 
 ## 12. Saving throws
 
-> **grb-js review — Conflict.** The single-category comparison works with zero Luck and no extra modifiers. [Save masks](../saving-throws.md) use cached dice per category and accept any successful eligible save. Against targets 8 and 13, rolls of 7 and 14 succeed through the second category. Choosing only the lower target would fail. Mask order starts with spell, then breath, death, wands and polymorph.
+> **grb-js review — Conflict.** The single-category comparison works with zero Luck and no extra modifiers. [Save masks](../../mechanics/saving-throws.md) use cached dice per category and accept any successful eligible save. Against targets 8 and 13, rolls of 7 and 14 succeed through the second category. Choosing only the lower target would fail. Mask order starts with spell, then breath, death, wands and polymorph.
 
 **Source draft**
 
@@ -252,7 +252,7 @@ Effect semantics determine consequences: successful save usually rejects an effe
 
 ## 13. Resistances and immunities
 
-> **grb-js review — Aligned.** For eligible second-edition effects, 49 fails against 50% MR and 50 passes. [Resistance checks](../saving-throws.md) reuse the application’s probability draw. Test an equipped effect and a self-cast with selective resistance separately. Bypassing MR can still leave a saving throw.
+> **grb-js review — Aligned.** For eligible second-edition effects, 49 fails against 50% MR and 50 passes. [Resistance checks](../../mechanics/saving-throws.md) reuse the application’s probability draw. Test an equipped effect and a self-cast with selective resistance separately. Bypassing MR can still leave a saving throw.
 
 **Source draft**
 

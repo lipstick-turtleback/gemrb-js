@@ -72,7 +72,7 @@ The demo's data selects AR0602, with party slot 1 at **(3741, 2801)** and
 missing rotation resolving to 0. The `STARTARE` X/Y rows have other
 coordinates. `InitActorPos` reads the actor coordinates from `STARTPOS`.
 Tutorial and expansion selection are deferred. Saved-party restoration uses
-the recorded GAM placements through the [campaign save flow](savegame.md#9-browser-save-files).
+the recorded GAM placements through the [campaign save flow](savegame.md#9-named-saves-in-the-active-engine).
 
 Explicit `?area=` and `#areas` previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
@@ -264,7 +264,7 @@ view. `DelMap` purges inactive areas that pass `CanFree`, writes them to
 CachePath through `SwapoutArea`, and releases their map objects
 (`Game.cpp:780–823`, `Interface.cpp:3739–3770`). Returning reconstructs the
 area from the saved ARE and reattaches party and persistent NPCs from the GAM
-roster. The [campaign save flow](savegame.md#9-browser-save-files) also packs
+roster. The [campaign save flow](savegame.md#9-named-saves-in-the-active-engine) also packs
 the cached areas into the slot's SAV. A failed load leaves the source playable. Switching previews
 or installs invalidates an outstanding travel request. A region
 latched by a failed load or an arrival must be exited before it can trigger

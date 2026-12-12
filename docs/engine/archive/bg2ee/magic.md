@@ -4,7 +4,7 @@
 
 ## 18. Spellcasting
 
-> **grb-js review — Aligned.** [Casting](../magic.md) selects a header and accounts for mental speed. With zero adjustment, casting time 5 takes 45 ticks on the 90-tick round. Compare an instant cast, then check depletion and projectile impact independently. A scheduled cast alone proves neither.
+> **grb-js review — Aligned.** [Casting](../../mechanics/magic.md) selects a header and accounts for mental speed. With zero adjustment, casting time 5 takes 45 ticks on the 90-tick round. Compare an instant cast, then check depletion and projectile impact independently. A scheduled cast alone proves neither.
 
 **Source draft**
 
@@ -88,7 +88,7 @@ Construct a small caster/target pair with each defense alone, then pairs of defe
 
 ## 20. Effect processing
 
-> **grb-js review — Partial.** The draft’s single-effect sketch hides shared state. [AddAllEffects](../saving-throws.md) draws once on 0–99 for the application. With a fixed draw of 49, ordinary inclusive ranges (EffectQueue.cpp:737–744) 0–49 and 49–99 both admit it. Compare with 50. Refreshing an already admitted effect must not repeat initial damage.
+> **grb-js review — Partial.** The draft’s single-effect sketch hides shared state. [AddAllEffects](../../mechanics/saving-throws.md) draws once on 0–99 for the application. With a fixed draw of 49, ordinary inclusive ranges (EffectQueue.cpp:737–744) 0–49 and 49–99 both admit it. Compare with 50. Refreshing an already admitted effect must not repeat initial damage.
 
 **Source draft**
 
@@ -129,7 +129,7 @@ Use explicit recursion and event budgets with diagnostics; hitting a budget is u
 
 ## 21. Effect stacking
 
-> **grb-js review — Partial.** The warning about source and opcode is sound. [Effect handling](../magic.md) depends on the handler. Compare two additive +2 effects with a setter and an addition in both orders, then reload. Neither the proposed key nor the listed equipment order establishes a general GemRB stacking rule.
+> **grb-js review — Partial.** The warning about source and opcode is sound. [Effect handling](../../mechanics/magic.md) depends on the handler. Compare two additive +2 effects with a setter and an addition in both orders, then reload. Neither the proposed key nor the listed equipment order establishes a general GemRB stacking rule.
 
 **Source draft**
 

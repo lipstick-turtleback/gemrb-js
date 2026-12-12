@@ -15,13 +15,14 @@ unidentified description from the item and TLK data as available.
 [ITM fields and icons](item-icons-and-trade.md#itm-v1-header-layout-what-the-parser-reads) ·
 [CRE item records](cre-format.md#4-section-entries)
 
-The sim's stack merge fills existing stacks of the same resref up
-to a caller-supplied cap and appends the remainder as a new entry.
-Without a cap it appends the entry as supplied. Store purchases
-pass the cap. Native capacity, item expiry, and all of GemRB's
-item sanitization rules need further work.
-Stack operations (`_archive_/sim/src/inventory.js`) ·
-Stack tests (`_archive_/sim/test/inventory.test.js`)
+For an explicit slot, reject an incompatible placement before changing ownership.
+An empty slot acquires the item and runs equip processing. An occupied slot
+delegates to the merge operation. For automatic placement scan slots in order,
+skip the magic slot and disabled melee slots, restrict the scan to the requested
+equipment or backpack range and slot mask, and retain a partial result while
+trying the remainder. A heap with a negative slot accepts directly.
+`core/Inventory.cpp:603–656`. [Inventory](../../../packages/engine/src/core/Inventory.js) ·
+[Slot tests](../../../packages/engine/test/inventory.test.js)
 
 Two slots can point at the same saved item record. The CRE
 importer makes one owned instance per occupied slot. Check
@@ -69,17 +70,11 @@ cover item rewards, quest hand-ins, creation, and destruction.
 `core/TileMap.cpp:175–197`, `core/Interface.cpp:3229–3254,3427`,
 `core/GameScript/Actions.cpp:4151–4160,4207–4240,5820–5862`.
 [Containers and treasure](containers.md) ·
-[Scripted inventory transfer rules](bcs-interpreter.md#19-the-takegive-family-and-the-shared-moveitemcore-rounds-9799-landed)
+[Scripted inventory transfer rules](bcs-interpreter.md#19-the-takegive-family-and-the-shared-moveitemcore-rounds-9799-1238)
 
 ## Consuming an item
 
-The browser's Use action loads the ITM, applies the first usage
-header to the protagonist via the spell-effect pipeline, and
-consumes one use or removes the exhausted stack. The quick-item
-dock exposes a shortcut to this path. Upstream item use also
-selects an applicable header, respects target mode, and handles
-charges, projectiles, and aura according to that header. The
-current shortcut covers self-use and leaves those broader
-item-use cases open. `core/Scriptable/Actor.cpp:9827–10028`.
-Browser item-use handler (`_archive_/web-ui/main.js:985`) ·
-Item effect entry point (`_archive_/sim/src/spells.js:1548`)
+Resolve the chosen ITM ability and its target before consuming the item.
+The selected header controls charges, projectile and effect dispatch. A self-use
+shortcut cannot describe all headers. Follow `core/Scriptable/Actor.cpp:9827–10028`
+and [item casting tests](../../../packages/engine/test/boot-items-cast.test.js).

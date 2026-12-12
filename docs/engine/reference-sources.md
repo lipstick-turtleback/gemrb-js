@@ -6,6 +6,13 @@ AGENTS.md rule 2). Each is the authority for a different layer; when they disagr
 **GemRB wins for runtime behavior**, the structure references inform file layouts,
 and the contest + winner is recorded in [`decisions.md`](decisions.md).
 
+## Resolution order
+
+Trace the active GemRB behavior first. Cross-check IESDP, NearInfinity and WeiDU in that order.
+Record agreement, silence and conflicts separately. Compare the effective game data and the port.
+When the evidence leaves a gap, use the [proposal register](mechanics/proposals.md).
+See the [contract template](specification-plan.md#required-shape-of-a-contract).
+
 ## The sources
 
 | Source           | Location                     | Language / license | Authority                                                                                                                                                                                                                                            |

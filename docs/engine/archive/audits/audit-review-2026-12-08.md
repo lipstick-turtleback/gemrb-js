@@ -2,7 +2,7 @@
 
 The user's brief for this round: _a full project quality and completeness review that establishes
 whether all game mechanics and all UI windows work correctly._ This is the consolidated record; the
-per-slice evidence files live next to it in [`audit-review-2026-12-08/`](../../audit-review-2026-12-08).
+per-slice evidence files live next to it in [`audit-review-2026-12-08/`](audit-review-2026-12-08).
 
 Review-only round: nothing in `packages/`, `apps/`, `scripts/` or `tools/` was modified before this
 file existed (rule 20). The fix round is recorded in §7.
@@ -142,15 +142,15 @@ Status:  open
 
 ## 4. Findings — auditor slices
 
-| Slice                        | P1  | P2  | P3  | Headline                                                                                                                                                                         | File                                                                                         |
-| ---------------------------- | --- | --- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| S1 combat                    | —   | —   | 10  | the engine is clean; the _record_ is not — `combat.md` calls dual-wield, monk APR, backstab, initiative and the die-XP chain missing while all five are implemented and measured | [01-combat.md](../../audit-review-2026-12-08/01-combat.md)                                   |
-| S2 magic                     | 1   | 1   | 7   | `R20-MAGIC-01`: scroll scribing was impossible — the INT bonus came from the wrong function, so every scroll said "spellbook full"                                               | [02-magic.md](../../audit-review-2026-12-08/02-magic.md)                                     |
-| S3 inventory + commerce      | 1   | 2   | 3   | `R20-S3-01`: an inn room charges the tier price and never rests; drinks/donations never yield a rumour (`restParty`/`getRumour` are not the binding names)                       | [03-inventory-commerce.md](../../audit-review-2026-12-08/03-inventory-commerce.md)           |
-| S4 progression               | —   | 1   | 10  | `R20-PROG-01`: with GemRB's vendored `defaults.ini` a new character rolls HP (the docs promise maximum); the rest is doc staleness                                               | [04-progression.md](../../audit-review-2026-12-08/04-progression.md)                         |
-| S5 exploration + persistence | 1   | 3   | 6   | `R20-S5-01`: five modal bar buttons do nothing (`Actor::SetModal` instead of `GemRB.SetModalState`); `R20-S5-02`: the bindings read `actor.modal` for the `Modal` field          | [05-exploration-persistence.md](../../audit-review-2026-12-08/05-exploration-persistence.md) |
-| S6 UI windows                | —   | 1   | 4   | 476/476 records render, 4 449/4 449 controls answer input; `R20-S6-02` is the scrollbar template hardcoding BG2's art for every game                                             | [06-ui-windows.md](../../audit-review-2026-12-08/06-ui-windows.md)                           |
-| S7 text system               | —   | 1   | 11  | `R20-TXT-01`: the touch option spacing reads a property nothing assigns; layout itself matches the oracle exactly                                                                | [07-text-system.md](../../audit-review-2026-12-08/07-text-system.md)                         |
+| Slice                        | P1  | P2  | P3  | Headline                                                                                                                                                                         | File                                                                                   |
+| ---------------------------- | --- | --- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| S1 combat                    | —   | —   | 10  | the engine is clean; the _record_ is not — `combat.md` calls dual-wield, monk APR, backstab, initiative and the die-XP chain missing while all five are implemented and measured | [01-combat.md](audit-review-2026-12-08/01-combat.md)                                   |
+| S2 magic                     | 1   | 1   | 7   | `R20-MAGIC-01`: scroll scribing was impossible — the INT bonus came from the wrong function, so every scroll said "spellbook full"                                               | [02-magic.md](audit-review-2026-12-08/02-magic.md)                                     |
+| S3 inventory + commerce      | 1   | 2   | 3   | `R20-S3-01`: an inn room charges the tier price and never rests; drinks/donations never yield a rumour (`restParty`/`getRumour` are not the binding names)                       | [03-inventory-commerce.md](audit-review-2026-12-08/03-inventory-commerce.md)           |
+| S4 progression               | —   | 1   | 10  | `R20-PROG-01`: with GemRB's vendored `defaults.ini` a new character rolls HP (the docs promise maximum); the rest is doc staleness                                               | [04-progression.md](audit-review-2026-12-08/04-progression.md)                         |
+| S5 exploration + persistence | 1   | 3   | 6   | `R20-S5-01`: five modal bar buttons do nothing (`Actor::SetModal` instead of `GemRB.SetModalState`); `R20-S5-02`: the bindings read `actor.modal` for the `Modal` field          | [05-exploration-persistence.md](audit-review-2026-12-08/05-exploration-persistence.md) |
+| S6 UI windows                | —   | 1   | 4   | 476/476 records render, 4 449/4 449 controls answer input; `R20-S6-02` is the scrollbar template hardcoding BG2's art for every game                                             | [06-ui-windows.md](audit-review-2026-12-08/06-ui-windows.md)                           |
+| S7 text system               | —   | 1   | 11  | `R20-TXT-01`: the touch option spacing reads a property nothing assigns; layout itself matches the oracle exactly                                                                | [07-text-system.md](audit-review-2026-12-08/07-text-system.md)                         |
 
 ## 5. Log lines that came out of the breadth runs, and their disposition
 

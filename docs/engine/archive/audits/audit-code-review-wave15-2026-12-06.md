@@ -6,7 +6,7 @@ parity ledger was drained. Its centre of gravity is different from waves 13/14: 
 5 336-line fix diff landed across 75 files in r1749–r1758 and nothing has re-read it.
 
 Per AGENTS.md rule 20 the report exists before any fix: §5 is filled from the six slice reports
-under [`audit-code-review-wave15-2026-12-06/`](../../audit-code-review-wave15-2026-12-06), and fixes
+under [`audit-code-review-wave15-2026-12-06/`](audit-code-review-wave15-2026-12-06), and fixes
 start only after the rows are written down.
 
 ## 1. Verdict
@@ -196,7 +196,7 @@ wave 16; the entries are there so the next round spends its budget where the ris
 
 ## 8. Artifacts
 
-- Per-slice reports: [`audit-code-review-wave15-2026-12-06/`](../../audit-code-review-wave15-2026-12-06)
+- Per-slice reports: [`audit-code-review-wave15-2026-12-06/`](audit-code-review-wave15-2026-12-06)
   (`01` diff self-review, `02` actor/effects, `03` map/render, `04` GUI/input, `05` script layer,
   `06` boot/IO/media).
 - Pre-fix replay tree: `grb-tmp/w15-pre` (detached at `7abb769a`, gitignored).

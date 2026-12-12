@@ -24,25 +24,25 @@ calculation. The opening and quest examples use authored BG2 demo resources.
 
 `core/Game.cpp:393–431`, `core/Map.cpp:285–330`.
 [Real placement measurements](../archive/audits/feature-audit.md#player-start-and-rendering-details) ·
-Entrance tests (`_archive_/sim/test/entrance.test.js`)
+[Travel tests](../../../packages/engine/test/boot-scripts.test.js)
 
 ## Attack resolution with fractional APR and typed damage
 
 For a synthetic actor with raw CRE APR 7, importing doubles it to 14
 and subtracts 11. Doubled APR 3 produces 2 then 1 swings as the actor's
 round flag alternates. Treat those as per-round counts. GemRB applies
-initiative to the individual attacks, while grb-js currently batches them.
+initiative before the first swing. The [port](../../../packages/engine/src/core/Scriptable/Actor.js) advances nextAttack from the previous deadline by the integer swing interval. See [attack scheduling](combat.md#from-attack-order-to-swing).
 
 For one ordinary swing, take base THAC0 20, weapon hit bonus +2 and a
 valid Strength bonus +1. Effective THAC0 is 17. With defense 5, a d20
 of 12 misses at equality and 13 hits. With the target asleep, the
-sim's hit check succeeds even on a natural 1. If the landed hit deals
+provisional check succeeds even on a natural 1. The [fumble gate](combat.md#ordered-decision-and-side-effects) can still cancel it. If the landed hit deals
 8 points of a damage type with 25% resistance, reduction is 2 and HP
 falls by 6. At 100% resistance, a hit can connect and leave HP unchanged.
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:6814–6849,7530–7574`.
 [Damage and APR details](combat.md) ·
-Damage resistance tests (`_archive_/sim/test/damage-resistance.test.js`)
+[Resistance effect tests](../../../packages/engine/test/r1794-fx-pins-resistance-family.test.js)
 
 A separate synthetic case starts at 4 HP with no minimum-HP effect.
 A stunning hit of 6 computes `below1hp = 6 − 4 + 1 = 3`. With no

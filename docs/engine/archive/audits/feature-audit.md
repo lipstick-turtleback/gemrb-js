@@ -122,7 +122,7 @@ checkpoints to check gathering and transfer. It fixes combat rolls and
 boosts party HP and the protagonist's attack stats to keep the route
 repeatable.
 [Waste Golem passage](../../mechanics/bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602) ·
-[Movement orders](../../mechanics/interaction.md#4-browser-mouse-controls)
+[Movement orders](../../mechanics/interaction.md#4-mouse-and-keyboard-gamecontrol-draw-move-milestone-5)
 
 The Game Log can show `You take 0 × Activation Stone` even though the
 stone is present in the backpack. The transfer message formats the first
@@ -133,7 +133,7 @@ Round 102 adds the Party AI control and removes the staged Imoen
 positions from the opening-to-exit regression. With Party AI off,
 the browser drives both party members through the original travel
 regions using movement orders. The test still fixes combat rolls and
-boosts combat stats. [Party AI](../../mechanics/interaction.md#4-browser-mouse-controls)
+boosts combat stats. [Party AI](../../mechanics/interaction.md#4-mouse-and-keyboard-gamecontrol-draw-move-milestone-5)
 
 The opening log exposed a separate sprite problem. `M05PCSPY` is
 animation `0xD300` (`BIRD`). The demo contains `ABIRG1` with 18
@@ -184,7 +184,7 @@ The browser can also export the current campaign to a ZIP and import
 it without replacing the autosave. The live demo test reloads the
 recruited party and the later keyed exit, including the used key,
 transferred activation stone and retained untouched map data.
-[Browser save files](../../mechanics/savegame.md#9-browser-save-files)
+[Browser save files](../../mechanics/savegame.md#9-named-saves-in-the-active-engine)
 
 Round 92 addresses P09. Both `syncEquippedWeapon` and the NPC boot
 path now consume the shared `weaponInfoFromHeader` writer, and

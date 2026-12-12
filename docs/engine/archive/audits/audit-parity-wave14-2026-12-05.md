@@ -3,7 +3,7 @@
 Owner request: a second full 1:1 port-parity verification run by six independent auditors, with a
 detailed report of **missed files / methods / functionality** and of **other bugs and issues**.
 This file is the consolidated record; the six per-slice reports hold the evidence
-([`audit-parity-wave14-2026-12-05/`](../../audit-parity-wave14-2026-12-05)), and the per-row ledger
+([`audit-parity-wave14-2026-12-05/`](audit-parity-wave14-2026-12-05)), and the per-row ledger
 entries are in [`found-issues.md`](../../found-issues.md).
 
 Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`.
@@ -63,14 +63,14 @@ own stated blind spots**: each slice had to (a) re-verify its wave-13 fixes in c
 pinning tests, (b) deep-read every file wave 13 marked `mechanical only`/`censused`, (c) sweep the
 siblings of each wave-13 fix, and (d) cover the remainder no report had named.
 
-| Slice | Scope                                                                                                                                                                           | Report                                                                                                |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| S1    | **`Actor` deep read** (11 227 lines — wave 13's named residual risk) + `Scriptable`, `CombatInfo`, `PCStatStruct`, `Selectable`, `OverHeadText`, `CombatDetails`                | [01-actor-combat-stats.md](../../audit-parity-wave14-2026-12-05/01-actor-combat-stats.md)             |
-| S2    | engine spine: `Interface`, `Core`, `boot.js`, timers, resources/streams/strings/logging, video + audio seam, media/archive plugins, `packages/{platform-node,platform-web,sdl}` | [02-spine-platform.md](../../audit-parity-wave14-2026-12-05/02-spine-platform.md)                     |
-| S3    | `Game`, `Map`, world map, persistence, pathfinder stack, area/map formats (ARE/WED/TIS/WMP/GAM/SAV/PVRZ), world entities                                                        | [03-map-campaign-persistence.md](../../audit-parity-wave14-2026-12-05/03-map-campaign-persistence.md) |
-| S4    | effects & opcodes (handler depth), rules/tables, items/inventory/stores, spellbooks, projectiles, chargen, importers                                                            | [04-rules-effects-items.md](../../audit-parity-wave14-2026-12-05/04-rules-effects-items.md)           |
-| S5    | GUI engine, fonts/text, draw order, animation, image plugins, `GUIScript` bridge                                                                                                | [05-gui-render-animation.md](../../audit-parity-wave14-2026-12-05/05-gui-render-animation.md)         |
-| S6    | BCS links + `ScriptEngine`, dialog/journal/display, all 82 `GUIScripts`, the Python binding surface                                                                             | [06-script-layer-guiscripts.md](../../audit-parity-wave14-2026-12-05/06-script-layer-guiscripts.md)   |
+| Slice | Scope                                                                                                                                                                           | Report                                                                                          |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| S1    | **`Actor` deep read** (11 227 lines — wave 13's named residual risk) + `Scriptable`, `CombatInfo`, `PCStatStruct`, `Selectable`, `OverHeadText`, `CombatDetails`                | [01-actor-combat-stats.md](audit-parity-wave14-2026-12-05/01-actor-combat-stats.md)             |
+| S2    | engine spine: `Interface`, `Core`, `boot.js`, timers, resources/streams/strings/logging, video + audio seam, media/archive plugins, `packages/{platform-node,platform-web,sdl}` | [02-spine-platform.md](audit-parity-wave14-2026-12-05/02-spine-platform.md)                     |
+| S3    | `Game`, `Map`, world map, persistence, pathfinder stack, area/map formats (ARE/WED/TIS/WMP/GAM/SAV/PVRZ), world entities                                                        | [03-map-campaign-persistence.md](audit-parity-wave14-2026-12-05/03-map-campaign-persistence.md) |
+| S4    | effects & opcodes (handler depth), rules/tables, items/inventory/stores, spellbooks, projectiles, chargen, importers                                                            | [04-rules-effects-items.md](audit-parity-wave14-2026-12-05/04-rules-effects-items.md)           |
+| S5    | GUI engine, fonts/text, draw order, animation, image plugins, `GUIScript` bridge                                                                                                | [05-gui-render-animation.md](audit-parity-wave14-2026-12-05/05-gui-render-animation.md)         |
+| S6    | BCS links + `ScriptEngine`, dialog/journal/display, all 82 `GUIScripts`, the Python binding surface                                                                             | [06-script-layer-guiscripts.md](audit-parity-wave14-2026-12-05/06-script-layer-guiscripts.md)   |
 
 Depth is stated honestly in each report and summarised in §9. Headline depths: **S1** censused
 100 % of `Actor::` (294/294 names, 51/51 PCF indices, 256/256 `maximum_values` values diffed) and

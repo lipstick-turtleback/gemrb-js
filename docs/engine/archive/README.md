@@ -4,6 +4,25 @@ These snapshots preserve the context and evidence behind earlier porting
 rounds. Current work lives in [port status](../port-status.md); the living
 decision log is [decisions.md](../decisions.md).
 
+## Specification history
+
+- [BG2:EE research draft and assessment](bg2ee/README.md) including the original candidate vectors
+- [Verification history](../found-issues-archive.md) and [open findings](../found-issues.md)
+- [Decisions for rounds 2244–2273](decisions-rounds-2244-2273.md)
+
+### Review bundles
+
+Each summary sits beside its folder of supporting reports.
+
+- [audit-code-review-wave15-2026-12-06](audits/audit-code-review-wave15-2026-12-06.md) · [supporting reports](audits/audit-code-review-wave15-2026-12-06/)
+- [audit-parity-2026-12-05](audits/audit-parity-2026-12-05.md) · [supporting reports](audits/audit-parity-2026-12-05/)
+- [audit-parity-wave14-2026-12-05](audits/audit-parity-wave14-2026-12-05.md) · [supporting reports](audits/audit-parity-wave14-2026-12-05/)
+- [audit-parity-wave16-2026-12-06](audits/audit-parity-wave16-2026-12-06.md) · [supporting reports](audits/audit-parity-wave16-2026-12-06/)
+- [audit-parity-wave17-2026-12-08](audits/audit-parity-wave17-2026-12-08.md) · [supporting reports](audits/audit-parity-wave17-2026-12-08/)
+- [audit-parity-wave18-2026-12-08](audits/audit-parity-wave18-2026-12-08.md) · [supporting reports](audits/audit-parity-wave18-2026-12-08/)
+- [audit-parity-wave19-2026-12-08](audits/audit-parity-wave19-2026-12-08.md) · [supporting reports](audits/audit-parity-wave19-2026-12-08/)
+- [audit-review-2026-12-08](audits/audit-review-2026-12-08.md) · [supporting reports](audits/audit-review-2026-12-08/)
+
 ## Plans and audits
 
 - [Early implementation plan](implementation-plan.md)
