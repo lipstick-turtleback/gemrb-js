@@ -704,3 +704,14 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   GemRB's StopTextInput give the display a refresh rate, since CreateSDLDisplay returns
   before the stop at 0 Hz, as upstream does.
   See the [audit](audit-sdl-web-adapters-2026-12-12.md).
+- **2026-12-12 · r2321 · One SDL per page, reference-counted subsystems and controller lifecycle.**
+  `apps/game` now makes one `createSDL()` that the audio and video plugins share, as GemRB
+  links one libSDL2. The video side attaches through a new `setVideoHost()` seam.
+  Subsystems use SDL.c's reference counts and implications. Controllers follow
+  SDL_gamecontroller.c: init announces attached pads, removal recenters and then reports
+  every joystick, and Emscripten's default mapping makes every pad a "Standard Gamepad".
+  FINGERUP keeps the finger's last position, and only the owning device closes or pauses
+  the audio output. A page that boots hidden now measures its refresh rate once visible,
+  because GemRB leaves text input on at 0 Hz. Two older pins changed to the verified SDL behaviour: no device before
+  SDL_INIT_JOYSTICK, and recenter events before REMOVED.
+  See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).

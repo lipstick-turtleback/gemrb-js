@@ -56,7 +56,34 @@ export const SDL_INIT_TIMER = 0x1;
 export const SDL_INIT_AUDIO = 0x10;
 export const SDL_INIT_VIDEO = 0x20;
 export const SDL_INIT_JOYSTICK = 0x200;
+export const SDL_INIT_HAPTIC = 0x1000;
 export const SDL_INIT_GAMECONTROLLER = 0x2000;
+export const SDL_INIT_EVENTS = 0x4000;
+export const SDL_INIT_SENSOR = 0x8000;
+/** SDL_INIT_EVERYTHING (SDL.h) */
+export const SDL_INIT_EVERYTHING =
+	SDL_INIT_TIMER |
+	SDL_INIT_AUDIO |
+	SDL_INIT_VIDEO |
+	SDL_INIT_EVENTS |
+	SDL_INIT_JOYSTICK |
+	SDL_INIT_HAPTIC |
+	SDL_INIT_GAMECONTROLLER |
+	SDL_INIT_SENSOR;
+
+/** The video-host hooks `createSDL` options and `setVideoHost` accept. */
+const VIDEO_HOST_KEYS = Object.freeze([
+	"backend",
+	"canvas",
+	"createWebGLBackend",
+	"refreshRate",
+	"setFullscreen",
+	"captureMouse",
+	"showCursor",
+	"setWindowTitle",
+	"getWindowWMInfo",
+	"pumpEvents",
+]);
 
 export const SDL_WINDOW_FULLSCREEN = 0x1;
 export const SDL_WINDOW_OPENGL = 0x2;
@@ -174,6 +201,10 @@ export function createSDL(opts = {}) {
 	// SDL keeps one error string per process; the hook is module-wide too, so an
 	// instance made without `log` must not silence the others (audit SWA-1).
 	error.setErrorLogHook(opts.log ?? defaultErrorLog);
+	// the platform's video-side hooks; setVideoHost fills them in later when the one SDL
+	// instance of a page is made before its renderer is chosen (audit SWA-13)
+	const host = {};
+	for (const k of VIDEO_HOST_KEYS) if (opts[k] !== undefined) host[k] = opts[k];
 	const hints = new Map();
 	const events = [];
 	let queueFullReported = false;
@@ -188,7 +219,24 @@ export function createSDL(opts = {}) {
 	let textInput = false;
 	let cursorShown = true; // SDL_mouse.c: the system cursor starts visible
 	let clipboard = ""; // the host's view of the system clipboard (see setClipboardMirror)
-	let initialized = 0;
+	// SDL.c: SDL_SubsystemRefCount, indexed by the flag's most significant bit
+	const refcount = new Uint8Array(32);
+	const bitIndex = (flag) => 31 - Math.clz32(flag); // SDL_MostSignificantBitIndex32 (-1 for 0)
+	const shouldInit = (flag) => bitIndex(flag) >= 0 && refcount[bitIndex(flag)] === 0;
+	const shouldQuit = (flag) => bitIndex(flag) >= 0 && refcount[bitIndex(flag)] === 1;
+	const refIncr = (flag) => {
+		const i = bitIndex(flag);
+		if (i >= 0 && refcount[i] < 255) refcount[i]++; // SDL asserts < 255
+	};
+	const refDecr = (flag) => {
+		const i = bitIndex(flag);
+		if (i >= 0 && refcount[i] > 0) refcount[i]--;
+	};
+	/** SDL_PrivateInitOrIncrSubsystem — a dependency is counted once more, or brought up. */
+	const initOrIncr = (flag) => {
+		if (!shouldInit(flag)) refIncr(flag);
+		else api.SDL_InitSubSystem(flag);
+	};
 	let mouseWindow = null; // the window host input targets (one SDL window per canvas)
 	// SDL_touch.c: touch devices with their down fingers; SDL_gesture.c per-device state
 	const touches = new Map(); // touchId -> { fingers: SDL_Finger[], down, cx, cy }
@@ -200,20 +248,20 @@ export function createSDL(opts = {}) {
 	let audioHost = opts.audio ?? null;
 
 	const backendFor = (window) => {
-		if (typeof opts.backend === "function") return opts.backend(window);
-		if (opts.backend === "webgl") {
-			if (!opts.createWebGLBackend) {
+		if (typeof host.backend === "function") return host.backend(window);
+		if (host.backend === "webgl") {
+			if (!host.createWebGLBackend) {
 				error.SDL_SetError("webgl backend requested without createWebGLBackend");
 				return null;
 			}
-			if (opts.canvas) {
-				opts.canvas.width = window.w;
-				opts.canvas.height = window.h;
+			if (host.canvas) {
+				host.canvas.width = window.w;
+				host.canvas.height = window.h;
 			}
 			// The webgl backend throws on an unavailable context; SDL_CreateRenderer
 			// must see a null + error string instead, like SDL2 with no matching driver.
 			try {
-				return opts.createWebGLBackend({ canvas: opts.canvas, log: opts.log });
+				return host.createWebGLBackend({ canvas: host.canvas, log: opts.log ?? defaultErrorLog });
 			} catch (e) {
 				error.SDL_SetError(`webgl backend init failed: ${e?.message ?? e}`);
 				return null;
@@ -306,6 +354,19 @@ export function createSDL(opts = {}) {
 		}
 	};
 
+	// SDL_audio.c device table; SDL_WasInit is read through `api` once it exists
+	const audioDevices = audio.createAudioDevices(
+		{ SDL_WasInit: (flags) => api.SDL_WasInit(flags) },
+		() => audioHost,
+	);
+	/** SDL_GameControllerInit: "Send added events for controllers currently attached". */
+	const gameControllerInit = () => {
+		for (let i = 0; i < joysticks.length; i++) {
+			if (!joysticks[i].isGameController) continue;
+			api.SDL_PushEvent({ type: sdlEvents.SDL_CONTROLLERDEVICEADDED, cdevice: { which: i } });
+		}
+	};
+
 	const api = {
 		...audio,
 		...blend,
@@ -324,7 +385,11 @@ export function createSDL(opts = {}) {
 		SDL_INIT_AUDIO,
 		SDL_INIT_VIDEO,
 		SDL_INIT_JOYSTICK,
+		SDL_INIT_HAPTIC,
 		SDL_INIT_GAMECONTROLLER,
+		SDL_INIT_EVENTS,
+		SDL_INIT_SENSOR,
+		SDL_INIT_EVERYTHING,
 		SDL_WINDOW_FULLSCREEN,
 		SDL_WINDOW_OPENGL,
 		SDL_WINDOW_SHOWN,
@@ -351,19 +416,92 @@ export function createSDL(opts = {}) {
 			ver.patch = SDL_PATCHLEVEL;
 		},
 		SDL_Init: (flags) => api.SDL_InitSubSystem(flags),
+		/**
+		 * SDL_InitSubSystem (SDL.c) — per-subsystem reference counts in SDL's order: EVENTS,
+		 * TIMER, VIDEO, AUDIO, JOYSTICK, GAMECONTROLLER, then the rest. VIDEO, AUDIO and
+		 * JOYSTICK imply EVENTS, GAMECONTROLLER implies JOYSTICK (audit SWA-15).
+		 */
 		SDL_InitSubSystem(flags) {
-			// SDL_VideoInit turns text input on (SDL_video.c), which is why GemRB stops it
-			// right after creating its window (SDL20Video.cpp, port :421) — audit SWA-2
-			if (flags & SDL_INIT_VIDEO && !(initialized & SDL_INIT_VIDEO)) textInput = true;
-			// SDL_InitSubSystem: the game-controller subsystem brings up joysticks
-			const deps = flags & SDL_INIT_GAMECONTROLLER ? SDL_INIT_JOYSTICK : 0;
-			initialized |= flags | deps;
+			if (flags & SDL_INIT_EVENTS) refIncr(SDL_INIT_EVENTS);
+			if (flags & SDL_INIT_TIMER) refIncr(SDL_INIT_TIMER);
+			if (flags & SDL_INIT_VIDEO) {
+				if (shouldInit(SDL_INIT_VIDEO)) {
+					initOrIncr(SDL_INIT_EVENTS);
+					// SDL_VideoInit turns text input on (SDL_video.c), which is why GemRB stops
+					// it right after creating its window (SDL20Video.cpp, port :421) — SWA-2
+					textInput = true;
+				}
+				refIncr(SDL_INIT_VIDEO);
+			}
+			for (const flag of [SDL_INIT_AUDIO, SDL_INIT_JOYSTICK]) {
+				if (!(flags & flag)) continue;
+				if (shouldInit(flag)) initOrIncr(SDL_INIT_EVENTS);
+				refIncr(flag);
+			}
+			if (flags & SDL_INIT_GAMECONTROLLER) {
+				if (shouldInit(SDL_INIT_GAMECONTROLLER)) {
+					initOrIncr(SDL_INIT_JOYSTICK);
+					gameControllerInit();
+				}
+				refIncr(SDL_INIT_GAMECONTROLLER);
+			}
+			for (const flag of [SDL_INIT_HAPTIC, SDL_INIT_SENSOR]) if (flags & flag) refIncr(flag);
 			return 0;
 		},
+		/** SDL_QuitSubSystem (SDL.c) — SDL's quit order; a subsystem stops at its last quit. */
 		SDL_QuitSubSystem(flags) {
-			initialized &= ~flags;
+			if (flags & SDL_INIT_SENSOR) refDecr(SDL_INIT_SENSOR);
+			if (flags & SDL_INIT_GAMECONTROLLER) {
+				if (shouldQuit(SDL_INIT_GAMECONTROLLER)) {
+					controllers.clear(); // SDL_GameControllerQuit closes every controller
+					api.SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+				}
+				refDecr(SDL_INIT_GAMECONTROLLER);
+			}
+			if (flags & SDL_INIT_JOYSTICK) {
+				if (shouldQuit(SDL_INIT_JOYSTICK)) {
+					joysticks = []; // SDL_JoystickQuit: the drivers forget their devices
+					api.SDL_QuitSubSystem(SDL_INIT_EVENTS);
+				}
+				refDecr(SDL_INIT_JOYSTICK);
+			}
+			if (flags & SDL_INIT_HAPTIC) refDecr(SDL_INIT_HAPTIC);
+			if (flags & SDL_INIT_AUDIO) {
+				if (shouldQuit(SDL_INIT_AUDIO)) {
+					audioDevices.audioQuit(); // SDL_AudioQuit closes every open device
+					api.SDL_QuitSubSystem(SDL_INIT_EVENTS);
+				}
+				refDecr(SDL_INIT_AUDIO);
+			}
+			if (flags & SDL_INIT_VIDEO) {
+				if (shouldQuit(SDL_INIT_VIDEO)) api.SDL_QuitSubSystem(SDL_INIT_EVENTS);
+				refDecr(SDL_INIT_VIDEO);
+			}
+			if (flags & SDL_INIT_TIMER) refDecr(SDL_INIT_TIMER);
+			if (flags & SDL_INIT_EVENTS) refDecr(SDL_INIT_EVENTS);
 		},
-		SDL_WasInit: (flags) => initialized & flags,
+		/** SDL_WasInit — one flag answers by its own count; 0 asks about everything. */
+		SDL_WasInit(flags) {
+			const ask = flags || SDL_INIT_EVERYTHING;
+			let up = 0;
+			for (let i = 0; i < 32; i++) if (ask & (1 << i) && refcount[i] > 0) up |= 1 << i;
+			return up >>> 0;
+		},
+		/**
+		 * Host seam (not SDL API): install video-side hooks after creation — the canvas,
+		 * renderer backend, refresh rate, fullscreen/capture/cursor/title hooks and the
+		 * SDL_PumpEvents device pump. One SDL instance per page (rule 23, audit SWA-13).
+		 * @param {Record<string, any>} hooks
+		 */
+		setVideoHost(hooks) {
+			for (const [k, v] of Object.entries(hooks ?? {})) {
+				if (!VIDEO_HOST_KEYS.includes(k)) {
+					error.SDL_SetError(`setVideoHost: unknown video host hook "${k}"`);
+					continue;
+				}
+				host[k] = v;
+			}
+		},
 		SDL_SetHint(name, value) {
 			if (value == null)
 				hints.delete(name); // a NULL value leaves the hint unset
@@ -379,7 +517,7 @@ export function createSDL(opts = {}) {
 		SDL_ShowCursor(toggle) {
 			if (toggle >= 0) {
 				const shown = Boolean(toggle);
-				if (shown !== cursorShown) opts.showCursor?.(shown);
+				if (shown !== cursorShown) host.showCursor?.(shown);
 				cursorShown = shown;
 			}
 			return cursorShown ? SDL_ENABLE : SDL_DISABLE;
@@ -387,7 +525,7 @@ export function createSDL(opts = {}) {
 
 		// --- video ---
 		SDL_CreateWindow(title, _x, _y, w, h, flags) {
-			if (!(initialized & SDL_INIT_VIDEO)) {
+			if (!api.SDL_WasInit(SDL_INIT_VIDEO)) {
 				error.SDL_SetError("Video subsystem has not been initialized");
 				return null;
 			}
@@ -401,7 +539,7 @@ export function createSDL(opts = {}) {
 				nextWindowId++,
 			);
 			mouseWindow ??= window;
-			if (title) opts.setWindowTitle?.(String(title)); // SDL_CreateWindow → SDL_SetWindowTitle
+			if (title) host.setWindowTitle?.(String(title)); // SDL_CreateWindow → SDL_SetWindowTitle
 			return window;
 		},
 		SDL_DestroyWindow(window) {
@@ -413,22 +551,22 @@ export function createSDL(opts = {}) {
 		SDL_SetWindowTitle(window, title) {
 			if (!window) return;
 			window.title = title;
-			opts.setWindowTitle?.(String(title));
+			host.setWindowTitle?.(String(title));
 		},
 		SDL_SetWindowSize(window, w, h) {
 			window.w = w;
 			window.h = h;
 			const b = window.renderer?.backend;
 			if (b?.resize) b.resize(w, h);
-			else if (opts.canvas) {
-				opts.canvas.width = w;
-				opts.canvas.height = h;
+			else if (host.canvas) {
+				host.canvas.width = w;
+				host.canvas.height = h;
 			}
 		},
 		SDL_GetWindowSize: (window) => ({ w: window.w, h: window.h }),
 		SDL_SetWindowFullscreen(window, flags) {
-			if (!opts.setFullscreen) return error.SDL_Unsupported("SDL_SetWindowFullscreen");
-			const ok = opts.setFullscreen(Boolean(flags & SDL_WINDOW_FULLSCREEN));
+			if (!host.setFullscreen) return error.SDL_Unsupported("SDL_SetWindowFullscreen");
+			const ok = host.setFullscreen(Boolean(flags & SDL_WINDOW_FULLSCREEN));
 			if (!ok) return error.SDL_SetError("The host refused the fullscreen change");
 			window.flags = (window.flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | flags;
 			return 0;
@@ -438,8 +576,8 @@ export function createSDL(opts = {}) {
 			window.grab = Boolean(grabbed);
 		},
 		SDL_CaptureMouse(enabled) {
-			if (!opts.captureMouse) return error.SDL_Unsupported("SDL_CaptureMouse");
-			if (!opts.captureMouse(Boolean(enabled)))
+			if (!host.captureMouse) return error.SDL_Unsupported("SDL_CaptureMouse");
+			if (!host.captureMouse(Boolean(enabled)))
 				return error.SDL_SetError("The host refused the mouse capture change");
 			return 0;
 		},
@@ -451,8 +589,8 @@ export function createSDL(opts = {}) {
 		 * soft-fullscreen probe reachable (SDL20Video.cpp:154–166).
 		 */
 		SDL_GetWindowWMInfo(_window, info) {
-			if (typeof opts.getWindowWMInfo !== "function") return 0;
-			const subsystem = opts.getWindowWMInfo();
+			if (typeof host.getWindowWMInfo !== "function") return 0;
+			const subsystem = host.getWindowWMInfo();
 			if (subsystem === undefined || subsystem === null) return 0;
 			info.subsystem = subsystem;
 			return 1;
@@ -460,11 +598,11 @@ export function createSDL(opts = {}) {
 		SDL_GetNumVideoDisplays: () => 1,
 		/** SDL_GetCurrentDisplayMode(index, mode) — fills the struct. */
 		SDL_GetCurrentDisplayMode(_index, mode) {
-			const c = opts.canvas;
+			const c = host.canvas;
 			mode.format = pixels.SDL_PIXELFORMAT_RGB888;
 			mode.w = c?.width ?? 0;
 			mode.h = c?.height ?? 0;
-			mode.refresh_rate = Math.round(opts.refreshRate?.() ?? 0);
+			mode.refresh_rate = Math.round(host.refreshRate?.() ?? 0);
 			return 0;
 		},
 
@@ -648,7 +786,7 @@ export function createSDL(opts = {}) {
 		},
 		/** SDL_PumpEvents — the host gathers device state here (joysticks: SDL_JoystickUpdate). */
 		SDL_PumpEvents() {
-			opts.pumpEvents?.(api);
+			host.pumpEvents?.(api);
 		},
 		/**
 		 * SDL_PollEvent(event) — pumps, then copies the next queued event into `event`,
@@ -785,9 +923,20 @@ export function createSDL(opts = {}) {
 			} else if (i < 0) {
 				return 0; // this finger is already up
 			}
+			// FINGERUP reports where the finger last was (SDL_SendTouch: finger->x/y)
+			const at = down ? { x, y } : t.fingers[t.fingers.findIndex((f) => f.id === fingerId)];
 			api.SDL_PushEvent({
 				type,
-				tfinger: { touchId, fingerId, x, y, dx: 0, dy: 0, pressure, windowID: 1 },
+				tfinger: {
+					touchId,
+					fingerId,
+					x: at.x,
+					y: at.y,
+					dx: 0,
+					dy: 0,
+					pressure,
+					windowID: windowID(),
+				},
 			});
 			if (!down)
 				t.fingers.splice(
@@ -819,7 +968,7 @@ export function createSDL(opts = {}) {
 			f.pressure = pressure;
 			api.SDL_PushEvent({
 				type: sdlEvents.SDL_FINGERMOTION,
-				tfinger: { touchId, fingerId, x, y, dx, dy, pressure, windowID: 1 },
+				tfinger: { touchId, fingerId, x, y, dx, dy, pressure, windowID: windowID() },
 			});
 			return 0;
 		},
@@ -839,7 +988,14 @@ export function createSDL(opts = {}) {
 			}
 			let c = controllers.get(j.instanceId);
 			if (!c) {
-				c = { instanceId: j.instanceId, name: j.name, refs: 0 };
+				c = {
+					instanceId: j.instanceId,
+					name: j.controllerName ?? j.name, // the mapping's name (SDL_GameControllerName)
+					refs: 0,
+					// the logical state RecenterGameController and the getters read
+					buttons: new Uint8Array(sdlEvents.SDL_CONTROLLER_BUTTON_MAX),
+					axes: new Int16Array(sdlEvents.SDL_CONTROLLER_AXIS_MAX),
+				};
 				controllers.set(j.instanceId, c);
 			}
 			c.refs++;
@@ -849,34 +1005,62 @@ export function createSDL(opts = {}) {
 		SDL_GameControllerGetAttached: (c) =>
 			c && joysticks.some((j) => j.instanceId === c.instanceId) ? 1 : 0,
 		SDL_GameControllerName: (c) => c?.name ?? null,
+		/** SDL_GameControllerGetButton — 1 while held (0 for an unknown button or controller). */
+		SDL_GameControllerGetButton: (c, button) => c?.buttons?.[button] ?? 0,
+		/** SDL_GameControllerGetAxis — the last value sent for the axis. */
+		SDL_GameControllerGetAxis: (c, axis) => c?.axes?.[axis] ?? 0,
 		SDL_GameControllerClose(c) {
 			if (!c || controllers.get(c.instanceId) !== c) return;
 			if (--c.refs <= 0) controllers.delete(c.instanceId);
 		},
-		/** Host seam: a joystick appeared (SDL_PrivateJoystickAdded + the controller watcher). */
-		joystickAdded({ instanceId, name = "", isGameController = false }) {
+		/**
+		 * Host seam: a joystick appeared (SDL_PrivateJoystickAdded). While the game-controller
+		 * subsystem is up, its event watcher turns SDL_JOYDEVICEADDED into
+		 * SDL_CONTROLLERDEVICEADDED (device index) for a game controller.
+		 * `controllerName` is the mapping's name (Emscripten's default: "Standard Gamepad").
+		 */
+		joystickAdded({ instanceId, name = "", isGameController = false, controllerName }) {
+			if (!api.SDL_WasInit(SDL_INIT_JOYSTICK)) {
+				error.SDL_SetError(
+					`joystickAdded(${instanceId}): the joystick subsystem is not initialized`,
+				);
+				return;
+			}
 			if (joysticks.some((j) => j.instanceId === instanceId)) return;
-			joysticks = [...joysticks, { instanceId, name, isGameController }];
-			if (isGameController && initialized & SDL_INIT_GAMECONTROLLER)
+			joysticks = [...joysticks, { instanceId, name, isGameController, controllerName }];
+			if (isGameController && api.SDL_WasInit(SDL_INIT_GAMECONTROLLER))
 				api.SDL_PushEvent({
 					type: sdlEvents.SDL_CONTROLLERDEVICEADDED,
 					cdevice: { which: joysticks.length - 1 }, // the device index
 				});
 		},
-		/** Host seam: a joystick went away (SDL_PrivateJoystickRemoved). */
+		/**
+		 * Host seam: a joystick went away (SDL_PrivateJoystickRemoved). The game-controller
+		 * watcher recenters an opened controller (RecenterGameController: button-ups, axes
+		 * to 0) and then reports REMOVED for any joystick — "We don't know if this was a
+		 * game controller, so go ahead and send an event" (audit SWA-17).
+		 */
 		joystickRemoved(instanceId) {
 			if (!joysticks.some((j) => j.instanceId === instanceId)) return;
+			const c = controllers.get(instanceId);
+			if (c) {
+				for (let b = 0; b < c.buttons.length; b++)
+					if (c.buttons[b]) api.controllerButton(instanceId, b, false);
+				for (let a = 0; a < c.axes.length; a++)
+					if (c.axes[a] !== 0) api.controllerAxis(instanceId, a, 0);
+			}
 			joysticks = joysticks.filter((j) => j.instanceId !== instanceId);
-			// only an opened controller reports its removal (SDL_GameControllerEventWatcher)
-			if (controllers.has(instanceId))
+			if (api.SDL_WasInit(SDL_INIT_GAMECONTROLLER))
 				api.SDL_PushEvent({
 					type: sdlEvents.SDL_CONTROLLERDEVICEREMOVED,
 					cdevice: { which: instanceId },
 				});
 		},
-		/** Host seam: SDL_PrivateGameControllerAxis — opened controllers only. */
+		/** Host seam: SDL_PrivateGameControllerAxis — opened controllers only, no dedupe. */
 		controllerAxis(instanceId, axis, value) {
-			if (!controllers.has(instanceId)) return;
+			const c = controllers.get(instanceId);
+			if (!c) return;
+			if (axis >= 0 && axis < c.axes.length) c.axes[axis] = value;
 			api.SDL_PushEvent({
 				type: sdlEvents.SDL_CONTROLLERAXISMOTION,
 				caxis: { which: instanceId, axis, value },
@@ -884,7 +1068,9 @@ export function createSDL(opts = {}) {
 		},
 		/** Host seam: SDL_PrivateGameControllerButton — opened controllers only. */
 		controllerButton(instanceId, button, pressed) {
-			if (!controllers.has(instanceId)) return;
+			const c = controllers.get(instanceId);
+			if (!c) return;
+			if (button >= 0 && button < c.buttons.length) c.buttons[button] = pressed ? 1 : 0;
 			api.SDL_PushEvent({
 				type: pressed ? sdlEvents.SDL_CONTROLLERBUTTONDOWN : sdlEvents.SDL_CONTROLLERBUTTONUP,
 				cbutton: { which: instanceId, button },
@@ -909,10 +1095,10 @@ export function createSDL(opts = {}) {
 		},
 		SDL_free: () => {},
 		/** Host seam: install the platform audio output (see SDL_audio.js createAudioDevices). */
-		setAudioHost(host) {
-			audioHost = host ?? null;
+		setAudioHost(output) {
+			audioHost = output ?? null;
 		},
-		...audio.createAudioDevices({ SDL_WasInit: (flags) => initialized & flags }, () => audioHost),
+		...audioDevices,
 	};
 	// SDL_mixer links against this SDL (Mix_* reads SDL_GetTicks and the audio device)
 	createMixer(api);

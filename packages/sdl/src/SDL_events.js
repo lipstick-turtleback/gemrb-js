@@ -38,6 +38,7 @@ export const SDL_CONTROLLER_AXIS_RIGHTX = 2;
 export const SDL_CONTROLLER_AXIS_RIGHTY = 3;
 export const SDL_CONTROLLER_AXIS_TRIGGERLEFT = 4;
 export const SDL_CONTROLLER_AXIS_TRIGGERRIGHT = 5;
+export const SDL_CONTROLLER_AXIS_MAX = 6;
 
 // SDL_GameControllerButton (SDL_gamecontroller.h) — same numbering as EventMgr's ControllerButton
 export const SDL_CONTROLLER_BUTTON_A = 0;
@@ -55,6 +56,8 @@ export const SDL_CONTROLLER_BUTTON_DPAD_UP = 11;
 export const SDL_CONTROLLER_BUTTON_DPAD_DOWN = 12;
 export const SDL_CONTROLLER_BUTTON_DPAD_LEFT = 13;
 export const SDL_CONTROLLER_BUTTON_DPAD_RIGHT = 14;
+/** SDL_CONTROLLER_BUTTON_MAX (SDL 2.0.14+: MISC1, PADDLE1–4, TOUCHPAD follow DPAD_RIGHT) */
+export const SDL_CONTROLLER_BUTTON_MAX = 21;
 
 // SDL_WindowEventID
 export const SDL_WINDOWEVENT_MINIMIZED = 7;

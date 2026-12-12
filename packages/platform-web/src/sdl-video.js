@@ -38,19 +38,38 @@ const defaultLog = (message) => console.error(`SDL: ${message}`);
  * what SDL_GetCurrentDisplayMode reports natively. Resolves 0 (unknown, which GemRB
  * handles: SDL20Video.cpp:245–248) when rAF is missing or stalls past the bound,
  * logging why (rule 12).
+ *
+ * A hidden page gets no rAF callbacks, yet its display still has a rate. Sampling then
+ * would report 0, and GemRB's CreateSDLDisplay returns before its SDL_StopTextInput at
+ * 0 Hz (SDL20Video.cpp:246–255), leaving text input on and swallowing printable hotkeys.
+ * So a hidden page waits until it is visible before sampling (audit SWA-20).
  * @param {((cb: (t: number) => void) => unknown)|undefined} [raf]
- * @param {number} [timeoutMs]
+ * @param {number} [timeoutMs] bound on the sampling once it starts
  * @param {(message: string) => void} [log]
+ * @param {{ hidden?: boolean, addEventListener?: Function, removeEventListener?: Function }} [doc]
+ *   the host page, for its visibility (none in Node)
  * @returns {Promise<number>}
  */
-export function measureRefreshRate(
+export async function measureRefreshRate(
 	raf = globalThis.requestAnimationFrame,
 	timeoutMs = REFRESH_TIMEOUT_MS,
 	log = defaultLog,
+	doc = globalThis.document,
 ) {
 	if (typeof raf !== "function") {
 		log("no requestAnimationFrame in this host; display refresh rate unknown (0)");
-		return Promise.resolve(0);
+		return 0;
+	}
+	if (doc?.hidden && typeof doc.addEventListener === "function") {
+		log("page hidden: measuring the display refresh rate once it is visible");
+		await new Promise((resolve) => {
+			const onChange = () => {
+				if (doc.hidden) return;
+				doc.removeEventListener?.("visibilitychange", onChange);
+				resolve();
+			};
+			doc.addEventListener("visibilitychange", onChange);
+		});
 	}
 	return new Promise((resolve) => {
 		const intervals = [];
@@ -87,7 +106,10 @@ export function measureRefreshRate(
  *   backend?: "webgl"|"pixi"|"software",
  *   width?: number, height?: number,
  *   config?: Record<string, any>,
- * }} [opts] width/height: the video mode (default 1024×768); config: core->config
+ *   SDL?: Record<string, any>,
+ * }} [opts] width/height: the video mode (default 1024×768); config: core->config;
+ *   SDL: the page's one SDL instance (createSDL) to attach to — real SDL is one library
+ *   shared by the audio and video plugins (audit SWA-13); omitted, a new one is made
  */
 export async function createSDLVideo(canvas, opts = {}) {
 	const kind = opts.backend ?? "webgl";
@@ -108,8 +130,9 @@ export async function createSDLVideo(canvas, opts = {}) {
 		globalThis.requestAnimationFrame,
 		REFRESH_TIMEOUT_MS,
 		log,
+		canvas.ownerDocument,
 	);
-	const SDL = createSDL({
+	const videoHost = {
 		backend,
 		canvas,
 		createWebGLBackend,
@@ -123,8 +146,10 @@ export async function createSDLVideo(canvas, opts = {}) {
 		setWindowTitle: (title) => {
 			if (canvas.ownerDocument) canvas.ownerDocument.title = title; // Emscripten_SetWindowTitle
 		},
-		log,
-	});
+	};
+	let SDL = opts.SDL;
+	if (SDL) SDL.setVideoHost(videoHost);
+	else SDL = createSDL({ ...videoHost, log });
 	const video = new SDL20VideoDriver(SDL);
 	video.core = { config: opts.config ?? {} }; // the host replaces it with the full seam later
 	// Interface::InitVideo + CreateDisplay (Interface.cpp:458–466, 1083–1092) belong to boot,

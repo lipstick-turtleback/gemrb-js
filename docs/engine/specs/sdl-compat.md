@@ -90,6 +90,8 @@ SDL behaviour the input path keeps (round r1330):
   aliases read as in C (`event.jdevice.which`, `event.key.keysym.sym` on any event) and a
   reused event never keeps stale members. Floats are C floats. `makeSDLEvent()` builds one
   for tests.
+- Touch: FINGERUP reports the finger's last position (`SDL_SendTouch`: `finger->x/y`) and
+  finger events carry the window id (r2321).
 - Touch: the adapter feeds touch pointers as SDL touch device 1 (`Emscripten_HandleTouch`:
   pointer id = finger, coordinates normalized to the canvas, pressure 1) and cancels the
   browser's compatibility mouse events. The proxy runs SDL_touch.c: finger state for
@@ -97,11 +99,30 @@ SDL behaviour the input path keeps (round r1330):
   `which = SDL_TOUCH_MOUSEID` (`SDL_HINT_TOUCH_MOUSE_EVENTS`, default on), unchanged
   motion dropped. It also runs SDL_gesture.c's multigesture inside `SDL_PushEvent`.
 - Game controllers: `sdl-gamepad.js` reads the Gamepad API inside `SDL_PumpEvents` (which
-  `SDL_PollEvent` runs) while the joystick subsystem is up. A "standard" pad is a game
-  controller: axes are `(Sint16)(v * 32767)`, the triggers map button→axis, and the
-  buttons follow the standard layout. Devices appear only after the browser exposes them
-  (first button press). CONTROLLERDEVICEADDED carries the device index and REMOVED the
-  instance id. Axis and button events go to opened controllers only.
+  `SDL_PollEvent` runs) while the joystick subsystem is up. Every pad is a game controller:
+  SDL2 for Emscripten has one mapping, the `default,Standard Gamepad,…` line under
+  `#ifdef SDL_JOYSTICK_EMSCRIPTEN` (`SDL_gamecontrollerdb.h`), which
+  `SDL_PrivateGetControllerMapping` uses for any joystick without its own, so
+  `SDL_GameControllerName` is "Standard Gamepad". Axes are `(Sint16)(v * 32767)`, the
+  triggers map button→axis (0/32767), and the buttons follow the standard layout. A pad
+  state is read when its timestamp changed or is 0. Devices appear only after the browser
+  exposes them (first button press). CONTROLLERDEVICEADDED carries the device index and
+  REMOVED the instance id. `SDL_GameControllerInit` announces controllers already attached.
+  A removal first recenters an opened controller (`RecenterGameController`: button-ups,
+  non-zero axes to 0), then REMOVED goes out for any removed joystick while the
+  game-controller subsystem is up. Axis and button events go to opened controllers only;
+  `SDL_GameControllerGetButton/GetAxis` read the last values sent (r2321).
+- Subsystems (r2321, `SDL.c`): reference counted per flag (`SDL_SubsystemRefCount`,
+  saturating at 255), in SDL's init order (EVENTS, TIMER, VIDEO, AUDIO, JOYSTICK,
+  GAMECONTROLLER) and quit order. VIDEO, AUDIO and JOYSTICK imply EVENTS; GAMECONTROLLER
+  implies JOYSTICK. `SDL_WasInit` answers per flag (0 asks about everything). A real video
+  init starts text input; a real audio quit closes every open device; a real joystick quit
+  forgets the devices (the pad pump enumerates them again on the next init).
+- One SDL per page (r2321): `apps/game` creates one `createSDL()` with its logger.
+  `createSDLAudio({ SDL })` and `createSDLVideo(canvas, { SDL })` attach to it, the video
+  side through `setVideoHost()` (canvas, backend, refresh rate, fullscreen, capture, cursor,
+  title, event pump). GemRB links one libSDL2, so audio and video share one tick base, one
+  subsystem table and one error string.
 - Mouse buttons: only DOM buttons 0–2 (`Emscripten_HandleMouseButton` ignores the rest).
 - Senders (r2320, [audit](../audit-sdl-web-adapters-2026-12-12.md)): the adapter calls the
   functions a video backend calls and the proxy keeps SDL's bookkeeping.
@@ -150,7 +171,9 @@ SDL behaviour the input path keeps (round r1330):
   installs the config before `Init`.
 - The display is created at the host's video mode (`createSDLVideo` `width`/`height`),
   with the refresh rate measured from `requestAnimationFrame` beforehand (bounded, 0 if
-  rAF stalls).
+  rAF stalls). A hidden page waits until it is visible before sampling: at 0 Hz GemRB's
+  `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:246–255`), and
+  text input would stay on (r2321, SWA-20).
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.
@@ -203,6 +226,8 @@ Host limits (recorded in the driver header and in decisions.md r1698):
   thread. The rest of the chunk is parked and `MusicLoop.tick` resumes it.
 - There are no destructors, so `Stop`/`Mix_FreeChunk` on the last `Holder` are not modelled.
 - `SDL_ConvertAudio` resamples linearly. SDL 2.30 uses a windowed-sinc filter.
+- The host output belongs to the device that opened it last; another device's close or
+  pause leaves it alone (`close_audio_device` touches only its own device, r2321).
 - One script processor at a time: a reopen detaches the previous one first, and a refused
   `createScriptProcessor` fails the open with a logged reason (r2320).
 - The browser device runs at 22050 Hz (SDLAudio's rate). At other rates, SDLAudio's

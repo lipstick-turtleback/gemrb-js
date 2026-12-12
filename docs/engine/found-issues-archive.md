@@ -6,6 +6,19 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T12:10Z · r2321 — SDL proxy round 2: subsystems, controllers, one SDL per page
+
+See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md).
+
+| SWA-13 | P3 | SDL library | `apps/game/main.js`, `platform-web/src/sdl-video.js`, `sdl/src/index.js` | rule 23 (one libSDL2 per process) | The page ran two `createSDL()` instances (audio, video): two tick bases and init states, and the error hook followed the last one. | fixed r2321 (r2321-sdl-subsystems-devices.test.js; one `createSDL` + `setVideoHost`) |
+| SWA-14 | P2 | SDL joystick | `platform-web/src/sdl-gamepad.js` | `SDL_gamecontrollerdb.h` `#ifdef SDL_JOYSTICK_EMSCRIPTEN` default mapping, `SDL_PrivateGetControllerMapping` | Only "standard" pads were game controllers; Emscripten's default mapping makes every pad one. | fixed r2321 (sdl-gamepad.test.js) |
+| SWA-15 | P2 | SDL init | `sdl/src/index.js` | `SDL.c` SDL_InitSubSystem/QuitSubSystem/WasInit | Init state was one bit mask: no reference counts, no SDL_INIT_EVENTS, GAMECONTROLLER quit left JOYSTICK up. | fixed r2321 (r2321-sdl-subsystems-devices.test.js) |
+| SWA-16 | P2 | SDL controller | `sdl/src/index.js` | `SDL_GameControllerInit` | No CONTROLLERDEVICEADDED for controllers attached before the subsystem started. | fixed r2321 (r2321-sdl-subsystems-devices.test.js, r1696-sdl-union-touch-pad.test.js) |
+| SWA-17 | P2 | SDL controller | `sdl/src/index.js` | `SDL_GameControllerEventWatcher` JOYDEVICEREMOVED, `RecenterGameController` | REMOVED only for opened controllers and without recentering; no SDL_GameControllerGetButton/GetAxis. | fixed r2321 (r2321-sdl-subsystems-devices.test.js, sdl-gamepad.test.js) |
+| SWA-18 | P3 | SDL touch | `sdl/src/index.js` | `SDL_SendTouch` FINGERUP `finger->x/y`, `SDL_GetWindowID(window)` | FINGERUP used the release coordinates; finger windowID was hard-coded 1. | fixed r2321 (r2321-sdl-subsystems-devices.test.js) |
+| SWA-20 | P2 | web video | `platform-web/src/sdl-video.js` | `SDL20Video.cpp:246–255`, SWA-2 | A page booted hidden measured 0 Hz (no rAF), so CreateSDLDisplay skipped SDL_StopTextInput and printable hotkeys became text. | fixed r2321 (r2320-sdl-web-adapters.test.js) |
+| SWA-19 | P2 | SDL audio | `sdl/src/SDL_audio.js` | `close_audio_device`, `SDL_PauseAudioDevice` | Closing or pausing any device closed or paused the host output another device owned. | fixed r2321 (r2321-sdl-subsystems-devices.test.js) |
+
 ## 2026-12-12T10:30Z · r2320 — SDL proxy browser-side senders and web adapters
 
 See the [audit](audit-sdl-web-adapters-2026-12-12.md).

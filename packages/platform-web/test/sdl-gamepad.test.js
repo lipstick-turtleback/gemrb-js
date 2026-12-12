@@ -64,7 +64,17 @@ test("a standard pad becomes a game controller; changes become controller events
 	);
 	assert.deepEqual(poll(), [], "same timestamp: no repeats");
 	pads = [];
-	assert.equal(poll()[0].type, SDL.SDL_CONTROLLERDEVICEREMOVED);
+	// RecenterGameController releases A, zeroes LEFTX/LEFTY/TRIGGERRIGHT, then REMOVED
+	assert.deepEqual(
+		poll().map((e) => e.type),
+		[
+			SDL.SDL_CONTROLLERBUTTONUP,
+			SDL.SDL_CONTROLLERAXISMOTION,
+			SDL.SDL_CONTROLLERAXISMOTION,
+			SDL.SDL_CONTROLLERAXISMOTION,
+			SDL.SDL_CONTROLLERDEVICEREMOVED,
+		],
+	);
 	assert.equal(SDL.SDL_NumJoysticks(), 0);
 });
 
@@ -82,4 +92,30 @@ test("a getGamepads failure is logged once and skipped", () => {
 	SDL.SDL_PollEvent({});
 	assert.equal(logs.length, 1);
 	assert.match(logs[0], /denied/);
+});
+
+test("r2321 SWA-14: a non-standard pad is a game controller through Emscripten's default mapping", () => {
+	let pads = [pad({ mapping: "", id: "Odd Stick", timestamp: 0 })];
+	const SDL = createSDL({
+		log: () => {},
+		pumpEvents: createGamepadPump({ getGamepads: () => pads }),
+	});
+	SDL.SDL_InitSubSystem(SDL.SDL_INIT_GAMECONTROLLER);
+	const ev = {};
+	assert.ok(SDL.SDL_PollEvent(ev));
+	assert.equal(ev.type, SDL.SDL_CONTROLLERDEVICEADDED);
+	const c = SDL.SDL_GameControllerOpen(0);
+	assert.equal(SDL.SDL_GameControllerName(c), "Standard Gamepad");
+	const p = pad({ mapping: "", timestamp: 0 }); // timestamp 0: always a new state
+	p.buttons[1] = { pressed: true, value: 1 };
+	pads = [p];
+	assert.ok(SDL.SDL_PollEvent(ev));
+	assert.equal(ev.type, SDL.SDL_CONTROLLERBUTTONDOWN);
+	assert.equal(ev.cbutton.button, SDL.SDL_CONTROLLER_BUTTON_B);
+	// quitting the subsystem forgets the pad; a new init enumerates it again
+	SDL.SDL_QuitSubSystem(SDL.SDL_INIT_GAMECONTROLLER);
+	SDL.SDL_PumpEvents();
+	SDL.SDL_InitSubSystem(SDL.SDL_INIT_GAMECONTROLLER);
+	SDL.SDL_PumpEvents();
+	assert.equal(SDL.SDL_NumJoysticks(), 1);
 });

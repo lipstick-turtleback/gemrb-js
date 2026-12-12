@@ -111,10 +111,20 @@ test("S12: two fingers spreading send SDL_MULTIGESTURE with the centroid and dDi
 
 test("S13: joysticks — add before/after subsystem init, open, axis/button only when open, removal", () => {
 	const { SDL, drain } = sdl();
+	SDL.joystickAdded({ instanceId: 4, name: "early", isGameController: true });
+	assert.equal(SDL.SDL_NumJoysticks(), 0, "no joystick devices before SDL_INIT_JOYSTICK");
+	assert.match(SDL.SDL_GetError(), /joystick subsystem is not initialized/);
+	SDL.SDL_InitSubSystem(SDL.SDL_INIT_JOYSTICK);
 	SDL.joystickAdded({ instanceId: 5, name: "pad", isGameController: true });
 	assert.equal(drain().length, 0, "no CONTROLLERDEVICEADDED before SDL_INIT_GAMECONTROLLER");
 	assert.equal(SDL.SDL_NumJoysticks(), 1);
 	SDL.SDL_InitSubSystem(SDL.SDL_INIT_GAMECONTROLLER);
+	// SDL_GameControllerInit: "Send added events for controllers currently attached" (SWA-16)
+	const added = drain();
+	assert.deepEqual(
+		added.map((e) => [e.type, e.ev.cdevice.which]),
+		[[SDL.SDL_CONTROLLERDEVICEADDED, 0]],
+	);
 	assert.ok(SDL.SDL_WasInit(SDL.SDL_INIT_JOYSTICK), "gamecontroller brings up joysticks");
 	SDL.controllerAxis(5, SDL.SDL_CONTROLLER_AXIS_LEFTX, 100);
 	assert.equal(drain().length, 0, "closed controller: no axis events");
@@ -123,15 +133,25 @@ test("S13: joysticks — add before/after subsystem init, open, axis/button only
 	assert.equal(SDL.SDL_GameControllerFromInstanceID(5), c);
 	SDL.controllerAxis(5, SDL.SDL_CONTROLLER_AXIS_LEFTX, -32767);
 	SDL.controllerButton(5, SDL.SDL_CONTROLLER_BUTTON_A, true);
+	assert.equal(SDL.SDL_GameControllerGetButton(c, SDL.SDL_CONTROLLER_BUTTON_A), 1);
+	assert.equal(SDL.SDL_GameControllerGetAxis(c, SDL.SDL_CONTROLLER_AXIS_LEFTX), -32767);
 	SDL.joystickRemoved(5);
 	const got = drain();
+	// RecenterGameController (button-ups, then non-zero axes to 0), then REMOVED (SWA-17)
 	assert.deepEqual(
 		got.map((e) => e.type),
-		[SDL.SDL_CONTROLLERAXISMOTION, SDL.SDL_CONTROLLERBUTTONDOWN, SDL.SDL_CONTROLLERDEVICEREMOVED],
+		[
+			SDL.SDL_CONTROLLERAXISMOTION,
+			SDL.SDL_CONTROLLERBUTTONDOWN,
+			SDL.SDL_CONTROLLERBUTTONUP,
+			SDL.SDL_CONTROLLERAXISMOTION,
+			SDL.SDL_CONTROLLERDEVICEREMOVED,
+		],
 	);
 	assert.equal(got[0].ev.caxis.value, -32767);
 	assert.equal(got[1].ev.cbutton.state, SDL.SDL_PRESSED);
-	assert.equal(got[2].ev.cdevice.which, 5, "removal carries the instance id");
+	assert.equal(got[3].ev.caxis.value, 0);
+	assert.equal(got[4].ev.cdevice.which, 5, "removal carries the instance id");
 	assert.equal(SDL.SDL_GameControllerOpen(0), null);
 	assert.match(SDL.SDL_GetError(), /0 joysticks/);
 });

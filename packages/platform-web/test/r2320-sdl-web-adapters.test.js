@@ -255,3 +255,28 @@ test("SWA-8: an unknown refresh rate is logged through the injected hook", async
 	assert.match(logs[0], /no requestAnimationFrame/);
 	assert.match(logs[1], /no display refresh rate/);
 });
+
+test("r2321 SWA-20: a hidden page waits until visible before sampling the refresh rate", async () => {
+	const logs = [];
+	const doc = new EventTarget();
+	doc.hidden = true;
+	let frames = 0;
+	let t = 0;
+	const raf = (cb) => {
+		frames++;
+		t += 1000 / 60;
+		const time = t;
+		queueMicrotask(() => cb(time));
+	};
+	const pending = measureRefreshRate(raf, 1000, (m) => logs.push(m), doc);
+	await new Promise((r) => setTimeout(r, 5));
+	assert.equal(frames, 0, "no sampling while hidden");
+	doc.dispatchEvent(new Event("visibilitychange")); // still hidden: keep waiting
+	await new Promise((r) => setTimeout(r, 5));
+	assert.equal(frames, 0);
+	doc.hidden = false;
+	doc.dispatchEvent(new Event("visibilitychange"));
+	assert.equal(await pending, 60);
+	assert.match(logs[0], /page hidden/);
+	assert.equal(logs.length, 1, "a measured rate logs nothing more");
+});

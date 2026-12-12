@@ -9,6 +9,13 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-12T12:10Z · SDL proxy round 2 — subsystems, controllers, one SDL per page (r2321)
+
+See the [round-2 audit](audit-sdl-proxy-round2-2026-12-12.md). SWA-13…20 are fixed and
+[archived](found-issues-archive.md). Kept as is (verified): `SDL_PrivateGameControllerAxis/Button`
+have no dedupe of their own (the pad pump dedupes, as `HandleJoystickAxis/Button` do), and the
+guide-button release delay only applies to HIDAPI drivers, never Emscripten's.
+
 ## 2026-12-12T10:30Z · SDL proxy browser-side senders and web adapters (r2320)
 
 See the [audit](audit-sdl-web-adapters-2026-12-12.md). SWA-1…SWA-8 are fixed and
@@ -19,10 +26,8 @@ See the [audit](audit-sdl-web-adapters-2026-12-12.md). SWA-1…SWA-8 are fixed a
   trigger button→axis binding, bounded device map (SWA-10);
 - touch senders and multigesture against `SDL_touch.c`/`SDL_gesture.c` 2.30 (SWA-12).
 
-| id     | severity | subsystem    | port location                                            | oracle cite                                                                      | finding                                                                                                                                                                                           | status                       |
-| ------ | -------- | ------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| SWA-13 | P3       | SDL library  | `apps/game/main.js` (`createSDLAudio`, `createSDLVideo`) | rule 23 (one libSDL2 per process)                                                | The page runs two `createSDL()` instances (audio at load, video at boot). SDL is one library: one tick base, one init mask, one error hook. The SDL_SetError hook follows the last instance made. | open (host wiring follow-up) |
-| SWA-14 | P3       | SDL joystick | `platform-web/src/sdl-gamepad.js`                        | `SDL_gamecontroller.c` SDL_PrivateGetControllerMapping, `SDL_gamecontrollerdb.h` | Unconfirmed whether SDL2 on Emscripten gives a non-"standard" pad the default mapping (`s_pDefaultMapping`); the adapter treats only "standard" pads as game controllers.                         | open (needs source check)    |
+SWA-13 and SWA-14 were closed in r2321 with the round-2 findings SWA-15…19; see the
+[round-2 audit](audit-sdl-proxy-round2-2026-12-12.md) and the [archive](found-issues-archive.md).
 
 ## 2026-12-12T03:10Z · IWD:EE start menu and chargen walk (r2301)
 

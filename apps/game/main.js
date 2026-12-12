@@ -189,6 +189,7 @@ import { blockCache } from "@grb/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
 import { createSDLAudio } from "@grb/platform-web/sdl-audio";
 import { createSDLInput } from "@grb/platform-web/sdl-input";
+import { createSDL } from "@grb/sdl";
 
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
@@ -361,7 +362,14 @@ function reportBootFailure(error) {
 /** Audio output: SDL2 + SDL_mixer (@grb/sdl) on Web Audio, so GemRB's plugins/SDLAudio is the
  * driver (rule 23). The AudioContext may start suspended until a user gesture; resume it on
  * the first pointer or key input. */
+/** The page's one SDL library (rule 23): SDLAudio and SDLVideo link the same instance, as
+ * GemRB links one libSDL2 — one tick base, one subsystem table, one error string
+ * (audit-sdl-proxy-round2 SWA-13). The video side attaches its hooks at boot. */
+const sdl = createSDL({
+	log: (msg) => mainLogger.event(LOG_LEVEL.ERROR, "SDL", {}, "{}", msg),
+});
 const sdlAudio = createSDLAudio({
+	SDL: sdl,
 	log: (level, msg) =>
 		mainLogger.event(
 			level === "error" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
@@ -418,6 +426,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				// GemRB.cfg (ScaleQuality "best", GamepadSupport 1 — InterfaceConfig.h)
 				video = await createSDLVideo(canvas, {
 					backend: params.get("sdl") ?? "webgl",
+					SDL: sdl,
 					width: 1024,
 					height: 768,
 					config: new CoreSettings(),
