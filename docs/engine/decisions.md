@@ -626,3 +626,8 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   rates keep the normal table and frame fallback. Zero means stationary.
   The [audit](audit-iwdee-movement-2026-12-12.md) explains why substituting
   the classic IWD table would still give incorrect speeds.
+- **2026-12-12 · r2307 · Kit carrying capacity.**
+  GetMaxEncumbrance now loads optional encmod through GameData as in
+  Actor.cpp:10368–10379. The regression test exercises named kit rows,
+  percentage truncation, Strong Back and movement thresholds using a
+  parsed 2DA. See the [audit](audit-encmod-2026-12-12.md).

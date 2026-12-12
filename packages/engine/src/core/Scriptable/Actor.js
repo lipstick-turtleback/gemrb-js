@@ -2551,7 +2551,7 @@ export class Actor extends Movable {
 	getMaxEncumbrance() {
 		const s = this.services;
 		let max = s.getStrengthBonus?.(3, this.getStat(IE.IE_STR), this.getStat(IE.IE_STREXTRA)) ?? 0;
-		const encMod = s.loadTable?.("encmod");
+		const encMod = s.gameData?.loadTable?.("encmod", true); // Actor.cpp:10371 — optional kit table
 		if (encMod) {
 			const kit = this.getStat(IE.IE_KIT);
 			const mod = encMod.queryFieldSigned?.(this.getKitName?.(kit), "ENCUMBRANCE_MOD_PERCENT") ?? 0;

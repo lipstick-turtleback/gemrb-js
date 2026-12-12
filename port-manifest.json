@@ -691,7 +691,7 @@
 				"packages/engine/test/stat-trigger-links.test.js"
 			],
 			"round": 569,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod. · Census r1129: Response/SetupColors/GetSpellSlotInfo (Actor.h:562,749,781) are dead upstream declarations — Actor.cpp defines none of them; the engine omits them on purpose (setupColors lives on CharAnimations, CharAnimations.cpp:290,465–467). · r1768 re-audit: the list above is stale — CheckSilenced/ConcentrationCheck/HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod and the animation-loading stages all resolve in Actor.js (Actor.js:2130, :2143, :2000, :2017, :2115, :1377/:7347, :5006/:5088/:9159/:10256).",
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure (r2307: optional encmod via GameData) + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod. · Census r1129: Response/SetupColors/GetSpellSlotInfo (Actor.h:562,749,781) are dead upstream declarations — Actor.cpp defines none of them; the engine omits them on purpose (setupColors lives on CharAnimations, CharAnimations.cpp:290,465–467). · r1768 re-audit: the list above is stale — CheckSilenced/ConcentrationCheck/HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod and the animation-loading stages all resolve in Actor.js (Actor.js:2130, :2143, :2000, :2017, :2115, :1377/:7347, :5006/:5088/:9159/:10256).",
 			"portPercent": 68
 		},
 		"core/Scriptable/Container.h": {
@@ -1400,8 +1400,8 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
-		"ledgerGenerated": "2026-12-11",
-		"round": 2306,
+		"ledgerGenerated": "2026-12-12",
+		"round": 2307,
 		"updated": "2026-12-11",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

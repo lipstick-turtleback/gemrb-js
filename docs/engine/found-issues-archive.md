@@ -6,6 +6,12 @@ ledger guard flags as "resolved twice with different dispositions". The two that
 by id were renumbered **ST-22** (Actor stats) and **ST-23** (store heal), each row saying so; `ST-2`
 stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisions.md` cite by id.
 
+## 2026-12-12T00:01Z · r2307 — Kit carrying capacity
+
+See the [encumbrance audit](audit-encmod-2026-12-12.md).
+
+| ENC-2307 | P3 | movement | `core/Scriptable/Actor.js` | `Actor.cpp:10368–10379` | GetMaxEncumbrance skipped optional kit modifiers because the actor service bag has no loadTable. | fixed r2307 (batch62-actor.test.js) |
+
 ## 2026-12-11T23:58Z · r2306 — IWD:EE animation movement rates
 
 The [movement audit](audit-iwdee-movement-2026-12-12.md) corrects the preliminary
