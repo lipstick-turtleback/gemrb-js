@@ -23,7 +23,7 @@ ReadLine returns an error when called at EOF. It consumes LF or CRLF as a single
 
 ## Parsing a table
 
-Follow `plugins/2DAImporter/2DAImporter.cpp:19–79` and the shared splitter in `core/Strings/String.h:21–25` and `String.h:121–156`. Number rows and columns from zero. The first field of a data row is its label and consumes no data-column index.
+Follow `plugins/2DAImporter/2DAImporter.cpp:19–79`, the whitespace set in `core/Strings/String.h:21–25` and the shared splitter `Explode` in `String.h:120–157`. Number rows and columns from zero. The first field of a data row is its label and consumes no data-column index.
 
 1. Consume one line, remove leading space, tab, CR and LF and compare the first eight bytes with `2DA V1.0`. Warn on mismatch and continue. A bad signature still consumes that line. Do not search ahead for a valid header.
 2. Consume the next line without left trimming or comment filtering. The default is the prefix before its first space, or the whole line if there is no space. A leading tab, already converted to space, gives an empty default.

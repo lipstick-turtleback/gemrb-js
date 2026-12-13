@@ -1,6 +1,6 @@
 # Spell:Cast (op 146) — forced casts via the action bridge
 
-[Executable tests](../../../tests/magic/spell-cast-opcode.test.js) · [Specification](../index.md) · [Spell learning](spellbook-and-learning.md) · [Casting time](casting-time.md) · [Effects](effects.md)
+[Executable tests](../../../tests/magic/spell-cast-opcode.test.js) · [Level parameter](../../../tests/magic/spell-cast-opcode.level.test.js) · [Specification](../index.md) · [Spell learning](spellbook-and-learning.md) · [Casting time](casting-time.md) · [Effects](effects.md)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_cast_spell`), `core/GameScript/
 GSUtils.cpp` (SpellCore). Engine: `fxCastSpell` / `fxCastSpellPoint` in `plugins/FXOpcodes/handlers.js`, pinned by `fxopcodes.test.js` ("Spell:Cast dead veto + direct cast modes", "Spell:CastPoint direct cast + action modes").
@@ -22,10 +22,20 @@ return FX_NOT_APPLIED                                     # :4783 (instant)
 ```
 
 Related: **Spell:Learn = 0x93 = 147** (`fx_learn_spell`) — ported as `fxLearnSpell`, see [spell learning](spellbook-and-learning.md).
-**Spell:CastPoint = 0x94 = 148** (`fx_cast_spell_point`, FXOpcodes.cpp:4798) — the point-target twin: `fxCastSpellPoint` queues `ForceSpellPointRES` at `fx.Pos` (Parameter2==0, through `GenerateAction`, so there is no target argument at all), or casts instantly through `directlyCastSpellPoint` at `fx.CasterLevel` (==1) or Parameter1 (everything else). Two upstream asymmetries
-kept verbatim: **no dead-caster gate** (unlike op 146), and `SpellPointCore`'s resref form
-reads the level from **int1** (not int0) — `GSUtils.cpp:2429–2434`, the `SC_SETLEVEL` branch
-the point actions reach through `Actions.cpp:2733,2753`.
+**Spell:CastPoint = 0x94 = 148** (`fx_cast_spell_point`, FXOpcodes.cpp:4798) — the point-target twin: `fxCastSpellPoint` queues `ForceSpellPointRES` at `fx.Pos` (Parameter2==0, through `GenerateAction`, so there is no target argument at all), or casts instantly through `directlyCastSpellPoint` at `fx.CasterLevel` (==1) or Parameter1 (everything else). One upstream asymmetry
+is kept verbatim: **no dead-caster gate** (unlike op 146). The level parameter is not a
+second one, though it reads like one. Under `SC_SETLEVEL` the level is **int0** when
+`resref0Parameter` names the spell, and **int1** when that resref is empty — because then int0
+carries the spell _number_ (`GSUtils.cpp:2430–2436`); `SpellCore` is the identical branch at
+`:2271–2277`, comment and all (`int1Parameter; // int0 was the spell id`). The point actions
+reach it through `Actions.cpp:2733,2753` (`ForceSpellPoint`, `ReallyForceSpellPoint`).
+Inverting the two is silent — the forced cast still happens, at the wrong caster level — so
+[`spell-cast-opcode.level.test.js`](../../../tests/magic/spell-cast-opcode.level.test.js)
+drives both cores over a recording sender and pins the level each arm hands to
+`castSpell`/`castSpellPoint`, plus the no-`SC_SETLEVEL` case, which stays 0 ("use the caster's
+own level") rather than falling back to int0. Note also that a numeric spell id is
+`type*1000 + id` with `SPIT, SPPR, SPWI, SPIN, SPCL` in that order (`GSUtils.cpp:146`), so
+SPWI304 is 2304, not 1304.
 
 Where the destination comes from: `fx.Pos` is **not** filled by an opcode list. A spell's
 effect block copies the cast point only for `FX_TARGET_SELF` (`Spell.cpp:273–275`), and every

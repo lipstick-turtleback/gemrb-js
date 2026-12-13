@@ -63,10 +63,12 @@ fallback can differ from FreeType. A host without a face raster driver uses BAM.
 - Two `[resources]` ini keys pick engine-wide defaults via `ASSIGN_RESREF`
   (macro at Interface.cpp:1512–1513): **ButtonFont** (:1518) and **TextFont**
   (:1522). `GetTextFont` (:1674–1677) feeds `TextEdit` ctor (TextEdit.cpp:17),
-  `GameControl` (GameControl.cpp:613) and `View` (View.cpp:286);
+  `GameControl` (GameControl.cpp:613), `View` (View.cpp:286) and the overhead-text
+  layer (`OverHeadText.cpp:186,194` — actor names and floating damage/heal text);
   `GetButtonFont` (:1679–1682) is the `Button` ctor default (Button.cpp:24) —
   CHU Buttons carry no font field, so their label draw will use this default.
   TooltipFont (:1519) + MovieFont (:1520) deferred until tooltip/movie draw lands.
+
 - The vendored unhardcoded tables ship `TextFont = FLOATTXT`,
   `ButtonFont = STONESML` (`data/unhardcoded/bg2.js` :76/:79).
 

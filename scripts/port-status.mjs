@@ -10,6 +10,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { disposition, LIVE, parseRows } from "./check-found-issues.mjs";
 import { loadManifest } from "./manifest-io.mjs";
 import { censusMethods } from "./port-methods.mjs";
@@ -634,33 +635,77 @@ function verificationCollapsed(text) {
 	return at < 0 ? text : `${text.slice(0, at)}\n${marker}\n`;
 }
 
-if (process.argv.includes("--check")) {
-	let current = "";
-	try {
-		current = readFileSync(out, "utf8");
-	} catch (error) {
-		console.error(`port-status --check: cannot read the report: ${error.message}`);
-		process.exit(1);
+/**
+ * The first line where the committed report and the rendered one differ, 1-based, or 0 when they
+ * agree. A trailing newline is Prettier's, not the generator's.
+ * @param {string} committed
+ * @param {string} expected
+ * @returns {{ line: number, committed: string, expected: string }}
+ */
+function firstDifference(committed, expected) {
+	const was = verificationCollapsed(committed).trimEnd().split("\n");
+	const should = expected.trimEnd().split("\n");
+	const index = was.findIndex((text, i) => text !== should[i]);
+	if (index < 0) {
+		// Same prefix: one side ran out of lines.
+		if (was.length === should.length) return { line: 0, committed: "", expected: "" };
+		const line = Math.min(was.length, should.length) + 1;
+		return {
+			line,
+			committed: was[line - 1] ?? "(missing)",
+			expected: should[line - 1] ?? "(missing)",
+		};
 	}
-	const expected = L.join("\n");
-	// A trailing newline is Prettier's, not the generator's.
-	if (verificationCollapsed(current).trimEnd() !== expected.trimEnd()) {
-		const was = verificationCollapsed(current).trimEnd().split("\n");
-		const should = expected.trimEnd().split("\n");
-		const line = was.findIndex((text, i) => text !== should[i]) + 1;
-		console.error(
-			`port-status --check: docs/engine/port-status.md is stale at line ${line}\n  committed: ${(was[line - 1] ?? "(missing)").slice(0, 160)}\n  ledger:    ${(should[line - 1] ?? "(missing)").slice(0, 160)}\n  run \`npm run port:status\` and commit the report (rule 7: status lives in one generated place).`,
+	return { line: index + 1, committed: was[index], expected: should[index] };
+}
+
+// Importable for its helpers (`scripts/port-status.test.js`); only the entry point writes or checks.
+const isEntryPoint = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isEntryPoint) {
+	if (process.argv.includes("--check")) {
+		let current = "";
+		try {
+			current = readFileSync(out, "utf8");
+		} catch (error) {
+			console.error(`port-status --check: cannot read the report: ${error.message}`);
+			process.exit(1);
+		}
+		const { line, committed, expected } = firstDifference(current, L.join("\n"));
+		if (line) {
+			console.error(
+				`port-status --check: docs/engine/port-status.md is stale at line ${line}\n  committed: ${committed.slice(0, 160)}\n  ledger:    ${expected.slice(0, 160)}\n  run \`npm run port:status\` and commit the report (rule 7: status lives in one generated place).`,
+			);
+			process.exit(1);
+		}
+		console.log(
+			`port-status --check: docs/engine/port-status.md matches the ledger (${L.length} lines)`,
 		);
-		process.exit(1);
+	} else {
+		// Keep the `Verification status` section `verify-status.mjs` wrote: regenerating the page
+		// without it breaks every anchor into `#verification-status-mechanical-ports` until the
+		// next `npm run verify:status`, and `npm run port:status` on its own is a normal way to
+		// refresh the ledger figures.
+		let preserved = "";
+		try {
+			preserved =
+				/<!-- VERIFICATION_STATUS_START -->[\s\S]*?<!-- VERIFICATION_STATUS_END -->/.exec(
+					readFileSync(out, "utf8"),
+				)?.[0] ?? "";
+		} catch {
+			// No previous page: the fresh one simply has the marker, as a first generation should.
+		}
+		const body = preserved
+			? L.join("\n").replace("<!-- VERIFICATION_STATUS -->", preserved)
+			: L.join("\n");
+		writeFileSync(out, body);
+		console.log(
+			`wrote docs/engine/port-status.md (${L.length} lines${preserved ? ", verification section preserved" : ""})`,
+		);
 	}
-	console.log(
-		`port-status --check: docs/engine/port-status.md matches the ledger (${L.length} lines)`,
-	);
-} else {
-	writeFileSync(out, L.join("\n"));
-	console.log(`wrote docs/engine/port-status.md (${L.length} lines)`);
 }
 console.log(
 	`must-port: ${pct(doneLoc, mustPortLoc)}% full-file done, ${pct(partialLoc, mustPortLoc)}% partial · realistic (LOC-weighted): ${pct(realisticDoneLoc, mustPortLoc)}% done, ${unassessedCount} unassessed partials`,
 );
 if (broken.length) console.log(`hygiene: ${broken.length} broken entry paths`);
+
+export { firstDifference, verificationCollapsed };

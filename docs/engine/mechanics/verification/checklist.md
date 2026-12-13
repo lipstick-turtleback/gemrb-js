@@ -11,6 +11,28 @@ campaign.
 
 Run [the executable specification tests](../../../tests/README.md) with `npm run test:docs`. Use `npm run test:docs:coverage` to identify chapters that still need direct cases.
 
+`test:docs` is memory-guarded (rule 22): the npm script launches `scripts/mem-guard.mjs`,
+whose 250 ms process-tree RSS watchdog is the only ceiling that covers a _synchronous_
+allocation spin, and the guard then starts `node --test` with `scripts/test-env.mjs`.
+Never substitute a bare `node --test`: `test-env.mjs` refuses a process the guard did not
+start — it prints `[mem][refused] this test process was not started by the memory guard` and
+exits 70 before any test file is imported, so under `node --test` the runner marks every file
+failed and itself exits 1 — the refusal, not a test, is what failed.
+
+To run one chapter test, keep the guard:
+
+```sh
+npm run mem:guard -- --label docs-<area> --limit 2G -- \
+  node --max-old-space-size=1024 --test \
+  --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs \
+  --import ./scripts/test-assert-bounds.mjs \
+  docs/tests/<section>/<chapter>.test.js
+```
+
+`test-env.mjs` imports the bounds and probe hooks itself, so a guarded run cannot forget
+them; the explicit `--import`s above only mirror what `package.json` passes, and ES modules
+are cached by URL, so they execute once.
+
 ## Setup and evidence
 
 1. Record the grb-js revision, working-tree changes, and GemRB checkout
@@ -296,6 +318,16 @@ there is exactly one place for each kind of record (AGENTS.md rule 7):
   subsystem, port location, oracle cite and the test that pins the fix
   (rule 18). Fixed rows move to the
   [archive](../../found-issues-archive.md).
+  The row is a markdown table line under a `## <ISO timestamp>Z · <title>` heading, with
+  the columns `id`, `severity`, `subsystem · port location`, `oracle cite`, `finding` and
+  `status`, and the **last** cell is the status: a disposition (`open`, `fixed`, `disproven`,
+  `verified`, prose allowed after it), last rather than sixth because a finding may
+  quote code containing `|`. `npm run check:ledger` (`scripts/check-found-issues.mjs`)
+  reads the ledger that way and fails on three bookkeeping slips — one Id both open and
+  resolved in the same file, a live `open` while the archive already records the fix,
+  and one Id resolved twice with different dispositions. It counts through floors
+  (1496 rows across live + archive, 1444 in the archive), so a parse that stops seeing
+  rows fails instead of reporting a clean ledger.
 - **A choice the audit forced** (a deviation, a port decision, a data-layout
   answer) is a dated entry in [decisions](../../decisions.md).
 - **Progress** is never written here: it lives in the generated

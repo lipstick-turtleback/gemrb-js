@@ -1,6 +1,6 @@
 # 7. Dialogue, quests, and advancement
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js) · [Backstab seeding](../../../tests/characters/progression.backstab.test.js)
 
 ## Dialogue and authored quest state
 
@@ -45,8 +45,8 @@ Actor XP can include Wisdom and applicable combat difficulty
 or class adjustments. The active class cap is applied after
 adding the result to base XP. For example, a divided 1,001 XP
 award to three living members gives 333 XP each before personal
-modifiers. `core/Game.cpp:1228–1270`,
-`core/Scriptable/Actor.cpp:8172–8207`.
+modifiers. `core/Game.cpp:1228–1271`,
+`core/Scriptable/Actor.cpp:8172–8208`.
 
 The chapter test pins the division itself: a divided 1,001 to three living
 members (with a fourth, dead, member present) reaches each living member as 333,
@@ -96,6 +96,39 @@ to 0 at load) and clears each PC's per-chapter kill statistics
 (`PCStats.IncrementChapter` resets `KillsChapterXP`/`KillsChapterCount`, keeping
 the totals). `Game::SendHotKey` (`Game.cpp:526–533`) queues a `trigger_hotkey`
 entry on every selected actor. Pinned by `batch296-game-hotkey-chapter.test.js`.
+
+**Derived stats after a class or level change.** `Actor::CreateDerivedStats`
+(`core/Scriptable/Actor.cpp:10586–10647`) resets the multiclass cache
+(`ResetMC`, `:10588`, `:10570`) and dispatches on the rules set —
+`CreateDerivedStatsBG` (`:10468–10533`) for 2nd edition,
+`CreateDerivedStatsIWD2` (`:10536–10568`) under `RULES_3ED` — then applies the
+Heart-of-Fury upgrade outside the party (`:10596–10646`). The 2nd-edition pass
+returns immediately for a non-PC class (`classid >= classcount`, `:10475`),
+recomputes the level filters (`pcf_level`, `:10478`), hardcodes barbarian
+backstab immunity (`IE_DISABLEBACKSTAB`, `:10481–10483`), sums turn-undead
+levels from `turnLevelOffset` (`:10485–10496`), seeds the thief's backstab
+multiplier (`:10498–10517`), sizes the quick slots (`:10519–10520`), derives the
+monk's AC and missile AC from `monkbon` (`:10524–10528`) and then writes
+`IE_TURNUNDEADLEVEL`, `IE_BACKSTABDAMAGEMULTIPLIER` and `IE_LAYONHANDSAMOUNT`
+(paladin level × 2) into `BaseStats` (`:10530–10532`).
+
+The backstab seed reads `GetThiefLevel()`. A non-thief keeps 0; a swashbuckler
+(`KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400c`, `:607–608`) is pinned to 1
+because "backstab.2da only has THIEF in it" (`:10500–10502`); every other thief
+indexes the table **by column** — the level is clamped to `GetColumnCount()` and
+used as the column of row 0 (`:10510–10511`), and the answer is capped at 5
+(`:10515`). Without the table the fallback is `(level + 7) / 4` (`:10513`).
+BG2:EE ships `backstab.2da` (5 rows × 41 columns): reading `THIEF` at column
+_level_ gives ×2 at 1st, ×3 at 5th, ×4 at 9th and ×5 at 13th, which is exactly
+what the fallback computes up to the cap. The clamp uses the column _count_, so
+a 41st-level thief asks for column 41, falls off the row and reads the 2DA
+default 0 — the cap becomes zero one level past the last column (outside the
+shipped level range). The seed is written to `BaseStats` (`:10531`) while
+`GetStat` reads `Modified`, so it reaches the defense and damage laws only after
+the load pass copies `Modified = BaseStats` (`InitStatsOnLoad`,
+`:6177–6210`, `:6198`/`:6205`). `progression.backstab.test.js` pins the table
+path with a literal `THIEF` row, the swashbuckler override, the min-5 cap, the
+`(level + 7) / 4` fallback, the column clamp and the non-PC early-out.
 
 ## Reputation
 

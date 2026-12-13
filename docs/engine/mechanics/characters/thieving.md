@@ -1,6 +1,6 @@
 # Thieving law (lockpicking, bashing, traps, pickpocket)
 
-[Executable tests](../../../tests/characters/thieving.test.js) · [Stock BG2:EE strength tables](../../../tests/characters/thieving.bg2ee.test.js) · [Modal states](modal-states.md)
+[Executable tests](../../../tests/characters/thieving.test.js) · [Stock BG2:EE strength tables](../../../tests/characters/thieving.bg2ee.test.js) · [Actor-side skills](../../../tests/characters/thieving.skills.test.js) · [Modal states](modal-states.md)
 
 The live engine routes the GUIW Thieving action through `core/GUI/GameControl.js`
 and `core/GameScript/ActionLinks.js`. Locks and traps resolve in
@@ -165,10 +165,11 @@ trigger-stamping on the object.
 detection anywhere in the action, and there is no opcode or other automatic
 detector in the tree (`SetTrapDetected` is called only from
 `Highlightable.cpp:234`). The modal itself (`Actor::SetModal`
-`Actor.cpp:6556–6590`, `Modal::DetectTraps` passes validation as a no-op
-case; `ModalSpellSkillCheck` `Actor.cpp:11005–11035` requires
-`IE_TRAPS > 0`; the `Modal.Spell` re-cast machinery `Actor.cpp:6619–6628` +
-`ApplyModal` `:8034–8039`) drives a GUI search cursor; the engine ports it
+`Actor.cpp:6557–6614`, `Modal::DetectTraps` passes validation as a no-op
+case; `ModalSpellSkillCheck` `Actor.cpp:11009–11034` returns false when
+`Modified[IE_TRAPS] <= 0` (`:11019–11021`); the `Modal.Spell` re-cast machinery
+`SetModalSpell` `:6616–6631` + `ApplyModal` `:8062`, called at `:8038–8039`)
+drives a GUI search cursor; the engine ports it
 in `core/Scriptable/Actor.js` ([modal states](modal-states.md)). The gameplay
 loop upstream is therefore: FindTraps = "enter search mode" cursor state, with
 no per-tick detector behind it.
@@ -382,11 +383,16 @@ stolen. Failure applies `StealFailed` and closes the merchant
 
 ## XP + tables
 
-- `XP_*` enum (`Scriptable.h:98–101`): `SX_PICKLOCK=0 SX_DISARM=1
-SX_LEARNSPELL=2 SX_PICKPOCKET=3`.
-- `GetXPBonus` (`GameData.cpp:1019–1037`): level clamped to table width;
-  row absent (demo PICKPOCKET) → 0.
-- `ShareXP` (`Game.cpp:1228–1248`): divide → `xp/party`, `<1 → 0`.
+- `XP_*` enum (`Scriptable.h:97–101`): `XP_LOCKPICK=0 XP_DISARM=1
+XP_LEARNSPELL=2 XP_PICKPOCKET=3` (`XP_PICKPOCKET` is a GemRB extension).
+- `GetXPBonus` (`GameData.cpp:1019–1038`): a level past the table width is
+  clamped to the last column (`:1033–1035`); a row the table lacks (the demo's
+  `PICKPOCKET`) reads the 2DA default 0; a missing table latches `ignore`
+  (`:1021–1030`).
+- `ShareXP` (`Game.cpp:1228–1271`): `SX_CR` converts the argument through
+  `GetXPFromCR` (`:1232–1234`), `SX_DIVIDE` divides by the living party
+  (`:1236–1241`), a share below 1 returns without awarding (`:1246–1248`), and
+  the dead are skipped when the share is handed out (`:1266–1268`).
 - Demo XPBONUS.2DA: 3 rows; PICK_LOCK L1=250 (L6–10=400, L11–15=950,
   L16–30=1550); DISARM_TRAP L1=**1000**; LEARN_SPELL unused here.
 - `STRINGS.2DA` is POSITIONAL by `HCStrings` index (`DisplayMessage.cpp:45–75,
@@ -412,13 +418,16 @@ the CRE skill stats and its own `Inventory`.
 
 ## Thieving-skill dex/race bonuses (ported round 294)
 
-In the current engine, IWD2's `GetSkill` maps a stat through
-`skillsta.2da`. An unmapped stat uses index zero, and an unavailable
-skill row returns `-1`. The native method widens the unsigned stat
-before applying the training gate and ability bonus. It floors a
-negative intermediate at zero, then returns a signed int. Dexterity
-bonuses are applied separately by `GetSkillBonus`
-(`Actor.cpp:2170–2188,10397–10419`).
+The 3ed `GetSkill` (`Actor.cpp:10397–10419`) answers through `skillsta.2da`,
+built at init (`:2167–2190`): column 0 maps a stat to a skill row
+(`stat2skill`, `:73`, a `std::map`, so a miss reads row **zero**, `:10401`). A
+skill index past the loaded rows returns `-1` (`:10403`); otherwise the stat is
+widened from `ieDword` into an int64 (`:10404`), the training gate is
+`base > 0 || skillstats[skill][2]` (`:10410`) — an untrained gated skill answers
+0 — the ability column is added unless it is `IE_DEX` (`:10411–10412`; DEX is
+applied by `GetSkillBonus` instead), and a negative intermediate is floored at
+zero (`:10417`). `GetSkillStat` (`:10391–10395`) returns just the stat column,
+`-1` past the rows.
 
 `RefreshPCStats` (Actor.cpp:3128–3143) adjusts each thieving skill by
 `GetSkillBonus(col)`:
@@ -433,9 +442,19 @@ bonuses are applied separately by `GetSkillBonus`
 | 6   | detect illusion | IE_DETECTILLUSIONS(136) |
 | 7   | set traps       | IE_SETTRAPS(137)        |
 
-`GetSkillBonus` (map.js `getSkillBonus`): skilldex empty → 0; the skillrac race row
-(`GetSubRace` = IE_RACE on BG2 — the 3ed subrace mangle is dead) sets the base, the
-skilldex dex row (IE_DEX) adds. Tieflings (race 153) get +20 pickpocket (:3132).
-PC-only (the RefreshPCStats HasPlayerClass gate). The skillrac/skilldex tables are
-retail data — injected via `game.skillRac` / `game.skillDex` (arrays of rows, row[0] =
-race/dex key). 7 pins in skill-bonus.test.js.
+Columns 1, 2, 4 and 5 always apply; 3, 6 and 7 sit behind `!third` (`:3137–3141`)
+— IWD2 governs find-traps and detect-illusion with INT and has no set-traps
+skill.
+
+`GetSkillBonus` (`Actor.cpp:11320–11351`) needs a non-empty `skilldex`
+(`:11322`) and then sums two rows: the race row keyed by `GetSubRace()`
+(`:11325`; `:11306–11316` — `IE_RACE` on BG2, the 3ed `race<<16|subrace` mangle
+is dead there) and the DEX row keyed by `Modified[IE_DEX]` (`:11339`). Each
+lookup is skipped when the first row is narrower than `col` (`:11329`, `:11342`),
+and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
+hardcoded +20 pickpocket, off-3ed only (`:3132–3134`). The block is PC-only (the
+`RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
+data — injected via `game.skillRac` / `game.skillDex` (arrays of rows, row[0] =
+race/dex key). Pinned engine-side by `actor-refresh-pcstats.test.js` and
+`r1543-actor-skill-feat-cluster.test.js`, page-side by
+`thieving.skills.test.js`.

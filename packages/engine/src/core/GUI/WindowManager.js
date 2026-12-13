@@ -61,7 +61,7 @@ export class WindowManager {
 	/** static Holder<Sprite2D> CursorMouseUp/CursorMouseDown (WindowManager.h:45–46),
 	 * the standard arrow pair assigned from the engine cursor table by
 	 * Interface::LoadSprites (Interface.cpp:1222–1223) and cleared again when the
-	 * interface tears down (Interface.cpp:677–678). */
+	 * interface tears down (Interface.cpp:679–680). */
 	static CursorMouseUp = null;
 	static CursorMouseDown = null;
 

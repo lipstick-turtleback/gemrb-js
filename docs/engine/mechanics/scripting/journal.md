@@ -1,6 +1,6 @@
 # Journal records, quests and user notes
 
-[Dialogue transitions](dialog.md) · [GAM saves](../persistence/save-files.md) · [Clocks](../runtime/clocks.md) · [Tests](../../../tests/scripting/journal.test.js) · [Action writes](../../../tests/scripting/journal.actions.test.js) · [Indexed BG2:EE data](../../../tests/scripting/dialog.bg2ee.test.js)
+[Dialogue transitions](dialog.md) · [GAM saves](../persistence/save-files.md) · [Clocks](../runtime/clocks.md) · [Tests](../../../tests/scripting/journal.test.js) · [Action writes](../../../tests/scripting/journal.actions.test.js) · [Indexed BG2:EE data](../../../tests/scripting/dialog.bg2ee.test.js) · [GAM boundary fixture](../../../tests/persistence/save-files.gam.test.js)
 
 A journal is an ordered sequence. Two records may reference the same string, including after a successful quest update. A dictionary keyed by string reference loses information. Treat file order, filtered chapter indices and presentation order as separate coordinates.
 
@@ -21,7 +21,7 @@ GemRB Game.h:109–129, Game.cpp:1100–1127 and plugins/GAMImporter/GAMImporter
 
 **Interoperability risk.** A value of 255 at +11 can mean a built-in string to one reader and group 255 to another. GemRB's group deletion uses the byte even on imported entries. The source-marker interpretation alone supplies no evidence that 255 is a retail quest group. Report the raw byte alongside its profile interpretation. Likewise a value of 3 at +10 is the GemRB enum User, while a bit reader sees both low bits set.
 
-For a byte-level fixture, decode `78 56 34 12 01 ef cd ab 0b a5 04 ff` as text 0x12345678, time 0xabcdef01, chapter 11, unknown09 165, section 4 and group 255. Append a second copy ending in 1f. A load/save cycle must retain both copies. The [binary test](../../../tests/scripting/journal.test.js) checks the bytes and decoded values independently.
+For a byte-level fixture, decode `78 56 34 12 01 ef cd ab 0b a5 04 ff` as text 0x12345678, time 0xabcdef01, chapter 11, unknown09 165, section 4 and group 255. Append a second copy ending in 1f. A load/save cycle must retain both copies. The [binary test](../../../tests/scripting/journal.test.js) checks the bytes and decoded values independently. The [GAM boundary fixture](../../../tests/persistence/save-files.gam.test.js) carries the same twelve bytes through the save header: count at 0x4c, offset at 0x50, the record at that offset, and a writer re-emission whose familiar block starts exactly twelve bytes later.
 
 ## From a reply to a journal mutation
 

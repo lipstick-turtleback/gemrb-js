@@ -9118,7 +9118,7 @@ export class Actor extends Movable {
 				);
 			}
 		}
-		// adjust thieving skills with dex and race (Actor.cpp:3151–3173). Upstream
+		// adjust thieving skills with dex and race (Actor.cpp:3128–3143). Upstream
 		// does this inline, and so does the port now (the former adjustThievingSkills
 		// seam is gone). GetSkillBonus reads skilldex/skillrac
 		// (absent on the demo disc → 0 there, faithful for full installs).

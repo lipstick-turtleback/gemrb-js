@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The save-eligibility laws of docs/engine/mechanics/persistence/campaign-state.md, driven
-// through the real `canSave` (SaveGameIterator.cpp:453–545). The page's sentence "checks
-// dialogue, the current store, combat, area permissions and party conditions" hides the order,
-// which is what decides *which* refusal a player sees, so it is pinned here as a precedence
-// chain: cutscene → store → dialog → combat → AoE projectile(10) → AF_NOSAVE(4) →
-// party loop(5,6,7,9) → dialog action near the leader(8). `GEM_ERROR`(-1) marks a missing seam,
-// `GEM_OK`(0) a save that is allowed.
+// through the real `canSave` (SaveGameIterator.cpp:453–545). The page says the *order* of the
+// checks decides which refusal a player sees, so it is pinned here as a precedence chain: cutscene → store → dialog → combat → AoE projectile(10) → AF_NOSAVE(4) →
+// party loop(5,6,7,9) → dialog action near the leader(8). `GEM_ERROR`(-1) marks the three
+// oracle seams — no GameControl (:471), no Game (:481), no area (:491) — and, as the port's own
+// rule-12 branch, a party with no leader yet (upstream dereferences it at :537); `GEM_OK`(0) a
+// save that is allowed.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GEM_ERROR, GEM_OK } from "../../../packages/engine/src/core/errors.js";
@@ -113,6 +113,7 @@ test("missing seams are errors, not saves", () => {
 	assert.equal(code({ gameControl: false }), GEM_ERROR, "no GameControl");
 	assert.equal(code({ game: false }), GEM_ERROR, "no Game");
 	assert.equal(code({ area: false }), GEM_ERROR, "no current area");
+	// Port addition (rule 12): upstream reaches `game->GetPC(0, true)->Pos` at :537 unchecked.
 	assert.equal(code({ leader: false }), GEM_ERROR, "no party leader yet");
 });
 

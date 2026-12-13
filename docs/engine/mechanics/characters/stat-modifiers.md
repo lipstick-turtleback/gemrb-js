@@ -1,6 +1,6 @@
 # Stat mods, states and Haste/Slow — the stat-modification law
 
-[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shipped dexmod/stylbonu/backstab tables](../../../tests/characters/stat-modifiers.bg2ee.test.js)
+[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shield hand and touch attack](../../../tests/characters/stat-modifiers.wiring.test.js) · [Shipped dexmod/stylbonu/backstab tables](../../../tests/characters/stat-modifiers.bg2ee.test.js)
 
 Port of GemRB's per-actor stat tables and the effect handlers that modify them.
 Cites are against `_blobs_/gemrb-master/gemrb/` (the oracle checkout; local
@@ -654,7 +654,13 @@ the whole body, in file order:
    style applies to **all** AC); a shield in hand plus a missile
    damage type reads the `WS::SwordAndShield`/`WSB::ACMissile` columns instead
    (`:7257–7260`) — missiles only, and only for the _converted_ `DAMAGE_MISSILE`,
-   which neither 3rd-ed missile bit converts to. `GetStars` masks
+   which neither 3rd-ed missile bit converts to. "In hand" is
+   `Inventory::GetUsedWeapon(true)` (`Inventory.cpp:1561–1599`), not the slot:
+   a magic-slot item is returned before the shield slot (`:1565–1570`), the fist
+   is never returned for that hand (`:1580–1581`), and dual-wielding is the
+   shield item's _type_, not the slot being filled — the magic/fist slot
+   short-circuits to "not dual" first (`Actor.cpp:6363–6386`), then
+   `CheckItemType(itm, SLOT_WEAPON)` decides (`:6382`). `GetStars` masks
    `PROFS_MASK 0x07` and caps at `STYLE_STAR_MAX 3` (`Actor.cpp:6852–6857`,
    `Actor.h:177,222`); the rows come from `stylbonu.2da` (`GameData.cpp:858–875`,
    row `"<STYLE>-<stars>"`, columns `AC_BASE`/`AC_MISSILE`), which BG2:EE ships
@@ -682,9 +688,17 @@ the whole body, in file order:
    a timed record takes `SetDeflectionBonus(p1 − GetNatural())` at `:1014` when
    `GetTotal() > p1` (`:1011`), **replace** semantics (`CombatInfo.cpp:51–53`),
    while the permanent arm caps the natural AC (`:1006–1009`).
-4. **No attacker → return** (`:7280`) — `TouchAttack` (`:11853`) passes its
-   caster (`GetDefense(0, WEAPON_BYPASS, caster)` at `:11888`), so the early
-   return is only reached by callers with no attacker to test.
+4. **No attacker → return** (`:7280`) — `TouchAttack` (`:11853–11897`) passes
+   its caster (`GetDefense(0, WEAPON_BYPASS, caster)` at `:11888`), so the early
+   return is only reached by callers with no attacker to test. That check is
+   the spell-form to-hit roll: it needs `PEF_TOUCH` (`Projectile.h:91`) and a
+   resolvable caster (`:11855–11862`), rolls `ATTACK_ROLL_DICE_SIDES`
+   (`:11864–11865`), a 1 fails outright (`:11866–11868`), the top
+   `IE_CRITICALHITBONUS`-widened band is a critical success unless the target
+   carries `STATE_CRIT_PROT` (`:11870–11874`), the projectile's `form` picks the
+   to-hit class — melee, even forms ranged, everything else fist
+   (`:11876–11884`) — and the comparison then uses the **bypass** defense, so
+   deflection still counts while armor and shield do not (`:11888–11894`).
 5. **Invisible attacker** (`:7282–7294`): if `attacker->IsInvisibleTo(this, 3)`
    then the BG2 limb (`!third`) subtracts `AC.GetDexterityBonus()` from the
    defense — the victim loses its Dexterity AC — **only** when
@@ -716,7 +730,10 @@ the whole body, in file order:
 `stat-modifiers.defense.test.js` pins this list — the four-gate style row
 against the shipped `stylbonu` cells, every header-index fold, both bypass arms
 on a real `ArmorClass` and the unsigned backstab gate — and
-`stat-modifiers.invisible.test.js` pins the three `IsInvisibleTo` bits.
+`stat-modifiers.invisible.test.js` pins the three `IsInvisibleTo` bits, while
+`stat-modifiers.wiring.test.js` runs the shield-hand gate through a real
+`Inventory` (empty hand, shield, a weapon in the shield hand, and the magic-slot
+override) and drives `TouchAttack` end to end with a literal roll.
 
 `Actor::IsInvisibleTo(checker, flags)` (`Actor.cpp:11482–11512`):
 `IE_SEEINVISIBLE 81` on an **actor** checker sees through it (`:11500–11505`;

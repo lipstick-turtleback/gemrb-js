@@ -38,11 +38,16 @@ if instant: duration = 0                                        # :1382
 
 ## CastingSpeedModifier, op 189 (`0xbd`, effects.ids:191)
 
-`fx_castingspeed_modifier` (FXOpcodes.cpp:5557–5563) is `STAT_MOD(IE_MENTALSPEED)` =
+`fx_castingspeed_modifier` (FXOpcodes.cpp:5557–5564) is `STAT_MOD(IE_MENTALSPEED)` =
 `NewStat(MENTALSPEED, Parameter1, Parameter2)` (EffectQueue.h:101) and returns
 `FX_APPLIED`. The `param2==2` casting-time cap is handled "in the user"
-(SpellCast above), not in the handler. Port: `fxCastingSpeedModifier` →
-`stats.newStat(STAT.MENTALSPEED, p1, p2)`, `FX_RESULT.APPLIED`.
+(SpellCast above), not in the handler. Port: `fxCastingSpeed`
+(`plugins/FXOpcodes/handlers.js:1578`, registered under the descriptor name
+`"CastingSpeedModifier"` at `:6040`) calls `STAT_MOD(target, IE_MENTALSPEED, fx)`,
+which is `target.newStat(IE_MENTALSPEED, fx.Parameter1, fx.Parameter2)`
+(`core/EffectQueue.js:186`), and returns `FX_RESULT.APPLIED`. (The function is
+not called `fxCastingSpeedModifier`; the op-189 constant and the descriptor keep
+the IDS name.)
 
 ## Port mapping
 

@@ -1,6 +1,8 @@
 # Lessons learned — recurring error classes and how to prevent them
 
-Distilled from the recent commit history (`git log`, rounds ~1090–1348). This file
+Distilled from the commit history (`git log`): the sixteen numbered error classes came
+from rounds ~1106–1271, and the `Lesson N` and "Round refresh" entries after them were
+appended by later refreshes — the newest cites r2244. This file
 is the **pre-flight checklist** for porting and UI work: read it before wiring a
 new mechanism or debugging a live UI flow. It is refreshed on a cadence — every
 10–20 commits, re-audit the commits since the last refresh and append any new

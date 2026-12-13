@@ -1,6 +1,6 @@
 # Click interaction — hover law, default action, context menu, range
 
-[Executable tests](../../../tests/interface/interaction.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
+[Executable tests](../../../tests/interface/interaction.test.js) · [Hint and cursor law](../../../tests/interface/interaction.tooltip.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
 
 Law source: `_blobs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp`).
 Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
@@ -199,27 +199,30 @@ its target becomes invalid or the player gives a new command.
 ## 5. Hint and cursor law (`WindowManager::DrawMouse`/`DrawCursor`/`DrawTooltip`)
 
 The hint and the cursor are one decision made per frame in `WindowManager::DrawMouse`
-(`core/GUI/WindowManager.cpp:476–497`):
+(`core/GUI/WindowManager.cpp:478–497`):
 
 - `cursorPos = EventMgr::MousePos()` and `tooltipPos = cursorPos` — the hint is **centered on the
-  pointer by design**: `Tooltip::Draw` (`core/GUI/Tooltip.cpp:107–128`) does `Region textr(pos,
+  pointer by design**: `Tooltip::Draw` (`core/GUI/Tooltip.cpp:107–126`) does `Region textr(pos,
 textSize); textr.x -= textr.w / 2;` under the comment "the tooltip is centered at pos", and with a
   background also `textr.h = maxs.h; textr.y = pos.y - textr.h / 2;`, then `Print` with
   `IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE`.
 - Only PST lifts it: `if (HasFeature(GFFlags::ONSCREEN_TEXT) && gc && gc->IsOverLastActor(tooltipPos))
-tooltipPos.y -= gc->GetOverHeadOffset();` (`:486–490`). `ONSCREEN_TEXT` = "OnScreenText"
+tooltipPos.y -= gc->GetOverheadOffset();` (`:486–491`, the method at `GameControl.h:223`). `ONSCREEN_TEXT` = "OnScreenText"
   (`Interface.cpp:1446`); BG2 does not set it, so BG2 never lifts.
 - **The arrow is not drawn at all while a hint with text is up**:
   `if (tooltip.tt.TextSize().IsZero() || HasFeature(GFFlags::ONSCREEN_TEXT)) DrawCursor(cursorPos);`
-  (`:492–495`). `DrawCursor` has exactly this one call site, so on BG2 the unrolling scroll
+  (`:493–495`). `DrawCursor` has exactly this one call site, so on BG2 the unrolling scroll
   (`TooltipBackground`, `Tooltip.cpp`, `margin` + animated `animationPos`,
   `MaxTextSize() = (bg->Frame.w − margin*2, bg->Frame.h)`) _is_ the pointer visual while the hint shows.
 - Draw order is cursor then tooltip (`:494–496`), so even where both exist the hint wins the pixel.
 
-`DrawCursor` (`:499–527`): `if (cursorFeedback & MOUSE_NO_CURSOR) return;`; sprite priority
+`DrawCursor` (`:499–529`): `if (cursorFeedback & MOUSE_NO_CURSOR) return;`; sprite priority
 `gameWin->View::Cursor()` ("gamewin cursor trumps all (we use this for drag items)") →
 `hoverWin->Cursor()` → `(EventMgr::MouseDown()) ? CursorMouseDown : CursorMouseUp`; then
 `hoverWin->IsDisabledCursor()` blits with `GREY | BLENDED` and `ColorGray`, else `BlitSprite(cur, pos)`.
+There is **no hot-spot offset anywhere**: `pos` is the sprite's top-left corner (`:524`, `:527`),
+so a cursor BAM's first pixel is its hot spot — a reader looking for a separate hot-spot field
+should stop; the hint test pins that the arrow is blitted exactly at `MousePos()`.
 `CursorMouseUp`/`CursorMouseDown` are `WindowManager` statics (`WindowManager.h:45–46`), assigned from
 `Cursors[0]`/`Cursors[1]` in `Interface.cpp:1222–1223` (cleared `:679–680`). Virtuals: `View::Cursor()`
 returns `cursor` (`View.h:253`), `View::IsDisabledCursor()` (`View.h:184`), overridden by
@@ -228,9 +231,9 @@ returns `cursor` (`View.h:253`), `View::IsDisabledCursor()` (`View.h:184`), over
 
 The table those statics point into is filled by `Interface::LoadSprites` (`Interface.cpp:1193–1223`, called
 from `MainInit` `:548`): `MainCursorsImage` (assigned `:1515`) is loaded, and either — for a BAM —
-`GetFrame(0, i)` runs once per cycle frame (`:1196–1204`), or — for a non-BAM pack — `"{resref}{NN}"`
+`GetFrame(0, i)` runs once per cycle frame (`:1196–1203`), or — for a non-BAM pack — `"{resref}{NN}"`
 names are read with a two-digit index until 99 or the **first miss** (`:1205–1217`; an odd index is the
-pressed frame). Fewer than `IE_CURSOR_WAY` (46) loaded cursors is fatal: `ThrowException` (`:1219–1222`).
+pressed frame). Fewer than `IE_CURSOR_WAY` (46) loaded cursors is fatal: `ThrowException` (`:1219–1221`).
 `Cursors` (`Interface.h:374`) is then what `GameControl::GetTargetActionCursor`
 (`GameControl.cpp:1256–1282`) indexes for the talk/attack/cast/defend/pick sprites, and
 `GameControl::SetTargetMode` (`:2650–2658`) **installs** that sprite on the portrait window
@@ -244,7 +247,19 @@ upstream has no separate cursor channel, so a target mode reaches the pointer pu
 sound plays once per reset (:557–568); then the position is clamped with
 `halfW = TextSize().w / 2 + 16`, `halfH = TextSize().h / 2 + 11`,
 `pos.x = Clamp(pos.x, halfW, screen.w − halfW)`, `pos.y = Clamp(pos.y, halfW, screen.h − halfH)`
-(:575–581 — the y lower bound using `halfW` is an upstream quirk we keep).
+(:576–580 — the y lower bound using `halfW` is an upstream quirk we keep).
+
+That clamp is where the hint can look wrong and still be upstream-faithful, so it is pinned
+line by line in [the hint and cursor test](../../../tests/interface/interaction.tooltip.test.js):
+an 18×10 text gives `halfW = 25`, `halfH = 16`, so a hint at the top-left corner lands at
+`(25, 25)` — the same `halfW` on both axes, not `(25, 16)` — a hint one pixel off the
+bottom-right lands at `(screen.w − 25, screen.h − 16)`, and on a screen narrower than
+`2 · halfW` the `hi < lo` case yields `lo` because `Clamp` is `max(lo, min(n, hi))`
+(`includes/globals.h:263–266`). The same file pins the three draw-side laws that make the
+hint readable: the 500 ms `ToolTipDelay` applies **only while the text is empty** (so the
+first paint is exactly at `TooltipTime + 500`, and a redraw with the text already up is
+immediate), a held press pushes `TooltipTime` to now, and `DrawMouse` blits no arrow while
+`TextSize()` is non-zero — including the `MOUSE_NO_TOOLTIPS` case, where the arrow comes back.
 
 The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226–231`) →
 `hoverView->TooltipText()`, with `Button::TooltipText()` (`Button.cpp:396–437`) reading the control's

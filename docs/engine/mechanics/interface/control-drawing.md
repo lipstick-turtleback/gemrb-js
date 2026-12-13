@@ -1,6 +1,6 @@
 # GUI control draw laws — Button, ScrollBar, GUIAnimation
 
-[Executable tests](../../../tests/interface/control-drawing.test.js) · [Stock BG2:EE options windows](../../../tests/interface/control-drawing.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Fonts](fonts.md)
+[Executable tests](../../../tests/interface/control-drawing.test.js) · [Picture clipping](../../../tests/interface/control-drawing.clipping.test.js) · [Stock BG2:EE options windows](../../../tests/interface/control-drawing.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Fonts](fonts.md)
 
 Behavioral law for the engine-drawn CHU controls that paint themselves via
 `Video` (the r1018 slice of the pivot; see
@@ -66,15 +66,26 @@ In order (`bf` = blit flags for the base image):
 4. `PICTURE` + single `picture`: center **on drawFrame**:
    `picPos = (drawFrame.w/2 − picture.Frame.w/2 + drawFrame.x, …h…)` (trunc).
    - `HORIZONTAL`: `picPos += picture.Frame` origin; `overlayHeight =
-trunc(frame.h * (1 − clipping))` clamped; `buttonHeight = picture.Frame.h −
+trunc(picture.Frame.h * (1 − clipping))` clamped to `[0, picture.Frame.h]`
+     (cpp:162–167 — the _picture's_ height, not the button's); `buttonHeight = picture.Frame.h −
 overlayHeight`; if `overlayHeight > 0` tint the **full** picture via
      `BlitGameSprite(picture, picPos, COLOR_MOD, overlayAnim.current)`; then
      blit only the bottom `buttonHeight` rows via a **clip rect** at
      `picPos` **without** adding `Frame.origin` (cpp:150–190 asymmetry — the
      vertical path below does add it).
+
    - vertical: `r.w = trunc(picture.Frame.w * clipping)`; `sepiaPic` → `bf |=
 SEPIA`; blit at `(picture.Frame.x + r.x, picture.Frame.y + r.y)` clipped
      to `r`.
+     The clipping geometry is pinned in
+     [the picture-clipping test](../../../tests/interface/control-drawing.clipping.test.js):
+     a 40×20 picture with `Clipping = 0.25` on a 100×60 button shows `buttonHeight = 5`
+     rows (not 0 — `overlayHeight` must use the _picture's_ 20 px, not the button's 60),
+     the horizontal clip starts at `picPos` **without** `Frame.origin`, and the vertical
+     path keeps the unshifted `picPos` as the clip while adding `Frame.origin` only to the
+     blit position. The same file pins the disabled-button pair: no
+     `GREY_DISABLED_CONTROLS` → `SEPIA` on the picture, feature on → the shared `bf`
+     carries `GREY` and no sepia.
 5. BAM `animation` (from `SetAnimation`): center **on `this.frame`** (not
    drawFrame): `xOffs = trunc(frame.w/2 − animPicture.Frame.w/2)`;
    `r = (drawFrame.x + xOffs, drawFrame.y + yOffs, trunc(animPicture.Frame.w *

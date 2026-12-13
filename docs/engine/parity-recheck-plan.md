@@ -227,9 +227,21 @@ grep -n "export function" packages/engine/src/<core-or-plugins>/<Module>.js
 grep -c "\.cpp:\|\.h:" packages/engine/src/<core-or-plugins>/<Module>.js
 
 # cite and doc gates (each is part of npm run check)
-npm run check:cites   # every File.cpp:NNNN cite in code lands on its definition
-npm run check:specs   # every cite in docs/engine/mechanics resolves
-npm run check:bare    # bare line spans are attributed to a source file
+npm run check:cites        # every File.cpp:NNNN cite in code lands on its definition
+npm run check:bare         # code bare :NNNN spans have a visible owner file and miss blanks
+npm run check:specs        # every named cite in docs/engine/mechanics resolves and fits
+npm run check:spec-bare    # spec bare :NNNN spans have a visible owner file and miss blanks
+npm run check:ledger       # found-issues rows keep their shape and one live disposition
+npm run check:doc-commands # every `npm run` name and scripts/*.mjs path a page prints exists
+node scripts/check-doc-links.mjs     # links and #anchors resolve (no npm alias; runs inside check)
+node scripts/port-status.mjs --check # the generated report matches its inputs (header included)
+
+Which gate proves which artifact: a code cite → `check:cites`; a code bare span →
+`check:bare`; a spec cite → `check:specs`; a spec bare span → `check:spec-bare`; a
+ledger row → `check:ledger`; a command or script path printed in prose →
+`check:doc-commands`; a link or heading anchor → `check-doc-links`; the generated
+report → `port-status --check`. No gate reads prose for truth — that stays the
+auditor's job (§5).
 
 # stale-claim sweep in the subsystem's docs
 grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<area>/<page>.md

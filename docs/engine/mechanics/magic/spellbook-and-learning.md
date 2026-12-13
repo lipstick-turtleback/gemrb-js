@@ -43,38 +43,48 @@ spell type on BG1/PST; BG2/IWD2 infer it from the resource.)
 | LS_MEMO  | 8     | memorize it instantly (add innate)  |
 | LS_NOXP  | 16    | disable the XP (overrides LS_ADDXP) |
 
-## Actor::LearnSpell — `Actor.cpp:6405–6477`
+## Actor::LearnSpell — `Actor.cpp:6405–6476`
 
-```
-if !(flags & LS_MEMO) and spellbook.HaveSpell(name, 0): return LSR_KNOWN
-spell = gamedata->GetSpell(name); if !spell: return LSR_INVALID
-if spell.SpellType == IE_SPL_INNATE: flags |= LS_MEMO   # innates always memorized
-kit = GetStat(IE_KIT)
-if (flags & LS_STATS) and CFGCache.gameDifficulty > Normal:
-    roll = LuckyRoll(1, 100, 0)
-    if !third and specialist mage (GetKitIndex(kit)) and spell.PrimaryType:
-        roll += (kit == 1 << (PrimaryType + 5)) ? +15 : -15   # BG1/BG2 only
-    if roll > GetIntelligenceBonus(0, IE_INT):
-        release spell   # port addition
-        return LSR_FAILED
-if bookmask == -1: bookmask = GetBookMask()
-explev = spellbook.LearnSpell(spell, flags & LS_MEMO, bookmask, kit, level)
-if flags & LS_LEARN: message = GotAbility / GotSong / GotSpell (by SpellType)
-release spell
-if !explev: return LSR_INVALID
-if message: DisplayConstantStringName(message, XPCHANGE)
-if (flags & LS_ADDXP) and !(flags & LS_NOXP):
-    ShareXP(GetXPBonus(XP_LEARNSPELL, explev), SX_DIVIDE)
-return LSR_OK
-```
+The whole decision, in order. Nothing loops: each step either returns or
+falls through to the next.
 
-Result codes (`Spellbook.h:39–45`): `LSR_OK` 0, `LSR_KNOWN` 1, `LSR_INVALID` 2,
+| Step | Condition                                                             | Outcome                                                                | Cite       |
+| ---- | --------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------- |
+| 1    | `!(flags & LS_MEMO)` and `HaveSpell(name, 0)`                         | `LSR_KNOWN` (1) — only a _known_ copy counts, a memorized one does not | :6407–6411 |
+| 2    | `GetSpell(name)` is null                                              | `LSR_INVALID` (2)                                                      | :6413–6416 |
+| 3    | `spell->SpellType == IE_SPL_INNATE`                                   | `flags` ORed with `LS_MEMO`: innates are always memorized              | :6418–6421 |
+| 4    | `LS_STATS` set **and** `CFGCache.gameDifficulty > Difficulty::Normal` | draw `LuckyRoll(1, 100, 0)`                                            | :6425–6427 |
+| 5    | …and `!third`, `GetKitIndex(kit)`, `spell->PrimaryType`               | `kit == 1 << (PrimaryType + 5)` → `roll += 15`, else `roll -= 15`      | :6430–6436 |
+| 6    | adjusted `roll > GetIntelligenceBonus(0, GetStat(IE_INT))`            | `LSR_FAILED` (3)                                                       | :6438–6440 |
+| 7    | `bookmask == -1`                                                      | `bookmask = GetBookMask()`                                             | :6444–6446 |
+| 8    | always                                                                | `explev = LearnSpell(spell, flags & LS_MEMO, bookmask, kit, level)`    | :6447      |
+| 9    | `LS_LEARN` set                                                        | message = `GotAbility` / `GotSong` / `GotSpell` by `SpellType`         | :6449–6462 |
+| 10   | always                                                                | release the spell; `!explev` → `LSR_INVALID` (2)                       | :6463–6466 |
+| 11   | a message was chosen                                                  | `DisplayConstantStringName(message, XPCHANGE, this)`                   | :6467–6469 |
+| 12   | `LS_ADDXP` and not `LS_NOXP`                                          | `ShareXP(GetXPBonus(XP_LEARNSPELL, explev), SX_DIVIDE)`                | :6470–6474 |
+| 13   | fall-through                                                          | `LSR_OK` (0)                                                           | :6475      |
+
+Three of those rows are narrower than they look. The roll (step 4) runs
+**only** above Normal difficulty, so an Easy/Default install learns every
+scribable scroll; step 5 is skipped in 3E rules (`!third`) and whenever
+`PrimaryType` is zero — which is how the oracle excludes BG1, whose spells
+leave the field at 0, rather than by a game branch; and step 6 compares the
+signed `int` roll against `Interface::GetIntelligenceBonus(0, value)`
+(`Interface.cpp:3974`), the `intmod` learn-chance column, read at the
+actor's current `GetStat(IE_INT)`. On the `LSR_FAILED` path upstream
+returns without releasing the borrowed spell; the port releases it, which
+is the one place the two differ (`:6438–6440,6463–6465`).
+
+Result codes (`Spellbook.h:39–46`): `LSR_OK` 0, `LSR_KNOWN` 1, `LSR_INVALID` 2,
 `LSR_FAILED` 3; `LSR_STAT` 4, `LSR_LEVEL` 5 and `LSR_FULL` 6 are declared but
-`LearnSpell` never returns them. The learn-chance table is
-`intmod` via `Interface::GetIntelligenceBonus(0, INT)` (the "learn chance" column).
-The actor's cached difficulty includes the slider offset and story-mode
-override (`Actor.cpp:1595–1607,6425–6440`). The port also releases the borrowed
-spell when the learn roll fails (`Actor.cpp:6413–6416,6438–6440,6463–6465`).
+`Actor::LearnSpell` never returns them (`Spellbook::LearnSpell` returns a spell
+level or 0, `Spellbook.cpp:459–501`, and the three exist for the GUI layer).
+The learn-chance table is `intmod` via
+`Interface::GetIntelligenceBonus(0, INT)` (the "learn chance" column).
+The actor's cached difficulty — step 4's gate — is refreshed as a block:
+the Nightmare/HOF arm, the slider offset (`++diff`), then the story-mode
+override, the clamp to Easy..Insane and the three `difficulty*Mod` columns
+(`Actor.cpp:1588–1627`).
 
 ## Class and kit ability grants
 
@@ -303,3 +313,17 @@ the bounds check is `spells[type].size() <= page` but the access is
 `spells[page][type]` (type/page reversed). It is left unported pending a
 keep-vs-fix decision; porting the bug verbatim would introduce an out-of-bounds
 access that the dead C++ path never exercises.
+
+## What this page has re-derived, and what it has not
+
+The core half — the `LS_*` flags and `LSR_*` codes, `Actor::LearnSpell` row by
+row, the SPL description offsets, and the `Spellbook.cpp` charging, sorcerer
+memory, cleanup and depletion calls — is derived from the oracle in this pass
+and pinned by the chapter test plus the `batch279`/`batch280`/`batch281` files.
+The GUI-script half (the `SetupSpellLevels` slot arithmetic, the
+`CharGen`/`LevelUp`/`DualClass` flows, `GUIMG.py`/`GUIPR.py`, and the
+`GUIScript.cpp` quick-button and Records paths) is **not** re-derived: those
+paragraphs are line claims about `GUIScripts/*.py` and their ported mirrors in
+`packages/engine/src/GUIScripts/`, and no test drives them. Treat their cites as
+unverified until a pass reads them against the oracle the way the
+`Actor::LearnSpell` table above now is.

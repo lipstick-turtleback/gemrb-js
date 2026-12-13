@@ -1,6 +1,6 @@
 # Spell disruption on damage
 
-[Executable tests](../../../tests/magic/spell-disruption.test.js) · [Specification](../index.md) · [Spell casting](spellcasting.md) · [Casting time](casting-time.md)
+[Executable tests](../../../tests/magic/spell-disruption.test.js) · [Spellcraft check](../../../tests/magic/spell-disruption.spellcraft.test.js) · [Specification](../index.md) · [Spell casting](spellcasting.md) · [Casting time](casting-time.md)
 
 `Actor::Damage` calls `GetHit` for positive damage. The hit handler
 can set `InterruptCasting` while the actor has a stored spell target
@@ -35,8 +35,8 @@ IWD2 grants four for Combat Casting and ten for the Driven flag
 
 `InterruptSpellcasting` (`GSUtils.cpp:2191–2233`) is what reads the flag:
 `SpellCore` calls it twice, once on the duration path and once before the
-target dispatch (`:2382,2390`), and `SpellPointCore` does the same
-(`:2500,2506`). Party members receive Spell Disrupted and other casters
+target dispatch (`:2380,2386`), and `SpellPointCore` does the same
+(`:2500,2505`). Party members receive Spell Disrupted and other casters
 receive Spell Failed with their name. Both paths play the Spell Disrupted
 verbal response. The separate target check can abort on a dead actor
 when header zero does not target corpses. It excludes petrified and
@@ -79,9 +79,24 @@ signed `trunc(con / 2) - 5` term, the draw contract (nothing / one lucky d20 /
 lucky plus an always-drawn plain d20), and the `freeSpell` release on every path
 that found the spell.
 
-IWD2 Spellcraft checks controllable actors who have a positive
-Spellcraft skill. The DC is the spell level plus 15. The raw skill stat
-plus the d20 and the adjusted spell level each narrow to signed int
-before the Intelligence modifier is applied to the check. The first
-detective whose result exceeds the DC identifies the spell
-(`Scriptable.cpp:1182–1215`).
+IWD2 Spellcraft is a different check with a different gate
+(`Scriptable.cpp:1180–1213`). It runs only when this scriptable is
+third-edition, a caster is passed, that **caster** is hostile
+(`GetStat(IE_EA) > EA_CONTROLLABLE`) and there is an area. The search is
+`caster->Pos` at the caster's own visual range, with
+`GA_NO_DEAD | GA_NO_ENEMY | GA_NO_SELF | GA_NO_UNSCHEDULED`; a
+neighbour with `EA > EA_CONTROLLABLE` (a neutral) is skipped, and so is
+one whose `GetSkill(IE_SPELLCRAFT) <= 0`. Note the two lookups: the
+_gate_ reads the skill, the _roll_ reads the stat —
+`Roll(1,20,0) + GetStat(IE_SPELLCRAFT)`. The DC is the spell's own
+`SpellLevel + 15`, and Intelligence is added to the roll, never to the
+DC: `(Spellcraft + IntMod) > AdjustedSpellLevel`, strictly greater. The
+first detective to beat it is announced over the head
+(`.:Casts <spell>:.`) together with the roll string, and the loop stops;
+the spell is borrowed once and released once whatever the outcome.
+Upstream `assert`s that the spell exists, the port logs and returns.
+[`spell-disruption.spellcraft.test.js`](../../../tests/magic/spell-disruption.spellcraft.test.js)
+drives the real `SpellcraftCheck`: the four-part gate, the neutral and
+unskilled skips, the caster's visual range as the radius, the
+`GetSkill`/`GetStat` split, the strict `>`, the first winner and the
+single release.

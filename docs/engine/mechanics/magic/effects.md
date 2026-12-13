@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`, `core/Actor.cpp`
 (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -133,14 +133,14 @@ after the others; the sweep below simply keeps it.
 The state machine is driven by six compile-time arrays — indexed with three
 DIFFERENT masking rules, which is the subtlest part of the law:
 
-| Table                      | Line         | Index rule                                                                                                                                                                                                            | Values                                                                                                                                      |
-| -------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fx_relative`              | :259         | **full** mode word, out-of-range → `false` (`NeedPrepare` :261–265 — so `0x1000` ABSOLUTE is NOT relative)                                                                                                            | `T F F T T T F F F F T F` (0,3,4,5,10 relative)                                                                                             |
-| `fx_prepared` (TimingType) | :274–276     | `DelayType` (:278–282); the apply switch masks `& 0xff` (:1198) while `RemoveExpiredEffects` passes the full word on purpose (:1636), so an ABSOLUTE-flagged mode is `Invalid` there and falls into the duration test | Duration: 0,10 · Delayed: 3–7 · Permanent: 1,2,8,9,11                                                                                       |
-| `fx_triggered`             | :294–299     | `TriggeredEffect()` takes an **ieByte** (:301–305) → the 0x1000 flag is silently dropped on transition                                                                                                                | `[11,1,2,0,1,8,0,11,8,9,11,11]` → 3→0, 4→1, 5→8, 6→0, 7→11, 10→11                                                                           |
-| `fx_removable`             | :285,287–291 | full mode word, out-of-range → **true**                                                                                                                                                                               | `T T F T T F T T F F T T`; read only by `RemoveAllNonPermanentEffects` (:1644–1651), i.e. opcode 17's `0x20000` limb (`FXOpcodes.cpp:1617`) |
-| `fx_equipped`              | :251,253–257 | full mode word, out-of-range → **false**                                                                                                                                                                              | `F F T F F T F F T F F F` (2,5,8): never resisted (`CheckMagicResistance` :958) and swept by `RemoveEquippingEffects` (:1396–1405)          |
-| `fx_live`                  | :1299–1304   | `IsLive` takes an **ieByte** (:1300–1304) → the same 0x1000 truncation                                                                                                                                                | live: 0,1,2,8,9,10                                                                                                                          |
+| Table                      | Line         | Index rule                                                                                                                                                                                                            | Values                                                                                                                                                                                                             |
+| -------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fx_relative`              | :259         | **full** mode word, out-of-range → `false` (`NeedPrepare` :261–265 — so `0x1000` ABSOLUTE is NOT relative)                                                                                                            | `T F F T T T F F F F T F` (0,3,4,5,10 relative)                                                                                                                                                                    |
+| `fx_prepared` (TimingType) | :274–276     | `DelayType` (:278–282); the apply switch masks `& 0xff` (:1198) while `RemoveExpiredEffects` passes the full word on purpose (:1636), so an ABSOLUTE-flagged mode is `Invalid` there and falls into the duration test | Duration: 0,10 · Delayed: 3–7 · Permanent: 1,2,8,9,11                                                                                                                                                              |
+| `fx_triggered`             | :294–299     | `TriggeredEffect()` takes an **ieByte** (:301–305) → the 0x1000 flag is silently dropped on transition                                                                                                                | `[11,1,2,0,1,8,0,11,8,9,11,11]` → 3→0, 4→1, 5→8, 6→0, 7→11, 10→11                                                                                                                                                  |
+| `fx_removable`             | :285,287–291 | full mode word, out-of-range → **true**                                                                                                                                                                               | `T T F T T F T T F F T T`; read only by `RemoveAllNonPermanentEffects` (:1644–1651), i.e. opcode 17's `0x20000` limb (`FXOpcodes.cpp:1617`)                                                                        |
+| `fx_equipped`              | :251,253–257 | full mode word, out-of-range → **false**                                                                                                                                                                              | `F F T F F T F F T F F F` (2,5,8): never resisted (`CheckMagicResistance` :958) and swept by `RemoveEquippingEffects` (:1396–1405); opcode 321's `+1` limb reads the mode word itself, not this table (:1482–1486) |
+| `fx_live`                  | :1299–1304   | `IsLive` takes an **ieByte** (:1300–1304) → the same 0x1000 truncation                                                                                                                                                | live: 0,1,2,8,9,10                                                                                                                                                                                                 |
 
 `Effect::PrepareDuration` (`core/Effect.cpp:181–184`): `Duration = (Duration ?
 Duration*tps : 1) + GameTime` — the `+1`/`? :1` makes a 0-duration effect
@@ -196,7 +196,12 @@ secondary-type variants can lock onto the first matching nonempty
 source resref and continue through the rest of that spell's records.
 Each record still has to pass the mode's filters. Scripted expiry
 uses the game clock plus the unsigned duration, capped at the maximum
-32-bit tick, and expires nonpermanent modes whose duration has elapsed
+32-bit tick — the cap is a wrap test: when `GameTime + futuretime` comes
+out _smaller_ than `GameTime`, the deadline is pinned to `0xffffffff` so a
+guaranteed-expiry request expires everything instead of nothing
+(`EffectQueue.cpp:1626–1631`, pinned in
+[`effects.remove.test.js`](../../../tests/magic/effects.remove.test.js)) —
+and expires nonpermanent modes whose duration has elapsed
 (`EffectQueue.cpp:1623–1695`, `Actions.cpp:5574–5594,6766–6775`).
 
 `RemoveAllEffects(resref)` (`EffectQueue.cpp:1421–1470`) first expires every
@@ -224,6 +229,33 @@ in its CLAB). The reversal is narrow and literal:
   (`GameData.cpp:179–209`).
 
 Pinned in [`effects.undo.test.js`](../../../tests/magic/effects.undo.test.js).
+
+### `RemoveAllEffects(resref, timing)` — opcode 321's selector
+
+The two-argument overload is `fx_remove_effects` (`FXOpcodes.cpp:8196–8201`,
+opcode **0x141**). It passes `MAX_TIMING_MODE + Parameter2` into an `ieByte`
+parameter, so the number is truncated to its low byte before the mode is
+chosen — `Parameter2 = 250` selects mode 6, not "everything"
+(`EffectQueue.cpp:1473–1500`). `MAX_TIMING_MODE` is
+`FX_DURATION_JUST_EXPIRED + 1` = 12 (`Effect.h:45`):
+
+| `timing` after truncation | Removes                                             |
+| ------------------------- | --------------------------------------------------- |
+| `< 12`                    | only records whose `TimingMode` is that exact value |
+| `12`, `15` and above      | every record of that `SourceRef`, whatever its mode |
+| `13`                      | only mode 2 (`INSTANT_WHILE_EQUIPPED`)              |
+| `14`                      | every mode **except** 2 and 9 (`…_AFTER_BONUSES`)   |
+
+The `+1` limb compares `TimingMode` against mode 2 **directly**, and the
+upstream comment says why: _"IsEquipped excludes too many to match ee's opcode
+321"_ (`:1482–1486`). So "remove equipping effects" in opcode 321 is not
+`fx_equipped`'s `{2,5,8}` — a mode-5 or mode-8 record of the same spell
+survives, which is the behaviour the original engine's 321 has. Removal is a
+tombstone (`TimingMode = JUST_EXPIRED`), never an erase: the record stays in
+the queue until a sweep drops it. The `SourceRef` match is exact, so the
+foreign-spell records of a shared resource are untouched.
+
+Pinned in [`effects.remove.test.js`](../../../tests/magic/effects.remove.test.js).
 
 ### `ApplyEffect` — the state machine (`EffectQueue.cpp:1127`)
 
@@ -574,7 +606,10 @@ auto-deselection test during the hold (`Actor.cpp:7886–7890`); the engine's
   sweeps (`removeAllNonPermanentEffects`, `removeEquippingEffects`,
   `removeExpiredEffects` including a due ABSOLUTE record), and the equipped
   modes' magic-resistance exemption —
-  [`effects.timing.test.js`](../../../tests/magic/effects.timing.test.js).
+  [`effects.timing.test.js`](../../../tests/magic/effects.timing.test.js); with
+  opcode 321's four `timing` selectors (mode 2 alone for `+1`, all but 2 and 9
+  for `+2`), the `ieByte` truncation of `Parameter2`, and the
+  `GameTime + futuretime` clamp — [`effects.remove.test.js`](../../../tests/magic/effects.remove.test.js).
 - the `SPECIAL_UNDO` reversal of §"Dispel and scripted expiry" (mode-1 and
   flagged only, `0xffffffff - Parameter1`, resistance 0, the spell object
   untouched, one release) — [`effects.undo.test.js`](../../../tests/magic/effects.undo.test.js).

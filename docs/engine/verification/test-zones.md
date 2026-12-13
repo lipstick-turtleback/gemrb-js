@@ -76,7 +76,7 @@ Serve with the `grb-dev-bgee` launch entry (`GRB_DEV_GAME=<BG:EE root>`, port 80
 
 | Area   | Actors / doors / containers / regions | Use it for                                                 |
 | ------ | ------------------------------------- | ---------------------------------------------------------- |
-| AR2600 | 45 actors                             | Candlekeep — the campaign start, a dense friendly crowd    |
+| AR2600 | 42 / 6 / 5 / 17                       | Candlekeep — the campaign start, a dense friendly crowd    |
 | AR0700 | 90 / 12 / 13 / 32                     | Baldur's Gate centre — busiest city block, many doors      |
 | AR4800 | 29 / 9 / 7 / 62                       | Nashkel — many regions (travel and info triggers)          |
 | AR2301 | 17 / 0 / 2 / 3                        | Friendly Arm Inn interior — script-created NPC (Dorn)      |

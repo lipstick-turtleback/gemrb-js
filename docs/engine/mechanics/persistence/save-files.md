@@ -1,6 +1,6 @@
 # Savegame structure (GAM / SAV / WMP) and save/load flow
 
-[Executable tests](../../../tests/persistence/save-files.test.js)
+[Executable tests](../../../tests/persistence/save-files.test.js) · [GAM header fixture](../../../tests/persistence/save-files.gam.test.js)
 
 Ground truth: `core/SaveGameIterator.cpp` (`DoSaveGame` :387),
 `core/Interface.cpp` (`CompressSave` :3895), `plugins/SAVImporter/SAVImporter.cpp`,
@@ -152,7 +152,12 @@ Signatures (`GAMImporter.cpp:26-56`): `GAMEV0.0` GemRB native,
 `GAMEV2.0` BG2-SOA, `GAMEV2.1` TOB, `GAMEV1.0` BG1, `GAMEV2.2` IWD2,
 `GAMEV1.1` IWD/PST. **PCSize** (party record stride): BG family `0x160`,
 PST `0x168`, IWD `0x180`, IWD2 `0x340`; GemRB-native uses the IWD2-style
-extended quick-slot layout.
+extended quick-slot layout. That makes `GAMEV0.0` self-inconsistent: `Open` and
+`GetStoredFileSize` keep PCSize `0x160` for it (`GAMImporter.cpp:29–31,585–599`)
+while `GetActor` and `PutActor` take the extended branch (`:358,887,906`) and
+its quick-item limb writes five pairs (`:938`), so a native save with two roster
+entries has overlapping records. The port keeps both halves
+(`GAMImporter.js` `actorLayout`).
 
 Classic BG2 header (`GAMImporter.cpp:84–179/765–850`, size `0xb4`):
 
@@ -229,10 +234,20 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
   section (`GAMImporter.cpp:637–646`). When the section offset is zero,
   `familiar.2da` supplies column zero for each of the nine slots, if the table
   exists (`GAMImporter.cpp:262–279`). The optional bestiary is a separate
-  feature in GemRB's writer.
+  feature in GemRB's writer, and upstream reads and writes it asymmetrically:
+  the reader takes it straight after the nine resrefs (`:266–288`), while
+  `PutFamiliars` writes the `FamiliarsOffset2` dword first (`:1177–1181`), so a
+  `Beasts.ini` save round-trips four bytes early. The port reproduces both
+  halves (`GAMImporter.js:1010–1018`).
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
-- **Maze**: PST only, `MAZE_ENTRY_COUNT × MAZE_ENTRY_SIZE + header`.
+- **Maze**: PST only. The header sizing reserves the fixed
+  `MAZE_DATA_SIZE_HARDCODED` = 1720 bytes (`GAMImporter.cpp:621–623`), while
+  `PutMaze`/the reader use 64 entries × `MAZE_ENTRY_SIZE` + `MAZE_HEADER_SIZE`
+  = 1848 bytes when a live maze exists (`:252–259,1146–1157`). The two figures
+  disagree by 128 bytes, so a PST save with a populated maze stores every later
+  section 128 bytes after the offset its header names; the port reproduces the
+  reserve and the 1848-byte decode.
 
 `parseGam` and `serializeGam` support the classic BG2 SoA and ToB
 signatures. They preserve the opaque quick-slot and statistics blocks
@@ -321,6 +336,11 @@ dropped on its own; a trap table outside the file rejects the ARE.
   preserved AR0601 record when AR0602 is saved again.
 - Version matrix: header table parses all six signature variants from
   synthetic minimal headers.
+- Header byte fixture: a hand-built `GAMEV2.1` buffer with every field at the
+  offset above parses to those values, the same 52 tail bytes read as the EE
+  fields only under the feature, a journal record (`78 56 34 12 …`) parses from
+  the `0x4c`/`0x50` pair, and `serializeGam` writes the same literals with the
+  familiar block after the header and any journal table.
 - Projectile traps: the synthetic ARE round trip carries a trap with an
   EFFv2 payload; `are-write.test.js` writes two dormant traps and an active
   cloud from a live map and restores the traps through `GetTrap`.

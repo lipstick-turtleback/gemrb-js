@@ -45,7 +45,7 @@ HP in a _separate_ effect (the comments at :5471–5472).
 
 Op 32 is `fxCureDead` (`plugins/FXOpcodes/handlers.js`, `FXOpcodes.cpp:2128`),
 which acts only on a dead target. It and the other raise-dead opcodes share
-`resurrectCore` (`FXOpcodes.cpp:941–953`), which moves the target to the caster's area through `moveBetweenAreasCore` when the
+`resurrectCore` (`FXOpcodes.cpp:942–954`), which moves the target to the caster's area through `moveBetweenAreasCore` when the
 areas differ, then calls `Actor.resurrect` (`core/Scriptable/Actor.js`,
 `Actor.cpp:5455–5508`). That method ports the whole upstream body: the
 `IF_ACTIVE | IF_VISIBLE` flags, clearing `STATE_DEAD`, the `GEN_HUMANOID`
