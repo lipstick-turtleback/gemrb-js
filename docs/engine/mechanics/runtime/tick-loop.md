@@ -72,19 +72,7 @@ The recursive branch diff of this spine (`tick-spine.test.js` pins each law):
 | **Mid-pass area departure**: an actor moved to another area by the area script no longer scripts from this side (Map.cpp:489–491)                                                                                                                                                    | missing                     | `a.map !== this` skip                                                                             |
 | **Bookkeeping precedes suppression**: the countdown arm, `IdleTicks = 0`, JUSTDIED burn and countdown decrement run on EVERY evaluated pass, BEFORE ExecuteScript's cutscene/IF_NOINT/CASTERHOLD/SUMMONDISABLE/dialog suppressions return early (Scriptable.cpp:264–272 vs :278–340) | suppressions skipped it     | restructured to the upstream order (held/cutscene actors drain + finish dying)                    |
 
-Legacy sim notes (rows in gameplay-gap-review.md §P2): StateOverrideTime
-decrement+action, DelMap CanFree() protections, the hibernate/Ignore queue
-partition, AdvanceTime ≥1h limbs. Verified-clean (read, matched, no change):
-`worldTick` order (frozen-dialog gate ≡ GlobalTimer.cpp:168), `updateScripts`
-order (game script → drain → PartyAttack=false → maps → CombatCounter 150/−1
-→ BanterBlockTime → evict ≡ Game.cpp:1599–1643), `TickScripting` stagger +
-forced-conditions seam + `IF_FORCEUPDATE`, cutscene/override/NOINT suppression,
-banter-before-area-comment + CheckBored (GlobalTimer.cpp:178–181 ≡
-banter.js banterTick). Audio-only limbs kept unported with cites:
-`combatEnded`→ShouldChangeSong (Game.cpp:1616–1629), ChangeSong/ChangeMap in
-AdvanceTime, `SetTimedEvent` death-delay (GUIScript-only caller), EveryoneDead
-DeathWindow (GUI), `CheckPartyBanter`'s RealTime gate reads our worldTick
-counter (banter.js cites it).
+The current [Game.updateScripts](../../../../packages/engine/src/core/Game.js) handles combat transitions, music selection and the death window. [GlobalTimer](../../../../packages/engine/src/core/GlobalTimer.js) calls the area comment check only when the party banter check fails. For replay, [record the random requests](random-draws.md) in execution order.
 
 ## 4. Script pass (`Game::UpdateScripts`, Game.cpp:1599–1671)
 
@@ -281,72 +269,9 @@ injected services pending their direct ports.
 ## 6. Spawn points and rest interruptions
 
 See [area spawn points](../world/area-spawns.md) for fog-triggered encounters.
-The current area's `CheckRestInterruptsAndPassTime` returns the hours left
-unslept (`Map.cpp:2943–3005`). A disabled, empty or zero-maximum rest
-header advances the whole interval. Otherwise one 0–99 roll must be
-strictly below the supplied day/night chance.
+For rest, [encounter resolution](../world/rest-encounters.md) advances the area clock and returns hours still unslept. The caller uses the returned duration to determine recovery. The clock delta can differ from the credited sleep time in the classic IWD missing-creature branch.
 
-- **BG2** starts with a budget of at least one, otherwise header difficulty
-  multiplied by total living party level. For each hour it picks a rest
-  header entry and probes that CRE resource. Missing resources advance the
-  clock one hour and retry without rerolling chance. A successful probe
-  displays the entry's gold text with sound, then uses the shared creature
-  placement path with a 20×20 search radius, the authored walk distance,
-  and the shared budget and count. The loop stops at zero budget, the
-  maximum, or a failed placement. It returns the remaining hours even if
-  the probe succeeded but placement produced no actor.
-- **IWD** advances one hour before one probe. A missing CRE returns zero
-  after that hour. A successful probe displays the entry's message and
-  spawns up to `max(1, maximum + RAND(-2,2))` times, plus one in Heart
-  of Fury mode. Each placement uses the ordinary first-spawn rule.
-- **Caller** supplies the daytime flag. GemRB's party rest caller chooses
-  07:00–20:59 using the script trigger day band
-  (`Game.cpp:1849–1859`, `Triggers.cpp:3965–3978`).
-
-The direct area mounts the decoded ARE rest header and resolves the probe
-and spawned instances through GameData. An injected presentation callback
-receives the encounter strref. The legacy sim still uses its synthetic
-rest-spawn path.
-
-`Game.canPartyRest` evaluates DisableRest effects before optional control,
-party proximity, enemy and area checks. The area check covers no-save
-flags, PST's repurposed flag combinations, area types and familiars in
-incompatible areas. Outdoors can allow rest early in games without the
-IWD visited-area feature. Nearby enemies must be scheduled, able to
-attack, visible as avatars, and above the evil cutoff. The 400-pixel
-distance comparison includes the boundary
-(`Game.cpp:1533–1539,1743–1846`, `Map.cpp:1659–1682`).
-
-The party rest pass attempts eight hours. An immediate interruption
-skips recovery. Partial rest scales a nonzero HP amount by hours slept,
-with a minimum of one. Party actors and familiars clear movement and
-modal state before healing. Partial rest detoxifies and recharges item
-uses without resetting fatigue. Upstream calls RestoreSpellLevel with
-type −1, which selects a mask that excludes every book in
-FindUnchargedSpell. A full rest resets fatigue and intoxication, updates
-fatigue timers, recharges items and the book, and emits PartyRested.
-The party pass retains GemRB's original roster indexing with the alive
-filter and skips null slots in JS
-(`Game.cpp:222–237,1849–1911`, `Actor.cpp:9290–9349`,
-`Spellbook.cpp:815–835`, `Inventory.cpp:2070–2091`).
-
-The rest wrapper repeats only when healing is enabled, HP is nonzero,
-the first pass requests more healing and the caller allows repeats.
-Extra passes skip encounter checks and suppress ordinary clock side
-effects. The final time transition is replayed for presentation. The
-display-hours counter adds eight for each repeat pass that requests
-another pass, retaining GemRB's loop boundary. Healing-spell selection,
-the temporary healed-message protection effect, dream processing, and
-spellbook charging are still service boundaries or pending ports. A
-completed rest fires the game and area triggers and updates the action
-bar. The script bindings support RestParty, RestPartyEx, RestUntilHealed,
-Rest and RestNoSpells. The actor-only forms remove fatigue without
-passing time (`Game.cpp:1920–2010`, `Actions.cpp:5520–5570`).
-
-An inn confirmation charges the quoted room price and passes the
-selected row's HP gain from `restheal.2da` to `RestParty`. It enables
-the party-distance check, suppresses repeat rests, and selects the inn
-dream (`GUIScripts/GUISTORE.py:1935–1944`, `Game.h:100–107`).
+[Party rest](../world/party-rest.md) owns eligibility, roster indexing, healing, recharge, repeats and dreams. Repeated healing passes suppress ordinary time transitions before replaying the final eight-hour transition. The displayed duration can be eight hours less than the elapsed clock time.
 
 `Game.advanceTime` increments the unsigned tick counter. Crossing an
 hour clears the weather-ready bit, refreshes the clock, checks current
@@ -387,18 +312,14 @@ times the authored percentage before dividing by 100
 
 ## 7. Port mapping
 
-| GemRB                 | grb-js target                                                                 |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `GlobalTimer`         | `packages/sim/src/time.js` — pure accumulator, no rAF                         |
-| `Game::UpdateScripts` | `packages/engine/src/core/Game.js`; legacy tick in `packages/sim/src/game.js` |
-| `Map::UpdateScripts`  | `packages/engine/src/core/Map.js`; legacy tick in `packages/sim/src/map.js`   |
-| `TickScripting`       | `packages/engine/src/core/Scriptable/Scriptable.js`                           |
-| `DoStepForActor`      | `packages/sim/src/movable.js`                                                 |
+| Operation                            | Current owner                                                                                |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Frame accumulator and world update   | [GlobalTimer.js](../../../../packages/engine/src/core/GlobalTimer.js)                        |
+| Game script and loaded map iteration | [Game.js](../../../../packages/engine/src/core/Game.js) updateScripts                        |
+| Area scripts and movement dispatch   | [Map.js](../../../../packages/engine/src/core/Map.js) updateScripts and doStepForActor       |
+| Per-object stagger                   | [Scriptable.js](../../../../packages/engine/src/core/Scriptable/Scriptable.js) tickScripting |
 
-The sim package must run headless: `advanceTicks(n)` with an injected RNG
-(see plan) and **zero renderer/audio calls in the tick path** — rendering
-reads state, never mutates it (the one exception GemRB has, the viewport
-fade, stays host-side in JS).
+Capture the [random stream](random-draws.md) and game clock separately in headless tests. Equal seeds alone cannot establish equal scripted results across standard libraries.
 
 ## 8. Tests
 

@@ -2,6 +2,27 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-13T04:20Z · Random stream portability
+
+[Native and port comparison](archive/audits/audit-random-stream-2026-12-13.md).
+
+| id    | severity | subsystem | port location         | oracle cite   | finding                                                                                                                                           | status |
+| ----- | -------- | --------- | --------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| RNG-1 | P4       | replay    | `core/RNG.js:117–132` | `RNG.h:38–58` | Same raw stream, different d20 mapping from libc++ 220106. Define which compiled targets require exact seeded replay before changing the mapping. | open   |
+
+## 2026-12-13T04:16Z · Profiles and resting
+
+[Audit and probes](archive/audits/audit-profiles-and-rest-2026-12-13.md). The guarded cases need review before any parity change.
+
+| id     | severity | subsystem | port location                                | oracle cite                                     | finding                                                                                                                                              | status |
+| ------ | -------- | --------- | -------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| PRST-1 | P2       | RNG       | `core/Game.js:2204–2214`                     | `Game.cpp:1716–1741`                            | TextDream draws before checking the chapter. Ineligible calls shift subsequent random outcomes.                                                      | open   |
+| PRST-2 | P3       | ARE       | `plugins/AREImporter/AREFormat.js:896–920`   | `AREImporter.cpp:1525–1526`                     | Zero rest pointer becomes null. Upstream seeks to 32. Seventeen BG:EE areas have zero pointers.                                                      | open   |
+| PRST-3 | P4       | INI       | `plugins/INIImporter/INIImporter.js:101–106` | `DataFileMgr.h:120–128`                         | Float lookup keeps double precision. Synthetic 16777217 exposes the rounding difference.                                                             | open   |
+| PRST-4 | P3       | dreams    | `core/Game.js:918–932`                       | `Game.cpp:1972–1980`                            | Text dream selection checks parsed table availability instead of nonzero stream size.                                                                | open   |
+| PRST-5 | P3       | party     | `plugins/GUIScript/GUIScript.js:2041–2069`   | `GUIScript.cpp:11536–11574`, `Game.cpp:222–237` | Pre-rest scripts scan all slots, skipping dead actors. Upstream starts at living count minus one and assumes non-null. Review the safety difference. | open   |
+| PRST-6 | P4       | recovery  | `core/Scriptable/Actor.js:1588–1598`         | `Actor.cpp:9315–9330`                           | JS falls back to 25 per hour on nonpositive rates. GemRB only falls back when the table is absent.                                                   | open   |
+
 ## 2026-12-12T22:16Z · Table reader boundaries
 
 [Audit and reproduction cases](archive/audits/audit-table-readers-2026-12-13.md). The IDS result revisits W17-S4-03 with the full stream path.

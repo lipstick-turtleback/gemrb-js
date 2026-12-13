@@ -6,9 +6,10 @@ A proposal is an authored answer to an unresolved behavior question. It is provi
 
 ## Register
 
-| ID                                                            | State    | Scope                                        | Evidence needed to retire it                                                                             |
-| ------------------------------------------------------------- | -------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [PROPOSED-0001](resources/resource-archives.md#proposed-0001) | proposed | Atomic refusal of inconsistent archive spans | Compare both reader paths on truncated payloads and overflow, record a reviewed malformed-input contract |
+| ID                                                            | State    | Scope                                                                    | Evidence needed to retire it                                                                             |
+| ------------------------------------------------------------- | -------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| [PROPOSED-0001](resources/resource-archives.md#proposed-0001) | proposed | Atomic refusal of inconsistent archive spans                             | Compare both reader paths on truncated payloads and overflow, record a reviewed malformed-input contract |
+| [PROPOSED-0002](world/rest-encounters.md#proposed-0002)       | proposed | Preserve EE rest label and extension on isolated chance or message edits | Compare retail round trips and independent editor output for changed records                             |
 
 ## Lifecycle
 

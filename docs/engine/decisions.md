@@ -615,3 +615,7 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   and [IDS](mechanics/resources/ids-symbols.md) chapters own the shared reader rules.
   The [stream audit](archive/audits/audit-table-readers-2026-12-13.md) reopens the
   interpretation of tab handling from W17-S4-03. The parser and its current tests are unchanged.
+
+- **2026-12-13 · Profiles, rest and evidence boundaries.** The [feature matrix](mechanics/runtime/game-features.md) distinguishes six GemRB files from the port's IWD:EE setup. The [rest audit](archive/audits/audit-profiles-and-rest-2026-12-13.md) corrects the documented record size and separates the menu, inn, shortcut and script paths. [PROPOSED-0002](mechanics/world/rest-encounters.md#proposed-0002) covers lossless editing of EE bytes only. PRST-1 through PRST-6 remain under review. No runtime changes.
+
+- **2026-12-13 · Seeded replay.** Record the distribution mapping along with the seed in [random draw checks](mechanics/runtime/random-draws.md). The [native comparison](archive/audits/audit-random-stream-2026-12-13.md) distinguishes raw stream agreement from matching bounded results. The engine's current mapping is unchanged.

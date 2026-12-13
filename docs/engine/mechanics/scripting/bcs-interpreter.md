@@ -114,7 +114,7 @@ the running action except via `Stop()`.
 ## 3. Per-tick evaluation
 
 Each active `GameScript::Update` with a loaded script draws
-`RandomNumValue` once. Trigger handlers share it across the blocks evaluated
+[`RandomNumValue`](../runtime/random-draws.md#script-visible-randomness) once. Trigger handlers share it across the blocks evaluated
 by that invocation. A fresh block can replace a busy queue only when
 the sender is interruptible and the block differs from the last one selected.
 Otherwise the update sets `done` and returns false. A continued block leaves
@@ -1343,9 +1343,8 @@ the AR0602 boot test (`script-actions-census.test.js`) asserts **zero**
   both `MoveBetweenAreas` and `MoveBetweenAreasEffect`, `277`
   `EscapeAreaObject` + `EscapeAreaObjectMove`, and `290` ships the typo
   `PlayDeadInterruptable` **before** the correct `PlayDeadInterruptible`.
-  `bindActionIds` is last-row-wins (it reproduces `GameScript::Init`
-  loading the ids table straight), and both names of every pair register
-  the same handler.
+  [Opcode table initialization](#opcode-table-initialization) keeps the first linked handler. In the port, [RestPartyEx](../world/party-rest.md#script-ids-and-differing-interpretations) has a specific collision exception at the binding stage.
+
 - **PlayDead (`Actions.cpp:3721–3752`)**: int0 is a **raw tick** duration
   (`SetWait(int0)`, not seconds — no ×tps), stance flips `ANI.DIE(5)` →
   `ANI.GET_UP(17)` → `ANI.READY(7)`; the "interruptible" twin is the same
