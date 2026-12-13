@@ -140,8 +140,9 @@ of it.
 Then `Game::UpdateScripts()` (`core/Game.cpp:1599`):
 
 1. Game/global script slot update.
-2. Drain completed async pathfinding results (GemRB deviation; our port may
-   do synchronous A* as original BG2 did — see spec).
+2. Drain completed async pathfinding results (GemRB deviation; the port keeps the
+   scheduler — `core/PathFinderScheduler.js`, wired in `boot.js` — so results drain the
+   same way; see the [movement spec](mechanics/world/movement-and-pathfinding.md)).
 3. For each loaded map: `Map::UpdateScripts()` (`core/Map.cpp:424`):
    - area script runs first (priority `RunScripts`);
    - actors are sorted into `RunScripts` / `Display` / `Ignore` priority
@@ -320,7 +321,9 @@ OpenAL positional audio (`OpenALAudio` plugin) with channels
 resref, position, radius, volume, day/night flags) looping area sounds;
 BAM/MOS/TIS/TLK/IDS/2DA/DLG/EFF/SPL/STO/ITM/PRO/INI/CHU/WMP importers as
 listed above; movies via ffmpeg plugin. All irrelevant to simulation
-except the _tick hooks_ they share; ported as silent recording mocks.
+except the _tick hooks_ they share; the engine side is a host seam
+(`core/Audio/AudioBackend.js`, a `Plugin` with no platform code of its own) and the
+tests drive it with silent recording mocks.
 
 ---
 

@@ -252,7 +252,7 @@ export class View {
 		this.#enter("MouseUp", this.#mouseArgs(me, mod), () => this.superView?.mouseUp(me, mod));
 	}
 	#mouseArgs(me, mod = 0) {
-		const point = me?.pos ? this.convertPointFromWindow(me.pos) : null;
+		const point = me?.pos ? this.convertPointFromScreen(me.pos) : null;
 		const event = me?.pos && me.mod === undefined ? { ...me, mod } : me;
 		return [point, event];
 	}
@@ -319,7 +319,7 @@ export class View {
 		if (gesture.numFingers === 1) {
 			const me = mouseEventFromTouch(gesture, true);
 			// Port adapter: this one-argument drag path expects a view-local point.
-			me.pos = this.convertPointFromWindow(me.pos);
+			me.pos = this.convertPointFromScreen(me.pos);
 			return this.onMouseDrag(me);
 		}
 		if (gesture.numFingers === 2) {
@@ -333,7 +333,7 @@ export class View {
 	/** OnControllerAxis (View.cpp:837–846) — a held mapped button drags, else hovers. */
 	onControllerAxis(ce) {
 		const me = mouseEventFromController(ce, true);
-		me.pos = this.convertPointFromWindow(me.pos);
+		me.pos = this.convertPointFromScreen(me.pos);
 		if (me.buttonStates) return this.onMouseDrag(me);
 		return this.onMouseOver?.(me) ?? false;
 	}
@@ -655,7 +655,7 @@ export class View {
 	}
 	convertPointFromWindow(p) {
 		if (this.superView) return this.convertPointFromSuper(this.superView.convertPointFromWindow(p));
-		return this.convertPointFromSuper(p); // NULL superView is the window/screen origin
+		return new Point(p.x, p.y); // View.cpp:335 — NULL superView is the window origin
 	}
 	/** ConvertRegionToWindow (View.cpp:370–374) / ConvertRegionFromWindow (View.cpp:376–380). */
 	convertRegionToWindow(r) {

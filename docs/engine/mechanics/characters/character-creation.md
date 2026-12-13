@@ -107,7 +107,9 @@ starts with zero available redistribution points: lowering a score above its
 minimum frees one point, and raising a score below its maximum spends one, so
 the six-score total stays fixed. Store preserves the six scores, the available
 point budget and exceptional Strength; recall restores them and displays the
-score total plus the unspent budget. Tables are `ABRACERQ`, `ABCLASRQ`,
+score total plus the unspent budget. Nothing else recomputes that label: upstream
+keeps no running total, so the recall value is the sum of the seven stored
+variables (`:296–307`) and a spent point does not move it (CHGEN-1). Tables are `ABRACERQ`, `ABCLASRQ`,
 `ABRACEAD`, and optional `ABCLSMOD`.
 `GUIScripts/GUICG4.py:26–67,82–147,155–173,239–307,315–340`;
 an unkitted character uses its class row for the requirement and modifier

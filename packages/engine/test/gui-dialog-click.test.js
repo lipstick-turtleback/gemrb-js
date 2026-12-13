@@ -53,7 +53,8 @@ test("clicking a dialog option selects it through an event-ignoring pane window"
 		win.frame.y + ta.frame.y + ta.scrollview.frame.y + ta.selectOptions.frame.y + span.frame.y + 5,
 	);
 
-	assert.equal(win.hitTest(pos), true); // Window.cpp:326–338 control fallback
+	// HIT_TEST (WindowManager.cpp:360–361) converts once: HitTest takes a window-local point.
+	assert.equal(win.hitTest(win.convertPointFromScreen(pos)), true); // Window.cpp:326–338 control fallback
 	assert.equal(win.dispatchEvent({ type: EventType.MouseDown, pos }), true);
 	assert.equal(win.dispatchEvent({ type: EventType.MouseUp, pos }), true);
 	assert.equal(ta.selectOptions.selected, 1);

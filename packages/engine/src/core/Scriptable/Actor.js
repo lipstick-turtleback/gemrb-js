@@ -6041,7 +6041,10 @@ export class Actor extends Movable {
 			if (this.BaseStats[IE.IE_KIT] === KIT_SWASHBUCKLER) {
 				backstabdamagemultiplier = 1;
 			} else {
-				// optional table (EE ships none): the (level+7)/4 fallback is the designed path → silent
+				// Actor.cpp:10504–10518 — `LoadTable("backstab")`, then `(thiefLevel+7)/4` when the
+				// table is missing. BG2:EE does ship backstab.2da (5 rows), so the table is the
+				// live path on stock data and the fallback is the designed one for installs
+				// without it; `true` keeps a missing table silent (the fallback is not a fault).
 				const tm = this.services.gameData?.loadTable?.("backstab", true);
 				// fallback to a general algorithm (bg2 backstab.2da version) if we can't find backstab.2da
 				if (tm) {

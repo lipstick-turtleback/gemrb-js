@@ -5,10 +5,11 @@
 // 20-byte tile rows) and joins every KEY row with the documented masks, so it
 // checks the page's tables rather than replaying the engine's reader.
 //
-// Why not open the archives through BifArchive: in BG2:EE most BIFs keep their
-// directory at the END of the file, and a lazy open reads [0, tableEnd) — 2.03 GB
-// across all 192 archives, e.g. 549 MiB (576 MB) for data/Patch24.bif, peaking
-// near 1.2 GB RSS. Reading at+len keeps the whole census at a few MB.
+// The census decodes at+len itself so it checks the page's byte layout instead of
+// replaying the reader; the last test then walks all 192 archives through the
+// engine's own lazy open and pins the read set (28 bytes + the two tables each).
+// Until ARC-1 that open read [0, directoryAt + tables), which on this install is
+// the whole file: 2.03 GB across the 192, 549 MiB for data/Patch24.bif.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -164,4 +165,56 @@ test("stock BG2:EE: 192 BIFFV1 archives, 62575 KEY rows, and every row resolves 
 			.on("end", () => resolve(h.digest("hex")));
 	});
 	assert.equal(sha, "1818ffebb2424992fb39fb13509e7f629ac819b08a553c2dd4ac25f2e40a979f");
+});
+
+test("stock BG2:EE: every archive opens lazily from its header and tables, 0.96 MiB in all", {
+	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
+}, async () => {
+	// BIFImporter.cpp:159–188 — `ReadBIF` reads the header, seeks to `foffset` (:165)
+	// and reads only the two entry tables, so the engine's lazy open must request
+	// exactly `8 (signature sniff) + 20 (header) + 16 × F + 20 × T` and nothing below
+	// the directory. Before ARC-1 it read `[0, directoryAt + tables)`: 2 183 817 460
+	// bytes across these 192 archives at 1.15 GiB peak RSS.
+	const base = fileURLToPath(ROOT);
+	const fs = new NodeFilesystem(base);
+	const opened = await fs.open("chitin.key");
+	const key = await parseChitinKey(opened).finally(() => opened.close());
+
+	let requested = 0;
+	let expected = 0;
+	let rows = 0;
+	for (const bif of key.bifs) {
+		const file = await fs.open(bif.name);
+		let thisFile = 0;
+		const counted = {
+			name: file.name,
+			size: file.size,
+			async read(offset, length) {
+				thisFile += length;
+				return file.read(offset, length);
+			},
+			close: () => file.close(),
+		};
+		try {
+			const archive = await openBifArchive(counted, { lazy: true });
+			try {
+				const files = archive.fileEntries.length;
+				const tiles = archive.tileEntries.length;
+				rows += files + tiles;
+				// the documented read set, per archive, with no slack
+				const want = 8 + 20 + files * 16 + tiles * 20;
+				assert.equal(thisFile, want, `${bif.name}: read set`);
+				expected += want;
+			} finally {
+				await archive.close();
+			}
+		} finally {
+			await file.close();
+		}
+		requested += thisFile;
+	}
+	assert.equal(requested, expected);
+	assert.equal(rows, 62575, "62 115 ordinary + 460 tileset rows over the 192 archives");
+	// 28 × 192 + 16 × 62 115 + 20 × 460.
+	assert.equal(requested, 1008416, "0.96 MiB over the whole install");
 });

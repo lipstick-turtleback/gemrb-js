@@ -138,14 +138,9 @@ test("drawing, clips and control frames are window-local; the screen conversion 
 	// Window's own origin never appears: CHU-authored coordinates stay as written.
 	assert.deepEqual(win.convertPointToWindow(new Point(4, 5)), new Point(4, 5));
 	assert.deepEqual(child.convertPointToWindow(new Point(1, 1)), new Point(5, 6));
-	// KNOWN PORT BUG: this port's ConvertPointFromWindow applies the root frame, i.e.
-	// it expects a screen-absolute point, while upstream returns `p` unchanged at the
-	// null superView (View.cpp:329–336) and its `ToWindow` twin (`:652–655`) already
-	// does. The dispatch path relies on the wrong direction (`Window.hitTest`,
-	// `#dispatchMouse`), so the input here is screen space, exactly like
-	// ConvertPointFromScreen. The fix flips this one assertion — nothing else below
-	// changes, which is why the drawing claims stay valid either way.
-	assert.deepEqual(child.convertPointFromWindow(new Point(25, 36)), new Point(1, 1));
+	// View.cpp:329–336 — the root returns `p` unchanged, so a window-local point is
+	// all FromWindow takes; only FromScreen adds the root frame (WPC-1, fixed).
+	assert.deepEqual(child.convertPointFromWindow(new Point(5, 6)), new Point(1, 1));
 	// View.cpp:338–356 — ToScreen/FromScreen apply ConvertPointToSuper at the root.
 	assert.deepEqual(win.convertPointToScreen(new Point(4, 5)), new Point(24, 35));
 	assert.deepEqual(child.convertPointToScreen(new Point(1, 1)), new Point(25, 36));

@@ -20,7 +20,16 @@ Run [the executable specification tests](../../../tests/README.md) with `npm run
 2. Keep `_blobs_/gemrb-master` read-only. Use the existing specs for
    rules already traced. Open upstream source when a claim is missing,
    suspect, or tied to a different revision. Cite paths relative to
-   `gemrb/`, with function names and line ranges.
+   `gemrb/`, with function names and line ranges. Four gates in
+   `npm run check` hold the citation itself: `scripts/check-spec-cites.mjs`
+   rejects a named cite whose file is not in the oracle or whose span
+   leaves it; `scripts/check-spec-bare-cites.mjs` rejects a bare span with
+   no file named where the reader can see it, one past the end, or one
+   whose first or last line is blank; `scripts/check-doc-links.mjs`
+   resolves every relative link and heading anchor; and
+   `scripts/check-doc-commands.mjs` resolves every `npm run` name and
+   `scripts/*.mjs` path. They prove a cite is _resolvable_, never that the
+   cited line says what the sentence claims — that stays your job.
 3. Trace each case from the ordinary entry point to the state it changes.
    For example, exercise the browser Attack command, the BCS action
    queue, and the eventual hit or miss. Direct invocation is useful

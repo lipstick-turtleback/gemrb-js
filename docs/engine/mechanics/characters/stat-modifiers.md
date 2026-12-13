@@ -1,6 +1,6 @@
 # Stat mods, states and Haste/Slow — the stat-modification law
 
-[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js)
+[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shipped dexmod/stylbonu/backstab tables](../../../tests/characters/stat-modifiers.bg2ee.test.js)
 
 Port of GemRB's per-actor stat tables and the effect handlers that modify them.
 Cites are against `_blobs_/gemrb-master/gemrb/` (the oracle checkout; local
@@ -629,73 +629,126 @@ HP asleep) and the negative census by the retired sim's `sleep-on-fists-real-dis
 
 ## GetDefense, decoded — invisibility, DEX→AC and the deflection bucket (round 56)
 
-`Actor::GetDefense(headerDamageType, wflags, attacker)` (`Actor.cpp:7219–7300`)
+`Actor::GetDefense(headerDamageType, wflags, attacker)` (`Actor.cpp:7219–7319`)
 is the defense term of the hit check (`d20 + defense > thac0`, round-45
 ReverseToHit form). Round 43 ported only the damage-type switch; this round
 the whole body, in file order:
 
 1. **Damage-type mod** (`:7223–7243`) — `ConvertDamageType(headerDamageType)`
-   first, then that type's `IE_AC…MOD` is added as a signed int: crushing,
-   piercing, slashing and missile each have their own stat, and the two
-   3rd-edition missile bits read `IE_ACMISSILEMOD` only under `RULES_3ED`.
-   The argument is the extended-header index (0 crushing, 1 piercing, …), not a
-   damage bit.
-2. **Weapon-style AC block** (`:7247–7263`) — ported in `Actor.getDefense` and live on BG2:EE: single-weapon style adds `stylbonu.2da` AC for the `IE_PROFICIENCYSINGLEWEAPON` stars, which players train at level-up (the round-50 "dead" verdict only found that no shipped CRE carries the stars). See [equipment effects](../items/equipment-effects.md).
+   (`Actor.cpp:4729–4788`) first, then that type's `IE_AC…MOD` is added to a
+   signed `int`, so a stored negative lowers the defense (the stat itself is a
+   `stat_t`/ieDword, which `SetStat` keeps unsigned). The argument is the
+   extended-header index, not a damage bit, and the fold is not the identity:
+   0, 2 and everything unlisted are crushing; 1 piercing; 3 slashing; 4 missile
+   (piercing-missile under `RULES_3ED`); 5 stunning, which has **no** AC stat at
+   all; 6 piercing only when crushing resistance exceeds piercing; 7 slashing
+   unless slashing resistance exceeds piercing; 8 slashing only when crushing
+   resistance exceeds slashing; 9 crushing-missile, whose missile stat is read
+   only under `RULES_3ED` (`:7236–7239`) — so on BG2 a 9 adds nothing and a 5
+   adds nothing.
+2. **Weapon-style AC block** (`:7246–7263`) — ported in `Actor.getDefense` and
+   live on BG2:EE, behind three gates: not dual-wielding (`:7247`), a melee main
+   weapon (`:7248–7250`) and the state of the shield hand. An empty shield hand
+   adds the `WS::SingleWeapon` row's `WSB::ACBase` column for
+   `GetStars(IE_PROFICIENCYSINGLEWEAPON)` stars (`:7253–7256`; single-weapon
+   style applies to **all** AC); a shield in hand plus a missile
+   damage type reads the `WS::SwordAndShield`/`WSB::ACMissile` columns instead
+   (`:7257–7260`) — missiles only, and only for the _converted_ `DAMAGE_MISSILE`,
+   which neither 3rd-ed missile bit converts to. `GetStars` masks
+   `PROFS_MASK 0x07` and caps at `STYLE_STAR_MAX 3` (`Actor.cpp:6852–6857`,
+   `Actor.h:177,222`); the rows come from `stylbonu.2da` (`GameData.cpp:858–875`,
+   row `"<STYLE>-<stars>"`, columns `AC_BASE`/`AC_MISSILE`), which BG2:EE ships
+   with 13 rows: `SINGLEWEAPON-1/-2` AC_BASE **−1/−2**, `SWORDANDSHIELD-1/-2`
+   AC_MISSILE **−2/−4**, and no `-3` row at all — so a capped 3-star reads the
+   2DA default 0. A style "bonus" is a negative delta here (AD&D convention:
+   lower AC is better), i.e. a smaller reverse-form defense. Players train the
+   stars at level-up (the round-50 "dead" verdict only found that no shipped CRE
+   carries them). See [equipment effects](../items/equipment-effects.md).
 3. **ArmorClass total** (`:7265–7278`), gated on the `ReverseToHit` game flag
    which is **true on BG2** (`Actor.cpp:1673`), so this is the live branch:
    a plain swing adds `AC.GetTotal()`; a `WEAPON_BYPASS` swing
-   (`wflags & 0x10000`) adds `AC.GetTotal() − AC.GetDeflectionBonus()` —
-   armor-bypassing strikes ignore armor and shields but **not** deflection,
-   the quirk that a +X deflection still shields a +X "bypass" hit (and,
-   symmetrically, a negative deflection _helps_ the bypass swing). The wflags
-   bit is copied verbatim from the ITM extended header's `RechargeFlags`
-   (`Inventory.cpp:1534`, `IE_ITEM_BYPASS` = 0x10000, `Item.h:62`); the demo
-   KEY indexes zero ITM files, so no bypass weapon exists on disc and the arm
-   is synthetic-record proven. The engine keeps upstream's `ArmorClass` buckets (`core/Scriptable/CombatInfo.js`); the deflection bonus is recorded by the timed
-   op-0 p2=16 branch (`CombatInfo.cpp:38–44/62–66`:
-   `SetDeflectionBonus(p1 − GetNatural())`, **replace** semantics). On BG2 the armor and shield buckets stay 0: only IWD opcodes set them (`IWDOpcodes.cpp:387/393`).
-4. **No attacker → return** (`:7280`) — the spell-resist path's call
-   (`:11888`, `GetDefense(0, WEAPON_BYPASS, caster)`) still passes one.
+   (`wflags & 0x10000`) adds `AC.GetTotal() − AC.GetDeflectionBonus()` — under
+   this arm the bypass **drops the deflection bucket** and keeps armor and
+   shield, which BG2 leaves at 0 (only the IWD opcodes set them,
+   `IWDOpcodes.cpp:387/393`), so a +X deflection still makes a +X "bypass" hit
+   harder (and a negative deflection _helps_ it). "Ignore armor and shields but
+   not deflection" is the _other_ arm, the non-`ReverseToHit` one at
+   `:7269–7271`. The wflags bit is copied verbatim from the ITM extended
+   header's `RechargeFlags` (`Inventory.cpp:1534`, `IE_ITEM_BYPASS` = 0x10000,
+   `Item.h:62`); the demo KEY indexes zero ITM files, so no bypass weapon exists
+   on disc and the arm is synthetic-record proven. The engine keeps upstream's
+   `ArmorClass` buckets (`core/Scriptable/CombatInfo.js`); the deflection bonus
+   is recorded by opcode 0 with `Parameter2 == 16` (`FXOpcodes.cpp:1005–1019`):
+   a timed record takes `SetDeflectionBonus(p1 − GetNatural())` at `:1014` when
+   `GetTotal() > p1` (`:1011`), **replace** semantics (`CombatInfo.cpp:51–53`),
+   while the permanent arm caps the natural AC (`:1006–1009`).
+4. **No attacker → return** (`:7280`) — `TouchAttack` (`:11853`) passes its
+   caster (`GetDefense(0, WEAPON_BYPASS, caster)` at `:11888`), so the early
+   return is only reached by callers with no attacker to test.
 5. **Invisible attacker** (`:7282–7294`): if `attacker->IsInvisibleTo(this, 3)`
    then the BG2 limb (`!third`) subtracts `AC.GetDexterityBonus()` from the
    defense — the victim loses its Dexterity AC — **only** when
-   `wflags & WEAPON_MELEE` (`:7291`) **and**
-   `attacker->GetStat(IE_BACKSTABDAMAGEMULTIPLIER 56) > 1` (`:7290`, a raw
-   **unsigned** read: a drained −2 wraps to 4294967294 and passes — quirk
-   kept). Stat 56's only writer is op 263 BackstabModifier
-   (`FXOpcodes.cpp:7261–7272`, `NewStat(56, p1, p2)`, returns FX_APPLIED);
-   upstream rewrites its timing INSTANT_PERMANENT →
-   INSTANT_PERMANENT_AFTER_BONUSES ("this is how it is done in the original
-   engine, i don't know why", `:7266–7267`) — the engine's `fxBackstab` ports the rewrite.
-   The disc seeds no stat-56 bytes and no op 263 record → synthetic law.
-6. **Invisible target** (`:7296–7299`): `!third` → plain `defense += 4`.
-   In the signed-AC form more defense = **easier** to hit, so this is the
-   GemRB quirk that invisibility makes the target _easier_ to hit (the AD&D
-   +4 belongs to the attacker, not the target) — ported verbatim.
-   The `third` limbs (uncanny-dodge scaling) are dead (`RULES_3ED` false,
-   `CombatInfo.cpp:72/192`). The `pstflags` tail (`:7301+`) is PST-only.
+   `wflags & WEAPON_MELEE` and
+   `attacker->GetStat(IE_BACKSTABDAMAGEMULTIPLIER 56) > 1` (the whole condition
+   is `:7290`; the subtraction is `:7291`). The read is raw **unsigned**: a
+   drained −2 is stored as 4294967294 by `Actor::SetStat` and passes — quirk
+   kept. The multiplier is normally seeded by `CreateDerivedStatsBG`
+   (`Actor.cpp:10468–10531`): a thief's level indexes row 0 of `backstab.2da`
+   (`QueryFieldUnsigned(0, level)` at `:10511`, then a cap of 5 at `:10517`), a
+   swashbuckler is pinned to 1 (`:10501`) and the result lands in `BaseStats` at
+   `:10531`. BG2:EE ships that table (5 rows; `THIEF` = 1,2,2,2,2,3,…), so a
+   2nd-level thief already has 2 and the invisible-attacker limb is live rather
+   than synthetic. Op 263 BackstabModifier is the dedicated effect
+   (`FXOpcodes.cpp:7261–7272`: `STAT_MOD(IE_BACKSTABDAMAGEMULTIPLIER)` →
+   `NewStat(56, p1, p2)`, `EffectQueue.h:101`, returns FX_APPLIED); upstream
+   rewrites its timing INSTANT_PERMANENT → INSTANT_PERMANENT_AFTER_BONUSES
+   ("this is how it is done in the original engine, i don't know why",
+   `:7265–7266`) — the engine's `fxBackstab` ports the rewrite, and the demo
+   disc's loose content carries no op-263 record, so only the handler proves it.
+6. **Invisible target** (`:7296–7299`): `!third` → plain `defense += 4`
+   (`:7297` test, `:7298`). In the signed-AC form more defense = **easier** to
+   hit, so this is the GemRB quirk that invisibility makes the target _easier_
+   to hit (the AD&D +4 belongs to the attacker, not the target) — ported
+   verbatim. The `third` limbs (the `IE_UNCANNY_DODGE & 0x100` gate at
+   `:7284–7288`, and the `!third` guard here) are dead on BG2 because
+   `RULES_3ED` is off. The `pstflags` tail (`:7301–7317`) is PST-only.
+
+`stat-modifiers.defense.test.js` pins this list — the four-gate style row
+against the shipped `stylbonu` cells, every header-index fold, both bypass arms
+on a real `ArmorClass` and the unsigned backstab gate — and
+`stat-modifiers.invisible.test.js` pins the three `IsInvisibleTo` bits.
 
 `Actor::IsInvisibleTo(checker, flags)` (`Actor.cpp:11482–11512`):
-`IE_SEEINVISIBLE 81` on the checker sees through it (`:11500–11505`);
-`flags & 1` → `IE_STATE_ID & STATE_INVISIBLE 0x10` (`:11507`; BG2's CFGCache
-is the plain bit, `Actor.cpp:1670`), `flags & 2` additionally
-`STATE_INVIS2 0x00400000` (`ie_stats.h:116`); both GetDefense callers pass
-flags=3 and the engine's `Actor.isInvisibleTo` tests the combined mask. The underground-ankheg WALK-stance two-piece-body limb (`:11496–11498`) is ported too.
+`IE_SEEINVISIBLE 81` on an **actor** checker sees through it (`:11500–11505`;
+the `Scriptable::As<Actor>` cast at `:11502` means a non-actor checker is
+ignored); `flags & 1` → `IE_STATE_ID & STATE_INVISIBLE 0x10` (`:11507`; BG2's
+CFGCache is the plain bit, `Actor.cpp:1670`), `flags & 2` →
+`STATE_INVIS2 0x00400000` (`:11508`, `ie_stats.h:116`), `flags & 4` →
+`SS_SANCTUARY` (`:11509`, `opcode_params.h:97`). Both GetDefense callers pass
+flags=3, so sanctuary alone never answers them, and the engine's
+`Actor.isInvisibleTo` keeps all three bits. The underground-ankheg WALK-stance
+two-piece-body limb (`:11495–11498`) is ported too.
 
 **DEX→AC**: `Actor::GetDexterityAC()` (`Actor.cpp:2365–2369`) is the BG2
 one-liner `core->GetDexterityBonus(STAT_DEX_AC 2, GetStat(IE_DEX))`
-(`Interface.h:213`; `Interface::GetDexterityBonus` `Interface.cpp:3982–3994`:
-out-of-range column → `−9999`, value clamped `[0, MaximumAbility=25]`,
-`dexmod[column*(max+1)+value]`). `dexmod.2da` is loaded at interface init
-(`Interface.cpp:96`); on the demo disc it is present: 26 rows "0".."25" ×
-3 columns "R","M","A" (reaction/missile/ac). The AC column (col 2), pinned
-disc-true by the retired sim's `dexmod-real-disc.test.js`:
+(`Interface.h:213`). `Interface::GetDexterityBonus` (`Interface.cpp:3982–3993`)
+short-circuits to `value / 2 − 5` under `RULES_3ED`, returns `−9999` for a
+column outside 0–2, and otherwise reads `dexmod[column*(max+1)+value]` with
+**no** clamp on `value` — the index is bounded only because a stored DEX is
+capped upward at `maximum_values[IE_DEX]` when it is written. `dexmod.2da` is
+read at interface init (`Interface.cpp:123`, three columns); BG2:EE ships it as
+26 rows `"0".."25"` × `"REACTION","MISSILE","AC"`. The AC column (col 2) is
 `5,5,4,3,2,1` (dex 0–5), `0` (6–14), then `−1,−2,−3,−4,−4,−4,−5,−5,−5,−6,−6`
 (dex 15–25) — so low DEX is a genuine AC _penalty_ (helps the attacker) and
-high DEX a bonus. Upstream stores the row in `ArmorClass::dexterityBonus`
-(`Actor.cpp:2806`, the wisdom twin at `:2803` is dead — `GetWisdomAC` `:2394`
-returns 0 off-third-ed), a term of the total (`CombatInfo.cpp:91`), refreshed
-every pass after the effect stack (the reset at `:2683` clears it). The engine stores it the same way: `Actor.refreshEffects` calls `AC.SetDexterityBonus(getDexterityAC())`.
+high DEX a bonus; `stat-modifiers.bg2ee.test.js` pins those cells against the
+shipped file (the demo disc and `gemrb/tests/minimal` carry only a two-line
+`RESREF` stub, so the retired sim's `dexmod-real-disc.test.js` was reading
+BG2:EE's numbers under a demo-disc label). Upstream stores the row in
+`ArmorClass::dexterityBonus` (`Actor.cpp:2806`, the wisdom twin at `:2803` is
+dead — `GetWisdomAC` `:2394` returns 0 off-third-ed), a term of the total
+(`CombatInfo.cpp:89`), refreshed every pass after the effect stack (the reset at
+`:2683` clears it). The engine stores it the same way: `Actor.refreshEffects`
+calls `AC.SetDexterityBonus(getDexterityAC())`.
 
 ## Weapon damage and sneak-attack inputs
 

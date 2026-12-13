@@ -2200,18 +2200,19 @@ export class Game extends Scriptable {
 
 	/** TextDream (Game.cpp:1716–1741) — after the chapter passes the dream counter,
 	 * a 33% roll shows drmtxt<DREAM+1> (the TextScreen member) and grants its
-	 * reputation-dependent innate power. Verified. */
+	 * reputation-dependent innate power. The `TextScreen` name is formatted before
+	 * the test (`:1720`), and the test's three limbs short-circuit left to right
+	 * (`:1722`): `chapter > dream`, then `Roll(1,100,0) <= 33`, then `Exists`. A
+	 * chapter that has not passed therefore consumes **no** random draw — the
+	 * stream stays where the caller left it. Verified. */
 	textDream() {
 		const chapter = this.getGlobal("CHAPTER", 0);
 		const dream = this.getGlobal("DREAM", 1);
 		this.textScreen = `drmtxt${dream + 1}`;
+		if (chapter <= dream) return; // :1722's first limb — no roll, no exists()
 		// core->Roll(1, 100, 0) is RAND(1, 100) for a single die
 		const roll = (this.services.rand ?? RAND)(1, 100);
-		if (
-			chapter > dream &&
-			roll <= 33 &&
-			this.services.gameData?.exists?.(this.textScreen, SClassID.IE_2DA_CLASS_ID)
-		) {
+		if (roll <= 33 && this.services.gameData?.exists?.(this.textScreen, SClassID.IE_2DA_CLASS_ID)) {
 			// give innate spell to protagonist
 			const drm = this.services.gameData?.loadTable?.(this.textScreen);
 			if (drm) {

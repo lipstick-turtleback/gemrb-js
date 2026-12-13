@@ -276,9 +276,8 @@ export class WindowManager {
 				: event.pos;
 		let hitGameWindow = false;
 		for (const win of this.windows) {
-			// Event positions stay in screen space; Window.hitTest converts once
-			// (the Window.cpp:515 ConvertPointFromScreen step lives inside Window).
-			if (win.isVisible() && win.hitTest(pos)) {
+			// HIT_TEST (WindowManager.cpp:360–361) — the manager converts once.
+			if (win.isVisible() && win.hitTest(win.convertPointFromScreen(pos))) {
 				if (win === this.gameWin) hitGameWindow = true;
 				yield win;
 			}
@@ -750,7 +749,11 @@ export class WindowManager {
 		if (eventMask & AllMouseMask) {
 			WindowManager.TooltipTime = this.#milliseconds();
 			// handle when mouse leaves the window
-			if (event.pos && this.hoverWin && !this.hoverWin.hitTest(event.pos)) {
+			if (
+				event.pos &&
+				this.hoverWin &&
+				!this.hoverWin.hitTest(this.hoverWin.convertPointFromScreen(event.pos))
+			) {
 				this.hoverWin.mouseLeave(event);
 				this.hoverWin = null;
 			}

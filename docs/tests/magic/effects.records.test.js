@@ -182,7 +182,7 @@ test("the V1 record packs target, power and timing into single bytes", () => {
 	assert.deepEqual([fx.isVariable, fx.saveForHalf], [0, 1]);
 });
 
-test("the five timing tables, row by row (EffectQueue.cpp:259–300,1299)", () => {
+test("the six timing tables, row by row (EffectQueue.cpp:251–300,1299)", () => {
 	const modes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 	// fx_relative → NeedPrepare
 	assert.deepEqual(

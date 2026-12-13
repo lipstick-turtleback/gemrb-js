@@ -289,6 +289,11 @@ export function rollAbilities(
 /**
  * PlusPress/MinusPress (GUICG4.py:239–280) — move one point between the available
  * budget and an ability without changing the roll total. verified, unit-tested (boot-chargen.test.js).
+ * `state.total` is deliberately *not* touched here: upstream has no running total at all, the label
+ * shows the points left (SetText(str(PointsLeft))) and the score total plus the unspent budget is
+ * computed in RecallPress (`:296–307`, Total starts at 0 and adds `Stored -1` through `Stored 5`).
+ * Keeping an accumulator in sync here made it go stale whenever a score was edited in place — and
+ * wrong after a recall, where the label value is the *stored* set (CHGEN-1).
  */
 export function adjustAbilityPoints(state, index, change, limit) {
 	if (!Number.isInteger(index) || index < 0 || index >= ABILITY_KEYS.length) {
@@ -328,7 +333,6 @@ export function adjustAbilityPoints(state, index, change, limit) {
 	}
 	state.abilities[key] = value + change;
 	state.points -= change;
-	state.total += change;
 	return true;
 }
 

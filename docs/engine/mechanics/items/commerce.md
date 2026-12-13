@@ -43,11 +43,15 @@ before applying any quantity multiplier a second time.
 
 ## Identification, theft, and drinks
 
-- **Identify.** GemRB charges the STO identification price per selected
-  eligible item and sets its identified flag. The port exposes a
-  per-item service gated in the UI, checks the purse, and sets the
-  same flag. Passive Lore and spell-based identification are separate
-  systems. `GUIScripts/GUISTORE.py:1455–1486`.
+- **Identify.** The debit is aggregate, not per item: `IdentifyPressed`
+  computes `EndGold = partyGold − IDPrice × len(toID)` once, refuses when
+  that total is negative, and inside the loop assigns that same absolute
+  total, so a slot whose transfer refuses is still paid for. It sets each
+  identified flag and fills the description box from the identified
+  name and description. The port charges the same way
+  (`GUIScripts/GUISTORE.js:1379`) and exposes the service gated in the
+  UI. Passive Lore and spell-based identification are separate systems.
+  `GUIScripts/GUISTORE.py:1455–1486`.
 - **Steal.** GemRB compares Pick Pockets strictly against
   `1d100 + store StealFailure`. Success moves the stock as stolen
   goods, and failure dispatches `StealFailed` and closes the store.

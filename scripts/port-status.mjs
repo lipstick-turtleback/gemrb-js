@@ -615,8 +615,51 @@ L.push(`- **Format parser coverage:** [archive/format-coverage.md](./archive/for
 L.push(``);
 
 const out = join(ROOT, "docs/engine/port-status.md");
-writeFileSync(out, L.join("\n"));
-console.log(`wrote docs/engine/port-status.md (${L.length} lines)`);
+
+/**
+ * `--check` compares the page the ledger would produce with the committed one and fails on drift,
+ * comparing the generator's own text only: the `Verification status` section between the markers is
+ * `scripts/verify-status.mjs`'s to write, so it is collapsed back to the marker before the compare.
+ * Without this the header could lag the body it sits above — wave 5 found `:16` still claiming
+ * "31 rows" while the section below it printed 38, because nothing in `npm run check` ever
+ * regenerated the page (a gate that only rewrites its own section cannot notice the rest).
+ */
+function verificationCollapsed(text) {
+	const marker = "<!-- VERIFICATION_STATUS -->";
+	const sectionPattern =
+		/<!-- VERIFICATION_STATUS_START -->[\s\S]*?<!-- VERIFICATION_STATUS_END -->/;
+	if (sectionPattern.test(text)) return text.replace(sectionPattern, marker);
+	// Older reports appended the section at the end and have no markers at all.
+	const at = text.indexOf("\n## Verification status");
+	return at < 0 ? text : `${text.slice(0, at)}\n${marker}\n`;
+}
+
+if (process.argv.includes("--check")) {
+	let current = "";
+	try {
+		current = readFileSync(out, "utf8");
+	} catch (error) {
+		console.error(`port-status --check: cannot read the report: ${error.message}`);
+		process.exit(1);
+	}
+	const expected = L.join("\n");
+	// A trailing newline is Prettier's, not the generator's.
+	if (verificationCollapsed(current).trimEnd() !== expected.trimEnd()) {
+		const was = verificationCollapsed(current).trimEnd().split("\n");
+		const should = expected.trimEnd().split("\n");
+		const line = was.findIndex((text, i) => text !== should[i]) + 1;
+		console.error(
+			`port-status --check: docs/engine/port-status.md is stale at line ${line}\n  committed: ${(was[line - 1] ?? "(missing)").slice(0, 160)}\n  ledger:    ${(should[line - 1] ?? "(missing)").slice(0, 160)}\n  run \`npm run port:status\` and commit the report (rule 7: status lives in one generated place).`,
+		);
+		process.exit(1);
+	}
+	console.log(
+		`port-status --check: docs/engine/port-status.md matches the ledger (${L.length} lines)`,
+	);
+} else {
+	writeFileSync(out, L.join("\n"));
+	console.log(`wrote docs/engine/port-status.md (${L.length} lines)`);
+}
 console.log(
 	`must-port: ${pct(doneLoc, mustPortLoc)}% full-file done, ${pct(partialLoc, mustPortLoc)}% partial · realistic (LOC-weighted): ${pct(realisticDoneLoc, mustPortLoc)}% done, ${unassessedCount} unassessed partials`,
 );

@@ -2,8 +2,8 @@
 // docs/engine/mechanics/magic/time-stop.md, driven through the engine's own Game and the
 // registered opcode-231 descriptor (the map side is the sibling time-stop.map.test.js):
 //  - the handler's unsigned halving, end = (G + floor(((D − G) mod 2^32) / 2)) mod 2^32
-//    (FXOpcodes.cpp:6439–6445) — and the rows of the page's table where the JS Number
-//    arithmetic deviates from that formula (the page states both columns; this pins both);
+//    (FXOpcodes.cpp:6439–6445), checked against a BigInt evaluation of the same expression so a
+//    regression to double arithmetic shows up as a wrong end, not as a rounding difference;
 //  - Effect::PrepareDuration's seconds → ticks step, 15 ticks per second
 //    (Effect.cpp:181–184, Interface.h:101);
 //  - Game::TimeStop's single owner/end pair (Game.cpp:2137–2141) and TimeStoppedFor's three
@@ -18,8 +18,8 @@ import { buildFxOpcodes, Effect, FX_RESULT, Game, IE } from "../../../packages/e
 import { buildPstOpcodes } from "../../../packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js";
 
 /**
- * The oracle's arithmetic in BigInt, independent of the port's Number formula:
- * `(fx->Duration - GameTime) / 2 + GameTime` over `ieDword` (FXOpcodes.cpp:6439–6445).
+ * The oracle's arithmetic evaluated in BigInt, independent of the handler's 32-bit Number
+ * arithmetic: `(fx->Duration - GameTime) / 2 + GameTime` over `ieDword` (FXOpcodes.cpp:6442).
  */
 function oracleEnd(gameTime, duration) {
 	const g = BigInt(gameTime >>> 0);
@@ -50,8 +50,8 @@ test("opcode 231 stores the effect target as the owner and returns NOT_APPLIED",
 	assert.equal(again.timestopEnd, 370);
 });
 
-// The page's "Signedness" table, as literals: [G, D, end]. Both columns are the same number
-// now: the handler is the C++ expression, so a wrapped interval halves to the far future.
+// The page's "Signedness" table, as literals: [G, D, end]. A wrapped interval halves to the far
+// future, and the handler must produce exactly that number.
 const ROWS = [
 	[100, 641, 370], // an odd positive interval loses its last tick
 	[100, 100, 100], // the deadline is already inactive
@@ -60,7 +60,7 @@ const ROWS = [
 	[100000, 36, 2147533666], // a timing-mode-1 record hands the raw field straight over
 ];
 
-test("the page's four-row table: the oracle formula and the port's end are one number", () => {
+test("the page's Signedness table: the oracle formula and the handler's end are one number", () => {
 	for (const [gameTime, duration, end] of ROWS) {
 		assert.equal(oracleEnd(gameTime, duration), end, `oracle at G=${gameTime} D=${duration}`);
 		const game = new Game();
@@ -68,9 +68,9 @@ test("the page's four-row table: the oracle formula and the port's end are one n
 		timestop(game).fn(null, new Actor(), { Duration: duration });
 		assert.equal(game.timestopEnd, end, `port at G=${gameTime} D=${duration}`);
 	}
-	// The two rows that used to disagree were a double-vs-ieDword bug, not a rounding choice:
-	// `(D − G)` wraps at 32 bits and the halving is a shift (FXOpcodes.cpp:6441), so a raw
-	// duration below GameTime installs a stop that runs for about 2³¹ ticks.
+	// A raw duration at or below GameTime still installs an *active* stop: `(D − G)` wraps at
+	// 32 bits and the halving is a shift (FXOpcodes.cpp:6442), so the end lands about 2³¹ ticks
+	// ahead of GameTime. Each row below is checked against `isTimestopActive`, not just its end.
 	for (const [gameTime, duration] of [
 		[100, 99],
 		[0xfffffff0, 14],
@@ -82,6 +82,7 @@ test("the page's four-row table: the oracle formula and the port's end are one n
 		assert.equal(game.isTimestopActive(), true, `G=${gameTime} D=${duration} stays active`);
 	}
 });
+
 test("preparation turns seconds into ticks before the handler sees the duration", () => {
 	const fx = new Effect();
 	fx.Duration = 36;

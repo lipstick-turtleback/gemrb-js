@@ -1,6 +1,6 @@
 # GUI draw chain — View / Window / WindowManager
 
-[Executable tests](../../../tests/interface/window-drawing.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
+[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
 
 Behavioral law for the engine-drawn GUI layer (the CHU/BAM UI path). Ported
 r1017 and extended through r1063; pinned by
@@ -66,28 +66,59 @@ Window.cpp:170–179). `ToScreen/FromScreen` (View.cpp:338–356) use the same c
 but include the root conversion, which is what makes them the intended bridge
 between window-local and screen-absolute coordinates.
 
-**Upstream's `ConvertPointFromWindow` is the identity at the root**
-(`View.cpp:329–336` returns `p` unchanged; the recursion is
-`superView->ConvertPointFromWindow(ConvertPointFromSuper(p))`). This port's is
-not: `View.js:656–659` ends the chain with `convertPointFromSuper(p)` — the
-`FromScreen` body at `:688–692` — so it subtracts the root frame and reads its
-argument as **screen-space**. That is what `Window.hitTest` and `#dispatchMouse`
-hand it, since they receive the raw event position and the manager does not
-pre-convert (upstream does: `HIT_TEST` is
-`w->HitTest(w->ConvertPointFromScreen(...))`, `WindowManager.cpp:361`, and
-`Window::HitTest` takes a window-local point, `Window.cpp:326–332`), so input
-still lands where it should — but a caller that passes a genuinely window-local
-point gets a screen-shifted result.
+The six functions differ only in their root term, and that is the whole law:
 
-That makes it an **open port bug, not a chosen deviation**: the file's own
-comment (`View.js:647–651`) and the r1022 decision
-([`rounds-1038-1100.md` "Window back buffers"](../../archive/decisions/rounds-1038-1100.md#2026-11-23--window-back-buffers--eventmgr-tap-law-hud-composites-above-the-world-r1022))
-both state the identity law, which superseded the r1019 "screen-absolute convert
-terminus" entry in the same file (`rounds-1038-1100.md:203–215`). The fix is one line — `return new Point(p.x, p.y)` at the
-null superView, mirroring `convertPointToWindow` at `:652–655` — and it has to
-land together with the dispatch path that currently relies on the other
-direction (deviation 4 below). The executable test pins today's behaviour line by
-line, so the fix flips a known assertion instead of silently changing a law.
+| function                 | cite               | reads        | writes       | null superView              |
+| ------------------------ | ------------------ | ------------ | ------------ | --------------------------- |
+| `ConvertPointToSuper`    | `View.cpp:310–313` | view-local   | parent-local | `p + Origin()`              |
+| `ConvertPointFromSuper`  | `:315–318`         | parent-local | view-local   | `p − Origin()`              |
+| `ConvertPointToWindow`   | `:320–327`         | view-local   | window-local | `p` (identity, `:326`)      |
+| `ConvertPointFromWindow` | `:329–336`         | window-local | view-local   | `p` (identity, `:335`)      |
+| `ConvertPointToScreen`   | `:338–346`         | view-local   | screen       | `p + Origin()` (`:341–345`) |
+| `ConvertPointFromScreen` | `:348–356`         | screen       | view-local   | `p − Origin()` (`:351–355`) |
+
+For a view `v` under window root `R`, `ToWindow` adds every frame origin on the
+path **except** `R`'s, `ToScreen` adds every one including it, and the two
+`From` functions subtract the same sums. Two consequences are checkable without
+reference to the port's code: `ToScreen(p) − ToWindow(p)` equals
+`R.frame.origin` at every depth, and `FromScreen(ToScreen(p)) = p` while
+`FromWindow(ToWindow(p))` must also be `p` — upstream's round trip, and the one
+the aliasing below breaks. The root branch is not a corner case: it is the
+recursion's base, so it runs on every conversion of every view in a window, not
+only when something converts a window directly. Both identities, and the whole
+table at three levels (root → child → grandchild), are pinned in
+[the conversion test](../../../tests/interface/window-drawing.convert.test.js)
+with literals derived from the cites above.
+
+**`ConvertPointFromWindow` is the identity at the root in both engines**
+(`View.cpp:335` returns `p` unchanged; the recursion is
+`superView->ConvertPointFromWindow(ConvertPointFromSuper(p))`, `:331–336`). The
+port matches it: the root branch returns `new Point(p.x, p.y)`, so `FromWindow`
+reads a **window-local** point and `FromWindow(ToWindow(p)) = p` holds at every
+depth. That branch is the recursion's base, not a corner case, so it runs on
+every conversion — which is why the call sites must agree on the direction.
+Upstream converts once, at the hit test: `HIT_TEST` is
+`w->HitTest(w->ConvertPointFromScreen(...))` (`WindowManager.cpp:360–361`) and
+`Window::HitTest` takes a window-local point, converting only for its controls
+(`ctrl->ConvertPointFromWindow(p)`, `Window.cpp:326–338`). The port does the same:
+`WindowManager` converts before `win.hitTest` (`WindowManager.js:281`, and the
+hover refresh at `:753`); `Window`'s own target selection (`:606`, `:630`) and
+`#dispatchMouse` (`:864`, `:868`) use `convertPointFromScreen`; and the three
+handler-point adapters (`View.js:255`, `:322`, `:336`) convert `event.pos` once
+per view. `Window`'s `SubviewAt` calls mirror `:515` and `:548`.
+
+This was **WPC-1**, an open port bug until 2026-12-14: the root branch ended the
+chain with `convertPointFromSuper(p)` — the `FromScreen` body — so `FromWindow`
+was aliased to `FromScreen`, `hitTest` silently took screen coordinates and
+`FromWindow(ToWindow(p))` lost the window's frame origin. The
+[r1022 decision](../../archive/decisions/rounds-1038-1100.md#2026-11-23--window-back-buffers--eventmgr-tap-law-hud-composites-above-the-world-r1022)
+had already superseded the r1017 "screen-absolute convert terminus" interim it
+came from (`rounds-1038-1100.md:207–219`; r1022's own prose calls that interim an
+r1019 one at `:480`). The dispatch result never changed — `FromWindow(FromScreen(s))`
+and the manager-side conversion sum to the same offsets — which is why
+[the conversion test](../../../tests/interface/window-drawing.convert.test.js)
+pins a screen press landing on a third-level control at `(3, 4)` as well as the
+six-function table and both round-trip identities.
 
 Consequences pinned by tests: drawing clips/frames are window-buffer-local;
 `Window.contentRegion()` and control `frame`s stay authored window-local (CHU
@@ -97,16 +128,14 @@ space). Event positions remain screen-absolute until `Window` converts them.
 
 `EventMgr` → `WindowManager::DispatchEvent` keep `event.pos` screen-absolute
 all the way to `Window::DispatchEvent`, mirroring Window.cpp:515. The port
-uses `convertPointFromWindow` at the Window root; because the root applies
-`convertPointFromSuper`, this strips the window origin exactly like upstream's
-screen conversion. `subviewAt` receives window-local coordinates, then handlers
-receive **view-local** coordinates via `view.convertPointFromWindow(screenPos)`
-(controls' `OnMouseDown(point)` etc. take view-local points; the superView
-mouse-up bubbling re-converts per view). `WindowManager::nextEventWindows`
-calls `win.hitTest(event.pos)` with the raw screen point — `Window::hitTest`
-does the same root conversion. Drag origin (`dragOrigin`) is stored screen;
-capture release reconverts screen→local so a dragged control gets the
-pressed-space point.
+converts once with `convertPointFromScreen` at the Window (`WindowManager` before
+`hitTest`, `Window` before `subviewAt`/`#dispatchMouse`), exactly as `HIT_TEST`
+does. `subviewAt` receives window-local coordinates, then handlers receive
+**view-local** coordinates via `view.convertPointFromWindow(winLocal)` (controls'
+`OnMouseDown(point)` etc. take view-local points; the superView mouse-up bubbling
+re-converts per view). Drag origin (`dragOrigin`) is stored screen; capture
+release reconverts screen→local so a dragged control gets the pressed-space
+point.
 
 `EventMgr` updates the shared cursor position before invoking event taps
 (`EventMgr.cpp:279–282,308–323`). `DrawMouse` and the hover refresh after
@@ -233,14 +262,15 @@ classic sprite inside a 71×48 frame.
 3. TextContainer layout keeps a JS `lines[] + segments[]` model instead of
    upstream's `LayoutRegion` canvas; TextEdit and the editable caret/cursor path
    are ported (r1024).
-4. `View.convertPointFromWindow` reads its argument as screen-space (it applies
-   the root frame; upstream returns `p` unchanged at the null superView,
-   `View.cpp:329–336`) because `WindowManager` hands `Window.hitTest`/
-   `dispatchEvent` the raw event position instead of converting once, as
-   `HIT_TEST` does (`WindowManager.cpp:361`). Unlike items 1–3 this is a **bug
-   against the r1022 decision**, not a design choice — the one-line fix and the
-   dispatch change it needs are in § window-local drawing above. The executable
-   test pins today's direction so the fix lands deliberately.
+4. `View.convertPointFromWindow` used to read its argument as screen-space (the
+   root applied the window frame, where `View.cpp:335` returns `p` unchanged),
+   with `WindowManager` handing `Window.hitTest`/`dispatchEvent` the raw event
+   position instead of converting once as `HIT_TEST` does
+   (`WindowManager.cpp:360–361`). That was **WPC-1**, a bug against the r1022
+   decision fixed on 2026-12-14 together with the eleven call sites that relied
+   on the other direction; both round-trip identities and the dispatch result are
+   pinned by [the conversion test](../../../tests/interface/window-drawing.convert.test.js)
+   and the two-level assertion in [the chapter test](../../../tests/interface/window-drawing.test.js).
 
 ## Window-pack layout: the 28-byte record and the 36-byte name variant
 

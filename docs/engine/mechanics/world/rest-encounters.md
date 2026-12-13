@@ -1,6 +1,6 @@
 # Rest interruptions
 
-[Executable tests](../../../tests/world/rest-encounters.test.js) · [Record fixture](../../../tests/world/rest-encounters.records.test.js) · [Specification](../index.md) · [ARE records](../resources/are-entities.md) · [Party rest and time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Spawn placement](area-spawns.md) · [Game features](../runtime/game-features.md#feature-matrix)
+[Executable tests](../../../tests/world/rest-encounters.test.js) · [Record fixture](../../../tests/world/rest-encounters.records.test.js) · [Weight fixture](../../../tests/world/rest-encounters.weights.test.js) · [Specification](../index.md) · [ARE records](../resources/are-entities.md) · [Party rest and time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Spawn placement](area-spawns.md) · [Game features](../runtime/game-features.md#feature-matrix)
 
 A rest encounter consumes time and returns **hours still unslept**. Keep the clock change, that return value, and the number of creatures created as three separate observations. A failed placement can still interrupt rest. A missing resource can advance the clock by one hour and report zero remaining.
 
@@ -47,7 +47,7 @@ NearInfinity models a 16-bit flag word at 172, ten unsigned byte weights at 174 
 | 0x0200 | Adjust probability with game difficulty                             |
 | 0x0400 | Suppress extra Nightmare Mode creatures                             |
 
-The GemRB loop never reads these masks. In particular it draws a uniform slot even if the weight bytes are present. No weighted selection fallback is assumed for retail EE.
+The GemRB loop never reads these masks: the reader stops at NightChance and the slot draw stays `RAND(0, CreatureNum − 1)` even with the weight bytes present (`core/Map.cpp:2967,2989`). The [weight fixture](../../../tests/world/rest-encounters.weights.test.js) parses a block whose weights and flag word are set and pins that draw shape, including a narrowed CreatureNum. Whether retail evaluated the masks is not decidable from the engine or from a directory layout, so no weighted fallback is claimed.
 
 ### PROPOSED-0002
 

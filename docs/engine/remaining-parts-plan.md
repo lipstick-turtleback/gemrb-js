@@ -56,7 +56,9 @@ These ledger notes were spot-checked against the tree for this plan:
 - `core/Game.cpp` (ledger 81 %) says "banter/weather later stages", but `Game.js:133–140` carries
   the `Game.cpp:72–73` weather particle system, and banter is pinned by `game-banter.test.js`.
 - PST `Overlay`, which the ledger lists as missing, is ported at `PSTOpcodes.js:669`.
-- `port-status.md` still prints "Round **1617** · 2026-11-29" in its header after r1766.
+- `port-status.md` printed "Round **1617** · 2026-11-29" in its header after r1766; the generator now
+  takes the round from the decision log (`latestRound()` in `scripts/port-status.mjs`), so the header
+  follows the log instead of the hand-kept `meta.round` and cannot stall that way again.
 
 Conclusion: the 12,334 remaining LOC cannot be trusted to size the work. Re-baseline first, then
 plan rounds against the measured figure.
@@ -1914,6 +1916,10 @@ phase. It is not part of the current sequencing.
 | 7     | IWD2:EE (§10)           | after BG2:EE exits | IWD2:EE boots, runs chargen, saves and loads              | milestone    |
 | 8     | PST:EE (§11)            | after IWD2:EE      | PST:EE boots, plays, saves and loads                      | milestone    |
 
+Phases 0–6 are **closed** — each heading above names its closing round — so the "gate to leave the
+phase" column records how a phase was closed, not work in front of a reader. The IWD2:EE and PST:EE
+milestones (§10–§11) are the phases still open.
+
 Round sizes are guesses from recent rounds (r1595–r1766 averaged one cluster or one batch of
 audit rows per round). Phase 0 replaces them with measured figures.
 
@@ -1951,8 +1957,10 @@ next wave what to skip.
    the re-sorted order's _content_ (the Inventory equip/slot cluster, now 1.9) because its fixtures
    already exist and the flags the census reports there are exactly the equip/slot law this file names;
    recorded as a scheduling exception in `decisions.md`.
-4. **Next rounds:** work §4's rows top down. For each file, write the slice report first (rule 20), then
-   deepen and pin. A `SHALLOW`/`FEATURE-DROP`/`STUB` row is the entry point; the read decides the item.
+4. **Rounds C+ (as they were planned then):** work §4's rows top down — write the slice report first
+   (rule 20), then deepen and pin; a `SHALLOW`/`FEATURE-DROP`/`STUB` row is the entry point and the read
+   decides the item. §4 closed at r1821; item 5 is what the next round actually did first, and item 6
+   is what the read-out era did after the phases closed.
 5. **Round D (r1929) — the instrument was lying, so it was fixed first.** Re-running the census before
    trusting its numbers showed four "unresolved" rows that were all tool errors, not missing ports
    (**LB-2**, `found-issues.md`): `PrintAction` is a `static` formatter the method census cannot see

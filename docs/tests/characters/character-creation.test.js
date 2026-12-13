@@ -237,6 +237,13 @@ test("store keeps scores, budget and exceptional Strength; recall shows budget p
 	assert.deepEqual(state.abilities, stored.abilities);
 	assert.equal(state.points, 2);
 	assert.equal(state.total, 95); // 93 + 2, GUICG4.py:296–307
+	// Recall is the only place the label value is computed: the seven stored vars (-1 is the
+	// budget) add up (GUICG4.py:296–307). Plus/Minus move a point without touching it, because
+	// upstream has no running total to keep in sync (CHGEN-1).
+	const totalAfterRecall = state.total;
+	assert.equal(adjustAbilityPoints(state, 0, -1, { minimum: 8, maximum: 18 }), true);
+	assert.equal(state.total, totalAfterRecall, "a spent point does not rewrite the recall total");
+	assert.equal(state.points, 3, "it does free the point");
 	// The stored copy is a snapshot: later edits to the live state do not reach it.
 	state.abilities.str = 3;
 	assert.equal(stored.abilities.str, 18);

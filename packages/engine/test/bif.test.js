@@ -120,6 +120,56 @@ test("BIFImporter: lazy mode reads only header+tables and serves entries by rang
 	assert.ok(archive.reader.size < bytes.length, "only header + tables are resident");
 });
 
+test("lazy mode reads the header and the tables, never the prefix (ARC-1)", async () => {
+	// BG2:EE layout: 20-byte header, payload, directory last. `ReadBIF`
+	// (BIFImporter.cpp:159–188) seeks to `foffset` (:165) and reads only `16F + 20T`,
+	// so a lazy open must jump there instead of reading `[0, directoryAt + tables)` —
+	// which on the retail install is the whole file (all 192 archives keep the
+	// directory at EOF; the open asked for 2 183 817 460 bytes in total).
+	const payload = new Uint8Array(4096).fill(0x5a);
+	const header = [..."BIFFV1  "].map((c) => c.charCodeAt(0));
+	const tables = Uint8Array.from([
+		// one file entry: locator 7, offset 20, length 4096, type 0x3f2, aux 0
+		...u32(7),
+		...u32(20),
+		...u32(4096),
+		0xf2,
+		0x03,
+		0,
+		0,
+	]);
+	const directoryAt = 20 + payload.length;
+	const head = Uint8Array.from([...header, ...u32(1), ...u32(0), ...u32(directoryAt)]);
+	const bytes = Uint8Array.from([...head, ...payload, ...tables]);
+	const ranges = [];
+	const file = memoryRandomAccess("eof.bif", bytes);
+	const read = file.read.bind(file);
+	file.read = async (off, len) => {
+		ranges.push([off, len]);
+		return read(off, len);
+	};
+	const archive = await openBifArchive(file, { lazy: true });
+	assert.equal(archive.fileEntries.length, 1);
+	// Nothing below the directory is ever requested while opening: the only large
+	// read is the tables themselves. (The entry read below is the payload on purpose.)
+	const opened = ranges.slice();
+	for (const [off, len] of opened) assert.ok(off >= directoryAt || len <= 20, `${off}+${len}`);
+	assert.deepEqual([...(await archive.getEntry(7))], [...payload]);
+	await archive.close();
+});
+
+test("lazy mode refuses tables that run past the end of the archive (ARC-1)", async () => {
+	// The old code clamped with `Math.min(file.size, …)`, so a truncated directory
+	// parsed as garbage rows instead of a refusal (rule 12).
+	const header = [..."BIFFV1  "].map((c) => c.charCodeAt(0));
+	const directoryAt = 28;
+	const head = Uint8Array.from([...header, ...u32(2), ...u32(0), ...u32(directoryAt)]);
+	// Two file entries (32 bytes) claimed at 28 in a 32-byte file: 4 bytes short.
+	const bytes = Uint8Array.from([...head, ...new Uint8Array(4)]);
+	const file = memoryRandomAccess("short.bif", bytes);
+	await assert.rejects(openBifArchive(file, { lazy: true }), BinaryFormatError);
+});
+
 // --- rule 12 (r2156): the refusals OpenArchive reports with nothing on the console.
 
 function captureLogs(fn) {

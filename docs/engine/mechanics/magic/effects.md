@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`, `core/Actor.cpp`
 (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -106,35 +106,47 @@ importer, never off the struct. Pinned field by field in
 ```
 0  INSTANT_LIMITED               apply now, expire after `duration` (→11 at expiry)
 1  INSTANT_PERMANENT             apply now, never expire
-2  INSTANT_WHILE_EQUIPPED        apply/expire with equipped item
+2  INSTANT_WHILE_EQUIPPED        apply/expire with equipped item; never saved
 3  DELAY_LIMITED                 onset delay == duration; becomes 0 on fire
 4  DELAY_PERMANENT               → becomes 1 on fire
-5  DELAY_UNSAVED                 → becomes 8 on fire (skips save)
+5  DELAY_UNSAVED                 → becomes 8 on fire; never saved
 6  DELAY_LIMITED_PENDING         absolute onset GameTime; →0 on fire
 7  AFTER_EXPIRES                 absolute onset too; →11 on fire
-8  PERMANENT_UNSAVED             permanent, immune to dispel
-9  INSTANT_PERMANENT_AFTER_BONUSES  special permanent (reapplies last)
+8  PERMANENT_UNSAVED             permanent, also item-tracked; never saved
+9  INSTANT_PERMANENT_AFTER_BONUSES  kept by the non-permanent sweep
 10 INSTANT_LIMITED_TICKS         like 0 but duration unit = ticks; →11 on first pass
-11 JUST_EXPIRED                  internal tombstone for removal
+11 JUST_EXPIRED                  internal tombstone for removal; never saved
 mode |= 0x1000 (FX_DURATION_ABSOLUTE): duration field is absolute GameTime
 ```
 
+Three upstream labels are traps rather than law. `Effect.h:37` says mode 4
+"transforms to 9 (i guess)"; `fx_triggered[4]` is 1, and 9 is what
+`fx_prepared` calls a permanent. And "unsaved" names **savegame**
+persistence, not a saving throw: `Effect::Persistent`
+(`core/Effect.cpp:150–178`) returns false for modes 2, 5, 8 and 11, and for
+an ABSOLUTE effect whose `Duration` is `gameTime + 1` — the continuously
+re-applied instant bg1's helm04 carries. Nothing in `core/` orders mode 9
+after the others; the sweep below simply keeps it.
+
 ### The static timing tables (all in `core/EffectQueue.cpp`)
 
-The whole state machine is driven by five compile-time tables — indexed with
-three DIFFERENT masking rules, which is the subtlest part of the law:
+The state machine is driven by six compile-time arrays — indexed with three
+DIFFERENT masking rules, which is the subtlest part of the law:
 
-| Table                      | Line         | Index rule                                                                                                 | Values                                                            |
-| -------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `fx_relative`              | :259         | **full** mode word, out-of-range → `false` (`NeedPrepare` :261–265 — so `0x1000` ABSOLUTE is NOT relative) | `T F F T T T F F F F T F` (0,3,4,5,10 relative)                   |
-| `fx_prepared` (TimingType) | :274–277     | `DelayType(mode & 0xff)` (:278–282)                                                                        | Duration: 0,10 · Delayed: 3–7 · Permanent: 1,2,8,9,11             |
-| `fx_triggered`             | :294–300     | `TriggeredEffect()` takes an **ieByte** (:301–305) → the 0x1000 flag is silently dropped on transition     | `[11,1,2,0,1,8,0,11,8,9,11,11]` → 3→0, 4→1, 5→8, 6→0, 7→11, 10→11 |
-| `fx_removable`             | :285,287–291 | full mode word, out-of-range → **true**                                                                    | governs dispel eligibility                                        |
-| `fx_live`                  | :1299–1304   | (IsLive, used by stat/opcode queries)                                                                      | live: 0,1,2,8,9,10                                                |
+| Table                      | Line         | Index rule                                                                                                                                                                                                            | Values                                                                                                                                      |
+| -------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fx_relative`              | :259         | **full** mode word, out-of-range → `false` (`NeedPrepare` :261–265 — so `0x1000` ABSOLUTE is NOT relative)                                                                                                            | `T F F T T T F F F F T F` (0,3,4,5,10 relative)                                                                                             |
+| `fx_prepared` (TimingType) | :274–276     | `DelayType` (:278–282); the apply switch masks `& 0xff` (:1198) while `RemoveExpiredEffects` passes the full word on purpose (:1636), so an ABSOLUTE-flagged mode is `Invalid` there and falls into the duration test | Duration: 0,10 · Delayed: 3–7 · Permanent: 1,2,8,9,11                                                                                       |
+| `fx_triggered`             | :294–299     | `TriggeredEffect()` takes an **ieByte** (:301–305) → the 0x1000 flag is silently dropped on transition                                                                                                                | `[11,1,2,0,1,8,0,11,8,9,11,11]` → 3→0, 4→1, 5→8, 6→0, 7→11, 10→11                                                                           |
+| `fx_removable`             | :285,287–291 | full mode word, out-of-range → **true**                                                                                                                                                                               | `T T F T T F T T F F T T`; read only by `RemoveAllNonPermanentEffects` (:1644–1651), i.e. opcode 17's `0x20000` limb (`FXOpcodes.cpp:1617`) |
+| `fx_equipped`              | :251,253–257 | full mode word, out-of-range → **false**                                                                                                                                                                              | `F F T F F T F F T F F F` (2,5,8): never resisted (`CheckMagicResistance` :958) and swept by `RemoveEquippingEffects` (:1396–1405)          |
+| `fx_live`                  | :1299–1304   | `IsLive` takes an **ieByte** (:1300–1304) → the same 0x1000 truncation                                                                                                                                                | live: 0,1,2,8,9,10                                                                                                                          |
 
-`Effect::PrepareDuration` (`core/Effect.cpp:181`): `Duration = (Duration ?
+`Effect::PrepareDuration` (`core/Effect.cpp:181–184`): `Duration = (Duration ?
 Duration*tps : 1) + GameTime` — the `+1`/`? :1` makes a 0-duration effect
-live exactly one tick, i.e. apply exactly once (tps = `Interface.h:101`, 15).
+live exactly one tick, i.e. apply exactly once, and the product is an
+`ieDword` multiply that wraps before the addition (tps = `Interface.h:101`,
+15).
 
 ### Whole-block immunity and reflection
 
@@ -275,7 +287,7 @@ the first live `SpellDurationModifier` with parameter 2 equal to 2 from
 the caster's effect queue. The PST override
 narrows the base plus the per-level product before applying its maximum.
 The caster's stat modifier narrows the product before integer division
-by 100 (`Effect.cpp:181–185`, `Interface.cpp:896–906`,
+by 100 (`Effect.cpp:181–184`, `Interface.cpp:896–906`,
 `Spell.cpp:137–161,220–258`, `EffectQueue.cpp:1784–1791`).
 
 IWD AreaEffect converts its interval from seconds on first application,
@@ -287,12 +299,17 @@ borrowed spell reference after cloning the cached spell
 
 ### `Cleanup` / persistence / per-tick passes
 
-- `Cleanup` (`EffectQueue.cpp:446–453`) is **only** a tombstone sweep — it
+- `Cleanup` (`EffectQueue.cpp:446–455`) is **only** a tombstone sweep — it
   erases effects already marked `FX_DURATION_JUST_EXPIRED`. Nothing else.
-- Persistence decision: `Interface::ApplyEffectQueue` (Interface.cpp:3659 +
-  3701–3717) copies surviving (non-JUST_EXPIRED) effects onto the target's
-  queue via `CreateEffectCopy`. Direct queue pushes set absolute times
-  themselves, e.g. `Actor.cpp:4275` (insert-front, absolute Duration).
+- Application copy: `Interface::ApplyEffectQueue` (`Interface.cpp:3701–3719`)
+  runs the whole-block immunity check, then `AddAllEffects`
+  (`EffectQueue.cpp:657–687`) copies every record with the Effect copy
+  constructor and hands it to `AddEffect`. A record already marked
+  `JUST_EXPIRED` is turned away at `ApplyEffect`'s first line
+  (`:1129–1131`), so only live records stick — `CreateEffectCopy`
+  (`:369–387`) is the _handler_ utility, not this path. Direct queue pushes
+  set absolute times themselves, e.g. `Actor.cpp:4274–4275` (insert-front,
+  absolute Duration).
 - Per-tick driver order: `Map::UpdateScripts` (Map.cpp:424) → per active
   actor `fxqueue.Cleanup()` (:501; dead/display-queue actors too, :570);
   `Map::UpdateEffects` (Map.cpp:1602–1609) → `Actor::RefreshEffects` →
@@ -547,8 +564,17 @@ auto-deselection test during the hold (`Actor.cpp:7886–7890`); the engine's
   (`EffectQueue.cpp:1196–1283`).
 - fx V2 read/write round-trip on synthetic record; cross-check field
   offsets against `docs/en/Engine/Effects.txt` table. Every V2 and V1 offset
-  in §1, and all five timing tables of §2, are pinned as literal vectors in
+  in §1, and all six timing tables of §2 (their values, the out-of-range
+  answers and the `0x1000` byte truncation), are pinned as literal vectors in
   [`effects.records.test.js`](../../../tests/magic/effects.records.test.js).
+- the persistence law behind the "unsaved" modes — `Effect::Persistent`
+  false for modes 2, 5, 8 and 11 and for the `gameTime + 1` ABSOLUTE
+  instant, the `Variable:StoreLocalVariable` override, `PrepareDuration`'s
+  32-bit multiply wrap, the exact survivor set of each of the three timing
+  sweeps (`removeAllNonPermanentEffects`, `removeEquippingEffects`,
+  `removeExpiredEffects` including a due ABSOLUTE record), and the equipped
+  modes' magic-resistance exemption —
+  [`effects.timing.test.js`](../../../tests/magic/effects.timing.test.js).
 - the `SPECIAL_UNDO` reversal of §"Dispel and scripted expiry" (mode-1 and
   flagged only, `0xffffffff - Parameter1`, resistance 0, the spell object
   untouched, one release) — [`effects.undo.test.js`](../../../tests/magic/effects.undo.test.js).
