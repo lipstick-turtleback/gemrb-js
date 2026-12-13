@@ -290,14 +290,15 @@ highest-usage opcodes whose models already exist: `SetGlobalTimer` (213),
 `Clicked` the host; `PartyHasItem` inventories (landed round 78, §15);
 `Contains`/`Opened`/`OpenDoor`/`CloseDoor` the container & door-scriptable
 model; `LeaveAreaLUA` the worldmap; `RealSetGlobalTimer` (29) +
-`RealGlobalTimerExpired` (21) the GemRB `RealTime` clock (the sim has only
-the paused game clock; **resolved round 76 — §14**); visual/cutscene
+`RealGlobalTimerExpired` (21) the GemRB `RealTime` clock (**resolved round 76 — §14**; the engine
+reads `Game.realTime` in `VariableLinks.js` `compareTimer`); visual/cutscene
 families the host.
 
 - [Script timers](script-timers.md) specifies numeric timer consumption, variable comparisons, clock selection and action bindings. Test the equality case when two conditions share an expiry tick.
 - `StartCombatCounter` (0x113) **ignores its parameter** and is really
   `PlayAreaSong(AreaSong::Battle, true, true)` (`Actions.cpp:1914–1919`);
-  logged no-op in the sim (no audio model).
+  the engine binds it in `ActionLinks.js` as
+  `area.playAreaSong(AreaSong.Battle, true, true)`.
 - **`StateCheck` (0x37) is a bitmask over `IE_STATE_ID` (206)**
   (`Triggers.cpp:2566–2578`): `stat & int0` on the operand (default
   sender), non-actor/unresolvable → false. **`NotStateCheck` (0x38) is
@@ -308,19 +309,20 @@ families the host.
   `GetHPPercent` (`Triggers.cpp:2062/2075/2090`, `GSUtils.cpp:121–136`):
   non-actor → 0; `maxHP < 1` → 0; current HP `< 1` → 0; otherwise integer
   `hp×100/max`. GemRB's "current HP" is `GetBase(IE_HITPOINTS)` because
-  its damage is an `AT_ADD_PERMANENT` effect on the _base_ — the sim's
-  `actor.hp` mirrors that base; GemRB reads modified max HP, the sim reads
-  boot-time `hpMax` (no max-HP modifiers ported yet — deviation).
-  `int0Parameter` casts unsigned. Upstream's `SetLastTrigger(trigger_hpgt)`
-  has no sim model (skipped, as for `Exists`/`StateCheck`).
+  its damage is an `AT_ADD_PERMANENT` effect on the _base_. The engine's
+  `GSUtils.js` `getHPPercent` reads `getStat(IE_MAXHITPOINTS)` (modified max)
+  and `getBase(IE_HITPOINTS)`, with the same signed int32 wrap as
+  `GSUtils.cpp:136`. `int0Parameter` casts unsigned. On a match the
+  `StatTriggerLinks.js` handlers call `setLastTrigger(TRIGGER.hpgt, …)` as
+  upstream does.
 - **`AreaCheck` (0x7e)** (`Triggers.cpp:2816–2823`): current area
   script-resref equals `str0`; BG2 ARE headers carry no script-ref, so
   GemRB's area resref **is** the area name and the disc scripts compare
   names — case-insensitive (ResRef equality). No current area → false.
 - **`CombatCounter` (0x83), `CombatCounterLT` (0x84), `CombatCounterGT`
   (0x85)** (`Triggers.cpp:3292–3306`): unsigned (`(ieDword) int0`) compare
-  against `Game->CombatCounter` — the sim's decaying
-  `game.combatCounter`; kept via `>>>0` like the `NumTimesTalkedTo`
+  against `Game->CombatCounter` — the engine's `Game.combatCounter`, reset to
+  150 while the party attacks and decremented per update (`Game.js`); kept via `>>>0` like the `NumTimesTalkedTo`
   family.
 - **`Exists` (0x0d)** (`Triggers.cpp:343–350`): true while the operand
   resolves (dead actors resolve until removal).
@@ -919,9 +921,8 @@ DS_NONAME)` under the `HasFeedback(FT_ANY)` gate
   `DisplayConstantStringValue(HC.LostGold/GotGold, GOLD, ±delta)`).
   `DisplayConstantStringValue` is just the `DisplayFormatValue` join
   `"[p][color=…]{}: {}[/color][/p]"` (`DisplayMessage.cpp:274–280`,
-  `:26`): the port puts the raw number on the `onDisplayString` payload
-  as `param` and the host renders `"text: param"` (rule 5 — the sim
-  never formats). A **non-party** `ST_ACTOR` Sender receives the gold
+  `:26`); the engine's `DisplayMessage.js` `displayConstantStringValue`
+  applies the same join through `formatValue` and shows the markup string. A **non-party** `ST_ACTOR` Sender receives the gold
   into its own inventory gold ("fixes PST limlim shop", `:2918–2921`);
   party senders are already the pool. The pool itself is the
   `Game::GoldTotal` analogue — the first party member's `inv.gold` —
