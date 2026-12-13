@@ -146,15 +146,11 @@ are requested before initialization and consumed by the initial choice.
 (else `DF_INTERACT` → `InteractCount++`); then (BG2, not IWD2 rules)
 `target->Stop()` — the NPC abandons its current action unless `IF_NOINT`.
 
-The sim uses this entry order for player-initiated and scripted talks
-that request `BD_TALKCOUNT`. Its initial-state check sees the preceding
-count, then the successful open increments the target's count and
-clears interruptible orders and movement
-(`DialogHandler.cpp:230–255`, `Movable.cpp:943–947`). Redirected states
-enter through the transition path (`DialogHandler.cpp:349–412`).
-The sim publishes the active session to the browser once the opening
-state and its reply slots are ready. This lets a scripted conversation
-open the same window as a player-initiated one.
+For a successful initial choice, test the entry condition against the old
+count before incrementing it. Stop clears the queue as well as current work
+and movement under the [cancellation rules](action-queue.md)
+(`core/DialogHandler.cpp:230–255`, `core/Scriptable/Movable.cpp:943–947`).
+Redirected states enter through the transition path (`core/DialogHandler.cpp:349–412`).
 
 Then:
 
@@ -186,20 +182,22 @@ of the same actor and the switch to her joined dialogue.
 
 ## 5. Executing a transition (`DialogChooseTransition`, :259)
 
+Use [insertion and dispatch](action-queue.md#from-response-to-queue) for each AddAction. BreakInstants can defer later instants until queue processing. It releases on dispatch without setting WaitCounter (`core/DialogHandler.cpp:270–300`, `core/GameScript/Actions.cpp:6531–6537`).
+
 ```
 tr = ds->transitions[choose]
 journal: if TR_JOURNAL → AddJournalEntry(journalStrRef, section, group)
          section = mapped unsolved|solved bits, group = (flags >> 16) & 255
 display player's text (DIALOGPARTY color, ALLOW_ZERO for PST)
-target.ImmediateEvent(); target.ProcessActions()    # drain queue first
+target.ImmediateEvent(); target.ProcessActions()    # one visit, can still block
 if tr.actions:
     unless IF_NOINT: target.ReleaseCurrentAction()
     target.AddAction("SetInterrupt(FALSE)")
-    unless IWD2/PST or TR_IMMEDIATE: AddAction("BreakInstants()")
+    unless AREA_OVERRIDE or RULES_3ED or TR_IMMEDIATE: AddAction("BreakInstants()")
     for a in actions: AddAction(a)   # last one gets ACF_REALLOW_SCRIPTS
     target.AddAction("SetInterrupt(TRUE)")
 if TR_FINAL:
-    if actions: DF_POSTPONE_SCRIPTS   # let the last action finish
+    if actions: DF_POSTPONE_SCRIPTS   # last flagged action reallows at dispatch
     EndDialog(); return
 SetCutSceneMode(false)              # dialogs can't spawn cutscenes mid-way
 next state = tr.stateIndex
@@ -241,68 +239,160 @@ records are skipped (`DialogHandler.cpp:73–110,180–228,306–367,451–517`)
 - [Journal state](journal.md) uses the GAM entry fields and is shared by
   dialogue transitions and journal actions.
 
-## 7. Port mapping
+## 7. Replaying a script interruption
 
-| GemRB                   | grb-js                                                                                                                                                                            |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DLGImporter             | `packages/core/src/formats/dlg.js` — decode to plain objects, **compile triggers/actions in the structural importer** at `packages/engine/src/plugins/DLGImporter/DLGImporter.js` |
-| Dialog/State/Transition | `packages/sim/src/dialog.js`                                                                                                                                                      |
-| DialogHandler           | `packages/sim/src/dialog-handler.js` — a small state machine, _no DOM_: emits `{stateText, options[]}` events, consumes `choose(n)`                                               |
-| TextArea/GUI window     | `apps/web` overlay: portrait, text, option buttons; END/CONTINUE handled by the harness in tests                                                                                  |
+Use a fresh active actor on a map, no movement, empty queue, clear IF_NOINT,
+zero variables and game time 123. Give the actor a party speaker. Enable
+journal sections only, start the dialogue control with DF_TALKCOUNT and
+use normal instant lists. Run one [script update](bcs-interpreter.md) with
+two blocks, one response per block of weight 100. Start continuing and done
+false. The action names below use source syntax. In a decoded record pack
+the context before the name, e.g. `globalphase`.
 
-The headless test harness drives dialogs exactly like a player:
-`start → choose(i) → …` asserting journal/game-state side effects.
+```text
+IF True() THEN RESPONSE #100
+  SmallWait(2)
+  SetGlobal("phase","GLOBAL",1)
+  Continue()
+END
+IF Global("phase","GLOBAL",1) THEN RESPONSE #100
+  SetGlobal("seen","LOCALS",1)
+END
+```
 
-## 8. Tests
+Open means InitDialog followed by the initial choice. Give the dialogue a
+single unconditional state and one final unsolved journal reply with group
+23, journal string 44, no immediate bit and one action
+`SetGlobal("reply","LOCALS",1)`. Choose means take reply index zero.
+Each visit calls ProcessActions once. Disable unrelated AI updates.
+Read the variable triple as game phase, target seen, target reply.
+A zero includes an absent variable read as zero. The queue lists pending
+actions in execution order, separately from current work. P and R write
+phase and reply, respectively. Off and On call SetInterrupt with false
+and true. B is BreakInstants.
 
-- DLG golden fixtures: decode `c-jail.dlg`-class demo dialogs — counts +
-  first-state resolution; every trigger/action line compiles (CI check,
-  same whitelist pattern as BCS).
-- FindFirstState: two states, first condition false → second chosen;
-  no-condition state skipped (documented quirk).
-- Options ordering: 5 transitions → displayed order == file order after
-  the double reversal; condition-false transition hidden.
-- FINAL + actions: `SetGlobal` action executes, `DF_POSTPONE_SCRIPTS`
-  gate respected, scripts resume next tick.
-- External link: two actors sharing `dlgref` → original target wins.
-- TalkCount increment exactly once per dialog start.
-- Freeze accounting: nested dialog inside freeze doesn't underflow the
-  freeze counter.
+| After  | Current / state | Pending      | Variables | IF_NOINT |
+| ------ | --------------- | ------------ | --------- | -------- |
+| Update | none            | SmallWait, P | 0 0 0     | clear    |
+| Visit  | SmallWait / 2   | P            | 0 0 0     | clear    |
+| Open   | none            | empty        | 0 0 0     | clear    |
+| Choose | none            | B, R, On     | 0 0 0     | set      |
+| Visit  | none            | empty        | 0 0 1     | clear    |
 
-## Reputation reactions (ported round 291)
+Continue allows the next condition to run while P is pending. The update
+returns true with continuing true and done false. Opening interrupts the
+wait and discards P. Off runs on insertion into an empty queue. B prevents
+R from running on insertion. On the next visit B releases and the same
+visit reaches both R and On. At return from Choose the dialogue flags are
+already zero and the [journal](journal.md) holds one entry with string 44,
+section 1, group 23, time 123, chapter 0 and unknown09 zero.
 
-`getReaction(target, sender, game)` ports `GetReaction` (GSUtils.cpp:69–98):
+Two controls isolate the ordering dependencies.
 
-- base reaction 10 (:71).
-- rmodrep modifier (:73–83): `rep = (EA_PC ? game.Reputation : target.IE_REPUTATION)
-/ 10 − 1`, clamped to `[0, columns−1]`; `reaction += rmodrep[0][rep]`.
-- rmodchr modifier (:85–89): `chr = clamp(IE_CHR − 1, 0, 24)`; `reaction +=
-rmodchr[0][chr]`.
-- the 3ed racial-enemy penalty (:93, `RULES_3ED && GetRangerLevel`) is dead on BG2.
+- Remove SmallWait. Both writes execute on insertion. The update returns
+  true with continuing false and done true, an empty queue and values
+  1 1 0. Opening preserves the values. The last visit gives 1 1 1.
+- Open first, then explicitly invoke the update and first visit with the
+  wait present. This injects work during dialogue independently of normal
+  script freezing. Choose gives the wait one more visit and releases it.
+  P survives. Expect no current action, queue P, Off, B, R, On, IF_NOINT
+  clear and 0 0 0. The next visit gives 1 0 1. No condition runs again.
 
-`getHappiness(sender, reputation, game)` ports `GetHappiness` (GSUtils.cpp:100–119):
+The [audit](../../archive/audits/audit-action-queue-2026-12-13.md) records
+the harness scope. See `core/GameScript/GameScript.cpp:1885–1927`,
+`core/Scriptable/Scriptable.cpp:377–411,494–554` and
+`core/DialogHandler.cpp:230–299` for the individual decisions.
 
-- alignment = `IE_ALIGNMENT & AL_GE_MASK(3)`; unset → `AL_GE_NEUTRAL(2)` (:107–110).
-- reputation clamped `[10,200]` (:112); `happy[reputation/10 − 1][alignment − 1]`
-  (:116); no table / no sender → 0.
+## 8. Implementation and test entry points
 
-The rmodrep/rmodchr/happy tables are retail data (absent on the demo) — injected via
-`game.rmodRep` / `game.rmodChr` / `game.happy`, read through `reactionCell` (a 2da-like
-`queryField(row,col)` object or a plain 2D array). New STAT.REPUTATION=48,
-AL_GE_MASK=3 / AL_GE_NEUTRAL=2. 9 pins in reaction.test.js.
+Follow the [DLG importer](../../../../packages/engine/src/plugins/DLGImporter/DLGImporter.js)
+into [state selection](../../../../packages/engine/src/core/Dialog.js),
+[session control](../../../../packages/engine/src/core/DialogHandler.js) and
+[GUI callbacks](../../../../packages/engine/src/GUIScripts/GUIWORLD.js).
+The [handler tests](../../../../packages/engine/test/dialog-handler.test.js)
+supply an in-memory area, message controls and participant lookup. For
+additional fixtures vary the entry condition, hide alternate options,
+redirect to a shared dialog reference and repeat a final transition with
+and without TR_IMMEDIATE. Check the original transition indexes after
+filtering and the participant IDs after a redirect.
 
-## Companion approval — UpdateHappiness (ported round 299)
+## Reputation reactions
 
-`updateHappiness(actor, game)` (pcf.js) ports `UpdateHappiness` (Actor.cpp:870–902):
+GemRB `core/GameScript/Triggers.cpp:40–90` resolves the object parameter
+to an actor. A missing or non-actor target fails even a comparison with
+zero. Reaction, ReactionGT and ReactionLT compare the result with integer
+parameter zero using equality, strict greater and strict less respectively.
+Only success calls SetLastTrigger on the sender with trigger_reaction and
+the target ID for all three variants.
 
-- InParty only; happiness = `GetHappiness(actor, game.Reputation)` (the happy table).
-- unchanged → return; else store `actor.happiness` (PCStats.Happiness).
-- startup (`!actor.ticks`) → skip feedback.
-- verbal constants: −80 unhappy, −160 unhappySerious, −300 breakingPoint, +80 happy.
-- at −300 the companion leaves the party unless it is the protagonist (PC(0)); the
-  IgnoreReputationBreakingPoint effect (an IWD2 generic, absent from bg2/effects.ids)
-  would also exempt it — a follow-up.
+Compute the signed score from `core/GameScript/GSUtils.cpp:69–98`.
+Start at 10. Each missing table contributes zero independently.
+Use zero-based data cells in the [2DA reader](../resources/2da-format.md).
 
-Deviations: the HAPPINESS feature is BG2-on (assumed); the verbal constants ride the
-`game.onVerbal` host seam and LeaveParty the `game.onLeaveParty` seam (rule 5). 7 pins
-in happiness.test.js.
+1. If target EA equals EA_PC, read game reputation. Otherwise read the
+   target's reputation stat. Divide by ten with integer truncation,
+   subtract one, then clamp to the available RMODREP columns. Add the
+   signed cell in row zero of that column.
+2. Add RMODCHR row zero at column max(0, target charisma − 1) for ordinary
+   positive charisma. The source passes `Clamp(0, CHR - 1, 24)` with zero
+   as the value. The helper computes max(lower, min(value, upper))
+   (`includes/globals.h:263–267`). Charisma 26 therefore asks for
+   column 25, outside a 25-column table. Use the table fallback here.
+3. With RULES_3ED, an actor sender and a target with ranger levels,
+   subtract the target's racial enemy bonus against the sender.
+
+Example with BG2:EE archive tables, EA_PC, reputation 10 and charisma 25
+gives 10 − 7 + 14 = 17. With charisma 26 and default zero it gives 3.
+ReactionGT(16) succeeds only in the first case.
+
+## Companion approval
+
+GetHappiness returns zero for a non-actor or missing HAPPY. Take the
+sender's alignment AND 3 and replace zero with 2. Subtract one for the
+column (good, neutral, evil). Clamp reputation to 10 through 200, truncate
+division by ten and subtract one for the row. Read a signed 16-bit cell.
+The Happiness, HappinessGT and HappinessLT triggers use the game reputation
+and compare this fresh lookup with integer parameter zero. BreakingPoint
+tests strictly below −300 (`core/GameScript/GSUtils.cpp:100–119`,
+`includes/ie_stats.h:66–68`, `core/GameScript/Triggers.cpp:34–38,91–108`).
+
+UpdateHappiness (`core/Scriptable/Actor.cpp:870–902,930,1447`) requires
+party membership, the [Happiness feature](../runtime/game-features.md)
+and PCStats. Return if unchanged. Store the new value in PCStats.Happiness
+before checking actor Ticks. At zero ticks skip all feedback and departure.
+Otherwise queue the verbal constant for an **exact** match.
+
+| New value | Verbal constant | Additional effect                                                                            |
+| --------: | --------------- | -------------------------------------------------------------------------------------------- |
+|        80 | Happy           | none                                                                                         |
+|       −80 | Unhappy         | none                                                                                         |
+|      −160 | UnhappySerious  | none                                                                                         |
+|      −300 | BreakingPoint   | LeaveParty unless protected by IgnoreReputationBreakingPoint or identical to GetPC(0, false) |
+|     other | none            | none                                                                                         |
+
+Thus an unprotected companion changing from zero to −300 after startup
+can leave even though BreakingPoint is false. At −301 the trigger is true
+and this particular update emits no verbal and performs no departure.
+A startup write of −300 followed by the same value also produces no exit.
+
+### Data checks
+
+For each local base KEY, resolve type 0x03F4 through the indexed BIFF.
+All four samples have HAPPY 20 × 3, RMODREP 1 × 20 and RMODCHR 1 × 25
+with default zero. No same-named loose files were found in their top-level
+override folders. These are archive samples, independent of mod load order.
+
+| Sample   | HAPPY good at reputation 10 | HAPPY neutral at 200 | HAPPY evil at 200 | RMODREP first modifier |
+| -------- | --------------------------: | -------------------: | ----------------: | ---------------------: |
+| BG2 demo |                        −300 |                  −80 |              −300 |                    −20 |
+| BG:EE    |                        −301 |                   84 |              −301 |                     −7 |
+| BG2:EE   |                        −300 |                    0 |              −300 |                     −7 |
+| IWD:EE   |                        −300 |                    0 |              −300 |                     −7 |
+
+IESDP `files/2da/2da_bgee/{happy,rmodchr,rmodrep}.htm` illustrates the
+axes with BG2:EE values. Reusing its example for BG:EE changes the
+boundary test above. NearInfinity `check/StringUseChecker.java:158`
+references RMODREP as resource metadata. No corresponding dispatch rule
+was located in WeiDU. The runtime evidence comes from GemRB and the
+port's [lookups](../../../../packages/engine/src/core/GameScript/GSUtils.js)
+and [actor update](../../../../packages/engine/src/core/Scriptable/Actor.js).

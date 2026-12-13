@@ -169,7 +169,7 @@ once their destination is current. See [deferred NPC transfers](../world/area-pl
 `Scriptable::Update` increments both tick counters, reduces the aura cooldown,
 and updates the unselectable timer. On expiry, an actor refreshes its circle
 and a party member is selected quietly with a portrait refresh event.
-Scripting runs before action processing. The cast-interruption flag resets
+Scripting runs before [action processing](../scripting/action-queue.md#processing-one-visit). The cast-interruption flag resets
 after both (`Scriptable.cpp:161–185`).
 
 `TickScripting` runs at `Ticks % 16 == GlobalID % 16` with an exception

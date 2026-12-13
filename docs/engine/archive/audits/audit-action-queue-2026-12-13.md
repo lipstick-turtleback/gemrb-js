@@ -1,0 +1,15 @@
+# Action processing and registration audit, 2026-12-13
+
+Baseline 10a6f8c9. Documentation only. GemRB C++ was read directly. The runtime probes used grb-js and synthetic action records. The registration comparison used the indexed BG2 demo, BG:EE, BG2:EE and IWD:EE tables before game-specific GemRB overrides. No retail executable was tested.
+
+## Corrections
+
+The historical BCS page conflated a blocking Wait with the separate scriptable delay, attributed cancellation to SetInterrupt, referred to a map-wide clearing method and described a retired simulation as the port. The casting notes also assigned mode 3 to the default Stop. Follow [queue processing](../../mechanics/scripting/action-queue.md) and [registration](../../mechanics/scripting/registrations.md) for the corrected contracts. No new behavior was invented.
+
+## Evidence
+
+- Recovered source declarations and matched every non-null handler to its definition. Compared the base tables with initializeIEScript using live IDS inputs, a synthetic script layout and no GEMACT or GEMTRIG. Action and trigger flag words matched for every common slot. The object comparison covered slot occupancy. The four additional EE action bindings are the existing S6-02 family in ActionLinks.js. A bound slot alone does not establish a correct implementation.
+- With each installation’s tables, used Scriptable with actor type, neutral state, no movement, a live ScriptRuntime, a marker replacing NoAction and a synthetic object resolver. For each of five clear modes, exercised eight protection patterns across three queued records and both current protection states. Checked current retention, remaining queue, wait, last target and projectile reset callback. Mode 3 used distinct queued objects. The alias exception is source-derived.
+- Exercised SmallWait(2), Wait(1), SetWait(2), BreakInstants followed by a marker and both clearing policies. Checked WaitSync(1) with 30 ticks per second on the EE tables. Called both random wait handlers with an injected upper-end draw and recorded arguments, including the singleton case. These probes isolate dispatch from pathfinding and rendering.
+- Raw indexed resources, full prototypes, game scripts and installation files stayed local. [Coverage limits](../../mechanics/scripting/registrations.md#coverage-and-limitations) distinguish installed data from classic documentation matches.
+- Ran the [interruption scenario](../../mechanics/scripting/dialog.md#7-replaying-a-script-interruption) with each set of base IDS tables, GameScript.update, Actor, DialogHandler and a synthetic area, UI and journal clock adapted from dialog-handler.test.js. Supplied decoded blocks and wrapper actions directly (86 false, 178, 86 true). Compared all four combinations of opening order and wait presence. The queue IDs, current state, variables, continuation flags, dialogue flags, interrupt status and journal fields agreed across all four table sets. This isolates control flow from the text compiler and retail scheduling. Checked the reaction and happiness examples separately against base archive cells.

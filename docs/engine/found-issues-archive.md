@@ -8,6 +8,10 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-13T09:24Z · Script registrations and queue processing
+
+[Verification evidence](archive/audits/audit-action-queue-2026-12-13.md). Verified clean for common base flag words, object slot occupancy, sampled waits, override dispatch and the clear-mode matrix. Existing EE-only bindings are documented separately from GemRB in the registration census.
+
 ## 2026-12-13T04:48Z · Runtime IDs and pending triggers
 
 [Verification evidence](archive/audits/audit-script-events-2026-12-13.md). Verified clean for the sampled ID sequence, local and roster lookups, event matching, copied flags, door countdown, rectangle edges and OnCreation negation against GemRB. The retail negation question remains open in the specification.
