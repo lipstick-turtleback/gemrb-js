@@ -110,7 +110,8 @@ Rules are numbered for citation and the numbers never change. By theme:
    npm test                            # guarded (rule 22): unit + real BG2:EE checks
                                        # (GRB_TEST_EE=1 by default; GRB_TEST_EE=0 = unit-only)
    npm run check:fix && npm run check  # biome + prettier + the repo gates (purity, cites,
-                                       # pins, ledger, catch/refusal logs, loops, doc links…)
+                                       # spec bare cites, doc commands, pins, ledger,
+                                       # catch/refusal logs, loops, doc links…)
    npm run build:web                   # web bundle builds
    npm run test:data                   # + classic BG2 demo checks — only once EE data is
                                        # confirmed working, before a final commit

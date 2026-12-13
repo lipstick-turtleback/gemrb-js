@@ -1,0 +1,91 @@
+// Pins for scripts/check-doc-commands.mjs.
+//
+// A page that tells the reader to run something makes a claim about the tree. Nothing checked
+// it, and the tree carried one `npm run` name that no longer existed plus eight `scripts/*.mjs`
+// paths named as evidence and since deleted. The gate must (a) see the real tree clean, (b)
+// report a stale name with its page and line, (c) leave history alone, and (d) stay honest when
+// a line marks the command as retired.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import { checkDocCommands, FLOOR } from "./check-doc-commands.mjs";
+
+/** A throwaway tree with the given relative files. */
+function tree(files) {
+	const root = mkdtempSync(join(tmpdir(), "grb-doccmd-"));
+	for (const [path, body] of Object.entries(files)) {
+		const target = join(root, path);
+		mkdirSync(join(target, ".."), { recursive: true });
+		writeFileSync(target, body);
+	}
+	return root;
+}
+
+const PACKAGE = JSON.stringify({ scripts: { check: "x", "test:docs": "y" } });
+
+test("the real docs tree names only commands that exist", () => {
+	const report = checkDocCommands();
+	assert.ok(
+		report.commands >= FLOOR,
+		`the scan sees ${report.commands} command claims (floor ${FLOOR}) — a broken scanner must not look clean`,
+	);
+	assert.deepEqual(report.missing, []);
+});
+
+test("a stale npm script and a deleted scripts/ path are reported with page and line", () => {
+	const root = tree({
+		"package.json": PACKAGE,
+		"scripts/real.mjs": "// real\n",
+		"docs/page.md":
+			"ok npm run check\n\nnpm run gone:away\nsee scripts/real.mjs and `scripts/gone.mjs`\n",
+	});
+	try {
+		const report = checkDocCommands(root);
+		assert.equal(report.pages, 1);
+		assert.deepEqual(
+			report.missing.map((m) => [m.line, m.name, m.kind]),
+			[
+				[3, "npm run gone:away", "npm"],
+				[4, "scripts/gone.mjs", "path"],
+			],
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("history keeps its dead commands, and a line may mark a command retired", () => {
+	const root = tree({
+		"package.json": PACKAGE,
+		"docs/engine/archive/old.md": "npm run test:e2e\nsee scripts/probe-gone.mjs\n",
+		"docs/engine/decisions.md": "npm run test:e2e\n",
+		"docs/engine/found-issues-archive.md": "see scripts/probe-gone.mjs\n",
+		"docs/live.md":
+			"npm run test:e2e — retired, e2e is skipped (rule 8)\nsee scripts/gone.mjs, removed in round 900\n",
+	});
+	try {
+		assert.deepEqual(checkDocCommands(root).missing, []);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a command claim inside a code fence is checked too", () => {
+	const root = tree({
+		"package.json": PACKAGE,
+		"docs/page.md": "```sh\nnpm run check\nnpm run missing:name\n```\n",
+	});
+	try {
+		assert.deepEqual(
+			checkDocCommands(root).missing.map((m) => m.name),
+			["npm run missing:name"],
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});

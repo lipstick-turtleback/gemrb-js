@@ -1,0 +1,432 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Spec bare-cite attribution gate (AGENTS.md rule 1 + rule 10 + rule 25).
+//
+// `scripts/check-bare-cites.mjs` resolves the bare `:NNNN` spans a *comment* writes after naming
+// an oracle file once. It scans `packages/engine/src` only. The specs under
+// `docs/engine/mechanics/**` — the pages that are read *as the law* (rule 10: later work cites the
+// docs and must not re-read the upstream C++ for questions they answer) — write the same spans and
+// had no gate at all: `check-spec-cites.mjs` only resolves cites that name their file
+// (`Map.cpp:472`), so a page that says "`LoadArea` (`Map.cpp:1602`) … the tail (`:1613`)" left the
+// second half of its citation record unchecked.
+//
+// The r2219 measurement: **1 187 bare spans in 92 pages**. This gate resolves them with exactly the
+// sibling's attribution law, so the two halves of the citation record cannot drift apart (the
+// regexes and the oracle index are imported from it, not copied):
+//
+//   1. a bare span belongs to an oracle file named where the reader can see it — the same
+//      paragraph/run of lines, the page's own named source (its lead, before the first `## `
+//      heading: the "Oracle:" line most pages open with), or the last file named before it. Every
+//      candidate may satisfy it (a paragraph naming both `Map.cpp` and `MapArea.cpp` may point into
+//      either);
+//   2. it must fit inside one of them (a span past EOF is always drift);
+//   3. it must not land on a blank line in every candidate (a cite to a blank line names nothing).
+//
+// What "readable prose" means in markdown: every visible line, headings and fenced listings
+// included — the fenced C++/pseudo-code listings carry most of the spans (`# :2402`). Markdown
+// syntax the reader never sees is masked out with spaces, keeping line numbers intact: link
+// destinations (`[Run](world/doors.md#doors)`), autolinks (`<https://…>`), reference definitions
+// and HTML comments. A `:NNNN` inside those is document syntax, not a cite, and must not be
+// counted — and a file named only in a link *destination* must not join the candidate pool either,
+// because the reader sees the label, not the URL.
+//
+// And one shape that is a *cycle index*, not an oracle line: a number glued to a closed inline code
+// span names a frame cycle — `WALK `G11`:0 · READY `G1`:9` (avatar-selection.md), `READY@o10 →
+// `MDKNG1E`:21`. The sibling gate never meets it because a C++ comment has no inline code spans;
+// in the specs it is the majority of the raw `:N` text (the first measurement's 1 187 was inflated
+// by it). ANNOTATION below drops exactly the glued form, and nothing else: the measurement found
+// 0 spans glued to a name-like code span that were oracle lines, and 73 spaced ones
+// (`\`SetModal\` :6557`, `\`G1\` :9`) that all were. Locking the space is what separates the two.
+//
+// It deliberately does not claim the cited line says what the page says — only a reader can decide
+// that. What it catches is the arithmetic half: a stale snapshot whose numbering drifted, a span
+// written past the end of a file, a cite to a blank line.
+//
+// Spans with no visible candidate file are counted as `orphan` and reported by name (a person can
+// add the file name), but they are **not** suspects: naming the file in every paragraph is a
+// prose edit across pages this gate does not own, and an orphan is invisible to *every* resolver
+// today, so counting it is already an improvement over silence. `check-spec-cites` misses them
+// too (they are not `File.ext:NNNN`); the honest fix is a prose edit on the owning page.
+//
+// The ratchet: `--check` fails when the suspect count rises above CEILING, or when the scan stops
+// seeing the cites at all (a broken scanner must not look clean). Fixing a family lowers CEILING in
+// the same commit.
+//
+// **CEILING is 0 — zero is the law.** Getting there took two corrections to the attribution law
+// itself, both found by a page that read fine to a human and failed the gate (r2219, second pass):
+//
+//   * **the file named before a run is still a candidate** when that run names a different one.
+//     `items/item-icons-and-trade.md` heads a bullet list with `**SanitizeItem
+//     (Interface.cpp:3298–3354)**` and the list's own parenthetical says `Inventory.h:74,98`; the
+//     carry was overwritten before the pool was built, so all 11 `Interface.cpp` spans "overran"
+//     Inventory.h. The reader keeps both files, and so does the gate now;
+//   * **"the last file named before it" is positional.** `presentation/movies.md` opens its codec
+//     section with `MVEPlayer.cpp`, lists `gstmvedemux.h` in the middle and closes with "every span
+//     in the table below is `MVEPlayer.cpp`" — but the carry came from a Set's insertion order, so
+//     it took the middle name. The carry now advances on every mention, not on every new name.
+//
+// The 11 pages the first measurement flagged were then taken one at a time — this round
+// `items/item-icons-and-trade.md` (11), `presentation/movies.md` (5, plus 5 spans with no file at
+// all), `runtime/boot-order.md` (4), `scripting/bcs-interpreter.md` (3), `runtime/configuration.md`
+// (2); the rest by the pages' own passes. Each span was re-read against the oracle line, corrected
+// where the number had drifted, and the file named wherever the paragraph made the reader guess.
+//
+// A span that fits a visible file but names the wrong line is **not** something this gate can catch
+// (it checks arithmetic, not meaning); the page pass is what finds those, and this header is the
+// record that it happened. Re-measure with `npm run check:spec-bare` before trusting any number
+// here — several hands edit this tree at once.
+//
+// Usage: node --max-old-space-size=1024 scripts/check-spec-bare-cites.mjs [--check] [--root <path>]
+//          [--oracle <path>]
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { BARE, indexOracle, MENTION } from "./check-bare-cites.mjs";
+
+// The citation law is one law: reuse the sibling gate's regexes and oracle index verbatim rather
+// than keeping a second copy that could drift. They are re-exported for this gate's own tests.
+export { BARE, indexOracle, MENTION };
+
+/**
+ * Suspects allowed: none. A span whose number fits no file the reader can see is a wrong cite —
+ * fix the cite (or name the file), never raise this. See the header for the two attribution-law
+ * corrections that let it reach zero.
+ */
+export const CEILING = 0;
+/**
+ * A scanner that stops finding cites must not report a clean tree (1 142 spans at the last
+ * measurement). The floor keeps the sibling gate's margin (~79%, 6 000 of 7 185), so qualifying
+ * spans — which turns each bare span into a named cite — cannot trip it, while a scanner that stops
+ * seeing them fails loudly.
+ */
+export const FLOOR = 900;
+/** …and one that stops finding *pages* must not either (today: 92 pages). */
+export const FILE_FLOOR = 80;
+export const SCAN_DIRS = ["docs/engine/mechanics"];
+export const EXTENSIONS = [".md"];
+const SKIP_DIRS = new Set(["archive", "dist", "node_modules", "grb-tmp"]);
+/** How much of a page counts as "its own named source": the lead, before the first `## ` heading. */
+export const HEAD_LINES = 40;
+/**
+ * A frame/cycle index glued to a closed inline code span (`` `G11`:0 ``) — a number about an
+ * animation, not an oracle line. The name alphabet is deliberately tight: it also keeps a code span
+ * that merely *ends* right before a real cite (`` ` (`:6616 ``) out of the exclusion.
+ */
+export const ANNOTATION = /`[A-Za-z0-9_.-]{1,24}`:\d{1,5}/g;
+
+/** Every spec page under the scan dirs, in a deterministic order. */
+export function walk(dir, files = []) {
+	for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+		a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+	)) {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) {
+			if (!SKIP_DIRS.has(entry.name)) walk(path, files);
+		} else if (EXTENSIONS.some((ext) => entry.name.endsWith(ext))) files.push(path);
+	}
+	return files;
+}
+
+/**
+ * The page as the reader sees it, one string per source line, with markdown syntax masked by
+ * spaces (line numbers survive). A small scanner is enough because a wrong answer only ever makes
+ * this gate report LESS — a missed `](` hides the rest of a line, it never invents a cite — and the
+ * FLOOR guard catches the case where it starts hiding cites wholesale.
+ * @param {string} text markdown source
+ * @returns {string[]} one masked line per source line
+ */
+export function proseLines(text) {
+	const out = [];
+	// `comment` survives a line break (HTML comments may span lines); a link or an autolink cannot,
+	// so those reset at the end of the line instead of masking the rest of the page.
+	let mode = "text";
+	let depth = 0;
+	for (const raw of text.split("\n")) {
+		let line = "";
+		for (let i = 0; i < raw.length; i++) {
+			const c = raw[i];
+			if (mode === "comment") {
+				if (c === "-" && raw[i + 1] === "-" && raw[i + 2] === ">") {
+					mode = "text";
+					i += 2;
+				}
+				line += " ";
+				continue;
+			}
+			if (mode === "link") {
+				if (c === "(") depth++;
+				else if (c === ")" && --depth <= 0) mode = "text";
+				line += " ";
+				continue;
+			}
+			if (mode === "angle") {
+				if (c === ">") mode = "text";
+				line += " ";
+				continue;
+			}
+			if (c === "<" && raw.startsWith("<!--", i)) {
+				mode = "comment";
+				line += "    ";
+				i += 3;
+				continue;
+			}
+			if (c === "(" && raw[i - 1] === "]") {
+				mode = "link";
+				depth = 1;
+				line += " ";
+				continue;
+			}
+			if (c === "<" && /^(?:[a-z]+:|\/\/)/i.test(raw.slice(i + 1, i + 9))) {
+				mode = "angle";
+				line += " ";
+				continue;
+			}
+			line += c;
+		}
+		if (mode === "link" || mode === "angle") mode = "text";
+		out.push(line);
+	}
+	return out;
+}
+
+/** A line break: an empty line, or one the mask left empty. */
+function isBlank(line) {
+	return !line.trim();
+}
+
+/** The page's own named source: its lead, capped and stopped at the first `## ` heading. */
+export function leadNames(lines) {
+	const names = new Set();
+	for (let i = 0; i < lines.length && i < HEAD_LINES; i++) {
+		if (/^##\s/.test(lines[i])) break;
+		for (const m of lines[i].matchAll(MENTION)) names.add(m[1].split("/").pop());
+	}
+	return names;
+}
+
+/** The reader-facing text of one source line, trimmed and bounded for the report (rule 21). */
+function lineText(raw, index) {
+	const text = (raw[index] ?? "").trim();
+	return text.length > 120 ? `${text.slice(0, 117)}…` : text;
+}
+
+/**
+ * The page's bare spans, one record per line, with the candidate files the law attributes them to.
+ * One pass, bounded by the line count (rule 21): runs never overlap and always advance.
+ * @param {string} text markdown source
+ * @param {Map} index from `indexOracle`
+ * @returns {{line: number, spans: {start: number, end: number, span: string}[], pool: string[],
+ *   cands: object[]}[]}
+ */
+export function attributed(text, index) {
+	const lines = proseLines(text);
+	const headerNames = leadNames(lines);
+	const out = [];
+	let carry = null;
+	let i = 0;
+	while (i < lines.length) {
+		if (isBlank(lines[i])) {
+			i++;
+			continue;
+		}
+		let j = i;
+		while (j < lines.length && !isBlank(lines[j])) j++;
+		const names = new Set();
+		// "The last file named before it" is positional: the *last occurrence*, not the last
+		// first-seen one. A paragraph that opens with `MVEPlayer.cpp` and closes with "every span
+		// below is `MVEPlayer.cpp`" carries that file, not the `gstmvedemux.h` listed in between.
+		let last = null;
+		for (const line of lines.slice(i, j)) {
+			for (const m of line.matchAll(MENTION)) {
+				const name = m[1].split("/").pop();
+				names.add(name);
+				last = name;
+			}
+		}
+		// The carry is read BEFORE it advances: the file named before this run is still a candidate
+		// for a run that names a different one (item-icons-and-trade.md names `Interface.cpp` above a
+		// bullet list whose own parenthetical names `Inventory.h` — a reader keeps both).
+		const pool = [...new Set([...names, ...headerNames, ...(carry ? [carry] : [])])];
+		if (last) carry = last;
+		const cands = pool
+			.map((name) => index.get(name))
+			.filter(Boolean)
+			.flat();
+		for (let k = i; k < j; k++) {
+			const annotations = new Set();
+			for (const m of lines[k].matchAll(ANNOTATION)) annotations.add(m.index + m[0].indexOf(":"));
+			const spans = [];
+			for (const m of lines[k].matchAll(BARE)) {
+				if (annotations.has(m.index)) continue;
+				const start = Number(m[1]);
+				spans.push({
+					start,
+					end: m[2] ? Number(m[2]) : start,
+					span: `:${m[1]}${m[2] ? `–${m[2]}` : ""}`,
+				});
+			}
+			out.push({ line: k + 1, spans, pool, cands });
+		}
+		i = j;
+	}
+	return out;
+}
+
+/**
+ * Suspects for one page, given the oracle index.
+ * @param {string} text markdown source
+ * @param {Map} index from `indexOracle`
+ * @param {string} [label] path used in the records
+ * @returns {{file: string, line: number, kind: string, cite: string, detail: string, text: string}[]}
+ */
+export function fileSuspects(text, index, label = "<inline>") {
+	const raw = text.split("\n");
+	const suspects = [];
+	for (const { line, spans, pool, cands } of attributed(text, index)) {
+		if (!cands.length) continue;
+		for (const { start, end, span } of spans) {
+			const at = { line, cite: `${pool.join(",")}${span}`, text: lineText(raw, line - 1) };
+			if (!cands.some((c) => end <= c.lines)) {
+				const max = Math.max(...cands.map((c) => c.lines));
+				suspects.push({ ...at, kind: "overrun", detail: `max ${max}` });
+				continue;
+			}
+			if (start === end && cands.every((c) => !(c.text[start - 1] ?? "").trim())) {
+				suspects.push({ ...at, kind: "blank", detail: "" });
+			}
+		}
+	}
+	return suspects.map((s) => ({ ...s, file: label }));
+}
+
+/** Every bare span of one page and what the gate could do with it. */
+export function pageStats(text, index) {
+	const raw = text.split("\n");
+	const records = attributed(text, index);
+	let spans = 0;
+	const orphans = [];
+	for (const { line, spans: onLine, pool, cands } of records) {
+		spans += onLine.length;
+		if (cands.length) continue;
+		for (const { span } of onLine) {
+			// Named so a person can add the missing file name: no resolver can see this span today.
+			orphans.push({ line, span, pool, text: lineText(raw, line - 1) });
+		}
+	}
+	let annotations = 0;
+	for (const line of proseLines(text))
+		for (const m of line.matchAll(ANNOTATION)) if (m) annotations++;
+	return {
+		spans,
+		annotations,
+		orphan: orphans.length,
+		orphans,
+		suspects: fileSuspects(text, index),
+	};
+}
+
+/** The whole tree against an oracle index. */
+export function treeSuspects(index, dirs = SCAN_DIRS) {
+	const stats = { files: 0, spans: 0, ok: 0, overrun: 0, blank: 0, orphan: 0, annotations: 0 };
+	const suspects = [];
+	const orphans = [];
+	const byFile = [];
+	for (const file of dirs.flatMap((dir) => walk(dir))) {
+		const text = readFileSync(file, "utf8");
+		const page = pageStats(text, index);
+		stats.files++;
+		stats.spans += page.spans;
+		stats.orphan += page.orphan;
+		stats.annotations += page.annotations;
+		for (const orphan of page.orphans) orphans.push({ ...orphan, file: relative(".", file) });
+		const found = page.suspects.map((s) => ({ ...s, file: relative(".", file) }));
+		for (const suspect of found) {
+			suspects.push(suspect);
+			stats[suspect.kind]++;
+		}
+		stats.ok = stats.spans - stats.overrun - stats.blank;
+		if (found.length) {
+			byFile.push({ file: relative(".", file), spans: page.spans, suspects: found.length });
+		}
+	}
+	return { stats, suspects, orphans, byFile };
+}
+
+/**
+ * The gate's verdict, so both guards can be pinned without spawning a process.
+ * @param {{files: number, spans: number}} stats measured counts
+ * @param {number} suspectCount measured suspects
+ * @param {{check?: boolean, ceiling?: number, floor?: number, fileFloor?: number}} [options]
+ * @returns {{failed: boolean, errors: string[]}}
+ */
+export function verdict(stats, suspectCount, options = {}) {
+	const check = options.check ?? false;
+	const ceiling = options.ceiling ?? CEILING;
+	const floor = options.floor ?? FLOOR;
+	const fileFloor = options.fileFloor ?? FILE_FLOOR;
+	const errors = [];
+	if (stats.spans < floor || stats.files < fileFloor) {
+		errors.push(
+			`check-spec-bare-cites: only ${stats.spans} span(s) in ${stats.files} file(s) (floors ` +
+				`${floor}/${fileFloor}) — the scanner is broken, not the tree clean.`,
+		);
+	}
+	if (check && suspectCount > ceiling) {
+		errors.push(
+			`check-spec-bare-cites: ${suspectCount} suspect(s) exceed the ceiling ${ceiling} — re-read ` +
+				"the span against the oracle, correct it, and lower the ceiling once a family is done.",
+		);
+	}
+	return { failed: errors.length > 0, errors };
+}
+
+function main() {
+	const args = process.argv.slice(2);
+	const CHECK = args.includes("--check");
+	const argValue = (name) => {
+		const i = args.indexOf(name);
+		return i >= 0 ? args[i + 1] : null;
+	};
+	const rootArg = argValue("--root");
+	if (rootArg) process.chdir(resolve(rootArg));
+	const oraclePath = argValue("--oracle") ?? resolve("_blobs_/gemrb-master/gemrb");
+	try {
+		if (!statSync(oraclePath).isDirectory()) throw new Error("not a directory");
+	} catch (error) {
+		console.log(
+			`check-spec-bare-cites: SKIPPED — no oracle checkout at ${
+				relative(process.cwd(), oraclePath) || oraclePath
+			} (${error.message}). The GemRB sources are local-only (rule 2), so cite freshness is ` +
+				"checked where they exist.",
+		);
+		return;
+	}
+	const { stats, suspects, orphans, byFile } = treeSuspects(indexOracle(oraclePath));
+	console.log(
+		`check-spec-bare-cites: ${stats.spans} bare span(s) in ${stats.files} page(s) — ` +
+			`${stats.ok} attributed, ${stats.overrun} past EOF, ${stats.blank} on a blank line, ` +
+			`${stats.orphan} with no candidate file (${suspects.length} suspect(s), ceiling ${CEILING}); ` +
+			`${stats.annotations} attached code-span index(es) are cycles, not cites`,
+	);
+	// The gate prints the summary only; the full list is for a person fixing a family.
+	const overCeiling = suspects.length > CEILING;
+	if (!CHECK || overCeiling) {
+		for (const s of suspects) {
+			console.log(`  ${s.file}:${s.line} ${s.kind} ${s.cite}${s.detail ? ` (${s.detail})` : ""}`);
+			if (s.text) console.log(`      ${s.text}`);
+		}
+		for (const page of byFile.sort((a, b) => b.suspects - a.suspects)) {
+			console.log(`  ${page.file}: ${page.suspects} suspect(s) of ${page.spans} span(s)`);
+		}
+		// Not suspects — no candidate is visible at all — but every one of them is invisible to
+		// every resolver, so they are named for the person who can add the file name.
+		for (const orphan of orphans) {
+			console.log(`  ${orphan.file}:${orphan.line} orphan ${orphan.span} (nothing named near it)`);
+			if (orphan.text) console.log(`      ${orphan.text}`);
+		}
+	}
+	const result = verdict(stats, suspects.length, { check: CHECK });
+	for (const error of result.errors) console.error(error);
+	if (result.failed) process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) main();
