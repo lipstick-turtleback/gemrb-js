@@ -45,8 +45,7 @@ trigger_harmlessopened(0x9d), openerID)` — and symmetric
    `world.onResetTargetMode?.()` (the boot pass drops the event — boot
    happens before any cursor state exists).
 
-`Door::SetDoorLocked` (`:144–160`) only flips the `DOOR_LOCKED` flag (and
-plays `DS_KEYOPEN` on unlock with `playsound`; sound unported) and is
+`Door::SetDoorLocked` (`:144–160`) only flips the `DOOR_LOCKED` flag (and, with `playsound`, plays the door's own `LockSound` / `UnLockSound` at `toOpen[0]` on the spatial preset and actions channel — the engine's `Door.playDoorSound`) and is
 idempotent per state.
 
 ## 2. `Door::UpdateDoor` — position, paint, InfoPoint (`Door.cpp:65–101`)
@@ -98,8 +97,7 @@ modelled **through the flags, not a tile store**: the loop's per-cell
 `anim[0]` (closed) vs `anim[1]` (open), so a renderer holding both tile
 variants needs nothing beyond the door's live state — see §14.
 `DoorTrigger::SetState` (`Door.cpp:27–40`) swaps the open/closed wall groups
-and resets the map stencil viewport (`door-verify.test.js`). We surface the sound as `{ kind: "sound", resRef, pos:
-toOpen[0] }` for the host (audio unported).
+and resets the map stencil viewport (`door-verify.test.js`). The engine plays the open/close sound at `toOpen[0]` through `Door.playDoorSound`.
 
 ## 4. Door-blocking semantics (`PathFinder.cpp`)
 
@@ -257,9 +255,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - The WED door tile overlay and wall stencils (`ToggleTiles :118–120`,
   `TileMap::UpdateDoors` → `Door::SetNewOverlay`) follow the door state
   (§3, §14; wall groups r1198).
-- Sounds returned as events; audio host unported (incl. ToggleDoor's
-  refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL`, `Actions.cpp:2642–2644`, and the
-  pick-success `DS_PICKLOCK`).
+- Sounds are played by the engine, including ToggleDoor's refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL` (`Actions.cpp:2642–2644`, engine `ActionLinks.js`) and the pick-success `DS_PICKLOCK` (`Highlightable.js`).
 - The GUI door click path landed in round 73: `Door::HitTest` (§11),
   `TileMap::GetDoor(Point)` ≡ `doorAt`, hover/click through
   `hoverTarget`/`defaultActionFor` and the host `orderDoor` → real opcodes.
@@ -376,8 +372,7 @@ canDetectTrap` duck-types the virtual (calls `obj.canDetectTrap?.()`
   secret-only, visible-bail, strict `skill > (signed) DiscoveryDiff`
   (signed wrap quirk kept), `DOOR_FOUND`, BG2 branch queues
   `trigger_detected (0x54)` with the **actorID**. Ported as
-  `Door.tryDetectSecret()` returning the found verdict; `DS_FOUNDSECRET`
-  audio unported, `HAS_EE_EFFECTS` branch dead on BG2.
+  `Door.tryDetectSecret()` returning the found verdict; `DS_FOUNDSECRET` plays through `playFoundSecret` (`Highlightable.js`), and the `HAS_EE_EFFECTS` branch is ported but dead on BG2.
 - Callers: the Ctrl+D cheat key only (`GameControl.cpp:945–952`, behind the
   Ctrl modifier gate `:1153–1157` and `CheatEnabled()` `:886–893`), and the
   cursor law (`:1382–1390`) nulls `overMe` for invisible doors, which makes
