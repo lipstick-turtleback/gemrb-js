@@ -20,6 +20,7 @@ export const examples = [
 	"scripting/action-queue",
 	"scripting/banter",
 	"scripting/events",
+	"scripting/object-selectors",
 	"scripting/registrations",
 	"scripting/script-timers",
 	"scripting/variables",

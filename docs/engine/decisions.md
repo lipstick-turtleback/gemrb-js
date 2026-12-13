@@ -1,3 +1,5 @@
+- **2026-12-13 · Object selection.** Follow the arguments of each native [rank handler](mechanics/scripting/object-selectors.md#ranked-selectors). Keep the port discrepancy SOBJ-1 separate from observed archive contents. [Audit](archive/audits/audit-object-selection-2026-12-13.md).
+
 - **2026-12-13 · Banter scheduling.** Use the [current chapter](mechanics/scripting/banter.md) for timer gates and voice selection. Retire the simulation notes. Keep archive counts separate from effective tables and track BANT-1 through BANT-3 for port differences. [Audit](archive/audits/audit-banter-2026-12-13.md).
 
 - **2026-12-13 · Dialogue and journal evidence.** Keep authored data counts separate from [selection traces](mechanics/scripting/dialog.md) and [journal mutation tests](mechanics/scripting/journal.md). Record the competing save byte interpretations and limit runtime claims to the traced implementations. [Audit](archive/audits/audit-dialogue-journal-2026-12-13.md).

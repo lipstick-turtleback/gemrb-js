@@ -2,6 +2,8 @@
 
 [Specification](../../index.md) · [Linking algorithm](../registrations.md) · [Object filter execution](../object-selectors.md)
 
+[Executable registration checks](../../../../tests/scripting/registrations/objects.test.js)
+
 Find the script spelling in the first column. The next two columns locate the registration in GemRB core/GameScript/GameScript.cpp and the handler definition in core/GameScript/Objects.cpp. Numbers following @ are source lines. A dash in the handler column means a null function pointer. Use these source lines to find the implementation. File opcodes come from IDS.
 
 Classic columns give IESDP numeric matches by name for BG1 TotS, BG2 ToB and IWD TotL. A dash means no exact match in the sampled source. Base lists installations where this specific registration wins at least one linked slot before GemRB overrides. **All** includes the BG2 demo and all three EEs. **EE** covers all three EEs. D = demo, B = BG:EE, S = BG2:EE and I = IWD:EE. A dash there can reflect a different alias, an unbound name or a null entry. See [coverage and limitations](../registrations.md#coverage-and-limitations).

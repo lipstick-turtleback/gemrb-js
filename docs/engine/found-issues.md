@@ -2,6 +2,14 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-13T16:05Z · Ranked object selection
+
+[Audit](archive/audits/audit-object-selection-2026-12-13.md) · [Reproduction vectors](mechanics/scripting/object-selectors.md#ranked-selectors)
+
+| id     | severity | subsystem · port location                      | oracle cite                                                                                  | finding                                                                                                                                                              | status |
+| ------ | -------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| SOBJ-1 | P3       | scripts · `core/GameScript/ScriptLinks.js:220` | `GameScript/Objects.cpp:805–853`, `GameScript/Matching.h`, `GameScript/Matching.cpp:721–770` | FarthestEnemyOf uses reversed unsigned keys for rank one. With enemies at 0, 16 and 32 it selects the colocated actor. Native arguments select 32. Ties also differ. | open   |
+
 ## 2026-12-13T15:50Z · Party banter and boredom
 
 [Audit and reproduction cases](archive/audits/audit-banter-2026-12-13.md).
