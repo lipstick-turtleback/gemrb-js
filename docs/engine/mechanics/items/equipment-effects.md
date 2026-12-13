@@ -1,4 +1,4 @@
-# Spec: equipment effects — the ITM equipping feature block
+# Equipment effects — the ITM equipping feature block
 
 Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
 `core/Item.cpp` (`GetEffectBlock`, `GetWeaponHeaderNumber`),

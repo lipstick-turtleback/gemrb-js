@@ -1,4 +1,4 @@
-# Spec: weapon enchantment, item flags, and Protection:Weapons (op 120)
+# Weapon enchantment, item flags, and Protection:Weapons (op 120)
 
 Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 `core/EffectQueue.cpp` (WeaponImmunity), `core/Scriptable/Actor.cpp`

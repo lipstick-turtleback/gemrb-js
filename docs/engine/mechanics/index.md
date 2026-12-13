@@ -74,20 +74,20 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Resource formats and tables
 
-| Chapter                                             | Scope                                                                                                |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [Resource search](resources/resource-search.md)     | Mount priority, mod overlays, cached directories and descriptor dispatch                             |
-| [2DA format](resources/2da-format.md)               | Stream decoding, row and column boundaries, defaults and numeric search                              |
-| [IDS symbols](resources/ids-symbols.md)             | Header probes, duplicate entries, lookup direction, script prototypes and port differences           |
-| [Talk tables](resources/talk-tables.md)             | TLK V1, string selection, voice playback, tokens and localization                                    |
-| [INI files](resources/ini-format.md)                | Section parsing, duplicate precedence, typed values and comment dialects                             |
-| [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements                         |
-| [Game data tables](resources/game-data-tables.md)   | Spec: GameData table-driven lookups                                                                  |
-| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)                                   |
-| [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                           |
-| [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)                               |
-| [SPL spells](resources/spl-format.md)               | SPL V1/V2 header, ability and casting-effect tables, flag normalization, BG2:EE archive observations |
-| [Bitmap resources](resources/bitmap-resources.md)   | MOS and BAM resources backed by PVRZ                                                                 |
+| Chapter                                             | Scope                                                                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| [Resource search](resources/resource-search.md)     | Mount priority, mod overlays, cached directories and descriptor dispatch                                             |
+| [2DA format](resources/2da-format.md)               | Stream decoding, row and column boundaries, defaults and numeric search                                              |
+| [IDS symbols](resources/ids-symbols.md)             | Header probes, duplicate entries, lookup direction, script prototypes and port differences                           |
+| [Talk tables](resources/talk-tables.md)             | TLK V1, string selection, voice playback, tokens and localization                                                    |
+| [INI files](resources/ini-format.md)                | Section parsing, duplicate precedence, typed values and comment dialects                                             |
+| [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements                                         |
+| [Game data tables](resources/game-data-tables.md)   | `GameData` table cache: `FindTableValue`, resref tables, fists, area aliases, spell protections, item sounds and use |
+| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)                                                   |
+| [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                                           |
+| [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)                                               |
+| [SPL spells](resources/spl-format.md)               | SPL V1/V2 header, ability and casting-effect tables, flag normalization, BG2:EE archive observations                 |
+| [Bitmap resources](resources/bitmap-resources.md)   | MOS and BAM resources backed by PVRZ                                                                                 |
 
 ### Areas and exploration
 
@@ -128,19 +128,19 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Magic and effects
 
-| Chapter                                                   | Scope                                                                                                     |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [Spellcasting](magic/spellcasting.md)                     | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and status changes. |
-| [Spellbook and learning](magic/spellbook-and-learning.md) | known/memorized bookkeeping, learn/scribe rules                                                           |
-| [Casting time](magic/casting-time.md)                     | casting-time initiative, speed factor, interruption window                                                |
-| [Time Stop](magic/time-stop.md)                           | Opcode 231, duration preparation, owner immunity, projectile suspension and expiry                        |
-| [Casting window](magic/casting-window.md)                 | spell-cast timing/sequencer window, concentration                                                         |
-| [Spell disruption](magic/spell-disruption.md)             | hit/damage disruption, concentration checks                                                               |
-| [Spell protection](magic/spell-protection.md)             | spell protections, op 146/147 interactions, spell shield                                                  |
-| [Spell cast opcode](magic/spell-cast-opcode.md)           | Spell:Cast (op 146) forced casts via the action bridge                                                    |
-| [Wild surge](magic/wild-surge.md)                         | wild surge roll, surge table, Nahal's reckoning                                                           |
-| [Effects](magic/effects.md)                               | effect record, timing modes, queue lifecycle, opcode dispatch                                             |
-| [Projectiles](magic/projectiles.md)                       | PRO decode, flight, impact, cast-through-projectile                                                       |
+| Chapter                                                      | Scope                                                                                                     |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| [Spellcasting](magic/spellcasting.md)                        | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and status changes. |
+| [Spellbook and learning](magic/spellbook-and-learning.md)    | known/memorized bookkeeping, learn/scribe rules                                                           |
+| [Casting time](magic/casting-time.md)                        | casting-time initiative, speed factor, interruption window                                                |
+| [Time Stop](magic/time-stop.md)                              | Opcode 231, duration preparation, owner immunity, projectile suspension and expiry                        |
+| [Sequencer and contingency windows](magic/casting-window.md) | GUIMG sequencer and contingency editors, stored-spell confirmation, `CountEffects`                        |
+| [Spell disruption](magic/spell-disruption.md)                | hit/damage disruption, concentration checks                                                               |
+| [Spell protection](magic/spell-protection.md)                | spell protections, op 146/147 interactions, spell shield                                                  |
+| [Spell cast opcode](magic/spell-cast-opcode.md)              | Spell:Cast (op 146) forced casts via the action bridge                                                    |
+| [Wild surge](magic/wild-surge.md)                            | wild surge roll, surge table, Nahal's reckoning                                                           |
+| [Effects](magic/effects.md)                                  | effect record, timing modes, queue lifecycle, opcode dispatch                                             |
+| [Projectiles](magic/projectiles.md)                          | PRO decode, flight, impact, cast-through-projectile                                                       |
 
 ### Items and trade
 

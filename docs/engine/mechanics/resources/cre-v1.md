@@ -1,4 +1,4 @@
-# Spec: CRE V1.0 (classic BG2/BG1 creature files)
+# CRE V1.0 (classic BG2/BG1 creature files)
 
 Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp` (master) —
 `GetActorBG` starts at `CREImporter.cpp:1286` — cross-checked against IESDP

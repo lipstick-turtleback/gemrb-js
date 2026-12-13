@@ -1,4 +1,4 @@
-# Spec: Spell:Cast (op 146) — forced casts via the action bridge
+# Spell:Cast (op 146) — forced casts via the action bridge
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_cast_spell`), `core/GameScript/
 GSUtils.cpp` (SpellCore). Status: ported round 256 (pass-3 recheck), pinned by

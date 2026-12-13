@@ -1,4 +1,4 @@
-# Spec: boot order — from opening a folder to the first game frame
+# Boot order — from opening a folder to the first game frame
 
 The question this spec answers (after r2281, owner report: _opening a game folder
 did not start the game correctly and took the debug quickstart by default_): **in

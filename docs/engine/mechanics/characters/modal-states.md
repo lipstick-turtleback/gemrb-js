@@ -1,4 +1,4 @@
-# Spec: modal ability state machine
+# Modal ability state machine
 
 Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 :6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, Modal struct :293),

@@ -1,4 +1,4 @@
-# Spec: casting time (mental speed + CastingSpeedModifier) — BG2
+# Casting time (mental speed + CastingSpeedModifier) — BG2
 
 Oracle: `core/Scriptable/Scriptable.cpp` (`Scriptable::SpellCast`),
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_castingspeed_modifier`),

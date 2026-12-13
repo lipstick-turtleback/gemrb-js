@@ -1,4 +1,4 @@
-# Spec: condition states — Stun (op 45/46) and Hold (op 175/185/162)
+# Condition states — Stun (op 45/46) and Hold (op 175/185/162)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_set_stun_state`,
 `fx_cure_stun_state`, `fx_hold_creature`, `fx_cure_hold_state`),

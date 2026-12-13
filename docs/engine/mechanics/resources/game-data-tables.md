@@ -1,4 +1,4 @@
-# Spec: GameData table-driven lookups
+# GameData table-driven lookups
 
 For byte decoding and the query contract, see [2DA files and table queries](2da-format.md).
 

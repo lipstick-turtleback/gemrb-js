@@ -1,4 +1,4 @@
-# Spec: wild-magic surge check
+# Wild-magic surge check
 
 Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
 `HandleHardcodedSurge` :1495, `CastSpell` :1301–1340), `core/GameData.cpp`

@@ -1,4 +1,4 @@
-# Spec: effects, stats pipeline, magic item / spell application
+# Effects, stats pipeline, magic item / spell application
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`, `core/Actor.cpp`
 (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`

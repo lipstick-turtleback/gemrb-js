@@ -1,4 +1,4 @@
-# Spec: movement, searchmap, pathfinding
+# Movement, searchmap, pathfinding
 
 Ground truth: `core/Scriptable/Movable.cpp`, `core/PathFinder.cpp`,
 `core/Map.cpp`, `core/Scriptable/Actor.cpp` (GemRB master; lines verified

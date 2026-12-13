@@ -1,4 +1,4 @@
-# Spec: spell learning — Spell:Learn (op 147) / Actor::LearnSpell
+# Spell learning — Spell:Learn (op 147) / Actor::LearnSpell
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_learn_spell`), `core/Scriptable/
 Actor.cpp` (`Actor::LearnSpell`), `core/Spellbook.h` (LS_* flags), `core/Spellbook.cpp`

@@ -1,4 +1,4 @@
-# Spec: spell-level absorption (minor globe) and the globe overlays
+# Spell-level absorption (minor globe) and the globe overlays
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_protection_spelllevel`,
 `fx_set_minorglobe_state`, `fx_set_shieldglobe_state`), `core/EffectQueue.cpp`

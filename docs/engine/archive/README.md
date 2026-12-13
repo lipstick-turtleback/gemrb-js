@@ -29,6 +29,7 @@ Each summary sits beside its folder of supporting reports.
 - [Format and fixture coverage audit](format-coverage.md)
 - [Earlier gameplay coverage table](mechanics-coverage.md)
 - [Original demo-route and subsystem audit](audits/feature-audit.md)
+- [Spellbook casting window, option B design record](casting-window-option-b.md) (rounds 260–261, retired `@grb/sim`)
 
 ## Audit reports
 

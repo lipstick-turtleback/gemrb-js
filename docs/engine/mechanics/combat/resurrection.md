@@ -1,4 +1,4 @@
-# Spec: resurrection — Cure:Death (op 32) / Raise Dead
+# Resurrection — Cure:Death (op 32) / Raise Dead
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_cure_dead_state`, `Resurrect` helper),
 `core/Scriptable/Actor.cpp` (`Actor::Resurrect`). Status: ported round 254 (pass-3
