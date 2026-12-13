@@ -46,7 +46,7 @@ then right-trim space, tab, carriage return and newline (`DataStream.h:36,
 `itemexcl.2da` by that name and stores column 0 as `ItemExcl`
 (`ITMImporter.cpp:217–222`); looking up before assigning `Name` silently loses
 every exclusion mask. `ItemMgr` owns the `tooltip`, `itemexcl` and `itemdial`
-tables (`ItemMgr.cpp:14–19`), and boot injects that canonical manager into the
+tables (`ItemMgr.cpp:13–15`), and boot injects that canonical manager into the
 item loader.
 
 An explicit nonzero `WeaProf` byte wins. Otherwise `GetProficiency(itemType)`

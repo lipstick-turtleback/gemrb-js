@@ -12,7 +12,7 @@ primary tile (an index list, so a cell can animate), an optional secondary tile,
 overlay mask whose bits pick the overlays (water, lava…) drawn under the cell.
 
 **Classic BG2 (8-bit tiles).** GemRB draws a water cell as three layers
-(`TileOverlay.cpp:63–96`):
+(`TileOverlay.cpp:63–93`):
 
 1. the primary tile;
 2. the water at `HALFTRANS` over the whole square;

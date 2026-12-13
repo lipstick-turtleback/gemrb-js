@@ -10,7 +10,7 @@ RDFT tables) are **not** restated here. Those bodies carry their own oracle cite
 in `plugins/MVEPlayer/*.js` and `plugins/BIKPlayer/*.js`, and their laws are pinned case by case; a
 change inside a decoder reads that file, not this one. Everything a _host_ or a _caller_ needs is here.
 
-## 1. `MoviePlayer` — the abstract player (`core/MoviePlayer.h:34–127`, `core/MoviePlayer.cpp:19–126`)
+## 1. `MoviePlayer` — the abstract player (`core/MoviePlayer.h:34–122`, `core/MoviePlayer.cpp:19–126`)
 
 A movie is a **`Resource`**, not a `Video` stream: `Interface` fetches it by ref through the resource
 manager and it registers under the `MoviePlayer` type id (`core/MoviePlayer.cpp:19`). A concrete
