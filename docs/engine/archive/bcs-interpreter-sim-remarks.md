@@ -144,3 +144,26 @@ re-arms by returning `undefined` (hold) instead of re-adding the action.
   `CreateVisualEffectObject`/`CreateVisualEffect` resolve the target
   (silent miss on failure, `Actions.cpp:1970` — GemRB's `AddSpriteEffect`
   would log nothing either) and drop the sprite (no visual layer).
+
+## §18 Recruitment after the rescue
+
+The sim keeps the live actor in the area, restamps
+its footprint as a PC, and stores the join trigger on the game sender
+(`Scriptable.h:120`, `Triggers.cpp:3515–3518`). The campaign roster is
+placement data, so it does not need a separate live NPC deletion.
+The browser names the recruit in the Game Log. Kit refresh, portrait
+replacement, quickslots, expansion dialogue and `JoinPartyOverride`
+remain pending.
+
+## §21 Party XP
+
+The sim uses the actor's
+current CRE class until inactive dual classes are modeled.
+
+## §8 Dialogue family
+
+busy-target resolution simplified (we open on
+the owner's talk target without GemRB's full `GetActorForTalk` search);
+`talkCount++` runs before the async `openDialog`, so `NumTimesTalkedTo`
+(trigger 0x39) counts openings, not completions — matches upstream's
+increment at `StartDialogue`.

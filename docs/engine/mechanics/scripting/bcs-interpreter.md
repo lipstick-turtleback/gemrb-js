@@ -234,7 +234,7 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 8. Script engine law census (rounds 56–57, landed)
 
-Sections 8–21 are round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks (sim files, host seams, listed deviations) describe the sim unless a passage names engine code; check the engine module before relying on one. Sections 1–7 and 22 onward describe the current engine.
+Sections 8–21 began as round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks were checked against the engine on 2026-12-13 and now name engine code; the replaced sim remarks are [archived](../../archive/bcs-interpreter-sim-remarks.md). A passage that still says "the retired sim" is history, kept for context.
 
 - [Wait operands](action-queue.md#blocking-waits) use int0. The earlier simulation read int1.
 - **Same-cell stop law** (`Movable.cpp:783` `Movable::WalkTo`): when the
@@ -248,11 +248,7 @@ Sections 8–21 are round notes written against the retired simulation. Their up
   limb runs **before** the path search. The structural engine distinguishes [Stop from ClearPath](action-queue.md#cancellation-modes).
 - [SetInterrupt](action-queue.md#script-facing-controls) changes IF_NOINT. A nonzero operand enables interruptions.
 - **Dialogue family** (0x8 `Dialogue`, 0xC6 `StartDialogueNoSet`,
-  `Actions.cpp:2045`/`:2317`): busy-target resolution simplified (we open on
-  the owner's talk target without GemRB's full `GetActorForTalk` search);
-  `talkCount++` runs before the async `openDialog`, so `NumTimesTalkedTo`
-  (trigger 0x39) counts openings, not completions — matches upstream's
-  increment at `StartDialogue`.
+  `Actions.cpp:2045`/`:2317`): the engine resolves the speaker and target in `beginDialog` (`core/GameScript/GSUtils.js`). `TalkCount` rises in `DialogChooseInitial` under `DF_TALKCOUNT` (`DialogHandler.cpp:230–257`, engine `DialogHandler.js`), after the top-level condition is chosen, so `NumTimesTalkedTo` (trigger 0x39) counts openings, not completions.
 - **`NumTimesTalkedTo` family** (`Triggers.cpp:1347/1361/1375`, disc ids
   0x39–0x3b): compares the operand's (default sender) `TalkCount` against
   int0 **unsigned** (`(ieDword) int0Parameter`) — a negative int0 wraps and
@@ -368,7 +364,7 @@ activation laws out of GemRB produced the map-level spec
   phantom dialog's 90-ft trigger).
 - **Clock family** (`Triggers.cpp:3262–3288`) rides `GemRB::Schedule(mask,
 GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): `hour_sec = 300`, `hour_size = 4500`,
-  day = 7200 s; sim equivalent `1 << Math.floor(((t − 2250) >>> 0 / 15 % 7200) / 300)`
+  day = 7200 s; JS equivalent `1 << Math.floor(((t − 2250) >>> 0 / 15 % 7200) / 300)`
   — 2250 = the dawn hour offset GemRB folds into `GameTime`
   (`Interface.cpp:908–911`). **Upstream quirks verbatim**: hour 0 = the
   end-of-day alias of 24; `TimeGT(h)` valid 0..22, mask `bits h..23`;
@@ -783,13 +779,7 @@ column before adding the actor to the party
 exploration, emits the join trigger once, removes the actor from
 the NPC store and appends the same instance to the party order
 (`Game.cpp:433–474/491–505`). A normal scripted join leaves the
-selection alone. The sim keeps the live actor in the area, restamps
-its footprint as a PC, and stores the join trigger on the game sender
-(`Scriptable.h:120`, `Triggers.cpp:3515–3518`). The campaign roster is
-placement data, so it does not need a separate live NPC deletion.
-The browser names the recruit in the Game Log. Kit refresh, portrait
-replacement, quickslots, expansion dialogue and `JoinPartyOverride`
-remain pending.
+selection alone. The join trigger is stored on the game sender (`Scriptable.h:120`, `Triggers.cpp:3515–3518`). The engine ports both halves: `joinPartyCore` (`core/GameScript/ActionLinks.js`, shared by `JoinParty` and `JoinPartyOverride`) covers the area guard, `MC_BEENINPARTY`, `EA_PC`, the DPLAYER scripts and the `pdialog` join file (`25JOIN_DIALOG_FILE` under ToB). `Game.joinParty` (`core/Game.js`) covers kit refresh, quickslots, the join date, protagonist portrait replacement, the `JP_OVERRIDE` NPC removal and the party append. Tests: `join-party.test.js`.
 
 The active engine opening test now verifies recruitment explicitly after
 pressing the final End button. The earlier check only verified that the dialog
@@ -995,8 +985,7 @@ resolves that row to `*`. Each actor's share uses `WISXPBON` and the
 active class's positive `XPCAP` (`Actor.cpp:1973–2004/8172–8207`,
 `Interface.cpp:132–164/4032–4039`). The demo supplies `XPCAP` and
 `CLASS.IDS`. With `CLASTEXT` absent, the cap is found by class symbol.
-`WISXPBON` is absent and the bonus is zero. The sim uses the actor's
-current CRE class until inactive dual classes are modeled. The route
+`WISXPBON` is absent and the bonus is zero. The engine's `Actor.addExperience` takes the cap index from `getActiveClass()`, which handles inactive dual classes as upstream does. The route
 test verifies 1,500 XP per party member and retention in a GAM/SAV
 round trip.
 
