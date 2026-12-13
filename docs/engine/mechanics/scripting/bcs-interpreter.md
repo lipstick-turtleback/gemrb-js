@@ -409,10 +409,10 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
   decimal except `0x2 AttackedBy`, `0x20 HitBy`, `0x2F Heard`; ids missing
   from the KEY fall back to the numeric-id handlers. The 0x4000 flag bit is never part of the opcode: the engine masks trigger ids with `& 0x3fff` (`ParseBCS.js`, `ScriptTables.js`). Handlers are looked up by the **split name** (before `(`).
 
-Tests: `script-stats-identity.test.js` (13 pins incl. the TimeLT quirk, the
+Tests: the retired sim's `script-stats-identity.test.js` (13 pins incl. the TimeLT quirk, the
 signed/unsigned split, the Alignment nibble math, the ellipse boundary),
-`combat-reactions-real-disc.test.js` (real AR0601 scripts — mephit
-retaliation with the honest LeaderOf), `script-registry.test.js` (id binds).
+the retired sim's `combat-reactions-real-disc.test.js` (real AR0601 scripts — mephit
+retaliation with the honest LeaderOf), the retired sim's `script-registry.test.js` (id binds).
 
 ## 11. Typed IDS operands and the EQUIP family (round 64, landed)
 
@@ -452,7 +452,7 @@ no-handler warning resolves the symbol through ACTION.ids
 (`actionSymbolById`, ids entries scanned by `value === id`; unbound opcodes
 included) → `EQUIPRANGED (#174)`.
 
-Tests: `script-boolean-ids.test.js` (synthetic + GRB_TEST_DATA block).
+Tests: the retired sim's `script-boolean-ids.test.js` (synthetic + GRB_TEST_DATA block).
 
 ## 12. Weapon reach and the AttackCore walk-or-swing (round 65, landed)
 
@@ -706,7 +706,7 @@ stacks and yields zero on a missing target (`GSUtils.cpp:2551–2569`), while
 enabled (`Triggers.cpp:890–927`). `Inventory::CountItems` sums charges
 only for entries marked `IE_INV_ITEM_STACKED` (`Inventory.cpp:263–290`).
 
-Tests in `script-inventory.test.js` cover a live transfer, required flags,
+Tests in the retired sim's `script-inventory.test.js` cover a live transfer, required flags,
 the dead-slot quirk, and the compiled DOOREXIT and AR1512 triggers against
 demo resources. CRE item mounting is documented in [inventory.md](../items/item-icons-and-trade.md).
 
@@ -929,7 +929,7 @@ QueryDefault())` grants the table's line-2 default only when
     `gold = −1` and `AddGold(+1)` **mints one gold**, even from an empty
     pool (`0 > −1`). Quirk kept verbatim.
 
-Tests in `script-actions-take.test.js` pin the clamp, the silent
+Tests in the retired sim's `script-actions-take.test.js` pin the clamp, the silent
 `AddGold(0)`, the unsigned take-all, the limlim credit, the reverse
 scan's last-match rule, the STACKED split, `setflag`, every `MIC`
 limb including the lost-not-gained quirk, the message matrix across the
@@ -996,7 +996,7 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). All 26 ids are now registered in `script-actions.js`;
-the AR0602 boot test (`script-actions-census.test.js`) asserts **zero**
+the AR0602 boot test (the retired sim's `script-actions-census.test.js`) asserts **zero**
 `no handler` lines through `IMOEN10`. The laws, in citation order:
 
 - **Operand slot law (EE compiled layout, `ParseBCS.cpp:241`

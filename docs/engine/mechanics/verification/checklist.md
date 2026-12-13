@@ -278,7 +278,7 @@ Use the [HUD and action bar](../interface/message-window-and-action-bar.md) and
 ## Verification log (grb-js, 2026-11-12, round 178)
 
 Revision f5d86d6+; demo data (`_blobs_/bg2-demo/game`), BG2 SoA, dev build.
-Focused suites run: `combat.test.js` (18), `defense.test.js`,
+Focused suites run: the retired sim's `combat.test.js` (18), the retired sim's `defense.test.js`,
 `equipment-effects`, `spell-casting`, `have-spell`; full `npm test` 827,
 `GRB_TEST_DATA=1` 886, e2e 82.
 

@@ -442,7 +442,7 @@ DOOR_OPAQUE is **replaced wholesale by SIDEWALL** — opaque doors block LOS
 without the ray ever asking about doors. IMPASSABLE (bit 0),
 DOOR_IMPASSABLE and ACTOR stamps never block. SIDEWALL arrives from SR.bmp
 terrain nibble 10 (`AREImporter.cpp:59–77`, `terrain.2da`-overridable); the
-demo's AR0601 ships none (census in `los-real-disc.test.js`).
+demo's AR0601 ships none (census in the retired sim's `los-real-disc.test.js`).
 
 Both consumers of this predicate are now ported: AttackCore's LOS redirect
 (GSUtils.cpp:1585, round 67) and the `PF_SIGHT` goal filter (PathFinder.cpp:
@@ -498,11 +498,11 @@ halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
   reaching across the wall — default refuses the out-of-sight stop and routes
   to the first in-range cell that sees the destination; `pfSight:false`
   accepts the out-of-sight stop; `goalDistancePx:0` reaches the dest cell
-  regardless (exact-cell leg). `pathfinder.test.js` (round 68).
+  regardless (exact-cell leg). the retired sim's `pathfinder.test.js` (round 68).
 - LOS rays: cell-mode self-ray clear, target-cell SIDEWALL blocks, IMPASSABLE
   and ACTOR don't, DOOR_OPAQUE blocks via the fixup; AttackCore integration on
-  a wall map (attack → swing vs walk-around), `los.test.js`; real-disc census
-  (AR0601 zero SIDEWALL ⇒ corner-to-corner visible), `los-real-disc.test.js`.
+  a wall map (attack → swing vs walk-around), the retired sim's `los.test.js`; real-disc census
+  (AR0601 zero SIDEWALL ⇒ corner-to-corner visible), the retired sim's `los-real-disc.test.js`.
 - stamp/door interaction: actor in a room with closed door → path fails;
   door opens (DOOR_IMPASSABLE cleared) → path found (re-path path).
 - DoStep golden trace: BG2 rate-15 straight walk (11.32 px/tick folded to
@@ -513,11 +513,11 @@ halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
   it, path re-issued every 15 ticks (assert tick counts); parked actor
   leaves → walk resumes on the next retry boundary.
 - property: A* never passes an IMPASSABLE/UNREACHABLE cell (random maps).
-- LOS (`los.test.js`): DDA cell traces (start skipped, target yielded, tie
+- LOS (the retired sim's `los.test.js`): DDA cell traces (start skipped, target yielded, tie
   takes both axes), the fixup truth table (SIDEWALL/DOOR_OPAQUE block;
   DOOR_IMPASSABLE/ACTOR/IMPASSABLE don't), start-vs-target-cell asymmetry,
   out-of-range cells never block; AttackCore integration: in reach behind a
-  wall ⇒ walk, wall gone ⇒ swing. `los-real-disc.test.js`: AR0601 SR census
+  wall ⇒ walk, wall gone ⇒ swing. the retired sim's `los-real-disc.test.js`: AR0601 SR census
   (zero SIDEWALL cells — the leg is inert on demo data).
 
 ## Movable stance/oracle batch (round 1222, verified)

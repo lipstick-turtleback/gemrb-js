@@ -25,7 +25,7 @@ On an ordinary eligible update, refresh fog, effects and projectiles on the **cu
 
 ## 3.5 Pass-1 parity recheck findings (round 233, all landed + pinned)
 
-The recursive branch diff of this spine (`tick-spine.test.js` pins each law):
+The recursive branch diff of this spine (the retired sim's `tick-spine.test.js` pins each law):
 
 | Law (cite)                                                                                                                                                                                                                                                                           | Was                         | Now                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------- |

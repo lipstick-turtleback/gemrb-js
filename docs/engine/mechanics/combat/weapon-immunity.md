@@ -3,8 +3,7 @@
 Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 `core/EffectQueue.cpp` (WeaponImmunity), `core/Scriptable/Actor.cpp`
 (ModifyWeaponDamage / AdjustEnchantment), `plugins/FXOpcodes/FXOpcodes.cpp`
-(fx_immune_to_weapon). Status: ported round 252 (pass-3 recheck), pinned by
-`protection-weapons.test.js` + the P09 full-shape pin in `equip-real-disc.test.js`.
+(fx_immune_to_weapon). Engine pins: `batch276-effectqueue-immunity.test.js` (the `WeaponImmunity` gate) and `r1565-actor-modifyweapondamage.test.js` (the damage path). The first port (round 252) lived in the retired sim.
 `AdjustEnchantment` was verified and pinned in round 1284.
 
 ## The weapon enchantment + item-flags model (op 120 prerequisite)

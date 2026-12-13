@@ -295,7 +295,7 @@ pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 Upstream stores stats as `ieDword` = **uint32** (`ie_types.h:30`;
 `Actor.h:448–452`: `stat_t`/`stats_t` are unsigned) — stat underflow
 intentionally wraps (`30 − 35 → 4294967291`), and our
-`stat-mods.test.js` pins that law. AC's signedness is **not** in the stat
+the retired sim's `stat-mods.test.js` pins that law. AC's signedness is **not** in the stat
 array upstream: it lives in the signed `ArmorClass` struct
 (`CombatInfo.h:42–45`, `int total`/`int natural`, `HandleFxBonus(int mod)`).
 
@@ -461,7 +461,7 @@ census of opcode 173 is **exactly three records** — one in each of
 outside `[featuresOffset, extHeadersOffset)` for rings), all
 `p1=100 p2=0 timing=INSTANT_WHILE_EQUIPPED(2) duration=0` → poison-immune
 rings, proven end-to-end (equip → RESISTPOISON 100 → 0 poison damage) by
-the archived SIM fixture `poison-real-disc.test.js`. The live
+the archived sim fixture `poison-real-disc.test.js`. The live
 `itm-real-disc.test.js` covers the equipping-block decode. Opcode 25 and 11
 have zero users in the demo. `fxopcodes.test.js` covers the live port with
 synthetic effect records.

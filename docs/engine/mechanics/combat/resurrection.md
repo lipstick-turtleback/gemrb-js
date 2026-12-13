@@ -1,8 +1,7 @@
 # Resurrection — Cure:Death (op 32) / Raise Dead
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_cure_dead_state`, `Resurrect` helper),
-`core/Scriptable/Actor.cpp` (`Actor::Resurrect`). Status: ported round 254 (pass-3
-recheck), pinned by `raise-dead.test.js`.
+`core/Scriptable/Actor.cpp` (`Actor::Resurrect`). Engine: `fxCureDead` and `Actor.resurrect` (see Port below), pinned in `fxopcodes.test.js`. The first port (round 254) lived in the retired sim.
 
 ## Opcode
 

@@ -370,7 +370,7 @@ upstream's `Modified` sync (normally done by the first `resetStats` pass,
 `Actor.cpp:2890+` — we seed both arrays so combat before the first tick
 already sees the values). Ground truth on the BG2 demo disc (AR0601):
 Fire Mephit carries fire 125 + magic-fire 125, Steam Mephit 100/100,
-Air/Mist/Smoke all zero — asserted in `area-boot-real-disc.test.js`.
+Air/Mist/Smoke all zero — asserted in the retired sim's `area-boot-real-disc.test.js`.
 
 ## The STR ability rows (GetTHAbilityBonus + WeaponDamageBonus, rounds 47–48)
 
@@ -551,9 +551,9 @@ and the engine keeps the declaration default. Deviation: upstream's `assert(this
 (`:7548–7558` precedes `:7561+`) — deviation 15 below applies.
 
 Disc ground truth: no demo CRE boots with a nonzero HELD/CASTERHOLD or any
-STATE_STILL/SLEEP bit (`area-boot-real-disc.test.js` — actors boot mobile
+STATE_STILL/SLEEP bit (the retired sim's `area-boot-real-disc.test.js` — actors boot mobile
 and awake), so auto-hits are proven by synthetic state tables in
-`combat.test.js`: a nat-1 swing (threshold also failing) lands on
+the retired sim's `combat.test.js`: a nat-1 swing (threshold also failing) lands on
 STATE_SLEEP, STATE_FROZEN (STILL subset), HELD and CASTERHOLD targets, and
 still misses an awake one.
 
@@ -602,9 +602,9 @@ Disc ground truth: the demo disc ships **no** stun-damage weapon header and
 **no** op-39 record anywhere in its loose content (`blun17`, the only loose
 weapon, has damageType 2 — bludgeoning; the vampreg rings carry no headers;
 the KEY indexes no ITM/SPL/EFF, round 53 census), so the limb is proven
-synthetically in `sleep-on-fists.test.js` (incl. the unsigned-heal quirk: a
+synthetically in the retired sim's `sleep-on-fists.test.js` (incl. the unsigned-heal quirk: a
 negative _stunning_ damage value passes the guard and lands the target at 1
-HP asleep) and the negative census by `sleep-on-fists-real-disc.test.js`.
+HP asleep) and the negative census by the retired sim's `sleep-on-fists-real-disc.test.js`.
 
 ## GetDefense, decoded — invisibility, DEX→AC and the deflection bucket (round 56)
 
