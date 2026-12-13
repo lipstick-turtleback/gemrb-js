@@ -38,6 +38,9 @@ Each summary sits beside its folder of supporting reports.
 - [Stat modifiers: sim-era deviation list and RefreshEffects port notes](stat-modifiers-sim-notes.md) (rounds 16–303, retired `@grb/sim`)
 - [BCS script execution: retired-sim port remarks](bcs-interpreter-sim-remarks.md) (rounds 61–65, retired `@grb/sim`)
 - [Condition states: retired-sim port notes](conditions-sim-port.md) (rounds 239–269, retired `@grb/sim`)
+- [Spell:Cast (op 146): retired-sim action-queue bridge](spell-cast-opcode-sim-bridge.md) (rounds 256–257, retired `@grb/sim`)
+- [Spell-level absorption: retired-sim notes](spell-protection-sim-notes.md) (rounds 244–245, retired `@grb/sim`)
+- [Ground containers: retired-sim notes](containers-sim-notes.md) (retired `@grb/sim`)
 - [Spellbook casting window, option B design record](casting-window-option-b.md) (rounds 260–261, retired `@grb/sim`)
 
 ## Audit reports

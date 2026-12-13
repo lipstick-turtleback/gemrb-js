@@ -73,9 +73,7 @@ Post-load merges, in GemRB's order:
   = from-stance, col1 = to-stance; stored per-row in `stanceOverride[19]`
   (identity default). Applied by `avatarStance(row, stance)` **before** the
   suffix law (`GetStance`-side equivalent, `:275`). Ported.
-- **shadows.2da**: absent from upstream data → tolerated. **Not ported.**
-- **wingbuff.2da** (`:181–216`): wing animations — **not ported** (wings
-  deferred).
+- **shadows.2da** and **wingbuff.2da** (`:181–216`): merged by `core/Avatars.js` since r1601; a missing `shadows.2da` is tolerated as upstream does.
 - walkscale/runscale/bestiary columns from GemRB's `resdata.ini` are desktop
   config; **not modeled** (deviation).
 

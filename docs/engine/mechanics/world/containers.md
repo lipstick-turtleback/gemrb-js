@@ -13,7 +13,7 @@ ARE **ITEM blocks** (20 B each) are never "items on the ground" on their own —
 `itemIndex..+itemCount` slice of every CONTAINER block. Ground items are CONTAINER blocks of
 type `IE_CONTAINER_PILE` (`TileMap.h:16`, value 4). A pile's ARE block carries no outline: its
 bounding box is synthesized around the position — `AREImporter.cpp:755–766` uses
-`pos-7,-5, 16×12` (`core/are.js` applies the same fallback when `w<=0||h<=0`).
+`pos-7,-5, 16×12` (the engine's `plugins/AREImporter/AREFormat.js` applies the same fallback).
 
 `Map::AddContainer` (`Map.cpp:3262–3275`) just appends; ownership/`globalId` bookkeeping is
 GemRB-internal.
@@ -30,10 +30,10 @@ Scan in **insertion order** (first hit wins); for each container:
 3. First surviving container wins.
 
 `gd::Rect::PointInside` is **half-open** (`x >= x0 && x < x0+w` — vendored GDALib header, not
-in the GemRB checkout; documented inline in `containers.js` `inBBox`). The polygon test is
+in the GemRB checkout; ported as `Region.pointInside` in `core/Region.js`). The polygon test is
 even-odd raycast with strict `<` on the crossing (`pointInPolygon`).
 
-## 3. Flags (`core/Scriptable/Container.h:19–24`, held in `block.flags`)
+## 3. Flags (`core/Scriptable/Container.h:19–24`, held in `Container.Flags`)
 
 | flag            | value   | meaning                                                                                         |
 | --------------- | ------- | ----------------------------------------------------------------------------------------------- |
@@ -41,16 +41,12 @@ even-odd raycast with strict `<` on the crossing (`pointInPolygon`).
 | `CONT_RESET`    | 8       | scripts may close/reset the container                                                           |
 | `CONT_DISABLED` | 32\|128 | broken apart — not pickable; BG2 and PST use different bits, non-overlapping (`Container.h:24`) |
 
-`GroundContainer` (our wrapper) adds only `opened` (state we own; GemRB tracks it inside the
-`Container` Scriptable) and copies the ARE fields the interaction layer needs (`lockDifficulty`,
-`trapped`, `trapDetected`, `trapDetection/RemovalDifficulty`, `keyResRef`, `openFailureText`,
-`launchPos`, `script`, `name`, `bbox`, `polygon`).
+The engine's `Container` (`core/Scriptable/Container.js`, a `Highlightable`) holds these flags and the ARE fields in upstream's names (`LockDifficulty`, `Flags`, `BBox`, …), set by `AREImporter.js`.
 
 ## 4. Random treasure at mount time
 
 Container contents may name **random treasure tables** (ITM resrefs like `RNDTRE01`). GemRB
-resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :3407`) at load —
-we resolve at ARE mount (area-boot), same moment, same semantics. A null resolution is dropped.
+resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :3407`) at load — the engine does the same in `core/Interface.js` `readItem` and `GameData.resolveRandomItem`. A null resolution is dropped.
 
 - `randitem.2da` row for the resref: `cl = atoi(ColumnName(0))`. `cl < 1` → the resref **is** a
   table name: `ReadItemTable(ref, "")` keyed by row name. `cl >= 1` (BG2: 5) → up to 5 treasure
@@ -60,32 +56,27 @@ we resolve at ARE mount (area-boot), same moment, same semantics. A null resolut
   prefix → row name), value = the **whole row**; `label = atoi(ColumnName(0))`.
 - `ItemList` ctor (`Interface.h:132–138`): `WeightOdds = (refs.size() & 1) && label == 2`.
 - `ResolveRandomItem` (`Interface.cpp:3407`), 10 attempts:
-  - non-key entry → `GetItem(resref, true)` (must exist → our `hasItem` probe on the scheduler);
+  - non-key entry → `GetItem(resref, true)` (must exist);
   - pick from row: `WeightOdds ? Roll(2,(N+1)/2,-2) : Roll(1,N,-1)`;
   - `"UP"` (IWD) + key ending `_` → fail; `*`-split → stack, `Usages[0] = 1+Roll(die)-1`;
   - all-digit single part → **gold** into `GoldResRef` (`QueryField(0,0)` of the row, i.e.
     `MISC07`) `Usages[0] = amount`; `no_drop` row → fail (BG2 has no `UP` rows).
 - `ReadItem` (`Interface.cpp:3229`): resref8, expired byte, 3×word usages, flags dword — matches
-  the ARE ITEM block decode in `core/are.js`.
+  the ARE ITEM block decode in `AREFormat.js`.
 
 BG2 census: `randitem.2da` GOLD→`MISC07`; RND→`5`; RNDTRE→`RNDTREAS` etc. `RNDTREAS` col0 =
 `"1"` → WeightOdds false. AR0602: 42 containers, 0 piles (disc census).
 
-## 5. Deviations
+## 5. Port status
 
-- `GroundContainer.opened` is ours; GemRB keeps open state in the `Container` Scriptable and
-  `OpenContainer` (`GameControl.cpp:2040`) also needs the inventory/trade window (unported).
-- Random resolution needs an `hasItem` existence probe (scheduler `.itm` lookup); GemRB has the
-  full `GameScript::Items` registry.
+The engine ports the container as a Scriptable with its own inventory. `OpenContainer`
+opens the GUI script's `Container.js` window (`core/Interface.js`). Lock picking
+(`Highlightable.tryPickLock`), trap detection and disarming, `MergePiles` and
+`AddItemToLocation` (`core/Map.js`), `SanitizeItem` / `ResolveExpiry` and ground-icon
+drawing (`MAX_GROUND_ICON_DRAWN`, `Container.js`) are all ported. The retired sim's
+deviation and deferred lists are [archived](../../archive/containers-sim-notes.md).
 
-## 6. Deferred edges
-
-Trap rolls (`DetectTraps`/`RemoveTraps` — `slttrap.2da` DCs), `TryPickLock` (`Container::TryPickLock` `Container.cpp:133–138`, `Highlightable::TryPickLock` :171), `CONT_RESET` scripting, door item lists, `MergePiles`/`AddItemToLocation`,
-item pickup sounds, `SanitizeCharges`/`SanitizeItem`, `ResolveExpiry`, container area-scripts,
-ground-icon BAM drawing (cap 3 — `MAX_GROUND_ICON_DRAWN`, `Scriptable.h:27`; frame (0,0)
-`Container.cpp:128 GetBAMSprite(itm->GroundIcon, 0, 0)`).
-
-## 7. Lock bashing — `TryBashLock` (round 69, landed)
+## 6. Lock bashing — `TryBashLock` (round 69, landed)
 
 `Container.tryBashLock(actor)` (`core/Scriptable/Container.js`) = `Container::TryBashLock` (`Container.cpp:140–145`) over
 `Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch):
@@ -130,7 +121,7 @@ container scripts and item resources. The temporary host's loot panel reads
 the same inventory. Polygon-based interaction, full script services, and the
 remaining door and info-point import are still to be wired and checked.
 
-## 8. Engine verification sweep (2026-11-26)
+## 7. Engine verification sweep (2026-11-26)
 
 `Container` and the shared `Highlightable` methods were rechecked against
 `Container.{h,cpp}` and `Highlightable.{h,cpp}` and pinned in
