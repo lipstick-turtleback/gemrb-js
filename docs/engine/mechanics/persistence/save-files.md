@@ -4,6 +4,8 @@ Ground truth: `core/SaveGameIterator.cpp` (`DoSaveGame` :387),
 `core/Interface.cpp` (`CompressSave` :3895), `plugins/SAVImporter/SAVImporter.cpp`,
 `plugins/GAMImporter/GAMImporter.{h,cpp}` — all read verbatim this round.
 
+See [variable records](../scripting/variables.md#crossing-a-save-boundary) for game, area and actor state.
+
 ## 1. What a save slot is (BG2)
 
 `data/save/game1/` (slot directory):

@@ -8,6 +8,10 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-13T09:35Z · Variable resolution
+
+[Verification evidence](archive/audits/audit-script-variables-2026-12-13.md). Verified clean for extracted local set and increment records, sampled signed Global comparisons, invalid map veto and EE latch aliasing. Scalar min and max write dispatch is tracked separately.
+
 ## 2026-12-13T09:24Z · Script registrations and queue processing
 
 [Verification evidence](archive/audits/audit-action-queue-2026-12-13.md). Verified clean for common base flag words, object slot occupancy, sampled waits, override dispatch and the clear-mode matrix. Existing EE-only bindings are documented separately from GemRB in the registration census.

@@ -116,7 +116,7 @@ The sim's area script wrapper uses the map's global ID, reserved before
 booting the area actors. GemRB uses one object for both roles (`Map.h:282`).
 The demo's AR0602 opening script writes its area-scoped `NEWGAME` on
 tick one. The next script pass follows the map's phase. See
-[compiled variable scopes](../scripting/bcs-interpreter.md#16-compiled-variable-scopes).
+[compiled variable scopes](../scripting/variables.md).
 
 ## 4. When each subsystem activates — the activation table
 

@@ -124,11 +124,7 @@ Otherwise the update sets `done` and returns false. A continued block leaves
 the queue and the recorded block index alone. The continue value can carry
 into the next script slot (`GameScript.cpp:1859–1927`).
 
-`SetGlobalRandom` and its `SetGlobalRandomPlus` alias share one handler. With
-nonzero int2 it rolls int0 dice of int1 sides plus int2; otherwise it uses
-`RandomNumValue % (int1 - int0 + 1) + int0`, or zero for an invalid range.
-It writes through `SetVariable` with the resref context
-(`Actions.cpp:113–125`, `GameScript.cpp:962`). `SetGlobalTint` sets the window
+For SetGlobalRandom and its Plus alias see [assignment and arithmetic](variables.md#assignment-and-arithmetic). `SetGlobalTint` sets the window
 manager's fade color to the three byte-sized operands and opaque alpha
 (`Actions.cpp:5714–5718`, `RGBAColor.h:14–25`).
 
@@ -769,59 +765,14 @@ demo resources. CRE item mounting is documented in [inventory.md](../items/item-
 
 ## 16. Compiled variable scopes
 
-BCS records encode a scope and variable in one string such as
-`ar0602newgame`, `globalchapter`, or `localspatrol`. GemRB splits an
-implicit scope at character six and skips an optional colon
-(`GSUtils.cpp:1753–1795/1803–1854`). GemRB also merges scoped parameters
-when it compiles text (`GameScript.cpp:158/165/167`,
-`ParseText.cpp:165/343`). The sim's DLG compiler emits the name and
-scope separately. The action and trigger handlers resolve both forms to
-the same case-insensitive address.
-
-- `GLOBAL` belongs to the game. `LOCALS` belongs to the sender. For an
-  area script, its locals are the map's variables. For the game script,
-  its locals are the game globals.
-- `MYAREA` belongs to the sender's current map. An explicit area scope
-  resolves against loaded maps. The sim stores named area variables in
-  the game under their map ID so they survive the browser's in-memory
-  return trips.
-- An unset variable in a valid scope reads as zero. `Global`,
-  `GlobalLT`, and `GlobalGT` compare signed 32-bit values and fail for
-  invalid scopes (`Triggers.cpp:672–710`). `SetGlobal` writes a 32-bit
-  word and `IncrementGlobal` wraps at that width
-  (`Actions.cpp:108–111/3428–3433`). Invalid writes are ignored.
-- See [deadline comparisons](script-timers.md#variables-that-store-deadlines) for the unsigned timer operations. The structural engine binds GlobalTimerExact in [VariableLinks](../../../../packages/engine/src/core/GameScript/VariableLinks.js).
-
-The structural engine uses the game and scriptables' `ieVarsMap` stores.
-Named scopes access only loaded maps via `FindMap` and indexed `GetMap`.
-`KAPUTZ` uses its own store when enabled. With `NO_NEW_VARIABLES`, writes
-update existing keys but leave missing keys absent. Variable names are
-case-insensitive and limited to 32 bytes. The point helpers store x in
-the low half and y in the high half of the unsigned word
-(`GSUtils.cpp:1753–1860`, `Game.cpp:665–683`).
-Variable map values are `ieDword`: assignment and increment wrap to 32 bits
-(`ie_types.h:147–180`). Thus the GAM importer's missing `CHAPTER` value of
-`-1` is `0xffffffff` and the first chapter increment wraps it to zero
-(`GAMImporter.cpp:234–239`, `Game.cpp:1378–1388`).
-
-`GlobalLTGlobal` and `GlobalGTGlobal` compare signed values in two packed
-scopes. `Globals*` and `Locals*` compare unsigned values in a fixed scope.
-`GlobalSetGlobal` copies the first variable into the second.
-`IncrementGlobalOnce` sets the first variable to one and adds to the
-second only when the first read yields zero
-(`Triggers.cpp:713–777`, `Actions.cpp:3403–3407,3437–3447`).
-
-See [timer presence](script-timers.md#variables-that-store-deadlines) for the wider name search used by GlobalTimerStarted. Switch stores the low byte of its variable and returns false before trigger negation (`Triggers.cpp:4881–4886`).
+See [script variables](variables.md) for packing, store ownership, signed and unsigned comparisons, assignment, arithmetic and save records. [Script timers](script-timers.md) covers deadlines and presence tests.
 
 The real-disc test loads AR0602, runs its authored `OnCreation` block
 and checks `AR0602:NEWGAME` on tick one. A later pass sets
 `AR0602:TAKEIMPORTITEMS` and `GLOBAL:CHAPTER`. This proves those quest
 flag writes. GemRB stops at the first selected response unless it ends
 with `Continue()` (`GameScript.cpp:1881–1926/2150–2171`). The opcode
-body is empty (`Actions.cpp:1957–1959`). The sim treats it as response
-flow control. It preserves the queue across continued blocks and slots
-and tracks the running block per actor to avoid restarting it.
-General immediate-action classification is still pending.
+body is empty (`Actions.cpp:1957–1959`). See [action dispatch](action-queue.md) for ordering across continued blocks.
 
 AR0601's Air Mephit (`MEPAIR01`) also exercises the corrected variable
 law. Slot 4 checks `LOCALS:AIRMEPHITCOMBAT` before `ReallyForceSpell`
@@ -1509,40 +1460,14 @@ index and leave the effects entry intact (Interface.cpp:2737–2760).
   (Triggers.cpp:3225–3234/2393–2404, StringConversion.cpp:70–80,
   ParseText.cpp:464–466, ParseBCS.cpp:125–126, GameScript.cpp:240).
 
-## 29. BitOp and the global bit-ops family (round 1218, landed)
+## 29. Marked spells
 
-`BitOp` (globals.h:219–225) is `SET=0, AND=1, OR=2, XOR=3, NAND=4` (SET and
-NAND are GemRB extensions; the enum is kept synchronized with GUIDefines.py).
-`SetBits(flag, value, mode)` (globals.h:227–249) mutates `flag` and returns
-false on an unknown mode — **the flag stays unchanged**; `HandleBitMod`
-(GSUtils.cpp:139–142) is a void wrapper that ignores that result.
+See [variable operations](variables.md#boolean-mask-and-shift-operations) for BitOp, global mask actions and their trigger counterparts.
 
-Action side (registered in GameScript.cpp's ActionLinks array):
-
-- `globalband` → GlobalBAnd (Actions.cpp:3511–3517): `SetVariable(str0,
-CheckVariable(str0) & int0)`.
-- `bitglobal` → BitGlobal (Actions.cpp:3765–3770): local `value =
-CheckVariable(str0)`, `HandleBitMod(value, int0, BitOp(int1))`, then
-  `SetVariable(str0, value)` **unconditionally** — even an unknown BitOp
-  rewrites the variable with its unchanged value.
-- `globalbitglobal` → GlobalBitGlobal (Actions.cpp:3772–3778): same shape with
-  str1's value as the operand and int1 as the BitOp.
 - `forcemarkedspell` → ForceMarkedSpell (Actions.cpp:5678–5685): actor-only,
   unconditional `objects.LastMarkedSpell = int0` stamp — unlike SetMarkedSpell
   (:5687–5703) it has no HaveSpell or already-set guard; `int0=0` clears.
 
-Trigger side (Triggers array, GameScript.cpp:80/151/161/162/163/256/424) is a
-different law: it **never SetVariable-writes**; it bit-mods a local copy and
-tests the result against zero:
-
-- `bitglobal` trigger (Triggers.cpp:530–540): `HandleBitMod(value, int0,
-BitOp(int1))` on the local value, true iff `value != 0`; an invalid scope
-  (`CheckVariable` failure flag) returns false.
-- `globalbandglobal` trigger (Triggers.cpp:567–577): true iff `(v1 & v2) != 0`.
-- `globalbandglobalexact` (Triggers.cpp:579–589): true iff `(v1 & v2) == v2` —
-  v2's bits are a subset of v1's (v2=0 matches trivially).
-- `globalbitglobal` trigger (Triggers.cpp:591–604): true iff
-  `BitOp(v1, v2)` result is nonzero; unknown op tests the original v1.
 - `setmarkedspell` trigger (Triggers.cpp:2343–2349): delegates to the action's
   SetMarkedSpell and **always returns true** (the upstream comment: "This
   trigger seems to always return true for actors…").
@@ -1550,9 +1475,7 @@ BitOp(int1))` on the local value, true iff `value != 0`; an invalid scope
   true for actors, false otherwise.
 - `ismarkedspell` (Triggers.cpp:2362–2370): `LastMarkedSpell == int0`, actor-only.
 
-JS homes: actions in `ActionLinks.js`, triggers in `ScriptLinks.js`'s
-`triggerLinks`; `setBits`/`BitOp` in `core/globals.js`; `setMarkedSpell` in
-`GSUtils.js`. Pinned by `packages/engine/test/action-links-bit-verify.test.js`.
+See `setMarkedSpell` in `GSUtils.js` and `packages/engine/test/action-links-bit-verify.test.js`.
 
 ## 24. The IDS symbol-table laws (round 1507, landed)
 

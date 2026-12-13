@@ -2,6 +2,16 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-13T09:35Z · Script variable comparisons
+
+[Audit and reproduction cases](archive/audits/audit-script-variables-2026-12-13.md).
+
+| id     | severity | subsystem · port location                                               | oracle cite                                                                  | finding                                                                                                                                                                                    | status |
+| ------ | -------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| SVAR-1 | P4       | scripts · `core/GameScript/ActionLinks.js:2548–2576`                    | `GameScript/Actions.cpp:3527–3541`                                           | GlobalMax and GlobalMin compare unsigned stored words against signed operands. With 0xffffffff and 0, the redundant write occurs in Max instead of Min. No observed change in stored bits. | open   |
+| SVAR-2 | P3       | save globals · `plugins/GAMImporter/GAMImporter.js:1167–1170,1392–1395` | `plugins/GAMImporter/GAMImporter.cpp:742–761`, `includes/ie_types.h:198–211` | Global serialization preserves whitespace that MakeVariable removes. Two keys A B and AB can load as distinct instead of colliding.                                                        | open   |
+| SVAR-3 | P4       | save kill variables · `plugins/GAMImporter/GAMImporter.js:1396–1400`    | `plugins/GAMImporter/GAMImporter.cpp:727–740`                                | The writer applies the global dictionary-key space insertion to KAPUTZ. Reproduced with a synthetic GAMEV1.1 entry.                                                                        | open   |
+
 ## 2026-12-13T04:29Z · Clock boundaries
 
 [Audit and reproduction cases](archive/audits/audit-clocks-2026-12-13.md).

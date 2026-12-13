@@ -158,6 +158,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Script registrations](scripting/registrations.md) | [Actions](scripting/registrations/actions.md), [triggers](scripting/registrations/triggers.md) and [objects](scripting/registrations/objects.md) by profile |
 | [Action queue](scripting/action-queue.md)          | Response dispatch, overrides, waits, interruption and cancellation                                                                                          |
 | [Script events](scripting/events.md)               | Event records, delivery, matching, LastTrigger, effect visibility and clearing                                                                              |
+| [Script variables](scripting/variables.md)         | Scope resolution, quest flags, arithmetic, bit tests, GAM and ARE records, actor locals                                                                     |
 | [Script timers](scripting/script-timers.md)        | Numeric IDs, deadline variables, random ranges, expiry, wrap and save behavior                                                                              |
 | [Object selectors](scripting/object-selectors.md)  | BCS object selectors, IDS matching, target resolution                                                                                                       |
 | [Dialog](scripting/dialog.md)                      | DLG runtime model + DialogHandler flow                                                                                                                      |

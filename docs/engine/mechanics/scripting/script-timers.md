@@ -1,6 +1,6 @@
 # Script timers and deadline tests
 
-[Clock advancement](../runtime/clocks.md) · [BCS dispatch](bcs-interpreter.md) · [Random draws](../runtime/random-draws.md)
+[Variable stores](variables.md) · [Clock advancement](../runtime/clocks.md) · [BCS dispatch](bcs-interpreter.md) · [Random draws](../runtime/random-draws.md)
 
 A script can ask whether a numeric timer belonging to its sender expired or whether a variable holds a past timestamp. They disagree on the exact deadline. Only the numeric test consumes the result. A third mechanism, the game’s single pending timed callback, counts eligible script passes and has no script timer ID.
 
