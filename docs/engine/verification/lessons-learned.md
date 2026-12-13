@@ -1376,3 +1376,20 @@ formats.
 - Pin the value the consumer receives. A boot that completes can still give
   actors the wrong lighting or elevation. Use representative fixtures for the
   unusual layout and check the resulting value at the downstream read.
+
+## Lesson 56 — append to a history file; never rewrite it whole
+
+From r2237 to r2244 each round wrote `decisions.md` as a whole new file
+holding only its own entry. The commit diffs looked small and every gate
+stayed green, so the r2217–r2243 entries and the log's header were gone for
+four days before the 2026-12-13 doc pass found them. They were
+[restored from git](../archive/decisions/rounds-2217-2243.md).
+
+- Add to `decisions.md` and this lessons file by inserting at the end. Never
+  write the whole file from a draft. (`found-issues.md` rows change status in
+  place, but rows are never deleted: the same rule holds.)
+- Before committing a change to an append-only file, check that the diff has
+  no deleted lines (`git diff --numstat` shows 0 removals), unless the change
+  is an archive move that adds the same lines to a file under `archive/`.
+- Keep entries in order, oldest first. New entries go at the end, never at the
+  top.

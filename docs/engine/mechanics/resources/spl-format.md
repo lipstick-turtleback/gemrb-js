@@ -8,24 +8,24 @@ Read the resource as a fixed header plus two independently addressed tables. An 
 
 All offsets below are hexadecimal bytes. Read unsigned little-endian integers unless a consumer explicitly reinterprets them. R8 denotes an eight-byte resource reference. A strref is a 32-bit [talk table](talk-tables.md) reference. The resource name comes from the lookup key. GameData.cpp:179–207 rejects the empty name, checks the spell cache, opens the stream and sets the name before decoding. The importer needs that name for target corrections and source attribution.
 
-| Offset | Width | GemRB field or operation |
-| --- | ---: | --- |
-| 00 | 8 | ASCII SPL V1 followed by two spaces, or SPL V2.0 |
-| 08, 0c | 4 each | Generic and identified name strrefs |
-| 10 | R8 | Completion sound |
-| 18 | 4 | Flags, normalized below |
-| 1c, 1e, 20, 22 | 2 each | Spell type, exclusion school, priest type, casting graphics index |
-| 24, 25, 27 | 1, 2, 1 | Unknown byte, primary type, secondary type |
-| 28, 2c, 30 | 4 each | Three preserved positions, first two supply V1 simplified duration |
-| 34, 38 | 4, 2 | Spell level and unknown word |
-| 3a | R8 | Spellbook icon |
-| 42, 44, 48, 4c | 2, 4, 4, 4 | Unknown values in this reader |
-| 50, 54 | 4 each | Generic and identified description strrefs |
-| 58, 5c, 60 | 4 each | Unknown values in this reader |
-| 64, 68 | 4, 2 | Absolute ability table offset A and count N |
-| 6a | 4 | Absolute effect table offset E |
-| 6e, 70 | 2 each | First casting effect index and casting count |
-| 72, 73, 74 | 1, 1, 14 | V2 only, time per level, constant and opaque tail |
+| Offset         |      Width | GemRB field or operation                                           |
+| -------------- | ---------: | ------------------------------------------------------------------ |
+| 00             |          8 | ASCII SPL V1 followed by two spaces, or SPL V2.0                   |
+| 08, 0c         |     4 each | Generic and identified name strrefs                                |
+| 10             |         R8 | Completion sound                                                   |
+| 18             |          4 | Flags, normalized below                                            |
+| 1c, 1e, 20, 22 |     2 each | Spell type, exclusion school, priest type, casting graphics index  |
+| 24, 25, 27     |    1, 2, 1 | Unknown byte, primary type, secondary type                         |
+| 28, 2c, 30     |     4 each | Three preserved positions, first two supply V1 simplified duration |
+| 34, 38         |       4, 2 | Spell level and unknown word                                       |
+| 3a             |         R8 | Spellbook icon                                                     |
+| 42, 44, 48, 4c | 2, 4, 4, 4 | Unknown values in this reader                                      |
+| 50, 54         |     4 each | Generic and identified description strrefs                         |
+| 58, 5c, 60     |     4 each | Unknown values in this reader                                      |
+| 64, 68         |       4, 2 | Absolute ability table offset A and count N                        |
+| 6a             |          4 | Absolute effect table offset E                                     |
+| 6e, 70         |     2 each | First casting effect index and casting count                       |
+| 72, 73, 74     |   1, 1, 14 | V2 only, time per level, constant and opaque tail                  |
 
 V1 occupies 114 bytes, V2 occupies 130. In V2 move the two flag bits by computing (flags OR ((flags >> 8) AND 0xc0)) AND 0xffff3fff. For V1 with flag 0x40 read the low bytes at 0x28 and 0x2c as time per level and constant. Otherwise both V1 values are zero. With SPELLBOOKICONHACK and a nonempty icon, replace the last character with lowercase c (SPLImporter.cpp:68–150).
 
@@ -35,16 +35,16 @@ The casting graphics index selects a cgtable.2da row. Columns 0, 1 and 2 provide
 
 Read ability i at A + 40 × i for 0 ≤ i < N. Preserve physical order. Widths here refer to GemRB's reader, including its four-byte casting time. The table need not immediately follow the fixed header.
 
-| Relative offset | Width | Meaning |
-| --- | ---: | --- |
-| 00, 01, 02, 03 | 1 each | Form, PST hostility flags, location, unknown |
-| 04 | R8 | Memorized icon |
-| 0c, 0d | 1 each | Ability target and target count |
-| 0e, 10 | 2 each | Range and required caster level |
-| 12 | 4 | Casting time, later interpreted as signed |
-| 16, 18, 1a, 1c | 2 each | Dice sides, dice count, damage bonus and type |
-| 1e, 20 | 2 each | Effect count and first effect index, in this order |
-| 22, 24, 26 | 2 each | Charges, depletion mode and projectile number |
+| Relative offset |  Width | Meaning                                            |
+| --------------- | -----: | -------------------------------------------------- |
+| 00, 01, 02, 03  | 1 each | Form, PST hostility flags, location, unknown       |
+| 04              |     R8 | Memorized icon                                     |
+| 0c, 0d          | 1 each | Ability target and target count                    |
+| 0e, 10          | 2 each | Range and required caster level                    |
+| 12              |      4 | Casting time, later interpreted as signed          |
+| 16, 18, 1a, 1c  | 2 each | Dice sides, dice count, damage bonus and type      |
+| 1e, 20          | 2 each | Effect count and first effect index, in this order |
+| 22, 24, 26      | 2 each | Charges, depletion mode and projectile number      |
 
 1. For ability target 1 only, look up splspec.2da by resref. Flag 64 changes the target to 3 (dead), else 32 changes it to 4 (area). A zero target count becomes one. GemRB's missing table path returns 0 on first failure and −1 on subsequent calls, which satisfies the dead-target bit. An absent row in a loaded table returns 0 (GameData.cpp:717–748).
 2. Normalize projectile number once. Raw 0 and 1 map to index 0. Otherwise subtract 1. In grb-js parseSpl retains the raw word and importSpell decrements it.
@@ -67,9 +67,9 @@ function select(required, level, simplified = false) {
 }
 console.assert(select([], 2) === -1);
 console.assert(select([5], 1) === 0);
-console.assert(select([1,3,5,7,9], 6) === 2);
-console.assert(select([1,5,5,9], 5) === 2);
-console.assert(select([1,9,3], 8) === 0);
+console.assert(select([1, 3, 5, 7, 9], 6) === 2);
+console.assert(select([1, 5, 5, 9], 5) === 2);
+console.assert(select([1, 9, 3], 8) === 0);
 console.assert(select([1], 17, true) === 17);
 ```
 
@@ -82,11 +82,11 @@ GetCastingDistance independently selects using the actor's current caster level 
 The [scan](../../archive/audits/audit-spell-loading-2026-12-13.md) uses indexed V1 resources and counts references before target normalization. Multi means more than one ability. First > 1 counts spells whose first requirement exceeds 1. Zero count refers to the ability target count byte.
 
 | Installation | Spells | Abilities | Multi | First > 1 | Zero count | Casting references | Ability references |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| BG2 demo | 965 | 2703 | 187 | 2 | 2701 | 24 | 17955 |
-| BG:EE | 1206 | 3537 | 235 | 5 | 3535 | 33 | 26144 |
-| BG2:EE | 1648 | 4184 | 263 | 1 | 4183 | 50 | 31481 |
-| IWD:EE | 1225 | 6252 | 285 | 0 | 6252 | 45 | 56479 |
+| ------------ | -----: | --------: | ----: | --------: | ---------: | -----------------: | -----------------: |
+| BG2 demo     |    965 |      2703 |   187 |         2 |       2701 |                 24 |              17955 |
+| BG:EE        |   1206 |      3537 |   235 |         5 |       3535 |                 33 |              26144 |
+| BG2:EE       |   1648 |      4184 |   263 |         1 |       4183 |                 50 |              31481 |
+| IWD:EE       |   1225 |      6252 |   285 |         0 |       6252 |                 45 |              56479 |
 
 Every sampled casting reference used SELF. IWD:EE had 99 ability references with target zero. The other three had none. BG2:EE OHBWI302 index 0 and OHBWI304 index 1 occur in both casting and ability ranges. Thus 31481 + 50 references address 31529 distinct records, consistent with the [saving throw census](../combat/saving-throws.md#tests).
 
@@ -99,7 +99,7 @@ GemRB Spell.h:63–73 and SPLImporter.cpp:195–207 read a 16-bit level and 32-b
 Three IWD:EE abilities had a nonzero upper word. These are calculated delays for a hypothetical actor with no modifiers and a 90-tick round using the [casting time contract](../magic/casting-time.md). The fixture uses the observed words with a controlled clock. Retail execution was not measured.
 
 | Ability 0 | Low word | High word | Signed dword | GemRB ticks | Low-word-only ticks |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| GASP | 4 | 10 | 655364 | 90 | 36 |
-| HOLDFST | 0 | 65535 | −65536 | 0 | 0 |
-| TALONGF | 1 | 4 | 262145 | 90 | 9 |
+| --------- | -------: | --------: | -----------: | ----------: | ------------------: |
+| GASP      |        4 |        10 |       655364 |          90 |                  36 |
+| HOLDFST   |        0 |     65535 |       −65536 |           0 |                   0 |
+| TALONGF   |        1 |         4 |       262145 |          90 |                   9 |

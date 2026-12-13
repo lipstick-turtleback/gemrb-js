@@ -8,7 +8,6 @@ decision log is [decisions.md](../decisions.md).
 
 - [BG2:EE research draft and assessment](bg2ee/README.md) including the original candidate vectors
 - [Verification history](../found-issues-archive.md) and [open findings](../found-issues.md)
-- [Decisions for rounds 2244–2273](decisions/rounds-2244-2273.md)
 
 ### Review bundles
 
@@ -72,3 +71,6 @@ first:
 - [Rounds 1810–1974: Phase 2 close, Actor/Interface audits, chargen windows](decisions/rounds-1810-1974.md)
 - [Rounds 1975–2086: chargen frame through the engine-owned campaign exit](decisions/rounds-1975-2086.md)
 - [Rounds 2087–2216: wave 19, the quality review, the doc-link gate, Setup\* HP laws](decisions/rounds-2087-2216.md)
+- [Rounds 2217–2243: level-up facade, Setup\* refusals, CHU logic review passes](decisions/rounds-2217-2243.md) — restored from git after the r2237–r2244 overwrites
+- [Rounds 2244–2273: core-> service seams, movement, world map, spell and combat arithmetic](decisions/rounds-2244-2273.md)
+- [Rounds 2274–2299: IWD:EE and BG:EE profiles, boot order, area soaks](decisions/rounds-2274-2299.md)

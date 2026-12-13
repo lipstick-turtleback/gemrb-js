@@ -174,7 +174,10 @@ model.
 
 ## 6. Known starting findings (seed the queue)
 
-Recorded during the 2026-11-12 housekeeping; verify-and-close in pass 1:
+Recorded during the 2026-11-12 housekeeping, when the behavioral port still
+lived in the since-retired `packages/sim` and `packages/core` (see
+[core absorption audit](archive/core-absorption-audit.md)). Kept as the history
+of what pass 1 closed; new findings go to [found issues](found-issues.md):
 
 - **Manifest under-coverage:** `port-manifest.json` carries 60 entries while
   `packages/sim/src` has 48 modules + core subsystems; many landed modules have no
@@ -199,39 +202,48 @@ Recorded during the 2026-11-12 housekeeping; verify-and-close in pass 1:
   with `File.cpp:NNNN` cites (rule 10). New spec section per newly dug area.
 - **Porting choice / deviation / contest winner** → dated `decisions.md` entry
   (append at the end; never rewrite history).
-- **Constant table verdict** → `correctness-audit.md` row (clean or fixed).
+- **Constant table verdict** → a [found issues](found-issues.md) row (a
+  verified-clean area gets one line; the old
+  [correctness audit](archive/correctness-audit.md) is archived).
 - **Feature-level gap** → `port-manifest.json → pending` with priority and cite.
-- **Status** → the ledger (`port-manifest.json → files`, file status + tests +
-  round) and the `pending` queue; regenerate the single report
-  (`npm run port:report` → `port-status.md`). README/implementation-plan §0 only
-  link to it — they no longer carry status tables (round 308 consolidation).
+- **Status** → the split ledger (`port-manifest.json` active work,
+  `port-manifest.unverified.json`, `port-manifest.done.json`, merged and split by
+  `scripts/manifest-io.mjs`; file status + tests + round) and its `pending`
+  queue; regenerate the single report (`npm run port:report` →
+  [`port-status.md`](port-status.md)). Other docs only link to it — they carry
+  no status tables (AGENTS.md rule 7).
 - **Nothing stays only in a commit message.** A finding without a doc home is an
   unfinished finding.
 
 ## 8. Tooling (cheap censuses, run per pass)
 
-All local; no new runtime deps. One-off probes live in `scripts/` and are deleted
-before commit (repo rule); permanent census _tests_ live beside the subsystem.
+All local; no new runtime deps. One-off probes live in `grb-tmp/` and are never
+committed (AGENTS.md rule 16); permanent census _tests_ live beside the subsystem.
+Run anything heavy through the memory guard (rule 22).
 
 ```sh
 # uncited behavior sweep: exported functions without a .cpp/.h cite nearby
-grep -n "export function" packages/sim/src/<module>.js
-grep -c "\.cpp:\|\.h:" packages/sim/src/<module>.js
+grep -n "export function" packages/engine/src/<core-or-plugins>/<Module>.js
+grep -c "\.cpp:\|\.h:" packages/engine/src/<core-or-plugins>/<Module>.js
+
+# cite and doc gates (each is part of npm run check)
+npm run check:cites   # every File.cpp:NNNN cite in code lands on its definition
+npm run check:specs   # every cite in docs/engine/mechanics resolves
+npm run check:bare    # bare line spans are attributed to a source file
 
 # stale-claim sweep in the subsystem's docs
-grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<spec>.md
+grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<area>/<page>.md
 
 # dead-limb re-verification (example pattern)
 grep -rn "STATE_EXPLODING" _blobs_/gemrb-master/gemrb/
 
-# manifest ledger tally
-node -e "const m=require('./port-manifest.json');const t={};for(const e of m.entries)t[e.status]=(t[e.status]||0)+1;console.log(t)"
+# ledger tally: read the generated report, never the split JSON by hand
+npm run port:report && less docs/engine/port-status.md
 
-# evidence chain (rule 8) after each round
-npm test && GRB_TEST_DATA=1 npm test && npm run check && npm run build:web
-# e2e DEFERRED per owner decision (round 233): npx playwright test /
-# npm run test:e2e:smoke run on demand only — the host layer they pin
-# changes repeatedly on the parity road; prefer unit pins for new laws.
+# evidence chain (AGENTS.md rule 8) after each round
+npm test && npm run check:fix && npm run check && npm run build:web
+npm run test:data     # classic BG2 demo checks, before a final commit
+# e2e is skipped until full code parity (owner decision, rounds 233/275).
 ```
 
 Census tests worth keeping permanently (pattern: full-disc counts that pin a law's
@@ -244,8 +256,8 @@ censuses, the CRE fold census (352/3155), the loadable-area census (8/358).
 - **Subsystem (L0):** all L1 closed; update-order contract verified against the
   oracle call chain; spec carries no unclassified ❌ on the P0 path; census tests
   green on unit + disc.
-- **Plan:** every L0 closed; zero uncited behaviors in `packages/sim` +
-  `packages/core` (grep census clean); manifest covers every module with the
+- **Plan:** every L0 closed; zero uncited behaviors in `packages/engine`
+  (grep census and `npm run check:cites` clean); manifest covers every module with the
   normalized vocabulary; gap-review holds only deliberate, prioritized ❌ rows;
   the verify chain green. After that, the plan stays armed: §2 recursion triggers
   reopen nodes on every future change — parity is a maintained state, not a

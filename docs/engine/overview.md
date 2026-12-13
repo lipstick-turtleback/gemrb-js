@@ -78,11 +78,18 @@ dynamically loads importer plugins by **extension → plugin class**:
 (`gemrb/plugins/*`). `gamedata->GetResource*` consults the extension table
 (`IE_*_CLASS_ID` constants) and dispatches.
 
-**Port note:** our `packages/core/src/formats/*` are the "importer plugins"
-(plain JS functions), and `packages/core/src/resources/*` is the KEY/BIF
-resource index — no plugin loading is needed; a dispatch table keyed by
-extension is enough. Audio/video/GUIScript plugins become injectable adapters
-(see plan §mocks).
+**Port note:** the engine keeps GemRB's plugin layout instead of a flat
+dispatch table. Each importer lives at its upstream path under
+`packages/engine/src/plugins/<Name>/` (for example `AREImporter`,
+`KEYImporter`, `SPLImporter`) and registers with `core/PluginMgr.js`
+(`ResourceDesc` lists keyed by type id, `PluginMgr.h:31`). Only the loading
+step differs: `core/PluginLoader.js` replaces `dlopen` with ES module imports
+(readiness "replaced"), and `core/ResourceManager.js` mirrors
+`ResourceManager.cpp`. Audio, video and filesystem reach the platform through
+the closed [platform interface](platform-interface.md); the Python
+`GUIScript` layer has no interpreter here: `plugins/GUIScript/` (readiness
+"replaced") ports the module's entry points as plain functions that the
+GUIScripts' callers use directly.
 
 ## 3. Resource pipeline
 
