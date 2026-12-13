@@ -327,8 +327,9 @@ export function updateActorConfig(services = {}) {
 }
 const defaultScheduleTime = bg2TimeStruct();
 
-// mcwasflags and levelslotsbg (Actor.cpp:127–144). The last BG slot is
-// zero-initialized in the upstream 23-element array.
+// mcwasflags and levelslotsbg (Actor.cpp:127–144). The 23-element BG table ends with
+// ISCLASS13, not zero (Actor.cpp:143); it is its *flag* that is 0 (mcwasflags[12]), and
+// WasClass returns early while MC_WAS_ANY is clear, so the row can never match.
 const mcWasFlags = [
 	IE.MC_WAS_FIGHTER,
 	IE.MC_WAS_MAGE,

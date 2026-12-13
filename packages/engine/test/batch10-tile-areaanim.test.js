@@ -63,7 +63,7 @@ test("AreaAnimationFlags values + GetHeight Background priority (AreaAnimation.h
 
 // ── AreaAnimation.Schedule ──────────────────────────────────────────────────
 
-test("Schedule requires Active and matches appearance bits (AreaAnimation.cpp:104–112)", () => {
+test("Schedule requires Active and matches appearance bits (AreaAnimation.cpp:114–122)", () => {
 	const aa = new AreaAnimation();
 	aa.appearance = 0xffffffff;
 	assert.equal(aa.schedule(1000), false, "inactive → false");
@@ -75,7 +75,7 @@ test("Schedule requires Active and matches appearance bits (AreaAnimation.cpp:10
 
 // ── AreaAnimation.InitAnimation ─────────────────────────────────────────────
 
-test("InitAnimation builds one piece per sequence, gameAnimation set (AreaAnimation.cpp:43–95)", () => {
+test("InitAnimation builds one piece per sequence, gameAnimation set (AreaAnimation.cpp:51–105)", () => {
 	const aa = new AreaAnimation(null, { getFactoryResource: () => makeFactory() });
 	aa.BAM = "ANIM";
 	aa.flags = AreaAnimationFlags.Active;
@@ -88,7 +88,7 @@ test("InitAnimation builds one piece per sequence, gameAnimation set (AreaAnimat
 	assert.ok(piece.flags & AnimationFlags.Active, "Active carried through the union");
 });
 
-test("InitAnimation AllCycles expands every cycle (AreaAnimation.cpp:78–84)", () => {
+test("InitAnimation AllCycles expands every cycle (AreaAnimation.cpp:87–100)", () => {
 	const aa = new AreaAnimation(null, { getFactoryResource: () => makeFactory() });
 	aa.BAM = "ANIM";
 	aa.flags = AreaAnimationFlags.Active | AreaAnimationFlags.AllCycles;
@@ -96,7 +96,7 @@ test("InitAnimation AllCycles expands every cycle (AreaAnimation.cpp:78–84)", 
 	assert.equal(aa.animation.length, 2);
 });
 
-test("InitAnimation Mirror flips the piece frames (AreaAnimation.cpp:68–70)", () => {
+test("InitAnimation Mirror flips the piece frames (AreaAnimation.cpp:80–82)", () => {
 	const aa = new AreaAnimation(null, { getFactoryResource: () => makeFactory() });
 	aa.BAM = "ANIM";
 	aa.flags = AreaAnimationFlags.Active | AreaAnimationFlags.Mirror;
@@ -105,7 +105,7 @@ test("InitAnimation Mirror flips the piece frames (AreaAnimation.cpp:68–70)", 
 	assert.ok(sprite.renderFlags & BlitFlags.MIRRORX);
 });
 
-test("InitAnimation without a factory is a no-op (AreaAnimation.cpp:45–48)", () => {
+test("InitAnimation without a factory is a no-op (AreaAnimation.cpp:53–57)", () => {
 	const aa = new AreaAnimation(null, { getFactoryResource: () => null });
 	aa.BAM = "MISSING";
 	aa.initAnimation();
@@ -114,7 +114,7 @@ test("InitAnimation without a factory is a no-op (AreaAnimation.cpp:45–48)", (
 
 // ── AreaAnimation.SetPalette / DrawingRegion ────────────────────────────────
 
-test("SetPalette sets the flag and loads the palette (AreaAnimation.cpp:97–102)", () => {
+test("SetPalette sets the flag and loads the palette (AreaAnimation.cpp:107–112)", () => {
 	const pal = { id: "pal" };
 	const aa = new AreaAnimation(null, { getPalette: () => pal });
 	aa.setPalette("PAL01");
@@ -123,7 +123,7 @@ test("SetPalette sets the flag and loads the palette (AreaAnimation.cpp:97–102
 	assert.equal(aa.palette, pal);
 });
 
-test("DrawingRegion expands by each animation area offset by Pos (AreaAnimation.cpp:119–131)", () => {
+test("DrawingRegion expands by each animation area offset by Pos (AreaAnimation.cpp:129–142)", () => {
 	const aa = new AreaAnimation(null, { getFactoryResource: () => makeFactory() });
 	aa.BAM = "ANIM";
 	aa.flags = AreaAnimationFlags.Active | AreaAnimationFlags.AllCycles;
@@ -135,7 +135,7 @@ test("DrawingRegion expands by each animation area offset by Pos (AreaAnimation.
 
 // ── AreaAnimation.Update / Draw ─────────────────────────────────────────────
 
-test("Update syncs a Sync-flagged first animation to the master (AreaAnimation.cpp:158–184)", () => {
+test("Update syncs a Sync-flagged first animation to the master (AreaAnimation.cpp:164–183)", () => {
 	const opts = { getFactoryResource: () => makeFactory() };
 	const master = new AreaAnimation(null, opts);
 	master.BAM = "ANIM";
@@ -155,7 +155,7 @@ test("Update syncs a Sync-flagged first animation to the master (AreaAnimation.c
 	);
 });
 
-test("Draw applies transparency and dispatches to the video driver (AreaAnimation.cpp:133–156)", () => {
+test("Draw applies transparency and dispatches to the video driver (AreaAnimation.cpp:144–162)", () => {
 	const blits = [];
 	const aa = new AreaAnimation(null, {
 		getFactoryResource: () => makeFactory(),
@@ -172,7 +172,7 @@ test("Draw applies transparency and dispatches to the video driver (AreaAnimatio
 	assert.ok(blits[0][3] & BlitFlags.ALPHA_MOD);
 });
 
-test("copyFrom copies fields, resets unknown48, re-inits (AreaAnimation.cpp:11–36)", () => {
+test("copyFrom copies fields, resets unknown48, re-inits (AreaAnimation.cpp:17–44)", () => {
 	const opts = { getFactoryResource: () => makeFactory() };
 	const src = new AreaAnimation(null, opts);
 	src.BAM = "ANIM";

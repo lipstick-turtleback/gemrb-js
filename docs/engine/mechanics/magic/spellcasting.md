@@ -1,6 +1,6 @@
 # 4. Spells, saving throws, and effects
 
-[Gameplay index](../index.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/magic/spellcasting.test.js) · [Cast-time pin](../../../tests/magic/spellcasting.cast.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
 
 ## Learning, preparing, and spending spells
 
@@ -34,22 +34,52 @@ the class/kit eligibility paths are the GUIScripts side
 
 A spell action resolves a resource from its numeric spell identifier
 or explicit resref, selects the extended header for caster level,
-and may walk into range. GemRB's cast time in logical ticks is
-`clamp(header time − mental speed, 0, 10) × round size / 10`, with
-instant variants skipping the countdown. The script port includes
-blocking actor- and point-target actions, force/instant flags, and
-cast-end trigger bookkeeping. The engine implements the arithmetic
-itself — `casting_time = header time`, shortened or lengthened by the
-`CastingSpeedModifier` effect (parameter 2 names the maximum it may be
-capped to), then `clamp(time, 0, 10) × round_size / 10`
-(`core/Scriptable/Scriptable.js:1252–1290`; `Scriptable.cpp:1346–1390`).
-`round_size` is the game's own ini value: **90** ticks on BG2:EE (6 s at
-15 Hz), so a casting time of N is N × 9 ticks. Depleting script casts
-spend the copy through the spellbook (`directlyCastSpell(..., deplete)`,
-`boot.js:4953`), and dead-magic, indoor restrictions, silence and
-concentration run through the same `CanCast`/`SpellCore` gates as the GUI.
-`core/Spell.cpp:62–75`, `core/GameScript/GSUtils.cpp:2236–2403`,
+and may walk into range. GemRB's cast time is one `if`, not a clamp of a
+single expression:
+
+```
+ct = header->CastingTime                          # Scriptable.cpp:1360
+if actor:
+    fx  = fxqueue.HasEffectWithParam(CastingSpeedModifier, 2)
+    max = fx ? fx->Parameter1 : 1000              # :1366–1368
+    if max < 10 and ct > max: ct = max            # cap arm: mental speed skipped
+    else:                     ct -= Modified[IE_MENTALSPEED]   # :1373
+    ct = clamp(ct, 0, 10)                         # :1375
+ticks = ct * round_size / 10                      # :1379, integer division
+```
+
+Two independent knobs. `Parameter2 == 2` only _selects_ the
+`CastingSpeedModifier` record — it is the mod type the handler also passes to
+`NewStat`, so that one record both rewrites `IE_MENTALSPEED` and caps the cast
+time at `Parameter1` (`FXOpcodes.cpp:5557–5563`; see
+[casting time](casting-time.md)). **`Parameter1` is the cap**, and the cap
+applies solely while it is below 10 and below the header time — and when it
+does, mental speed is not subtracted at all. Otherwise `IE_MENTALSPEED` is
+subtracted, so a negative value _lengthens_ the cast. Instant variants skip
+the countdown (`duration = 0`, `:1380–1382`). The port implements both arms
+(`core/Scriptable/Scriptable.js:1250–1310`; `Scriptable.cpp:1346–1390`), and
+[`spellcasting.cast.test.js`](../../../tests/magic/spellcasting.cast.test.js)
+pins the branch as a vector: `4 / mental 2 → 18`, `4 / mental −3 → 63`,
+`4 + cap 2 / mental 3 → 18` (not 9), `4 + cap 12 / mental 1 → 27`, and the
+clamp at `40 → 90`.
+`round_size` is the game's own ini value: **90** ticks on BG2:EE (`round_sec`
+6 at 15 Hz, `Interface.h:98–106`), so a casting time of N ≤ 10 is N × 9 ticks.
+Depleting script casts spend the copy through the spellbook
+(`directlyCastSpell(..., deplete)`, `boot.js:5137`), and dead-magic, indoor
+restrictions, silence and concentration run through the same
+`CanCast`/`SpellCore` gates as the GUI. `core/Spell.cpp:62–75`,
+`core/GameScript/GSUtils.cpp:2236–2403`,
 `core/Scriptable/Scriptable.cpp:1100–1169,1346–1390`.
+
+`SpellResRef` is the cast's identity and it outlives the action that set it:
+`SpellCore` writes it when the action starts (`GSUtils.cpp:2262,2421`),
+`SpellCast` reads it to fetch and copy the cached spell (`:1348`), and
+`ResetCastingState` (`:929–938`) clears it — together with `SpellHeader = -1`,
+the stored target/point and the wild-surge mods — from `CastSpellEnd` and
+`CastSpellPointEnd`, on the success path and the early return alike
+(`:978,1018,1056,1095`). Anything that reads the ref during the countdown (the
+disruption check, op 146's save/restore) sees the in-flight spell, which is why
+both of those save and restore it rather than assuming a value.
 [Casting-time spec](casting-time.md)
 
 GemRB delivers the cast through a projectile, including an
@@ -61,8 +91,10 @@ disappears. `Projectile` is the ported class: explode-on-overlap
 (`CheckTrigger`), the secondary-target AOE pass over every actor in
 radius, cone-shaped areas, area-extension projectiles with their cold
 definitions, and the bam/aoe scale factor (`core/Projectile.js:1029,
-:1104, :2101, :2231`). Area-target selection is `SpecialSpell.AreaTarget`
-(32) at both click-to-cast gates (`core/GUI/GameControl.js:2411–2415`).
+:1104, :2101, :2231`). Area-target selection is `SpecialSpell.AreaTarget` (32,
+`GameData.h:59`) at both click-to-cast gates — the hover/target-mode gate
+(`GameControl.cpp:1470`) and the click gate (`:2368`), ported at
+`core/GUI/GameControl.js:2428–2432` and `:2899–2901`.
 `core/Spell.cpp:234–290`, `core/Projectile.cpp:411–517,555–646,1303–1355,1490–2044`.
 [Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../../packages/engine/test/r1340-combat-ee.test.js)
@@ -72,13 +104,22 @@ definitions, and the bam/aoe scale factor (`core/Projectile.js:1029,
 SPL, ITM, and CRE effects use the same effect records. Effects in
 an application share the probability roll. The five save-bit
 positions are spell, breath, death, wands, and polymorph, in that
-order. Each save uses its cached category d20 plus the effect's
-signed modifier and the defender's Luck. It succeeds when the sum
-reaches the category's saving throw stat. For a multi-bit effect,
-the first successful category is enough. A save normally drops the
-effect. The save-for-half and fail-for-half flags have separate
-behavior and are absent from the sampled classic BG2 effects.
-Typed damage resistance is applied by the damage path.
+order. Each save uses its cached category d20 (`RollSaves`, `Actor.cpp:3233–3241`)
+plus the effect's signed modifier and the defender's Luck, then a live
+`SaveVsSchoolModifier` record rewrites the sum by its `Parameter2` mode —
+replace (1), scale by percent (2), or add (`AdjustSaveVsSchool`,
+`:3244–3256`, called from `:3292`). It succeeds when the sum **reaches** the
+category's saving throw stat (`ret >= GetStat(savingThrows[type])`, `:3301`;
+the table is `:3276`). Before that, the modifier already carries the
+school terms: `SavingThrowBonus` plus the defender's `SpellResistance`
+record for this school, plus the `ACVsCreatureType` bonus against this
+caster, minus the caster's `SpellFocus` bonus for the same school, and the
+specialist-mage ±2 pair (`EffectQueue.cpp:1002–1015`). For a
+multi-bit effect the first successful category is enough. A save normally
+drops the effect. The save-for-half and fail-for-half flags have separate
+behavior (halve `Parameter1`, or drop it on a successful save; an IWD2
+thief/monk evades for nothing) and are absent from the sampled classic BG2
+effects. Typed damage resistance is applied by the damage path.
 `core/EffectQueue.cpp:659–664,994–1076`,
 `core/Scriptable/Actor.cpp:3233–3312`.
 [Saving throw details](../combat/saving-throws.md) ·

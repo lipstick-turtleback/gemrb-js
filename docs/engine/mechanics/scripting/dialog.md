@@ -1,6 +1,6 @@
 # Dialogue files, state selection and response execution
 
-[Selection tests](../../../tests/scripting/dialog.test.js) · [BG2:EE census](../../../tests/scripting/dialog.bg2ee.test.js) · [Area activation](../world/area-activation.md) · [Pause](../runtime/pause.md) · [Cutscenes](cutscenes.md) · [Specification](../index.md)
+[Selection tests](../../../tests/scripting/dialog.test.js) · [Windows and teardown](../../../tests/scripting/dialog.windows.test.js) · [BG2:EE census](../../../tests/scripting/dialog.bg2ee.test.js) · [Area activation](../world/area-activation.md) · [Pause](../runtime/pause.md) · [Cutscenes](cutscenes.md) · [Specification](../index.md)
 
 A DLG describes a directed conversation graph. Keep the resource's threat response, the flags on each reply and the live control flags in separate words. A reply can queue actions that outlive the dialogue window.
 
@@ -143,7 +143,7 @@ The handler starts with initialState = −1, no participants and no original tar
 4. Disable the NOT_DLG views, save the current viewport origin and move toward the target with centering enabled. GemRB's DIALOG_MOVE_SPEED is 75. Its source explicitly calls this an estimate (DialogHandler.cpp:23–25). This value describes the implementation only.
 5. OR DF_IN_DIALOG into the existing control flags. Include DF_FREEZE_SCRIPTS when the low three header flag bits are clear.
 
-The [pause bit](../runtime/pause.md) has no reference count. A header value of 0 or 8 sets freeze. A value of 1, 2 or 4 leaves a pre-existing freeze intact and permits an unpaused game to continue. Ending the dialogue resets the entire control flag word (DialogHandler.cpp:114–126,172). The game loop samples freeze at entry and an [area update](../world/area-activation.md) checks it again after area actions. These two observations can differ within one frame.
+The [pause bit](../runtime/pause.md) has no reference count. A header value of 0 or 8 sets freeze. A value of 1, 2 or 4 leaves a pre-existing freeze intact and permits an unpaused game to continue. The freeze decision is the OR at DialogHandler.cpp:117–126. Ending the dialogue resets the entire control flag word (:172). The game loop samples freeze at entry and an [area update](../world/area-activation.md) checks it again after area actions. These two observations can differ within one frame.
 
 ### Which action opens which file?
 
@@ -189,7 +189,7 @@ The 100 references occupy [0xa4, 0x234). IESDP cre_v1.htm:726–730 and files/id
 For a successful initial choice, test the entry condition against the old
 count before incrementing it. Stop clears the queue as well as current work
 and movement under the [cancellation rules](action-queue.md)
-(`core/DialogHandler.cpp:230–255`, `core/Scriptable/Movable.cpp:943–947`).
+(`core/DialogHandler.cpp:230–257`, `core/Scriptable/Movable.cpp:943–947`).
 Redirected states enter through the transition path (`core/DialogHandler.cpp:349–412`).
 
 ### Build the reply list
@@ -211,17 +211,19 @@ for x from transitionsCount - 1 down to 0:
         continue
     dictionary.DialogOption = x
     if t.final:
-        request End
+        request End (OR DF_OPENENDWINDOW, DialogHandler.cpp:212)
         break
     if hasTriggerBit(t) and t.condition exists and not evaluate(t.condition, target):
         continue
-    request Continue
+    request Continue (OR DF_OPENCONTINUEWINDOW, :219)
     break
 reverse(options)
 install options with their original x values
 if accepted == 0:
-    log warning and request End
+    log warning and request End (:445)
 ```
+
+The window bits are a request, not a window: the presentation pass only ORs them into the dialogue flags. `Interface::HandleGUIBehaviour` reads the flag word once at entry and afterwards opens `GUIWORLD.OpenContinueMessageWindow` or `GUIWORLD.OpenEndMessageWindow`, clearing both bits. A choose that ends the dialogue is therefore decided by the flags the entry sample saw, not by the state the choose reaches. `GUIWORLD.CloseContinueWindow` stores the selected index in `DialogChoose` and `HandleGUIBehaviour` passes that value to `DialogChoose`, so the continue window re-enters through the same dictionary slot as a reply selection (`core/Interface.cpp:1919–1954`, `GUIScripts/GUIWORLD.py:69–71`). The [window test](../../../tests/scripting/dialog.windows.test.js) pins that producer and consumer pair.
 
 A missing transition record is distinct from a missing condition. The port skips null records during presentation. The native loop dereferences each record directly and supplies no defined recovery for such malformed input. A missing condition on a present transition passes the filter, even with its trigger bit set.
 
@@ -270,12 +272,22 @@ if tr.dialog not empty && != current dialog:      # EXTERNAL LINK
     InitDialog(speaker, newTarget, tr.dialog, si)   # recursion
 ```
 
-`EndDialog(try_to_break)` honors `DF_UNBREAKABLE` for a break attempt.
-It clears the participant IDs and dialogue flags, sends the actor
-`LeftDialog` triggers and restores the saved viewport. The final transition
+`EndDialog(try_to_break)` honors `DF_UNBREAKABLE` for a break attempt
+(`DialogHandler.cpp:137–139`). Nothing in GemRB sets that bit; the source
+carries a FIXME saying so, which makes the refusal unreachable outside a
+debugger.
+It clears the participant IDs and dialogue flags, sends `WasInDialog` to the
+speaker and to the target, and restores the saved viewport. `WasInDialog` is
+the only script trigger a conversation emits. A state carries one condition
+and no entry trigger exists, so a script learns about a conversation only
+when it has left one, including the redirect at `DialogHandler.cpp:314`. The
+trigger is registered for every game (`core/GameScript/GameScript.cpp:476`,
+matched at `core/GameScript/Triggers.cpp:849–851`) but its id `0xa5` is a PST
+id (`Scriptable/Scriptable.h:178`), so only PST scripts can name it
+(`DialogHandler.cpp:131–175`, `Scriptable/Scriptable.cpp:577–580`). The final transition
 sets `DF_POSTPONE_SCRIPTS` before ending and the native end path then resets
 the full flag word to zero. The last queued action still carries
-`ACF_REALLOW_SCRIPTS` (`DialogHandler.cpp:131–175,273–299`).
+`ACF_REALLOW_SCRIPTS` (`DialogHandler.cpp:273–299`).
 
 ### External link trace
 

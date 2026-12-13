@@ -436,17 +436,18 @@ rare high-level spells are deferred (no-op seams, implementable later).
 Start at the [engine doc guide](docs/engine/README.md); it answers "where do I
 look for X". The ones to know by heart:
 
-| Doc                                                                                   | Use it for                                                                                                |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                                         |
-| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](docs/engine/mechanics/index.md) |
-| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order, with port coverage                                             |
-| [`full-port-plan.md`](docs/engine/plans/full-port-plan.md)                            | C++→JS porting conventions + subsystem map                                                                |
-| [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                  |
-| [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                      |
-| [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                  |
-| [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                  |
-| [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`npm run areas:census` regenerates it)                           |
-| [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                          |
-| [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                    |
-| [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                               |
+| Doc                                                                                   | Use it for                                                                                                                |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                                                         |
+| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](docs/engine/mechanics/index.md)                 |
+| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order, with port coverage                                                             |
+| [`full-port-plan.md`](docs/engine/plans/full-port-plan.md)                            | C++→JS porting conventions + subsystem map                                                                                |
+| [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                                  |
+| [`tests/README.md`](docs/tests/README.md)                                             | the executable spec: which chapter is pinned by which test, and `npm run test:docs:coverage` lists the pages that are not |
+| [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                                      |
+| [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                  |
+| [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                  |
+| [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`npm run areas:census` regenerates it)                                           |
+| [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                          |
+| [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                    |
+| [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                               |

@@ -1,6 +1,6 @@
 # Journal records, quests and user notes
 
-[Dialogue transitions](dialog.md) · [GAM saves](../persistence/save-files.md) · [Clocks](../runtime/clocks.md) · [Tests](../../../tests/scripting/journal.test.js) · [Indexed BG2:EE data](../../../tests/scripting/dialog.bg2ee.test.js)
+[Dialogue transitions](dialog.md) · [GAM saves](../persistence/save-files.md) · [Clocks](../runtime/clocks.md) · [Tests](../../../tests/scripting/journal.test.js) · [Action writes](../../../tests/scripting/journal.actions.test.js) · [Indexed BG2:EE data](../../../tests/scripting/dialog.bg2ee.test.js)
 
 A journal is an ordered sequence. Two records may reference the same string, including after a successful quest update. A dictionary keyed by string reference loses information. Treat file order, filtered chapter indices and presentation order as separate coordinates.
 
@@ -25,7 +25,7 @@ For a byte-level fixture, decode `78 56 34 12 01 ef cd ab 0b a5 04 ff` as text 0
 
 ## From a reply to a journal mutation
 
-Before displaying the player's line or dispatching target actions, require transition bit 0x10. Otherwise even solved or unsolved flags alone cause no journal write. Use journalStrRef at transition offset 8, group = (flags shifted right 16) AND 255, and the section below. The handler builds this map at construction (DialogHandler.cpp:27–48,259–269). See [feature defaults](../runtime/game-features.md) for the switch.
+Before displaying the player's line or dispatching target actions, require transition bit 0x10. Otherwise even solved or unsolved flags alone cause no journal write. Use journalStrRef at transition offset 8, group = (flags shifted right 16) AND 255, and the section below. The handler builds this map at construction from a zero-initialized four-entry array (DialogHandler.cpp:27–33), fills it only when the sections feature is on, and indexes it with the two bits inside the transition helper (:35–47), which the dispatcher calls at :261. See [feature defaults](../runtime/game-features.md) for the switch.
 
 | 0x40 unsolved | 0x100 solved | BG2, BG:EE, BG2:EE, IWD:EE with sections | BG1, IWD and HoW without sections |
 | ------------- | ------------ | ---------------------------------------- | --------------------------------- |
@@ -67,8 +67,8 @@ Stamp both append and in-place updates with the current game tick and low byte o
 ### Other entry points
 
 - Delete by reference removes every match. Reference 0xffffffff clears the entire list. Group deletion removes every matching byte including zero when called directly.
-- AddJournalEntry passes script integers 0, 1 and 2 as text, section and group. The third is a GemRB extension. SetQuestDone and JournalEntryDone delete by text before adding Solved with integer 2 as group. This guarantees the no-match branch. RemoveJournalEntry, DeleteJournalEntry and EraseJournalEntry share the deletion implementation (GameScript/Actions.cpp:3853–3869, GameScript/GameScript.cpp:500,609,660,770,888,992). Check the profile's ACTION.IDS for availability.
-- GUI SetJournalEntry takes a number or new text. A numeric invalid reference forces deletion. Text allocates and updates a string reference first. Section −1 deletes. Otherwise **the chapter argument supplies the group byte**. For argument −1 the binding looks up CHAPTER with fallback −1. The underlying add still stamps the chapter independently (plugins/GUIScript/GUIScript.cpp:5087–5125). With global chapter 5 and page 2, a new note saved from page 2 receives chapter 5 and group 2. Refreshing page 2 alone will not reveal it.
+- AddJournalEntry passes script integers 0, 1 and 2 as text, section and group. The third is a GemRB extension. The action path casts the section integer straight to the enum and never consults the handler's profile map, so a script that passes 0 writes Main even on a profile that would have mapped a reply to UserBit (GameScript/Actions.cpp:3853–3855). SetQuestDone and JournalEntryDone delete by text before adding Solved with integer 2 as group. This guarantees the no-match branch: by the time the add runs, the record it would have matched is gone, so the group delete inside AddJournalEntry never fires and entries of the same group survive. RemoveJournalEntry, DeleteJournalEntry and EraseJournalEntry share the deletion implementation (GameScript/Actions.cpp:3853–3869, GameScript/GameScript.cpp:500,609,660,770,888,992). Check the profile's ACTION.IDS for availability. The [action test](../../../tests/scripting/journal.actions.test.js) pins all six, including the surviving group members.
+- GUI SetJournalEntry takes a number or new text. A numeric invalid reference forces deletion. Text allocates and updates a string reference first. Section −1 deletes. Otherwise **the chapter argument supplies the group byte**. For argument −1 the binding looks up CHAPTER with fallback −1. The underlying add still stamps the chapter independently (plugins/GUIScript/GUIScript.cpp:5087–5125). With global chapter 5, a note saved while the view's chapter argument is 2 lands in the view's section with group 2 and stored chapter 5. Refreshing chapter 2 does not reveal it, because the list filters on the entry's chapter, which the add stamps from the global rather than from the argument.
 
 ## Feedback and journal display
 

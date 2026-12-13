@@ -1,6 +1,6 @@
 # BCS script execution
 
-[Executable tests](../../../tests/scripting/bcs-interpreter.test.js)
+[Executable tests](../../../tests/scripting/bcs-interpreter.test.js) · [Record laws](../../../tests/scripting/bcs-interpreter.records.test.js) · [Evaluation laws](../../../tests/scripting/bcs-interpreter.blocks.test.js)
 
 [Specification](../index.md) · [Registrations](registrations.md) · [Action queue](action-queue.md) · [Events](events.md) · [Timers](script-timers.md) · [Object selectors](object-selectors.md)
 
@@ -48,7 +48,7 @@ BCS and BS requests. Slot 4 selects the BS type for a party AI request.
 A missing or invalid resource leaves the slot inert and is retried on a
 later load. Clearing a slot with an empty name or `NONE` releases its
 reference. Library mode allows `NONE` as a resource name
-(`GameScript.cpp:1804–1849`, `Scriptable.cpp:120–138`).
+(`GameScript.cpp:1804–1849`, `core/Scriptable/Scriptable.cpp:120–138`).
 
 `Object` owns ten IDS fields, five filters, a rectangle and the unioned
 name/variable/resref string (`GameScript.h:121–139`). `Trigger` and `Action`
@@ -98,7 +98,13 @@ once on disposal (`GameScript.cpp:1804–1849`).
   `gemtrig.ids:3`).
 - Response weights and action IDs parse as saturated unsigned decimal
   values of 8 and 16 bits respectively. Actions follow only when `AC`
-  immediately follows the weight. Three selectors precede int0, x, y,
+  immediately follows the weight. Each action's parameter line is followed by
+  one more line that the reader consumes without validating: a bare `AC` line
+  between actions, and the `RE` that ends the response after the last one
+  (`ParseBCS.cpp:266–269`). That is why the example above has no `AC` line of
+  its own — its single action is followed by `RE` directly — and why a
+  multi-action response written without the separators misparses every action
+  after the first. Three selectors precede int0, x, y,
   int1 and int2. Invalid action IDs at or above 500 become zero.
   `AF_SCRIPTLEVEL` marks int0 as -1 until execution. `AF_HAS_OBJECT` marks
   `ACF_MISSING_OBJECT` when the first two slots are empty. All compiled
@@ -106,8 +112,13 @@ once on disposal (`GameScript.cpp:1804–1849`).
 - Trigger and action strings are lowercased. An empty first quoted string
   makes the C scanset stop, leaving the second string empty. The JS reader
   bounds fixed-width string writes, checks layout counts and stops reading
-  actions at EOF if a response is truncated. Invalid trigger IDs are
-  discarded without indexing the flags table
+  actions at EOF if a response is truncated. Upstream stamps
+  `TF_MISSING_OBJECT` from `triggerflags[triggerID]` **before** it discards an
+  ID at 300 or above (`ParseBCS.cpp:131` then `:136`), and `triggerflags` is a
+  300-entry `std::array` (`GSUtils.h:38`), so a corrupt ID is an out-of-bounds
+  read; the port tests the ID first (`ParseBCS.js:232`), and the [records
+  test](../../../tests/scripting/bcs-interpreter.records.test.js) pins that order
+  with a flags table that throws when indexed out of range
   (`ParseBCS.cpp:115–138, 241–267`, `GameScript.h:89`).
 
 ## 2. Script slots
@@ -227,6 +238,12 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 7. Tests
 
+- The record laws of section 1 are pinned case by case in the [records
+  test](../../../tests/scripting/bcs-interpreter.records.test.js): ID masking and
+  the 300 discard, the `NextTriggerObject` carry-over, weight and action-id
+  saturation, and the metadata flags. The evaluation laws of section 3 — the OR
+  group, the weighted/case response set and the two `Continue()` forms — are in
+  the [blocks test](../../../tests/scripting/bcs-interpreter.blocks.test.js).
 - Parse the synthetic block in section 1. Assert one condition, one weight-100 response, three null selectors, int0 = 2 and action ID 83. See the [stream tests](../../../../packages/engine/test/parse-bcs.test.js).
 - Trace first-match and Continue across two slots. Compare busy cases with IF_NOINT, the same response block and a different block. Record done separately from changed and inspect [event clearing](events.md#evaluation-and-clearing).
 - Verify the [wait trace](action-queue.md#blocking-waits), then replay a protected queue and check the retained suffix and target state. For weighted response tests record [random draws](../runtime/random-draws.md).
@@ -1111,8 +1128,10 @@ See [scripted BG2 autosave](../persistence/save-files.md#8-scripted-bg2-autosave
   unsigned index into the 23-entry BG class-slot table. The class's former-class
   flag must equal the base `IE_MC_FLAGS & MC_WAS_ANY` value. Zero flags and
   indices outside the table fail. An inactive dual class still counts. The
-  final class-slot entry is implicitly zero (fighter)
-  (Triggers.cpp:4585–4595, Actor.cpp:127–144/11638–11652, Actor.h:181–193).
+  table's unmapped rows are internal class 0, i.e. the fighter flag — but the
+  **last** row (BG class 22) maps to `ISCLASS13`, whose flag is zero, so it can
+  never match a nonzero `MC_WAS_ANY` (Triggers.cpp:4585–4595,
+  Actor.cpp:127–144/11638–11652, Actor.h:181–193).
 - `IsInGuardianMantle` resolves an actor and tests the high bit of modified
   `IE_IMMUNITY` (`IMM_GUARDIAN = 0x80000000`). Other immunity bits do not
   satisfy the predicate (Triggers.cpp:4143–4154, EffectQueue.h:77).
@@ -1144,7 +1163,7 @@ See [scripted BG2 autosave](../persistence/save-files.md#8-scripted-bg2-autosave
 - `SpellCast`, `SpellCastPriest`, `SpellCastInnate` and `SpellCastOnMe`
   each match their own event type, the caster object, and the spell number
   in `param2`. The script integer is compared as an unsigned dword,
-  with zero as a wildcard (Triggers.cpp:4216–4234, Scriptable.cpp:672–682).
+  with zero as a wildcard (Triggers.cpp:4216–4234, `core/Scriptable/Scriptable.cpp:672–682`).
 - `SecretDoorDetected` resolves a door, checks that the sender's event
   contains that door's global ID, and compares the door's current open
   state to the script integer (Triggers.cpp:4840–4850). EE discovery queues

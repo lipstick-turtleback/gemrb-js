@@ -5,7 +5,9 @@ Oracle: `core/Scriptable/Scriptable.cpp` (`Scriptable::SpellCast`),
 `core/EffectQueue.h` (`STAT_MOD`). Status: ported round 238 (pass-3 recheck),
 pinned by `packages/engine/test/batch80-spellcast.test.js` and
 `r1767-nonactor-cast-getspell.test.js`, and re-measured on the retail BG2:EE install at r2212:
-`round_size` = **90**, `attack_round_size` = **100**.
+`round_size` = **90**, `attack_round_size` = **100**. The branch this page describes — the
+`CastingSpeedModifier` cap arm and its mental-speed alternative — is also pinned as a chapter
+test: [`spellcasting.cast.test.js`](../../../tests/magic/spellcasting.cast.test.js).
 
 ## The law (`Scriptable::SpellCast`, Scriptable.cpp:1346–1390)
 

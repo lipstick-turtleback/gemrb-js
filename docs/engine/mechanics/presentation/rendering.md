@@ -62,7 +62,7 @@ results through the SDL driver) and checked live in AR0300. Records: WATER-1,
 `Map::DrawMap` asks for `BlitFlags::GREY` during a Time Stop, and in EE games also
 while paused (`GFFlags::HAS_EE_EFFECTS` plus `DF_FREEZE_SCRIPTS` folds the pause into
 `timestop`, `Map.cpp:929–932`). It asks for `SEPIA` only when no Time Stop is active and the
-area carries `AF_DREAM` (`Map.cpp:962–970`, the `GREY`/`SEPIA` selection itself). The flag goes to the tile overlays, area animations, piles and
+area carries `AF_DREAM` (`Map.cpp:966–969`, the `GREY`/`SEPIA` selection itself). The flag goes to the tile overlays, area animations, piles and
 scripted animations.
 
 Actors grey only through `Game::TimeStoppedFor` (`:1056–1060`). So in a real Time Stop

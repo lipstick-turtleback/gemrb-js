@@ -1,5 +1,5 @@
 // The engine drawables Map::DrawMap walks get their frames like upstream: area animations
-// through Map::AddAnimation's copy (InitAnimation, AreaAnimation.cpp:33–95) and projectiles
+// through Map::AddAnimation's copy (copy ctor AreaAnimation.cpp:46–49 → InitAnimation :51–105) and projectiles
 // through Projectile::Draw's phase dispatch (Projectile.cpp:1409–1441).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";

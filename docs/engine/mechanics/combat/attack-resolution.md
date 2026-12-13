@@ -1,23 +1,32 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js)
 
 ## From attack order to swing
 
 An Attack action resolves its target, walks to weapon reach when needed,
 and resumes the attack when close enough. The ITM header's range
-contributes `range + 1` feet and the reach calculation accounts for the
-actors' footprints. One persistent Attack action serves manual orders
-and authored AI alike. Equipped weapon headers supply speed,
+contributes `range + 1` feet, capped by the actor's visual range, and
+door and container targets get ten more feet. The swing itself also
+needs the same area, line of sight and sight of the target; otherwise
+the actor walks to `Feet2Pixels(reach)` plus three pixels for each
+actor's footprint. Attacking a new persistent target announces the
+attack and screams a war cry once; re-issuing on the same target is
+silent. One persistent Attack action serves manual orders and authored
+AI alike. Equipped weapon headers supply speed,
 reach, THAC0 bonus, and damage dice. Empty hands are a real item, not a
 hard-coded fallback: the fist slot holds `GameData::GetFist(cls, level)`
 — `fistweap.2da`, or `monkfist.2da` under the EE creature tables, resref
 `FIST` when the table is absent — so the dice are whatever that ITM says
 (stock BG2:EE `FIST` is 1d2, the level-1 monk `MFIST1` is 1d6). A slot
 with no hitting header makes `GetCombatDetails` fail and the attack
-return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1636–1642`,
+return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1566–1602,1636–1640`,
 `core/Inventory.cpp:1439,1460,1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7673`,
 `core/GameData.cpp:791–818`.
+[Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js)
+walks a 4-foot weapon through each of those gates: reach 30 when the
+header says 40, a 70-pixel walk when the target is out of reach, the
+door's 227-pixel walk (14 feet + 3), and one war cry for two swings.
 [Attack action and reach](../scripting/bcs-interpreter.md#12-weapon-reach-and-the-attackcore-walk-or-swing-round-65-landed)
 
 APR is stored doubled. CRE import doubles the raw byte and subtracts
@@ -52,7 +61,11 @@ the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 
 ## Hit roll and defense
 
-**Boundary.** Start after the swing has been scheduled and a hitting header chosen. End at the call to ModifyWeaponDamage or an early miss return. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+**Boundary.** Start after the swing has been scheduled and a hitting header chosen. End at the call to ModifyWeaponDamage or an early miss return.
+
+### What GetCombatDetails hands the comparator
+
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6662–6718`, `Actor.cpp:6985–7059`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Inputs and draw order
 
@@ -127,6 +140,13 @@ critical logs a critical hit, emits feedback and voice outside dialogue and
 applies critical-hit effects. An ordinary success logs a hit. Call UseItem with
 the computed damage, header −2 for ranged or −1 for melee, NOAURA and the
 surviving critical flag. Reset the attack state (`Actor.cpp:7652–7668`).
+A ranged **miss or fumble still launches**: `UseItem(slot, −2, target,
+UI_MISS | UI_NOAURA)` with no damage payload, while a melee miss launches
+nothing at all (`Actor.cpp:7611–7643`).
+[Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js)
+pin both sides: one `useItem(3, −2, target, UI_MISS | UI_NOAURA)` call for a
+ranged miss and for a fumble, no such call for a melee miss, and no HP
+written by either.
 The map carries a ranged projectile to impact. Do not repeat the attack
 comparison when delivering its payload. Launcher/ammunition selection
 and consumption follow the item's extended headers, ranged modifiers
@@ -135,12 +155,25 @@ dormant projectiles written into a save) is the one in
 [Projectile behavior](../magic/projectiles.md).
 [Combat tests](../../../../packages/engine/test/r1340-combat-ee.test.js)
 
-Lethal ordinary damage runs `Actor::Die` in full: the `REALLYDIED`
-once-only guard, kill credit and the party XP split, morale and
-reputation side effects, the death animation and the removal from the
-search map (`core/Scriptable/Actor.js:4842–4971`; `Actor.cpp:5613–5753`).
-Chunky deaths, the fallen-party overlay and the game-over path follow
-the same law.
+Lethal ordinary damage runs `Actor::Die` in full, and the order is the
+law: the `REALLYDIED` once-only guard (before anything, including the
+runtime's `services.die` override), the deselect and the death-message
+string, five cure effects (poison, hold, casterhold with parameter 100,
+stun, portrait icon 37), the search-map clear, `REALLYDIED|JUSTDIED` set
+and `IDLE` cleared, the `DIE` stance unless the killing blow chunked
+with gore enabled, `GENERAL = GEN_DEAD`, the `die` trigger and
+`SendDiedTrigger`, then the killer's `LastKilled` and `killed` trigger
+with +3 additive morale, the party's `partymemberdied`/`PartyMemberDied`
+and death autopause, reputation from class 155/156 and evil alignment,
+`PM_KILLED`, the `EXTRACOUNT` decrement and the IWD2 plot-critical
+window (`core/Scriptable/Actor.js:4842–4971`; `Actor.cpp:5613–5753`).
+[Death side effects](../../../tests/combat/attack-resolution.die.test.js)
+pins that order against a recording killer: the five cure names and
+parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the
+killer's trigger and morale, and a 100 → 140 reputation for an innocent
+(class 155) with an evil alignment, plus `EXTRACOUNT` 2 → 1. Chunky
+deaths, the fallen-party overlay and the game-over path follow the same
+law.
 Healing, poisons, regeneration, and their timings are covered under
 [effects](../magic/spellcasting.md#effects-stats-and-duration). Inn rest is a separate
 [recovery path](../items/commerce.md#rooms-and-rest).

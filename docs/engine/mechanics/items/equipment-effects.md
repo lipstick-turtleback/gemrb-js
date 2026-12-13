@@ -1,6 +1,6 @@
 # Equipment effects — the ITM equipping feature block
 
-[Executable tests](../../../tests/items/equipment-effects.test.js) · [Commerce](commerce.md) · [Inventory](inventory.md)
+[Executable tests](../../../tests/items/equipment-effects.test.js) · [Order tests](../../../tests/items/equipment-effects.order.test.js) · [Commerce](commerce.md) · [Inventory](inventory.md)
 
 Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
 `core/Item.cpp` (`GetEffectBlock`, `GetWeaponHeaderNumber`),
@@ -53,18 +53,19 @@ Every equipping record on the disc carries timing 2 (see §3).
 ## 2. Equip: AddSlotEffects → GetEffectBlock(−1) → AddEffects
 
 `Inventory::EquipItem` ends with `if (effect) AddSlotEffects(slot)`
-(`Inventory.cpp:1064`). `AddSlotEffects` (`:173–200`) finishes with
+(`Inventory.cpp:1063–1065`). `AddSlotEffects` (`:173–204`) finishes with
 `Owner->AddEffects(itm->GetEffectBlock(Owner, Owner->Pos, -1, index, 0))`
-(`:188–191`) — **usage −1 selects the equipping block** (positive usages
+(`:196`) — **usage −1 selects the equipping block** (positive usages
 select the item's spell/ability blocks).
 
-`Item::GetEffectBlock` (`Item.cpp:45–108`) iterates `equipping_features` for
-usage −1 and stamps each record (`:59–62`):
+`Item::GetEffectBlock` (`Item.cpp:45–106`) iterates `equipping_features` for
+usage −1 and stamps each record (`:62–64`):
 
 - `InventorySlot` = the slot code the item was equipped into — this is what
   makes per-slot removal possible.
 - `CasterLevel` = the `ITEM_CASTERLEVEL` misc rule (`miscrule.2da:11` = 10);
   only variable-effect and MR-handling opcodes consult it.
+- `CasterID` = the owner's global ID.
 - `SourceFlags = 0` for negative usage.
 
 The records themselves were stamped at import: `SourceType = 1` (item) and
@@ -73,9 +74,30 @@ The records themselves were stamped at import: `SourceType = 1` (item) and
 `inventorySlot`, `casterLevel: 10`, `sourceType: 1`, `sourceRef`,
 `caster: owner`.
 
-Each record then goes through the normal one-apply + enqueue path
-(`Actor::AddEffects` → `EffectQueue::AddEffect`); the queue stores it like
-any other effect (no dedup, no special class).
+**The block is split before the owner ever sees it.** Each record is stamped
+and then `EffectQueue::OverrideTarget` may rewrite any non-PRESET target to
+PRESET when the opcode table carries `EFFECT_PRESET_TARGET` (`Item.cpp:76–78`,
+`EffectQueue.cpp:2332–2338`) — that rewrite happens **before** the SELF test,
+so an overridden record never takes the self path. Records still targeting
+`FX_TARGET_SELF` get `Projectile = 0` and the given position and go into a
+separate self queue, and only when the owner really is an Actor; without one
+they are dropped rather than handed on. That self queue is applied to the
+owner by `core->ApplyEffectQueue(&selfqueue, target, self)` at the end of
+`GetEffectBlock` itself (`:80–92`). Everything else, carrying the caller's
+projectile index, is the returned queue; `Actor::AddEffects`
+(`Actor.cpp:2702–2708`) resets the owner's stats, applies each record once
+through `AddAllEffects`, and stores it like any other effect (no dedup, no
+special class). A PST pulsating item (`IE_ITEM_PULSATING`,
+`WieldColor != 0xffff`) gets one extra glow record appended **after** the
+block and only for an equipping block (`usage == -1`), stamped with the slot
+and the caller's projectile (`:95–101`).
+
+[Order tests](../../../tests/items/equipment-effects.order.test.js) pin that
+sequence on synthetic blocks: the self record is applied once inside
+`GetEffectBlock` and never reaches the caller's queue, all three stamps land
+on both queues, the preset override wins over SELF, a non-Actor owner drops
+the self record, and the glow is appended last for usage −1 but not for a
+header usage.
 
 ## 3. Timing 2 = INSTANT_WHILE_EQUIPPED
 

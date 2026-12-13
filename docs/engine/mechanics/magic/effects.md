@@ -1,5 +1,7 @@
 # Effects, stats pipeline, magic item / spell application
 
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`, `core/Actor.cpp`
 (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
 (GemRB — IESDP mirror). Opcode _implementations_ (~200) live in the
@@ -20,12 +22,67 @@ On a successful magic-resistance check, the queue displays the named
 (`EffectQueue.cpp:981–989`). Boot supplies the engine's `DisplayMessage`
 service to effect queues so the message reaches the normal feedback path.
 
-## 1. fx V2 record (the universal effect struct)
+## 1. The effect record (the universal effect struct)
 
-Fixed 88-byte record, identical in ITM spell features, SPL effects, CRE
-effects, area `variables`?, projectile impact effects, and the 2da-defined
-opcode table (`fx_opcode` EE / hard-coded pre-EE). Field order (V2,
-`core/Effect.h:87` — full V1→V2 diff in `docs/en/Engine/Effects.txt`):
+Two sizes, both fixed: **48 bytes** for a V1 (BG1-era) record and
+**264 bytes** for a V2 body (`CRE_EFFECT_V1_SIZE` / `CRE_EFFECT_V2_SIZE` in
+`plugins/EFFImporter`). The very same V2 body is embedded in ITM feature
+blocks, SPL effect blocks, CRE effect lists and projectile impact effects,
+and a standalone `.eff` file holds one behind its 8-byte `EFF V2.0`
+signature — 16 + 256 = **272** bytes (`EFF_V2_FILE_SIZE`), so add `0x08` to
+every offset below to get a file offset. The in-memory struct is
+`Effect` (`core/Effect.h:87`); the reader order is
+`EFFImporter::GetEffectV1`/`GetEffectV20` (`plugins/EFFImporter/EFFImporter.cpp:82–100,117–175`,
+full V1→V2 diff in `docs/en/Engine/Effects.txt`). Area _variables_ are not
+effect records — they are their own ARE struct — and the effect-name table
+is `effects.ids`, read through `Globals::Init` (`EffectQueue.cpp:65–123`); a 2da
+stores no records.
+
+V2 writes the 8-byte signature (blank in non-3E records), so its fields start
+at `0x08`; V1 has no signature and packs the small fields:
+
+| V1 off | V2 off | Size  | Field                                                                                                                                                     |
+| ------ | ------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0x00   | 0x08   | 2 / 4 | opcode — `fx.ids`/hard-coded id → dispatch (`2` bytes in V1, 4 in V2)                                                                                     |
+| 0x02   | 0x0c   | 1 / 4 | target: **1 self, 2 preset, 3 party, 4–9 the area families** (`FX_TARGET_*`, `Effect.h:20–30`); 0 is `FX_TARGET_UNKNOWN`, normalized to preset            |
+| 0x03   | 0x10   | 1 / 4 | power — spell power for saving throws                                                                                                                     |
+| 0x04   | 0x14   | 4     | parameter1                                                                                                                                                |
+| 0x08   | 0x18   | 4     | parameter2                                                                                                                                                |
+| 0x0c   | 0x1c   | 1 / 2 | timing mode (§2 below); V2 has a second spare word at `0x1e`                                                                                              |
+| 0x0d   | 0x54   | 1 / 4 | resistance flags (`FX_NO_RESIST_NO_DISPEL 0`, `FX_CAN_DISPEL 1`, `FX_NO_RESIST_BYPASS_BOUNCE 4`, `Effect.h:49–55`)                                        |
+| 0x0e   | 0x20   | 4     | duration — **seconds** unless the mode's `0x1000` bit makes it an absolute GameTime, or mode 10 counts ticks                                              |
+| 0x12   | 0x24   | 1 / 2 | probability **max** (the maximum is read first)                                                                                                           |
+| 0x13   | 0x26   | 1 / 2 | probability **min**                                                                                                                                       |
+| 0x14   | 0x28   | 8     | resource (resref); V2 also carries `resource2` at `0x68` and `resource3` at `0x70`                                                                        |
+| 0x1c   | 0x30   | 4     | dice thrown                                                                                                                                               |
+| 0x20   | 0x34   | 4     | dice sides                                                                                                                                                |
+| 0x24   | 0x38   | 4     | saving throw type (bitmask, §"Saving throws")                                                                                                             |
+| 0x28   | 0x3c   | 4     | saving throw modifier (unsigned here, signed at the comparison)                                                                                           |
+| 0x2c   | 0x40   | 2     | IsVariable — the EEs' "Special" field; PST also uses it as an onset override                                                                              |
+| 0x2e   | 0x42   | 2     | save-for-half damage                                                                                                                                      |
+| —      | 0x44   | 4     | primary type — the spell school                                                                                                                           |
+| —      | 0x48   | 4     | unused (GemRB calls it `JeremyIsAnIdiot`)                                                                                                                 |
+| —      | 0x4c   | 4     | minimum affected level                                                                                                                                    |
+| —      | 0x50   | 4     | maximum affected level                                                                                                                                    |
+| —      | 0x58   | 4 × 4 | parameter3…parameter6 (`parameter6` is the apply-time GameTime in ticks)                                                                                  |
+| —      | 0x78   | 4 × 2 | source position (x, y) — the caster's                                                                                                                     |
+| —      | 0x80   | 4 × 2 | effect position (x, y)                                                                                                                                    |
+| —      | 0x88   | 4     | source type: 1 item, 2 spell                                                                                                                              |
+| —      | 0x8c   | 8     | source ref — the item/spell resref                                                                                                                        |
+| —      | 0x94   | 4     | source flags — the spell's own `SF_*` bits; a damage effect from a hostile caster also gets `SF_HOSTILE` 0x400 (`Spell.h:27`, set at `Spell.cpp:233–238`) |
+| —      | 0x98   | 4     | projectile                                                                                                                                                |
+| —      | 0x9c   | 4     | inventory slot (signed; `0xffff` when not an item effect)                                                                                                 |
+| —      | 0xa0   | 32    | variable name (a union with `resource4` in memory)                                                                                                        |
+| —      | 0xc0   | 4     | caster level — dispel-check strength                                                                                                                      |
+| —      | 0xc4   | 4     | first apply (GameTime; re-read as `parameter5` in library mode)                                                                                           |
+| —      | 0xc8   | 4     | secondary type                                                                                                                                            |
+| —      | 0xcc   | 60    | padding, uninterpreted                                                                                                                                    |
+
+Note the trap the old table fell into: the **in-memory** `Effect` is an
+`ieDword`-aligned struct with four resrefs, but the **record** keeps 8-bit
+target/power/timing in V1 and only three resrefs in V2. Read offsets off the
+importer, never off the struct. Pinned field by field in
+[`effects.records.test.js`](../../../tests/magic/effects.records.test.js).
 
 | Off     | Field                     | Meaning (port-relevant)                                                                               |
 | ------- | ------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -67,13 +124,13 @@ mode |= 0x1000 (FX_DURATION_ABSOLUTE): duration field is absolute GameTime
 The whole state machine is driven by five compile-time tables — indexed with
 three DIFFERENT masking rules, which is the subtlest part of the law:
 
-| Table                      | Line     | Index rule                                                                                                 | Values                                                            |
-| -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `fx_relative`              | :259     | **full** mode word, out-of-range → `false` (`NeedPrepare` :263–267 — so `0x1000` ABSOLUTE is NOT relative) | `T F F T T T F F F F T F` (0,3,4,5,10 relative)                   |
-| `fx_prepared` (TimingType) | :270–277 | `DelayType(mode & 0xff)` (:279–282)                                                                        | Duration: 0,10 · Delayed: 3–7 · Permanent: 1,2,8,9,11             |
-| `fx_triggered`             | :290–294 | `TriggeredEffect()` takes an **ieByte** (:301–306) → the 0x1000 flag is silently dropped on transition     | `[11,1,2,0,1,8,0,11,8,9,11,11]` → 3→0, 4→1, 5→8, 6→0, 7→11, 10→11 |
-| `fx_removable`             | :286–289 | full mode word, out-of-range → **true**                                                                    | governs dispel eligibility                                        |
-| `fx_live`                  | :1300    | (IsLive, used by stat/opcode queries)                                                                      | live: 0,1,2,8,9,10                                                |
+| Table                      | Line         | Index rule                                                                                                 | Values                                                            |
+| -------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `fx_relative`              | :259         | **full** mode word, out-of-range → `false` (`NeedPrepare` :261–265 — so `0x1000` ABSOLUTE is NOT relative) | `T F F T T T F F F F T F` (0,3,4,5,10 relative)                   |
+| `fx_prepared` (TimingType) | :274–277     | `DelayType(mode & 0xff)` (:278–282)                                                                        | Duration: 0,10 · Delayed: 3–7 · Permanent: 1,2,8,9,11             |
+| `fx_triggered`             | :294–300     | `TriggeredEffect()` takes an **ieByte** (:301–305) → the 0x1000 flag is silently dropped on transition     | `[11,1,2,0,1,8,0,11,8,9,11,11]` → 3→0, 4→1, 5→8, 6→0, 7→11, 10→11 |
+| `fx_removable`             | :285,287–291 | full mode word, out-of-range → **true**                                                                    | governs dispel eligibility                                        |
+| `fx_live`                  | :1299–1304   | (IsLive, used by stat/opcode queries)                                                                      | live: 0,1,2,8,9,10                                                |
 
 `Effect::PrepareDuration` (`core/Effect.cpp:181`): `Duration = (Duration ?
 Duration*tps : 1) + GameTime` — the `+1`/`? :1` makes a 0-duration effect
@@ -130,12 +187,31 @@ uses the game clock plus the unsigned duration, capped at the maximum
 32-bit tick, and expires nonpermanent modes whose duration has elapsed
 (`EffectQueue.cpp:1623–1695`, `Actions.cpp:5574–5594,6766–6775`).
 
-Removing all effects from a source first expires its live records,
-then uses the source spell's first header to reverse eligible permanent
-modifiers. The actor queue releases the spell lookup after this step.
-The port also releases headerless marker lookups so repeated removals
-keep the cache reference count stable
-(`EffectQueue.cpp:1421–1470`, `GameData.cpp:179–209`).
+`RemoveAllEffects(resref)` (`EffectQueue.cpp:1421–1470`) first expires every
+live record whose `SourceRef` is that resref. It then **reverses** the source
+spell, because a `FX_PERMANENT` returner never enters the queue and so cannot
+be found by scanning it (the documented case is Oozemaster's charisma penalty
+in its CLAB). The reversal is narrow and literal:
+
+- actor owners only — a non-actor queue stops after the expiry pass;
+- `GetSpell(resref, true)`; a missing spell returns (an unimplemented IWD2 CLAB),
+  and more than one extended header only warns: _"removing only first!"_;
+- header **zero** only, and no header at all returns (an IWD2 marker CLAB);
+- per feature: `TimingMode == FX_DURATION_INSTANT_PERMANENT` (1) **and** the
+  opcode carries `EFFECT_SPECIAL_UNDO` — `32`, `EffectQueue.h:152`. The flag is
+  on the stat/resistance/tohit/hp modifiers (`FXOpcodes.cpp:405–645`), not on
+  state setters, which are idempotent anyway;
+- the reversal is a _copy_ (`CreateEffectCopy`, so the cached spell is never
+  mutated) with `Parameter1 = 0xffffffff − Parameter1` — the bitwise NOT;
+  over/underflow is intentional, which is why a `+2` applies a `−3`;
+- `ApplyEffect(owner, fx, first_apply = 1, resistance = 0)` — the reversal is
+  **not** resisted, and the argument is the same 32-bit subtraction even when
+  `Parameter1` was a mode word rather than an amount;
+- the spell lookup is released last, and the port also releases it for a
+  headerless marker so repeated removals keep the cache reference count stable
+  (`GameData.cpp:179–209`).
+
+Pinned in [`effects.undo.test.js`](../../../tests/magic/effects.undo.test.js).
 
 ### `ApplyEffect` — the state machine (`EffectQueue.cpp:1127`)
 
@@ -350,9 +426,9 @@ RefreshEffects(first, previous):
   iwd2 barbarian speed; portrait-icon state diff
 ```
 
-`stats_t` = `std::array<ieDword, MAX_STATS>` (`core/Scriptable/Actor.h`);
-`MAX_STATS ≈ 288`, ids from `includes/ie_stats.h` (IE_HITPOINTS 0,
-IE_STATE_ID 206). `post_change_functions[]` are the original engine's
+`stats_t` = `std::array<stat_t, MAX_STATS>` (`core/Scriptable/Actor.h:449`);
+`MAX_STATS` is **256** (`Actor.h:41`), ids from `includes/ie_stats.h`
+(IE_HITPOINTS 0 at `:217`, IE_STATE_ID 206 at `:503`). `post_change_functions[]` are the original engine's
 `pcf_*` callbacks (HP clamping, morale, color pulses) — port as a small
 dispatch table.
 `IE_STATE_ID` (206) holds `STATE_*` bits (sleep, helplessness, stun, …) —
@@ -470,7 +546,12 @@ auto-deselection test during the hold (`Actor.cpp:7886–7890`); the engine's
   NOT_APPLIED / ABORT tombstoning — `packages/engine/test/effectqueue-apply.test.js`
   (`EffectQueue.cpp:1196–1283`).
 - fx V2 read/write round-trip on synthetic record; cross-check field
-  offsets against `docs/en/Engine/Effects.txt` table.
+  offsets against `docs/en/Engine/Effects.txt` table. Every V2 and V1 offset
+  in §1, and all five timing tables of §2, are pinned as literal vectors in
+  [`effects.records.test.js`](../../../tests/magic/effects.records.test.js).
+- the `SPECIAL_UNDO` reversal of §"Dispel and scripted expiry" (mode-1 and
+  flagged only, `0xffffffff - Parameter1`, resistance 0, the spell object
+  untouched, one release) — [`effects.undo.test.js`](../../../tests/magic/effects.undo.test.js).
 - save-success transitions (power-based roll with seeded RNG).
 - RefreshEffects golden: synthetic CRE + effect list → `stats[IE_*]`
   snapshot at tick 0/N (ordering test: swap two same-opcode effects,
