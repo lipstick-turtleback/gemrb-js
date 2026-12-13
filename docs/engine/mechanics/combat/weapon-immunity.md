@@ -10,7 +10,8 @@ Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 ## The weapon enchantment + item-flags model (op 120 prerequisite)
 
 - **Enchantment** — ITM general header `0x60` dword (`ITMImporter.cpp:182`), parsed
-  by `packages/core/src/formats/itm.js` (was skipped before round 252).
+  by `plugins/ITMImporter/ITMImporter.js` into `Item.Enchantment` (was skipped
+  before round 252).
   `wi.enchantment = item->Enchantment` (`Inventory.cpp:1506`; launcher/ammo takes
   the max, `:1494` — unported, melee only).
 - **Item flags** — `wi.itemflags = weapon->Flags` (`Inventory.cpp:1444`), the

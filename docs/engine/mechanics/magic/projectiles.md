@@ -127,7 +127,7 @@ exactly that size (94 of 140 projectiles). `parsePro` accepts anything
 decodes) and documents `PRO_EXTENSION_SIZE` (0x300). Round 20's 0x400
 minimum was wrong and rejected all 94 (feature-audit P12, fixed round 91).
 
-Constants ported to `packages/core/src/formats/pro.js`: `PSF_*`, `PEF_*`,
+Constants ported to `core/Projectile.js` and `plugins/PROImporter/PROImporter.js`: `PSF_*`, `PEF_*`,
 `PTF_*`, `PAF_*` (see the two tables in `core/Projectile.h:55–130` and the
 TravelData enum).
 

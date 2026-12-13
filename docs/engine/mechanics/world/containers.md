@@ -98,9 +98,7 @@ nothing else; success → `TRIGGER_UNLOCKED` (0x57) queued **on the container**
 (`SetContainerLocked(false)`, `Container.cpp:83–88`), `ContBashDone` display,
 `ResetTargetMode()` via `{kind:"ui", action:"reset-target-mode"}` host seam.
 The shared body with the door variant (`tryBashDoor`,
-`mechanics/scripting/bcs-interpreter.md` §13) is `highlightableBash`. The UI path is
-unchanged: `interaction.js` still offers the bash menu entry, `apps/web`
-routes the returned display events through `game.onDisplayString`.
+`mechanics/scripting/bcs-interpreter.md` §13) is `highlightableBash`.
 
 ### Engine boot container registry
 

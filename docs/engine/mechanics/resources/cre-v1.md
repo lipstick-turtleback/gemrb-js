@@ -4,7 +4,7 @@ Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp` (master) —
 `GetActorBG` starts at `CREImporter.cpp:1286` — cross-checked against IESDP
 (`_blobs_/iesdp-master/file_formats/ie_formats/cre_v1.htm`) and against
 **all 3154 `CRE V1.0` files in the BG2 demo `Creature.bif`**, which the codec
-(`packages/core/src/formats/cre.js`) round-trips **byte-identically**
+(`plugins/CREImporter/CREImporter.js` and its writer) round-trips **byte-identically**
 (`cre-real-disc.test.js`, GRB_TEST_DATA-gated). Status: verified end-to-end.
 
 The classic layout is version-tolerant: BG1 `CRE V1.0` with `TotSCEFF==1`

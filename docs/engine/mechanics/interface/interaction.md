@@ -1,8 +1,10 @@
 # Click interaction — hover law, default action, context menu, range
 
 Law source: `_blobs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp`).
-Implementation: `packages/sim/src/interaction.js` (pure law) — the web viewer is a projection
-of it (`apps/web/main.js`); the DOM menu never decides behavior itself.
+Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
+`GameControlDefs.js`), a port of `GameControl.cpp`. The retired sim's own
+interaction layer (a right-click action menu, its range gate and its door
+menu) is [archived](../../archive/interaction-sim-menus.md).
 
 ## 1. Hover determines the cursor (`GameControl.cpp:1435–1462`)
 
@@ -162,50 +164,7 @@ An attack command uses `Actor::CommandActor` with a direct target
 binds to `Attack` (`GameScript.cpp:828`), so the command lasts until
 its target becomes invalid or the player gives a new command.
 
-- `INTERACT_RANGE_PX = 48` + walk-then-act: click on an out-of-range target orders a walk with
-  goal distance `INTERACT_RANGE_PX` (`Movable.walkTo(dest, goalPx)`), and the action executes
-  when `destination === null` (arrival signal, `movable.js`). The range gate applies at **order
-  time only**: on arrival the queued action runs unconditionally, because the nav grid parks only
-  within one cell (12 px) of the requested circle and GemRB has no range gate at all
-  (`GSUtils.cpp:1512–1560`) — a second strict re-check would fight the grid's quantization.
-  Chosen because a walk sim on a web page wants touch-friendly, deterministic feedback.
-- The right-click popup menu has no BG2 equivalent (BG2 uses cursor modes). Precedent:
-  **PST's float menu** — an on-target action list. Menu content = `availableActions` (the same
-  law), so the UI can never offer an action the sim would refuse.
-
-## 5. Menu action law (`availableActions`)
-
-Actor target: Move; Attack iff hostile (`isHostileTo`); Talk iff `isTalkable && has dialog
-resref`; Steal iff NOT `allegiance > EA::EVILCUTOFF` — `Actions.cpp:4692` refuses steal only
-for `> 200`, so even EA 200 enemies are stealable — otherwise the actor must pass
-`FindStealableItem` (our probe: any equipped/`IE` slot item) and have `IE_PICKPOCKET` skill > 0
-(CRE skill table u8 @ 0x64..0x6d, pickpocket = index 6, lockpicking = 3). Disabled entries carry
-their refusal `reason` for gray-out (`IE_CURSOR_GRAY` analog).
-Container target: disabled container → single disabled "Broken"; else Move, Open,
-Pick lock (iff `lockDifficulty` — DC in `sltlock`, deferred), Remove traps (iff `trapped &&
-!trapDetected || trapped`), Bash open. Door target: see §9 — Move, Open (never grayed),
-Lock pick, Disarm, Bash open.
-
-## 6. Findings from data (disc census, AR0602)
-
-- **Journal**: all 23 dialog-carrying actors split 11 real DLGs / 12 literal `"None"` (quirk,
-  below). The real ones — rielev, aataqah, idryad1–3, igolem1–2, iliyich, idjinni, igolfle1–2 —
-  carry 313 transitions total and **13** `DLG_TR_JOURNAL`-flagged ones (Rielev ×3, dryads ×7,
-  djinni ×2, golem ×1), so talking to them _can_ record entries (`chooseOption` records on
-  `trans.flags & DLG_TR_JOURNAL` → `game.addJournalEntry`). The journal is empty in a fresh
-  demo state because no such transition has run yet — correct behavior, not a bug.
-- Some CRE dialog fields contain the literal `"None"` — a data quirk; `openDialog` then fails
-  with "dialog … not found" (GemRB would hit the same missing-resource path).
-
-## 7. Deferred edges
-
-`TryPickLock`/`TryBashLock` d20 rolls vs `sltlock.2da` DCs, steal roll + `sltsteal.2da`, crime →
-`Reputation`/guard aggro on theft/attack, attack execution (`Scriptable.processActions` stub —
-APR/saving throws/moverate.2da), container item transfer window (`OpenContainer`
-`GameControl.cpp:2040`), door `openText`/`unlockUI`, spellcasting-on-target cursor, party AI
-follow-on-click.
-
-## 8. Hint and cursor law (`WindowManager::DrawMouse`/`DrawCursor`/`DrawTooltip`)
+## 5. Hint and cursor law (`WindowManager::DrawMouse`/`DrawCursor`/`DrawTooltip`)
 
 The hint and the cursor are one decision made per frame in `WindowManager::DrawMouse`
 (`core/GUI/WindowManager.cpp:476–497`):
@@ -272,40 +231,25 @@ game window's `View::cursor`, the one channel upstream uses for both the dragged
 any hovered window (`WindowManager.cpp:503–510`). Together these stand-ins were exactly why a hint read as
 unreadable — the host painted the arrow straight through the hint that upstream would have replaced.
 
-## 9. Door targets (round 73)
+## 6. Door targets (round 73)
 
 Hover law (`GameControl::UpdateCursor`, law detail in [`doors.md`](../world/doors.md) §11):
 `overMe = area->TMap->GetDoor(pos)` (`:1382`) runs **before** the InfoPoint and
 container overrides (`:1392–1418`) — a door beats travel spots and piles under
 the cursor, first HitTest winner in ARE record order (`TileMap.cpp:75–80` ≡
 `doorAt`). A door failing `Visible()` blanks `overMe` **without falling
-through** (`:1385–1390`): a hidden door swallows what is beneath it. Our
-`hoverTarget` order: actor → **door** (hidden door → `point`, swallowing) →
-container → point.
+through** (`:1385–1390`): a hidden door swallows what is beneath it.
 
 Click law (`PerformSelectedAction :2361` → `GameControl::HandleDoor :2036–2064`):
 plain left click on a door stamps `TRIGGER_CLICKED (0x70)` with the actor's
 globalId **on the door** (`:2048–2051`) and queues ToggleDoor `int0 = door
 globalId` (`:2056–2060`) — **even on a locked door**: the refusal is the
 opcode's law (`DoorLocked` + `TRIGGER_FAILEDTOOPEN`, [`doors.md`](../world/doors.md) §8),
-not the click's. In the browser, choosing **Open** from the door menu
-issues this same order. The host `orderDoor` **bypasses `INTERACT_RANGE_PX`**:
-the door is an engine target, ToggleDoor carries its own walk limb
+not the click's. ToggleDoor carries its own walk limb
 (`MoveNearerTo` via `closestApproach`, `Actions.cpp:2651`) and re-waits
 (`SetWait(1)`) until in range. ATTACK modal on a door → BashDoor (`:2045–2047`).
 
-Menu (`availableActions` → `doorActions`): Move; **Open — never grayed**
-(label from `describe()`: name → CRE longName → shortName → scriptName); Lock
-pick iff `isLocked() && lockpicking skill > 0` (refusal reasons "it is not
-locked" / "You have no lockpicking skill"); Disarm iff `trapped &&
-trapDetected`; Bash open always. **Deviation:** upstream's `TryToPick` picks
-exactly one of RemoveTraps/PickLock (`:1830–1836`); we show both, but since
-round 74 each enabled verb queues the very opcode upstream would (Lock pick →
-`picklock`, Remove traps → the real `removetraps` opcode, Actions.cpp:2439–2518
-— law in [`doors.md`](../world/doors.md) §12), so the queued-action stream matches
-TryToPick's dispatch whenever the menu gate is open.
-
-## 6. Engine selection law — `Game::SelectActor` (round 672, Batch 295)
+## 7. Engine selection law — `Game::SelectActor` (round 672, Batch 295)
 
 Pinned by `batch295-game-selectactor.test.js`. `SelectActor(actor, select, flags)`
 (`Game.cpp:575–640`) is the engine-side selection primitive the host rectangle /
@@ -323,7 +267,7 @@ click paths drive:
 - Unless `SELECT_QUIET`, fire `EF_SELECTION` (128) and re-run `Infravision`.
   `Select` takes an int (1/0), matching upstream `Selectable::Select(int)`.
 
-## 7. Touch-input law — one shared `EventMgr::TouchInputEnabled` static (round 1216)
+## 8. Touch-input law — one shared `EventMgr::TouchInputEnabled` static (round 1216)
 
 Pinned by `touch-static-parity.test.js`. GemRB keeps touch state as a **class
 static**, not per-instance (`GUI/EventMgr.cpp:47–49`: `DCDelay=250`,

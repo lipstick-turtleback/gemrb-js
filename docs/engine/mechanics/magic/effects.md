@@ -359,13 +359,13 @@ dispatch table.
 states are themselves effects (opcodes 3/18/…), which is how
 `STATE_HELPLESS` halts scripts (§ tick-loop spec).
 
-## 4. Magic item / spell → effect application (what we must port)
+## 4. Magic item / spell → effect application
 
-1. **ITM decoding** — DONE: `packages/core/src/formats/itm.js` (V1/V2
-   features: `flags`, per-equipment `usage` and `enchantment` features are
-   the shared fx record). What is missing is the _application_ side: equipped
-   items pushing their enchantment fx onto the actor queue (opcodes 20/320
-   style "apply while equipped", mode 2).
+1. **ITM decoding and equipping:** `plugins/ITMImporter/ITMImporter.js`
+   decodes the header (`flags`, `Enchantment`) and both feature blocks into
+   `Item.equipping_features` and per-header `features` (the shared fx record);
+   `Inventory.addSlotEffects` pushes the equipping block onto the actor queue
+   while the item is worn ([equipment effects](../items/equipment-effects.md)).
 2. **SPL → cast:** `Spellbook::CastSpell` → target resolution → if a
    projectile field is set: `Map::CreateProjectile`, else immediate
    `ApplyAllEffects(spell.fxlist, caster, target)`.
@@ -381,12 +381,7 @@ states are themselves effects (opcodes 3/18/…), which is how
 5. **Powers (spell-like abilities, `item_power`):** CRE abilities are
    fx records with resource=SPL resref; `UsePower` queues the same cast.
 
-The opcode registry port starts small: the ~25 opcodes demo content needs
-(1 stat-modify family incl. AC/damage rolls, 3 STATE, 18 STATE (helpless),
-27 damage, 32 heal, 50/51 invisibility family, 67/68 hold, 100/108 dispel,
-178/233 state immunities, 269/281 death flags) + a CI check that loads all
-demo ITM/SPL effects and asserts every referenced opcode has an
-implementation or is explicitly whitelisted-stubbed.
+The opcode registry and its handlers are mapped in §5.
 
 ## 5. Port mapping
 

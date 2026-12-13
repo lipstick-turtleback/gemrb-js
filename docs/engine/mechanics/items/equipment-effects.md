@@ -36,7 +36,7 @@ decodes (`EFFImporter.cpp:82–100`; "48 is the size of the feature block",
 V2 items store 64-byte EFF V2 records there; no supported disc uses that, so
 `parseItm` throws `UnsupportedFormatError` for `equippingCount > 0` on V2.
 
-The parsed block is `itm.equippingEffects` (`packages/core/src/formats/itm.js`).
+The parsed block is `Item.equipping_features` (`plugins/ITMImporter/ITMImporter.js`).
 Disc-verified: `VAMPREG.ITM` itemType 10, offset 0, **11 records** — first
 op 98 p1=2 p2=3, then op 101s, op 173 p1=100, op 101 `SPPR704`, op 206
 `SPPR208` (duration 100); `BLUN17.ITM` itemType 22, **3 records**, all op 7
@@ -358,9 +358,8 @@ past the 56-byte record — harmless because the loop re-seeks each header.
 Which header is swung: `Item::GetWeaponHeaderNumber` (`Item.cpp:119–138`)
 returns the first header with `Location == ITEM_LOC_WEAPON (1)` and
 `AttackType == ITEM_AT_MELEE (1)` — ported as
-`findWeaponExtHeader` in `packages/core/src/formats/itm.js`. No such header
-⇒ 0xffff ⇒ GemRB swings the fist item (`Actor.cpp:7125–7133`; our
-`combat.js` `FIST` fallback, 1d2).
+`Item.getWeaponHeaderNumber` in `core/Item.js`. No such header ⇒ 0xffff ⇒
+GemRB swings the fist item (`Actor.cpp:7125–7133`).
 
 A +2 weapon stores positive `THAC0Bonus=2` on disc (BLUN17). With ReverseToHit,
 GetCombatDetails negates that bonus before SetWeaponBonus (`Actor.cpp:6985–6996`).

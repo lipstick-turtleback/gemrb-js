@@ -53,9 +53,10 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
 (`SPWM1xx`); some are **hardcoded cases** prefixed `+` (e.g. row 99
 `+AT2XLVL` = "cast at double level") or bare IDs handled by
 `HandleHardcodedSurge`. The table is a GemRB engine file
-(`unhardcoded/bg2/wildmag.2da`), vendored under `packages/core/src/data/`
-(rule 2) and parsed synchronously by `ensureSurgeTable` (a host/test may inject
-`game.surgeTable` to override).
+(`unhardcoded/bg2/wildmag.2da`), vendored under
+`packages/engine/src/data/unhardcoded/` (rule 2) and read through
+`GameData.getSurgeSpell` (`GameData.cpp:772–790`), which logs an ERROR when the
+table is missing.
 
 ## EFFECT_TAMING opcodes (BG2 numbers via effects.ids, round-267 dig)
 

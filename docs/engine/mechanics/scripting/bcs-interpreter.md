@@ -437,11 +437,12 @@ the table by name. A missing table logs ERROR and returns **−1**
 (`IDSImporter.cpp:39–47`). `-1` is not a safe sentinel: `SetInterrupt` treats any
 nonzero int0 as _enable_ (`Actions.cpp:6777`), so a missing `boolean.ids`
 turns `SetInterrupt(FALSE)` into "enable interrupts" — the silent inversion
-seen in the AR0603 console dump. Since our host compiles text lazily at
-first run, the loader must be **eager per referenced table**:
-`missingIdsTables(registry)` (sim) + host preload loop
-(`apps/web/main.js`, `getText(UPPER(name), ids)`; tables the disc doesn't
-ship stay unregistered so the −1 law is unchanged). The demo disc's real
+seen in the AR0603 console dump. The engine loads the table the same lazy,
+synchronous way: `loadSymbol` in `core/Interface.js`
+(`Interface.cpp:2037–2071`) logs an ERROR for a missing IDS resource, so the
+−1 law is unchanged. (The retired sim compiled text asynchronously and needed
+an eager per-table preload; AGENTS.md rule 11 cites that pattern as the thing
+not to repeat.) The demo disc's real
 prototypes reference `boolean`, `spell`, `slots`, `scroll`, `scrlev`,
 `time`, `weather`, `gtimes`, `soundoff`, …; `boolean.ids` exists
 (`0 FALSE 1 TRUE`).
