@@ -1,24 +1,22 @@
-# Condition states — Stun (op 45/46) and Hold (op 175/185/162)
+# Condition states — stun, hold, panic, feeblemind, web and charm
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_set_stun_state`,
 `fx_cure_stun_state`, `fx_hold_creature`, `fx_cure_hold_state`),
 `core/EffectQueue.{h,cpp}` (STATE_SET / BASE_STATE_CURE / `match_ids`),
-`unhardcoded/bg2/effects.ids`. Status: Stun ported round 239, Hold round 240
-(pass-3 recheck), pinned by `stun-state.test.js` / `hold-state.test.js`. The P1
-crowd-control setter family is complete: Panic/fear r241, Feeblemind r242, Web r243,
-and Charm (op 5) r268 (`charm-state.test.js`). Charm flips the target's EA to the
-caster's side (FXOpcodes.cpp:1141): GENERAL race gate (Parameter1), flavor switch
-(Parameter2: 0/1 charmed, 2/3 dire, 4 domination, 5 thrall; 1000+ no-message twins),
-FirstApply ClearActions + caster-enemy/player-charmed flags in DiceThrown/DiceSides,
-newest-only suppression (countEffects/getEffectOrder). IE_EA via setStat (resetStats
-restores); actor.allegiance flipped and restored on the expiry pass. EA_CHARMEDPC=254,
-IE_THRULLCHARM=149. IWD2 spell-state gates + SS_DOMINATION unported; charm message
-host-side; cure-removal allegiance restoration a follow-up. Charm snap-out
-(Actor.cpp:2781-2799) landed r269: a charmed actor hurt by its charmer snaps out —
-EA_CHARMED + good attacker (EA<=GOODCUTOFF) → ENEMY, EA_CHARMEDPC + evil attacker
-(EA>=EVILCUTOFF) → PC; only the plain charm (Parameter2 1/1001) is removed, dire stays.
-The sim runs the attackedby limb from damageActor with the hitter (objects.LastAttacker
-unported); the tombstoned charm skips the expiry restore so the reverted EA sticks.
+`unhardcoded/bg2/effects.ids`.
+
+**Port.** Every handler on this page lives in `plugins/FXOpcodes/handlers.js` and
+follows upstream line for line, IWD2/EE spell-state gates and portrait icons
+included: `fxSetStun` / `fxCureStun`, `fxHoldCreature` / `fxHoldCreatureNoIcon` /
+`fxCureHold`, `fxSetPanic` (the flight is `panicFleeCore` in `boot.js`),
+`fxSetFeeblemind` / `fxCureFeeblemind`, `fxSetWeb` and `fxSetCharmed`. The
+IDS gate is `matchIds` in `core/EffectQueue.js`. Charm (op 5, `FXOpcodes.cpp:1141`)
+flips the target's EA to the caster's side, keeps only the newest charm
+(`countEffects` / `getEffectOrder`), clears actions on first apply, shows the
+charm/dire/controlled strings and sets `SS_DOMINATION` for domination. The charm
+snap-out when the charmer hurts its victim is part of `Actor.refreshEffects`
+(see [stat modifiers](stat-modifiers.md#refresheffects-tail-limbs)). The retired
+sim's port notes for this page are [archived](../../archive/conditions-sim-port.md).
 
 ## State:Stun, op 45 (`0x2d`, effects.ids:47; FXOpcodes.cpp:2397)
 
@@ -47,21 +45,12 @@ fxqueue.RemoveAllEffects(State:HoldNoIcon)           # op 109
 return FX_NOT_APPLIED
 ```
 
-Port: `fxCureStunState` base-cures **and** modified-cures the bit (the port's
-`makeStateCure` convention cures both layers so the cure is immediate, not
-deferred to the next refresh), then `removeAllEffectsByOpcode(45)` +
-`removeAllEffectsByOpcode(109)` so the source effects cannot re-apply. This
-supersedes the earlier generic `makeStateCure(STATE.STUNNED)` registration,
-which cleared the bit but left the stun effect queued to re-assert on refresh.
+The engine's `fxCureStun` does exactly this, plus the upstream `Icon:Display` sweeps for the held and hopeless icons. The cure is a base cure, so the modified bit clears on the next refresh.
 
-## Deviations / scope
+## Scope
 
-- IWD2/EE limbs (bloodrage, eye-fort, power-word-stun `Parameter2==2`,
-  `SS_AWAKE`) are dead on BG2 — not ported.
-- Portrait icons are presentation (rule 5), unported.
-- The immediate modified-cure is the port's established `makeStateCure`
-  convention; upstream `BASE_STATE_CURE` alone syncs Modified on the next
-  RefreshEffects.
+- The IWD2/EE limbs (bloodrage, eye of fortitude, power-word stun
+  `Parameter2 == 2`, `SS_AWAKE`) are ported but dead on BG2 data.
 
 ## State:Hold, op 175 / State:Hold2, op 185 (`0xaf`/`0xb9`; FXOpcodes.cpp:5346)
 
@@ -69,7 +58,7 @@ which cleared the bit but left the stun effect queued to re-assert on refresh.
 if STATE_GET(STATE_DEAD): return FX_NOT_APPLIED            # :5351
 # IWD2 FreeAction/BloodRage/Aegis spell-state gates — dead on BG2
 if !match_ids(target, Parameter2, Parameter1): return FX_NOT_APPLIED
-SetSpellState(SS_HELD)                                     # spell state, unported
+SetSpellState(SS_HELD)
 STAT_SET(IE_HELD, 1)                                       # SetStat(HELD, 1, 0)
 # portrait icon (presentation)
 return FX_APPLIED
@@ -84,10 +73,7 @@ so its scripts still tick. Both op 175 and op 185 run `fx_hold_creature`.
 `value == 0` → no restriction (true). Otherwise `table` selects the stat:
 0 faction, 1 team, 2 EA (`ID_Allegiance`), 3 general, 4 race, 5 class, 6 specific,
 7 gender, 8 alignment (two 4-bit bands, both must match when non-zero), 9 classmask.
-Port (`matchIds`, exported): the stat cases read the ported STAT slots; EA uses
-the port's Allegiance equality convention. **Deviations:** class (5) and
-classmask (9) need `GetActiveClass`/`GetClassMask` (unported) → no match; the
-`GEN_DEAD` PST hack in the general arm is dead on BG2.
+The engine's `matchIds` (`core/EffectQueue.js`) reads the stats directly; class (5) compares `getActiveClass()` and classmask (9) tests `getClassMask()`. The `GEN_DEAD` PST hack in the general arm is dead on BG2.
 
 ## Cure:Hold, op 162 (`0xa2`; FXOpcodes.cpp:5124)
 
@@ -101,8 +87,7 @@ return FX_NOT_APPLIED
 Cure:Hold removes the hold **effects**, not a state bit — once they are
 tombstoned, `IE_HELD` clears on the next refresh (ResetStats copies Base →
 Modified). **Upstream quirk kept:** it does NOT remove State:Hold2 (op 185)
-(`:5127` comment). This supersedes the earlier generic `makeStateCure(HELPLESS)`
-registration for op 162, which cleared a state bit Hold never sets.
+(`:5127` comment). The engine's `fxCureHold` matches, including the held-icon sweep.
 
 ## State:Panic (fear), op 24 (`0x18`; FXOpcodes.cpp:1868)
 
@@ -121,28 +106,14 @@ if FirstApply || Ticks % round_size == 0:
 return FX_PERMANENT                           # :1917
 ```
 
-Port (`fxSetPanicState`): sets STATE_PANIC (base/modified by timing) and queues
-the flee action — `RunAwayFromNoInterrupt` from the caster when present, else
-`RandomWalk` — re-queued every round (`fx._panicArmed` marker stands in for
-`fx.FirstApply`, which the port does not carry). Deviations: the flee is queued
-via `queueActions` (upstream `AddActionInFront`); the party deselect + panic
-verbal constant are presentation. Cure:Panic (op 161, `makeStateCure`) clears it.
+The engine's `fxSetPanic` sets the state by timing mode and, on first apply or each round boundary, calls `panicFleeCore` (`boot.js`): deselect, the panic verbal constant, then `RunAwayFromNoInterrupt([-1],300)` from the caster (`RunAwayFrom` under IWD map dimensions) or `RandomWalk()`, marked `int2Parameter = 1` and added in front of the queue. Test: `r2277-panic-flee-log.test.js`.
 
 ### The flee movement — `Movable::runAwayFrom`
 
 `RunAwayFrom`/`RunAwayFromNoInterrupt` (Actions.cpp:1598/1608) →
 `RunAwayFromCore` (GSUtils.cpp:2617) → `Movable::RunAwayFrom` (Movable.cpp:849)
 → `Map::RunAway` (Map.cpp:2686) → `PathFinder::CalculateRunAwayPoint`
-(PathFinder.cpp:137). Ported scoped as `Movable::runAwayFrom(source, maxDistance,
-rng)` + the `RunAwayFrom*` action family: normalize the away-vector by
-stepTime/speed, extend it up to `maxDistance` tile-diagonals checking **terrain**
-passability (`allowActors: true` — the upstream `GetBlockedInRadiusTile` reads
-tileProps, not actor stamps), randomly rotating when blocked (corner-backoff,
-16 tries), then `walkTo` the flee point. `maxDistance = int0 × stepTime / speed`
-(GSUtils.cpp:2662). Deviations: the async `ScheduleFindPath(RunAway)` is the
-port's synchronous `walkTo`; the NoInterrupt/LeaveArea flags and the LeaveArea
-morale reset are unported; the action holds while the walk is live and releases
-on arrival (the re-flee cadence is driven by the handler re-queuing each round).
+(PathFinder.cpp:137). The engine ports this chain; the movement is `Movable.runAwayFrom` (`core/Scriptable/Movable.js`).
 
 ## State:Feeblemind, op 76 (`0x4c`; FXOpcodes.cpp:3126)
 
@@ -156,8 +127,7 @@ return FX_APPLIED                # :3136 — always stored, re-asserted each ref
 Unlike Panic, Feeblemind always uses `STATE_SET` (modified) and is always
 `FX_APPLIED` — the comment (:3133) notes the INT write "wouldn't be easily cured
 if it would go away after irrevocably altering another stat", so the effect stays
-queued and re-asserts `INT=3` every refresh. Port (`fxSetFeeblemindedState`):
-`stateSet(STATE.FEEBLE)` + `newStat(STAT.INT, 3, MOD_TYPE.ABSOLUTE)`.
+queued and re-asserts `INT=3` every refresh. The engine's `fxSetFeeblemind` sets the state and `setStat(IE_INT, 3)`, with the EE portrait icon.
 
 ## Cure:Feeblemind, op 77 (`0x4d`; FXOpcodes.cpp:3141)
 
@@ -168,18 +138,13 @@ fxqueue.RemoveAllEffects(State:Feeblemind)    # op 76
 return FX_NOT_APPLIED
 ```
 
-Port (`fxCureFeeblemindedState`): base+modified cure (the port's `makeStateCure`
-immediate-cure convention) + `removeAllEffectsByOpcode(76)`. Removing the source
-effect lets both `STATE_FEEBLE` and the `INT=3` write revert on the next refresh
-(ResetStats copies Base → Modified). Supersedes the earlier generic
-`makeStateCure(STATE.FEEBLE)` registration, which cleared the bit but left the
-effect queued to re-assert INT=3.
+The engine's `fxCureFeeblemind` base-cures the bit and removes the source effects and icon. Removing the source effect lets both `STATE_FEEBLE` and the `INT=3` write revert on the next refresh (ResetStats copies Base → Modified).
 
 ## Overlay:Web, op 157 (`0x9d`; FXOpcodes.cpp:5051)
 
 ```
 # IWD2 FreeAction/Aegis spell-state gates — dead on BG2
-SetSpellState(SS_WEB)            # spell state, unported
+SetSpellState(SS_WEB)
 STAT_SET_PCF(IE_WEB, 1)          # :5058 — web-overlay stack (PCF = presentation)
 STAT_SET(IE_HELD, 1)             # :5059 — immobile, like Hold
 STATE_SET(STATE_HELPLESS)        # :5060 — ALSO skips scripts (unlike Hold/Stun)
@@ -188,9 +153,6 @@ return FX_APPLIED                # :5061
 
 Web is the one crowd-control setter that also sets `STATE_HELPLESS`, so the
 entangled target skips scripts (Map.cpp:509) as well as being immobile
-(`IE_HELD` feeds `isImmobile`). Port (`fxSetWebState`): `newStat(STAT.WEB, 1,
-ABSOLUTE)` + `newStat(STAT.HELD, 1, ABSOLUTE)` + `stateSet(STATE.HELPLESS)`;
-`STAT.WEB = 67` (ie_stats.h:289) added. The `IE_WEB` PCF (web overlay animation)
-is presentation. **No dedicated cure opcode** — the effect expires by duration
+(`IE_HELD` feeds `isImmobile`). The engine's `fxSetWeb` matches, FreeAction/Aegis gates and `SS_WEB` included; `IE_WEB` is stat 67 (ie_stats.h:289). **No dedicated cure opcode** — the effect expires by duration
 (FreeAction op 163 = `fx_cure_slow_state` :5140 only clears movement modifiers,
-not web). With Web landed, all five P1 crowd-control setters are ported.
+not web).
