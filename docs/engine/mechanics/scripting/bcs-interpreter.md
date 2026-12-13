@@ -405,22 +405,13 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
   `See/Detect(null)` ⇒ 0, and the EE `AttackedBy(LeaderOf(GroupOf(Myself)))`
   greeting blocks **never fire** (`MatchActor` `Matching.cpp:393–456` →
   `DoObjectFiltering` `:54–93`: a filter yielding an empty list breaks the
-  chain to `nullptr` ⇒ false). Our sim now mirrors this exactly — the old
-  "group leader" fallback in `resolveObject` case 2 was wrong and resurrected
-  the phantom dialog (fixed round 61; see area-activation.md §5 for the
-  full activation argument).
+  chain to `nullptr` ⇒ false). The engine's `LeaderOf` selector reads the stored `LastFollowed` (`ScriptLinks.js`), so it resolves to null the same way.
 - **`AttackedBy` (0x2)** (`Triggers.cpp:3395–3401`): on match, records
-  `objects.LastMarked` if target ≠ sender. Sim keeps
-  `lastAttacker`/`attackers` (`script-triggers.js:198–206`) — equivalent for
-  the disc's usages now that the LeaderOf chain resolves honestly.
+  `objects.LastMarked` if target ≠ sender. The engine's `attackedBy` (`StatTriggerLinks.js`) matches the stored trigger with `matchTriggerWithObject` and sets `LastMarked` the same way.
 - See [queue housekeeping](action-queue.md#cancellation-modes) for NoAction, ClearActions and ClearAllActions. [Journal entries](journal.md) are stored by the game.
 - **Trigger-id binding law**: `TRIGGER.ids`/`ACTION.ids` on this disc are
   decimal except `0x2 AttackedBy`, `0x20 HitBy`, `0x2F Heard`; ids missing
-  from the KEY fall back to the numeric-id handlers (sim binds
-  `value & 0x3fff` — the 0x4000 flag bit is never part of the opcode).
-  Handlers must look ids up by the **split name** (before `(`), matching
-  `bindTriggerIds`; a full-symbol-key lookup silently yields `undefined &
-0x3fff = 0` = no handler (bit us in the pin tests).
+  from the KEY fall back to the numeric-id handlers. The 0x4000 flag bit is never part of the opcode: the engine masks trigger ids with `& 0x3fff` (`ParseBCS.js`, `ScriptTables.js`). Handlers are looked up by the **split name** (before `(`).
 
 Tests: `script-stats-identity.test.js` (13 pins incl. the TimeLT quirk, the
 signed/unsigned split, the Alignment nibble math, the ellipse boundary),
@@ -482,10 +473,7 @@ seeds 28 (`CREImporter.cpp:827` ← `Scriptable::VOODOO_VISUAL_RANGE`,
 `Actor::SetupFist` (`Actor.cpp:10098–10116`) always fills with a
 `fists.2da` row (`GetFist(clamp(XP level | monk level, 1, MAX_LEVEL))`) —
 a real ITM. So `GetWeapon` (`Actor.cpp:6388–6393`) never yields null for an
-Actor and AttackCore's "Weapon unusable" limb is unreachable for us. Our
-sim boots the **raw** header value onto `actor.weapon.range`
-(`area-boot.js loadWeapon`) and `getWeaponRange` applies the +1 and the
-min-clamp, modeling the fist with `weapon ?? { range: 0 }`.
+Actor and AttackCore's "Weapon unusable" limb is unreachable for an actor, though the engine ports it (`GSUtils.js` `attackCore`).
 
 **The predicate geometry.** All distances are pixel-space vs. the
 isometric ellipse: `Core::Feet2Pixels` (`Core.cpp:175–181`) =
@@ -499,10 +487,9 @@ vertically, ~13.576 diagonally (same law the See trigger's ellipse uses).
 cs 2 → 4, else (n−1)×4.
 
 **AttackCore (GSUtils.cpp:1535–1604), the walk-or-swing law.** After the
-invisible/dead guard (:1546–1553, our Attack handler's
-trigger_targetunreachable limb) and the "Weapon unusable" limb
+invisible/dead guard (:1546–1553, the trigger_targetunreachable limb) and the "Weapon unusable" limb
 (:1555–1566: `StopAttack` + `EquipBestWeapon(EQUIP_MELEE)` + release +
-`trigger_unusable` — unreachable in our sim, see above), it takes
+`trigger_unusable` — ported, though unreachable for an actor, see above), it takes
 `weaponRange = GetWeaponRange` (:1568; doors/containers +10 ft :1569–1571)
 and then (:1582–1590): if the pair is in **different areas**, or **not**
 `WithinPersonalRange(attacker, target, weaponRange)`, or fails
@@ -518,32 +505,21 @@ DF-4 PersonalDistance the swing predicate uses (no oscillation).
 There is **no** post-walk recheck — the predicate simply re-runs on the
 next action pass. Both `AttackOneRound` (`Actions.cpp:5214`) and
 `AttackReevaluate` (`Actions.cpp:5375`) call AttackCore on **every** pass
-of their hold windows, which is why our `attackCore` is shared by the
-`Attack`, `AttackOneRound` and `AttackReevaluate` handlers
-(`script-actions.js`); the per-round swing gate stays in `beginAttack`
-(`nextAttackTick`, mirroring `Actor::Attack`'s round check).
+of their hold windows, which is why the engine's `attackCore` (`core/GameScript/GSUtils.js`) is shared by every attack handler in `ActionLinks.js`; the swing itself is `Actor.performAttack`.
 
 **InWeaponRange trigger (Triggers.cpp:3625–3650).** Resolve the object
 (→ false when absent/not an Actor), then `range = 0`;
 `if (GetWeapon(false)) range = GetWeaponRange(false)`;
-`if (GetWeapon(true)) range = max(range, GetWeaponRange(true))` (the max
-is moot for our single-hand sim — the right-hand check itself is gated on
-`leftOrRight && IsDualWielding()` upstream); return
+`if (GetWeapon(true)) range = max(range, GetWeaponRange(true))` (the right-hand check itself is gated on `leftOrRight && IsDualWielding()` upstream; the engine's `StatTriggerLinks.js` handler ports both checks); return
 `WithinPersonalRange(actor, tar, range)`.
 
-**Deviations** (decisions.md 2026-11-09 round 65): door/container legs
-(+10 ft, lock-bash), the cross-area leg of the walk predicate (no
-`UseExit`/`MoveNearerTo` cross-area walk yet), `CanSee`
-(the `IsVisibleLOS` ray leg landed in round 67, `movement-and-pathfinding.md`
-§7 — and since round 68 the walk itself is `PF_SIGHT`-gated at its goal test,
-so a blind approach routes to the first cell that can see the target,
-`movement-and-pathfinding.md` §4; `CanSee` needs the map LOS bitmap — same
-deviation as the See trigger),
-"Weapon unusable", the
-dual-wield left-hand max, and AC_NO_SOUND war-cry de-duplication (:1571–
-1579, no audio). Disc pins (`weapon-range-real-disc.test.js`): AR0702
-SW1H01 Range 1 ⇒ 2 ft, STAF01 and SPER01 Range 2 ⇒ 3 ft, WYVERN1 natural
-attack 1 ⇒ 2 ft. Synthetic law tests: `weapon-range.test.js`.
+**Port.** The engine's `attackCore` ports every leg above: the door/container
++10 ft and lock bash, the cross-area `MoveNearerTo` walk (`getTravelTo` +
+`useExit`), the `IsVisibleLOS` and `CanSee` legs, the "Weapon unusable" limb and
+the AC_NO_SOUND war cry (`playWarCry`). Tests:
+`r1392-attackcore-rule12-logs.test.js`, `r1427-attackcore-guard-log.test.js`. The
+round-65 sim deviation list and its disc pins are
+[archived](../../archive/bcs-interpreter-sim-remarks.md).
 
 ## 13. Doors: ARE record, Door model, BashDoor and the AttackCore lock-mount (rounds 69–71, landed)
 

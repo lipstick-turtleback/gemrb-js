@@ -233,18 +233,11 @@ The heal clock ticks on `refresh()` passes; upstream's guard is
 `Parameter5 >= gameTime` (`:3492–3496`), so the **first heal lands one
 tick after the set clock and every resync drifts +1** — upstream behavior,
 ported as drift, not rounding. The first apply only sets the clock
-(`:3529–3533` "cannot be used for cheat heals"). Below 0 HP nothing
-heals and the record never resurrects. (The retired sim recorded a clamp
-deviation here; it has not been re-checked against the engine's handler,
-`fx_set_regenerating_state` in `plugins/FXOpcodes/handlers.js`.)
+(`:3529–3533` "cannot be used for cheat heals"). The heal is `NewBase(IE_HITPOINTS, damage, MOD_ADDITIVE)` (`:3534`), so the ordinary stat clamp caps it; the handler itself has no max-HP or below-zero check. The engine's `fxSetRegenerating` (`plugins/FXOpcodes/handlers.js`) is a line-for-line port, re-checked 2026-12-13; the retired sim's clamp deviation no longer applies.
 
 `VAMPREG.ITM` carries op 98 p1=2 p2=3 = **1 HP every 2 s** — the demo item
 the host shows the effect with; every other mode is proven by synthetic
-records (the disc carries no other regen user). The heal clock rides the
-record as `fx._nextHeal` and the PERCENT points as `fx._regenPoints`
-(deviation: upstream keeps the clock in `fx->Parameter5`, an EE record
-extension the classic 48-byte record lacks, and writes the converted
-points back into `fx->Parameter1` — we never mutate parsed item records).
+records (the disc carries no other regen user). As upstream, the heal clock lives in `fx.Parameter5` and `handlePercentageDamage` writes the converted PERCENT points back into `fx.Parameter1` (`FXOpcodes.cpp:958–968`); the retired sim's `fx._nextHeal` / `fx._regenPoints` side fields are gone.
 `target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
 the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
 engine state and is consumed by the effect pass (`Actor.js:3929`), and
@@ -260,14 +253,9 @@ regen fatigue" — the column comment Interface.cpp:4006 serves for
 `seconds × defaultTicksPerSec` (`GetConHealAmount :3158–3169`). It fires
 on `GameTime % rate == 0` **inside `RefreshPCStats`, which only runs for
 `HasPlayerClass()` actors (`Actor.cpp:2808`) — so it is PC-only**, after the
-luck tail and before the haste APR tail (:2839), not rest-only. The sim
-mirrors it with `applyConRegen` inside the `isPC` limb of the map-tick bracket
-(`map.js refreshActorEffects`; round 234 moved it in from an ungated call —
-monsters must not CON-regen; `isPC` approximates `HasPlayerClass`, the same
-deviation as the other RefreshPCStats limbs). `hpconbon.2da` is **absent from
+luck tail and before the haste APR tail (:2839), not rest-only. The engine ports it inside `Actor.refreshPCStats` (`core/Scriptable/Actor.js`) with `getConHealAmount`, the unsigned `GameTime % rate` test and the ONSCREEN_TEXT "Heal 1" overhead; `refreshEffects` calls it only for player-class actors, as upstream does. `hpconbon.2da` is **absent from
 the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
-(the banter precedent); the loader misses silently (upstream fails the
-game-type load, Interface.cpp:112–114). The rest fast-forward consumer
+(the banter precedent); on a miss `GameData.getAbilityTables` logs upstream's "unable to read" error and uses a zero table (upstream fails the game-type load, Interface.cpp:112–114). The rest fast-forward consumer
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
 add-per-hour) is ported with `Game.restParty` (`core/Game.js:945`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
