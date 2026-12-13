@@ -1,25 +1,25 @@
 # Avatar tables → body animation files (the avatars.2da law)
 
-> **2026-11-20:** the host-side resolution described below (`sprites.js`) was replaced by
-> the engine port of `CharAnimations::GetAnimation` / `SetupColors` and `Actor::Draw`
-> (draw-move milestone 3, decisions.md). The law in this spec still holds; its
-> implementation is `packages/engine/src/core/CharAnimations.js`.
+> **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
+> `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
+> host's resolution (`sprites.js`); its host-integration notes are
+> [archived](../../archive/avatar-web-host-integration.md).
 
 How a creature's CRE `AnimID` selects a body animation file and cycle: the
 `avatars.2da` row, the stance→suffix laws (`AddVHR2Suffix` / `AddLRSuffix` /
 `AddLR3Suffix` / `AddMHRSuffix`), and where the table data comes from. Dug
 from `_blobs_/gemrb-master` on 2026-11-08 while fixing "lesser clay golems
 render rainbow / Cambion & Shadow Thieves render as dots" (cite paths
-relative to its `gemrb/` dir; port: `packages/core/src/avatars.js` +
-`packages/core/src/formats/paperdoll.js`, host ladder:
-`apps/web/sprites.js`, multi-BAM rendering: `apps/web/main.js`; tests:
-`packages/core/test/avatars.test.js`, `packages/core/test/paperdoll.test.js`,
-`apps/web/sprites.test.js`).
+relative to its `gemrb/` dir). Port, under `packages/engine/src/`:
+`core/Avatars.js` (table loading and row lookup), `core/CharAnimations.js`
+(`getAnimResRef`, the stance suffix laws) and `core/Paperdoll.js`; tests
+`avatars.test.js`, `paperdoll.test.js` and `gui-paperdoll.test.js`. The first
+port lived in the retired `packages/core` and `apps/web`.
 This **supersedes** the structural `bodyLayout` inference called for in
 [animation-stances.md](animation-stances.md) §"Animation type" — the
 `GetAnimType`-equivalent lookup has now landed and every TYPE in upstream's
-`GetAnimResRef` switch is ported (see § "Suffix-law coverage"), so `bodyLayout`
-is host chrome only — no engine path falls back to it.
+`GetAnimResRef` switch is ported (see § "Suffix-law coverage"). The retired
+host's `bodyLayout` inference is gone and no engine path needs one.
 
 ## Why the table matters (rainbow-golem root cause)
 
@@ -40,19 +40,18 @@ GemRB loads `avatars.2da` via `LoadTable("avatars")` — **required**
 it is part of the engine's own data dir (`gemrb/unhardcoded/<gameType>` then
 `gemrb/unhardcoded/shared`, consulted at the _lowest_ precedence,
 `Interface.cpp:393–401`). grb-js vendors those tables
-(`packages/core/src/data/unhardcoded/`, vendored by
-`scripts/vendor-unhardcoded.mjs`) and mounts them as the last sources of the
-`ResourceScheduler` (`resources/unhardcoded-source.js`
-`StaticSource`), so a mod/game override legitimately wins. The BG2 demo KEY
+(`packages/engine/src/data/unhardcoded/`, vendored by
+`scripts/vendor-unhardcoded.mjs`) and `core/Resources/game-sources.js` mounts
+them below the game's own sources (`Interface.cpp:388–399`), so a mod/game
+override legitimately wins. The BG2 demo KEY
 has no avatars.2da — the vendored copy answers.
 
-`avatarTablesFromUnhardcoded(overrides)`
-(`packages/core/src/avatars.js:361–371`) replaces each table _individually_
-(`overrides.avatarsText ?? vendored("avatars.2da")`, same for `stances` and
-`bloodclr`). Hosts with a scheduler should fetch `AVATARS`/`STANCES`/
-`BLOODCLR` (type `0x03f4`) through it and pass decoded text as overrides —
-`apps/web/sprites.js` `avatarRows()` does exactly that, cached per scheduler
-in a `WeakMap`.
+`avatarTablesFromUnhardcoded(overrides)` (`core/Avatars.js`) replaces each
+table _individually_ (`overrides.avatarsText ?? vendored("avatars.2da")`, same
+for the other tables). The engine boot (`boot.js`) reads `AVATARS`, `STANCES`,
+`BLOODCLR`, `WALKSND`, `SHADOWS` and `WINGBUFF` synchronously through the
+resource scheduler and passes the text as overrides, with `resdata.ini` or
+`sounds.ini` when the game has one (`CharAnimations.cpp:84–96`).
 
 ## Table layout + load law (`CharAnimations.cpp:55–218`)
 
@@ -92,9 +91,9 @@ is ported behind the opt-in `{ oneByteAnimId }` and never set for BG2.
 
 ## Suffix laws — stance + facing → `(resRef, cycle)`
 
-`stanceAnimRef(row, stance, facing)` returns the body file + cycle index
-(`null` = no ported law → host falls back to its structural `bodyLayout` /
-`cycleForStance` scan). Caller resolves `stances.2da` first. Laws per
+`CharAnimations.getAnimResRef` (`core/CharAnimations.js`) returns the body
+file + cycle index; the caller resolves `stances.2da` first. (The retired host
+carried a second copy, `stanceAnimRef`, that the wave-9 audit deleted.) Laws per
 `avatars.2da` TYPE (`IE_ANI_*` type codes, `CharAnimations.h:53–76`):
 
 ### VHR2 (type 4 = `IE_ANI_CODE_MIRROR_2`, golems/mephits e.g. MGLC, MIMP)
@@ -182,15 +181,13 @@ except WALK/RUN/PST_START. An unknown type throws (`default:` `error()`,
 `:1364–1365`), matching upstream.
 
 There is therefore no "structural fallback for an unported type" left in the
-engine. (The interim host still resolves body sprites through the legacy
-`stanceAnimRef` helper in `Avatars.js` plus `bodyLayout`, which returns `null`
-for the types it does not cover — that is host chrome and retires when the host
-draws from `CharAnimations`, rule 13.) Of the three extra avatar tables GemRB merges, `walksnd.2da` **is**
-ported (`mergeWalkSounds`, r1399); only `shadows.2da` and `wingbuff.2da`
-(`:181–216`) remain unported — and all three are absent from the shipped data
-(`grb find "<game>" "^(shadows|walksnd|wingbuff)\.2da$"` → 0 matches in both the
-retail EE install and the demo disc), so the two unported merges are moot for
-this target and stay deferred with the other games. Walk sounds reach the no-op
+engine (the interim host's `stanceAnimRef` copy was deleted in wave 9). All
+three extra avatar tables GemRB merges are ported: `walksnd.2da`
+(`mergeWalkSounds`, r1399) and the `shadows.2da` / `wingbuff.2da` merges
+(`CharAnimations.cpp:181–216`, r1601, `r1601-avatars-shadows-wingbuff.test.js`).
+None of the three ships in the retail EE install or the demo disc
+(`grb find "<game>" "^(shadows|walksnd|wingbuff)\.2da$"` → 0 matches), so on
+those targets the merges find nothing to read. Walk sounds reach the no-op
 audio seam.
 
 ## Full dispatch census — `GetAnimResRef` switch (`CharAnimations.cpp:1244–1355`)
@@ -280,30 +277,6 @@ external CREs; the earlier description of this example as embedded was
 incorrect. A real-disc area-import test now checks each loaded actor against
 its actual CRE source and verifies its initialized area backlink.
 
-## Host integration
-
-- `apps/web/sprites.js` `resolveActorBody`: (1) `animId > 0` →
-  `findAvatarRow` → `{ resRef: prefixes[0] + "G1", source: "avatars", row }`
-  (the bare-torso first file; e.g. type-0 rows like 0x6300 → `CHMB1`
-  already carry the body digit so `CHMB1G1` exists); (2) last-resort
-  `AM`+4-hex+`A1|A` probe, guarded `animId ≥ 0x2000` because lower AM files
-  are spell effects — with the vendored table present this is reachable
-  only when an override table misses the floor (deviation documented in
-  decisions 2026-11-08).
-- `apps/web/main.js` keeps a **per-stance BAM slot cache** on the sprite
-  entry (`bams: Map<resRef, slot>`), so WALK (`MGLCG11`), READY (`MGLCG1`)
-  etc. can be different files, unlike the single-BAM old path. Cycles are
-  resolved with `stanceAnimRef`; a null law falls back to
-  `cycleForStance(entry.bam, …)` on the READY file. Frames are decoded per
-  `"resRef:firstFrame"` key; anim clocks re-key per resolved cycle.
-  `loadStanceBam` keeps the primary `prefixG1` file in the same map (several
-  laws return it as a stance file, e.g. VHR READY) and shares **in-flight
-  promises** (`loadingBams`) between the renderer's fire-and-forget load and
-  the initial `loadActorSprite` retry, so an orient > 9 actor whose READY
-  lives in an `E` half-circle file is drawn on the first frame instead of
-  waiting for the second call.
-- Debug log (used by e2e): `… → RES (N cycles; avatars TYPE → READY s c …)`.
-
 ## Body palette law (`USE_PALETTE` column, `SetupColors`)
 
 The avatar row's col 6 (`USE_PALETTE`) decides how the body BAM's palette is
@@ -342,7 +315,7 @@ CRE per-slot color indices (`Colors`, see below):
   stays the transparent color key.
 
 The gradient table is `mpalette.bmp` (`[resources] Palette16 = MPALETTE`,
-vendored `packages/core/src/data/unhardcoded/bg2ee/gemrb.ini:56`), loaded by
+vendored `unhardcoded/bg2ee/gemrb.ini:56`, in `packages/engine/src/data/unhardcoded/bg2ee.js`), loaded by
 `LoadPalette<16>`-style code (`Interface.h:643–662`): one palette per **BMP
 row**, clipped to `size` entries — the file is 12×120 @24bpp → 120 gradients
 × 12 colors. Row order is a direct top-down mapping, **no flip** (empirically
@@ -389,8 +362,7 @@ itself resolves and is exercised), 0x6403 → `MSKL1` (MHR), 0x6102 →
 0x7f22 → `MVAF` (LR3; READY@o0 → `MVAFG1`:8, WALK@o0 → `MVAFG1`:16 —
 Ulvaryl), 0x6102/0x5102 → `CDMB1`, 0x6210 → `CHFW1`, 0xc800 → type 18
 (fallback path). Law vectors encoded as tests in
-`packages/core/test/avatars.test.js`; e2e poll: `e2e/viewer.spec.js`
-"AR0602 monsters resolve real body sprites (avatars table law)".
+`packages/engine/test/avatars.test.js`.
 
 ## Palette build law — SetupRGBModification / SetupPaperdollColours / LockPalette (round 1221, verified)
 
