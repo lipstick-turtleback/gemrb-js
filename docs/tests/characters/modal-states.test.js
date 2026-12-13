@@ -266,3 +266,38 @@ test("TryToHide: the 1-in-100 fumble, the seen check, then the light-scaled chan
 	assert.equal(seen.applied[0].Parameter2, 0, "ACT_STEALTH");
 	assert.equal(seen.applied[0].Duration, 6, "core->Time.round_sec, BG2:EE 6 s");
 });
+
+test("leaving a modal expires every effect of the source spell, and only those", () => {
+	// Actor.cpp:6584 passes `fx->SourceRef` (a ResRef), so `RemoveAllEffects(const ResRef&)`
+	// runs (EffectQueue.cpp:1421–1470) — the port's `removeAllEffectsBySource`. Pinned here
+	// because the two overloads look identical at the call site: the opcode one resolves a
+	// resref to −1 and silently removes nothing (found-issues MODAL-1).
+	const a = actor();
+	// hasEffect resolves a symbol through the queue's own service, so the name has to
+	// reach the real opcode (the harness maps every other name to 144)
+	a.fxqueue.services.resolveEffect = (ref) =>
+		ref === "ModalStateCheck" || ref?.name === "ModalStateCheck" ? 363 : 144;
+	// the resref overload looks the spell up to undo its permanent effects; a synthetic
+	// actor has no spell table, which is the legitimate "nothing to undo" path
+	a.fxqueue.services.getSpell = () => null;
+	const live = (opcode, sourceRef) =>
+		fxOf({ Opcode: opcode, SourceRef: sourceRef, TimingMode: FX_DURATION.INSTANT_LIMITED });
+	a.fxqueue.effects.push(live(363, "spin102"), live(25, "spin102"), live(25, "spin104"));
+	a.Modal.State = Modal.ShamanDance;
+	a.Modal.Spell = "spin102";
+	a.hasFeat = () => false;
+	a.setModal(Modal.None);
+	const expired = a.fxqueue.effects.map((fx) => fx.TimingMode === FX_DURATION.JUST_EXPIRED);
+	assert.deepEqual(expired, [true, true, false], "both spin102 effects expire, spin104 survives");
+	// the same law from the other side: with no ModalStateCheck effect nothing is removed,
+	// even though the state machine still leaves the modal
+	const b = actor();
+	b.fxqueue.services.resolveEffect = (ref) =>
+		ref === "ModalStateCheck" || ref?.name === "ModalStateCheck" ? 363 : 144;
+	b.fxqueue.services.getSpell = () => null;
+	b.fxqueue.effects.push(live(25, "spin102"));
+	b.Modal.State = Modal.ShamanDance;
+	b.setModal(Modal.None);
+	assert.equal(b.fxqueue.effects[0].TimingMode, FX_DURATION.INSTANT_LIMITED);
+	assert.equal(b.Modal.State, Modal.None, "the state change itself is unconditional");
+});

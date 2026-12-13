@@ -2058,7 +2058,7 @@ export class Actor extends Movable {
 			base += 20;
 			if (!this.third) base += 30;
 		}
-		// Actor.cpp:2339–2361 — the chance and armor terms are ieDword values.
+		// Actor.cpp:2339–2362 — the chance and armor terms are ieDword values.
 		if (!arcana) return base >>> 0;
 		let armor = this.getTotalArmorFailure() >>> 0;
 		if (armor) {
@@ -3487,7 +3487,7 @@ export class Actor extends Movable {
 	}
 
 	/**
-	 * LearnSpell (Actor.cpp:6405–6476) — the chance-to-learn roll (specialist
+	 * LearnSpell (Actor.cpp:6405–6477) — the chance-to-learn roll (specialist
 	 * mage adjustment), innate auto-memo, the book-mask lookup, and the XP reward.
 	 * The IWD2 kit/book-mask lookups and the presentation ride seams.
 	 */
@@ -9741,8 +9741,11 @@ export class Actor extends Movable {
 			// potentially remove fx_modal_movement_check and its parent spell
 			const fx = this.fxqueue.hasEffect?.(FX_MODAL_MOVEMENT_CHECK_REF);
 			if (fx && newstate === Modal.None) {
-				// remove this effect and any other effects applied by the same spell
-				this.fxqueue.removeAllEffects?.(fx.SourceRef);
+				// remove this effect and any other effects applied by the same spell.
+				// Actor.cpp:6584 passes `fx->SourceRef`, so the ResRef overload is the one
+				// upstream means (EffectQueue.cpp:1421–1470); the opcode overload resolves a
+				// resref to −1 and removes nothing (r2324 MODAL-1).
+				this.fxqueue.removeAllEffectsBySource?.(fx.SourceRef);
 			}
 		}
 		if (
