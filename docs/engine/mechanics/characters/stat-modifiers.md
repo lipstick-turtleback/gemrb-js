@@ -96,10 +96,7 @@ WIS 49**) all share the shape of `fx_strength_modifier`
 then `BASE_MOD(stat)` else `STAT_MOD(stat)`, return `FX_PERMANENT`. The macros
 (`EffectQueue.h:101/108`) are exactly `NewStat(stat, Parameter1, Parameter2)` /
 `NewBase(stat, Parameter1, Parameter2)` — **Parameter2 is the ModifierType**.
-Deviations: `Parameter2 == 3` doubles as "roll a spellpower die" for strength
-(`GetSpellAbilityDie`, `:2345–2346`) — not ported (BG2 data uses 0/1/2);
-`HandleMainStatBonus` (`:892+`) is the RULES_3ED-only highest-bonus-wins rule,
-inert for BG2 2ed so omitted; reverse-to-hit (`Actor::IsReverseToHit()`) is
+`Parameter2 == 3` doubles as "roll a spellpower die" for strength (`GetSpellAbilityDie`, `:2345–2346`), ported in `handlers.js`; `HandleMainStatBonus` (`:892+`) is the RULES_3ED-only highest-bonus-wins rule, ported and inert for BG2 2ed; reverse-to-hit (`Actor::IsReverseToHit()`) is
 **TRUE on BG2** (`unhardcoded/bg2/gemrb.ini:146` → `Actor.cpp:1673`): the
 `HandleBonus` `:876–890` BASE_SUB/STAT_SUB arms and the
 `ArmorClass`/`ToHitStats::HandleFxBonus` negations (`CombatInfo.cpp:154/278`)
@@ -147,15 +144,10 @@ also aliases op 17 `State:Haste2` to the same handler (`:725–726`).
    gains +2); weak speed-only (−1) rounds an odd APR up; rank −2 default is a
    no-op — then writes `Modified[IE_NUMBEROFATTACKS]` **directly** (:2854),
    bypassing the max-table clamp, "possibly exceeding the limit of 5"
-   (:2837). Port: map.js `refreshActorEffects` calls combat.js
-   `applyHasteApr` at its tail (round 51), with the unclamped
-   `StatTable.setModifiedRaw` (the Modified-side twin of `seedBase`) for the
-   write. Deviation: upstream's `RefreshPCStats` skill effects run above the
-   block (:2838) and are unmodelled.
+   (:2837). The engine's `Actor.applyHasteApr` runs at this point in `Actor.refreshEffects`, after `refreshPCStats`, and writes `Modified[IE_NUMBEROFATTACKS]` directly.
 
 `fx_set_slowed_state` (`FXOpcodes.cpp:2247–2270`): IWD2 FreeAction/Aegis
-spell-state immunities → `FX_NOT_APPLIED` (spellStates not ported; we treat
-them as absent). If the target is HASTED: base-cure HASTED, remove haste fx +
+spell-state immunities → `FX_NOT_APPLIED` (the engine's `fxSetSlowed` checks them with `hasSpellState`). If the target is HASTED: base-cure HASTED, remove haste fx +
 icon, then **fall through to `return FX_PERMANENT`** (:2270) without applying
 Slow — a timed Slow survives because a PERMANENT result only tombstones
 `INSTANT_PERMANENT` records (`EffectQueue.cpp:1264–1274`), so it re-applies
@@ -623,9 +615,7 @@ the whole body, in file order:
 
 1. **Damage-type mod** (`:7223–7243`) — the round-43 `defenseModVsDamageType`
    (op0 p2 bits → ACPIERCINGMOD etc.), unchanged.
-2. **Weapon-style AC block** (`:7247–7263`) — **dead on BG2**: it reads
-   `IE_PROFICIENCYBASTARDSWORD…`-style star stats that no code ever writes
-   (dug dead in the round-50 re-census); the block is documented, not ported.
+2. **Weapon-style AC block** (`:7247–7263`) — ported in `Actor.getDefense` and live on BG2:EE: single-weapon style adds `stylbonu.2da` AC for the `IE_PROFICIENCYSINGLEWEAPON` stars, which players train at level-up (the round-50 "dead" verdict only found that no shipped CRE carries the stars). See [equipment effects](../items/equipment-effects.md).
 3. **ArmorClass total** (`:7265–7278`), gated on the `ReverseToHit` game flag
    which is **true on BG2** (`Actor.cpp:1673`), so this is the live branch:
    a plain swing adds `AC.GetTotal()`; a `WEAPON_BYPASS` swing

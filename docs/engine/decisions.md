@@ -388,3 +388,15 @@ r2217–r2243 entries were lost that way and had to be
   - [Containers](mechanics/world/containers.md): names `Container.js`, `AREFormat.js`, `Region.pointInside` and `GameData.resolveRandomItem` instead of the sim's `GroundContainer`, `core/are.js` and area-boot. The deviation and deferred lists, all now ported, collapse into a §5 port-status section.
   - [Avatar selection](mechanics/presentation/avatar-selection.md): no longer calls the `shadows.2da` / `wingbuff.2da` merges unported.
   - The replaced text is archived ([spell-cast](archive/spell-cast-opcode-sim-bridge.md), [spell-protection](archive/spell-protection-sim-notes.md), [containers](archive/containers-sim-notes.md)).
+
+- **2026-12-13 · Last stale "unported" notes on the mechanics pages.** Every claim was checked against the engine.
+  - [Stat modifiers](mechanics/characters/stat-modifiers.md):
+    - The STR spell-power die (`Parameter2 == 3`) and `HandleMainStatBonus` are ported, and the slow handler checks spell states.
+    - Haste APR is `Actor.applyHasteApr` inside `refreshEffects`.
+    - The GetDefense list no longer calls the weapon-style AC block dead or unported. It is live on BG2:EE and agrees with [equipment effects](mechanics/items/equipment-effects.md).
+  - Smaller fixes:
+    - [Thieving](mechanics/characters/thieving.md) plays `DS_FOUNDSECRET`.
+    - The deflect-arrows branch in [equipment effects](mechanics/items/equipment-effects.md) is ported.
+    - `RegisterScriptableControl` / `ModifiedCtrlIdForWin` in [message window](mechanics/interface/message-window-and-action-bar.md) are ported.
+    - [Window drawing](mechanics/interface/window-drawing.md) has the scale buffer, `FadeColor` and the WINDOWS debug overlay.
+  - Two notes stay as written because they are still true: the CRE V2.2 reader is not ported, and the uncalled `DepleteSpell` overload is deliberately skipped.

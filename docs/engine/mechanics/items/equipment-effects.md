@@ -193,9 +193,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   (`:4749–4790`); the style block is live on BG2:EE (`stylbonu.2da` answers
   +1 AC at one single-weapon star, measured). Bare fists are piercing
   (`FIST.damageType = 1`), matching claws.
-* `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield
-  or a two-handed weapon is equipped) — **not ported**; no disc equipping
-  record uses it.
+* `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield or a two-handed weapon is equipped) — ported in `fxAcVsDamageTypePerType`; no disc equipping record uses it.
 
 ## 6. Opcode 98 — regeneration (fx_set_regenerating_state)
 

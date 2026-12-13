@@ -203,10 +203,7 @@ control-status bit — there is no per-window visibility API in play.
   this before clearing EF_CONTROL / otherwise we do this every frame"), clear,
   then `RunFunction("MessageWindow", "UpdateControlStatus")` and **return** — so
   a control-status change is applied once, synchronously, on the next tick.
-- **Deferred**: `RegisterScriptableControl` + `ModifiedCtrlIdForWin`
-  (`core/GUI/GUIScriptInterface.cpp:8–16,58–78`) — the high-bit remap that lets
-  `GetControl` resolve aliased controls; unported, needed when GUI scripts start
-  fetching controls by alias.
+- `RegisterScriptableControl` + `ModifiedCtrlIdForWin` (`core/GUI/GUIScriptInterface.cpp:8–16,58–78`), the high-bit remap that lets `GetControl` resolve aliased controls, are ported in `core/GUI/GUIScriptInterface.js`.
 - **JS seams/deviations**: `ControlStatus`/`EventFlags` in `core/Interface.js`;
   `consumeControlFlag(game, {eventFlag}, runGUIScript)` mirrors the HandleEvents
   slice with boot.js's loop flag exposed through a getter/setter adapter. The

@@ -109,8 +109,7 @@ never-detected (`Container.h:44`)" — that is a misquote; corrected here
 success iff **strict** `skill > (signed) DiscoveryDiff` (`:287` — the u16
 ARE word is cast **signed**, so any difficulty > 32767 wraps negative and
 skill 0 beats it; quirk kept); on success `Flags |= DOOR_FOUND` (`:288`,
-flips `Visible()`), plays `DS_FOUNDSECRET` on the Hits channel (`:289`,
-audio host unported), and queues `trigger_detected (0x54)` with the
+flips `Visible()`), plays `DS_FOUNDSECRET` on the Hits channel (`:289`, engine `playFoundSecret`), and queues `trigger_detected (0x54)` with the
 **actorID** on the BG2 branch (`:293`); the `HAS_EE_EFFECTS` branch
 (`:291`, `trigger_secreddoordetected` — upstream's typo'd name, absent from
 `Scriptable.h`) is EE-only and dead on BG2.
