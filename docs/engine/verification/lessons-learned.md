@@ -1393,3 +1393,27 @@ four days before the 2026-12-13 doc pass found them. They were
   is an archive move that adds the same lines to a file under `archive/`.
 - Keep entries in order, oldest first. New entries go at the end, never at the
   top.
+
+## Lesson 57 — check a "not ported" note against the code before trusting it
+
+The 2026-12-13 doc pass (`1b961618`–`640a18cf`) re-checked mechanics pages
+written while the port lived in the retired `@grb/sim`. Most "unported",
+"deferred" and "deviation" notes no longer held, because the engine had since
+ported the limb faithfully. Examples: door sounds, the launcher enchantment max,
+the regeneration clock, `JoinParty`'s kit and portrait limbs, spell states,
+globe overlays. Some notes were wrong from the start: an upstream
+`GetActorForTalk` that does not exist, a `DS_KEYOPEN` unlock sound that is
+really the door's own `UnLockSound`, and a PlayDead body and cite that did not
+match `Actions.cpp`. Twenty pages also cited test files that had been deleted
+with the sim, as if they still ran.
+
+- Before relying on a "not ported" or "deviation" note, grep the engine for the
+  upstream function and read it. Notes go stale silently, because no gate
+  checks prose against code.
+- When a port lands, update the note in the same commit (rule 25), and remove
+  every deviation the port closes.
+- Cite tests by file names that exist. When a test is deleted, relabel or
+  replace each citation of it. A scan of the pages' backticked `*.test.js`
+  names against the test directories finds the dead ones.
+- Quote upstream behaviour from the oracle, not from memory or an older note.
+  Check each cited line range against the file.
