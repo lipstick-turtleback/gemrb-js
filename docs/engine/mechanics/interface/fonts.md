@@ -1,5 +1,7 @@
 # GUI fonts law — fonts.2da, LoadFonts, GetFont
 
+[Executable tests](../../../tests/interface/fonts.test.js) · [Stock BG2:EE table](../../../tests/interface/fonts.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Bitmap resources](../resources/bitmap-resources.md)
+
 Ported slice r1015 (`core/Interface.js` — `loadFonts` / `getFont` /
 `getTextFont` / `getButtonFont` / `setFontConfigResRefs`, wired in
 `boot.js`; pinned by `packages/engine/test/fonts-table.test.js`).
@@ -8,9 +10,9 @@ Glyph-layout law (baseline, line height, numeric/state fonts) lives in
 
 ## The table: fonts.2da
 
-`Interface::LoadFonts` (`Interface.cpp:1245–1285`), called from `MainInit`
+`Interface::LoadFonts` (`Interface.cpp:1246–1285`), called from `MainInit`
 (`Interface.cpp:549`, after palettes + the `defsound` table and **before**
-`PreloadColors` at :551), reads `fonts.2da` and builds the `fonts` map
+`PreloadColors` at `Interface.cpp:550`), reads `fonts.2da` and builds the `fonts` map
 (Interface.h:404): **RESREF → Font**. The RESREF column is the name every
 consumer uses; the FONT_NAME column is the resource actually loaded.
 
@@ -20,17 +22,18 @@ Columns read per row (`QueryFieldUnsigned<ieWord>` / `QueryFieldSigned<int>`):
 | ----------- | ------------------------------------------------------------------ |
 | `RESREF`    | map key — what CHU controls and GUIScript hand to `GetFont`        |
 | `FONT_NAME` | resource to load through a FontManager plugin                      |
-| `PX_SIZE`   | TTF-only; **ignored by BAM fonts** (comment at Interface.cpp:1272) |
+| `PX_SIZE`   | TTF-only; **ignored by BAM fonts** (comment at Interface.cpp:1265) |
 | `STYLE`     | TTF-only (bold/italic); likewise ignored by BAM fonts              |
 | `BACKGRND`  | nonzero → the font prints with its background glyph box            |
 | `FLAGS`     | `& 1` → `preferBAM` — picks `IE_BAM_CLASS_ID` vs `IE_TTF_CLASS_ID` |
 
 Fatal failures, both of which abort boot:
 
-- no table → `ThrowException("Cannot find fonts.2da.")` (:1249);
+- no table → `ThrowException("Cannot find fonts.2da.")` (Interface.cpp:1251);
 - unresolvable FONT_NAME → `error("Core","Unable to load font resource: {} for ResRef {}
-(check fonts.2da)", …)` — `error()` is `[[noreturn]]` (Logging.h:37–43, FATAL +
-  exit(1)). The JS port **throws** with the same message after the FATAL log
+(check fonts.2da)", …)` (the call at Interface.cpp:1276, inside the `if (!fnt)` block at
+  `:1275–1277`) — `error()` is `[[noreturn]]` (Logging/Logging.h:36–43: FATAL log, then
+  `exit(1)` at `:42`). The JS port **throws** with the same message after the FATAL log
   (a browser has no exit).
 
 ## preferredType is a hint, not a forced plugin
@@ -46,7 +49,7 @@ preferred TTF through the same ported Font pipeline as every other font.
 
 The web raster driver opens the face asynchronously and returns glyph coverage
 and metrics where upstream uses FreeType (`TTFFontManager.cpp:82–151`,
-`TTFFont.cpp:24–192`). The engine owns the palette, baseline placement, blank
+`TTFFont.cpp:23–191`). The engine owns the palette, baseline placement, blank
 glyphs, kerning cache, and font registry. Canvas hinting and missing-glyph
 fallback can differ from FreeType. A host without a face raster driver uses BAM.
 
@@ -67,23 +70,38 @@ fallback can differ from FreeType. A host without a face raster driver uses BAM.
 - The vendored unhardcoded tables ship `TextFont = FLOATTXT`,
   `ButtonFont = STONESML` (`data/unhardcoded/bg2.js` :76/:79).
 
-## Data census (bg2-demo, isEE=false)
+## Data census (what actually resolves)
 
-`FONTS.2DA` lives inside `data/*.bif` (no loose copy): 14 rows, `FONT_NAME ==
-RESREF` for all of them (pure BAM), `PX_SIZE = 14` throughout, `FLAGS = 0` except
-**STATES/STATES2 with FLAGS = 1**; one row index absent (commented out in the
-table). The EE install keeps the same classic BAM table (EE's TTF fonts are only
-for its own Lua UI; the CHU GUI still draws BAM glyphs). GemRB's
-`unhardcoded/{bg2,bg2ee,bgee}/fonts.2da` match the classic mapping and add
-`BACKGRND = 1` on NORMAL/FLOATTXT/TOOLFONT/TOOLTIP.
+In this checkout **neither root ships a `FONTS.2DA` resource at all** — there is
+no `FONTS` entry of any resource type in the classic demo's `chitin.key`, and none
+in the BG2:EE one either, so `LoadFonts` reads GemRB's own vendored table, mounted
+**below** the game files (`unhardcoded/<GameType>`, `Interface.cpp:388–399`) so a
+mod's loose `fonts.2da` still shadows it. Both facts are pinned by
+[the BG2:EE test](../../../tests/interface/fonts.bg2ee.test.js).
 
-Headless verification (r1015): booting the real demo root resolves all 14 rows,
-`getFont("normal")`/`getFont("STATES")` hit, a miss returns null, and
-`getTextFont()`/`getButtonFont()` resolve FLOATTXT/STONESML through the ini.
+The three vendored variants are byte-for-byte the same shape: 15 numbered slots
+with `#10 STONESM2` commented out → 14 live rows, `FONT_NAME == RESREF` on every
+row (pure BAM — EE's TTF fonts are for its own Lua UI; the CHU GUI draws BAM
+glyphs), `PX_SIZE = 14` throughout, `STYLE = 1` on STONEBIG/STONESML/STONSML, and
+`BACKGRND = 1` on **NORMAL, FLOATTXT, TOOLFONT, TOOLTIP** (the two-pass glyph
+blit). They differ in exactly one column: `unhardcoded/bg2ee` and `unhardcoded/bgee`
+set **`FLAGS = 1` on STATES/STATES2** (prefer the BAM plugin), `unhardcoded/bg2`
+leaves them at 0. Everything else is the classic mapping.
 
-## Port deviations (also in decisions.md, 2026-11-23)
+Because `BG2:EE` ships no TTF for the CHU names and `bg2ee`'s state rows are
+BAM-first, every CHU font on the stock install resolves as a BAM font.
 
-- throw instead of `exit(1)` on the two fatal paths (browser has no exit);
+Headless verification (r1015 for the demo, re-pinned for the EE root): booting
+resolves all 14 rows, `getFont("normal")`/`getFont("STATES")` hit, the commented
+`STONESM2` is a miss (null), and `getTextFont()`/`getButtonFont()` resolve
+FLOATTXT/STONESML through the ini (line heights 13 and 16 on BG2:EE).
+
+## Port deviations ([decision log, 2026-11-23](../../archive/decisions/rounds-1038-1100.md#2026-11-23--fonts2da-layer-loadfontsgetfont-ported-ttfimporter-gap-ruled-inert))
+
+- the unresolvable-`FONT_NAME` path logs at FATAL and throws instead of upstream's
+  `error()` (`Logging/Logging.h:36–43`, `[[noreturn]]` with `exit(1)` at `:42`; a
+  browser host has no exit). The missing-table path needs no deviation — upstream is
+  `ThrowException` there too (`Interface.cpp:1251`);
 - `getFont` miss logs at DEBUG (upstream silent; rule 12 marked addition);
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully even though only the BAM plugin exists;
@@ -104,7 +122,7 @@ Ported in `core/GUI/TextSystem/Font.js`; pinned by
   `LineHeight` under `IE_FONT_SINGLE_LINE`), `MIDDLE` → `y += trunc((rgn.h −
 h)/2)`, `BOTTOM` → `y += rgn.h − h`. When `NO_CALC` (`IE_FONT_NO_CALC`)
   measured fewer chars than the string, the height is taken as `rgn.h` — the
-  BG2 GUIINV quirk (Font.cpp:516–521): a too-tall string scrolls _up_ out of
+  BG2 GUIINV quirk (Font.cpp:516–523): a too-tall string scrolls _up_ out of
   the box. A negative result is still applied.
 - `RenderText` — one loop iteration per line band of `LineHeight` pixels; a
   physical line ends at `\n` or when `StringSize` (bounded, `forceBreak` on
@@ -141,13 +159,19 @@ getKerningOffset(prev, cur)` **before** the glyph (Font.cpp:454 — the table
      Boot forwards `BACKGRND` to the BAM font manager and caches each
      background variant separately from the shared BAM resource
      (Interface.cpp:1267–1273, BAMFontManager.cpp:34–100).
-     The inverted sheet is built once at load time by BAMFontManager
-     (r1016): `applyPalette` against the palette with `255−rgb` flipped, alpha
-     kept, and index zero transparent on both sheets (Font.cpp:129–149).
+     Upstream builds that inverted sheet inside `GlyphAtlasPage::Draw` the first
+     time the page is drawn: `invertedSheet = Sheet->copy()` and an
+     `invertedPalette` with `c.r/g/b = 255 − c` for every index, alpha untouched
+     (`Font.cpp:126–149`). The port precomputes the same bytes at load time in
+     `BAMFontManager` (`applyPalette` with the flipped palette), and
+     `GlyphAtlasPage` only wraps them, so the sheet is identical either way. Both
+     sheets are built with the palette's **index 0 as the transparent key**
+     (`PixelFormat::Paletted8Bit(palette, true, 0)` upstream; `applyPalette`'s
+     `colorKey = 0` here), which zeroes that pixel's alpha and keeps its RGB.
 
 ## The glyph atlas and its upload law (r1755, fixed r1762)
 
-`GlyphAtlasPage` is ported (Font.cpp:36–181): a page is 1024 px wide and starts
+`GlyphAtlasPage` is ported (Font.cpp:59–167): a page is 1024 px wide and starts
 `LineHeight` tall, `AddGlyph` packs each glyph to the right of the previous one
 (`pageXPos`), grows the page when the glyph needs more rows (`:80–98`), maps its
 sheet segment (`:100`) and records the page-local `Glyph`. A glyph that does not
@@ -159,7 +183,7 @@ Two halves of that machinery are invisible headlessly and each cost a live bug:
 1. **The sheet is a driver sprite.** `Sheet = VideoDriver->CreateSprite(SheetRegion,
 pageData, fmt)` (`Font.cpp:126–149`, and the inverted copy at `:131–148`). A bare
    engine `Sprite2D` handed to the SDL driver is _adopted_: the driver copies it into a
-   texture on first use (`SDLTextureSprite2D.forSprite`, SDLSurfaceSprite2D.cpp:14–37)
+   texture on first use (`SDLTextureSprite2D.forSprite`, SDLSurfaceSprite2D.cpp:14–36)
    and can never see later writes into `pageData`.
 2. **`AddGlyph` re-uploads it.** Before the copy upstream locks the sheet and asserts the
    lock returns the page buffer itself — `const void* pixels = Sheet->LockSprite();
@@ -168,7 +192,7 @@ assert(pixels == pageData)` (`:88–91`) — and after it `Sheet->UnlockSprite()
    (SDLSurfaceSprite2D.cpp:85–94, :310–326).
 
 Only a lazily built font exercises them: BAM fonts add every glyph before the first draw
-(`BAMFontManager`), but `TTFFont::GetGlyph` rasterizes on demand (`TTFFont.cpp:139–151`),
+(`BAMFontManager`), but `TTFFont::GetGlyph` rasterizes on demand (`TTFFont.cpp:139–150`),
 so pages keep growing after the driver already copied them. Drop either half and every
 later glyph draws as a blank advance — the "missing letters" seen in the web host, where
 BG2:EE's `FLAGS=0` rows (NORMAL, FLOATTXT, REALMS, STONEBIG, TOOLTIP, …) really do load as
@@ -179,7 +203,7 @@ Pins: `packages/engine/test/font-atlas-upload.test.js` (sheet comes from `create
 over the live buffer, lock/unlock around a late glyph, no lock before a sheet exists, the
 inverted sheet too, growth rebuilding the sheet).
 
-## Draw-layer deviations (also in decisions.md, 2026-11-23)
+## Draw-layer deviations ([decision log, 2026-11-23](../../archive/decisions/rounds-1038-1100.md#2026-11-23--font-draw-layer-printrendertextrenderline--color-blit-laws-ported))
 
 - **Canvas out-buffer omitted**: `Print`'s `ieByte** canvas` mode (grow +
   memcpy for offscreen text containers) has no caller in our port yet; when

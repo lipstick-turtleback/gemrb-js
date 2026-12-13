@@ -20,7 +20,8 @@ as `GameDataPath = "data"`), strings (`GameType = "auto"`, `Encoding = "default"
 (`CheatFlag = true`, `Logging = true`, `KeepCache = false`, `MultipleQuickSaves = false`,
 `UseAsLibrary = false`, `SaveAsOriginal = 1`, `CaseSensitive` **true on non-WIN32 and false on WIN32**
 — `:60–62`). Two path lists carry six CD slots (`MAX_CD = 6`, `:24`) and `ModPath`; `vars` is the
-leftover dictionary of every key the loader did not consume (`:115`).
+leftover dictionary of every key the loader did not consume (`InterfaceConfig.h:116`, filled at
+`InterfaceConfig.cpp:354–357`).
 
 **Law:** the struct's defaults are what holds when the user's `gemrb.cfg` is silent, so they are
 behaviour, not decoration — `MaxPartySize = 6` and `CheatFlag = true` are rules the player sees. The
@@ -71,7 +72,7 @@ Then the **clamps**, which are laws rather than conveniences:
 
 See [game profiles](game-profiles.md) for the later choice of type, GUI directory and expansion predicates.
 
-- `LoadFromDictionary` probes `GamePath/chitin.key`; if that is missing it tries `../chitin.key` and
+- `LoadFromDictionary` (`InterfaceConfig.cpp`) probes `GamePath/chitin.key`; if that is missing it tries `../chitin.key` and
   `../../chitin.key`, adopting the parent that works, else falls back to the `demo` layouts and sets
   `GameType = "demo"` (`:252–284`). That is why a config with no `GamePath` can still boot.
 - `SanityCheck` (`:35–40`) compares the caller's version string with `VERSION_GEMRB`

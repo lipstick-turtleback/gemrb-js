@@ -241,7 +241,7 @@ bridge now follows this for `closeDialogChoice` as well as `continueDialog`.
 The real demo rescue test pins Imoen's final `JoinParty()` action, recruitment
 of the same actor and the switch to her joined dialogue.
 
-## 5. Executing a transition (`DialogChooseTransition`, :259)
+## 5. Executing a transition (`DialogChooseTransition`, `DialogHandler.cpp:259`)
 
 Use [insertion and dispatch](action-queue.md#from-response-to-queue) for each AddAction. BreakInstants can defer later instants until queue processing. It releases on dispatch without setting WaitCounter (`core/DialogHandler.cpp:270–300`, `core/GameScript/Actions.cpp:6531–6537`).
 

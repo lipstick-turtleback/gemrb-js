@@ -17,7 +17,7 @@
 //
 // DEVIATION: upstream exposes the current value via `Current()` and plays-state via
 // `explicit operator bool()`; JS has no operator overloading, so the protected
-// `current` field is public and `isPlaying()` ports operator bool (GUIAnimation.h:36–39).
+// `current` field is public and `isPlaying()` ports operator bool (GUIAnimation.h:32–35).
 
 import { Point } from "../Region.js";
 import { Color } from "../RGBAColor.js";
@@ -29,7 +29,7 @@ export class GUIAnimation {
 		this.current = undefined; // GUIAnimation.h:20 (T default-constructed upstream)
 	}
 
-	/** explicit operator bool (GUIAnimation.h:36–39) — "still playing". */
+	/** explicit operator bool (GUIAnimation.h:32–35) — "still playing". */
 	isPlaying() {
 		return !this.hasEnded();
 	}

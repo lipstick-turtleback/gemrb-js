@@ -1,5 +1,7 @@
 # Projectiles — the law
 
+[Specification](../index.md) · [Executable tests](../../../tests/magic/projectiles.test.js) · [BG2:EE projectile indices](../../../tests/magic/projectiles.bg2ee.test.js) · [Effect queue](effects.md) · [Time Stop](time-stop.md)
+
 Ported behavior for `.PRO` resources and the `Projectile` runtime. Sources dug
 from the GemRB checkout: `core/Projectile.cpp`, `core/Projectile.h`,
 `core/ProjectileServer.cpp`, `core/Spell.cpp`, `core/Scriptable/Scriptable.cpp`,
@@ -9,7 +11,7 @@ All line cites are to `_blobs_/gemrb-master/gemrb/`.
 ## 1. Ownership and the update loop
 
 A `Projectile` is **not** a `Scriptable`. It lives in `Map::projectiles`
-(`core/Map.h:317`, a `std::list<unique_ptr<Projectile>>`). The [current area timer](../runtime/clocks.md#two-time-checks-per-frame) calls `Map::UpdateProjectiles` (`core/Map.cpp:1610–1620`). Iterate forward, call Update and remove entries that fail IsStillIntact. The [port](../../../../packages/engine/src/core/Map.js) uses the same predicate.
+(`core/Map.h:317`, a `std::list<unique_ptr<Projectile>>`). The [current area timer](../runtime/clocks.md#two-time-checks-per-frame) calls `Map::UpdateProjectiles` (`core/Map.cpp:1610–1622`) from two places: the screen-shake branch (`core/GlobalTimer.cpp:159`, "needed when Lothar is destroying the wall") and the ordinary per-frame update (`core/GlobalTimer.cpp:171`). Iterate forward, call Update and remove entries that fail IsStillIntact. The [port](../../../../packages/engine/src/core/Map.js) uses the same predicate.
 
 `Projectile::Update()` (`core/Projectile.cpp:1303–1355`) per tick:
 
@@ -33,21 +35,26 @@ AWAITING_TRIGGER, HIT, EXPLODING, EXPLODING_AGAIN, BURNING_DOWN, EXPIRED`.
 
 `ProjectileServer` (`core/ProjectileServer.cpp`) is a global registry loaded at
 startup from **two IDS-style symbol tables**, `gemprjtl` and `projectl`
-(GemRB replaced the original engine's `PRODIR.2da` with these .ids files; the
-BG2 demo disc ships `projectl.ids`, 154 rows, `0xNNNN RESREF` lines — the
-numeric first column is the projectile index, the string is the `.pro` resref;
-`PrepareSymbols` `:55–70` takes the max index, `AddSymbols` `:73–82` fills
-`projectiles[index].resname`, values > `0x1fff` ignored).
-`areapro.2da` would feed hardcoded explosion rows (`explosions[]`) — it is
-**not on the BG2 demo disc**, so explosions never fire there.
+(GemRB replaced the original engine's `PRODIR.2da` with these .ids files). A
+`projectl.ids` file is an `IDS V1.0` header followed by `0xNNNN RESREF` lines —
+the numeric first column is the projectile index, the string is the `.pro`
+resref (the BG2 demo disc ships 154 such rows; the retail BG2:EE install ships
+253). `PrepareSymbols` `:196–213` takes the max index, `AddSymbols`
+`:215–225` fills `projectiles[index].resname`, values above `MAX_PROJ_IDX`
+(`0x1fff`, `:21`) ignored).
+`areapro.2da` would feed hardcoded explosion rows (`explosions[]`, read at
+`:59–75` and applied over a `.pro`'s own fields at `:147–185`). It is **not on the
+BG2 demo disc** and not in the retail BG2:EE key either, so neither local install
+loads hardcoded explosion rows.
 
-Resolution: `GetProjectileByIndex(idx)` (`:108–121`) → `idx >=
+Resolution: `GetProjectileByIndex(idx)` (`:108–118`) → `idx >=
 GetHighestProjectileNumber()` falls back to `GetProjectile(0)`.
-`GetProjectile(idx)` (`:127+`) lazy-loads `projectiles[idx].resname` as a
+`GetProjectile(idx)` (`:127–194`) lazy-loads `projectiles[idx].resname` as a
 `.pro` through PROImporter, caches the master copy in the server, and hands
-out copies (`ReturnCopy`). A missing resref or unreadable `.pro` falls back to
-`CreateDefaultProjectile(idx)` (`:78–92`) — a blank `Projectile` whose only
-meaningful default is **`Speed = 20` px/tick** (`core/Projectile.h:232`).
+out copies (`ReturnCopy`, `:120–125`). A missing resref or unreadable `.pro` falls back to
+`CreateDefaultProjectile(idx)` (`:78–91`) — a blank `Projectile` whose
+defaults are `SFlags = PSF_FLYING` (`core/Projectile.h:228`) and
+**`Speed = 20` px/tick** (`core/Projectile.h:227`).
 
 GemRB's BG2:EE `gemprjtl.ids` names `SPCONEFI` at index 25. The stock local
 BG2:EE install and the upstream engine resources provide no matching `.pro`.
@@ -56,12 +63,17 @@ resource and uses the default projectile (`ProjectileServer.cpp:127–139`).
 
 Consequence: `projectl.ids` row `0x0001 ARROW` is spellable, and a spell whose
 header has `ProjectileAnimation = 0` (SPLImporter maps raw 0 and 1 both to
-index 0, `plugins/SPLImporter/SPLImporter.cpp:221–223`) flies the **default
-invisible projectile** — see §4, every spell travels on a projectile.
+index 0, `plugins/SPLImporter/SPLImporter.cpp:207–212`) flies the **default
+invisible projectile** — see §4, every spell travels on a projectile. The
+mapping is pinned on the retail install:
+[`projectiles.bg2ee.test.js`](../../../tests/magic/projectiles.bg2ee.test.js)
+reads the raw word at `+38` of every extended header (1648 spells, 4184
+headers) and asserts the parsed index is `raw − 1`, with raw 0 and raw 1 both
+collapsing onto 0 — real BG2:EE data uses both.
 
 ## 3. `.PRO V1.0` binary layout
 
-`plugins/PROImporter/PROImporter.cpp:38–131` (signature `PRO V1.0` only,
+`plugins/PROImporter/PROImporter.cpp:36–144` (signature `PRO V1.0` only,
 version 10; `GetProjectile`). Base record 0x200 bytes, extension (if
 `AreaExtension == 3`) another block:
 
@@ -122,7 +134,13 @@ The extension block's readable part ends at **0x24B** (`tileCoord` is the
 last field GemRB reads). The importer then skips 180 reserved bytes
 (`PROImporter.cpp:141–143`), so the canonical total record is **0x300
 (768) bytes** — every area-extension record on the BG2 demo disc is
-exactly that size (94 of 140 projectiles). `parsePro` accepts anything
+exactly that size (94 of 140 projectiles).
+
+Every row of the table above is pinned by
+[`projectiles.test.js`](../../../tests/magic/projectiles.test.js): it writes one
+distinctive value per documented offset and width into a synthetic 0x300-byte
+record and asserts the decoded field, so an offset that drifts on either side of
+this page fails the test. `parsePro` accepts anything
 `>= PRO_EXTENSION_READ_SIZE` (0x24C; a trimmed reserved tail still
 decodes) and documents `PRO_EXTENSION_SIZE` (0x300). Round 20's 0x400
 minimum was wrong and rejected all 94 (feature-audit P12, fixed round 91).
@@ -133,7 +151,7 @@ TravelData enum).
 
 ## 4. Launch: every spell cast ends on a projectile
 
-`Scriptable::CreateProjectile` (`Scriptable.cpp:797–878`) copies the
+`Scriptable::CreateProjectile` (`Scriptable.cpp:797–879`) copies the
 cached spell and resolves its projectile through the core's projectile
 server. It stamps the caster ID and level, then passes either the
 target ID or point to the area. Triggers, proximity points and doors
@@ -141,16 +159,16 @@ launch from their TrapLaunch point. Wild-surge replication and PST
 duplication use the same path. The port releases the cached spell
 lookup after copying so early exits and repeat casts balance the
 reference count (`Scriptable.cpp:799–800,803–859,878`).
-`Spell::GetProjectile` (`core/Spell.cpp:291–331`) resolves
+`Spell::GetProjectile` (`core/Spell.cpp:291–325`) resolves
 `GetProjectileByIndex(seh->ProjectileAnimation)`, attaches the spell's effect
 block (`GetEffectBlock`), sets `pro->Range = GetCastingDistance(self)` and
 `pro->form = seh->SpellForm`. (The index-108 PEF_LINE scorcher damage patch at
-`:311–324` is an IWD data hack — irrelevant to BG2.)
+`:304–321` is an IWD data hack — irrelevant to BG2.)
 
-`Spell::GetEffectBlock` (`core/Spell.cpp:~200–290`) normalizes
-`FX_TARGET_UNKNOWN → FX_TARGET_PRESET` (:263–265), applies `OverrideTarget`
-(:267–270), and **routes `FX_TARGET_SELF` effects into the caster's
-selfqueue instead of the projectile** (:271–277) — self-targeted spell effects
+`Spell::GetEffectBlock` (`core/Spell.cpp:189–289`) normalizes
+`FX_TARGET_UNKNOWN → FX_TARGET_PRESET` (:265–267), applies `OverrideTarget`
+(:269–271), and **routes `FX_TARGET_SELF` effects into the caster's
+selfqueue instead of the projectile** (:273–283) — self-targeted spell effects
 do not fly.
 
 `Interface::ApplySpellPoint` also launches a projectile. It copies the
@@ -162,7 +180,7 @@ target's position through whole-block immunity and reflection. In both
 paths the port releases the cache reference after copying
 (`Interface.cpp:3648–3674`, `Spell.cpp:291–304`, `GameData.cpp:179–209`).
 
-`Map::AddProjectile(pro, source, actorID, fake)` (`core/Map.cpp:2485–2492`):
+`Map::AddProjectile(pro, source, actorID, fake)` (`core/Map.cpp:2485–2491`):
 `MoveTo(map, source)` (`core/Projectile.cpp:893–906` — sets `Origin = Pos =
 Des`, plus `GetStartOffset(caster)` unless `PEF_ITERATION`,
 `Destination = Des`), `SetupZPos()`, `SetTarget(actorID, fake)`.
@@ -172,9 +190,12 @@ used only as payload target, never followed); otherwise unknown actor →
 (`Feet2Pixels(Range)` along the caster→target angle); any target position
 different from `Destination` calls `NextTarget(target->Pos)` (:805–833), which
 rebuilds the path via `Map::GetLinePath(Pos, dest, stepping, orient, flags)`
-with `stepping = 1` (`GL_REBOUND` only for `PEF_BOUNCE`, `GL_PASS` otherwise —
-`core/PathFinder.cpp:209+` traces a straight Bresenham line; non-bouncing
-projectiles ignore walls).
+with `stepping = (PEF_LINE ? Speed : 1)` (:831) and
+`flags = (PEF_BOUNCE ? GL_REBOUND : GL_PASS)` (:830) — `PathFinder::CalculateLinePath`
+(`core/PathFinder.cpp:209–245`) walks `start + diff*steps/max` one pixel at a
+time, appending a node every `Speed` steps, and returns early at the searchmap
+edge; non-bouncing projectiles never consult the wall map. So a line projectile's
+path is `Speed`× coarser than a normal one's.
 
 ## 5. Motion: `DoStep` (`core/Projectile.cpp:681–792`)
 
@@ -250,13 +271,15 @@ Ported in the engine as `plugins/PROImporter/PROImporter.js`, `core/Projectile.j
 - `Projectile` state machine `NEW → TRAVELLING → HIT → EXPIRED` with the tick
   cadence of §1–§2 (tick 1 setup only; payload on arrival tick; one extra tick
   in `HIT`).
-- Straight-line motion at `Speed/2` px/tick with float accumulation (§5 — we
-  tick-step instead of ms-interpolating; GemRB's sub-pixel lerp only changes
-  drawn positions between ticks, never impact timing at equal ticksPerSec).
+- Straight-line motion on the same clock as upstream: `timePerStep = 2 *
+max(1, trunc(Ticks2Ms(1) / Speed))` and the leftover-time sub-pixel lerp
+  (§5), i.e. an effective `Speed/2` px/tick once `Speed >= ticksPerSec`. The
+  port's `doStep` reads the injected millisecond clock, so the step walk and
+  the drawn position match upstream rather than advancing one node per tick.
 - Re-planning toward a moving target each tick; target actor gone →
   `EXPIRED` without payload.
 - Payload → the spell's effect block at impact: `FX_TARGET_SELF` effects were
-  already routed to the caster at launch (Spell.cpp:271–277 law), the rest go
+  already routed to the caster at launch (`Spell.cpp:273–283` law), the rest go
   through `applySpellEffects` on arrival, which preserves the single shared
   probability roll law; `ProcessEffects`' immediate-apply branch for
   non-PRESET/ORIGINAL modes lands in the same call.
@@ -271,9 +294,11 @@ Area extensions are **ported** (r1219, verified r1468):
   limb, plus `InCone` (`:1121`) for the cone shapes. `Update` keeps upstream's
   frozen gate (`core->IsFreezed`, `:1315–1318`) and timestop gate
   (`PTF_TIMELESS`, `:1320–1323`).
-- On the demo disc 103 of the 265 `projectl.ids` rows carry an extension block
-  (`FIREBALL`, `WEB`, `ARROWEX`, …); `SPWI304` happens to cast `PSPEART`, which
-  has none, so a spell-level check can look like the old "direct apply" path.
+- Most projectiles carry an extension block: a key-only census of the two local
+  installs finds 94 of 140 `.pro` files on the BG2 demo disc and 143 of 243 on
+  the retail BG2:EE install with `AreaExtension == 3` (`FIREBALL`, `WEB`,
+  `ARROWEX`, …). `SPWI304` happens to cast `PSPEART`, which has none, so a
+  spell-level check can look like the old "direct apply" path.
 - Pinned by `projectile-explosion.test.js`,
   `projectile-secondarytarget.test.js` and
   `r1468-fireball-explosion-lifecycle.test.js` (real `FIREBALL.pro`:
@@ -287,9 +312,6 @@ Known gaps (display-side, host seams per rule 5):
   (`AddTrail`, `setupZPos`, `setGradient`, `SetScreenShake`), a renderer or
   audio driver consumes them. The missile-sound law itself is ported
   (`PSF.SOUND2`, §"Missile sound law" below).
-- Sub-pixel motion: the port steps whole ticks at `Speed/2` px instead of
-  GemRB's ms-interpolated lerp, which only moves drawn positions between ticks
-  and never changes impact timing at equal `ticksPerSec` (§5).
 - RNG stream shift: the effect-block probability roll happens at impact tick
   instead of cast end. GemRB does the same (the queue is applied at impact);
   this is a correction of the round-3 deviation, not a new one.
@@ -339,10 +361,10 @@ ColorSpeed, RGB)` (:1089–1091); `lineTargets[targetID] = GameTime`
   target-moved replan (:868–869); LINE source-moved: caster reoriented to
   target (`SetOrientation(pos,target,false)`), `Pos = caster.Pos +
 GetStartOffset(caster)`, replan (:874–889).
-- `GetCastingOffset` (:2109–2160): GA_BIGBAD actors only; SSW…N hardcoded
+- `GetCastingOffset` (:2109–2167): GA_BIGBAD actors only; SSW…N hardcoded
   offsets; east half (`origDirection > N`) mirrors `x` after flipping to the
   west mirror of the orientation.
-- `GetStartOffset` (:2193–2252): none for null anims or PST games
+- `GetStartOffset` (:2193–2255): none for null anims or PST games
   (`GFFlags::PST_STATE_FLAGS`); big-monster offset wins; else selection
   ellipse (`GetEllipseSize`, touch multiplier 1.4 vs 1.1 :2186) per
   orientation pairs (:2208–2250).

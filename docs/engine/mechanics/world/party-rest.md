@@ -1,6 +1,6 @@
 # Party rest, recovery and dreams
 
-[Specification](../index.md) · [Rest interruptions](rest-encounters.md) · [Time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Inns](../items/commerce.md#rooms-and-rest) · [Game features](../runtime/game-features.md)
+[Executable tests](../../../tests/world/party-rest.test.js) · [Specification](../index.md) · [Rest interruptions](rest-encounters.md) · [Time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Inns](../items/commerce.md#rooms-and-rest) · [Game features](../runtime/game-features.md)
 
 Track admission, hours credited, time advanced, recovery, and cutscene selection independently. A GUI response with Error false can include a fully interrupted rest. The return value of Game::RestParty reports the dream branch. False is also a normal result of uninterrupted recovery without a dream.
 
@@ -53,7 +53,7 @@ Run CastOnRest once, directly after the first processed index's heal and **befor
 
 GetPartySize(true) counts actors without STATE_DEAD. GetPC(i, true) still addresses original position i and returns null for a dead occupant. FindPC(k) searches InParty for party ID k. Do not silently substitute a dense living roster for all three.
 
-The C++ recovery loop dereferences the returned actor without a null check. Behavior for a dead slot inside the visited prefix is unsafe. The [port](../../../../packages/engine/src/core/Game.js) skips nulls, and only calls CastOnRest when processing index count − 1. Its [pre-rest script loop](../../../../packages/engine/src/plugins/GUIScript/GUIScript.js) walks the entire roster with the living filter. These are observed JS traces for three slots under NoCheck, dream −1, HP 1, with all script rows supplied. The pre-rest script call was tested separately.
+The C++ recovery loop dereferences the returned actor without a null check (`Game.cpp:1880–1881` reaches `tar->ClearPath()` straight after `GetPC(i, true)`). Behavior for a dead slot inside the visited prefix is unsafe. The pre-rest script loop has the same shape (`GUIScript.cpp:11557–11558` calls `tar->GetScriptName()` on the result), so upstream is unsafe there too. The [port](../../../../packages/engine/src/core/Game.js) skips nulls, and only calls CastOnRest when processing index count − 1. Its [pre-rest script loop](../../../../packages/engine/src/plugins/GUIScript/GUIScript.js) walks the entire roster with the living filter. These are observed JS traces for three slots under NoCheck, dream −1, HP 1, with all script rows supplied. The pre-rest script call was tested separately.
 
 | Dead slot | Indices healed in order | Pre-rest script indices |
 | --------- | ----------------------- | ----------------------- |
@@ -61,6 +61,16 @@ The C++ recovery loop dereferences the returned actor without a null check. Beha
 | 0         | 1                       | 2, 1                    |
 | 1         | 0                       | 2, 0                    |
 | 2         | 1, 0                    | 1, 0                    |
+
+The third column is the port's trace, not the oracle's: `runRestScripts` walks
+`game.getPartySize()` — the **full** roster — while `GUIScript.cpp:11556` starts
+at `GetPartySize(true)`, the living count. With a dead PC in a trailing slot the
+port therefore runs scripts for slots upstream never reaches (and upstream would
+dereference the dead slot instead of skipping it). Recorded as a port divergence;
+the living-filter law the two share is what
+[`party-rest.test.js`](../../../tests/world/party-rest.test.js) pins, together
+with the `DREAM_SCRIPT_FILE` / `25DREAM_SCRIPT_FILE` selection, the `*` and
+`NONE` skips, and the backwards walk.
 
 ### Actor recovery arithmetic
 
@@ -105,4 +115,4 @@ GemRB `core/Game.cpp:86–97,1694–1741,1920–2010,2241–2249`.
 
 The [menu handler](../../../../packages/engine/src/GUIScripts/MenuWindow.js) implements the timed path. The [host shortcut](../../../../apps/game/main.js) at lines 1391–1394 closes the top view and calls eng.restParty directly. That [boot method](../../../../packages/engine/src/boot.js) defaults to checks 15, dream 0 and HP zero. It omits the pre-rest script and two-unit delay and passes the entire mask again. Its ok result reflects initial eligibility and its reported hours come from the clock delta. Testing that shortcut alone cannot verify field rest.
 
-Compare the [party wrapper](../../../../packages/engine/test/r1594-game-rest-cluster.test.js), [spell selection](../../../../packages/engine/test/r1596-rest-castonrest.test.js), [completion](../../../../packages/engine/test/rest-completion.test.js), [encounters](../../../../packages/engine/test/rest-interrupt.test.js) and [inn confirmation](../../../../packages/engine/test/r1924-store-rent.test.js) tests. Use the same initial roster and RNG state when comparing paths. See the [profile and rest audit](../../archive/audits/audit-profiles-and-rest-2026-12-13.md) for reproduction cases.
+Compare the [party wrapper](../../../../packages/engine/test/r1594-game-rest-cluster.test.js), [spell selection](../../../../packages/engine/test/r1596-rest-castonrest.test.js), [completion](../../../../packages/engine/test/rest-completion.test.js), [encounters](../../../../packages/engine/test/rest-interrupt.test.js) and [inn confirmation](../../../../packages/engine/test/r1924-store-rent.test.js) tests. The specification-side [party-rest tests](../../../tests/world/party-rest.test.js) add the four things the engine suite leaves out: the item-recharge vector of a 2-hour partial rest (C = 30, U = 3, A = 20 → 23; a full rest → 30, with an ineligible header and a missing ITM skipped), the roster heal order for all four dead-slot placements together with the `CastOnRest`-before-`Rest` ordering, the Enemies boundary (400 px inclusive, EA strictly above 200), and the pre-rest script walk. Use the same initial roster and RNG state when comparing paths. See the [profile and rest audit](../../archive/audits/audit-profiles-and-rest-2026-12-13.md) for reproduction cases.

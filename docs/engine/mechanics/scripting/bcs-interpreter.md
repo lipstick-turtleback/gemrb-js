@@ -519,7 +519,7 @@ round-65 sim deviation list and its disc pins are
 
 ## 13. Doors: ARE record, Door model, BashDoor and the AttackCore lock-mount (rounds 69–71, landed)
 
-**The `BashDoor` action (`Actions.cpp:6594–6641`; `AF_BLOCKING | AF_ALIVE`,
+**The `BashDoor` action (`Actions.cpp:6594–6639`; `AF_BLOCKING | AF_ALIVE`,
 `GameScript.cpp:533`).** Guards first: sender must be an Actor and the operand
 must resolve (`GetScriptableFromObject` null → release, `:6598–6612`). Then
 the target-type fork picks both the goal point and the distance metric:
@@ -530,7 +530,7 @@ the target-type fork picks both the goal point and the distance metric:
 - `ST_CONTAINER`: `pos = target->Pos`, `distance = PersonalDistance(*pos,
 Sender)` — the **Point** overload (`Core.cpp:78–96`) subtracts only the
   **sender's** `CircleSize2Radius × 4`; the target's radius does not count.
-- anything else → release (`:6628`).
+- anything else → release (`Actions.cpp:6621–6623`).
 
 If `distance > MAX_OPERATING_DISTANCE` (**40 px**, `GameScript.cpp:53`) it is
 `MoveNearerTo(Sender, *pos, 40, MNT::None)` and return — and that is the
@@ -539,9 +539,9 @@ no radius correction** (contrast the Scriptable overload `:1606–1645` that
 adds 3 × mover radius, plus 3 × target radius for ST_ACTOR; §12). So a BashDoor
 approach walks **onto** the waypoint/position; the walk keeps the action
 queued while `InMove()`, releases the instant the walk refused to start
-(`:1672–1679`). Otherwise `CureInvisibility` (`:6636`) + `SetTargetMode
+(`:1672–1679`). Otherwise `CureInvisibility` (`Actions.cpp:6632`) + `SetTargetMode
 (Attack)` (presentation) + `TryBashLock(actor)` + `ReleaseCurrentAction()` —
-**release on success and failure alike** (`:6641`).
+**release on success and failure alike** (`Actions.cpp:6638`).
 
 **`Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch) —
 shared by doors and containers** (engine: `Highlightable.tryBashLock`, `core/Scriptable/Highlightable.js`):

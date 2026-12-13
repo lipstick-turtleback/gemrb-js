@@ -1,8 +1,10 @@
 # Spell-level absorption (minor globe) and the globe overlays
 
+[Specification](../index.md) · [Executable tests](../../../tests/magic/spell-protection.test.js) · [Effects](effects.md) · [Casting time](casting-time.md)
+
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_protection_spelllevel`,
 `fx_set_minorglobe_state`, `fx_set_shieldglobe_state`), `core/EffectQueue.cpp`
-(immunity gates). Engine: `fxProtectionSpellLevel`, `fxSetMinorGlobe` and `fxSetShieldGlobe` in `plugins/FXOpcodes/handlers.js`; the gate is the effect check in `core/EffectQueue.js`.
+(immunity gates), `includes/ie_stats.h` (the marker stat numbers). Engine: `fxProtectionSpellLevel`, `fxSetMinorGlobe` and `fxSetShieldGlobe` in `plugins/FXOpcodes/handlers.js`; the gate is the effect check in `core/EffectQueue.js`.
 
 ## Where absorption is decided
 
@@ -10,10 +12,33 @@ Upstream decides spell-level absorption from the **live effect record**, not fro
 the stat bits: `EffectQueue::check_type` rejects an effect whose `Power` (spell
 level) matches a live `Protection:SpellLevel` record with that `Parameter1`
 (`HasEffectWithParamPair(fx_level_immunity_ref, fx.Power, 0)`, `EffectQueue.cpp:786`,
-skipped for self-cast), and the decrementing op-200 twin at `:829–830`. The engine
-does the same in `core/EffectQueue.js` (logging "Resisted by level immunity"). The
-`IE_MINORGLOBE` / `IE_IMMUNITY` bits op 102 writes have no C++ reader outside the
-opcodes themselves.
+skipped for self-cast), and the decrementing twin does the same for
+`Protection:SpellLevelDec` — **op 201, `0xc9`** (`:829–830`). Two different
+parameter layouts are involved, and they are not interchangeable:
+
+- the **plain** record keeps the protected level in `Parameter1` and must have
+  `Parameter2 == 0` — `HasEffectWithParamPair(ref, fx.Power, 0)` (`:786`);
+- the **decrementing** record keeps the level in `Parameter2` and the remaining
+  uses in `Parameter1` — `HasEffectWithParam(fx_level_immunity_dec_ref, fx.Power)`
+  (`:829`), which compares `Parameter2`. `DecreaseParam1OfEffect` (`:1823–1839`)
+  then subtracts the incoming spell's **power** from `Parameter1` of _every_ live
+  op-201 record, clamping at zero, not only the matching level's (`:830`).
+
+The twin is also gated four ways: the effect needs a `Power`, must not carry
+`Resistance == FX_NO_RESIST_BYPASS_BOUNCE`, must not be self-cast, and must not be
+a `SecondaryType == 4` (_MagicAttack_) spell (`:829`). The plain record has none
+of those guards except `!self`, so _MagicAttack_ does **not** pierce a plain
+minor globe. The engine does the same in `core/EffectQueue.js` (logging "Resisted
+by level immunity" / "Resisted by level immunity (decrementing)").
+
+The **bits** are a different story. `IE_MINORGLOBE` (64, `includes/ie_stats.h:286`)
+and `IE_IMMUNITY` (203, `:500`) are written by op 102 so the overlay and the
+"protected" scripting checks see them, but the _level_ bits op 102 writes —
+`1 << value` into MINORGLOBE and `IMM_LEVEL` (4, `EffectQueue.h:65`) into
+IE_IMMUNITY — have no reader outside the opcodes: `IMM_LEVEL` appears in exactly
+one place in the whole tree, the `STAT_BIT_OR` that sets it (`FXOpcodes.cpp:3579`).
+Other `IE_IMMUNITY` bits are read (`IMM_GUARDIAN` in `Triggers.cpp:4151,4177` and
+`Actor.cpp:7734`), so the stat itself is live — only these two bits are markers.
 
 ## op 102 Protection:SpellLevel (minor globe) — `FXOpcodes.cpp:3571`
 
@@ -27,6 +52,9 @@ return FX_NOT_APPLIED
 ```
 
 A minor-globe spell applies one op-102 record per protected level; each is checked independently.
+The level is a **bit index**, so level 0 sets bit 0 (`1`), level 9 sets bit 9
+(`0x200`), and level 10 and above write nothing and report `FX_NOT_APPLIED`
+(`:3577–3582`).
 
 ## Globe overlays — op 155 / op 156
 
@@ -35,12 +63,30 @@ A minor-globe spell applies one op-102 record per protected level; each is check
 | 155 `0x9b` Overlay:MinorGlobe  | `fx_set_minorglobe_state` :5027  | dead → NOT_APPLIED; `STAT_BIT_OR_PCF(IE_MINORGLOBE, 1)` sets the **bit-0 marker**; FX_APPLIED |
 | 156 `0x9c` Overlay:ShieldGlobe | `fx_set_shieldglobe_state` :5040 | dead → NOT_APPLIED; `STAT_SET_PCF(IE_SHIELDGLOBE, 1)`; FX_APPLIED                             |
 
-`IE_SHIELDGLOBE` (65, ie_stats.h:287) has **no C++ consumer** — a pure marker; the
-actual spell-shield absorption is the decrementing op-201 record. The `MINORGLOBE` bit-0 marker only drives the overlay PCF, since absorption reads the live record.
+`IE_SHIELDGLOBE` (65, ie_stats.h:287) has **no C++ consumer** — a pure marker written
+only here and by the IWD plugin (`IWDOpcodes.cpp:2245`); the actual spell-shield
+absorption is the decrementing op-201 record. The `MINORGLOBE` bit-0 marker only
+drives the overlay PCF, since absorption reads the live record. Both handlers test
+`STATE_DEAD` **before** touching the stat, so a dead target keeps a clean word
+(`:5030–5032`, `:5043–5045`).
 
 ## Overlays
 
 `pcf_minorglobe` / `pcf_shieldglobe` (`Actor.cpp:1397/1385`, engine
 `core/Scriptable/Actor.js`) toggle the globe overlays when the marker stats change.
+The PCF runs on the stat write, so op 102's `1 << value` write also reaches
+`pcf_minorglobe` — only its bit-0 test (`newValue & 1`) decides the overlay, and
+the VVC cells are removed when the bit clears (`:1403–1406`; the shield globe's
+twin is `:1391–1393`).
+
 No deviations are known for this page; the retired sim's notes on its "family
 approach" are [archived](../../archive/spell-protection-sim-notes.md).
+
+[`spell-protection.test.js`](../../../tests/magic/spell-protection.test.js) pins
+all of the above through the real handlers and the real `EffectQueue` gate: the
+bit each op-102 level writes (including the level-10 refusal), both overlay
+handlers' dead/alive arms with the overlay PCF observing the stat, and the
+absorption arms — matching level, self-cast, the _MagicAttack_ pierce (twin only),
+and the parameter layouts above: a record with its level in the wrong parameter
+does not resist, and one absorb spends `Parameter1` on every live op-201 record
+(`5 − 3 = 2` on the level-3 record while the level-7 record's `2 − 3` clamps to 0).

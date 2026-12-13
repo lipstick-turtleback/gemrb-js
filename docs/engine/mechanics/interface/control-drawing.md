@@ -1,38 +1,49 @@
 # GUI control draw laws — Button, ScrollBar, GUIAnimation
 
+[Executable tests](../../../tests/interface/control-drawing.test.js) · [Stock BG2:EE options windows](../../../tests/interface/control-drawing.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Fonts](fonts.md)
+
 Behavioral law for the engine-drawn CHU controls that paint themselves via
 `Video` (the r1018 slice of the pivot; see
 [window-drawing.md](window-drawing.md) for the `View::Draw` chain they plug
 into). Ported r1018; pinned by `packages/engine/test/gui-button-draw.test.js`.
 
-## GUIAnimation (core/GUI/GUIAnimation.cpp:14–84, GUIAnimation.h:18–90)
+## GUIAnimation (core/GUI/GUIAnimation.cpp:9–82, GUIAnimation.h:17–126)
 
 - **`Next(time)`**: if `HasEnded() === false`, `current = GenerateNext(time)`;
   return `current`. Once ended, the animation is frozen — the class never
-  advances again (`GUIAnimation.h:36–41`).
-- **`isPlaying()` = `!hasEnded()`** (.h:38).
-- **`ColorCycle`** (cpp:14–33): step table `[6,4,2,0,2,4,6,8]`;
-  `advanceTime(t)` sets `step = steps[(t >>> speed) & 7]` — **`>>>` because the
-  upstream shift is on unsigned `tick_t`** (matters for the negative
-  `time - timeOffset` argument ColorAnimation passes). `Blend(c1, c2)` mixes
+  advances again (`GUIAnimation.h:37–43`).
+- **`isPlaying()` = `!hasEnded()`** — upstream's `explicit operator bool`
+  (`.h:32–35`), which JS cannot overload, so the port names it `isPlaying`.
+- **`ColorCycle`** (cpp:9–27): step table `[6,4,2,0,2,4,6,8]`;
+  `advanceTime(t)` sets `step = steps[(t >> speed) & 7]` on `tick_t`, which is
+  `unsigned long` (`includes/globals.h:160`) — 64-bit on the LP64 hosts, 32-bit on
+  Win64. The port divides as a full 64-bit unsigned (r1680; the old 32-bit `>>>`
+  was a false claim about `GetMilliseconds()`), and the width is invisible in the
+  step either way: `& 7` keeps bits 7–9 and 2³² shifted by 7 is a multiple of 8,
+  so a 32-bit wrap cannot change them. The same arithmetic reproduces C++'s
+  unsigned wrap for the negative `time − timeOffset` argument ColorAnimation
+  passes (`GUIAnimation.cpp:50–54`).
+  `Blend(c1, c2)` mixes
   `(c1.ch * step + c2.ch * (8 - step)) >> 3` per RGB and keeps **`a = c1.a`**
   — not a constant, not the average. Upstream advances the global instance once
   per frame in `Interface::UpdateAnimations` (Interface.cpp:1061); the shared
   engine loop owns that wiring.
-- **`PointAnimation`** (cpp:36–57): `endtime = begintime + duration`; the ctor
+- **`PointAnimation`** (cpp:29–48): `endtime = begintime + duration`; the ctor
   calls `Next(begintime)`. `GenerateNext` interpolates
   `p.x = trunc(deltax * (t − begintime) / deltaT)` and returns `begin + p`
   while `t < endtime`, else returns `end` — so `HasEnded` (current equals end)
   converges.
-- **`ColorAnimation`** (cpp:59–69): the **no-arg instance is the ended default**
+- **`ColorAnimation`** (cpp:50–59): the **no-arg instance is the ended default**
   (begin=end=current=black-transparent) — that is why Button may tint with it
   unconditionally: zero alpha is the no-op. The parameterized ctor copies both
-  colors, forces `begin.a = end.a = 0xff`, sets a 7-bit-speed cycle and seeds
-  `timeOffset = (now >>> 7) & 7`. `GenerateNext(t)` runs
+  colors, forces `begin.a = end.a = 0xff`, sets a 7-speed cycle (`cycle(7)`, GUIAnimation.h:109)
+  and seeds `timeOffset = (floor(now / 128)) & 7` — again over the full clock in
+  the port's 64-bit arithmetic, never a uint32 truncation (`tick_t time = GetMilliseconds()` at
+  GUIAnimation.h:115, the `>> 7` seed at `:116`). `GenerateNext(t)` runs
   `cycle.advanceTime(t − timeOffset)` then **`blend(end, begin)` — reversed**:
   at full step 8 the blend returns `end`, which is what `HasEnded` compares
   against. `repeat` makes `HasEnded` false forever (infinite pulsing).
-- **`SpriteAnimation`** (cpp:72–95): wraps a BAM `Animation` (null → assert);
+- **`SpriteAnimation`** (cpp:61–82): wraps a BAM `Animation` (null → assert);
   `HasEnded` follows `anim.endReached`; `GenerateNext` keeps the previous
   frame when `nextFrame()` yields null; `isActive()` delegates. Its `flags`
   (blend mode) and current frame feed `Button::DrawSelf`'s animation block.
@@ -40,7 +51,7 @@ into). Ported r1018; pinned by `packages/engine/test/gui-button-draw.test.js`.
   GameControl/Selectable pulses (Button.cpp:234, GameControl.cpp:319/401,
   Selectable.cpp:45).
 
-## Button::DrawSelf (Button.cpp:107–240)
+## Button::DrawSelf (Button.cpp:107–241)
 
 In order (`bf` = blit flags for the base image):
 
@@ -127,9 +138,57 @@ drawFrame.y)`.
 - Down button: `DOWN_PRESS` ? DownPressed : DownUnpressed at
   `(drawFrame.x, maxy)`.
 - `AxisPosFromValue` = `round((SliderPxRange() / (max − min)) * value)`,
-  0 when `max <= min`; `SliderPxRange` = `max(0, frame.h − up.h − down.h −
-thumb.h)`. `ScrollTo` always offsets **y** ("FIXME: horizontal broken",
-  cpp:166) and `ScrollDelta` adds `thumb.h` when scrolling down.
+  0 when `max <= min`; `SliderPxRange` = **`frame.h − thumb.h − down.h − up.h`
+  with no clamp** (`ScrollBar.cpp:37–40`) — a bar shorter than its chrome has a
+  _negative_ range, and `AxisPosFromValue` then parks the thumb at 0 because the
+  constructor's range `(0, SliderPxRange())` fails the `max <= min` test. The
+  only clamp is inside `ScrollTo` (`Clamp<double>(p.y, 0, pxRange)`, `:63–64`),
+  which yields the _lower_ bound when `hi < lo`; a zero range is upstream's 0/0
+  (NaN → `value_t`), so the port commits to `min` and logs it (r1680).
+  `ScrollTo` always offsets **y** — the `// FIXME: horizontal broken` sits on
+  `ScrollTo` itself (`:60`), and the two `// FIXME: doesn't respect
+SLIDER_HORIZONTAL` comments are `:144` (draw) and `:162` (press) — and
+  `ScrollDelta` adds `thumb.h` when scrolling down (`:53–56`).
+
+## The other controls: Label, Progressbar, Slider, TextEdit
+
+Everything a control paints reaches the driver through the seams above; these four
+were verified in the same pass and are pinned by
+[`control-drawing.test.js`](../../../tests/interface/control-drawing.test.js), which
+records the video seam's blits rather than the canvas: the Progressbar
+`Count = val * size.w / 100` product and its `Point()` knob loop, the Slider's
+knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-line
+`TextContainer` margin, and `Button::DrawLabel`'s flag-vs-align asymmetry.
+
+- **Label::DrawSelf** (`Label.cpp:25–33`): nothing without a font or text; with
+  `UseColor` it prints `PrintColors(textColor, bgColor)`, otherwise with `null`
+  colors (the plain white pass). The ctor centres it
+  (`CENTER|MIDDLE`, `Label.cpp:19–21`, plus `IgnoreEvents`) and `SetAlignment`
+  (`:52–65`) derives the auto flags from the frame height against
+  `font.LineHeight`: `frame.h <= LineHeight` (or no font) → `IE_FONT_SINGLE_LINE`;
+  `frame.h < 2 × LineHeight` → `IE_FONT_NO_CALC`, the metric-skipping case the
+  `Print` law above turns into "use `rgn.h`".
+- **Progressbar::DrawSelf** (`Progressbar.cpp:33–65`): at `value == 100` with
+  knobs and a backdrop it blits the backdrop at the draw-frame origin and stops.
+  The linear (PST/IWD) bar computes `Count = value * BackGround2.Frame.size.w /
+100` as an unsigned product, fills from `drawFrame.origin + KnobPos` clipped to
+  `Count × size.h`, then blits the cap at `drawFrame.origin + CapPos` with
+  `x += Count − cap.Frame.w` and **no clip**. The animated (BG2) bar computes
+  `Count = value * KnobStepsCount / 100` and blits `PBarAnim.GetFrame(i)` for each
+  step at `Point()` — the screen origin, not the control frame (upstream verbatim;
+  the loading-screen bars are authored for it). A missing filling sprite or cap is
+  logged and the pass returns (port addition, rule 12).
+- **Slider::DrawSelf** (`Slider.cpp:22–36`): only the state's knob sprite —
+  `Knob` or `GrabbedKnob`, chosen by `State` — at `drawFrame.origin + KnobPos`,
+  then `x += Pos * KnobStep`, with no clip. `KnobStep` is a signed 16-bit field
+  (`Slider.h:43,64`), and `SetImg(Background)` is _not_ drawn here: it forwards to
+  `View::SetBackground` (`:93–109`), so the track is the view background blit.
+- **TextEdit** has no `DrawSelf` at all (`TextEdit.cpp:16–33`). It owns one
+  `TextContainer` subview (added in front) with `MIDDLE|LEFT|SINGLE_LINE` and
+  white-on-black, and the CHU caret point becomes that container's margin
+  (`SetMargin(top = p.y, right = p.x)`, mirrored to bottom/left). Its background
+  MOS is another `View::SetBackground` hand-off (`:126–138`), so the chrome is
+  the view's background blit and the text is the container's own draw.
 
 ## DI seams (no globals, rule 11)
 
@@ -140,7 +199,7 @@ thumb.h)`. `ScrollTo` always offsets **y** ("FIXME: horizontal broken",
 | `gamedata->GetTextFont()` label fallback   | host-injected `services.getButtonFont` via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
 | `core->GetGUIFPS()` cycle advance          | host frame loop → `globalColorCycle.advanceTime` (Interface.cpp:1061)                        |
 
-## Window anchors — `Window::SetPosition` (Window.cpp:262–280)
+## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 
 `WindowPosition` (Window.h:38–44 = `WINDOW_*`, GUIDefines.py:155–160):
 `Top 1, Bottom 2, Vmid 3, Left 4, Right 8, Hmid 12`. Law:

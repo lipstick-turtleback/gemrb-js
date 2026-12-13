@@ -1,6 +1,6 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js)
 
 ## From attack order to swing
 
@@ -9,9 +9,15 @@ and resumes the attack when close enough. The ITM header's range
 contributes `range + 1` feet and the reach calculation accounts for the
 actors' footprints. One persistent Attack action serves manual orders
 and authored AI alike. Equipped weapon headers supply speed,
-reach, THAC0 bonus, and damage dice. With no weapon the port uses a
-1d2 fist fallback. `core/GameScript/GSUtils.cpp:1638–1641`,
-`core/Inventory.cpp:1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7672`.
+reach, THAC0 bonus, and damage dice. Empty hands are a real item, not a
+hard-coded fallback: the fist slot holds `GameData::GetFist(cls, level)`
+— `fistweap.2da`, or `monkfist.2da` under the EE creature tables, resref
+`FIST` when the table is absent — so the dice are whatever that ITM says
+(stock BG2:EE `FIST` is 1d2, the level-1 monk `MFIST1` is 1d6). A slot
+with no hitting header makes `GetCombatDetails` fail and the attack
+return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1636–1642`,
+`core/Inventory.cpp:1439,1460,1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7673`,
+`core/GameData.cpp:791–818`.
 [Attack action and reach](../scripting/bcs-interpreter.md#12-weapon-reach-and-the-attackcore-walk-or-swing-round-65-landed)
 
 APR is stored doubled. CRE import doubles the raw byte and subtracts
@@ -27,13 +33,19 @@ waits for the initiative delay. It uses
 unsigned product narrowed before division. Weapon speed plus its
 bonus floors at zero before the luck-adjusted roll is added. The
 resulting speed factor is clamped to 0–10.
-Later swings add `round_size / attacksperround`.
+Later swings add `round_size / attacksperround` — to that
+initiative-derived time, so a nonzero speed factor _delays_ the first swing
+rather than shortening the round.
+[attack-resolution.test.js](../../../tests/combat/attack-resolution.test.js)
+pins four speed-factor vectors (0, 7, the 10 clamp, the 0 floor) against
+BG2:EE's own `gametime.2da` numbers, and the `(APR + bit) >> 1` alternation.
 IWD2 dual wielding adds a single off-hand swing, assigned at the end
 of the round (`Actor.cpp:6694–6707,7424–7439,7455–7486`).
 Monk unarmed APR is
-`GetMonkBonus(0, level, actor)` — class levels divided by the
-`clswpbon` `UNARMED_DIVISOR`, capped at 6 (`core/GameData.js:1566–1594`;
-`GameData.cpp:820–858`).
+`GetMonkBonus(0, GetMonkLevel(), actor)` — monk class levels divided by
+the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
+(BG2:EE: `MONK` 3, every other row 0), capped at 6
+(`core/GameData.js:1573–1596`; `GameData.cpp:820–858`).
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:2837–2855,6689–6712,6814–6849,7455–7486`.
 [APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
@@ -74,7 +86,7 @@ GemRB `Actor.cpp:7566–7651`, `Actor.cpp:9674–9691`. The [port](../../../../p
 
 ### Boundary vectors
 
-Unless overridden, use classic rules with S = 20, zero critical bonuses, no Eye, no fumble modifier, a mobile awake target and an unbreakable melee weapon. Supply a normal one-die damage result of 4 for each row, consumed even on a miss. These are expected decision traces. The [comparison tests](../../../../packages/engine/test/r2210-attack-hit-law.test.js) pin the isolated comparator. The full traces below are source-derived.
+Unless overridden, use classic rules with S = 20, zero critical bonuses, no Eye, no fumble modifier, a mobile awake target and an unbreakable melee weapon. Supply a normal one-die damage result of 4 for each row, consumed even on a miss. These are expected decision traces. The [comparison tests](../../../../packages/engine/test/r2210-attack-hit-law.test.js) pin the isolated comparator in the engine suite; every row below is pinned end to end by [attack-resolution.test.js](../../../tests/combat/attack-resolution.test.js), which drives `performAttack` with a scripted `LuckyRoll` and asserts the draw order, the branch taken, the payload arguments and that no HP is written. Change one row here and that file fails.
 
 | Mode    |   H |   D |   R | Additional state                          | Provisional → final branch                    |
 | ------- | --: | --: | --: | ----------------------------------------- | --------------------------------------------- |
@@ -102,7 +114,10 @@ alternate dice header can replace the dice and weapon bonus against
 The shared damage routine converts weapon damage type, applies the
 `dmginfo.2da` resistance mapping, and writes HP. A resistance of
 100% can absorb damage, and the supported over-100% rule can heal
-from it. A lethal stunning hit can leave a living, sleeping target
+from it — "supported" is the `HEAL_ON_100PLUS` feature, on for BG1/BG2/PST and
+off for IWD, so the same subtraction heals in one profile and clamps to zero in
+the other. The arithmetic (40% of 10 floors to 4, 100% absorbs, 120% heals 2)
+is pinned by [attack-resolution.test.js](../../../tests/combat/attack-resolution.test.js). A lethal stunning hit can leave a living, sleeping target
 at 1 HP. `core/Scriptable/Actor.cpp:4438–4454,7548–7558,7675–7689,9888`.
 [Damage types and resistances](../characters/stat-modifiers.md#damage-type-resistances-ops-2731-8489--dmginfo2da) ·
 [Stunning damage](../characters/stat-modifiers.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
@@ -123,12 +138,12 @@ dormant projectiles written into a save) is the one in
 Lethal ordinary damage runs `Actor::Die` in full: the `REALLYDIED`
 once-only guard, kill credit and the party XP split, morale and
 reputation side effects, the death animation and the removal from the
-search map (`core/Scriptable/Actor.js:4815`+; `Actor.cpp:5613–5722`).
+search map (`core/Scriptable/Actor.js:4842–4971`; `Actor.cpp:5613–5753`).
 Chunky deaths, the fallen-party overlay and the game-over path follow
 the same law.
 Healing, poisons, regeneration, and their timings are covered under
 [effects](../magic/spellcasting.md#effects-stats-and-duration). Inn rest is a separate
 [recovery path](../items/commerce.md#rooms-and-rest).
-`core/Scriptable/Actor.cpp:5613–5722`.
+`core/Scriptable/Actor.cpp:5613–5753`.
 [Combat test](../../../../packages/engine/test/r1340-combat-ee.test.js) ·
 [Weapon dice and bonuses](../items/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)

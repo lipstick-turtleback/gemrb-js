@@ -1,7 +1,8 @@
 # Worked gameplay examples
 
 [Gameplay index](../index.md) ·
-[Verification checklist](checklist.md)
+[Verification checklist](checklist.md) ·
+[Executable tests](../../../tests/verification/worked-examples.test.js)
 
 These examples isolate rules that are easy to confuse when several systems
 run in the same tick. Values marked synthetic are inputs to a test or a
@@ -35,8 +36,13 @@ initiative before the first swing. The [port](../../../../packages/engine/src/co
 
 For one ordinary swing, take base THAC0 20, weapon hit bonus +2 and a
 valid Strength bonus +1. Effective THAC0 is 17. With defense 5, a d20
-of 12 misses at equality and 13 hits. With the target asleep, the
-provisional check succeeds even on a natural 1. The [fumble gate](../combat/attack-resolution.md#ordered-decision-and-side-effects) can still cancel it. If the landed hit deals
+of 12 misses at equality and 13 hits: the comparison is strict
+(`roll + defense > toHit` under BG2's reverse-to-hit,
+`core/Scriptable/Actor.cpp:7561–7575`). With the target asleep, the
+provisional check succeeds even on a natural 1, because an immobile
+target is hit before the dice are read. The
+[worked-example test](../../../tests/verification/worked-examples.test.js)
+pins both the tie and the asleep-target case. The [fumble gate](../combat/attack-resolution.md#ordered-decision-and-side-effects) can still cancel it. If the landed hit deals
 8 points of a damage type with 25% resistance, reduction is 2 and HP
 falls by 6. At 100% resistance, a hit can connect and leave HP unchanged.
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
@@ -100,17 +106,23 @@ execution as well as the visible cue.
 [Thieving mechanics](../characters/thieving.md)
 
 For a synthetic pack with 7 units of one resref and a cap of 10,
-adding 5 through the cap-aware merge leaves stacks of 10 and 2.
-A charged non-stackable item keeps its own usage count. For
-upstream merchant pricing, a 90 gp item with 2 of 3 charges is
+adding 5 through the cap-aware merge leaves stacks of 10 and 2,
+and a merge that fits entirely empties the source stack. A charged
+non-stackable item keeps its own usage count. The
+[worked-example test](../../../tests/verification/worked-examples.test.js)
+pins both the capped and the fitting merge.
+
+For upstream merchant pricing, a 90 gp item with 2 of 3 charges is
 valued at 60 gp before markup. With 135% SellMarkup and 95%
 reputation, zero Charisma adjustment gives a truncated markup
-of 128%, then a final price of 76 gp. The current JS price helper
-combines the percentages before flooring, giving 76 gp in this
-case. Some inputs diverge. At a 100 gp basis, 150% SellMarkup
-and 95% reputation, GemRB charges 142 gp. With a 1,000 gp basis
-the difference is visible: 1,420 gp upstream and 1,425 gp from
-the combined JS calculation.
+of 128%, then a final price of 76 gp. The chain truncates the
+combined percentage first, `floor(markup × reputation / 100)`, and
+then applies it to the price: a 150% markup at 95% reputation is
+142%, so a 100 gp basis is 142 gp and a 1,000 gp basis is 1,420 gp.
+The port's `getRealPrice` (`core/StorePricing.js`) uses the same two
+floors, so all three figures match; the worked-example test pins
+76, 142 and 1,420 gp, and `packages/engine/test/barter-price.test.js`
+pins the rest of the chain.
 `GUIScripts/GUISTORE.py:1747–1800`.
 [Inventory representation](../items/inventory.md) · [Commerce](../items/commerce.md)
 

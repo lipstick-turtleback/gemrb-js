@@ -1410,7 +1410,7 @@ function fxBounceSpellLevelDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_school (op 0xc9, FXOpcodes.cpp:5854).
+// fx_bounce_school (op 0xca, FXOpcodes.cpp:251,5853).
 function fxBounceSchool(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SCHOOL);
 	target.addPortraitIcon(PI.BOUNCE2);
@@ -2708,8 +2708,9 @@ function fxProtectionSpellLevel(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_protection_spelllevel_dec (op 0xc8, FXOpcodes.cpp:5840) — decrementing
-// spell-level protection.
+// fx_protection_spelllevel_dec (op 0xc9, FXOpcodes.cpp:250,5839–5841) — decrementing
+// spell-level protection. The non-decrementing `Protection:SpellLevel` is op 0x66
+// (FXOpcodes.cpp:150), so this is its own opcode, not a variant of it.
 function fxProtectionSpellLevelDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
 		playRemoveEffect(target, fx, ctx, "EFF_E02");

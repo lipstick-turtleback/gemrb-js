@@ -1,5 +1,7 @@
 # BG2 engine mechanics verification checklist
 
+[Case-index check](../../../tests/verification/checklist.test.js) · [Specification](../index.md) · [Worked examples](worked-examples.md)
+
 Use this checklist to audit classic Baldur’s Gate II: Shadows of Amn
 behavior against the local GemRB oracle. Audit Throne of Bhaal,
 Enhanced Edition, and other game branches separately. Start with the
@@ -275,21 +277,24 @@ Use the [HUD and action bar](../interface/message-window-and-action-bar.md) and
 
 ---
 
-## Verification log (grb-js, 2026-11-12, round 178)
+## Where results go
 
-Revision f5d86d6+; demo data (`_blobs_/bg2-demo/game`), BG2 SoA, dev build.
-Focused suites run: the retired sim's `combat.test.js` (18), the retired sim's `defense.test.js`,
-`equipment-effects`, `spell-casting`, `have-spell`; full `npm test` 827,
-`GRB_TEST_DATA=1` 886, e2e 82.
+A case is not evidence until its outcome and reproduction are written down, and
+there is exactly one place for each kind of record (AGENTS.md rule 7):
 
-| Case                  | Outcome  | Evidence                                                                                                                                  |
-| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| COM-02 THAC0/defense  | match    | combat.test.js equality/nat1/nat20/immobile; defense.test.js typed AC, bypass, invis both directions                                      |
-| COM-03 damage         | match    | combat.test.js dice/alt-dice/luck; dmginfo resist <,=,>100% (equipment-effects)                                                           |
-| COM-04 criticals      | partial  | nat-20 now emits `critical` on hit/kill + host screen shake (Actor.cpp:9914); full crit multiplier/protection still a gap                 |
-| MAG-01 HaveSpell      | mismatch | sim accepts known OR memorized regardless of usable flag; GemRB Spellbook.cpp:281–301 checks usable memorized only (open, see gap review) |
-| ITEM-02 equip effects | partial  | registered opcodes apply; unregistered stay inert (EffectQueue.cpp:1228 parity) — opcode census is the fix path                           |
-| HUD-01/03 input       | match    | round 177 exact GemRB mouse schema + combat harness e2e                                                                                   |
+- **A discrepancy against the oracle** — open, disproven or fixed — is a row in
+  [found issues](../../found-issues.md), with the timestamp, severity,
+  subsystem, port location, oracle cite and the test that pins the fix
+  (rule 18). Fixed rows move to the
+  [archive](../../found-issues-archive.md).
+- **A choice the audit forced** (a deviation, a port decision, a data-layout
+  answer) is a dated entry in [decisions](../../decisions.md).
+- **Progress** is never written here: it lives in the generated
+  [port status](../../port-status.md) and the [file index](../../port-files.md).
+- **A rule that became checkable** gets a chapter test under
+  [docs/tests](../../../tests/README.md), linked from its specification page.
+  `npm run test:docs:coverage` lists the pages that still have no executable
+  check, so an audit that pins nothing is visible instead of implied.
 
-Unverified/missing cases remain unchecked above; see
-[gameplay-gap-review.md](../../archive/gameplay-gap-review.md) for the prioritized fix list.
+A checked box therefore means "the evidence above is recorded somewhere a later
+reader can find and rerun", not "the behavior was watched once".

@@ -1,15 +1,20 @@
 # Wild-magic surge check
 
+[Specification](../index.md) · [Executable tests](../../../tests/magic/wild-surge.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
+
 Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
-`HandleHardcodedSurge` :1495, `CastSpell` :1301–1340), `core/GameData.cpp`
-(`GetSurgeSpell` :772–789), `core/Spell.cpp` (`ContainsTamingOpcode` :373–384),
-`core/EffectQueue.cpp` (`IsTamingOpcode` :2354), `core/Scriptable/Actor.cpp`
-(`GetCasterLevel` :5296), `core/Scriptable/Scriptable.cpp` (`HandleHardcodedSurge`
-:1495–1598, `ModifyProjectile` :696–795, `CreateProjectile` :812). Status:
-**core check ported round 276; HandleHardcodedSurge + wildSurgeMods spell-shaping
-ported round 277; random-known-spell ('7') round 304.** Remaining follow-ups: the
-recursive-reroll ('3') hardcoded case (exact law dug round 377, port pending; the
-chaos-shield counter decrement landed r305).
+`HandleHardcodedSurge` :1495–1598, `CastSpell` :1301–1340), `core/GameData.cpp`
+(`GetSurgeSpell` :772–789), `core/Spell.cpp` (`ContainsTamingOpcode` :373–383),
+`core/EffectQueue.cpp` (`IsTamingOpcode` :2354–2358), `core/EffectQueue.h`
+(`EFFECT_TAMING` :153, `IMM_LEVEL` :65), `includes/ie_stats.h`
+(`IE_FORCESURGE` :419, `IE_SURGEMOD` :420, `IE_CHAOSSHIELD` :478),
+`core/Scriptable/Actor.cpp` (`GetWildMod` :5249–5274, `GetCasterLevel` :5296),
+`core/Scriptable/Scriptable.cpp` (`ModifyProjectile` :696–795,
+`CreateProjectile` :797). Status: **the whole chain is ported** — core check
+round 276, `HandleHardcodedSurge` + `wildSurgeMods` spell-shaping round 277,
+random-known-spell ('7') round 304, the recursive-reroll ('3') case with the
+saved `WMLevelMod`, and the chaos-shield counter decrement round 305. Every case
+below is live; the only open item is data coverage, not code (see §"Port").
 
 ## The law (CheckWildSurge, Scriptable.cpp:1425–1493)
 
@@ -52,11 +57,23 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
 (ignored). 100 rows. Row 1 = `SPWM101` … most rows are real surge spells
 (`SPWM1xx`); some are **hardcoded cases** prefixed `+` (e.g. row 99
 `+AT2XLVL` = "cast at double level") or bare IDs handled by
-`HandleHardcodedSurge`. The table is a GemRB engine file
-(`unhardcoded/bg2/wildmag.2da`), vendored under
-`packages/engine/src/data/unhardcoded/` (rule 2) and read through
-`GameData.getSurgeSpell` (`GameData.cpp:772–790`), which logs an ERROR when the
-table is missing.
+`HandleHardcodedSurge`.
+
+**Which copy wins is per game, and it is GemRB's own table for the EEs.** GemRB
+ships the table twice: `unhardcoded/bg2/wildmag.2da` for classic BG2 (which has
+none) and `override/bg2ee/wildmag.2da` + `override/bgee/wildmag.2da`, mounted
+**above** the game files, whose own header explains why — "the ees added the
+missing table, but didn't mark the special results, so we override it". The
+retail BG2:EE `WILDMAG.2DA` really does differ: its row 1 is `SPWM102` and row
+99 is `*` (no spell, which falls into `HandleHardcodedSurge`'s abort case),
+where GemRB's row 1 is `SPWM101` and row 99 is `+AT2XLVL`. The port vendors both
+sets as JS table bags — `packages/engine/src/data/unhardcoded/bg2.js` and
+`data/override/bg2ee.js` / `data/override/bgee.js` (rule 2) — mounted in
+upstream's order (`core/Resources/game-sources.js`), so a BG2:EE install reads
+the marked table, exactly as GemRB does. The lookup is
+`GameData.getSurgeSpell` (`GameData.cpp:772–789`), which logs an ERROR when no
+table is found; `GetSurgeSpell` caches all rows on first use and asserts the
+requested index (`:774–786`).
 
 ## EFFECT_TAMING opcodes (BG2 numbers via effects.ids, round-267 dig)
 
@@ -130,21 +147,26 @@ overrides `ext_headers[SpellHeader].ProjectileAnimation` (:773–774),
 projectile_speed_mod scales `pro->Speed` (:789–790), num_castings sets the
 projectile count (:812). The struct is zeroed after the cast (:937).
 
-**Port (round 277):** `handleHardcodedSurge(caster, surgeSpell, spell, game)`
-populates `caster.wildSurgeMods` (cases 0/1/2/4/5/6/8), applies the `+` extra
-spell to the caster (hot-cached), and returns false on the default (abort) case.
-`applyWildSurgeMods(caster, cast, world)` (called at the top of `castSpellEnd`)
-clones the spell header + effects (GemRB copies the spell, `Spell spl(*splBase)`
-:800, so the cached SPL is untouched), applies target_change_type
-(SETTYPE/ADDTYPE/RANDOMIZE), saving_throw_mod and projectile_id, returns
-`{speedMod, count}` for the Projectile creation (speed :789–794, count :812), and
-clears the mods (:937). `continueCast` routes a missing surge spell through
-`handleHardcodedSurge` (abort only when it returns false). Case '7' (random known
-spell) landed round 304. Deviations: case '3' (recursive rerolls) is a no-op
-follow-up (needs the
-recursive-cast / spellbook known-spell infrastructure); ADDTYPE applies the
-non-self features via one shared-roll `applySpellEffects` pass (GemRB uses
-per-feature `core->ApplyEffect`); the `+` extra cast skips a cold cache.
+**Port.** `checkWildSurge` (`Scriptable.js`, `Scriptable.cpp:1425–1493`) runs
+the gate/roll/arithmetic above and calls `handleHardcodedSurge` when the row is
+not a real spell; `handleHardcodedSurge` fills `caster.wildSurgeMods` for cases
+0/1/2/4/5/6/8, applies the `+` extra spell to the caster (hot-cached), rerolls
+each case-'3' iteration through `castSpell`/`castSpellPoint` +
+`castSpellEnd`/`castSpellPointEnd`, and returns false on the default (abort)
+case. The mods are consumed by `modifyProjectile` (called from
+`createProjectile` on the spell **copy**, so the cached SPL is untouched — GemRB
+does the same, `Spell spl(*splBase)`, :800): the three `target_change_type` arms
+re-fetch the projectile, `saving_throw_mod` is added to every
+`feature.SavingThrowBonus`, `projectile_id` replaces
+`ext_headers[SpellHeader].ProjectileAnimation`, and `projectile_speed_mod`
+scales `pro.Speed` with the `speed ? speed : 1` floor (:789–794).
+`resetCastingState` zeroes the struct (:937), and `spellCast` clears
+`WMLevelMod` (:1402).
+
+Each case-'3' iteration calls the port's own `castSpell`/`castSpellPoint`, and
+those run `checkWildSurge` first (`Scriptable.cpp:1329`), so the chain really
+does reroll per iteration. One deviation remains, named in the code: the `+`
+extra cast can skip a cold spell cache.
 
 ## Case '3' exact law (dug round 377)
 
@@ -197,3 +219,10 @@ cast at the saved target position when there is no target actor.
 `packages/engine/test/batch83-wild-surge.test.js` (round 550) pins
 `CheckWildSurge`, `HandleHardcodedSurge`, `CastSpell` / `CastSpellPoint` and
 `DirectlyCastSpell*` against `Scriptable.cpp:1219–1598`.
+
+[`wild-surge.test.js`](../../../tests/magic/wild-surge.test.js) pins this page's
+arithmetic instead of the code paths: a literal matrix of
+`(d100, surgemod, forcesurge, caster level)` → normal / `wildmag` row
+`check − 1` / abort, the whole case-prefix table, and the seven
+`EFFECT_TAMING` opcodes resolved through the real opcode registry, so a wrong
+row index or a renumbered opcode fails without touching `wildmag.2da`.

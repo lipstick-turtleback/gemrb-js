@@ -93,18 +93,18 @@ are the field widths; `skip` marks bytes GemRB seeks past.
 | 908 / 910              | 32           | scripting name                                         | `SetScriptName` + `origScriptName`                                                                                                                             |
 | 940 / 942              | u16, u16     | class, class mask                                      | then 2 bytes skipped                                                                                                                                           |
 
-## 3. The offset table and the sections (GemRB `:1640–1683`)
+## 3. The offset table and the sections (GemRB `CREImporter.cpp:1640–1683`)
 
 From 946 (GemRB) / 944 (NI) — i.e. immediately after the tail GemRB skips — come **63 dwords** of
 spell-page offsets: `[class][level]` for 7 classes × 9 levels, then the 8th class (domain) × 9; then the
 same 63 counts. Then six dwords for the innate / song / shape pages (offset + count each), then
 `ItemSlotsOffset`, `ItemsOffset`, `ItemsCount`, `EffectsOffset`, `EffectsCount`, then the dialog resref.
 A spell page is `count × 16` bytes (`Iwd2Spell`: index, total count, memorised count, 4 bytes skipped —
-`GetIWD2Spellpage`, `:1401–1461`) plus two trailing dwords (slot counts). Items are 50 bytes
-(`ReadInventory(act, 50)`, `:1088–1146`), effects are the generic V1/V2 effect blocks.
+`GetIWD2Spellpage`, `CREImporter.cpp:1401–1461`) plus two trailing dwords (slot counts). Items are 50 bytes
+(`ReadInventory(act, 50)`, `CREImporter.cpp:1088–1146`), effects are the generic V1/V2 effect blocks.
 
 `GetIWD2Spellpage` resolves each index through `ResolveSpellIndex(spellindex, level, type, kit)`; an
-unresolved index is a **logged error** (`:1421–1425`), not a silent skip. That resolver is not ported
+unresolved index is a **logged error** (`CREImporter.cpp:1416–1419`), not a silent skip. That resolver is not ported
 either, so 2b inherits it.
 
 ## 4. The two-byte disagreement (open — blocks 2b)

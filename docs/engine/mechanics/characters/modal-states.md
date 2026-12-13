@@ -1,5 +1,7 @@
 # Modal ability state machine
 
+[Executable tests](../../../tests/characters/modal-states.test.js) · [Condition states](conditions.md) · [Stat modifiers](stat-modifiers.md)
+
 Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 :6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, Modal struct :293),
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_modal_movement_check` :8643, op 0x16b).
@@ -29,6 +31,11 @@ shaman dance) is ported to `packages/engine/src/core/Scriptable/Actor.js`; see
 2. **On a state change** (:6576–6586): `Modal.FirstApply = true`; if the new
    state is None, find the `ModalStateCheck` effect (op 363) and
    `RemoveAllEffects(fx->SourceRef)` — drop the whole source spell's effects.
+   **Port gap (reported, not pinned):** `setModal` passes that resref to
+   `EffectQueue.removeAllEffects`, which takes an _opcode_; a string resolves to
+   `-1` and the call returns, so leaving a modal removes nothing today. The
+   resref overload is `removeAllEffectsBySource` (`EffectQueue.cpp:1421–1470`),
+   which does remove the same effects — the fix is one identifier.
 3. **LingeringSong** (:6588–6591): leaving BattleSong with the LingeringSong feat
    sets `Modal.LingeringSpell = Modal.Spell`, `LingeringCount = 2`.
 4. **Selected actor** (:6593–6610): display the leaving message + refresh the
@@ -51,6 +58,16 @@ the engine's event flags, not host seams. Tests: `r1482-setmodal.test.js`,
 `r1586-actor-hibernate-modal.test.js` and `r1587-actor-copyself-modalcheck.test.js`.
 The retired sim's port notes, deviations and tests are
 [archived](../../archive/modal-states-sim-port.md).
+
+What the [executable test](../../../tests/characters/modal-states.test.js) pins:
+the validate/toggle pair (only the selected actor toggles, `force` defaults to
+true), the LingeringSong copy (spell + count 2), `SetModalSpell`'s
+explicit→BardSong→`modal.2da` order and its out-of-range reset,
+`ModalSpellSkillCheck`'s one-gate-per-state table, `UpdateModalState`'s
+once-per-tick / once-per-round ordering (including that `STATE_DISABLED` does
+_not_ block a round, upstream's own comment), the lingering song burning before
+the state check, and the TryToHide fumble, the seen-button disable and the
+light-scaled chance — including the wrap above.
 
 ## Modal processing law (dug round 280 — UpdateModalState + ApplyModal ported round 282)
 
@@ -129,7 +146,10 @@ BG2 (non-3ed) path:
    (:11136); if seen && !shadow → HideFailed(reason 1) (:11137).
 7. lightness = `GetCurrentArea()->GetLightLevel(Pos)` (0–100, :11143);
    `light_diff = (lightness - ref_lightness)*100/(100-ref_lightness)/2`;
-   `chance = (100 - light_diff)*skill/100` (:11146–11147).
+   `chance = (100 - light_diff)*skill/100` (:11146–11147). Both terms are
+   `ieDword`, so a spot darker than `ref_lightness` (43, `Actor.cpp:53`) makes
+   `lightness - ref_lightness` wrap to ~2³² and the chance huge: in the dark the
+   check always passes. The quirk is pinned, not fixed.
 8. `roll > chance` → HideFailed(reason 0, skill, roll), return false (:11158).
 9. success: `VerbalConstant(Verbal::Hide)` if not continuation (:11162), return true.
 
@@ -159,14 +179,16 @@ IE_TURNUNDEADLEVEL (:3688–3695).
 
 - turnlevel 0 / dead cleric / cleric invisible to the target → return (CanSee,
   :5398).
-- evilcleric = cleric EA ≥ EVILCUTOFF (:5403); level = target level (:5408);
+- evilcleric = `GameScript::ID_Alignment(cleric, AL_EVIL)` at :5404 — the `IE_ALIGNMENT`
+  law/chaos and good/evil nibbles, **not** an EA cutoff (`ID_Allegiance` is the EA test;
+  `core/GameScript/Objects.cpp:1204–1218`); level = target level (:5408);
   turnlevel += RAND(0,3) (:5409).
 - non-undead (GENERAL ≠ GEN_UNDEAD=4): only an evil cleric with a paladin level
   turns; at/above paladinLevel + TURN_DEATH_LVL_MOD → panic (:5412–5424).
 - undead: AddTrigger(TRIGGER_TURNEDBY=0x8); at/above level + TURN_DEATH_LVL_MOD(7)
   → an evil cleric controls (control_creature op 241, the charm handler, GEN_UNDEAD
   gate + dire-charm Parameter2=3, 10 rounds, :5434–5446 — landed round 289), a good
-  cleric destroys (:5448); at/above level + TURN_PANIC_LVL_MOD(3) → panic (:5449).
+  cleric destroys (:5446); at/above level + TURN_PANIC_LVL_MOD(3) → panic (:5449).
 
 The death/panic modifiers are miscrule.2da TURN_DEATH_LVL_MOD=7 /
 TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fxSetPanicState (op 24).

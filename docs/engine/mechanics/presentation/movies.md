@@ -45,7 +45,7 @@ spin forever — upstream has no guard. The port refuses a non-positive wait, lo
 (`MoviePlayer.js`'s `timerWait`, a marked port addition) and never spins. A later change must keep
 that guard, not "restore fidelity".
 
-## 2. `Play` — the blocking draw loop (`core/MoviePlayer.cpp:41–95`)
+## 2. `Play` — the blocking draw loop (`core/MoviePlayer.cpp:41–94`)
 
 1. A `MoviePlayerControls` subview is added in front of the window's own view and sized to it (`:45–47`).
 2. The video buffer is created at the movie's own size, **centred over the window**: `winFrame.w/2 -
@@ -55,8 +55,8 @@ size.w/2` plus the window origin (`:50–55`).
 4. The window takes focus, `isPlaying = true`, and the loop runs: push the video buffer, `DecodeFrame`
    (`false` → `Stop()`), then — if subtitles are enabled _and_ shown — push the subtitle buffer and
    render `framePos` into it, then `SwapBuffers(0)`; the loop ends when it fails or `isPlaying` clears
-   (`:70–93`). The normal `WindowManager` draw is bypassed: the player owns the screen while it runs.
-5. The controls subview is removed on the way out (`:94`).
+   (`:69–91`). The normal `WindowManager` draw is bypassed: the player owns the screen while it runs.
+5. The controls subview is removed on the way out (`:93`).
 
 The loop is **synchronous**: `Play` does not return until the movie ends or is skipped, which is why
 `Interface` can restore music, ambient and cutscene state on the next line.
@@ -87,12 +87,13 @@ The loop is **synchronous**: `Play` does not return until the movie ends or is s
 ## 4. The two codecs
 
 **MVE** — `plugins/MVEPlayer/MVEPlayer.cpp` (448 lines) plus `mvevideodec8.cpp`,
-`mvevideodec16.cpp`, `mveaudiodec.cpp` and `gstmvedemux.h`:
+`mvevideodec16.cpp`, `mveaudiodec.cpp` and `gstmvedemux.h` (the GST read macros). Every span in
+the table below is `MVEPlayer.cpp`:
 
 | Law                                                                                                                                                                            | Where             |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| `Import` reads the 20-byte Interplay signature, then runs exactly **two** setup chunks ("assumed to cover A/V setup"); a failure in either refuses the file                    | `:38–62`          |
-| `DecodeFrame` presents the ready frame, decodes the next, marks `endAfterNextFrame` at `END_OF_MOVIE`, and sleeps the remaining part of the frame interval minus the copy time | `:65–88`          |
+| `Import` reads the 20-byte Interplay signature, then runs exactly **two** setup chunks ("assumed to cover A/V setup"); a failure in either refuses the file                    | `:38–52`          |
+| `DecodeFrame` presents the ready frame, decodes the next, marks `endAfterNextFrame` at `END_OF_MOVIE`, and sleeps the remaining part of the frame interval minus the copy time | `:55–90`          |
 | `ProcessChunk` reads a 16-bit chunk size, then segments of `size/type/version` until the chunk is consumed; a segment larger than **65 000** bytes is an error                 | `:203–235`, `:27` |
 | `ProcessSegment` is the opcode dispatch (timer, audio, video, palette, code map, …)                                                                                            | `:237–278`        |
 | `UpdatePalette` / `UpdateVideoMode` / `UpdateFrameDuration` rewrite the player's state from the stream                                                                         | `:296–344`        |

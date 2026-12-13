@@ -41,7 +41,7 @@ For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/READM
 The source locations use paths relative to the read-only GemRB checkout's
 `gemrb/` directory. The linked [engine specs](../overview.md#spec-index) carry
 detailed edge cases and tests. The [opening encounter audit](../archive/audits/feature-audit.md#integrated-dungeon-encounter)
-traces a playable slice using original data. Use [port status](../port-status.md) for current implementation priorities.
+traces a playable slice using original data. Use [port status](../port-status.md) for current implementation priorities. `npm run test:docs:coverage` prints, per chapter, whether an executable check pins it (`test`), a checked example (`example`), or neither (`gap`) — a `gap` chapter is prose a reader can only take on trust.
 
 The [worked examples](verification/worked-examples.md) trace concrete starting positions,
 combat rolls, saving throws, effect clocks, merchant prices, and the Waste

@@ -1,6 +1,6 @@
 # Resolving a KEY resource to BIFF bytes
 
-[Specification](../index.md) · [Boot](../runtime/boot-order.md) · [Bitmap consumers](bitmap-resources.md) · [Evidence register](../proposals.md)
+[KEY/BIFF fixtures](../../../tests/resources/resource-archives.test.js) · [BG2:EE archive census](../../../tests/resources/resource-archives.bg2ee.test.js) · [Specification](../index.md) · [Boot](../runtime/boot-order.md) · [Bitmap consumers](bitmap-resources.md) · [Evidence register](../proposals.md)
 
 See [resource search](resource-search.md) for the choice between loose files, overrides and KEY sources.
 
@@ -22,7 +22,7 @@ Read unsigned little-endian integers at byte offsets. All table and payload offs
 4. For each resource row at resourceOffset + 14 × i read the name up to NUL or eight bytes. Trim trailing LF, tab, CR and space. Skip empty names. Index case-insensitively by (name, type). First insertion wins. Identical names of different types remain distinct.
 5. On a language merge, enumerate .bif files in the incoming directory. For each name compare `data/` plus that name to the original archive name resized to the comparison length. Replace the first match's path and entry in place. This prefix comparison accommodates a trailing NUL. Do not rebuild resource locators.
 
-GemRB `plugins/KEYImporter/KEYImporter.cpp:27–73` (FindBIF), `KEYImporter.cpp:76–166` (Open), `KEYImporter.cpp:169–206` (MergeBifsFromPath and HasResource). The [JS importer](../../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js) has both a table reader and the plugin path. The latter explicitly normalizes resource keys and preserves the first locator.
+GemRB `plugins/KEYImporter/KEYImporter.cpp:52–75` (FindBIF), `KEYImporter.cpp:77–166` (Open), `KEYImporter.cpp:170–195` (MergeBifsFromPath), `KEYImporter.cpp:197–205` (HasResource). The [JS importer](../../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js) has both a table reader and the plugin path. The latter explicitly normalizes resource keys and preserves the first locator. The [KEY/BIFF fixture test](../../../tests/resources/resource-archives.test.js) drives the table reader over a synthetic KEY, then mounts the same rows as a real BIFF so that each row of the conformance table below is an observed byte range rather than a restatement of the paragraph.
 
 ## Decode the archive
 
@@ -35,7 +35,7 @@ Read eight signature bytes. All three paths converge at an uncompressed BIFF hea
 | `BIFCV1.0` | Read u32 total decoded size. Until output reaches that size, read a pair of u32 values (decoded chunk length, compressed chunk length), inflate that compressed span and append the result. Restart at byte 0 of the concatenation. |
 | Other      | Reject. Reject a decoded wrapper whose inner signature is not BIFF.                                                                                                                                                                 |
 
-GemRB `plugins/BIFImporter/BIFImporter.cpp:25–135` uses output position for chunk progress. The [JS byte reader](../../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js) also checks decoded chunk lengths and refuses zero progress. Preserve that distinction when diagnosing corrupt files. The table reader and plugin API have different failure surfaces.
+GemRB `plugins/BIFImporter/BIFImporter.cpp:26–135` (DecompressBIFC, DecompressBIF, OpenArchive) uses output position for chunk progress. The [JS byte reader](../../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js) also checks decoded chunk lengths and refuses zero progress. Preserve that distinction when diagnosing corrupt files. The table reader and plugin API have different failure surfaces.
 
 | Structure                            | Byte layout                                                                                                 |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -45,9 +45,11 @@ GemRB `plugins/BIFImporter/BIFImporter.cpp:25–135` uses output position for ch
 
 Reject an archive with both counts zero. Ordinary-only and tileset-only archives are valid. Do not assume the first payload follows the directory. Keep the underlying storage alive for the lifetime of a borrowed slice. A range-reading implementation can fetch the directory first and defer payload I/O.
 
+**Port note — `{ lazy: true }` is not a small read.** In the current port, `openBifArchive(file, { lazy: true })` reads `[0, directoryAt + 16 × F + 20 × T)` and only defers payload I/O ([BIFImporter.js](../../../../packages/engine/src/plugins/BIFImporter/BIFImporter.js), `openBifArchive`). Retail archives put the directory after the last table, usually at EOF, so that window is the whole file: on stock BG2:EE `data/Patch24.bif` is 549 MiB (576 MB) with its directory at the end, and the lazy windows of all 192 archives add up to **2.03 GB** — byte for byte what an eager read of the files would touch. Opening them one at a time peaks around **1.2 GB RSS**. The [census test](../../../tests/resources/resource-archives.bg2ee.test.js) therefore reads each directory with a direct `file.read(directoryAt, 16 × F + 20 × T)` and opens exactly one archive through the engine (`data/GUIDesc.bif`, 73 MiB) as a cross-check. Do not "simplify" that back into a lazy walk without fixing the reader: on this install the flag buys nothing and costs the OOM.
+
 ## Lookup algorithm
 
-GemRB `KEYImporter.cpp:207–246`, `BIFImporter.cpp:136–191`. Read shifts as logical on a 32-bit unsigned word. The type selects the table. The inner comparison does not additionally test the row type.
+GemRB `KEYImporter.cpp:207–244` (GetStream) and `KEYImporter.cpp:246–250` (GetResource), `BIFImporter.cpp:137–188` (GetStream and ReadBIF). Read shifts as logical on a 32-bit unsigned word. The type selects the table. The inner comparison does not additionally test the row type.
 
 1. For a stream request return absent for type zero or a missing key. For locator L compute archive ordinal (L >> 20) AND 0xFFF. Return absent if that ordinal is outside the archive list, including a BIFF-less demo index. Report a missing or unopenable archive and return absent.
 2. For TIS (0x03EB) select the first tileset row whose locator AND 0xFC000 equals L AND 0xFC000. Its byte length is tile count × bytes per tile. Return raw tile bytes without synthesizing a TIS header.
@@ -64,7 +66,7 @@ Some checks already exist. Atomic rejection of the entire directory when an unre
 
 1. GemRB compares stored masks. Its ordinary mask uses **14 bits**.
 2. IESDP `file_formats/ie_formats/key_v1.htm`, resource indices, lists bits 13–0 but says 12 bits in prose. The range and the mask agree. See also `bif_v1.htm` for the directory.
-3. NearInfinity `src/org/infinity/resource/key/BIFFResourceEntry.java` lines 75–80 and 191 extracts the KEY fields and archive ordinal. Its `BIFFReader.java` lines 138–159 synthesizes ordinary locators from i and tile locators from (j + 1) shifted left 14. This agrees on conventionally ordered archives. Keep the stored comparison for a reordered directory.
+3. NearInfinity `src/org/infinity/resource/key/BIFFResourceEntry.java` lines 73–79 and 191 extracts the KEY name and type and the archive ordinal. Its `BIFFReader.java` lines 138–159 synthesizes ordinary locators from i and tile locators from (j + 1) shifted left 14. This agrees on conventionally ordered archives. Keep the stored comparison for a reordered directory.
 4. WeiDU `src/key.ml` lines 164–198 uses 12-byte and 14-byte rows, a 16383 ordinary mask and a 63 tile mask after shifting 14. This settles the width independently. [Port reader tests](../../../../packages/engine/test/key.test.js) exercise signature checks, sentinels, truncated tables and the BIFF-less case. [Archive tests](../../../../packages/engine/test/bif.test.js) cover masks, compression, lazy reads and refusal.
 
 ## Reproducible installation observations
@@ -77,6 +79,8 @@ On 2026-12-12, read each local chitin.key and the data directory archives it nam
 | IWD:EE        |      168 |    37684 |    37450 |       234 |                        2042 |         0 |
 
 All 360 archives used BIFFV1. All checked extents fit. Both ordinal conventions matched all observed rows. The installations distinguish 12 from 14 bits but cannot distinguish ordinal lookup from stored-locator lookup. They do not test compressed wrappers.
+
+Two properties of the join matter and both are measured, not assumed. Exactly one BG2:EE archive is tile-only: `data/25ArMisc.bif` has zero ordinary rows and 16 tile rows, and all 16 KEY rows that point into it are TIS rows, so they resolve only through the tile table. Separately, 444 TIS rows match a tile row _and_ an ordinary row under the masks above; only the type check of the lookup algorithm keeps those on the tile table, so the stored-mask rule and the type dispatch are not interchangeable. The remaining 62114 rows resolve on ordinary tables, and the empty-name sentinel accounts for the one declared row the reader skips (62575 declared, 62574 indexed). The [BG2:EE census test](../../../tests/resources/resource-archives.bg2ee.test.js) re-measures every number in this table, both digests, the tile-only archive and the 16/444/62114 split, decoding each directory from the byte layouts above and joining rows with the masks above. It reads directories only, so it exercises no payload extraction and no compressed wrapper.
 
 - BG2:EE KEY SHA-256 `1818ffebb2424992fb39fb13509e7f629ac819b08a553c2dd4ac25f2e40a979f`
 - IWD:EE KEY SHA-256 `2c16c07b3de69bcea935c2c68cafc01f08d85dc74056ec5d40e4a2aa24013461`
@@ -95,3 +99,5 @@ Use a decoded archive of 256 bytes with D = 20, F = 2, T = 1. Its ordinary rows 
 | ITM locator 0x00400001                                        | Key present, stream absent. The ordinal is one past the last archive.               |
 | Duplicate the first KEY name and type with locator 0x00300001 | First insertion still selects three bytes.                                          |
 | Shorten storage to 191 bytes                                  | PROPOSED-0001 rejects publication. The last tile extends one byte past EOF.         |
+
+The [KEY/BIFF fixture test](../../../tests/resources/resource-archives.test.js) builds exactly this archive and mounts it through the real table reader, so every row above is an observed byte range: masking, ordinal bounds, the tile-only table, first-wins dedupe and the 191-byte refusal are checked against literal payloads rather than against the reader's own arithmetic.

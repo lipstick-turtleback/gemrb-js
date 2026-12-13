@@ -1,6 +1,6 @@
 # Proposed behavior register
 
-[Specification](index.md) · [Evidence order](../plans/specification-plan.md#evidence-order-for-every-rule)
+[Specification](index.md) · [Evidence order](../plans/specification-plan.md#evidence-order-for-every-rule) · [Register check](../../tests/proposals.test.js)
 
 A proposal is an authored answer to an unresolved behavior question. It is provisional. It cannot establish GemRB parity or authorize a code change. Existing chapters predating this register still need a provenance pass.
 
@@ -17,4 +17,4 @@ A proposal is an authored answer to an unresolved behavior question. It is provi
 2. If a necessary behavior remains undecided, assign the next unused four-digit ID. Use a level-three heading containing just the ID at the point of use. State the assumed rule, why it is reasonable, affected profiles, counterexample and how to disprove it. Add a row here. Link to it from dependent rules and label any proposed test expectations with the same ID.
 3. Keep IDs forever. Move from proposed to confirmed, replaced or rejected with dated evidence and a decision link. Preserve the heading as a pointer to the resolution. A test written from a proposal cannot independently confirm it.
 
-List proposal definitions, including untracked drafts, from the repository root with `grep -rnE '^### PROPOSED-[0-9]{4}$' -- docs/engine/mechanics`. Compare the set with the register, including retired IDs. Check for duplicate definitions before assigning a new ID.
+List proposal definitions, including untracked drafts, from the repository root with `grep -rnE '^### PROPOSED-[0-9]{4}$' -- docs/engine/mechanics`. Compare the set with the register, including retired IDs. Check for duplicate definitions before assigning a new ID. The [register check](../../tests/proposals.test.js) makes that comparison for you: it fails when a definition has no row, a row names no definition, an ID is duplicated or out of order, or a row's link does not point at the page that defines it.

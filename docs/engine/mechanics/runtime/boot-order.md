@@ -26,7 +26,7 @@ that one starts.
    `DrawWindows`.
 4. **`HandleFlags`** (`:816–894`), in this order: `EventFlag = EF_CONTROL`
    (clears queued events) → `QF_QUITGAME|QF_EXITGAME` → detach gamectrl →
-   `QF_LOADGAME` (`LoadGame(gameToLoad)`, `:844–849`) → `QF_ENTERGAME`
+   `QF_LOADGAME` (`LoadGame(gameToLoad)`, `:845–851`) → `QF_ENTERGAME`
    (`CloseAllWindows`, `Console.OnLoad`, `ConsolidateParty`, `StartGameControl`,
    `Game.EnterGame`, `gc->ChangeMap(first selected PC)`, zoom, game window
    visible, `:852–886`) → `QF_CHANGESCRIPT` (`LoadScript(nextScript)` +
@@ -78,7 +78,7 @@ not a choice of what to enter.
 ```
 host main
   └─ mount folder → bootEngine(config)                 = Interface::Interface (Init)
-        arms "Start" + QF_CHANGESCRIPT unless UseAsLibrary   (:404–408, :568)
+        arms "Start" (unless UseAsLibrary) + QF_CHANGESCRIPT   (Interface.cpp:404–408, :568)
   └─ start the ONE frame loop now                      = Interface::Main
         frame: HandleFlags* → events/GUI behaviour → GameLoop tick → DrawWindows
            CHANGESCRIPT → Start.OnLoad → logo → menu → Start2 → NewSingle / GUILOAD
@@ -140,7 +140,7 @@ Rules for every entry:
 
 ## 4. Migration slices (one round each, each with headless pins)
 
-1. **Library mode honours `:404`** — landed r2282 (`r2282-dev-start.test.js`).
+1. **Library mode honours `Interface.cpp:404`** — landed r2282 (`r2282-dev-start.test.js`).
 2. **`DevStart`/`DevSetup` modules** — landed r2282: every host entry runs the one
    pre-game loop; dev entries arm `DevStart`; the host's party building moved into the
    recipes (`apps/game/dev-entry.js`, pinned on real BG2:EE data by

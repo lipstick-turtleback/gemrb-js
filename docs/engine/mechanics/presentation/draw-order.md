@@ -1,5 +1,7 @@
 # Rendering order & z-order (GemRB ground truth)
 
+[Executable tests](../../../tests/presentation/draw-order.test.js) · [Mechanics index](../index.md) · [Rendering](rendering.md)
+
 How the original engine composes one world frame — background → entities →
 fog → text — and how actors/enemies/objects/items/spell effects are depth
 sorted. Dug once from `_blobs_/gemrb-master` on 2026-11-07 (cite paths are
@@ -18,14 +20,14 @@ those are DOM/HUD, which already sits above the canvas.
 ## Map::DrawMap — the authoritative layer stack
 
 `Map::DrawMap` (`core/Map.cpp:920`) carries a verbatim strategy comment at
-`core/Map.cpp:941–950` ("1. Draw background … 9. draw text"); the code
+`core/Map.cpp:939–948` ("1. Draw background … 9. draw text"); the code
 matches it. Bottom → top:
 
 1. **Fullscreen background override** when an area video background is active
    (`Map.cpp:953–958`) — replaces all terrain art.
 2. **Terrain + wall/roof overlays**: `TMap->DrawOverlays(viewport, rain, flags)`
-   (`Map.cpp:975`); timestop tints everything GREY, dream areas SEPIA
-   (`Map.cpp:959–966`); weather phase is passed in so overlays can pick
+   (`Map.cpp:977`); timestop tints everything GREY, dream areas SEPIA
+   (`Map.cpp:966–970`); weather phase is passed in so overlays can pick
    rain/snow sheets.
 3. **Target reticles** — "draw reticles before actors" (`Map.cpp:981`):
    waypoint/destination markers of the selected party go _under_ the sprite
@@ -37,56 +39,56 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
    else (`Map.cpp:987`, `1013–1019`). Other area animations do _not_ get a
    pass here; they join the depth sort below.
 5. **Info-point / container / door / trap outlines** (`Map.cpp:1021`,
-   colors + "traps always take precedence" `GUI/GameControl.cpp:540–556`).
-6. **The interleaved entity loop** (`Map.cpp:1024–1143`): actors, ground
+   colors + "traps always take precedence" `GUI/GameControl.cpp:540–555`).
+6. **The interleaved entity loop** (`Map.cpp:1024–1148`): actors, ground
    piles, area animations, scripted animations (spell VVC cells), projectiles
    and particles are merged **by height into a single painter pass** by
-   `SelectObject` (`Map.cpp:86–140`):
+   `SelectObject` (`Map.cpp:86–142`):
    - Actor depth key = **`Pos.y` — the feet row in world pixels**
-     (`Map.cpp:88–92`). _Not_ the searchmap cell row, _not_ the sprite top.
-   - Area animation key = `Pos.y + GetHeight()` (`Map.cpp:95–98`); a positive
+     (`Map.cpp:88–94`). _Not_ the searchmap cell row, _not_ the sprite top.
+   - Area animation key = `Pos.y + GetHeight()` (`Map.cpp:96–101`); a positive
      height (canopy trees, roofs) lets it cover actors standing south of it.
-   - Scripted (spell) animation key = `Pos.y` (`Map.cpp:101–104`); its
+   - Scripted (spell) animation key = `Pos.y` (`Map.cpp:103–108`); its
      `XOffset/YOffset/ZOffset` are orientation/height-relative
      (`ScriptedAnimation.h:110`) — e.g. `ZOffset = -1` puts an effect under
      an actor, `ZOffset = height` over it (`Scriptable/Actor.cpp:1347`,
      `2325`), `circleSize*20` for ground-sized glows
      (`core/GameScript/Actions.cpp:7378`), the PST `±9999` twins force a strict
      under/over pair (`plugins/PSTOpcodes/PSTOpcodes.cpp:267–279`).
-   - Projectile / particle key = `GetHeight()` (`Map.cpp:107–118`);
+   - Projectile / particle key = `GetHeight()` (`Map.cpp:110–123`);
      projectiles are inserted into the list already sorted by height
-     (`Map.cpp:2473–2480`).
-   - **Ground piles — CORRECTED 2026-11-18** (re-read of `SelectObject`, `Map.cpp:86–140`): the
+     (`Map.cpp:2474–2482`).
+   - **Ground piles — CORRECTED 2026-11-18** (re-read of `SelectObject`, `Map.cpp:86–142`): the
      function first returns `ACTOR` whenever the _candidate_ actor is `STATE_DEAD`, otherwise returns
      `PILE` whenever any pile remains, and only then compares heights. So piles paint **after the
      Display-queue/dead actors and before every living actor, area animation, scripted animation,
      projectile and particle** — i.e. a corpse lies _under_ the pile, and the pile lies under
      everything alive. (The in-code comment "piles should always be drawn last" refers to being picked
      _last_ by the selector, which makes them paint at the bottom of the live stack — not on top.)
-   - **Which actors paint at all** (`SetPriority`, `Map.cpp:2402–2430`; `GenerateQueues` `:2432–2455`):
+   - **Which actors paint at all** (`SetPriority`, `Map.cpp:2402–2431`; `GenerateQueues` `:2437–2463`):
      `Display` = active-and-twitching-idle actors, or inactive actors in `TWITCH`/`DIE` stance (draw only);
      `RunScripts` = scheduled actors (active, or activated now because visible / `ForceScriptCheck`);
      `Ignore` = everything else (**out of schedule, or dormant and unseen ⇒ not drawn**). Display-queue
-     actors get depth key `0` (`if (q) actorh = 0`, `:93–94`), so they precede all other objects. Ties between
-     object kinds resolve in the order projectile → spark → area anim → scripted anim → actor (`:131–136`).
+     actors get depth key `0` (`if (q) actorh = 0`, `:89–94`), so they precede all other objects. Ties between
+     object kinds resolve in the order projectile → spark → area anim → scripted anim → actor (`:133–141`).
    - Actor iteration: two priority queues — `Priority::RunScripts` (active)
      and `Priority::Display` (dead/idle, draw-only) (`Map.h:220–226`,
      `Map.cpp:2438–2463`). Each queue is sorted by `Pos.y` descending
      (`SortQueues` `Map.cpp:2465–2471`) and walked from its tail — i.e.
      **ascending y, top of screen first** — Display queue exhausted before
-     active actors (`GetNextActor` `Map.cpp:790–808`; loop setup
-     `Map.cpp:1027–1030`), display-only actors counting as key 0 while their
+     active actors (`GetNextActor` `Map.cpp:790–809`; loop setup
+     `Map.cpp:1027–1029`), display-only actors counting as key 0 while their
      queue runs. Net effect: dead/inert actors are the entity floor, active
      ones interleave by feet-row with effects and animations.
-7. **Weather particles** after all entities (`Map.cpp:1145–1148`).
-8. **Debug overlays** (searchmap, lightmap, …) (`Map.cpp:1150–1153`) — this
+7. **Weather particles** after all entities (`Map.cpp:1152–1153`).
+8. **Debug overlays** (searchmap, lightmap, …) (`Map.cpp:1155–1157`) — this
    is the debug class our HUD dots/markers belong to.
-9. **Fog of war** (`Map.cpp:1155–1170`).
+9. **Fog of war** (`Map.cpp:1159–1170`).
 10. **Overhead text — "This must go AFTER the fog!"** (`Map.cpp:1172–1173`),
     so speech/HP floats are never buried by fog or sprites; iteration order
     info points → containers → doors → actors (`DrawOverheadText`
-    `Map.cpp:1182–1199`).
-11. Debug wall polygons, last of all (`Map.cpp:1175–1180`).
+    `Map.cpp:1183–1201`).
+11. Debug wall polygons, last of all (`Map.cpp:1177–1180`).
 
 The direct `GemPolygon` port sorts scanline intersections at the bottom
 of each trapezoid, including vertex and self-intersection Y levels. It
@@ -105,8 +107,8 @@ Inside its depth slot, bottom → top:
    they sort in the map loop above.
 2. Selection ground circle / reticle (`Actor.cpp:8721–8729`).
 3. Mirror-image copies behind + motion-blur copies behind
-   (`Actor.cpp:8762–8792`).
-4. **Shadow animation parts** (`Actor.cpp:8794–8796`).
+   (`Actor.cpp:8762–8795`).
+4. **Shadow animation parts** (`Actor.cpp:8797–8799`).
 5. **The actor itself**: `currentStance.anim` parts (body + per-equipment
    parts such as weapon/shield) drawn in the part z-order for the current
    orientation (`GetZOrder` `CharAnimations.cpp:1389`, applied
@@ -135,7 +137,7 @@ lighting, global tint.
 - **ResRef + cycle per (stance, orientation)** via
   `CharAnimations::GetAnimation` (`CharAnimations.cpp:813`): avatars.2da
   gives the animation mode for `IE_ANIMATION_ID`; mode-specific suffix code
-  builds the BAM name (`GetAnimResRef` `CharAnimations.cpp:1244–1340`) — in
+  builds the BAM name (`GetAnimResRef` `CharAnimations.cpp:1244–1367`) — in
   `IE_ANI_ONE_FILE` mode the cycle index is literally
   `Cycle = one_file[stance] * 16 + Orient` (`CharAnimations.cpp:1281`).
 - **Frame clock**: the first (body) part calls `Animation::NextFrame()`
@@ -171,6 +173,15 @@ No interim drawing seams remain: actors draw through the engine since milestone 
 terrain since milestone 4 (2026-11-20). The host only scales the world buffer and adds DOM
 text and HUD.
 
+[`docs/tests/presentation/draw-order.test.js`](../../../tests/presentation/draw-order.test.js)
+pins the parts of this page that need no canvas: `selectObject` against literal
+vectors (the dead-actor and pile limbs, every depth key, the tie order), the
+`drawMap` layer order as a call trace through the port's own seams (overlays →
+reticles → stencil → background area animations → outlines → weather → fog →
+overhead text, with the stencil dropped after the painter pass), the background
+override skipping terrain and outlines, and the ground circle's ellipse radii and
+bitmap path.
+
 Known deviations:
 
 - **Area animations are not hidden by WF_COVERANIMS walls.** This is the owner's product call
@@ -181,10 +192,13 @@ Known deviations:
 
 ### Ground circles
 
-`Actor::Draw` draws its circle before its sprite (`Actor.cpp:8726–8742`).
+`Actor::Draw` draws its circle before its sprite (`Actor.cpp:8726–8735`).
 `Selectable::DrawCircle` falls back to an ellipse with world-space radii
 of 12 × 9 at size 1 and 16 × 12 per step above size 1
-(`Selectable.cpp:20–28/32–59`). Size zero suppresses the circle.
+(`Selectable.cpp:18–25, 32–60`, i.e. `CircleSize2Radius` = `(size−1)·4` clamped
+up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zero
+suppresses the circle. Both the radii and the suppressed case are pinned by the
+executable tests, as is the blit path a supplied circle bitmap takes.
 The host takes the size from the avatar row and uses that ellipse.
 
 The host uses the requested palette against live allegiance. Red follows
@@ -200,12 +214,15 @@ circles by visibility, cutscene state and feedback mode
 ### Overhead speech
 
 GemRB draws actor speech after the world, one pass over actors
-(`Map.cpp:1183–1200`). Its text rectangle starts above the actor at
-`circleSize × 50` world pixels (`OverHeadText.cpp:94–101/169–172`).
+(`Map.cpp:1183–1200`, reverse actor order). Each message gets a 200 × 400 text
+box whose top edge sits `heightOffset` above the anchor point:
+`rgn = (p − Point(100, heightOffset) − viewport.origin, Size(200, 400))`, with
+`heightOffset = circleSize × 50` for an actor and a flat 100 for every other
+scriptable (`Scriptable/OverHeadText.cpp:94–102, 169–172`).
 In `apps/game`, the top of the displayed BAM cycle anchors a DOM stack above
 each visible actor. The name, HP ratio and bar have separate rows. The camera
 projects the anchor, while label sizes and gaps stay fixed in screen pixels.
-Name labels follow hover or Tab (`GameControl.cpp:651–684`), and the bar also
+Name labels follow hover or Tab (`GameControl.cpp:651–683`), and the bar also
 appears on selected and recently damaged actors as feedback in the test host.
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
@@ -239,7 +256,7 @@ The data side of layer 2 (`TMap->DrawOverlays`), pinned by
 
 Finished round 665 (Batch 288, `batch288-tilemap-finish.test.js`): `AddTile`
 (`TileMap.cpp:32–43`, builds a `TileObject` with open/closed tile indices),
-`AdjustNearestTravel` (`TileMap.cpp:337–356`, nearest `ST_TRAVEL` info point by
+`AdjustNearestTravel` (`TileMap.cpp:337–355`, nearest `ST_TRAVEL` info point by
 squared distance, snaps the out-param point) and `UpdateDoors`
 (`TileMap.cpp:105–110`, points every door at `overlays[0]` via
 `Door.SetNewOverlay`, `Door.cpp:304–308`). `DrawOverlays` is the host rendering

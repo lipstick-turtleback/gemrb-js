@@ -1,5 +1,7 @@
 # Ground containers (ARE CONTAINER blocks)
 
+[Executable tests](../../../tests/world/containers.test.js) · [Doors](doors.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
+
 Law source: `_blobs_/gemrb-master/gemrb/` — `core/TileMap.cpp`, `core/Map.cpp`,
 `plugins/AREImporter/AREImporter.cpp`, `core/Interface.cpp`, `core/GameScript/Actions.cpp`,
 `core/Scriptable/Container.{h,cpp}` and `core/Scriptable/Highlightable.{h,cpp}`.
@@ -11,9 +13,13 @@ Implementation: `packages/engine/src/core/Scriptable/Container.js` and its live
 ARE **ITEM blocks** (20 B each) are never "items on the ground" on their own — they are
 **container contents**: `AREImporter.cpp:790` does `c->AddItem(core->ReadItem(str))` for the
 `itemIndex..+itemCount` slice of every CONTAINER block. Ground items are CONTAINER blocks of
-type `IE_CONTAINER_PILE` (`TileMap.h:16`, value 4). A pile's ARE block carries no outline: its
-bounding box is synthesized around the position — `AREImporter.cpp:755–766` uses
-`pos-7,-5, 16×12` (the engine's `plugins/AREImporter/AREFormat.js` applies the same fallback).
+type `IE_CONTAINER_PILE` (`TileMap.h:16`, value 4). A pile's ARE block normally carries no
+outline: `vertCount == 0` takes the outline-less branch, and **when the authored bbox has a
+non-positive side** (`Size::IsInvalid`, `Region.h:135`) the loader synthesizes one around the
+position — `AREImporter.cpp:760–764` uses `pos-7,-5, 16×12` (the engine's
+`plugins/AREImporter/AREFormat.js` applies the same fallback). The test is the _bbox_, not the
+container type: a `vertCount == 0` record with a valid authored box keeps it, which is exactly
+the question upstream's own comment leaves open at `:757–759`.
 
 `Map::AddContainer` (`Map.cpp:3262–3275`) just appends; ownership/`globalId` bookkeeping is
 GemRB-internal.
@@ -26,12 +32,24 @@ Scan in **insertion order** (first hit wins); for each container:
 2. Test `bbox.PointInside(pos)` first; then:
    - pile (`containerType == 4`): if `type == -1 && !inventory.GetSlotCount()` → **skip empty
      piles**; otherwise a bbox hit is a hit (no outline exists).
-   - outlined container: hit requires `outline->PointIn(pos)` (polygon, not bbox).
-3. First surviving container wins.
+   - any other container: `outline && outline->PointIn(pos)` — a container **without** an
+     outline can never win a point query, and for the others the polygon decides, not the bbox.
+3. First surviving container wins (insertion order, never depth).
 
-`gd::Rect::PointInside` is **half-open** (`x >= x0 && x < x0+w` — vendored GDALib header, not
-in the GemRB checkout; ported as `Region.pointInside` in `core/Region.js`). The polygon test is
-even-odd raycast with strict `<` on the crossing (`pointInPolygon`).
+[`containers.test.js`](../../../tests/world/containers.test.js) pins this pick
+law with the real `TileMap`/`Container`/`GemPolygon` classes: the pile bbox and
+the empty-pile skip (only for `type == -1`), the type filter running before the
+bbox test, a chest with `outline === null` never winning a point query, the
+half-open rect edges, the polygon deciding inside the bbox, insertion order on
+overlapping piles, and the raster's never-covered last row.
+
+`gd::Rect::PointInside` is **half-open** (`x >= x0 && x < x0+w`; the `Size` law is
+`Region.h:139`) — ported as `Region.pointInside` in `core/Region.js`. The polygon test is not a
+query-time raycast: `Gem_Polygon::PointIn` (`Polygon.cpp:119–134`) looks the row up in a raster
+built from the polygon's trapezoids (`Polygon.cpp:33–89`) and answers whether `x` falls in the
+first span that begins at or before it. Two consequences are law, not accidents: the raster holds
+`BBox.h - 1` rows (`Polygon.cpp:35`), so the bbox's last row is never inside a polygon, and the
+test is relative to `BBox.origin` (`:121`), so the authored box must be right.
 
 ## 3. Flags (`core/Scriptable/Container.h:19–24`, held in `Container.Flags`)
 
@@ -48,13 +66,19 @@ The engine's `Container` (`core/Scriptable/Container.js`, a `Highlightable`) hol
 Container contents may name **random treasure tables** (ITM resrefs like `RNDTRE01`). GemRB
 resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :3407`) at load — the engine does the same in `core/Interface.js` `readItem` and `GameData.resolveRandomItem`. A null resolution is dropped.
 
-- `randitem.2da` row for the resref: `cl = atoi(ColumnName(0))`. `cl < 1` → the resref **is** a
-  table name: `ReadItemTable(ref, "")` keyed by row name. `cl >= 1` (BG2: 5) → up to 5 treasure
-  families from rows `tab[2+i][difflev]`, each `ReadItemTable(name, rowName(2+i))`
-  (`Interface.cpp:3190` `ReadRandomItems`). `difflev` = "Nightmare Mode" var (0 outside dreams).
-- `ReadItemTable` (`Interface.cpp:3158`): key = `prefix + pad2((j+1) % 100)` (uppercase; no
-  prefix → row name), value = the **whole row**; `label = atoi(ColumnName(0))`.
-- `ItemList` ctor (`Interface.h:132–138`): `WeightOdds = (refs.size() & 1) && label == 2`.
+- `ReadRandomItems` (`Interface.cpp:3186–3220`) loads `randitem` **once**, then reads
+  `difflev = vars.Get("Nightmare Mode", 0)` (0 outside dreams), clamps it to `GetColumnCount() - 1`
+  (`Interface.cpp:3196–3198`); `GoldResRef = QueryField(0, 0)`, and a `*` there fails the whole
+  load (`:3202–3205`); `i = atoi(QueryField(1, difflev))` picks the shape:
+  `i < 1` → that cell **is** a table name, `ReadItemTable(cell, "")` (`:3206–3210`);
+  `i > 5` → `i = 5` (`:3211–3213`); then `i` families from `QueryField(2 + i, difflev)`, with the
+  **row name** `GetRowName(2 + i)` as the prefix (`:3214–3217`). BG2's second column holds `5`,
+  so five `RNDTRExx`-style tables load.
+- `ReadItemTable` (`Interface.cpp:3158–3183`): one `ItemList` per row, keyed by
+  `prefix + pad2((j + 1) % 100)` — a `ResRef`, so at most 8 characters and case-insensitive when
+  looked up — or by the row name when the prefix is empty; the value is the **whole row**, and
+  `label = atoi(ColumnName(0))` (`Interface.cpp:3174`).
+- `ItemList` ctor (`Interface.h:126–141`): `WeightOdds = (refs.size() & 1) && label == 2`.
 - `ResolveRandomItem` (`Interface.cpp:3407`), 10 attempts:
   - non-key entry → `GetItem(resref, true)` (must exist);
   - pick from row: `WeightOdds ? Roll(2,(N+1)/2,-2) : Roll(1,N,-1)`;

@@ -1,10 +1,22 @@
 # Thieving law (lockpicking, bashing, traps, pickpocket)
 
+[Executable tests](../../../tests/characters/thieving.test.js) · [Stock BG2:EE strength tables](../../../tests/characters/thieving.bg2ee.test.js) · [Modal states](modal-states.md)
+
 The live engine routes the GUIW Thieving action through `core/GUI/GameControl.js`
 and `core/GameScript/ActionLinks.js`. Locks and traps resolve in
 `core/Scriptable/Highlightable.js` and its subclasses. The BG2 and BG2:EE
 branches are the current gameplay targets. Source citations refer to the local
 GemRB oracle under `_blobs_/gemrb-master/gemrb/`.
+
+The [executable test](../../../tests/characters/thieving.test.js) drives the real
+`Highlightable`/`Container`/`Door` methods with every seam (`displaymsg`,
+triggers, sounds, XP, `resetTargetMode`) recording into one ordered log, so it
+pins the _order_ the sections below spell out, not just the outcome: the pick
+equality, the unpickable-100 branch including the authored failure string, the
+bash ceiling, DetectTrap's 100 cap and 256 sentinel with the strict `>`, the
+disarm that springs the trap on failure, and the per-class `CanDetectTrap`
+table. `Highlightable`'s `TrapResets()` is pure virtual upstream, so the disarm
+case runs on a `Container`.
 
 ## Feedback gate (everything below inherits it)
 
@@ -51,25 +63,33 @@ thief keeps the mode available (`GameControl.cpp:1334–1336,2352–2358,2580–
 ## Bashing — `Container::TryBashLock` (`Container.cpp:140–146`) → `Highlightable::TryBashLock` (`Highlightable.cpp:134–169`)
 
 - `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`Interface.cpp:3955–3970`):
-  `strmod[col*19 + clamp(str,0,max)]` + (`str == 18 ? strmodex[col*101 + clamp(ex,0,100)] : 0`);
-  column out of `0..3` → `-9999`. Column 2 = bend bars / lift gates.
-  Demo disc: STR 10→10, 17→18, 18/00→20, 18/50→25 (STRMOD row 18 = 20
-  plus STRMODEX). Tables load via `ReadAbilityTable`
+  `strmod[col*26 + clamp(str,0,25)]` + (`str == 18 && !RULES_3ED ?
+strmodex[col*101 + clamp(ex,0,100)] : 0`) — the stride is `MaximumAbility + 1`
+  (25 + 1), not the 19 rows a BG ability score range suggests; a column outside
+  `0..3` → `-9999`. Column 2 = bend bars / lift gates.
+  On stock BG2:EE STRMOD row 18 is 20 and STRMODEX adds 0/5/25 at ex 0/50/100,
+  so a human's bonus is STR 10→10, 17→18, 18/00→20, 18/50→25, 18/100→**45**
+  ([thieving.bg2ee.test.js](../../../tests/characters/thieving.bg2ee.test.js)
+  reads those very rows). Tables load via `ReadAbilityTable`
   (`Interface.cpp:138–164`); its "fix" loop duplicates row 0 into the
   first `fix` slots when row name 0 ≠ "0" — all real tables are named "0"
   so `fix=0`.
 - `roll = LuckyRoll(1, 10, bonus, 0)`; fail iff `roll < lockDifficulty ||
 lockDifficulty == 100` → `ContBashFail` (`FT_ANY`, `XPCHANGE`).
-  18/00 max roll = 20+25+10 = 55 → difficulty 56+ is bash-proof for humans.
+  The best a human can roll is 10 + 45 = 55 (STR 18/100), so difficulty 56+ is
+  bash-proof; at 18/00 the ceiling is only 30.
 - Success: `TRIGGER_UNLOCKED (0x57)`, `ImmediateEvent()`, then
   `ResetTargetMode()` (`Highlightable.cpp:165–167`). The container caller then
   displays `ContBashDone` (default LIGHTGREY) and clears `CONT_LOCKED`
   (`Container.cpp:142–145`).
-- `Actor::LuckyRoll` (`Actor.cpp:10866–10917`, `Actor.h:45–47`
-  `LR_CRITICAL=1 LR_DAMAGELUCK=2 LR_NEGATIVE=4`): dice clamped to ≥1,
-  `dice<1||size<1 → max(1, add+luck)`; counts all-misses→1, all-hits→
-  `size*dice`, `LR_CRITICAL && result+add >= size*dice → size*dice-1`;
-  luck added per-die only with `LR_DAMAGELUCK`, else as `add`.
+- `Actor::LuckyRoll` (`Actor.cpp:10866–10920`, `Actor.h:45–47`
+  `LR_CRITICAL=1 LR_DAMAGELUCK=2 LR_NEGATIVE=4`): a non-positive count or size
+  short-circuits to `max(1, add+luck)`; otherwise every die gets `luck` added
+  and is clamped to `[1, size]` — `LR_DAMAGELUCK` only folds `IE_DAMAGELUCK`
+  into that `luck`, it does not gate the per-die addition. `LR_CRITICAL` then
+  returns 1 for an all-1s roll, `size*dice` for an all-max roll, and caps an
+  over-lucky `result+add` one below the critical total. `LR_NEGATIVE` negates
+  `luck`, which is how the initiative 1d6−4 becomes a penalty.
 
 ## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–238`)
 
@@ -86,6 +106,12 @@ lockDifficulty == 100` → `ContBashFail` (`FT_ANY`, `XPCHANGE`).
   (`WHITE`, `FT_ANY`; :233–237).
 
 ## `CanDetectTrap` virtuals + `Door::TryDetectSecret` + the Ctrl+D cheat (`thieving.js`, `doors.js`)
+
+`Highlightable::TrapResets` (`Highlightable.h:20`) is **pure virtual**, so only
+the four concrete classes are constructible upstream and each supplies its own
+flag mask (`InfoPoint.h:27` `TRAP_RESET`, `Container.h:44` `CONT_RESET`,
+`Door.h:109` `DOOR_RESET`) — the port keeps `trapResets()` on those classes and
+none on the base.
 
 `Highlightable::CanDetectTrap` (`Highlightable.h:21`, base `return true`) is
 overridden per class — ported in round 75 as a duck-typed virtual

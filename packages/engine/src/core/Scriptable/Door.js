@@ -45,7 +45,7 @@ export const DOOR_USEUPKEY = 0x4000;
 export const DOOR_LOCKEDINFOTEXT = 0x8000; // Door.h:33 — iwd2, custom locked text
 export const DOOR_WARNINGINFOTEXT = 0x10000;
 
-const EF_TARGETMODE = 4096; // Interface.h:165
+const EF_TARGETMODE = 4096; // Interface.h:166
 const missingStencilReset = new WeakSet();
 const missingActorQuery = new WeakSet();
 const legacyDoorTriggers = new WeakSet();

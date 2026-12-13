@@ -70,7 +70,9 @@ then the gate. Progress is recorded in the split ledger + decisions log as befor
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
-end-to-end, each verified in headless Chromium (`scripts/probe-boot-combat.mjs`) + pinned
+end-to-end, each verified in headless Chromium (a scratch probe that lived in
+`scripts/`, since removed — rule 16 keeps throwaway probes in `grb-tmp/`, so it is
+not part of the tree) + pinned
 headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 
 - **Read files** — `bootEngine` indexes `chitin.key` (31k resources), prefetch+peek cache

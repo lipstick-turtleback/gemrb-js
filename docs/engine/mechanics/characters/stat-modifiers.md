@@ -52,7 +52,7 @@ Consequences (the whole design falls out of this):
    reset guarantees is "base + earlier-pass effects").
 2. Expiry needs no bookkeeping: a JUST_EXPIRED effect simply stops being
    re-applied, and the next tick restores the pre-effect value.
-3. `Actor::AddEffects(EffectQueue&&)` (`:2703–2721`) is the save/load path:
+3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2702–2718`) is the save/load path:
    ResetStats → AddAllEffects → RefreshEffects. Our save/loads (backlog) just
    have to serialize the queue, never the modified stats.
 4. The **only** undo in the engine is for `FX_DURATION_INSTANT_PERMANENT`
@@ -136,15 +136,15 @@ also aliases op 17 `State:Haste2` to the same handler (`:725–726`).
    never clobbers stronger. Return `FX_PERMANENT`.
 7. APR itself is **not** touched here: `RefreshEffects` applies the haste APR
    bonus at the pass tail, after ALL other modifiers re-applied
-   (`Actor.cpp:2837–2855`, the two-arg overload starting :2740): guarded by
-   `IE_STATE_ID & STATE_HASTED` (:2839) it reads the doubled
-   `IE_NUMBEROFATTACKS` (:2840) and adjusts it by the signed `IE_IMPROVEDHASTE`
+   (`Actor.cpp:2838–2856`, the two-arg overload starting :2740): guarded by
+   `IE_STATE_ID & STATE_HASTED` (:2840) it reads the doubled
+   `IE_NUMBEROFATTACKS` (:2841) and adjusts it by the signed `IE_IMPROVEDHASTE`
    rank — improved (1) `apr += apr`; normal (0) `apr += 2 - apr%2` (the "+1"
    in upstream's "// +1, round down" holds only for odd/x.5 APR — a whole APR
    gains +2); weak speed-only (−1) rounds an odd APR up; rank −2 default is a
-   no-op — then writes `Modified[IE_NUMBEROFATTACKS]` **directly** (:2854),
+   no-op — then writes `Modified[IE_NUMBEROFATTACKS]` **directly** (:2855),
    bypassing the max-table clamp, "possibly exceeding the limit of 5"
-   (:2837). The engine's `Actor.applyHasteApr` runs at this point in `Actor.refreshEffects`, after `refreshPCStats`, and writes `Modified[IE_NUMBEROFATTACKS]` directly.
+   (:2838). The engine's `Actor.applyHasteApr` runs at this point in `Actor.refreshEffects`, after `refreshPCStats`, and writes `Modified[IE_NUMBEROFATTACKS]` directly.
 
 `fx_set_slowed_state` (`FXOpcodes.cpp:2247–2270`): IWD2 FreeAction/Aegis
 spell-state immunities → `FX_NOT_APPLIED` (the engine's `fxSetSlowed` checks them with `hasSpellState`). If the target is HASTED: base-cure HASTED, remove haste fx +
@@ -177,7 +177,7 @@ weapon THAC0Bonus.
 
 Branches (upstream → port, `spells.js fxToHitModifier`):
 
-- `default:` + `case MOD_ADDITIVE` (`:2557–2560`):
+- `default:` + `case MOD_ADDITIVE` (`FXOpcodes.cpp:2557–2560`):
   `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–295`) — transient
   `SetFxBonus(mod, 0)` stacks into the fx line; permanent `SetBase(base +
 mod)` rewrites the base. Port: transient `newStat(STAT.TOHIT, +p1,
@@ -232,15 +232,15 @@ importer folds it — `tmpWord = tmpByte * 2; if (tmpWord > 10) tmpWord -= 11;
 act->BaseStats[IE_NUMBEROFATTACKS] = (ieByte) tmpWord;`
 (`CREImporter.cpp:1302–1305`, signed read, `(ieByte)` truncation: raw 0xFF →
 −1 → 254). This doubled encoding is what IE_NUMBEROFATTACKS holds, and
-`Actor::InitRound` (`:6814–6849`) turns it into swings per combat round:
+`Actor::InitRound` (`Actor.cpp:6814–6850`) turns it into swings per combat round:
 
-- toggle the per-Actor `secondround` flag (`:6817`);
+- toggle the per-Actor `secondround` flag (`:6816`);
 - `attackcount = GetNumberOfAttacks(); if (secondround) attackcount++;
-attackcount >>= 1;` (`:6826–6833`) — odd values alternate (S+1)/2 /
+attackcount >>= 1;` (`:6826–6831`) — odd values alternate (S+1)/2 /
   S/2→1 (byte 7 → 3 → 2/1/2/1…), even values swing steadily (byte 3 → 6 →
   3,3,3…), bytes 1–5 are fixed points of the fold (always their own value);
 - `if (attackcount < 1 && BaseStats[IE_NUMBEROFATTACKS] != 0) attackcount =
-1;` (`:6835–6838`) — the minimum-of-1 floor skips true zero-APR
+1;` (`:6835–6837`) — the minimum-of-1 floor skips true zero-APR
   creatures, per the upstream comment about the Candlekeep rats. On this
   disc: exactly 4 such CREs (RAT2, MONK, MONKD2, MONKDE), and 352/3155
   (11%) carry bytes >5 where the fold changes behavior; byte 6 never
@@ -455,7 +455,7 @@ hit. An eligible `CriticalMissModifier` contributes its dword to the
 signed threshold, which starts at one
 (`Actor.cpp:7561–7575,7604–7610`).
 
-**`Actor::Immobile()`** (`:6662–6678`): true when `IE_CASTERHOLD` (slot 70,
+**`Actor::Immobile()`** (`Actor.cpp:6662–6678`): true when `IE_CASTERHOLD` (slot 70,
 `ie_stats.h:294`) or `IE_HELD` (slot 58, `:280`) is nonzero, or
 `IE_STATE_ID & STATE_STILL`, or `game->TimeStoppedFor(this)`. `STATE_STILL`
 is the shorthand `STUNNED|FROZEN|PETRIFIED` (`ie_stats.h:132` =
@@ -528,7 +528,9 @@ dice never get the critical forcing. Saving throws do **not** use
 LuckyRoll: they roll a raw d20 and add `GetStat(IE_LUCK)` afterwards
 (`:3238`/`:3288`, `mechanics/combat/saving-throws.md`).
 
-The engine ports it as `Actor.luckyRoll` (`core/Scriptable/Actor.js`), reading luck through `getSafeStat`. Ported call sites:
+The engine ports it as `Actor.luckyRoll` (`core/Scriptable/Actor.js`, from
+`Actor.cpp:10866–10919`), reading luck through `getSafeStat`. Unless another file is named,
+the spans below are that same `Actor.cpp`. Ported call sites:
 the hit d20 `LuckyRoll(1, ATTACK_ROLL_DICE_SIDES, 0, LR_CRITICAL)`
 (`:7530`) — `ATTACK_ROLL_DICE_SIDES` = 20 comes from
 `gamedata->GetMiscRule` (`:7355`; `GameData.cpp:995–1000` reads
@@ -541,14 +543,14 @@ makes a luck-boosted 20 an ordinary hit; both damage rolls — normal
 (replacing `roll()` + `max(1,…)` floor: the short-circuit already
 guarantees ≥ 1, so the floor never fired and its removal is inert at
 luck 0; the nine 0d6 drow weapons land in the dice<1 branch, zero RNG
-consumed). LR_NEGATIVE's consumers — spell resistance (`:7462`), the FXOpcodes
-dispel (`:4902`), Maze duration (`:6075`) and trap-lay counter-luck
-(`:7086`) checks — have engine callers in `Actor.js` and `plugins/FXOpcodes/handlers.js`. Bare `LuckyRoll(...)` calls take the declaration-default
+consumed). LR_NEGATIVE's consumers — the attack initiative roll (`:7462`), the
+dispel (`FXOpcodes.cpp:4902`), Maze duration (`FXOpcodes.cpp:6075`) and trap-lay counter-luck
+(`FXOpcodes.cpp:7086`) checks — have engine callers in `Actor.js` and `plugins/FXOpcodes/handlers.js`. Bare `LuckyRoll(...)` calls take the declaration-default
 LR_CRITICAL: mirror-image (`:4349`), concealment (`:7514`) and the
 trap-fail spell roll (`FXOpcodes.cpp:7100`); explicit flags-0: the bash
 lock (`Highlightable.cpp:149`) and dstable skill (`FXOpcodes.cpp:4864`),
 and the engine keeps the declaration default. Deviation: upstream's `assert(this != opponent)` (`:10868`) is omitted. Upstream still rolls damage before the hit check
-(`:7548–7558` precedes `:7561+`) — deviation 15 below applies.
+(`Actor.cpp:7548–7558` precedes `:7562+`) — deviation 15 below applies.
 
 Disc ground truth: no demo CRE boots with a nonzero HELD/CASTERHOLD or any
 STATE_STILL/SLEEP bit (the retired sim's `area-boot-real-disc.test.js` — actors boot mobile

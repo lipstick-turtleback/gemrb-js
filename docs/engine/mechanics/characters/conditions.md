@@ -1,5 +1,7 @@
 # Condition states — stun, hold, panic, feeblemind, web and charm
 
+[Executable tests](../../../tests/characters/conditions.test.js) · [Modal states](modal-states.md) · [Stat modifiers](stat-modifiers.md)
+
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_set_stun_state`,
 `fx_cure_stun_state`, `fx_hold_creature`, `fx_cure_hold_state`),
 `core/EffectQueue.{h,cpp}` (STATE_SET / BASE_STATE_CURE / `match_ids`),
@@ -15,7 +17,14 @@ flips the target's EA to the caster's side, keeps only the newest charm
 (`countEffects` / `getEffectOrder`), clears actions on first apply, shows the
 charm/dire/controlled strings and sets `SS_DOMINATION` for domination. The charm
 snap-out when the charmer hurts its victim is part of `Actor.refreshEffects`
-(see [stat modifiers](stat-modifiers.md#refresheffects-tail-limbs)). The retired
+(see [stat modifiers](stat-modifiers.md#refresheffects-tail-limbs)). The
+[executable test](../../../tests/characters/conditions.test.js) parses the
+vendored BG2:EE `effects.ids` for the opcode numbers, dispatches the real
+handler through `OpcodeRegistry`, and asserts the bit/stat/spell-state result
+and the refusals — the stun and hold "not HELPLESS" split, the
+`Cure:Hold`-spares-`State:Hold2` quirk, web's extra `STATE_HELPLESS`, the
+Feeblemind `INT=3` that must stay queued, panic's base-vs-modified bit chosen by
+the timing mode, and the whole `match_ids` table. The retired
 sim's port notes for this page are [archived](../../archive/conditions-sim-port.md).
 
 ## State:Stun, op 45 (`0x2d`, effects.ids:47; FXOpcodes.cpp:2397)
@@ -24,7 +33,7 @@ sim's port notes for this page are [archived](../../archive/conditions-sim-port.
 if STATE_GET(STATE_DEAD) || InCutSceneMode(): return FX_NOT_APPLIED   # :2402
 # IWD2 bloodrage / EE eye-fort / power-word-stun (Parameter2==2) — dead on BG2
 STATE_SET(STATE_STUNNED)                                              # :2424
-# portrait icon :2425 (presentation); SS_AWAKE (Parameter2==1) IWD spell state
+# portrait icon :2425–2429 (presentation); SS_AWAKE (Parameter2==1) IWD spell state
 return FX_APPLIED
 ```
 
@@ -94,8 +103,8 @@ Modified). **Upstream quirk kept:** it does NOT remove State:Hold2 (op 185)
 ```
 # IWD2 bloodrage / EE eye-mind limbs — dead on BG2
 if TimingMode == INSTANT_PERMANENT: BASE_STATE_SET(STATE_PANIC)   # :1884
-else: STATE_SET(STATE_PANIC)                                      # :1887
-# "run away and reevaluate every round" (:1892): FirstApply || Ticks % round_size
+else: STATE_SET(STATE_PANIC)                                      # :1886
+# "run away and reevaluate every round" (:1889–1891): FirstApply || Ticks % round_size
 if FirstApply || Ticks % round_size == 0:
     if InParty: SelectActor(false)            # deselect (presentation)
     VerbalConstant(Panic)                     # presentation
@@ -106,7 +115,7 @@ if FirstApply || Ticks % round_size == 0:
 return FX_PERMANENT                           # :1917
 ```
 
-The engine's `fxSetPanic` sets the state by timing mode and, on first apply or each round boundary, calls `panicFleeCore` (`boot.js`): deselect, the panic verbal constant, then `RunAwayFromNoInterrupt([-1],300)` from the caster (`RunAwayFrom` under IWD map dimensions) or `RandomWalk()`, marked `int2Parameter = 1` and added in front of the queue. Test: `r2277-panic-flee-log.test.js`.
+The engine's `fxSetPanic` sets the state by timing mode and, on first apply or each round boundary, calls `panicFleeCore` (`boot.js`): deselect, the panic verbal constant, then `RunAwayFromNoInterrupt([-1],300)` from the caster (`RunAwayFrom` under IWD map dimensions) or `RandomWalk()`, marked `int0Parameter = round_size` and `int2Parameter = 1`, and added in front of the queue (releasing the current action only when that action is our own, `int2Parameter == 1`). Tests: `r2277-panic-flee-log.test.js` and, for the timing-mode bit and the per-round re-arm, `../../../tests/characters/conditions.test.js`.
 
 ### The flee movement — `Movable::runAwayFrom`
 
@@ -145,10 +154,10 @@ The engine's `fxCureFeeblemind` base-cures the bit and removes the source effect
 ```
 # IWD2 FreeAction/Aegis spell-state gates — dead on BG2
 SetSpellState(SS_WEB)
-STAT_SET_PCF(IE_WEB, 1)          # :5058 — web-overlay stack (PCF = presentation)
-STAT_SET(IE_HELD, 1)             # :5059 — immobile, like Hold
-STATE_SET(STATE_HELPLESS)        # :5060 — ALSO skips scripts (unlike Hold/Stun)
-return FX_APPLIED                # :5061
+STAT_SET_PCF(IE_WEB, 1)          # :5059 — web-overlay stack (PCF = presentation)
+STAT_SET(IE_HELD, 1)             # :5060 — immobile, like Hold
+STATE_SET(STATE_HELPLESS)        # :5061 — ALSO skips scripts (unlike Hold/Stun)
+return FX_APPLIED                # :5062
 ```
 
 Web is the one crowd-control setter that also sets `STATE_HELPLESS`, so the

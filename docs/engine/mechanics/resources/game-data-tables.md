@@ -1,5 +1,7 @@
 # GameData table-driven lookups
 
+[Table fixtures](../../../tests/resources/game-data-tables.test.js) · [BG2:EE tables](../../../tests/resources/game-data-tables.bg2ee.test.js) · [2DA files and table queries](2da-format.md) · [Resource selection](resource-search.md) · [Specification](../index.md)
+
 For byte decoding and the query contract, see [2DA files and table queries](2da-format.md).
 
 `GameData` is the cached 2DA/resource facade (`core/GameData.cpp`). The table
@@ -28,6 +30,27 @@ looks up the `UNUSABLE` flags (`GUIScripts/GUIREC.py:771–811`,
 when the lookup has no match (`GUIScripts/GUIREC.py:191–195`,
 `GUIScripts/GUICommon.py:249–261`).
 
+## Where the tables come from
+
+GemRB's `GameData` asks a resource source for a name; which source answers is
+boot's business, and it decides which of these laws a given install can exercise
+at all. Two measured facts on stock BG2:EE (a game KEY read plus the vendored
+`unhardcoded/bg2ee` set, both pinned by
+[the BG2:EE tables test](../../../tests/resources/game-data-tables.bg2ee.test.js)):
+
+| Table      | BG2:EE game KEY                     | GemRB `unhardcoded/bg2ee/`                            | Consequence on stock BG2:EE                                                                                     |
+| ---------- | ----------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `splprot`  | present, 146 rows, default `0xffff` | —                                                     | the game's rows are what `GetSpellProt` answers                                                                 |
+| `monkfist` | present, 40 rows, default `MFIST8`  | —                                                     | reachable only without `fistweap` (see above)                                                                   |
+| `fistweap` | **absent**                          | present, row `20`, 41 columns, default `FIST`         | the row-20 monk table answers; `monkfist` is not read                                                           |
+| `itemsnd`  | **absent**                          | present, 43 rows, default `*`                         | row 0 (`MISC`) is `GAM_21B GAM_21A * *`: two cells, so `GetSwingCount(0) = 0` and column ≥ 2 misses             |
+| `colors`   | **absent**                          | present, 27 rows, `TOOLTIP` = `0x00000000`            | `PreloadColors` needs the overlay or nothing loads                                                              |
+| `itemuse`  | **absent**                          | present, 4 rows (`KIT`, `ALIGNMENT`, `RACE`, `CLASS`) | `GetItemUse` needs the overlay; the game ships a differently-named `ITEM_USE.2DA` that GemRB does not read here |
+| `wmaplay`  | absent (PST-only table)             | —                                                     | `GetAreaAlias` answers −1 for every area and latches                                                            |
+
+A test that pins one of these laws must therefore say which source it stubs, and
+a "the table is missing" result on a real install is not a port bug.
+
 ## ReadResRefTable — `GameData.cpp:620–641`
 
 Fills the caller's array with column 0 of a 2DA, one resref per row, clearing it
@@ -39,10 +62,26 @@ first; returns false when the table is missing. A `*` cell resolves to the table
 
 The class/level unarmed weapon from `fistweap.2da` (row = class id, column =
 level); a level past the last column clamps to the last column ("extend the last
-level value to infinity"). EEs (`HAS_EE_EFFECTS`) instead use a transposed,
-monk-only `monkfist.2da` keyed by level row / `RESREF` column, and only for class
-20 (monk); other classes get the `"FIST"` default. A missing `fistweap` sets the
-`_ignoreFist` latch and returns `"FIST"`.
+level value to infinity"), and a class with no row reads the table's **default**
+cell.
+
+Two fallbacks sit behind that, in this order:
+
+1. `fistweap` missing **and** `HAS_EE_EFFECTS` → a transposed, monk-only
+   `monkfist.2da` keyed by level row / `RESREF` column, and only for class 20
+   (monk); every other class gets `"FIST"`. A level with no row here reads the
+   table default too, so `monkfist`'s `MFIST8` answers every level past 40.
+2. `fistweap` missing and no EE flag → set `_ignoreFist` and return `"FIST"`
+   for the rest of the boot.
+
+**Which branch runs is a data question, not a game question.** GemRB ships
+`unhardcoded/bg2ee/fistweap.2da` (and `bg2`'s own copy): one row `20`, 41 level
+columns, default `FIST`. Boot mounts that directory as the lowest-priority source,
+so on a stock BG2:EE install `fistweap` **exists** and the `monkfist` branch is not
+reached — the game's own `MONKFIST.2DA` is dead weight there. Only an install
+without the unhardcoded overlay reads it. Both branches are pinned
+([fixture](../../../tests/resources/game-data-tables.test.js),
+[BG2:EE tables](../../../tests/resources/game-data-tables.bg2ee.test.js)).
 
 ## GetAreaAlias — `GameData.cpp:689–714`
 
@@ -56,8 +95,11 @@ table sets `_ignoreAreaAlias` and returns −1.
 conditions consumed by `EffectQueue.checkIWDTargeting`). Column 0 is a stat NAME
 resolved by `TranslateStat` (`Interface.cpp:4154`); column 1 the unsigned value;
 column 2 the `DiffMode` relation. `GetSpellProt` lazily loads the table and
-returns a zeroed `badEntry` for an out-of-range index (unsigned upstream, so
-negatives miss too).
+returns `badEntry` for an out-of-range index (`GameData.cpp:660–668`); the index
+is unsigned upstream, so negatives miss too. `badEntry` is **not zeroed**: the
+`IWDIDSEntry` default member initialiser sets `stat = 0xffff`
+(`GameData.h:41–45`), which is the value `checkIWDTargeting`'s
+`STI.INVALID` guard depends on (value and relation stay 0).
 
 **TranslateStat deviation (shared helper):** the `stats` symbol is compiled from
 `ie_stats.h` and not shipped as a table, so the port resolves against the
@@ -93,12 +135,14 @@ avoid crashes". A missing table returns `[]` and sets the `_ignoreItemUse` latch
 
 Pinned by `batch294-gamedata-colors.test.js`:
 
-- `PreloadColors` (`GameData.cpp:999–1008`) reads `colors.2da` into the
+- `PreloadColors` (`GameData.cpp:554–561`) reads `colors.2da` into the
   name → `Color` map; column 0 is the packed RGBA value (`r<<24 | g<<16 | b<<8 | a`,
-  decoded by the single-arg `Color` constructor). A missing table is a no-op.
-- `GetColor(row)` (`GameData.cpp:1010–1017`) returns the named color, defaulting
+  decoded by the single-arg `Color` constructor). Upstream only `assert`s the
+  table exists and then dereferences it; the port logs an ERROR and keeps the
+  (empty) map, so every lookup stays `ColorRed`.
+- `GetColor(row)` (`GameData.cpp:564–571`) returns the named color, defaulting
   to `ColorRed` when absent (including before preload).
-- `ModifyColor(idx, newColor)` (`GameData.cpp:1019–1022`) overrides a GUI color by
+- `ModifyColor(idx, newColor)` (`GameData.cpp:573–576`) overrides a GUI color by
   index; the name comes from `DisplayMessage.GetColorName` (injected as the
   `getColorName` service).
 

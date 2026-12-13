@@ -1,5 +1,7 @@
 # Fog and exploration
 
+[Executable tests](../../../tests/world/fog-of-war.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
+
 GemRB owns two packed bitmaps per area. The persistent explored mask and
 the transient visible mask use one LSB-first bit per 32×32 world-pixel
 cell. The tilemap gives twice the number of 64×64 background tiles per
@@ -35,14 +37,30 @@ expands the eight symmetries of a radius-30 circle into 176 endpoints.
 The ith offset uses (endpoint × i + 15) / 30 with signed truncation.
 Large fog adds (1,1) to each offset. Rays visit slots in reverse order,
 sampling indices from 0 up to the range, capped at 30 samples. Without
-LOS the action reveals every in-bounds sample. With LOS, NO_SEE marks
-the current sample and stops the ray. A sidewall run and the first
-sample leaving it are marked. Transparent impassable doors in outdoor,
+LOS the action reveals every in-bounds sample. With LOS the ray carries a
+two-sample budget (`int Pass = 2`, `Map.cpp:3044`): a NO_SEE sample is still
+revealed, and the ray ends at the **next** sample, which is not marked —
+`if (block) { Pass--; if (!Pass) break; }` (`Map.cpp:3071–3074`) breaks before
+that sample's `ExploreTile` (`:3075`). A sidewall sample only arms `sidewall`
+(`:3061–3062`); the first non-sidewall sample after it spends the first budget
+point (`:3063–3064`) and the one after that ends the ray, so the run and its
+first follower are marked. Transparent impassable doors in outdoor,
 non-city areas make all subsequent samples on that ray explored-only,
-including the door sample. Exploring successfully means a sample reached
-an in-bounds fog cell, including one already marked
-(`GameData.cpp:1048–1112`, `GameData.h:104–106`,
-`Map.cpp:3017–3084`).
+including the door sample (`:3067–3069`). Exploring successfully means a sample
+reached an in-bounds fog cell, including one already marked
+(`Map.cpp:3017–3030`, `:3038–3040` for the range clamp;
+`GameData.cpp:1048–1112`, `GameData.h:104–106` for the table).
+
+[`fog-of-war.test.js`](../../../tests/world/fog-of-war.test.js) pins that ray law
+in closed form instead of re-reading the table: `VisibilityPerimeter` is 176
+(8 rays × the 22 midpoint-circle rows at radius 30), slot 0's samples are
+`(i, 0)` and slot 4's are `(0, i)` for every i (`(destx·i + 15) / 30` is i for
+`destx = 30`), slot 1 `(-30, 0)` yields `[0, 0, -1, -2, … -28]` — signed
+truncation, not floor — and LargeFog adds exactly `(1, 1)` to all 30 × 176
+offsets, none of which leaves the ±31 box. It also pins the `MaxVisibility`
+clamp on the range argument and `SetVisualRange`'s **strict** gate
+(`Actions.cpp:3792`): EA 199 sets `IE_EXPLORE`, EA 200 does not, and
+`int0 == 0` resets the range to 28 (`Scriptable.cpp:34`).
 
 The current-area timer drives fog updates. Each update clears visible bits
 outside cutscenes. Actors with `IE_EXPLORE`, no `STATE_CANTSEE` bits and
@@ -70,3 +88,16 @@ calculated bitmap size into a zero-initialized mask. A zero-byte section
 is valid, as in BG2 demo AR0601. The V1.0 writer accepts a decoded bitmap
 or the current explored bytes from a map. Visible data is transient
 (`AREImporter.cpp:1621–1624,1695–1697,1858–1859,2489–2490`).
+
+Still unpinned: the argument tuple `Map::DrawMap` hands to
+`FogRenderer::DrawFog` (`Map.cpp:1162–1170`) — `GetSize()` at 64 px per tilemap
+cell, `FogMapSize()` at 32, `LargeFog`, and the two masks nulled by
+`DEBUG_SHOW_FOG_UNEXPLORED` / `DEBUG_SHOW_FOG_INVISIBLE`. Checking it needs a
+`drawMap` run whose video driver also satisfies the stencil contract
+(`redrawScreenStencil` calls `createBuffer` and the buffer's `clear`), so the
+first such test would stub both and assert the reported `mapSize` is
+`XCellCount * 64` by `YCellCount * 64` while `fogSize` stays
+`XCellCount * 2 + 1` by `YCellCount * 2 + 1`. The drawing half of this page
+(geometry/BAM selection and the viewport-edge paragraph) stays a gap here: it
+renders through the video seam and is exercised as pixels by
+`packages/engine/test/boot-fog.test.js`, not headlessly.
