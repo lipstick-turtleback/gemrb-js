@@ -1,4 +1,4 @@
-# Spec: ARE area files and their entity records
+# ARE area files and their entity records
 
 Ground truth: `plugins/AREImporter/AREImporter.cpp` (GemRB master) plus
 strides **measured against real BG2 data** (`AR0601`, `AR0500` from the demo

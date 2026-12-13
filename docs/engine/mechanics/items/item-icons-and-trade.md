@@ -6,8 +6,8 @@ the active host is `apps/game`. Tests live under `packages/engine/test/`.
 Cites are GemRB master (`_blobs_/gemrb-master/gemrb/`). Container
 _blocking/trap/lock_ law lives in [containers.md](../world/containers.md) and thieving
 verbs in [thieving.md](../characters/thieving.md); this file covers item data, stacks, icons,
-and the view. Older sim/Preact implementation notes below are historical context,
-not the canonical port; progress status lives in [port-status.md](../../port-status.md).
+and the view. The retired sim and Preact host notes are
+[archived](../../archive/item-sim-and-host-views.md); progress status lives in [port-status.md](../../port-status.md).
 
 ## ITM V1 header layout (what the parser reads)
 
@@ -31,7 +31,7 @@ not the canonical port; progress status lives in [port-status.md](../../port-sta
 | 0x58    | descriptionIcon resref   | BAM artwork in the item details       |
 | 0x64/68 | ext-header offset/count  | 56 bytes per extended header          |
 
-An older version of `packages/core/src/formats/itm.js` misread
+An older ITM decoder (the retired `packages/core`) misread
 flags/weight/price from the `ReplacementItem` region (the offsets the
 summary of the V2 layout lists first); the corrected V1 offsets above are
 locked by `itm-real-disc.test.js` (SW1H20: icon `ISW1H20`, weight 4, price
@@ -46,7 +46,7 @@ then right-trim space, tab, carriage return and newline (`DataStream.h:36,
 `itemexcl.2da` by that name and stores column 0 as `ItemExcl`
 (`ITMImporter.cpp:217–222`); looking up before assigning `Name` silently loses
 every exclusion mask. `ItemMgr` owns the `tooltip`, `itemexcl` and `itemdial`
-tables (`ItemMgr.cpp:14–19`), and boot injects that canonical manager into the
+tables (`ItemMgr.cpp:13–15`), and boot injects that canonical manager into the
 item loader.
 
 An explicit nonzero `WeaProf` byte wins. Otherwise `GetProficiency(itemType)`
@@ -65,8 +65,8 @@ in `packages/engine/test/itm-real-disc.test.js`.
 named by the ITM `inventoryIcon` field. Palette law, as dug:
 
 - `BamV1` embeds a 256×4-byte palette in the BAM file itself
-  (`core/BAMImporter/BAMResource.cpp`; our parser decodes it at
-  `packages/core/src/formats/bam.js:183` — `Palette.fromBGRA` of 1024 bytes
+  (`core/BAMImporter/BAMResource.cpp`; the engine decodes it in
+  `plugins/BAMImporter/BAMImporter.js` — `Palette.fromBGRA` of 1024 bytes
   at `paletteOffset`); V2 points at the global palette instead.
 - The BG2 demo disc ships **zero `.pal` files** (find-verified), and
   `ResourceManager.cpp:23–27` TypeNames has no "pal" entry — there is no
@@ -76,72 +76,18 @@ named by the ITM `inventoryIcon` field. Palette law, as dug:
   icon would fall to the decodeFrame default (deviation noted in decisions —
   no BG2 item icon is V2).
 
-Host pipeline (`apps/web/icons.js`, browser-only): `scheduler.getBytes(ref,
-TYPE_BY_EXT.itm)` → `parseItm` → `TLK(longName)` → `getBytes(icon, bam)` →
-`parseBam` → `decodeFrame(0)` → `ImageData` → canvas → PNG data URL in an
-`<img>`. Per AGENTS.md pixels-vs-DOM: the bitmap is core-decoded, the window
-chrome and count badges are CSS.
-
-## The stack model (sim law)
-
-One inventory slot = a `CREItem`-shaped entry `{resref, expired, usages,
-flags}`; `usages[0]` **is the stack count** (`Actor.cpp` / `Inventory.cpp:550`).
-A stack's whole-entry moves (container ↔ inventory) are `splice`+`push` of
-the same object — `takeFromContainer`/`putIntoContainer`; a bad index is a
-silent no-op, mirroring `Container::RemoveItem`/`Actor::AddItem` returning
-without touching state (`Container.cpp:105`, `Actor.cpp` `AddSlotItem`).
-
-- **Add is a bare `push_back`**: `Inventory::AddItem` (`Inventory.cpp:130–135`)
-  never merges stacks on add; two entries of the same resref sit side by
-  side. GUI partial-stack merge (drag a split stack onto an existing one,
-  `Inventory.cpp:2155–2167`) is **not ported** (documented deviation — no
-  drag UI).
-- `removeItem(inv, resref, count?)` — omitted count removes the whole
-  stack; a count larger than the stack removes it (deviation: GemRB
-  decrements per item; observable outcome for the requested count is the
-  same, the remainder is dropped in our single-entry model).
-- Gold is a plain number on the inventory (`pc.inv.gold`), the analogue of
-  `Game::PartyGoldTotal` (`Game.cpp`); steal events pay into it.
-- Ground piles (`containerType === IE_CONTAINER_PILE`, ARE block type 4)
-  are the same flat list — `isGroundPile`.
-
-## The trade view (host view-only projection)
-
-`g` toggles the paperdoll window (**deviation**: BG2 binds `I`, already used
-by the web inspector). Escape closes chest window first, then paperdoll.
-Opening a container (`executeAction "open"` success → `openContainerView`)
-binds the two transfer handlers and pushes a **snapshot** into the Preact
-store: stacks are `{resref, count, name, url}` resolved by `icons.js` — the
-store never holds sim objects (host-pushes-snapshots law, same as
-`pushMessage` for the message window). Clicking a chest tile = take verb,
-clicking a paperdoll tile **while a container is open** = put verb; each
-click calls exactly one `inventory.js` function and re-pushes the snapshot.
-
-Deviations (all deliberate, all in the code comments too):
-
-- No 40-slot capacity check (`GetStackableSlot`, `Inventory.cpp:1615–1633`)
-  and no encumbrance (`CalculateWeight`, `Inventory.cpp:137–170`) — the
-  model is an unbounded list; the windows are a grid, not the BG2 paperdoll
-  template.
-- No drop-to-ground or store (buy/sell) UI; equipment slots live in
-  `equip.js` and are covered by the next section.
-- `GroundContainer` is not a Scriptable, so closing the chest does not
-  dispatch `CloseContainer` (`Actions.cpp`) to the container script — the
-  close is view-only (same documented deviation as the open triggers).
-- `pc.inv` lives on the synthetic PC the host builds at sim boot; the sim
-  model never references the DOM.
-
 ## The equipment slot domain — SLOTTYPE rows **are** the slots (round 77)
 
-`packages/sim/src/equip.js` + `apps/web/ui/slots.js`. The law, dug in two
+Engine: the slot table is `Interface.slotTypes` (`core/Interface.js`,
+`Interface.cpp:2737–2740`), read by `core/Inventory.js`. The law, dug in two
 passes (the slot matrix landed with the first equip port, decisions.md
 2026-11-08; round 77 fixed the row domain and killed "equipping any items
 seems to not work at all"):
 
 - **Row NAME = slot index.** `InitSlotTypes` does `i = strtounsigned(rowname);
 slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
-  its file position, addresses `slotTypes[]`. BG2 demo truth (dump-pinned in
-  `equip-real-disc.test.js`): 0 amulet (mask 32), 1 armor (2), 2 belt (64),
+  its file position, addresses `slotTypes[]`. BG2 demo truth (first dump-pinned by the
+  retired sim's `equip-real-disc.test.js`): 0 amulet (mask 32), 1 armor (2), 2 belt (64),
   3 boots (128), 4 cloak (1024), 5 gauntlets (8), 6 helmet (1), 7/8 rings
   (16), 9 off-hand (260 = shield|weapon, **effect 6 LEFT**), 10 fist (mask 0,
   effect 2), 11–14 quiver (512, effect 5), 15–17 quick item (2048), **18–33
@@ -154,8 +100,7 @@ slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
   to use. A slot exists iff its **row** exists.
 - **col4 EFFECT drives band dispatch** (`Interface.cpp:2761–2780`,
   `SLOT_EFFECT_*` in `Interface.h:220–227`: NONE 0, ITEM 1, FIST 2, MAGIC 3,
-  MELEE 4, MISSILE 5, LEFT 6). `deriveSlotTypes(slottype)` returns
-  `{slotTypes, slotEffect, packSlot, handSlot}`.
+  MELEE 4, MISSILE 5, LEFT 6).
 - **AUTOEQUIP walk** (`Inventory.cpp:610–652`): scans slot types in file
   order, skips MAGIC-effect rows (:636) **and inventory-band rows** — the
   mask −1 trap: BG2 rows 18–33 match every item, so without the skip an
@@ -167,31 +112,16 @@ slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
 - **WhyCantEquip subset** (`Inventory.cpp:2017–2062`): two-handed items
   refuse the LEFT slot; `CanUseShieldSlot` (`:2002–2015`) blocks an occupied
   off-hand and an off-hand holding a two-handed item. The two-handed /
-  not-offhand flags come from the **ITM header dword** (`IE_ITEM_TWO_HANDED`
-  `Item.h:30`, `IE_ITEM_NOT_OFFHAND` `Item.h:45`, exposed as `itm.flags` by
-  `packages/core/src/formats/itm.js`) — deviation: upstream reads them from
-  the saved-game `CREItem` dwords we do not model.
-- **Sync contract:** the equip ctx's `itemTypeOf`/`itemFlagsOf` are called
-  **synchronously**; consumers must pass sync closures backed by
-  pre-resolved caches — async resolvers poison the checks to −1 for
-  everything (caught while debugging the disc test).
+  not-offhand flags are read from the slot's `CREItem` flags
+  (`IE_INV_ITEM_TWOHANDED` = 0x200, `Inventory.h:89`). `SanitizeItem` fills
+  them by shifting the **ITM header dword** left by 8
+  (`Interface.cpp:3332–3337`; `IE_ITEM_TWO_HANDED` `Item.h:30`,
+  `IE_ITEM_NOT_OFFHAND` `Item.h:45`), and `core/Inventory.js` does the same.
 
-Unported WhyCantEquip limbs (documented deviations, `equip.js` header):
-`IsSlotBlocked`/ranged-weapon flag/`MagicSlotEquipped`, UMD and
-proficiency/race gating.
-
-**Backpack grid law (host projection):** the inventory window shows pack
-entries only — an entry is worn iff `location` is a number ≥ 0, and the grid
-filters `(it.location ?? -1) < 0` (chargen entries omit `location`;
-undefined ≡ pack, same domain as `equippedBySlot`). Worn entries live on the
-paperdoll/quick-strip store (`equippedBySlot`); letting them back into the
-grid re-shows equipped items (round 77 bug). Grid positions are not indices
-after filtering — stacks carry the raw `inv.items` index (`idx`), and the
-verbs use it. Slot **labels**: BG2's row 9 reads "Shield", rows 15–17
-"Quick Item" etc. from the TLK (col3/TOOLTIP); the web fallbacks in
-`slots.js` are overridden asynchronously at boot. Quick slots 15–17/35–38
-render under the paperdoll in ours; BG2 drew them on the main toolbar
-(web-native deviation).
+The retired sim's inventory model, its trade and backpack views and its
+`WhyCantEquip` gaps are [archived](../../archive/item-sim-and-host-views.md);
+the engine ports `IsSlotBlocked`, `MagicSlotEquipped` and
+`WhyCantEquip` in `core/Inventory.js`.
 
 ## Item-type slot rules and equipment queries (round 1241, verified)
 

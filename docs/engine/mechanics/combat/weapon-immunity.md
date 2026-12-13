@@ -1,18 +1,17 @@
-# Spec: weapon enchantment, item flags, and Protection:Weapons (op 120)
+# Weapon enchantment, item flags, and Protection:Weapons (op 120)
 
 Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 `core/EffectQueue.cpp` (WeaponImmunity), `core/Scriptable/Actor.cpp`
 (ModifyWeaponDamage / AdjustEnchantment), `plugins/FXOpcodes/FXOpcodes.cpp`
-(fx_immune_to_weapon). Status: ported round 252 (pass-3 recheck), pinned by
-`protection-weapons.test.js` + the P09 full-shape pin in `equip-real-disc.test.js`.
+(fx_immune_to_weapon). Engine pins: `batch276-effectqueue-immunity.test.js` (the `WeaponImmunity` gate) and `r1565-actor-modifyweapondamage.test.js` (the damage path). The first port (round 252) lived in the retired sim.
 `AdjustEnchantment` was verified and pinned in round 1284.
 
 ## The weapon enchantment + item-flags model (op 120 prerequisite)
 
 - **Enchantment** — ITM general header `0x60` dword (`ITMImporter.cpp:182`), parsed
-  by `packages/core/src/formats/itm.js` (was skipped before round 252).
-  `wi.enchantment = item->Enchantment` (`Inventory.cpp:1506`; launcher/ammo takes
-  the max, `:1494` — unported, melee only).
+  by `plugins/ITMImporter/ITMImporter.js` into `Item.Enchantment` (was skipped
+  before round 252).
+  `wi.enchantment = item->Enchantment` (`Inventory.cpp:1506`; a launcher and its ammo take the max, `:1494`, ported in `Inventory.js`).
 - **Item flags** — `wi.itemflags = weapon->Flags` (`Inventory.cpp:1444`), the
   CREItem inventory flags. They are the ITM general flags (`0x18`) **shifted <<8**
   into the `IE_INV_ITEM_*` space (`Interface.cpp:3336`, BG2 no-MAGICBIT branch:
@@ -79,16 +78,13 @@ tracks FirstApply with a `_weaponDecoded` record marker (it does not carry
 For each live op-120 record: `magic=Parameter1`, `mask=Parameter3`,
 `value=Parameter4`. The weapon is blocked when the enchantment passes the threshold
 (`magic==0` blocks only enchantment 0; `magic>0` blocks `enchantment<=magic`;
-`magic==-1` blocks any) **AND** `(itemflags & mask)==value`. Ported as
-`combat.js weaponImmunity(target, enchantment, itemflags)`.
+`magic==-1` blocks any) **AND** `(itemflags & mask)==value`. Ported as `EffectQueue.weaponImmunity` (`core/EffectQueue.js`).
 
 Wired into the melee damage path: `ModifyWeaponDamage` (`Actor.cpp:9621`) calls
 `WeaponImmunity(adjustedEnchantment, wi.itemflags)`; when true it sets `damage=0`
 and returns early (`Actor.cpp:9671-9680`, "WeaponIneffective" feedback for party).
-The port applies `weaponImmunity(...) ? 0 : damage` before `damageActor`.
+The engine's `Actor.modifyWeaponDamage` (`core/Scriptable/Actor.js`) does the same: it adjusts the enchantment, asks `fxqueue.weaponImmunity`, and on a block zeroes the damage and, for party members, shows `WeaponIneffective` (string or verbal constant).
 
 ## Deviations
 
-- Launcher/ammo enchantment max (`Inventory.cpp:1494`) unported (melee only).
-- The "WeaponIneffective" verbal-constant feedback is presentation (rule 5),
-  unported; the damage=0 law is ported.
+None known: the launcher/ammo enchantment max and the `WeaponIneffective` feedback, once listed here as unported, are both in the engine.

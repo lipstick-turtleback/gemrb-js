@@ -1376,3 +1376,44 @@ formats.
 - Pin the value the consumer receives. A boot that completes can still give
   actors the wrong lighting or elevation. Use representative fixtures for the
   unusual layout and check the resulting value at the downstream read.
+
+## Lesson 56 — append to a history file; never rewrite it whole
+
+From r2237 to r2244 each round wrote `decisions.md` as a whole new file
+holding only its own entry. The commit diffs looked small and every gate
+stayed green, so the r2217–r2243 entries and the log's header were gone for
+four days before the 2026-12-13 doc pass found them. They were
+[restored from git](../archive/decisions/rounds-2217-2243.md).
+
+- Add to `decisions.md` and this lessons file by inserting at the end. Never
+  write the whole file from a draft. (`found-issues.md` rows change status in
+  place, but rows are never deleted: the same rule holds.)
+- Before committing a change to an append-only file, check that the diff has
+  no deleted lines (`git diff --numstat` shows 0 removals), unless the change
+  is an archive move that adds the same lines to a file under `archive/`.
+- Keep entries in order, oldest first. New entries go at the end, never at the
+  top.
+
+## Lesson 57 — check a "not ported" note against the code before trusting it
+
+The 2026-12-13 doc pass (`1b961618`–`640a18cf`) re-checked mechanics pages
+written while the port lived in the retired `@grb/sim`. Most "unported",
+"deferred" and "deviation" notes no longer held, because the engine had since
+ported the limb faithfully. Examples: door sounds, the launcher enchantment max,
+the regeneration clock, `JoinParty`'s kit and portrait limbs, spell states,
+globe overlays. Some notes were wrong from the start: an upstream
+`GetActorForTalk` that does not exist, a `DS_KEYOPEN` unlock sound that is
+really the door's own `UnLockSound`, and a PlayDead body and cite that did not
+match `Actions.cpp`. Twenty pages also cited test files that had been deleted
+with the sim, as if they still ran.
+
+- Before relying on a "not ported" or "deviation" note, grep the engine for the
+  upstream function and read it. Notes go stale silently, because no gate
+  checks prose against code.
+- When a port lands, update the note in the same commit (rule 25), and remove
+  every deviation the port closes.
+- Cite tests by file names that exist. When a test is deleted, relabel or
+  replace each citation of it. A scan of the pages' backticked `*.test.js`
+  names against the test directories finds the dead ones.
+- Quote upstream behaviour from the oracle, not from memory or an older note.
+  Check each cited line range against the file.

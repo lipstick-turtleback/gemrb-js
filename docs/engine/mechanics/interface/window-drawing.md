@@ -174,9 +174,8 @@ classic sprite inside a 71×48 frame.
 1. Window buffers are created lazily through the injected Video contract rather
    than a global driver; the HUD, modal, and window buffer stack follows
    `WindowManager::DrawWindows` and the host remains responsible for presenting
-   the completed frame. Scale buffers remain unported.
-2. `WindowManager.fadeColor` is a simple field (full FadeColor system not
-   ported). Debug VIEWS/WINDOWS rect overlays omitted.
+   the completed frame. The game window's zoom scale buffer is ported (`Window.useScaleBuffer`, `WindowManager.cpp:635–643`).
+2. `WindowManager.fadeColor` is upstream's `FadeColor` member, driven by `GlobalTimer`'s fade steps and drawn over the game window (`WindowManager.cpp:634–637`). The `DebugMode::WINDOWS` rect overlay is ported (`:712–725`).
 3. TextContainer layout keeps a JS `lines[] + segments[]` model instead of
    upstream's `LayoutRegion` canvas; TextEdit and the editable caret/cursor path
    are ported (r1024).

@@ -1,4 +1,4 @@
-# Spec: modal ability state machine
+# Modal ability state machine
 
 Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 :6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, Modal struct :293),
@@ -7,10 +7,9 @@ Status: **state machine ported round 279; SetModalSpell + the modal.2da table
 ported round 280; ModalSpellSkillCheck + CheckSilenced ported round 281;
 UpdateModalState + ApplyModal ported round 282; wired into the map tick round
 283; TryToHide + SeeAnyOne + HideFailed + DisableButton ported round 284; turn
-undead r288–289; LingeringSong r290** — the modal-ability layer (bard song / detect
-traps / stealth / turn undead / shaman dance) runs in the sim, including the stealth
-hide-in-shadows skill check, turn-undead destroy/control/panic, and the bard-song
-lingering. The full feat system (IE_FEATS) is a follow-up (seams stand in).
+undead r288–289; LingeringSong r290** — the modal-ability layer (bard song / detect traps / stealth / turn undead /
+shaman dance) is ported to `packages/engine/src/core/Scriptable/Actor.js`; see
+§ Port. The first port lived in the retired `packages/sim`.
 
 ## The Modal enum (Actor.h:50–58)
 
@@ -40,37 +39,18 @@ lingering. The full feat system (IE_FEATS) is a follow-up (seams stand in).
 `SetModalSpell` (:6616–6631) resolves the modal spell: an explicit spell wins;
 else BattleSong uses the actor's BardSong, otherwise `ModalStates[state].spell`.
 
-## Port (packages/sim/src/modal.js)
+## Port
 
-- `MODAL` enum, `OPCODE_MODAL_STATE_CHECK = 363`, `makeModalState()` (the Modal
-  struct: state / firstApply / spell / lingeringSpell / lingeringCount).
-- `setModal(actor, newstate, {force, selected, game})` ports steps 1, 2, 4, 5.
-  The None transition uses the new `EffectQueue.hasEffectByOpcode` +
-  `removeAllEffectsBySource` (the latter tombstones live effects by SourceRef,
-  EffectQueue.cpp `RemoveAllEffects(const ResRef&)`).
-- `selected` is an option (selection is host-side); the leaving message /
-  action-bar refresh ride the `onModalChange` host seam.
-- **Round 280:** `ensureModalStates(game)` parses the vendored modal.2da
-  (ReadModalStates, Actor.cpp:1634–1651) into `game.modalStates` indexed by the
-  Modal enum (SPELL / ACTION / STR_ON / STR_OFF / STR_FAIL / AOESPELL /
-  REPEAT_MSG). The table ships 5 rows (NONE..TURNUNDEAD); ShamanDance reads the
-  "*" default. `setModalSpell(actor, state, spell, game)` ports SetModalSpell
-  (:6616–6631): explicit spell wins; out-of-range state resets; BattleSong uses
-  `actor.bardSong` when set; else the table row's SPELL. `makeModalState` carries
-  `lastApplyTime` (the ModalState struct, Actor.h:292–299).
-
-## Deviations / unported follow-ups
-
-- **LingeringSong feat limb** (:6588–6591): ported round 290 — `HasFeat` reads the
-  `actor.lingeringSong` seam (the full IE_FEATS feat system is a follow-up).
-- **Per-tick modal processing**: ported rounds 282–283 (updateModalState +
-  applyModal, wired into the map tick); the lingering-spell application is included.
-- **RemoveAllEffects tail**: implemented and verified (r1282). After live
-  source effects are tombstoned, `RemoveAllEffects(const ResRef&)` reads the
-  source spell's first extended header and reverses each
-  `INSTANT_PERMANENT`/`SPECIAL_UNDO` feature with an unsigned inverted
-  `Parameter1` (`EffectQueue.cpp:1421–1470`).
-- **IsSelected / display**: host seams (`selected` option, `onModalChange`).
+`packages/engine/src/core/Scriptable/Actor.js` ports each upstream method at its
+own name: `setModal` (`Actor.cpp:6557–6614`), `setModalSpell` (`:6616–6631`),
+`updateModalState` and `applyModal` (the per-tick processing and the aoe-spell
+routing), `modalSpellSkillCheck`, `checkSilenced`, `tryToHide`, `seeAnyOne` and
+`hideFailed`. Selection and the action-bar refresh go through `isSelected` and
+the engine's event flags, not host seams. Tests: `r1482-setmodal.test.js`,
+`r1555-actor-modal-cluster.test.js`, `r1564-actor-trytohide.test.js`,
+`r1586-actor-hibernate-modal.test.js` and `r1587-actor-copyself-modalcheck.test.js`.
+The retired sim's port notes, deviations and tests are
+[archived](../../archive/modal-states-sim-port.md).
 
 ## Modal processing law (dug round 280 — UpdateModalState + ApplyModal ported round 282)
 
@@ -117,34 +97,6 @@ to each actor in visualRange/2 (iwd2 songs); else (0) → ApplySpell on self.
 | ShamanDance  | true                                              |
 | None/default | false                                             |
 
-New stats needed: IE_TRAPS=28, IE_TURNUNDEADLEVEL=55 (ie_stats.h:248/277). The
-Stealth limb needs TryToHide (Actor.cpp:11036+ HideFailed / SeeAnyOne), the
-BattleSong limb needs GetBardLevel + CheckSilenced. The sim's thieving skill seam
-(thievingOf) already reads IE_TRAPS for detect/disarm.
-
-**Port (round 282):** `applyModal(actor, resRef, game)` ports the aoe_spell routing
-(1 → at Pos via opts.position, 2 → living actors within visualRange/2, 0 → self);
-the spell is read from the hot cache (a cold cache kicks the async load and skips,
-the sim's async deviation). `updateModalState(actor, gameTime, game)` ports the
-per-tick flow: once-per-tick guard, round-boundary gate, lingering application,
-the immobility + blocking-state gate (CONFUSED|DEAD|HELPLESS|PANIC|BERSERK|SLEEP —
-not DISABLED/FROZEN/PETRIFIED), the skill-check → apply / failed → None branch,
-FirstApply/feedback, and ResetPartyCommentTimes (the r278 resetCommentTime per PC).
-Deviations: AUTOSEARCH_HIDDEN (dead on BG2), the StopAttack hack (no
-objects.LastTarget/Timers.lastAttack), GetAdjustedTime uses roundSize directly,
-feedback rides onModalFeedback. Wiring updateModalState into the map tick is a
-follow-up. 9 new pins in modal.test.js (29 total).
-
-**Port (round 281):** `modalSpellSkillCheck(actor, game)` (modal.js) ports the
-switch verbatim. Added `STAT.TRAPS=28`, `STAT.TURNUNDEADLEVEL=55`,
-`STATE.SILENCED=0x1000`, `STATE.CONFUSED=0x80000000` (stats.js). `checkSilenced`
-ports the STATE_SILENCED gate (the SubvocalCasting feat + SS_VOCALIZE spell-state
-exemptions are follow-ups). Deviations: GetBardLevel reads the `actor.bardLevel`
-seam (the class-level system is unported); the Stealth limb's `tryToHide` is a
-follow-up seam (returns false until the hide-in-shadows skill check lands;
-overridable via `actor.tryToHide`). The silenced message rides the
-`onModalFeedback` host seam.
-
 ## Stealth roll arithmetic
 
 The initial hide check stores its armor-adjusted roll as unsigned.
@@ -162,8 +114,8 @@ ints (`Actor.cpp:11036–11058,11181–11231`).
 
 ## TryToHide law (dug round 283 — ported round 284)
 
-`Actor::TryToHide` (Actor.cpp:11099–11168) — the Stealth modal's skill check (the
-`tryToHide` seam currently returns false). BG2 (non-3ed) path:
+`Actor::TryToHide` (Actor.cpp:11099–11168) — the Stealth modal's skill check.
+BG2 (non-3ed) path:
 
 1. `IE_DISABLEDBUTTON & (1 << ACT_STEALTH)` → HideFailed, return false (:11101).
 2. continuation = `IE_STATE_ID & stateInvisible`; the 3ed continuation branch
@@ -193,43 +145,20 @@ opens with `if (!third) return 0;` (:11382) — on BG2 the armor check penalty i
 port is needed for BG2 (the whole armor/shield weight-class feat machinery is
 3ed-only).
 
-**Port (round 284):** `tryToHide(actor, game)` (modal.js) ports the BG2 path
-verbatim (the `actor.tryToHide` host override still wins). `seeAnyOne(actor,
-enemy, seenby, game)` ports the detection with the ValidTarget EA filter
-(GA_NO_ALLY/ENEMY/NEUTRAL, Actor.cpp:6264–6275); GA_NO_UNSCHEDULED is unported
-(no schedule system). `hideFailed(actor, game)` applies a 1-round DisableButton
-(op 144, ACT_STEALTH) effect — `fxDisableButton` (spells.js) ports
-FXOpcodes.cpp:4669 (STAT_BIT_OR IE_DISABLEDBUTTON). New constants: STAT.STEALTH=27
-/ DISABLEDBUTTON=204 / KIT=152, ACT_STEALTH=0, EA.CONTROLLABLE=15. Deviations:
-GetLightLevel reads the `map.getLightLevel` seam (the lightmap is unported;
-default ref_lightness=43 → no light penalty); GetThiefLevel reads the
-`actor.thiefLevel` seam (no class-level system); the 3ed branches are dead on BG2;
-the Hide verbal rides onModalFeedback. Effect duration is in SECONDS
-(prepareDuration ×tps), so HideFailed uses roundSec (6), not roundSize. 12 pins
-in stealth.test.js.
-
-## Tests
-
-`packages/sim/test/modal.test.js` — 8 pins: state set + FirstApply, invalid-state
-no-op, the None transition removing the ModalStateCheck source spell (sibling
-tombstoned, unrelated source survives), the selected toggle (off / force), the
-not-selected no-toggle, FirstApply not re-armed on unchanged state, and
-FirstApply armed on a state switch.
-
 ## Turn undead resolution (ported round 288)
 
-The TURN modal spell's effect. `fxTurnUndead` (op 110, spells.js) ports
+The TURN modal spell's effect. `fxTurnUndead` (op 0x6e, `plugins/FXOpcodes/handlers.js`) ports
 FXOpcodes.cpp:3683 — in BG2 the effect is `0x6e RetreatFrom2` (the PST opcode
 reused for turning; the `0x118 TurnUndead` name is ForceSurgeModifier in BG2's
 effects.ids, the round-267 numbering quirk). The IE_NOTURNABLE (187) + self-target
 gate (:3685); Parameter1 overrides the turn level, else the caster's
 IE_TURNUNDEADLEVEL (:3688–3695).
 
-`turnUndead(target, cleric, baseTurn, game)` ports `Actor::Turn`
+`Actor.turn(cleric, turnlevel)` ports `Actor::Turn`
 (Actor.cpp:5387–5453):
 
-- turnlevel 0 / dead cleric / cleric invisible to the target → return (CanSee
-  simplified, :5398).
+- turnlevel 0 / dead cleric / cleric invisible to the target → return (CanSee,
+  :5398).
 - evilcleric = cleric EA ≥ EVILCUTOFF (:5403); level = target level (:5408);
   turnlevel += RAND(0,3) (:5409).
 - non-undead (GENERAL ≠ GEN_UNDEAD=4): only an evil cleric with a paladin level
@@ -242,7 +171,5 @@ IE_TURNUNDEADLEVEL (:3688–3695).
 The death/panic modifiers are miscrule.2da TURN_DEATH_LVL_MOD=7 /
 TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fxSetPanicState (op 24).
 ControlCreature (op 241, effects.ids 0xf1) maps to the same fxSetCharmedState handler
-as op 5 (FXOpcodes.cpp:476 "same as charm"). Deviations: CanSee LOS/range legs
-unported; GetPaladinLevel (paladinLevel seam) is a follow-up; control_undead (the
-fallback when control_creature is absent) also maps to charm. 11 pins in
-turn-undead.test.js.
+as op 5 (FXOpcodes.cpp:476 "same as charm"). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
+`actor-verify.test.js` pins its gates.

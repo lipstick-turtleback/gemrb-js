@@ -1,4 +1,4 @@
-# Spec: effects, stats pipeline, magic item / spell application
+# Effects, stats pipeline, magic item / spell application
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`, `core/Actor.cpp`
 (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -186,7 +186,8 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
 - refused (`:1135–1138`, `EffectQueue.h:194`). `Map::UpdateEffects` also
   iterates actors in **reverse** (`while (i--)`, `Map.cpp:1602–1608`) — the order
   is load-bearing for the shared RNG stream. Pins:
-  `packages/sim/test/effect-result-semantics.test.js`.
+  `packages/engine/test/effectqueue-apply.test.js` (the `ApplyEffect` entry
+  gates and result handling, `EffectQueue.cpp:1129–1283`).
 
 ### Spell duration and periodic area effects
 
@@ -358,13 +359,13 @@ dispatch table.
 states are themselves effects (opcodes 3/18/…), which is how
 `STATE_HELPLESS` halts scripts (§ tick-loop spec).
 
-## 4. Magic item / spell → effect application (what we must port)
+## 4. Magic item / spell → effect application
 
-1. **ITM decoding** — DONE: `packages/core/src/formats/itm.js` (V1/V2
-   features: `flags`, per-equipment `usage` and `enchantment` features are
-   the shared fx record). What is missing is the _application_ side: equipped
-   items pushing their enchantment fx onto the actor queue (opcodes 20/320
-   style "apply while equipped", mode 2).
+1. **ITM decoding and equipping:** `plugins/ITMImporter/ITMImporter.js`
+   decodes the header (`flags`, `Enchantment`) and both feature blocks into
+   `Item.equipping_features` and per-header `features` (the shared fx record);
+   `Inventory.addSlotEffects` pushes the equipping block onto the actor queue
+   while the item is worn ([equipment effects](../items/equipment-effects.md)).
 2. **SPL → cast:** `Spellbook::CastSpell` → target resolution → if a
    projectile field is set: `Map::CreateProjectile`, else immediate
    `ApplyAllEffects(spell.fxlist, caster, target)`.
@@ -380,12 +381,7 @@ states are themselves effects (opcodes 3/18/…), which is how
 5. **Powers (spell-like abilities, `item_power`):** CRE abilities are
    fx records with resource=SPL resref; `UsePower` queues the same cast.
 
-The opcode registry port starts small: the ~25 opcodes demo content needs
-(1 stat-modify family incl. AC/damage rolls, 3 STATE, 18 STATE (helpless),
-27 damage, 32 heal, 50/51 invisibility family, 67/68 hold, 100/108 dispel,
-178/233 state immunities, 269/281 death flags) + a CI check that loads all
-demo ITM/SPL effects and asserts every referenced opcode has an
-implementation or is explicitly whitelisted-stubbed.
+The opcode registry and its handlers are mapped in §5.
 
 ## 5. Port mapping
 
@@ -442,12 +438,11 @@ The opening sends Irenicus to (3036, 3443).
 Opcode 238, Disintegrate, checks `IE_DISABLECHUNKING` and the IDS filter
 (`FXOpcodes.cpp:6899–6913`, `EffectQueue.cpp:180–238`). The demo's
 `SPWI056` uses value 0, which matches any creature. GemRB rewrites the
-effect to Death with type `0x200` (`FXOpcodes.cpp:1474–1476`). The sim
-applies its shared death handling immediately, records the disintegration
-damage type and clears the creature's searchmap stamp. The full Death
-opcode, visual effects and difficulty-dependent item destruction
-(`Actor.cpp:5796–5811`) remain pending. The real-data opening test checks
-that the spell kills `ISHADDUD`.
+effect to Death with type `0x200` (`FXOpcodes.cpp:1474–1476`). The engine's
+`fxDisintegrate` (`plugins/FXOpcodes/handlers.js`) makes the same rewrite, the
+Death handler maps `0x200` to `DAMAGE_DISINTEGRATE`, and
+`Actor.checkOnDeath` destroys destructible items above Core difficulty before
+the loot drop (`Actor.cpp:5796–5811`).
 
 ### Radiant Mephit casting pause
 
@@ -463,17 +458,17 @@ The action queue still advances (`Scriptable.cpp:180–184`).
 `Map::DoStepForActor` keeps a paused actor's path in place
 (`Map.cpp:678–687`, `Actor.cpp:6682–6687`), and `AttackCore` resets
 round timing and releases an attempted attack (`GSUtils.cpp:1519–1522`).
-The sim reasserts the modifier through the expiry pass and clears it
-on the next refresh (`EffectQueue.cpp:1212–1216/1272–1277`).
-The browser selects the idle stance while a paused actor has a path.
-GemRB also skips its auto-deselection test during the hold
-(`Actor.cpp:7886–7890`). The sim has no automatic deselection pass.
+The expiry pass reasserts the modifier and the next refresh clears it
+(`EffectQueue.cpp:1212–1216/1272–1277`). GemRB also skips its
+auto-deselection test during the hold (`Actor.cpp:7886–7890`); the engine's
+`Actor.updateActorState` (`core/Scriptable/Actor.js`) makes the same
+`IE_CASTERHOLD` check.
 
 ## 6. Tests
 
-- ✔ delayed-effect transitions 3→0/4→1/5→8 at onset GameTime, 0-duration
-  once-only semantics, NOT_APPLIED tombstoning, Cleanup sweep —
-  `packages/sim/test/effects.test.js` (round 19).
+- ✔ delayed-effect transitions at onset GameTime, duration expiry and
+  NOT_APPLIED / ABORT tombstoning — `packages/engine/test/effectqueue-apply.test.js`
+  (`EffectQueue.cpp:1196–1283`).
 - fx V2 read/write round-trip on synthetic record; cross-check field
   offsets against `docs/en/Engine/Effects.txt` table.
 - save-success transitions (power-based roll with seeded RNG).

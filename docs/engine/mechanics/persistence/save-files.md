@@ -1,4 +1,4 @@
-# Spec: savegame structure (GAM / SAV / WMP) and save/load flow
+# Savegame structure (GAM / SAV / WMP) and save/load flow
 
 [Executable tests](../../../tests/persistence/save-files.test.js)
 

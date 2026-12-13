@@ -1,10 +1,12 @@
 # Door open/close law
 
-**Status: ported (round 70)** — `packages/sim/src/doors.js` (`Door` model) +
-`packages/sim/src/searchmap.js` (`paintDoor`) + `packages/sim/src/thieving.js`
-(`tryPickDoorLock`) + `packages/sim/src/script-actions.js` (`OpenDoor` /
-`CloseDoor`), booted by `packages/sim/src/area-boot.js`; tests
-`packages/sim/test/doors.test.js` + `packages/sim/test/pathfinder.test.js`.
+**Implementation:** `packages/engine/src/core/Scriptable/Door.js`
+(`Door.cpp`: `SetDoorOpen`, `UpdateDoor` with its searchmap repaint,
+`TryPickLock`, `TryBashLock`) on the `Highlightable.js` base, with
+`TileMap.updateDoors`; the `OpenDoor` / `CloseDoor` / `UseDoor` actions are in
+`core/GameScript/ActionLinks.js`. Tests: `door-verify.test.js`,
+`batch67-door.test.js`, `r1524-action-door-cluster.test.js`. The first port
+(round 70) lived in the retired `packages/sim`.
 All cited lines are GemRB master (oracle `_blobs_/gemrb-master/gemrb/`).
 The ARE record layout and the `TryBashLock`/`BashDoor` law live in
 `mechanics/resources/are-entities.md` §3.10 and `mechanics/scripting/bcs-interpreter.md` §13; this file
@@ -43,8 +45,7 @@ trigger_harmlessopened(0x9d), openerID)` — and symmetric
    `world.onResetTargetMode?.()` (the boot pass drops the event — boot
    happens before any cursor state exists).
 
-`Door::SetDoorLocked` (`:144–160`) only flips the `DOOR_LOCKED` flag (and
-plays `DS_KEYOPEN` on unlock with `playsound`; sound unported) and is
+`Door::SetDoorLocked` (`:144–160`) only flips the `DOOR_LOCKED` flag (and, with `playsound`, plays the door's own `LockSound` / `UnLockSound` at `toOpen[0]` on the spatial preset and actions channel — the engine's `Door.playDoorSound`) and is
 idempotent per state.
 
 ## 2. `Door::UpdateDoor` — position, paint, InfoPoint (`Door.cpp:65–101`)
@@ -96,8 +97,7 @@ modelled **through the flags, not a tile store**: the loop's per-cell
 `anim[0]` (closed) vs `anim[1]` (open), so a renderer holding both tile
 variants needs nothing beyond the door's live state — see §14.
 `DoorTrigger::SetState` (`Door.cpp:27–40`) swaps the open/closed wall groups
-and resets the map stencil viewport (`door-verify.test.js`). We surface the sound as `{ kind: "sound", resRef, pos:
-toOpen[0] }` for the host (audio unported).
+and resets the map stencil viewport (`door-verify.test.js`). The engine plays the open/close sound at `toOpen[0]` through `Door.playDoorSound`.
 
 ## 4. Door-blocking semantics (`PathFinder.cpp`)
 
@@ -214,7 +214,7 @@ Pick-mode door click runs `GameControl::TryToPick`
   (`:2536–2541`), pos/distance via `GetClosestApproach` (`:2542`);
   **ST_CONTAINER**: pos = container `Pos`, distance plain
   `Distance(Pos, actor)` with **no radius term** — the `Point×Scriptable`
-  overload (`Core.cpp:36–42`; our `spells.js distancePx`;
+  overload (`Core.cpp:36–42`; port `distance` in `core/Core.js`;
   `:2543–2546`), in contrast to BashDoor's container limb which subtracts
   the sender's radius (`Core.cpp:44`, `Actions.cpp:6625`); any other type
   → release (`:2547–2549`). In range, `TryPickLock` runs **only when
@@ -255,9 +255,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - The WED door tile overlay and wall stencils (`ToggleTiles :118–120`,
   `TileMap::UpdateDoors` → `Door::SetNewOverlay`) follow the door state
   (§3, §14; wall groups r1198).
-- Sounds returned as events; audio host unported (incl. ToggleDoor's
-  refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL`, `Actions.cpp:2642–2644`, and the
-  pick-success `DS_PICKLOCK`).
+- Sounds are played by the engine, including ToggleDoor's refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL` (`Actions.cpp:2642–2644`, engine `ActionLinks.js`) and the pick-success `DS_PICKLOCK` (`Highlightable.js`).
 - The GUI door click path landed in round 73: `Door::HitTest` (§11),
   `TileMap::GetDoor(Point)` ≡ `doorAt`, hover/click through
   `hoverTarget`/`defaultActionFor` and the host `orderDoor` → real opcodes.
@@ -374,8 +372,7 @@ canDetectTrap` duck-types the virtual (calls `obj.canDetectTrap?.()`
   secret-only, visible-bail, strict `skill > (signed) DiscoveryDiff`
   (signed wrap quirk kept), `DOOR_FOUND`, BG2 branch queues
   `trigger_detected (0x54)` with the **actorID**. Ported as
-  `Door.tryDetectSecret()` returning the found verdict; `DS_FOUNDSECRET`
-  audio unported, `HAS_EE_EFFECTS` branch dead on BG2.
+  `Door.tryDetectSecret()` returning the found verdict; `DS_FOUNDSECRET` plays through `playFoundSecret` (`Highlightable.js`), and the `HAS_EE_EFFECTS` branch is ported but dead on BG2.
 - Callers: the Ctrl+D cheat key only (`GameControl.cpp:945–952`, behind the
   Ctrl modifier gate `:1153–1157` and `CheatEnabled()` `:886–893`), and the
   cursor law (`:1382–1390`) nulls `overMe` for invisible doors, which makes
@@ -417,28 +414,12 @@ cells of the WED tilemap** whose tile gains a second animation run:
   missing (`WEDImporter.cpp:96–117`). BG2 day areas never hit it — our
   `wed.overlays[0].tileset` is used verbatim.
 
-**Port**: `composeAreaView` exposes `doorArt: [{ name, closed,
-cells: [{x, y, secondary}] }]` (`packages/core/src/world/area.js`) — cells
-are exactly the ToggleTiles loop's list (`readDoor` tiles → overlay-0
-`readTileCell`), `secondary` rasterized from the floor TIS. Empirical art
-layout on BG2 (pinned by the AR0602/DOOR01 tile pair, tile (54,19)): for
-the common `DoorClosed = 1` doors the **anim[0] primary is the open
-doorway** (what the baked floor shows) and the **anim[1] secondary is the
-closed door** — ToggleTiles paints tileIndex 1 over the floor while the
-door is closed, exactly mirroring GemRB, which bakes its area background
-from the same anim[0] run and blits anim[tileIndex] frames on top. The web
-host blits the secondary bitmap over a cell iff `isDoorOpen() !== closed`
-(`drawDoors`, `apps/web/main.js`) — pixel-identical to GemRB's in-place
-`tileIndex` swap. Deviation:
-we composite over the baked primary instead of swapping tiles inside a live
-tile store (no per-frame re-bake cost; same output). The door/chest color
-law for the **debug outlines** (`#ents` + `#hl-doors`/`#hl-chests`): open =
-green `#40ff80`, openable-closed = orange `#ffb000`, locked/unopenable =
-red `#ff3030` (door `DOOR_LOCKED 2` `Door.h:19`; container `CONT_LOCKED`
-bit 0 — see `mechanics/world/containers.md`). GemRB itself draws no colored door
-outlines — its interactable feedback is the tooltip/cursor path
-(§11/`interaction.js`) — so this is a stated host convenience, debug-gated
-by rule 5.
+**Port:** `Door.toggleTiles` (`core/Scriptable/Door.js`, `Door.cpp:103–124`)
+sets each door tile's `tileIndex` in place, and the map draw reads
+`anim[tileIndex]` the next frame; the drawing law is in
+[map rendering](../presentation/map-rendering.md). The first port's
+composite-over-baked-floor approach and its colored debug outlines are
+[archived](../../archive/doors-web-host-art.md).
 
 ## 12. Door accessors (round 662, Batch 285)
 

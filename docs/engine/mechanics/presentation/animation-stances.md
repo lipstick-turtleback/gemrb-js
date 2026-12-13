@@ -1,15 +1,15 @@
 # Actor animation selection (stances, blocks, orientations, FLT)
 
-> **2026-11-20:** the host-side resolution described below (`sprites.js`) was replaced by
-> the engine port of `CharAnimations::GetAnimation` / `SetupColors` and `Actor::Draw`
-> (draw-move milestone 3, decisions.md). The law in this spec still holds; its
-> implementation is `packages/engine/src/core/CharAnimations.js`.
+> **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
+> `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
+> host's resolution (`sprites.js`).
 
 The law for which BAM cycle a creature animates for a given stance and facing,
 and how BAM cycle indices map to physical frames. Dug from `_blobs_/gemrb-master`
 on 2026-11-07 while fixing "creatures draw sprites of wrong actors / walk-cycle
-while standing" (port: `apps/web/sprites.js` law tables + `packages/core/src/formats/bam.js`
-FLT parsing; harness: `apps/web/anim-harness.html` + `e2e/anim-harness.spec.js`).
+while standing". The first port lived in the retired `apps/web/sprites.js` and
+`packages/core` BAM decoder; the engine homes are `core/CharAnimations.js`,
+`core/Avatars.js`, `core/AnimationFactory.js` and `plugins/BAMImporter/BAMImporter.js`.
 
 ## Stances
 
@@ -29,7 +29,8 @@ READY; dead actors hold `LastFrame()`. Spawn stance is READY
 Animations flagged `Animation::Flags::Once` hold their last frame instead of
 looping: DAMAGE, SLEEP, TWITCH, DIE, PST_START, HEAD_TURN, CONJURE, SHOOT,
 ATTACK(+variants) (`CharAnimations.cpp:1030–1056`, e.g. :1043/:1048). WALK /
-READY / AWAKE / HIDE loop. Frozen as `STANCE_ONCE` in `apps/web/sprites.js`.
+READY / AWAKE / HIDE loop. `core/CharAnimations.js` sets `AnimationFlags.Once`
+on the same stances.
 
 ## Animation type: the per-race law lives in avatars.2da
 
@@ -46,14 +47,11 @@ its race row in `avatars.2da` (`CharAnimations::GetAnimType` reads
 filled and whether the south half is mirrored via `ReduceToHalf` +
 `NextOrientation` (`CharAnimations.cpp:1080–1140`).
 
-The demo bundle ships **no avatars.2da**, so grb-js infers the layout from the
-BAM cycle count — a documented deviation (see `apps/web/sprites.js`
-`bodyLayout`). **Landed 2026-11-08:** GemRB's own `unhardcoded/` tables are
-vendored and the real `GetAnimType`-equivalent lookup exists
-(`packages/core/src/avatars.js`; row lookup + the VHR2/LR/LR3/TWENTYTWO
-suffix laws in [avatar-selection.md](avatar-selection.md)). `bodyLayout` /
-`cycleForStance` remain only as the fallback for animation types not ported
-there.
+The demo bundle ships **no avatars.2da**. GemRB's own `unhardcoded/` tables are
+vendored under `packages/engine/src/data/unhardcoded/` (rule 2), and
+`core/Avatars.js` ports the `GetAnimType`-equivalent row lookup and the
+VHR2/LR/LR3/TWENTYTWO suffix laws ([avatar-selection.md](avatar-selection.md)).
+The retired host's inference from the BAM cycle count (`bodyLayout`) is gone.
 
 ### ONE_FILE (the law most body files exhibit)
 
@@ -71,7 +69,7 @@ DIE/EMERGE; block 4 = TWITCH/SLEEP/GET_UP/PST_START. **Standing monsters
 "glide" on walk art because READY and WALK share block 1 — this is GemRB law,
 not a bug** (it looked broken; it is correct).
 
-### Orientation storage families (demo-probed; deviation)
+### Orientation storage families (demo-probed)
 
 Body BAMs store fewer than 16 orientations for many races; facing 0–15 folds
 onto the stored axis mirroring like `ReduceToHalf` (`o > 8 ? 16 − o : o`,
@@ -88,19 +86,19 @@ Demo probe over all 208 body-like BAMs (per-cycle frame art present/absent):
 - `8 orientations × 3` (24 cycles, `MOGMG2`),
 - `1 cycle` single-loop bodies (`MMSTG1`), orientation-agnostic.
 
-`bodyLayout(cycleCount)` = first divisor from `[16, 9, 8, 5, 2, 1]` that
-leaves 1–7 blocks. `foldOrientation(facing, n)` mirrors the south half onto
-the stored axis (`o ≥ n → 2(n−1) − o`, clamped) — for n = 9 this is exactly
-`ReduceToHalf` (`Orientation.h:69`).
+The retired web host inferred these families from the cycle count
+(`bodyLayout`: first divisor from `[16, 9, 8, 5, 2, 1]` leaving 1–7 blocks).
+The engine takes the layout from the `avatars.2da` TYPE through
+`CharAnimations` instead, so the probe stands as data evidence only.
 
-### Art fallback (deviation)
+### Empty placeholder cycles
 
 Monster families ship empty placeholder frames for stances they don't animate
 (e.g. `MOTYG1` cycles 18–53; `MOTYG2` has art in block 0 only). GemRB selects
 the placeholder cycle and draws nothing (`AnimationFactory::GetCycle`,
-`AnimationFactory.cpp:26–38`). grb-js falls back instead: idle block 1 →
-block 0 → first block containing real art, so one-block-of-art monsters stay
-visible in every stance (`cycleForStance`, `apps/web/sprites.js`).
+`AnimationFactory.cpp:26–38`). The engine's `AnimationFactory.getCycle` does the
+same: an empty cycle returns no animation. (The retired web host fell back to the
+first block with real art instead.)
 
 ## FLT: BAM V1 cycle indices are **logical** slots, not frame indices
 
@@ -135,19 +133,20 @@ as identity instead of reading garbage.
 
 ## Orientation: facing is **clockwise from south through the west**
 
-Every `facing` value in the sim is a GemRB `orient_t` (`Orientation.h:16–45`):
+Every orientation value in the engine is a GemRB `orient_t` (`Orientation.h:16–45`):
 **S = 0, W = 4, N = 8, E = 12**, the intermediate sectors proceeding
 **clockwise through the west half** — SSW 1, SW 2, WSW 3, WNW 5, NW 6, NNW 7,
 NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
 `ReflectOrientation(o)` is `o ^ 8`.
 
-`packages/sim/src/orientation.js` is the single home (frozen `ORIENT`,
-`MAX_ORIENT = 16`, `clampOrientation`, verbatim `GetOrient` port):
+`packages/engine/src/core/Orientation.js` is the single home, a port of
+`Orientation.h` (frozen `Orient`, `MAX_ORIENT = 0x10`, `clampToOrientation`,
+`reflectOrientation`, `getOrient`, `getNextFace`):
 
 - Every facing writer goes through `getOrient(dx, dy)`: the movement law sets
   facing from the old→new displacement of every committed step
-  (`Movable.cpp:540`; deviation: upstream's slow-turn `NewOrientation` is
-  unmodelled — we snap), script `Attack`/`FaceObject` face the target via
+  (`Movable.cpp:540`; `Movable.js` keeps upstream's slow turn through
+  `NewOrientation`), script `Attack`/`FaceObject` face the target via
   `faceTarget` (`Actions.cpp:4484`), spell facing, ARE spawn placement (ARE /
   CRE / BCS orientation values **pass through raw** — they already store the
   enum).
@@ -157,15 +156,14 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
 - History (round 77): our pre-fix formula `round(atan2(dx, −dy) / 22.5) % 16`
   equals the correct value `^ 8` — every actor faced **180° opposite** its
   motion, which the user saw as "always fighting with the back of the
-  enemy". A `^ 8` regression pin in `orientation.test.js` guards it.
+  enemy". The retired sim's `orientation.test.js` pinned the `^ 8` regression;
+  the engine's `r1361-orientation.test.js` pins the `Orientation.h` helpers.
 - Non-actor `atan2` callers (pathfinder bearing `orient8()`, goal/projectile
   aim angles) are bearing math, not `facing` — intentionally not converted.
 
 ## Harness
 
-`apps/web/anim-harness.html?game=/game` renders every creature's full cycle
-grid (blocks × orientations, idle frames only) background-free; `?creatures=ALL`
-(or a comma list) sweeps the whole bundle. `window.__grbAnimHarness.creatures[RES]`
-exposes `{cycles, orientations, blocks, blockArt, realFrames}`; the e2e
-(`e2e/anim-harness.spec.js`) asserts layout families and that no decode warns,
-and screenshots `e2e/artifacts/anim-harness.png`.
+`apps/game/harness/sprites.html?game=/game` loads any BAM, shows its cycles and
+frames and animates a selected cycle (type a resref such as `MIMPG1`). The
+retired `apps/web/anim-harness.html` and its e2e suite, which swept whole
+creature bundles, were archived with the old host.

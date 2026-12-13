@@ -8,7 +8,6 @@ decision log is [decisions.md](../decisions.md).
 
 - [BG2:EE research draft and assessment](bg2ee/README.md) including the original candidate vectors
 - [Verification history](../found-issues-archive.md) and [open findings](../found-issues.md)
-- [Decisions for rounds 2244–2273](decisions/rounds-2244-2273.md)
 
 ### Review bundles
 
@@ -28,8 +27,22 @@ Each summary sits beside its folder of supporting reports.
 - [Early implementation plan](implementation-plan.md)
 - [Desktop gameplay gap review](gameplay-gap-review.md)
 - [Format and fixture coverage audit](format-coverage.md)
+- [BG2 renderer migration to PixiJS v8](pixi-renderer-plan.md) (2026-11-28; the separate drivers were retired in r2324)
 - [Earlier gameplay coverage table](mechanics-coverage.md)
 - [Original demo-route and subsystem audit](audits/feature-audit.md)
+- [Thieving host seam in the retired sim](thieving-sim-host-seam.md)
+- [Modal states in the retired sim](modal-states-sim-port.md) (rounds 279–290)
+- [Avatar resolution in the retired web host](avatar-web-host-integration.md) (2026-11-08)
+- [Door art in the retired web host](doors-web-host-art.md) (round 73)
+- [Click interaction in the retired sim](interaction-sim-menus.md) (to round 74)
+- [Item handling in the retired sim and web host](item-sim-and-host-views.md) (to round 77)
+- [Stat modifiers: sim-era deviation list and RefreshEffects port notes](stat-modifiers-sim-notes.md) (rounds 16–303, retired `@grb/sim`)
+- [BCS script execution: retired-sim port remarks](bcs-interpreter-sim-remarks.md) (BCS §8–21, retired `@grb/sim`)
+- [Condition states: retired-sim port notes](conditions-sim-port.md) (rounds 239–269, retired `@grb/sim`)
+- [Spell:Cast (op 146): retired-sim action-queue bridge](spell-cast-opcode-sim-bridge.md) (rounds 256–257, retired `@grb/sim`)
+- [Spell-level absorption: retired-sim notes](spell-protection-sim-notes.md) (rounds 244–245, retired `@grb/sim`)
+- [Ground containers: retired-sim notes](containers-sim-notes.md) (retired `@grb/sim`)
+- [Spellbook casting window, option B design record](casting-window-option-b.md) (rounds 260–261, retired `@grb/sim`)
 
 ## Audit reports
 
@@ -72,3 +85,6 @@ first:
 - [Rounds 1810–1974: Phase 2 close, Actor/Interface audits, chargen windows](decisions/rounds-1810-1974.md)
 - [Rounds 1975–2086: chargen frame through the engine-owned campaign exit](decisions/rounds-1975-2086.md)
 - [Rounds 2087–2216: wave 19, the quality review, the doc-link gate, Setup\* HP laws](decisions/rounds-2087-2216.md)
+- [Rounds 2217–2243: level-up facade, Setup\* refusals, CHU logic review passes](decisions/rounds-2217-2243.md) — restored from git after the r2237–r2244 overwrites
+- [Rounds 2244–2273: core-> service seams, movement, world map, spell and combat arithmetic](decisions/rounds-2244-2273.md)
+- [Rounds 2274–2299: IWD:EE and BG:EE profiles, boot order, area soaks](decisions/rounds-2274-2299.md)

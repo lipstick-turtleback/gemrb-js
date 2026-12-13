@@ -1,4 +1,4 @@
-# Spec: host loop, ticks, clocks, and script scheduling
+# Host loop, ticks, clocks, and script scheduling
 
 [Executable tests](../../../tests/runtime/tick-loop.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
 
@@ -25,7 +25,7 @@ On an ordinary eligible update, refresh fog, effects and projectiles on the **cu
 
 ## 3.5 Pass-1 parity recheck findings (round 233, all landed + pinned)
 
-The recursive branch diff of this spine (`tick-spine.test.js` pins each law):
+The recursive branch diff of this spine (the retired sim's `tick-spine.test.js` pins each law):
 
 | Law (cite)                                                                                                                                                                                                                                                                           | Was                         | Now                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------- |

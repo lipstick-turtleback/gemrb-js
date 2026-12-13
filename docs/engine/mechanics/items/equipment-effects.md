@@ -1,4 +1,4 @@
-# Spec: equipment effects — the ITM equipping feature block
+# Equipment effects — the ITM equipping feature block
 
 Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
 `core/Item.cpp` (`GetEffectBlock`, `GetWeaponHeaderNumber`),
@@ -6,10 +6,11 @@ Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
 `core/Scriptable/CombatInfo.h` (`ToHitStats`),
 `core/EffectQueue.cpp` (timing law, `RemoveEquippingEffects`),
 `plugins/ITMImporter/ITMImporter.cpp` (block + extended-header layout),
-`plugins/FXOpcodes/FXOpcodes.cpp` (op 2, op 98). Ported in
-`packages/sim/src/equip-effects.js`, `packages/core/src/formats/itm.js`,
-`packages/sim/src/combat.js` + the equip/unequip handlers in
-`apps/web/main.js`.
+`plugins/FXOpcodes/FXOpcodes.cpp` (op 2, op 98). Ported at the same paths
+under `packages/engine/src/`: `core/Inventory.js` (`equipItem`,
+`addSlotEffects`, `removeSlotEffects`), `core/Item.js` (`getEffectBlock`),
+`core/EffectQueue.js` (`removeEquippingEffects`) and
+`plugins/ITMImporter/ITMImporter.js`.
 
 Equipping effects are how an **item sitting in a slot** changes gameplay
 stats: armor AC, ring bonuses, regeneration. They are effect records stored
@@ -35,7 +36,7 @@ decodes (`EFFImporter.cpp:82–100`; "48 is the size of the feature block",
 V2 items store 64-byte EFF V2 records there; no supported disc uses that, so
 `parseItm` throws `UnsupportedFormatError` for `equippingCount > 0` on V2.
 
-The parsed block is `itm.equippingEffects` (`packages/core/src/formats/itm.js`).
+The parsed block is `Item.equipping_features` (`plugins/ITMImporter/ITMImporter.js`).
 Disc-verified: `VAMPREG.ITM` itemType 10, offset 0, **11 records** — first
 op 98 p1=2 p2=3, then op 101s, op 173 p1=100, op 101 `SPPR704`, op 206
 `SPPR208` (duration 100); `BLUN17.ITM` itemType 22, **3 records**, all op 7
@@ -163,8 +164,8 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
     `BaseStats[IE_ACCRUSHINGMOD]…[IE_ACSLASHINGMOD]`,
     `CREImporter.cpp:1294–1299`, file order crushing/missile/piercing/
     slashing — so creatures carry baked-in damage-type AC with no item at
-    all. Boot applies them with the raw signed import write
-    (`StatTable.seedBase`, `area-boot.js` → `STAT.ACC*/ACMISSILEMOD`); on
+    all. The engine's `CREImporter.js` writes them straight into `BaseStats`
+    (the raw signed import write); on
     the demo disc 99/3,155 CREs carry non-zero mods (Baby Wyvern
     `AMWYVERN` in AR0702: missile −2 — the disc test's pin; beholders
     crushing −4, ankyrs missile +1 / slashing +2, a handful of
@@ -173,14 +174,14 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   - Adjacent word law (`:1290–1293`): the importer reads the natural AC
     word, **skips it** ("labeled ArmorClass vs ArmorClassBase, so probably
     just the last computed value and thus useless" — upstream comment), and
-    hands the _effective_ AC word to `AC.SetNatural`. Our boot seed
-    `STAT.AC = cre.effectiveAc` matches that exact choice.
+    hands the _effective_ AC word to `AC.SetNatural`; `CREImporter.js` makes
+    the same choice (`actor.AC.SetNatural`).
 * **The consumer — `Actor::GetDefense(headerDamageType, …)`
   (`Actor.cpp:7219–7300`):** a hit check does not use one AC number; it sums
   the modifier stat matching `ConvertDamageType(header damageType)`
   (`:4729–4779`) plus the AC total, and the attacker compares
   `roll + rollMod > defense` (`:7574`). BG2 (non-`third`) collapse of the
-  two switches, implemented in `combat.js` `defenseModVsDamageType`:
+  two switches, ported in `Actor.getDefense` (`core/Scriptable/Actor.js`):
   header 1→piercing (5), 3→slashing (6), 4→missile (4), 0/2/default→
   crushing (3); stun 5 and crushing-missile 9 contribute nothing (no
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
@@ -192,9 +193,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   (`:4749–4790`); the style block is live on BG2:EE (`stylbonu.2da` answers
   +1 AC at one single-weapon star, measured). Bare fists are piercing
   (`FIST.damageType = 1`), matching claws.
-* `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield
-  or a two-handed weapon is equipped) — **not ported**; no disc equipping
-  record uses it.
+* `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield or a two-handed weapon is equipped) — ported in `fxAcVsDamageTypePerType`; no disc equipping record uses it.
 
 ## 6. Opcode 98 — regeneration (fx_set_regenerating_state)
 
@@ -232,17 +231,11 @@ The heal clock ticks on `refresh()` passes; upstream's guard is
 `Parameter5 >= gameTime` (`:3492–3496`), so the **first heal lands one
 tick after the set clock and every resync drifts +1** — upstream behavior,
 ported as drift, not rounding. The first apply only sets the clock
-(`:3529–3533` "cannot be used for cheat heals"). Below 0 HP nothing
-heals and the record never resurrects (deviation: upstream strips the
-effect at death instead; the sim's clamp is the observable equivalent).
+(`:3529–3533` "cannot be used for cheat heals"). The heal is `NewBase(IE_HITPOINTS, damage, MOD_ADDITIVE)` (`:3534`), so the ordinary stat clamp caps it; the handler itself has no max-HP or below-zero check. The engine's `fxSetRegenerating` (`plugins/FXOpcodes/handlers.js`) is a line-for-line port, re-checked 2026-12-13; the retired sim's clamp deviation no longer applies.
 
 `VAMPREG.ITM` carries op 98 p1=2 p2=3 = **1 HP every 2 s** — the demo item
 the host shows the effect with; every other mode is proven by synthetic
-records (the disc carries no other regen user). The heal clock rides the
-record as `fx._nextHeal` and the PERCENT points as `fx._regenPoints`
-(deviation: upstream keeps the clock in `fx->Parameter5`, an EE record
-extension the classic 48-byte record lacks, and writes the converted
-points back into `fx->Parameter1` — we never mutate parsed item records).
+records (the disc carries no other regen user). As upstream, the heal clock lives in `fx.Parameter5` and `handlePercentageDamage` writes the converted PERCENT points back into `fx.Parameter1` (`FXOpcodes.cpp:958–968`); the retired sim's `fx._nextHeal` / `fx._regenPoints` side fields are gone.
 `target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
 the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
 engine state and is consumed by the effect pass (`Actor.js:3929`), and
@@ -258,14 +251,9 @@ regen fatigue" — the column comment Interface.cpp:4006 serves for
 `seconds × defaultTicksPerSec` (`GetConHealAmount :3158–3169`). It fires
 on `GameTime % rate == 0` **inside `RefreshPCStats`, which only runs for
 `HasPlayerClass()` actors (`Actor.cpp:2808`) — so it is PC-only**, after the
-luck tail and before the haste APR tail (:2839), not rest-only. The sim
-mirrors it with `applyConRegen` inside the `isPC` limb of the map-tick bracket
-(`map.js refreshActorEffects`; round 234 moved it in from an ungated call —
-monsters must not CON-regen; `isPC` approximates `HasPlayerClass`, the same
-deviation as the other RefreshPCStats limbs). `hpconbon.2da` is **absent from
+luck tail and before the haste APR tail (:2839), not rest-only. The engine ports it inside `Actor.refreshPCStats` (`core/Scriptable/Actor.js`) with `getConHealAmount`, the unsigned `GameTime % rate` test and the ONSCREEN_TEXT "Heal 1" overhead; `refreshEffects` calls it only for player-class actors, as upstream does. `hpconbon.2da` is **absent from
 the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
-(the banter precedent); the loader misses silently (upstream fails the
-game-type load, Interface.cpp:112–114). The rest fast-forward consumer
+(the banter precedent); on a miss `GameData.getAbilityTables` logs upstream's "unable to read" error and uses a zero table (upstream fails the game-type load, Interface.cpp:112–114). The rest fast-forward consumer
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
 add-per-hour) is ported with `Game.restParty` (`core/Game.js:945`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
@@ -307,7 +295,7 @@ pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 Upstream stores stats as `ieDword` = **uint32** (`ie_types.h:30`;
 `Actor.h:448–452`: `stat_t`/`stats_t` are unsigned) — stat underflow
 intentionally wraps (`30 − 35 → 4294967291`), and our
-`stat-mods.test.js` pins that law. AC's signedness is **not** in the stat
+the retired sim's `stat-mods.test.js` pins that law. AC's signedness is **not** in the stat
 array upstream: it lives in the signed `ArmorClass` struct
 (`CombatInfo.h:42–45`, `int total`/`int natural`, `HandleFxBonus(int mod)`).
 
@@ -357,9 +345,8 @@ past the 56-byte record — harmless because the loop re-seeks each header.
 Which header is swung: `Item::GetWeaponHeaderNumber` (`Item.cpp:119–138`)
 returns the first header with `Location == ITEM_LOC_WEAPON (1)` and
 `AttackType == ITEM_AT_MELEE (1)` — ported as
-`findWeaponExtHeader` in `packages/core/src/formats/itm.js`. No such header
-⇒ 0xffff ⇒ GemRB swings the fist item (`Actor.cpp:7125–7133`; our
-`combat.js` `FIST` fallback, 1d2).
+`Item.getWeaponHeaderNumber` in `core/Item.js`. No such header ⇒ 0xffff ⇒
+GemRB swings the fist item (`Actor.cpp:7125–7133`).
 
 A +2 weapon stores positive `THAC0Bonus=2` on disc (BLUN17). With ReverseToHit,
 GetCombatDetails negates that bonus before SetWeaponBonus (`Actor.cpp:6985–6996`).
@@ -375,18 +362,12 @@ mephit claws `S1-3`/`MEPFIR` `1d3`, `S1-2` `1d2` (all
 loc=1/at=1 single headers). The "sides-first" order is what makes `BLUN01`
 read 1d6: u16@0x16=6, u16@0x18=1.
 
-Wiring (deviation): the sim mounts CRE weapons at area boot
-(`area-boot.js loadWeapon`, slot 9 = CRE "Weapon 1", `cre_v1.txt`), the web
-host re-derives `sim.pc.weapon` on each equip/unequip click from the lowest
-existing SLOTTYPE.2DA slot whose col0 mask carries `SLOT.weapon`
-(0x0100). GemRB recomputes per attack and supports the off-hand
-(`IsDualWielding`, `IE_DAMAGEBONUSLEFT/RIGHT`); we keep the main hand only —
-ranged launcher bonuses (`wi.launcherTHAC0Bonus`,
-:6994) and proficiency `GetWSpecialBonus` are backlog. `ReverseToHit` IS set on
-BG2 (`gemrb.ini:146`): upstream reads `THAC0Bonus` unsigned and negates it at
-`GetCombatDetails` (`Actor.cpp:6995`); we read it signed and subtract in
-`combat.js` — the same net threshold (round-308 correction; the earlier "never
-set on BG2 discs" note was wrong).
+Wiring: the engine resolves the weapon per attack, as upstream does
+(`Actor.getCombatDetails`, with the off-hand through `isDualWielding` and the
+launcher bonus in `launcherTHAC0Bonus`). `ReverseToHit` IS set on BG2
+(`gemrb.ini:146`): upstream reads `THAC0Bonus` unsigned and negates it at
+`GetCombatDetails` (`Actor.cpp:6995`). (The retired sim mounted one main-hand
+weapon at area boot and subtracted a signed bonus for the same net threshold.)
 
 ### Hand modifiers and equipped armor
 
@@ -480,16 +461,14 @@ census of opcode 173 is **exactly three records** — one in each of
 outside `[featuresOffset, extHeadersOffset)` for rings), all
 `p1=100 p2=0 timing=INSTANT_WHILE_EQUIPPED(2) duration=0` → poison-immune
 rings, proven end-to-end (equip → RESISTPOISON 100 → 0 poison damage) by
-the archived SIM fixture `poison-real-disc.test.js`. The live
+the archived sim fixture `poison-real-disc.test.js`. The live
 `itm-real-disc.test.js` covers the equipping-block decode. Opcode 25 and 11
 have zero users in the demo. `fxopcodes.test.js` covers the live port with
 synthetic effect records.
 
 Ported, as in §6: the poisoned portrait icon (`:1940` third arg,
 `addPortraitIcon` in the poison handlers) and `Timers.checkHP`-style spawn
-suppression (`Actor.js:3929`); `FX_ABORT` has no sim-level channel, so PERCENT
-exhaustion and ENVENOM self-removal return the new `FX_RESULT.REMOVE`,
-which `_applyStep` maps to the upstream unconditional tombstone; the
-`STAT_SET(IE_HELD)`/`STATE_SET` pairs write the sim's stat stack and
-`IE_STATE_ID` modified bits directly (hold-state enforcement on the actor
-is combat backlog — `immobileTarget` already reads IE_HELD/STATE_SLEEP).
+suppression (`Actor.js:3929`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
+engine's `EffectQueue` tombstones as upstream does; ENVENOM applies a
+Constitution-modifier copy of itself directly. The
+`STAT_SET(IE_HELD)` / `STATE_SET` pairs write the actor's stats directly.

@@ -140,7 +140,7 @@ lighting, global tint.
   `Cycle = one_file[stance] * 16 + Orient` (`CharAnimations.cpp:1281`).
 - **Frame clock**: the first (body) part calls `Animation::NextFrame()`
   (`Animation.cpp:71–121` — 15 fps default `ANI_DEFAULT_FRAMERATE 15.0f`,
-  `Animation.h:19`; ported literally in `apps/web/sprites.js`), every other
+  `Animation.h:19`; ported in `core/Animation.js`), every other
   part follows with `GetSyncedNextFrame(*first)` (`Animation.cpp:126`);
   immobile actors hold the last frame (`Actor.cpp:8445–8451`). Clocks are
   wall-time (`GetMilliseconds`) — animation advances even while scripts are

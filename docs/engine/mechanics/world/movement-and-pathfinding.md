@@ -1,11 +1,10 @@
-# Spec: movement, searchmap, pathfinding
+# Movement, searchmap, pathfinding
 
 Ground truth: `core/Scriptable/Movable.cpp`, `core/PathFinder.cpp`,
 `core/Map.cpp`, `core/Scriptable/Actor.cpp` (GemRB master; lines verified
 this round). The direct engine supports GemRB's immediate, zero-worker
 queued, and worker-backed request modes. Immediate is the default in the
-absence of an injected worker factory. The legacy sim retains its
-synchronous route implementation.
+absence of an injected worker factory.
 
 ## 1. Coordinates & maps
 
@@ -33,12 +32,11 @@ synchronous route implementation.
   overwrite walkable terrain but never walk through walls; doors repaint
   the shared map on open/close, actors re-stamp after.
 
-The sim tracks the exact cell, size and actor key painted by each
-`Movable`. The next step or `AreaMap.moveActorTo` clears that footprint,
-mirroring the `ClearSearchMapFor` call on removal (`Map.cpp:2588–2600`).
-`oldPos` can still refer to the preceding step, so using it for cleanup
-left the current footprint behind after a crossing. The travel regression
-walks across several cells, transfers the actor, and checks the source grid.
+The engine keeps upstream's `ActorSearchMapData` records (`PathFinder.h:44–51`:
+identity, position, searchmap cell, circle size, PC flag) and repaints through
+`ClearSearchMapFor` (`PathFinder.cpp:647–700`), which removal also calls
+(`Map.cpp:2588–2600`). Both live in `core/PathFinder.js`, pinned by
+`search-map-runtime.test.js`.
 
 ## 2. DoStepForActor + DoStep (per tick, Map.cpp:678 → Movable.cpp)
 
@@ -79,7 +77,10 @@ StepTime, modal reset and comment timing still arrive through engine
 services. Worker request lifecycle and stale-result trimming remain
 follow-up ports (`Actor.cpp:5310–5384`, `Movable.cpp:585–615,648–696`).
 
-The following pseudocode describes the legacy simulation.
+The following pseudocode summarizes GemRB's `DoStepForActor` and `DoStep`.
+It was first written for the retired `@grb/sim`, so its "sync port" side notes
+describe that port; the engine's `core/Scriptable/Movable.js` follows the
+upstream states directly.
 
 ```
 DoStepForActor(actor, ticks):
@@ -441,7 +442,7 @@ DOOR_OPAQUE is **replaced wholesale by SIDEWALL** — opaque doors block LOS
 without the ray ever asking about doors. IMPASSABLE (bit 0),
 DOOR_IMPASSABLE and ACTOR stamps never block. SIDEWALL arrives from SR.bmp
 terrain nibble 10 (`AREImporter.cpp:59–77`, `terrain.2da`-overridable); the
-demo's AR0601 ships none (census in `los-real-disc.test.js`).
+demo's AR0601 ships none (census in the retired sim's `los-real-disc.test.js`).
 
 Both consumers of this predicate are now ported: AttackCore's LOS redirect
 (GSUtils.cpp:1585, round 67) and the `PF_SIGHT` goal filter (PathFinder.cpp:
@@ -453,25 +454,25 @@ with `w = h = 2` — used by `FindPath`'s goal test). Both share
 `IsNoOpaqueBlockerOnTheLine`. The cell overload's `current === target` entry
 test (`Step` returns false immediately, PathFinder.h:388) is why a cell always
 "sees" itself — and why `FindPath` needs no sight gate on its exact-goal-cell
-leg (PathFinder.cpp:453). Port: `GridRayCast` (statics `fromPixels`/
-`fromCells`), `isVisibleLOS` + `isVisibleLOSFromCells` (the shared
-`noOpaqueBlocker` walk), and the `pfSight = true` option on `findPath` in
-`packages/sim/src/pathfinder.js` (fixup table built at module load), surfaced
-as `AreaMap::isVisibleLOS`; JS deviations: `x & -m === x * m` for 0/1 masks
-(32-bit `&`), no searchmap ⇒ visible, `pfSight:false` exposed only for tests
-— no game caller ever clears it, matching upstream's caller law.
+leg (PathFinder.cpp:453). Port: `core/PathFinder.js` — `gridRayCast` (a
+generator over the ray), `isVisibleLOS` (a SIDEWALL anywhere on the ray blocks
+sight, PathFinder.cpp:831–834), `getBlockedInLine{,Tile}`, `isLineWalkable`,
+`isWalkableTo` and `findPath` with the `PF.SIGHT` flag (PathFinder.h:150–154) —
+surfaced as `Map.isVisibleLOS` in `core/Map.js`.
 
 ## 8. Port mapping
 
-| GemRB                             | grb-js                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| searchmap (TileMap)               | `packages/core` WED decode → `packages/sim/src/searchmap.js`                                       |
-| `Map::BlockSearchMapFor` etc.     | `packages/sim/src/map.js` (Map already owns searchmap)                                             |
-| `Movable`                         | `packages/sim/src/movable.js` (Actor mixin or field)                                               |
-| `PathFinder::FindPath`            | `packages/sim/src/pathfinder.js` — pure fn (sync)                                                  |
-| `ScaleDeltas/NormalizeDeltas`     | same file                                                                                          |
-| `Map::IsVisibleLOS`+`GridRayCast` | same file — `isVisibleLOS`, `GridRayCast` (§7)                                                     |
-| circle templates                  | `circles 2da`? (GemRB: `Gamedata::GetStepTime`, circle data from `CIRCLES.2DA` — port as resource) |
+| GemRB                             | grb-js                                                                                                           |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| searchmap (TileMap)               | `core/TileProps.js` (searchmap bits, circle spans) and `core/Map.js`                                             |
+| `Map::BlockSearchMapFor` etc.     | `core/Map.js`, called from `core/Scriptable/Actor.js` and `Movable.js`                                           |
+| `Movable`                         | `core/Scriptable/Movable.js` (`DoStep`, `BumpAway`, `FindBumpSpot`)                                              |
+| `PathFinder::FindPath`            | `core/PathFinder.js`; requests through `PathFinderRequest.js` / `PathFinderScheduler.js` / `PathFinderWorker.js` |
+| `ScaleDeltas/NormalizeDeltas`     | `core/PathFinder.js`                                                                                             |
+| `Map::IsVisibleLOS`+`GridRayCast` | `core/PathFinder.js` (`isVisibleLOS`, `gridRayCast`, §7), surfaced on `core/Map.js`                              |
+| `GameData::GetStepTime`           | `core/GameData.js`                                                                                               |
+
+All paths are under `packages/engine/src/`.
 
 ## 9. Tests
 
@@ -480,9 +481,10 @@ GemRB can bump an idle, nonhostile party member outside combat. The
 mover must be controllable or have `IE_NPCBUMP`, and a sitting or
 moving blocker is excluded (`Actor.cpp:6308–6317`). The bump records
 the old position and tries a spot to the side before a nearest-cell
-fallback (`Movable.cpp:246–268/482–495`). The sim still avoids
-bumping party members. The real rescue test issues a separate move
-to Imoen first because she joins while standing in the doorway.
+fallback (`Movable.cpp:246–268/482–495`). The engine ports both
+halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
+`core/Scriptable/Actor.js`, and `bumpAway` / `findBumpSpot` /
+`bumpBack` in `core/Scriptable/Movable.js`.
 
 - `find-path.test.js` pins `ScaleDeltas` straight/half/diagonal/sub-pixel
   float32 values, clamping and signed zero; `NormalizeDeltas` component signs
@@ -496,11 +498,11 @@ to Imoen first because she joins while standing in the doorway.
   reaching across the wall — default refuses the out-of-sight stop and routes
   to the first in-range cell that sees the destination; `pfSight:false`
   accepts the out-of-sight stop; `goalDistancePx:0` reaches the dest cell
-  regardless (exact-cell leg). `pathfinder.test.js` (round 68).
+  regardless (exact-cell leg). the retired sim's `pathfinder.test.js` (round 68).
 - LOS rays: cell-mode self-ray clear, target-cell SIDEWALL blocks, IMPASSABLE
   and ACTOR don't, DOOR_OPAQUE blocks via the fixup; AttackCore integration on
-  a wall map (attack → swing vs walk-around), `los.test.js`; real-disc census
-  (AR0601 zero SIDEWALL ⇒ corner-to-corner visible), `los-real-disc.test.js`.
+  a wall map (attack → swing vs walk-around), the retired sim's `los.test.js`; real-disc census
+  (AR0601 zero SIDEWALL ⇒ corner-to-corner visible), the retired sim's `los-real-disc.test.js`.
 - stamp/door interaction: actor in a room with closed door → path fails;
   door opens (DOOR_IMPASSABLE cleared) → path found (re-path path).
 - DoStep golden trace: BG2 rate-15 straight walk (11.32 px/tick folded to
@@ -511,11 +513,11 @@ to Imoen first because she joins while standing in the doorway.
   it, path re-issued every 15 ticks (assert tick counts); parked actor
   leaves → walk resumes on the next retry boundary.
 - property: A* never passes an IMPASSABLE/UNREACHABLE cell (random maps).
-- LOS (`los.test.js`): DDA cell traces (start skipped, target yielded, tie
+- LOS (the retired sim's `los.test.js`): DDA cell traces (start skipped, target yielded, tie
   takes both axes), the fixup truth table (SIDEWALL/DOOR_OPAQUE block;
   DOOR_IMPASSABLE/ACTOR/IMPASSABLE don't), start-vs-target-cell asymmetry,
   out-of-range cells never block; AttackCore integration: in reach behind a
-  wall ⇒ walk, wall gone ⇒ swing. `los-real-disc.test.js`: AR0601 SR census
+  wall ⇒ walk, wall gone ⇒ swing. the retired sim's `los-real-disc.test.js`: AR0601 SR census
   (zero SIDEWALL cells — the leg is inert on demo data).
 
 ## Movable stance/oracle batch (round 1222, verified)
@@ -618,11 +620,6 @@ drawn actors, traversability cache tokens), and `Test_SaveGame.cpp` /
 current gaps. `Test_Orient.cpp`, `Test_MurmurHash.cpp`, `Test_Palette.cpp`,
 `Test_BucketPriorityQueue.cpp` and `Test_DataStream.cpp` are small enough to
 port as pins the same way.
-
-The `packages/sim` paths in §7–§8 above are historical: the live implementation
-is `packages/engine/src/core/PathFinder.js` (`gridRayCast` /
-`accumulateAlongTheLine` / `getBlockedInLine{,Tile}` / `isVisibleLOS` /
-`isLineWalkable` / `isWalkableTo` / `findPath`).
 
 ## Upstream suite, part 2: value semantics and the open-set laws (round 1504)
 

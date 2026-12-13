@@ -11,8 +11,8 @@ counterpart (port-specific helpers, header-only ports, or module splits).
 
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
-| core    | 132        | 132    | 0      | 222        | 41    |
-| plugins | 70         | 70     | 0      | 85         | 3     |
+| core    | 132        | 132    | 0      | 224        | 42    |
+| plugins | 70         | 70     | 0      | 86         | 4     |
 
 Deferred by owner: **video** (movies/SDLVideo) skipped; **audio** deferred. These appear
 in the missed lists tagged 🎬/🔊 and are not boot blockers.
@@ -26,12 +26,13 @@ _None._
 - `core/Avatars.js`
 - `core/CharGen.js`
 - `core/CombatDetails.js`
-- `core/DialogFlags.js`
 - `core/DualClass.js`
+- `core/EffectQueueFactory.js`
 - `core/GameScript/ActionLinks.js`
 - `core/GameScript/ActionParams.js`
 - `core/GameScript/DialogLinks.js`
 - `core/GameScript/JournalLinks.js`
+- `core/GameScript/ScriptDebugLog.js`
 - `core/GameScript/ScriptFlags.js`
 - `core/GameScript/ScriptLinks.js`
 - `core/GameScript/ScriptTables.js`
@@ -47,9 +48,11 @@ _None._
 - `core/ResourceMgr.js`
 - `core/Resources/base64.js`
 - `core/Resources/contracts.js`
+- `core/Resources/game-path.js`
 - `core/Resources/game-sources.js`
 - `core/Resources/memory-fs.js`
 - `core/Resources/resource-types.js`
+- `core/Resources/tilesets.js`
 - `core/Rest.js`
 - `core/Searchmap.js`
 - `core/ServiceCache.js`
@@ -60,9 +63,8 @@ _None._
 - `core/Streams/Encryption.js`
 - `core/Table.js`
 - `core/VarFile.js`
-- `core/Video/AreaCensus.js`
 - `core/Video/AreaView.js`
-- `core/Video/RgbaCanvas.js`
+- `core/Video/RgbaSurface.js`
 
 ## Plugins — missed GemRB .cpp
 
@@ -72,7 +74,8 @@ _None._
 
 - `plugins/AREImporter/AREFormat.js`
 - `plugins/FXOpcodes/handlers.js`
-- `plugins/TTFImporter/FNT.js`
+- `plugins/OGGReader/vorbisfile.js`
+- `plugins/SDLVideo/SDL.js`
 
 ## Ported core .cpp → engine .js
 
@@ -213,75 +216,75 @@ _None._
 
 ## Ported plugin .cpp → engine .js
 
-| GemRB                                             | Engine                                                             |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| `plugins/2DAImporter/2DAImporter.cpp`             | `plugins/2DAImporter/2DAImporter/2DAImporter.js`                   |
-| `plugins/ACMReader/ACMReader.cpp`                 | `plugins/ACMReader/ACMReader/ACMReader.js`                         |
-| `plugins/ACMReader/decoder.cpp`                   | `plugins/ACMReader/ACMReader/decoder.js`                           |
-| `plugins/ACMReader/unpacker.cpp`                  | `plugins/ACMReader/ACMReader/unpacker.js`                          |
-| `plugins/AREImporter/AREImporter.cpp`             | `plugins/AREImporter/AREImporter/AREImporter.js`                   |
-| `plugins/BAMImporter/BAMFontManager.cpp`          | `plugins/BAMImporter/BAMImporter/BAMFontManager.js`                |
-| `plugins/BAMImporter/BAMImporter.cpp`             | `plugins/BAMImporter/BAMImporter/BAMImporter.js`                   |
-| `plugins/BIFImporter/BIFImporter.cpp`             | `plugins/BIFImporter/BIFImporter/BIFImporter.js`                   |
-| `plugins/BIKPlayer/BIKPlayer.cpp`                 | `plugins/BIKPlayer/BIKPlayer/BIKPlayer.js`                         |
-| `plugins/BIKPlayer/GetBitContext.cpp`             | `plugins/BIKPlayer/BIKPlayer/GetBitContext.js`                     |
-| `plugins/BIKPlayer/dct.cpp`                       | `plugins/BIKPlayer/BIKPlayer/dct.js`                               |
-| `plugins/BIKPlayer/fft.cpp`                       | `plugins/BIKPlayer/BIKPlayer/fft.js`                               |
-| `plugins/BIKPlayer/mem.cpp`                       | `plugins/BIKPlayer/BIKPlayer/mem.js`                               |
-| `plugins/BIKPlayer/rational.cpp`                  | `plugins/BIKPlayer/BIKPlayer/rational.js`                          |
-| `plugins/BIKPlayer/rdft.cpp`                      | `plugins/BIKPlayer/BIKPlayer/rdft.js`                              |
-| `plugins/BMPImporter/BMPImporter.cpp`             | `plugins/BMPImporter/BMPImporter/BMPImporter.js`                   |
-| `plugins/BMPWriter/BMPWriter.cpp`                 | `plugins/BMPWriter/BMPWriter/BMPWriter.js`                         |
-| `plugins/CHUImporter/CHUImporter.cpp`             | `plugins/CHUImporter/CHUImporter/CHUImporter.js`                   |
-| `plugins/CREImporter/CREImporter.cpp`             | `plugins/CREImporter/CREImporter/CREImporter.js`                   |
-| `plugins/DLGImporter/DLGImporter.cpp`             | `plugins/DLGImporter/DLGImporter/DLGImporter.js`                   |
-| `plugins/DirectoryImporter/DirectoryImporter.cpp` | `plugins/DirectoryImporter/DirectoryImporter/DirectoryImporter.js` |
-| `plugins/EFFImporter/EFFImporter.cpp`             | `plugins/EFFImporter/EFFImporter/EFFImporter.js`                   |
-| `plugins/FXOpcodes/FXOpcodes.cpp`                 | `plugins/FXOpcodes/FXOpcodes/FXOpcodes.js`                         |
-| `plugins/GAMImporter/GAMImporter.cpp`             | `plugins/GAMImporter/GAMImporter/GAMImporter.js`                   |
-| `plugins/GUIScript/GUIScript.cpp`                 | `plugins/GUIScript/GUIScript/GUIScript.js`                         |
-| `plugins/GUIScript/PythonConversions.cpp`         | `plugins/GUIScript/GUIScript/PythonConversions.js`                 |
-| `plugins/GUIScript/PythonErrors.cpp`              | `plugins/GUIScript/GUIScript/PythonErrors.js`                      |
-| `plugins/IDSImporter/IDSImporter.cpp`             | `plugins/IDSImporter/IDSImporter/IDSImporter.js`                   |
-| `plugins/INIImporter/INIImporter.cpp`             | `plugins/INIImporter/INIImporter/INIImporter.js`                   |
-| `plugins/ITMImporter/ITMImporter.cpp`             | `plugins/ITMImporter/ITMImporter/ITMImporter.js`                   |
-| `plugins/IWDOpcodes/IWDOpcodes.cpp`               | `plugins/IWDOpcodes/IWDOpcodes/IWDOpcodes.js`                      |
-| `plugins/KEYImporter/KEYImporter.cpp`             | `plugins/KEYImporter/KEYImporter/KEYImporter.js`                   |
-| `plugins/MOSImporter/MOSImporter.cpp`             | `plugins/MOSImporter/MOSImporter/MOSImporter.js`                   |
-| `plugins/MUSImporter/MUSImporter.cpp`             | `plugins/MUSImporter/MUSImporter/MUSImporter.js`                   |
-| `plugins/MVEPlayer/MVEPlayer.cpp`                 | `plugins/MVEPlayer/MVEPlayer/MVEPlayer.js`                         |
-| `plugins/MVEPlayer/mveaudiodec.cpp`               | `plugins/MVEPlayer/MVEPlayer/mveaudiodec.js`                       |
-| `plugins/MVEPlayer/mvevideodec16.cpp`             | `plugins/MVEPlayer/MVEPlayer/mvevideodec16.js`                     |
-| `plugins/MVEPlayer/mvevideodec8.cpp`              | `plugins/MVEPlayer/MVEPlayer/mvevideodec8.js`                      |
-| `plugins/NullSound/NullSound.cpp`                 | `plugins/NullSound/NullSound/NullSound.js`                         |
-| `plugins/NullSource/NullSource.cpp`               | `plugins/NullSource/NullSource/NullSource.js`                      |
-| `plugins/OGGReader/OGGReader.cpp`                 | `plugins/OGGReader/OGGReader/OGGReader.js`                         |
-| `plugins/OpenALAudio/OpenALAudio.cpp`             | `plugins/OpenALAudio/OpenALAudio/OpenALAudio.js`                   |
-| `plugins/PLTImporter/PLTImporter.cpp`             | `plugins/PLTImporter/PLTImporter/PLTImporter.js`                   |
-| `plugins/PNGImporter/PNGImporter.cpp`             | `plugins/PNGImporter/PNGImporter/PNGImporter.js`                   |
-| `plugins/PROImporter/PROImporter.cpp`             | `plugins/PROImporter/PROImporter/PROImporter.js`                   |
-| `plugins/PSTOpcodes/PSTOpcodes.cpp`               | `plugins/PSTOpcodes/PSTOpcodes/PSTOpcodes.js`                      |
-| `plugins/PVRZImporter/PVRZImporter.cpp`           | `plugins/PVRZImporter/PVRZImporter/PVRZImporter.js`                |
-| `plugins/SAVImporter/SAVImporter.cpp`             | `plugins/SAVImporter/SAVImporter/SAVImporter.js`                   |
-| `plugins/SDLAudio/ChannelManager.cpp`             | `plugins/SDLAudio/SDLAudio/ChannelManager.js`                      |
-| `plugins/SDLAudio/SDLAudio.cpp`                   | `plugins/SDLAudio/SDLAudio/SDLAudio.js`                            |
-| `plugins/SDLVideo/DPadSoftKeyboard.cpp`           | `plugins/SDLVideo/SDLVideo/DPadSoftKeyboard.js`                    |
-| `plugins/SDLVideo/GLSLProgram.cpp`                | `plugins/SDLVideo/SDLVideo/GLSLProgram.js`                         |
-| `plugins/SDLVideo/GamepadControl.cpp`             | `plugins/SDLVideo/SDLVideo/GamepadControl.js`                      |
-| `plugins/SDLVideo/SDL12Video.cpp`                 | `plugins/SDLVideo/SDLVideo/SDL12Video.js`                          |
-| `plugins/SDLVideo/SDL20Video.cpp`                 | `plugins/SDLVideo/SDLVideo/SDL20Video.js`                          |
-| `plugins/SDLVideo/SDLSurfaceSprite2D.cpp`         | `plugins/SDLVideo/SDLVideo/SDLSurfaceSprite2D.js`                  |
-| `plugins/SDLVideo/SDLVideo.cpp`                   | `plugins/SDLVideo/SDLVideo/SDLVideo.js`                            |
-| `plugins/SPLImporter/SPLImporter.cpp`             | `plugins/SPLImporter/SPLImporter/SPLImporter.js`                   |
-| `plugins/STOImporter/STOImporter.cpp`             | `plugins/STOImporter/STOImporter/STOImporter.js`                   |
-| `plugins/TISImporter/TISImporter.cpp`             | `plugins/TISImporter/TISImporter/TISImporter.js`                   |
-| `plugins/TLKImporter/TLKImporter.cpp`             | `plugins/TLKImporter/TLKImporter/TLKImporter.js`                   |
-| `plugins/TLKImporter/TlkOverride.cpp`             | `plugins/TLKImporter/TLKImporter/TlkOverride.js`                   |
-| `plugins/TTFImporter/Freetype.cpp`                | `plugins/TTFImporter/TTFImporter/Freetype.js`                      |
-| `plugins/TTFImporter/TTFFont.cpp`                 | `plugins/TTFImporter/TTFImporter/TTFFont.js`                       |
-| `plugins/TTFImporter/TTFFontManager.cpp`          | `plugins/TTFImporter/TTFImporter/TTFFontManager.js`                |
-| `plugins/VLCPlayer/VLCPlayer.cpp`                 | `plugins/VLCPlayer/VLCPlayer/VLCPlayer.js`                         |
-| `plugins/WAVReader/WAVReader.cpp`                 | `plugins/WAVReader/WAVReader/WAVReader.js`                         |
-| `plugins/WEDImporter/WEDImporter.cpp`             | `plugins/WEDImporter/WEDImporter/WEDImporter.js`                   |
-| `plugins/WMPImporter/WMPImporter.cpp`             | `plugins/WMPImporter/WMPImporter/WMPImporter.js`                   |
-| `plugins/ZLibManager/ZLibManager.cpp`             | `plugins/ZLibManager/ZLibManager/ZLibManager.js`                   |
+| GemRB                                             | Engine                                           |
+| ------------------------------------------------- | ------------------------------------------------ |
+| `plugins/2DAImporter/2DAImporter.cpp`             | `plugins/2DAImporter/2DAImporter.js`             |
+| `plugins/ACMReader/ACMReader.cpp`                 | `plugins/ACMReader/ACMReader.js`                 |
+| `plugins/ACMReader/decoder.cpp`                   | `plugins/ACMReader/decoder.js`                   |
+| `plugins/ACMReader/unpacker.cpp`                  | `plugins/ACMReader/unpacker.js`                  |
+| `plugins/AREImporter/AREImporter.cpp`             | `plugins/AREImporter/AREImporter.js`             |
+| `plugins/BAMImporter/BAMFontManager.cpp`          | `plugins/BAMImporter/BAMFontManager.js`          |
+| `plugins/BAMImporter/BAMImporter.cpp`             | `plugins/BAMImporter/BAMImporter.js`             |
+| `plugins/BIFImporter/BIFImporter.cpp`             | `plugins/BIFImporter/BIFImporter.js`             |
+| `plugins/BIKPlayer/BIKPlayer.cpp`                 | `plugins/BIKPlayer/BIKPlayer.js`                 |
+| `plugins/BIKPlayer/GetBitContext.cpp`             | `plugins/BIKPlayer/GetBitContext.js`             |
+| `plugins/BIKPlayer/dct.cpp`                       | `plugins/BIKPlayer/dct.js`                       |
+| `plugins/BIKPlayer/fft.cpp`                       | `plugins/BIKPlayer/fft.js`                       |
+| `plugins/BIKPlayer/mem.cpp`                       | `plugins/BIKPlayer/mem.js`                       |
+| `plugins/BIKPlayer/rational.cpp`                  | `plugins/BIKPlayer/rational.js`                  |
+| `plugins/BIKPlayer/rdft.cpp`                      | `plugins/BIKPlayer/rdft.js`                      |
+| `plugins/BMPImporter/BMPImporter.cpp`             | `plugins/BMPImporter/BMPImporter.js`             |
+| `plugins/BMPWriter/BMPWriter.cpp`                 | `plugins/BMPWriter/BMPWriter.js`                 |
+| `plugins/CHUImporter/CHUImporter.cpp`             | `plugins/CHUImporter/CHUImporter.js`             |
+| `plugins/CREImporter/CREImporter.cpp`             | `plugins/CREImporter/CREImporter.js`             |
+| `plugins/DLGImporter/DLGImporter.cpp`             | `plugins/DLGImporter/DLGImporter.js`             |
+| `plugins/DirectoryImporter/DirectoryImporter.cpp` | `plugins/DirectoryImporter/DirectoryImporter.js` |
+| `plugins/EFFImporter/EFFImporter.cpp`             | `plugins/EFFImporter/EFFImporter.js`             |
+| `plugins/FXOpcodes/FXOpcodes.cpp`                 | `plugins/FXOpcodes/FXOpcodes.js`                 |
+| `plugins/GAMImporter/GAMImporter.cpp`             | `plugins/GAMImporter/GAMImporter.js`             |
+| `plugins/GUIScript/GUIScript.cpp`                 | `plugins/GUIScript/GUIScript.js`                 |
+| `plugins/GUIScript/PythonConversions.cpp`         | `plugins/GUIScript/PythonConversions.js`         |
+| `plugins/GUIScript/PythonErrors.cpp`              | `plugins/GUIScript/PythonErrors.js`              |
+| `plugins/IDSImporter/IDSImporter.cpp`             | `plugins/IDSImporter/IDSImporter.js`             |
+| `plugins/INIImporter/INIImporter.cpp`             | `plugins/INIImporter/INIImporter.js`             |
+| `plugins/ITMImporter/ITMImporter.cpp`             | `plugins/ITMImporter/ITMImporter.js`             |
+| `plugins/IWDOpcodes/IWDOpcodes.cpp`               | `plugins/IWDOpcodes/IWDOpcodes.js`               |
+| `plugins/KEYImporter/KEYImporter.cpp`             | `plugins/KEYImporter/KEYImporter.js`             |
+| `plugins/MOSImporter/MOSImporter.cpp`             | `plugins/MOSImporter/MOSImporter.js`             |
+| `plugins/MUSImporter/MUSImporter.cpp`             | `plugins/MUSImporter/MUSImporter.js`             |
+| `plugins/MVEPlayer/MVEPlayer.cpp`                 | `plugins/MVEPlayer/MVEPlayer.js`                 |
+| `plugins/MVEPlayer/mveaudiodec.cpp`               | `plugins/MVEPlayer/mveaudiodec.js`               |
+| `plugins/MVEPlayer/mvevideodec16.cpp`             | `plugins/MVEPlayer/mvevideodec16.js`             |
+| `plugins/MVEPlayer/mvevideodec8.cpp`              | `plugins/MVEPlayer/mvevideodec8.js`              |
+| `plugins/NullSound/NullSound.cpp`                 | `plugins/NullSound/NullSound.js`                 |
+| `plugins/NullSource/NullSource.cpp`               | `plugins/NullSource/NullSource.js`               |
+| `plugins/OGGReader/OGGReader.cpp`                 | `plugins/OGGReader/OGGReader.js`                 |
+| `plugins/OpenALAudio/OpenALAudio.cpp`             | `plugins/OpenALAudio/OpenALAudio.js`             |
+| `plugins/PLTImporter/PLTImporter.cpp`             | `plugins/PLTImporter/PLTImporter.js`             |
+| `plugins/PNGImporter/PNGImporter.cpp`             | `plugins/PNGImporter/PNGImporter.js`             |
+| `plugins/PROImporter/PROImporter.cpp`             | `plugins/PROImporter/PROImporter.js`             |
+| `plugins/PSTOpcodes/PSTOpcodes.cpp`               | `plugins/PSTOpcodes/PSTOpcodes.js`               |
+| `plugins/PVRZImporter/PVRZImporter.cpp`           | `plugins/PVRZImporter/PVRZImporter.js`           |
+| `plugins/SAVImporter/SAVImporter.cpp`             | `plugins/SAVImporter/SAVImporter.js`             |
+| `plugins/SDLAudio/ChannelManager.cpp`             | `plugins/SDLAudio/ChannelManager.js`             |
+| `plugins/SDLAudio/SDLAudio.cpp`                   | `plugins/SDLAudio/SDLAudio.js`                   |
+| `plugins/SDLVideo/DPadSoftKeyboard.cpp`           | `plugins/SDLVideo/DPadSoftKeyboard.js`           |
+| `plugins/SDLVideo/GLSLProgram.cpp`                | `plugins/SDLVideo/GLSLProgram.js`                |
+| `plugins/SDLVideo/GamepadControl.cpp`             | `plugins/SDLVideo/GamepadControl.js`             |
+| `plugins/SDLVideo/SDL12Video.cpp`                 | `plugins/SDLVideo/SDL12Video.js`                 |
+| `plugins/SDLVideo/SDL20Video.cpp`                 | `plugins/SDLVideo/SDL20Video.js`                 |
+| `plugins/SDLVideo/SDLSurfaceSprite2D.cpp`         | `plugins/SDLVideo/SDLSurfaceSprite2D.js`         |
+| `plugins/SDLVideo/SDLVideo.cpp`                   | `plugins/SDLVideo/SDLVideo.js`                   |
+| `plugins/SPLImporter/SPLImporter.cpp`             | `plugins/SPLImporter/SPLImporter.js`             |
+| `plugins/STOImporter/STOImporter.cpp`             | `plugins/STOImporter/STOImporter.js`             |
+| `plugins/TISImporter/TISImporter.cpp`             | `plugins/TISImporter/TISImporter.js`             |
+| `plugins/TLKImporter/TLKImporter.cpp`             | `plugins/TLKImporter/TLKImporter.js`             |
+| `plugins/TLKImporter/TlkOverride.cpp`             | `plugins/TLKImporter/TlkOverride.js`             |
+| `plugins/TTFImporter/Freetype.cpp`                | `plugins/TTFImporter/Freetype.js`                |
+| `plugins/TTFImporter/TTFFont.cpp`                 | `plugins/TTFImporter/TTFFont.js`                 |
+| `plugins/TTFImporter/TTFFontManager.cpp`          | `plugins/TTFImporter/TTFFontManager.js`          |
+| `plugins/VLCPlayer/VLCPlayer.cpp`                 | `plugins/VLCPlayer/VLCPlayer.js`                 |
+| `plugins/WAVReader/WAVReader.cpp`                 | `plugins/WAVReader/WAVReader.js`                 |
+| `plugins/WEDImporter/WEDImporter.cpp`             | `plugins/WEDImporter/WEDImporter.js`             |
+| `plugins/WMPImporter/WMPImporter.cpp`             | `plugins/WMPImporter/WMPImporter.js`             |
+| `plugins/ZLibManager/ZLibManager.cpp`             | `plugins/ZLibManager/ZLibManager.js`             |

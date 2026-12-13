@@ -109,8 +109,7 @@ never-detected (`Container.h:44`)" — that is a misquote; corrected here
 success iff **strict** `skill > (signed) DiscoveryDiff` (`:287` — the u16
 ARE word is cast **signed**, so any difficulty > 32767 wraps negative and
 skill 0 beats it; quirk kept); on success `Flags |= DOOR_FOUND` (`:288`,
-flips `Visible()`), plays `DS_FOUNDSECRET` on the Hits channel (`:289`,
-audio host unported), and queues `trigger_detected (0x54)` with the
+flips `Visible()`), plays `DS_FOUNDSECRET` on the Hits channel (`:289`, engine `playFoundSecret`), and queues `trigger_detected (0x54)` with the
 **actorID** on the BG2 branch (`:293`); the `HAS_EE_EFFECTS` branch
 (`:291`, `trigger_secreddoordetected` — upstream's typo'd name, absent from
 `Scriptable.h`) is EE-only and dead on BG2.
@@ -143,10 +142,10 @@ detector in the tree (`SetTrapDetected` is called only from
 `Actor.cpp:6556–6590`, `Modal::DetectTraps` passes validation as a no-op
 case; `ModalSpellSkillCheck` `Actor.cpp:11005–11035` requires
 `IE_TRAPS > 0`; the `Modal.Spell` re-cast machinery `Actor.cpp:6619–6628` +
-`ApplyModal` `:8034–8039`) drives a GUI search cursor and is unported —
-the modal subsystem is backlog (doors.md §10). The gameplay loop upstream
-is therefore: FindTraps = "enter search mode" cursor state; the sim model
-holds no per-tick detector behind it.
+`ApplyModal` `:8034–8039`) drives a GUI search cursor; the engine ports it
+in `core/Scriptable/Actor.js` ([modal states](modal-states.md)). The gameplay
+loop upstream is therefore: FindTraps = "enter search mode" cursor state, with
+no per-tick detector behind it.
 
 ## Disarming — `Highlightable::TryDisarm` (`Highlightable.cpp:270–317`)
 
@@ -221,8 +220,7 @@ for the small clickable-radius regions) contains the actor:
 - `IF_INTRAP` is set on a spring and cleared once the actor leaves every trap
   region.
 
-The legacy sim clears the latch after leaving its trap regions. The direct
-engine clears it at the start of actor-state bookkeeping when the specific
+The engine clears the latch at the start of actor-state bookkeeping when the specific
 latched region lacks a polygon or the actor has left that polygon
 (`Actor.cpp:7877–7881`, `Map.cpp:3386–3397`). It allows the authored use-point
 distance fallback for proximity regions and sends `harmlessentered` when
@@ -381,21 +379,9 @@ it). GemRB `SLOT_EFFECT_FIST=2 LEFT=6 MELEE=4` (`Interface.h:222/226`),
 fist slot 10, left/shield 9, melee base 38; `GetEquippedSlot()` =
 `IW_NO_EQUIPPED (1000, Inventory.h:62)` in the slot → fist.
 
-## Host seam
-
-- Model stats: `actor.thieving = {lockpicking, traps, pickpocket, luck}`
-  (explicit — the legacy ×10 CRE skill bytes are **not** read, see
-  cre-format spec). `packages/sim/src/interaction.js` menu gating reads
-  `actor.thieving` (falls back to a host-attached `cre.skills`).
-- Synthetic web PC: thieving 18/15/18/0, STR 18/00, level 1, gold 0
-  (logged synthetic, like its HP).
-- `findSlot` seam: victim `cre.itemSlots` (0xffff empty) + `cre.items` +
-  SLOTTYPE layout. CRE record flags stand in for ITM header flags until the
-  inventory UI round lands real ITM parsing.
-- Deviations: no audio (sounds are events), no PC inventory (stolen items
-  are events; gold pays into `pc.gold`), `GroundContainer` is not a
-  `Scriptable` so trigger lists are recorded, not consumed, and hostility
-  tables (`AttackedBy`) are logged until the combat round.
+The retired sim's thieving host seam (synthetic PC stats and stand-in slot
+lookups) is [archived](../../archive/thieving-sim-host-seam.md); the engine reads
+the CRE skill stats and its own `Inventory`.
 
 ## Thieving-skill dex/race bonuses (ported round 294)
 

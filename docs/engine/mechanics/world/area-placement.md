@@ -286,29 +286,26 @@ The host's single-area session retains protagonist-only crossing
 for unflagged exits. Selected-only travel, familiars and allied NPCs
 outside the party are pending.
 
-### Legacy host — snap to the nearest passable searchmap cell
+### Arrival on an impassable cell
 
 GemRB passes the arrival point through `Actor::SetPosition` with adjustment
-enabled (`GSUtils.cpp:1410`, `Actor.cpp:5139–5156`). On the demo disc,
-AR0601 (2560×1920
-map px) has its exact center cell `(1280, 960)` **impassable**, while both
-entrances and their ±32 offset points are free. An impassable spawn freezes
-the PC because `packages/sim/src/pathfinder.js` `cellBlocked` refuses every
-path from it (the old random `spawnPixel` masked this by luck). The host
-therefore runs `snapToWalkable` (sim/entrance.js) after placement: a
-Chebyshev spiral in cell steps to the nearest cell free per
-`SearchMap.isBlocked` (Map::IsBlocked), logging a WARNING naming both
-points. This applies to preview and travel placement. Fresh campaign boot
-uses the absolute authored point, as in `Game.cpp:419–423`.
+enabled (`GSUtils.cpp:1410`, `Actor.cpp:5139–5156`), so an impassable authored
+point moves to a nearby free cell. The engine does the same:
+`moveBetweenAreasCore` (`core/GameScript/GSUtils.js`) calls
+`Actor.setPosition` (`core/Scriptable/Actor.js`). The case is real data: on
+the demo disc AR0601 (2560×1920 map px) has its exact center cell
+`(1280, 960)` **impassable**, while both entrances and their ±32 offset points
+are free. Fresh campaign boot uses the absolute authored point, as in
+`Game.cpp:419–423`. (The retired sim stood in its own `snapToWalkable` spiral
+for this adjustment.)
 
 ## Law vectors
 
-`packages/sim/test/entrance.test.js`: normal campaign rows, party slot,
-rotation default/clamp and incomplete data. Named entrance ±32 offsets and
-due east/west, padding
-trim, unknown-name ERROR + fall-through, each ADIRF position (north-first
-precedence), no-name/no-direction WARNING + corner; snap passable-passthrough,
-spiral-and-log, exhausted-map keeps the point. `e2e/viewer.spec.js` pins the
-default AR0602 placement. `travel.test.js` checks transfer identity, queued
-actions, footprint removal and return. Chromium exercises the real
-AR0601 ↔ AR0602 regions and a missing destination.
+`packages/engine/test/area-transfer.test.js` pins scripted transfers
+(`MoveBetweenAreasCore`, failed loads, deferred travel, `MoveGlobal` /
+`MoveGlobalsTo` placement); `r1854-gsutils-travel-dialog.test.js` pins the
+pending-travel checks and `FindOffScreenPoint`; `move-familiars.test.js` and
+`escape-position.test.js` cover familiars and escape points. Entrance
+resolution (`Map.resolveEntrance`, `Map.cpp:284–330`: the ±32 facing offset and
+the ADIRF compass fallbacks in flag order) is pinned in `area-transfer.test.js`
+too; `map-verify.test.js` pins `getEntrance` name and index lookup.

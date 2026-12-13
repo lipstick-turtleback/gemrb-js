@@ -127,7 +127,7 @@ exactly that size (94 of 140 projectiles). `parsePro` accepts anything
 decodes) and documents `PRO_EXTENSION_SIZE` (0x300). Round 20's 0x400
 minimum was wrong and rejected all 94 (feature-audit P12, fixed round 91).
 
-Constants ported to `packages/core/src/formats/pro.js`: `PSF_*`, `PEF_*`,
+Constants ported to `core/Projectile.js` and `plugins/PROImporter/PROImporter.js`: `PSF_*`, `PEF_*`,
 `PTF_*`, `PAF_*` (see the two tables in `core/Projectile.h:55–130` and the
 TravelData enum).
 
@@ -242,11 +242,7 @@ timings, opcode dispatch) are the law already documented in
 
 ## 7. This port and its deviations
 
-Landed (round 20 wanted `packages/core/src/formats/pro.js` +
-`packages/sim/src/projectiles.js`; both were absorbed into the engine as
-`plugins/PROImporter/PROImporter.js`, `core/Projectile.js`,
-`core/ProjectileServer.js` — this section was corrected in round 1468, when the
-"area extension unported" deviation below turned out to be dead):
+Ported in the engine as `plugins/PROImporter/PROImporter.js`, `core/Projectile.js` and `core/ProjectileServer.js` (the first round-20 port lived in the retired `packages/core` and `packages/sim`; round 1468 dropped an "area extension unported" deviation that no longer held):
 
 - `.PRO V1.0` decode incl. extension block; all flag tables exported.
 - Projectile server over `projectl.ids` (via core `parseIds`, hex-index rows)
