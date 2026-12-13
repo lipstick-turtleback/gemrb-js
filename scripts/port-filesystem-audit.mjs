@@ -89,7 +89,9 @@ for (const cpp of gemrbPluginsCpp.sort()) {
 	const sameDir = enginePluginsJs.filter((j) => j.startsWith(`${pluginDir}/`));
 	const idx = indexEngine(sameDir);
 	const m = matchCpp(cpp, idx);
-	if (m) pluginPorted.push({ cpp, js: m.map((x) => `${pluginDir}/${x}`) });
+	// matchCpp returns paths that already start with `${pluginDir}/` (sameDir holds
+	// plugins-relative paths), so they are used as-is.
+	if (m) pluginPorted.push({ cpp, js: m });
 	else pluginMissed.push(cpp);
 }
 
