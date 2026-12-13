@@ -4,7 +4,7 @@ Ground truth: `core/GameScript/ParseBCS.cpp`, `core/GameScript/GameScript.cpp`,
 `core/Scriptable/Scriptable.cpp` (GemRB master; all cited lines verified by
 reading this checkout). Trigger/action _tables_ (ids→implementations) live in
 `core/GameScript/Triggers.cpp` (~4900 lines) and `Actions.cpp`; opcodes are
-numbers from `trigger.ids` / `action.ids`.
+numbers from `trigger.ids` / `action.ids`. See [pending events](events.md) for delivery, matching, negation and clearing.
 
 ## 1. BCS file format — line records, not nested binary
 
@@ -218,7 +218,7 @@ handler. A prototype containing `o:` adds the matching object flag
 When `dlginst` exists, it and `scrinst` set separate instant flags.
 Otherwise `instant` sets both flags. The optional `actsleep`, `chase` and
 `svtriobj` tables add metadata only to linked opcodes. The runtime uses
-the saved-trigger flag when updating `LastTrigger`
+the saved-trigger flag when updating [LastTrigger](events.md#lasttrigger-and-saved-trigger-metadata)
 (`GameScript.cpp:1341–1370,1637–1664,1789–1801`,
 `Scriptable.cpp:642–645`).
 

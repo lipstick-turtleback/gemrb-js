@@ -266,8 +266,8 @@ Persistent and recruited NPCs go in GAM once. Visited areas absent from
 the current session are carried forward from the previous SAV.
 
 Area eviction uses the same writer as a manual save. `Game::DelMap` checks
-`CanFree`, purges and writes the area, then releases it and clears pathfinder
-references (`Game.cpp:747–823`, `Interface.cpp:3739–3770`). The engine drops
+`CanFree`, purges and writes the area, clears pathfinder references and then
+releases the map. See [ownership transitions](../world/area-lookup.md#ownership-transitions) (`Game.cpp:747–823`, `Interface.cpp:3739–3770`). The engine drops
 the parsed ARE lookup so `Game::LoadMap` reads the rewritten bytes on re-entry.
 The original compressed record is consumed on the first actual map load
 (`SAVImporter.cpp:42–49`, `SaveGameAREExtractor.cpp:88–127`). If swapout deletes

@@ -94,7 +94,7 @@ covered twice, merge it into one page instead of adding a second.
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | [Exploration](world/exploration.md)                           | Selection and orders, clocks and pause, pathfinding, visibility, doors, traps, travel, and encounters. |
 | [Area activation](world/area-activation.md)                   | area activation, script stagger, persistent NPCs at campaign boot                                      |
-| [Area lookup](world/area-lookup.md)                           | area lookup, master area, area transitions                                                             |
+| [Area lookup and object identity](world/area-lookup.md)       | runtime IDs, lookup scopes, ownership, starting rosters and area transitions                           |
 | [Area placement](world/area-placement.md)                     | entrance placement, live area transfer and return trips                                                |
 | [Area spawns](world/area-spawns.md)                           | spawn points, schedules, creature appearance                                                           |
 | [Rest encounters](world/rest-encounters.md)                   | ARE rest record, interrupt chances, spawn budgets, IWD timing and EE extension fields                  |
@@ -155,6 +155,7 @@ covered twice, merge it into one page instead of adding a second.
 | Chapter                                           | Scope                                                                          |
 | ------------------------------------------------- | ------------------------------------------------------------------------------ |
 | [BCS interpreter](scripting/bcs-interpreter.md)   | BCS format, slots, block/trigger/action evaluation, action queue               |
+| [Script events](scripting/events.md)              | Event records, delivery, matching, LastTrigger, effect visibility and clearing |
 | [Script timers](scripting/script-timers.md)       | Numeric IDs, deadline variables, random ranges, expiry, wrap and save behavior |
 | [Object selectors](scripting/object-selectors.md) | BCS object selectors, IDS matching, target resolution                          |
 | [Dialog](scripting/dialog.md)                     | DLG runtime model + DialogHandler flow                                         |

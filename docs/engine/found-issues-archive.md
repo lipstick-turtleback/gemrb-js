@@ -8,6 +8,10 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-13T04:48Z · Runtime IDs and pending triggers
+
+[Verification evidence](archive/audits/audit-script-events-2026-12-13.md). Verified clean for the sampled ID sequence, local and roster lookups, event matching, copied flags, door countdown, rectangle edges and OnCreation negation against GemRB. The retail negation question remains open in the specification.
+
 ## 2026-12-12T22:10Z · engine service bags (r2333)
 
 See the [bag audit](archive/audits/audit-engine-bags-2026-12-12.md). BAG-1 is fixed and [archived](found-issues-archive.md).

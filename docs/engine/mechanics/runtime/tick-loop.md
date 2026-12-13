@@ -6,14 +6,14 @@
 
 Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between milliseconds, logical ticks, rounds, turns and saved seconds. The following constants belong to the script and area passes.
 
-| Name                      | Value    | Where                | Meaning                                                      |
-| ------------------------- | -------- | -------------------- | ------------------------------------------------------------ |
-| script stagger            | 16 ticks | `Scriptable.cpp:187` | each actor evaluates scripts every 16th tick                 |
-| `TriggerCountdown`        | 5 ticks  | `Scriptable.cpp`     | extra evaluation window after a trigger fires                |
-| `IdleTicks` threshold     | 15       | `TickScripting`      | idle actors force-evaluate after 15 idle ticks               |
-| `MAX_SCRIPTS`             | 8        | `Scriptable.h`       | script slots                                                 |
-| `MAX_MAPS_LOADED`         | 1        | `Game.cpp:67`        | resident count above which the script pass attempts eviction |
-| `CombatCounter` set value | 150      | `Game.cpp`           | ticks of "recent combat" after an attack                     |
+| Name                      | Value    | Where                    | Meaning                                                      |
+| ------------------------- | -------- | ------------------------ | ------------------------------------------------------------ |
+| script stagger            | 16 ticks | `Scriptable.cpp:187`     | each actor reaches its phase every 16 local updates          |
+| `TriggerCountdown`        | 5        | `Scriptable.cpp:264–271` | pending events arm before the same pass decrements           |
+| `IdleTicks` threshold     | 15       | `TickScripting`          | request evaluation when IdleTicks exceeds 15                 |
+| `MAX_SCRIPTS`             | 8        | `Scriptable.h`           | script slots                                                 |
+| `MAX_MAPS_LOADED`         | 1        | `Game.cpp:67`            | resident count above which the script pass attempts eviction |
+| `CombatCounter` set value | 150      | `Game.cpp`               | ticks of "recent combat" after an attack                     |
 
 ## 2. Host loop (per frame)
 
@@ -216,7 +216,7 @@ the script tick counter (`Scriptable.cpp:187–206`).
   limits the party actor to its override slot. A hardcoded actor action
   override consumes triggers and returns before the slot loop.
 
-The slot loop carries `Continue` forward, stops on `done` and clears triggers
+See [event lifetime](../scripting/events.md#evaluation-and-clearing) for the distinction between done and changed. The slot loop carries `Continue` forward, stops on `done` and clears triggers
 if a slot reported a change. Actor idle handling follows the loop. Running
 scripts can mark themselves dead when replaced or cleared. Their resources
 remain alive through the current update and are released after it, while a

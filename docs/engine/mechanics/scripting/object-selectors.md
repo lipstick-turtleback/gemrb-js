@@ -100,9 +100,4 @@ false, covering callers whose global sender has no current area.
 
 ## Global-ID entity lookups (round 675, Batch 298)
 
-`Map::GetContainerByGlobalID` / `GetDoorByGlobalID` (`Map.cpp:1836–1845,
-1825–1834`, pinned by `batch298-map-globalid.test.js`) join the ported
-`GetInfoPointByGlobalID` / `GetScriptableByGlobalID`: a zero ID short-circuits to
-null, otherwise scan `tileMap.getContainers()` / `getDoors()` for the entity whose
-`getGlobalID()` matches. These resolve a global sender/target ID to the concrete
-area entity for script actions and effect targeting.
+Use [lookup scopes](../world/area-lookup.md#lookup-scopes) for actor, region, container, door and map IDs. [LastTrigger](events.md#lasttrigger-and-saved-trigger-metadata) specifically uses the sender’s area even if another object supplied the remembered ID.

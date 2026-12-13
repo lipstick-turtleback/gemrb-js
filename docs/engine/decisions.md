@@ -623,3 +623,5 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-13 · Frame gates and Time Stop.** The [clock chapter](mechanics/runtime/clocks.md) owns time conversions and frame order. [Time Stop](mechanics/magic/time-stop.md) separates the owner test from the deadline. The [audit](archive/audits/audit-clocks-2026-12-13.md) records CLK-1 through CLK-4. The engine is unchanged.
 
 - **2026-12-13 · Script timers.** [Script timers](mechanics/scripting/script-timers.md) owns deadline checks, numeric timer consumption and random duration ranges. The archived simulation’s clock assumptions no longer describe the engine. Keep the GemRB StartRandomTimer formula distinct from the IESDP range description pending retail evidence.
+
+- **2026-12-13 · Object lifetime and event delivery.** [Area lookup](mechanics/world/area-lookup.md#runtime-identity) owns runtime IDs and roster membership. [Script events](mechanics/scripting/events.md) owns trigger records, LastTrigger and the negation conflict. [The audit](archive/audits/audit-script-events-2026-12-13.md) distinguishes installed data, direct engine checks and open retail behavior.
