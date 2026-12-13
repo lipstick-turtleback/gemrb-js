@@ -29,6 +29,7 @@ Each summary sits beside its folder of supporting reports.
 - [Format and fixture coverage audit](format-coverage.md)
 - [Earlier gameplay coverage table](mechanics-coverage.md)
 - [Original demo-route and subsystem audit](audits/feature-audit.md)
+- [Modal states in the retired sim](modal-states-sim-port.md) (rounds 279–290)
 - [Avatar resolution in the retired web host](avatar-web-host-integration.md) (2026-11-08)
 - [Door art in the retired web host](doors-web-host-art.md) (round 73)
 - [Click interaction in the retired sim](interaction-sim-menus.md) (to round 74)

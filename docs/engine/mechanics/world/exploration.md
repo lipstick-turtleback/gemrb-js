@@ -121,8 +121,8 @@ browser test supplies synthetic map data. `core/WorldMap.cpp:248–315,361–395
 Authored actors load from ARE placements or the campaign roster.
 Scripts can create or move creatures and change allegiances. The ARE
 also carries autonomous spawn points and a rest-encounter table. Their
-records are parsed. Timed spawn populations and rest interruptions
-remain incomplete in the sim. `plugins/AREImporter/AREImporter.cpp:522–543,996–1020,1041–1178`.
+records are parsed, and the engine runs both: see
+[area spawn points](area-spawns.md) and [rest encounters](rest-encounters.md). `plugins/AREImporter/AREImporter.cpp:522–543,996–1020,1041–1178`.
 [Area records](../resources/are-entities.md) ·
 [Spawn and interruption spec](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) ·
 [Inn rest and recovery](../items/commerce.md#rooms-and-rest)

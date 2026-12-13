@@ -1,7 +1,9 @@
 # Feats — the IE_FEATS bitfield (ported round 292)
 
 GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
-`HasFeat` / `SetFeat`. grb-js: `packages/sim/src/feats.js`.
+`HasFeat` / `SetFeat`. grb-js: `Actor.hasFeat` / `Actor.setFeat` in
+`packages/engine/src/core/Scriptable/Actor.js` (first ported in the retired
+`packages/sim`).
 
 ## The bitfield law
 
@@ -20,28 +22,21 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
 
 - `count = 96`. Notable indices: `BlindFight=6`, `LingeringSong=36`,
   `ImprovedTurning=33`, `ExtraTurning=23`, `WildshapeShambler=74`. The full enum is
-  ported verbatim (a data table); the mechanics that consume individual feats
-  (BlindFight's blind-attack gate, SnakeBlood/ResistPoison save bonuses, etc.) land
-  with their respective subsystems.
-
-## Modal integration
-
-`setModal`'s LingeringSong limb (Actor.cpp:6588) now reads
-`hasFeat(actor, FEAT.LingeringSong)` (the `actor.lingeringSong` boolean seam is kept
-as a host convenience fallback). The turn-undead `GetPaladinLevel` and other
-feat-gated mechanics can now read the bitfield instead of ad-hoc seams.
+  ported verbatim (`includes/ie_feats.js`); the mechanics that consume
+  individual feats are listed below.
 
 ## Feat-consuming mechanics
 
-- **BlindFight** (ported round 293): `dexterityACBonus` (combat.js) ports
-  GetDexterityAC :2386 — `STATE_BLIND(0x40000)` negates the dex AC bonus unless
-  `hasFeat(actor, FEAT.BlindFight)`. New STATE.BLIND.
-- The 3ed save bonuses (SnakeBlood/ResistPoison, Actor.cpp:3329–3330) live in the
-  IE_SAVEFORTITUDE branch — dead on BG2 (the classic 5 saves are used), unported.
+- **LingeringSong:** the modal limb (`Actor.cpp:6588`) reads `hasFeat`.
+- **BlindFight:** the Dexterity AC bonus is negated under `STATE_BLIND` unless the
+  actor has BlindFight (`GetDexterityAC`, `Actor.cpp:2386`), and the feat also
+  gates the concealment reroll in the attack roll.
+- **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save
+  (`Actor.cpp:3329–3330`), on the `IE_SAVEFORTITUDE` path that classic BG2 does
+  not use.
 
 ## Tests
 
-`packages/sim/test/feats.test.js` — 11 pins: unset feat false, set/clear, the
-`>= count` refuse, the three-word span (LingeringSong=36 → FEATS2 bit 4),
-cross-word non-collision, the modal LingeringSong reading the feat bitfield, and
-the BlindFight blindness gate (sighted / blind / blind+BlindFight dex AC).
+`packages/engine/test/r1543-actor-skill-feat-cluster.test.js` pins `HasFeat`
+(`Actor.cpp:10442–10450`) and `r1856-actor-unmentioned.test.js` pins `SetFeat`
+(`Actor.cpp:10001–10011`).

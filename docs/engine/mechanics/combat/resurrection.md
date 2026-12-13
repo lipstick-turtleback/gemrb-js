@@ -35,24 +35,17 @@ Stop(); SetStance(IE_ANI_EMERGE)
 ```
 
 **HP law:** Raise Dead leaves the target at **1 HP**; a Resurrect spell sets max HP
-in a _separate_ effect (the comment at :5470). The port sets `hp = 1`.
+in a _separate_ effect (the comment at :5470).
 
 ## Port
 
-- `combat.js resurrectActor(target, destPoint)`: gate on `IF_REALLYDIED` (the port's
-  STATE_DEAD substitute, `die()`), clear `IF_REALLYDIED | IF_JUSTDIED` + the
-  `STATE_DEAD` bit (stats `stateCure` + `target.state`), `hp = 1`, `movable.stop()`,
-  clear `currentTarget`/`inCombat`, reposition via `teleportActor` when destPoint is
-  non-zero.
-- `spells.js fxCureDeadState` (op 32): if `IF_REALLYDIED`, `resurrectActor(target,
-fx.position)`; `FX_NOT_APPLIED`.
-
-## Deviations
-
-- The upstream `Resurrect` helper's inter-area `MoveBetweenAreasCore` limb
-  (FXOpcodes.cpp:950) is unported — same-area resurrection only.
-- `IF_FROMGAME/ACTIVE/VISIBLE` flag shuffle, `GEN_HUMANOID` reset, morale=10
-  (`ShouldModifyMorale`), the `IE_ANI_EMERGE` stance (presentation, rule 5), and the
-  `HAS_KAPUTZ` death-variable readjust (IWD2) are unported.
-- STATE_DEAD is read from the sim's death flags (the documented `dead`-flag
-  deviation shared with the other state cures).
+Op 32 is `fxCureDead` (`plugins/FXOpcodes/handlers.js`, `FXOpcodes.cpp:2128`),
+which acts only on a dead target. It and the other raise-dead opcodes share
+`resurrectCore` (`FXOpcodes.cpp:941–953`), which moves the target to the caster's area through `moveBetweenAreasCore` when the
+areas differ, then calls `Actor.resurrect` (`core/Scriptable/Actor.js`,
+`Actor.cpp:5455–5508`). That method ports the whole upstream body: the
+`IF_ACTIVE | IF_VISIBLE` flags, clearing `STATE_DEAD`, the `GEN_HUMANOID`
+reset, morale 10 when `ShouldModifyMorale` allows it, the `IE_ANI_EMERGE`
+stance and the `HAS_KAPUTZ` death-variable decrement. The deviations recorded
+for the retired sim (same-area only, the flag and morale limbs, a separate
+`dead` flag) no longer apply.
