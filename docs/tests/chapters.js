@@ -8,6 +8,7 @@ export const mechanics = new URL("../engine/mechanics/", import.meta.url);
 // Only reviewed executable fixtures. Other Markdown can contain fragments
 // or interactive commands, e.g. runtime/logging.md.
 export const examples = [
+	"combat/saving-throws",
 	"magic/time-stop",
 	"resources/2da-format",
 	"resources/ids-symbols",

@@ -13,12 +13,13 @@ The second command inventories the [mechanics tree](../engine/mechanics/index.md
 
 The profile checks also compare the local GemRB configuration files when `_blobs_/gemrb-master` is installed.
 
-The [indexed reader](indexed-bg2ee.js) streams BCS, IDS and DLG records from game archives, ignoring loose overrides. The selector registration test also checks the cited GemRB source lines when that checkout is present.
+The [indexed reader](indexed-bg2ee.js) streams SPL, BCS, IDS and DLG records from game archives, ignoring loose overrides. The selector registration test also checks the cited GemRB source lines when that checkout is present.
 
 ## What to run and read
 
 | Question                                              | Specification                                                                       | Executable check                                                                                                                                                                 |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which saving throw wins?                              | [Saving throws](../engine/mechanics/combat/saving-throws.md)                        | [Controlled outcomes](combat/saving-throws.test.js) and [BG2:EE spell records](combat/saving-throws.bg2ee.test.js)                                                               |
 | Which profile switches differ?                        | [Feature matrix](../engine/mechanics/runtime/game-features.md)                      | [Tests](runtime/game-features.test.js)                                                                                                                                           |
 | Which slots run during a cutscene?                    | [Script scheduling](../engine/mechanics/runtime/tick-loop.md)                       | [Tests](runtime/tick-loop.test.js)                                                                                                                                               |
 | Which raw words feed a roll?                          | [Random draws](../engine/mechanics/runtime/random-draws.md)                         | [Tests](runtime/random-draws.test.js)                                                                                                                                            |

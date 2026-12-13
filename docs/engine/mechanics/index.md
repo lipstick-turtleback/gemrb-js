@@ -121,7 +121,7 @@ covered twice, merge it into one page instead of adding a second.
 | Chapter                                          | Scope                                                                                              |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | [Attack resolution](combat/attack-resolution.md) | Weapon reach, attacks per round, THAC0, AC, damage, ranged attacks, defenses, death, and recovery. |
-| [Saving throws](combat/saving-throws.md)         | SavingThrowType bitmask, five-d20 cache, C-unsigned halving                                        |
+| [Saving throws](combat/saving-throws.md)         | Resistance gates, cached dice, conflicting mask interpretations, save modifiers and halving        |
 | [Weapon immunity](combat/weapon-immunity.md)     | weapon immunity, enchantment threshold, damage type                                                |
 | [Resurrection](combat/resurrection.md)           | raise dead / resurrection, constitution loss                                                       |
 

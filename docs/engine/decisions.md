@@ -1,3 +1,5 @@
+- **2026-12-13 · Multiple save categories.** Keep GemRB’s [ordered loop](mechanics/combat/saving-throws.md#competing-interpretations) and the IESDP best-save account separately identified. No scanned SPL feature distinguished them. [Audit](archive/audits/audit-saving-throws-2026-12-13.md).
+
 - **2026-12-13 · Object selection.** Follow the arguments of each native [rank handler](mechanics/scripting/object-selectors.md#ranked-selectors). Keep the port discrepancy SOBJ-1 separate from observed archive contents. [Audit](archive/audits/audit-object-selection-2026-12-13.md).
 
 - **2026-12-13 · Banter scheduling.** Use the [current chapter](mechanics/scripting/banter.md) for timer gates and voice selection. Retire the simulation notes. Keep archive counts separate from effective tables and track BANT-1 through BANT-3 for port differences. [Audit](archive/audits/audit-banter-2026-12-13.md).
