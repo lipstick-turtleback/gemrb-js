@@ -621,3 +621,5 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
 - **2026-12-13 · Seeded replay.** Record the distribution mapping along with the seed in [random draw checks](mechanics/runtime/random-draws.md). The [native comparison](archive/audits/audit-random-stream-2026-12-13.md) distinguishes raw stream agreement from matching bounded results. The engine's current mapping is unchanged.
 
 - **2026-12-13 · Frame gates and Time Stop.** The [clock chapter](mechanics/runtime/clocks.md) owns time conversions and frame order. [Time Stop](mechanics/magic/time-stop.md) separates the owner test from the deadline. The [audit](archive/audits/audit-clocks-2026-12-13.md) records CLK-1 through CLK-4. The engine is unchanged.
+
+- **2026-12-13 · Script timers.** [Script timers](mechanics/scripting/script-timers.md) owns deadline checks, numeric timer consumption and random duration ranges. The archived simulation’s clock assumptions no longer describe the engine. Keep the GemRB StartRandomTimer formula distinct from the IESDP range description pending retail evidence.

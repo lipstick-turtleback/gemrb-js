@@ -394,23 +394,7 @@ model; `LeaveAreaLUA` the worldmap; `RealSetGlobalTimer` (29) +
 the paused game clock; **resolved round 76 — §14**); visual/cutscene
 families the host.
 
-- **A global timer is a scoped script variable** holding an absolute
-  expiry tick: `SetGlobalTimer` stores `seconds × tps + GameTime` in the
-  scope encoded in its name (`Actions.cpp:138–145` and §16). `GlobalTimerExpired`/`NotExpired`
-  (`Triggers.cpp:818–839`) compare it to `GameTime` with **both arms
-  strict** (`value < GameTime` / `value > GameTime`) and **zero or missing
-  is never valid on either arm** (BG2 never sets `ZERO_TIMER_IS_VALID`, so
-  the `value1 ||` short-circuit upstream always holds). At
-  `expiry == GameTime` both triggers are false; both strict comparisons
-  are verbatim, not a typo.
-- **Per-scriptable timers** (`StartTimer` 0x3d →
-  `Scriptable::StartTimer`, `Scriptable.cpp:1677–1687`) live in a
-  `scriptTimers` map (ID → `GameTime + duration×tps`, re-arm overwrites).
-  `TimerExpired` (`Scriptable.cpp:1663–1675`, trigger `Triggers.cpp:4064`)
-  has two quirks vs the global family: expiry **`<=` GameTime** counts as
-  expired, and the entry is **erased on the first true** ("expired timers
-  become inactive after being checked" — one-shot consume). Missing ID is
-  false.
+- [Script timers](script-timers.md) specifies numeric timer consumption, variable comparisons, clock selection and action bindings. Test the equality case when two conditions share an expiry tick.
 - `StartCombatCounter` (0x113) **ignores its parameter** and is really
   `PlayAreaSong(AreaSong::Battle, true, true)` (`Actions.cpp:1914–1919`);
   logged no-op in the sim (no audio model).
@@ -794,34 +778,9 @@ masking** — `ACTION.ids` values bind verbatim. Consequence on the demo:
 masked **181/182/183**, and action 268/60/208 bind verbatim. Any ids-probe
 must mask triggers and must not mask actions.
 
-**Two clocks.** `Game::RealTime` (`Game.h:254`) increments once per real
-10 Hz tick **regardless of `DF_FREEZE_SCRIPTS`** — the three increment sites
-are `GlobalTimer.cpp:30/161/186` (fade/pause/dialog passes); `GameTime`
-(our `world.time`) freezes while a dialog holds the script clock (§9's
-`GlobalTimerExpired` world). Timers therefore come in two species: the §9
-`SetGlobalTimer` family stamps expiry on `GameTime`, the `RealSetGlobalTimer`
-family on `RealTime`.
+**Two clocks.** Use the [frame checks](../runtime/clocks.md#two-time-checks-per-frame) to update GameTime and RealTime. [Timer variables](script-timers.md#variables-that-store-deadlines) specify which clock each trigger reads. The round 76 simulation incremented realTime in worldTick. The engine now uses GlobalTimer.
 
-- **`RealSetGlobalTimer` (ACTION.ids 268, `Actions.cpp:176–182`)**:
-  `SetVariable(Sender, string0, int0 * defaultTicksPerSec + RealTime)` —
-  the duration is seconds scaled by the config tick rate (15 on the demo),
-  stamped as an **absolute `RealTime` deadline**. This releases the §9
-  deferral (`RealSetGlobalTimer` 29 / `RealGlobalTimerExpired` 21 full-disc
-  occurrences — only the Expired variant ships on the disc). The
-  `globaljaheiraromance` scripts stamp 1/10/30/3600/36000 s.
-- **`RealGlobalTimerExact`/`Expired`/`NotExpired` (masked 181/182/183,
-  disc `0x40B5–7`, `Triggers.cpp:778–805`)**: all three first require the
-  timer to have a valid scope and a nonzero value (`valid && value1 != 0`),
-  as with the §9 expiry comparisons. Exact is `value1 == RealTime` (a **one-tick
-  window** — the trigger can fire on exactly the deadline tick and never
-  again), Expired is strict `value1 < RealTime` (equality is **not**
-  expired), NotExpired is `value1 > RealTime`. The disc only uses
-  `RealGlobalTimerExpired`.
-- **Deviation**: our `game.realTime` increments once per `worldTick`
-  (`game.js`), so it tracks `gameTime` 1:1 except while a **modeled**
-  dialog freeze holds `gameTime` — upstream's unmodeled pauses/fades would
-  diverge further. `advanceTime` bumps `gameTime` only (tests set
-  `game.realTime` to model a live session).
+The demo census recorded 29 RealSetGlobalTimer calls and 21 RealGlobalTimerExpired checks. Of the three real-time predicates only Expired occurred in the scanned scripts. The globaljaheiraromance scripts use 1, 10, 30, 3600 and 36000 seconds.
 
 **`ChangeAIScript` (ACTION.ids 60, `Actions.cpp:897–905` +
 `Scriptable::SetScript` `Scriptable.cpp:120–139`)**: `int0 >= MAX_SCRIPTS
@@ -932,11 +891,7 @@ the same case-insensitive address.
   invalid scopes (`Triggers.cpp:672–710`). `SetGlobal` writes a 32-bit
   word and `IncrementGlobal` wraps at that width
   (`Actions.cpp:108–111/3428–3433`). Invalid writes are ignored.
-- `SetGlobalTimer` and `RealSetGlobalTimer` store their deadline in
-  the encoded scope. The timer readers compare unsigned values
-  (`Actions.cpp:138–145/176–182`, `Triggers.cpp:779–839`).
-  `GlobalTimerExact` permits zero equality in a valid scope
-  (`Triggers.cpp:806–815`) and remains unbound in the sim.
+- See [deadline comparisons](script-timers.md#variables-that-store-deadlines) for the unsigned timer operations. The structural engine binds GlobalTimerExact in [VariableLinks](../../../../packages/engine/src/core/GameScript/VariableLinks.js).
 
 The structural engine uses the game and scriptables' `ieVarsMap` stores.
 Named scopes access only loaded maps via `FindMap` and indexed `GetMap`.
@@ -957,16 +912,7 @@ scopes. `Globals*` and `Locals*` compare unsigned values in a fixed scope.
 second only when the first read yields zero
 (`Triggers.cpp:713–777`, `Actions.cpp:3403–3407,3437–3447`).
 
-`GlobalTimerStarted` tests existence using the literal name across the
-current area, sender, enabled Kaputz store, globals and the named loaded
-area. A stored zero counts as present. `ZERO_TIMER_IS_VALID` affects only
-game-time expiry, while the real-time checks require a nonzero value.
-`SetGlobalTimerOnce` writes when the current deadline reads zero.
-`SetGlobalTimerRandom` uses the script's random value and an inclusive
-interval, accepting either endpoint order. `Switch` stores the low byte
-of its variable and returns false before trigger negation
-(`GSUtils.cpp:1862–1888`, `Triggers.cpp:779–846,4881–4886`,
-`Actions.cpp:138–182`).
+See [timer presence](script-timers.md#variables-that-store-deadlines) for the wider name search used by GlobalTimerStarted. Switch stores the low byte of its variable and returns false before trigger negation (`Triggers.cpp:4881–4886`).
 
 The real-disc test loads AR0602, runs its authored `OnCreation` block
 and checks `AR0602:NEWGAME` on tick one. A later pass sets

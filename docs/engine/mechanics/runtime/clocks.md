@@ -1,6 +1,6 @@
 # Clock units, frame scheduling and replay
 
-[Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Random draws](random-draws.md)
+[Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
 
 A displayed frame, an accepted host update, an advance of GameTime and a script pass are separate events. In particular a late frame can move the camera several steps while advancing the world once. The first call can run scripts with zero elapsed game ticks.
 
