@@ -234,7 +234,7 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 8. Script engine law census (rounds 56–57, landed)
 
-These historical observations refer to the early simulation. Use sections 1–7 for the current structural engine.
+Sections 8–21 are round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks (sim files, host seams, listed deviations) describe the sim unless a passage names engine code; check the engine module before relying on one. Sections 1–7 and 22 onward describe the current engine.
 
 - [Wait operands](action-queue.md#blocking-waits) use int0. The earlier simulation read int1.
 - **Same-cell stop law** (`Movable.cpp:783` `Movable::WalkTo`): when the
@@ -572,7 +572,7 @@ queued while `InMove()`, releases the instant the walk refused to start
 **release on success and failure alike** (`:6641`).
 
 **`Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch) —
-shared by doors and containers** (`sim/thieving.js highlightableBash`):
+shared by doors and containers** (engine: `Highlightable.tryBashLock`, `core/Scriptable/Highlightable.js`):
 `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (the `strmod` col-2 row,
 `mechanics/characters/stat-modifiers.md`; `LuckyRoll(1, 10, bonus, 0)`; **fail iff `roll <
 LockDifficulty || LockDifficulty == 100`** (`:152` — 100 is bash-proof,
@@ -581,15 +581,14 @@ XPCHANGE)` at the target, **nothing else** (the mount stays locked and
 bashable). Success → `AddTrigger(trigger_unlocked, actor->GetGlobalID())` —
 the **unqualified** call lands on `this`, i.e. on the **door/container**, not
 the basher (`:160`), then `ImmediateEvent()` + `ResetTargetMode()`
-(`:161–162`; our host seam `{kind:"ui", action:"reset-target-mode"}` →
-`world.onResetTargetMode?.()`). `Door::TryBashLock` (`Door.cpp:317–324`) is
+(`:161–162`; the engine calls its `resetTargetMode` service). `Door::TryBashLock` (`Door.cpp:317–324`) is
 the highlightable body with `DoorBashFail`/`DoorBashDone`, plus
 `SetDoorLocked(false, true)` and `Flags |= DOOR_BROKEN` (16): the bash
 **unlocks but never opens** the door, and because only `== 100` bails,
 **bashing an unlocked door (difficulty 0) still succeeds** and leaves it
 DOOR_BROKEN — upstream law kept verbatim. `Container::TryBashLock` (`Container.cpp:140–145`)
 clears `CONT_LOCKED` (`SetContainerLocked(false)`, `:83–88`) +
-`ContainerBashDone/Fail`, no BROKEN flag. `FaceTarget` (`:156`) is visual → skipped.
+`ContainerBashDone/Fail`, no BROKEN flag. The engine also ports `FaceTarget` (`:156`).
 
 **AttackCore's lock-mount limb (`GSUtils.cpp:1569–1571, 1590–1597`) — now
 implemented** (§12 cited it before the model existed): doors/containers take
@@ -599,7 +598,7 @@ and once in range: `if (lockMount->IsLocked()) lockMount->TryBashLock
 **also for an unlocked mount** (`:1594`), so attacking an open door never
 swings and never bashes: it just ends the action.
 
-**`Door` model (`sim/doors.js`, record from `mechanics/resources/are-entities.md`).**
+**`Door` model (retired `sim/doors.js`; the engine's is `core/Scriptable/Door.js`; record from `mechanics/resources/are-entities.md`).**
 `scriptName` = ARE longName with whitespace stripped, 32 B truncated, **case
 preserved** (`MakeVariable`, `ie_types.h:198–209`; `TileMap::GetDoor/
 GetContainer` compare `ieVariable` case-insensitively `:96–102/:162–168`,
@@ -612,7 +611,7 @@ is a **no-op** here — the open/close/reset timer law is unported; the ARE
 `script` slot is stored, not installed. `TRIGGER_UNLOCKED` (0x57) records
 queue on the door itself (`addTrigger`) for that future script.
 
-Tests: `doors.test.js` (fixture + synthetic + AR0700 census).
+Tests: the retired sim's `doors.test.js` (fixture + synthetic + AR0700 census).
 
 **Round 70 extension — OpenDoor / CloseDoor**: `OpenDoor`
 (`Actions.cpp:2572–2592`, id 839 `GameScript.cpp:839`) resolves the object;
@@ -686,8 +685,7 @@ running-script → `dead = true` lifecycle is not modeled — the swap is a
 synchronous atomic `Scriptable.replaceScript(slot, compiled | null)`; the
 `.bs` / `AI_SCRIPT_LEVEL` branch is out of scope (host AI level unmodeled).
 Disc users swap `druidx` (slot 2), `wtarsgt` (slot 7) and clear slots 2/6/7
-with empty resrefs. This landed the **script loader seam**
-(`sim/script-loader.js`): `createScriptLoader(scheduler)` caches
+with empty resrefs. This landed the sim's **script loader seam** (`sim/script-loader.js`; the engine instead loads synchronously through `Scriptable.setScript`, as `ChangeAIScript` does upstream): `createScriptLoader(scheduler)` caches
 resRef→`CompiledScript | null`; an action holding on `peek() === undefined`
 kicks `load()` and re-applies on the next pass (the `applySpellWaitRef`
 pattern); a scheduler miss is **cached as null** — a silent inert slot, and
@@ -1437,7 +1435,7 @@ See [variable operations](variables.md#boolean-mask-and-shift-operations) for Bi
 
 See `setMarkedSpell` in `GSUtils.js` and `packages/engine/test/action-links-bit-verify.test.js`.
 
-## 24. The IDS symbol-table laws (round 1507, landed)
+## 30. The IDS symbol-table laws (round 1507, landed)
 
 The [IDS symbol table contract](../resources/ids-symbols.md) defines parsing,
 duplicates, prototype keys, ordered access and missing values. Use GetValue for a

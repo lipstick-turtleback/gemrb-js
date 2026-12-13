@@ -87,8 +87,7 @@ ground-icon BAM drawing (cap 3 — `MAX_GROUND_ICON_DRAWN`, `Scriptable.h:27`; f
 
 ## 7. Lock bashing — `TryBashLock` (round 69, landed)
 
-`tryBashLock(container, {actor, rng, tables, feedback, strings})`
-(`sim/thieving.js`) = `Container::TryBashLock` (`Container.cpp:140–145`) over
+`Container.tryBashLock(actor)` (`core/Scriptable/Container.js`) = `Container::TryBashLock` (`Container.cpp:140–145`) over
 `Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch):
 STR bonus via `GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`mechanics/characters/stat-modifiers.md`),
 `LuckyRoll(1, 10, bonus, 0)`, fail iff `roll < LockDifficulty ||
@@ -96,9 +95,7 @@ LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, XPCHANGE),
 nothing else; success → `TRIGGER_UNLOCKED` (0x57) queued **on the container**
 (unqualified `AddTrigger` lands on `this`, `:160`), `CONT_LOCKED` cleared
 (`SetContainerLocked(false)`, `Container.cpp:83–88`), `ContBashDone` display,
-`ResetTargetMode()` via `{kind:"ui", action:"reset-target-mode"}` host seam.
-The shared body with the door variant (`tryBashDoor`,
-`mechanics/scripting/bcs-interpreter.md` §13) is `highlightableBash`.
+`ResetTargetMode()` through the `resetTargetMode` service. The body shared with the door variant (`Door.tryBashLock`) is `Highlightable.tryBashLock` (`core/Scriptable/Highlightable.js`), pinned by `batch63-highlightable.test.js`.
 
 ### Engine boot container registry
 

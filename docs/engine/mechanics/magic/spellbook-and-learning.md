@@ -2,12 +2,7 @@
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_learn_spell`), `core/Scriptable/
 Actor.cpp` (`Actor::LearnSpell`), `core/Spellbook.h` (LS_* flags), `core/Spellbook.cpp`
-(`Spellbook::LearnSpell`). Status: **core learning ported round 263** (`learnSpell`:
-known-spell array + innate memorization, hot-cache peek / async load, already-known and
-invalid no-ops, `onLearnSpell` seam for the LS_LEARN message + LS_ADDXP XP). The LS_STATS
-learn-chance roll is skipped at Normal difficulty (the sim's operating point; intmod not
-on the demo); the full book-type/level/slot `Spellbook` model + GetBookMask remain
-unported (see Deviations).
+(`Spellbook::LearnSpell`). Status: ported in the engine as `Actor.learnSpell` (`core/Scriptable/Actor.js`) over `core/Spellbook.js`: already-known and invalid no-ops, innates always memorized, the LS_STATS learn-chance roll (only above Normal difficulty, `Actor.cpp:6425`, with the specialist ±15 and the `intmod` bonus), the actor's own `getBookMask`, and the LS_LEARN feedback strings.
 
 ## Character creation spell slots
 

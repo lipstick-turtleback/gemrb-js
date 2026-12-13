@@ -133,7 +133,7 @@ as identity instead of reading garbage.
 
 ## Orientation: facing is **clockwise from south through the west**
 
-Every `facing` value in the sim is a GemRB `orient_t` (`Orientation.h:16–45`):
+Every orientation value in the engine is a GemRB `orient_t` (`Orientation.h:16–45`):
 **S = 0, W = 4, N = 8, E = 12**, the intermediate sectors proceeding
 **clockwise through the west half** — SSW 1, SW 2, WSW 3, WNW 5, NW 6, NNW 7,
 NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
