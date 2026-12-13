@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins the Die limbs of attack-resolution.md against Actor.cpp:5613–5752: the
+// Pins the Die limbs of attack-resolution.md against Actor.cpp:5613–5753: the
 // once-only guard, the cure strip, the death flags and stance, kill credit and
 // morale, the party events, the reputation limbs and the EXTRACOUNT decrement.
 import assert from "node:assert/strict";
@@ -105,7 +105,7 @@ test("Die: the once-only guard runs first, then the flags, stance and kill credi
 	assert.equal(second.actor.InternalFlags & IF.IDLE, 0);
 	assert.equal(second.actor.BaseStats[IE.IE_GENERAL], IE.GEN_DEAD);
 	// Die strips poison, hold, casterhold, stun and portrait icon 37 on the way
-	// in (Actor.cpp:5632–5652), after deselecting and the death message.
+	// in (Actor.cpp:5632–5650), after deselecting and the death message.
 	assert.deepEqual(second.calls.slice(0, 2), [["deselect"], ["deathmsg"]]);
 	assert.deepEqual(
 		second.calls.filter(([name]) => name === "fx"),

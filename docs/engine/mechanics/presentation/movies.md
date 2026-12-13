@@ -1,9 +1,9 @@
 # Movie law — the player seam, `Interface::PlayMovie`, and the two codecs
 
-[Executable tests](../../../tests/presentation/movies.test.js)
+[Executable tests](../../../tests/presentation/movies.test.js) · [Player & dispatch pins](../../../tests/presentation/movies.player.test.js)
 
 Status: **law, verified r2161** against `_blobs_/gemrb-master/gemrb` (GemRB master) and pinned by
-five engine suites and a synthetic-buffer chapter test (below). This file exists because movies are
+five engine suites and two chapter tests (below). This file exists because movies are
 the one subsystem AGENTS.md parks ("Skipped for now: movies, sounds") while the code is fully
 ported: a later round that wants movies on screen needs the law without re-digging three thousand
 lines of codec C++ (rule 10).
@@ -19,34 +19,38 @@ A movie is a **`Resource`**, not a `Video` stream: `Interface` fetches it by ref
 manager and it registers under the `MoviePlayer` type id (`core/MoviePlayer.cpp:19`). A concrete
 player supplies exactly one method:
 
-| Member                                                                                                | Law                                                                                                                            |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `DecodeFrame(VideoBuffer&)`                                                                           | pure virtual (`core/MoviePlayer.h:89`); `false` ends the movie                                                                 |
-| `movieFormat` / `movieSize`                                                                           | protected, **set by every plugin** ("make sure any new movie plugins set these", `core/MoviePlayer.h:73–75`)                   |
-| `framePos`, `frame_wait`, `video_frameskip`, `video_skippedframes`                                    | protected bookkeeping (`:75–83`)                                                                                               |
-| `Play(Window*)`                                                                                       | blocking loop, §2 (`core/MoviePlayer.cpp:41–95`)                                                                               |
-| `Stop()`                                                                                              | clears `isPlaying` and **resets the window manager's fade alpha** so a skipped movie does not leave a black screen (`:96–101`) |
-| `SetSubtitles(unique_ptr<SubtitleSet>)`, `EnableSubtitles(bool)`, `SubtitlesEnabled()`, `IsPlaying()` | (`:21–39`)                                                                                                                     |
-| `Dimensions()`                                                                                        | the frame size the caller centres on (`core/MoviePlayer.h:94`)                                                                 |
+| Member                                                                                                | Law                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DecodeFrame(VideoBuffer&)`                                                                           | pure virtual (`core/MoviePlayer.h:89`); `false` ends the movie                                                                                     |
+| `movieFormat` / `movieSize`                                                                           | protected, **set by every plugin** ("make sure any new movie plugins set these", `core/MoviePlayer.h:73–75`)                                       |
+| `framePos`, `lastTime`, `frame_wait`, `video_frameskip`, `video_skippedframes`                        | protected bookkeeping (`:76–82`)                                                                                                                   |
+| `Play(Window*)`                                                                                       | blocking loop, §2 (`core/MoviePlayer.cpp:41–94`)                                                                                                   |
+| `Stop()`                                                                                              | clears `isPlaying` and **resets the window manager's fade alpha** so a skipped movie does not leave a black screen (`core/MoviePlayer.cpp:96–101`) |
+| `SetSubtitles(unique_ptr<SubtitleSet>)`, `EnableSubtitles(bool)`, `SubtitlesEnabled()`, `IsPlaying()` | bodies in `core/MoviePlayer.cpp:21–39` (the header only declares them, `core/MoviePlayer.h:98–101`)                                                |
+| `Dimensions()`                                                                                        | the frame size the caller centres on (`core/MoviePlayer.h:94`)                                                                                     |
 
-`SubtitleSet` (`core/MoviePlayer.h:40–72`) is a font + colour pair with two virtuals —
+`SubtitleSet` (`core/MoviePlayer.h:40–65`) is a font + colour pair with two virtuals —
 `NextSubtitleFrame()` and `SubtitleAtFrame(size_t)` — and **`RenderInBuffer`** does the drawing: while
 `frame >= NextSubtitleFrame()` it clears the buffer and prints the string centred on the **entire**
-buffer (`IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE`, `:60–70`). A subtitle set is therefore
-configured with the exact region it should fill; it does not position itself.
+buffer (`IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE`, `core/MoviePlayer.h:56–64`, the `font->Print`
+call at `:62`). A subtitle set is therefore configured with the exact region it should fill; it does
+not position itself.
 
-`MoviePlayerControls` (`:104–127`) is the only input the player has: a subview the size of the movie
-that **stops the movie on any mouse-down** and forwards keys. It draws nothing.
+`MoviePlayerControls` (`core/MoviePlayer.h:104–122`) is the only input the player has: a subview the
+size of the movie that **stops the movie on any mouse-down** (`core/MoviePlayer.h:113–117`) and whose
+key handler is not a pass-through — `'s'` toggles the subtitles and **any other key stops the movie**
+(`core/MoviePlayer.cpp:128–141`). It draws nothing (`core/MoviePlayer.h:109`).
 
 **The clock law** (`core/MoviePlayer.cpp:103–126`): `get_current_time` is a steady clock in
 microseconds; `timer_start` records `lastTime`; `timer_wait(frameWait)` advances a _local_ time while
-`time - lastTime > frameWait`, subtracting one interval and incrementing `video_frameskip` each pass,
-then sleeps the remainder.
+`time - lastTime > frameWait` (strictly greater — at equality nothing is skipped), subtracting one
+interval and incrementing `video_frameskip` each pass, then sleeps the remainder and only then calls
+`timer_start` again. `video_frameskip` is cumulative; nothing resets it.
 
 **Hazard, inherited and refused (rule 21).** `frameWait == 0` makes that loop subtract nothing and
-spin forever — upstream has no guard. The port refuses a non-positive wait, logs it once
-(`MoviePlayer.js`'s `timerWait`, a marked port addition) and never spins. A later change must keep
-that guard, not "restore fidelity".
+spin forever — upstream has no guard. The port refuses every non-positive wait before it even reads
+the clock, logs an ERROR per call (`MoviePlayer.js`'s `timerWait`, a marked port addition) and never
+spins. A later change must keep that guard, not "restore fidelity".
 
 ## 2. `Play` — the blocking draw loop (`core/MoviePlayer.cpp:41–94`)
 
@@ -64,28 +68,37 @@ size.w/2` plus the window origin (`:50–55`).
 The loop is **synchronous**: `Play` does not return until the movie ends or is skipped, which is why
 `Interface` can restore music, ambient and cutscene state on the next line.
 
-## 3. `Interface::PlayMovie` — everything around the player (`core/Interface.cpp:2100–2246`)
+## 3. `Interface::PlayMovie` — everything around the player (`core/Interface.cpp:2107–2248`)
 
-- **The reference is resolved through `mvesnd.2da`** when the movie is missing: the `mve` and
-  `sound_override` columns of the movie's row replace the requested ref and its sound (`core/Interface.cpp:2110–2125`).
+- **A `*` ref is refused first**: `if (IsStar(movieRef)) return -1;` (`core/Interface.cpp:2109`), before
+  any table load.
+- **The reference is resolved through `mvesnd.2da`, always** — not only when the movie is missing: the
+  table is loaded, and when the movie's row exists the **`override`** column replaces the requested ref
+  and **`sound_override`** replaces its sound. Both columns are looked up by name
+  (`GetColumnIndex("override")`, `GetColumnIndex("sound_override")`) and a missing column leaves that
+  field untouched. All of this runs **before** the holder is fetched, so the override is what gets
+  opened (`core/Interface.cpp:2113–2126`, columns at `:2119` and `:2123`).
 - **Sound is shut down before the picture**: music `HardEnd()`, the ambient manager deactivated, and
   the current speech stopped (through the handler when there is one, else
-  `audioPlayback->StopSpeech()`) (`core/Interface.cpp:2127–2138`).
-- The holder is fetched by ref (`:2140`); a missing movie returns `-1` and nothing else happens.
+  `audioPlayback->StopSpeech()`) (`core/Interface.cpp:2130–2138`).
+- The holder is fetched by ref, **by the override when there is one** (`:2140`); a missing movie
+  returns `-1` and nothing else happens (`:2141–2142`).
 - **Subtitles are on when any of three variables is**: `Display Movie Subtitles`, `Display Subtitles`
   and `Subtitles` — each tested with `== 1` (`:2145–2149`). The IWD/BG2 spelling differs, which is why
   all three are read.
 - A `.mov` table with a `Frame` first column supplies the frames: the palette row
   (`red`/`green`/`blue` by `frame`) gives the colour, and `IESubtitles` renders the text for the frame
-  (`:2151–2205`). The port's `IESubtitles` also skips non-digit palette rows (`:2164`).
+  (`:2151–2206`). The IESubtitles constructor skips non-digit row names so the `red`/`blue`/`green`
+  palette rows never become frames (`:2164`).
 - A `sound_override` resref plays alongside, on the movie preset, and is stopped afterwards
-  (`core/Interface.cpp:2208–2211`, `:2240–2242`).
+  (`core/Interface.cpp:2208–2211`, stopped at `:2235–2237`).
 - **Cutscene state is saved, not assumed**: the existing `ScreenFlags::Cutscene` is remembered, the
-  mode is set, and it is only cleared afterwards **if it was not already active** (`core/Interface.cpp:2213–2238`).
+  mode is set, and it is only cleared afterwards **if it was not already active** (`core/Interface.cpp:2213–2234`).
 - The movie plays in a **borderless, silent, full-screen modal window** with the cursor feedback saved
-  and restored around it (`:2222–2233`).
+  and restored around it (`:2222–2230`: `MakeWindow`, `Borderless | NoSounds`, `PresentModalWindow`,
+  `SetCursorFeedback(MOUSE_NONE)`, `Play(win)`, `Close()`, cursor restored).
 - Finally the movie is marked seen (`vars.Set(movieRef, 1)`) and the config saved so the movies list
-  updates immediately (`core/Interface.cpp:2244–2246`).
+  updates immediately (`core/Interface.cpp:2245–2246`).
 
 ## 4. The two codecs
 
@@ -116,20 +129,59 @@ configure the planes, `QueueBuffer` (`:261–281`) feeds decoded audio, and `Dec
 returns one frame. The scalar and transform helpers live beside it (`dct.cpp`, `fft.cpp`, `rdft.cpp`,
 `rational.cpp`, `GetBitContext.cpp`, `mem.cpp`).
 
+### Which plugin owns which extension
+
+There is no separate dispatch table upstream: the **plugin registrations are the dispatch**, keyed by
+the movie's file extension. `PLUGIN_RESOURCE(VLCPlayer, "mov")` and `"wbm"`
+(`plugins/VLCPlayer/VLCPlayer.cpp:159–160`), `PLUGIN_IE_RESOURCE(MVEPlayer, "mve", IE_MVE_CLASS_ID)`
+(`plugins/MVEPlayer/MVEPlayer.cpp:447`) and `PLUGIN_RESOURCE(BIKPlayer, "mve")`
+(`plugins/BIKPlayer/BIKPlayer.cpp:1467`). Note the collision: Bink claims **`mve`**, not `bik` — IWD2
+ships Bink streams under the MVE extension (`packages/engine/src/plugins/BIKPlayer/BIKPlayer.js`
+records the reason from NearInfinity's `MveDecoder`), so the container is what tells the two decoders
+apart. The port's table (`MOVIE_PLAYER_PLUGINS` in `packages/engine/src/core/MoviePlayer.js`) keeps
+those five rows and adds one: `"bik"` → `BIKPlayer`, the extension Bink files carry outside IWD2
+(a marked port addition, pinned in `docs/tests/presentation/movies.player.test.js`).
+
+Resolution is a **walk, not a lookup**: `ResourceManager::GetResource` takes the descriptors
+registered for the type in registration order and keeps the first whose `Create` succeeds
+(`core/ResourceManager.cpp:192–212`; a preferred key type can be sorted to the front at `:194–203`,
+which `PlayMovie` does not ask for). So when two plugins claim one extension, the first one that
+refuses costs nothing but the attempt — upstream reopens the resource for every candidate
+(`path->GetResource(ResRef, type2)` inside the loop, `core/ResourceManager.cpp:207–212`) — and the
+next one tries; that is exactly how a Bink stream and a native Interplay stream both live under
+`.mve`. The port mirrors the walk in `createMoviePlayer`, including the reopen (it rewinds the stream before each candidate — §5); the boot imports
+the Bink module before the MVE one (`packages/engine/src/boot.js:1182–1183`), so the Bink decoder is
+the first `.mve` candidate there and the native decoder the fallback.
+
 ## 5. Port status and the pins
 
 All of it is ported, and the seam is the injected clock/sleep/video/audio rather than SDL:
 
 | Port file                        | Pins                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/MoviePlayer.js`            | `batch47-movieplayer.test.js` (6), incl. the `frameWait == 0` refusal                                                                                                                                                                                                                                                                                                                                                        |
+| `core/MoviePlayer.js`            | `batch47-movieplayer.test.js` (6), incl. the `frameWait == 0` refusal; `docs/tests/presentation/movies.player.test.js` (6) pins the clock law's strict `>` and remainder sleep, the refusal for every non-positive wait, the declaration table, the first-success walk and the byte a refusing codec consumes                                                                                                                |
 | `plugins/MVEPlayer/MVEPlayer.js` | `mve-player.test.js` (12): signature, refusals, segment dispatch, the two-chunk import, `decodeFrame`, both video decoders, the block copy, the audio decoder, audio init/queue, pacing, malformed-input bounds, missing-seam logging; `docs/tests/presentation/movies.test.js` (6) pins the container walk, the type table, the timer arithmetic and `decodeFrame`'s sleep on a synthetic three-block-plus-one-frame buffer |
 | `plugins/BIKPlayer/BIKPlayer.js` | `bik-player.test.js` (21)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `core/Interface.js` `playMovie`  | `interface-playmovie.test.js`, `gui-movie.test.js`                                                                                                                                                                                                                                                                                                                                                                           |
 
-Two port deviations, both marked in code and both forced by the platform boundary: the clock/sleep
-are injected services (a `sleep` seam that is absent logs once and plays un-paced), and the video
-buffer comes from the video driver's `createBuffer` seam. Nothing else differs.
+Two platform seams, both marked in code and both forced by the boundary: the clock and the sleep are
+injected services, and the video buffer comes from the video driver's `createBuffer` seam. Neither
+absence is silent any more: a missing clock logs once and returns 0 (timer `0`, frames play unpaced),
+and a missing `sleep` logs once and plays as fast as the decoder runs (rule 12, MOVIE-3). Every other
+difference from upstream is a **logged refusal** rather than a silent one: a non-positive `frameWait`
+is refused instead of spun on (§1), a `play()` with no window logs that key and mouse skips are
+unreachable, a missing `swapBuffers` is an ERROR that ends the movie, and a missing subtitle buffer
+logs one ERROR per play.
+
+Two dispatch defects were found by re-deriving §4 and are **fixed**: `createMoviePlayer` handed one
+stream to every candidate instead of reopening the resource per descriptor
+(`core/ResourceManager.cpp:207–212`), so a candidate that reads before refusing starved the next one —
+with both codecs registered, a valid native `.mve` was refused after the Bink decoder consumed its
+four-byte signature (MOVIE-1). It now rewinds to the stream's starting position before each
+`desc.create(stream)`, and `docs/tests/presentation/movies.player.test.js` pins the whole file reaching
+the MVE decoder. The cosmetic half is fixed too: `moviePlayerTypeFor` took the class name from a map
+keyed by extension alone, so a second registration for `.mve` could name `MVEPlayer` while `create` was
+the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 
 **Boot policy.** AGENTS.md parks movies for now: the boot does not play them, and the host's movie
 window is the `Interface::PlayMovie` path once a host supplies `playMovie`'s video driver. Turning

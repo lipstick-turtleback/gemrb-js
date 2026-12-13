@@ -36,14 +36,13 @@ Each section retains the original evidence and disposition. See the [verificatio
 | id  | severity | subsystem · port location | oracle cite | finding | status |
 | --- | -------- | ------------------------- | ----------- | ------- | ------ |
 
-## 2026-12-14T02:40Z · Chargen and feats
+## 2026-12-14T02:40Z · Chargen
 
-[Specification](mechanics/characters/character-creation.md) · [Feats](mechanics/characters/feats.md).
+[Specification](mechanics/characters/character-creation.md). The feats finding from this pass is fixed and archived.
 
-| id      | severity | subsystem · port location                         | oracle cite                                   | finding                                                                                                                                                                                                                                                                                                                                                  | status |
-| ------- | -------- | ------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| CHGEN-1 | P3       | characters · `core/CharGen.js:293–334`            | `GUICG4.py:64–67,132–134`                     | `adjustAbilityPoints` mutates `state.total`, the accumulator `recallAbilityRoll` (`:345–359`) defines as `points + Σscores`. Upstream has no such accumulator: it clamps against `Maximum` (1..25) and takes the `Maximum <= Minimum` branch, and `recostAbilityRoll` recomputes from the scores. A stored total drifts when a score is edited in place. | open   |
-| FEAT-1  | P4       | characters · `core/Scriptable/Actor.js:9663–9670` | `ie_stats.h:394–398`, `Actor.cpp:10001–10011` | `Actor.setFeat(-1)` ORs bit 31 into `BaseStats[130]`. Upstream's `SetFeat` takes the enum through `uint8_t`, so −1 is unreachable there; the port's `& 31` fold turns an unsigned `Parameter1` of 0xffffffff into a live bit instead of a no-op.                                                                                                         | open   |
+| id      | severity | subsystem · port location              | oracle cite               | finding                                                                                                                                                                                                                                                                                                                                                  | status |
+| ------- | -------- | -------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| CHGEN-1 | P3       | characters · `core/CharGen.js:293–334` | `GUICG4.py:64–67,132–134` | `adjustAbilityPoints` mutates `state.total`, the accumulator `recallAbilityRoll` (`:345–359`) defines as `points + Σscores`. Upstream has no such accumulator: it clamps against `Maximum` (1..25) and takes the `Maximum <= Minimum` branch, and `recostAbilityRoll` recomputes from the scores. A stored total drifts when a score is edited in place. | open   |
 
 ## 2026-12-14T02:05Z · Bitmaps, CRE V2.2 and the EE grey
 
@@ -89,7 +88,7 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 ## 2026-12-13T22:40Z · Party rest and door state
 
-[Specification](mechanics/world/party-rest.md) · [Doors](mechanics/world/doors.md#1-state-and-art).
+[Specification](mechanics/world/party-rest.md) · [Doors](mechanics/world/doors.md#9-who-can-change-a-doors-state--there-is-no-doortrigger-auto-close).
 
 | id     | severity | subsystem · port location                                   | oracle cite           | finding                                                                                                                                                                                                                                                                                                                                                                             | status |
 | ------ | -------- | ----------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -106,9 +105,8 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 [Audit](archive/audits/audit-object-selection-2026-12-13.md) · [Reproduction vectors](mechanics/scripting/object-selectors.md#ranked-selectors)
 
-| id     | severity | subsystem · port location                      | oracle cite                                                                                  | finding                                                                                                                                                              | status |
-| ------ | -------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| SOBJ-1 | P3       | scripts · `core/GameScript/ScriptLinks.js:220` | `GameScript/Objects.cpp:805–853`, `GameScript/Matching.h`, `GameScript/Matching.cpp:721–770` | FarthestEnemyOf uses reversed unsigned keys for rank one. With enemies at 0, 16 and 32 it selects the colocated actor. Native arguments select 32. Ties also differ. | open   |
+| id  | severity | subsystem · port location | oracle cite | finding | status |
+| --- | -------- | ------------------------- | ----------- | ------- | ------ |
 
 ## 2026-12-13T15:50Z · Party banter and boredom
 

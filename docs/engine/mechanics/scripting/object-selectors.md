@@ -163,7 +163,7 @@ Myself clears the list, resolves the sender by ID locally or through the game wh
 
 ### Why two ranks can return the same actor
 
-FarthestEnemyOf calls XthNearestEnemyOf with count −1 and the default farthest=false. Select the last entry in ordinary ascending order. For ranks 2 through 10 pass count = rank − 1 and farthest=true. Negate the squared distance modulo 2³² and select that zero-based entry in ascending key order. Zero stays zero, ahead of every nonzero key. Ties in the first case favor the earliest map index. Ties in the second keep reverse map order (Objects.cpp:805–853, Matching.h, Matching.cpp:721–770).
+FarthestEnemyOf calls XthNearestEnemyOf with count −1 and the default farthest=false. Select the last entry in ordinary ascending order. For ranks 2 through 10 pass count = rank − 1 and farthest=true. The link table has to say so per row: the un-prefixed name passes −1 with `farthest` left at its default, and only the ordinals pass `true`. Writing the first row as `(0, true)` — which the port did until found-issues SOBJ-1 — returns the actor at distance 0, the _closest_ one, where upstream answers the farthest; `packages/engine/test/matching.test.js` now pins the arguments of all ten rows and the result each produces. Negate the squared distance modulo 2³² and select that zero-based entry in ascending key order. Zero stays zero, ahead of every nonzero key. Ties in the first case favor the earliest map index. Ties in the second keep reverse map order (Objects.cpp:805–853, Matching.h, Matching.cpp:721–770).
 
 Here the origin is at (0,0). Supply only eligible enemies in map order, y = 0. Results are one-based enemy numbers. The stable sort models insertion order.
 

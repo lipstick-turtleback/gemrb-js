@@ -33,7 +33,7 @@ export class ResourceManager {
 	}
 
 	/**
-	 * AddSource (ResourceManager.cpp:72–102). `createSource` is the plugin factory
+	 * AddSource (ResourceManager.cpp:72–100). `createSource` is the plugin factory
 	 * (MakePluginHolder<ResourceSource>(type)); `isPlainDirectory` marks PLUGIN_RESOURCE_DIRECTORY.
 	 */
 	addSource(path, description, createSource, flags = 0, isPlainDirectory = false) {

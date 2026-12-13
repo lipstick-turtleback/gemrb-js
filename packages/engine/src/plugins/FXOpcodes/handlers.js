@@ -3632,7 +3632,10 @@ function fxFloatText(_o, target, fx, ctx) {
 function fxTimestop(_o, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	const gameTime = game?.gameTime ?? 0;
-	const adjDuration = Math.trunc((fx.Duration - gameTime) / 2) + gameTime;
+	// FXOpcodes.cpp:6441 — `ieDword adjDuration = (fx->Duration - GameTime)/2 + GameTime`:
+	// the subtraction wraps at 32 bits, the halving is an unsigned shift, the add wraps again.
+	const delta = (fx.Duration - gameTime) >>> 0;
+	const adjDuration = (gameTime + (delta >>> 1)) >>> 0;
 	game?.timeStop(target, adjDuration);
 	return FX_RESULT.NOT_APPLIED;
 }

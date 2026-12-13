@@ -129,7 +129,7 @@ carries the cover-animations value in its **G** channel instead, §4.2):
    skipped unless `includeDisabled`.
 2. `RedrawScreenStencil` (`:2336–2355`): a **screen-sized stencil buffer** `wallStencil`
    is cleared and every viewport wall polygon is rasterized into it (`DrawStencil`
-   `:2357–2385`): channel **R** = wall (0xFF opaque, 0x80 if `WF_DITHER`), **G** = same
+   `:2357–2387`): channel **R** = wall (0xFF opaque, 0x80 if `WF_DITHER`), **G** = same
    but only for `WF_COVERANIMS` walls, **B** = always 0xFF, **A** = always 0x80.
    Redrawn **only when the viewport changes** (`stencilViewport == vp` early-out,
    `:2338`) — not every frame.
@@ -151,8 +151,8 @@ carries the cover-animations value in its **G** channel instead, §4.2):
    `Highlight`. A scriptable that is neither (`ST_DOOR`, `ST_TRIGGER`, …) leaves
    `STENCIL_DITHER` alone: no colour bit, so only the dithered wall pixels can hide it.
 5. Area animations: `STENCIL_GREEN` (only `WF_COVERANIMS` walls cover them) unless the
-   animation has the `NoWall` flag (`:1394–1415`); the anchor is `Pos + height`
-   (`:1400–1401`). VVC/spell animations and projectiles: `STENCIL_BLUE` when dithering
+   animation has the `NoWall` flag (`:1394–1414`); the anchor is `Pos + height`
+   (`:1401–1402`). VVC/spell animations and projectiles: `STENCIL_BLUE` when dithering
    is on else `STENCIL_RED`, anchored at `Pos + offsets − ZOffset`, lifted by `height`
    under `IE_VVC_HEIGHT` (`:1417–1462`); particles are never stenciled
    ("in the original these were always drawn", `Map.cpp:1135`).
@@ -351,7 +351,7 @@ the per-object stencil cache.
 
 Still **unpinned**, and what would make it checkable:
 
-- **The stencil raster itself** (the R/G/B/A mask a driver tests per pixel, `:2357–2385`).
+- **The stencil raster itself** (the R/G/B/A mask a driver tests per pixel, `:2357–2387`).
   The seam records the polygons and colours, which
   `packages/engine/test/map-stencil.test.js` pins; the _result_ needs
   `plugins/SDLVideo`'s stencil test, i.e. a rendered surface — a device capability, not an

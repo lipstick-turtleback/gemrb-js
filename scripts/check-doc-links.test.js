@@ -13,7 +13,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { checkDocLinks, FLOOR, LINK, prose } from "./check-doc-links.mjs";
+import {
+	ANCHOR_FLOOR,
+	checkDocLinks,
+	FLOOR,
+	headingSlugs,
+	LINK,
+	prose,
+} from "./check-doc-links.mjs";
 
 test("the real docs tree has no broken relative links", () => {
 	const report = checkDocLinks();
@@ -99,4 +106,87 @@ test("prose() strips fences and inline code; LINK finds titles and anchors", () 
 	assert.match(stripped, /\[b\]\(c\)/u);
 	const targets = [...'[a](./b.md "t") [c](d.md#h)'.matchAll(LINK)].map((m) => m[1]);
 	assert.deepEqual(targets, ["./b.md", "d.md#h"]);
+});
+
+test("the real docs tree resolves every anchor, and the heading scan still sees them", () => {
+	const report = checkDocLinks();
+	assert.ok(
+		report.anchors >= ANCHOR_FLOOR,
+		`the scan sees ${report.anchors} anchor links (floor ${ANCHOR_FLOOR}) — a broken slugger must not look clean`,
+	);
+	assert.deepEqual(report.deadAnchors, []);
+});
+
+test("an anchor whose heading was renamed is dead, and the report names the page and the anchor", () => {
+	const root = mkdtempSync(join(tmpdir(), "grb-docanchors-"));
+	try {
+		mkdirSync(join(root, "docs"), { recursive: true });
+		writeFileSync(
+			join(root, "docs", "target.md"),
+			"# Target\n\n## 1. The effect record (the universal effect struct)\n",
+		);
+		writeFileSync(
+			join(root, "docs", "page.md"),
+			[
+				"[renamed](target.md#1-fx-v2-record-the-universal-effect-struct)",
+				"[correct](target.md#1-the-effect-record-the-universal-effect-struct)",
+				"[same page](#no-such-heading)",
+				"",
+			].join("\n"),
+		);
+		const report = checkDocLinks(root);
+		assert.deepEqual(report.broken, []);
+		assert.deepEqual(
+			report.deadAnchors.map((d) => [d.page, d.line, d.target, d.file, d.anchor]),
+			[
+				[
+					join("docs", "page.md"),
+					1,
+					"target.md#1-fx-v2-record-the-universal-effect-struct",
+					join("docs", "target.md"),
+					"1-fx-v2-record-the-universal-effect-struct",
+				],
+				[
+					join("docs", "page.md"),
+					3,
+					"#no-such-heading",
+					join("docs", "page.md"),
+					"no-such-heading",
+				],
+			],
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("headingSlugs follows GitHub: inline code stays, punctuation goes, repeats get a suffix", () => {
+	const slugs = headingSlugs(
+		[
+			"# Door open/close law",
+			"## 3. `Door::ToggleTiles` (`Door.cpp:103–124`)",
+			"## 6. Opcode 98 — regeneration (fx_set_regenerating_state)",
+			"## Notes",
+			"## Notes",
+			"```md",
+			"## Not a heading",
+			"```",
+			"",
+		].join("\n"),
+	);
+	assert.ok(slugs.has("door-openclose-law"), "the slash is dropped, not turned into a hyphen");
+	assert.ok(
+		slugs.has("3-doortoggletiles-doorcpp103124"),
+		"inline code contributes its text and the dash vanishes",
+	);
+	assert.ok(
+		slugs.has("6-opcode-98--regeneration-fx_set_regenerating_state"),
+		"an em dash leaves GitHub's double hyphen, and underscores survive",
+	);
+	assert.ok(
+		slugs.has("6-opcode-98-regeneration-fx_set_regenerating_state"),
+		"the collapsed spelling is accepted too",
+	);
+	assert.ok(slugs.has("notes") && slugs.has("notes-1"), "a repeated heading gets -1");
+	assert.ok(!slugs.has("not-a-heading"), "a heading inside a fence is not a heading");
 });

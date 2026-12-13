@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the limbs attack-resolution.md left open in round 1: reach and the
-// walk-or-swing decision (GSUtils.cpp:1512–1603, Actor.cpp:7670–7673) and the
-// THAC0 assembly in GetCombatDetails (Actor.cpp:6985–7059). The Die limbs live
+// walk-or-swing decision (GSUtils.cpp:1512–1604, Actor.cpp:7670–7673) and the
+// THAC0 assembly in GetCombatDetails (Actor.cpp:6985–7060). The Die limbs live
 // in attack-resolution.die.test.js. Literal vectors; the same seams boot injects.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -39,7 +39,7 @@ function combatant({ at = pos(0, 0), circle = 1, visual = 30, range = 4 } = {}) 
 	actor.CurrentActionTicks = 0;
 	actor.objects = { LastTargetPersistent: 0, LastTarget: 0 };
 	actor.Inventory = null;
-	// The visibility gate (GSUtils.cpp:1515) reads svc(); the svc literal spreads
+	// The visibility gate (GSUtils.cpp:1543) reads svc(); the svc literal spreads
 	// services, so the fixture supplies the two keys Actor.svc and Scriptable.svc
 	// dereference (hasFeature, game.gameTime).
 	actor.services = { hasFeature: () => false, game: { gameTime: 5 } };

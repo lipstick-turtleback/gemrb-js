@@ -292,6 +292,15 @@ export function fileSuspects(text, index, label = "<inline>") {
 			}
 			if (start === end && cands.every((c) => !(c.text[start - 1] ?? "").trim())) {
 				suspects.push({ ...at, kind: "blank", detail: "" });
+				continue;
+			}
+			// A *range* has two edges, and an edge on a blank line is the same defect: `:332–425`
+			// opens on a blank line and `:13256–13280` ends on one, both naming a block the range
+			// does not actually bound (spec-cite-gate, wave 4). An interior blank line is fine —
+			// functions have blank lines inside them.
+			const blankAt = (n) => cands.every((c) => !(c.text[n - 1] ?? "").trim());
+			if (start !== end && (blankAt(start) || blankAt(end))) {
+				suspects.push({ ...at, kind: "blank", detail: "edge" });
 			}
 		}
 	}

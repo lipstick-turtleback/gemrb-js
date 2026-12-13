@@ -2,7 +2,7 @@
 // docs/engine/mechanics/combat/attack-resolution.md §"Damage, ranged attacks, and
 // recovery": the swing is resolved BEFORE the launch, and a ranged miss or fumble
 // still launches with `UseItem(slot, −2, target, UI_MISS | UI_NOAURA)` while a melee
-// miss launches nothing (Actor.cpp:7611–7643, Actor.js:8415–8432).
+// miss launches nothing (Actor.cpp:7610–7643, Actor.js:8415,8430).
 import assert from "node:assert/strict";
 import test from "node:test";
 import {

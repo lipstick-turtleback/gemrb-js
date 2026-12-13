@@ -93,7 +93,7 @@ same bytes).
 | 0x27c | 2     | global ID                                                                                                                                               | `:1376`                                                                                                               |
 | 0x27e | 2     | local ID                                                                                                                                                | `:1377`                                                                                                               |
 | 0x280 | 32    | script name (area-script identity; NUL-terminated + trailing garbage possible; raw kept, string is the NUL-truncated prefix)                            | `:1378-1382`                                                                                                          |
-| 0x2a0 | —     | section table (below), then dialog ResRef at 0x2cc                                                                                                      | `:1383-1397`, `:1398` (`ReadDialog`, `:802`)                                                                          |
+| 0x2a0 | —     | section table (below), then dialog ResRef at 0x2cc                                                                                                      | `:1385-1396`, `:1398` (`ReadDialog`, `:802`)                                                                          |
 
 ### Quirks ported into the codec
 
@@ -126,7 +126,7 @@ same bytes).
 | 0x2c8 | effects count                                              |
 | 0x2cc | dialog file ResRef(8) — `NONE` unless a `.DLG` is attached |
 
-GemRB reads exactly this sequence (`:1383-1397`); the fixed block ends at
+GemRB reads exactly this sequence (`:1385-1398`); the fixed block ends at
 0x2d4 = start of the first section.
 
 A new `Cre` uses GemRB's classic write order of known spells, spell

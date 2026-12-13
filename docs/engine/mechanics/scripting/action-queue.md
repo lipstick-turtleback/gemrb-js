@@ -111,7 +111,7 @@ Negative state violates the C++ assertion. A negative signed countdown decrement
 | 2     | State 1, ticks 1                                       | Counter 0, marker runs                |
 | 3     | State reaches 0, release resets ticks, marker runs now | Queue already drained                 |
 
-BreakInstants is blocking but releases on the first dispatch. Inserting it before dialogue actions can stop them executing at insertion. A subsequent ProcessActions can run BreakInstants and the following action in the same visit. See [transition ordering](dialog.md#5-executing-a-transition-dialogchoosetransition-259).
+BreakInstants is blocking but releases on the first dispatch. Inserting it before dialogue actions can stop them executing at insertion. A subsequent ProcessActions can run BreakInstants and the following action in the same visit. See [transition ordering](dialog.md#5-executing-a-transition-dialogchoosetransition-dialoghandlercpp259).
 
 ## Cancellation modes
 

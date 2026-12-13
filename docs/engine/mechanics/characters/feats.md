@@ -17,6 +17,11 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
   `BaseStats[IE_FEATS1 + (feat >> 5)] & (1 << (feat & 31))`. Reads the **base**
   stat (the upstream reads `BaseStats`, not `Modified`).
 - `SetFeat(feat, on)`: set/clear that bit in the base stat word.
+- **The index is a `uint8_t`.** `Feat` is `enum class Feat : uint8_t` (ie_feats.h:12), and the
+  BCS action and the Python binding both pass a `static_cast<Feat>(intParameter)`
+  (`Actions.cpp:6988`, `GUIScript.cpp:10319`), so a value outside 0–255 wraps to its low byte
+  **before** the range check: `-1` is feat 255 and out of range, while `-200` is feat 56 and a real
+  feat (word 1, bit 24). A clamp would turn `-200` into a silent no-op.
 
 ## The Feat enum
 
@@ -44,5 +49,5 @@ The chapter test builds a bare `BaseStats` array and calls the real
 `Modified`-is-not-read rule and the `count` guard without constructing an actor.
 The engine tests pin the same methods in situ:
 `packages/engine/test/r1543-actor-skill-feat-cluster.test.js` pins `HasFeat`
-(`Actor.cpp:10442–10450`) and `r1856-actor-unmentioned.test.js` pins `SetFeat`
-(`Actor.cpp:10001–10011`).
+(`Actor.cpp:10442–10450`), and `r1856-actor-unmentioned.test.js` pins `SetFeat`
+(`Actor.cpp:10001–10011`) together with the `uint8_t` wrap of the index (found-issues FEAT-1).

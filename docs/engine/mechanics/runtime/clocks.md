@@ -1,6 +1,6 @@
 # Clock units, frame scheduling and replay
 
-[Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
+[Executable tests](../../../tests/runtime/clocks.test.js) · [Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
 
 A displayed frame, an accepted host update, an advance of GameTime and a script pass are separate events. In particular a late frame can move the camera several steps while advancing the world once. The first call can run scripts with zero elapsed game ticks.
 
@@ -21,7 +21,7 @@ GemRB `includes/globals.h:160`, `core/Interface.h:100–117`, `core/Game.h:253�
 
 ### Ruleset time
 
-Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB. The [JS boot path](../../../../packages/engine/src/boot.js) lines 2984–2999 warns and substitutes the vendored BG2 time structure. An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
+Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB. The [JS boot path](../../../../packages/engine/src/boot.js) lines 2985–3000 warns and substitutes the vendored BG2 time structure. An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
 
 | Profile source   | ROUND_SECONDS | TURN_SECONDS | Round ticks | Rounds per turn | ATTACK_ROUND | FADE_RESET | FADE_DEFAULT |
 | ---------------- | ------------: | -----------: | ----------: | --------------: | -----------: | ---------: | -----------: |
@@ -34,7 +34,10 @@ Read gametime.2da column DURATION using the named rows in the table. Failure to 
 
 The sources are GemRB `unhardcoded/<type>/gametime.2da` and the [port's iwdee composition](../../../../packages/engine/src/data/unhardcoded/iwdee.js), where bg2ee replaces the overlapping file. These are inputs to the loader, subject to [mount priority](../resources/resource-search.md). No raw KEY in the four sampled installations listed a GAMETIME.2DA. ATTACK_ROUND is copied directly. Never derive it from round ticks. For instance an IWD combat calculation can use an attack-round value of 100 alongside a spell round of 105.
 
-GemRB `core/Interface.cpp:619–624,896–915` derives round ticks by multiplying ROUND_SECONDS by 15 and rounds per turn by unsigned integer division of TURN_SECONDS by ROUND_SECONDS. Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
+GemRB derives round ticks by multiplying ROUND_SECONDS by 15 and rounds per turn by
+unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:896–915`,
+`ReadGameTimeTable`); a table that cannot be loaded is a startup exception
+(`Interface.cpp:619–624`). Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
 
 Ticks2Ms(t) evaluates unsigned 32-bit t × 1000 **before** division by 15. For 1 tick it yields 66, for 15 ticks 1000. At t = 4294968 the product wraps to 704 and the quotient is 46. The [port](../../../../packages/engine/src/core/Core.js) performs the product in Number and yields 286331200. Do not construct long timestamps by summing individually truncated millisecond conversions.
 
@@ -48,7 +51,7 @@ Read the raw BALDUR.GAM entries through [KEY and BIFF](../resources/resource-arc
 
 ## Two time checks per frame
 
-GemRB `core/Interface.cpp:476–479,1024–1080,1892–1913,2466–2474`, `core/GlobalTimer.cpp:17–36,108–190`.
+GemRB `core/Interface.cpp:476–479,1024–1080,1892–1913,2466–2474`, `core/GlobalTimer.cpp:17–36,108–191`.
 
 1. Read Maximum Frame Rate from the dictionary, default 30. Calculate R = floor(value / 2) then I = floor(1000 / R) milliseconds. At 30 and 31, R = 15 and I = 66. At 60, I = 33. The logical conversion constant stays 15. CapFPS controls presentation separately. These formulas require R positive and I positive. Zero divisors have no portable result. The port logs a nonpositive rate.
 2. On each host iteration sweep timers, drain pending quit and script change flags until clear or kill, then handle event flags and GUI behavior when a GameControl exists. Sample current milliseconds. Only when time − lastGameUpdate ≥ I, call GameLoop once, advance the global color cycle and assign lastGameUpdate = time. Draw windows every iteration. There is no loop to catch up missed world ticks. The JS [mainLoopFrame](../../../../packages/engine/src/core/Interface.js) returns this outer eligibility result. It also has a draw-only path while an asynchronous load is pending.
@@ -69,7 +72,8 @@ The dialogue row describes a direct Update call or a changed flag. A stable free
 
 **Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1602–1621` and `core/Game.cpp:1599–1616`.
 
-**Timed callbacks.** SetTimedEvent replaces the pending handler and counter. During the post-map event check, a zero counter invokes the handler and then clears it. Decrement the counter even on the firing pass. Thus count 2 needs three eligible visits, seeing 2, 1, 0. Paused frames do not count. A handler that installs another timed callback in its own invocation can have that replacement cleared on return. See `core/Game.cpp:1646–1656,1673–1677` and [rest entry points](../world/party-rest.md#entry-points).
+**Timed callbacks.** SetTimedEvent replaces the pending handler and counter. During the post-map event check, a zero counter invokes the handler and then clears it. Decrement the counter even on the firing pass. Thus count 2 needs three eligible visits, seeing 2, 1, 0. Paused frames do not count. A handler that installs another timed callback in its own invocation can have that replacement cleared on return. See `core/Game.cpp:1649–1654` (the countdown) and `:1673–1677` (`SetTimedEvent`) and
+[rest entry points](../world/party-rest.md#entry-points).
 
 ## Viewport, fades and shake
 
@@ -99,6 +103,15 @@ Call GameLoop directly with a live game, current map, empty selection, 15 ticks 
 |     760 | Fade completes                   | true     |        4 |        8 |       760 |                 0 |
 
 The final three counts are 1, 2 and 3 because blocked Update calls keep the old baseline. The [port timer](../../../../packages/engine/src/core/GlobalTimer.js) matched these rows. On ordinary completion the port deliberately keeps the subinterval remainder. From startTime 100 with T = 187 it stores 166, whereas GemRB stores 187. At 232 a direct port update can pass and GemRB's cannot. Through the outer loop, lastGameUpdate 187 still excludes 232. The JS RealTime increment also keeps 4294967296 in memory after incrementing 0xFFFFFFFF, whereas the C++ dword wraps to zero.
+
+[`clocks.test.js`](../../../tests/runtime/clocks.test.js) drives the real `GlobalTimer`
+with an injected millisecond sample, a live game and a current map, and asserts this
+table row by row (`GSUpdate`, `GameTime`, `RealTime`, `startTime`, `fadeToCounter`); it
+also pins the `GetHour` boundaries, `Ticks2Ms`'s missing 32-bit wrap, the gametime.2da
+derivation read from GemRB's own vendored `bg2`/`pst` tables, and the outer
+`mainLoopFrame` gate (one `>=` comparison per frame, no catch-up loop). The fade
+_alpha_ values between the sampled rows and the host's own clock source are not pinned:
+the first is a continuous channel, the second is the driver's.
 
 ### Executable clock model
 

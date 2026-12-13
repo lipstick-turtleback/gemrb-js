@@ -20,7 +20,7 @@ hard-coded fallback: the fist slot holds `GameData::GetFist(cls, level)`
 `FIST` when the table is absent — so the dice are whatever that ITM says
 (stock BG2:EE `FIST` is 1d2, the level-1 monk `MFIST1` is 1d6). A slot
 with no hitting header makes `GetCombatDetails` fail and the attack
-return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1566–1602,1636–1640`,
+return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1568–1602,1636–1640`,
 `core/Inventory.cpp:1439,1460,1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7673`,
 `core/GameData.cpp:791–818`.
 [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js)
@@ -65,7 +65,7 @@ the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 
 ### What GetCombatDetails hands the comparator
 
-A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6662–6718`, `Actor.cpp:6985–7059`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6662–6718`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Inputs and draw order
 
@@ -142,7 +142,7 @@ the computed damage, header −2 for ranged or −1 for melee, NOAURA and the
 surviving critical flag. Reset the attack state (`Actor.cpp:7652–7668`).
 A ranged **miss or fumble still launches**: `UseItem(slot, −2, target,
 UI_MISS | UI_NOAURA)` with no damage payload, while a melee miss launches
-nothing at all (`Actor.cpp:7611–7643`).
+nothing at all (`Actor.cpp:7610–7643`).
 [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js)
 pin both sides: one `useItem(3, −2, target, UI_MISS | UI_NOAURA)` call for a
 ranged miss and for a fumble, no such call for a melee miss, and no HP

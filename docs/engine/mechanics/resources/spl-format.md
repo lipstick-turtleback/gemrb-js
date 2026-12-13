@@ -1,6 +1,6 @@
 # SPL spell resources
 
-[Byte fixtures](../../../tests/resources/spl-format.test.js) · [Four-install archive census](../../../tests/resources/spl-format.census.test.js) · [BG2:EE archive test](../../../tests/resources/spl-format.bg2ee.test.js) · [Casting](../magic/spellcasting.md#script-casting-and-impact) · [Effect layout](../magic/effects.md#1-fx-v2-record-the-universal-effect-struct)
+[Byte fixtures](../../../tests/resources/spl-format.test.js) · [Four-install archive census](../../../tests/resources/spl-format.census.test.js) · [BG2:EE archive test](../../../tests/resources/spl-format.bg2ee.test.js) · [Casting](../magic/spellcasting.md#script-casting-and-impact) · [Effect layout](../magic/effects.md#1-the-effect-record-the-universal-effect-struct)
 
 Read the resource as a fixed header plus two independently addressed tables. An ability (extended header) selects a range of effect records. The spell also owns a casting feature block. Its effects run during preparation even when the chosen ability's payload will arrive later. The same effect index can occur in both blocks.
 

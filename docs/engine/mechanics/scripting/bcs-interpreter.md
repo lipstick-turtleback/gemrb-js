@@ -538,7 +538,7 @@ round-65 sim deviation list and its disc pins are
 
 **The `BashDoor` action (`Actions.cpp:6594–6639`; `AF_BLOCKING | AF_ALIVE`,
 `GameScript.cpp:533`).** Guards first: sender must be an Actor and the operand
-must resolve (`GetScriptableFromObject` null → release, `:6598–6612`). Then
+must resolve (`GetScriptableFromObject` null → release, `:6601–6611`). Then
 the target-type fork picks both the goal point and the distance metric:
 
 - `ST_DOOR`: `pos = door->GetClosestApproach(Sender, distance)`
@@ -873,7 +873,7 @@ DS_NONAME)` under the `HasFeedback(FT_ANY)` gate
   `"[p][color=…]{}: {}[/color][/p]"` (`DisplayMessage.cpp:274–280`,
   `:26`); the engine's `DisplayMessage.js` `displayConstantStringValue`
   applies the same join through `formatValue` and shows the markup string. A **non-party** `ST_ACTOR` Sender receives the gold
-  into its own inventory gold ("fixes PST limlim shop", `:2918–2921`);
+  into its own inventory gold ("fixes PST limlim shop", `:2916–2919`);
   party senders are already the pool. The pool itself is the
   `Game::GoldTotal` analogue — the first party member's `inv.gold` —
   not a separate global (deviation).

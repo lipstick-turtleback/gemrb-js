@@ -22,7 +22,7 @@ Modified[i]` — "always a final stat value, not a partially calculated one"
   `maximum_values[i] > 0 && (signed)value > 0 && value > max`. **There is no
   lower clamp** — subtraction underflow into huge `ieDword` is upstream
   behavior we mirror (Uint32 semantics).
-- `SetStat(stat, v, pcf)` (`:2524–2543`): clamp → write `Modified` → if
+- `SetStat(stat, v, pcf)` (`:2524–2542`): clamp → write `Modified` → if
   `GetSafeStat()` (pre-write) differs and `pcf` is set, dispatch
   `post_change_functions[stat]` (PCF table at `:1527+`; e.g. HP changes feed
   death checks). We expose the PCF dispatch as an optional hook and do **not**
@@ -400,8 +400,8 @@ extended-header `RechargeFlags` carry `IE_ITEM_USESTRENGTH` (`Item.h:55`, →
 (`Item.h:58`, EE, → `WEAPON_USESTRENGTH_HIT` 128 at `Inventory.cpp:1529`)
 does it call `core->GetStrengthBonus(0 /* TO_HIT */, IE_STR, IE_STREXTRA)`
 (`Actor.cpp:7168–7172`). Fists and flag-less weapons take the default branch
-and get nothing (`:7203–7205`). Upstream stores the result **negated** for
-BG2 (`ToHit.SetAbilityBonus(-(dexbonus + strbonus))`, `:7213`) because the
+and get nothing (`:7201–7204`). Upstream stores the result **negated** for
+BG2 (`ToHit.SetAbilityBonus(-(dexbonus + strbonus))`, `:7215`) because the
 bonus-form ToHit is _added_ to the roll; in our THAC0-threshold form the
 positive table value is **subtracted from the threshold** (`combat.js`).
 
@@ -420,11 +420,11 @@ IWD2-only `third` branch's 150 %-two-handed / 50 %-off-hand multipliers
 (`:7679–7684`) are unreachable on BG2. Disc DAMAGE rows: 18→+2, 19→+7,
 20→+8; strmodex DAMAGE ex50→+1, ex100→+4 (18/50 → +3, 18/100 → +6).
 
-`GetStrengthBonus` (`Interface.cpp:3955–3970`): `value = Clamp(value, 0,
-MaximumAbility)` (`:3959`); if `value == 18 && !RULES_3ED` it adds
-`strmodex[column*101 + Clamp(ex,0,100)]` (`:3962–3965`); the return is
-`strmod[column*(MaximumAbility+1) + value] + bonus` (`:3967`); column outside
-0..3 (to-hit, damage, open doors, weight — `:3958`) returns the −9999
+`GetStrengthBonus` (`Interface.cpp:3955–3971`): `value = Clamp(value, 0,
+MaximumAbility)` (`:3961`); if `value == 18 && !RULES_3ED` it adds
+`strmodex[column*101 + Clamp(ex,0,100)]` (`:3965–3968`); the return is
+`strmod[column*(MaximumAbility+1) + value] + bonus` (`:3970`); column outside
+0..3 (to-hit, damage, open doors, weight — `:3958–3959`) returns the −9999
 sentinel. Columns per disc: `TO_HIT, DAMAGE, BEND_BARS_LIFT_GATES,
 WEIGHT_ALLOWANCE`.
 
@@ -612,10 +612,10 @@ INSTANT_PERMANENT records write it to **Base** (:2225), everything else to
 Modified (:2227) — and returns FX_PERMANENT, so the re-assertion law lifts
 the bits when the duration expires. On BG2 the handler also always adds
 SS_NOAWAKE + EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE (:2228–2230, because
-`HAS_EE_EFFECTS` is false) and the engine's `fxSetUnconscious` (`plugins/FXOpcodes/handlers.js`) sets both, together with the sleep stance swap, the stand-up effect and the PI_SLEEP portrait icon. EE branches dead here on BG2: the
-SS_BLOODRAGE early-out (:2205–2207), IWD2 `RULES_3ED` elven/dwarven sleep
-immunity (:2210–2213), and the variable-duration SS_PRONE limb
-(:2231–2233).
+`HAS_EE_EFFECTS` is false) and the engine's `fxSetUnconscious` (`plugins/FXOpcodes/handlers.js`) sets both, together with the sleep stance swap, the stand-up effect and the PI_SLEEP portrait icon. The IWD2 `RULES_3ED` elven/dwarven sleep immunity (`:2211–2215`) is dead on
+BG2; the SS_PRONE limb (`:2232–2234`) fires only when the effect's `Special`
+field (upstream `IsVariable`) is non-zero, and the SS_BLOODRAGE early-out
+(`:2207–2209`) is unconditional upstream, so the port keeps it.
 
 The engine ports the limb in `Actor.damage` (`core/Scriptable/Actor.js`, upstream `Actor.cpp:4461–4476`) on `BaseStats` and `Modified`, and applies a new record through `services.applyEffect` (`core->ApplyEffect`).
 

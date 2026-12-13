@@ -16,6 +16,10 @@ const tests = files(new URL("./", import.meta.url), ".test.js").filter(
 	(name) => name !== "examples",
 );
 const chapters = new Set(tests.map((path) => path.split(".")[0]));
+// A page can have both: a chapter test *and* a fenced model that examples.test.js still runs.
+// The label is the strongest check it has, so the example count only names pages that have
+// nothing better — otherwise "19 executable examples" counted pages that are already tests.
+const exampleOnly = examples.filter((page) => !chapters.has(page));
 for (const chapter of [...chapters, ...examples]) {
 	if (!pages.includes(chapter)) throw Error(`Test without a mechanics page: ${chapter}`);
 }
@@ -26,7 +30,7 @@ console.log(
 	"With chapter tests:",
 	chapters.size,
 	"With executable examples:",
-	examples.length,
+	exampleOnly.length,
 	"Without either:",
 	pending.length,
 );

@@ -1,6 +1,6 @@
 # IDS symbol tables
 
-[Specification](../index.md) · [2DA and shared stream rules](2da-format.md) · [BCS interpreter](../scripting/bcs-interpreter.md) · [Game profiles](../runtime/game-profiles.md)
+[Parser and lookup fixtures](../../../tests/resources/ids-symbols.test.js) · [Installation census](../../../tests/resources/ids-symbols.census.test.js) · [Specification](../index.md) · [2DA and shared stream rules](2da-format.md) · [BCS interpreter](../scripting/bcs-interpreter.md) · [Game profiles](../runtime/game-profiles.md)
 
 An IDS file is an ordered sequence of signed integer and symbol pairs. It is not a bijection. Preserve duplicate names, duplicate values, text after the first token and insertion order. A script compiler may need a prototype, an engine query may need the first matching symbol, and a debugger may need the last matching row.
 
@@ -61,7 +61,7 @@ console.assert(prefix("fire") === 4 && firstName(2) === "FireMist");
 console.assert(firstNumber("fir") === -1);
 ```
 
-The first three rows can be obtained from "0x10 Fire", "010 FIRE" and "16 Flame". The fourth is "31 Fireball". After insertion, the maximum remains 31. For a table containing only −9 and −2 the maximum is −2.
+The first three rows can be obtained from "0x10 Fire", "010 FIRE" and "16 Flame". The fourth is "31 Fireball". After insertion, the maximum remains 31. For a table containing only −9 and −2 the maximum is −2. The [fixtures](../../../tests/resources/ids-symbols.test.js) run these lines and every row of both tables through the port parser; the C++ column of the port table is a source reading, not something the test can execute.
 
 ## Port boundaries
 

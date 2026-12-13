@@ -6801,12 +6801,16 @@ export class Actor extends Movable {
 
 	/** GetFeat (Actor.cpp:10423–10440) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getFeat(idx) {
-		if (idx >= Feat.count) return -1;
-		const feat = idx;
+		// `Feat` is `enum class Feat : uint8_t` (ie_feats.h:12) and every caller passes the result of
+		// a `static_cast<Feat>(…)` (Actions.cpp:6988, GUIScript.cpp:10319), so a parameter outside
+		// 0–255 wraps to its low byte *before* the range check. Without the wrap a negative
+		// Parameter1 (0xffffffff) folded into a live bit of the feats word (found-issues FEAT-1).
+		const feat = idx & 0xff;
+		if (feat >= Feat.count) return -1;
 		const pos = IE.IE_FEATS1 + (feat >> 5);
 		if (this.BaseStats[pos] & (1 << (feat & 31))) {
 			// return the numeric stat value, instead of the boolean
-			if (featStats[idx]) return this.Modified[featStats[idx]]; // Actor.cpp:78 static
+			if (featStats[feat]) return this.Modified[featStats[feat]]; // Actor.cpp:78 static
 			return 1;
 		}
 		return 0;
@@ -9662,8 +9666,9 @@ export class Actor extends Movable {
 
 	/** SetFeat (Actor.cpp:10001–10011) — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	setFeat(idx, mode) {
-		if (idx >= Feat.count) return;
-		const feat = idx;
+		// The uint8_t wrap of `Feat` (ie_feats.h:12) — see getFeat.
+		const feat = idx & 0xff;
+		if (feat >= Feat.count) return;
 		const pos = IE.IE_FEATS1 + (feat >> 5);
 		const bit = 1 << (feat & 31);
 		this.BaseStats[pos] = setBits(this.BaseStats[pos], bit, mode);
@@ -9671,15 +9676,16 @@ export class Actor extends Movable {
 
 	/** SetFeatValue (Actor.cpp:10013–10031) — verified, unit-tested (r1334-actor-statics.test.js). */
 	setFeatValue(idx, value, init = true) {
-		if (idx >= Feat.count) return;
+		const feat = idx & 0xff;
+		if (feat >= Feat.count) return;
 		// featMax/featStats are the Actor.cpp:78–79 statics (featreq.2da pass)
-		const v = Math.max(0, Math.min(value, featMax[idx] ?? 0));
+		const v = Math.max(0, Math.min(value, featMax[feat] ?? 0));
 		if (v) {
-			this.setFeat(idx, BitOp.OR);
-			if (featStats[idx]) this.setBase(featStats[idx], v);
+			this.setFeat(feat, BitOp.OR);
+			if (featStats[feat]) this.setBase(featStats[feat], v);
 		} else {
-			this.setFeat(idx, BitOp.NAND);
-			if (featStats[idx]) this.setBase(featStats[idx], 0);
+			this.setFeat(feat, BitOp.NAND);
+			if (featStats[feat]) this.setBase(featStats[feat], 0);
 		}
 		if (init) this.applyFeats?.();
 	}

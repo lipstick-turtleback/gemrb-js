@@ -1,12 +1,12 @@
 # INI resources and typed lookups
 
-[Specification](../index.md) · [Resource search](resource-search.md) · [Game features](../runtime/game-features.md) · [Area spawn rules](../world/area-spawns.md#the-spawnini-pipeline-inispawn)
+[Reader and typed-lookup fixtures](../../../tests/resources/ini-format.test.js) · [Installation census](../../../tests/resources/ini-format.census.test.js) · [Specification](../index.md) · [Resource search](resource-search.md) · [Game features](../runtime/game-features.md) · [Area spawn rules](../world/area-spawns.md#the-spawnini-pipeline-inispawn)
 
 Use this grammar for GemRB's INIImporter. The engine's [startup CFG](../runtime/configuration.md), the EE engine.lua probe and scripts that rewrite installation paths have separate grammars. A generic settings library that merges sections or removes trailing comments will change the result.
 
 ## Reader state
 
-GemRB `plugins/INIImporter/INIImporter.cpp:12–100`, `plugins/INIImporter/INIImporter.h:32–42`, `core/DataFileMgr.h:31–95`, `core/Strings/StringMap.h:37–59,84–92`.
+GemRB `plugins/INIImporter/INIImporter.cpp:12–101`, `plugins/INIImporter/INIImporter.h:28–44`, `core/DataFileMgr.h:31–95`, `core/Strings/StringMap.h:37–59,84–92`.
 
 Maintain an ordered list of sections. Each has an original name and a case-insensitive key map. For each Open start with no current section and pending = false. The implementation appends to the object's list, so use a fresh object for each independent file. The pending bit means the most recent header has not yet been followed by an accepted assignment. It cannot be computed by testing map size.
 
@@ -76,7 +76,7 @@ const first = sections.find((s) => s.name.toLowerCase() === "b");
 if (first.values.get("x") !== "2=3" || first.values.has("y")) throw Error("scope");
 ```
 
-The example folds keys for lookup only. A writer must keep the original spelling separately. C survives because z received a blank assignment. D survives because EOF follows its header. A line containing a space followed by a semicolon is data here and can generate a bad-line diagnostic. A line `//x=1` inside a section stores the key //x.
+The [fixtures](../../../tests/resources/ini-format.test.js) run this exact input and the type table below through the port, and the [census test](../../../tests/resources/ini-format.census.test.js) re-derives the installation table. The example folds keys for lookup only. A writer must keep the original spelling separately. C survives because z received a blank assignment. D survives because EOF follows its header. A line containing a space followed by a semicolon is data here and can generate a bad-line diagnostic. A line `//x=1` inside a section stores the key //x.
 
 ## Why different tools report different values
 

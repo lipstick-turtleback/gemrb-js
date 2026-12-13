@@ -333,7 +333,7 @@ correctly). `decodeBmp` already yields top-left-origin RGBA.
 CRE colors: four palettes (body/weapon/shield/helmet) × seven slots; BG2 CREs
 store the **body** palette as 7 bytes at `0x2C8` (`CREImporter.cpp:849–858`;
 `plugins/CREImporter/CREImporter.js` reads exactly that). `SetupColor`'s `randcolr.2da`
-randomization (`:761–798`) is a **pass-through** — the table is absent from
+randomization (`:761–800`) is a **pass-through** — the table is absent from
 the demo install, so colors arrive verbatim (documented deviation; same in
 GemRB with this install).
 

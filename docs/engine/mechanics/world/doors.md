@@ -419,7 +419,7 @@ canDetectTrap` duck-types the virtual (calls `obj.canDetectTrap?.()`
   `trigger_detected (0x54)` with the **actorID**. Ported as
   `Door.tryDetectSecret()` returning the found verdict; `DS_FOUNDSECRET` plays through `playFoundSecret` (`Highlightable.js`), and the `HAS_EE_EFFECTS` branch is ported but dead on BG2.
 - Callers: the Ctrl+D cheat key only (`GameControl.cpp:945–952`, behind the
-  Ctrl modifier gate `:1153–1157` and `CheatEnabled()` `:886–893`), and the
+  Ctrl modifier gate `:1153–1157` and `CheatEnabled()` `:886–888`), and the
   cursor law (`:1382–1390`) nulls `overMe` for invisible doors, which makes
   the `TryDetectSecret` leg unreachable in real play (finding requires an
   _unfound_ door; an unfound secret door is invisible, so it never becomes
@@ -546,8 +546,8 @@ blocked look, the searchmap only clears door bits (pinned r1223).
 
 **UpdateDoor (Door.cpp:65–101)** — trigger state + outline; `Pos` = outline BBox
 center (:68–73, SetPos keeps SMPos); paint split: transparent door paints
-`DOOR_IMPASSABLE` only, opaque paints `DOOR_OPAQUE|DOOR_IMPASSABLE` (:78–82);
-open → closed cells IMPASSABLE / open cells pmdflags, closed → mirror (:86–90);
+`DOOR_IMPASSABLE` only, opaque paints `DOOR_OPAQUE|DOOR_IMPASSABLE` (`:79–85`; the bits are `TileProps.h:33–38`);
+open → closed cells IMPASSABLE / open cells pmdflags, closed → mirror (`:86–92`);
 linked InfoPoint gets/clears `INFO_DOOR` (:95–99).
 
 **SetDoorOpen (Door.cpp:231–272)** — with playsound: `BlockedOpen(Open,0)` on a

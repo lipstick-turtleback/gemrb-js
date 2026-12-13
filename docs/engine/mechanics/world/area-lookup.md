@@ -1,6 +1,6 @@
 # Game and area lookups
 
-[Specification](../index.md) · [Runtime identity](#runtime-identity) · [Starting rosters](#starting-rosters) · [Event delivery](../scripting/events.md)
+[Executable tests](../../../tests/world/area-lookup.test.js) · [Specification](../index.md) · [Runtime identity](#runtime-identity) · [Starting rosters](#starting-rosters) · [Event delivery](../scripting/events.md)
 
 The structural `Game` and `AreaMap` are global and area scriptables. The
 script runtime reuses the game's journal, and named area variables resolve
@@ -53,7 +53,7 @@ GemRB `core/Scriptable/Scriptable.h:63–82,103–114,249–255,388`, `core/Scri
 
 ### Lookup scopes
 
-All ID searches below return the first match in the stated order. A miss returns null. A map rejects zero immediately. The game scans valid actors whose IDs are nonzero. ID lookup itself does not test visibility, allegiance, life, schedule or distance. A caller can impose those filters later.
+All ID searches below return the first match in the stated order. A miss returns null. A map rejects zero immediately. The game walks both rosters without filtering. A zero ID can never match because `globalActorCounter` starts at 10000 and each construction stores `++globalActorCounter`, so every live ID is at least 10001 (`core/Scriptable/Scriptable.cpp:28,45`). ID lookup itself does not test visibility, allegiance, life, schedule or distance. A caller can impose those filters later.
 
 | Operation                     | Search order                                                          | Example miss                        |
 | ----------------------------- | --------------------------------------------------------------------- | ----------------------------------- |
@@ -62,7 +62,7 @@ All ID searches below return the first match in the stated order. A miss returns
 | Game.GetGlobalActorByGlobalID | PC vector then NPC vector                                             | Local creature only in an area      |
 | Game.GetActorByGlobalID       | Loaded maps in registry order, then the global actor search           | Door or region ID                   |
 
-GemRB `core/Map.cpp:1797–1870`, `core/Game.cpp:207–220,2413–2420`. Exercise the same searches in [AreaMap](../../../../packages/engine/src/core/Map.js) and [Game](../../../../packages/engine/src/core/Game.js). A sender in area X can retain the ID of an actor now in Y. Game lookup can find it in Y while [LastTrigger](../scripting/events.md#lasttrigger-and-saved-trigger-metadata) from X cannot. Replacing the local lookup with a global dictionary changes that result.
+GemRB `core/Map.cpp:1797–1870`, `core/Game.cpp:207–220,2413–2420`. Exercise the same searches in [AreaMap](../../../../packages/engine/src/core/Map.js) and [Game](../../../../packages/engine/src/core/Game.js). A sender in area X can retain the ID of an actor now in Y. Game lookup can find it in Y while [LastTrigger](../scripting/events.md#lasttrigger-and-saved-trigger-metadata) from X cannot. Replacing the local lookup with a global dictionary changes that result. The [lookup test](../../../tests/world/area-lookup.test.js) pins this table with synthetic maps: the five-rung scriptable order (using a forced duplicate ID, since live IDs are unique), the two roster orders and the map-before-roster rule, the door miss, `FindPC`/`FindNPC` by id and by case-insensitive name. It also pins the map-registry bullet above: `FindMap` scanning newest-first, the index form's bound, and only the change form writing the current area and, for a master area, the last master area.
 
 ### Ownership transitions
 

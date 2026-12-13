@@ -217,7 +217,16 @@ for (let i = 0; i < 10; i++) {
 		[`${ord}nearestallyof`, (_s, t, f) => xthNearestOf(t, i, f | GA.NO_ENEMY | GA.NO_NEUTRAL)], // :1094–1141
 		[`${ord}nearestdoor`, (_s, t) => xthNearestDoor(t, i)], // :44–94
 		[`${ord}nearestenemyof`, (_s, t, f, m) => m.xthNearestEnemyOf(t, i, f)], // :855–903
-		[`${ord}farthestenemyof`, (_s, t, f, m) => m.xthNearestEnemyOf(t, i, f, true)], // :805–853
+		// Objects.cpp:805–853: the *un-prefixed* FarthestEnemyOf passes count -1 with the default
+		// `farthest = false`, so XthNearestOf takes the LAST target of a plain ascending list;
+		// Second…Tenth pass 1…9 with `farthest = true` and rank the wrapped negatives instead.
+		// Reading the first row as (0, true) made FarthestEnemyOf return the closest actor
+		// (found-issues SOBJ-1).
+		[
+			`${ord}farthestenemyof`,
+			(_s, t, f, m) =>
+				i === 0 ? m.xthNearestEnemyOf(t, -1, f) : m.xthNearestEnemyOf(t, i, f, true),
+		],
 		[`${ord}nearestenemyoftype`, (s, t, f, m) => m.xthNearestEnemyOfType(s, t, i, f)], // :910–958
 		// upstream quirk kept: fourth/fifth/eighth "mygroupoftype" rows map to
 		// EighthNearestEnemyOfType (GameScript.cpp:1130,1131,1133 copy-paste); the rest use

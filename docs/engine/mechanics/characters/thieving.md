@@ -143,7 +143,7 @@ flips `Visible()`), plays `DS_FOUNDSECRET` on the Hits channel (`:289`, engine `
 **The only runtime callers are the Ctrl+D cheat key** (`GameControl.cpp`).
 Key routing: `OnKeyRelease` routes any Ctrl-modified key to
 `OnCheatKeyRelease` (`:1153–1157`), which bails unless
-`core->CheatEnabled()` (`:886–893`). Case `'d'` (`:945–952`): `overMe =
+`core->CheatEnabled()` (`:886–888`). Case `'d'` (`:945–952`): `overMe =
 area->TMap->GetDoor(gameMousePos)` — if a door is present, first
 `overDoor->TryDetectSecret(256, lastActorID)` (`:949`), then
 `overMe->DetectTrap(256, lastActorID)` (`:951`). Skill **256** is the
@@ -347,8 +347,9 @@ CSS/browser cursor — upstream draws the cursor sprite itself:
 `SetTargetMode` installs the _same_ sprite on the portrait window too
 (`GameControl.cpp:2650–2658` → `GetTargetActionCursor` → `IE_CURSOR_PICK`), so the mode is
 legible while the pointer sits over the party sheet; the two paths are independent and both
-are required. The mode is also entered implicitly: clicking an actor while the pick cursor
-is already up switches to it (`:2276–2300`).
+are required. The mode can also be entered without a button press: with no target mode
+active and an actor under the pointer, the click arms the mode the hover cursor
+already shows — talk, attack, cast, defend or pick (`:2279–2299`).
 
 **Port status.** The law is ported and pinned — `updateCursor()` with its Pick branch,
 `Door#getCursor` (`Door.js:155`), `Container#getCursor` (`Container.js:101`),

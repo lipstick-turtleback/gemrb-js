@@ -41,7 +41,7 @@ For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/READM
 The source locations use paths relative to the read-only GemRB checkout's
 `gemrb/` directory. The linked [engine specs](../overview.md#spec-index) carry
 detailed edge cases and tests. The [opening encounter audit](../archive/audits/feature-audit.md#integrated-dungeon-encounter)
-traces a playable slice using original data. Use [port status](../port-status.md) for current implementation priorities. `npm run test:docs:coverage` prints, per chapter, whether an executable check pins it (`test`), a checked example (`example`), or neither (`gap`) — a `gap` chapter is prose a reader can only take on trust.
+traces a playable slice using original data. Use [port status](../port-status.md) for current implementation priorities. `npm run test:docs:coverage` prints, per chapter, whether an executable check pins it (`test`), a checked example (`example`), or neither (`gap`) — a `gap` chapter is prose a reader can only take on trust. This page is checked too, from the other side: [index.test.js](../../tests/index.test.js) reads this file and fails when a mechanics page has no row below, when a row links a page the tree does not have, when a page is listed twice, or when an `#anchor` names a heading that no longer exists — a table of contents is a claim about the tree.
 
 The [worked examples](verification/worked-examples.md) trace concrete starting positions,
 combat rolls, saving throws, effect clocks, merchant prices, and the Waste
@@ -180,7 +180,7 @@ covered twice, merge it into one page instead of adding a second.
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | [Rendering](presentation/rendering.md)                 | Tiles, EE water composition, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB. |
 | [Draw order](presentation/draw-order.md)               | draw/z-order stack, ground circles                                                                                      |
-| [Map rendering](presentation/map-rendering.md)         | area load/memory, terrain tiles, wall stencils, lighting, area animations, caches, host gaps                            |
+| [Map rendering](presentation/map-rendering.md)         | area load/memory, terrain tiles, wall stencils, lighting, area animations, caches, and the frame as a call list         |
 | [Animation stances](presentation/animation-stances.md) | stance/facing/orientation enum, walk cycles                                                                             |
 | [Avatar selection](presentation/avatar-selection.md)   | avatars.2da lookup, BAM blocks, horizontal reflection                                                                   |
 | [Audio](presentation/audio.md)                         | Audio system — architecture law, port map, and polish plan (r1625)                                                      |
@@ -203,3 +203,4 @@ covered twice, merge it into one page instead of adding a second.
 | [Worked examples](verification/worked-examples.md) | Worked examples for campaign placement, combat, spells, trade and quests |
 | [Checklist](verification/checklist.md)             | gameplay-rule audit sequence + evidence format                           |
 | [Migration map](verification/migration-map.md)     | Chapters with retired code references and the current modules to verify  |
+| [Proposed rules](proposals.md)                     | The open proposal register: what is not yet a rule, and why              |

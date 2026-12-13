@@ -1,6 +1,6 @@
 # Linking script names to runtime handlers
 
-[Specification](../index.md) · [BCS reader](bcs-interpreter.md) · [IDS reader](../resources/ids-symbols.md) · [Game profiles](../runtime/game-profiles.md)
+[Specification](../index.md) · [BCS reader](bcs-interpreter.md) · [IDS reader](../resources/ids-symbols.md) · [Game profiles](../runtime/game-profiles.md) · [Executable table checks](../../../tests/scripting/registrations.tables.test.js) · [Executable linker checks](../../../tests/scripting/registrations.test.js)
 
 A script author writes a name. The compiler selects an IDS prototype and emits a number. The runtime uses the current profile’s linked table to turn that number into a function and metadata. One number may have several spellings. One implementation can serve several numbers with different flags. A compatible engine needs both the ordered symbol stream and the dispatch table.
 
@@ -19,7 +19,7 @@ Each index starts from GemRB `core/GameScript/GameScript.cpp:56–484,487–1121
 
 ## Building the tables
 
-GemRB `core/GameScript/GameScript.h:252–256,292–313,337–339`, `core/GameScript/GameScript.cpp:1285–1310,1341–1553,1555–1664,1666–1734,1752–1802`. The inputs are the effective ACTION, TRIGGER and OBJECT symbol tables and SCRIPT.2DA. Missing required inputs stop initialization. Start with empty handler arrays and zero metadata. Build the ordinary and dialogue object layouts as specified in the [BCS reader](bcs-interpreter.md#opcode-table-initialization).
+GemRB `core/GameScript/GameScript.h:252–256,292–313,337–339`, `core/GameScript/GameScript.cpp:1285–1311,1341–1553,1555–1664,1666–1734,1736–1801`. The inputs are the effective ACTION, TRIGGER and OBJECT symbol tables and SCRIPT.2DA. Missing required inputs stop initialization. Start with empty handler arrays and zero metadata. Build the ordinary and dialogue object layouts as specified in the [BCS reader](bcs-interpreter.md#opcode-table-initialization).
 
 1. Compare only the part of the IDS symbol before its first opening parenthesis. With no parenthesis, use the whole name. For a nonempty symbol, take the first source registration whose name starts with that token, case-insensitively. A shorter token can select a longer name. Registration order matters. Identifier predicates instead require full equality. Keep the name and argument list for later compilation and diagnostics.
 2. Walk TRIGGER and ACTION rows forward. For a trigger, keep bit 0x4000 as TF_CONDITION = 1 and use the low 14 bits as the array index. Actions keep the entire number. For OBJECT, use the number directly and walk **backwards**. Reject indexes at or above the family limit with an error. For negative action or object indexes the [port](../../../../packages/engine/src/core/GameScript/ScriptTables.js) also rejects the index. The C++ upper-bound check alone gives no safe rule for indexing a negative slot.
@@ -68,6 +68,8 @@ const t = bind([[0x4009, "walk(o:x)"]], names, "trigger");
 if (t.get(9)[1] !== 21) throw Error("prototype");
 if (bind(rows, names, "action", [[9, "wander"]]).get(9)[1] !== 8) throw Error("replace");
 ```
+
+[Table checks](../../../tests/scripting/registrations.tables.test.js) read the four declaration arrays for the counts above and for the no-shadowing claim that makes the exact-name preference safe. [Linker checks](../../../tests/scripting/registrations.test.js) drive the port linker (`initializeIEScript`) on synthetic IDS tables: the prefix rule and the exact-name preference, a shorter token binding a longer registration, first-spelling-wins where a second spelling cannot add its object flag, the unresolved-then-resolved retry and the warning text for a slot that stays empty, the trigger 14-bit mask with the `0x4000` condition and `o:` bits, the 300/500/256 slot ceilings, `AF_FILE_MASK` gating the override message but not the assigned flags, and the full-name match for identifier fields. The per-symbol tables stay with the [action](registrations/actions.md), [trigger](registrations/triggers.md) and [object](registrations/objects.md) checks.
 
 ## Coverage and limitations
 

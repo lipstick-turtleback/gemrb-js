@@ -1,6 +1,6 @@
 # 2DA files and table queries
 
-[Resource selection](resource-search.md) · [IDS symbols](ids-symbols.md) · [GameData consumers](game-data-tables.md) · [Specification](../index.md)
+[Byte and query fixtures](../../../tests/resources/2da-format.test.js) · [Installation census](../../../tests/resources/2da-format.census.test.js) · [Resource selection](resource-search.md) · [IDS symbols](ids-symbols.md) · [GameData consumers](game-data-tables.md) · [Specification](../index.md)
 
 A 2DA maps a row label and a column label to text. Keep its ordered names, ragged cell arrays and table default separate. For example, an absent cell, a literal star and a literal zero can have three different meanings to an editor and the same value to the game. Store strings until the consumer selects a conversion.
 
@@ -27,7 +27,7 @@ Follow `plugins/2DAImporter/2DAImporter.cpp:19–79` and the shared splitter in 
 
 1. Consume one line, remove leading space, tab, CR and LF and compare the first eight bytes with `2DA V1.0`. Warn on mismatch and continue. A bad signature still consumes that line. Do not search ahead for a valid header.
 2. Consume the next line without left trimming or comment filtering. The default is the prefix before its first space, or the whole line if there is no space. A leading tab, already converted to space, gives an empty default.
-3. For each subsequent line skip it only if its first character is # or /. A space before either changes the meaning. The first accepted line supplies column labels, including an empty header if the line is blank. Split without a field limit. Preserve label case. A trailing separator can produce a final empty column label.
+3. For each subsequent line skip it only if its first character is # or /. A space before either changes the meaning. The first accepted line supplies column labels. Split without a field limit. Preserve label case. A trailing separator can produce a final empty column label. A blank or all-whitespace line leaves the header empty, so the table has no column names at all and every row is split with the wrapped limit of step 5.
 4. For each accepted data line, split at the first literal space. If none exists, skip a zero-length line but retain any nonempty label as a row with no cells. Otherwise the entire prefix is the row name, possibly empty. In particular an indented row has an empty name and its apparent name enters the data.
 5. Split the remainder on spaces, skipping leading and repeated whitespace. Use a split limit of max(1, N − 1) for N ≥ 1 column labels. After that many splits, preserve the remaining text as a single final cell with its outer whitespace trimmed. Do not interpret quotes or inline comments. Remove one empty final cell from the row, leaving the header unchanged.
 6. Append even a duplicate row. The importer asserts fewer than 4,294,967,295 rows. Retain the actual length of every row. Do not pad physical storage to the width of the header.
@@ -49,7 +49,7 @@ GemRB `core/TableMgr.h:32–59`, `2DAImporter.cpp:81–193`. The table index typ
 | FindTableValue(name,value,start) | Unknown column name returns missing immediately. Otherwise delegate to numeric-column search.                                                                            |
 | FindTableValue(c,value,start)    | Scan from start **inclusive** to the row count, resolving each cell before comparison. Stop at the first match. If c is beyond every row, each candidate is the default. |
 
-Numeric search uses a signed long and C base-zero prefix conversion (`includes/globals.h:170–192`). Accept optional sign, 0x hexadecimal, leading-zero octal or decimal. A converted prefix suffices. For example 010 yields eight, 09 yields zero and 12xp yields twelve. A token with no numeric prefix cannot match numeric zero. The result saturates at the destination range. Record the platform long width for extreme inputs. JavaScript Number cannot represent every 64-bit integer exactly. String search instead compares the complete resolved text case-insensitively. It will distinguish "010" from "8".
+Numeric search uses a signed long and C base-zero prefix conversion (`includes/globals.h:167–192`). Accept optional sign, 0x hexadecimal, leading-zero octal or decimal. A converted prefix suffices. For example 010 yields eight, 09 yields zero and 12xp yields twelve. A token with no numeric prefix cannot match numeric zero. The result saturates at the destination range. Record the platform long width for extreme inputs. JavaScript Number cannot represent every 64-bit integer exactly. String search instead compares the complete resolved text case-insensitively. It will distinguish "010" from "8".
 
 ## Reproducible example
 
@@ -88,13 +88,13 @@ A reader should reproduce these rows from lines joined by LF, CRLF or CR. Lookin
 
 IESDP `file_formats/ie_formats/2da.htm` describes the four-part structure and missing-value default. NearInfinity `src/org/infinity/util/Table2da.java` lines 126–132 and 189–255 uses trimmed whitespace tokens and has a zero fallback for an empty default. WeiDU `src/tppatch.ml` lines 153–176 implements READ_2DA_ENTRY by filtering lines on the required number of tokens, then indexing the token array including the row label. The editor and patcher are useful for inspecting bytes. Runtime indexing, split limits and comment handling follow GemRB.
 
-On 2026-12-13 the [profile installations](../runtime/game-profiles.md#cross-checks-and-measured-installations) gave the following physical KEY counts. For type 0x03F4, resolve the [BIFF payload](resource-archives.md), remove the marker if present, normalize tabs and split lines. Check the first eight characters after left trim, then inspect the raw beginning of line two. No indexed 2DA in these four inputs carried the FF FF marker. Signature mismatches count warnings under this comparison, including nonstandard spacing. They do not prove corruption or a failed game load.
+On 2026-12-13 the [profile installations](../runtime/game-profiles.md#cross-checks-and-measured-installations) gave the following physical KEY counts. For type 0x03F4, resolve the [BIFF payload](resource-archives.md), remove the marker if present, normalize tabs and split lines. Check the first eight characters after left trim, then inspect the raw beginning of line two. No indexed 2DA in these four inputs carried the FF FF marker. Signature mismatches count warnings under this comparison, including nonstandard spacing. They do not prove corruption or a failed game load. The [census test](../../../tests/resources/2da-format.census.test.js) re-derives every cell of the table, including the marker check, from the four installed KEYs.
 
 | Installation | 2DA rows in KEY | Signature mismatch | Default line begins with space or tab |
 | ------------ | --------------: | -----------------: | ------------------------------------: |
 | BG2 demo     |             240 |                  0 |                                     9 |
 | BG:EE        |             604 |                225 |                                     7 |
-| BG2:EE       |             611 |                250 |                                     8 |
-| IWD:EE       |             496 |                151 |                                     8 |
+| BG2:EE       |             611 |                251 |                                     8 |
+| IWD:EE       |             496 |                152 |                                     8 |
 
 Compare the [oracle fixture tests](../../../../packages/engine/test/gemrb-oracle-2da.test.js) and [table consumers](game-data-tables.md) separately. A parser can return the right string while a rule applies the wrong conversion.

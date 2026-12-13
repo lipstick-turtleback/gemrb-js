@@ -94,7 +94,7 @@ definitions, and the bam/aoe scale factor (`core/Projectile.js:1029,
 :1104, :2101, :2231`). Area-target selection is `SpecialSpell.AreaTarget` (32,
 `GameData.h:59`) at both click-to-cast gates — the hover/target-mode gate
 (`GameControl.cpp:1470`) and the click gate (`:2368`), ported at
-`core/GUI/GameControl.js:2428–2432` and `:2899–2901`.
+`core/GUI/GameControl.js:2428–2432` and `core/GUI/GameControl.js:2899–2901`.
 `core/Spell.cpp:234–290`, `core/Projectile.cpp:411–517,555–646,1303–1355,1490–2044`.
 [Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../../packages/engine/test/r1340-combat-ee.test.js)

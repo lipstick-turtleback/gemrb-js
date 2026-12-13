@@ -120,7 +120,9 @@ test("a parse that finds too few rows fails instead of reporting a clean ledger"
 		assert.equal(problems.length, 2);
 		assert.match(problems[0].why, new RegExp(`below the ${FLOORS.total} floor`, "u"));
 		assert.match(problems[1].why, new RegExp(`below the ${FLOORS.archive} floor`, "u"));
-		assert.deepEqual(FLOORS, { total: 967, archive: 957 });
+		// The floors moved when the id rule was widened: 472 archive rows and 7 live rows were
+		// invisible to the old regex, so the whole corpus was 967 rows while the files held 1496.
+		assert.deepEqual(FLOORS, { total: 1496, archive: 1444 });
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -169,4 +171,39 @@ test("a fixed row left in the open ledger is refused once the ceiling is passed"
 	assert.match(problems[0].why, /above the 0 ceiling/);
 	rmSync(ceiling, { recursive: true, force: true });
 	rmSync(over, { recursive: true, force: true });
+});
+
+test("an id is any upper-case word chain ending in a number — the shape, not three listed schemes", () => {
+	// The guard used to accept only `[A-Z]{2,4}-\d+` and two wave/round schemes, which silently
+	// ignored 472 archive rows and 7 live ones (INDEX-1, ANCHOR-1, FLAKE-1, DONOTJUMP-1,
+	// CITE-AA-1, MAPREND-DOC-1, TSTOP-1) until a count refused to move.
+	const ids = [
+		"FA-23",
+		"ST-10",
+		"W16-S1-01",
+		"R20-DOC-01",
+		"DONOTJUMP-1",
+		"MAPREND-DOC-1",
+		"CITE-AA-1",
+		"S2-04-2",
+	];
+	const rows = parseRows(`${HEAD}${ids.map((id) => row(id, "`open`")).join("\n")}\n`);
+	assert.deepEqual(
+		rows.map((r) => r.id),
+		ids,
+	);
+	// Not ids: prose, a bare word, a status word, a number alone.
+	const notIds = ["Resolution", "open", "42", "R20", "see note"];
+	const none = parseRows(`${HEAD}${notIds.map((id) => row(id, "`open`")).join("\n")}\n`);
+	assert.deepEqual(none, []);
+});
+
+test("a row renamed to <id>-2 no longer collides with the id it was renamed from", () => {
+	const root = fixture([], [row("S2-04", "`fixed r1749`"), row("S2-04-2", "`disproven`")]);
+	try {
+		const { problems } = scanLedger(root, { floors: NO_FLOORS });
+		assert.deepEqual(problems, []);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });

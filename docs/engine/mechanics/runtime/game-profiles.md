@@ -1,6 +1,6 @@
 # Game profiles, detection and expansion checks
 
-[Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
+[Executable tests](../../../tests/runtime/game-profiles.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
 
 **Question.** Given a configuration, an installation and available resources, which behavior should run? Preserve four independent answers. A game can share another game's window layout while loading its own tables and campaign.
 
@@ -17,11 +17,11 @@ Use the internal names literally. `bgee` means the first Baldur's Gate Enhanced 
 
 In the GUI script initialization path, run detection only for GameType exactly equal to `auto`. An explicit string bypasses the vote. The detector enumerates subdirectories of GUIScripts and attempts their Autodetect.py files. The check is per module, so finding a match does not stop enumeration. If directory enumeration cannot begin, return false. If no hint wins, report failure and leave the configuration unchanged. If a hint wins, assign its type and return true. The caller proceeds to resolve the script path.
 
-GemRB `plugins/GUIScript/GUIScript.cpp:13215–13233` and `GUIScript.cpp:13256–13280`. Hint state is external to the enumeration loop (`GUIScript.cpp:12654–12684`). On a fresh process the winner is empty and its weight is zero. Replace both only for a strictly greater weight. An equal weight keeps the first result. Record traversal order for ambiguous data. Re-running a loop with retained hint state is different from a fresh process.
+GemRB `plugins/GUIScript/GUIScript.cpp:13215–13218` and `GUIScript.cpp:13256–13279`. Hint state is external to the enumeration loop (`GUIScript.cpp:12654–12685`). On a fresh process the winner is empty and its weight is zero. Replace both only for a strictly greater weight. An equal weight keeps the first result. Record traversal order for ambiguous data. Re-running a loop with retained hint state is different from a fresh process.
 
 ### Resource probes
 
-Build an uppercase set of immediate names under GamePath. For a root entry whose uppercase name is DATA, add the immediate names inside it instead. Do not descend again. For each requested triple of name, extension and resource type, check the uppercase filename first. On a miss ask HasResource(name, type, true). The final argument requests a silent probe. Stop that list on the first failure. An empty list passes. A KEY listing alone does not model this operation. See `GUIScripts/AutodetectCommon.py:10–34`.
+Build an uppercase set of immediate names under GamePath. For a root entry whose uppercase name is DATA, add the immediate names inside it instead. Do not descend again. For each requested triple of name, extension and resource type, check the uppercase filename first. On a miss ask HasResource(name, type, true). The final argument requests a silent probe. Stop that list on the first failure. An empty list passes. A KEY listing alone does not model this operation. See `GUIScripts/AutodetectCommon.py:9–34`.
 
 Let **base** mean all three of START.CHU, STARTPOS.2DA and STARTARE.2DA. Each row describes its own module. A successful BG1 row can coexist with the other rows.
 
@@ -105,13 +105,13 @@ Read [detectGameType and readEngineMode](../../../../packages/engine/src/core/Re
 | unset         | first line is a Lua comment containing engine_mode = 0 | bgee                           |
 | unset         | no engine.lua                                          | bg2                            |
 
-[Detection tests](../../../../packages/engine/test/r2004-gametype-autodetect.test.js) cover precedence, weights and failure. [EE profile tests](../../../../packages/engine/test/r2275-iwdee-profile.test.js) cover the modes and table composition.
+The [executable tests](../../../tests/runtime/game-profiles.test.js) pin this table row by row, plus the scanner's own quirks (the first line containing the substring wins, even a commented one, and a malformed first candidate ends the search instead of falling through). [Detection tests](../../../../packages/engine/test/r2004-gametype-autodetect.test.js) cover precedence, weights and failure. [EE profile tests](../../../../packages/engine/test/r2275-iwdee-profile.test.js) cover the modes and table composition.
 
 ## Profile, script and table selection
 
-GemRB uses the engine_name entry to locate home overrides (`core/Interface.cpp:217–253`). Start at the user profile root. Stop this home branch if the root is empty or the installation lacks engine.lua. Read the first line containing engine_name and extract its double-quoted value using the line scanner. For an empty result or failed open use the folder named `Infinity Engine - Enhanced Edition` and attempt to create it. For a nonempty name append it directly. Require an existing directory before setting GameProfile. An invalid home path does not choose a different GameType.
+GemRB uses the engine_name entry to locate home overrides (`core/Interface.cpp:217–251`). Start at the user profile root. Stop this home branch if the root is empty or the installation lacks engine.lua. Read the first line containing engine_name and extract its double-quoted value using the line scanner. For an empty result or failed open use the folder named `Infinity Engine - Enhanced Edition` and attempt to create it. For a nonempty name append it directly. Require an existing directory before setting GameProfile. An invalid home path does not choose a different GameType.
 
-Look up game-specific GUI modules before generic modules. Never use the GUI alias to select the data overlay. GemRB `GUIScript.cpp:13220–13245`, `Interface.cpp:347–360` and `Interface.cpp:388–402`. The table below describes the JS maps, including missing per-type entries. Shared sources still apply.
+Look up game-specific GUI modules before generic modules. Never use the GUI alias to select the data overlay. GemRB `GUIScript.cpp:13220–13233`, `Interface.cpp:342–347` and `Interface.cpp:388–402`. The table below describes the JS maps, including missing per-type entries. Shared sources still apply.
 
 | Type  | GUI directory | High-priority port override | Low-priority port tables                          |
 | ----- | ------------- | --------------------------- | ------------------------------------------------- |
@@ -123,7 +123,7 @@ Look up game-specific GUI modules before generic modules. Never use the GUI alia
 | bg2ee | bg2           | bg2ee                       | bg2ee                                             |
 | iwdee | bg2           | bgee with EE itemtype       | iwd, overlaid with bg2ee, then IWD:EE adaptations |
 
-The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
+The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The [executable tests](../../../tests/runtime/game-profiles.test.js) check the map keys (no named set for bg1, iwd, how or pst), that bgee and iwdee carry the EE itemtype table, that a bg2ee-overlapping iwdee entry is bg2ee's while the adaptation layer still pins randitem back to IWD, and that a type without a named set still mounts the shared one, after it where both exist. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
 
 ## Campaign predicates
 

@@ -39,7 +39,7 @@ its host. `scripts/check-config-defaults.mjs` enforces the rest, field by field,
 - skips a line whose first non-whitespace character is missing or `#` (`:51–56`);
 - splits on the **first** `=` only (`Explode(line, '=', 1)`, `:58`);
 - a line without `=` is a `WARNING` naming the line number and the line, then skipped (`:59–62`);
-- **trims both sides** (`TrimString`), so `Width = 640 ` and `Width=640` are the same key (`:63–69`).
+- **trims both sides** (`TrimString`), so `Width = 640 ` and `Width=640` are the same key (`:64–68`).
 
 `LoadDefaultCFG` (`:75–152`) then searches for `gemrb.cfg` in an order that depends on the platform:
 the data dir, then `$XDG_CONFIG_HOME/gemrb` (else `~/.config/gemrb`), then the deprecated `~/.gemrb`,

@@ -1,12 +1,12 @@
 # Resource search order and overrides
 
-[Specification](../index.md) · [Game profiles](../runtime/game-profiles.md) · [KEY and BIFF](resource-archives.md) · [2DA](2da-format.md) · [IDS](ids-symbols.md)
+[Executable tests](../../../tests/resources/resource-search.test.js) · [Specification](../index.md) · [Game profiles](../runtime/game-profiles.md) · [KEY and BIFF](resource-archives.md) · [2DA](2da-format.md) · [IDS](ids-symbols.md)
 
 **Contract.** A resource request supplies a name and either a specific class or an ordered list of format descriptors. Select the first successful result under the requested operation. A membership test, an open stream and a decoded object answer different questions. Do not equate any of them with the presence of a KEY row.
 
 ## Construct the search path
 
-Maintain an ordered array of source instances. Each instance has a description used for replacement, a location, a membership operation and an open operation. The description is neither the location nor a unique key. Earlier sources win **within one format**. The order below follows GemRB `core/Interface.cpp:332–425`, with home and installation directories expanded from `Interface.cpp:208–279`.
+Maintain an ordered array of source instances. Each instance has a description used for replacement, a location, a membership operation and an open operation. The description is neither the location nor a unique key. Earlier sources win **within one format**. The order below follows GemRB `core/Interface.cpp:333–425`, with home and installation directories expanded from `Interface.cpp:208–279`.
 
 | Order | Source in insertion order                            | Mount behavior                                                                                                           |
 | ----: | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -29,11 +29,11 @@ The [JS mount procedure](../../../../packages/engine/src/core/Interface.js) rece
 
 ## Source operations and failure cases
 
-- **AddSource.** Open before modifying the array. Failed open returns false and normally warns. Plain directory admission performs one extra iterator increment after the first entry has been selected. Without the allow-empty flag, zero or one visible entries therefore fail the test. This quirk does not apply to cached directories. See `core/ResourceManager.cpp:72–99` and `core/System/VFS.cpp:721–740`, `VFS.cpp:764–775`.
-- **Flags.** Bit 0 (mask 0x01) means replace the first equal description at its existing index. If no description matches, return true after a successful open but do not append. Mask 0x02 bypasses the plain-directory emptiness test. Mask 0x04 suppresses the manager's mount warnings. Combine masks with bitwise OR. `ResourceManager.h:22–24`.
+- **AddSource.** Open before modifying the array. Failed open returns false and normally warns. Plain directory admission performs one extra iterator increment after the first entry has been selected. Without the allow-empty flag, zero or one visible entries therefore fail the test. This quirk does not apply to cached directories. See `core/ResourceManager.cpp:72–100` and `core/System/VFS.cpp:721–749`, `VFS.cpp:764–775`.
+- **Flags.** Bit 0 (mask 0x01) means replace the first equal description at its existing index. If no description matches, return true after a successful open but do not append. Mask 0x02 bypasses the plain-directory emptiness test. Mask 0x04 suppresses the manager's mount warnings. Combine masks with bitwise OR. `ResourceManager.h:21–23`.
 - **Merge.** AddPathToSource invokes MergeBifsFromPath on the first exact description match and stops. A missing match leaves the array unchanged. A language BIFF changes a KEY archive path without gaining a new search position. See `ResourceManager.cpp:102–110` and [archive merging](resource-archives.md#decode-the-index).
 - **Cached directory.** Refresh clears the name cache, enumerates files and inserts their names using a case-insensitive comparator. Case collisions log an error and retain the first inserted spelling. Build name + dot + extension for the probe. Open using the stored filename spelling. A new filename cannot be found through an old snapshot until refresh. Deleting a cached file can leave membership true while opening fails. The cache holds names, not file bodies. `plugins/DirectoryImporter/DirectoryImporter.h:37`, `DirectoryImporter.cpp:57–129`.
-- **Extension.** For class requests use TypeExt. BIO uses res when BIOGRAPHY_RES is set and bio otherwise. Unknown class IDs log an error and produce an empty extension. Descriptor requests use the descriptor extension and KEY type. `ResourceManager.cpp:21–70`.
+- **Extension.** For class requests use TypeExt. BIO uses res when BIOGRAPHY_RES is set and bio otherwise. Unknown class IDs log an error and produce an empty extension. Descriptor requests use the descriptor extension and KEY type. `ResourceManager.cpp:17–70`.
 
 ## Dispatch algorithm
 
@@ -98,4 +98,4 @@ For these same sources an ordinary stream request for a returns "bad". A positiv
 
 IESDP `file_formats/ie_formats/key_v1.htm` describes the distinction between archive and override resources. NearInfinity `src/org/infinity/resource/key/BIFFResourceEntry.java` lines 146–156 resolves an override first unless instructed to ignore it. WeiDU `src/load.ml` lines 633–652 searches configured override paths when permitted. These sources agree on the ordinary loose override versus BIFF case. They do not determine the position of GemRB's own tables or its plugin descriptor order.
 
-[Search path tests](../../../../packages/engine/test/resource-manager-sync.test.js) check lazy access, override priority, fallback defaults and compressed archive caching. [Descriptor tests](../../../../packages/engine/test/r1415-resourcemanager-logs.test.js) cover preferred type and diagnostics. Reproduce the two-descriptor collision separately from a real installation. Successful loading of a single-format resource cannot exercise the order of both loops.
+[Search path tests](../../../../packages/engine/test/resource-manager-sync.test.js) check lazy access, override priority, fallback defaults and compressed archive caching. [Descriptor tests](../../../../packages/engine/test/r1415-resourcemanager-logs.test.js) cover preferred type and diagnostics. Reproduce the two-descriptor collision separately from a real installation. Successful loading of a single-format resource cannot exercise the order of both loops. The [executable tests](../../../tests/resources/resource-search.test.js) pin that collision: a stream its decoder rejects sends the walk to the next source for the same descriptor, the next descriptor restarts at the first source, a preferred type prepends its matches (so two arrive reversed) while the miss diagnostic still lists registration order, and the AddSource flags, the one-entry refusal and the empty-name guard behave as the tables above say.

@@ -29,6 +29,7 @@ import { log as Log } from "./Logging/Logging.js";
 import { PluginMgr } from "./PluginMgr.js";
 import { Point, Region } from "./Region.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
+import { GEM_STREAM_START } from "./Streams/DataStream.js";
 import { TypeID } from "./TypeID.js";
 import { BufferFormat } from "./Video/Video.js";
 
@@ -167,7 +168,15 @@ export class MoviePlayer {
 			this.video_frameskip++;
 		}
 		const toSleep = frameWait - (time - this.lastTime);
-		this.services.sleep?.(toSleep);
+		if (typeof this.services.sleep === "function") this.services.sleep(toSleep);
+		else if (!this._noSleepLog) {
+			this._noSleepLog = true;
+			Log(
+				LogLevel.WARNING,
+				"MoviePlayer",
+				`no sleep seam: the ${toSleep} µs frame wait is not slept, so the movie plays as fast as it decodes`,
+			);
+		}
 		this.timerStart();
 	}
 
@@ -389,8 +398,14 @@ export function registerMoviePlayerResource(PlayerClass, ext, { keyType = 0, cre
 			return player.import(stream) ? player : null; // plugindef.h:108–118
 		});
 	const key = ext.toLowerCase();
-	moviePlayerClassNames.set(key, PlayerClass.ID?.description ?? PlayerClass.name ?? "");
+	const className = PlayerClass.ID?.description ?? PlayerClass.name ?? "";
+	moviePlayerClassNames.set(key, className);
+	// Two plugins may claim one extension (BIKPlayer and MVEPlayer both take ".mve"), and a map
+	// keyed by the extension alone then names the last registrant while the walk tries the first.
+	// Keep the name with the descriptor the registration produced (MOVIE-2).
 	PluginMgr.Get().registerResource(MoviePlayer.ID, factory, key, keyType);
+	const registered = PluginMgr.Get().getResourceDesc(MoviePlayer.ID).at(-1);
+	if (registered) moviePlayerClassByDesc.set(registered, className);
 	return true;
 }
 
@@ -402,6 +417,8 @@ export function registerMoviePlayerResource(PlayerClass, ext, { keyType = 0, cre
  * @type {Map<string, string>}
  */
 const moviePlayerClassNames = new Map();
+/** The class that registered each descriptor (`MoviePlayer.js` registration → descriptor). */
+const moviePlayerClassByDesc = new WeakMap();
 
 /**
  * The live descriptors registered for `MoviePlayer::ID` — `PluginMgr::GetResourceDesc`
@@ -439,7 +456,14 @@ export function moviePlayerTypeFor(resRef) {
 		if (descExt !== ext) continue;
 		return {
 			ext,
-			className: moviePlayerClassNames.get(descExt) ?? desc.getType()?.description ?? "",
+			// The descriptor's own class, not the ext-keyed map: a second registration for the
+			// same extension overwrites the map, so the map could name BIKPlayer while `create`
+			// closes over the MVE descriptor (MOVIE-2).
+			className:
+				moviePlayerClassByDesc.get(desc) ??
+				moviePlayerClassNames.get(descExt) ??
+				desc.getType?.()?.description ??
+				"",
 			create: (stream) => desc.create(stream),
 		};
 	}
@@ -480,8 +504,15 @@ export function createMoviePlayer(resRef, stream = null) {
 		);
 		return null;
 	}
+	// ResourceManager.cpp:205–210 opens the resource *per candidate* (type × path), so every
+	// plugin reads the bytes from the start. Handing one stream down the list let the first
+	// codec consume the header before refusing — BIKPlayer reads four bytes of an MVE, and the
+	// MVE decoder then failed on "rplay…" — so a playable movie reported null (MOVIE-1).
+	const startPos = typeof stream?.getPos === "function" ? stream.getPos() : 0;
+	const canSeek = typeof stream?.seek === "function";
 	for (const desc of moviePlayerResourceDescs()) {
 		if (String(desc.getExt() ?? "").toLowerCase() !== ext) continue;
+		if (canSeek) stream.seek(startPos, GEM_STREAM_START);
 		const player = desc.create(stream);
 		if (player) return player;
 	}

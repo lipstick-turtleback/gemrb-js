@@ -1,6 +1,6 @@
 # Script events, pending triggers and LastTrigger
 
-[Specification](../index.md) · [Runtime IDs](../world/area-lookup.md#runtime-identity) · [Tick loop](../runtime/tick-loop.md) · [BCS execution](bcs-interpreter.md) · [Object selectors](object-selectors.md)
+[Executable tests](../../../tests/scripting/events.test.js) · [Broadcast geometry](../../../tests/scripting/events.geometry.test.js) · [Specification](../index.md) · [Runtime IDs](../world/area-lookup.md#runtime-identity) · [Tick loop](../runtime/tick-loop.md) · [BCS execution](bcs-interpreter.md) · [Object selectors](object-selectors.md)
 
 A trigger in a BCS condition is an instruction. A TriggerEntry is a record of something that happened to one recipient. Several instructions can inspect the same record. A third piece of state, LastTrigger, can outlive every record in the list. Keeping these three things separate explains why a script can see a hit twice, ignore it during a later effect refresh, then still address its source.
 
@@ -137,5 +137,18 @@ if (hit(7) || !scalar(0x20, 10004)) throw Error("detachment");
 pending.length = 0;
 if (last !== 10004 || scalar(0x36)) throw Error("clear");
 ```
+
+[`events.test.js`](../../../tests/scripting/events.test.js) drives the same objects the
+engine does: `Scriptable`'s list (a record is a **copy**, duplicates survive,
+`ClearTriggers` leaves `LastTrigger` and the force bit, `SetLastTrigger` refuses the
+`MAX_TRIGGERS` bound), the three readers with their exact predicates, the four
+`OnCreation`/`!OnCreation` rows above through `ScriptRuntime.evaluateTrigger`, the
+`SendTriggerToAll` order (actors → scriptables → the area, sender included);
+[`events.geometry.test.js`](../../../tests/scripting/events.geometry.test.js) pins the two
+broadcast shapes (`(239,179)` overlaps the 480×360 box, `(240,0)` misses, an actor at
+`(239,179)` is outside the 15-foot radius). An unhandled opcode returns `0` from the
+early branch **before** the negation is applied, so `!` cannot rescue an unlinkable code.
+`SendTrigger`'s own record is pinned by
+[the action sweep](../../../../packages/engine/test/actionlinks-sweep.test.js).
 
 See [event predicate tests](../../../../packages/engine/test/event-triggers.test.js), [saved trigger flags](../../../../packages/engine/test/trigger-flags-parity.test.js) and the [verification record](../../archive/audits/audit-script-events-2026-12-13.md).

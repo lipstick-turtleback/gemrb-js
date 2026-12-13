@@ -1460,3 +1460,35 @@ page rewrites found:
 - **Prove a new test bites.** Mutate the law it pins (a stride, a strideless
   count, an opcode) and confirm only that test fails; a test that stays green
   under a wrong implementation is documentation with a checkmark.
+
+## Lesson 59 — an instrument that lists its own inputs stops seeing new ones
+
+**What happened.** Four gates in this tree were built to catch a defect class, and each of
+them quietly ignored part of its own input:
+
+- `check-found-issues` recognised three id schemes with a `{2,4}`-letter prefix. Wave 4 wrote
+  `INDEX-1`, `ANCHOR-1`, `FLAKE-1`, `DONOTJUMP-1`, `CITE-AA-1`, `MAPREND-DOC-1` and
+  `TSTOP-1`; **all seven were invisible**, and widening the rule exposed **472** archive rows
+  that had never been checked either. Nothing was wrong with the rows — the guard had an
+  allowlist where it needed a shape.
+- `check-doc-links` resolved a link target but dropped its `#fragment`, so five renamed
+  headings left five links pointing at sections that no longer existed.
+- `check-spec-bare-cites` refused a cite that landed on a blank line — but only for a
+  single-line span. A range whose _edge_ was blank (`:332–425`, `:13256–13280`) passed, and
+  24 of them were real drift.
+- `check-doc-commands` did not exist until a page named a deleted probe script.
+
+**Why it is hard to notice.** A gate that ignores half its input still prints a clean number,
+and a clean number is exactly what a reader wants to believe. The failure looks like the
+absence of the defect.
+
+**Rule.** When you build or extend an instrument, write down the _shape_ of what it recognises
+and test that a new item of that shape is seen — not that the current items are. A closed list
+(a fixed set of ids, an allowlist of files, a `{2,4}` prefix, "the three id schemes") is a
+promise the input will stop growing, and it never is. Prefer a shape regex with a floor that
+fails when the count collapses, and add a fixture for an item the instrument has not seen yet.
+
+**Check.** `node --max-old-space-size=1024 scripts/check-found-issues.mjs` now reports 1496
+rows where it reported 967; `check-doc-links` reports 455 anchor links; `check-spec-bare-cites`
+fails on a blank _edge_. Each of the four has a test that feeds it an item the old rule
+rejected.

@@ -34,7 +34,7 @@ that one starts.
    `QF_LOADGAME` (`LoadGame(gameToLoad)`, `:845–851`) → `QF_ENTERGAME`
    (`CloseAllWindows`, `Console.OnLoad`, `ConsolidateParty`, `StartGameControl`,
    `Game.EnterGame`, `gc->ChangeMap(first selected PC)`, zoom, game window
-   visible, `:852–886`) → `QF_CHANGESCRIPT` (`LoadScript(nextScript)` +
+   visible, `:853–882`) → `QF_CHANGESCRIPT` (`LoadScript(nextScript)` +
    `RunFunction(nextScript, "OnLoad")`, `:889–893`).
 
 So the **first frame always runs `Start.OnLoad`**, and **the only way into play

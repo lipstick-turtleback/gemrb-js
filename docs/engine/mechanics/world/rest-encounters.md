@@ -1,6 +1,6 @@
 # Rest interruptions
 
-[Specification](../index.md) · [ARE records](../resources/are-entities.md) · [Party rest and time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Spawn placement](area-spawns.md) · [Game features](../runtime/game-features.md#feature-matrix)
+[Executable tests](../../../tests/world/rest-encounters.test.js) · [Record fixture](../../../tests/world/rest-encounters.records.test.js) · [Specification](../index.md) · [ARE records](../resources/are-entities.md) · [Party rest and time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Spawn placement](area-spawns.md) · [Game features](../runtime/game-features.md#feature-matrix)
 
 A rest encounter consumes time and returns **hours still unslept**. Keep the clock change, that return value, and the number of creatures created as three separate observations. A failed placement can still interrupt rest. A missing resource can advance the clock by one hour and report zero remaining.
 
@@ -26,7 +26,7 @@ Read a little-endian unsigned dword at file offset 0xC0. For a populated table t
 
 Example with R = 1024 and index 2. Read the message at 1064, the eight-byte name at 1112, the count at 1176 and the day chance at 1192. The record ends just before byte 1252. Keep the full ten slots in both arrays even if the count is one.
 
-GemRB `plugins/AREImporter/AREImporter.cpp:354,522–542,1525–1526,1692–1693,2536–2555`. The loader seeks to R + 32 unconditionally at this call site. With R = 0 that points into the file header. The [port](../../../../packages/engine/src/plugins/AREImporter/AREFormat.js) lines 896–920 and 1431–1450 leaves the object null at offset zero, then emits a zero-filled 228-byte block for an absent object when writing. Round-trip equality of modeled fields does not imply equality of original bytes.
+GemRB `plugins/AREImporter/AREImporter.cpp:354,522–542,1525–1526,1692–1693,2536–2555`. The loader seeks to R + 32 unconditionally at this call site. With R = 0 that points into the file header. The [port](../../../../packages/engine/src/plugins/AREImporter/AREFormat.js) lines 896–920 and 1431–1450 leaves the object null at offset zero, then emits a zero-filled 228-byte block for an absent object when writing. The [record fixture](../../../tests/world/rest-encounters.records.test.js) builds this block as bytes with the 0xC0 pointer: every field above at its offset, the ten-entry clamp on CreatureNum, the writer's `notes − rest = 228` stride and its zero fill of the label and the EE region. The port exposes no field for +172..+183, because the engine never reads them. Round-trip equality of modeled fields does not imply equality of original bytes.
 
 ### Independent format checks
 
@@ -133,6 +133,8 @@ Start with H = 8, level sum 2, difficulty 3, Maximum 3, day 30, night 80, enable
 | Budget, day, first placement fails         | 0, 1     |                    0 |      8 | Message, no actors                                                       |
 | Classic IWD, day, Maximum 1, Heart of Fury | 0, 1, −2 |                    1 |      7 | Two placements                                                           |
 | Classic IWD, day                           | 0, 0     |                    1 |      0 | No message, no delta draw                                                |
+
+The [branch traces](../../../tests/world/rest-encounters.test.js) execute every row above against `CheckRestInterruptsAndPassTime`: the exact draw sequence, the number of clock steps, the return value, the announced strref, the placement count and the shared budget after the call, plus the 06:00/07:00/20:00/21:00 chance boundary through `RestParty` and the `max(1, trunc(HP × (H − L) / H))` allowance.
 
 The [port loop](../../../../packages/engine/src/core/Map.js) takes its display service from map or game and logs a missing service. Compare the [encounter tests](../../../../packages/engine/test/rest-interrupt.test.js) and [party wrapper tests](../../../../packages/engine/test/r1594-game-rest-cluster.test.js).
 

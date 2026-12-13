@@ -158,6 +158,37 @@ test("a range is checked by its end, and may span blank lines", () => {
 	}
 });
 
+test("a range whose first OR last line is blank is flagged on that edge", () => {
+	const { index, cleanup } = fixture({
+		"Actor.cpp": ["int f()", "", "return 1;", "}", "", "int g()"],
+	});
+	try {
+		// The block is 1–3; a range that starts on the gap (2) or ends on it (2) is drift.
+		const startEdge = fileSuspects("Actor.cpp opens on the gap (:2–3).\n", index);
+		assert.equal(startEdge.length, 1);
+		assert.equal(startEdge[0].kind, "blank");
+		assert.equal(startEdge[0].detail, "edge");
+		assert.equal(startEdge[0].cite, "Actor.cpp:2–3");
+		const endEdge = fileSuspects("Actor.cpp ends on the gap (:1–2).\n", index);
+		assert.equal(endEdge.length, 1);
+		assert.equal(endEdge[0].kind, "blank");
+		assert.equal(endEdge[0].detail, "edge");
+		assert.equal(endEdge[0].cite, "Actor.cpp:1–2");
+	} finally {
+		cleanup();
+	}
+});
+
+test("an interior blank line inside a range is not a suspect", () => {
+	const { index, cleanup } = fixture({ "Actor.cpp": ["int f()", "", "return 1;"] });
+	try {
+		// Both edges name real code; the gap at 2 is inside the block the range bounds.
+		assert.deepEqual(fileSuspects("Actor.cpp's body (:1–3).\n", index), []);
+	} finally {
+		cleanup();
+	}
+});
+
 test("a span with no oracle file named anywhere is not invented into a defect", () => {
 	const { index, cleanup } = fixture({ "core/Map.cpp": ["a"] });
 	try {
