@@ -1,19 +1,21 @@
 # Logging — one event shape, fixed categories, live filtering
 
+[Executable tests](../../../tests/runtime/logging.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Tick loop](tick-loop.md)
+
 Every engine and host diagnostic line is one **LogEvent** in one stream. You can
 filter that stream live in the browser dev console. The design keeps GemRB's
 logging model and adds only what the browser console needs.
 
 ## GemRB's model (the base)
 
-- `Log(LEVEL, "Owner", fmt, args…)` (`core/Logging/Logging.h:30–36`) formats with
+- `Log(LEVEL, "Owner", fmt, args…)` (`core/Logging/Logging.h:29–34`) formats with
   `{}` and dispatches a `Logger::LogMessage {level, owner, message, format}`
   (`core/Logging/Logger.h:49–57`) to every `LogWriter`. Each writer has its own
   level (`Logger.h:59–73`; `Loggers/Stdio.cpp` is the console writer).
 - Levels (`Logger.h:31–40`): `INTERNAL(-1) FATAL(0) ERROR(1) WARNING(2) MESSAGE(3)
 COMBAT(4) DEBUG(5)`. Higher numbers are chattier, and `INTERNAL` cannot be
   suppressed.
-- Verbose traces are gated by **DebugMode** bits (`core/Debug.h:14–28`:
+- Verbose traces are gated by **DebugMode** bits (`core/Debug.h:13–24`:
   `CUTSCENE VARIABLES ACTIONS TRIGGERS VIEWS WINDOWS FONTS TEXT PATHFINDER
 PROJECTILES`), for example `InDebugMode(DebugMode::ACTIONS)` around the action
   trace (`GameScript/GameScript.cpp:2276–2281`) and `ScriptDebugLog(bit, …)`
@@ -54,8 +56,8 @@ descriptions live in `LogCategory`.
 The category is **derived from the owner** through `OWNER_CATEGORY` (case-insensitive),
 so engine sites keep GemRB's owners. The exceptions:
 
-- An explicit `data.category` wins. It is used only by boot-side projections, for
-  example `Map` "loading area" → `travel`.
+- An explicit `data.category` wins. Only the boot and host projections of the area
+  loader use it today, and always as `travel` (`Map` "loading area" in `boot.js`).
 - The `Actor` owner logging at `COMBAT` maps to `combat` (`Actor.cpp:4604`). At
   any other level it maps to `state`.
 - An unknown owner at `COMBAT` maps to `combat`. Any other unknown owner maps to
@@ -173,9 +175,20 @@ folder handle or browser-storage copy.
   pickpocket and store outcomes, dialog events and loop ticks. They only observe;
   none of them changes behavior.
 
-Pinned by `packages/engine/test/logging.test.js` (shape, categories, filter,
-DebugMode sync, Log() bridge), `packages/engine/test/log-sites.test.js` (engine
-sites), and `apps/game/log-console.test.js` (`__grbLog` persistence).
+Pinned by [the executable test](../../../tests/runtime/logging.test.js) (the
+seven-field shape and the `text` line, the LogLevel numbers, the fifteen
+categories, the owner→category vector with the `Actor`/unknown fallbacks, the
+threshold plus `off`/`inherit`/config round-trip, the bounded history and
+once-key cache, and the DebugMode table — including that creating a logger never
+touches those bits), `packages/engine/test/logging.test.js` (the same laws from
+the engine side plus the `Log()` bridge), `packages/engine/test/log-sites.test.js`
+(engine sites), and `apps/game/log-console.test.js` (`__grbLog` persistence).
+
+What stays unpinned here: the **per-site census** in "What is logged where" is
+unenumerable — the lines are scattered across every module, and
+`packages/engine/test/log-sites.test.js` samples them rather than proving the
+list complete. The browser console's `__grbLog` form and `localStorage` key are
+host code, covered only by the host test named above.
 
 ## Bounded diagnostics
 

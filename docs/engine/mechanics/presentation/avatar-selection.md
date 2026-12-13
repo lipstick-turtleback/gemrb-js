@@ -1,5 +1,7 @@
 # Avatar tables → body animation files (the avatars.2da law)
 
+[Executable tests](../../../tests/presentation/avatar-selection.test.js) · [Animation stances](animation-stances.md) · [Draw order](draw-order.md) · [Gap: real BAM art](#gap-real-bam-art)
+
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
 > host's resolution (`sprites.js`); its host-integration notes are
@@ -51,9 +53,9 @@ table _individually_ (`overrides.avatarsText ?? vendored("avatars.2da")`, same
 for the other tables). The engine boot (`boot.js`) reads `AVATARS`, `STANCES`,
 `BLOODCLR`, `WALKSND`, `SHADOWS` and `WINGBUFF` synchronously through the
 resource scheduler and passes the text as overrides, with `resdata.ini` or
-`sounds.ini` when the game has one (`CharAnimations.cpp:84–96`).
+`sounds.ini` when the game has one (`CharAnimations.cpp:84–95`).
 
-## Table layout + load law (`CharAnimations.cpp:55–218`)
+## Table layout + load law (`CharAnimations.cpp:55–217`)
 
 Columns (`AV_*`, `CharAnimations.h:20–27`): `AT_1..AT_4` = 0–3 (prefixes;
 `Prefixes[0]` = body, others = equipment parts), `ANIMTYPE` = 4,
@@ -166,7 +168,8 @@ player BAM to be drawn with the reflected transform while walking east.
 
 ### Suffix-law coverage (re-verified round 1463)
 
-**Every** `avatars.2da` TYPE in `GetAnimResRef` (`CharAnimations.cpp:1244–1355`)
+**Every** `avatars.2da` TYPE in `GetAnimResRef` (`CharAnimations.cpp:1244–1367`,
+the switch is `:1248–1366`)
 now has its suffix law in `getAnimResRef`/`add*Suffix`: `ONE_FILE` (1),
 `FOUR_FILES_3` (18, `addHLSuffix`, `:2662–2721`), `TWO_FILES`/`_2`/`_3`/`_3B`/
 `_3C`, `TWO_FILES_4`/`_5`, `FOUR_FILES`/`_2`/`_3`, `SIX_FILES`/`_2`,
@@ -188,9 +191,9 @@ None of the three ships in the retail EE install or the demo disc
 those targets the merges find nothing to read. Walk sounds reach the no-op
 audio seam.
 
-## Full dispatch census — `GetAnimResRef` switch (`CharAnimations.cpp:1244–1355`)
+## Full dispatch census — `GetAnimResRef` switch (`CharAnimations.cpp:1248–1366`)
 
-Digged once (round 31). Every `avatars.2da` TYPE (`CharAnimations.h:54–75`)
+Digged once (round 31). Every `avatars.2da` TYPE (`CharAnimations.h:54–76`)
 and what GemRB does with it; implemented-in-grb-js marked ✅ (suffix law in
 `stanceAnimRef`), others fall to the structural scan. `orient` = 16-point
 compass (`Orientation.h:31–47`: S=0, W=4, N=8, E=12).
@@ -227,6 +230,13 @@ are merged into `Anims[stance][orient]`: all multi-file types call
 `ReduceToHalf(Orient)` (16 → 8 orientations, the second half swapped in),
 `FOUR_FILES_3` halves **WALK only**, and `TWO_FILES_4` writes the one part
 into every stance×orient cell — the single-cycle law again.
+
+The table is not prose: [the executable test](../../../tests/presentation/avatar-selection.test.js)
+walks every TYPE through `getAnimResRef` with a recording `this` and asserts the
+helper each one calls (and the four inline cases: 1, 7, 13, 19), so a wrong case
+label or a dropped type fails there. It also pins the LR / VHR2 / LR3 /
+TWENTYTWO / VHR cycle tables as literal vectors, including the `orient > 9` `e`
+file and the HIDE-with-no-sprite case.
 
 Key consequence for the AR0603–AR0605 "placeholder disc" report: only
 type 19 literally appends lowercase `"g1"`; everything else that draws a
@@ -379,7 +389,7 @@ ColorMod group (`Actor.cpp` ColorModStorage = 8 entries per PaletteType):
   (:2901–2903). ApplyMod semantics (ADD/HARD/BRIGHTEN/TINT clamps) are the
   existing law; `dest.a = src.a` always (:2745ff).
 
-**SetupPaperdollColours (CharAnimations.cpp:2930–2984)** — the paperdoll
+**SetupPaperdollColours (CharAnimations.cpp:2930–2983)** — the paperdoll
 palette from `Actor::Colors`:
 
 - `s = Clamp(8*type, 0, 31)`; gradient index value = `colors[idx] >> s`
@@ -399,3 +409,12 @@ usable: already-locked → no-op (:441); `GetAnimType() >= IE_ANI_PST_ANIMATION_
 and lock only if `PartPalettes[MAIN]` materialized (:451–452).
 
 Pinned in `packages/engine/test/charanimations-palette-verify.test.js` (4 tests).
+
+## Gap: real BAM art
+
+The test pins the _names and cycles_ a TYPE produces; it cannot prove that the
+produced BAM exists or that its cycle has art. The demo/EE measurements in this
+page (which family ships where, `CREAnim.bif` absent from the demo disc, the
+`MDGU1*` 2×2 placeholders, the 208-BAM orientation census) are data
+observations over stock files — they need the installs, so they stay unpinned
+here and are checked by the real-data suite (`GRB_TEST_EE=1`) instead.

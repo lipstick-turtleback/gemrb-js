@@ -1,5 +1,7 @@
 # Pause — what freezes and what keeps running
 
+[Executable tests](../../../tests/runtime/pause.test.js) · [Specification](../index.md) · [Tick loop](tick-loop.md) · [Clocks](clocks.md) · [Rendering](../presentation/rendering.md)
+
 The soft pause is a single bit, `DF_FREEZE_SCRIPTS` (`GameControlDefs.h:12`), held in
 `GameControl::DialogueFlags`. A new GameControl starts **paused**
 (`GameControl.h:76`). Each game tick, `Interface::GameLoop` copies the bit into
@@ -105,3 +107,15 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   take its own `isFreezed` option (tests). Before the first `GameLoop`,
   `update_scripts` is false (`Interface.h:342`), so game animations are frozen,
   just as they are upstream before a game starts.
+
+The [executable test](../../../tests/runtime/pause.test.js) pins that law from the
+outside: a frozen `gameAnimation` holds its frame and latches `paused`, the resume
+call shifts `starttime` by the whole gap so a 700 ms pause costs zero skipped
+frames, `LastFrame` keeps `starttime = lastTime`, a non-game animation ignores the
+freeze, and `isFreezed()` is `!update_scripts` — with `GameLoop` deriving it from
+`DF_FREEZE_SCRIPTS`. The `ONSCREEN_TEXT` countdown (above) is pinned by
+`packages/engine/test/gamecontrol-drawself.test.js`; the stance, area-animation
+and VVC freezes ride the same `Animation`, so that test covers them by
+construction. Not headlessly pinnable here: `CharAnimations::PulseRGBModifiers`,
+the VVC start delay and the wall-clock projectile step are wall-clock readers
+with no injected clock seam.

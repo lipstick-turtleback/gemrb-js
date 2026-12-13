@@ -902,7 +902,7 @@ export class GameControl extends View {
 				video,
 			);
 			if (!(this.getDialogueFlags() & DF.FREEZE_SCRIPTS)) {
-				// replicating original engine behaviour (:600–605)
+				// replicating original engine behaviour (GameControl.cpp:611–620)
 				if (this.DisplayTextTime === 0) {
 					this.setDisplayText("", 0);
 				} else {

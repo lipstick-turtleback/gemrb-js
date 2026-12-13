@@ -1,5 +1,7 @@
 # Spell learning — Spell:Learn (op 147) / Actor::LearnSpell
 
+[Executable tests](../../../tests/magic/spellbook-and-learning.test.js) · [Specification](../index.md) · [Spell:Cast](spell-cast-opcode.md) · [Spellcasting](spellcasting.md)
+
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_learn_spell`), `core/Scriptable/
 Actor.cpp` (`Actor::LearnSpell`), `core/Spellbook.h` (LS_* flags), `core/Spellbook.cpp`
 (`Spellbook::LearnSpell`). Status: ported in the engine as `Actor.learnSpell` (`core/Scriptable/Actor.js`) over `core/Spellbook.js`: already-known and invalid no-ops, innates always memorized, the LS_STATS learn-chance roll (only above Normal difficulty, `Actor.cpp:6425`, with the specialist ±15 and the `intmod` bonus), the actor's own `getBookMask`, and the LS_LEARN feedback strings.
@@ -41,7 +43,7 @@ spell type on BG1/PST; BG2/IWD2 infer it from the resource.)
 | LS_MEMO  | 8     | memorize it instantly (add innate)  |
 | LS_NOXP  | 16    | disable the XP (overrides LS_ADDXP) |
 
-## Actor::LearnSpell — `Actor.cpp:6405`
+## Actor::LearnSpell — `Actor.cpp:6405–6477`
 
 ```
 if !(flags & LS_MEMO) and spellbook.HaveSpell(name, 0): return LSR_KNOWN
@@ -50,8 +52,8 @@ if spell.SpellType == IE_SPL_INNATE: flags |= LS_MEMO   # innates always memoriz
 kit = GetStat(IE_KIT)
 if (flags & LS_STATS) and CFGCache.gameDifficulty > Normal:
     roll = LuckyRoll(1, 100, 0)
-    if specialist mage (GetKitIndex(kit)) and spell.PrimaryType:
-        roll += (kit == 1 << (PrimaryType + 5)) ? +15 : -15
+    if !third and specialist mage (GetKitIndex(kit)) and spell.PrimaryType:
+        roll += (kit == 1 << (PrimaryType + 5)) ? +15 : -15   # BG1/BG2 only
     if roll > GetIntelligenceBonus(0, IE_INT):
         release spell   # port addition
         return LSR_FAILED
@@ -66,7 +68,9 @@ if (flags & LS_ADDXP) and !(flags & LS_NOXP):
 return LSR_OK
 ```
 
-Result codes: LSR_KNOWN / LSR_INVALID / LSR_FAILED / LSR_OK. The learn-chance table is
+Result codes (`Spellbook.h:39–45`): `LSR_OK` 0, `LSR_KNOWN` 1, `LSR_INVALID` 2,
+`LSR_FAILED` 3; `LSR_STAT` 4, `LSR_LEVEL` 5 and `LSR_FULL` 6 are declared but
+`LearnSpell` never returns them. The learn-chance table is
 `intmod` via `Interface::GetIntelligenceBonus(0, INT)` (the "learn chance" column).
 The actor's cached difficulty includes the slider offset and story-mode
 override (`Actor.cpp:1595–1607,6425–6440`). The port also releases the borrowed
@@ -220,7 +224,15 @@ with book types, levels and memorization) and `core/Scriptable/Actor.js`
 (`LearnSpell` with the Intelligence learn chance from
 `GameData.getIntelligenceBonus`, and `getBookMask`, `Actor.cpp:11293–11303`).
 The op 147 handler in `plugins/FXOpcodes/handlers.js` is the thin wrapper over
-`LearnSpell` that upstream has. The retired `@grb/sim` kept a simplified
+`LearnSpell` that upstream has: it passes `fx.Parameter1 ^ LS_STATS`, so the
+chance-to-learn roll is **on** unless the caller sets the `LS_STATS` bit itself,
+and it always returns `FX_NOT_APPLIED`. The
+[executable test](../../../tests/magic/spellbook-and-learning.test.js) pins the
+flag and result-code numbers, that XOR as a literal vector, the known-spell
+no-op with its `LS_MEMO` escape, innate auto-memo, the four difficulty/`intmod`
+thresholds including the specialist ±15 with its BG2-only guard, the
+`bookmask == -1 → GetBookMask()` substitution, the `freeSpell` release on both
+the failure and the success path, and the message/XOR XP guard. The retired `@grb/sim` kept a simplified
 known-resref array (`actor.spells`) with none of these, which is why older
 rounds recorded this section as a port gap.
 

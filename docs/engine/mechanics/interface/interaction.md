@@ -1,12 +1,14 @@
 # Click interaction — hover law, default action, context menu, range
 
+[Executable tests](../../../tests/interface/interaction.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
+
 Law source: `_blobs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp`).
 Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
 `GameControlDefs.js`), a port of `GameControl.cpp`. The retired sim's own
 interaction layer (a right-click action menu, its range gate and its door
 menu) is [archived](../../archive/interaction-sim-menus.md).
 
-## 1. Hover determines the cursor (`GameControl.cpp:1435–1462`)
+## 1. Hover determines the cursor (`GameControl.cpp:1428–1490`)
 
 For the hovered target (actors beat containers/doors — GemRB hovers the closest actor first):
 
@@ -15,8 +17,38 @@ For the hovered target (actors beat containers/doors — GemRB hovers the closes
   neutrals).
 - else if `allegiance > EA::CHARMED (6)` → talk cursor (`IE_CURSOR_TALK`). `EA > CHARMED` covers
   "can talk" neutrals/goodies (PC=2 and CHARMED=6 are below; a charmed creature is not talkable).
+  In this arm only, a creature with `IE_NOCIRCLE` makes the whole function **return early**
+  (`:1437`), so the previous cursor survives — it is not a fall-through to the plain cursor.
 - container / door / travel → pick cursor (`IE_CURSOR_PICK`).
 - plain ground → walk cursor.
+
+Two more early exits: a `DNJ_BIRD` actor (`IE_DONOTJUMP == 3`) returns before the EA decision
+(`:1430–1431`, "don't change the cursor for birds"), and an `IE_CURSOR_INVALID` ground cursor
+latches `IE_CURSOR_BLOCKED` (`:1355–1362`).
+
+**The frozen/stoned gray bit uses XOR, not OR** (`:1441`, `:1456`):
+`state & (STATE_CANTMOVE ^ STATE_SLEEP)`. `STATE_CANTMOVE` already contains `STATE_SLEEP`
+(`includes/ie_stats.h`), so the XOR _removes_ the sleep bit: an asleep creature keeps the plain
+talk cursor while a stunned/helpless/dead one gets `IE_CURSOR_TALK | IE_CURSOR_GRAY` (128).
+
+Target modes then override the hover cursor (`:1449–1485`), and each adds its own gray rule:
+
+- **Talk** — gray when nothing is hovered or the hovered creature is frozen/stoned (same XOR mask).
+- **Attack** — gray only when nothing is hovered and the region under the cursor is absent or
+  `Type <= ST_TRIGGER` (a travel region suppresses it).
+- **Cast** — the local named `blocked` in the source is the cell's
+  `PASSABLE|TRAVEL|ACTOR` mask, i.e. it is **true on walkable ground**:
+  `if (!ignoreSM && (!blocked || (!(targetTypes & GA_POINT) && !lastActor))) nextCursor |= GRAY`.
+  So impassable ground always greys the cast, walkable ground greys a creature-only spell with
+  no actor under the cursor, and `GA_POINT` (64) or an `AreaTarget` special spell (32,
+  `SpecialSpell::AreaTarget`, `GameData.h:59`) clears it.
+- **Defend** — gray without a hovered actor.
+- **Pick** — a hovered actor gives `IE_CURSOR_PICK`; nothing hovered gives
+  `IE_CURSOR_STEALTH | IE_CURSOR_GRAY`.
+
+`if (nextCursor >= 0) lastCursor = nextCursor` (`:1487–1489`): a mode that decides nothing leaves
+the previous cursor in place. The whole decision is pinned by
+[the executable test](../../../tests/interface/interaction.test.js) against literal cursor ids.
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror: `isHostileTo` / `isTalkable`. `actor.allegiance` is set to
@@ -63,14 +95,14 @@ screen position in the synthesized mouse event, and touch keeps its modifiers
 | Left drag                       | Selection rectangle (`OnMouseDrag`, :1523–1565); `WillDraw` highlights controllable actors inside; the release selects them (`MakeSelection`, :2681–2693).                        |
 | Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point.                                                 |
 | Right drag                      | Browser binding for the engine's pan handler. Deltas are previous minus current (`GameControl.cpp:1523–1547`, `EventMgr.cpp:397–399`).                                            |
-| Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1554,2139–2152`). A stationary wheel click resets zoom to 100%.               |
+| Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1553,2139–2152`). A stationary wheel click resets zoom to 100%.               |
 | Wheel                           | Zoom in 27 steps of 5% (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).           |
 | Arrow keys                      | Scroll by "Keyboard Scroll Speed" (64 px) per frame while held; the newest of two opposite keys wins (:704–809, 1153–1189).                                                       |
 | Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                 |
 | Escape                          | `DispatchEvent` raises `EF_RESETTARGET`; boot's `HandleEvents` slice resets the target mode on the next frame.                                                                    |
 
 Action bar (the GUIScripts' part): a spell button calls `GemRB.SpellCast` and an item button
-`GemRB.UseItem` (GUIScript.cpp:11194–11427, ported in `plugins/GUIScript/GUIScript.js`).
+`GemRB.UseItem` (GUIScript.cpp:11194–11426, ported in `plugins/GUIScript/GUIScript.js`).
 Self-target spells and items (Shield, potions) cast at once (`TryToCast(actor, actor)`);
 no-target ones apply directly without spending; creature, dead and area targets arm the
 cast target mode (`SetupCasting`/`SetupItemUse`), so the cursor turns to cast and the next
@@ -98,18 +130,18 @@ the main-hand weapon for curses before switching. For paired weapon sets it uneq
 old offhand only when that slot contains an item, then equips the new offhand if the
 weapon switch succeeds. It sends any refusal to the message window
 (`GUIScript.cpp:10939–10984`). A direct equip of a disabled weapon slot falls back to
-fists and resets the equipped ability header (`Actor.cpp:9390–9399`,
+fists and resets the equipped ability header (`Actor.cpp:9391–9399`,
 `Inventory.cpp:1325–1349`).
 
 The point-item action carries the inventory slot and ability header to `UseItemPoint`.
 An intermediate shot of a multi-target item sets `UI_NOAURA | UI_NOCHARGE`, so the last
 shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–1905,1909–1976`,
 `Actor.h:169–174`). A successful point use turns the actor toward the target and launches
-the projectile there (`Actions.cpp:6923–6970`, `Actor.cpp:9488–9535`). Creature-targeted
+the projectile there (`Actions.cpp:6923–6969`, `Actor.cpp:9488–9535`). Creature-targeted
 item use also sets facing before launching its projectile (`Actor.cpp:9917–9919`).
 
 The browser routes window hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) to the GUI.
-Holding Tab uses `DisplayHeadHPNames` (`GameControl.cpp:651–684,1153–1161`): classic BG2
+Holding Tab uses `DisplayHeadHPNames` (`GameControl.cpp:651–683,1153–1161`): classic BG2
 shows party HP ratios, and EE also names visible actors. Releasing Tab clears the overhead text.
 The stock EE highlight toggle and held Tab contribute separate container and
 door outlines. The port combines them with GemRB's Alt and touch draw flags
@@ -151,7 +183,7 @@ GemRB's ordinary movement click queues a `MoveToPoint` through
 same since milestone 5 (`GameControl.createMovement`).
 Imoen's `WTASIGHT` default slot starts `AttackReevaluate` on `See`,
 without an `ActionListEmpty` check. GemRB's party AI button can limit
-party members to the override slot (`Scriptable.cpp:335–337`,
+party members to the override slot (`Scriptable.cpp:336–337`,
 `GUIScripts/MenuWindow.py:286–304`). The demo's `BALDUR.GAM` has the
 party AI bit clear in the control flags at offset `0x60`
 (`GAMImporter.cpp:128–135`, `Game.h:68`). The browser initializes Party
@@ -194,7 +226,7 @@ returns `cursor` (`View.h:253`), `View::IsDisabledCursor()` (`View.h:184`), over
 `Window::Cursor()/IsDisabledCursor()` (`Window.h:128–129`) and `GameControl::Cursor()/IsDisabledCursor()`
 (`GameControl.h:194,121`).
 
-The table those statics point into is filled by `Interface::LoadSprites` (`Interface.cpp:1192–1224`, called
+The table those statics point into is filled by `Interface::LoadSprites` (`Interface.cpp:1193–1223`, called
 from `MainInit` `:548`): `MainCursorsImage` (assigned `:1515`) is loaded, and either — for a BAM —
 `GetFrame(0, i)` runs once per cycle frame (`:1196–1204`), or — for a non-BAM pack — `"{resref}{NN}"`
 names are read with a two-digit index until 99 or the **first miss** (`:1205–1217`; an odd index is the
@@ -252,7 +284,7 @@ not the click's. ToggleDoor carries its own walk limb
 ## 7. Engine selection law — `Game::SelectActor` (round 672, Batch 295)
 
 Pinned by `batch295-game-selectactor.test.js`. `SelectActor(actor, select, flags)`
-(`Game.cpp:575–640`) is the engine-side selection primitive the host rectangle /
+(`Game.cpp:575–639`) is the engine-side selection primitive the host rectangle /
 click paths drive:
 
 - **null actor** → (de)select all: clear the current selection (each `Select(0)` +
@@ -292,3 +324,16 @@ static**, not per-instance (`GUI/EventMgr.cpp:47–49`: `DCDelay=250`,
   trigger is `return EventMgr::TouchInputEnabled` (`Triggers.cpp:4312–4315`).
   No host may set a private touch flag — the engine owns the latch (rule 13);
   hosts only supply the video driver's probe.
+
+## Gap
+
+What the executable test cannot reach, and why: the test drives `UpdateCursor`
+with a synthetic area, so it pins the **decision** (EA → cursor, the gray
+bit, the target-mode overrides), not the **routing** that feeds it — the OS
+event becoming `EventMgr::MousePos`, `WindowManager` walking the window list and
+hit-testing each one before dispatching into the game window
+(`HIT_TEST`, `WindowManager.cpp:360–361,383`), and the
+queued `WA_*` action actually running in `Contract`/`MoveNearerTo`. Those need
+a live area and an input device; `docs/tests/world/doors.md`'s test pins the
+door share through the same synthetic seam. A real click end-to-end stays a
+host/e2e concern (rule 8: e2e is skipped until full code parity).

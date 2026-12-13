@@ -1,5 +1,7 @@
 # Actor animation selection (stances, blocks, orientations, FLT)
 
+[Executable tests](../../../tests/presentation/animation-stances.test.js) · [Avatar tables](avatar-selection.md) · [Draw order](draw-order.md) · [Gap: a live animation](#gap-a-live-animation)
+
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
 > host's resolution (`sprites.js`).
@@ -27,17 +29,22 @@ READY; dead actors hold `LastFrame()`. Spawn stance is READY
 ## Once stances
 
 Animations flagged `Animation::Flags::Once` hold their last frame instead of
-looping: DAMAGE, SLEEP, TWITCH, DIE, PST_START, HEAD_TURN, CONJURE, SHOOT,
-ATTACK(+variants) (`CharAnimations.cpp:1030–1056`, e.g. :1043/:1048). WALK /
-READY / AWAKE / HIDE loop. `core/CharAnimations.js` sets `AnimationFlags.Once`
-on the same stances.
+looping (`CharAnimations.cpp:1030–1050`): DAMAGE, SLEEP, TWITCH, DIE, PST_START,
+HEAD_TURN, CONJURE, SHOOT and the four attack stances (ATTACK, ATTACK_JAB,
+ATTACK_SLASH, ATTACK_BACKSLASH) set `Once` at `:1043`; **EMERGE and GET_UP set
+it too, together with `playReversed = true`** (`:1045–1049`) — so a get-up plays
+its cycle backwards. WALK / READY / AWAKE / HIDE loop.
+`core/CharAnimations.js` sets `AnimationFlags.Once` on the same stances; the set
+is pinned by `packages/engine/test/charanimations-load.test.js` (which also
+asserts the EMERGE reversal).
 
 ## Animation type: the per-race law lives in avatars.2da
 
 GemRB does **not** infer any layout. Each actor has an animation _type_ from
 its race row in `avatars.2da` (`CharAnimations::GetAnimType` reads
 `AvatarTable[AvatarsRowNum].AnimationType`, `CharAnimations.cpp:248–252`).
-`GetAnimResRef` switches on it (`CharAnimations.cpp:1248–1370`) and produces a
+`GetAnimResRef` switches on it (`CharAnimations.cpp:1248–1366`, the function is
+`1244–1367`) and produces a
 `(resRef suffix, cycle)` pair — one law per type: `IE_ANI_ONE_FILE` (1),
 `IE_ANI_FOUR_FILES` (2), `IE_ANI_TWO_FILES` (3), `IE_ANI_CODE_MIRROR` (0),
 `IE_ANI_TWENTYTWO` (6), `IE_ANI_BIRD` (7), `IE_ANI_NINE_FRAMES` (12), …
@@ -62,12 +69,15 @@ block table at `CharAnimations.cpp:1242`:
 static const int one_file[MAX_ANIMS] = { 2, 1, 0, 0, 2, 3, 0, 1, 0, 4, 1, 0, 0, 0, 3, 1, 4, 4, 4 };
 ```
 
-So the stance→block grouping is: block 0 = CAST/CONJURE/HEAD_TURN/SHOOT/
-ATTACK_SLASH/ATTACK_BACKSLASH/ATTACK_JAB/ATTACK(+variants per table);
-block 1 = AWAKE/READY/WALK/HIDE; block 2 = ATTACK/DAMAGE; block 3 =
-DIE/EMERGE; block 4 = TWITCH/SLEEP/GET_UP/PST_START. **Standing monsters
-"glide" on walk art because READY and WALK share block 1 — this is GemRB law,
-not a bug** (it looked broken; it is correct).
+Read off that table, the stance→block grouping is: block 0 = CAST, CONJURE,
+HEAD_TURN, SHOOT and the three attack _variants_ (SLASH, BACKSLASH, JAB);
+block 1 = AWAKE, READY, WALK, HIDE; block 2 = **ATTACK and DAMAGE**; block 3 =
+DIE, EMERGE; block 4 = TWITCH, SLEEP, GET_UP, PST_START. Plain ATTACK is block 2
+— only its variants sit in block 0. **Standing monsters "glide" on walk art
+because READY and WALK share block 1 — this is GemRB law, not a bug** (it looked
+broken; it is correct). The whole table is pinned as a literal vector by
+[the executable test](../../../tests/presentation/animation-stances.test.js),
+together with the stance ids and the compass law below.
 
 ### Orientation storage families (demo-probed)
 
@@ -167,3 +177,15 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
 frames and animates a selected cycle (type a resref such as `MIMPG1`). The
 retired `apps/web/anim-harness.html` and its e2e suite, which swept whole
 creature bundles, were archived with the old host.
+
+## Gap: a live animation
+
+The test pins the tables and the arithmetic (stance ids, the ONE_FILE block
+table through `getAnimResRef`, the compass helpers). It does not animate: which
+BAM a creature actually loads, whether a cycle is empty, and the FLT resolution
+are `AnimationFactory`/BAM data paths, exercised by
+`packages/engine/test/charanimations-load.test.js` and
+`charanimations-lrsuffix.test.js` against synthetic factories. The demo-probed
+orientation _families_ in this page (`16×1..5`, `9×5..7`, `8×3`, single-loop)
+are data measurements of stock BAMs, not engine laws — they cannot be pinned
+without the game data.

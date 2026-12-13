@@ -1,9 +1,12 @@
 # Movie law — the player seam, `Interface::PlayMovie`, and the two codecs
 
+[Executable tests](../../../tests/presentation/movies.test.js)
+
 Status: **law, verified r2161** against `_blobs_/gemrb-master/gemrb` (GemRB master) and pinned by
-five suites (below). This file exists because movies are the one subsystem AGENTS.md parks ("Skipped
-for now: movies, sounds") while the code is fully ported: a later round that wants movies on screen
-needs the law without re-digging three thousand lines of codec C++ (rule 10).
+five engine suites and a synthetic-buffer chapter test (below). This file exists because movies are
+the one subsystem AGENTS.md parks ("Skipped for now: movies, sounds") while the code is fully
+ported: a later round that wants movies on screen needs the law without re-digging three thousand
+lines of codec C++ (rule 10).
 
 Scope note: the **bitstream internals** of the two codecs (MVE video nibble prediction, Bink's DCT /
 RDFT tables) are **not** restated here. Those bodies carry their own oracle cite headers line by line
@@ -88,16 +91,24 @@ The loop is **synchronous**: `Play` does not return until the movie ends or is s
 
 **MVE** — `plugins/MVEPlayer/MVEPlayer.cpp` (448 lines) plus `mvevideodec8.cpp`,
 `mvevideodec16.cpp`, `mveaudiodec.cpp` and `gstmvedemux.h` (the GST read macros). Every span in
-the table below is `MVEPlayer.cpp`:
+the table below is `MVEPlayer.cpp`.
 
-| Law                                                                                                                                                                            | Where             |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| `Import` reads the 20-byte Interplay signature, then runs exactly **two** setup chunks ("assumed to cover A/V setup"); a failure in either refuses the file                    | `:38–52`          |
-| `DecodeFrame` presents the ready frame, decodes the next, marks `endAfterNextFrame` at `END_OF_MOVIE`, and sleeps the remaining part of the frame interval minus the copy time | `:55–90`          |
-| `ProcessChunk` reads a 16-bit chunk size, then segments of `size/type/version` until the chunk is consumed; a segment larger than **65 000** bytes is an error                 | `:203–235`, `:27` |
-| `ProcessSegment` is the opcode dispatch (timer, audio, video, palette, code map, …)                                                                                            | `:237–278`        |
-| `UpdatePalette` / `UpdateVideoMode` / `UpdateFrameDuration` rewrite the player's state from the stream                                                                         | `:296–344`        |
-| `QueueAudio` fills the audio buffer, with silence when asked                                                                                                                   | `:346–393`        |
+The demuxer is neither a stub nor in `gstmvedemux.js`: that module ports `gstmvedemux.h`, which
+is header-only upstream — the record both decoders share plus the `GST_READ_*` and logging macros
+— and claims no demuxer, while the container walk is `MVEPlayer::ProcessChunk`/`ProcessSegment`
+(`MVEPlayer.cpp:203–278`), ported as `processChunk`/`processSegment` in `MVEPlayer.js`. What a
+caller can bet on is pinned executably on a synthetic buffer (the 26-byte signature, the four-byte
+chunk header, the `offset += 4 + size` walk, the type table and the frame pacing) in
+`docs/tests/presentation/movies.test.js`:
+
+| Law                                                                                                                                                                                                                                                              | Where             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `Import` reads the **26-byte** Interplay signature (`MVE_SIGNATURE_LEN`, `:18`), then runs exactly **two** setup chunks ("assumed to cover A/V setup"): the first must be `OK`, the second refuses only an `ERROR` (an end-of-movie chunk passes)                | `:38–52`          |
+| `DecodeFrame` presents the ready frame, decodes the next, marks `endAfterNextFrame` at `END_OF_MOVIE`, and sleeps the remaining part of the frame interval minus the copy time                                                                                   | `:55–90`          |
+| `ProcessChunk` reads a **four-byte** chunk header (the segment-byte count as uint16 plus two ignored bytes), then segments of `size/type/version` until `offset` (`4 + size` per segment) reaches that count; a segment larger than **65 000** bytes is an error | `:203–235`, `:27` |
+| `ProcessSegment` is the opcode dispatch (timer, audio, video, palette, code map, …)                                                                                                                                                                              | `:237–278`        |
+| `UpdateFrameDuration` (rate × subdiv microseconds), `UpdateVideoMode` (width, height) and `UpdatePalette` rewrite the player's state from the stream                                                                                                             | `:280–344`        |
+| `QueueAudio` fills the audio buffer, with silence when asked                                                                                                                                                                                                     | `:346–393`        |
 
 **Bink** — `plugins/BIKPlayer/BIKPlayer.cpp` (1 468 lines) wraps the bundled FFmpeg-derived decoders:
 `ReadHeader` (`:88–187`) parses the Bink header, `video_init` (`:384+`) and `sound_init` (`:282+`)
@@ -109,12 +120,12 @@ returns one frame. The scalar and transform helpers live beside it (`dct.cpp`, `
 
 All of it is ported, and the seam is the injected clock/sleep/video/audio rather than SDL:
 
-| Port file                        | Pins                                                                                                                                                                                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/MoviePlayer.js`            | `batch47-movieplayer.test.js` (6), incl. the `frameWait == 0` refusal                                                                                                                                                                 |
-| `plugins/MVEPlayer/MVEPlayer.js` | `mve-player.test.js` (12): signature, refusals, segment dispatch, the two-chunk import, `decodeFrame`, both video decoders, the block copy, the audio decoder, audio init/queue, pacing, malformed-input bounds, missing-seam logging |
-| `plugins/BIKPlayer/BIKPlayer.js` | `bik-player.test.js` (21)                                                                                                                                                                                                             |
-| `core/Interface.js` `playMovie`  | `interface-playmovie.test.js`, `gui-movie.test.js`                                                                                                                                                                                    |
+| Port file                        | Pins                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/MoviePlayer.js`            | `batch47-movieplayer.test.js` (6), incl. the `frameWait == 0` refusal                                                                                                                                                                                                                                                                                                                                                        |
+| `plugins/MVEPlayer/MVEPlayer.js` | `mve-player.test.js` (12): signature, refusals, segment dispatch, the two-chunk import, `decodeFrame`, both video decoders, the block copy, the audio decoder, audio init/queue, pacing, malformed-input bounds, missing-seam logging; `docs/tests/presentation/movies.test.js` (6) pins the container walk, the type table, the timer arithmetic and `decodeFrame`'s sleep on a synthetic three-block-plus-one-frame buffer |
+| `plugins/BIKPlayer/BIKPlayer.js` | `bik-player.test.js` (21)                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `core/Interface.js` `playMovie`  | `interface-playmovie.test.js`, `gui-movie.test.js`                                                                                                                                                                                                                                                                                                                                                                           |
 
 Two port deviations, both marked in code and both forced by the platform boundary: the clock/sleep
 are injected services (a `sleep` seam that is absent logs once and plays un-paced), and the video

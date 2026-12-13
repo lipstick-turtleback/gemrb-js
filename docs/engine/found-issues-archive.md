@@ -8,6 +8,12 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-13T23:58Z · Modal state machine, fixed
+
+[Specification](mechanics/characters/modal-states.md). The one-identifier fix: `setModal` now calls the ResRef overload, because `Actor.cpp:6584` passes `fx->SourceRef`. Proven by mutation — restoring the opcode overload fails exactly the new pin and nothing else.
+
+| MODAL-1 | P4 | characters · `core/Scriptable/Actor.js:9745` | `Actor.cpp:6584`, `EffectQueue.cpp:1421–1470` | The leaving-modal limb passes the effect's `SourceRef` (a resref) to `EffectQueue.removeAllEffects`, which takes an _opcode_, so a string resolves to −1 and the call returns: leaving a modal removes none of the source spell's effects. `removeAllEffectsBySource` removes them (probe: 1 live → 0). Reachable on BG2:EE through the shaman dance's `ModalStateCheck` (op 363); the effect still expires by duration. Fix is one identifier. | **fixed 2026-12-13** (`docs/tests/characters/modal-states.test.js`, mutant-proven) |
+
 ## 2026-12-13T23:20Z · Magic pages: spell protections, wild surge, projectiles, casting window
 
 [Specification](mechanics/magic/spell-protection.md) · [Wild surge](mechanics/magic/wild-surge.md) · [Projectiles](mechanics/magic/projectiles.md) · [Casting window](mechanics/magic/casting-window.md).

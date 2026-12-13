@@ -1417,3 +1417,46 @@ with the sim, as if they still ran.
   names against the test directories finds the dead ones.
 - Quote upstream behaviour from the oracle, not from memory or an older note.
   Check each cited line range against the file.
+
+## Lesson 58 — a cite that resolves can still name the wrong line, so pin the claim, not the span
+
+The 2026-12-13 truthfulness sweep turned 24 `gap` chapters into executable
+checks. The gates were green the whole time: `check-spec-cites` proved every
+span exists, `check-doc-links` proved every link resolves, and the bare-span
+gate (added in the same pass) proved every `:NNNN` has a named owner. None of
+them can tell you that the cited line says what the sentence says. What the
+page rewrites found:
+
+- `containers.md` described a `pointInPolygon` even-odd raycast the port has
+  never had; the real law is a raster span lookup whose raster stores
+  `BBox.h - 1` rows, so a bounding box's last row is never inside.
+- `projectiles.md` called `.PRO` "0x300, all readable" (0x24C is) and stated
+  "one unit per tick" as the travel law when it is the line-projectile case
+  (`PLL_LINE ? Speed : 1`). That one would have produced working-looking,
+  wrong code.
+- `cre-v1.md` claimed 3154 records round-trip byte-identically; the KEY holds
+  3155, 3152 are exact and three are padded. Its two AC bytes were reversed.
+- `are-entities.md` said BG2:EE carries no InfoPoint dialog tail, so a reader
+  would size the section 24 bytes short per record on 196-byte records.
+- `worked-examples.md` described a merchant-price divergence from upstream
+  that the port had already closed — a stale "known difference" is worse than
+  no note, because it tells a reader not to look.
+- `window-drawing.md` cited a `decisions.md` entry that does not exist for a
+  conversion bug that is real. The bug became `WPC-1`.
+
+- **A "not ported", "divergence" or "we do X where upstream does Y" sentence is
+  a claim about code, and prose has no gate.** When you rewrite a page into a
+  test, the test is what proves the sentence; when you cannot write one, mark
+  the law unpinned in the report instead of leaving the sentence unqualified.
+- **An attribution the reader cannot reconstruct is a lie waiting to happen.**
+  A bare span inherits the file named near it; if two files are named in the
+  same block, or a list sits between the name and the spans, say the file in
+  the block. `check-spec-bare-cites` reports the ambiguous ones.
+- **Measure before you restate.** Every resource page corrected this round was
+  wrong in a way a 30-line script against the installed data settled in a
+  minute (row count, stride, the one tile-only archive, 444 TSR rows matching
+  both masks). A page that says "verified against real data" and does not say
+  what was measured is a guess with a citation.
+- **Prove a new test bites.** Mutate the law it pins (a stride, a strideless
+  count, an opcode) and confirm only that test fails; a test that stays green
+  under a wrong implementation is documentation with a checkmark.

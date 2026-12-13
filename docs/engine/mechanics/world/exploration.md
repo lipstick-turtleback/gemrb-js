@@ -1,6 +1,6 @@
 # 2. Party, movement, and exploration
 
-[Gameplay index](../index.md)
+[Executable tests](../../../tests/world/exploration.test.js) · [Gameplay index](../index.md) · [Movement and pathfinding](movement-and-pathfinding.md) · [Fog of war](fog-of-war.md)
 
 ## Party selection, orders, and time
 
@@ -27,15 +27,17 @@ light-map and time-driven behavior. `core/GlobalTimer.cpp:122–170`,
 [Tick order and clocks](../runtime/tick-loop.md) ·
 [Day/night port](../../archive/decisions/through-round-373.md#2026-11-12--round-148-daynight-ambient-tint)
 
-The pending HUD patch shares pause state between the web status
-control and Space. It gives the action dock Select All for eligible
-party members in the current area and Stop for selected actors.
-Stop cancels interruptible paths and orders and preserves a protected
-current action. When it stops
-the protagonist, it also clears the browser's pending interaction
-so stopping outside a chest cannot open it on the next tick.
-`GUIScripts/Clock.py:10–26`, `GUIScripts/ActionsWindow.py:1231–1234`,
-`plugins/GUIScript/GUIScript.cpp:10740–10759`.
+The action dock's Select All is `GUICommon.SelectAllOnPress`
+(`GUIScripts/GUICommon.js`, bound in `GUIScripts/PortraitWindow.js`), which is
+`GemRB.GameSelectPC(0, 1)`. Its Stop button is `ActionStopPressed`
+(`GUIScripts/ActionsWindow.py:1231–1234`): one `GemRB.ClearActions` per
+selected actor, and `ClearActions` refuses an `IF_NOINT` actor outright
+(`plugins/GUIScript/GUIScript.js`, `GUIScript.cpp:10740–10760`).
+The pause control is `GemRB.GamePause(2, 0)` from the clock button
+(`GUIScripts/Clock.py:10–26`). The port's host seam that clears a pending
+world interaction when the protagonist stops lives in `apps/game` (rule 13:
+a host-side latch, not engine state) — stopping outside a chest must not open
+it on the next tick.
 [Actor commands](../interface/interaction.md) · [HUD and action bar](../interface/message-window-and-action-bar.md)
 
 ## Movement, sight, and discovery
@@ -54,7 +56,9 @@ between script `See` and `Detect` for invisible actors.
 [Script vision and selectors](../scripting/bcs-interpreter.md#10-vision-time-identity-and-queue-housekeeping-rounds-5963-landed)
 
 Exploration remembers cells the party has seen. Current visibility is
-recomputed from party positions and obstruction. The browser fog
+recomputed from party positions and obstruction; the grid those cells live on
+is the 16×12-px navmap of [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps),
+pinned as arithmetic in the chapter test below. The browser fog
 option hides unexplored terrain, shades explored terrain outside sight,
 and culls actors and overhead text outside sight. Fog is **on** by
 default — the host's `?nofog` URL flag is the debug opt-out, and it works by
@@ -62,6 +66,13 @@ adding the engine's own `SHOW_FOG_UNEXPLORED|SHOW_FOG_INVISIBLE` debug flags
 rather than skipping the renderer.
 `core/Map.cpp:3032–3084`, `core/FogRenderer.cpp:60–80`.
 [Fog and map behavior](../../archive/decisions/through-round-373.md#2026-11-11--round-124-terrain-fog-of-war-rendering-fogrenderer-parity)
+
+The chapter test `docs/tests/world/exploration.test.js` pins the grid the rest
+of this page assumes: `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20, a
+world point becomes a cell by C `int` division (`(15,11)` is still cell 0,
+`(-1,-13)` is cell `(0,-1)`), `toNavmapOrigin`/`toNavmapCenter` give the
+top-left pixel and the path-node centre, and the actor's `SMPos` follows its
+`Pos` by those divisors.
 
 ## Doors, locks, traps, and stealth
 
@@ -92,9 +103,9 @@ rather than skipping the renderer.
 name. The named entrance supplies position and facing with a ±32-pixel
 horizontal adjustment for the relevant compass bands. A party exit
 checks that mobile, living party members are in the area and within
-400 pixels of the actor at the exit. The sim stages the destination
-and moves the same live actors, preserving inventory and campaign
-state. The keyed Jail Portal uses scripted slot-specific coordinates
+400 pixels of the actor at the exit. The port stages the destination view and
+then moves the same live actors (`AreaMap.moveToNewArea` +
+`AreaMap.moveActorTo`), preserving inventory and campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–388`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,
 `core/GameScript/Actions.cpp:3216–3235,3263–3275`.

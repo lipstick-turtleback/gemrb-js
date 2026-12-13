@@ -1,5 +1,7 @@
 # Inventory, item icons & the trade view
 
+[Executable tests](../../../tests/items/item-icons-and-trade.test.js) · [Inventory](inventory.md) · [Containers](../world/containers.md)
+
 Canonical implementation: `packages/engine/src/plugins/ITMImporter/ITMImporter.js`,
 `packages/engine/src/core/Item.js` and `packages/engine/src/core/Inventory.js`;
 the active host is `apps/game`. Tests live under `packages/engine/test/`.
@@ -296,7 +298,10 @@ represent days, and values above 255 already hold an absolute hour plus 255. `Re
 `Item:CreateDays` passes the remaining effect duration as a word to
 `AddSlotItemRes` (`FXOpcodes.cpp:7139–7149`, `Inventory.cpp:1638–1654`,
 `GSUtils.cpp:1485–1508`). CRE and ARE item writers store the word directly
-(`CREImporter.cpp:1984`, `AREImporter.cpp:2044`).
+(`CREImporter.cpp:1984`, `AREImporter.cpp:2044`). The [chapter
+test](../../../tests/items/item-icons-and-trade.test.js) pins this arithmetic as literal
+hours, the `FindSlot` reverse lookup and the alias-row rule of §"Structural engine slot
+initialization".
 
 `GAMImporter` resolves party and persistent NPC inventories after the saved
 clock and roster are installed (`GAMImporter.cpp:198–200`, `Game.cpp:292–300`).

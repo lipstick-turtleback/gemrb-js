@@ -1,5 +1,7 @@
 # Resurrection — Cure:Death (op 32) / Raise Dead
 
+[Executable tests](../../../tests/combat/resurrection.test.js) · [Shipped BG2:EE effect table](../../../tests/combat/resurrection.bg2ee.test.js)
+
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_cure_dead_state`, `Resurrect` helper),
 `core/Scriptable/Actor.cpp` (`Actor::Resurrect`). Engine: `fxCureDead` and `Actor.resurrect` (see Port below), pinned in `fxopcodes.test.js`. The first port (round 254) lived in the retired sim.
 
@@ -19,22 +21,25 @@ return FX_NOT_APPLIED                        # :2135 (instant, does not stick)
 see-invisible (`fxSeeInvisible`, already ported); its illusion-immunity limbs are
 unported.
 
-## Actor::Resurrect — `Actor.cpp:5455`
+## Actor::Resurrect — `Actor.cpp:5455–5508`
 
 ```
-if not STATE_DEAD: return                    # :5456
+if not Modified[IE_STATE_ID] & STATE_DEAD: return   # :5457
 InternalFlags &= IF_FROMGAME; |= IF_ACTIVE | IF_VISIBLE
-clear STATE_DEAD; BaseStats[IE_GENERAL] = GEN_HUMANOID
+SetBaseBit(IE_STATE_ID, STATE_DEAD, false)   # :5462
+BaseStats[IE_GENERAL] = GEN_HUMANOID
 SetBase(IE_STATE_ID, 0); SetBase(IE_AVATARREMOVAL, 0); deadArea.Reset()
-if destPoint non-zero: SetPosition(destPoint)  # :5466
-if ShouldModifyMorale: SetBase(IE_MORALE, 10)
-SetBase(IE_HITPOINTS, 1)                     # :5471
+if destPoint non-zero: SetPosition(destPoint, true)  # :5467–5468
+if ShouldModifyMorale: SetBase(IE_MORALE, 10)        # :5470
+SetBase(IE_HITPOINTS, 1)                     # :5473
 Stop(); SetStance(IE_ANI_EMERGE)
-# HAS_KAPUTZ death-variable readjust (IWD2)
+# death variable afterwards: HAS_KAPUTZ decrements "{}_DEAD", else the local is zeroed
 ```
 
-**HP law:** Raise Dead leaves the target at **1 HP**; a Resurrect spell sets max HP
-in a _separate_ effect (the comment at :5470).
+The liveness test reads the **modified** `IE_STATE_ID`, so a death-flagged actor with
+a clean base stat is still a corpse; the revive clears both the base bit and the base
+stat. **HP law:** Raise Dead leaves the target at **1 HP**; a Resurrect spell sets max
+HP in a _separate_ effect (the comments at :5471–5472).
 
 ## Port
 
@@ -48,3 +53,11 @@ reset, morale 10 when `ShouldModifyMorale` allows it, the `IE_ANI_EMERGE`
 stance and the `HAS_KAPUTZ` death-variable decrement. The deviations recorded
 for the retired sim (same-area only, the flag and morale limbs, a separate
 `dead` flag) no longer apply.
+
+The chapter test drives the real `Actor.prototype.resurrect` against a stat-only
+fixture, so it pins the living-target early return, the flag/stat/stance/morale
+writes in order, the 1-HP law and the zero-destination case; it also runs the
+`Cure:Death` handler on a living and a dead target and pins
+`FX_NOT_APPLIED` for both. The opcode _number_ is bound from `effects.ids` at
+`Globals::Init`, so the BG2:EE test reads GemRB's shipped
+`unhardcoded/bg2ee/effects.ids` and pins `0x20`/`0x39`/`0x3a`.

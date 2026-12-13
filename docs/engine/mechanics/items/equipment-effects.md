@@ -1,5 +1,7 @@
 # Equipment effects — the ITM equipping feature block
 
+[Executable tests](../../../tests/items/equipment-effects.test.js) · [Commerce](commerce.md) · [Inventory](inventory.md)
+
 Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
 `core/Item.cpp` (`GetEffectBlock`, `GetWeaponHeaderNumber`),
 `core/Scriptable/Actor.cpp` (combat bonus application),
@@ -17,7 +19,10 @@ stats: armor AC, ring bonuses, regeneration. They are effect records stored
 in the ITM itself, stamped with the slot at equip time, kept on the owner's
 fx queue (see [`effects.md`](../magic/effects.md)) only while the item is worn, and
 reapplied by the per-tick reset pass ([`stat-modifiers.md`](../characters/stat-modifiers.md)) so
-removal "just falls out" of the recompute.
+removal "just falls out" of the recompute. The [chapter
+test](../../../tests/items/equipment-effects.test.js) pins the block selection (usage −1 vs.
+a header), the slot/caster-level stamping, the `IsEquipped` timing set and the
+JUST_EXPIRED tombstone.
 
 ## 1. Where the block lives in the ITM (V1)
 

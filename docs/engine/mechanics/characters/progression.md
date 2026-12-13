@@ -1,6 +1,6 @@
 # 7. Dialogue, quests, and advancement
 
-[Gameplay index](../index.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js)
 
 ## Dialogue and authored quest state
 
@@ -48,6 +48,13 @@ award to three living members gives 333 XP each before personal
 modifiers. `core/Game.cpp:1228–1270`,
 `core/Scriptable/Actor.cpp:8172–8207`.
 
+The chapter test pins the division itself: a divided 1,001 to three living
+members (with a fourth, dead, member present) reaches each living member as 333,
+a negative award truncates toward zero, the challenge-rating lookup averages and
+halves the `moncrate` cell, `SetReputation` clamps at the requested minimum and
+200 and mirrors the value onto every PC, and `IncrementChapter` bumps `CHAPTER`
+by one and calls each `PCStats.incrementChapter`.
+
 Once an actor meets a threshold in `XPLEVEL`, level-up can apply
 new levels and recalculate HP, saves, THAC0 and lore, plus
 eligible skill, proficiency, spell slot and spell selections.
@@ -74,9 +81,9 @@ spell progression, reactivation and high-level abilities.
 [Starting stats](character-creation.md#starting-xp-level-and-derived-stats)
 
 **IWD2 challenge-rating XP (round 669).** `Game::LoadCRTable`
-(`Game.cpp:1534–1551`) reads `moncrate.2da` into a `MAX_LEVEL`(128) ×
+(`Game.cpp:1190–1207`) reads `moncrate.2da` into a `MAX_LEVEL`(128) ×
 `MAX_CRLEVEL`(32) grid, clamping row/column lookups so the last row/column
-extends to fill it. `Game::GetXPFromCR` (`Game.cpp:1553–1571`) takes the average
+extends to fill it. `Game::GetXPFromCR` (`Game.cpp:1209–1226`) takes the average
 of the living party's levels, clamps the CR to `1..MAX_CRLEVEL`, and returns
 `crtable[level-1][cr-1] / 2` (the halving is an upstream rebalancing tweak);
 0 when the table is missing or the party is empty. Pinned by
@@ -87,7 +94,7 @@ of the living party's levels, clamps the CR to `1..MAX_CRLEVEL`, and returns
 `locals.incrementOrCreate("CHAPTER", 1, NO_NEW_VARIABLES)` (the prologue sets it
 to 0 at load) and clears each PC's per-chapter kill statistics
 (`PCStats.IncrementChapter` resets `KillsChapterXP`/`KillsChapterCount`, keeping
-the totals). `Game::SendHotKey` (`Game.cpp:1333–1340`) queues a `trigger_hotkey`
+the totals). `Game::SendHotKey` (`Game.cpp:526–533`) queues a `trigger_hotkey`
 entry on every selected actor. Pinned by `batch296-game-hotkey-chapter.test.js`.
 
 ## Reputation
@@ -98,7 +105,7 @@ script triggers. `SetReputation` clamps to the requested minimum
 and 200, then synchronizes party actor stats. Reputation affects
 merchant prices and some dialogue. The core also uses event
 modifiers for actions such as attacking or killing innocents.
-`core/Game.cpp:1391–1403`, `core/GameScript/Actions.cpp:4051–4065`,
+`core/Game.cpp:1391–1406`, `core/GameScript/Actions.cpp:4051–4065`,
 `core/GameScript/Triggers.cpp:111–140`,
 `core/Scriptable/Actor.cpp:4485,5705–5710`.
 

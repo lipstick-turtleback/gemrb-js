@@ -1,5 +1,7 @@
 # Area placement law — where the party appears on area entry
 
+[Executable tests](../../../tests/world/area-placement.test.js) · [Player movement](exploration.md) · [Area spawn points](area-spawns.md) · [Specification](../index.md)
+
 Ported as `packages/engine/src/core/GameScript/GSUtils.js` and
 `packages/engine/src/core/GameScript/TravelLinks.js`, exercised by `apps/game`
 for authored region and scripted travel. Oracle: `Map::MoveToNewArea`
@@ -67,11 +69,17 @@ name rows in `STARTPOS.2DA`, indexed by the party slot minus one. The
 engine sets the absolute position and clamps rotation to the orientation
 enum (`Game.cpp:393–431`).
 
-`resolveCampaignStart` implements the `NORMAL` row for fresh web boot.
-The demo's data selects AR0602, with party slot 1 at **(3741, 2801)** and
-missing rotation resolving to 0. The `STARTARE` X/Y rows have other
-coordinates. `InitActorPos` reads the actor coordinates from `STARTPOS`.
-Tutorial and expansion selection are deferred. Saved-party restoration uses
+`Game.initActorPos` implements that law in the port (`core/Game.js`), and the
+host's fresh boot reaches it through `buildHostParty` (`apps/game/dev-entry.js`)
+→ `Game.joinParty` with `JP_INITPOS` (`Game.cpp:433–441`). Verified against the
+installed demo data: `START`'s `NORMAL` row names `START_AREA`, `STARTARE` maps
+that to **AR0602**, `START_XPOS`/`START_YPOS` column 1 are **(3741, 2801)**, and
+the `ROT` cell is `*` — `GetRowIndex("*")` is −1, which reads as 0, so the
+protagonist starts at facing 0. The `STARTARE` X/Y rows hold other
+coordinates; `InitActorPos` never reads them. `PlayMode` picks the row —
+0 `NORMAL`, 1 `TUTORIAL`, 2 `EXPANSION` — and any other value (the −1 a
+pregenerate can leave behind) is unsigned, so it falls back to `NORMAL`
+(`Game.cpp:402–409`). Saved-party restoration uses
 the recorded GAM placements through the [campaign save flow](../persistence/save-files.md#9-named-saves-in-the-active-engine).
 
 Explicit `?area=` and `#areas` previews are a web convenience. They use the
@@ -300,6 +308,14 @@ are free. Fresh campaign boot uses the absolute authored point, as in
 for this adjustment.)
 
 ## Law vectors
+
+`docs/tests/world/area-placement.test.js` pins `Game.everyoneNearPoint`
+(`Game.cpp:1281–1323`), the gather half of `InfoPoint::CheckTravel`
+(`InfoPoint.cpp:62–87`) that no engine test exercises un-stubbed: a dead member
+is skipped wherever it stands, the distance comparison is strict (`> 400`
+fails, 400 passes), `CanMove` rejects an EA above `EA_GOODCUTOFF` or a
+`STATE_HELPLESS` mover (and is not consulted otherwise), `OnlySelect` ignores
+unselected PCs, and the familiar limb only runs with `ENP.Familiars`.
 
 `packages/engine/test/area-transfer.test.js` pins scripted transfers
 (`MoveBetweenAreasCore`, failed loads, deferred travel, `MoveGlobal` /

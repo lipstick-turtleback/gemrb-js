@@ -1,5 +1,7 @@
 # Rendering the game world
 
+[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
+
 How an area is drawn, layer by layer, and where the port departs from GemRB to
 render the original data correctly. This page is the maintained source for rendering
 knowledge (AGENTS.md rule 25). The detailed layer stack is still in
@@ -58,8 +60,9 @@ results through the SDL driver) and checked live in AR0300. Records: WATER-1,
 ## Grey and sepia (pause, Time Stop, dreams)
 
 `Map::DrawMap` asks for `BlitFlags::GREY` during a Time Stop, and in EE games also
-while paused (`HasEEEffects`, `Map.cpp:929–932`). It asks for `SEPIA` in `AF_DREAM`
-areas (`:965–969`). The flag goes to the tile overlays, area animations, piles and
+while paused (`GFFlags::HAS_EE_EFFECTS` plus `DF_FREEZE_SCRIPTS` folds the pause into
+`timestop`, `Map.cpp:929–932`). It asks for `SEPIA` only when no Time Stop is active and the
+area carries `AF_DREAM` (`Map.cpp:962–970`, the `GREY`/`SEPIA` selection itself). The flag goes to the tile overlays, area animations, piles and
 scripted animations.
 
 Actors grey only through `Game::TimeStoppedFor` (`:1056–1060`). So in a real Time Stop

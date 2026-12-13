@@ -1,7 +1,9 @@
 # Audio system — architecture law, port map, and polish plan (r1625)
 
-How GemRB plays sound, where each piece lives in this repo, and the closed work
-list for the r1625 audio polish round. Oracle: `_blobs_/gemrb-master/gemrb/`.
+[Executable tests](../../../tests/presentation/audio.test.js) · [Platform interface](../../platform-interface.md) · [SDL compatibility](../runtime/sdl-compatibility.md) · [Gap: the device](#gap-the-device)
+
+How GemRB plays sound, where each piece lives in this repo, and what is still
+open from the r1625 audio polish round. Oracle: `_blobs_/gemrb-master/gemrb/`.
 
 ## 1. GemRB's two-layer audio law
 
@@ -26,14 +28,17 @@ reverb on map change (`Game.cpp:899`). Concrete drivers are plugins: `SDLAudio`
 
 ## 2. Port map (who owns what here)
 
-| GemRB piece                                                                                                                      | This repo                                                                                                                                              |
-| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `core/Audio/*` (AudioBackend contract, Playback, Ambient(Mgr), SpatialMonitor, MusicLoop, BufferCache, Settings, PlaybackConfig) | `packages/engine/src/core/Audio/*.js` — 1:1 port, platform-free                                                                                        |
-| `core/SoundMgr.h`, `core/MusicMgr.h`                                                                                             | `packages/engine/src/core/SoundMgr.js`, `MusicMgr.js`                                                                                                  |
-| `plugins/{WAV,ACM,OGG}Reader`                                                                                                    | `packages/engine/src/plugins/*Reader/` (OGG decode = host seam; browser `decodeAudioData`)                                                             |
-| `plugins/{SDL,OpenAL,Null}Sound/Audio`                                                                                           | **stubbed by design** ("Readiness: replaced") — the driver role is the host seam                                                                       |
-| `Interface::AudioDriver`                                                                                                         | `setAudioDriver(...)` in `packages/engine/src/boot.js`; the host `AudioService` is wrapped as the `AudioBackend` there (boot.js audio seam)            |
-| host output                                                                                                                      | `packages/platform-web/src/audio.js` (`createAudioService`, Web Audio), contract in `packages/engine/src/core/Resources/contracts.js` (`AudioService`) |
+| GemRB piece                                                                                                                      | This repo                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/Audio/*` (AudioBackend contract, Playback, Ambient(Mgr), SpatialMonitor, MusicLoop, BufferCache, Settings, PlaybackConfig) | `packages/engine/src/core/Audio/*.js` — 1:1 port, platform-free                                                                                      |
+| `core/SoundMgr.h`, `core/MusicMgr.h`                                                                                             | `packages/engine/src/core/SoundMgr.js`, `MusicMgr.js`                                                                                                |
+| `plugins/{WAV,ACM,OGG}Reader`                                                                                                    | `packages/engine/src/plugins/*Reader/` (OGG decode = host seam; browser `decodeAudioData`)                                                           |
+| `plugins/SDLAudio/*`                                                                                                             | `packages/engine/src/plugins/SDLAudio/{SDLAudio.js,ChannelManager.js,RingBuffer.js}` — ported (`Readiness: 100%`) against the `Mix_*` API            |
+| `plugins/NullSound/*`                                                                                                            | `packages/engine/src/plugins/NullSound/NullSound.js` — ported (`Readiness: 100%`), the driver boot installs when no device exists                    |
+| `plugins/OpenALAudio/*`                                                                                                          | `packages/engine/src/plugins/OpenALAudio/OpenALAudio.js` — the one audio plugin marked **replaced** (stub)                                           |
+| the SDL_mixer library itself                                                                                                     | `packages/sdl/src/SDL_mixer.js` (`Mix_PlayChannel`/`Mix_Volume`/`Mix_VolumeChunk`/`Mix_FadeOutChannel`/`Mix_SetPosition`/channel reservation)        |
+| `Interface::AudioDriver`                                                                                                         | `setAudioDriver(...)` in `packages/engine/src/boot.js` — `initAudioDriver` builds `SDLAudioBackend` from the host audio API, or `NullSound` headless |
+| the browser's audio device                                                                                                       | `packages/platform-web/src/sdl-audio.js` (`createSDLAudio`): a Web Audio `ScriptProcessorNode` as SDL's device, 22050 Hz, one output gain at 25%     |
 
 This mirrors the video split (SDLVideo plugin ↔ canvas `VideoService`), so the
 web adapter is the browser's "SDL driver" — not a deviation (rule 13/14).
@@ -49,7 +54,7 @@ each reader claims its own bytes (`ACMReader.cpp:18–27`, `OGGReader.cpp:63–6
 | plugin      | registered for                                                                      | cite                              |
 | ----------- | ----------------------------------------------------------------------------------- | --------------------------------- |
 | `ACMReader` | `acm`, `wav` — `WAVC` wrapper (ACM header at offset 28) or a raw `IP_ACM_SIG` dword | `ACMReader.cpp:18–27`, `:130–131` |
-| `OGGReader` | `ogg`, **`wav`**, **`acm`** — “ees suck, eg. GAM_04.wav is actually an ogg file”    | `OGGReader.cpp:161–166`           |
+| `OGGReader` | `ogg`, **`wav`**, **`acm`** — “ees suck, eg. GAM_04.wav is actually an ogg file”    | `OGGReader.cpp:162–166`           |
 | `WAVReader` | `wav` — RIFF/`fmt `/`data`, PCM only (`wFormatTag == 1`)                            | `WAVReader.cpp:120–171`           |
 
 **BG2:EE converted its sound library to Ogg**: `AM0604.wav` (176857 B, 2 ch / 22050 Hz,
@@ -61,10 +66,10 @@ the miss.
 Port: `plugins/OGGReader/OGGReader.js` ports the Import stage only (signature,
 identification-header `channels`/`sampleRate`, and `ov_pcm_total` = the granule position
 of the last set page, `samples = frames * channels`, `OGGReader.cpp:86–107`); the
-`ov_read` sample loop is the host decode seam. `soundDurationMs` (`boot.js`) and the
-browser adapter both dispatch by these signatures, so GetLengthMs
-(`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike — it was 0 for every EE sound
-before r1630 (voice waits, ambient chaining).
+`ov_read` sample loop is the host decode seam. `soundDurationMs` (`boot.js`, exported and unit-tested) dispatches by these same
+signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
+(`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE
+sound before r1630 (voice waits, ambient chaining).
 
 ## 3. Behavioral bounds that must hold (and where they are pinned)
 
@@ -74,74 +79,79 @@ BufferInUse>` (`core/Audio/BufferCache.h:29`), fixed entry count — **40** in
   Evict-once-before-insert; scan from LRU front for the first _disposable_ entry
   (`handle->Disposable()`, `BufferCache.h:23–27`; OpenAL deletes and returns
   success = free, `OpenALAudio.cpp:144–154`); else evict the back
-  (`LRUCache.h:143–158`). `Lookup` is const (no recency refresh); duplicate keys
+  (`LRUCache.h:143–157`). `Lookup` is const (no recency refresh); duplicate keys
   no-op. Port: `core/Audio/BufferCache.js`; pinned A7 in
   `packages/engine/test/r1619-wave2-fixes.test.js`.
 - **Stream queue:** `STREAM_QUEUE_MIN_SIZE = 16384` bytes per stream queue,
   "don't increase too much since it will make the volume slider delay"
   (`AudioBackend.h:15`); SDL ring capacity = `audioChannels * minQueueSize`
-  (`SDLAudio.cpp:363–365`), `Feed` blocks with `SDL_Delay(5)` until there is room
-  (`:247–252`, backpressure). Port: web stream caps queued-ahead seconds and
-  `feed` returns false when full (non-blocking backpressure).
+  (`SDLAudio.cpp:363–364`), `Feed` blocks with `SDL_Delay(5)` until there is room
+  (`:247–252`, backpressure). Port: `SDLSoundStreamSourceHandle` allocates the
+  same `audioChannels * minQueueSize` ring (`@grb/sdl`'s `Mix_*` feeds it), and
+  `createStreamable(config, minQueueSize)` passes the size through. The web
+  device pulls those bytes synchronously from the mixer, so the host never
+  blocks a game frame.
 - **Channel pool:** `Mix_OpenAudio(22050, …, 2, 1024)` + `ChannelManager::Init(24,
 RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources get
   reserved channel 0 and fail with an ERROR log when it is taken (`:347–352`);
   non-priority requests play on any free channel, else SDL_mixer steals the
   oldest (`Mix_PlayChannel`, tracked in `channelMap` with `finishedCallback`
-  cleanup, `ChannelManager.cpp:38–52`). Port: 24+1 allocator in the boot seam.
+  cleanup, `ChannelManager.cpp:39–52`). Port: the same 24+1 allocator in
+  `plugins/SDLAudio/ChannelManager.js`, driven from `SDLAudioBackend.init()`
+  (`Mix_AllocateChannels(24)` + `Mix_ReserveChannels(1)`).
 - **Fade law:** `StopLooping` = `Mix_FadeOutChannel(channel, 1000)` and releases
-  the channel only if not reserved (`SDLAudio.cpp:172–179`).
+  the channel only if not reserved (`SDLAudio.cpp:172–178`).
 - **Volume law:** chunk volume `MIX_MAX_VOLUME * channelVolume/100`
   (`SDLAudio.cpp:108`), channel volume `* masterVolume/100` (`:156`),
-  `SetVolume` takes percent (`:193–196`). Port: one host gain node per source,
-  composed `master*channel`.
+  `SetVolume` takes percent (`:190–196`). Port: `SDLAudio.js` computes both
+  products with the same truncating integer math and hands them to
+  `Mix_VolumeChunk`/`Mix_Volume`; the mixer multiplies them per sample.
 - **Spatial law:** `SetChannelPosition` angle = `int16(AngleFromPoints*180/π +
 90)` (+180 on ≤2-channel hardware), distance = `min(255*dist/muteDistance, 255)`
   (`SDLAudio.cpp:24–37`), re-applied on config/position/listener changes
-  (`:152–158, :396–405`). Web: angle→`StereoPannerNode`, distance→gain factor.
-  Must be **idempotent** (SDL sets absolute pan/distance per call).
+  (`:152–158, :396–405`). Port: the same formula in `SDLAudio.js`
+  (`setChannelPosition`), with the int16 store and the 2-channel `+180` shift;
+  `@grb/sdl`'s `Mix_SetPosition` applies it per sample. It is **idempotent**
+  (SDL sets absolute pan/distance per call), which matters because SDL_mixer
+  drops effects when a channel restarts.
 
-## 4. r1625 work list (from wave-5 audit `grb-tmp/audit-audio2.md` + map audit M5)
+## 4. The r1625 work list — what landed and what did not
 
-Engine (`packages/engine/src/core/…`):
+Source: wave-5 audit `grb-tmp/audit-audio2.md` + map audit M5. The list was
+written as a plan; the status below is the truth as of this read, so nobody
+re-plans the same items.
 
-1. **A9** — `Audio/Ambient.js` `getTotalGain`/`getTotalPitch`: apply the C++
-   unsigned wraps (`ieWord` → `& 0xffff`, `Ambient.cpp:13–21`; `ieDword` →
-   `>>> 0`, `:33–40`).
-2. **A8** — `plugins/WAVReader/WAVReader.js`: zero-fill fmt fields beyond
-   `fmtLen` like the oracle's `memset` + short read (`WAVReader.cpp:139–143`).
-3. **M5** — rule-12 loudness when audio seams are absent: no-op logging proxies
-   for `musicMgr`/`ambientMgr`/`updateSoundEffects`/`playSound` in `boot.js`
-   when there is no audio driver (Map.js call sites stay silent today).
+**Landed:**
 
-Boot seam (`packages/engine/src/boot.js`):
+- **A9** — `core/Audio/Ambient.js` `getTotalGain`/`getTotalPitch` apply the C++
+  unsigned wraps (`return g & 0xffff` for the `ieWord` law, `Ambient.cpp:13–21`;
+  `return p >>> 0` for the `ieDword` law, `:33–40`), inside a bounded interval.
+- **A8** — `plugins/WAVReader/WAVReader.js` zero-fills the `fmt` struct and
+  reads at most `fmtLen` bytes into it, then seeks past any extra fmt bytes —
+  the oracle's `memset` + short read (`WAVReader.cpp:139–143`).
+- `createStreamable(config, minQueueSize)` passes the queue size through to the
+  ring (`SDLAudio.js`), so the backpressure cap is a parameter, not a constant.
+- The channel allocator (item 5) exists — but in `plugins/SDLAudio/`, not in a
+  boot factory: `ChannelManager.init(SDL, 24, 1)` + `CreatePlaybackSource`'s
+  reserved-channel refusal and housekeeping.
 
-4. **A3** — `stopLooping()` = 1000 ms fade-out then stop; release the source from
-   its channel only when not persistent/reserved (`SDLAudio.cpp:172–179`).
-5. **A5** — port the 24+1 channel allocator (`ChannelManager` + `CreatePlaybackSource`
-   :347–359): reserved speech channel with ERROR-refusal, steal-oldest when the
-   24 non-reserved are busy, housekeeping drops finished sources.
-6. Extract the adapter as an exported, testable factory `createHostAudioBackend`
-   (same home: boot.js) so the laws above are pinned headlessly.
-7. `createStreamable` passes `minQueueSize` through for the backpressure cap.
+**Not landed, and no longer the plan:**
 
-Web adapter (`packages/platform-web/src/audio.js` + `contracts.js`):
-
-8. Add `fadeOut(handle, ms)` (gain ramp → stop; used by A3).
-9. Fix `setPosition` to be idempotent (store per-handle base volume; pan
-   absolute, distance factor from base — today repeated calls compound the
-   attenuation, unlike `Mix_SetPosition`).
-10. `createMusicStream(volume, minQueueSize)`: cap queued-ahead seconds at
-    `2*minQueueSize` bytes worth; `feed` returns false when full (ring-buffer-full
-    backpressure, `SDLAudio.cpp:247–252`); hard node cap as a leak guard (rule 21).
-11. Rule-12 warns: no-AudioContext once, ACM-decode-fallback per sound with name.
-12. Refactor the tentative-handle dance in `playBuffer` (allocate the handle up
-    front); keep the cancelled-handle law (H-3).
-
-Tests: `packages/engine/test/r1625-audio-polish.test.js` (A8, A9, seam laws
-4–7 via the exported factory) + extend `packages/platform-web/test/audio.test.js`
-(8–12). Ledger: found-issues rows A3/A5/A8/A9 → fixed r1625; decisions.md entry;
-port-manifest notes + `npm run port:report`.
+- Items 6, 8–12 assume a `boot.js` factory (`createHostAudioBackend`) and a
+  `packages/platform-web/src/audio.js` host adapter with its own `setPosition` /
+  `createMusicStream` / `fadeOut`. Neither file exists: the driver is the ported
+  `plugins/SDLAudio/SDLAudio.js` and the web-side code is the _device_
+  (`packages/platform-web/src/sdl-audio.js`), with the mixer laws living in
+  `@grb/sdl`. Mixer behaviour the plan wanted to add per host is therefore
+  already covered once, for both hosts, in `packages/sdl/src/SDL_mixer.js`.
+- The planned `packages/engine/test/r1625-audio-polish.test.js` was never
+  written. The laws that _did_ land are pinned by
+  [the executable test](../../../tests/presentation/audio.test.js) (volume
+  composition, the position formula, the fade, the reserved channel) and by
+  `packages/engine/test/audio-*.test.js` for the abstract contract.
+- **M5** (rule-12 logging proxies when no audio driver exists) was superseded:
+  boot now installs `NullSound` instead of a null driver, so every audio call
+  keeps upstream's "accepts and drops" contract (boot.js, wave-13 S1-09).
 
 ## 5. Deliberate deviations already recorded (do not "fix")
 
@@ -176,3 +186,21 @@ after picking a valid sample, since advancing before play
 It scans at most one pass and logs the absence of a playable sample. The
 BG2:EE HUD test uses the installed voice list and reaches the speech
 playback call with a real WAV resource in the original window.
+
+## Gap: the device
+
+The test stops at the mixer call. Everything below it is device behaviour that a
+headless run cannot prove, and it is deliberately not faked here:
+
+- that Web Audio actually starts (`AudioContext` suspended until a user gesture,
+  the `resume()` hook) and that the `ScriptProcessorNode` pulls the mixer's
+  bytes at the device rate;
+- that 22050 Hz avoids the fractional-frame misalignment the file's header
+  describes at other rates;
+- that a real `Mix_SetPosition` pan sounds where the angle says it should, or
+  that a 1000 ms fade is audible;
+- that the reference hardware's channel count matches `Mix_QuerySpec`, which is
+  what decides the `+180` stereo shift.
+
+Those need an audio device and a listener; the engine-side contract they rely on
+is pinned above.

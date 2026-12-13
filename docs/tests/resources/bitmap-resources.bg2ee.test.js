@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Installed-data pins for docs/engine/mechanics/resources/bitmap-resources.md:
+// the MOS signature split (most of the install is not MOSCV1) and the BAM
+// container census, plus the BAM V2 cycle count parsed through the real reader.
+// Headers are read at each entry's offset so the census stays a few MB of I/O;
+// only the 1,027 V2 files are parsed in full.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
+import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { SClassID } from "../../../packages/engine/src/includes/SClassID.js";
+import { parseBamSync } from "../../../packages/engine/src/plugins/BAMImporter/BAMImporter.js";
+import {
+	parseChitinKey,
+	splitLocator,
+} from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
+
+const ROOT = "../../../_blobs_/Baldur's Gate II Enhanced Edition/";
+
+/** locator → {offset, length} for every ordinary row of one archive. */
+async function directoryOf(fs, name) {
+	const file = await fs.open(name);
+	try {
+		const head = await file.read(0, 20);
+		const dv = new DataView(head.buffer, head.byteOffset, head.byteLength);
+		const ordinaryCount = dv.getUint32(8, true);
+		const tilesetCount = dv.getUint32(12, true);
+		const directoryAt = dv.getUint32(16, true);
+		const table = await file.read(directoryAt, ordinaryCount * 16 + tilesetCount * 20);
+		const tv = new DataView(table.buffer, table.byteOffset, table.byteLength);
+		const rows = new Map();
+		for (let i = 0, at = 0; i < ordinaryCount; i++, at += 16) {
+			rows.set(tv.getUint32(at, true), {
+				offset: tv.getUint32(at + 4, true),
+				length: tv.getUint32(at + 8, true),
+			});
+		}
+		return rows;
+	} finally {
+		await file.close();
+	}
+}
+
+test("stock BG2:EE: 617 MOS files (431 V1, 162 V2, 24 MOSCV1) and 17,188 BAMs", {
+	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
+}, async () => {
+	const base = fileURLToPath(new URL(ROOT, import.meta.url));
+	const fs = new NodeFilesystem(base);
+	const opened = await fs.open("chitin.key");
+	const key = await parseChitinKey(opened).finally(() => opened.close());
+
+	const groups = new Map();
+	for (const row of key.resources.values()) {
+		if (row.type !== SClassID.IE_MOS_CLASS_ID && row.type !== SClassID.IE_BAM_CLASS_ID) continue;
+		const { bifIndex } = splitLocator(row.locator);
+		if (!groups.has(bifIndex)) groups.set(bifIndex, []);
+		groups.get(bifIndex).push(row);
+	}
+
+	const mos = {};
+	const bam = {};
+	let mosFiles = 0;
+	let bamFiles = 0;
+	let v2Frames = 0;
+	let v2Files = 0;
+	for (const [index, rows] of groups) {
+		const dir = await directoryOf(fs, key.bifs[index].name);
+		const file = await fs.open(key.bifs[index].name);
+		try {
+			for (const row of rows) {
+				const entry = dir.get(row.locator & 0x3fff);
+				assert.ok(entry, `${row.resRef} resolves in its archive`);
+				const head = await file.read(entry.offset, 12);
+				const signature = String.fromCharCode(...head.subarray(0, 8)).trim();
+				if (row.type === SClassID.IE_MOS_CLASS_ID) {
+					mos[signature] = (mos[signature] ?? 0) + 1;
+					mosFiles++;
+					continue;
+				}
+				bam[signature] = (bam[signature] ?? 0) + 1;
+				bamFiles++;
+				if (signature !== "BAM V2") continue;
+				const bytes = await file.read(entry.offset, entry.length);
+				const parsed = parseBamSync({ name: row.resRef, bytes }, { compression: { inflateSync } });
+				v2Files++;
+				for (const cycle of parsed.cycles) v2Frames += cycle.framesCount;
+			}
+		} finally {
+			await file.close();
+		}
+	}
+
+	assert.equal(mosFiles, 617, "MOS files");
+	assert.deepEqual(mos, { "MOS V1": 431, "MOS V2": 162, MOSCV1: 24 }, "MOS container split");
+	assert.equal(bamFiles, 17188, "BAM files");
+	assert.deepEqual(bam, { BAMCV1: 15104, "BAM V1": 1057, "BAM V2": 1027 }, "BAM container split");
+	assert.equal(v2Files, 1027, "BAM V2 files parsed");
+	assert.equal(v2Frames, 3740, "cycle-logical frames across the BAM V2 files");
+});

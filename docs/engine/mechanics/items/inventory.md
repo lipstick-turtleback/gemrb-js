@@ -1,6 +1,6 @@
 # 5. Inventory, equipment, and loot
 
-[Gameplay index](../index.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/items/inventory.test.js)
 
 ## Item definitions and owned items
 
@@ -21,7 +21,7 @@ delegates to the merge operation. For automatic placement scan slots in order,
 skip the magic slot and disabled melee slots, restrict the scan to the requested
 equipment or backpack range and slot mask, and retain a partial result while
 trying the remainder. A heap with a negative slot accepts directly.
-`core/Inventory.cpp:603–656`. [Inventory](../../../../packages/engine/src/core/Inventory.js) ·
+`core/Inventory.cpp:603–654`. [Inventory](../../../../packages/engine/src/core/Inventory.js) ·
 [Slot tests](../../../../packages/engine/test/inventory.test.js)
 
 Two slots can point at the same saved item record. The CRE
@@ -36,15 +36,20 @@ the usage field as a zero stack count.
 
 ## Equipment slots and effects
 
-`SLOTTYPE.2DA` gives actual slot IDs and behavior bands.
+`SLOTTYPE.2DA` gives actual slot IDs and behavior bands; BG2:EE ships no such table in its
+KEY, so GemRB supplies `unhardcoded/bg2ee/slottype.2da` and `Interface.cpp:2730–2734`
+refuses to boot without it.
 `ITEMTYPE.2DA` gives the category-to-slot compatibility bits.
 For classic BG2 the common worn slots occupy 0–9, with 9 serving
 as off hand. Then come fist 10, quiver 11–14, quick item 15–17,
-pack 18–33, magic 34, and quick weapon 35–38. A slot's flags can
+pack 18–33, magic 34, and quick weapon 35–38. The [chapter
+test](../../../tests/items/inventory.test.js) pins those ids against GemRB's own
+`slottype.2da`. A slot's flags can
 affect stealing. They are independent of whether the slot exists.
-Equipping enforces slot masks and a subset of two-handed and
-off-hand restrictions. Class, race, proficiency, and special
-usability rules are incomplete. `core/Interface.cpp:2740–2780`,
+Equipping enforces the slot mask, two-handed and off-hand
+restrictions, and the class, race, kit and ability usability bits against
+`itemuse.2da` (`core/Scriptable/Actor.cpp:10265–10327`); weapon proficiencies
+are deliberately not part of the equip check (`Actor.cpp:10324–10325`). `core/Interface.cpp:2740–2780`,
 `core/Inventory.cpp:610–652,2002–2062,2108`.
 [Slot and auto-equip rules](item-icons-and-trade.md#the-equipment-slot-domain--slottype-rows-are-the-slots-round-77)
 

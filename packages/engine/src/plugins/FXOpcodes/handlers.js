@@ -2877,7 +2877,7 @@ function fxTimeless(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_learn_spell (op 0x92 "Spell:Learn", FXOpcodes.cpp:4787) — Parameter1 toggles
+// fx_learn_spell (op 0x93 "Spell:Learn", FXOpcodes.cpp:196,4787) — Parameter1 toggles
 // the LS_STATS chance-to-learn roll (gemrb lets you skip the XP).
 function fxLearnSpell(_o, target, fx) {
 	target.learnSpell(fx.Resource, fx.Parameter1 ^ LS_STATS);

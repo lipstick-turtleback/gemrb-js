@@ -1,15 +1,27 @@
 # 8. Saving and restoring a campaign
 
-[Gameplay index](../index.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/persistence/campaign-state.test.js) · [Save files](save-files.md)
 
 ## When a save is allowed
 
-GemRB's save iterator checks dialogue, the current store, combat, area
-permissions and party conditions. The BG2 opening requests slot 0 after
-Imoen joins. Whole-party travel also requests an autosave before the
-party leaves the area, provided the destination permits saving.
-The browser captures the live state at the request and publishes the
-complete slot to storage afterward.
+GemRB's save iterator answers one integer, and the _order_ of its checks is
+what decides which refusal a player sees
+(`SaveGameIterator.cpp:453–545`): cutscene `1`, an open store `1` (with its
+own message), in dialog `2`, combat `3`, an active area-of-effect projectile
+`10`, an `AF_NOSAVE` area `4`, then the party loop — a member in
+`STATE_NOSAVE`/`STATE_MINDLESS` or with `IE_CHECKFORBERSERK` `5`, a member in
+another area `6`, an enemy within sight `7`, the EE no-rest/save opcode `9` —
+and finally a dialog action about to start near the leader `8`. `-1` means a
+seam was missing (no GameControl, no Game, no area, no leader).
+The party loop walks the roster **backwards** (`while (i--)`), so the last
+member decides first when two conditions collide.
+
+Whole-party travel (`CT_GO_CLOSER`) requests an autosave _before_ the move,
+into slot 0, provided the destination exists and does not carry `AF_NOSAVE`
+(`Map.cpp:268–278`). The browser captures the live state at the request and
+publishes the complete slot to storage afterward.
+
+[Executable test: the refusal order and its codes](../../../tests/persistence/campaign-state.test.js).
 
 [Save eligibility and autosave rules](save-files.md#8-scripted-bg2-autosave)
 
@@ -22,8 +34,11 @@ save. An existing row can be overwritten or deleted after confirmation.
 found in the mounted installation. Browser writes go to the origin-private
 filesystem keyed by the installation's `chitin.key`.
 
-The default keymap binds **Q** to quicksave. The browser can retain earlier
-quicksaves when launched with `multipleQuickSaves=1`.
+Quicksave writes a rotating slot: `PruneQuickSave` renumbers the `QuickSave*`
+slots around a hole and deletes the oldest (`SaveGameIterator.cpp:342–380`),
+and the `MultipleQuickSaves` switch (`InterfaceConfig.cpp:181`, host flag
+`multipleQuickSaves=1`) decides whether earlier quicksaves survive. The key
+itself is a GUI keymap binding, not engine state.
 
 Each slot contains native GAM and SAV files and its preview. Classic BG2
 keeps the world map alongside them. BG2:EE stores it inside the archive.

@@ -1,5 +1,7 @@
 # Feats — the IE_FEATS bitfield (ported round 292)
 
+[Executable tests](../../../tests/characters/feats.test.js)
+
 GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
 `HasFeat` / `SetFeat`. grb-js: `Actor.hasFeat` / `Actor.setFeat` in
 `packages/engine/src/core/Scriptable/Actor.js` (first ported in the retired
@@ -18,12 +20,12 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
 
 ## The Feat enum
 
-`FEAT` (feats.js) is the alphabetical 0-indexed enum (ie_feats.h:12–90), 75 feats
-
-- `count = 96`. Notable indices: `BlindFight=6`, `LingeringSong=36`,
-  `ImprovedTurning=33`, `ExtraTurning=23`, `WildshapeShambler=74`. The full enum is
-  ported verbatim (`includes/ie_feats.js`); the mechanics that consume
-  individual feats are listed below.
+`FEAT` (feats.js) is the 0-indexed enum in header order (ie_feats.h:12–90): 75 named
+feats, 0–74, plus `count = 96`. The order is alphabetical except that
+`ArmourProficiency=3` precedes `ArmoredArcana=4`. Notable indices:
+`BlindFight=6`, `ExtraTurning=23`, `ImprovedTurning=33`, `LingeringSong=36`,
+`WildshapeShambler=74`. The full enum is ported verbatim (`includes/ie_feats.js`);
+the mechanics that consume individual feats are listed below.
 
 ## Feat-consuming mechanics
 
@@ -37,6 +39,10 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
 
 ## Tests
 
+The chapter test builds a bare `BaseStats` array and calls the real
+`Actor.prototype.hasFeat`/`setFeat`, so it pins the word/bit arithmetic, the
+`Modified`-is-not-read rule and the `count` guard without constructing an actor.
+The engine tests pin the same methods in situ:
 `packages/engine/test/r1543-actor-skill-feat-cluster.test.js` pins `HasFeat`
 (`Actor.cpp:10442–10450`) and `r1856-actor-unmentioned.test.js` pins `SetFeat`
 (`Actor.cpp:10001–10011`).

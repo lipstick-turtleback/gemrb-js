@@ -1,5 +1,7 @@
 # MOS and BAM resources backed by PVRZ
 
+[Format fixtures](../../../tests/resources/bitmap-resources.test.js) · [BG2:EE census](../../../tests/resources/bitmap-resources.bg2ee.test.js) · [Specification](../index.md) · [Window drawing](../interface/window-drawing.md)
+
 GemRB opens a CHU window's background through its MOS image resource when the
 window's background flag is set
 (`plugins/CHUImporter/CHUImporter.cpp:404–420`).
@@ -24,12 +26,29 @@ window's background flag is set
     (`MOSImporter.cpp:13–21`, `BAMImporter.cpp:24–33`, `Plugin.h:46–57`) → `ZLibManager`; the
     port falls back to the installed zlib codec (`setZLibCodec`, wired at boot) and treats a
     caller's `compression` option as an override. Before round 1512 `parseMosSync` threw
-    "needs a CompressionService" for callers that did not thread one — every one of the retail
-    install's 617 MOS files is a `MOSCV1` container.
+    "needs a CompressionService" for callers that did not thread one — of the retail
+    install's 617 MOS files only 24 are `MOSCV1` containers — 431 are `MOS V1`
+    and 162 `MOS V2` — so the zlib fallback covers those 24, and the V1/V2
+    decoders are the ones that open everything else.
   - **PVRZ pages** — a MOS V2 / BAM V2 block record names a `mos%04d` page that the importer
     opens through gamedata (`MOSImporter.cpp:47–110`, `BAMImporter.cpp:177–231`). The page
     source is installed at boot (`setPvrzPageSource`) and the per-call `scheduler` option wins;
     without it a V2 decode refused with "needs a resource source".
+- The three headers, at their documented offsets (all little-endian; the
+  [fixture test](../../../tests/resources/bitmap-resources.test.js) writes every
+  field by hand):
+
+  | Structure         | Layout                                                                                                                                                                                                                                                       |
+  | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | MOS V1 header, 24 | 0 signature `MOS V1  `, 8 width u16, 10 height u16, 12 columns u16, 14 rows u16, 16 block size u32 (64), 20 palette-table offset u32                                                                                                                         |
+  | MOS V1 tables     | block i's palette at `paletteOffset + 1024·i`; its pixel offset at `paletteOffset + 1024·cols·rows + 4·i`; the bytes start at `paletteOffset + 1024·cols·rows + 4·cols·rows + offset`                                                                        |
+  | MOS V2 header, 24 | 0 signature `MOS V2  `, 8 width u32, 12 height u32, 16 block count u32, 20 block-table offset u32                                                                                                                                                            |
+  | MOS V2/V2 block   | 0 PVRZ page u32, 4 source x, 8 source y, 12 width, 16 height, 20 destination x, 24 destination y                                                                                                                                                             |
+  | PVRv3 header, 52  | 0 signature `0x03525650`, 4 flags, 8 format low u32 (7 = DXT1, 11 = DXT5), 12 format high u32 (0), 16 colour space u32 (0), 20 channel type u32 (0), 24 height u32, 28 width u32, 32/36/40/44 depth, faces, surfaces, mipmaps (each 1), 48 metadata size u32 |
+
+  A V1 block run is `bw × bh` bytes with `bw = w % 64` on the last column (64 when
+  it divides) and the same rule for `bh`, so the edge blocks are narrower, not padded.
+
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
@@ -62,7 +81,10 @@ GemRB indexes `frames[FLTable[i]]` with no bounds check (`AnimationFactory.cpp:3
 the end of the vector. The port reports such a slot as an empty frame instead: `Bam.decodeFrame`/
 `decodeFrameIndices` return `null`, and `AnimationFactory.getFrameWithoutCycle` already yielded
 `null`. A slot that names a frame outside the table without being `0xffff` is still an error (a
-corrupt file). All 17,188 BAMs of the retail install decode cleanly under that law (5.86 M frames).
+corrupt file). The retail install's 17,188 BAMs are 15,104 `BAMCV1` containers, 1,057 `BAM V1` and
+1,027 `BAM V2`. Decoding every cycle-logical frame of the 16,161 V1-family files
+gives 5,824,900 frames, 35,285 of them `0xffff` holes, and no error; the 1,027 BAM V2
+files carry 3,740 cycle-logical frames and take the PVRZ block path instead.
 
 ## BAM V2 sprite frames
 

@@ -1,5 +1,7 @@
 # SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2
 
+[Executable tests](../../../tests/runtime/sdl-compatibility.test.js) · [Boot order](boot-order.md) · [Platform interface](../../platform-interface.md) · [Specification](../index.md)
+
 Status: drawing and input paths ported and pinned (2026-11-28); input senders follow SDL_mouse.c/SDL_keyboard.c (2026-12-12, r2320). The GL branch is pending.
 
 ## Idea
@@ -89,7 +91,8 @@ SDL behaviour the input path keeps (round r1330):
   `state`. `SDL_PollEvent` turns the caller's event into views over one buffer, so union
   aliases read as in C (`event.jdevice.which`, `event.key.keysym.sym` on any event) and a
   reused event never keeps stale members. Floats are C floats. `makeSDLEvent()` builds one
-  for tests.
+  for tests (a module export of `SDL_event_union.js`, not a member of the `createSDL()`
+  object).
 - Touch: FINGERUP reports the finger's last position (`SDL_SendTouch`: `finger->x/y`) and
   finger events carry the window id (r2321).
 - Touch: the adapter feeds touch pointers as SDL touch device 1 (`Emscripten_HandleTouch`:
@@ -177,6 +180,35 @@ SDL behaviour the input path keeps (round r1330):
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.
+
+## Proxy surface and its gaps
+
+Rule 23 asks the proxy for **every capability the ported driver calls**, and
+that is checkable instead of asserted: `docs/tests/runtime/sdl-compatibility.test.js`
+scans `plugins/SDLVideo` + `plugins/SDLAudio` for `SDL.SDL_x(` and `SDL.SDL_X`
+and finds 95 calls and 82 constants on a bare `createSDL()` object — none
+missing. Existence is the law here; each function's SDL semantics are pinned
+by the proxy's own suite under `packages/sdl/test`.
+
+Two pieces of SDL2's API are _not_ supplied, and neither is called by the
+driver:
+
+- **`SDL_Quit`** — the proxy has `SDL_QuitSubSystem` (refcounted per flag,
+  `SDL.c`) but no `SDL_Quit`; a host that wants SDL's own
+  `SDL_QuitSubSystem(SDL_INIT_EVERYTHING)` must spell it out. GemRB's driver
+  never calls it.
+- **the `SDL_GL_*` family** — only the `SDL_WINDOW_OPENGL` flag exists. That
+  matches the pending GL branch above (`OPENGL_BACKEND=None`), so the ported
+  `#else` paths never ask.
+
+The same test pins the headless contract behind "`createSDL()` without hooks
+keeps Node runs working": no host, no logger, no video, no audio → `SDL_GetError()`
+empty, `SDL_WasInit(0) == 0`, `SDL_NumJoysticks() == 0`, an empty clipboard,
+`SDL_CreateWindow` refuses with "Video subsystem has not been initialized"
+until `SDL_Init(SDL_INIT_VIDEO)` — after which the dummy driver hands out a
+window and a software renderer whose clear/present are no-ops — and a pushed
+`SDL_Event` round-trips through `SDL_PollEvent` with its union aliases intact
+(`event.jdevice.which` reads the same bytes as a key event's modifiers).
 
 ## The Pixi backend
 

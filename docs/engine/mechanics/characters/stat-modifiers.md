@@ -1,5 +1,7 @@
 # Stat mods, states and Haste/Slow — the stat-modification law
 
+[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js)
+
 Port of GemRB's per-actor stat tables and the effect handlers that modify them.
 Cites are against `_blobs_/gemrb-master/gemrb/` (the oracle checkout; local
 upstream differs from public GemRB in places — e.g. **this checkout has no
@@ -86,6 +88,13 @@ port it verbatim (`MAX_LEVEL = 128` `Actor.h:42`, `MAX_FEATV = 0xffffffff`
 `Actor.cpp:54`). BG2 additionally overwrites STR/INT/DEX/CON/CHR/WIS with
 `core->GetMaximumAbility()` (`Actor.cpp:1771–1774`), default **25**
 (`Interface.cpp:1581`); our port applies that override at table construction.
+
+The chapter test runs the real `newStat` against a bare stat table and pins all
+eleven MOD types as literal vectors, the delta it returns, the two zero-divisor
+refusals and the unknown-type refusal; it also pins `SetBase`'s bonus carry, the
+one-sided clamp (a signed-negative `ieDword` passes through, `IE_SANCTUARY` never
+clamps), the out-of-range reads (`0xffff` from the base, `0` from the modified
+stat) and the `SetBaseBit` bit round trip.
 
 ## Handler law (FXOpcodes)
 
@@ -283,27 +292,30 @@ _next_ tick. Tests encode both ticks separately.
 
 **The table is `dmginfo.2da` — not `resists.2da`/`dmgtypes.2da`.** Those two
 do not exist in GemRB (verified against the upstream checkout; the earlier
-plan note was wrong). `GameScript::Init` loads `dmginfo`
-(`Interface.cpp:938–950`) into a dict keyed by the `VALUE` column parsed
-base-16 (the hex damage bits of `includes/damages.h`); each row names the
-`RESIST_STAT` column that provides the resistance (row name → stat name,
-`Interface.cpp:944–946`). Rows with `RESIST_STAT = 0` (STUNNING, SOULEATER,
-DISEASE, CHUNKING) provide no resistance. The table is already vendored in
+plan note was wrong). `Interface::ReadDamageTypeTable` loads `dmginfo`
+(`Interface.cpp:937–952`) into a dict keyed by column 2 parsed base-16 (the hex
+damage bits of `includes/damages.h`); column 1 is the resistance stat's name,
+translated with `TranslateStat` (`:945`), and columns 3–5 are the IWD2 modifier
+type, the damage-reduction flag and the chunking flag. Rows whose stat column is
+empty — STUNNING, SOULEATER, DISEASE, CHUNKING — translate to 0 and provide no
+resistance. The table is already vendored in
 `UNHARDCODED_SHARED`; the engine's `GameData.readDamageTypeTable` builds the map and `boot.js` hands it to the actor damage services.
 
 **`ConvertDamageType` (`Actor.cpp:4729–4782`)** collapses an extended-header
 damage-type field to a damage bit before anything consumes it: 0/2/default→
-CRUSHING, 1→PIERCING, 3→SLASHING, 4→MISSILE, 5→STUNNING, 9→MAGICCOLD; 6/7/8
+CRUSHING, 1→PIERCING, 3→SLASHING, 4→MISSILE (→PIERCINGMISSILE under the
+3rd-edition flag, `:4749–4755`), 5→STUNNING, 9→CRUSHINGMISSILE (`:4771–4773`); 6/7/8
 are mixed bits that **flip to the other bit when the target resists the
 primary better** (6: crushing→piercing if resistPIERCING < resistCRUSHING?
 no — flip to PIERCING when `resistCRUSH > resistPIERC`; 7: SLASHING flips to
 PIERCING when resistSLASH > resistPIERC; 8: CRUSHING flips to SLASHING when
 resistCRUSH > resistSLASH). A `dmgInfo` miss reads resistance 0, so misses
-never flip. Melee now runs the header type through it before applying AC
-modifiers and before damage (`combat.js`, pairing with per-damage-type AC).
+never flip. The caller passes the **extended-header index**, not a damage bit —
+`GetDefense` folds it before adding the per-type AC modifier (`Actor.js`'s
+`getDefense`), and the weapon damage effect stores the folded bit
+(`Actor.js`'s `useItem`-side `convertDamageType`, `:10824`).
 
-**`Actor::HandleDamageTypeMods` (`Actor.cpp:7811–7871`) inside
-`damageActor`:**
+**`Actor::HandleDamageTypeMods` (`Actor.cpp:7816–7874`) inside `damageActor`:**
 
 1. row lookup by damage bit; miss → no reduction (GemRB logs
    "Unhandled damagetype" **per hit** `:7821` — we log once, deviation);
@@ -315,11 +327,11 @@ resistance = 0` (`:7857–7861`) — defends against out-of-range values in
    seed it through the raw `prevStats` array;
 5. `resisted = damage * resistance / 100` (integer truncation `:7862`),
    `damage -= resisted`; when the result `<= 0`, `resisted = DR_IMMUNE
-(999999)` (`:7867`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
+(999999)` (`:7868`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
    the negative damage **heals** the target; the 100 % cap lives in
    `Heal()` (`Actor.cpp:8166`), so heals arriving via `damageActor` are
    uncapped there too (deviation noted in `spells.js`).
-6. The COMBAT log prints the **original** damage value (`:7850–7855`).
+6. The COMBAT log prints the **original** damage value (`:7865`, as `damage + resisted`).
 
 **Ordering laws inside `Actor::Damage` (verified line by line, ported in
 `spells.js damageActor`):** the modType switch runs first, then
@@ -340,6 +352,13 @@ last-used hand. Enchantment of at least five bypasses Iron Skins, and for
 effect-based physical reduction each effect supplies its own threshold.
 The signed flat resistance stat still applies after a breach. A negative
 stat increases the incoming damage (`Actor.cpp:7694–7720,7753–7756,7789–7802,7840–7854`).
+
+The sibling chapter test pins this half as literal vectors: the fold table
+(including 9 → CRUSHINGMISSILE and the mixed-type flips), the truncating
+resistance pass with its `DR_IMMUNE` and `HEAL_ON_100PLUS` limbs, the
+`maximum_values` guard, `GetDefense`'s armor/bypass/invisibility arithmetic in
+both `ReverseToHit` forms, and the `strmod`/`strmodex`/`dexmod` rows through
+`GetStrengthBonus`/`GetDexterityBonus`.
 
 ## CRE → stat seeding
 
@@ -615,8 +634,12 @@ is the defense term of the hit check (`d20 + defense > thac0`, round-45
 ReverseToHit form). Round 43 ported only the damage-type switch; this round
 the whole body, in file order:
 
-1. **Damage-type mod** (`:7223–7243`) — the round-43 `defenseModVsDamageType`
-   (op0 p2 bits → ACPIERCINGMOD etc.), unchanged.
+1. **Damage-type mod** (`:7223–7243`) — `ConvertDamageType(headerDamageType)`
+   first, then that type's `IE_AC…MOD` is added as a signed int: crushing,
+   piercing, slashing and missile each have their own stat, and the two
+   3rd-edition missile bits read `IE_ACMISSILEMOD` only under `RULES_3ED`.
+   The argument is the extended-header index (0 crushing, 1 piercing, …), not a
+   damage bit.
 2. **Weapon-style AC block** (`:7247–7263`) — ported in `Actor.getDefense` and live on BG2:EE: single-weapon style adds `stylbonu.2da` AC for the `IE_PROFICIENCYSINGLEWEAPON` stars, which players train at level-up (the round-50 "dead" verdict only found that no shipped CRE carries the stars). See [equipment effects](../items/equipment-effects.md).
 3. **ArmorClass total** (`:7265–7278`), gated on the `ReverseToHit` game flag
    which is **true on BG2** (`Actor.cpp:1673`), so this is the live branch:

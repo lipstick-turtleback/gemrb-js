@@ -1,5 +1,7 @@
 # Movement, searchmap, pathfinding
 
+[Executable tests](../../../tests/world/movement-and-pathfinding.test.js) · [Player movement](exploration.md) · [Fog and visibility](fog-of-war.md) · [Specification](../index.md)
+
 Ground truth: `core/Scriptable/Movable.cpp`, `core/PathFinder.cpp`,
 `core/Map.cpp`, `core/Scriptable/Actor.cpp` (GemRB master; lines verified
 this round). The direct engine supports GemRB's immediate, zero-worker
@@ -11,7 +13,9 @@ absence of an injected worker factory.
 - **Display pixels** — engine world coordinates (`Point`), BG2 tile 320×200.
 - **Searchmap cells** — the nav grid: `SEARCHMAP_TILE_WIDTH=16`,
   `SEARCHMAP_TILE_HEIGHT=12`, `SEARCHMAP_DIAGONAL=20` (`core/Region.h`);
-  1 cell ≈ 1 BGT foot. Anisotropic: a cell is 16 px wide, 12 px tall.
+  one cell is one "foot" of the engine's own scale — `Feet2Pixels` builds its
+  ellipse from exactly 16 px horizontally and 12 px vertically
+  (`Core.cpp:170–181`). Anisotropic: a cell is 16 px wide, 12 px tall.
 - Flags per cell (`core/TileProps.h:25–42`, `enum class PathMapFlags : uint8_t`
   — corrected r1503; the old "`WALKABLE`/`UNREACHABLE`/`mask<<8 | cost`" note
   described a vocabulary upstream no longer has): `IMPASSABLE 0` == `UNMARKED 0`
@@ -25,12 +29,20 @@ absence of an injected worker factory.
   (`PathFinder.h:164–218`): `SearchMapFixupEntry` (TRAVEL implies PASSABLE;
   `DOOR_IMPASSABLE`/`ACTOR` clear PASSABLE; `DOOR_OPAQUE` becomes `SIDEWALL`)
   and `RadiusFixupEntry`, composed on top of it.
-- **Actor's own overlay** (`Map::BlockSearchMapFor`, Map.cpp:1236): each
-  actor stamps its collision footprint on top of the shared map:
-  `searchMapCell[i] = (searchMapCell[i] & ~impedeMask) | circledata[i]`
-  with `impedeMask = IMPASSABLE|DOOR_OPAQUE|DOOR_IMPASSABLE` — so actors
-  overwrite walkable terrain but never walk through walls; doors repaint
-  the shared map on open/close, actors re-stamp after.
+- **Actor's own overlay**: `Map::BlockSearchMapFor` (`Map.cpp:701–704`)
+  forwards to `PathFinder::BlockSearchMapFor` (`PathFinder.cpp:640–645`),
+  which paints `IsPC() ? PC : NPC` at the actor's `SMPos` with
+  `blocksize = circleSize`. The footprint overload of
+  `TileProps::PaintSearchMap` (`TileProps.cpp:143–175`) clamps the block
+  size to `[1, MAX_CIRCLESIZE 8]`, walks `PlotCircle(p, blocksize − 1)` and
+  writes each row span as `(mapval & NOTACTOR) | value` — but **only** where
+  the cell already carries `PASSABLE|TRAVEL` (upstream's comment: "marking a
+  wall as occupied is wrong and buys us nothing… readers that accept a tile
+  based on its ACTOR bit would then see a hole in the wall"). So an actor
+  mark replaces the actor bits and keeps terrain and door flags; doors
+  repaint the shared map on open/close, actors re-stamp after. Clearing
+  paints `UNMARKED` and then re-blocks nearby blocking actors
+  (`PathFinder.cpp:647–700`).
 
 The engine keeps upstream's `ActorSearchMapData` records (`PathFinder.h:44–51`:
 identity, position, searchmap cell, circle size, PC flag) and repaints through
@@ -150,17 +162,21 @@ tile space keeps the walk _isotropic in ground covered_, not on screen.
 `factor = stepTime / speed` (DoStep, Movable.cpp:397); for BG2 (StepTime
 566, human rate 15 → speed 100) a straight leg scales to 0.7075 → **11.32
 px/tick** (16-px tile ≈ 15 ticks of walking via the fraction carry), and a
-one-tile diagonal scales to exactly 0.5 → (8,6) px/tick. `scale < 1` on
-full legs happens only at extreme rates (`speed > 1132`, e.g. rate 1),
-which is the sub-pixel carry case; on the final short remainder of any leg
-the scale clamps to 1, landing the actor exactly on the node.
+one-tile diagonal scales to 0.0883884 × 5.66 = 0.500278 → 8.0044/6.0033
+px/tick, i.e. (8,6) after DoStep's floor. `scale` is below 1 on **every**
+full leg at BG2 speed (0.7075 straight, 0.500278 diagonal); the extreme
+rate is what makes the step **sub-pixel** — `dx = 2 × stepTime / speed`, so
+it drops under 1 px/tick only past `speed 1132` (`2 × 566`), where the
+fraction carry takes over (rate 1 → speed 1500 → 0.7547 px/tick). On the
+final short remainder of any leg the scale clamps to 1, landing the actor
+exactly on the node.
 All arithmetic is float32 at the same points as C++ (`dx/16`, `dy/12`, `hypot`,
 `scale`, and the final products). The zero-delta branch returns the original
 values unchanged, preserving signed zero. `NormalizeDeltas` applies
 `sign(v) * ceil(abs(v))` to both scaled components; GemRB uses it for
 spell/cone snapping rather than `DoStep`, and it is ported in `PathFinder.js`.
 
-## 4. A* (PathFinder::FindPath, PathFinder.cpp:970, sync spec)
+## 4. A* (PathFinder::FindPath, PathFinder.cpp:293, sync spec)
 
 ### Direct search-map queries and landing placement
 
@@ -418,14 +434,25 @@ orientation or keeps its heading, then uses a single line endpoint for
 
 ## 6. Blocking / personal space
 
-`CircleBlockedForActor` (PathFinder.cpp:668): the caller's circle stamped
-at the probe point intersected with others' stamps — used by
-`Actor::CanMoveAround` (Actor.cpp:3372): before moving, `Distance(Pos,
-Destination) <= PersonalDistance && !HasPersonalSpace(ignoring target)`:
-if blocked, `Wait(5)` and re-decide; also blocks the final melee approach
-until the defender moves away. `PersonalDistance` combines the two
-`circleSize`s. `BlocksSearchMap()` excludes summons/impossible actors
-(ghost) from stamping.
+Personal space is a pixel subtraction, not a second grid: `PersonalDistance`
+(`Core.cpp:44–113`) is `hypot(Δ)` minus `CircleSize2Radius() * 4` for each
+actor side — `max((circleSize − 1) * 4, 3)` (`Selectable.cpp:20–27`), so one
+size step is 16 px and even size 1 subtracts 12 — clamped at 0.
+`SquaredPersonalDistance` is the same shape with the squared factor 14. The
+scripts consume it through `MAX_OPERATING_DISTANCE`
+(`GSUtils.cpp:1010,1191,1454`) and the `PersonalSpaceDistance` trigger
+(`Triggers.cpp:1522`).
+
+The older GemRB had a `PathFinder::CircleBlockedForActor` helper and an
+`Actor::CanMoveAround` gate that made the mover `Wait(5)` when its own circle
+overlapped somebody's stamp; both are **gone from master** and the port has
+neither (`core/PathFinder.js` has no `circleBlocked*`, `core/Scriptable/Actor.js`
+no `canMoveAround`). What remains is the stamp-aware step: the collision
+lookahead and the bump/back-off in `DoStep` (§2, §9), which read
+`BlocksSearchMap()` — the actor's `IE_DONOTJUMP < DNJ_UNHINDERED`,
+`!(IF_REALLYDIED|IF_JUSTDIED)` and no `IE_AVATARREMOVAL`
+(`Actor.cpp:10815–10820`) — so a corpse, a removed avatar or an unhinderable
+actor never stamps and never bumps.
 
 ## 7. Line of sight — `Map::IsVisibleLOS` (Map.cpp:2314–2322)
 
@@ -458,7 +485,11 @@ leg (PathFinder.cpp:453). Port: `core/PathFinder.js` — `gridRayCast` (a
 generator over the ray), `isVisibleLOS` (a SIDEWALL anywhere on the ray blocks
 sight, PathFinder.cpp:831–834), `getBlockedInLine{,Tile}`, `isLineWalkable`,
 `isWalkableTo` and `findPath` with the `PF.SIGHT` flag (PathFinder.h:150–154) —
-surfaced as `Map.isVisibleLOS` in `core/Map.js`.
+surfaced as `Map.isVisibleLOS` in `core/Map.js`. The port has no `NavmapPoint`
+type: `gridRayCast` picks the space by whether **both** endpoints are
+`SearchmapPoint`s (cell mode — `(2x+1, 2y+1)` with `w = h = 2`) or plain
+`Point`s (navmap pixels, `w = 16`, `h = 12`), so the two C++ overloads are one
+generator with a two-case head.
 
 ## 8. Port mapping
 
@@ -519,6 +550,13 @@ halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
   out-of-range cells never block; AttackCore integration: in reach behind a
   wall ⇒ walk, wall gone ⇒ swing. the retired sim's `los-real-disc.test.js`: AR0601 SR census
   (zero SIDEWALL cells — the leg is inert on demo data).
+
+The chapter test `docs/tests/world/movement-and-pathfinding.test.js` pins the two
+laws this page states with numbers and that the engine suite only exercises with
+stubs: §3's BG2 vectors (11.32 px/tick straight, 8.0044/6.0033 diagonal, the
+`speed 1132` sub-pixel boundary, the short-remainder clamp, signed zero) and the
+actor mark (`Scriptable::IsPC` — EA ≤ `EA_CHARMED` 6 is `PC`, 7 is `NPC`; a wall
+cell is never marked; `(mapval & NOTACTOR) | value` keeps a door bit).
 
 ## Movable stance/oracle batch (round 1222, verified)
 

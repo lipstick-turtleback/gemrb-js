@@ -30,12 +30,14 @@ shaman dance) is ported to `packages/engine/src/core/Scriptable/Actor.js`; see
    default → return (no-op).
 2. **On a state change** (:6576–6586): `Modal.FirstApply = true`; if the new
    state is None, find the `ModalStateCheck` effect (op 363) and
-   `RemoveAllEffects(fx->SourceRef)` — drop the whole source spell's effects.
-   **Port gap (reported, not pinned):** `setModal` passes that resref to
-   `EffectQueue.removeAllEffects`, which takes an _opcode_; a string resolves to
-   `-1` and the call returns, so leaving a modal removes nothing today. The
-   resref overload is `removeAllEffectsBySource` (`EffectQueue.cpp:1421–1470`),
-   which does remove the same effects — the fix is one identifier.
+   `RemoveAllEffects(fx->SourceRef)` — drop the whole source spell's effects. The
+   argument is a **ResRef**, so upstream's `RemoveAllEffects(const ResRef&)`
+   overload runs (`EffectQueue.cpp:1421–1470`), not the opcode one: the port
+   calls `removeAllEffectsBySource`, and a [chapter test](../../../tests/characters/modal-states.test.js)
+   pins that leaving the modal expires the `ModalStateCheck` effect and every
+   other effect the same spell applied. Until 2026-12-13 the port passed the
+   resref to the opcode overload, which resolved it to −1 and removed nothing;
+   the limb was silent because a wrong symbol and an absent effect look the same.
 3. **LingeringSong** (:6588–6591): leaving BattleSong with the LingeringSong feat
    sets `Modal.LingeringSpell = Modal.Spell`, `LingeringCount = 2`.
 4. **Selected actor** (:6593–6610): display the leaving message + refresh the

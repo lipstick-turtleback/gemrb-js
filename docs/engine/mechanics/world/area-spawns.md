@@ -1,17 +1,24 @@
 # Area spawn points
 
+[Executable tests](../../../tests/world/area-spawns.test.js) · [Area placement](area-placement.md) · [Rest encounters](rest-encounters.md) · [Specification](../index.md)
+
 The area owns runtime copies of authored ARE spawn points. The importer
-normalizes zero frequency to one and divides BGT difficulty by 100
-with integer truncation. Spawn names lose whitespace on registration
-and compare case-insensitively. The next-spawn tick starts at zero
+normalizes zero frequency to one (upstream's own comment: it is "used in a
+division, better make it nonzero now"), and divides BGT difficulty by 100 with
+`ieWord` integer truncation (199 → 1). Spawn names are cut to the 32 bytes of
+an `ieVariable` **first**, then stripped of whitespace — `MakeVariable` consumes
+one source character per slot and keeps only the non-space ones
+(`ie_types.h:198–211`) — and compare case-insensitively. The next-spawn tick
+starts at zero
 (`AREImporter.cpp:996–1036`, `Map.cpp:2548–2557,3121–3129`,
 `Map.h:50–53,164–179`, `ie_types.h:103,198–211`).
 
 Fog refresh selects each exploring actor's first point less than 400
 pixels away and triggers each selected point once. Disabled points,
 points with both NOSPAWN and WAIT, and points outside their hourly
-schedule return before rolling. The chance roll is 0–99 and a roll
-equal to the applicable day/night threshold succeeds. A failed roll
+schedule return before rolling. The roll is `RAND(0, 99)` and the test is
+`roll > threshold` → fail, so a roll **at or below** the applicable day/night
+chance succeeds (equality passes). A failed roll
 sets WAIT and the next tick to game time plus frequency × 60 × default
 ticks per second. After a successful roll, a point disables itself
 when ONCE is set or NOSPAWN is clear. Otherwise it enters the same wait
@@ -38,13 +45,20 @@ if any member loads. A group can take the total above the point maximum.
 Each actor joins the area, gets an adjusted position and the authored
 home and walk distance, is marked spawned, then refreshes its effects.
 The portable GameData service resolves a CRE resref to a fresh engine
-Actor. Empty spawn lists skip the indexed creation pass
-(`Map.cpp:49–84,2819–2913`, `GameData.cpp:49–58`).
+Actor (`GameData.cpp:49–58`).
+
+**Port guard, not upstream law:** an empty creature list skips the indexed
+creation pass. Upstream computes `size_t i = RAND(0, spawn->Creatures.size() - 1)`
+on the list (`Map.cpp:2897`), which for an empty vector hands the RNG
+`SIZE_MAX` — undefined. `core/Map.js` guards with `if (creatures.length)`; the
+disable/wait branch below still runs. The guard is currently unlogged, which
+rule 12 asks for; see the findings ledger.
 
 The post-region area script pass re-arms an NOSPAWN+WAIT point only
-after its deadline, when the point is invisible and no scheduled,
-living friend is within personal distance 800. A living, scheduled
-spawn anywhere in the area blocks re-arming. The script actions
+after its deadline, when the point is invisible and no living, scheduled,
+non-enemy, non-neutral actor is within `SPAWN_RANGE * 2` = 800 px
+(`GA_NO_DEAD | GA_NO_ENEMY | GA_NO_NEUTRAL | GA_NO_UNSCHEDULED`). A living,
+scheduled spawn anywhere in the area blocks re-arming (`SpawnsAlive`). The script actions
 `SpawnPtActivate` and `SpawnPtDeactivate` set enablement.
 `SpawnPtSpawn` enables and immediately calls the same gated trigger
 (`Map.cpp:643–646,1935–1946,2210–2219,2915–2932`,
@@ -72,3 +86,14 @@ creature groups (`IniSpawn.cpp`, pinned by
   second orientation, then to `Roll(1, 16, -1)`.
 - **Bookkeeping** (`:807–814`): `lastSpawndate` is re-armed **inside** the
   critter loop, so each scheduled critter in a group stamps its own spawn time.
+
+## What the chapter test pins
+
+`docs/tests/world/area-spawns.test.js` covers the record shape this page opens
+with, which the runtime suite (`packages/engine/test/spawn.test.js`,
+`r1774-spawngrp.test.js`) only reaches indirectly: the `SPF` values
+(1/2/4/8), `frequency 0 → 1`, `BGT` truncation (199 → 1, 99 → 0, and 199
+without the flag staying 199), the 32-source-character cut before the
+whitespace strip, `NextSpawn` starting at 0 regardless of the record,
+creatures copied rather than aliased, and the empty-list guard filing
+nothing while still retiring the point.

@@ -1,6 +1,6 @@
 # 1. Character creation and campaign start
 
-[Gameplay index](../index.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/character-creation.test.js) · [XP and derived stats](../../../tests/characters/character-creation.xp.test.js)
 
 ## Identity, race, class, and alignment
 
@@ -14,8 +14,8 @@ Import and biography are separate options. The class screen filters options
 through `clsrcreq.2da` by race and records the class and kit before deriving
 levels. Alignment uses the class or kit's permitted choices from
 `ALIGNMNT.2DA`. The protagonist's alignment row in `repstart.2da`
-supplies starting reputation
-in tenths of a point. Imported characters take the early finalize path,
+supplies starting reputation in whole points, which `SetReputation` stores as
+tenths of a point (`value × 10`). Imported characters take the early finalize path,
 preserving most of their existing stats while still applying BG2's
 reputation initialization. `GUIScripts/bg2/CharGenCommon.py:27–120`,
 `GUIScripts/bg2/GUICG2.py:61–79,124–172`,
@@ -97,8 +97,10 @@ confused with the authored chargen.
 the race requirement table where applicable and raise the lower bound from
 the class or kit minimum. Add the racial modifier to both bounds and the
 die total, apply the optional class modifier to the upper bound and die
-total, and cap the allowed range to the engine's outer bounds. For each
-of the six scores, roll `3d6 + modifier` until the value is legal. Reroll
+total, and cap the allowed range to the engine's outer bounds, 1 and 25. For each
+of the six scores, roll `3d6 + modifier` until the value is legal; where the
+allowed maximum is not above the minimum, the maximum is taken without rolling.
+Reroll
 the whole set while it totals under 75 and the allowed maxima can reach 75. If the class enables exceptional Strength, roll a separate d100.
 The display uses it at Strength 18, with 100 displayed as `00`. A roll
 starts with zero available redistribution points: lowering a score above its
@@ -110,6 +112,11 @@ score total plus the unspent budget. Tables are `ABRACERQ`, `ABCLASRQ`,
 `GUIScripts/GUICG4.py:26–67,82–147,155–173,239–307,315–340`;
 an unkitted character uses its class row for the requirement and modifier
 tables (`GUIScripts/GUICommon.py:327–338`).
+
+The chapter tests pin the numbers: the ability limits and both clamps, the
+rejection roll and the 75-point whole-set reroll, the no-roll degenerate branch,
+point redistribution and store/recall, and — in the sibling file — the campaign
+XP branches, the XPLEVEL threshold law, THAC0/lore/gold and the HP rounding.
 
 **grb-js.** The engine's `getAbilityLimits`, `rollAbilities`,
 `adjustAbilityPoints`, `storeAbilityRoll`, `recallAbilityRoll`, and
@@ -148,13 +155,13 @@ level; the creation screens and provisional protagonist remain unfinished.
 [Engine law](../../../../packages/engine/src/core/CharGen.js) ·
 [Tests](../../../../packages/engine/test/boot-chargen.test.js)
 
-| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                         | grb-js behavior                                                                                                                                                                                                                                                       |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`. | Follows `hpclass` to each class's HP table, sums gained-level sides × rolls + bonus, divides and rounds for multiclass, and defaults to maximum HP. The difficulty ≥3 branch can roll with the Constitution minimum-roll floor; there is no hard-coded dice fallback. |
-| THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                    | Reads `thac0.2da` at each class's level column, caps to the table, and retains the lowest eligible value. There is no hard-coded progression fallback.                                                                                                                |
-| Saves and lore | Each class supplies a save table, with level-indexed entries for the five categories. Setup selects the best class values and applies applicable racial Constitution and class adjustments. Lore progression reads the class row in `lore`. `GUIScripts/LUCommon.py:192–248,297–327`.                                                                                                     | Initializes saves from each class table at level −1, selects the best values, and applies racial Constitution and summed class bonuses. Lore sums each class's gained levels × `lore.RATE`, with sorcerer→mage and monk→cleric row substitutions.                     |
-| AC and APR     | The character starts with doubled APR 2, or one attack per round before bonuses. Equipment and Dexterity contribute to effective defense. `GUIScripts/bg2/CharGenEnd.py:34–45`, `core/Scriptable/Actor.cpp:2803–2807,7219–7300`.                                                                                                                                                          | Base AC 10 and doubled APR 2. [Effective defense and attack cadence](../combat/attack-resolution.md).                                                                                                                                                                 |
-| Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`. A zero multiplier sends monk to the fighter row and sorcerer to the mage row. `GUIScripts/bg2/CharGenEnd.py:56–71`.                                                                                                                                                                                                         | Reads `strtgold` rolls, sides, modifier and multiplier. A zero multiplier sends monk to the fighter row and sorcerer to the mage row; a missing table yields zero rather than hard-coded demo gold.                                                                   |
+| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                                | grb-js behavior                                                                                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`.        | Follows `hpclass` to each class's HP table, sums gained-level sides × rolls + bonus, divides and rounds for multiclass, and defaults to maximum HP. The difficulty ≥3 branch can roll with the Constitution minimum-roll floor; there is no hard-coded dice fallback. |
+| THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                           | Reads `thac0.2da` at each class's level column, caps to the table, and retains the lowest eligible value. There is no hard-coded progression fallback.                                                                                                                |
+| Saves and lore | Each class supplies a save table, with level-indexed entries for the five categories. Setup selects the best class values and applies applicable racial Constitution and class adjustments. Lore progression reads the class row in `lore`. `GUIScripts/LUCommon.py:192–248,297–327`.                                                                                                            | Initializes saves from each class table at level −1, selects the best values, and applies racial Constitution and summed class bonuses. Lore sums each class's gained levels × `lore.RATE`, with sorcerer→mage and monk→cleric row substitutions.                     |
+| AC and APR     | Finalization only sets `IE_NUMBEROFATTACKS` to 2, which is one attack per round because the stat counts rounds in pairs. AC is not a chargen value: the template, equipped armor and the Dexterity/wisdom AC pass supply it, and a monk's natural AC is `DEFAULT_AC` minus the monk AC bonus. `GUIScripts/bg2/CharGenEnd.py:31–34`, `core/Scriptable/Actor.cpp:2803–2807,7219–7300,10472,10526`. | `finishChargen` sets the doubled APR 2 and leaves AC to the same pipeline; monk natural AC reads the `DEFAULT_AC` misc rule and falls back to 10. [Effective defense and attack cadence](../combat/attack-resolution.md).                                             |
+| Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`. A zero multiplier sends monk to the fighter row and sorcerer to the mage row. `GUIScripts/bg2/CharGenEnd.py:56–71`.                                                                                                                                                                                                                | Reads `strtgold` rolls, sides, modifier and multiplier. A zero multiplier sends monk to the fighter row and sorcerer to the mage row; a missing table yields zero rather than hard-coded demo gold.                                                                   |
 
 The active `createPartyMember` harness still accepts an explicit level and
 defaults to a provisional level-7 fighter. It assigns the campaign starting XP
@@ -253,7 +260,7 @@ the scrollbar at 40 in its CHU pack
 
 **GemRB.** Joining with `JP_INITPOS` invokes `Game::InitActorPos`. The
 play mode selects `NORMAL`, `TUTORIAL`, or `EXPANSION` in
-`START.2DA`. Its `AREA` entry selects the row in `STARTARE.2DA`,
+`START.2DA`, and an out-of-range play mode falls back to `NORMAL`. Its `AREA` entry selects the row in `STARTARE.2DA`,
 and column 0 gives the area resref. If `STARTARE` is unavailable,
 GemRB uses the current area. The `XPOS`, `YPOS`, and `ROT` entries
 select rows in `STARTPOS.2DA`, each read at column `party slot − 1`.

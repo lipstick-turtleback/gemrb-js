@@ -1,5 +1,7 @@
 # Message-window HUD law (win12 / win3, CHU + GUI scripts)
 
+[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
+
 The bottom message window (`GUIWxxx` win 12) and its action bar (win 3) are
 authored CHU windows sized and repositioned by the ported GUI scripts. This
 spec records the laws dug out of GemRB that govern their geometry, drawing,
@@ -9,12 +11,23 @@ resize law below, not the CHU/geometry code.
 
 ## Window placement and sizing (MessageWindow.py)
 
-- `SetMWSize(size)` picks the authored frame for `WinSizes[size]`, repositions
-  the window so its **bottom edge stays fixed** above the action bar, and
-  re-clips the text area (`MessageWindow.py:154–174`). A new campaign opens
-  SMALL; saved games restore the flag; a dialogue expands to LARGE and the
-  pre-dialogue size is restored afterwards (`MTARestoreSize`,
-  `MessageWindow.py:232,236`).
+- `SetMWSize(size)` resolves `WinSizes[size]` first (asking MWinBG for the MOS
+  height when the row is still 0), then moves the **contract button's frame up
+  by `h + 6`** for every non-SMALL size (the expand button takes that frame),
+  and only then resizes the window with `y += oldH − newH, h = WinSizes[size]` —
+  which is what keeps the **bottom edge fixed** above the action bar
+  (`MessageWindow.py:154–174`). It finally writes `size + GSFlags` into
+  `Game.ControlStatus` with `OP_SET` (`GameSetScreenFlags`, `:174`), so the
+  dialog-size bits are self-maintaining. The script never touches the text
+  area: whatever re-clipping happens is the authored `ResizeAll`/`ResizeVertical`
+  autoresize flags doing it (see below).
+- A new campaign opens SMALL; saved games restore the flag; a dialogue expands
+  to LARGE and the pre-dialogue size is restored afterwards (`MTARestoreSize` is
+  set at `MessageWindow.py:238` and consumed at `:231–233`). **The restore needs
+  the LARGE bits to survive the dialogue's end**: `GUIWORLD.OnDialogueChange`
+  only clears `GS_DIALOG`, so the next `UpdateControlStatus` still sees
+  `Expand == LARGE` and runs the restore branch. Writing SMALL into
+  `ControlStatus` directly skips `MTARestoreSize` entirely.
 - The script sets the expand button frame before the window frame, then sets
   the background and screen flags; it does not explicitly update or scroll
   either the window or text area during resizing (`MessageWindow.py:161–174`).
@@ -69,11 +82,19 @@ lacking `GUIW13/19/20` lawfuly falls to `GUIW10`.
 
 `MessageWindow.MWinBG(size, pack)` (`MessageWindow.py:85–122`) picks a MOS:
 
-| size   | `GUIW*` base | non-`GUIW` base |
-| ------ | ------------ | --------------- |
-| small  | `guiwbtp2`   | `guwbtp2`       |
-| medium | `guiwdmb`    | `guwdmb`        |
-| large  | `guiwbtp3`   | `guwbtp3`       |
+| size   | `GUIW` (classic) | every other pack |
+| ------ | ---------------- | ---------------- |
+| small  | `guiwbtp2`       | `guwbtp2`        |
+| medium | `guiwdmb`        | `guiwdmb`        |
+| large  | `guiwbtp3`       | `guwbtp3`        |
+
+The medium row is the odd one: upstream's non-`GUIW` dict repeats the `guiw…`
+spelling (`MessageWindow.py:96`), so the resolution packs ask for `guiwdmb0` /
+`guiwdmb8` / `guiwdmb9` — not `guwdmb*`.
+
+The names, the suffix and the one-retry fallback below are pinned by
+[the executable test](../../../tests/interface/message-window-and-action-bar.test.js)
+against the literal probe sequence a fake `hasResource` records.
 
 Suffix: `GUIW08 → "8"`, `GUIW10 → "0"`, EE (`IsAnyEE`) → `"9"`; any other
 non-`GUIW` pack without the EE flag is `ValueError("Unexpected window pack")`
@@ -134,7 +155,7 @@ from a full BG2EE install, which ships the `GUIW10` art.
 - `SetVScroll`: a cloned scrollbar is repositioned to
   `x = frame.w - w, y = 0, h = frame.h` with `ResizeRight|ResizeTop|ResizeBottom`;
   the authored CHU scrollbar is **not** repositioned
-  (`ScrollView.cpp:111–147`).
+  (`ScrollView.cpp:111–146`).
 - `GetContentRegion` shrinks the content area by the visible scrollbar's
   width/height (`ScrollView.cpp:232–258`).
 - `ScrollBar::DrawSelf` paints trough/knob from its BAMs (`ScrollBar.cpp:114+`).
@@ -179,7 +200,7 @@ control-status bit — there is no per-window visibility API in play.
   `HIDE_CUT:3`+`NOT_DLG:2` (`:62–63`). `NOT_DLG` holds the side panes only —
   the dialog phase shows the message window while hiding the rest.
 - **`View::AddAlias(group, id=0, overwrite=false)`**
-  (`plugins/GUIScript/GUIScript.cpp:1087–1110`): overwrite evicts the incumbent
+  (`plugins/GUIScript/GUIScript.cpp:1087–1109`): overwrite evicts the incumbent
   by calling `RemoveScriptingRef` on **its owning object** (`GetObject()`), then
   `AssignScriptingRef`. Registry law: `ScriptEngine::GUIDict` group→id→ref
   (`core/ScriptEngine.cpp:11–37`, collision refused), `View::ReplaceScriptingRef`
@@ -203,7 +224,14 @@ control-status bit — there is no per-window visibility API in play.
   this before clearing EF_CONTROL / otherwise we do this every frame"), clear,
   then `RunFunction("MessageWindow", "UpdateControlStatus")` and **return** — so
   a control-status change is applied once, synchronously, on the next tick.
-- `RegisterScriptableControl` + `ModifiedCtrlIdForWin` (`core/GUI/GUIScriptInterface.cpp:8–16,58–78`), the high-bit remap that lets `GetControl` resolve aliased controls, are ported in `core/GUI/GUIScriptInterface.js`.
+- `RegisterScriptableControl` + `ModifiedCtrlIdForWin`
+  (`core/GUI/GUIScriptInterface.cpp:9–17,58–79`), the high-bit remap that lets
+  `GetControl` resolve aliased controls, are ported in
+  `core/GUI/GUIScriptInterface.js`: the registry key becomes
+  `MSB | windowId << 32 | controlId` while `ControlID` keeps the plain 32-bit id.
+  The composite — including the "window 0 / control 0 is not control 0" case the
+  MSB exists for — is pinned by
+  [the executable test](../../../tests/interface/message-window-and-action-bar.test.js).
 - **JS seams/deviations**: `ControlStatus`/`EventFlags` in `core/Interface.js`;
   `consumeControlFlag(game, {eventFlag}, runGUIScript)` mirrors the HandleEvents
   slice with boot.js's loop flag exposed through a getter/setter adapter. The
@@ -229,3 +257,14 @@ control-status bit — there is no per-window visibility API in play.
   `HasResource(bg, RES_MOS)`; `isAnyEE` = `eng.isEE` (`GameCheck.IsAnyEE`).
 - Pane canvas = per-pane `Video` display; the host's `video.resize()` on
   canvas growth is our seam for `ResizeSDLViewport` (see display resize law).
+
+## Gap: a live dialogue resize
+
+The test drives the ported script with a synthetic window and a fake
+`getSprite`, so it pins the **size law** (bottom edge, button ride-along,
+`ControlStatus` writes, the `MTARestoreSize` round trip) and the **MOS name
+law**. What it cannot prove is the display side: that the grown pane canvas
+re-clips its video display (`display resize law` above), that the CHU-authored
+`ResizeAll`/`ResizeBottom` flags actually move the text area and scrollbar on
+screen, and that a real dialogue in a live area reaches `UpdateControlStatus`
+through `EF_CONTROL`. Those need a video driver and a running game loop.

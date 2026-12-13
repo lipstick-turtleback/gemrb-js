@@ -1,5 +1,7 @@
 # Boot order — from opening a folder to the first game frame
 
+[Executable tests](../../../tests/runtime/boot-order.test.js) · [Specification](../index.md)
+
 The question this spec answers (after r2281, owner report: _opening a game folder
 did not start the game correctly and took the debug quickstart by default_): **in
 what order does GemRB go from "process started" to "party standing in an area",
@@ -20,10 +22,13 @@ that one starts.
    `:561–566`), then unconditionally **`QuitFlag = QF_CHANGESCRIPT`** (`:568`); tables,
    keymaps (`!UseAsLibrary`, `:634`). Video/audio/fonts/cursors come from the
    helpers Init calls (`:1085–1284`). Init loads **no game, no area, no party**.
-3. **`Interface::Main`** (`:995–1080`), every frame:
+3. **`Interface::Main`** (`:995–1081`), every frame:
    `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags();` → if `gamectrl`:
    `HandleEvents` + `HandleGUIBehaviour` → `GameLoop` on the tick →
    `DrawWindows`.
+   The [chapter test](../../../tests/runtime/boot-order.test.js) pins this sequence —
+   `EF_CONTROL` first, then detach + timer reset, `QF_LOADGAME`, `QF_ENTERGAME`,
+   `QF_CHANGESCRIPT` — plus the queue-only `SetupLoadGame` and the disarmed-`Start` seam.
 4. **`HandleFlags`** (`:816–894`), in this order: `EventFlag = EF_CONTROL`
    (clears queued events) → `QF_QUITGAME|QF_EXITGAME` → detach gamectrl →
    `QF_LOADGAME` (`LoadGame(gameToLoad)`, `:845–851`) → `QF_ENTERGAME`

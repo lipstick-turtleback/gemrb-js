@@ -73,7 +73,10 @@ Per frame, only tiles intersecting the viewport (`sx = vp.x/64 … dy`,
    **`HALFTRANS` when `GFFlags::LAYERED_WATER_TILES`** (BG2/IWD2; plain on BG1), then a
    second blit with `BLENDED` of either `tile.anim[1]` (layered feature: the blend mask)
    or the base tile again (BG1).
-4. `flags`: `GREY` during timestop, `SEPIA` if `AF_DREAM` (`Map.cpp:959–966`);
+4. `flags`: `GREY` during timestop, `SEPIA` if `AF_DREAM` (`Map.cpp:962–970`); an EE
+   pause sets the same `timestop` locally first (`:929–932`), so paused EE areas take `GREY`
+   too — see [rendering.md](rendering.md#grey-and-sepia-pause-time-stop-dreams) for the
+   32-bit-sprite deviation that follows from it;
    `COLOR_MOD` + `Game::GetGlobalTint()` when a day/night/dream tint is active (`:29–35`).
    Terrain is **lit only by the global tint** — the lightmap does not tint terrain
    (art is pre-lit).
