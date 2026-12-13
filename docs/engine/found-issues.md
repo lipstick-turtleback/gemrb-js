@@ -2,6 +2,17 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-13T04:29Z · Clock boundaries
+
+[Audit and reproduction cases](archive/audits/audit-clocks-2026-12-13.md).
+
+| id    | severity | subsystem  | port location                             | oracle cite                                   | finding                                                                                               | status |
+| ----- | -------- | ---------- | ----------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------ |
+| CLK-1 | P3       | time stop  | `plugins/FXOpcodes/handlers.js:3630–3637` | `FXOpcodes.cpp:6439–6445`                     | Handler subtracts in Number before halving. Unsigned deadline wrap changes the end and active result. | open   |
+| CLK-2 | P4       | timer      | `core/GlobalTimer.js:86–93,228–246`       | `GlobalTimer.cpp:17–31,156–190`, `Game.h:254` | Incrementing RealTime at 0xFFFFFFFF retains 4294967296 instead of wrapping.                           | open   |
+| CLK-3 | P4       | conversion | `core/Core.js:252–254`                    | `Interface.h:116`                             | Ticks2Ms does not narrow the unsigned product before division.                                        | open   |
+| CLK-4 | P3       | boot       | `boot.js:2984–2999`                       | `Interface.cpp:619–624,896–901`               | Missing gametime.2da gets logged BG2 defaults while GemRB stops initialization.                       | open   |
+
 ## 2026-12-13T04:20Z · Random stream portability
 
 [Native and port comparison](archive/audits/audit-random-stream-2026-12-13.md).

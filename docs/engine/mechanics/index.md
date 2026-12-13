@@ -63,6 +63,7 @@ covered twice, merge it into one page instead of adding a second.
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | [Game profiles](runtime/game-profiles.md)         | BG1, BG2, IWD and EE detection, GUI aliases, table overlays and expansion checks                 |
 | [Random draws](runtime/random-draws.md)           | MT19937-64, bounded integers, dice, shared script values and cross-platform replay               |
+| [Simulation clocks](runtime/clocks.md)            | Tick units, frame gates, time conversion, camera movement, fade counters and replay              |
 | [Game features](runtime/game-features.md)         | All 91 feature switches, setup order, scalar defaults and gameplay effects across seven profiles |
 | [Boot order](runtime/boot-order.md)               | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it             |
 | [Configuration](runtime/configuration.md)         | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps                      |
@@ -131,6 +132,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Spellcasting](magic/spellcasting.md)                     | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and status changes. |
 | [Spellbook and learning](magic/spellbook-and-learning.md) | known/memorized bookkeeping, learn/scribe rules                                                           |
 | [Casting time](magic/casting-time.md)                     | casting-time initiative, speed factor, interruption window                                                |
+| [Time Stop](magic/time-stop.md)                           | Opcode 231, duration preparation, owner immunity, projectile suspension and expiry                        |
 | [Casting window](magic/casting-window.md)                 | spell-cast timing/sequencer window, concentration                                                         |
 | [Spell disruption](magic/spell-disruption.md)             | hit/damage disruption, concentration checks                                                               |
 | [Spell protection](magic/spell-protection.md)             | spell protections, op 146/147 interactions, spell shield                                                  |

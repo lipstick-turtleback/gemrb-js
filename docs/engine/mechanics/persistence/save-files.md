@@ -176,7 +176,7 @@ preserved in the codec and becomes 100% when applied to the live game
 
 `PutHeader` writes game time in whole seconds by dividing by the default
 engine ticks per second. `LoadGame` multiplies it back into ticks.
-`RealTime` is written directly. `WorldMapArea` identifies the world map
+`RealTime` is written directly. See [clock conversions and installation measurements](../runtime/clocks.md#save-and-load). `WorldMapArea` identifies the world map
 icon. If no non-PST party record matches `NPCAreaViewed`, the importer
 falls back to `STARTARE`: row 0 normally, or `PlayMode * 3` when the table
 has exactly nine rows (`GAMImporter.cpp:158–170`). A matching party record

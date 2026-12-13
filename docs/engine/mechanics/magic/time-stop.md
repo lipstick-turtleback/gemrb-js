@@ -1,0 +1,102 @@
+# Time Stop and opcode 231
+
+[Specification](../index.md) · [Clock units](../runtime/clocks.md) · [Pause](../runtime/pause.md) · [Effect queue](effects.md) · [Projectile update](projectiles.md#1-ownership-and-the-update-loop)
+
+Time Stop changes which actors and projectiles can update while the world clock continues. A pause blocks the world update itself. Track three answers separately. Is the deadline in the future? How much signed time remains? Does this actor have an exemption? These can disagree during expiration and across a 32-bit wrap.
+
+## From spell bytes to a deadline
+
+1. Resolve the numeric opcode through the active effects.ids and registered effect descriptors. GemRB `plugins/FXOpcodes/FXOpcodes.cpp:758,6439–6445` registers Timestop. The unhardcoded bg1, bg2, bgee, bg2ee, iwd and how effects.ids files all name 0xE7 TimeStop. Table membership by itself cannot establish that the original game implemented it. The [IDS stream contract](../resources/ids-symbols.md) matters for tab-separated bindings.
+2. Let G be current GameTime in ticks. For an ordinary first application of instant limited timing, save the original Duration in SecondaryDelay and switch to absolute timing. Prepare D = unsigned32(G + (seconds == 0 ? 1 : seconds × 15)). This example assumes no prior duration modifiers. A duration already in absolute ticks must not be multiplied again. Delayed and permanent modes have their own preparation rules. A due duration can be marked just expired without returning at that check. See `core/Effect.h:96`, `core/Effect.cpp:181–184`, `core/EffectQueue.cpp:1169–1224`.
+3. At the handler boundary, D means the actual Duration field the handler sees. Ignore Parameter1 and Parameter2. Compute remaining = unsigned32(D − G). Halve by integer division, then set end = unsigned32(G + floor(remaining / 2)). Store the effect **target** as owner. The separate Owner argument is unused. Return FX_NOT_APPLIED. Persistence of the stop comes from the game fields.
+4. A subsequent call overwrites both owner and end even if it shortens the previous stop. There is only one pair on Game. The previous owner gains no permanent exemption from having owned the earlier stop.
+
+**Worked example.** For G = 100 and an unmodified limited effect of 36 seconds, the prepared deadline is 640. The stop ends at 370. The actual interval is 270 ticks or 18 logical seconds, three BG2 rounds. At D = 641 the odd tick is discarded and the end remains 370. For a limited duration of zero, preparation adds one tick and halving gives zero. Do not apply this seconds conversion to a record with timing mode 1.
+
+## Which updates run
+
+GemRB `core/Game.h:229–230`, `core/Game.cpp:2137–2153,2431–2440`, `core/Map.cpp:468–503,928–934,1056–1060,1602–1621`, `core/Scriptable/Actor.cpp:6662–6679` and `core/Projectile.cpp:1303–1326`.
+
+| Query or phase        | Decision                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IsTimestopActive      | Unsigned end > GameTime. Independent of owner.                                                                                                                                                                                        |
+| RemainingTimestop     | Convert end − GameTime to signed int, then return the positive part. The examples use 32-bit two's complement.                                                                                                                        |
+| TimeStoppedFor(actor) | False with no owner, for the identical actor or when IE_DISABLETIMESTOP is nonzero. True otherwise. No deadline comparison occurs here.                                                                                               |
+| Current area timer    | The ordinary clock still calls fog, effects and projectile updates. RefreshEffects traversal itself has no global stop guard. Individual effects can have their own rules.                                                            |
+| Map script pass       | After area processing and the dialogue freeze check, clear the stored owner when the deadline is inactive. In the reverse actor queue skip actors that changed maps or are stopped. This precedes effect cleanup and helpless checks. |
+| Movement              | Actor::Immobile checks caster hold, held, still states and the actor-specific stop predicate.                                                                                                                                         |
+| Projectile            | Expired returns. New performs setup and returns. Thereafter an engine freeze always returns. With only a time stop, skip ordinary projectiles but allow PTF_TIMELESS (0x4000, GemRB extension).                                       |
+| Presentation          | The area can be grey during a stop or EE pause. Per-actor greying consults TimeStoppedFor. A grey background cannot establish that the actor is stopped.                                                                              |
+
+**Expiry sequence.** Enter the timer at GameTime 369 with end 370. The projectile pass still sees an active stop. AdvanceTime then raises GameTime to 370. At the subsequent map script pass the deadline is inactive and the owner is cleared before the actor queue. A previously blocked actor can therefore act before the next ordinary projectile step. If area processing freezes scripts before cleanup, the owner can outlive the deadline until a later eligible pass.
+
+**Null owner.** A null owner with a future end is possible at the API boundary. GemRB `plugins/PSTOpcodes/PSTOpcodes.cpp:1147–1149` uses null with zero or 0xFFFFFFFF. The global projectile guard can be true while no actor is stopped. A null target is a different question. The actor-specific test assumes a valid target when the owner exists and differs.
+
+### Executable boundary checks
+
+The example uses opaque object identity for actors and a numeric disable property for the stat. This models the post-preparation handler and the later owner cleanup separately.
+
+```js
+function installStop(game, target, deadline) {
+  const delta = (deadline - game.time) >>> 0;
+  game.end = (game.time + Math.trunc(delta / 2)) >>> 0;
+  game.owner = target;
+}
+function queries(game, actor) {
+  return {
+    active: game.end > game.time,
+    remaining: Math.max(0, (game.end - game.time) | 0),
+    stopped: Boolean(game.owner && actor !== game.owner && !actor.disable),
+  };
+}
+const a = {},
+  b = {},
+  immune = { disable: 1 };
+const game = { time: 100 };
+installStop(game, a, 641);
+if (game.end !== 370 || !queries(game, b).stopped) throw Error("duration");
+if (queries(game, a).stopped || queries(game, immune).stopped) throw Error("exemption");
+game.time = 370;
+if (queries(game, b).active || !queries(game, b).stopped) throw Error("expiry order");
+if (game.end <= game.time) game.owner = null;
+if (queries(game, b).stopped) throw Error("owner cleanup");
+game.time = 0xfffffff0;
+installStop(game, a, 14);
+if (game.end !== 0xffffffff || queries(game, b).remaining !== 15) throw Error("wrap");
+```
+
+### Signedness and port comparison
+
+The [JS handler](../../../../packages/engine/src/plugins/FXOpcodes/handlers.js) lines 3630–3637 subtracts as a JavaScript number before truncating the half. [Game.timeStop](../../../../packages/engine/src/core/Game.js) narrows the final end. This matches the normal positive interval but differs for a smaller unsigned deadline. These direct handler probes isolate subtraction from queue preparation. They do not prove that every value occurs during play.
+
+|          G |   D |  GemRB end | grb-js end | Interpretation                                                              |
+| ---------: | --: | ---------: | ---------: | --------------------------------------------------------------------------- |
+|        100 | 641 |        370 |        370 | Odd positive delta                                                          |
+|        100 | 100 |        100 |        100 | Deadline is already inactive                                                |
+|        100 |  99 | 2147483747 |        100 | C++ halves 0xFFFFFFFF, JS truncates −0.5 toward zero                        |
+| 4294967280 |  14 | 4294967295 | 2147483647 | A 30-tick interval crosses wrap. GemRB gives 15 ticks, JS reports inactive. |
+
+Separately, with G = 0 and end = 0xFFFFFFFF, the global comparison is true but the signed remaining query returns zero. With G = 0xFFFFFFFE and end = 2, the comparison is false while signed remaining is four. Do not replace one predicate with the other.
+
+## Independent evidence and edition limits
+
+IESDP `_opcodes/op231.html:1–35` corroborates halving and replacement for BG2 and EE. It describes automatic hits without setting STATE_HELPLESS, suppression of periodic effects while durations continue, and projectile exceptions. Those claims require separate checks in the combat, effect and projectile consumers. The stop handler alone cannot prove them. IESDP `_opcodes/op231-iwd1.html:1–14` marks the classic IWD opcode empty. NearInfinity `src/org/infinity/resource/effects/Opcode231.java:19–36` treats classic IWD as unused and gives no name for BG1, IWD2 and PST. A GemRB override table does not resolve that disagreement for retail games. No equivalent runtime duration calculation was established in WeiDU.
+
+### Reproducing the spell survey
+
+Walk each [installation's indexed archives](../resources/resource-archives.md#reproducible-installation-observations) for resource type 0x03EE. Require BIFF type agreement and exact eight-byte signature SPL V1 followed by two spaces. For each file:
+
+1. Read the ability table address at byte 100 (dword), count at 104 (word), feature pool address at 106 (dword), casting start index at 110 and count at 112 (words). All are little-endian. Require space for 40 bytes per ability.
+2. Union the casting index range with each ability's range, using word count at ability +30 and first index at +32. Count each physical index once even if multiple abilities reference it.
+3. At pool + 48 × index, require 48 available bytes. Read the opcode word, timing byte at +12 and duration dword at +14. Count 231 and group by raw timing and duration. No external EFF traversal or effect execution is implied.
+
+GemRB `plugins/SPLImporter/SPLImporter.cpp:124–129,154–162,202–215`, `plugins/EFFImporter/EFFImporter.cpp:82–96`, `core/Effect.h:33–34`, IESDP `file_formats/ie_formats/spl_v1.htm:18–32`, NearInfinity `src/org/infinity/resource/spl/SplResource.java:383–391` and `src/org/infinity/resource/spl/Ability.java:100–101` support the indexing.
+
+| Installation | Indexed SPL | Exact V1 signature | Files with 231 | Timing 0 durations in seconds | Timing 1 raw duration fields |
+| ------------ | ----------: | -----------------: | -------------: | ----------------------------- | ---------------------------- |
+| BG2 demo     |         965 |                965 |              2 | 36                            | 36                           |
+| BG:EE        |        1207 |               1206 |              3 | 14, 36                        | 36                           |
+| BG2:EE       |        1648 |               1648 |              7 | 8, 14, 20, 28, 36, 72         | 0                            |
+| IWD:EE       |        1226 |               1225 |              5 | 14, 20, 28, 36, 72            | none                         |
+
+Every matching file had one distinct referenced opcode 231 record. The two excluded signatures were an ITM header under an SPL index entry in BG:EE and a 03 byte at offset 3 in IWD:EE. These counts exclude loose overrides. No claim follows about which spells are learnable or whether a particular campaign casts them.

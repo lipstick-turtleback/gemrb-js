@@ -1,57 +1,27 @@
 # Spec: host loop, ticks, clocks, and script scheduling
 
-Ground truth: `core/Interface.cpp`, `core/GlobalTimer.cpp`, `core/Game.cpp`,
-`core/Map.cpp`, `core/Scriptable/Scriptable.cpp` (GemRB master).
-Status of every cited line: verified by reading this checkout.
+[Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
 
 ## 1. Constants
 
-| Name                                         | Value                       | Where                               | Meaning                                                              |
-| -------------------------------------------- | --------------------------- | ----------------------------------- | -------------------------------------------------------------------- |
-| `Time.defaultTicksPerSec`                    | 15                          | `core/Interface.h:101`              | canonical logical tick rate for all time math                        |
-| `Time.ticksPerSec`                           | config (`Time.ticksPerSec`) | `core/Interface.h:102`              | how many world ticks per real second the loop runs                   |
-| `oneTick`                                    | `1000 / ticksPerSec` ms     | main loop, `core/Interface.cpp:995` | accumulator step                                                     |
-| `round_sec / round_size / attack_round_size` | table                       | `TimeStruct`                        | AD&D round = 6 s (90 logical ticks)                                  |
-| `hour_size / day_size`                       | table                       | `TimeStruct`                        | 1 day = 24 in-game hours; `GetHour = (time/15) % day_sec / hour_sec` |
-| script stagger                               | 16 ticks                    | `Scriptable.cpp:187`                | each actor evaluates scripts every 16th tick                         |
-| `TriggerCountdown`                           | 5 ticks                     | `Scriptable.cpp`                    | extra evaluation window after a trigger fires                        |
-| `IdleTicks` threshold                        | 15                          | `TickScripting`                     | idle actors force-evaluate after 15 idle ticks                       |
-| `MAX_SCRIPTS`                                | 8                           | `Scriptable.h`                      | script slots                                                         |
-| `MAX_MAPS_LOADED`                            | 1                           | `Game.cpp:67`                       | resident count above which the script pass attempts eviction         |
-| `CombatCounter` set value                    | 150                         | `Game.cpp`                          | ticks of "recent combat" after an attack                             |
+Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between milliseconds, logical ticks, rounds, turns and saved seconds. The following constants belong to the script and area passes.
+
+| Name                      | Value    | Where                | Meaning                                                      |
+| ------------------------- | -------- | -------------------- | ------------------------------------------------------------ |
+| script stagger            | 16 ticks | `Scriptable.cpp:187` | each actor evaluates scripts every 16th tick                 |
+| `TriggerCountdown`        | 5 ticks  | `Scriptable.cpp`     | extra evaluation window after a trigger fires                |
+| `IdleTicks` threshold     | 15       | `TickScripting`      | idle actors force-evaluate after 15 idle ticks               |
+| `MAX_SCRIPTS`             | 8        | `Scriptable.h`       | script slots                                                 |
+| `MAX_MAPS_LOADED`         | 1        | `Game.cpp:67`        | resident count above which the script pass attempts eviction |
+| `CombatCounter` set value | 150      | `Game.cpp`           | ticks of "recent combat" after an attack                     |
 
 ## 2. Host loop (per frame)
 
-```
-while running:
-  handle OS events (quit flag, quit events)
-  GameLoop()                       # Interface.cpp:1892 — winmgr input, gui-script events
-  if doGameStateUpdate():          # real elapsed >= oneTick, not frozen
-      GSUpdate()                   # Interface.cpp:2466
-  winmgr->DrawWindows()            # every frame
-```
-
-`GlobalTimer` owns the accumulator: it tracks `RealTime` (increments
-**always**, including pauses — drives UI/animations), `Paused`, and a
-freeze counter. `Freeze()`/`Unfreeze()` are ref-counted and are the
-mechanism behind dialogs, cutscenes, menus (`DF_FREEZE_SCRIPTS`).
+Follow the [two time checks](clocks.md#two-time-checks-per-frame). The host can render without entering GameLoop. A pause selects Freeze, which can still move the viewport, step fades and increment RealTime. The timer result gates the script pass independently of rendering.
 
 ## 3. One world tick (`GlobalTimer::Update`, GlobalTimer.cpp:122)
 
-Order is load-bearing (effects see projectile results of the previous tick;
-movement is folded in via `DoStepForActor` during `Map::UpdateScripts`):
-
-1. `gameWindow->StepScroll()/FadeSteps()` — if a fade or screen shake is
-   active, run only `UpdateFog()` + `UpdateProjectiles()` and stop
-   (the world "freezes" visually while spells still explode).
-2. per loaded map: `map->UpdateFog()` (fog-of-war edge blur).
-3. per loaded map: `map->UpdateEffects()` → each actor `RefreshEffects()`.
-4. per loaded map: `map->UpdateProjectiles()` → `Projectile::Update()`,
-   erase `!IsStillIntact()`.
-5. `game->AdvanceTime(1)` — `GameTime++` (seconds), handles day/night
-   rollover (`game->IsDayNightChange`), area songs, weather timer.
-
-Then the **script pass** (§4) and the draw pass.
+On an ordinary eligible update, refresh fog, effects and projectiles on the **current** area. Advance GameTime by one logical tick, attempt banter and comments, check boredom, then increment RealTime. After map selection the game runs its script pass over resident areas. A long host delay cannot produce multiple world ticks from a single timer call. See [boundary examples](clocks.md#reproducible-timer-traces) for initialization, dialogue, lag, pause and fades.
 
 ## 3.5 Pass-1 parity recheck findings (round 233, all landed + pinned)
 
@@ -121,13 +91,7 @@ companion's post-dismissal dialogue (`GUIScripts/PartyReform.py:65–101`,
 The port clears Remove for protected selections and checks that the
 confirmation still addresses the original companion.
 
-The Rest button closes the focused top window and checks the living
-companions' `PDIALOG` pre-rest scripts in reverse party order. The
-expansion chooses the dream-script column. Each temporary GameScript
-runs once and releases its cache reference. If no script handles Rest,
-the button schedules the ordinary rest callback for two frames later.
-BG2:EE reports a refusal in the message pane
-(`MenuWindow.py:307–333`, `GUIScript.cpp:11536–11574`).
+The [rest button](../world/party-rest.md#entry-points) schedules its default action only when the pre-rest scripts do not handle it. The [timed event counter](clocks.md#two-time-checks-per-frame) advances during game script passes.
 
 The direct engine port stores the silent-tick counter on the `Game` instance.
 Music, UI, scheduler and area services supply the side effects.
@@ -164,11 +128,7 @@ Schedule masks use the half-hour offset and GemRB's unsigned `GetHour` input.
 With the BG2 time table, time zero resolves to schedule bit 4
 (`Core.cpp:256–262`, `Interface.h:115`, `includes/globals.h:158`).
 
-After the dialog gate the map clears the owner of an expired time stop.
-`TimeStoppedFor` checks for a stored owner, with exceptions for the owner
-and actors with `IE_DISABLETIMESTOP`. The duration query clamps the signed
-remaining time at zero, and a time stop is active strictly before its end
-tick (`Map.cpp:480–483`, `Game.cpp:2137–2152,2431–2440`).
+After the dialog gate the map clears the owner of an expired [Time Stop](../magic/time-stop.md#which-updates-run). The actor exemption test uses that owner, while projectile motion tests the global deadline.
 
 The map walks the original RunScripts queue in reverse, skipping actors that
 have moved away or are frozen by time stop. It cleans effects before checking
@@ -323,9 +283,7 @@ Capture the [random stream](random-draws.md) and game clock separately in headle
 
 ## 8. Tests
 
-- golden tick trace: fixture area + 2 synthetic CREs, run N ticks with
-  seeded RNG, snapshot `{tick, [actor: pos, scriptPC?, queueLen]}`;
-  rerun with different wall-clock pacing must produce identical trace.
+- For a golden trace use two synthetic actors and record the clock samples, random draws, actor positions, script state and queue lengths. Compare identical samples first. When pacing changes, check the [frame gates](clocks.md#two-time-checks-per-frame) before comparing world states.
 - pause/freeze: freeze at tick k, advance real frames, assert zero world
   change and `RealTime` advances.
 - stagger: two actors with `GlobalID%16` differing evaluate on the expected
