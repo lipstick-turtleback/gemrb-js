@@ -1,5 +1,7 @@
 # BCS script execution
 
+[Executable tests](../../../tests/scripting/bcs-interpreter.test.js)
+
 [Specification](../index.md) · [Registrations](registrations.md) · [Action queue](action-queue.md) · [Events](events.md) · [Timers](script-timers.md) · [Object selectors](object-selectors.md)
 
 The parser builds response blocks shared by script instances. The sender owns the current action and pending work. Numeric instructions only have meaning after linking the selected profile’s symbols.
@@ -148,13 +150,7 @@ match and is reset on either a match or a miss, with no random fallback
 
 Pass the selected actions to the [response dispatcher](action-queue.md#from-response-to-queue). It returns the Continue result to the block evaluator. A continued block can observe immediate writes before deferred work runs.
 
-Default cutscene evaluation skips conditions, takes the first response in
-each block and resolves its runner from the first action's second object.
-GemRB inserts `SetInterrupt(FALSE)` and `SetInterrupt(TRUE)` into the shared
-response when the runner is a non-actor. It executes the response on the
-runner and then releases its current action. The PST and EE conditional mode
-evaluates blocks and uses ordinary response selection on the original sender
-(`GameScript.cpp:1936–1992`).
+See [cutscene dispatch](cutscenes.md#script-dispatch) for the first-response path, conditional evaluation, runner lookup and non-actor wrappers.
 
 ## 4. Action dispatch and queue
 
@@ -821,43 +817,7 @@ The [override contract](action-queue.md#actionoverride) covers recipient selecti
 
 ### Cutscene runner
 
-`StartCutSceneMode` and `EndCutSceneMode` toggle the cutscene mode
-(`Actions.cpp:840–848`). In BG2 it suppresses normal script evaluation
-while previously queued actions still drain (`Scriptable.cpp:282–303`).
-`StartCutScene` loads the named BCS and calls `EvaluateAllBlocks` with
-`int0` (`Actions.cpp:851–855`). The BG2 zero branch skips conditions,
-takes the first response from each block, and resolves the recipient
-from object slot one of the response's first action. It executes the
-response on that recipient and releases the current action afterward.
-An unresolved recipient skips that block. Non-actor recipients wrap
-the response with interrupt toggles. The nonzero branch evaluates
-conditions and uses the ordinary response set
-(`GameScript.cpp:1936–1991`).
-
-The sim waits for the script loader on the source action. If the file
-is absent or every runner is unresolved, it releases cutscene mode
-so the browser remains interactive. Explicit browser area previews
-skip cinematics since they start without the campaign roster. During a
-scene the host keeps off-screen runners active while they have queued
-actions and suppresses new gameplay orders (`GameControl.cpp:2695–2706`).
-Starting a dialogue ends the mode (`GSUtils.cpp:1220`).
-
-The demo starts at (3741, 2801) inside locked `Cell03`. AR0602 creates
-CSJon and runs the original `NEWGAME.bcs`. Its first response has
-Imoen approach Player1, unlock and open the cell through action
-overrides, then start `IMOEN10`. The optional Player2–4 responses
-skip their absent runners. The headless disc test checks the searchmap
-door bits and walks into the corridor. The browser plays the original
-scene, picks a real reply, closes the dialogue and orders the same walk.
-[Campaign actor loading](../world/area-activation.md#persistent-npcs-at-campaign-boot)
-
-`DestroySelf` marks an actor for removal and clears its collision stamp
-(`Actions.cpp:1991–2001`, `Actor.cpp:5778–5792`). The area removes the
-actor from its actor and party lists before the next script pass
-(`Map.cpp:2447–2455/1773–1794`). This removes the opening's temporary
-golem and CSJon. PST-specific cutscene cleanup and persistent-store
-removal are outside this port. The opening runs with partial cinematic
-presentation while camera cues, fades, VFX and sound actions are pending.
+[Cutscenes and player control](cutscenes.md) owns mode changes, dispatch, failure behavior and cleanup. The [BG2:EE opening](cutscenes.md#opening-sequence-on-bg2ee) demonstrates both evaluation paths. For the demo, see [campaign actor loading](../world/area-activation.md#persistent-npcs-at-campaign-boot) and the [opening sequence tests](../../../../packages/engine/test/boot-scripts.test.js).
 
 ### Recruitment after the rescue
 

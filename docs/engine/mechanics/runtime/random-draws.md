@@ -1,6 +1,6 @@
 # Random draws, dice and deterministic replay
 
-[Specification](../index.md) · [Tick scheduling](tick-loop.md) · [Script updates](../scripting/bcs-interpreter.md#3-per-tick-evaluation) · [Attack rolls](../combat/attack-resolution.md#hit-roll-and-defense) · [Encounter traces](../world/rest-encounters.md#conformance-traces)
+[Executable tests](../../../tests/runtime/random-draws.test.js) · [Specification](../index.md) · [Tick scheduling](tick-loop.md) · [Script updates](../scripting/bcs-interpreter.md#3-per-tick-evaluation) · [Attack rolls](../combat/attack-resolution.md#hit-roll-and-defense) · [Encounter traces](../world/rest-encounters.md#conformance-traces)
 
 A replay needs three records of what happened. First, which raw generator words were produced? Second, how were they mapped to the requested interval? Third, which game operations actually requested a value? Agreement at one level leaves the others untested. For example, two engines with identical state can roll different d20 values from the same raw word.
 

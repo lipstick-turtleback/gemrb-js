@@ -1,5 +1,7 @@
 # Script variables and quest state
 
+[Executable tests](../../../tests/scripting/variables.test.js)
+
 [Specification](../index.md) · [Script compiler](bcs-interpreter.md) · [Dispatch](action-queue.md) · [Timers](script-timers.md) · [Save files](../persistence/save-files.md)
 
 To reproduce a quest flag, keep three facts separate. **Where does the instruction address the value? Does the key exist? How does this instruction interpret its bits?** A missing key in a loaded area compares equal to zero. An unavailable area fails the same comparison. A stored zero also compares equal to zero but can satisfy a presence test. No read in these examples should create a key.

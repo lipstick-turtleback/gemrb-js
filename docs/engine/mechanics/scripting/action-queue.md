@@ -1,5 +1,7 @@
 # Action dispatch, waits and cancellation
 
+[Executable tests](../../../tests/scripting/action-queue.test.js)
+
 [Specification](../index.md) · [BCS records](bcs-interpreter.md) · [Action index](registrations/actions.md) · [Script events](events.md) · [Clocks](../runtime/clocks.md)
 
 A response can finish selecting actions while its sender is still busy for many updates. Track the selected response, the waiting list and the current action separately. An action can execute during response selection, on insertion or in a later processing pass. These paths differ when a script tests a variable immediately after setting it.

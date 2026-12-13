@@ -7,6 +7,8 @@ Enhanced Edition, and other game branches separately. Start with the
 specs. Priorities below follow the dependency order for a playable
 campaign.
 
+Run [the executable specification tests](../../../tests/README.md) with `npm run test:docs`. Use `npm run test:docs:coverage` to identify chapters that still need direct cases.
+
 ## Setup and evidence
 
 1. Record the grb-js revision, working-tree changes, and GemRB checkout

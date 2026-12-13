@@ -1,6 +1,6 @@
 # Spec: host loop, ticks, clocks, and script scheduling
 
-[Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
+[Executable tests](../../../tests/runtime/tick-loop.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
 
 ## 1. Constants
 

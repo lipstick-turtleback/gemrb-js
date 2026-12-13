@@ -1,6 +1,6 @@
 # Infinity Engine specification
 
-[Reconstruction plan](../plans/specification-plan.md) · [Source policy](../reference-sources.md) · [Proposed rules](proposals.md) · [Port status](../port-status.md)
+[Executable tests](../../tests/README.md) · [Reconstruction plan](../plans/specification-plan.md) · [Source policy](../reference-sources.md) · [Proposed rules](proposals.md) · [Port status](../port-status.md)
 
 ## Reading the specification
 
@@ -156,6 +156,7 @@ covered twice, merge it into one page instead of adding a second.
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [BCS interpreter](scripting/bcs-interpreter.md)    | BCS format, slots, block/trigger/action evaluation, action queue                                                                                            |
 | [Script registrations](scripting/registrations.md) | [Actions](scripting/registrations/actions.md), [triggers](scripting/registrations/triggers.md) and [objects](scripting/registrations/objects.md) by profile |
+| [Cutscenes](scripting/cutscenes.md)                | Runner selection, conditional dispatch, control restoration, EE skip limits and BG2:EE opening data                                                         |
 | [Action queue](scripting/action-queue.md)          | Response dispatch, overrides, waits, interruption and cancellation                                                                                          |
 | [Script events](scripting/events.md)               | Event records, delivery, matching, LastTrigger, effect visibility and clearing                                                                              |
 | [Script variables](scripting/variables.md)         | Scope resolution, quest flags, arithmetic, bit tests, GAM and ARE records, actor locals                                                                     |

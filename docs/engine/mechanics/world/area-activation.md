@@ -1,250 +1,107 @@
-# Spec: area boot sequence — who runs, when, and near whom
+# Area activation, script eligibility and map release
 
-The question this spec answers (asked after a phantom boot-time dialog froze
-the web host): _in what order does a map come to life, and when do scripts,
-fights, dialogs, trades and banters actually get activated?_ Every claim cites
-the upstream GemRB checkout (`_blobs_/gemrb-master/gemrb`, paths relative to
-its `gemrb/` dir). Our sim's implementation notes are marked **Sim**.
+[Executable tests](../../../tests/world/area-activation.test.js) · [Placement](area-placement.md) · [Script events](../scripting/events.md) · [Cutscenes](../scripting/cutscenes.md) · [Specification](../index.md)
 
-## 1. Map boot — the order things exist before anything can tick
+Keep three decisions separate. Is a map resident? Does it receive an update? Which actors can run scripts during that update? A resident map may be idle, and an actor outside the viewport may still act. The rules below follow GemRB under `gemrb/core`. The identifiers and trigger descriptions in IESDP help decode calls. The NearInfinity and WeiDU readers do not establish this runtime order.
 
-Fresh game / area travel, upstream order:
+## 1. Load a map and select the view
 
-1. **Fresh game** initializes the party's absolute area and position with
-   `Game::InitActorPos` (`Game.cpp:393–441`) and the start tables.
-   A restored game uses its saved actor state. Named travel uses the ARE
-   entrance law in [area-placement.md](area-placement.md).
-2. **`Game::GetMap`** (`core/Game.cpp:677`) → **`Map::LoadMap`** parses
-   ARE/AREV32: the **entrances** (`VEF` entries), **exits** (ST_TRAVEL regions),
-   **spawn areas**, actors (CRE headers), regions (ST_TRIGGER/ST_PROXIMITY/…)
-   and the area-script slots. Entrance **destination** fields decide where the
-   party lands when arriving _through_ an exit.
-3. **`GameControl::ChangeMap`** (`core/GUI/GameControl.cpp:2726+`): ends any
-   dialog (`EndDialog`), inserts the party via `Map::AddActor` for each PC,
-   centers the viewport on the PC (`CenterOnActor` + `MoveViewportTo(pc->Pos)`).
-   `Map::AddActor` stamps the actor's position (`Map.cpp:1722–1742`).
-   For a named arrival, `Map::MoveToNewArea` computes the entrance's
-   horizontal offset (`Map.cpp:323–326`).
-4. Only after the actors exist does the world clock start feeding
-   `Map::UpdateScripts` (§2). The area script runs first (its `OnCreation`
-   blocks see a fully-built area); actor scripts first see it after the
-   stagger (§3).
+Fresh starts use `Game::InitActorPos` and start tables (Game.cpp:393–441). Restores use saved actor state. For travel through a named entrance, resolve the destination and offsets using [area placement](area-placement.md).
 
-The active `Game.getMap` now delegates a cache miss to the existing
-`Game.loadMap`, whose sequence registers the map, places persistents and calls
-`Map.initActors` before returning (`Game.cpp:847–889`). Previously a separate
-short path skipped that initialization, and only initial browser boot manually
-compensated. New destination actors could therefore lack area backlinks.
-The host no longer calls initialization a second time. Headless tests pin the
-once-per-load call and destination actor links after actual demo travel.
+1. Look up the area by resource name. A cache hit returns its index immediately. Do not initialize actors again.
+2. On a miss optionally start the loading screen, extract the saved ARE if applicable, open the ARE stream and importer, then request the map for the current day/night phase. Extraction failure, missing importer or failed parse each set load progress to 100 and return `GEM_ERROR` before registration.
+3. Register the map. For each party record whose area matches, call `AddActor(pc, false)`. Place matching persistent NPCs, then call `InitActors`. Thus an area creation script can resolve actors supplied by the GAM as well as local ARE actors.
+4. With `SPAWN_INI`, update fog before loading INI spawns so visibility filters see the initial population. Set audio reverb from the area, complete progress and return the index (Game.cpp:665–683,828–904).
 
-**Sim**: `packages/sim/src/area-boot.js` hosts the ARE parse (entrances →
-`map.entrances` :127–131, exits :139–145, spawns :183–185, area-script slots
-:114–120). `packages/sim/src/entrance.js` separates the campaign tables
-from the named entrance offset. The web host still generates a synthetic
-PC. It uses the normal campaign placement for default boot and the first
-ARE entrance for explicit preview when one exists.
+The view changes when forced or when a supplied PC belongs to another area. Disable input and drawing across the nested load loop, clear mouse state, end dialogue and clear the hovered actor. Request the PC's area as current. Without a PC request the current area and restore the previous `LastMasterArea` afterward. Request centering only outside cutscene mode, re-enable the control and focus its window if present (GUI/GameControl.cpp:2726–2757). Party insertion belongs to loading. The view switch can reuse a populated map.
 
-## 2. The per-tick gate — `Map::UpdateScripts` (the whole answer to "global?")
+## 2. Run one map update
 
-`core/Map.cpp:424–` runs once per tick per loaded map, in this order:
+At entry mark a new traversability cache frame, scan for **any nonzero InParty**, generate actor queues and sort them. Determine the area pass from this snapshot (Map.cpp:424–475).
 
-1. `traversabilityCache.MarkNewFrame()` (:426).
-2. **`has_pcs` scan** (:428–434): any `actor->InParty` on this map?
-3. `GenerateQueues(); SortQueues();` (:435–436) — partitions actors into
-   RunScripts / Display / Ignore queues (§3).
-4. **The area gate** (:450):
-   `if (!has_pcs && !(MasterArea && !actors.empty())) return;` —
-   _an ordinary area runs no scripts at all while no party member stands in
-   it._ Master areas (overlaid areas) keep running with any actors.
-5. `if (has_pcs) Update()` (:459) — **the area script slot runs first**, then:
-6. `if (GetDialogueFlags() & DF_FREEZE_SCRIPTS) return;` (:475) — a running
-   dialog/cutscene freezes **all actor scripts on this map** (the area script
-   above already got its pass).
-7. The actor loop over the RunScripts queue, each actor entering
-   `Scriptable::Update` → `TickScripting` (§3–4).
+| Party present | Master area | Population         | Area pass                                           |
+| ------------- | ----------- | ------------------ | --------------------------------------------------- |
+| Yes           | Either      | At least one PC    | Full scriptable update, including action processing |
+| No            | Yes         | At least one actor | Process queued area actions only, then continue     |
+| No            | Yes         | Empty              | Return                                              |
+| No            | No          | Any                | Return                                              |
 
-**So: scripts run globally across the map — not just near the PC.** The
-"shouldn't things only happen where the player can see" intuition is _partly_
-the engine's actual design, but the mechanism is not a radius partition:
+Read `DF_FREEZE_SCRIPTS` **after** the area pass. If set, return immediately. A text screen opened by the area can thus prevent an actor from starting a cutscene on this update. [Dialogue](../scripting/dialog.md) starts with `DF_IN_DIALOG` and ORs in freeze when `(dlg.Flags & 7) == 0` (DialogHandler.cpp:114–126,172). For example flags 8 request freeze and flags 9 do not. Check the actual control flags because other operations may already have set them. Cutscene mode separately filters script slot evaluation (Scriptable/Scriptable.cpp:278–288). Existing orders can still drain on an eligible owner.
 
-- **Area-level**: one boolean — a party member anywhere in the area (§2.4).
-- **Actor-level hibernation** (`Map::SetPriority` `core/Map.cpp:2395–2430`,
-  called from `GenerateQueues` :2457): an actor whose `IF_ACTIVE` flag is **not**
-  set runs scripts only when `scheduled && (IsVisible(actor->Pos) ||
-ForceScriptCheck())` (:2418–2420) — when its fog tile is visible
-  (`Map.cpp:2711–2714`), or after three eligible queue checks (`Actor::ForceScriptCheck`
-  `core/Scriptable/Actor.cpp:8390–8400`). First time it qualifies it is
-  "activated" (`actor->Activate()` :2421, `Scriptable::Activate`
-  `core/Scriptable/Scriptable.cpp:608–612`). An active actor instead runs on
-  its day/night schedule (`Actor::Schedule` `core/Scriptable/Actor.cpp:8266–8273`
-  → `GemRB::Schedule(appearance, gameTime)`), with `Display` only when
-  twitching-idle (`IE_ANI_TWITCH && IF_IDLE` :2402–2403) and `Ignore` when off
-  schedule (:2407).
-- **Condition-level**: proximity _is_ how scripts are written. A block like
-  `See(LeaderOf(Myself)) && Range(LeaderOf(GroupOf(Myself)), 10)` (the AR0602
-  duergar block that fired our phantom dialog) fails by itself if nobody is
-  nearby or the leader resolves to nothing (§5). The engine does not need a
-  visibility partition because the scripts' own guards do it.
+If execution continues, follow Map.cpp:476–647 in order.
 
-The web host keeps actors with current or queued actions, movement or
-a wait out of its viewport-based idle partition
-(`Actor.cpp:8373–8382`). After work ends, the actor still ticks for
-one full script stagger. This gives the next BCS response a chance
-to start when the previous response ends off-screen. It approximates
-`ForceScriptCheck` (`Actor.cpp:8389–8397`) for recently busy actors.
-
-**Sim** (`packages/sim/src/map.js::updateScripts` :212–258): same order —
-hasPCs gate (predicate `a.isPC || game.party?.includes(a)`; upstream tests the
-`InParty` flag `Map.cpp:430`, our model marks the same actors),
-`this.script?.update(ctx)`, `game.activeDialog?.freezeScripts` early return,
-then the actor loop. **Deviation**: `runModeFor` currently always returns
-`"run"` — the hibernate/viewport partition is **not** modeled yet; every actor
-ticks every tick. This is a performance/scale deviation only (behavior matches
-GemRB for an always-awake world); hibernation is a later port.
+1. Clear the Time Stop owner if the stop has expired. Snapshot game ticks for synchronized movement. Walk the sorted RunScripts queue in reverse. Skip actors that changed maps and actors affected by [Time Stop](../magic/time-stop.md) before cleaning up effects.
+2. Clean up the actor's effects. If both state override fields are zero, a helpless actor clears `IF_JUSTDIED` and skips the remainder, except race 190 under `RULES_3ED`. Sleep alone does not trigger this branch.
+3. Call `Update`, `UpdateActorState`, then `SetSpeed(false)`. A random backoff consumes the movement branch. Repath when it expires with positive speed. Otherwise run the [movement step](movement-and-pathfinding.md). For a moving actor with speed, check nearby blockers first and count stationary steps afterward. More than ten stuck ticks during a cutscene can grant a non-bumpable actor the temporary NPCBump effect for one round.
+4. Clean up effects on the Display queue in reverse. Update doors, then containers, then map information points in index order. Process portal drawing before the deactivation check. Skip deactivated points except travel. Ordinary triggers update directly.
+5. For proximity and travel iterate the RunScripts queue again in reverse. Proximity entry records the one-based point index on the actor and requests the point's enter sound. Travel skips actors blocked by `CannotPassEntrance`, rejects dialogue travel with a message, then calls `UseExit` on entry. Play the requested sound at the trap launch point and update the point once after the loop.
+6. Call [UpdateSpawns](area-spawns.md), then regenerate and sort the queues. This second queue generation matters for dormant actor counters. There is no second party-presence check at this call site.
 
 ## 3. Stagger — why scripts don't all run on the same tick
 
-`Scriptable::TickScripting` (`core/Scriptable/Scriptable.cpp:187–190`):
-`if (Ticks % 16 != globalID % 16 && (Type != ST_AREA || Ticks > 1)) return;`
-— each non-area scriptable is evaluated every 16 ticks on a globalID-locked
-phase; the **area script is exempted while `Ticks <= 1`** so freshly loaded
-areas run their `OnCreation` blocks first. Stagger applies to RunScripts
-queue members only; the Display queue only draws.
+Apply [script scheduling](../runtime/tick-loop.md) after queue selection. At `TickScripting` entry, require `Ticks % 16 == globalID % 16` unless this is an area with `Ticks <= 1`. An actor with ID 35 passes the phase test at local ticks 3 and 19. A really dead owner without the just-died bit returns before incrementing ScriptTicks. The remaining update conditions and [action queue](../scripting/action-queue.md) determine what executes (Scriptable/Scriptable.cpp:187–223). Passing the phase test alone never promises a response.
 
-The sim's area script wrapper uses the map's global ID, reserved before
-booting the area actors. GemRB uses one object for both roles (`Map.h:282`).
-The demo's AR0602 opening script writes its area-scoped `NEWGAME` on
-tick one. The next script pass follows the map's phase. See
-[compiled variable scopes](../scripting/variables.md).
+## 4. Assign actor priority
 
-## 4. When each subsystem activates — the activation table
+Evaluate rows top down using the schedule at game time (Map.cpp:2395–2433). Visibility here comes from the map's [visibility state](fog-of-war.md).
 
-| Subsystem                             | Activated by                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Where                                             |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Area script `OnCreation`/delay blocks | every tick while `has_pcs`, first in the map tick; `OnCreation` (`Triggers.cpp:854–857`) delegates to `Scriptable::MatchTrigger(trigger_oncreation)` (`Scriptable.cpp:672`), which **consumes** the trigger the first time it matches ⇒ true only on the first pass                                                                                                                                                                                                           | `Map::UpdateScripts` :459                         |
-| Actor scripts                         | RunScripts queue per §3, gated by DF_FREEZE_SCRIPTS                                                                                                                                                                                                                                                                                                                                                                                                                           | :475+                                             |
-| **Fights (NPC→PC)**                   | `AttackedBy`/`HitBy`/`Heard` triggers matched by `Scriptable::MatchTrigger` (`Scriptable.cpp:672`); the attacker is recorded (`lastAttacker`, `objects.LastMarked` for AttackedBy `Triggers.cpp:3395–3401`) and matched through `MatchActor` (`Matching.cpp:393–456`)                                                                                                                                                                                                         | actor script                                      |
-| **NPC↔NPC fights**                    | same triggers — but the _conditions scripts write_ (`See(LeaderOf(...))` etc.) must evaluate true; unfollowed town NPCs never match (§5)                                                                                                                                                                                                                                                                                                                                      | actor script                                      |
-| Dialogs started by scripts            | `Dialogue`/`StartDialogueNoSet` actions → `BeginDialog` (`GSUtils.cpp:1109–1363`); a started dialog sets **DF_IN_DIALOG** (`GameControl::SetDialogueFlags` `core/GUI/GameControl.cpp:2784–2787` → IgnoreEvents) and usually **DF_FREEZE_SCRIPTS** (only if `dlg.flags & 7` — DialogHandler::InitDialog), and **pans the viewport** to the speakers                                                                                                                            | dialog.js / banter.js                             |
-| Player-initiated dialog               | clicking the actor → `Actor::Interact(I_INTERACT=0)` → `VerbalConstant` → `BeginDialog` (banter.md)                                                                                                                                                                                                                                                                                                                                                                           | host → sim                                        |
-| **Banters** (party chatter)           | **Game-level tick timer, not the map loop**: `Game::Update` counts down and `CheckPartyBanter` (`core/Game.cpp:2496–2543`) walks the `bantmain/banter`/`interact` tables; area scripts _mute_ it via `BanterBlock` (see `docs/engine/mechanics/scripting/banter.md`)                                                                                                                                                                                                          | Game clock                                        |
-| **Area comments**                     | same Game clock, `CheckAreaComment` (`Game.cpp:2545–2576`)                                                                                                                                                                                                                                                                                                                                                                                                                    | Game clock                                        |
-| **Trades** (stores)                   | player-initiated (`StartStore` action, `Actions.cpp:5428`, ported round 131); no world-clock activation                                                                                                                                                                                                                                                                                                                                                                       | future                                            |
-| **Traps & scripted regions**          | ARE regions owned by the map/InfoPoint/Scriptable — `ST_PROXIMITY` regions check `Entered()` **every tick regardless of what the camera sees** (`InfoPoint.cpp`, e.g. `TrapCheck`); `ST_TRIGGER` regions are their own `Scriptable`s; `ST_TRAVEL` are exits. They fire on **actor position**, not visibility — only the §2.4 area gate and §3 hibernate stop them. **Entering the region is the trigger**; a trap's dialog/fight starts with its owner's script/region action | `docs/engine/mechanics/resources/are-entities.md` |
-| Spawn points                          | `Map::UpdateSpawns` per tick while `has_pcs` (ARE spawn-area entries, `Map.cpp` `UpdateSpawns`)                                                                                                                                                                                                                                                                                                                                                                               | :475+ loop tail                                   |
+| State                                                  | Result                                    |
+| ------------------------------------------------------ | ----------------------------------------- |
+| Active, twitch stance and idle                         | Display                                   |
+| Other active                                           | RunScripts if scheduled, otherwise Ignore |
+| Inactive, twitch or die stance                         | Display                                   |
+| Other inactive, scheduled and either visible or forced | Activate and RunScripts                   |
+| Remaining actors                                       | Ignore                                    |
 
-**Direct answer to the follow-up question**: GemRB does _not_ suppress scripted
-fights/world changes outside the camera in the way the question hopes. What it
-does: (a) no scripts at all without a party member in the area; (b) dormant
-NPCs wake only when on-screen or every 3 ticks anyway; (c) scripts themselves
-guard on `See`/`Detect`/`Range`/`Allegiance`, and town NPCs' greeting blocks
-additionally guard on `LeaderOf` chains that resolve to nothing (§5). Traps,
-proximity regions and area scripts still act on a PC walking into a trigger
-from off-screen. Our sim matches (a) and the condition-level guards; (b) is a
-documented deviation (no hibernate partition yet).
+For active actors, visible avatars without avatar removal participate in hostile autopause checks. Newly activated actors meeting the same visibility and avatar conditions also signal ActorSpottedByPlayer. A forced wake in fog skips that signal.
 
-## 5. `LeaderOf` = `LastFollowed` — why town NPC↔NPC greetings never fire
+`ForceScriptCheck` is short-circuited for unscheduled or visible actors. When called, initialize a zero lastScriptCheck to the actor's Ticks, increment lastScriptCheck and test whether its difference from Ticks is at least three. On success reset to Ticks and return true (Scriptable/Actor.cpp:8390–8400). At a fixed Ticks of 20 and a zero counter, calls yield 21, 22 and then a reset to 20 with success. Counting wall-clock frames instead would give a different wake time.
 
-The AR0602 duergar-chief block (`See(LeaderOf(Myself)) &&
-Range(LeaderOf(GroupOf(Myself)), 10) && Allegiance(...)`) looked like an
-NPC↔NPC greeting that "shouldn't happen". It cannot happen in real GemRB, and
-this is the law that makes that:
+## 5. Resolve LeaderOf and GroupOf
 
-- `GameScript::LeaderOf` (`core/GameScript/Objects.cpp:408–421`): the subject
-  is `parameters->GetTarget(0)` else the **Sender**; the result is
-  `actor->GetCurrentArea()->GetActorByGlobalID(actor->objects.LastFollowed)`.
-  If `LastFollowed` is empty the Targets list is empty.
-- `objects.LastFollowed` ("gemrb extension (LeaderOf)",
-  `core/Scriptable/Scriptable.h:223`) is written **only** by follower actions:
-  `Follow` (`Actions.cpp:7156`), `RunFollow` (:7178), `ProtectObject` (:7215),
-  `FollowObjectFormation` (:7249), `MoveToObjectFollow` via
-  `Actor::SetLeader` (`Actor.cpp:8156`, call at `Actions.cpp:1520`).
-  **`Game::JoinParty` (`Game.cpp:433–`) does not set it**, and no GUIScript
-  ever does. It is set only on _summons/controlled companions_, i.e. actors
-  actually ordered to follow someone.
-- Consequence chain: an unfollowed NPC's `LeaderOf(...)` resolves to
-  **null/Nothing**. `See`/`Detect` of a null object return **0** (`SeeCore`
-  `core/GameScript/GSUtils.cpp:604–641`: `if (!actor) return 0`), and
-  `AttackedBy(LeaderOf(GroupOf(Myself)))` evaluates **false** through
-  `MatchActor` (`Matching.cpp:393–456` → `DoObjectFiltering` `Matching.cpp:54–93`,
-  chain breaks → `nullptr` when a filter yields an empty list). Every EE
-  greeting block gated on `See/Detect(LeaderOf(…))` therefore never fires —
-  **upstream never runs NPC↔NPC greeting chatter through these blocks**.
-  Greetings happen via the _player_: click → `Interact` → `VerbalConstant` →
-  `BeginDialog`, or via plain `See(Player1)`-style guards.
-- `GroupOf` (`Objects.cpp:265–284`) = same-area actors sharing the subject's
-  `IE_SPECIFIC` — town crowds mostly aren't group members either.
+Both [selectors](../scripting/object-selectors.md) take the first actor target or fall back to an actor sender. Clear the previous target list. Without a subject return the empty list.
 
-**Sim** (`packages/sim/src/game.js` `case 2` in `resolveObject`): `LeaderOf`
-is the `LastFollowed` law verbatim (null when unset; `lastFollowed` never
-written because we have no Follow/JoinParty actions yet ⇒ all `LeaderOf`-gated
-blocks evaluate false — faithful). Our earlier fallback to "#groupLeader" made
-`LeaderOf(Myself)` resolve to self, which flipped the banter.js speaker/listener
-swap law and resurrected the phantom dialog; killed with this port.
+- `LeaderOf` looks up the subject's LastFollowed global ID in its own current map and adds the result with the supplied targeting flags. A missing ID leaves the result empty. Follow, RunFollow, ProtectObject and FollowObjectFormation can populate this field (GameScript/Actions.cpp:7156,7178,7215,7249).
+- `GroupOf` reads the subject's IE_SPECIFIC, scans the **sender's** map in reverse actor order and offers matching actors to the filtered list with distance zero.
 
-## 6. `See` / `Detect` / `Range` — the exact guards scripts use
+See GameScript/Objects.cpp:265–284,408–421 and IESDP `files/ids/bg2/object.htm:13` for selector 2. In a greeting guarded by `See(LeaderOf(Myself))`, sharing a party or group cannot supply a missing LastFollowed. A valid follow relationship can satisfy the selector, leaving the sight check to decide.
 
-- `See(O)` = `SeeCore(O, GA_NO_DEAD \| GA_NO_HIDDEN, false)`
-  (`Triggers.cpp:2381–2386`); `Detect(O)` = flags `2` (`:2387–2391`) — it only
-  _skips_ the hidden filter. `SeeCore` (`GSUtils.cpp:604–641`): null ⇒ 0;
-  dead filtered unless `int0` non-zero; different area ⇒ 0; then
-  `CanSee`→`WithinRange` with feet = `GetStat(IE_VISUALRANGE)`, stat **147**,
-  seeded **28** by CRE import (`CREImporter.cpp:827` ←
-  `Scriptable::VOODOO_VISUAL_RANGE`, `Scriptable.cpp:34`; the PST-only 34
-  override, `Interface.cpp:1593–1595`, never applies to BG2).
-- `WithinRange` (`core/Core.cpp:201–204`) is an **ellipse** in searchmap
-  pixels via `Feet2Pixels` (`:175–181`): `(dx/16)² + (dy/12)² ≤ feet²`.
-  `CanSee`'s final limb `Map::IsVisibleLOS` (line-of-sight, `GSUtils.cpp:596`)
-  landed in round 93 (audit P08): `seeCore` consults
-  `target.map.isVisibleLOS(owner.pos, target.pos)` — SIDEWALL cells (and
-  DOOR_OPAQUE via the fixup) block sight — but only for **ACTOR senders**;
-  non-actor senders take the `los = HasFeature(RULES_3ED)` branch, false on
-  BG2, and return 1 on range alone (`GSUtils.cpp:581–595`, upstream's ar6102
-  SeeDeadMandal note).
-- `Range(O, I)` (`Triggers.cpp:1535–1581`): plain squared searchmap pixels vs
-  `(int0 + 1)²` (`+1` — Range(4) accepts dist²=25), DiffMode on **int1**
-  (0 ≤, 1 ==, 2 <, 3 >, 4 ≥, 5 !=).
+## 6. Evaluate See, Detect, LOS and Range
 
-## 7. Dialog freeze — the boot-time movement lock, decoded
+GemRB GameScript/Triggers.cpp:2377–2404 dispatches to GameScript/GSUtils.cpp:561–642. Compare IESDP `scripting/triggers/bg2triggers.htm:78,90,372`. Preserve the side effects even when a later condition fails.
 
-Starting a dialog sets `DF_IN_DIALOG` (⇒ IgnoreEvents;
-`GameControl::SetDialogueFlags` `GameControl.cpp:2784–2787`) and, unless the
-dlg file's `flags & 7` says otherwise, `DF_FREEZE_SCRIPTS`; the map tick then
-returns at Map.cpp:475 before the actor loop — **actors stop taking script
-actions while a dialog is open**, and the viewport pans to the speakers. The
-web host's "character can't move at boot" was a _phantom_ dialog: a fake
-always-true `See` + a Manhattan-metric `Range` made the duergar block fire
-`StartDialogueNoSet("","",0,0)` NPC↔NPC at tick ~600, ~90 ft away — freeze
-engaged, but the panel never opened because the null-ref dialog was dropped.
-Fixed by this port (guards now reject) + `game.activeDialog` watcher surfaces
-any dialog the sim opens (apps/web/main.js `Object.defineProperty` mirror,
-setter re-renders `#dlg`). `dialog.js::DialogSession.end()` clears it
-(:491), mirroring GemRB clearing the flags.
+| Trigger | Extra flags | With RULES_3ED | After sight succeeds |
+| ------- | ----------: | -------------: | -------------------- |
+| See     |           4 |              0 | Return success       |
+| Detect  |           2 |              2 | Return success       |
+| LOS     |           5 |              3 | Also evaluate Range  |
 
-## 8. Deviations summary (sim vs upstream)
+Always exclude unscheduled actors. Add GA_NO_DEAD when integer argument zero is zero, GA_DETECT for mask 2 and GA_NO_HIDDEN for mask 4. Resolve the object with these flags. Fail for a missing object, an actor failing ValidTarget, a null target area or different areas.
 
-1. Clock: 10 tps vs GemRB 15 (`script-runner.js` TICKS_PER_SECOND).
-2. `See`/`Detect` line-of-sight: closed in round 93 — `CanSee`'s
-   `Map::IsVisibleLOS` limb gates ACTOR senders, area senders stay
-   range-only per BG2 (`GSUtils.cpp:581–595`) — §6.
-3. `GetVisualRange`'s VOODOO_VISUAL_RANGE fallback for non-actor senders
-   (`Scriptable.cpp:1648–1650`) not modeled — every sender reads the seeded
-   stat, and CRE import seeds BG2 actors the very same 28
-   (`CREImporter.cpp:827`), so nothing observable differs.
-4. `runModeFor` always `"run"` — no hibernate/viewport partition (§2 end).
-5. hasPCs predicate `isPC || party.includes` ≡ upstream `InParty` flag (§2).
-6. Explicit area previews use the first ARE entrance or center. Fresh
-   boot uses the normal campaign tables (§1).
-7. EE trigger ids (e.g. 137) absent from this disc's TRIGGER.ids ⇒ numeric-id
-   fallback; trigger 137 → 5 here, expected.
-8. Dialog freeze surfaced via host watcher instead of GemRB's GUI pan (no
-   camera pan yet).
+For an actor sender use GetVisualRange. The shared helper can halve this by integer division when requested. A nonactor uses VOODOO_VISUAL_RANGE. Compare Distance from sender position to target against the directional limit below, where θ comes from AngleFromPoints(target.Pos, sender.Pos) (Core.cpp:175–181,201–204).
 
-Tests: `packages/sim/test/combat-reactions-real-disc.test.js` (real AR0601
-scripts, GRB_TEST_DATA), `script-stats-identity.test.js` (CheckStat/Time/
-Alignment/See/Range/queue-action pins), `script-registry.test.js`,
-`dialog.test.js`, `object-selectors.test.js`.
+```text
+limit = feet / sqrt((sin(θ) / 12)^2 + (cos(θ) / 16)^2)
+inRange = Distance(sender.Pos, target) <= limit
+```
+
+Ten feet gives 160 pixels along the horizontal axis and 120 vertically. A nonactor outside RULES_3ED succeeds at this point. Otherwise require map line of sight from target.SMPos to sender.SMPos. Success writes LastTrigger. Unless mask 1 is set, a distinct actor target also supplies LastSeen and LastMarked when the sender is an actor or RULES_3ED applies. This includes Detect in GemRB. The upstream comment questions retail parity for that write.
+
+**Range** resolves its own target and rejects missing or different-area targets. An actor sender immediately records LastMarked and uses its SMPos. A proximity, travel or ordinary trigger uses the use point when present, otherwise Pos. A door uses its closest approach and other senders use Pos. Convert world points to search-map coordinates, including the target's Pos. Compare squared separation with `(int0 + 1)²` using DiffCore mode int1, defaulting to less than or equal. On success record the range trigger and target ID (GameScript/Triggers.cpp:1535–1581, GameScript/GSUtils.cpp:1890–1918).
+
+For range 4, offsets (3,4) pass at 25 and (4,4) fail at 32. Both update an actor sender's LastMarked. Consequently LOS can return false with LastTrigger already written by sight and LastMarked written by Range.
+
+## 7. Check whether a map can be released
+
+Map.cpp:2607–2637 scans all actors. Any one of the following vetoes release.
+
+- Modified EA at or below EA_FAMILIAR or a positive InParty field (Scriptable/Actor.cpp:11353–11357).
+- IF_USEEXIT.
+- A current action flagged AF_CHASE whose CurrentActionTarget resolves locally to a party member.
+- Actor identity equal to the current cutscene runner.
+- MC_LIMBO_CREATURE in IE_MC_FLAGS.
+
+Otherwise CanFree succeeds. This grants permission to unload without ordering an immediate eviction. With two maps each containing a neutral nonparty actor and no other vetoes, switching the runner between them switches which map is retained. Using allegiance zero accidentally pins both through the first condition.
 
 ## Persistent NPCs at campaign boot
 
@@ -286,17 +143,9 @@ remains a separate non-BG2 item.
 `CreateCreature` loads the requested CRE, attaches the actor to the
 sender's area and uses its absolute point and `int0` facing
 (`Actions.cpp:757–760`, `GSUtils.cpp:849–918`). The point `(-1,-1)`
-means the sender's position for actor and area senders. The sim shares
-the actor builder across ARE, GAM and scripted spawns. It prepares a
-CRE asynchronously and mounts it only when the action resumes. A
-cancelled action cannot attach a late result. The port uses the
-existing walkable-cell snap for blocked points. Trap-launch placement
-and `LastMarked` are pending.
-
-The real-disc and Chromium tests run AR0602's original opening with
-CSJon and Imoen through the authored `NEWGAME.bcs` response, the rescue
-dialogue and the walk out of the cell.
-[Cutscene runner](../scripting/bcs-interpreter.md#cutscene-runner)
+means the sender's position for actor and area senders. For the demo opening, follow the authored NEWGAME response through the
+[cutscene runner](../scripting/cutscenes.md). The [BG2:EE fixture](../../../tests/scripting/cutscenes.bg2ee.test.js)
+checks the separate Enhanced Edition resources.
 
 ### Active engine region mounting
 

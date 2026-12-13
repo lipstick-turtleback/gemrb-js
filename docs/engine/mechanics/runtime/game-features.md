@@ -1,6 +1,6 @@
 # Game features and profile defaults
 
-[Game profiles](game-profiles.md) · [INI reader](../resources/ini-format.md) · [Core settings](configuration.md) · [Specification](../index.md)
+[Executable tests](../../../tests/runtime/game-features.test.js) · [Game profiles](game-profiles.md) · [INI reader](../resources/ini-format.md) · [Core settings](configuration.md) · [Specification](../index.md)
 
 Once the game type is known, resolve one setup resource and apply its values to the running engine. The file is GemRB's description of each ruleset. Reading it does not establish how the original game executable handled every rule. A campaign, a GUI alias and a game profile can differ.
 

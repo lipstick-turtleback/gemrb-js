@@ -1,17 +1,15 @@
-# Spec: dialog (DLG format + DialogHandler runtime)
+# Dialogue files, state selection and response execution
 
-Ground truth: `plugins/DLGImporter/DLGImporter.cpp`, `core/Dialog.h`,
-`core/Dialog.cpp`, `core/DialogHandler.cpp` (all read verbatim this round),
-plus the `StartDialogue` script action (`GameScript/GSUtils.cpp` ~:1109).
-The original engine runs the same conversation-graph model; GemRB's Python
-GUI draws the window — that part we replace with a JS overlay.
+[Area activation](../world/area-activation.md) · [Pause](../runtime/pause.md) · [Cutscenes](cutscenes.md) · [Specification](../index.md)
+
+A DLG describes a directed conversation graph. Keep the resource's threat response, the flags on each reply and the live control flags in separate words. A reply can queue actions that outlive the dialogue window.
 
 ## 1. DLG V1.0 file format (verified)
 
 ```
 "DLG V1.0"(8)
 dword StatesCount
-dword StatesOffset          # BG2 sets 0x34 → version 104 (has Flags);
+dword StatesOffset          # 0x34 → version 104 (has Flags);
 dword TransitionsCount          # else version 100 (no Flags field)
 dword TransitionsOffset
 dword StateTriggersOffset
@@ -20,8 +18,33 @@ dword TransitionTriggersOffset
 dword TransitionTriggersCount
 dword ActionsOffset
 dword ActionsCount
-dword Flags                 # BG2 only: dialog-level flags
+dword Flags                 # present only at version 104
 ```
+
+### Header selection and pause
+
+Read all integers little-endian. Offsets are absolute from the beginning of this DLG. Compare the eight-byte signature without case sensitivity. The version numbers 100 and 104 are internal to GemRB. Use the state offset at byte 12 to distinguish files with identical signatures (plugins/DLGImporter/DLGImporter.cpp:16–46).
+
+| State offset | Flags source                                                     | Consequence                                                                                                                      |
+| ------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 0x30         | No field. Synthesize 0 if FORCE_DIALOGPAUSE is set, otherwise 1. | [Profile defaults](../runtime/game-features.md) request freeze for BG1, IWD and HoW. BG2 and the three EE profiles synthesize 1. |
+| 0x34         | Read u32 at 0x30.                                                | Use the file value regardless of profile.                                                                                        |
+| Other        | GemRB takes the same flag branch as 0x30.                        | Validate actual section bounds separately. The tools disagree outside the two standard layouts.                                  |
+
+NearInfinity reads the word when the state offset exceeds 48 (DlgResource.java:107,304–305). WeiDU uses zero at 48 and reads the word for other offsets (src/dlg.ml:119). Its zero represents the absent file field. Runtime defaults still depend on the profile. IESDP file_formats/ie_formats/dlg_v1.htm:132–142 associates the low three bits with hostility responses and the removal of automatic pause.
+
+[Indexed resource census](../../archive/audits/audit-cutscenes-2026-12-13.md#dialogue-freeze-cross-check) before loose overrides, counted by file layout and exact header word.
+
+| Installation | Short header | Long, 0 | Long, 1 | Long, 2 | Long, 4 |
+| ------------ | -----------: | ------: | ------: | ------: | ------: |
+| BG2 demo     |         1124 |     903 |     171 |     519 |       4 |
+| BG:EE        |            0 |    1258 |       0 |       0 |       0 |
+| BG2:EE       |            0 |    2884 |       0 |       0 |       0 |
+| IWD:EE       |            0 |     212 |       0 |       0 |       0 |
+
+For example, the BG2 profile synthesizes 1 for a short file, while an explicit long-header zero requests a freeze in the same game. Treating every file in that installation alike changes the behavior of hundreds of conversations.
+
+### State and transition records
 
 **State record — 16 B** at `StatesOffset + i*16`:
 `strRef`(player-visible state text), `firstTransitionIndex`,
@@ -40,12 +63,24 @@ pointing to **plain text, one BCS-style line per trigger/action**
 `GenerateTrigger`/`GenerateAction` compilers the BCS interpreter uses.
 Zero-length state trigger = no condition (nullptr).
 
-Transition flag bits (`IE_DLG_TR_*`, from `Dialog.h`/`Scriptable.h`
-adjacent headers — use `plugins/DLGImporter` + `core/Dialog.h` as the
-port's table source): `TR_FINAL`, `TR_TEXT`, `TR_JOURNAL`, `TR_TRIGGER`,
-`TR_ACTION`, `TR_UNSOLVED`, `TR_SOLVED`, `TR_IMMEDIATE`, `TR_ADDJOURNAL`;
-journal section sub-bits live at `flags >> 16`. Dialog-level flags:
-`IE_DLG_IMMEDIATE` and the 3 pause bits (§3).
+For state conditions only, trigger index 0xffffffff reads trigger zero. The order array still uses the original unsigned index. Initialize one zero entry per state, assign only when the index is below StatesCount, and let later assignments overwrite earlier ones. An out-of-range condition index after remapping yields no condition. A transition index outside TransitionsCount returns null (DLGImporter.cpp:55–103,147–169).
+
+| Transition mask | Interpretation in GemRB                                                         |
+| --------------- | ------------------------------------------------------------------------------- |
+| 0x001           | Player text present, otherwise invalidate textStrRef                            |
+| 0x002           | Compile transition condition                                                    |
+| 0x004           | Compile action list                                                             |
+| 0x008           | Final reply                                                                     |
+| 0x010           | Journal entry present, otherwise invalidate journalStrRef                       |
+| 0x020           | Uncertain interjection semantics in the upstream comment                        |
+| 0x040, 0x100    | Unsolved and solved, respectively. Contribute 1 and 2 to the section map index. |
+| 0x080           | Add-journal marker. UpdateJournalForTransition still gates on 0x010.            |
+| 0x200           | Immediate. Omit the BreakInstants delay for this reply.                         |
+| 0x400           | EE clear-actions bit marked unimplemented upstream                              |
+| 0x4000          | GemRB quest group extension                                                     |
+| 0x00ff0000      | Journal group byte, shifted down by 16                                          |
+
+See core/Dialog.h:17–30, plugins/DLGImporter/DLGImporter.cpp:103–127 and core/DialogHandler.cpp:35–47,273–299. A reply with flags 0x00030250 therefore adds an unsolved entry in group 3 and sets immediate execution. It does not choose whether entering the conversation pauses the game.
 
 ## 2. Runtime objects
 
@@ -101,15 +136,14 @@ BeginDialog(dialogRef | actor.dialog(GD_NORMAL)):
   no state → dialog silently fails (that's why some NPCs say nothing)
   core->ToggleViewsEnabled(false)       # freeze panning
   viewport pan to target at DIALOG_MOVE_SPEED
-  flags = DF_IN_DIALOG | (dlg.Flags&7)==0 ? DF_FREEZE_SCRIPTS : 0
+  flags = DF_IN_DIALOG
+  if (dlg.Flags & 7) == 0: flags |= DF_FREEZE_SCRIPTS
       # dialog-level pause bits: bit0 Enemy(), bit1 EscapeArea(),
       # bit2 nothing — and all-zero ⇒ scripts freeze during dialog
-  gc.SetDialogueFlags(flags)
+  gc.SetDialogueFlags(flags, OR)
 ```
 
-`DF_FREEZE_SCRIPTS` here is the _same_ ref-counted freeze as pause — a
-dialog with no pause bits keeps the world running while the window is
-open (BG2's "game continues behind dialog").
+The [pause bit](../runtime/pause.md) has no reference count. A header value of 0 or 8 sets freeze. A value of 1, 2 or 4 leaves a pre-existing freeze intact and permits an unpaused game to continue. Ending the dialogue resets the entire control flag word (DialogHandler.cpp:114–126,172). The game loop samples freeze at entry and an [area update](../world/area-activation.md) checks it again after area actions. These two observations can differ within one frame.
 
 The structural script runtime registers the `Dialogue`, `StartDialogue`,
 override, interrupt, no-set, player and banter action variants. They resolve

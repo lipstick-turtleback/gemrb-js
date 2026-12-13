@@ -1,5 +1,7 @@
 # Spec: savegame structure (GAM / SAV / WMP) and save/load flow
 
+[Executable tests](../../../tests/persistence/save-files.test.js)
+
 Ground truth: `core/SaveGameIterator.cpp` (`DoSaveGame` :387),
 `core/Interface.cpp` (`CompressSave` :3895), `plugins/SAVImporter/SAVImporter.cpp`,
 `plugins/GAMImporter/GAMImporter.{h,cpp}` — all read verbatim this round.
