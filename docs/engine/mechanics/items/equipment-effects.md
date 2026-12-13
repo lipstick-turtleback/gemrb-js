@@ -6,10 +6,11 @@ Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
 `core/Scriptable/CombatInfo.h` (`ToHitStats`),
 `core/EffectQueue.cpp` (timing law, `RemoveEquippingEffects`),
 `plugins/ITMImporter/ITMImporter.cpp` (block + extended-header layout),
-`plugins/FXOpcodes/FXOpcodes.cpp` (op 2, op 98). Ported in
-`packages/sim/src/equip-effects.js`, `packages/core/src/formats/itm.js`,
-`packages/sim/src/combat.js` + the equip/unequip handlers in
-`apps/web/main.js`.
+`plugins/FXOpcodes/FXOpcodes.cpp` (op 2, op 98). Ported at the same paths
+under `packages/engine/src/`: `core/Inventory.js` (`equipItem`,
+`addSlotEffects`, `removeSlotEffects`), `core/Item.js` (`getEffectBlock`),
+`core/EffectQueue.js` (`removeEquippingEffects`) and
+`plugins/ITMImporter/ITMImporter.js`.
 
 Equipping effects are how an **item sitting in a slot** changes gameplay
 stats: armor AC, ring bonuses, regeneration. They are effect records stored

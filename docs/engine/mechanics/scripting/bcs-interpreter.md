@@ -258,13 +258,14 @@ These historical observations refer to the early simulation. Use sections 1–7 
   int0 **unsigned** (`(ieDword) int0Parameter`) — a negative int0 wraps and
   only ever satisfies `LT`.
 - **Contact distance is an action law, not a trigger law**:
-  `personalDistancePx` (spells.js, `max(0, hypot − c2r(a) − c2r(b))`,
-  contact at 24px with circleSize 1) gates `Attack`'s walk-or-swing limb
+  `PersonalDistance` (`max(0, hypot − c2r(a) − c2r(b))`, contact at 24px
+  with circleSize 1; port `personalDistance` in `core/Core.js`) gates `Attack`'s walk-or-swing limb
   (`Actions.cpp:5295` → `AttackCore` GSUtils.cpp:1512–1602: walk while
   `!WithinPersonalRange(attacker, target, weaponRange)`, `weaponRange =
 GetWeaponRange(equipped)`, **+10 for doors/containers**, `:1568–1571`,
-  limb `:1584`); the sim reads no ITM range and walks to full personal
-  contact (weaponRange ≡ 0 ft — documented deviation). `GetVisualRange`
+  limb `:1584`); the engine's `AttackCore` (`core/GameScript/GSUtils.js`)
+  reads `getWeaponRange` and adds the same +10. (The retired sim read no ITM
+  range and walked to full contact.) `GetVisualRange`
   caps **spell** casting distance instead (`Spell::GetCastingDistance`
   `Spell.cpp:333/353`), riding the CRE-import-seeded 28 ft
   (`CREImporter.cpp:827`, see §10 — an earlier draft of this section
@@ -359,8 +360,9 @@ activation laws out of GemRB produced the map-level spec
   bookkeeping remains skipped (no objects bag).
 - **`Range` (0x1b)** (`Triggers.cpp:1535–1581`): raw squared px vs `(int0+1)²`
   (the `+1` is real — `Range(4)` accepts dist² 25), DiffMode on **int1**
-  (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. The old sim used
-  Manhattan px and always-≤ — both replaced with the law (this alone kills the
+  (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. Port:
+  `core/GameScript/StatTriggerLinks.js`. The retired sim used Manhattan px
+  and always-≤; the law replaced both (this alone kills the
   phantom dialog's 90-ft trigger).
 - **Clock family** (`Triggers.cpp:3262–3288`) rides `GemRB::Schedule(mask,
 GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): `hour_sec = 300`, `hour_size = 4500`,
@@ -1176,13 +1178,9 @@ the CRE index error for an out-of-range record, since `ReadItem` also returns
 null for authored `no_drop` rolls (`CREImporter.cpp:1119–1134`,
 `Interface.cpp:3464–3474`).
 
-The remaining session
-line, `[EffectQueue] opcode 215 unported`, is op 215 `PlayVisualEffect` —
-upstream _has_ a handler (`FXOpcodes.cpp:6123–6200`), but it paints a
-VEF/VVC cell: pure presentation with no model state (rule 5), so the skip
-is routine and the sim logs it at **DEBUG** (`spells.js`,
-`"opcode 215 PlayVisualEffect skipped (presentation-only)"`), while every
-other unported opcode keeps its WARNING-once.
+Op 215 `PlayVisualEffect` (`FXOpcodes.cpp:6123–6200`), once logged as
+unported in this session, now has its engine handler (`fxPlayVisualEffect`
+in `plugins/FXOpcodes/handlers.js`).
 
 **SaveGame** (BG2 opcode 190) releases immediately after dispatching the
 numbered request from `int0` (`Actions.cpp:6194–6212`,

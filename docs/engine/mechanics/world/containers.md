@@ -4,8 +4,7 @@ Law source: `_blobs_/gemrb-master/gemrb/` — `core/TileMap.cpp`, `core/Map.cpp`
 `plugins/AREImporter/AREImporter.cpp`, `core/Interface.cpp`, `core/GameScript/Actions.cpp`,
 `core/Scriptable/Container.{h,cpp}` and `core/Scriptable/Highlightable.{h,cpp}`.
 Implementation: `packages/engine/src/core/Scriptable/Container.js` and its live
-`Highlightable.js` base, mounted by the engine ARE importer and map registry. The
-`packages/sim` paths mentioned below are archived historical references, not the live engine.
+`Highlightable.js` base, mounted by the engine ARE importer and map registry.
 
 ## 1. Containers are map entities, not items
 

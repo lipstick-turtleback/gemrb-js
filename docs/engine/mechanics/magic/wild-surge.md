@@ -69,41 +69,20 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
 | Sequencer:Store      | 0x100  |
 | Sequencer:Create     | 0x101  |
 
-## Port (packages/sim/src/spells.js)
+## Port
 
-- `checkWildSurge(caster, spell, game)` → `{ surged, check, resRef, message }`.
-  Ports steps 1–8 verbatim. `surged` = `0 < check < 100`; `resRef` = the
-  wildmag.2da surge spell (or null for a missing/hardcoded row). The caller
-  resolves existence: a real spell replaces the cast, a missing one aborts.
-- `containsTamingOpcode(spell)` / `TAMING_OPCODES` — step 5.
-- `ensureSurgeTable(game)` — parses the vendored wildmag.2da into
-  `game.surgeTable` (`{spell, message}[]`).
-- `surgeCasterLevel(caster)` — `GetCasterLevel` stand-in: `caster.level` (the
-  sim has no class-stat system; same convention as `spellCastingTicks`).
-- Wired into `continueCast` (the `CastSpell` arm) after `lastSpellTarget`: the
-  result is cached on `cast._surge` so an async-load hold does not re-roll; a
-  cached surge spell replaces `cast.spell`/`cast.resRef` synchronously, an
-  uncached one loads async (cast holds), a missing one releases the cast with
-  `{ok:false, reason:"wild surge"}`. The "Wild Surge" display rides the
-  `onWildSurge` host seam.
-- Constants: `SF.HLA`/`SF.TRIGGER` (spells.js), `STAT.CHAOSSHIELD=189`
-  (stats.js).
+`packages/engine/src/core/Scriptable/Scriptable.js` ports the whole chain at
+upstream's places: `checkWildSurge` (`Scriptable.cpp:1425–1493`, called by both
+`castSpell` and `castSpellPoint`), `handleHardcodedSurge`
+(`Scriptable.cpp:1495–1598`, every case including the case '3' rerolls with the
+saved `WMLevelMod`) and `modifyProjectile` (`Scriptable.cpp:696–795`, which
+applies `wildSurgeMods`). The caster level comes from `getCasterLevel`, the
+Chaos Shield avert decrements opcode 299's Parameter1 through
+`decreaseParam1OfEffect`, and the messages go through `DisplayMessage`.
 
-## Deviations / unported follow-ups
-
-- **HandleHardcodedSurge case '3'** (Scriptable.cpp:1524–1560): the recursive
-  surge rerolls are **fully dug (round 377) but still unported** — see the exact
-  law below. The random-known-spell ('7') landed round 304 (the flat actor.spells
-  array filtered by spellLevel via the hot cache → replacement_spell, re-surged by
-  the cast loop). The other cases (0/1/2/4/5/6/8, '+', default) are ported
-  (round 277).
-- **Chaos-shield counter decrement** (:1464 `DecreaseParam1OfEffect`): ported round
-  305 — the avert (`check=0`) decrements the ChaosShieldModifier (op 299) Parameter1
-  via `fxqueue.decreaseParam1OfEffect(299, 1)`; the ChaosShield message rides
-  onDisplayString.
-- **GetCasterLevel** class-stat precision: `caster.level` stands in for
-  `GetBaseCasterLevel + CastingLevelBonus` (no class-stat system).
-- **Wild Surge / ChaosShield display**: host seam (`onWildSurge`), not sim text.
+The retired `@grb/sim` port (rounds 267–377) stood in `caster.level` for
+`GetCasterLevel`, left case '3' unported and showed messages through a host
+seam. None of those deviations apply to the engine.
 
 ## HandleHardcodedSurge law (dug round 276 — ported round 277)
 
@@ -166,7 +145,7 @@ recursive-cast / spellbook known-spell infrastructure); ADDTYPE applies the
 non-self features via one shared-roll `applySpellEffects` pass (GemRB uses
 per-feature `core->ApplyEffect`); the `+` extra cast skips a cold cache.
 
-## Case '3' exact law (dug round 377 — port pending)
+## Case '3' exact law (dug round 377)
 
 `HandleHardcodedSurge` case '3' (Scriptable.cpp:1524–1560) — "roll param1 more
 times". Dug verbatim so the port need not re-read upstream:
@@ -207,28 +186,13 @@ bool noInterrupt=false, int level=0)` (Scriptable.h:384); `CastSpellEnd(int
 level, bool keepStance)` (:387). `SpellCast(instant=true)` only zeroes the
 casting time (Scriptable.cpp:1380–1382) — delivery is still at End.
 
-**CastSpellPoint DOES surge (correction):** `CastSpellPoint` calls
-`CheckWildSurge()` at Scriptable.cpp:1286, exactly like `CastSpell` (:1329). The
-sim's `continueCastPoint` currently skips it (its comment claiming "the Force
-wrappers bypass the wild surge upstream" is wrong — noInterrupt does not gate
-CheckWildSurge). Porting case '3''s point branch requires adding the surge check
-to `continueCastPoint` first.
-
-**Sim port shape (planned):** case '3' saves/sets FORCESURGE and parks loop state
-on `wildSurgeMods.reroll`; `continueCast`/`continueCastPoint` move it onto
-`cast._surge._reroll` and drive it (`driveSurgeRerolls`), running each reroll as a
-full inner cast (SC.INSTANT, deplete=false) through the same pipeline so async
-surge loads, case '7' and nested case '3' all ride the existing machinery. The
-inner cast's post-surge `resRef`/`spell` chain into the next iteration and finally
-into the outer cast. WMLevelMod has no sim analog (surgeCasterLevel is a fixed
-`caster.level`, no wild-mod roll) — the fixed level has the same no-reroll net
-effect; document as a deviation. keepStance is unmodelled (animation).
+**CastSpellPoint surges too:** `CastSpellPoint` calls `CheckWildSurge()` at
+Scriptable.cpp:1286, exactly like `CastSpell` (:1329); `noInterrupt` does not
+gate it. The engine's `castSpellPoint` makes the same call, so case '3' rerolls
+cast at the saved target position when there is no target actor.
 
 ## Tests
 
-`packages/sim/test/wild-surge.test.js` — 17 pins: the roll gate (surgemod /
-forcesurge / low-roll), HLA + trigger + taming skips, the caster-level bonus and
-the forcesurge==7 skip, the chaos-shield avert, the check≥100 / check≤0 normal
-casts, cutscene suppression, the vendored table parse, and the continueCast
-integration (surge replaces the spell; missing surge spell aborts; no surge stat
-casts normally).
+`packages/engine/test/batch83-wild-surge.test.js` (round 550) pins
+`CheckWildSurge`, `HandleHardcodedSurge`, `CastSpell` / `CastSpellPoint` and
+`DirectlyCastSpell*` against `Scriptable.cpp:1219–1598`.

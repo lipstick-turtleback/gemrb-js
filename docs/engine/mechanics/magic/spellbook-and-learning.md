@@ -217,21 +217,17 @@ That row can capture a Cavalier mask passed through the shared fighter
 callback, causing `ApplyKit` to use the base paladin CLAB
 (`Actor.cpp:803–809`). The port retains GemRB's lookup order.
 
-## Deviations / port gap (why deferred)
+## Port
 
-The port's spellbook is a simplified model: `actor.spells` (known-resref array) +
-`cre.memorizedSpells` (actor-save.js:151/234, chargen.js mageSpells). It lacks:
-
-- the **INT learn-chance table** (`GetIntelligenceBonus` / intmod) — ability-bonuses.js
-  has STR/CON/DEX only;
-- **Spellbook.LearnSpell** (book types / levels / memorization, returns the XP level);
-- **GetBookMask** (which spellbooks the actor has).
-  Porting op 147 faithfully needs that subsystem first; the opcode handler itself is a
-  thin wrapper over LearnSpell.
-
-> Note (round 656): the faithful `Spellbook` class (`packages/engine/src/core/Spellbook.js`)
-> now exists with book types / levels / memorization and `LearnSpell`; the simplified
-> `actor.spells` model above is the legacy sim layer being replaced (strangler pattern).
+The engine ports the subsystem this page describes:
+`packages/engine/src/core/Spellbook.js` (`learnSpell`, `Spellbook.cpp:459–501`,
+with book types, levels and memorization) and `core/Scriptable/Actor.js`
+(`LearnSpell` with the Intelligence learn chance from
+`GameData.getIntelligenceBonus`, and `getBookMask`, `Actor.cpp:11293–11303`).
+The op 147 handler in `plugins/FXOpcodes/handlers.js` is the thin wrapper over
+`LearnSpell` that upstream has. The retired `@grb/sim` kept a simplified
+known-resref array (`actor.spells`) with none of these, which is why older
+rounds recorded this section as a port gap.
 
 ## Charging and sorcerer memory (Spellbook.cpp)
 

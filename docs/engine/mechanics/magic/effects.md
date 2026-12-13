@@ -186,7 +186,8 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
 - refused (`:1135–1138`, `EffectQueue.h:194`). `Map::UpdateEffects` also
   iterates actors in **reverse** (`while (i--)`, `Map.cpp:1602–1608`) — the order
   is load-bearing for the shared RNG stream. Pins:
-  `packages/sim/test/effect-result-semantics.test.js`.
+  `packages/engine/test/effectqueue-apply.test.js` (the `ApplyEffect` entry
+  gates and result handling, `EffectQueue.cpp:1129–1283`).
 
 ### Spell duration and periodic area effects
 
@@ -442,12 +443,11 @@ The opening sends Irenicus to (3036, 3443).
 Opcode 238, Disintegrate, checks `IE_DISABLECHUNKING` and the IDS filter
 (`FXOpcodes.cpp:6899–6913`, `EffectQueue.cpp:180–238`). The demo's
 `SPWI056` uses value 0, which matches any creature. GemRB rewrites the
-effect to Death with type `0x200` (`FXOpcodes.cpp:1474–1476`). The sim
-applies its shared death handling immediately, records the disintegration
-damage type and clears the creature's searchmap stamp. The full Death
-opcode, visual effects and difficulty-dependent item destruction
-(`Actor.cpp:5796–5811`) remain pending. The real-data opening test checks
-that the spell kills `ISHADDUD`.
+effect to Death with type `0x200` (`FXOpcodes.cpp:1474–1476`). The engine's
+`fxDisintegrate` (`plugins/FXOpcodes/handlers.js`) makes the same rewrite, the
+Death handler maps `0x200` to `DAMAGE_DISINTEGRATE`, and
+`Actor.checkOnDeath` destroys destructible items above Core difficulty before
+the loot drop (`Actor.cpp:5796–5811`).
 
 ### Radiant Mephit casting pause
 
@@ -463,17 +463,17 @@ The action queue still advances (`Scriptable.cpp:180–184`).
 `Map::DoStepForActor` keeps a paused actor's path in place
 (`Map.cpp:678–687`, `Actor.cpp:6682–6687`), and `AttackCore` resets
 round timing and releases an attempted attack (`GSUtils.cpp:1519–1522`).
-The sim reasserts the modifier through the expiry pass and clears it
-on the next refresh (`EffectQueue.cpp:1212–1216/1272–1277`).
-The browser selects the idle stance while a paused actor has a path.
-GemRB also skips its auto-deselection test during the hold
-(`Actor.cpp:7886–7890`). The sim has no automatic deselection pass.
+The expiry pass reasserts the modifier and the next refresh clears it
+(`EffectQueue.cpp:1212–1216/1272–1277`). GemRB also skips its
+auto-deselection test during the hold (`Actor.cpp:7886–7890`); the engine's
+`Actor.updateActorState` (`core/Scriptable/Actor.js`) makes the same
+`IE_CASTERHOLD` check.
 
 ## 6. Tests
 
-- ✔ delayed-effect transitions 3→0/4→1/5→8 at onset GameTime, 0-duration
-  once-only semantics, NOT_APPLIED tombstoning, Cleanup sweep —
-  `packages/sim/test/effects.test.js` (round 19).
+- ✔ delayed-effect transitions at onset GameTime, duration expiry and
+  NOT_APPLIED / ABORT tombstoning — `packages/engine/test/effectqueue-apply.test.js`
+  (`EffectQueue.cpp:1196–1283`).
 - fx V2 read/write round-trip on synthetic record; cross-check field
   offsets against `docs/en/Engine/Effects.txt` table.
 - save-success transitions (power-based roll with seeded RNG).

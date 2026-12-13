@@ -1,10 +1,12 @@
 # Door open/close law
 
-**Status: ported (round 70)** — `packages/sim/src/doors.js` (`Door` model) +
-`packages/sim/src/searchmap.js` (`paintDoor`) + `packages/sim/src/thieving.js`
-(`tryPickDoorLock`) + `packages/sim/src/script-actions.js` (`OpenDoor` /
-`CloseDoor`), booted by `packages/sim/src/area-boot.js`; tests
-`packages/sim/test/doors.test.js` + `packages/sim/test/pathfinder.test.js`.
+**Implementation:** `packages/engine/src/core/Scriptable/Door.js`
+(`Door.cpp`: `SetDoorOpen`, `UpdateDoor` with its searchmap repaint,
+`TryPickLock`, `TryBashLock`) on the `Highlightable.js` base, with
+`TileMap.updateDoors`; the `OpenDoor` / `CloseDoor` / `UseDoor` actions are in
+`core/GameScript/ActionLinks.js`. Tests: `door-verify.test.js`,
+`batch67-door.test.js`, `r1524-action-door-cluster.test.js`. The first port
+(round 70) lived in the retired `packages/sim`.
 All cited lines are GemRB master (oracle `_blobs_/gemrb-master/gemrb/`).
 The ARE record layout and the `TryBashLock`/`BashDoor` law live in
 `mechanics/resources/are-entities.md` §3.10 and `mechanics/scripting/bcs-interpreter.md` §13; this file
@@ -214,7 +216,7 @@ Pick-mode door click runs `GameControl::TryToPick`
   (`:2536–2541`), pos/distance via `GetClosestApproach` (`:2542`);
   **ST_CONTAINER**: pos = container `Pos`, distance plain
   `Distance(Pos, actor)` with **no radius term** — the `Point×Scriptable`
-  overload (`Core.cpp:36–42`; our `spells.js distancePx`;
+  overload (`Core.cpp:36–42`; port `distance` in `core/Core.js`;
   `:2543–2546`), in contrast to BashDoor's container limb which subtracts
   the sender's radius (`Core.cpp:44`, `Actions.cpp:6625`); any other type
   → release (`:2547–2549`). In range, `TryPickLock` runs **only when

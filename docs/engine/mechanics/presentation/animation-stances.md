@@ -141,13 +141,14 @@ Every `facing` value in the sim is a GemRB `orient_t` (`Orientation.h:16–45`):
 NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
 `ReflectOrientation(o)` is `o ^ 8`.
 
-`packages/sim/src/orientation.js` is the single home (frozen `ORIENT`,
-`MAX_ORIENT = 16`, `clampOrientation`, verbatim `GetOrient` port):
+`packages/engine/src/core/Orientation.js` is the single home, a port of
+`Orientation.h` (frozen `Orient`, `MAX_ORIENT = 0x10`, `clampToOrientation`,
+`reflectOrientation`, `getOrient`, `getNextFace`):
 
 - Every facing writer goes through `getOrient(dx, dy)`: the movement law sets
   facing from the old→new displacement of every committed step
-  (`Movable.cpp:540`; deviation: upstream's slow-turn `NewOrientation` is
-  unmodelled — we snap), script `Attack`/`FaceObject` face the target via
+  (`Movable.cpp:540`; `Movable.js` keeps upstream's slow turn through
+  `NewOrientation`), script `Attack`/`FaceObject` face the target via
   `faceTarget` (`Actions.cpp:4484`), spell facing, ARE spawn placement (ARE /
   CRE / BCS orientation values **pass through raw** — they already store the
   enum).
@@ -157,7 +158,8 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
 - History (round 77): our pre-fix formula `round(atan2(dx, −dy) / 22.5) % 16`
   equals the correct value `^ 8` — every actor faced **180° opposite** its
   motion, which the user saw as "always fighting with the back of the
-  enemy". A `^ 8` regression pin in `orientation.test.js` guards it.
+  enemy". The retired sim's `orientation.test.js` pinned the `^ 8` regression;
+  the engine's `r1361-orientation.test.js` pins the `Orientation.h` helpers.
 - Non-actor `atan2` callers (pathfinder bearing `orient8()`, goal/projectile
   aim angles) are bearing math, not `facing` — intentionally not converted.
 

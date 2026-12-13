@@ -133,15 +133,16 @@ Deviations (all deliberate, all in the code comments too):
 
 ## The equipment slot domain — SLOTTYPE rows **are** the slots (round 77)
 
-`packages/sim/src/equip.js` + `apps/web/ui/slots.js`. The law, dug in two
+Engine: the slot table is `Interface.slotTypes` (`core/Interface.js`,
+`Interface.cpp:2737–2740`), read by `core/Inventory.js`. The law, dug in two
 passes (the slot matrix landed with the first equip port, decisions.md
 2026-11-08; round 77 fixed the row domain and killed "equipping any items
 seems to not work at all"):
 
 - **Row NAME = slot index.** `InitSlotTypes` does `i = strtounsigned(rowname);
 slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
-  its file position, addresses `slotTypes[]`. BG2 demo truth (dump-pinned in
-  `equip-real-disc.test.js`): 0 amulet (mask 32), 1 armor (2), 2 belt (64),
+  its file position, addresses `slotTypes[]`. BG2 demo truth (first dump-pinned by the
+  retired sim's `equip-real-disc.test.js`): 0 amulet (mask 32), 1 armor (2), 2 belt (64),
   3 boots (128), 4 cloak (1024), 5 gauntlets (8), 6 helmet (1), 7/8 rings
   (16), 9 off-hand (260 = shield|weapon, **effect 6 LEFT**), 10 fist (mask 0,
   effect 2), 11–14 quiver (512, effect 5), 15–17 quick item (2048), **18–33

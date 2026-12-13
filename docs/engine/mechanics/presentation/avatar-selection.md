@@ -351,24 +351,19 @@ correctly). `decodeBmp` already yields top-left-origin RGBA.
 
 CRE colors: four palettes (body/weapon/shield/helmet) × seven slots; BG2 CREs
 store the **body** palette as 7 bytes at `0x2C8` (`CREImporter.cpp:849–858`;
-our `cre.js` parses exactly that). `SetupColor`'s `randcolr.2da`
+`plugins/CREImporter/CREImporter.js` reads exactly that). `SetupColor`'s `randcolr.2da`
 randomization (`:761–798`) is a **pass-through** — the table is absent from
 the demo install, so colors arrive verbatim (documented deviation; same in
 GemRB with this install).
 
-Port: `packages/core/src/formats/paperdoll.js` (`palettesFromImageRows`,
-`setupPaperdollPalette` — pure core, no I/O); host glue `apps/web/sprites.js`
-`palettes16()` (fetches+decodes `mpalette.bmp` through the scheduler, cached
-per scheduler; null on miss → embedded palette, a deviation from GemRB's UB)
-and `bodyPaletteFor()` (null = keep embedded; otherwise the override passed to
-`Bam.decodeFrame`); sim carries the data (`actor.colors` seeded in
-`packages/sim/src/area-boot.js`). Deviations: `MaybeUpdateMainPalette`'s
-reseed (`:281–292`) skipped; PC actors have no GAM colors → all-zero defaults
-(matching GemRB's zero-initialized `Colors`). Tests:
-`packages/core/test/paperdoll.test.js` (golden buffer incl. the `0xa8` gap)
-and the `bodyPaletteFor` case in `apps/web/sprites.test.js`; visually verified
-on AR0602 (Shadow Thief `CHMB1` + duergars render paperdoll colors instead of
-rainbow).
+Port: `packages/engine/src/core/Paperdoll.js` (`palettesFromImageRows`,
+`setupPaperdollPalette`, from `CharAnimations.cpp:2930–2986` and
+`Interface.h:643–662`). `MaybeUpdateMainPalette`'s reseed (`CharAnimations.cpp:281–295`)
+is `CharAnimations.maybeUpdateMainPalette` (`core/CharAnimations.js`). Tests: `paperdoll.test.js`
+(golden buffer incl. the `0xa8` gap) and `gui-paperdoll.test.js`. The first
+port (the retired `packages/core` and `apps/web` hosts) was visually verified
+on AR0602: Shadow Thief `CHMB1` and the duergars render paperdoll colors
+instead of rainbow.
 
 ## Verified probes (BG2 demo, 2026-11-08)
 

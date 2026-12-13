@@ -4,8 +4,7 @@ Ground truth: `core/Scriptable/Movable.cpp`, `core/PathFinder.cpp`,
 `core/Map.cpp`, `core/Scriptable/Actor.cpp` (GemRB master; lines verified
 this round). The direct engine supports GemRB's immediate, zero-worker
 queued, and worker-backed request modes. Immediate is the default in the
-absence of an injected worker factory. The legacy sim retains its
-synchronous route implementation.
+absence of an injected worker factory.
 
 ## 1. Coordinates & maps
 
@@ -33,12 +32,11 @@ synchronous route implementation.
   overwrite walkable terrain but never walk through walls; doors repaint
   the shared map on open/close, actors re-stamp after.
 
-The sim tracks the exact cell, size and actor key painted by each
-`Movable`. The next step or `AreaMap.moveActorTo` clears that footprint,
-mirroring the `ClearSearchMapFor` call on removal (`Map.cpp:2588–2600`).
-`oldPos` can still refer to the preceding step, so using it for cleanup
-left the current footprint behind after a crossing. The travel regression
-walks across several cells, transfers the actor, and checks the source grid.
+The engine keeps upstream's `ActorSearchMapData` records (`PathFinder.h:44–51`:
+identity, position, searchmap cell, circle size, PC flag) and repaints through
+`ClearSearchMapFor` (`PathFinder.cpp:647–700`), which removal also calls
+(`Map.cpp:2588–2600`). Both live in `core/PathFinder.js`, pinned by
+`search-map-runtime.test.js`.
 
 ## 2. DoStepForActor + DoStep (per tick, Map.cpp:678 → Movable.cpp)
 
@@ -79,7 +77,10 @@ StepTime, modal reset and comment timing still arrive through engine
 services. Worker request lifecycle and stale-result trimming remain
 follow-up ports (`Actor.cpp:5310–5384`, `Movable.cpp:585–615,648–696`).
 
-The following pseudocode describes the legacy simulation.
+The following pseudocode summarizes GemRB's `DoStepForActor` and `DoStep`.
+It was first written for the retired `@grb/sim`, so its "sync port" side notes
+describe that port; the engine's `core/Scriptable/Movable.js` follows the
+upstream states directly.
 
 ```
 DoStepForActor(actor, ticks):
@@ -453,25 +454,25 @@ with `w = h = 2` — used by `FindPath`'s goal test). Both share
 `IsNoOpaqueBlockerOnTheLine`. The cell overload's `current === target` entry
 test (`Step` returns false immediately, PathFinder.h:388) is why a cell always
 "sees" itself — and why `FindPath` needs no sight gate on its exact-goal-cell
-leg (PathFinder.cpp:453). Port: `GridRayCast` (statics `fromPixels`/
-`fromCells`), `isVisibleLOS` + `isVisibleLOSFromCells` (the shared
-`noOpaqueBlocker` walk), and the `pfSight = true` option on `findPath` in
-`packages/sim/src/pathfinder.js` (fixup table built at module load), surfaced
-as `AreaMap::isVisibleLOS`; JS deviations: `x & -m === x * m` for 0/1 masks
-(32-bit `&`), no searchmap ⇒ visible, `pfSight:false` exposed only for tests
-— no game caller ever clears it, matching upstream's caller law.
+leg (PathFinder.cpp:453). Port: `core/PathFinder.js` — `gridRayCast` (a
+generator over the ray), `isVisibleLOS` (a SIDEWALL anywhere on the ray blocks
+sight, PathFinder.cpp:831–834), `getBlockedInLine{,Tile}`, `isLineWalkable`,
+`isWalkableTo` and `findPath` with the `PF.SIGHT` flag (PathFinder.h:150–154) —
+surfaced as `Map.isVisibleLOS` in `core/Map.js`.
 
 ## 8. Port mapping
 
-| GemRB                             | grb-js                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| searchmap (TileMap)               | `packages/core` WED decode → `packages/sim/src/searchmap.js`                                       |
-| `Map::BlockSearchMapFor` etc.     | `packages/sim/src/map.js` (Map already owns searchmap)                                             |
-| `Movable`                         | `packages/sim/src/movable.js` (Actor mixin or field)                                               |
-| `PathFinder::FindPath`            | `packages/sim/src/pathfinder.js` — pure fn (sync)                                                  |
-| `ScaleDeltas/NormalizeDeltas`     | same file                                                                                          |
-| `Map::IsVisibleLOS`+`GridRayCast` | same file — `isVisibleLOS`, `GridRayCast` (§7)                                                     |
-| circle templates                  | `circles 2da`? (GemRB: `Gamedata::GetStepTime`, circle data from `CIRCLES.2DA` — port as resource) |
+| GemRB                             | grb-js                                                                                                           |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| searchmap (TileMap)               | `core/TileProps.js` (searchmap bits, circle spans) and `core/Map.js`                                             |
+| `Map::BlockSearchMapFor` etc.     | `core/Map.js`, called from `core/Scriptable/Actor.js` and `Movable.js`                                           |
+| `Movable`                         | `core/Scriptable/Movable.js` (`DoStep`, `BumpAway`, `FindBumpSpot`)                                              |
+| `PathFinder::FindPath`            | `core/PathFinder.js`; requests through `PathFinderRequest.js` / `PathFinderScheduler.js` / `PathFinderWorker.js` |
+| `ScaleDeltas/NormalizeDeltas`     | `core/PathFinder.js`                                                                                             |
+| `Map::IsVisibleLOS`+`GridRayCast` | `core/PathFinder.js` (`isVisibleLOS`, `gridRayCast`, §7), surfaced on `core/Map.js`                              |
+| `GameData::GetStepTime`           | `core/GameData.js`                                                                                               |
+
+All paths are under `packages/engine/src/`.
 
 ## 9. Tests
 
@@ -480,9 +481,10 @@ GemRB can bump an idle, nonhostile party member outside combat. The
 mover must be controllable or have `IE_NPCBUMP`, and a sitting or
 moving blocker is excluded (`Actor.cpp:6308–6317`). The bump records
 the old position and tries a spot to the side before a nearest-cell
-fallback (`Movable.cpp:246–268/482–495`). The sim still avoids
-bumping party members. The real rescue test issues a separate move
-to Imoen first because she joins while standing in the doorway.
+fallback (`Movable.cpp:246–268/482–495`). The engine ports both
+halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
+`core/Scriptable/Actor.js`, and `bumpAway` / `findBumpSpot` /
+`bumpBack` in `core/Scriptable/Movable.js`.
 
 - `find-path.test.js` pins `ScaleDeltas` straight/half/diagonal/sub-pixel
   float32 values, clamping and signed zero; `NormalizeDeltas` component signs
@@ -618,11 +620,6 @@ drawn actors, traversability cache tokens), and `Test_SaveGame.cpp` /
 current gaps. `Test_Orient.cpp`, `Test_MurmurHash.cpp`, `Test_Palette.cpp`,
 `Test_BucketPriorityQueue.cpp` and `Test_DataStream.cpp` are small enough to
 port as pins the same way.
-
-The `packages/sim` paths in §7–§8 above are historical: the live implementation
-is `packages/engine/src/core/PathFinder.js` (`gridRayCast` /
-`accumulateAlongTheLine` / `getBlockedInLine{,Tile}` / `isVisibleLOS` /
-`isLineWalkable` / `isWalkableTo` / `findPath`).
 
 ## Upstream suite, part 2: value semantics and the open-set laws (round 1504)
 
