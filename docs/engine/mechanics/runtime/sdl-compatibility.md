@@ -193,10 +193,11 @@ by the proxy's own suite under `packages/sdl/test`.
 Two pieces of SDL2's API are _not_ supplied, and neither is called by the
 driver:
 
-- **`SDL_Quit`** — the proxy has `SDL_QuitSubSystem` (refcounted per flag,
-  `SDL.c`) but no `SDL_Quit`; a host that wants SDL's own
-  `SDL_QuitSubSystem(SDL_INIT_EVERYTHING)` must spell it out. GemRB's driver
-  never calls it.
+- **`SDL_Quit`** — supplied since 2026-12-14: it is `SDL_QuitSubSystem` over
+  the whole init set, innermost first (`SDL.c`), and `SDL_SDL`'s refcounts make
+  it idempotent and re-openable. GemRB's driver never calls it, so it is a host
+  convenience rather than a driver need; `packages/sdl/test/sdl-quit.test.js`
+  pins the contract.
 - **the `SDL_GL_*` family** — only the `SDL_WINDOW_OPENGL` flag exists. That
   matches the pending GL branch above (`OPENGL_BACKEND=None`), so the ported
   `#else` paths never ask.

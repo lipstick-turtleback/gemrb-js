@@ -1706,8 +1706,12 @@ export class AreaMap extends Scriptable {
 		}
 		const budget = { difficulty: spawn.difficulty * game.getTotalPartyLevel(true), count: 0 };
 		const { creatures } = spawn;
-		// Empty records have no valid random index (Map.cpp:2897).
-		if (creatures.length) {
+		// Upstream indexes an empty vector (Map.cpp:2897), which is SIZE_MAX — this guard is a
+		// port addition, and rule 12 says a refusal names itself instead of looking like a spawn
+		// point that never fires.
+		if (creatures.length === 0)
+			log(LogLevel.WARNING, "Map", "Spawn point at {} lists no creatures; skipping", spawn.pos);
+		else {
 			let index = rand(0, creatures.length - 1);
 			while (budget.difficulty >= 0 && budget.count < spawn.maximum) {
 				if (

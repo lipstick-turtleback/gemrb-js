@@ -6,10 +6,8 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 [Specification](mechanics/world/area-spawns.md) · [SDL compatibility](mechanics/runtime/sdl-compatibility.md).
 
-| id     | severity | subsystem · port location               | oracle cite     | finding                                                                                                                                                                                                                                                                                                                                          | status |
-| ------ | -------- | --------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| SPWN-1 | P4       | areas · `core/Map.js` `triggerSpawn`    | `Map.cpp:2897`  | The empty-creature-list guard skips the creation pass **silently**. Upstream's `RAND(0, Creatures.size()-1)` on an empty vector evaluates to `SIZE_MAX` (UB), so a guard is the right call — but by rule 12 it has to log what it refused and why, or the next reader sees a spawn point that never fires with no explanation.                   | open   |
-| SDL-1  | P4       | host seam · `packages/sdl/src/index.js` | SDL2 `SDL_Quit` | The proxy has no `SDL_Quit(void)` — only `SDL_QuitSubSystem` — and no `SDL_GL_*` entry points. No ported driver caller needs either today (the closure scan finds 95 `SDL.SDL_x` calls and 82 constants, all supplied), so this is a recorded gap rather than a bug: the GL branch and any driver that quits the whole subsystem will need them. | open   |
+| id  | severity | subsystem · port location | oracle cite | finding | status |
+| --- | -------- | ------------------------- | ----------- | ------- | ------ |
 
 ## 2026-12-14T02:40Z · Chargen and feats
 

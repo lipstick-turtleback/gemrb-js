@@ -50,9 +50,8 @@ Actor (`GameData.cpp:49–58`).
 **Port guard, not upstream law:** an empty creature list skips the indexed
 creation pass. Upstream computes `size_t i = RAND(0, spawn->Creatures.size() - 1)`
 on the list (`Map.cpp:2897`), which for an empty vector hands the RNG
-`SIZE_MAX` — undefined. `core/Map.js` guards with `if (creatures.length)`; the
-disable/wait branch below still runs. The guard is currently unlogged, which
-rule 12 asks for; see the findings ledger.
+`SIZE_MAX` — undefined. `core/Map.js` guards on an empty list and logs the
+spawn point it refused (rule 12); the disable/wait branch below still runs.
 
 The post-region area script pass re-arms an NOSPAWN+WAIT point only
 after its deadline, when the point is invisible and no living, scheduled,

@@ -448,6 +448,25 @@ export function createSDL(opts = {}) {
 			for (const flag of [SDL_INIT_HAPTIC, SDL_INIT_SENSOR]) if (flags & flag) refIncr(flag);
 			return 0;
 		},
+		/**
+		 * SDL_Quit (SDL.c) — every initialised subsystem, innermost first. `SDL_Quit` is
+		 * `SDL_QuitSubSystem` over the whole init set, so a driver that tears the process down
+		 * never has to know which subsystems it left running (found-issues SDL-1).
+		 */
+		SDL_Quit() {
+			for (const flag of [
+				SDL_INIT_SENSOR,
+				SDL_INIT_HAPTIC,
+				SDL_INIT_GAMECONTROLLER,
+				SDL_INIT_JOYSTICK,
+				SDL_INIT_AUDIO,
+				SDL_INIT_VIDEO,
+				SDL_INIT_TIMER,
+				SDL_INIT_EVENTS,
+			]) {
+				if (refcount[bitIndex(flag)] > 0) api.SDL_QuitSubSystem(flag);
+			}
+		},
 		/** SDL_QuitSubSystem (SDL.c) — SDL's quit order; a subsystem stops at its last quit. */
 		SDL_QuitSubSystem(flags) {
 			if (flags & SDL_INIT_SENSOR) refDecr(SDL_INIT_SENSOR);

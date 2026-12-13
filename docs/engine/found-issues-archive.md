@@ -8,6 +8,13 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-14T04:10Z · Spawn refusal log and the proxy's whole-set quit, fixed
+
+[Area spawns](mechanics/world/area-spawns.md) · [SDL compatibility](mechanics/runtime/sdl-compatibility.md). Two one-place changes: the empty-creature-list guard now logs the spawn point it refused (rule 12), and the SDL proxy gained `SDL_Quit()` (SDL_QuitSubSystem over the whole init set, innermost first), pinned by `packages/sdl/test/sdl-quit.test.js`.
+
+| SPWN-1 | P4 | areas · `core/Map.js` `triggerSpawn` | `Map.cpp:2897` | The empty-creature-list guard skips the creation pass **silently**. Upstream's `RAND(0, Creatures.size()-1)` on an empty vector evaluates to `SIZE_MAX` (UB), so a guard is the right call — but by rule 12 it has to log what it refused and why, or the next reader sees a spawn point that never fires with no explanation. | **fixed 2026-12-14** (log line / `SDL_Quit` + pin) |
+| SDL-1 | P4 | host seam · `packages/sdl/src/index.js` | SDL2 `SDL_Quit` | The proxy has no `SDL_Quit(void)` — only `SDL_QuitSubSystem` — and no `SDL_GL_*` entry points. No ported driver caller needs either today (the closure scan finds 95 `SDL.SDL_x` calls and 82 constants, all supplied), so this is a recorded gap rather than a bug: the GL branch and any driver that quits the whole subsystem will need them. | **fixed 2026-12-14** (log line / `SDL_Quit` + pin) |
+
 ## 2026-12-13T23:58Z · Modal state machine, fixed
 
 [Specification](mechanics/characters/modal-states.md). The one-identifier fix: `setModal` now calls the ResRef overload, because `Actor.cpp:6584` passes `fx->SourceRef`. Proven by mutation — restoring the opcode overload fails exactly the new pin and nothing else.
