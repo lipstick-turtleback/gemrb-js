@@ -14,7 +14,7 @@ and area locals carry quest progress between conversations and
 areas. `core/DialogHandler.cpp:51–115,259–369`,
 `core/GameScript/GameScript.cpp:1859–1926,2142–2173`.
 [Dialogue runtime](../scripting/dialog.md) ·
-[Compiled variable scopes](../scripting/bcs-interpreter.md#16-compiled-variable-scopes)
+[Compiled variable scopes](../scripting/variables.md)
 
 Use the [journal transition rules](../scripting/journal.md) for matching, section changes,
 group replacement and duplicate records on load. See the

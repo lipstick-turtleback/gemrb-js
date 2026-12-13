@@ -8,6 +8,8 @@ Scope: this is the _engine's_ configuration — the values every later subsystem
 `config.GameType`, `config.PathfinderThreadsCount`, …). The host's own storage of the same numbers is
 not part of it.
 
+After detection, [game features and profile defaults](game-features.md) apply the selected gemrb.ini. Its INI grammar and resolution floors are a separate step.
+
 ## 1. The settings struct (`core/InterfaceConfig.h:37–117`)
 
 `struct CoreSettings` is a plain aggregate: paths (`path_t`, four of them with a relative default such

@@ -9,20 +9,15 @@ All line cites are to `_blobs_/gemrb-master/gemrb/`.
 ## 1. Ownership and the update loop
 
 A `Projectile` is **not** a `Scriptable`. It lives in `Map::projectiles`
-(`core/Map.h:317`, a `std::list<unique_ptr<Projectile>>`). `Map::Update()`
-drives it every tick: `Map::UpdateProjectiles` (`core/Map.cpp:1610–1620`) calls
-`Update()` on each entry and erases it when `!IsStillIntact()`, i.e. when
-`state == EXPIRED` (`core/Projectile.cpp:1358`). Our `Map.updateProjectiles()`
-hook (`packages/sim/src/map.js`) mirrors this exactly; the port's `intact`
-getter is `state !== EXPIRED`.
+(`core/Map.h:317`, a `std::list<unique_ptr<Projectile>>`). The [current area timer](../runtime/clocks.md#two-time-checks-per-frame) calls `Map::UpdateProjectiles` (`core/Map.cpp:1610–1620`). Iterate forward, call Update and remove entries that fail IsStillIntact. The [port](../../../../packages/engine/src/core/Map.js) uses the same predicate.
 
 `Projectile::Update()` (`core/Projectile.cpp:1303–1355`) per tick:
 
 1. `state == EXPIRED` → return.
 2. `state == NEW` → `Setup()`; `state = TRAVELLING`; return (the first tick
    after spawn is consumed by setup — effects cannot land before tick 2).
-3. `core->Time.isGameOrAreaPaused(area) || TimeStop effects` → return, **unless**
-   `travelData.flags & TravelData::PTF_TIMELESS` (0x4000, GemRB extension).
+3. An engine freeze returns unconditionally. Only the subsequent [Time Stop](time-stop.md#which-updates-run) test permits travelData.flags mask PTF_TIMELESS (0x4000, GemRB extension) to bypass it (`Projectile.cpp:1315–1324`, `Projectile.h:182`).
+
 4. `if (Target) SetTarget(Target, false)` — a moving actor re-plans the path
    every tick (`core/Projectile.cpp:841–888`); if the target actor no longer
    exists the projectile goes to `EXPIRED` immediately (no payload).

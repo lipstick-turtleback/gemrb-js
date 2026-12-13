@@ -47,7 +47,7 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
 ## Frozen while paused
 
 - **Game time and scripts.** `GSUpdate(false)` calls `GlobalTimer::Freeze`
-  (`GlobalTimer.cpp:5–29`). Only the viewport scroll and `Game::RealTime` advance.
+  (`GlobalTimer.cpp:17–31,108–120`). When the [viewport interval](clocks.md#two-time-checks-per-frame) elapses, pan, shake, fades and `Game::RealTime` can still advance.
   No `AdvanceTime`, fog, effects, projectiles, area/actor scripts, banter or
   boredom. `Map::UpdateScripts` returns right after the first `ProcessActions`
   (`Map.cpp:472`).

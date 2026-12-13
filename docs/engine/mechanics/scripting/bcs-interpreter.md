@@ -1,30 +1,41 @@
-# Spec: the BCS script VM (slots, blocks, triggers, actions)
+# BCS script execution
 
-Ground truth: `core/GameScript/ParseBCS.cpp`, `core/GameScript/GameScript.cpp`,
-`core/Scriptable/Scriptable.cpp` (GemRB master; all cited lines verified by
-reading this checkout). Trigger/action _tables_ (ids→implementations) live in
-`core/GameScript/Triggers.cpp` (~4900 lines) and `Actions.cpp`; opcodes are
-numbers from `trigger.ids` / `action.ids`.
+[Executable tests](../../../tests/scripting/bcs-interpreter.test.js)
 
-## 1. BCS file format — line records, not nested binary
+[Specification](../index.md) · [Registrations](registrations.md) · [Action queue](action-queue.md) · [Events](events.md) · [Timers](script-timers.md) · [Object selectors](object-selectors.md)
 
-Contrary to the "compiled binary" name, a `.BCS` file is a sequence of
-short tagged lines (this makes the parser a ~100-line tokenizer):
+The parser builds response blocks shared by script instances. The sender owns the current action and pending work. Numeric instructions only have meaning after linking the selected profile’s symbols.
 
+## 1. BCS file format
+
+A compiled BCS stream consists of tagged lines. SC encloses the script. Each CR contains a CO condition followed by an RS response set. Each RE supplies a weight and its own actions. Several responses can share the same condition. This synthetic BG2 example has one True trigger (0x4023), one weight-100 response and SmallWait(2).
+
+```text
+SC
+CR
+CO
+TR
+16419 0 0 0 0 "" "" OB
+0 0 0 0 0 0 0 0 0 0 0 0 ""OB
+TR
+CO
+RS
+RE
+100AC
+83OB
+0 0 0 0 0 0 0 0 0 0 0 0 ""OB
+OB
+0 0 0 0 0 0 0 0 0 0 0 0 ""OB
+OB
+0 0 0 0 0 0 0 0 0 0 0 0 ""OB
+2 0 0 0 0"" "" AC
+RE
+RS
+CR
+SC
 ```
-SC V1                    ← file header ("SC" tag)
-CR                       ← response block begins (IF/THEN pair)
-  CO                     ← condition begins
-    TR <id> p0 flags p1 p2 "s0" "s1" OB   ← one trigger + its object spec
-      OB o0 o1 … "name" OB                ← object parameters (nested sets)
-    TR …
-  RS                     ← response set begins
-    RE <weight>          ← one response (case)
-      AC <id> "s0" "s1" p0 p1 p2 OB …     ← actions, each line an AC
-    RE <weight>
-  CO … (a response may carry its own condition) …
-CR                       ← next block …
-```
+
+Preserve line boundaries. The opening AC touches the weight, the opening OB touches the action ID, and the first action string touches the fifth integer. The three null objects are the override recipient and the two action operands. The final numeric sequence represents int0, x, y, int1 and int2. The first number supplies the wait. Decode the trigger as index 35 and the action as index 83. See GemRB `core/GameScript/ParseBCS.cpp:103–188,191–272`, NearInfinity `src/org/infinity/resource/bcs/BcsAction.java:55–100` and WeiDU `src/bcs.ml:416–476,492–505`. The latter also shows the additional classic IWD rectangle.
 
 The structural [`ParseBCS`](../../../../packages/engine/src/core/GameScript/ParseBCS.js)
 reader consumes a `DataStream` and returns `{ responseBlocks }` with GemRB's
@@ -103,29 +114,19 @@ once on disposal (`GameScript.cpp:1804–1849`).
 
 `Scriptable.h:32-41`, `scrlev.ids`: `SCR_OVERRIDE 0, SCR_AREA 1,
 SCR_SPECIFICS 2, SCR_RESERVED 3, SCR_CLASS 4, SCR_RACE 5, SCR_GENERAL 6,
-SCR_DEFAULT 7, MAX_SCRIPTS 8`. Areas run slot 0 (override→AREA per ARE
-`scripts[]`), actors run all 8. Slot order is fixed; a slot that queues an
-action or ends without `Continue()` stops the loop (`done`),
-`ACF_OVERRIDE` (creature override flag) pre-empts slots 2-7, dialogs and
-cutscenes suppress non-cutscene slots. `IF_NOINT` (set by
-`SetInterrupt(FALSE)`) blocks **new** blocks from starting, never cancels
-the running action except via `Stop()`.
+SCR_DEFAULT 7, MAX_SCRIPTS 8`. The ordinary area script uses slot zero. Actors have up to eight slots. Follow the [script pass](../runtime/tick-loop.md#5-scriptable-update-and-scheduling) for dialogue, cutscene and party AI restrictions. A running override and a busy sender with IF_NOINT can suppress the whole loop. A queued action alone does not determine the done result. The script can still continue to another slot.
 
 ## 3. Per-tick evaluation
 
 Each active `GameScript::Update` with a loaded script draws
-`RandomNumValue` once. Trigger handlers share it across the blocks evaluated
+[`RandomNumValue`](../runtime/random-draws.md#script-visible-randomness) once. Trigger handlers share it across the blocks evaluated
 by that invocation. A fresh block can replace a busy queue only when
 the sender is interruptible and the block differs from the last one selected.
 Otherwise the update sets `done` and returns false. A continued block leaves
 the queue and the recorded block index alone. The continue value can carry
 into the next script slot (`GameScript.cpp:1859–1927`).
 
-`SetGlobalRandom` and its `SetGlobalRandomPlus` alias share one handler. With
-nonzero int2 it rolls int0 dice of int1 sides plus int2; otherwise it uses
-`RandomNumValue % (int1 - int0 + 1) + int0`, or zero for an invalid range.
-It writes through `SetVariable` with the resref context
-(`Actions.cpp:113–125`, `GameScript.cpp:962`). `SetGlobalTint` sets the window
+For SetGlobalRandom and its Plus alias see [assignment and arithmetic](variables.md#assignment-and-arithmetic). `SetGlobalTint` sets the window
 manager's fade color to the three byte-sized operands and opaque alpha
 (`Actions.cpp:5714–5718`, `RGBAColor.h:14–25`).
 
@@ -147,49 +148,13 @@ has a nonzero `weightsAsCases` value. That value selects the first exact weight
 match and is reset on either a match or a miss, with no random fallback
 (`GameScript.cpp:2095–2135`).
 
-Actions marked immediate execute during the response. Normal actions enter
-the sender's queue. `Continue()` affects flow when it is the final action.
-When it ends an IWD2 response, script-instant actions run directly even if
-the queue is busy (`GameScript.cpp:2142–2173`).
+Pass the selected actions to the [response dispatcher](action-queue.md#from-response-to-queue). It returns the Continue result to the block evaluator. A continued block can observe immediate writes before deferred work runs.
 
-Default cutscene evaluation skips conditions, takes the first response in
-each block and resolves its runner from the first action's second object.
-GemRB inserts `SetInterrupt(FALSE)` and `SetInterrupt(TRUE)` into the shared
-response when the runner is a non-actor. It executes the response on the
-runner and then releases its current action. The PST and EE conditional mode
-evaluates blocks and uses ordinary response selection on the original sender
-(`GameScript.cpp:1936–1992`).
+See [cutscene dispatch](cutscenes.md#script-dispatch) for the first-response path, conditional evaluation, runner lookup and non-actor wrappers.
 
 ## 4. Action dispatch and queue
 
-- Dispatch handles slot-zero `ActionOverride` before the sender's sleep
-  check. A dead override target is looked up again with `GA_NO_DEAD` for
-  non-instant actions. The sender releases its current action even if the
-  target is missing. The override copy clears slot zero, copies the remaining
-  operands, and starts with only `ACF_OVERRIDE` set. BG2 clears the target's
-  earlier actions with skip flag 1. IWD2 releases its current action only
-  if interruptible. A queued non-instant override marks the target
-  uninterruptible (`GameScript.cpp:2180–2269`, `GSUtils.cpp:1737–1751`).
-- Direct dispatch skips sleeping actors unless the opcode allows sleep.
-  Actor dispatch activates the sender before testing `AF_ALIVE` against
-  `IF_STOPATTACK`. Unknown actions warn, install a no-op and release the
-  current action. Immediate actions leave the current action alone.
-  Blocking actions release themselves
-  (`GameScript.cpp:2271–2316`).
-- Adding an action activates the sender, fills its script-level operand
-  when required and may execute a script or dialog instant if there is an
-  area and the queue permits it. IWD2 can bypass a queued override. Adding
-  at the front activates and queues directly. When `ClearActions` reaches
-  a protected queue entry, GemRB keeps rechecking the front, which
-  preserves the suffix beginning there. A protected current action skips
-  the wait and target resets. PST's self-clearing action releases itself and
-  preserves the queue (`Scriptable.cpp:377–487`).
-- Each `ProcessActions` call decrements a nonzero wait by one. It continues
-  in the same tick when the wait reaches zero. A newly popped action begins
-  at tick zero. An action that stayed current gets its tick count incremented
-  before its next execution. Processing stops on a new wait, a still-current
-  action, a fade or movement. Empty queues clear state with skip flag 4,
-  preserving the attack projectile (`Scriptable.cpp:506–554`).
+Follow [action dispatch, waits and cancellation](action-queue.md) for all insertion paths, ActionOverride, direct execution, blocking state, sleep and death gates, cancellation and worked traces. A scriptable can process a pending action even on an update that skipped script evaluation.
 
 The structural runner consumes decoded BCS records and receives the
 opcode handlers, text generators and game-control services from the caller.
@@ -199,28 +164,7 @@ through slot evaluation and `Scriptable.processActions`.
 
 ### Opcode table initialization
 
-`initializeIEScript` reads the required trigger, action and object IDS tables
-and `script.2da`. The trigger scan masks IDs to 14 bits and stores the
-condition flag from bit 14. Triggers and actions keep the first linked
-handler for an ID, while object filters scan backwards. Unresolved names
-are checked for synonyms after the scan. The name before the first
-parenthesis is a case-insensitive prefix of the first matching link.
-Identifier-field names require an exact case-insensitive match
-(`GameScript.cpp:1284–1310,1383–1553`).
-
-`gemact` and `gemtrig` replace handlers and flags. A successful override of
-an empty slot appends its symbol to the main table. A replacement of an
-existing slot keeps the original symbol. The first nonzero
-`NextTriggerObject` override ID is recorded even when that name has no
-handler. A prototype containing `o:` adds the matching object flag
-(`GameScript.cpp:1555–1635`).
-
-When `dlginst` exists, it and `scrinst` set separate instant flags.
-Otherwise `instant` sets both flags. The optional `actsleep`, `chase` and
-`svtriobj` tables add metadata only to linked opcodes. The runtime uses
-the saved-trigger flag when updating `LastTrigger`
-(`GameScript.cpp:1341–1370,1637–1664,1789–1801`,
-`Scriptable.cpp:642–645`).
+Use the [linker](registrations.md#building-the-tables) to build the ordered symbol tables, bind handlers and apply overlays and metadata. The [event reader](events.md#lasttrigger-and-saved-trigger-metadata) describes how saved-trigger metadata updates LastTrigger.
 
 `script.2da` configures the compiled and dialog object layouts independently.
 Dialog names default to the compiled field names, and dialog field order
@@ -254,7 +198,7 @@ malformed actions.
   parenthesis becomes Myself (`ParseText.cpp:80–146`,
   `Matching.cpp:73–76`).
 - Actions normally use object slots one and two. ActionOverride transfers
-  its sender to slot zero of the inner action. Direct actions seed a
+  its recipient selector to slot zero of the inner action. Direct actions seed a
   global-ID selector and `GenerateActionDirect` fills the ID and invalidates
   the point (`ParseText.cpp:165–173,208–249,534–544`).
 - Merged strings reserve six characters for scope and require the context
@@ -267,71 +211,32 @@ tables. The structural dialogue importer [splits dialogue text](dialog.md#2-runt
 The JS compiler bounds text reads and rejects opcode IDs outside the
 dispatch tables.
 
-## 5. Trigger/action implementation surface (what to port first)
+## 5. Instruction reference
 
-Implement a subset registry `{ id: {name, evaluate|perform} }` loaded from
-the game's IDS so ids match data, and implement in this order (covers the
-demo's scripts — verify against `scripts/*.bcs` in real data with the
-`inspect` CLI as each lands):
-
-- triggers: `RealGlobalTimerExpired`, `GlobalTimerExpired/NotExpired`,
-  `InParty/InPartyAlive`, `Global/Local/SetGlobal`-related (`Global`,
-  `Gender`, `Class`, `Race`, `Level`, `HP`, `Dead`, `See`, `CanBeSeenBy`,
-  `Detected`, `Allegiance`, `Range`, `CombatCounter`, `InCombat`,
-  `RandomNum`, `NumTimesTalkedTo`, `PartyRestSuggested`, `Heard`, `Help`,
-  `OnCreation`, `StartPlayerDialog`, `Exists`, `Specifics`, `Name`).
-- actions: `MoveToPoint`, `Walk`, `Run`, `MoveWhere`, `Attack`,
-  `AttackReevaluate`, `CastSpell*`, `UseItem*`, `Speak`, `DisplayString*`,
-  `DisplayHead`, `CreateCreature`, `LeaveAreaLUA`, `DoorOpen/Close/Lock`,
-  `SetGlobal`, `SetInterrupt`, `Wait`, `RandomWalk`, `Face`, `Follow`,
-  `EscapeArea`, `Die`, `DestroySelf`, `StartDialogue/Dialogue/Interact`,
-  `GiveItem*`, `TakeItem*`, `EquipItem`, `SetStance`, `NoAction`,
-  `MakeUnselectable`, `SetAllegiance`, `ChangeAIScript`, `CutSceneId`,
-  `StartCutScene`, `EndCutSceneMode`, `ForceSave`, `RestParty`,
-  `ExploreArea`, `RevealOnMap`.
-
-Object specs: parse the full `OB` syntax (the `Object` struct: kit,
-generalized-id, allegiance, gender, class, level, party, … + name +
-optional rectangle) and implement `GetMatchingActor` via the existing
-`GetActorAtObject` selection rules (the big `Scriptable::Search` table in
-GemRB `GameScript/Scriptable.cpp` — same rules as our `GetObjectsForExpr`).
+Use the [action](registrations/actions.md), [trigger](registrations/triggers.md) and [object](registrations/objects.md) indexes to trace an instruction from its spelling to the function body and compare availability. For a numeric ID start with the actual game’s IDS. Resolve the winning registration and any overrides before assuming the behavior of another profile.
 
 ## 6. Port mapping
 
-| GemRB                    | grb-js target                                                   |
-| ------------------------ | --------------------------------------------------------------- |
-| ParseBCS.cpp             | `packages/engine/src/core/GameScript/ParseBCS.js`               |
-| GameScript.cpp           | `packages/sim/src/bcs/game-script.js`                           |
-| Triggers.cpp/Actions.cpp | `packages/sim/src/bcs/triggers/*.js`, `actions/*.js` (registry) |
-| IDS tables               | reuse `packages/core/src/formats/ids.js`                        |
+| Responsibility                     | grb-js source                                                                                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stream and text decoding           | [ParseBCS](../../../../packages/engine/src/core/GameScript/ParseBCS.js), [ParseText](../../../../packages/engine/src/core/GameScript/ParseText.js)                                                                                    |
+| Table construction                 | [ScriptTables](../../../../packages/engine/src/core/GameScript/ScriptTables.js), [IDS reader](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js)                                                                     |
+| Conditions, responses and dispatch | [GameScript](../../../../packages/engine/src/core/GameScript/GameScript.js)                                                                                                                                                           |
+| Per-sender scheduling and queue    | [Scriptable](../../../../packages/engine/src/core/Scriptable/Scriptable.js)                                                                                                                                                           |
+| Handlers and selectors             | [ScriptLinks](../../../../packages/engine/src/core/GameScript/ScriptLinks.js), [ActionLinks](../../../../packages/engine/src/core/GameScript/ActionLinks.js), [Matching](../../../../packages/engine/src/core/GameScript/Matching.js) |
 
 ## 7. Tests
 
-- parse fixtures: hand-built line streams (write them as `.bcs` golden
-  fixtures mirroring real BG2 blocks captured with the `inspect` CLI from
-  real `scripts/`); assert block tree, weights, object specs.
-- first-true-wins + `Continue()` chain across two slots (script A ends in
-  Continue, B's block runs same tick).
-- interrupt matrix: action running × {IF_NOINT, same block, different block}.
-- `Wait` gating: queued actions don't start during countdown.
-- weighted response selection with seeded RNG: 1000 rolls match weights ±.
-- differential: real BG2 scripts (e.g. `AR0601.bcs`, `IENIGUS.bcs`) load,
-  every trigger/action id resolves against the game's IDS — a CI check that
-  our implementation registry covers all **referenced** ids.
+- Parse the synthetic block in section 1. Assert one condition, one weight-100 response, three null selectors, int0 = 2 and action ID 83. See the [stream tests](../../../../packages/engine/test/parse-bcs.test.js).
+- Trace first-match and Continue across two slots. Compare busy cases with IF_NOINT, the same response block and a different block. Record done separately from changed and inspect [event clearing](events.md#evaluation-and-clearing).
+- Verify the [wait trace](action-queue.md#blocking-waits), then replay a protected queue and check the retained suffix and target state. For weighted response tests record [random draws](../runtime/random-draws.md).
+- Compare authored scripts with the profile’s linked slots. Count unbound and inline-only IDs separately before classifying a missing implementation.
 
 ## 8. Script engine law census (rounds 56–57, landed)
 
-Action/trigger bodies ported since the §5 list was written — the exact laws,
-the ones a reader must not "fix" from intuition:
+These historical observations refer to the early simulation. Use sections 1–7 for the current structural engine.
 
-- **`Wait` reads int0, not int1** (`Actions.cpp:1076–1090`): `Wait(int0×tps)`
-  — `GameScript::Wait` passes `int0Parameter * defaultTicksPerSec`
-  (`:1079`) to `Scriptable::SetWait`. `SmallWait` (`:1109–1122`) is the same
-  call with raw ticks. The text-dump layout `%d %d %d %d %d"…" "…" AC`
-  (`ParseBCS.cpp:241`) is int0, x, y, int1, int2 — so the visible first
-  number in compiled dumps **is** the duration. Our early sim used int1 and
-  was wrong; fixtures `script-runner.test.js`/`script-registry.test.js` pin
-  int0 now.
+- [Wait operands](action-queue.md#blocking-waits) use int0. The earlier simulation read int1.
 - **Same-cell stop law** (`Movable.cpp:783` `Movable::WalkTo`): when the
   destination shares the current searchmap cell with the actor (`:838–843`),
   upstream calls `ClearPath(true)` — clearing **both** the path _and_
@@ -340,14 +245,8 @@ the ones a reader must not "fix" from intuition:
   a `MoveToPoint` whose target is within the same 16px cell releases the
   next scheduler tick; `findPath` on the same cell returns the single-node
   `[destPoint]` (`pathfinder.js:181`), which would otherwise livelock — the
-  limb runs **before** the path search. An external `stop()` does **not**
-  release a `MoveToPoint` (only pathless-on-arrival and the same-cell limb
-  do).
-- **`SetInterrupt` polarity** (`Actions.cpp:6777`, action 0x56):
-  `int0 ? Interrupt() : NoInterrupt()` — nonzero int0 _enables_ interrupts.
-  `Actor::Interrupt` also aborts casts/attacks upstream; our gate drops
-  trigger dispatch while `IF_NOINT` holds, so a cast in flight finishes
-  (deviation).
+  limb runs **before** the path search. The structural engine distinguishes [Stop from ClearPath](action-queue.md#cancellation-modes).
+- [SetInterrupt](action-queue.md#script-facing-controls) changes IF_NOINT. A nonzero operand enables interruptions.
 - **Dialogue family** (0x8 `Dialogue`, 0xC6 `StartDialogueNoSet`,
   `Actions.cpp:2045`/`:2317`): busy-target resolution simplified (we open on
   the owner's talk target without GemRB's full `GetActorForTalk` search);
@@ -394,23 +293,7 @@ model; `LeaveAreaLUA` the worldmap; `RealSetGlobalTimer` (29) +
 the paused game clock; **resolved round 76 — §14**); visual/cutscene
 families the host.
 
-- **A global timer is a scoped script variable** holding an absolute
-  expiry tick: `SetGlobalTimer` stores `seconds × tps + GameTime` in the
-  scope encoded in its name (`Actions.cpp:138–145` and §16). `GlobalTimerExpired`/`NotExpired`
-  (`Triggers.cpp:818–839`) compare it to `GameTime` with **both arms
-  strict** (`value < GameTime` / `value > GameTime`) and **zero or missing
-  is never valid on either arm** (BG2 never sets `ZERO_TIMER_IS_VALID`, so
-  the `value1 ||` short-circuit upstream always holds). At
-  `expiry == GameTime` both triggers are false; both strict comparisons
-  are verbatim, not a typo.
-- **Per-scriptable timers** (`StartTimer` 0x3d →
-  `Scriptable::StartTimer`, `Scriptable.cpp:1677–1687`) live in a
-  `scriptTimers` map (ID → `GameTime + duration×tps`, re-arm overwrites).
-  `TimerExpired` (`Scriptable.cpp:1663–1675`, trigger `Triggers.cpp:4064`)
-  has two quirks vs the global family: expiry **`<=` GameTime** counts as
-  expired, and the entry is **erased on the first true** ("expired timers
-  become inactive after being checked" — one-shot consume). Missing ID is
-  false.
+- [Script timers](script-timers.md) specifies numeric timer consumption, variable comparisons, clock selection and action bindings. Test the equality case when two conditions share an expiry tick.
 - `StartCombatCounter` (0x113) **ignores its parameter** and is really
   `PlayAreaSong(AreaSong::Battle, true, true)` (`Actions.cpp:1914–1919`);
   logged no-op in the sim (no audio model).
@@ -526,15 +409,7 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
   `objects.LastMarked` if target ≠ sender. Sim keeps
   `lastAttacker`/`attackers` (`script-triggers.js:198–206`) — equivalent for
   the disc's usages now that the LeaderOf chain resolves honestly.
-- **Queue housekeeping actions**: `NoAction` (Actions.cpp :6155 — "done"
-  release, no state), `ClearActions` (`:6160–6171` — operand defaults to
-  sender, `Deactivate`-style stop; unresolvable operand logs
-  "Couldn't find target!" and releases), `ClearAllActions` (`:6175+` — stops
-  **every** non-dead actor in the sender's area _other than the sender_…
-  upstream actually calls `Map::ClearAllActions()` which excludes the
-  sender; sim mirrors via actor iteration skipping `owner`),
-  `AddJournalEntry` (`:1738` → `Game::AddJournalEntry`, forwarded through
-  the `world.addJournalEntry` seam — journal.md).
+- See [queue housekeeping](action-queue.md#cancellation-modes) for NoAction, ClearActions and ClearAllActions. [Journal entries](journal.md) are stored by the game.
 - **Trigger-id binding law**: `TRIGGER.ids`/`ACTION.ids` on this disc are
   decimal except `0x2 AttackedBy`, `0x20 HitBy`, `0x2F Heard`; ids missing
   from the KEY fall back to the numeric-id handlers (sim binds
@@ -794,34 +669,9 @@ masking** — `ACTION.ids` values bind verbatim. Consequence on the demo:
 masked **181/182/183**, and action 268/60/208 bind verbatim. Any ids-probe
 must mask triggers and must not mask actions.
 
-**Two clocks.** `Game::RealTime` (`Game.h:254`) increments once per real
-10 Hz tick **regardless of `DF_FREEZE_SCRIPTS`** — the three increment sites
-are `GlobalTimer.cpp:30/161/186` (fade/pause/dialog passes); `GameTime`
-(our `world.time`) freezes while a dialog holds the script clock (§9's
-`GlobalTimerExpired` world). Timers therefore come in two species: the §9
-`SetGlobalTimer` family stamps expiry on `GameTime`, the `RealSetGlobalTimer`
-family on `RealTime`.
+**Two clocks.** Use the [frame checks](../runtime/clocks.md#two-time-checks-per-frame) to update GameTime and RealTime. [Timer variables](script-timers.md#variables-that-store-deadlines) specify which clock each trigger reads. The round 76 simulation incremented realTime in worldTick. The engine now uses GlobalTimer.
 
-- **`RealSetGlobalTimer` (ACTION.ids 268, `Actions.cpp:176–182`)**:
-  `SetVariable(Sender, string0, int0 * defaultTicksPerSec + RealTime)` —
-  the duration is seconds scaled by the config tick rate (15 on the demo),
-  stamped as an **absolute `RealTime` deadline**. This releases the §9
-  deferral (`RealSetGlobalTimer` 29 / `RealGlobalTimerExpired` 21 full-disc
-  occurrences — only the Expired variant ships on the disc). The
-  `globaljaheiraromance` scripts stamp 1/10/30/3600/36000 s.
-- **`RealGlobalTimerExact`/`Expired`/`NotExpired` (masked 181/182/183,
-  disc `0x40B5–7`, `Triggers.cpp:778–805`)**: all three first require the
-  timer to have a valid scope and a nonzero value (`valid && value1 != 0`),
-  as with the §9 expiry comparisons. Exact is `value1 == RealTime` (a **one-tick
-  window** — the trigger can fire on exactly the deadline tick and never
-  again), Expired is strict `value1 < RealTime` (equality is **not**
-  expired), NotExpired is `value1 > RealTime`. The disc only uses
-  `RealGlobalTimerExpired`.
-- **Deviation**: our `game.realTime` increments once per `worldTick`
-  (`game.js`), so it tracks `gameTime` 1:1 except while a **modeled**
-  dialog freeze holds `gameTime` — upstream's unmodeled pauses/fades would
-  diverge further. `advanceTime` bumps `gameTime` only (tests set
-  `game.realTime` to model a live session).
+The demo census recorded 29 RealSetGlobalTimer calls and 21 RealGlobalTimerExpired checks. Of the three real-time predicates only Expired occurred in the scanned scripts. The globaljaheiraromance scripts use 1, 10, 30, 3600 and 36000 seconds.
 
 **`ChangeAIScript` (ACTION.ids 60, `Actions.cpp:897–905` +
 `Scriptable::SetScript` `Scriptable.cpp:120–139`)**: `int0 >= MAX_SCRIPTS
@@ -911,72 +761,14 @@ demo resources. CRE item mounting is documented in [inventory.md](../items/item-
 
 ## 16. Compiled variable scopes
 
-BCS records encode a scope and variable in one string such as
-`ar0602newgame`, `globalchapter`, or `localspatrol`. GemRB splits an
-implicit scope at character six and skips an optional colon
-(`GSUtils.cpp:1753–1795/1803–1854`). GemRB also merges scoped parameters
-when it compiles text (`GameScript.cpp:158/165/167`,
-`ParseText.cpp:165/343`). The sim's DLG compiler emits the name and
-scope separately. The action and trigger handlers resolve both forms to
-the same case-insensitive address.
-
-- `GLOBAL` belongs to the game. `LOCALS` belongs to the sender. For an
-  area script, its locals are the map's variables. For the game script,
-  its locals are the game globals.
-- `MYAREA` belongs to the sender's current map. An explicit area scope
-  resolves against loaded maps. The sim stores named area variables in
-  the game under their map ID so they survive the browser's in-memory
-  return trips.
-- An unset variable in a valid scope reads as zero. `Global`,
-  `GlobalLT`, and `GlobalGT` compare signed 32-bit values and fail for
-  invalid scopes (`Triggers.cpp:672–710`). `SetGlobal` writes a 32-bit
-  word and `IncrementGlobal` wraps at that width
-  (`Actions.cpp:108–111/3428–3433`). Invalid writes are ignored.
-- `SetGlobalTimer` and `RealSetGlobalTimer` store their deadline in
-  the encoded scope. The timer readers compare unsigned values
-  (`Actions.cpp:138–145/176–182`, `Triggers.cpp:779–839`).
-  `GlobalTimerExact` permits zero equality in a valid scope
-  (`Triggers.cpp:806–815`) and remains unbound in the sim.
-
-The structural engine uses the game and scriptables' `ieVarsMap` stores.
-Named scopes access only loaded maps via `FindMap` and indexed `GetMap`.
-`KAPUTZ` uses its own store when enabled. With `NO_NEW_VARIABLES`, writes
-update existing keys but leave missing keys absent. Variable names are
-case-insensitive and limited to 32 bytes. The point helpers store x in
-the low half and y in the high half of the unsigned word
-(`GSUtils.cpp:1753–1860`, `Game.cpp:665–683`).
-Variable map values are `ieDword`: assignment and increment wrap to 32 bits
-(`ie_types.h:147–180`). Thus the GAM importer's missing `CHAPTER` value of
-`-1` is `0xffffffff` and the first chapter increment wraps it to zero
-(`GAMImporter.cpp:234–239`, `Game.cpp:1378–1388`).
-
-`GlobalLTGlobal` and `GlobalGTGlobal` compare signed values in two packed
-scopes. `Globals*` and `Locals*` compare unsigned values in a fixed scope.
-`GlobalSetGlobal` copies the first variable into the second.
-`IncrementGlobalOnce` sets the first variable to one and adds to the
-second only when the first read yields zero
-(`Triggers.cpp:713–777`, `Actions.cpp:3403–3407,3437–3447`).
-
-`GlobalTimerStarted` tests existence using the literal name across the
-current area, sender, enabled Kaputz store, globals and the named loaded
-area. A stored zero counts as present. `ZERO_TIMER_IS_VALID` affects only
-game-time expiry, while the real-time checks require a nonzero value.
-`SetGlobalTimerOnce` writes when the current deadline reads zero.
-`SetGlobalTimerRandom` uses the script's random value and an inclusive
-interval, accepting either endpoint order. `Switch` stores the low byte
-of its variable and returns false before trigger negation
-(`GSUtils.cpp:1862–1888`, `Triggers.cpp:779–846,4881–4886`,
-`Actions.cpp:138–182`).
+See [script variables](variables.md) for packing, store ownership, signed and unsigned comparisons, assignment, arithmetic and save records. [Script timers](script-timers.md) covers deadlines and presence tests.
 
 The real-disc test loads AR0602, runs its authored `OnCreation` block
 and checks `AR0602:NEWGAME` on tick one. A later pass sets
 `AR0602:TAKEIMPORTITEMS` and `GLOBAL:CHAPTER`. This proves those quest
 flag writes. GemRB stops at the first selected response unless it ends
 with `Continue()` (`GameScript.cpp:1881–1926/2150–2171`). The opcode
-body is empty (`Actions.cpp:1957–1959`). The sim treats it as response
-flow control. It preserves the queue across continued blocks and slots
-and tracks the running block per actor to avoid restarting it.
-General immediate-action classification is still pending.
+body is empty (`Actions.cpp:1957–1959`). See [action dispatch](action-queue.md) for ordering across continued blocks.
 
 AR0601's Air Mephit (`MEPAIR01`) also exercises the corrected variable
 law. Slot 4 checks `LOCALS:AIRMEPHITCOMBAT` before `ReallyForceSpell`
@@ -1016,28 +808,8 @@ from AR0602. An explicit AR0601 preview has no actor to hide.
 
 ## 18. Compiled action overrides and the opening cell
 
-BCS action object slot zero belongs to the override recipient. Slots
-one and two are the inner action's selectors
-(`GameScript.cpp:2234–2264`, `Matching.cpp:338–346`). DLG text uses an
-explicit `ownerOverride` field. Both paths now forward a copy to the
-recipient, clear its override selector and release the sender.
-Packed variable operands survive the copy.
+The [override contract](action-queue.md#actionoverride) covers recipient selection, operand copying, action protection and sleep checks. In the demo Unlock can execute during insertion while OpenDoor queues. A prior queued action can delay both. Packed variable operands survive forwarding.
 
-- BG2's `HandleActionOverride` sets `ACF_OVERRIDE` and calls
-  `ClearActions(1)` before adding the copy
-  (`GameScript.cpp:2180–2203`). This preserves a running override
-  and clears queued entries up to the first preserved override
-  (`Scriptable.cpp:438–486`). A blocking override suppresses the
-  recipient's own scripts while it is waiting at the front of the
-  queue or running (`Scriptable.cpp:288–303`).
-- In the demo, `INSTANT.ids` governs immediate execution when the
-  recipient has an area and an empty action slot and queue
-  (`GameScript.cpp:1790–1797`, `Scriptable.cpp:392–410`). It lists
-  `Unlock` but leaves `OpenDoor` queued. The browser also loads
-  `ACTSLEEP.ids` if present. Dead recipients refuse non-instant
-  actions and sleepers refuse actions outside the sleep table
-  (`GameScript.cpp:2209–2251`). The sim drops an ineligible match
-  when its resolver has no alternative candidate.
 - `Unlock` clears the selected door or container lock
   (`Actions.cpp:2369–2385`, `Container.cpp:83–90`). The sim skips
   the lock sound. Opening the door and changing its impeded
@@ -1045,43 +817,7 @@ Packed variable operands survive the copy.
 
 ### Cutscene runner
 
-`StartCutSceneMode` and `EndCutSceneMode` toggle the cutscene mode
-(`Actions.cpp:840–848`). In BG2 it suppresses normal script evaluation
-while previously queued actions still drain (`Scriptable.cpp:282–303`).
-`StartCutScene` loads the named BCS and calls `EvaluateAllBlocks` with
-`int0` (`Actions.cpp:851–855`). The BG2 zero branch skips conditions,
-takes the first response from each block, and resolves the recipient
-from object slot one of the response's first action. It executes the
-response on that recipient and releases the current action afterward.
-An unresolved recipient skips that block. Non-actor recipients wrap
-the response with interrupt toggles. The nonzero branch evaluates
-conditions and uses the ordinary response set
-(`GameScript.cpp:1936–1991`).
-
-The sim waits for the script loader on the source action. If the file
-is absent or every runner is unresolved, it releases cutscene mode
-so the browser remains interactive. Explicit browser area previews
-skip cinematics since they start without the campaign roster. During a
-scene the host keeps off-screen runners active while they have queued
-actions and suppresses new gameplay orders (`GameControl.cpp:2695–2706`).
-Starting a dialogue ends the mode (`GSUtils.cpp:1220`).
-
-The demo starts at (3741, 2801) inside locked `Cell03`. AR0602 creates
-CSJon and runs the original `NEWGAME.bcs`. Its first response has
-Imoen approach Player1, unlock and open the cell through action
-overrides, then start `IMOEN10`. The optional Player2–4 responses
-skip their absent runners. The headless disc test checks the searchmap
-door bits and walks into the corridor. The browser plays the original
-scene, picks a real reply, closes the dialogue and orders the same walk.
-[Campaign actor loading](../world/area-activation.md#persistent-npcs-at-campaign-boot)
-
-`DestroySelf` marks an actor for removal and clears its collision stamp
-(`Actions.cpp:1991–2001`, `Actor.cpp:5778–5792`). The area removes the
-actor from its actor and party lists before the next script pass
-(`Map.cpp:2447–2455/1773–1794`). This removes the opening's temporary
-golem and CSJon. PST-specific cutscene cleanup and persistent-store
-removal are outside this port. The opening runs with partial cinematic
-presentation while camera cues, fades, VFX and sound actions are pending.
+[Cutscenes and player control](cutscenes.md) owns mode changes, dispatch, failure behavior and cleanup. The [BG2:EE opening](cutscenes.md#opening-sequence-on-bg2ee) demonstrates both evaluation paths. For the demo, see [campaign actor loading](../world/area-activation.md#persistent-npcs-at-campaign-boot) and the [opening sequence tests](../../../../packages/engine/test/boot-scripts.test.js).
 
 ### Recruitment after the rescue
 
@@ -1343,9 +1079,8 @@ the AR0602 boot test (`script-actions-census.test.js`) asserts **zero**
   both `MoveBetweenAreas` and `MoveBetweenAreasEffect`, `277`
   `EscapeAreaObject` + `EscapeAreaObjectMove`, and `290` ships the typo
   `PlayDeadInterruptable` **before** the correct `PlayDeadInterruptible`.
-  `bindActionIds` is last-row-wins (it reproduces `GameScript::Init`
-  loading the ids table straight), and both names of every pair register
-  the same handler.
+  [Opcode table initialization](#opcode-table-initialization) keeps the first linked handler. In the port, [RestPartyEx](../world/party-rest.md#script-ids-and-differing-interpretations) has a specific collision exception at the binding stage.
+
 - **PlayDead (`Actions.cpp:3721–3752`)**: int0 is a **raw tick** duration
   (`SetWait(int0)`, not seconds — no ×tps), stance flips `ANI.DIE(5)` →
   `ANI.GET_UP(17)` → `ANI.READY(7)`; the "interruptible" twin is the same
@@ -1423,10 +1158,7 @@ the AR0602 boot test (`script-actions-census.test.js`) asserts **zero**
   skips `CanCast`/`AuraCooldown` under NOINTERRUPT. Deviations: no AoE
   spread around the point (single impact), no LOS check.
 
-**ActionOverride law (`GameScript.cpp:2243–2272`)** — Resolve the
-recipient and release the sender's action before dispatch. Missing named
-targets log an error. The Player1–6 filters fail silently when their slots
-are empty. AR0602's `Malaaq` and `DuegarClanChief` are the script names
+**Opening actors.** Apply [override lookup](action-queue.md#actionoverride). AR0602's `Malaaq` and `DuegarClanChief` are the script names
 stored in `IDJINNI.CRE` and `DUECLA01.CRE`. The ARE labels replace those
 names only with `AF_NAME_OVERRIDE` (`AREImporter.cpp:1130–1136`).
 `Shelf1` resolves to the container displayed as Shelf 1. The real-disc
@@ -1688,40 +1420,14 @@ index and leave the effects entry intact (Interface.cpp:2737–2760).
   (Triggers.cpp:3225–3234/2393–2404, StringConversion.cpp:70–80,
   ParseText.cpp:464–466, ParseBCS.cpp:125–126, GameScript.cpp:240).
 
-## 29. BitOp and the global bit-ops family (round 1218, landed)
+## 29. Marked spells
 
-`BitOp` (globals.h:219–225) is `SET=0, AND=1, OR=2, XOR=3, NAND=4` (SET and
-NAND are GemRB extensions; the enum is kept synchronized with GUIDefines.py).
-`SetBits(flag, value, mode)` (globals.h:227–249) mutates `flag` and returns
-false on an unknown mode — **the flag stays unchanged**; `HandleBitMod`
-(GSUtils.cpp:139–142) is a void wrapper that ignores that result.
+See [variable operations](variables.md#boolean-mask-and-shift-operations) for BitOp, global mask actions and their trigger counterparts.
 
-Action side (registered in GameScript.cpp's ActionLinks array):
-
-- `globalband` → GlobalBAnd (Actions.cpp:3511–3517): `SetVariable(str0,
-CheckVariable(str0) & int0)`.
-- `bitglobal` → BitGlobal (Actions.cpp:3765–3770): local `value =
-CheckVariable(str0)`, `HandleBitMod(value, int0, BitOp(int1))`, then
-  `SetVariable(str0, value)` **unconditionally** — even an unknown BitOp
-  rewrites the variable with its unchanged value.
-- `globalbitglobal` → GlobalBitGlobal (Actions.cpp:3772–3778): same shape with
-  str1's value as the operand and int1 as the BitOp.
 - `forcemarkedspell` → ForceMarkedSpell (Actions.cpp:5678–5685): actor-only,
   unconditional `objects.LastMarkedSpell = int0` stamp — unlike SetMarkedSpell
   (:5687–5703) it has no HaveSpell or already-set guard; `int0=0` clears.
 
-Trigger side (Triggers array, GameScript.cpp:80/151/161/162/163/256/424) is a
-different law: it **never SetVariable-writes**; it bit-mods a local copy and
-tests the result against zero:
-
-- `bitglobal` trigger (Triggers.cpp:530–540): `HandleBitMod(value, int0,
-BitOp(int1))` on the local value, true iff `value != 0`; an invalid scope
-  (`CheckVariable` failure flag) returns false.
-- `globalbandglobal` trigger (Triggers.cpp:567–577): true iff `(v1 & v2) != 0`.
-- `globalbandglobalexact` (Triggers.cpp:579–589): true iff `(v1 & v2) == v2` —
-  v2's bits are a subset of v1's (v2=0 matches trivially).
-- `globalbitglobal` trigger (Triggers.cpp:591–604): true iff
-  `BitOp(v1, v2)` result is nonzero; unknown op tests the original v1.
 - `setmarkedspell` trigger (Triggers.cpp:2343–2349): delegates to the action's
   SetMarkedSpell and **always returns true** (the upstream comment: "This
   trigger seems to always return true for actors…").
@@ -1729,39 +1435,15 @@ BitOp(int1))` on the local value, true iff `value != 0`; an invalid scope
   true for actors, false otherwise.
 - `ismarkedspell` (Triggers.cpp:2362–2370): `LastMarkedSpell == int0`, actor-only.
 
-JS homes: actions in `ActionLinks.js`, triggers in `ScriptLinks.js`'s
-`triggerLinks`; `setBits`/`BitOp` in `core/globals.js`; `setMarkedSpell` in
-`GSUtils.js`. Pinned by `packages/engine/test/action-links-bit-verify.test.js`.
+See `setMarkedSpell` in `GSUtils.js` and `packages/engine/test/action-links-bit-verify.test.js`.
 
 ## 24. The IDS symbol-table laws (round 1507, landed)
 
-Every `*.ids` file the engine reads — `ACTION`, `TRIGGER`, `OBJECT`, `SPELL`,
-`PROJECTL`, `SVtriobj`, `DLGINST`, the `gem*` overrides — is parsed by one
-importer (`IDSImporter.cpp`), and its storage rules decide how the rest of the
-engine may compare symbols. Five laws, all read off the importer:
-
-1. **Symbols are stored lower-case.** `IDSImporter::Open` splits each line on
-   the first space and calls `StringToLower(parts[1])` (`IDSImporter.cpp:32`)
-   before `pairs.emplace_back`. A `GetValue(int)`/`GetStringIndex(i)` read
-   therefore yields lower-case text: `GetStringIndex` on `ACTION.ids` gives
-   `joinparty(o:object*)`, not `JoinParty(...)`. Anything the port renders from
-   a table (the debug-action name, the no-handler warning, projectile resnames)
-   is lower-case for that reason, not by our choice.
-2. **`GetValue(text)` is case-insensitive** — a linear scan with `stricmp`
-   (`:41–48`), first match wins (duplicate values are legal: the first row for
-   a name wins, the last row for a value wins in the reverse scans). Callers may
-   pass any case; the port indexes the table by upper-case key for the same
-   effect.
-3. **`FindString` is a backward, case-insensitive _prefix_ scan**, not equality
-   (`strnicmp(pairs[i].second, str, str.length())`, `:63–72`); `FindValue` is
-   the same loop over values. `FindString("fireb")` finds `fireball`.
-4. **`AddSymbol` keeps the caller's spelling** (`:95–98` — no `StringToLower`),
-   so a registered symbol can be mixed case while parsed ones are lower-case;
-   the port indexes its prototype key by upper case to keep lookups uniform.
-5. **Out-of-range indexing is upstream UB**: `GetValueIndex` asserts
-   (`:79–83`) and `GetHighestValue` trusts the last row, while
-   `GetStringIndex` bounds-checks and returns the empty string (`:55–61`).
-   The port mirrors the empty string and the last-row assumption.
+The [IDS symbol table contract](../resources/ids-symbols.md) defines parsing,
+duplicates, prototype keys, ordered access and missing values. Use GetValue for a
+first exact symbol or numeric match. FindString instead returns the last matching
+prefix position. Check the [reader audit](../../archive/audits/audit-table-readers-2026-12-13.md)
+before assuming that a tab-separated registration is unavailable.
 
 **Consequence for name comparisons.** A resref taken from a table is a
 `ResRef` (`FixedSizeString<8, strnicmp>`, `ie_types.h:104`), i.e. its `==` is

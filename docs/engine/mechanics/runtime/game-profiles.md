@@ -1,6 +1,6 @@
 # Game profiles, detection and expansion checks
 
-[Specification](../index.md) · [Configuration](configuration.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
+[Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
 
 **Question.** Given a configuration, an installation and available resources, which behavior should run? Preserve four independent answers. A game can share another game's window layout while loading its own tables and campaign.
 

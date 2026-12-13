@@ -1,6 +1,6 @@
 # Infinity Engine specification
 
-[Reconstruction plan](../plans/specification-plan.md) · [Source policy](../reference-sources.md) · [Proposed rules](proposals.md) · [Port status](../port-status.md)
+[Executable tests](../../tests/README.md) · [Reconstruction plan](../plans/specification-plan.md) · [Source policy](../reference-sources.md) · [Proposed rules](proposals.md) · [Port status](../port-status.md)
 
 ## Reading the specification
 
@@ -59,26 +59,34 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Runtime and host services
 
-| Chapter                                           | Scope                                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [Game profiles](runtime/game-profiles.md)         | BG1, BG2, IWD and EE detection, GUI aliases, table overlays and expansion checks     |
-| [Boot order](runtime/boot-order.md)               | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it |
-| [Configuration](runtime/configuration.md)         | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps          |
-| [Tick loop](runtime/tick-loop.md)                 | host loop, ticks, clocks, pause/fade, update order, actor scheduling                 |
-| [Pause](runtime/pause.md)                         | soft pause: what freezes, what greys, what keeps running                             |
-| [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, live dev-console filter, every log site            |
-| [SDL compatibility](runtime/sdl-compatibility.md) | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                          |
+| Chapter                                           | Scope                                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Game profiles](runtime/game-profiles.md)         | BG1, BG2, IWD and EE detection, GUI aliases, table overlays and expansion checks                 |
+| [Random draws](runtime/random-draws.md)           | MT19937-64, bounded integers, dice, shared script values and cross-platform replay               |
+| [Simulation clocks](runtime/clocks.md)            | Tick units, frame gates, time conversion, camera movement, fade counters and replay              |
+| [Game features](runtime/game-features.md)         | All 91 feature switches, setup order, scalar defaults and gameplay effects across seven profiles |
+| [Boot order](runtime/boot-order.md)               | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it             |
+| [Configuration](runtime/configuration.md)         | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps                      |
+| [Tick loop](runtime/tick-loop.md)                 | host loop, ticks, clocks, pause/fade, update order, actor scheduling                             |
+| [Pause](runtime/pause.md)                         | soft pause: what freezes, what greys, what keeps running                                         |
+| [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, live dev-console filter, every log site                        |
+| [SDL compatibility](runtime/sdl-compatibility.md) | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                      |
 
 ### Resource formats and tables
 
-| Chapter                                             | Scope                                                                        |
-| --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements |
-| [Game data tables](resources/game-data-tables.md)   | Spec: GameData table-driven lookups                                          |
-| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)           |
-| [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                   |
-| [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)       |
-| [Bitmap resources](resources/bitmap-resources.md)   | MOS and BAM resources backed by PVRZ                                         |
+| Chapter                                             | Scope                                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [Resource search](resources/resource-search.md)     | Mount priority, mod overlays, cached directories and descriptor dispatch                   |
+| [2DA format](resources/2da-format.md)               | Stream decoding, row and column boundaries, defaults and numeric search                    |
+| [IDS symbols](resources/ids-symbols.md)             | Header probes, duplicate entries, lookup direction, script prototypes and port differences |
+| [Talk tables](resources/talk-tables.md)             | TLK V1, string selection, voice playback, tokens and localization                          |
+| [INI files](resources/ini-format.md)                | Section parsing, duplicate precedence, typed values and comment dialects                   |
+| [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements               |
+| [Game data tables](resources/game-data-tables.md)   | Spec: GameData table-driven lookups                                                        |
+| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)                         |
+| [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                 |
+| [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)                     |
+| [Bitmap resources](resources/bitmap-resources.md)   | MOS and BAM resources backed by PVRZ                                                       |
 
 ### Areas and exploration
 
@@ -86,9 +94,11 @@ covered twice, merge it into one page instead of adding a second.
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | [Exploration](world/exploration.md)                           | Selection and orders, clocks and pause, pathfinding, visibility, doors, traps, travel, and encounters. |
 | [Area activation](world/area-activation.md)                   | area activation, script stagger, persistent NPCs at campaign boot                                      |
-| [Area lookup](world/area-lookup.md)                           | area lookup, master area, area transitions                                                             |
+| [Area lookup and object identity](world/area-lookup.md)       | runtime IDs, lookup scopes, ownership, starting rosters and area transitions                           |
 | [Area placement](world/area-placement.md)                     | entrance placement, live area transfer and return trips                                                |
 | [Area spawns](world/area-spawns.md)                           | spawn points, schedules, creature appearance                                                           |
+| [Rest encounters](world/rest-encounters.md)                   | ARE rest record, interrupt chances, spawn budgets, IWD timing and EE extension fields                  |
+| [Party rest](world/party-rest.md)                             | Eligibility, roster order, item and spell recharge, automatic healing, repeats and dreams              |
 | [Movement and pathfinding](world/movement-and-pathfinding.md) | DoStep math, navmap, searchmap flags, pathfinding, LOS                                                 |
 | [Fog of war](world/fog-of-war.md)                             | fog of war, exploration, visibility rays                                                               |
 | [Doors](world/doors.md)                                       | door state machine, bash/pick/disarm, art swap                                                         |
@@ -111,7 +121,7 @@ covered twice, merge it into one page instead of adding a second.
 | Chapter                                          | Scope                                                                                              |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | [Attack resolution](combat/attack-resolution.md) | Weapon reach, attacks per round, THAC0, AC, damage, ranged attacks, defenses, death, and recovery. |
-| [Saving throws](combat/saving-throws.md)         | SavingThrowType bitmask, five-d20 cache, C-unsigned halving                                        |
+| [Saving throws](combat/saving-throws.md)         | Resistance gates, cached dice, conflicting mask interpretations, save modifiers and halving        |
 | [Weapon immunity](combat/weapon-immunity.md)     | weapon immunity, enchantment threshold, damage type                                                |
 | [Resurrection](combat/resurrection.md)           | raise dead / resurrection, constitution loss                                                       |
 
@@ -122,6 +132,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Spellcasting](magic/spellcasting.md)                     | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and status changes. |
 | [Spellbook and learning](magic/spellbook-and-learning.md) | known/memorized bookkeeping, learn/scribe rules                                                           |
 | [Casting time](magic/casting-time.md)                     | casting-time initiative, speed factor, interruption window                                                |
+| [Time Stop](magic/time-stop.md)                           | Opcode 231, duration preparation, owner immunity, projectile suspension and expiry                        |
 | [Casting window](magic/casting-window.md)                 | spell-cast timing/sequencer window, concentration                                                         |
 | [Spell disruption](magic/spell-disruption.md)             | hit/damage disruption, concentration checks                                                               |
 | [Spell protection](magic/spell-protection.md)             | spell protections, op 146/147 interactions, spell shield                                                  |
@@ -141,13 +152,19 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Scripts, dialogue and quests
 
-| Chapter                                           | Scope                                                            |
-| ------------------------------------------------- | ---------------------------------------------------------------- |
-| [BCS interpreter](scripting/bcs-interpreter.md)   | BCS format, slots, block/trigger/action evaluation, action queue |
-| [Object selectors](scripting/object-selectors.md) | BCS object selectors, IDS matching, target resolution            |
-| [Dialog](scripting/dialog.md)                     | DLG runtime model + DialogHandler flow                           |
-| [Banter](scripting/banter.md)                     | banter + area-comment timer, verbal constants                    |
-| [Journal](scripting/journal.md)                   | journal entries, sections, quest grouping                        |
+| Chapter                                            | Scope                                                                                                                                                       |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [BCS interpreter](scripting/bcs-interpreter.md)    | BCS format, slots, block/trigger/action evaluation, action queue                                                                                            |
+| [Script registrations](scripting/registrations.md) | [Actions](scripting/registrations/actions.md), [triggers](scripting/registrations/triggers.md) and [objects](scripting/registrations/objects.md) by profile |
+| [Cutscenes](scripting/cutscenes.md)                | Runner selection, conditional dispatch, control restoration, EE skip limits and BG2:EE opening data                                                         |
+| [Action queue](scripting/action-queue.md)          | Response dispatch, overrides, waits, interruption and cancellation                                                                                          |
+| [Script events](scripting/events.md)               | Event records, delivery, matching, LastTrigger, effect visibility and clearing                                                                              |
+| [Script variables](scripting/variables.md)         | Scope resolution, quest flags, arithmetic, bit tests, GAM and ARE records, actor locals                                                                     |
+| [Script timers](scripting/script-timers.md)        | Numeric IDs, deadline variables, random ranges, expiry, wrap and save behavior                                                                              |
+| [Object selectors](scripting/object-selectors.md)  | BCS operands, allegiance and class predicates, visibility, ranked targets and action caching                                                                |
+| [Dialog](scripting/dialog.md)                      | DLG runtime model + DialogHandler flow                                                                                                                      |
+| [Banter](scripting/banter.md)                      | party selection, area comments, boredom and voice slots                                                                                                     |
+| [Journal](scripting/journal.md)                    | journal entries, sections, quest grouping                                                                                                                   |
 
 ### Saving and loading
 

@@ -1,0 +1,15 @@
+# Object identity and script events, 2026-12-13
+
+Baseline 0e57ee98. Source inspection, indexed installation resources and synthetic JavaScript probes. No original executable was run. No runtime change.
+
+- In an isolated process, resetting the test counter then constructing Game, AreaMap, two actors and a door gave IDs 10001 through 10005. A detached NPC remained reachable through the roster while a queued object test lost its match. The scalar event still matched.
+- Using the port’s ScriptRuntime evaluator with the registered OnCreation handler and negation returned 0, 0, 1, 1 for creation only, creation plus HitBy, empty, and HitBy only. This agrees with GemRB. The alternate IESDP description gives different predictions for two rows. Keep this as an evidence conflict.
+- A door at phase 5 kept its force flag through tick 1. Its first eligible pass ended at countdown 4 with the event still queued. After explicit clearing the next eligible pass ended at 3. The old tick table called these elapsed ticks. The old save overview also placed pathfinder cleanup after releasing the map. GemRB does that cleanup first.
+- Synthetic geometry around (0,0) included a 2 by 2 box at (239,179) and excluded an edge contact at (240,0). Broadcast to stub recipient lists copied event flags independently. The matching test used the engine’s Matching with an actual actor. Selection of visible actors through terrain was outside this probe.
+- The four indexed SVTRIOBJ files each yielded 60 distinct masked IDs despite a standalone 50 header. The indexed starting GAM files contained a total of 80 external NPC records with zero party order. These observations concern unmodified archive entries. See the [event survey](../../mechanics/scripting/events.md#installation-checks) and [roster survey](../../mechanics/world/area-lookup.md#starting-rosters).
+
+## Installation replay
+
+All four tables were also passed through parseIds with the stream tab conversion, then initializeIEScript using the indexed trigger, action, object and saved-trigger lists, an isolated object layout and a minimal instant table. All 60 saved slots linked in each run. HitBy followed by Trigger(42) retained the HitBy source. Negated OnCreation failed before queue clearing and succeeded afterwards. This isolates saved metadata from profile-specific object parsing.
+
+The [two-area replay](../../mechanics/world/area-lookup.md#two-area-replay) used fresh headless boots. A preliminary demo run without loadCampaignTemplate had no NPC roster. Loading the template first gave the expected 22. Before the transfer, each EE run logged four missing window or video service errors. BG2:EE additionally logged RNDMAG03. The demo logged these five, a game detection diagnostic, two music diagnostics and 76 KEY importer messages about unavailable archives. No transfer itself logged an error. The results only cover the roster, linkage and queued records. They do not establish completeness of the demo installation or UI, audio or pathfinding behavior.

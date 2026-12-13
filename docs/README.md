@@ -10,6 +10,7 @@ Start with the [engine specification](engine/mechanics/index.md) to implement a 
 | What happens during a game?                      | [Campaign walkthrough](engine/mechanics/index.md#gameplay-order) and [worked examples](engine/mechanics/verification/worked-examples.md)                                           |
 | Which behavior is confirmed or proposed?         | [Evidence policy](engine/reference-sources.md), [proposal register](engine/mechanics/proposals.md) and [migration map](engine/mechanics/verification/migration-map.md)             |
 | What runs today?                                 | [Generated status](engine/port-status.md), [file inventory](engine/port-files.md) and [open findings](engine/found-issues.md)                                                      |
+| How do I run the specification examples?         | [Executable tests and coverage inventory](tests/README.md)                                                                                                                         |
 | Where do I test a change?                        | [Verification checklist](engine/mechanics/verification/checklist.md), [test areas](engine/verification/test-zones.md) and [known diagnostics](engine/verification/known-issues.md) |
 | Why was a choice made?                           | [Decision log](engine/decisions.md), [closed findings](engine/found-issues-archive.md) and [historical records](engine/archive/README.md)                                          |
 

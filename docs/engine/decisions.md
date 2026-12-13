@@ -1,3 +1,11 @@
+- **2026-12-13 · Multiple save categories.** Keep GemRB’s [ordered loop](mechanics/combat/saving-throws.md#competing-interpretations) and the IESDP best-save account separately identified. No scanned SPL feature distinguished them. [Audit](archive/audits/audit-saving-throws-2026-12-13.md).
+
+- **2026-12-13 · Object selection.** Follow the arguments of each native [rank handler](mechanics/scripting/object-selectors.md#ranked-selectors). Keep the port discrepancy SOBJ-1 separate from observed archive contents. [Audit](archive/audits/audit-object-selection-2026-12-13.md).
+
+- **2026-12-13 · Banter scheduling.** Use the [current chapter](mechanics/scripting/banter.md) for timer gates and voice selection. Retire the simulation notes. Keep archive counts separate from effective tables and track BANT-1 through BANT-3 for port differences. [Audit](archive/audits/audit-banter-2026-12-13.md).
+
+- **2026-12-13 · Dialogue and journal evidence.** Keep authored data counts separate from [selection traces](mechanics/scripting/dialog.md) and [journal mutation tests](mechanics/scripting/journal.md). Record the competing save byte interpretations and limit runtime claims to the traced implementations. [Audit](archive/audits/audit-dialogue-journal-2026-12-13.md).
+
 - **2026-12-11 · IWD:EE UI and area audit (IWE-1–5, no code change).**
   The oversized IWD:EE store scrollbars match upstream. `ScrollBar::Init`
   widens the control to its widest frame (`ScrollBar.h:70–83`), and IWD:EE
@@ -609,3 +617,25 @@ QF_CHANGESCRIPT` (`Interface.cpp:568`) and `SetNextScript("Start")` (:408) — s
   [specification index](mechanics/index.md) stable and scan nested chapters for citations.
   The [documentation guide](../README.md) distinguishes plans, verification and history.
   The retired web design, screenshots and demo setup notes remain in Git history.
+
+- **2026-12-13 · Resource lookup and table evidence.** The
+  [search order](mechanics/resources/resource-search.md), [2DA](mechanics/resources/2da-format.md)
+  and [IDS](mechanics/resources/ids-symbols.md) chapters own the shared reader rules.
+  The [stream audit](archive/audits/audit-table-readers-2026-12-13.md) reopens the
+  interpretation of tab handling from W17-S4-03. The parser and its current tests are unchanged.
+
+- **2026-12-13 · Profiles, rest and evidence boundaries.** The [feature matrix](mechanics/runtime/game-features.md) distinguishes six GemRB files from the port's IWD:EE setup. The [rest audit](archive/audits/audit-profiles-and-rest-2026-12-13.md) corrects the documented record size and separates the menu, inn, shortcut and script paths. [PROPOSED-0002](mechanics/world/rest-encounters.md#proposed-0002) covers lossless editing of EE bytes only. PRST-1 through PRST-6 remain under review. No runtime changes.
+
+- **2026-12-13 · Seeded replay.** Record the distribution mapping along with the seed in [random draw checks](mechanics/runtime/random-draws.md). The [native comparison](archive/audits/audit-random-stream-2026-12-13.md) distinguishes raw stream agreement from matching bounded results. The engine's current mapping is unchanged.
+
+- **2026-12-13 · Frame gates and Time Stop.** The [clock chapter](mechanics/runtime/clocks.md) owns time conversions and frame order. [Time Stop](mechanics/magic/time-stop.md) separates the owner test from the deadline. The [audit](archive/audits/audit-clocks-2026-12-13.md) records CLK-1 through CLK-4. The engine is unchanged.
+
+- **2026-12-13 · Script timers.** [Script timers](mechanics/scripting/script-timers.md) owns deadline checks, numeric timer consumption and random duration ranges. The archived simulation’s clock assumptions no longer describe the engine. Keep the GemRB StartRandomTimer formula distinct from the IESDP range description pending retail evidence.
+
+- **2026-12-13 · Object lifetime and event delivery.** [Area lookup](mechanics/world/area-lookup.md#runtime-identity) owns runtime IDs and roster membership. [Script events](mechanics/scripting/events.md) owns trigger records, LastTrigger and the negation conflict. [The audit](archive/audits/audit-script-events-2026-12-13.md) distinguishes installed data, direct engine checks and open retail behavior.
+
+- **2026-12-13 · Scripting reference.** [Registrations](mechanics/scripting/registrations.md) owns symbol resolution and the indexes for the four GemRB registries. [Action processing](mechanics/scripting/action-queue.md) owns queue state, overrides, waits and cancellation. The [audit](archive/audits/audit-action-queue-2026-12-13.md) distinguishes base data, port additions and verification limits.
+
+- **2026-12-13 · Quest variables.** [Script variables](mechanics/scripting/variables.md) owns scope decoding, word operations and persistence. Follow GemRB on local increments and retain the classic IESDP disagreement until tested on original executables. The [archive scan](archive/audits/audit-script-variables-2026-12-13.md) distinguishes authored occurrences from handler replay.
+
+- **2026-12-13 · Executable specification tests.** [Chapter tests](../tests/README.md) run under the shared guard and ordinary project test commands. Separate Markdown self-checks, port behavior and original resource observations. [Cutscenes](mechanics/scripting/cutscenes.md) owns control state and dispatch. A missing runner cannot synthesize an end action.

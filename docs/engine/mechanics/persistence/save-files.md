@@ -1,8 +1,12 @@
 # Spec: savegame structure (GAM / SAV / WMP) and save/load flow
 
+[Executable tests](../../../tests/persistence/save-files.test.js)
+
 Ground truth: `core/SaveGameIterator.cpp` (`DoSaveGame` :387),
 `core/Interface.cpp` (`CompressSave` :3895), `plugins/SAVImporter/SAVImporter.cpp`,
 `plugins/GAMImporter/GAMImporter.{h,cpp}` — all read verbatim this round.
+
+See [variable records](../scripting/variables.md#crossing-a-save-boundary) for game, area and actor state.
 
 ## 1. What a save slot is (BG2)
 
@@ -176,7 +180,7 @@ preserved in the codec and becomes 100% when applied to the live game
 
 `PutHeader` writes game time in whole seconds by dividing by the default
 engine ticks per second. `LoadGame` multiplies it back into ticks.
-`RealTime` is written directly. `WorldMapArea` identifies the world map
+`RealTime` is written directly. See [clock conversions and installation measurements](../runtime/clocks.md#save-and-load). `WorldMapArea` identifies the world map
 icon. If no non-PST party record matches `NPCAreaViewed`, the importer
 falls back to `STARTARE`: row 0 normally, or `PlayMode * 3` when the table
 has exactly nine rows (`GAMImporter.cpp:158–170`). A matching party record
@@ -220,7 +224,7 @@ Other blocks (offset+count, all verified):
   value `0xffffffff`, unless `NO_NEW_VARIABLES` is enabled. Existing saved or
   initial values are retained (`GAMImporter.cpp:234–239`).
 - **Journal**: 12 B — `strRef d, gameTime d, chapter b, unknown09 b,
-section b, group b`.
+section b, group b`. See [journal record interpretations](../scripting/journal.md#twelve-bytes-at-the-save-boundary) for the +11 source marker conflict and timestamp units.
 - **Familiars**: BG2 allocates 9 resrefs plus 82 dwords in the familiar
   section (`GAMImporter.cpp:637–646`). When the section offset is zero,
   `familiar.2da` supplies column zero for each of the nine slots, if the table
@@ -266,8 +270,8 @@ Persistent and recruited NPCs go in GAM once. Visited areas absent from
 the current session are carried forward from the previous SAV.
 
 Area eviction uses the same writer as a manual save. `Game::DelMap` checks
-`CanFree`, purges and writes the area, then releases it and clears pathfinder
-references (`Game.cpp:747–823`, `Interface.cpp:3739–3770`). The engine drops
+`CanFree`, purges and writes the area, clears pathfinder references and then
+releases the map. See [ownership transitions](../world/area-lookup.md#ownership-transitions) (`Game.cpp:747–823`, `Interface.cpp:3739–3770`). The engine drops
 the parsed ARE lookup so `Game::LoadMap` reads the rewritten bytes on re-entry.
 The original compressed record is consumed on the first actual map load
 (`SAVImporter.cpp:42–49`, `SaveGameAREExtractor.cpp:88–127`). If swapout deletes

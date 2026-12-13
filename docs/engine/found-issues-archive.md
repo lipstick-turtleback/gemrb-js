@@ -8,6 +8,26 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-13T15:43Z · Dialogue and journal
+
+[Verification evidence](archive/audits/audit-dialogue-journal-2026-12-13.md). Verified the selection order, repeat evaluation and redirect index in DialogHandler.js against DialogHandler.cpp:195–228,304–366. Journal.js and GUIScript.js follow the group and chapter behavior of Game.cpp:1029–1066 and GUIScript.cpp:5118–5121. Recorded the external reader conflict in the [journal](mechanics/scripting/journal.md).
+
+## 2026-12-13T09:49Z · Cutscene dispatch
+
+[Verification evidence](archive/audits/audit-cutscenes-2026-12-13.md). Verified the two routing paths, non-actor response mutation, control flags and installed BG2:EE metadata. The unsupported skip pair matches upstream stubs. The previous missing-runner recovery note belonged to the retired simulation. DLGImporter.js:117,244 and DialogHandler.js:155–156,200 agree with DLGImporter.cpp:16–46 and DialogHandler.cpp:114–126,172 on header selection and pause. Corrected the manual against both implementations and the indexed DLG census.
+
+## 2026-12-13T09:35Z · Variable resolution
+
+[Verification evidence](archive/audits/audit-script-variables-2026-12-13.md). Verified clean for extracted local set and increment records, sampled signed Global comparisons, invalid map veto and EE latch aliasing. Scalar min and max write dispatch is tracked separately.
+
+## 2026-12-13T09:24Z · Script registrations and queue processing
+
+[Verification evidence](archive/audits/audit-action-queue-2026-12-13.md). Verified clean for common base flag words, object slot occupancy, sampled waits, override dispatch and the clear-mode matrix. Existing EE-only bindings are documented separately from GemRB in the registration census.
+
+## 2026-12-13T04:48Z · Runtime IDs and pending triggers
+
+[Verification evidence](archive/audits/audit-script-events-2026-12-13.md). Verified clean for the sampled ID sequence, local and roster lookups, event matching, copied flags, door countdown, rectangle edges and OnCreation negation against GemRB. The retail negation question remains open in the specification.
+
 ## 2026-12-12T22:10Z · engine service bags (r2333)
 
 See the [bag audit](archive/audits/audit-engine-bags-2026-12-12.md). BAG-1 is fixed and [archived](found-issues-archive.md).

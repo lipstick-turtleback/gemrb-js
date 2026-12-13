@@ -1,57 +1,27 @@
 # Spec: host loop, ticks, clocks, and script scheduling
 
-Ground truth: `core/Interface.cpp`, `core/GlobalTimer.cpp`, `core/Game.cpp`,
-`core/Map.cpp`, `core/Scriptable/Scriptable.cpp` (GemRB master).
-Status of every cited line: verified by reading this checkout.
+[Executable tests](../../../tests/runtime/tick-loop.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
 
 ## 1. Constants
 
-| Name                                         | Value                       | Where                               | Meaning                                                              |
-| -------------------------------------------- | --------------------------- | ----------------------------------- | -------------------------------------------------------------------- |
-| `Time.defaultTicksPerSec`                    | 15                          | `core/Interface.h:101`              | canonical logical tick rate for all time math                        |
-| `Time.ticksPerSec`                           | config (`Time.ticksPerSec`) | `core/Interface.h:102`              | how many world ticks per real second the loop runs                   |
-| `oneTick`                                    | `1000 / ticksPerSec` ms     | main loop, `core/Interface.cpp:995` | accumulator step                                                     |
-| `round_sec / round_size / attack_round_size` | table                       | `TimeStruct`                        | AD&D round = 6 s (90 logical ticks)                                  |
-| `hour_size / day_size`                       | table                       | `TimeStruct`                        | 1 day = 24 in-game hours; `GetHour = (time/15) % day_sec / hour_sec` |
-| script stagger                               | 16 ticks                    | `Scriptable.cpp:187`                | each actor evaluates scripts every 16th tick                         |
-| `TriggerCountdown`                           | 5 ticks                     | `Scriptable.cpp`                    | extra evaluation window after a trigger fires                        |
-| `IdleTicks` threshold                        | 15                          | `TickScripting`                     | idle actors force-evaluate after 15 idle ticks                       |
-| `MAX_SCRIPTS`                                | 8                           | `Scriptable.h`                      | script slots                                                         |
-| `MAX_MAPS_LOADED`                            | 1                           | `Game.cpp:67`                       | resident count above which the script pass attempts eviction         |
-| `CombatCounter` set value                    | 150                         | `Game.cpp`                          | ticks of "recent combat" after an attack                             |
+Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between milliseconds, logical ticks, rounds, turns and saved seconds. The following constants belong to the script and area passes.
+
+| Name                      | Value    | Where                    | Meaning                                                      |
+| ------------------------- | -------- | ------------------------ | ------------------------------------------------------------ |
+| script stagger            | 16 ticks | `Scriptable.cpp:187`     | each actor reaches its phase every 16 local updates          |
+| `TriggerCountdown`        | 5        | `Scriptable.cpp:264–271` | pending events arm before the same pass decrements           |
+| `IdleTicks` threshold     | 15       | `TickScripting`          | request evaluation when IdleTicks exceeds 15                 |
+| `MAX_SCRIPTS`             | 8        | `Scriptable.h`           | script slots                                                 |
+| `MAX_MAPS_LOADED`         | 1        | `Game.cpp:67`            | resident count above which the script pass attempts eviction |
+| `CombatCounter` set value | 150      | `Game.cpp`               | ticks of "recent combat" after an attack                     |
 
 ## 2. Host loop (per frame)
 
-```
-while running:
-  handle OS events (quit flag, quit events)
-  GameLoop()                       # Interface.cpp:1892 — winmgr input, gui-script events
-  if doGameStateUpdate():          # real elapsed >= oneTick, not frozen
-      GSUpdate()                   # Interface.cpp:2466
-  winmgr->DrawWindows()            # every frame
-```
-
-`GlobalTimer` owns the accumulator: it tracks `RealTime` (increments
-**always**, including pauses — drives UI/animations), `Paused`, and a
-freeze counter. `Freeze()`/`Unfreeze()` are ref-counted and are the
-mechanism behind dialogs, cutscenes, menus (`DF_FREEZE_SCRIPTS`).
+Follow the [two time checks](clocks.md#two-time-checks-per-frame). The host can render without entering GameLoop. A pause selects Freeze, which can still move the viewport, step fades and increment RealTime. The timer result gates the script pass independently of rendering.
 
 ## 3. One world tick (`GlobalTimer::Update`, GlobalTimer.cpp:122)
 
-Order is load-bearing (effects see projectile results of the previous tick;
-movement is folded in via `DoStepForActor` during `Map::UpdateScripts`):
-
-1. `gameWindow->StepScroll()/FadeSteps()` — if a fade or screen shake is
-   active, run only `UpdateFog()` + `UpdateProjectiles()` and stop
-   (the world "freezes" visually while spells still explode).
-2. per loaded map: `map->UpdateFog()` (fog-of-war edge blur).
-3. per loaded map: `map->UpdateEffects()` → each actor `RefreshEffects()`.
-4. per loaded map: `map->UpdateProjectiles()` → `Projectile::Update()`,
-   erase `!IsStillIntact()`.
-5. `game->AdvanceTime(1)` — `GameTime++` (seconds), handles day/night
-   rollover (`game->IsDayNightChange`), area songs, weather timer.
-
-Then the **script pass** (§4) and the draw pass.
+On an ordinary eligible update, refresh fog, effects and projectiles on the **current** area. Advance GameTime by one logical tick, [attempt banter and comments, check boredom](../scripting/banter.md), then increment RealTime. After map selection the game runs its script pass over resident areas. A long host delay cannot produce multiple world ticks from a single timer call. See [boundary examples](clocks.md#reproducible-timer-traces) for initialization, dialogue, lag, pause and fades.
 
 ## 3.5 Pass-1 parity recheck findings (round 233, all landed + pinned)
 
@@ -72,19 +42,7 @@ The recursive branch diff of this spine (`tick-spine.test.js` pins each law):
 | **Mid-pass area departure**: an actor moved to another area by the area script no longer scripts from this side (Map.cpp:489–491)                                                                                                                                                    | missing                     | `a.map !== this` skip                                                                             |
 | **Bookkeeping precedes suppression**: the countdown arm, `IdleTicks = 0`, JUSTDIED burn and countdown decrement run on EVERY evaluated pass, BEFORE ExecuteScript's cutscene/IF_NOINT/CASTERHOLD/SUMMONDISABLE/dialog suppressions return early (Scriptable.cpp:264–272 vs :278–340) | suppressions skipped it     | restructured to the upstream order (held/cutscene actors drain + finish dying)                    |
 
-Legacy sim notes (rows in gameplay-gap-review.md §P2): StateOverrideTime
-decrement+action, DelMap CanFree() protections, the hibernate/Ignore queue
-partition, AdvanceTime ≥1h limbs. Verified-clean (read, matched, no change):
-`worldTick` order (frozen-dialog gate ≡ GlobalTimer.cpp:168), `updateScripts`
-order (game script → drain → PartyAttack=false → maps → CombatCounter 150/−1
-→ BanterBlockTime → evict ≡ Game.cpp:1599–1643), `TickScripting` stagger +
-forced-conditions seam + `IF_FORCEUPDATE`, cutscene/override/NOINT suppression,
-banter-before-area-comment + CheckBored (GlobalTimer.cpp:178–181 ≡
-banter.js banterTick). Audio-only limbs kept unported with cites:
-`combatEnded`→ShouldChangeSong (Game.cpp:1616–1629), ChangeSong/ChangeMap in
-AdvanceTime, `SetTimedEvent` death-delay (GUIScript-only caller), EveryoneDead
-DeathWindow (GUI), `CheckPartyBanter`'s RealTime gate reads our worldTick
-counter (banter.js cites it).
+The current [Game.updateScripts](../../../../packages/engine/src/core/Game.js) handles combat transitions, music selection and the death window. [GlobalTimer](../../../../packages/engine/src/core/GlobalTimer.js) calls the area comment check only when the party banter check fails. For replay, [record the random requests](random-draws.md) in execution order.
 
 ## 4. Script pass (`Game::UpdateScripts`, Game.cpp:1599–1671)
 
@@ -133,13 +91,7 @@ companion's post-dismissal dialogue (`GUIScripts/PartyReform.py:65–101`,
 The port clears Remove for protected selections and checks that the
 confirmation still addresses the original companion.
 
-The Rest button closes the focused top window and checks the living
-companions' `PDIALOG` pre-rest scripts in reverse party order. The
-expansion chooses the dream-script column. Each temporary GameScript
-runs once and releases its cache reference. If no script handles Rest,
-the button schedules the ordinary rest callback for two frames later.
-BG2:EE reports a refusal in the message pane
-(`MenuWindow.py:307–333`, `GUIScript.cpp:11536–11574`).
+The [rest button](../world/party-rest.md#entry-points) schedules its default action only when the pre-rest scripts do not handle it. The [timed event counter](clocks.md#two-time-checks-per-frame) advances during game script passes.
 
 The direct engine port stores the silent-tick counter on the `Game` instance.
 Music, UI, scheduler and area services supply the side effects.
@@ -176,11 +128,7 @@ Schedule masks use the half-hour offset and GemRB's unsigned `GetHour` input.
 With the BG2 time table, time zero resolves to schedule bit 4
 (`Core.cpp:256–262`, `Interface.h:115`, `includes/globals.h:158`).
 
-After the dialog gate the map clears the owner of an expired time stop.
-`TimeStoppedFor` checks for a stored owner, with exceptions for the owner
-and actors with `IE_DISABLETIMESTOP`. The duration query clamps the signed
-remaining time at zero, and a time stop is active strictly before its end
-tick (`Map.cpp:480–483`, `Game.cpp:2137–2152,2431–2440`).
+After the dialog gate the map clears the owner of an expired [Time Stop](../magic/time-stop.md#which-updates-run). The actor exemption test uses that owner, while projectile motion tests the global deadline.
 
 The map walks the original RunScripts queue in reverse, skipping actors that
 have moved away or are frozen by time stop. It cleans effects before checking
@@ -221,7 +169,7 @@ once their destination is current. See [deferred NPC transfers](../world/area-pl
 `Scriptable::Update` increments both tick counters, reduces the aura cooldown,
 and updates the unselectable timer. On expiry, an actor refreshes its circle
 and a party member is selected quietly with a portrait refresh event.
-Scripting runs before action processing. The cast-interruption flag resets
+Scripting runs before [action processing](../scripting/action-queue.md#processing-one-visit). The cast-interruption flag resets
 after both (`Scriptable.cpp:161–185`).
 
 `TickScripting` runs at `Ticks % 16 == GlobalID % 16` with an exception
@@ -268,7 +216,7 @@ the script tick counter (`Scriptable.cpp:187–206`).
   limits the party actor to its override slot. A hardcoded actor action
   override consumes triggers and returns before the slot loop.
 
-The slot loop carries `Continue` forward, stops on `done` and clears triggers
+See [event lifetime](../scripting/events.md#evaluation-and-clearing) for the distinction between done and changed. The slot loop carries `Continue` forward, stops on `done` and clears triggers
 if a slot reported a change. Actor idle handling follows the loop. Running
 scripts can mark themselves dead when replaced or cleared. Their resources
 remain alive through the current update and are released after it, while a
@@ -281,72 +229,9 @@ injected services pending their direct ports.
 ## 6. Spawn points and rest interruptions
 
 See [area spawn points](../world/area-spawns.md) for fog-triggered encounters.
-The current area's `CheckRestInterruptsAndPassTime` returns the hours left
-unslept (`Map.cpp:2943–3005`). A disabled, empty or zero-maximum rest
-header advances the whole interval. Otherwise one 0–99 roll must be
-strictly below the supplied day/night chance.
+For rest, [encounter resolution](../world/rest-encounters.md) advances the area clock and returns hours still unslept. The caller uses the returned duration to determine recovery. The clock delta can differ from the credited sleep time in the classic IWD missing-creature branch.
 
-- **BG2** starts with a budget of at least one, otherwise header difficulty
-  multiplied by total living party level. For each hour it picks a rest
-  header entry and probes that CRE resource. Missing resources advance the
-  clock one hour and retry without rerolling chance. A successful probe
-  displays the entry's gold text with sound, then uses the shared creature
-  placement path with a 20×20 search radius, the authored walk distance,
-  and the shared budget and count. The loop stops at zero budget, the
-  maximum, or a failed placement. It returns the remaining hours even if
-  the probe succeeded but placement produced no actor.
-- **IWD** advances one hour before one probe. A missing CRE returns zero
-  after that hour. A successful probe displays the entry's message and
-  spawns up to `max(1, maximum + RAND(-2,2))` times, plus one in Heart
-  of Fury mode. Each placement uses the ordinary first-spawn rule.
-- **Caller** supplies the daytime flag. GemRB's party rest caller chooses
-  07:00–20:59 using the script trigger day band
-  (`Game.cpp:1849–1859`, `Triggers.cpp:3965–3978`).
-
-The direct area mounts the decoded ARE rest header and resolves the probe
-and spawned instances through GameData. An injected presentation callback
-receives the encounter strref. The legacy sim still uses its synthetic
-rest-spawn path.
-
-`Game.canPartyRest` evaluates DisableRest effects before optional control,
-party proximity, enemy and area checks. The area check covers no-save
-flags, PST's repurposed flag combinations, area types and familiars in
-incompatible areas. Outdoors can allow rest early in games without the
-IWD visited-area feature. Nearby enemies must be scheduled, able to
-attack, visible as avatars, and above the evil cutoff. The 400-pixel
-distance comparison includes the boundary
-(`Game.cpp:1533–1539,1743–1846`, `Map.cpp:1659–1682`).
-
-The party rest pass attempts eight hours. An immediate interruption
-skips recovery. Partial rest scales a nonzero HP amount by hours slept,
-with a minimum of one. Party actors and familiars clear movement and
-modal state before healing. Partial rest detoxifies and recharges item
-uses without resetting fatigue. Upstream calls RestoreSpellLevel with
-type −1, which selects a mask that excludes every book in
-FindUnchargedSpell. A full rest resets fatigue and intoxication, updates
-fatigue timers, recharges items and the book, and emits PartyRested.
-The party pass retains GemRB's original roster indexing with the alive
-filter and skips null slots in JS
-(`Game.cpp:222–237,1849–1911`, `Actor.cpp:9290–9349`,
-`Spellbook.cpp:815–835`, `Inventory.cpp:2070–2091`).
-
-The rest wrapper repeats only when healing is enabled, HP is nonzero,
-the first pass requests more healing and the caller allows repeats.
-Extra passes skip encounter checks and suppress ordinary clock side
-effects. The final time transition is replayed for presentation. The
-display-hours counter adds eight for each repeat pass that requests
-another pass, retaining GemRB's loop boundary. Healing-spell selection,
-the temporary healed-message protection effect, dream processing, and
-spellbook charging are still service boundaries or pending ports. A
-completed rest fires the game and area triggers and updates the action
-bar. The script bindings support RestParty, RestPartyEx, RestUntilHealed,
-Rest and RestNoSpells. The actor-only forms remove fatigue without
-passing time (`Game.cpp:1920–2010`, `Actions.cpp:5520–5570`).
-
-An inn confirmation charges the quoted room price and passes the
-selected row's HP gain from `restheal.2da` to `RestParty`. It enables
-the party-distance check, suppresses repeat rests, and selects the inn
-dream (`GUIScripts/GUISTORE.py:1935–1944`, `Game.h:100–107`).
+[Party rest](../world/party-rest.md) owns eligibility, roster indexing, healing, recharge, repeats and dreams. Repeated healing passes suppress ordinary time transitions before replaying the final eight-hour transition. The displayed duration can be eight hours less than the elapsed clock time.
 
 `Game.advanceTime` increments the unsigned tick counter. Crossing an
 hour clears the weather-ready bit, refreshes the clock, checks current
@@ -387,24 +272,18 @@ times the authored percentage before dividing by 100
 
 ## 7. Port mapping
 
-| GemRB                 | grb-js target                                                                 |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `GlobalTimer`         | `packages/sim/src/time.js` — pure accumulator, no rAF                         |
-| `Game::UpdateScripts` | `packages/engine/src/core/Game.js`; legacy tick in `packages/sim/src/game.js` |
-| `Map::UpdateScripts`  | `packages/engine/src/core/Map.js`; legacy tick in `packages/sim/src/map.js`   |
-| `TickScripting`       | `packages/engine/src/core/Scriptable/Scriptable.js`                           |
-| `DoStepForActor`      | `packages/sim/src/movable.js`                                                 |
+| Operation                            | Current owner                                                                                |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Frame accumulator and world update   | [GlobalTimer.js](../../../../packages/engine/src/core/GlobalTimer.js)                        |
+| Game script and loaded map iteration | [Game.js](../../../../packages/engine/src/core/Game.js) updateScripts                        |
+| Area scripts and movement dispatch   | [Map.js](../../../../packages/engine/src/core/Map.js) updateScripts and doStepForActor       |
+| Per-object stagger                   | [Scriptable.js](../../../../packages/engine/src/core/Scriptable/Scriptable.js) tickScripting |
 
-The sim package must run headless: `advanceTicks(n)` with an injected RNG
-(see plan) and **zero renderer/audio calls in the tick path** — rendering
-reads state, never mutates it (the one exception GemRB has, the viewport
-fade, stays host-side in JS).
+Capture the [random stream](random-draws.md) and game clock separately in headless tests. Equal seeds alone cannot establish equal scripted results across standard libraries.
 
 ## 8. Tests
 
-- golden tick trace: fixture area + 2 synthetic CREs, run N ticks with
-  seeded RNG, snapshot `{tick, [actor: pos, scriptPC?, queueLen]}`;
-  rerun with different wall-clock pacing must produce identical trace.
+- For a golden trace use two synthetic actors and record the clock samples, random draws, actor positions, script state and queue lengths. Compare identical samples first. When pacing changes, check the [frame gates](clocks.md#two-time-checks-per-frame) before comparing world states.
 - pause/freeze: freeze at tick k, advance real frames, assert zero world
   change and `RealTime` advances.
 - stagger: two actors with `GlobalID%16` differing evaluate on the expected

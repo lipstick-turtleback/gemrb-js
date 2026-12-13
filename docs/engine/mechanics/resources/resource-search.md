@@ -1,0 +1,101 @@
+# Resource search order and overrides
+
+[Specification](../index.md) · [Game profiles](../runtime/game-profiles.md) · [KEY and BIFF](resource-archives.md) · [2DA](2da-format.md) · [IDS](ids-symbols.md)
+
+**Contract.** A resource request supplies a name and either a specific class or an ordered list of format descriptors. Select the first successful result under the requested operation. A membership test, an open stream and a decoded object answer different questions. Do not equate any of them with the presence of a KEY row.
+
+## Construct the search path
+
+Maintain an ordered array of source instances. Each instance has a description used for replacement, a location, a membership operation and an open operation. The description is neither the location nor a unique key. Earlier sources win **within one format**. The order below follows GemRB `core/Interface.cpp:332–425`, with home and installation directories expanded from `Interface.cpp:208–279`.
+
+| Order | Source in insertion order                            | Mount behavior                                                                                                           |
+| ----: | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+|     1 | CachePath                                            | Plain directory, allow empty. Failed registration aborts initialization.                                                 |
+|     2 | Each configured ModPath in order                     | Cached directories. First mod wins a collision.                                                                          |
+|     3 | GemRB override for GameType, then override/shared    | Cached. For auto reserve a null source in the game-specific position.                                                    |
+|     4 | User profile if available                            | Movies, portraits, sounds, scripts, override. Optional home mounts use silent mode.                                      |
+|     5 | Game installation                                    | Localized movies, movies, portraits, localized sounds, sounds, scripts, override.                                        |
+|     6 | GameDataPath, then its nested Data folder if present | Cached loose files, including the installer layout data/Data.                                                            |
+|     7 | CD entries                                           | For each CD index, visit configured roots in their supplied order. Append the configured data directory where it exists. |
+|     8 | GamePath/chitin.key                                  | Required in GemRB. Merge matching language-specific BIFFs from GameLanguagePath/data into this source.                   |
+|     9 | GemRB unhardcoded/GameType, then unhardcoded/shared  | Cached defaults behind the game. Reserve a null type slot for auto as in step 3.                                         |
+|    10 | Optional custom fonts                                | Plain directory at the end of the search path.                                                                           |
+
+Movies and sounds use plain directories. Portraits, scripts and overrides use cached directories. The game language path prefixes only the two localized entries in step 5. The character directory is not an implicit override. The [home profile lookup](../runtime/game-profiles.md#profile-script-and-table-selection) can skip all of step 4.
+
+After the defaults and before custom fonts, initialize the script engine unless running as a library. Reopen the two type-specific GemRB sources with the selected type and replace their reserved positions by description. Moving the override to the end would incorrectly let game data replace engine fixes. Moving unhardcoded tables to the front would incorrectly hide game modifications.
+
+The [JS mount procedure](../../../../packages/engine/src/core/Interface.js) receives the already selected type. The [scheduler](../../../../packages/engine/src/core/Resources/game-sources.js) supplies static named sets only where they exist and uses shared sets separately. GemRB stops on a failed KEY mount. The JS harness can continue on loose files, logs the missing key and mounts the low-priority defaults separately. It cannot resolve archived resources without the key.
+
+## Source operations and failure cases
+
+- **AddSource.** Open before modifying the array. Failed open returns false and normally warns. Plain directory admission performs one extra iterator increment after the first entry has been selected. Without the allow-empty flag, zero or one visible entries therefore fail the test. This quirk does not apply to cached directories. See `core/ResourceManager.cpp:72–99` and `core/System/VFS.cpp:721–740`, `VFS.cpp:764–775`.
+- **Flags.** Bit 0 (mask 0x01) means replace the first equal description at its existing index. If no description matches, return true after a successful open but do not append. Mask 0x02 bypasses the plain-directory emptiness test. Mask 0x04 suppresses the manager's mount warnings. Combine masks with bitwise OR. `ResourceManager.h:22–24`.
+- **Merge.** AddPathToSource invokes MergeBifsFromPath on the first exact description match and stops. A missing match leaves the array unchanged. A language BIFF changes a KEY archive path without gaining a new search position. See `ResourceManager.cpp:102–110` and [archive merging](resource-archives.md#decode-the-index).
+- **Cached directory.** Refresh clears the name cache, enumerates files and inserts their names using a case-insensitive comparator. Case collisions log an error and retain the first inserted spelling. Build name + dot + extension for the probe. Open using the stored filename spelling. A new filename cannot be found through an old snapshot until refresh. Deleting a cached file can leave membership true while opening fails. The cache holds names, not file bodies. `plugins/DirectoryImporter/DirectoryImporter.h:37`, `DirectoryImporter.cpp:57–129`.
+- **Extension.** For class requests use TypeExt. BIO uses res when BIOGRAPHY_RES is set and bio otherwise. Unknown class IDs log an error and produce an empty extension. Descriptor requests use the descriptor extension and KEY type. `ResourceManager.cpp:21–70`.
+
+## Dispatch algorithm
+
+For an empty name return false for membership or null for a read without visiting any source. For each nonempty request use the following loop order. A failed parse here means a factory returning no object. The code does not establish a general recovery rule for exceptions thrown by a decoder.
+
+| Request                 | Outer loop                      | Inner loop | Stop at                                                          |
+| ----------------------- | ------------------------------- | ---------- | ---------------------------------------------------------------- |
+| Exists with one class   | Single type                     | Sources    | First positive membership result                                 |
+| Exists with descriptors | Registered descriptors in order | Sources    | First positive membership result                                 |
+| GetResourceStream       | Single type                     | Sources    | First successfully opened stream                                 |
+| GetResource             | Reordered descriptors           | Sources    | First stream from which the descriptor creates a non-null object |
+
+For decoded resources, a zero preferred type preserves registration order. For a nonzero preference visit the original descriptor list once. Prepend each matching KEY type to a fresh list and append every other entry. Multiple matching descriptors arrive in reverse order. A failed stream open or unsuccessful factory returns control to the **next source for the same descriptor**. Restart from the first source for the next descriptor. At most D × S source probes occur for D descriptors and S mounted sources, excluding work performed inside the factories.
+
+On exhaustion return false or null. Unless silent, a failed single-class operation names the expected extension. A descriptor miss lists the extensions in original registration order even if the preferred type changed the actual search order. Successful reads can log the supplying description. Membership does not invoke a decoder. GemRB `ResourceManager.cpp:112–228` and [the JS manager](../../../../packages/engine/src/core/ResourceManager.js).
+
+### Runnable precedence example
+
+The example uses symbolic payloads. Treat "bad" as an openable stream rejected by its decoder. The source order is mod, KEY. The numbers here are synthetic descriptor keys.
+
+```js
+function resolve(formats, sources, preferred = 0) {
+  const order = [];
+  for (const format of formats) {
+    if (preferred && format.key === preferred) order.unshift(format);
+    else order.push(format);
+  }
+  const probes = [];
+  for (const format of order) {
+    for (const source of sources) {
+      probes.push(source.name + "." + format.ext);
+      const stream = source[format.ext];
+      if (stream == null || stream === "bad") continue;
+      return { result: stream, probes };
+    }
+  }
+  return { result: null, probes };
+}
+const formats = [
+  { key: 1, ext: "a" },
+  { key: 2, ext: "b" },
+];
+const sources = [
+  { name: "mod", a: "bad", b: "local" },
+  { name: "key", a: "base" },
+];
+console.assert(resolve(formats, sources).result === "base");
+console.assert(resolve(formats, sources).probes.join() === "mod.a,key.a");
+console.assert(resolve(formats, sources, 2).result === "local");
+console.assert(resolve(formats, sources, 2).probes.join() === "mod.b");
+const sameKey = [
+  { key: 1, ext: "a" },
+  { key: 1, ext: "b" },
+];
+console.assert(resolve(sameKey, sources, 1).result === "local");
+console.assert(resolve(formats, [{ name: "empty" }]).result === null);
+```
+
+For these same sources an ordinary stream request for a returns "bad". A positive Exists test for a says nothing about whether the decoder will accept it. A common error is choosing the mod's b before the KEY's a on the first call. That reverses the two loops.
+
+## Independent checks
+
+IESDP `file_formats/ie_formats/key_v1.htm` describes the distinction between archive and override resources. NearInfinity `src/org/infinity/resource/key/BIFFResourceEntry.java` lines 146–156 resolves an override first unless instructed to ignore it. WeiDU `src/load.ml` lines 633–652 searches configured override paths when permitted. These sources agree on the ordinary loose override versus BIFF case. They do not determine the position of GemRB's own tables or its plugin descriptor order.
+
+[Search path tests](../../../../packages/engine/test/resource-manager-sync.test.js) check lazy access, override priority, fallback defaults and compressed archive caching. [Descriptor tests](../../../../packages/engine/test/r1415-resourcemanager-logs.test.js) cover preferred type and diagnostics. Reproduce the two-descriptor collision separately from a real installation. Successful loading of a single-format resource cannot exercise the order of both loops.

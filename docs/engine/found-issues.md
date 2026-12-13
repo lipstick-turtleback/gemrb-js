@@ -2,6 +2,76 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-13T16:05Z · Ranked object selection
+
+[Audit](archive/audits/audit-object-selection-2026-12-13.md) · [Reproduction vectors](mechanics/scripting/object-selectors.md#ranked-selectors)
+
+| id     | severity | subsystem · port location                      | oracle cite                                                                                  | finding                                                                                                                                                              | status |
+| ------ | -------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| SOBJ-1 | P3       | scripts · `core/GameScript/ScriptLinks.js:220` | `GameScript/Objects.cpp:805–853`, `GameScript/Matching.h`, `GameScript/Matching.cpp:721–770` | FarthestEnemyOf uses reversed unsigned keys for rank one. With enemies at 0, 16 and 32 it selects the colocated actor. Native arguments select 32. Ties also differ. | open   |
+
+## 2026-12-13T15:50Z · Party banter and boredom
+
+[Audit and reproduction cases](archive/audits/audit-banter-2026-12-13.md).
+
+| id     | severity | subsystem · port location                                                | oracle cite                                                                 | finding                                                                                                                                       | status |
+| ------ | -------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| BANT-1 | P4       | scripts · `core/GameScript/ActionLinks.js:1819`, `core/Game.js:679,1772` | `GameScript/Actions.cpp:7706–7709`, `Game.h:242`, `Game.cpp:1633–1634,2503` | Negative BanterBlockTime remains signed. At tick 600 a stored −1 permits the scheduler while the native unsigned word blocks it.              | open   |
+| BANT-2 | P4       | party · `core/Game.js:1685–1691`                                         | `Game.cpp:2465–2472`                                                        | Odd Bored Timeout 5 fires at 3 instead of 2. Live dictionary changes also take effect after the first call, unlike the cached native setting. | open   |
+| BANT-3 | P4       | party · `core/Game.js:1667–1669,1784–1789`                               | `Game.cpp:2521–2523,2556–2560`                                              | Previous speakers have Game lifetime in the port and function-static lifetime upstream. Cross-game effect unconfirmed.                        | open   |
+
+## 2026-12-13T09:35Z · Script variable comparisons
+
+[Audit and reproduction cases](archive/audits/audit-script-variables-2026-12-13.md).
+
+| id     | severity | subsystem · port location                                               | oracle cite                                                                  | finding                                                                                                                                                                                    | status |
+| ------ | -------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| SVAR-1 | P4       | scripts · `core/GameScript/ActionLinks.js:2548–2576`                    | `GameScript/Actions.cpp:3527–3541`                                           | GlobalMax and GlobalMin compare unsigned stored words against signed operands. With 0xffffffff and 0, the redundant write occurs in Max instead of Min. No observed change in stored bits. | open   |
+| SVAR-2 | P3       | save globals · `plugins/GAMImporter/GAMImporter.js:1167–1170,1392–1395` | `plugins/GAMImporter/GAMImporter.cpp:742–761`, `includes/ie_types.h:198–211` | Global serialization preserves whitespace that MakeVariable removes. Two keys A B and AB can load as distinct instead of colliding.                                                        | open   |
+| SVAR-3 | P4       | save kill variables · `plugins/GAMImporter/GAMImporter.js:1396–1400`    | `plugins/GAMImporter/GAMImporter.cpp:727–740`                                | The writer applies the global dictionary-key space insertion to KAPUTZ. Reproduced with a synthetic GAMEV1.1 entry.                                                                        | open   |
+
+## 2026-12-13T04:29Z · Clock boundaries
+
+[Audit and reproduction cases](archive/audits/audit-clocks-2026-12-13.md).
+
+| id    | severity | subsystem  | port location                             | oracle cite                                   | finding                                                                                               | status |
+| ----- | -------- | ---------- | ----------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------ |
+| CLK-1 | P3       | time stop  | `plugins/FXOpcodes/handlers.js:3630–3637` | `FXOpcodes.cpp:6439–6445`                     | Handler subtracts in Number before halving. Unsigned deadline wrap changes the end and active result. | open   |
+| CLK-2 | P4       | timer      | `core/GlobalTimer.js:86–93,228–246`       | `GlobalTimer.cpp:17–31,156–190`, `Game.h:254` | Incrementing RealTime at 0xFFFFFFFF retains 4294967296 instead of wrapping.                           | open   |
+| CLK-3 | P4       | conversion | `core/Core.js:252–254`                    | `Interface.h:116`                             | Ticks2Ms does not narrow the unsigned product before division.                                        | open   |
+| CLK-4 | P3       | boot       | `boot.js:2984–2999`                       | `Interface.cpp:619–624,896–901`               | Missing gametime.2da gets logged BG2 defaults while GemRB stops initialization.                       | open   |
+
+## 2026-12-13T04:20Z · Random stream portability
+
+[Native and port comparison](archive/audits/audit-random-stream-2026-12-13.md).
+
+| id    | severity | subsystem | port location         | oracle cite   | finding                                                                                                                                           | status |
+| ----- | -------- | --------- | --------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| RNG-1 | P4       | replay    | `core/RNG.js:117–132` | `RNG.h:38–58` | Same raw stream, different d20 mapping from libc++ 220106. Define which compiled targets require exact seeded replay before changing the mapping. | open   |
+
+## 2026-12-13T04:16Z · Profiles and resting
+
+[Audit and probes](archive/audits/audit-profiles-and-rest-2026-12-13.md). The guarded cases need review before any parity change.
+
+| id     | severity | subsystem | port location                                | oracle cite                                     | finding                                                                                                                                              | status |
+| ------ | -------- | --------- | -------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| PRST-1 | P2       | RNG       | `core/Game.js:2204–2214`                     | `Game.cpp:1716–1741`                            | TextDream draws before checking the chapter. Ineligible calls shift subsequent random outcomes.                                                      | open   |
+| PRST-2 | P3       | ARE       | `plugins/AREImporter/AREFormat.js:896–920`   | `AREImporter.cpp:1525–1526`                     | Zero rest pointer becomes null. Upstream seeks to 32. Seventeen BG:EE areas have zero pointers.                                                      | open   |
+| PRST-3 | P4       | INI       | `plugins/INIImporter/INIImporter.js:101–106` | `DataFileMgr.h:120–128`                         | Float lookup keeps double precision. Synthetic 16777217 exposes the rounding difference.                                                             | open   |
+| PRST-4 | P3       | dreams    | `core/Game.js:918–932`                       | `Game.cpp:1972–1980`                            | Text dream selection checks parsed table availability instead of nonzero stream size.                                                                | open   |
+| PRST-5 | P3       | party     | `plugins/GUIScript/GUIScript.js:2041–2069`   | `GUIScript.cpp:11536–11574`, `Game.cpp:222–237` | Pre-rest scripts scan all slots, skipping dead actors. Upstream starts at living count minus one and assumes non-null. Review the safety difference. | open   |
+| PRST-6 | P4       | recovery  | `core/Scriptable/Actor.js:1588–1598`         | `Actor.cpp:9315–9330`                           | JS falls back to 25 per hour on nonpositive rates. GemRB only falls back when the table is absent.                                                   | open   |
+
+## 2026-12-12T22:16Z · Table reader boundaries
+
+[Audit and reproduction cases](archive/audits/audit-table-readers-2026-12-13.md). The IDS result revisits W17-S4-03 with the full stream path.
+
+| id     | severity | port location                                | oracle cite                                       | finding                                                                                                           | status |
+| ------ | -------- | -------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------ |
+| TBLR-1 | P2       | `plugins/IDSImporter/IDSImporter.js:179–218` | `DataStream.cpp:110–145`, `IDSImporter.cpp:13–33` | Direct text splitting bypasses line normalization and the bounded probe. Tab-only separators drop valid bindings. | open   |
+| TBLR-2 | P4       | `plugins/IDSImporter/IDSImporter.js:96–100`  | `IDSImporter.cpp:100–115`                         | Maximum starts at −1 even for nonempty tables with all values below −1.                                           | open   |
+| TBLR-3 | P4       | `plugins/2DAImporter/2DAImporter.js:345–351` | `2DAImporter.cpp:69`                              | Zero header columns yield a one-split limit instead of the unsigned maximum.                                      | open   |
+
 ## 2026-12-12T03:10Z · IWD:EE start menu and chargen walk (r2301)
 
 See the [audit](archive/audits/audit-iwdee-chargen-2026-12-12.md). IWE-6 (chargen portraits, r2301) and IWE-9

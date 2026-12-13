@@ -7,6 +7,8 @@ Enhanced Edition, and other game branches separately. Start with the
 specs. Priorities below follow the dependency order for a playable
 campaign.
 
+Run [the executable specification tests](../../../tests/README.md) with `npm run test:docs`. Use `npm run test:docs:coverage` to identify chapters that still need direct cases.
+
 ## Setup and evidence
 
 1. Record the grb-js revision, working-tree changes, and GemRB checkout
@@ -165,7 +167,7 @@ Use [magic](../magic/spellcasting.md), [projectiles](../magic/projectiles.md),
       permanent vs timed writes, haste/slow, poison and cures,
       regeneration, summons, transformations and spell protections.
       Exercise repeated application, source removal, expiry and save/load.
-- [ ] **REST-01 Rest.** Compare field and inn eligibility, enemy and
+- [ ] **REST-01 Rest.** See [party rest](../world/party-rest.md) and [encounter traces](../world/rest-encounters.md#conformance-traces). Compare field and inn eligibility, enemy and
       gathering checks, elapsed hours, interruptions, healing, fatigue,
       item and spell recharge, and dreams. Test dead and living actors
       independently. Audit the developer shortcut separately.

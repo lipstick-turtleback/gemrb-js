@@ -62,19 +62,7 @@ before applying any quantity multiplier a second time.
 
 ## Rooms and rest
 
-GemRB prices rooms by tier and looks up healing in `restheal.2da`
-before calling `RestParty`, which starts with an eight-hour rest
-period. Rest checks depend on how the rest was
-initiated. They can require control of the party, gathering in the
-same place, no nearby enemies, or an area that permits rest. Camping
-can be interrupted by authored encounters and pass only part of
-the intended time. Rest heals living party members and familiars
-according to its HP parameter. Full rest resets fatigue and
-intoxication and recharges spells and eligible items. Partial rest
-can restore a smaller pool without clearing fatigue.
-`GUIScripts/GUISTORE.py:1935–1963`,
-`core/Game.cpp:1744–1812,1849–1948`,
-`core/Scriptable/Actor.cpp:9315–9346`.
+Inn confirmation reads column zero of restheal.2da at RentIndex. It requests [party rest](../world/party-rest.md#entry-points) with checks 18, dream 1 and the selected HP allowance. That enables the gathering check and prevents repeats. The area interruption check is omitted (`GUIScripts/GUISTORE.py:1935–1946`).
 
 For room selection and affordability see the [room controls](../../../../packages/engine/test/gui-store-rent.test.js).
 Confirmation debits gold before RestParty. A refused rest can leave the stay

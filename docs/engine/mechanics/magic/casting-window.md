@@ -99,17 +99,7 @@ More wiring, but no host-contract change.
   _completion) unaffected.
 - **Deplete** moves from delivery to cast start (lost on disruption); onCastSpell already
   fires at delivery in castSpellEnd (:2354).
-- **CommandActor clear (round 275)**: a spellbook cast is a GUI player command, so before
-  queuing `SpellbookCast` it must clear the previous order — `Actor::CommandActor`
-  (Actor.cpp:3808–3814) runs `ClearActions()` then `AddAction`. `ClearActions` defaults to
-  **skipFlags=0** (Scriptable.h:362): release the current action _unconditionally_ (even a
-  non-interruptible one) + wipe the queue + `WaitCounter=0` + `Interrupt()`
-  (Scriptable.cpp:439–486). This is **not** `stop()` (the ClearActions(3) port, which saves
-  protected actions). Without it the cast tail-queues behind a held `Attack` and the
-  delivery promise hangs (the round-261 gap). `castSpellNow` does
-  `releaseCurrentAction()` + `actionQueue.length=0` + `waitCounter=0` + `interrupt()`.
-  ResetAttackProjectile unmodelled (same deviation as stop()). Pinned in
-  spell-casting.test.js (held-order takeover + non-interruptible override).
+- **Player command replacement.** Actor::CommandActor clears mode 0, optionally clears the path and adds the new action (`core/Scriptable/Actor.cpp:3808–3814`). This can replace an uninterruptible order. Both [the port](../../../../packages/engine/src/core/Scriptable/Actor.js) and GemRB distinguish [default clearing from Stop(3)](../scripting/action-queue.md#cancellation-modes). The old simulation’s castSpellNow workaround addressed a queue stall behind a held attack.
 
 ## Open questions for the port
 

@@ -9,8 +9,7 @@ install). Status: verified this round by reading the importer end-to-end.
 `AREAV1.0` (BG2) or `AREAV9.1` (IWD2, 4-byte coords, extra header).
 The header is a fixed preamble plus a **section offset table**; every
 section is a fixed-stride array addressed as `offset + idx * stride`.
-Our `packages/core/src/formats/are.js` already decodes the preamble +
-offsets; entity decoding is the next port.
+See the [current reader and writer](../../../../packages/engine/src/plugins/AREImporter/AREFormat.js) for the preamble, offset table, entity decoding and serialization.
 
 Preamble (V1.0): signature(8), `WEDResRef`(8), `LastSave`(4),
 `AreaFlags`(4), 0x48 bytes of BG1 link fields (skipped), `AreaType`
@@ -39,21 +38,21 @@ for mask dimensions and loading rules.
 
 ## 2. Verified record strides (BG2 V1.0)
 
-| Section        | Stride       | Notes                                                                                                     |
-| -------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
-| Actor stub     | **272 B**    | GemRB sequential-read length is exactly 272 — the earlier "272 vs 280" open question is **resolved: 272** |
-| InfoPoint      | 196 = `0xC4` | explicit stride in `GetInfoPoint`                                                                         |
-| Entrance       | 104 B        | name(32) + pos(4) + face word(2) + 66 B garbage                                                           |
-| Container      | 192 = `0xC0` | explicit stride in `GetContainer`                                                                         |
-| Door           | 200 = `0xC8` | `GetDoor` sequential read (`:802–993`), see §3.10                                                         |
-| Spawn point    | 200 = `0xC8` | explicit stride in `GetSpawnPoint`                                                                        |
-| Ground item    | 20 = `0x14`  | `ReadItem` (Interface.cpp:3229)                                                                           |
-| Vertex         | 4 B          | 2× i16, shared vertex pool                                                                                |
-| Ambient        | 212 B        | `GetAmbient` read length                                                                                  |
-| Area animation | 76 B         | `GetAreaAnimation` read length                                                                            |
-| Automap note   | 52 B         | `GetAutomapNotes` (BG2 path): pt+strref+2×w+skip40                                                        |
-| Rest header    | 196 B        | strref×10 + cre×10 + words (see §4)                                                                       |
-| Variables      | 84 B         | name(32) + 8 (type, resreftype) + dword value + 40 reserved (`AREImporter.cpp:1586–1593/2328–2337`)       |
+| Section        | Stride       | Notes                                                                                                                |
+| -------------- | ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Actor stub     | **272 B**    | GemRB sequential-read length is exactly 272 — the earlier "272 vs 280" open question is **resolved: 272**            |
+| InfoPoint      | 196 = `0xC4` | explicit stride in `GetInfoPoint`                                                                                    |
+| Entrance       | 104 B        | name(32) + pos(4) + face word(2) + 66 B garbage                                                                      |
+| Container      | 192 = `0xC0` | explicit stride in `GetContainer`                                                                                    |
+| Door           | 200 = `0xC8` | `GetDoor` sequential read (`:802–993`), see §3.10                                                                    |
+| Spawn point    | 200 = `0xC8` | explicit stride in `GetSpawnPoint`                                                                                   |
+| Ground item    | 20 = `0x14`  | `ReadItem` (Interface.cpp:3229)                                                                                      |
+| Vertex         | 4 B          | 2× i16, shared vertex pool                                                                                           |
+| Ambient        | 212 B        | `GetAmbient` read length                                                                                             |
+| Area animation | 76 B         | `GetAreaAnimation` read length                                                                                       |
+| Automap note   | 52 B         | `GetAutomapNotes` (BG2 path): pt+strref+2×w+skip40                                                                   |
+| Rest header    | 228 = `0xE4` | 32-byte label, 140 modeled bytes and 56-byte tail. See [rest encounters](../world/rest-encounters.md#are-v1-record). |
+| Variables      | 84 B         | name(32) + 8 (type, resreftype) + dword value + 40 reserved (`AREImporter.cpp:1586–1593/2328–2337`)                  |
 
 `ReadRegion(bbox, asPoints=true)` converts max-coords → `x,y,w,h`
 (`w -= x; h -= y`, `core/Streams/DataStream.cpp:99`). All polygons reference
@@ -184,14 +183,9 @@ unknown dword.
 point(4), strref, location word, color word, 40 B reserved (BG2 editable
 builtin notes).
 
-### 3.9 Rest header (:522, 196 B)
+### 3.9 Rest header
 
-Strref×10 (40), CreResRef×10 (80), CreatureNum word, Difficulty word,
-Duration dword, RandomWalkDistance word, FollowDistance word, Maximum word,
-Enabled word, DayChance word, NightChance word, 14 reserved dwords.
-Used by `Map::CheckRestInterruptsAndPassTime` (Map.cpp:2944): on rest, roll
-day/night chance, spawn CREs until `sum(difficulty) ≥ partyLevel *
-RestHeader.Difficulty`, advance time in hour-chunks.
+Use the [228-byte rest record](../world/rest-encounters.md#are-v1-record) at the offset stored at 0xC0 in V1.0. The pointer includes the label. The [encounter algorithm](../world/rest-encounters.md#encounter-decision-and-state-transitions) chooses the timing and placement rules by game feature.
 
 ### 3.10 Door (`GetDoor` :802, stride `0xC8` = 200)
 
@@ -244,21 +238,7 @@ open/close state machine: `mechanics/world/doors.md`.
 
 ## 4. Port mapping (grb-js)
 
-- decode: **implemented** — `packages/core/src/formats/are.js`
-  `parseAreEntities(bytes, are)` returns typed arrays per section (raw
-  `Uint8Array` garbage fields preserved verbatim for save round-trip — the
-  whole point of the stride table above); `actorCreBytes` does the embedded
-  slice.
-- entity objects land in `packages/sim/src/map.js` (InfoPoint/Container/
-  Spawn with the runtime fields GemRB computes: bbox fixes, poly lookup).
-- encode: **implemented** — `packages/core/src/formats/are-writer.js`
-  `serializeAre(input)` writes a byte-layout-faithful V1.0 ARE (offsets
-  recomputed, raw garbage preserved, per-section stride asserts); the
-  savegame ARE-exporter will reuse it.
-- tests: golden checks against the GemRB-demo `ar0100.are` plus real-disc
-  `AR0601`/`AR0500` stride/reference spot checks (`GRB_TEST_DATA=1`), and
-  writer round-trip tests (synthetic hand-built ARE covering every section,
-  and the real `ar0100` through serialize → re-decode → strict deep-equal).
+[AREFormat.js](../../../../packages/engine/src/plugins/AREImporter/AREFormat.js) exposes parseAre for the header, parseAreEntities for section records, actorCreBytes for embedded creatures and serializeAre for writing. The [area importer](../../../../packages/engine/src/plugins/AREImporter/AREImporter.js) connects entity data to [Map](../../../../packages/engine/src/core/Map.js). Offsets are recomputed on write. The serializer preserves selected raw fields, with explicit exceptions including the rest label and extension. Compare [writer tests](../../../../packages/engine/test/are-write.test.js) and [real-data checks](../../../../packages/engine/test/are-write-real.test.js).
 
 ## 5. Known open questions (track in issue notes, not blockers)
 
