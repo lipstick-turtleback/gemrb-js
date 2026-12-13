@@ -224,7 +224,7 @@ Other blocks (offset+count, all verified):
   value `0xffffffff`, unless `NO_NEW_VARIABLES` is enabled. Existing saved or
   initial values are retained (`GAMImporter.cpp:234–239`).
 - **Journal**: 12 B — `strRef d, gameTime d, chapter b, unknown09 b,
-section b, group b`.
+section b, group b`. See [journal record interpretations](../scripting/journal.md#twelve-bytes-at-the-save-boundary) for the +11 source marker conflict and timestamp units.
 - **Familiars**: BG2 allocates 9 resrefs plus 82 dwords in the familiar
   section (`GAMImporter.cpp:637–646`). When the section offset is zero,
   `familiar.2da` supplies column zero for each of the nine slots, if the table

@@ -1,3 +1,5 @@
+- **2026-12-13 · Dialogue and journal evidence.** Keep authored data counts separate from [selection traces](mechanics/scripting/dialog.md) and [journal mutation tests](mechanics/scripting/journal.md). Record the competing save byte interpretations and limit runtime claims to the traced implementations. [Audit](archive/audits/audit-dialogue-journal-2026-12-13.md).
+
 - **2026-12-11 · IWD:EE UI and area audit (IWE-1–5, no code change).**
   The oversized IWD:EE store scrollbars match upstream. `ScrollBar::Init`
   widens the control to its widest frame (`ScrollBar.h:70–83`), and IWD:EE

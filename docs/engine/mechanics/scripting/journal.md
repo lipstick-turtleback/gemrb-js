@@ -1,38 +1,93 @@
-# Journal state
+# Journal records, quests and user notes
 
-The structural runtime owns a [journal](../../../../packages/engine/src/core/Journal.js)
-shared by dialogue transitions and script actions. Records use the core GAM
-parser and writer fields. Each entry holds an unsigned string reference,
-game time, and four bytes for chapter, the opaque byte at offset 9, section
-and group. Sections are Main 0, Unsolved 1, Solved 2, User 3 and UserBit 4.
-GAM loading appends records verbatim in file order, including duplicates,
-without feedback (`Game.h:109–129`, `Game.cpp:1100–1127`,
-`GAMImporter.cpp:553–565,679–693`).
+[Dialogue transitions](dialog.md) · [GAM saves](../persistence/save-files.md) · [Clocks](../runtime/clocks.md) · [Tests](../../../tests/scripting/journal.test.js) · [Indexed BG2:EE data](../../../tests/scripting/dialog.bg2ee.test.js)
 
-Adding an entry finds the first match by string reference. If it is already
-in the same section, the operation leaves its group and timestamps alone.
-A move to another section updates group, chapter and time in place, except
-when moving to Solved with a nonzero group. That branch deletes the requested
-group and appends a new entry. If the old entry belongs to a different group,
-it can survive and share the string reference. Adding a Solved entry with
-no existing match does not delete its group. Chapter comes from `CHAPTER`
-unless `NO_NEW_VARIABLES` is set, in which case it is zero
-(`Game.cpp:1029–1066`).
+A journal is an ordered sequence. Two records may reference the same string, including after a successful quest update. A dictionary keyed by string reference loses information. Treat file order, filtered chapter indices and presentation order as separate coordinates.
 
-Deleting by reference removes all matching entries, and the invalid
-reference clears the journal. Deleting a group removes all matching group
-bytes. `SetQuestDone` and `JournalEntryDone` first delete the string reference
-and then add it as Solved, so they take the add-without-match path
-(`Game.cpp:1009–1027`, `Actions.cpp:3853–3869`).
+## Twelve bytes at the save boundary
 
-A dialogue journal transition uses the solved and unsolved bits to select
-its section. With journal sections enabled, the four combinations map to
-UserBit, Unsolved, Solved and Main. Otherwise they all map to Main. Bits
-16–23 carry the group (`DialogHandler.cpp:27–48`).
+In GAME V2.0 read the little-endian u32 count at 0x4c and absolute u32 table offset at 0x50. For positive count, validate that the offset fits the stream and count does not exceed floor((file size − offset) / 12) before allocating. Read record i at offset + 12i. Load after globals, appending in order without merging, re-stamping or playing feedback. Write the same sequence and raw fields.
 
-Only appending a new entry emits feedback. The message uses the JournalChange
-heading and the first line of the feedback reference, defaulting to the
-entry text. The onscreen variant requests a duration of 120. The JournalChange
-sound plays independently of the miscellaneous text feedback setting.
-The port emits text and sound separately for the host to render
-(`Game.cpp:1068–1097`).
+| Offset | Width | GemRB interpretation        | Compatibility evidence                                                                        |
+| ------ | ----: | --------------------------- | --------------------------------------------------------------------------------------------- |
+| +0     |     4 | Unsigned text reference     | Preserve 0xffffffff as a bit pattern during import. It has special meaning in deletion calls. |
+| +4     |     4 | GameTime captured at update | Keep the raw value. A journal timestamp bypasses the GAM header clock conversion.             |
+| +8     |     1 | Chapter                     | NearInfinity reads a two-byte chapter for engines outside BG2 and EE.                         |
+| +9     |     1 | unknown09                   | IESDP labels this a reader indicator. NearInfinity leaves it unknown in BG2 and EE.           |
+| +10    |     1 | Section                     | IESDP and NearInfinity describe BG2 flags. GemRB compares the full byte for equality.         |
+| +11    |     1 | Group, a GemRB extension    | IESDP and NearInfinity associate 0x1f with external talk overrides and 0xff with dialog.tlk.  |
+
+GemRB Game.h:109–129, Game.cpp:1100–1127 and plugins/GAMImporter/GAMImporter.cpp:83–85,234–246,553–565,637–640,679–693,776–802 supply the runtime contract. Compare IESDP file_formats/ie_formats/gam_v2.0.htm:176–184,781–837 and NearInfinity resource/gam/JournalEntry.java:32–36 and its read method. WeiDU src/dlg.ml:146–165 describes the dialogue that can produce an entry. It does not settle the meaning of the last byte in a save.
+
+**Interoperability risk.** A value of 255 at +11 can mean a built-in string to one reader and group 255 to another. GemRB's group deletion uses the byte even on imported entries. The source-marker interpretation alone supplies no evidence that 255 is a retail quest group. Report the raw byte alongside its profile interpretation. Likewise a value of 3 at +10 is the GemRB enum User, while a bit reader sees both low bits set.
+
+For a byte-level fixture, decode `78 56 34 12 01 ef cd ab 0b a5 04 ff` as text 0x12345678, time 0xabcdef01, chapter 11, unknown09 165, section 4 and group 255. Append a second copy ending in 1f. A load/save cycle must retain both copies. The [binary test](../../../tests/scripting/journal.test.js) checks the bytes and decoded values independently.
+
+## From a reply to a journal mutation
+
+Before displaying the player's line or dispatching target actions, require transition bit 0x10. Otherwise even solved or unsolved flags alone cause no journal write. Use journalStrRef at transition offset 8, group = (flags shifted right 16) AND 255, and the section below. The handler builds this map at construction (DialogHandler.cpp:27–48,259–269). See [feature defaults](../runtime/game-features.md) for the switch.
+
+| 0x40 unsolved | 0x100 solved | BG2, BG:EE, BG2:EE, IWD:EE with sections | BG1, IWD and HoW without sections |
+| ------------- | ------------ | ---------------------------------------- | --------------------------------- |
+| 0             | 0            | 4 UserBit                                | 0 Main                            |
+| 1             | 0            | 1 Unsolved                               | 0 Main                            |
+| 0             | 1            | 2 Solved                                 | 0 Main                            |
+| 1             | 1            | 0 Main                                   | 0 Main                            |
+
+Bit 0x80 does not change this index. The BG2 journal screen labels section 4 Journal and section 0 user notes. Keep the numeric value when crossing that UI boundary. Compare IESDP dlg_v1.htm:215–244, NearInfinity dlg/Transition.java:30–31,111 and WeiDU src/dlg.ml:153–165. WeiDU's reader tests unsolved before solved. A dual-bit reply thus has different authoring and GemRB runtime interpretations.
+
+### Installed transition counts
+
+Count each indexed DLG transition table record with bit 0x10 once, before loose overrides. The columns count authored flag combinations before the profile map. A reply is counted even when it cannot be selected in a particular playthrough.
+
+| Data set | Neither | Unsolved alone | Solved alone | Both | Nonzero group |
+| -------- | ------: | -------------: | -----------: | ---: | ------------: |
+| BG2 demo |    1230 |           1282 |          495 |    0 |             0 |
+| BG:EE    |     395 |            583 |          292 |    0 |             0 |
+| BG2:EE   |     383 |           1573 |          580 |    0 |             0 |
+| IWD:EE   |       4 |              2 |            0 |    0 |             0 |
+
+[Reproduction](../../archive/audits/audit-dialogue-journal-2026-12-13.md). Nonzero groups and the both-set branch require [controlled transitions](../../../tests/scripting/dialog.test.js) in this sample. The counts exclude writes issued by script actions.
+
+## Mutation algorithm
+
+Game.cpp:1009–1127 and the port's [Journal](../../../../packages/engine/src/core/Journal.js) agree on the following order. Match text by the full unsigned 32-bit reference. Narrow section and group to bytes. Find the first matching record in storage order, ignoring chapter.
+
+| First match       | Request                  | Result                                                                      | Return | Feedback |
+| ----------------- | ------------------------ | --------------------------------------------------------------------------- | ------ | -------- |
+| None              | Any                      | Append, even for Solved with a nonzero group                                | true   | Yes      |
+| Same section      | Any group                | Keep every field, including the previous group                              | false  | No       |
+| Different section | Solved and nonzero group | Delete every record in the requested group across all chapters, then append | true   | Yes      |
+| Different section | Any other change         | Update only section, group, time and chapter in place                       | true   | No       |
+
+Stamp both append and in-place updates with the current game tick and low byte of global CHAPTER, using zero if missing or NO_NEW_VARIABLES is enabled. A restored missing chapter may already have been initialized to 0xffffffff, yielding 255. New entries start with unknown09 zero. In-place changes preserve the old byte and position.
+
+**Worked trace.** Start with unsolved pairs (text, group) = [(10,3), (20,7), (30,7)]. Adding (10, Unsolved, 7) changes nothing. Adding (10, Solved, 7) deletes 20 and 30 but retains (10,3), then appends (10,7) as Solved. Adding (10, Solved, 0) now updates the first 10 in place. Both records are solved. Deleting text 10 removes both. A new solved reference 99 in group 7 on the original list would have appended without removing either 20 or 30.
+
+### Other entry points
+
+- Delete by reference removes every match. Reference 0xffffffff clears the entire list. Group deletion removes every matching byte including zero when called directly.
+- AddJournalEntry passes script integers 0, 1 and 2 as text, section and group. The third is a GemRB extension. SetQuestDone and JournalEntryDone delete by text before adding Solved with integer 2 as group. This guarantees the no-match branch. RemoveJournalEntry, DeleteJournalEntry and EraseJournalEntry share the deletion implementation (GameScript/Actions.cpp:3853–3869, GameScript/GameScript.cpp:500,609,660,770,888,992). Check the profile's ACTION.IDS for availability.
+- GUI SetJournalEntry takes a number or new text. A numeric invalid reference forces deletion. Text allocates and updates a string reference first. Section −1 deletes. Otherwise **the chapter argument supplies the group byte**. For argument −1 the binding looks up CHAPTER with fallback −1. The underlying add still stamps the chapter independently (plugins/GUIScript/GUIScript.cpp:5087–5125). With global chapter 5 and page 2, a new note saved from page 2 receives chapter 5 and group 2. Refreshing page 2 alone will not reveal it.
+
+## Feedback and journal display
+
+On append, resolve JournalChange and the optional feedback reference, defaulting to the entry text. For nonempty detail, cut at the first LF. A preceding CR survives. Use the heading color bcefbc and detail color ffd4a9 with a separating dash. Empty detail closes the heading and adds a newline. With FT_MISC enabled, ONSCREEN_TEXT requests the heading for duration 120, otherwise display the markup. Independently play any sound on the heading via the dialogue preset and channel. The port emits separate presentation events (Game.cpp:1068–1098).
+
+GetJournalSize and GetJournalEntry scan for exact chapter and either exact section or wildcard −1. Count only matching records toward the zero-based index. Return no entry on exhaustion. The projection exposes Text, GameTime, Section and Chapter. It omits group and unknown09 (plugins/GUIScript/GUIScript.cpp:5006–5066). BG1 and IWD request the chapter in storage order. BG2 filters by section, then stably sorts ascending by raw time or first text line. Section 0 uses the timestamp as title and offers Add. Section 4 uses a dark green title. Other quest titles use dark red. Sorting the projection leaves storage order intact.
+
+### Date calculation
+
+Although Game.h labels the field in seconds, Game.cpp stores the live GameTime directly. GAMImporter reads and writes this field unchanged. Only the header clock divides or multiplies by ticks per second. The BG1, IWD and BG2 journal scripts use the literal 4500 for an hour. For nonnegative timestamps use integer division throughout.
+
+```text
+hours = floor(recordTime / 4500)
+days = floor(hours / 24)
+YEAR = STARTYEAR + floor(days / 365)
+DAYANDMONTH = floor(STARTTIME / 4500) + (days mod 365)
+HOUR = hours mod 24
+```
+
+Set GAMEDAYS in BG2 and GAMEDAY in BG1 and IWD to the elapsed days. Resolve string 15980 after setting tokens and DAYANDMONTH. The start offset is added after the modulo, with no second wrap. At tick 112500 the elapsed date is day 1, hour 1. At tick 39420000 the year advances and the day remainder returns to zero.
+
+See GUIScripts/bg1/GUIJRNL.py:26–27,61–77, GUIScripts/iwd/GUIJRNL.py:28–29,62–77 and GUIScripts/bg2/GUIJRNL.py:30–31,97–122,194–248. The port's [BG2 view](../../../../packages/engine/src/GUIScripts/GUIJRNL.js) also moves the sort caption onto its button when the authored label overlaps the chapter. The tests cover the calendar and record APIs, without visually validating journal windows in a retail executable.

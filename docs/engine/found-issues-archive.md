@@ -8,6 +8,10 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-13T15:43Z · Dialogue and journal
+
+[Verification evidence](archive/audits/audit-dialogue-journal-2026-12-13.md). Verified the selection order, repeat evaluation and redirect index in DialogHandler.js against DialogHandler.cpp:195–228,304–366. Journal.js and GUIScript.js follow the group and chapter behavior of Game.cpp:1029–1066 and GUIScript.cpp:5118–5121. Recorded the external reader conflict in the [journal](mechanics/scripting/journal.md).
+
 ## 2026-12-13T09:49Z · Cutscene dispatch
 
 [Verification evidence](archive/audits/audit-cutscenes-2026-12-13.md). Verified the two routing paths, non-actor response mutation, control flags and installed BG2:EE metadata. The unsupported skip pair matches upstream stubs. The previous missing-runner recovery note belonged to the retired simulation. DLGImporter.js:117,244 and DialogHandler.js:155–156,200 agree with DLGImporter.cpp:16–46 and DialogHandler.cpp:114–126,172 on header selection and pause. Corrected the manual against both implementations and the indexed DLG census.
