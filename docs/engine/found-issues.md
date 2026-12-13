@@ -2,6 +2,16 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-13T15:50Z · Party banter and boredom
+
+[Audit and reproduction cases](archive/audits/audit-banter-2026-12-13.md).
+
+| id     | severity | subsystem · port location                                                | oracle cite                                                                 | finding                                                                                                                                       | status |
+| ------ | -------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| BANT-1 | P4       | scripts · `core/GameScript/ActionLinks.js:1819`, `core/Game.js:679,1772` | `GameScript/Actions.cpp:7706–7709`, `Game.h:242`, `Game.cpp:1633–1634,2503` | Negative BanterBlockTime remains signed. At tick 600 a stored −1 permits the scheduler while the native unsigned word blocks it.              | open   |
+| BANT-2 | P4       | party · `core/Game.js:1685–1691`                                         | `Game.cpp:2465–2472`                                                        | Odd Bored Timeout 5 fires at 3 instead of 2. Live dictionary changes also take effect after the first call, unlike the cached native setting. | open   |
+| BANT-3 | P4       | party · `core/Game.js:1667–1669,1784–1789`                               | `Game.cpp:2521–2523,2556–2560`                                              | Previous speakers have Game lifetime in the port and function-static lifetime upstream. Cross-game effect unconfirmed.                        | open   |
+
 ## 2026-12-13T09:35Z · Script variable comparisons
 
 [Audit and reproduction cases](archive/audits/audit-script-variables-2026-12-13.md).

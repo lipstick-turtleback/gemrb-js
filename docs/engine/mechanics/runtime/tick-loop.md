@@ -21,7 +21,7 @@ Follow the [two time checks](clocks.md#two-time-checks-per-frame). The host can 
 
 ## 3. One world tick (`GlobalTimer::Update`, GlobalTimer.cpp:122)
 
-On an ordinary eligible update, refresh fog, effects and projectiles on the **current** area. Advance GameTime by one logical tick, attempt banter and comments, check boredom, then increment RealTime. After map selection the game runs its script pass over resident areas. A long host delay cannot produce multiple world ticks from a single timer call. See [boundary examples](clocks.md#reproducible-timer-traces) for initialization, dialogue, lag, pause and fades.
+On an ordinary eligible update, refresh fog, effects and projectiles on the **current** area. Advance GameTime by one logical tick, [attempt banter and comments, check boredom](../scripting/banter.md), then increment RealTime. After map selection the game runs its script pass over resident areas. A long host delay cannot produce multiple world ticks from a single timer call. See [boundary examples](clocks.md#reproducible-timer-traces) for initialization, dialogue, lag, pause and fades.
 
 ## 3.5 Pass-1 parity recheck findings (round 233, all landed + pinned)
 

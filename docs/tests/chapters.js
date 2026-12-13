@@ -18,6 +18,7 @@ export const examples = [
 	"runtime/game-profiles",
 	"runtime/random-draws",
 	"scripting/action-queue",
+	"scripting/banter",
 	"scripting/events",
 	"scripting/registrations",
 	"scripting/script-timers",

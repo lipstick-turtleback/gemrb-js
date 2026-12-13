@@ -145,33 +145,39 @@ The handler starts with initialState = −1, no participants and no original tar
 
 The [pause bit](../runtime/pause.md) has no reference count. A header value of 0 or 8 sets freeze. A value of 1, 2 or 4 leaves a pre-existing freeze intact and permits an unpaused game to continue. Ending the dialogue resets the entire control flag word (DialogHandler.cpp:114–126,172). The game loop samples freeze at entry and an [area update](../world/area-activation.md) checks it again after area actions. These two observations can differ within one frame.
 
-The structural script runtime registers the `Dialogue`, `StartDialogue`,
-override, interrupt, no-set, player and banter action variants. They resolve
-a stored live actor, check sender visibility, and route to the same
-`DialogHandler`. The protagonist becomes the speaker when targeted.
-For another party target, the swap happens when the original speaker is
-not the protagonist. Inanimate speakers always swap
-(`Actions.cpp:2045–2053,2199–2239,2310–2334`,
-`GSUtils.cpp:1116–1197`).
+### Which action opens which file?
 
-Distance-checked actions use personal distance, the speaker's base
-dialogue range and the PST allowance. Approaching an actor requests the
-base operating distance as the final path distance, with cross-area
-targets routed through the connecting exit. Inanimate senders wait for
-a moving target and approach the use point, talk position or trap launch
-as appropriate. Walk requests and exit bookkeeping use injected movement
-services (`GSUtils.cpp:1044–1073,1169–1197,1606–1682`).
+Resolve the stored living target first. The source starts as the sender except for BD_OWN, which uses the target. Require a visible source, a target actor and a living actor source when the source is an actor. A target protagonist takes the speaker role. For another party target, swap if the original speaker is not the protagonist. An inanimate source always requests a swap. Compute this decision before resource selection and apply the actual exchange afterward.
 
-The action chooses the reference before swapping, using the explicit
-string, source, checked target, PLAYER1, or `interdia` as directed by the
-opcode. Checked actor references can be refused for hostility or a
-noninterruptible current action. A protected target with only a queued
-action also refuses the start. IWD2 clears party queues with its
-spell-preservation mode. Actors turn where allowed and the listener's
-verbal feedback is emitted before opening. Talk and interact counts
-are requested before initialization and consumed by the initial choice.
-`DialogChoose = -1` is published for that first choice
-(`Actor.cpp:4100–4114,6487–6504`, `GSUtils.cpp:1199–1361`).
+| Action                         | Resource before exchange                | Check distance | Request interruption | Counter on initial choice |
+| ------------------------------ | --------------------------------------- | -------------- | -------------------- | ------------------------- |
+| Dialogue                       | Source                                  | Yes            | No                   | Talk                      |
+| DialogueForceInterrupt         | Source                                  | No             | Yes                  | Talk                      |
+| StartDialogueNoSet             | Source                                  | No             | No                   | Talk                      |
+| StartDialogueNoSetInterrupt    | Source                                  | No             | Yes                  | Talk                      |
+| StartDialogue                  | String 0, also store as source default  | No             | No                   | Talk                      |
+| StartDialogueInterrupt         | String 0, also store as source default  | No             | Yes                  | Talk                      |
+| StartDialogueOverride          | String 0, preserve default              | No             | No                   | Talk                      |
+| StartDialogueOverrideInterrupt | String 0, preserve default              | No             | Yes                  | Talk                      |
+| PlayerDialogue                 | PLAYER1, BD_OWN                         | No             | No                   | None                      |
+| NIDSpecial1                    | Checked target rule                     | Yes            | Yes                  | Talk                      |
+| Interact                       | [INTERDIA](banter.md#interact-dispatch) | No             | No                   | Interact                  |
+
+GemRB GameScript/Actions.cpp:2045–2053,2199–2239,2310–2334 and the [port registrations](../../../../packages/engine/src/core/GameScript/DialogLinks.js) supply the flags. Override forms also set BD_ITEM when integer argument 2 is nonzero. No additional item branch appears in this BeginDialog body. DialogueInterrupt without Start or Force is a different operation. It changes MC_NO_TALK on the sender (Actions.cpp:6705–6716).
+
+1. For a distance-checked actor, compare personal distance to MAX_OPERATING_DISTANCE + base IE_DIALOGRANGE, adding 160 with PST_STATE_FLAGS. The operating distance begins at 40 and becomes 120 with AREA_OVERRIDE. A different area or distance strictly above the limit requests MoveNearerTo with the operating distance as the final distance. Return for a later attempt. For inanimate sources wait while the target moves and resolve the appropriate use point, talk position or trap launch point (GameScript.cpp:51–53,1743–1745, GSUtils.cpp:1044–1073,1169–1197,1606–1682).
+2. Require GameControl. If a conversation exists and interruption is requested, attempt EndDialog(true). Refuse if still in dialogue. Clear cutscene mode before selecting the resource.
+3. For Source use the actor's normal reference on a swap or request GD_FEEDBACK otherwise. An inanimate source uses its stored dialogue. For Checked target use the source's normal reference on a swap or self-target, otherwise request the target's GD_FEEDBACK. The Source route ignores a quoted resource operand.
+4. For distinct participants reject a pre-swap target with IF_NOINT, no current action and a queued next action. Apply a requested swap. Without a swap or interruption, a current or next target action also refuses a distinct pair. IWD2 clears each party member's queue in spell-preserving mode. See [cancellation](action-queue.md).
+5. Face distinct participants toward each other when mobile, awake and allowed to turn. A party member turning here adopts the ready stance. For an eligible listener outside cutscene mode, temporarily set DF_IN_DIALOG around its greeting to suppress spatial treatment, then clear it. Request the counter flag, write DialogChoose = −1 and initialize the conversation. On failure report NothingToSay unless BD_NOEMPTY applies. Release the sender's current action (GSUtils.cpp:1199–1361).
+
+### Greeting slots
+
+Actor::DialogInterrupt first rejects MC_NO_TALK. A hostile listener at or above EA_EVILCUTOFF requests Hostile slot 61. Otherwise, when TalkCount is nonzero and Dialog slot 62 is valid, request that slot. Fall back to InitialMeet slot 0. The source marks this ordering as uncertain for retail parity (Scriptable/Actor.cpp:4100–4114, Scriptable/Actor.h:382–420). Follow the [verbal playback rules](banter.md#verbal-selection-and-playback). The JS action path emits a verbal event carrying the chosen kind.
+
+In [CRE V1.0](../resources/cre-v1.md) inspect the little-endian u32 at 0xa4 + 4 × slot (CREImporter.cpp:1338–1340). The indexed DUECLA01 greeting in slot 0 is string 4934 in the BG2 demo and 4939 in BG2:EE. Slots 61 and 62 are unset in both. IGOLEM01 and IMOEN10 have 0xffffffff in all three positions in both installations. The same resource name therefore cannot serve as a cross-edition string index.
+
+The 100 references occupy [0xa4, 0x234). IESDP cre_v1.htm:726–730 and files/ids/bg2/sndslot.htm supply the range and names. NearInfinity CreResource.java:1189–1193,1777–1784 first advances eight bytes and then adds 156, giving 164 decimal. WeiDU src/tph/include/fj_cre_validity.tpa:114–115 walks the same positions in its Tutu reindex branch. These readers establish the field layout. The greeting choice above follows GemRB.
 
 ## 4. Presenting a state (`DialogChoose(choose)`, DialogHandler.cpp:369)
 
