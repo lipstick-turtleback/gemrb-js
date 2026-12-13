@@ -400,3 +400,5 @@ r2217–r2243 entries were lost that way and had to be
     - `RegisterScriptableControl` / `ModifiedCtrlIdForWin` in [message window](mechanics/interface/message-window-and-action-bar.md) are ported.
     - [Window drawing](mechanics/interface/window-drawing.md) has the scale buffer, `FadeColor` and the WINDOWS debug overlay.
   - Two notes stay as written because they are still true: the CRE V2.2 reader is not ported, and the uncalled `DepleteSpell` overload is deliberately skipped.
+
+- **2026-12-13 · Parity recheck plan names the engine.** The §5 pass-order table in [parity-recheck-plan](parity-recheck-plan.md) listed retired sim modules (`game.js`, `effects.js`, `combat.js`, `script-actions.js`, …) as the scope of each pass. It now lists the engine modules under `packages/engine/src`. Row 9's code span used to split the table cell, and that is fixed. The rounds 233–263 status paragraph is now labelled as a historical sim-era log that points to [port-status](port-status.md). The other plan and verification docs were checked and need no change: their remaining "not ported" notes (PST automap INI, classic IWD `Start`, CRE V2.2) are still true.
