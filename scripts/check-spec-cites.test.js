@@ -19,6 +19,8 @@ import {
 	indexOracle,
 	indexPort,
 	JS_CITE,
+	RATCHET,
+	ratchetErrors,
 	resolves,
 	specFiles,
 	specProblems,
@@ -288,10 +290,23 @@ test("the real specs resolve completely and the parse is not empty", () => {
 		portCites += matches.filter((match) => JS_CITE.test(match[1])).length;
 		problems.push(...specProblems(text, roots, path));
 	}
+	// The decision log is history and runs on a ratchet (it quotes past defects on purpose), so the
+	// zero law covers every *other* file and the ratchet's own law covers the log.
+	// `specProblems` is handed the path here and a repo-relative label in the gate, so the ratchet is
+	// matched on the suffix the two forms share.
+	const ratcheted = problems.filter((problem) =>
+		[...RATCHET.keys()].some((file) => problem.file.endsWith(file)),
+	);
+	const hard = problems.filter((problem) => !ratcheted.includes(problem));
 	assert.deepEqual(
-		problems.map((problem) => `${problem.file}:${problem.line} ${problem.cite}`),
+		hard.map((problem) => `${problem.file}:${problem.line} ${problem.cite}`),
 		[],
-		"every spec cite resolves against the vendored oracle or the port",
+		"every spec cite outside the history log resolves against the vendored oracle or the port",
+	);
+	assert.deepEqual(
+		ratchetErrors(ratcheted.map((problem) => ({ file: "docs/engine/decisions.md" }))),
+		[],
+		"the history log sits at or below its ratchet",
 	);
 	assert.ok(cites >= FLOORS.cites, `only ${cites} cites parsed`);
 	assert.ok(files.length >= FLOORS.files, `only ${files.length} spec files`);
@@ -314,4 +329,18 @@ test("the spec inventory includes nested chapters and skips non-Markdown files",
 	} finally {
 		cleanup();
 	}
+});
+
+test("the history ratchet allows the log's measured count and fails above it", () => {
+	// The decision log quotes a past defect on purpose — a wrong cite named to be refuted, a planted
+	// mutant — so rule 7's history file cannot be held to zero. Its law is "never worse".
+	const file = "docs/engine/decisions.md";
+	const problems = (count) => Array.from({ length: count }, () => ({ file, line: 1, cite: "x" }));
+	const ratchet = new Map([[file, 3]]);
+	assert.deepEqual(ratchetErrors(problems(3), ratchet), [], "at the allowance is allowed");
+	assert.deepEqual(ratchetErrors(problems(0), ratchet), [], "below it is a win");
+	const over = ratchetErrors(problems(4), ratchet);
+	assert.equal(over.length, 1);
+	assert.match(over[0], /has 4 unresolvable cite\(s\), above its ratchet of 3/u);
+	assert.deepEqual(ratchetErrors([{ file: "docs/engine/mechanics/x.md" }], ratchet), []);
 });

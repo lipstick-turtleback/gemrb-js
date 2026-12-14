@@ -62,7 +62,39 @@ export const SCAN_DIRS = [
 	join(ROOT, "docs/engine/overview.md"),
 	join(ROOT, "docs/engine/parity-recheck-plan.md"),
 	join(ROOT, "docs/engine/platform-interface.md"),
+	// The decision log quotes code as it stood, and rule 7 forbids rewriting an entry, so it is read
+	// under a **ratchet** rather than the zero law: its unresolvable cites may only fall (see
+	// `RATCHET`). Measured in wave 32: 320 cites, 3 unresolvable, all three quotations of a past
+	// defect (a `.js` span judged against a C++, a wrong file named to be refuted, a planted mutant).
+	join(ROOT, "docs/engine/decisions.md"),
 ];
+
+/**
+ * Cites allowed per file, for a file the zero law cannot govern. `decisions.md` is history: every
+ * error it records is a *quotation* of that error, and a quote that no longer resolves is the point
+ * of the entry. So the law there is "never worse": the count is measured, printed, and may only
+ * fall. A new file with an allowance is a design decision, not a shrug.
+ */
+export const RATCHET = new Map([["docs/engine/decisions.md", 3]]);
+
+/**
+ * The ratchet's own law: a history file may sit at its allowance or below it, never above.
+ * @param {{file: string}[]} problems the measured unresolvable cites
+ * @param {Map<string, number>} [ratchet] allowance per file
+ * @returns {string[]} one message per file over its allowance
+ */
+export function ratchetErrors(problems, ratchet = RATCHET) {
+	const errors = [];
+	for (const [file, allowance] of ratchet) {
+		const count = problems.filter((problem) => problem.file === file).length;
+		if (count > allowance) {
+			errors.push(
+				`${file} has ${count} unresolvable cite(s), above its ratchet of ${allowance} — a history file may not get worse`,
+			);
+		}
+	}
+	return errors;
+}
 
 /**
  * The port trees a `.js`/`.mjs` cite may name, with the label the failure message prints.
@@ -253,8 +285,11 @@ function main() {
 		portCites += matches.filter((match) => JS_CITE.test(match[1])).length;
 		problems.push(...specProblems(text, roots, relative(ROOT, path)));
 	}
+	const ratcheted = problems.filter((problem) => RATCHET.has(problem.file));
+	const hard = problems.filter((problem) => !RATCHET.has(problem.file));
 	console.log(
-		`check-spec-cites: ${cites} cite(s) (${portCites} JavaScript) in ${files.length} spec files, ${problems.length} unresolvable`,
+		`check-spec-cites: ${cites} cite(s) (${portCites} JavaScript) in ${files.length} spec files, ${hard.length} unresolvable` +
+			(ratcheted.length ? `, ${ratcheted.length} on a ratchet` : ""),
 	);
 	for (const problem of problems) {
 		console.error(
@@ -262,8 +297,12 @@ function main() {
 		);
 	}
 	let failed = false;
-	if (problems.length) {
+	if (hard.length) {
 		console.error("A spec cite must be resolvable: the specs are read as the law, not as history.");
+		failed = true;
+	}
+	for (const error of ratchetErrors(ratcheted)) {
+		console.error(`check-spec-cites: ${error}`);
 		failed = true;
 	}
 	if (cites < FLOORS.cites || files.length < FLOORS.files || portCites < FLOORS.portCites) {

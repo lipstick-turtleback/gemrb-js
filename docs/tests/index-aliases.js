@@ -33,31 +33,31 @@
 
 /** Words that carry no scope: connectives, and the fixture/meta vocabulary every page shares. */
 const STOP = new Set([
-  "across",
-  "after",
-  "before",
-  "both",
-  "each",
-  "every",
-  "from",
-  "into",
-  "other",
-  "over",
-  "than",
-  "their",
-  "these",
-  "those",
-  "under",
-  "where",
-  "which",
-  "while",
-  "with",
-  "what",
-  "that",
-  "page",
-  "pages",
-  "test",
-  "tests",
+	"across",
+	"after",
+	"before",
+	"both",
+	"each",
+	"every",
+	"from",
+	"into",
+	"other",
+	"over",
+	"than",
+	"their",
+	"these",
+	"those",
+	"under",
+	"where",
+	"which",
+	"while",
+	"with",
+	"what",
+	"that",
+	"page",
+	"pages",
+	"test",
+	"tests",
 ]);
 
 /**
@@ -78,35 +78,35 @@ export const SCOPE_ALIASES = {};
  * entry — a word that is no longer in the row scope, or that the page has since gained — fails.
  */
 export const SCOPE_DEFECTS = {
-  // 2026-12-14: the five entries this register opened with were fixed in `index.md` rather than
-  // kept — "exact starting area" lost a modifier, resurrection's cell now names the level loss the
-  // page measures, game-data-tables dropped "area aliases"/"spell protections", and
-  // object-selectors' "action caching" became "stored targets", which the page has. An entry here
-  // is a work item against `index.md`, never a widening of the test.
+	// 2026-12-14: the five entries this register opened with were fixed in `index.md` rather than
+	// kept — "exact starting area" lost a modifier, resurrection's cell now names the level loss the
+	// page measures, game-data-tables dropped "area aliases"/"spell protections", and
+	// object-selectors' "action caching" became "stored targets", which the page has. An entry here
+	// is a work item against `index.md`, never a widening of the test.
 };
 
 /** Content words of a scope cell: lowercase, markdown stripped, identifiers split, stoplist out. */
 export function scopeWords(cell) {
-  return [
-    ...new Set(
-      cell
-        .toLowerCase()
-        .replace(/[`*]/gu, " ")
-        .split(/[^a-z0-9]+/u)
-        .filter((word) => word.length >= 4 && !STOP.has(word)),
-    ),
-  ];
+	return [
+		...new Set(
+			cell
+				.toLowerCase()
+				.replace(/[`*]/gu, " ")
+				.split(/[^a-z0-9]+/u)
+				.filter((word) => word.length >= 4 && !STOP.has(word)),
+		),
+	];
 }
 
 /** Fold an inflection so "composition"/"composes"/"compose" share a stem. Symmetric by design. */
 export function stem(word) {
-  return (
-    word
-      .replace(/(?:ingly|ally|ing|ion|ions|ment|ments|ies|ied|es|ed|ly|al|s)$/u, "")
-      .replace(/e$/u, "")
-      // `bonuses` → `bonus` above, but `bonus` → `bonu`; one more fold makes the pair meet.
-      .replace(/s$/u, "")
-  );
+	return (
+		word
+			.replace(/(?:ingly|ally|ing|ion|ions|ment|ments|ies|ied|es|ed|ly|al|s)$/u, "")
+			.replace(/e$/u, "")
+			// `bonuses` → `bonus` above, but `bonus` → `bonu`; one more fold makes the pair meet.
+			.replace(/s$/u, "")
+	);
 }
 
 /**
@@ -116,47 +116,47 @@ export function stem(word) {
  * a JS fence; `events.md`'s "visibility" only in a link path).
  */
 function proseOf(text) {
-  return (
-    text
-      .replaceAll(/```[\s\S]*?```/gu, " ")
-      // A link's *label* is not prose either: `[pathfinding](movement-and-pathfinding.md)` must not
-      // satisfy a cell that promises "pathfinding" (measured: 8 words on 6 pages were label-only).
-      .replaceAll(/\[[^\]]*\]\([^)]*\)/gu, " ")
-      .replaceAll(/\]\([^)\s]*\)/gu, "] ")
-  );
+	return (
+		text
+			.replaceAll(/```[\s\S]*?```/gu, " ")
+			// A link's *label* is not prose either: `[pathfinding](movement-and-pathfinding.md)` must not
+			// satisfy a cell that promises "pathfinding" (measured: 8 words on 6 pages were label-only).
+			.replaceAll(/\[[^\]]*\]\([^)]*\)/gu, " ")
+			.replaceAll(/\]\([^)\s]*\)/gu, "] ")
+	);
 }
 
 /** Every word on a page, folded to stems. Whole tokens only: no substring matching. */
 export function pageStems(text) {
-  return new Set(
-    proseOf(text)
-      .toLowerCase()
-      .split(/[^a-z0-9]+/u)
-      .filter(Boolean)
-      .map(stem),
-  );
+	return new Set(
+		proseOf(text)
+			.toLowerCase()
+			.split(/[^a-z0-9]+/u)
+			.filter(Boolean)
+			.map(stem),
+	);
 }
 
 /** Every token on a page, unfolded, of any length — the alias side may legitimately be short. */
 function pageWords(text) {
-  return new Set(
-    proseOf(text)
-      .toLowerCase()
-      .split(/[^a-z0-9]+/u)
-      .filter(Boolean),
-  );
+	return new Set(
+		proseOf(text)
+			.toLowerCase()
+			.split(/[^a-z0-9]+/u)
+			.filter(Boolean),
+	);
 }
 
 /** Rows of the "Engine law, by subsystem" table, as `{ page, scope }`, one per linked page. */
 export function indexRows(indexText) {
-  const rows = [];
-  for (const line of indexText.split("\n")) {
-    const match =
-      /^\|\s*\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)\s*\|\s*([^|]+)\|/u.exec(line) ??
-      /^\|\s*\d+\s*\|\s*\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)\s*\|\s*([^|]+)\|/u.exec(line);
-    if (match) rows.push({ page: match[1], scope: match[2].trim() });
-  }
-  return rows;
+	const rows = [];
+	for (const line of indexText.split("\n")) {
+		const match =
+			/^\|\s*\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)\s*\|\s*([^|]+)\|/u.exec(line) ??
+			/^\|\s*\d+\s*\|\s*\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)\s*\|\s*([^|]+)\|/u.exec(line);
+		if (match) rows.push({ page: match[1], scope: match[2].trim() });
+	}
+	return rows;
 }
 
 /**
@@ -165,24 +165,24 @@ export function indexRows(indexText) {
  * every word (the caller's problem, never silently skipped).
  */
 export function scopeMisses(indexText, readPage, aliasesByPage = SCOPE_ALIASES) {
-  const misses = [];
-  const seen = new Set();
-  for (const { page, scope } of indexRows(indexText)) {
-    if (seen.has(page)) continue;
-    seen.add(page);
-    const text = readPage(page);
-    if (text === null || text === undefined) {
-      misses.push({ page, word: "<missing page>" });
-      continue;
-    }
-    const stems = pageStems(text);
-    const words = pageWords(text);
-    const aliases = aliasesByPage[page] ?? {};
-    for (const word of scopeWords(scope)) {
-      if (stems.has(stem(word))) continue;
-      if ((aliases[word] ?? []).some((alias) => words.has(alias))) continue;
-      misses.push({ page, word });
-    }
-  }
-  return misses;
+	const misses = [];
+	const seen = new Set();
+	for (const { page, scope } of indexRows(indexText)) {
+		if (seen.has(page)) continue;
+		seen.add(page);
+		const text = readPage(page);
+		if (text === null || text === undefined) {
+			misses.push({ page, word: "<missing page>" });
+			continue;
+		}
+		const stems = pageStems(text);
+		const words = pageWords(text);
+		const aliases = aliasesByPage[page] ?? {};
+		for (const word of scopeWords(scope)) {
+			if (stems.has(stem(word))) continue;
+			if ((aliases[word] ?? []).some((alias) => words.has(alias))) continue;
+			misses.push({ page, word });
+		}
+	}
+	return misses;
 }

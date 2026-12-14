@@ -218,6 +218,9 @@ export const SCAN_DIRS = [
 	"docs/engine/overview.md",
 	"docs/engine/parity-recheck-plan.md",
 	"docs/engine/platform-interface.md",
+	// The decision log, for the same reason the two sibling gates read it (wave 32). It measures 0
+	// suspects, so a history file that can only get worse is not a trade this gate has to make.
+	"docs/engine/decisions.md",
 ];
 export const EXTENSIONS = [".md"];
 const SKIP_DIRS = new Set(["archive", "dist", "node_modules", "grb-tmp"]);

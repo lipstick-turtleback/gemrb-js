@@ -122,7 +122,37 @@ export const SCAN_DIRS = [
 	join(ROOT, "docs/engine/overview.md"),
 	join(ROOT, "docs/engine/parity-recheck-plan.md"),
 	join(ROOT, "docs/engine/platform-interface.md"),
+	// The decision log joins under a **ratchet** (see `RATCHET`): it quotes spans as they stood, rule 7
+	// forbids rewriting an entry, and its sloppy edges are the price of being history. Measured in
+	// wave 32 with all four rules live (31); the number may only fall.
+	join(ROOT, "docs/engine/decisions.md"),
 ];
+
+/**
+ * Suspects allowed per file, for a file the zero law cannot govern (a history file). The count is
+ * printed with its allowance and may only fall; a new entry here is a design decision.
+ */
+export const RATCHET = new Map([["docs/engine/decisions.md", 31]]);
+
+/**
+ * The ratchet's own law, so it can be pinned without spawning the gate: a history file may sit at its
+ * allowance or below it, never above.
+ * @param {{file: string}[]} problems the measured suspects
+ * @param {Map<string, number>} [ratchet] allowance per file
+ * @returns {string[]} one message per file over its allowance
+ */
+export function ratchetErrors(problems, ratchet = RATCHET) {
+	const errors = [];
+	for (const [file, allowance] of ratchet) {
+		const count = problems.filter((problem) => problem.file === file).length;
+		if (count > allowance) {
+			errors.push(
+				`${file} has ${count} bad edge(s), above its ratchet of ${allowance} — a history file may not get worse`,
+			);
+		}
+	}
+	return errors;
+}
 
 /** Never walked: an archived entry quotes spans as they stood. */
 const SKIP_DIRS = new Set(["archive", "node_modules"]);
@@ -718,6 +748,8 @@ function main() {
 		index: indexOracle(oraclePath),
 		root: process.cwd(),
 	});
+	const ratcheted = suspects.filter((suspect) => RATCHET.has(suspect.file));
+	const hard = suspects.filter((suspect) => !RATCHET.has(suspect.file));
 	const count = (kind) => exemptions.filter((entry) => entry.kind === kind).length;
 	const attachedCount = count("attached");
 	const blockCount = count("comment-block");
@@ -727,13 +759,14 @@ function main() {
 	console.log(
 		`check-span-edges: ${stats.spans} span(s) in ${stats.cites} cite(s) across ${stats.files} ` +
 			`doc(s) — ${stats.ok} bounded by a body, ${stats.blank} with a blank edge, ${stats.comment} ` +
-			`with a detached comment edge (${suspects.length} suspect(s), ceiling ${CEILING}); ` +
+			`with a detached comment edge (${hard.length} suspect(s), ceiling ${CEILING}` +
+			(ratcheted.length ? `, ${ratcheted.length} on a ratchet); ` : "); ") +
 			`edge exemption(s) ${attachedCount} attached to the body, ${blockCount} a comment block, ` +
 			`${cueCount} cue-worded; fragment exemption(s) ${tailCount} a closing-brace tail, ` +
 			`${sliceCount} marked \`slice\`; ${stats.unresolved} span(s) unresolved ` +
 			"(check-spec-cites owns those)",
 	);
-	const overCeiling = suspects.length > CEILING;
+	const overCeiling = hard.length > CEILING;
 	if (!QUIET && (!CHECK || overCeiling)) {
 		for (const suspect of suspects) {
 			console.log(
@@ -752,9 +785,16 @@ function main() {
 			console.log(`      ${entry.text}`);
 		}
 	}
-	const result = verdict(stats, suspects.length, { check: CHECK });
+	const result = verdict(stats, hard.length, { check: CHECK });
 	for (const error of result.errors) console.error(error);
-	if (result.failed) process.exitCode = 1;
+	let failed = result.failed;
+	if (CHECK) {
+		for (const error of ratchetErrors(ratcheted)) {
+			console.error(`check-span-edges: ${error}`);
+			failed = true;
+		}
+	}
+	if (failed) process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) main();

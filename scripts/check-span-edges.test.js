@@ -13,7 +13,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { CEILING, classify, indexOracle, treeSuspects, verdict } from "./check-span-edges.mjs";
+import {
+	CEILING,
+	classify,
+	indexOracle,
+	ratchetErrors,
+	treeSuspects,
+	verdict,
+} from "./check-span-edges.mjs";
 import { indexPort } from "./check-spec-cites.mjs";
 
 /** The fixture oracle: one C++ file and one Python file with every edge shape the gate names. */
@@ -380,4 +387,20 @@ test("a fragment kept on purpose must say `slice`", () => {
 		marked.exemptions.map((entry) => entry.kind),
 		["slice:slice"],
 	);
+});
+
+test("the history ratchet fails only above the allowance, and names both numbers", () => {
+	// `decisions.md` cannot be held to zero: it quotes spans as they stood and rule 7 forbids
+	// rewriting an entry. So the law is "never worse", and this pins it without spawning the gate.
+	const file = "docs/engine/decisions.md";
+	const problems = (count) => Array.from({ length: count }, () => ({ file }));
+	const ratchet = new Map([[file, 3]]);
+	assert.deepEqual(ratchetErrors(problems(0), ratchet), []);
+	assert.deepEqual(ratchetErrors(problems(3), ratchet), [], "at the allowance is allowed");
+	const over = ratchetErrors(problems(4), ratchet);
+	assert.equal(over.length, 1);
+	assert.match(over[0], /has 4 bad edge\(s\), above its ratchet of 3/u);
+	assert.match(over[0], /a history file may not get worse/u);
+	// A file the ratchet does not name is never judged here: it belongs to the ceiling law.
+	assert.deepEqual(ratchetErrors([{ file: "docs/engine/mechanics/x.md" }], ratchet), []);
 });
