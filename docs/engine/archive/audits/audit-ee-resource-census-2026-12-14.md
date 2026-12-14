@@ -55,3 +55,27 @@ Upstream refuses `V1.1` too (`CREImporter.cpp:452–474`). NearInfinity reads it
 layout (`CreResource.java:568`, `:759`, `:1643`). The port decodes only `V1.0` so far, so the fix
 needs GemRB's `V1.2` reader ported first, then `V1.1` read through it as a rule-25 deviation.
 That is tracked as EE-RES-1.
+
+## 5. PVRZ references, all four games (added the same day)
+
+A probe (`grb-tmp/pvrz-census.mjs`) used the engine's own resource lookup to check every PVRZ
+reference against its page's size: TIS tiles through `Tis.pvrRef`/`pvrzName`, and MOS V2 and
+BAM V2 data blocks.
+
+| Game   | TIS tile refs | MOS blocks | BAM blocks | pages | out of bounds |
+| ------ | ------------- | ---------- | ---------- | ----- | ------------- |
+| BG2:EE | 479,826       | 1,218      | 10,806     | 3,336 | 0             |
+| BG:EE  | 489,051       | 1,285      | 7,827      | 2,951 | 0             |
+| IWD:EE | 144,054       | 1,398      | 2,499      | 961   | 77 (MOS)      |
+| PST:EE | 185,749       | 6,414      | 7,187      | 1,768 | 0             |
+
+- IWD:EE's 77 out-of-bounds blocks all sit in legacy GUI backgrounds (`GOPSNDSB`, `GU10BK*`,
+  `GUICUSTX`, …) whose pages (`MOS0028`, `MOS0053`, …) are 512×512 but which read up to x ≈ 995.
+  Each page has one KEY entry and no override copy. Upstream skips those blocks; the port now does
+  too (EE-CHU-2, [CHU audit](audit-ee-chu-census-2026-12-14.md)).
+- Every "missing page" is page `0xFFFFFFFF`, IESDP's blank tile. Upstream's lookup of that name
+  fails silently and the tile stays blank (`TISImporter.cpp:118–122`), and the port skips the page
+  the same way (`resolveTilesetPages`). Verified clean.
+- No TIS tile leaves its page in any game. The port's TIS path still threw on such a tile, where
+  upstream leaves it transparent (`PVRZImporter.cpp:107–110`, `TISImporter.cpp:125–128`). That
+  latent divergence is fixed as EE-RES-3: the tile is drawn transparent and logged once.

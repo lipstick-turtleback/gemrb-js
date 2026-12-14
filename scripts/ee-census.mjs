@@ -124,7 +124,11 @@ for (const e of key.resources.values()) {
 	if (kind === "TIS") {
 		const tile = ar.tileEntries.find((t) => (t.locator & 0xfc000) === (e.locator & 0xfc000));
 		if (tile?.tileSize === 12) {
-			// EE PVRZ page-reference TIS (not decoded by the engine yet)
+			// EE PVRZ page-reference TIS: a list of {page, x, y} refs with no header of its own. The
+			// engine decodes these through Tis.pvrRef and the page cache (TISImporter.js);
+			// parseTis needs the game's feature flags to tell them from classic tiles, so this
+			// census counts them and leaves the tile walk to the PVRZ probe
+			// (audit-ee-resource-census-2026-12-14.md §5).
 			s.pvrz = (s.pvrz ?? 0) + 1;
 			continue;
 		}

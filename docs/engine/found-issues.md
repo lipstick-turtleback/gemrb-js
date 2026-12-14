@@ -17,8 +17,10 @@ row is open.
 
 [Audit](archive/audits/audit-ee-resource-census-2026-12-14.md) · `scripts/ee-census.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.
 
-EE-RES-2 (a short standalone `.EFF`) and EE-RES-1 (PST:EE's `CRE V1.1`) are fixed and in the
-[verification history](found-issues-archive.md). Verified clean, do not re-audit: the 33 CRE
+EE-RES-2 (a short standalone `.EFF`), EE-RES-1 (PST:EE's `CRE V1.1`) and EE-RES-3 (an out-of-page
+PVR tile) are fixed and in the [verification history](found-issues-archive.md). Also verified clean:
+every PVRZ reference in the four games (audit §5). TIS and BAM refs all stay inside their pages,
+IWD:EE's 77 out-of-page MOS blocks are EE-CHU-2's data, and page `0xFFFFFFFF` is IESDP's blank tile. Verified clean, do not re-audit: the 33 CRE
 "round-trip mismatches" (stale bytes after a resref's NUL and trailing spaces, which GemRB's
 `ReadRTrimString` drops too, `DataStream.h:36`, `:142–147`), and the two broken SPL signatures, BG:EE's
 `CDDETECT` (an ITM record) and IWD:EE's `#BONECIR`, which upstream refuses as the port does
