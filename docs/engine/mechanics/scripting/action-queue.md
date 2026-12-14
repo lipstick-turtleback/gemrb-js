@@ -1,6 +1,6 @@
 # Action dispatch, waits and cancellation
 
-[Executable tests](../../../tests/scripting/action-queue.test.js)
+[Executable tests](../../../tests/scripting/action-queue.test.js) · [Visit walk and wait units](../../../tests/scripting/action-queue.visits.test.js)
 
 [Specification](../index.md) · [BCS records](bcs-interpreter.md) · [Action index](registrations/actions.md) · [Script events](events.md) · [Clocks](../runtime/clocks.md)
 
@@ -101,7 +101,7 @@ GemRB `core/GameScript/Actions.cpp:1054–1141,6531–6537`, `core/GameScript/Ga
 | WaitRandom(a,b)      | chosen seconds × defaultTicksPerSec | If b − a < 2 choose a directly. Otherwise a + RAND(0,b − a − 1). |
 | SmallWaitRandom(a,b) | chosen ticks                        | a + RAND(0,max(1,b − a) − 1), including a singleton request      |
 
-The default scale is 15. With a configured tick rate of 30, Wait(1) starts at 15 and WaitSync(1) at 30. IESDP `_data/actions/63.yml`, `83.yml` and `469-bgee.yml` distinguish seconds, updates and speed adjustment. IESDP `219-pst.yml` and `231-iwd1.yml` both list WaitRandom for classic IWD. Use the actual IDS at load. The EE description in `368-bgee.yml` bounds the duration without specifying the generator. GemRB excludes b for ascending distinct bounds. With a = 2 and b = 5, seconds are 2, 3 or 4. With a = 6 and b = 2 both random handlers choose 6 in their own units. They differ in whether they request a draw. See [RNG semantics](../runtime/random-draws.md).
+The default scale is 15 (`core/Interface.h:101`); `ticksPerSec` is set from half the maximum frame rate (`core/Interface.cpp:478`). With a configured tick rate of 30, Wait(1) starts at 15 and WaitSync(1) at 30. The port reads that scale from the global Time struct (`core->Time.ticksPerSec`), exactly as the oracle does, and keeps a host-supplied `ticksPerSec` in the service bag as a harness override before falling back to 15 (WSYNC-1: the handler used to read only the bag, which carries `defaultTicksPerSec`, so `WaitSync` was indistinguishable from `Wait` in a live boot; fixed 2026-12-14 in [ScriptLinks.js](../../../../packages/engine/src/core/GameScript/ScriptLinks.js)). IESDP `_data/actions/63.yml`, `83.yml` and `469-bgee.yml` distinguish seconds, updates and speed adjustment. IESDP `219-pst.yml` and `231-iwd1.yml` both list WaitRandom for classic IWD. Use the actual IDS at load. The EE description in `368-bgee.yml` bounds the duration without specifying the generator. GemRB excludes b for ascending distinct bounds. With a = 2 and b = 5, seconds are 2, 3 or 4. With a = 6 and b = 2 both random handlers choose 6 in their own units. They differ in whether they request a draw. See [RNG semantics](../runtime/random-draws.md).
 
 Negative state violates the C++ assertion. A negative signed countdown decrements away from zero and eventual signed overflow has no portable semantics. The [fixed wait handlers](../../../../packages/engine/src/core/GameScript/ScriptLinks.js) log the first negative state and leave the action blocking. Do not model a negative duration as an immediate release.
 

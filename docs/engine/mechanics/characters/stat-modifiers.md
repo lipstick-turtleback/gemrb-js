@@ -669,7 +669,12 @@ the whole body, in file order:
    2DA default 0. A style "bonus" is a negative delta here (AD&D convention:
    lower AC is better), i.e. a smaller reverse-form defense. Players train the
    stars at level-up (the round-50 "dead" verdict only found that no shipped CRE
-   carries them). See [equipment effects](../items/equipment-effects.md).
+   carries them). The table read is a service seam whose default is
+   `GameData::GetWeaponStyleBonus` through the actor's own `gameData`, so a
+   harness that builds an actor without the key still reads the shipped cells
+   (ACSEAM-1, fixed 2026-12-14) — the four sibling seams it replaced already
+   fell back to the actor's own law. See
+   [equipment effects](../items/equipment-effects.md).
 3. **ArmorClass total** (`:7265–7278`), gated on the `ReverseToHit` game flag
    which is **true on BG2** (`Actor.cpp:1673`), so this is the live branch:
    a plain swing adds `AC.GetTotal()`; a `WEAPON_BYPASS` swing

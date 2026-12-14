@@ -66,10 +66,11 @@ The engine's `Container` (`core/Scriptable/Container.js`, a `Highlightable`) hol
 Container contents may name **random treasure tables** (ITM resrefs like `RNDTRE01`). GemRB
 resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :3407`) at load — the engine does the same in `core/Interface.js` `readItem` and `GameData.resolveRandomItem`. A null resolution is dropped.
 
-- `ReadRandomItems` (`Interface.cpp:3186–3220`) loads `randitem` **once**, then reads
-  `difflev = vars.Get("Nightmare Mode", 0)` (0 outside dreams), clamps it to `GetColumnCount() - 1`
-  (`Interface.cpp:3196–3198`); `GoldResRef = QueryField(0, 0)`, and a `*` there fails the whole
-  load (`:3202–3205`); `i = atoi(QueryField(1, difflev))` picks the shape:
+- `ReadRandomItems` (`Interface.cpp:3186–3220`) reads `difflev = vars.Get("Nightmare Mode", 0)`
+  (0 outside dreams) **first** (`:3189`), clears the row map (`:3190`) and only then loads
+  `randitem` **once** (`:3192–3195`); a `difflev` at or past the column count is replaced by
+  `GetColumnCount() - 1` (`:3197–3199`); `GoldResRef = QueryField(0, 0)`, and a `*` there fails
+  the whole load (`:3201–3205`); `i = atoi(QueryField(1, difflev))` picks the shape:
   `i < 1` → that cell **is** a table name, `ReadItemTable(cell, "")` (`:3206–3210`);
   `i > 5` → `i = 5` (`:3211–3213`); then `i` families from `QueryField(2 + i, difflev)`, with the
   **row name** `GetRowName(2 + i)` as the prefix (`:3214–3217`). BG2's second column holds `5`,
@@ -82,7 +83,10 @@ resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :34
 - `ResolveRandomItem` (`Interface.cpp:3407`), 10 attempts:
   - non-key entry → `GetItem(resref, true)` (must exist);
   - pick from row: `WeightOdds ? Roll(2,(N+1)/2,-2) : Roll(1,N,-1)`;
-  - `"UP"` (IWD) + key ending `_` → fail; `*`-split → stack, `Usages[0] = 1+Roll(die)-1`;
+  - `"UP"` (IWD) on a key ending `_` → `UpgradeRandomItem` (`Interface.cpp:3357–3397`), which
+    advances the last character along `lmrvvvvv` from the tier the key ends in; the resolve fails
+    only when the upgrade hands back the same resref (`:3437–3442`). `*`-split → stack,
+    `Usages[0] = 1+Roll(die)-1` (`:3469`);
   - all-digit single part → **gold** into `GoldResRef` (`QueryField(0,0)` of the row, i.e.
     `MISC07`) `Usages[0] = amount`; `no_drop` row → fail (BG2 has no `UP` rows).
 - `ReadItem` (`Interface.cpp:3229`): resref8, expired byte, 3×word usages, flags dword — matches
@@ -90,6 +94,10 @@ resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :34
 
 BG2 census: `randitem.2da` GOLD→`MISC07`; RND→`5`; RNDTRE→`RNDTREAS` etc. `RNDTREAS` col0 =
 `"1"` → WeightOdds false. AR0602: 42 containers, 0 piles (disc census).
+The whole pipeline above is pinned on synthetic 2DAs in the engine suite
+(`gamedata-cores.test.js`: the row key and `WeightOdds` gate, the gold resref and the
+`i < 1` / count branches, gold, `no_drop`, `*N` stacks and the `UP` tier walk), so no
+second docs test restates it here.
 
 ## 5. Port status
 

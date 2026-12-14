@@ -132,8 +132,9 @@ SCR_DEFAULT 7, MAX_SCRIPTS 8`. The ordinary area script uses slot zero. Actors h
 Each active `GameScript::Update` with a loaded script draws
 [`RandomNumValue`](../runtime/random-draws.md#script-visible-randomness) once. Trigger handlers share it across the blocks evaluated
 by that invocation. A fresh block can replace a busy queue only when
-the sender is interruptible and the block differs from the last one selected.
-Otherwise the update sets `done` and returns false. A continued block leaves
+the sender is interruptible and the block differs from the last one selected —
+it calls `Stop()` first (`GameScript.cpp:1913`), which clears the queue with
+cancellation mode zero and drops the path. Otherwise the update sets `done` and returns false. A continued block leaves
 the queue and the recorded block index alone. The continue value can carry
 into the next script slot (`GameScript.cpp:1859–1927`).
 

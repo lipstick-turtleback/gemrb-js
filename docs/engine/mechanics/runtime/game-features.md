@@ -1,6 +1,6 @@
 # Game features and profile defaults
 
-[Executable tests](../../../tests/runtime/game-features.test.js) · [Game profiles](game-profiles.md) · [INI reader](../resources/ini-format.md) · [Core settings](configuration.md) · [Specification](../index.md)
+[Executable tests](../../../tests/runtime/game-features.test.js) · [Matrix check](../../../tests/runtime/game-features.matrix.test.js) · [Game profiles](game-profiles.md) · [INI reader](../resources/ini-format.md) · [Core settings](configuration.md) · [Specification](../index.md)
 
 Once the game type is known, resolve one setup resource and apply its values to the running engine. The file is GemRB's description of each ruleset. Reading it does not establish how the original game executable handled every rule. A campaign, a GUI alias and a game profile can differ.
 
@@ -58,7 +58,7 @@ Read columns as initial Boolean values. A dash means no stored key, resulting in
 
 - GemRB sources are `includes/globals.h:37–131`, `core/Interface.cpp:1402–1494` and `unhardcoded/<type>/gemrb.ini` for bg1, bg2, iwd, how, bgee and bg2ee. Match by array position, including the key 3EdRules at RULES_3ED. Comments beside the array can use obsolete enum spellings.
 - The iwdee column uses the [port's composition](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and its [patch](../../../../packages/engine/src/data/unhardcoded/iwdee-patch.js). GemRB supplies no iwdee file in this checkout. Only SpawnIni changes as a Boolean from bg2ee. WindowTitle also changes.
-- In column order the active counts are 20, 29, 30, 31, 31, 31 and 32. For verification extract the keys in source order, parse each setup, run loadGemRBFeatures, compare membership at each index, and separately check missing keys against the raw string lookup. All 637 cells were checked. [Feature tests](../../../../packages/engine/test/gemrb-ini-features.test.js) and [scalar tests](../../../../packages/engine/test/interface-gemrbini.test.js) exercise the production readers.
+- In column order the active counts are 20, 29, 30, 31, 31, 31 and 32. For verification extract the keys in source order, parse each setup, run loadGemRBFeatures, compare membership at each index, and separately check missing keys against the raw string lookup. All 637 cells were checked, and the [matrix check](../../../tests/runtime/game-features.matrix.test.js) now re-derives them on every run: it reads this page's own table, parses each `unhardcoded/<type>/gemrb.ini` from the oracle checkout (the iwdee column from the port's composition) and compares cell by cell, so a flipped cell or a drifted vendored INI fails `node --test docs/tests/runtime/game-features.matrix.test.js`. [Feature tests](../../../../packages/engine/test/gemrb-ini-features.test.js) and [scalar tests](../../../../packages/engine/test/interface-gemrbini.test.js) exercise the production readers.
 
 |   # | INI key                    | GFFlags                        | bg1 | bg2 | iwd | how | bgee | bg2ee | iwdee |
 | --: | -------------------------- | ------------------------------ | --: | --: | --: | --: | ---: | ----: | ----: |

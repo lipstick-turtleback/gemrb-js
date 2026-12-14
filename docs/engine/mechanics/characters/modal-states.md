@@ -1,9 +1,11 @@
 # Modal ability state machine
 
-[Executable tests](../../../tests/characters/modal-states.test.js) · [Condition states](conditions.md) · [Stat modifiers](stat-modifiers.md)
+[Executable tests](../../../tests/characters/modal-states.test.js) · [Enter/leave side effects](../../../tests/characters/modal-states.feedback.test.js) · [Condition states](conditions.md) · [Stat modifiers](stat-modifiers.md)
 
 Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
-:6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, Modal struct :293),
+:6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, the live
+`ModalState` struct :292–299 behind the `ModalState Modal` member :488, and the
+`ModalStatesStruct` modal.2da row :282–290),
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_modal_movement_check` :8643, op 0x16b).
 Status: **state machine ported round 279; SetModalSpell + the modal.2da table
 ported round 280; ModalSpellSkillCheck + CheckSilenced ported round 281;
@@ -40,9 +42,13 @@ shaman dance) is ported to `packages/engine/src/core/Scriptable/Actor.js`; see
    the limb was silent because a wrong symbol and an absent effect look the same.
 3. **LingeringSong** (:6588–6591): leaving BattleSong with the LingeringSong feat
    sets `Modal.LingeringSpell = Modal.Spell`, `LingeringCount = 2`.
-4. **Selected actor** (:6593–6610): display the leaving message + refresh the
-   action bar; the **toggle law** — same state twice with `!force` → None,
-   otherwise the new state.
+4. **Selected actor** (:6593–6610): the leaving message is printed only while a
+   modal was on _and_ `HasFeedback(FT_MISC)` (:6595–6598), as a personalized
+   strref with `SOUND|SPEECH`; the action-bar refresh is
+   `EF_ACTION` iff `State != newstate || newstate != None` (:6601–6603) — so
+   entering refreshes even on a forced same-state call, and a no-op leave from
+   None does not. Then the **toggle law** — same state twice with `!force` →
+   None, otherwise the new state.
 5. **Not selected** (:6612): always set the new state (no toggle).
 
 `SetModalSpell` (:6616–6631) resolves the modal spell: an explicit spell wins;
@@ -69,7 +75,11 @@ explicit→BardSong→`modal.2da` order and its out-of-range reset,
 once-per-tick / once-per-round ordering (including that `STATE_DISABLED` does
 _not_ block a round, upstream's own comment), the lingering song burning before
 the state check, and the TryToHide fumble, the seen-button disable and the
-light-scaled chance — including the wrap above.
+light-scaled chance — including the wrap above. The
+[enter/leave sibling](../../../tests/characters/modal-states.feedback.test.js)
+pins the part a bare actor cannot show: the `FT_MISC` gate on the leaving
+string (a personalized strref with `SOUND|SPEECH`), and `EF_ACTION`'s exact
+condition — a same-state forced call refreshes the bar, `None → None` does not.
 
 ## Modal processing law (dug round 280 — UpdateModalState + ApplyModal ported round 282)
 
@@ -103,7 +113,9 @@ Called each tick with gameTime. Order:
 ### ApplyModal (Actor.cpp:8062+)
 
 `aoe = ModalStates[State].aoe_spell`: 1 → ApplySpellPoint at Pos; 2 → ApplySpell
-to each actor in visualRange/2 (iwd2 songs); else (0) → ApplySpell on self.
+to each actor in visualRange/2 (iwd2 songs) found with
+`GA_NO_LOS|GA_NO_DEAD|GA_NO_UNSCHEDULED` (:8071); else (0) → ApplySpell on
+self.
 
 ### ModalSpellSkillCheck (Actor.cpp:11009–11034)
 
@@ -179,8 +191,9 @@ IE_TURNUNDEADLEVEL (:3688–3695).
 `Actor.turn(cleric, turnlevel)` ports `Actor::Turn`
 (Actor.cpp:5387–5453):
 
-- turnlevel 0 / dead cleric / cleric invisible to the target → return (CanSee,
-  :5398).
+- turnlevel 0 / dead cleric / cleric invisible to the target → return (the
+  `!turnlevel` guard at :5394, then `CanSee(cleric, this, true, GA_NO_DEAD)` at
+  :5399).
 - evilcleric = `GameScript::ID_Alignment(cleric, AL_EVIL)` at :5404 — the `IE_ALIGNMENT`
   law/chaos and good/evil nibbles, **not** an EA cutoff (`ID_Allegiance` is the EA test;
   `core/GameScript/Objects.cpp:1204–1218`); level = target level (:5408);
@@ -197,3 +210,9 @@ TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fxSetPanicState (op 24).
 ControlCreature (op 241, effects.ids 0xf1) maps to the same fxSetCharmedState handler
 as op 5 (FXOpcodes.cpp:476 "same as charm"). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
 `actor-verify.test.js` pins its gates.
+
+**Stays unpinned.** Turn undead's resolution (`Actor::Turn`,
+`Actor.cpp:5387–5453`) is described above but no docs test drives it: it needs
+a cleric actor with an alignment, the target's level/paladin level, `CanSee`
+and a `miscrule.2da` fixture for the two level modifiers. The engine test
+`packages/engine/test/actor-verify.test.js` pins its gates.

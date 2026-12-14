@@ -1,6 +1,6 @@
 # Projectiles — the law
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/projectiles.test.js) · [BG2:EE projectile indices](../../../tests/magic/projectiles.bg2ee.test.js) · [Effect queue](effects.md) · [Time Stop](time-stop.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/projectiles.test.js) · [BG2:EE projectile indices](../../../tests/magic/projectiles.bg2ee.test.js) · [Server and motion](../../../tests/magic/projectiles.motion.test.js) · [Effect queue](effects.md) · [Time Stop](time-stop.md)
 
 Ported behavior for `.PRO` resources and the `Projectile` runtime. Sources dug
 from the GemRB checkout: `core/Projectile.cpp`, `core/Projectile.h`,
@@ -41,11 +41,25 @@ the numeric first column is the projectile index, the string is the `.pro`
 resref (the BG2 demo disc ships 154 such rows; the retail BG2:EE install ships
 253). `PrepareSymbols` `:196–213` takes the max index, `AddSymbols`
 `:215–225` fills `projectiles[index].resname`, values above `MAX_PROJ_IDX`
-(`0x1fff`, `:21`) ignored).
-`areapro.2da` would feed hardcoded explosion rows (`explosions[]`, read at
-`:59–75` and applied over a `.pro`'s own fields at `:147–185`). It is **not on the
-BG2 demo disc** and not in the retail BG2:EE key either, so neither local install
-loads hardcoded explosion rows.
+(`0x1fff`, `:21`) ignored — a row that high sizes nothing and lands nowhere,
+pinned in [`projectiles.motion.test.js`](../../../tests/magic/projectiles.motion.test.js).
+`areapro.2da` feeds the hardcoded explosion rows (`explosions[]`, read at
+`:59–75` and applied over a `.pro`'s own fields at `:147–185`). The table is in
+neither game's `chitin.key`, but GemRB ships one per game type and mounts
+`unhardcoded/<GameType>` as its own resource source (`Interface.cpp:421–422`) —
+so **both** local installs do load it: `unhardcoded/bg2/areapro.2da` and
+`unhardcoded/bg2ee/areapro.2da`, 29 rows each, identical apart from the CONECOLD
+row. The rows are keyed by the projectile's `ExplType` (a 0-based row index in
+that file — its first column is a label `QueryField` never reads) and only
+consulted for `ExplType < 0xff`. On the retail BG2:EE install `WEB.pro` carries
+`ExplType 5`, so its `Spread`/`Secondary`/`SoundRes`/`AreaSound`/`APFlags` become
+row 5 of the table (`WEBENTD`/`WEBENTH`/`EFF_M19`/`ARE_M03`/`8226`);
+`FIREBALL.pro` carries `ExplType 254`, past a 29-row table, so `GetExplosion`
+returns empty for every cell and nothing is overridden. A `*` cell means "leave
+the field alone" (`GetExplosion`, `:232–241`). The port vendors both tables
+(`data/unhardcoded/bg2.js`, `data/unhardcoded/bg2ee.js`) and applies them the
+same way, pinned in
+[`projectiles.motion.test.js`](../../../tests/magic/projectiles.motion.test.js).
 
 Resolution: `GetProjectileByIndex(idx)` (`:108–118`) → `idx >=
 GetHighestProjectileNumber()` falls back to `GetProjectile(0)`.
@@ -206,11 +220,17 @@ The path carries one node per pixel. Per call:
 - `PEF_LINE` → position never changes (`GetNextTravelState()`, or
   `EndTravel()` when an Extension exists; scorchers apply via `LineTarget`
   during travel with `PEF_CONTINUE`).
-- Timing: `timePerPx = Ticks2Ms(1) / Speed`; `timePerStep = 2 ×
-max(1, timePerPx)` (the factor 2 "slows projectiles to the BG2 perceived
-  rate" — effective motion is **Speed/2 px per tick** once `Speed ≥
-ticksPerSec`, and a clamped `Ticks2Ms(1)/2` px/tick below that). Steps
-  taken this call: `(GetMilliseconds() - timeStartStep) / timePerStep`.
+- Timing (`:741–749`): `timePerPx = trunc(Ticks2Ms(1) / Speed)` is an integer
+  division in **milliseconds**, `timePerStep = 2 × max(1, timePerPx)` (the
+  factor 2 is upstream's "empirical, shouldn't be needed" slowdown), and the
+  step count is `(GetMilliseconds() - timeStartStep) / timePerStep`. The
+  truncation, not `Speed/2`, is what a reader should remember: at 15 Hz
+  (`Ticks2Ms(1)` = 66) a Speed-20 projectile covers **11** px per tick, and every
+  `Speed ≥ 34` covers exactly **33** — `trunc(66/Speed)` and the `max(1, ·)`
+  clamp both bottom out at `timePerStep = 2`, so Speed 40 and Speed 100 fly at
+  the same rate. The rate tracks `≈ Speed/2` only under that ceiling (33 → 16,
+  20 → 11, 12 → 6). Pinned in
+  [`projectiles.motion.test.js`](../../../tests/magic/projectiles.motion.test.js).
 - `PEF_CONTINUE` → `LineTarget(step)` for every node advanced (hit during
   travel, not at impact).
 - Each step: `SetOrientation(step->orient); Pos = step->point`. The last node
@@ -297,8 +317,12 @@ Area extensions are **ported** (r1219, verified r1468):
 - Most projectiles carry an extension block: a key-only census of the two local
   installs finds 94 of 140 `.pro` files on the BG2 demo disc and 143 of 243 on
   the retail BG2:EE install with `AreaExtension == 3` (`FIREBALL`, `WEB`,
-  `ARROWEX`, …). `SPWI304` happens to cast `PSPEART`, which has none, so a
-  spell-level check can look like the old "direct apply" path.
+  `ARROWEX`, …). `SPWI304` (Skull Trap) casts `PSKULLT` —
+  raw `ProjectileAnimation` 235, index **234** in the retail `projectl.ids` — and
+  `PSKULLT.pro` is a 512-byte base record with `AreaExtension == 2`, i.e. no
+  extension, so a spell-level check can look like the old "direct apply" path.
+  (`PSPEART` exists too and is also extensionless, but it is not this spell's
+  projectile.)
 - Pinned by `projectile-explosion.test.js`,
   `projectile-secondarytarget.test.js` and
   `r1468-fireball-explosion-lifecycle.test.js` (real `FIREBALL.pro`:

@@ -79,7 +79,13 @@ export const actionLinks = [
 	[
 		"waitsync",
 		(sender, action) => {
-			const { defaultTicksPerSec, ticksPerSec = defaultTicksPerSec } = sender.svc();
+			// Actions.cpp:1093–1105 scales by `core->Time.ticksPerSec` — the *global* clock, half
+			// the maximum frame rate (Interface.cpp:478) — not by the actor's
+			// `defaultTicksPerSec`. The actor services bag carries only the latter, so reading
+			// the seam alone made WaitSync identical to Wait in a live boot (WSYNC-1). The
+			// global Time struct wins; the seam stays as a harness override, then the default.
+			const s = sender.svc();
+			const ticksPerSec = s.getTime?.()?.ticksPerSec ?? s.ticksPerSec ?? s.defaultTicksPerSec;
 			wait(sender, Math.imul(action.int0Parameter, ticksPerSec));
 		},
 		AF_BLOCKING,

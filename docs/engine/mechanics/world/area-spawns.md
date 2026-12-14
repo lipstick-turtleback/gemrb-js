@@ -70,8 +70,8 @@ creature groups (`IniSpawn.cpp`, pinned by
 `r1470-inispawn-spawngroup.test.js`):
 
 - **Interval gate** (`:787–799`): a group is skipped while
-  `lastSpawndate + interval >= gameTime`; `gameTime == 0` (the first area)
-  never trips it, so the opening spawn always fires.
+  `lastSpawndate + interval >= gameTime`, and only when both `interval` and
+  `gameTime` are nonzero, so the opening spawn (`gameTime == 0`) always fires.
 - **Hour mask** (`:802`, `Core.cpp:255–262` `Schedule`): the critter's
   `TimeOfDay` bits are tested against the **`lastSpawndate`**, not the current
   game time — the mask asks "did the previous spawn fall in an allowed hour?".
@@ -80,6 +80,9 @@ creature groups (`IniSpawn.cpp`, pinned by
 - **Point selection** (`SelectSpawnPoint`, `:152–208`): `point_select = e`
   keeps the point stored in the variable and returns; `s` takes the first
   `spawn_point` entry; `r` rolls one; `i` uses `point_select_var % count`.
+  `CF_SAFEST_POINT` first takes the **last** point whose parse succeeds and which
+  the map reports invisible (`:164–176`) — all other points stay as the fallback;
+  a chosen point of `(0,0)` counts as unchosen and falls through to the mode branch.
   `CF_HOLD_POINT` keeps one point for the whole `SpawnCount` group, otherwise
   every creature re-rolls. An unset orientation falls back to the authored
   second orientation, then to `Roll(1, 16, -1)`.

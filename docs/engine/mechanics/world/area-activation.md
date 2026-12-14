@@ -13,7 +13,7 @@ Fresh starts use `Game::InitActorPos` and start tables (Game.cpp:393–441). Res
 3. Register the map. For each party record whose area matches, call `AddActor(pc, false)`. Place matching persistent NPCs, then call `InitActors`. Thus an area creation script can resolve actors supplied by the GAM as well as local ARE actors.
 4. With `SPAWN_INI`, update fog before loading INI spawns so visibility filters see the initial population. Set audio reverb from the area, complete progress and return the index (Game.cpp:665–683,828–904).
 
-The view changes when forced or when a supplied PC belongs to another area. Disable input and drawing across the nested load loop, clear mouse state, end dialogue and clear the hovered actor. Request the PC's area as current. Without a PC request the current area and restore the previous `LastMasterArea` afterward. Request centering only outside cutscene mode, re-enable the control and focus its window if present (GUI/GameControl.cpp:2726–2757). Party insertion belongs to loading. The view switch can reuse a populated map.
+The view changes when forced or when a supplied PC belongs to another area. Disable input and drawing across the nested load loop, clear mouse state, end dialogue and clear the hovered actor. Request the PC's area as current. Without a PC request the current area and restore the previous `LastMasterArea` afterward. Request centering only outside cutscene mode, re-enable the control and focus its window if present (GUI/GameControl.cpp:2726–2764). Party insertion belongs to loading. The view switch can reuse a populated map.
 
 ## 2. Run one map update
 
@@ -201,9 +201,11 @@ regions. The law, now ported end to end:
    persistents), sets `CenterOnActor` unless a cutscene owns the viewport, then
    `MoveViewportTo(pc->Pos)`. `GetFirstSelectedPC` (`Interface.cpp:3573–3594`)
    returns the selected PC with the lowest `InParty` slot, falling back to
-   `FindPC(1)` when forced. The port places it on `Game` (no Interface class) and
-   ports `ChangeMap` onto the boot `gameControl` stub; the host tick loop runs it
-   before `game.updateScripts()` in the same order.
+   `FindPC(1)` when forced. The port keeps all three pieces: `Interface::GameLoop`
+   is `gameLoop` in `core/Interface.js` (`:2226–2236`), the control is the real
+   `core/GUI/GameControl.js` `changeMap` (`:600–639`), and the boot loop passes
+   that live control (`boot.js:7485`), so `changeMap` still runs before
+   `game.updateScripts()` in the same order.
 4. **Async seam (documented deviation).** GemRB's `GetMap` loads the destination
    synchronously. The browser cache may not hold it yet, so both
    `Map::MoveToNewArea` and `gameControl.changeMap` emit a `travel-unavailable`

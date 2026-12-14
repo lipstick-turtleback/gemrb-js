@@ -1,6 +1,6 @@
 # Spell-level absorption (minor globe) and the globe overlays
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/spell-protection.test.js) · [Effects](effects.md) · [Casting time](casting-time.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/spell-protection.test.js) · [Globe overlays](../../../tests/magic/spell-protection.overlay.test.js) · [Effects](effects.md) · [Casting time](casting-time.md)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_protection_spelllevel`,
 `fx_set_minorglobe_state`, `fx_set_shieldglobe_state`), `core/EffectQueue.cpp`
@@ -77,7 +77,14 @@ drives the overlay PCF, since absorption reads the live record. Both handlers te
 The PCF runs on the stat write, so op 102's `1 << value` write also reaches
 `pcf_minorglobe` — only its bit-0 test (`newValue & 1`) decides the overlay, and
 the VVC cells are removed when the bit clears (`:1403–1406`; the shield globe's
-twin is `:1391–1393`).
+twin is `:1391–1393`). Two numbers must not be confused here: the **stat** is
+`IE_MINORGLOBE` 64 / `IE_SHIELDGLOBE` 65, while the **overlay** is
+`OV_MINORGLOBE` 6 / `OV_SHIELDGLOBE` 3 (`includes/overlays.h:19–21`, port
+`includes/overlays.js`) — the shield globe is overlay 3, not 65 and not 7
+(`OV_GLOBE`). [`spell-protection.overlay.test.js`](../../../tests/magic/spell-protection.overlay.test.js)
+drives both PCFs directly: a level-3 op-102 write (`0b1000`) leaves the globe
+down, bit 0 raises it, clearing bit 0 removes the cells, and a second raise does
+not stack a second VVC.
 
 No deviations are known for this page; the retired sim's notes on its "family
 approach" are [archived](../../archive/spell-protection-sim-notes.md).
@@ -90,3 +97,6 @@ absorption arms — matching level, self-cast, the _MagicAttack_ pierce (twin on
 and the parameter layouts above: a record with its level in the wrong parameter
 does not resist, and one absorb spends `Parameter1` on every live op-201 record
 (`5 − 3 = 2` on the level-3 record while the level-7 record's `2 − 3` clamps to 0).
+The overlay half of §"Overlays" — which is _not_ visible through the opcode
+handlers, because they only write the stat — is pinned separately by
+[`spell-protection.overlay.test.js`](../../../tests/magic/spell-protection.overlay.test.js).

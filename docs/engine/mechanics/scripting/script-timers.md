@@ -1,6 +1,6 @@
 # Script timers and deadline tests
 
-[Executable tests](../../../tests/scripting/script-timers.test.js)
+[Executable tests](../../../tests/scripting/script-timers.test.js) · [Units, rolls and the profile split](../../../tests/scripting/script-timers.boundaries.test.js)
 
 [Variable stores](variables.md) · [Clock advancement](../runtime/clocks.md) · [BCS dispatch](bcs-interpreter.md) · [Random draws](../runtime/random-draws.md)
 
@@ -21,7 +21,7 @@ Maintain one map per Scriptable with unsigned 32-bit keys and values. StartTimer
 
 TimerActive never removes anything. When TimerExpired is evaluated, erase a due entry immediately, even if a later condition makes the whole block fail. A second test sees an absent timer. An unevaluated trigger leaves the entry alone. IESDP `scripting/triggers/bgeetriggers.htm:236–239` warns against using TimerExpired in dialogue. Keep dialogue compatibility separate from direct calls on a live sender.
 
-**Random duration.** StartRandomTimer(id, a, b) calls Roll(1, b − a, b − 1) before StartTimer. For b > a, this gives [b, 2b − a − 1]. For b ≤ a it gives b − 1 with no draw. Use inputs with representable signed intermediates. At (2,5) the three results are 5, 6, 7. At (5,5) the result is 4. GemRB `core/Interface.cpp:2250–2264` and the [port handler](../../../../packages/engine/src/core/GameScript/ActionLinks.js) agree on the call. IESDP `_data/actions/369-bgee.yml` instead suggests a minimum to maximum interval. Preserve this conflict until an original execution trace settles the retail behavior.
+**Random duration.** StartRandomTimer(id, a, b) — `core/GameScript/Actions.cpp:132–136` — calls Roll(1, b − a, b − 1) before StartTimer. For b > a, this gives [b, 2b − a − 1]. For b ≤ a it gives b − 1 with no draw. Use inputs with representable signed intermediates. At (2,5) the three results are 5, 6, 7. At (5,5) the result is 4. GemRB `core/Interface.cpp:2250–2264` and the [port handler](../../../../packages/engine/src/core/GameScript/ActionLinks.js) agree on the call. IESDP `_data/actions/369-bgee.yml` instead suggests a minimum to maximum interval. Preserve this conflict until an original execution trace settles the retail behavior.
 
 ## Variables that store deadlines
 
@@ -35,7 +35,7 @@ For valid scope, let D be the value read, including zero on a missing name. G an
 | Expired    | D < G and (D ≠ 0 or ZERO_TIMER_IS_VALID) | D ≠ 0 and D < R     |
 | NotExpired | D ≠ 0 and D > G                          | D ≠ 0 and D > R     |
 
-**Profile split.** In the [feature matrix](../runtime/game-features.md), row 71 enables ZERO_TIMER_IS_VALID for iwd and how. It is clear for bg1, bg2, bgee, bg2ee and the port’s iwdee profile. At G = 1 an absent GLOBAL name therefore satisfies GlobalTimerExpired in the two classic IWD profiles. At G = 0 the strict less-than test still fails. IESDP `scripting/triggers/totltriggers.htm:208–215` describes unset expiry and `bg1triggers.htm:204–211`, `bg2triggers.htm:209–216` and `bgeetriggers.htm:443–460` require a timer that has run. The tick-zero boundary comes from GemRB.
+**Profile split.** In the [feature matrix](../runtime/game-features.md), row 71 enables ZERO_TIMER_IS_VALID for iwd, how and iwd2 (`unhardcoded/iwd/gemrb.ini:160`, `unhardcoded/how/gemrb.ini:160`, `unhardcoded/iwd2/gemrb.ini:160`). It is clear for bg1 (`unhardcoded/bg1/gemrb.ini:159`), bg2 (`unhardcoded/bg2/gemrb.ini:160`), bgee (`unhardcoded/bgee/gemrb.ini:160`), bg2ee (`unhardcoded/bg2ee/gemrb.ini:160`), pst (`unhardcoded/pst/gemrb.ini:157`) and the port’s iwdee profile. The enum comment (`includes/globals.h:110`, “how, not bg2, other unknown”) names only the first two profiles; the shipped table is the authority and it turns the flag on for IWD2 as well. At G = 1 an absent GLOBAL name therefore satisfies GlobalTimerExpired in the three IWD profiles. At G = 0 the strict less-than test still fails. IESDP `scripting/triggers/totltriggers.htm:208–215` describes unset expiry and `bg1triggers.htm:204–211`, `bg2triggers.htm:209–216` and `bgeetriggers.htm:443–460` require a timer that has run. The tick-zero boundary comes from GemRB.
 
 At a nonzero exact deadline neither Expired nor NotExpired succeeds. A jump across that tick can skip Exact entirely. Compare unsigned words directly. From G = 0xfffffff8, one second produces D = 7. The result is already past according to the numerical comparison. At G = 0 after wrap it becomes future again if the variable survived.
 

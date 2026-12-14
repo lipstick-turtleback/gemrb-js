@@ -122,7 +122,7 @@ test("SetVisualRange enables exploration strictly below EA_EVILCUTOFF (Actions.c
 	assert.equal(
 		reset.stats[IE.IE_VISUALRANGE],
 		Scriptable.VOODOO_VISUAL_RANGE,
-		"0 resets to the 28-pixel voodoo default (Scriptable.cpp:34)",
+		"0 resets to the voodoo constant, 28 outside a PST game (Scriptable.cpp:34)",
 	);
 	assert.deepEqual(fogCalls, [IE.EA_EVILCUTOFF - 1, IE.EA_EVILCUTOFF, IE.EA_NEUTRAL]);
 	const before = fogCalls.length;

@@ -1,11 +1,22 @@
 # Feats — the IE_FEATS bitfield (ported round 292)
 
-[Executable tests](../../../tests/characters/feats.test.js)
+[Executable tests](../../../tests/characters/feats.test.js) · [Index wrap](../../../tests/characters/feats.wrap.test.js)
 
 GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
-`HasFeat` / `SetFeat`. grb-js: `Actor.hasFeat` / `Actor.setFeat` in
+`HasFeat` / `SetFeat` / `SetFeatValue` / `GetFeat`. grb-js: `Actor.hasFeat` /
+`Actor.setFeat` / `setFeatValue` / `getFeat` in
 `packages/engine/src/core/Scriptable/Actor.js` (first ported in the retired
 `packages/sim`).
+
+**IWD2 only.** Feats are an Icewind Dale II concept: the only reader of the
+three stat words from game data is `CREImporter::GetActorIWD2` (`:1522–1524`,
+reached only for `CREVersion::V2_2` at `:901–903`), and the BCS action that
+grants one is `SetFeatValue` (`Actions.cpp:6988–6991`). BG/BG2 CREs never carry
+them, so on BG2 every feat gate reads a zero word. The grb-js CRE importer
+parses only V1.0/V1.1 (`plugins/CREImporter/CREImporter.js:753`), so in this
+port feats can only be set by hand (`setFeatValue`) — no demo area can boot an
+actor that has one. That is why the pins below use a bare stat array, not a
+CRE fixture.
 
 ## The bitfield law
 
@@ -18,14 +29,19 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
   stat (the upstream reads `BaseStats`, not `Modified`).
 - `SetFeat(feat, on)`: set/clear that bit in the base stat word.
 - **The index is a `uint8_t`.** `Feat` is `enum class Feat : uint8_t` (ie_feats.h:12), and the
-  BCS action and the Python binding both pass a `static_cast<Feat>(intParameter)`
-  (`Actions.cpp:6988`, `GUIScript.cpp:10319`), so a value outside 0–255 wraps to its low byte
+  BCS action passes `static_cast<Feat>(parameters->int0Parameter)`
+  (`Actions.cpp:6988`) and the Python binding parses straight into a `Feat`
+  variable (`GUIScript.cpp:10316–10320`), so a value outside 0–255 wraps to its low byte
   **before** the range check: `-1` is feat 255 and out of range, while `-200` is feat 56 and a real
-  feat (word 1, bit 24). A clamp would turn `-200` into a silent no-op.
+  feat (word 1, bit 24). A clamp would turn `-200` into a silent no-op. The
+  [index-wrap test](../../../tests/characters/feats.wrap.test.js) pins that
+  pair on all four accessors, `hasFeat` included (FEAT-2 fixed 2026-12-14: it was
+  the one method that checked the raw index, so `hasFeat(-200)` read `undefined`
+  past the first feats word and answered false where upstream narrows to 56).
 
 ## The Feat enum
 
-`FEAT` (feats.js) is the 0-indexed enum in header order (ie_feats.h:12–90): 75 named
+`Feat` (`includes/ie_feats.js`) is the 0-indexed enum in header order (ie_feats.h:12–90): 75 named
 feats, 0–74, plus `count = 96`. The order is alphabetical except that
 `ArmourProficiency=3` precedes `ArmoredArcana=4`. Notable indices:
 `BlindFight=6`, `ExtraTurning=23`, `ImprovedTurning=33`, `LingeringSong=36`,
@@ -47,7 +63,10 @@ the mechanics that consume individual feats are listed below.
 The chapter test builds a bare `BaseStats` array and calls the real
 `Actor.prototype.hasFeat`/`setFeat`, so it pins the word/bit arithmetic, the
 `Modified`-is-not-read rule and the `count` guard without constructing an actor.
-The engine tests pin the same methods in situ:
+[The index-wrap sibling](../../../tests/characters/feats.wrap.test.js) pins the
+`uint8_t` narrowing (`-200` → feat 56, `-1`/`160`/`96` → out of range),
+`setFeatValue`'s `featMax` clamp and its `featStats` write, and `getFeat`'s
+"MULTIPLE feat answers its stat, not 1". The engine tests pin the same methods in situ:
 `packages/engine/test/r1543-actor-skill-feat-cluster.test.js` pins `HasFeat`
 (`Actor.cpp:10442–10450`), and `r1856-actor-unmentioned.test.js` pins `SetFeat`
 (`Actor.cpp:10001–10011`) together with the `uint8_t` wrap of the index (found-issues FEAT-1).

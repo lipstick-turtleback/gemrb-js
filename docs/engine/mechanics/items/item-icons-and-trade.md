@@ -70,9 +70,9 @@ named by the ITM `inventoryIcon` field. Palette law, as dug:
   (`core/BAMImporter/BAMResource.cpp`; the engine decodes it in
   `plugins/BAMImporter/BAMImporter.js` — `Palette.fromBGRA` of 1024 bytes
   at `paletteOffset`); V2 points at the global palette instead.
-- The BG2 demo disc ships **zero `.pal` files** (find-verified), and
-  `ResourceManager.cpp:23–27` TypeNames has no "pal" entry — there is no
-  engine path that could load a separate palette here. So `Bam.decodeFrame(0)`
+- The BG2 demo disc ships **zero `.pal` files** (find-verified), and the
+  `extensions` map of `ResourceManager.cpp:19–62` has no "pal" entry — there is
+  no engine path that could load a separate palette here. So `Bam.decodeFrame(0)`
   with no palette argument uses the embedded V1 palette, which is exactly
   what GemRB draws. **No colors.pal loader is needed**; a hypothetical V2
   icon would fall to the decodeFrame default (deviation noted in decisions —
@@ -463,13 +463,21 @@ Normal store purchases and steals use `Inventory::AddStoreItem`, not a
 session-local copy/rollback loop. Bag-to-bag transfers remain the separate
 `SellBetweenStores` path.
 
-- `SetPurchasedAmount` clamps a finite-stock request to `AmountInStock`, narrows
-  it to `ieWord`, and marks the STO entry `SELECTED`
-  (`plugins/GUIScript/GUIScript.cpp:7348–7384`).
-- `ChangeStoreItem` forces steals to one copy, sets the requested
-  `PurchasedAmount`, and calls `Inventory::AddStoreItem` with `Steal` or
-  `BuySell` (`GUIScript.cpp:7493–7539`). The pickpocket check happens first
-  (`GUIScripts/GUISTORE.py:1584–1600`).
+- `SetPurchasedAmount` clamps the request to `AmountInStock` **only when
+  `InfiniteSupply != -1`** and narrows it to `ieWord`
+  (`plugins/GUIScript/GUIScript.cpp:7372–7377`); the `SELECTED` flag then
+  follows the _clamped_ amount — set when it is nonzero, **cleared** when it is
+  zero (`:7378–7382`). A zero request is therefore a deselect, not a no-op.
+- `ChangeStoreItem` forces steals to one copy, then calls
+  `Inventory::AddStoreItem` with `Steal` or `BuySell` (`GUIScript.cpp:7501–7515`);
+  a leftover `PurchasedAmount` is the "no space" failure (`:7516–7519`). The
+  pickpocket roll happens in the script first: `skill > Roll(1,100,
+StealFailure)` succeeds and a tie **fails** (`GUIScripts/GUISTORE.py:1584–1600`,
+  the roll at `:1592` against the STO steal-failure chance, the branch at
+  `:1593`). `StoreSession.steal` keeps the strict comparison (`skill <=
+difficulty` is caught); `packages/engine/test/store-session.test.js` pins a
+  pass (skill 90 vs 30 + 20), a caught attempt, and that PST theft is not
+  flagged `STOLEN`.
 - `AddStoreItem` copies the STO item into a fresh `CREItem`, resets expiry,
   clears `SELECTED`, and marks the copy `STOLEN` only for theft outside
   `PST_STATE_FLAGS` (`core/Inventory.cpp:677–710`).
@@ -492,6 +500,15 @@ When selling from an open bag at a merchant, the quote uses the price
 times the selected quantity. For an unidentified row, one gold replaces
 that subtotal regardless of the quantity. The sale credits the same
 subtotal shown in the shop (GUIScripts/GUISTORE.py:1113–1133,1215–1228).
+
+**Not pinned: the pane's item rows.** What the shopping window _shows_ — the
+row list built from `session.store.items` and the `TopIndex` scroll variable in
+`bindStoreShoppingWindow` (`packages/engine/src/GUIScripts/GUISTORE.js:680+`,
+upstream `GUISTORE.py:969–988`) — has no docs test, because it needs a window
+fixture with a live `svc` (control tree, scrollbar, two stores). Every model
+law it reads (stock, quote, eligibility, steal) is pinned in
+`docs/tests/items/commerce.test.js` and `packages/engine/test/store-session.test.js`;
+the row projection itself is host-shaped and stays an honest gap.
 
 The merchant's Identify service pages through occupied backpack slots
 (`GUISTORE.py:520–531`, `GUIScript.cpp:8993–9050`). Selecting a row

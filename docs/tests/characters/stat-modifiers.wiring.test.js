@@ -171,3 +171,34 @@ test("TouchAttack: PEF_TOUCH, the form fold, the crit arms and the bypass defens
 		],
 	);
 });
+
+test("a harness that omits getWeaponStyleBonus still gets the table's AC (ACSEAM-1)", () => {
+	// The seam had no default: `s.getWeaponStyleBonus?.(…)` read 0 from the
+	// single-weapon block with nothing in the console, so a harness that forgot the
+	// key silently lost the style AC (Actor.cpp:7246–7263). The default is now
+	// GameData::GetWeaponStyleBonus (GameData.cpp:858–875) through the actor's own
+	// gameData, which is the law the boot wiring installs.
+	const gameData = new GameData({
+		loadTable: (name) => (name === "stylbonu" ? styleTable() : null),
+	});
+	const actor = new Actor({
+		getHighestProjectileNumber: () => 0,
+		gameData, // no getWeaponStyleBonus key on purpose
+		getItem: () => ({}),
+		checkItemType: () => 0,
+	});
+	actor.Modified[IE.IE_PROFICIENCYSINGLEWEAPON] = 2;
+	actor.weaponInfo[0].extHeader = { AttackType: ITEM_AT.MELEE };
+	actor.inventory.Slots = new Array(10).fill(null);
+	assert.equal(actor.getDefense(0, 0, null), -2, "SINGLEWEAPON-2 AC_BASE through the default");
+	// With no gameData at all the same path reads 0 — as an absent stylbonu.2da does.
+	const bare = new Actor({
+		getHighestProjectileNumber: () => 0,
+		getItem: () => ({}),
+		checkItemType: () => 0,
+	});
+	bare.Modified[IE.IE_PROFICIENCYSINGLEWEAPON] = 2;
+	bare.weaponInfo[0].extHeader = { AttackType: ITEM_AT.MELEE };
+	bare.inventory.Slots = new Array(10).fill(null);
+	assert.equal(bare.getDefense(0, 0, null), 0);
+});

@@ -1,6 +1,6 @@
 # Game profiles, detection and expansion checks
 
-[Executable tests](../../../tests/runtime/game-profiles.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
+[Executable tests](../../../tests/runtime/game-profiles.test.js) · [Installation census](../../../tests/runtime/game-profiles.install.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
 
 **Question.** Given a configuration, an installation and available resources, which behavior should run? Preserve four independent answers. A game can share another game's window layout while loading its own tables and campaign.
 
@@ -165,5 +165,7 @@ Read-only observations on 2026-12-13. Count raw KEY rows before filtering. For e
 | IWD:EE       |    37684 | 2      | howseer                | HOWPARTY        | WORLDM25 and AR9700, no EXPMAP |
 
 All four indices contain every base marker, KITLIST and SONGLIST. None contains EXPTABLE.2DA or MUSIC.2DA. A detector limited to the five classic BG2 KEY markers would therefore vote bg2 for every row. That is a counterfactual using raw indices, not a claim about a live boot. Classic BG1, full classic BG2 and classic IWD were not measured here.
+
+The [installation census](../../../tests/runtime/game-profiles.install.test.js) re-derives every cell of the table above from the four trees — raw KEY row count (header offset 12, sentinel included), the mode read out of `engine.lua`, the four movie markers and the WeiDU/expansion markers by `(name, type)` — so `node --test docs/tests/runtime/game-profiles.install.test.js` is the one command behind these numbers. It also checks the two digests below.
 
 The demo KEY SHA-256 is `09ca36c33160a888c9fc7fe584e45f08e01c675a2ac809c5aaa92790b766f9df`. BG:EE is `728f50c48187f3a095e262fc2cc9e43004b4519ae9b96dd6c2615aeae4f85bce`. See [the archive survey](../resources/resource-archives.md#reproducible-installation-observations) for BG2:EE and IWD:EE fingerprints.

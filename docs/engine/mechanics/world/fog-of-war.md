@@ -1,6 +1,6 @@
 # Fog and exploration
 
-[Executable tests](../../../tests/world/fog-of-war.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
 
 GemRB owns two packed bitmaps per area. The persistent explored mask and
 the transient visible mask use one LSB-first bit per 32×32 world-pixel
@@ -60,11 +60,23 @@ truncation, not floor — and LargeFog adds exactly `(1, 1)` to all 30 × 176
 offsets, none of which leaves the ±31 box. It also pins the `MaxVisibility`
 clamp on the range argument and `SetVisualRange`'s **strict** gate
 (`Actions.cpp:3792`): EA 199 sets `IE_EXPLORE`, EA 200 does not, and
-`int0 == 0` resets the range to 28 (`Scriptable.cpp:34`).
+`int0 == 0` resets the range to `Scriptable::VOODOO_VISUAL_RANGE`
+(`Scriptable/Scriptable.cpp:34`). That constant is 28 only until a PST game
+touches it: `PST_STATE_FLAGS` sets 34 while the config loads
+(`Interface.cpp:1593–1595`), a PST GAM load of the actor whose `IE_SPECIFIC` is
+2 sets `(14 + IE_LEVELFIGHTER) × 2` (`GAMImporter.cpp:186–188`), and the GUI
+fighter-level write repeats that formula under the same feature and specific
+checks (`GUIScript.cpp:246–248`).
+On such a game `GetVisualRange()` ignores the actor's `IE_VISUALRANGE` and
+returns the shared value (`Scriptable/Scriptable.cpp:1645–1653`), so
+`SetVisualRange` only moves the base stat there; everywhere else the stat is
+what fog reads. The [PST sibling test](../../../tests/world/fog-of-war.pst.test.js)
+pins that branch without a retail PST install.
 
 The current-area timer drives fog updates. Each update clears visible bits
 outside cutscenes. Actors with `IE_EXPLORE`, no `STATE_CANTSEE` bits and
-a loaded avatar contribute their visual range plus the avatar circle size.
+a loaded avatar contribute their visual range — `IE_VISUALRANGE`, or the
+shared PST value above — plus the avatar circle size.
 Blindness forces the visual range to two, also its normal floor. Each
 eligible actor selects the first spawn within a strict 400-pixel radius.
 The area updates spatial sound once if any sample reached a fog cell. It

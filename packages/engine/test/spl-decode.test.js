@@ -11,6 +11,7 @@ import {
 	SPL_EFFECT_V1_SIZE,
 	SPL_EXT_HEADER_SIZE,
 	SPL_HEADER_SIZE,
+	SPL_HEADER_SIZE_V2,
 	spellNumberToResRef,
 	spellResRefToNumber,
 } from "../src/plugins/SPLImporter/SPLImporter.js";
@@ -205,7 +206,10 @@ test("parseSpl rejects the EE V3 signature and garbage; V2.0 is IWD2 and now acc
 		() => parseSpl({ name: "JUNK", bytes: new Uint8Array(SPL_HEADER_SIZE) }),
 		/bad signature/,
 	);
-	assert.throws(() => parseSpl({ name: "SHORT", bytes: new Uint8Array(16) }), /truncated header/);
+	// The signature is the first read, so only a file shorter than it is truncated; 16
+	// zero bytes are a bad signature, which is what upstream reports (SPLImporter.cpp:74–85).
+	assert.throws(() => parseSpl({ name: "SHORT", bytes: new Uint8Array(16) }), /bad signature/);
+	assert.throws(() => parseSpl({ name: "TINY", bytes: new Uint8Array(4) }), /truncated header/);
 	assert.throws(() => parseSpl({ name: "NOTAARRAY", bytes: "nope" }), /expected Uint8Array/);
 });
 
@@ -268,4 +272,27 @@ test("importSpell applies the single 0/1-same ProjectileAnimation decrement exac
 		0,
 		"raw 0 stays 0 ('0 and 1 are the same')",
 	);
+});
+
+test("SPL-1: the signature compares all eight bytes and V2 needs its own header size", () => {
+	// `strncmp(Signature, "SPL V1  ", 8)` — a tab in the padding is not an accepted file
+	// (SPLImporter.cpp:76–79), and the port used to accept it after trimEnd().
+	assert.throws(
+		() => parseSpl({ name: "TAB", bytes: buildSpl({ signature: "SPL V1\t " }) }),
+		/bad signature/,
+	);
+	// V2's header is 130 bytes (114 + the 16-byte simplified-duration tail, :131–136):
+	// 129 must fail as truncated rather than as a seek inside the field reads.
+	assert.equal(SPL_HEADER_SIZE_V2, 130);
+	const v2 = buildSpl({ signature: "SPL V2.0" });
+	assert.throws(
+		() => parseSpl({ name: "V2SHORT", bytes: v2.subarray(0, SPL_HEADER_SIZE_V2 - 1) }),
+		/truncated header/,
+	);
+	// The full fixture still parses: only the short one is refused, so the new gate does
+	// not narrow what a real V2 file may contain.
+	assert.equal(parseSpl({ name: "V2OK", bytes: v2 }).version, 20);
+	// The V1 minimum stays 114: the fixture's own header plus its records still parses.
+	assert.equal(SPL_HEADER_SIZE, 114);
+	assert.equal(parseSpl({ name: "V1OK", bytes: buildSpl({}) }).version, 1);
 });

@@ -1,6 +1,6 @@
 # 4. Spells, saving throws, and effects
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/magic/spellcasting.test.js) · [Cast-time pin](../../../tests/magic/spellcasting.cast.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/magic/spellcasting.test.js) · [Cast-time pin](../../../tests/magic/spellcasting.cast.test.js) · [Save arithmetic](../../../tests/magic/spellcasting.saves.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
 
 ## Learning, preparing, and spending spells
 
@@ -104,13 +104,17 @@ definitions, and the bam/aoe scale factor (`core/Projectile.js:1029,
 SPL, ITM, and CRE effects use the same effect records. Effects in
 an application share the probability roll. The five save-bit
 positions are spell, breath, death, wands, and polymorph, in that
-order. Each save uses its cached category d20 (`RollSaves`, `Actor.cpp:3233–3241`)
-plus the effect's signed modifier and the defender's Luck, then a live
-`SaveVsSchoolModifier` record rewrites the sum by its `Parameter2` mode —
-replace (1), scale by percent (2), or add (`AdjustSaveVsSchool`,
-`:3244–3256`, called from `:3292`). It succeeds when the sum **reaches** the
+order. **On classic (2E) rules** each save uses its cached category d20 (`RollSaves`,
+`Actor.cpp:3233–3241`) plus the effect's signed modifier and the defender's
+Luck, a live `SaveVsSchoolModifier` record rewrites the sum by its `Parameter2`
+mode — replace (1), scale by percent (2), or add (`AdjustSaveVsSchool`,
+`:3244–3256`, called from `:3292`) — and it succeeds when the sum **reaches** the
 category's saving throw stat (`ret >= GetStat(savingThrows[type])`, `:3301`;
-the table is `:3276`). Before that, the modifier already carries the
+the table is `:3276`). The school rewrite is the one term that also runs under
+3E rules, on `roll + save + modifier` against `10 + spell level + effect save
+bonus` (`:3388` applies the record, `:3323` builds the DC, `:3390` compares); the
+Luck term and the table comparison are 2E-only, which is why an IWD2 game reads
+the same stat as a _bonus_ and the classic game as a _limit_ (`:3273–3275`). Before that, the modifier already carries the
 school terms: `SavingThrowBonus` plus the defender's `SpellResistance`
 record for this school, plus the `ACVsCreatureType` bonus against this
 caster, minus the caster's `SpellFocus` bonus for the same school, and the
@@ -152,3 +156,10 @@ A decoded effect is only executable when it has a handler. Specialist
 save modifiers, full spell-defense and dispel interactions, area
 projectiles, and broad retail spell coverage are tracked in
 [remaining coverage](../verification/migration-map.md).
+
+The save arithmetic of §"Saving throws, probability, and resistance" is pinned
+by [`spellcasting.saves.test.js`](../../../tests/magic/spellcasting.saves.test.js)
+through the real `Actor.getSavingThrow`: the 2E sum with its Luck term and the
+`>=` comparison, all three `AdjustSaveVsSchool` modes (and its per-school
+targeting), and the 3E arm that keeps the school rewrite but drops Luck and the
+table.

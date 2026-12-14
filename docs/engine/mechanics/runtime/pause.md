@@ -1,6 +1,6 @@
 # Pause — what freezes and what keeps running
 
-[Executable tests](../../../tests/runtime/pause.test.js) · [Specification](../index.md) · [Tick loop](tick-loop.md) · [Clocks](clocks.md) · [Rendering](../presentation/rendering.md)
+[Executable tests](../../../tests/runtime/pause.test.js) · [What a paused frame still does](../../../tests/runtime/pause.freeze.test.js) · [Specification](../index.md) · [Tick loop](tick-loop.md) · [Clocks](clocks.md) · [Rendering](../presentation/rendering.md)
 
 The soft pause is a single bit, `DF_FREEZE_SCRIPTS` (`GameControlDefs.h:12`), held in
 `GameControl::DialogueFlags`. A new GameControl starts **paused**
@@ -119,3 +119,10 @@ and VVC freezes ride the same `Animation`, so that test covers them by
 construction. Not headlessly pinnable here: `CharAnimations::PulseRGBModifiers`,
 the VVC start delay and the wall-clock projectile step are wall-clock readers
 with no injected clock seam.
+
+The `Freeze` side — the one branch a paused frame always takes — is pinned
+separately in [the freeze test](../../../tests/runtime/pause.freeze.test.js):
+`GlobalTimer.freeze()` steps an in-flight pan, runs the fade step and increments
+`Game::RealTime`, while fog, effects, projectiles, `UpdateScripts`, banter and
+boredom stay untouched; an early return inside the viewport interval
+(`advance < 1000 / ticksPerSec`) increments nothing and leaves `startTime` alone.

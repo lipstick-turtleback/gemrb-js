@@ -3126,6 +3126,14 @@ export class Actor extends Movable {
 			// `inventory.GetUsedWeapon(true, slot) == nullptr` (:7251) — the shield hand.
 			usedWeaponPresent: (actor) => Boolean(actor.inventory?.getUsedWeapon?.(true)?.item),
 			getStars: (actor, proficiency) => actor.getStars(proficiency),
+			// GameData::GetWeaponStyleBonus (GameData.cpp:858–875) — the four seams above fall
+			// back to the actor's own law, and this one had no fallback at all, so a harness
+			// that builds an actor without the key read **0** from the single-weapon and
+			// sword-and-shield blocks with nothing in the console (ACSEAM-1). The default is
+			// the law again: GameData's own table read, through whatever gameData the actor was
+			// built with (0 when there is none, exactly as an absent `stylbonu.2da` is).
+			getWeaponStyleBonus: (style, stars, bonusType) =>
+				self.services.gameData?.getWeaponStyleBonus?.(style, stars, bonusType) ?? 0,
 			getSubRace: (actor) => actor.getSubRace(),
 			getMonkLevel: (actor) => actor.getMonkLevel(),
 			// Actor.cpp:2808–2825 calls the actor's own law; the seams exist so a harness
@@ -7592,8 +7600,12 @@ export class Actor extends Movable {
 
 	/** HasFeat (Actor.cpp:10442–10450) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	hasFeat(feat) {
-		if (feat >= Feat.count) return false;
-		const idx = feat;
+		// `HasFeat(Feat feat)` (Actor.cpp:10442–10450) takes the same 8-bit enum as the three
+		// accessors above, so a caller's out-of-range value wraps to its low byte *before* the
+		// check — the one method that did not (FEAT-2). `hasFeat(-200)` is feat 56 (false here
+		// either way), but `hasFeat(-1)` is feat 255, which the check rejects, while 560 is 48.
+		const idx = feat & 0xff;
+		if (idx >= Feat.count) return false;
 		const pos = IE.IE_FEATS1 + (idx >> 5);
 		const bit = 1 << (idx & 31);
 		return Boolean(this.BaseStats[pos] & bit);

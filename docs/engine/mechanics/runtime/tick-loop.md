@@ -1,6 +1,6 @@
 # Host loop, ticks, clocks, and script scheduling
 
-[Executable tests](../../../tests/runtime/tick-loop.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
+[Executable tests](../../../tests/runtime/tick-loop.test.js) · [Frame order](../../../tests/runtime/tick-loop.order.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
 
 ## 1. Constants
 
@@ -17,7 +17,37 @@ Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between
 
 ## 2. Host loop (per frame)
 
-Follow the [two time checks](clocks.md#two-time-checks-per-frame). The host can render without entering GameLoop. A pause selects Freeze, which can still move the viewport, step fades and increment RealTime. The timer result gates the script pass independently of rendering.
+`Interface::Main`'s loop is `do { … } while (SwapBuffers(CapFPS) == GEM_OK && !(QuitFlag & QF_KILL))`
+(`Interface.cpp:1030–1079`). One iteration, in this order:
+
+1. **Timer sweep** — every running `Timers` entry gets `Update(time)` and finished timers
+   are erased (`:1031–1038`). `time` here is the sample taken at the **end of the previous**
+   iteration (`:1024` seeds it, `:1053` refreshes it), so the sweep never sees this frame's
+   clock.
+2. **Quit-pending drain** — `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags()`
+   (`:1041–1043`).
+3. **Events, only when a game control exists** — `if (EventFlag) HandleEvents()`, then
+   `HandleGUIBehaviour(gamectrl)` **unconditionally** (`:1045–1051`).
+4. **Clock sample and the tick gate** — `time = GetMilliseconds()`; the tick is due when
+   `time - lastGameUpdate >= 1000 / Time.ticksPerSec` (`:1053–1056`), i.e. 66 ms at the
+   default 15 ticks per second.
+5. **A due tick** — `GameLoop()`, then `GlobalColorCycle.AdvanceTime(time)`, then
+   `lastGameUpdate = time` (`:1057–1063`). `Interface::GameLoop` itself (`:1892–1913`) is:
+   derive `update_scripts` from `DF_FREEZE_SCRIPTS`, `GSUpdate(update_scripts)` — which runs
+   `GlobalTimer::Update`, or `Freeze` when the bit is set — then, with a game, retarget the
+   map to the first selected PC when something is selected, and run `game->UpdateScripts()`
+   only when that call returned true. **`ChangeMap` sits outside that gate**: a paused frame
+   still retargets the map.
+6. **Draw, every frame** — `winmgr->DrawWindows()` (`:1065`), then the FPS block when
+   `config.DrawFPS` (`:1066–1077`).
+
+So rendering is independent of the tick: a frame inside the interval draws and does nothing
+else, and the timer result gates the script pass on its own. Follow the
+[two time checks](clocks.md#two-time-checks-per-frame) for what the timer does with a long
+gap; a pause selects `Freeze`, which can still move the viewport, step fades and increment
+`RealTime`. The order above, the 66 ms gate and the paused `ChangeMap` are pinned by
+[the frame-order test](../../../tests/runtime/tick-loop.order.test.js) against the real
+`mainLoopFrame`.
 
 ## 3. One world tick (`GlobalTimer::Update`, GlobalTimer.cpp:122)
 

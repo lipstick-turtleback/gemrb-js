@@ -1,6 +1,6 @@
 # Wild-magic surge check
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/wild-surge.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/wild-surge.test.js) · [Retail vs override table](../../../tests/magic/wild-surge.bg2ee.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
 
 Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
 `HandleHardcodedSurge` :1495–1598, `CastSpell` :1301–1340), `core/GameData.cpp`
@@ -64,9 +64,18 @@ ships the table twice: `unhardcoded/bg2/wildmag.2da` for classic BG2 (which has
 none) and `override/bg2ee/wildmag.2da` + `override/bgee/wildmag.2da`, mounted
 **above** the game files, whose own header explains why — "the ees added the
 missing table, but didn't mark the special results, so we override it". The
-retail BG2:EE `WILDMAG.2DA` really does differ: its row 1 is `SPWM102` and row
-99 is `*` (no spell, which falls into `HandleHardcodedSurge`'s abort case),
-where GemRB's row 1 is `SPWM101` and row 99 is `+AT2XLVL`. The port vendors both
+retail BG2:EE `WILDMAG.2DA` really does differ, and not only in one row: of its
+100 surge rows, **21 are `*`** — exactly the rows GemRB turns into a hardcoded
+case (`1.155`, `+HALVDUR`, `+AT2XLVL`, `7`, …: a `*` name fails `Exists`, so
+`HandleHardcodedSurge("*")` takes its abort branch and the cast is lost), **14
+name an ordinary `SPWI`/`SPPR` spell** instead of a surge (`SPWI523`, `SPPR211`,
+`SPWI206`, …, all repeated), and 65 are `SPWMxxx`. Its row 1 is `SPWM102` and
+row 99 is `*`, where GemRB's row 1 is `SPWM101` and row 99 is `+AT2XLVL`; the
+override differs from retail on 23 rows in total — the 21 markers plus rows 1
+and 95 (`SPWM199` → `SPWM117`) — and the retail file also carries a 101st junk
+line (`9B * 322`) that the 2DA reader turns into a row. Pinned against the
+install in
+[`wild-surge.bg2ee.test.js`](../../../tests/magic/wild-surge.bg2ee.test.js). The port vendors both
 sets as JS table bags — `packages/engine/src/data/unhardcoded/bg2.js` and
 `data/override/bg2ee.js` / `data/override/bgee.js` (rule 2) — mounted in
 upstream's order (`core/Resources/game-sources.js`), so a BG2:EE install reads
