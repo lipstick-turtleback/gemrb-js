@@ -3,8 +3,9 @@
 // Spec bare-cite attribution gate (AGENTS.md rule 1 + rule 10 + rule 25).
 //
 // `scripts/check-bare-cites.mjs` resolves the bare `:NNNN` spans a *comment* writes after naming
-// an oracle file once. It scans `packages/engine/src` only. The specs under
-// `docs/engine/mechanics/**` — the pages that are read *as the law* (rule 10: later work cites the
+// an oracle file once. It scans `packages/engine/src` only. The spec pages — `SCAN_DIRS`
+// below: `docs/engine/mechanics`, `docs/engine/verification` and `docs/engine/plans` — are
+// the pages that are read *as the law* (rule 10: later work cites the
 // docs and must not re-read the upstream C++ for questions they answer) — write the same spans and
 // had no gate at all: `check-spec-cites.mjs` only resolves cites that name their file
 // (`Map.cpp:472`), so a page that says "`LoadArea` (`Map.cpp:1602`) … the tail (`:1613`)" left the
