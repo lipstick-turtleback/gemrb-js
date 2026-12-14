@@ -379,8 +379,8 @@ activation laws out of GemRB produced the map-level spec
   ⇒ 0**; then `CanSee`→`WithinRange` with feet = `GetStat(IE_VISUALRANGE
 = 147)`, seeded **28** by CRE import (`CREImporter.cpp:827` ←
   `VOODOO_VISUAL_RANGE`, `Scriptable.cpp:34`; `GetVisualRange`
-  `Scriptable.cpp:1644–1652`). `WithinRange`
-  (`Core.cpp:201–204` + `Feet2Pixels :175–181`) is an **ellipse**:
+  `Scriptable.cpp:1644–1652`); `WithinRange`
+  (`Core.cpp:201–205` + `Feet2Pixels :175–181`) is an **ellipse**:
   `(dx/16)² + (dy/12)² ≤ feet²` in searchmap px. `CanSee`'s final limb
   `return map->IsVisibleLOS(target->SMPos, Sender->SMPos)`
   (`GSUtils.cpp:596`; SIDEWALL blocks, `Map.cpp:2314–2317`) landed in round
@@ -518,7 +518,7 @@ GetVisualRange())`, both in feet. `GetVisualRange`
 (`Scriptable.cpp:1644–1652`) is the IE_VISUALRANGE (147) stat; CRE import
 seeds 28 (`CREImporter.cpp:827` ← `Scriptable::VOODOO_VISUAL_RANGE`,
 `Scriptable.cpp:34`). The other side, `weaponInfo[hand].range`, comes from
-`Inventory::GetWeaponInfo` (`Inventory.cpp:1420–1465`) reading the ITM
+`Inventory::CacheWeaponInfo` (`Inventory.cpp:1419–1465`) reading the ITM
 **extended-header Range column** (u16 @0x0e): melee ⇒ the striking header's
 `Range + 1` (`:1515`), ranged ⇒ the launcher header's `Range + 1` (`:1483`
 — "projectile has no effect on it"). The `+1` means the fists ITM (Range 0) reaches **1 ft**, and the bare-hand case is not a special limb because
@@ -740,12 +740,12 @@ pair releases below 40 + 24 = **64 px center gap**. `Interrupt()` clears
   Both follow the §9 sender default for an absent operand. A failed named
   lookup returns false. `Inventory::HasItem` compares case-insensitive
   resrefs and requires every bit in the optional `int0` CREItem flag mask
-  (`Inventory.cpp:298–313`). An empty resref is a wildcard for `Contains`
+  (`Inventory.cpp:298–313`, `Inventory::HasItem`). An empty resref is a wildcard for `Contains`
   and `PartyHasItem`. The port covers direct items. GemRB also scans bag
   stores using the bag's resref as the store name (`GSUtils.cpp:370–394`),
   which is deferred with the store model.
 - BG2's `script.2da` declares seven IDS fields and five object filters
-  (`GameScript.cpp:1687–1695`). `DecodeObject` reads IDS fields first
+  (`ParseBCS.cpp:48–58`). `DecodeObject` reads IDS fields first
   (`ParseBCS.cpp:53–58`). In the demo, a simple `Player1` or `Myself`
   filter occupies field 7 in either a trigger or an action. In a two-filter
   chain field 7 is the subject and field 8 the outer filter. The name field
@@ -1117,9 +1117,10 @@ today. The laws, in citation order:
   ARE name (`TileMap.cpp:245/307–315`, `Scriptable.cpp:83–87`), so
   `Rielevdeadtrigger` resolves `Rielev dead trigger`. A missing name gets
   the verbatim
-  `Script error: No Trigger Named "{}"` WARNING (`:547`). The Reset
-  trigger gate (`Triggers.cpp:2924`) reads `TRIGGER_RESET 0x2` — seeded by
-  the `Reset` action when it lands.
+  `Script error: No Trigger Named "{}"` WARNING (`:547`). `Reset`
+  (`Triggers.cpp:4898–4905`) matches the sender's `trigger_reset` against the
+  trap's global id; there is no `TRIGGER_RESET` constant in the oracle — the
+  page said there was, and the line it cited was `InMyArea`.
 - **DestroyAllEquipment (`Actions.cpp:2280–2292`)**: walks the equipped
   band, destroys each item (the `Map::update` destroys pass drains
   `owner.pendingDestroy`), then `HC.LostItem(21)` to the console via the
@@ -1137,7 +1138,7 @@ today. The laws, in citation order:
   (`:2429–2435` vs `:2271–2275`): the number form takes the caster level
   from **int0 — the spell number itself**, the resref form from int1. Kept
   verbatim. Point casts run the payload chain off `LastTargetPos`
-  (`Scriptable.cpp:1284`) so `SpellCastOnMe` never fires; projectiles
+  (`Triggers.cpp:4231–4240`) so `SpellCastOnMe` never fires; projectiles
   deliver to the **caster** (`Projectile.cpp:411–441`), and the point path
   skips `CanCast`/`AuraCooldown` under NOINTERRUPT. Deviations: no AoE
   spread around the point (single impact), no LOS check.
@@ -1153,7 +1154,8 @@ a save (`GSUtils.cpp:1382–1418`).
 **RNDMAG03** — `SKELDED.CRE` in AR0602 points to the third random-magic row
 from a valid inventory record. Both the demo and the tested BG2:EE install
 ship two RNDMAGIC rows and lack the matching ITM. The engine leaves the slot
-empty and reports `RNDMAG03` from the resolver (`Interface.cpp:3423–3428`).
+empty and logs the bad table entry (`Interface.cpp:3423–3428`); `RNDMAG03` is the area's
+resource name, not a token the engine prints.
 The archived sim substituted `RNDMAG02` for this placement. The live port
 follows the original loot resolution, with one logging change. It reserves
 the CRE index error for an out-of-range record, since `ReadItem` also returns

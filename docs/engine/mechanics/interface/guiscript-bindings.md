@@ -1,6 +1,6 @@
 # GUIScript bindings — the `GemRB` module surface
 
-[Executable tests](../../../tests/interface/guiscript-bindings.test.js) · [Script-call arity gate](../../../tests/README.md#the-script-call-arity-gate) · [Specification](../index.md) · [Interaction](interaction.md) · [Arity-gate coverage](#the-arity-gates-coverage-274-of-278)
+[Executable tests](../../../tests/interface/guiscript-bindings.test.js) · [The runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js) · [Script-call arity gate](../../../tests/README.md#the-script-call-arity-gate) · [Specification](../index.md) · [Interaction](interaction.md) · [Arity-gate coverage](#the-arity-gates-coverage-274-of-278)
 
 **Contract.** A GUIScript reaches the engine only through names the C++ registers in a
 `PyMethodDef` table, and the port must expose **exactly** that name set — no more (a name the
@@ -24,8 +24,10 @@ The second table exists only to implement `GUIClass.py` ("Internal module for Ge
 metaclasses", `GUIScript.cpp:13125–13128`). No name appears in both, so the union is 278
 distinct names, and that — not 279 — is the number the port must match. The flags column is
 `METH_VARARGS` on 253 rows and `METH_NOARGS` on 26. A `METH_NOARGS` row receives no argument from
-the script; of those 26 the 11 the port writes as inline arrows declare only `gs` (arity 0), and
-the other 15 resolve through a bare reference or a facade alias.
+the script, and none of the port's 26 asks for one: 11 are inline arrows that declare no script
+argument (8 as `(gs) => …`, 3 as `() => …`), 3 are bare references and 12 are facade aliases. The
+split is pinned against the oracle's flag column in
+[the runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js).
 
 ## One row is duplicated
 
@@ -36,8 +38,8 @@ and 218 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:2939–4763`) is one frozen
-object with 278 keys, and `installPythonBindings` (`:4776–4784`) copies every key onto the host
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:2939–4762`) is one frozen
+object with 278 keys, and `installPythonBindings` (`:4776–4783`) copies every key onto the host
 facade. The values come in three shapes, and the shape decides how the call is made:
 
 | Value                               | Entries | At call time                                                      |
@@ -52,10 +54,19 @@ looked up when the script calls, and a facade without it logs
 (`:4798–4811`, mirroring upstream's `Missing function: {} from {}` at
 `GUIScript.cpp:13420–13424`).
 
+Both halves of that law are pinned by
+[the runtime law](../../../tests/interface/guiscript-bindings.runtime.test.js), which is the
+half the name-set test cannot see: the install is one pass that returns the same facade, a
+function entry is called with the facade first (so `GetSelectedSize()` reads
+`gs.game.selected`), an alias resolves its seam on every call (a seam installed _after_
+`installPythonBindings` still answers, and a replaced one answers differently), each call
+forwards its arguments unchanged with `this` bound to the facade, and the missing-seam case
+emits exactly one `ERROR` naming both the binding and the seam before returning `undefined`.
+
 ## Check it
 
 ```sh
-npm run mem:guard -- --label docs-interface --limit 2G -- node --max-old-space-size=1024 --test --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --import ./scripts/test-assert-bounds.mjs docs/tests/interface/guiscript-bindings.test.js
+npm run mem:guard -- --label docs-interface --limit 2G -- node --max-old-space-size=1024 --test --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --import ./scripts/test-assert-bounds.mjs docs/tests/interface/guiscript-bindings.test.js docs/tests/interface/guiscript-bindings.runtime.test.js
 ```
 
 The test parses both oracle tables from the closing `};`, so a moved table still parses; it

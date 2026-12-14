@@ -9,12 +9,14 @@
 // way to get the count wrong.
 //
 // The port's second half is the arity question: 214 function entries and 64 string aliases to a
-// facade member. `check-script-call-arity` reads only the 175 entries written as an inline
-// `(gs, …) => …`; the rest are invisible to it. The page states that gap, and this test fails if
-// the gate's view and the statement ever disagree — in either direction.
+// facade member. `check-script-call-arity` reads all three shapes — the 175 inline arrows
+// directly, the 39 bare references through their `export function`, and the 64 aliases through
+// the facade member they name (`boot.js`) — so 274 of the 278 names carry an arity and the four
+// that do not are the host-overridable ones. This test fails if the gate's view and that
+// statement ever disagree, in either direction.
 //
 // Oracle: plugins/GUIScript/GUIScript.cpp:12810–13097. Port:
-// packages/engine/src/plugins/GUIScript/GUIScript.js:2939–4763.
+// packages/engine/src/plugins/GUIScript/GUIScript.js:2939–4762.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

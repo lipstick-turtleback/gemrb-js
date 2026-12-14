@@ -1,6 +1,6 @@
 # Click interaction — hover law, default action, context menu, range
 
-[Executable tests](../../../tests/interface/interaction.test.js) · [Early cursor arms](../../../tests/interface/interaction.cursor-early.test.js) · [Hint and cursor law](../../../tests/interface/interaction.tooltip.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
+[Executable tests](../../../tests/interface/interaction.test.js) · [Early cursor arms](../../../tests/interface/interaction.cursor-early.test.js) · [Hint and cursor law](../../../tests/interface/interaction.tooltip.test.js) · [Hint size and wrap](../../../tests/interface/interaction.tooltip-size.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
 
 Law source: `_blobs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp`).
 Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
@@ -63,7 +63,7 @@ Target modes then override the hover cursor (`:1449–1485`), and each adds its 
   `PASSABLE|TRAVEL|ACTOR` mask, i.e. it is **true on walkable ground**:
   `if (!ignoreSM && (!blocked || (!(targetTypes & GA_POINT) && !lastActor))) nextCursor |= GRAY`.
   So impassable ground always greys the cast, walkable ground greys a creature-only spell with
-  no actor under the cursor, and `GA_POINT` (64) or an `AreaTarget` special spell (32,
+  no actor under the cursor, and `GA_POINT` (64, `Actor.h:131`) or an `AreaTarget` special spell (32,
   `SpecialSpell::AreaTarget`, `GameData.h:59`) clears it.
 - **Defend** — gray without a hovered actor.
 - **Pick** — a hovered actor gives `IE_CURSOR_PICK`; nothing hovered gives
@@ -242,9 +242,18 @@ tooltipPos.y -= gc->GetOverheadOffset();` (`:486–491`, the method at `GameCont
   (`Interface.cpp:1446`); BG2 does not set it, so BG2 never lifts.
 - **The arrow is not drawn at all while a hint with text is up**:
   `if (tooltip.tt.TextSize().IsZero() || HasFeature(GFFlags::ONSCREEN_TEXT)) DrawCursor(cursorPos);`
-  (`:493–495`). `DrawCursor` has exactly this one call site, so on BG2 the unrolling scroll
-  (`TooltipBackground`, `Tooltip.cpp`, `margin` + animated `animationPos`,
-  `MaxTextSize() = (bg->Frame.w − margin*2, bg->Frame.h)`) _is_ the pointer visual while the hint shows.
+  (`:493–495`). `DrawCursor` has exactly this one call site, so on BG2 the unrolling paper
+  (`TooltipBackground`, `Tooltip.h:14–33`: `margin = 5` at `:17`, `animationPos` at `:16`) _is_
+  the pointer visual while the hint shows. `TooltipBackground::Draw` (`Tooltip.cpp:47–80`) widens
+  the text region by `margin*2` and shifts it left by `margin` (`:49–50`), blits the paper and then
+  the two curls (`:63–68`), clips the screen to the unrolled region (`:71`), and advances
+  `animationPos` towards `min(MaxTextSize().w, rgn.w) + left.w + right.w` (`:74–79`). The port ends
+  the paper one pixel inside the right curl's drawn edge where upstream stops at
+  `animationPos + 1 − leftW − rightW` (`:57–58`) — the two agree for classic `TOOLSCRL` (w 10,
+  xpos 9) and differ for BG2:EE's curl (w 15, xpos 7), which is why it is a marked deviation
+  ([`2026-11-30-to-12-03.md` "tooltip right curl gap"](../../archive/decisions/2026-11-30-to-12-03.md#2026-12-02--tooltip-right-curl-gap-the-paper-reaches-the-curl)).
+  Both cases are pinned in
+  [the engine's tooltip geometry test](../../../../packages/engine/test/gui-tooltip.test.js).
 - Draw order is cursor then tooltip (`:494–496`), so even where both exist the hint wins the pixel.
 
 `DrawCursor` (`:499–529`): `if (cursorFeedback & MOUSE_NO_CURSOR) return;`; sprite priority
@@ -264,7 +273,7 @@ The table those statics point into is filled by `Interface::LoadSprites` (`Inter
 from `MainInit` `:548`): `MainCursorsImage` (assigned `:1515`) is loaded, and either — for a BAM —
 `GetFrame(0, i)` runs once per cycle frame (`:1196–1203`), or — for a non-BAM pack — `"{resref}{NN}"`
 names are read with a two-digit index until 99 or the **first miss** (`:1205–1217`; an odd index is the
-pressed frame). Fewer than `IE_CURSOR_WAY` (46) loaded cursors is fatal: `ThrowException` (`:1219–1221`).
+pressed frame). Fewer than `IE_CURSOR_WAY` (46, `includes/ie_cursors.h:36`) loaded cursors is fatal: `ThrowException` (`:1219–1221`).
 `Cursors` (`Interface.h:374`) is then what `GameControl::GetTargetActionCursor`
 (`GameControl.cpp:1256–1282`) indexes for the talk/attack/cast/defend/pick sprites, and
 `GameControl::SetTargetMode` (`:2650–2658`) **installs** that sprite on the portrait window
@@ -275,7 +284,9 @@ upstream has no separate cursor channel, so a target mode reaches the pointer pu
 
 `DrawTooltip` (`:531–586`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
 (:538–540); `ToolTipDelay` (500 ms) applies **only while the text is empty** (:543); the `DS_TOOLTIP`
-sound plays once per reset (:557–568); then the position is clamped with
+sound plays once per reset, after stopping the previous handle and only when the text is non-empty
+(:557–568, pinned in [the engine's tooltip-sound test](../../../../packages/engine/test/r1486-tooltip-sound.test.js));
+then the position is clamped with
 `halfW = TextSize().w / 2 + 16`, `halfH = TextSize().h / 2 + 11`,
 `pos.x = Clamp(pos.x, halfW, screen.w − halfW)`, `pos.y = Clamp(pos.y, halfW, screen.h − halfH)`
 (:576–580 — the y lower bound using `halfW` is an upstream quirk we keep).
@@ -291,6 +302,17 @@ hint readable: the 500 ms `ToolTipDelay` applies **only while the text is empty*
 first paint is exactly at `TooltipTime + 500`, and a redraw with the text already up is
 immediate), a held press pushes `TooltipTime` to now, and `DrawMouse` blits no arrow while
 `TextSize()` is non-zero — including the `MOUSE_NO_TOOLTIPS` case, where the arrow comes back.
+
+The size the clamp consumes is measured, not guessed: `Tooltip::SetText` (`Tooltip.cpp:89–100`)
+hands the font `metrics.size = background->MaxTextSize()` — `(background.w − 2·margin,
+background.h)`, `:42–45` — with `forceBreak`, so a hint wraps at the paper's inner width on the
+strict `lineW + w > stop->w` boundary (`core/GUI/TextSystem/Font.cpp:572–573`) and its height is
+`LineHeight × lines` (`:655`); with no background the fallback is `128×128` (`Tooltip.cpp:95`) and
+the text does not wrap at all. That is pinned in
+[the hint-size test](../../../tests/interface/interaction.tooltip-size.test.js): a 40 px paper
+gives `MaxTextSize` `(30, 20)`, "abcde" (30 px) stays on one line because the boundary is strict,
+"abcdef" (36 px) breaks mid-word to a 30×20 box, a `setMargin(0)` paper fits the 36 px word again,
+and `setText` re-arms the unroll through `background->Reset()` (`:98–99`, `:22–30`).
 
 The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226–231`) →
 `hoverView->TooltipText()`, with `Button::TooltipText()` (`Button.cpp:396–437`) reading the control's
