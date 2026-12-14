@@ -38,7 +38,7 @@ advances time — the same trace the port's `null` produces. The [port](../../..
 
 ### Independent format checks
 
-IESDP `file_formats/ie_formats/are_v1.htm:419–422,2473–2570` supplies the offset, stride and ten paired slots. NearInfinity `src/org/infinity/resource/are/RestSpawn.java:43–46,62–103` returns the next position at R + 228. WeiDU `src/tph/include/fj_are_struct.tpa:336–340,531–535` handles a missing table and reads 0xE4 bytes via 0xC0. The IESDP probability labels and NearInfinity's non-IWD labels suggest per-hour checks. The GemRB algorithm below draws for interruption once. For a 30 percent chance over eight hours, one check gives 30 percent, while eight independent checks would give 1 − 0.7⁸ ≈ 94.24 percent. A directory layout cannot settle this behavioral difference.
+IESDP `file_formats/ie_formats/are_v1.htm:419–422,2473–2564` supplies the offset, stride and ten paired slots. NearInfinity `src/org/infinity/resource/are/RestSpawn.java:43–46,62–103` returns the next position at R + 228. WeiDU `src/tph/include/fj_are_struct.tpa:336–340,531–535` handles a missing table and reads 0xE4 bytes via 0xC0. The IESDP probability labels and NearInfinity's non-IWD labels suggest per-hour checks. The GemRB algorithm below draws for interruption once. For a 30 percent chance over eight hours, one check gives 30 percent, while eight independent checks would give 1 − 0.7⁸ ≈ 94.24 percent. A directory layout cannot settle this behavioral difference.
 
 ### Enhanced Edition extension
 

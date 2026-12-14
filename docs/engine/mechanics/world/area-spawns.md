@@ -8,13 +8,14 @@ division, better make it nonzero now"), and divides BGT difficulty by 100 with
 `ieWord` integer truncation (199 → 1). Spawn names are cut to the 32 bytes of
 an `ieVariable` **first**, then stripped of whitespace — `MakeVariable` consumes
 one source character per slot and keeps only the non-space ones
-(`ie_types.h:198–211`) — and compare case-insensitively. The next-spawn tick
+(`ie_types.h:198–211`) — and compare case-insensitively (`Map::GetSpawn`'s
+`spawn->Name == Name` on `ieVariable`, `Map.cpp:3121–3129`). The next-spawn tick
 starts at zero
-(`AREImporter.cpp:996–1036`, `Map.cpp:2548–2557,3121–3129`,
+(`AREImporter.cpp:996–1036`, `Map.cpp:2548–2557`,
 `Map.h:50–53,164–179`, `ie_types.h:103,198–211`).
 
 Fog refresh selects each exploring actor's first point less than 400
-pixels away and triggers each selected point once. Disabled points,
+pixels away (`SPAWN_RANGE`, `Map.h:47`) and triggers each selected point once. Disabled points,
 points with both NOSPAWN and WAIT, and points outside their hourly
 schedule return before rolling. The roll is `RAND(0, 99)` and the test is
 `roll > threshold` → fail, so a roll **at or below** the applicable day/night
@@ -22,7 +23,7 @@ chance succeeds (equality passes). A failed roll
 sets WAIT and the next tick to game time plus frequency × 60 × default
 ticks per second. After a successful roll, a point disables itself
 when ONCE is set or NOSPAWN is clear. Otherwise it enters the same wait
-state (`Map.cpp:2868–2913,3086–3118,3131–3139`, `Map.h:47`).
+state (`Map.cpp:2868–2913,3086–3118,3131–3139`).
 
 The initial budget multiplies point difficulty by the total base
 experience level of living party members. Ordinary actors use the

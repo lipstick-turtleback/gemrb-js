@@ -138,7 +138,9 @@ is not drawn at all. The key-1 shape is what makes the keyed half observable: wi
 blitter drops the pixels first, so shaded or not, nothing shows.
 
 **32-bit sprites — port deviation.** GemRB's default build is `OPENGL_BACKEND=None`
-(`CMakeLists.txt:53`), i.e. the SDL surface path with no shader, and that build does
+(`../CMakeLists.txt:53` = `_blobs_/gemrb-master/CMakeLists.txt:53`; everything under
+`gemrb/` only tests it, e.g. `CMakeLists.txt:29` for the shader bundle), i.e. the SDL
+surface path with no shader, and that build does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),
 and only the GL build's shader (`u_greyMode`, `SDL20Video.cpp:478–485`) greys them. On
 EE every floor tile is 32-bit, so a paused EE game turned only its 8-bit animations

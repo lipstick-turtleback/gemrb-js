@@ -10,7 +10,7 @@ that selects the [profile](../runtime/game-profiles.md) (`core/InterfaceConfig.c
 defaulting to `GEMRB_STRING` (`core/InterfaceConfig.h:65`) that `Interface.cpp:1546–1553`
 composes into the window title from the `[resources] WindowTitle` line — which is this reader,
 since `LoadGemRBINI` mounts `gemrb` through the INI class and reads `[resources]` from it
-(`Interface.cpp:1497–1519`). `GameType`'s own law belongs to the CFG page, not here (rule 25).
+(`Interface.cpp:1497–1604`, the whole of `LoadGemRBINI`). `GameType`'s own law belongs to the CFG page, not here (rule 25).
 
 ## Reader state
 
@@ -21,7 +21,10 @@ Maintain an ordered list of sections. Each has an original name and a case-insen
 1. Read a line using the [shared stream rules](2da-format.md#shared-input-stream-for-2da-and-ids). LF, CR and CRLF end lines and each tab becomes one space. Skip an empty line or a semicolon in column one. Preserve leading spaces for classification.
 2. An opening bracket in column one starts a section. Take everything between it and the first closing bracket, or through end of line if the bracket is missing. Preserve interior spaces. Ignore text after the bracket. If pending, log a warning and remove the previous section. Append this one and set pending.
 3. Ignore all other input before the first section. Within a section, a line without an equals sign logs an error and leaves pending unchanged. Continue parsing.
-4. Split at the first equals sign. Remove leading and trailing spaces around the key and value separately. Preserve internal spaces, quotes, additional equals signs and inline comment characters. Accept an empty key. A blank value clears pending without changing the map. A nonblank value replaces the previous value for that key, retaining the original key spelling. Clear pending.
+4. Split at the first equals sign. Remove leading and trailing spaces around the key and value separately. Preserve internal spaces, quotes, additional equals signs and inline comment characters. An empty key needs the `=` to be the line's first non-space character (`" =v"`). In `"=value"`
+   upstream's key length is `equalsPos - keyStart` with both unsigned, so it wraps to `npos` and
+   `SubStr` reads the key as the whole value text (`DataFileMgr.h:73–78`, `Strings/String.h:160–165`);
+   the port's `slice` yields `""` there instead — a marked deviation (`INIImporter.js:62`). A blank value clears pending without changing the map. A nonblank value replaces the previous value for that key, retaining the original key spelling. Clear pending.
 5. On EOF return success, even after recoverable diagnostics. There is no final pending-section removal. Section iteration preserves duplicates and order. The C++ map inside each section is unordered.
 6. Find the **first** section matching the requested name case-insensitively. Look only in that section. A missing key falls back to the caller's default even if a later section has the key.
 

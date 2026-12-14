@@ -92,8 +92,10 @@ The engine's `fxCureStun` does exactly this, plus the upstream `Icon:Display` sw
   `CANTMOVE`, `CANTSTEAL`, `CANTSEE`, `CANTLISTEN`, `NOSAVE`). Of the 32 bits,
   **30 are written somewhere in the port** (`stateSet`/`baseStateSet`/
   `stateCure`/`baseStateCure`/`setBaseBit`) and **two are not**: `STATE_ACID`
-  (0x400) and `STATE_DISEASED`/`STATE_DEACTIVATED` (0x80000, which the port defines
-  but never uses). `STATE_EXPLODING` and `STATE_DETECT_EVIL` are written only under
+  (0x400) and `STATE_DISEASED`/`STATE_DEACTIVATED` (0x80000). Both are read, in
+  masks only — `STATE_ACID` in `_DEAD_STATES` (`ie_stats.js:137`),
+  `STATE_DEACTIVATED` in `STATE_CANTMOVE`/`STATE_CANTSTEAL`/`STATE_CANTSEE`
+  (`:149,151,152`) — so "unused" would be wrong: nothing sets them. `STATE_EXPLODING` and `STATE_DETECT_EVIL` are written only under
   their aliases (`PST_MIRROR`, `CHANT`). The two unwritten bits are PST/IWD
   death and disease markers with no BG2 producer — do not expect a writer, and
   do not read a mask as evidence that each of its bits is live.

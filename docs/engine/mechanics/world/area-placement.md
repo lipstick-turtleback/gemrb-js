@@ -68,7 +68,7 @@ entrance x directly. The y is unchanged.
 Its `AREA` cell names a row in `STARTARE.2DA`. `XPOS`, `YPOS` and `ROT`
 name rows in `STARTPOS.2DA`, indexed by the party slot minus one. The
 engine sets the absolute position and clamps rotation to the orientation
-enum (`Game.cpp:393–429`).
+enum (`Game.cpp:393–431`).
 
 `Game.initActorPos` implements that law in the port (`core/Game.js`), and the
 host's fresh boot reaches it through `buildHostParty` (`apps/game/dev-entry.js`)
@@ -245,7 +245,7 @@ quick-slot initialization remain outside this slice.
 
 The browser stages the destination view (`prepareArea`, `apps/game/main.js:642`)
 and swaps it in only once the engine's current area changes (`swapToArea`,
-`:1853`, reached from the per-tick check at `:1998–1999`). During asynchronous
+`:1853`, reached from the per-tick check at `:1998–2000`). During asynchronous
 loading the source remains current and the session clock holds. The party
 moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1151`)
 resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1264`)
