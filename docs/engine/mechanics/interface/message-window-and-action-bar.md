@@ -151,7 +151,7 @@ the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, 
 `ScrollToY(−bottom, 500)` when positive.
 
 The port keeps the whole state machine (`core/GUI/TextArea.js:540–581`,
-`GUIScripts/MessageWindow.js:193–201`). The timer half is pinned by
+`GUIScripts/MessageWindow.js:193–200`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
 
@@ -237,7 +237,7 @@ window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portr
   creates a `IE_GUI_VIEW` spanning `leftctl.x … sbar.x` at the scrollbar's
   y/height, `AddSubview`s it in front of control 99 and `SetEventProxy`s the
   scrollbar onto it. The shop, steal, and temple cure lists use it
-  (`GUISTORE.py:446–455,621–640,741–743`) so wheel events over the list reach
+  (`GUISTORE.py:446–455,621–686,741–743`) so wheel events over the list reach
   its authored scrollbar. The temple redraw reads `TopIndex` from the
   scrollbar's bound variable (`GUISTORE.py:747–759`).
 
@@ -259,7 +259,7 @@ saved text. Delete passes the selected StrRef to the confirmation
   colors come from `SetColor` per `TA_COLOR_*` type
   (`TextArea.cpp:391–397`, `GUICommon.py` `COLOR_TYPE`). The selector handles
   character codes for digits 1–9 on key-down and selects clicked reply spans
-  (`TextArea.cpp:61–68,102–115,180–195`).
+  (`TextArea.cpp:61–68,102–115,180–202`).
 
 ## HIDE_CUT visibility law (alias groups + CS_HIDEGUI)
 

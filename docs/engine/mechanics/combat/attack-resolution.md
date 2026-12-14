@@ -242,7 +242,7 @@ with gore enabled, `GENERAL = GEN_DEAD`, the `die` trigger and
 with +3 additive morale, the party's `partymemberdied`/`PartyMemberDied`
 and death autopause, reputation from class 155/156 and evil alignment,
 `PM_KILLED`, the `EXTRACOUNT` decrement and the IWD2 plot-critical
-window (`core/Scriptable/Actor.js:4851–4982`; `Actor.cpp:5613–5753`).
+window (`core/Scriptable/Actor.js:4851–4980`; `Actor.cpp:5613–5753`).
 [Death side effects](../../../tests/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the

@@ -248,7 +248,7 @@ appends every saved effect to the actor's own queue in file order with its
 timing intact (`CREImporter.js:616–628`; upstream `CREImporter.cpp:915–923`),
 and `readSpellbook` rebuilds the pages, then the known and memorized lists —
 refusing a duplicate page and an out-of-range memorized index, and logging a
-dangling entry (`CREImporter.js:63–106`, called at `:683`; upstream
+dangling entry (`CREImporter.js:63–123`, called at `:683`; upstream
 `ReadSpellbook`, `CREImporter.cpp:1147`) — with `GetSpellMemorization` reading
 `Number2` and then deliberately storing `Number` in both counts (`:739`,
 `:755–756`), as the codec does. Both are pinned by

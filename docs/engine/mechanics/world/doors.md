@@ -77,7 +77,7 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   `ImpedeBlocks` per cell. Open door ⇒ closed cells cleared, open cells
   painted; closed ⇒ the reverse. (Upstream `Door.cpp:57–63` `ImpedeBlocks`
   is `tmp = QuerySearchMap(p) & NOTDOOR(207); Paint(p, tmp | value)`, and the
-  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:436–450`)
+  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:436–452`)
   masks NOTDOOR out through `tileProps.querySearchMap` and writes the result
   with `tileProps.paintSearchMap`. There is no separate searchmap `base[]` /
   `stamps` pair to keep in step — the tile props own the byte.)
@@ -124,7 +124,7 @@ and resets the map stencil viewport (`door-verify.test.js`). The engine plays th
   rules in this order — `TRAVEL ⇒ |PASSABLE`; `DOOR_IMPASSABLE|ACTOR ⇒ &~PASSABLE`; and
   `DOOR_OPAQUE` makes the value **become** `SIDEWALL`, discarding PASSABLE and both door bits.
   `RadiusFixupEntry` (`PathFinder.h:200–210`) composes the same rules a second time for a circle
-  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:597–612`), pinned by
+  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:597–611`), pinned by
   [`doors.fixup.test.js`](../../../tests/world/doors.fixup.test.js) against a recomputation of
   the three rules, not against the port's own constants.
 - **Line of sight**: only `SIDEWALL` stops a ray — and it stops it through the fixup above, not
@@ -318,7 +318,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Sounds are played by the engine, including ToggleDoor's refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL` (`Actions.cpp:2642–2644`, engine `ActionLinks.js`) and the pick-success `DS_PICKLOCK` (`Highlightable.js`).
 - The GUI door click path landed in round 73: `Door::HitTest` (§11),
   `TileMap::GetDoor(Point)` (`TileMap.cpp:75–81`) ≡ `TileMap.getDoor(point)`
-  (`core/TileMap.js:145–151`; the exact-`toOpen` pick is the separate
+  (`core/TileMap.js:145–150`; the exact-`toOpen` pick is the separate
   `GetDoorByPosition`, `:83–94`), hover through `GameControl.getHoverObject`
   (`core/GUI/GameControl.js:562`) and the click handler `mouseDown` (`:73`),
   which issues the real opcodes.
@@ -343,7 +343,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
   (`core/Scriptable/Door.js:464–467`, `Door.cpp:304–308`) and
   `DoorTrigger.setState`/`statePolygon` pick the open or closed wall group and
-  polygon (`core/Scriptable/Door.js:67–84`, `Door.cpp:27–50`), pinned by
+  polygon (`core/Scriptable/Door.js:67–86`, `Door.cpp:27–50`), pinned by
   `batch288-tilemap-finish.test.js` and `door-verify.test.js`. What stays
   host-side is the WED _art_: ARE open/closed trigger polygons are the faithful
   ones and WED walls are `SetDisabled` stencils only (`Door.cpp:30–35`, viewport
@@ -373,7 +373,7 @@ door's clickable region **for its current state**:
    is the raster span lookup `Gem_Polygon::PointIn` (`Polygon.cpp:119–134`), not
    a query-time raycast; its raster covers `BBox.h - 1` rows (`Polygon.cpp:33–37`).
    Deviation: our importer drops a polygon with fewer than three vertices or a
-   non-positive bbox (`Polygon.cpp:15–25` asserts upstream, so the C++ aborts).
+   non-positive bbox (`Polygon.cpp:15–28` asserts upstream, so the C++ aborts).
 3. Else the current state's bbox: `Flags & DOOR_OPEN ? OpenBBox : ClosedBBox`
    (`:183–187`), tested with `Region::PointInside` (`Region.h:139`), which is
    **half-open** (`x >= X && x < X+W`) — `Region.pointInside` (`core/Region.js:293`)
@@ -382,7 +382,7 @@ door's clickable region **for its current state**:
 `TileMap::GetDoor(const Point&)` (`core/TileMap.cpp:75–81`) scans the map's
 doors **in ARE record order** and returns the first `HitTest` winner (overlaps
 are resolved by record order, not depth). Our mirror: `TileMap.getDoor(point)`
-(`core/TileMap.js:145–151`), called from `GameControl.getHoverObject`.
+(`core/TileMap.js:145–150`), called from `GameControl.getHoverObject`.
 
 Cursor law (`GameControl::UpdateCursor`, `GameControl.cpp:1360–1420`):
 `overMe = area->TMap->GetDoor(pos)` runs **before** the InfoPoint/container
@@ -552,7 +552,7 @@ subsequent `JumpActors` call.
 The WED importer builds one shared polygon table containing the ordinary wall
 polygons and every door polygon. Door open/closed polygon offsets identify
 contiguous slices of that table, and wall spatial groups reference the same
-objects by index (`WEDImporter.cpp:192–217,255–275,352–407`). ARE loading
+objects by index (`WEDImporter.cpp:192–217,255–279,352–407`). ARE loading
 matches the WED entry by short name and gives its open and closed polygon groups
 to `DoorTrigger` alongside the ARE trigger outlines (`AREImporter.cpp:911–933`).
 This identity matters: changing a door's state disables its inactive group, so

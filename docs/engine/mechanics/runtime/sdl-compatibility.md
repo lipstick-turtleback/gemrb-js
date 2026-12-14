@@ -121,7 +121,7 @@ SDL behaviour the input path keeps (round r1330):
   `packages/platform-web/test/sdl-gamepad.test.js:97–121`: a pad that reports **no** mapping
   (`mapping: ""`) still opens as a game controller, `SDL_GameControllerName` answers
   `"Standard Gamepad"` (`EMSCRIPTEN_DEFAULT_MAPPING_NAME`,
-  `packages/platform-web/src/sdl-gamepad.js:49`), and button 1 becomes
+  `packages/platform-web/src/sdl-gamepad.js:48`), and button 1 becomes
   `SDL_CONTROLLER_BUTTON_B`. The header itself is Emscripten's, not this tree's; the adapter
   cites the one mapping line rather than shipping it.
 - Subsystems (r2321, `SDL.c`): reference counted per flag (`SDL_SubsystemRefCount`,

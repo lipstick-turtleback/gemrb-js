@@ -264,7 +264,7 @@ Sections 8–21 began as round notes written against the retired simulation. The
   `Destination`, cancelling the pending search and, from a WALK/RUN stance,
   resetting to AWAKE (`Movable.cpp:949–975`) — turns the head to face the point
   and returns; `InMove()` stays false. The limb is
-  `core/Scriptable/Movable.js:359–369` and it runs **before** any search is
+  `core/Scriptable/Movable.js:359–367` and it runs **before** any search is
   filed, which is what makes the opcode behave: `FindPath` answers an empty
   path for a same-pixel or same-tile request (`PathFinder.cpp:320,327`;
   `PathFinder.js:432`), and an empty path is _no movement_, not a stop with a
@@ -357,7 +357,7 @@ families the host.
   `resolveObject(...) ?? owner` shape in `HPEQ/GT/LT` and
   `NumTimesTalkedTo/GT/LT` wrongly fell back to the sender in the second
   case. The engine encodes it in two places: `Matching.getScriptableFromObject`
-  (`Matching.js:348–362`) never substitutes the sender for a name it could not
+  (`Matching.js:348–361`) never substitutes the sender for a name it could not
   resolve, and each handler answers `0` on the null
   (`StatTriggerLinks.js:1512–1514` for `HPPercent`). Pinned in
   [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js):
@@ -410,7 +410,7 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
   end-of-day bit makes `TimeLT(1)` fire **only** in the hour-24 window
   (`0xFFFFFFu >> 24 == 0`); out-of-range h ⇒ 0.
 - **Stat compare family — operand-slot law** (verified against every body):
-  the text dump prints int0 first, but `CheckStat{,GT,LT}` (`Triggers.cpp:2148–2175`)
+  the text dump prints int0 first, but `CheckStat{,GT,LT}` (`Triggers.cpp:2148–2182`)
   read **int1Parameter = stat**, **int0Parameter = value**, operand defaults
   to sender; compares are **signed** (`(ie dword)`) — negative stats pass;
   **`CheckStat` refuses `IE_ENCUMBRANCE (71)` outright** (`:2171`, returns 0).
@@ -418,7 +418,7 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
   `IE_XP (44)`: `0x80000000` is a huge XP total. `LevelGT` (`:2325–2335`)
   averages the positive multiclass level slots (`(L1 + L2 + L3) / n`,
   n = positives, 0 ⇒ `GetLevel(false)`) vs `int0`.
-- **`Alignment` (0xa2)** (`Objects.cpp:1204–1220`): two **independent nibble
+- **`Alignment` (0xa2)** (`Objects.cpp:1204–1243`): two **independent nibble
   bands** — `(param & 0x0f) vs (value & 0x0f)` then `(param & 0xf0) vs
 (value & 0xf0)`; a **zero** nibble in the operand is the wildcard, any
   other nibble is an exact compare (so `0x2f` matches only `0x2f`; the
@@ -751,7 +751,7 @@ pair releases below 40 + 24 = **64 px center gap**. `Interrupt()` clears
   chain field 7 is the subject and field 8 the outer filter. The name field
   is independent of the numeric filters (`ParseBCS.cpp:72–80`). Named
   objects try a local actor first, then the local door or container
-  (`Matching.cpp:151–160/280–295`). The engine's `Matching.js` then falls back to `Game.findPC` / `findNPC`, the global registry of `Matching.cpp:370–388`.
+  (`Matching.cpp:151–160/280–302`). The engine's `Matching.js` then falls back to `Game.findPC` / `findNPC`, the global registry of `Matching.cpp:370–388`.
 
 The demo census found 309 `PartyHasItem`, 198 `HasItem`, and 125 `Contains`
 occurrences, all with named items and a zero flag mask. Of the `Contains`
@@ -847,7 +847,7 @@ The active engine opening test now verifies recruitment explicitly after
 pressing the final End button. The earlier check only verified that the dialog
 closed and the PC could walk; the boot bridge's direct-close callback had
 discarded the final transition, including `JoinParty()`. End and Continue now
-both select `DialogOption`, following `GUIScripts/GUIWORLD.py:69–103`.
+both select `DialogOption`, following `GUIScripts/GUIWORLD.py:69–105`.
 `PDIALOG.2DA` and the creature's joined/post-party dialogue variants are prepared
 before actor import so the synchronous action can set `IMOENJ` and later load
 it. Party roster diagnostics observe actual joins and departures once per
@@ -1045,7 +1045,7 @@ Audio follows the TLK sound reference through the host.
 `AddExperienceParty(3000)` divides signed XP among living party members,
 truncates each share, and emits one feedback event for the pool
 (`Actions.cpp:2988–2992`, `Game.cpp:1228–1270`). The XP cue uses row 31
-of `DEFSOUND` (`defsounds.h:43`, `Playback.cpp:124–144`). The demo
+of `DEFSOUND` (`defsounds.h:43`, `Playback.cpp:124–152`). The demo
 resolves that row to `*`. Each actor's share uses `WISXPBON` and the
 active class's positive `XPCAP` (`Actor.cpp:1973–2004/8172–8207`,
 `Interface.cpp:132–164/4032–4039`). The demo supplies `XPCAP` and
@@ -1105,7 +1105,7 @@ today. The laws, in citation order:
   the engine releases the action, with an ACTION ABANDON trace when the
   PATHFINDER channel is active. The trace reads the current action ID
   before release.
-- **RandomWalk (`Movable.cpp:855–935`)**: one random point inside
+- **RandomWalk (`Movable.cpp:855–941`)**: one random point inside
   `int0` (radius, no radius ⇒ a `MAX_OPERATING_DISTANCE` circle),
   `walkTo`, release — the engine's `Movable.randomWalk` ports upstream's viewport check (an off-screen actor waits 1–40 s instead) and searchmap use, and `RandomWalkContinuous` re-adds `MoveToPoint` + itself in front of the queue, as upstream does.
 - **Presentation actions**: `HideGUI`/`UnhideGUI` set or clear `CS_HIDEGUI 0x10` through `Game.setControlStatus` (`Game.h:73`). `FadeToColor`/`FadeFromColor`, `MoveViewPoint` and `ScreenShake` drive the engine's global timer (`setFadeToColor`, `setMoveViewPort`, `setScreenShake`). `PlaySound` logs the resref and plays it through the engine's audio playback, as speech or spatially (`Actions.cpp:1935–1939`). `CreateVisualEffect` goes through `createVisualEffectCorePoint` (VEF, else VVC on the area) and `CreateVisualEffectObject` through `createVisualEffectCore` (a VVC on the target).

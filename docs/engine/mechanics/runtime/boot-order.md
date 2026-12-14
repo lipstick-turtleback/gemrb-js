@@ -80,7 +80,7 @@ One function, and its order is upstream's:
    death-var format (`:2876–2883`, `Interface.cpp:1497–1604`), i.e. the GFFlags set
    [game-features](game-features.md) documents.
 6. **Drivers** — audio (`setAudioDriver`; `NullSound` and a WARNING when the host has no
-   device, `:2900–2910`) and video (`:2931+`, `Interface.cpp:1083–1105`).
+   device, `:2900–2910`) and video (`:2931+`, `Interface.cpp:1083–1151`).
 7. **Tables** — the `gametime` table, or the vendored BG2 fallback with a warning
    (`:2985–2999`, CLK-4 in [clocks](clocks.md)); then the TLK cache (`:3001`) and the feedback
    seams (`:3049`).
@@ -119,7 +119,7 @@ open by design and one is gated:
 | --- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2760`); `r2282-dev-start.test.js`                            |
 | D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:897`, `boot.js:8369`), and `clearNextScript` survives only for headless drivers (D5) |
-| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8211–8224`)    |
+| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8212–8224`)    |
 | D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:1938–2008`                                                                    |
 | D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8365–8366` (`clearNextScript`, "hosts use armDevStart")                                                                |
 | D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:889–895`, `boot.js:8378`)                                                  |

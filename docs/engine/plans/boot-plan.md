@@ -7,7 +7,7 @@ priority (the mechanical copy continues, but **ordered by what boot needs**).
 
 > **Correction, 2026-11-17, superseded r2281.** At the time of writing the active host
 > started a debug sandbox, not the authored campaign. Since r2281 the default entry is
-> the engine's own start flow: `apps/game/main.js:875–880` runs the armed `Start`
+> the engine's own start flow: `apps/game/main.js:876–880` runs the armed `Start`
 > (`Interface.cpp:408`) whenever no dev URL parameter is present, and
 > `apps/game/boot-entry.js:21` sets `pregame` only when there is no `?save=`, `?debug=1`,
 > `?hero=random` or `?chargen=0`. The dev parameters still arm the `DevStart` chain in

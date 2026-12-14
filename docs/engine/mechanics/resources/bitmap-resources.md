@@ -54,7 +54,7 @@ window's background flag is set
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
-  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–359`). The tile
+  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–374`). The tile
   composition those pages feed — WED overlays, TIS tiles and their draw-time order — is
   [map rendering](../presentation/map-rendering.md)'s (rule 25); this page owns the codecs.
 - Decompression is **not a caller service**. On a non-PVR first word the importer
@@ -271,7 +271,7 @@ uses the enclosing size of its child frames when they extend farther.
 Immediate scrolling clamps each origin component between the negative
 overflow and zero. The vertical wheel handler on the scroll view uses one
 bar increment per event regardless of the delta magnitude. The bar itself
-uses the delta in steps (`ScrollView.cpp:15–62,273–358,381–390`,
+uses the delta in steps (`ScrollView.cpp:15–68,273–379,381–390`,
 `ScrollBar.cpp:211–221`).
 
 The browser preview recurses through the nested views in window coordinates
@@ -386,7 +386,7 @@ starting and per-level points. `thiefscl` excludes rows with numeric
 zero. During redraw, `skills.2da` controls whether a displayed row's
 buttons can be used. The initial button value is the authored skill index
 from the filtered list, and the handler adds the scroll offset
-(`LUSkillsSelection.py:177–193,223–274,324–358,369–423`,
+(`LUSkillsSelection.py:177–193,223–274,324–358,369–424`,
 `GUIScript.cpp:660–671`).
 
 Skill picker controls vary by game and mode. BG2 and EE Level Up
@@ -412,7 +412,7 @@ shows the minimum XP for its stored level and reactivates once the new
 class surpasses it. Level Up's forecast applies its level difference before
 the comparison. Level drain reduces the displayed active level and
 selects the drained text (`GUIREC.py:283–394`,
-`GUICommon.py:371–518`, `LUCommon.py:15–25`).
+`GUICommon.py:371–524`, `LUCommon.py:15–25`).
 
 Window checks its own hotkey table before sending key down or key up to
 the focused view. The focus target can decline focus, and a current focus
@@ -466,7 +466,7 @@ uses the normal font's line height as its step
 (`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:14–39`,
 `plugins/GUIScript/GUIScript.cpp:2021–2041`,
 `core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–146`,
-`core/GUI/TextArea.cpp:214–235,652–678`).
+`core/GUI/TextArea.cpp:214–238,652–678`).
 
 ## Window manager input
 
@@ -500,10 +500,10 @@ The browser also cancels it on lost capture
 (`core/GUI/Button.cpp:315–335,460–505`, `core/GUI/Control.cpp:271–294`,
 `core/GUI/Window.cpp:403–419`). The port covers the default click and
 ordinary press state, and the three laws this section used to list as pending are
-ported and pinned: the held-button repeat timer (`packages/engine/src/core/GUI/Control.js:156–176,300–306,334–345,435–450`,
+ported and pinned: the held-button repeat timer (`packages/engine/src/core/GUI/Control.js:156–176,300–306,334–345,435–447`,
 by `packages/engine/test/gui-control-actions.test.js:116`), drag-and-drop
 (`Button.js:697–771`, by `packages/engine/test/gui-dragop.test.js:128`), and the
-checkbox/radio dictionary updates (`Button.js:215–235`, by
+checkbox/radio dictionary updates (`Button.js:215–233`, by
 `packages/engine/test/gui-dictvar.test.js:75`).
 
 BG2 Records window 2 uses control 1 to load Information window 4 from
@@ -538,7 +538,7 @@ Biography. Escape goes through the Window default. The browser gives focus
 to the biography text when it has content so the reader can scroll with the
 arrow keys. Closing a modal restores the previous preview window's focus
 (`GUIScripts/GUIRECCommon.py:25–28,402–417`,
-`plugins/GUIScript/GUIScript.cpp:6090–6105`, `core/GUI/Window.cpp:18–26,73–77,673–695`).
+`plugins/GUIScript/GUIScript.cpp:6090–6105`, `core/GUI/Window.cpp:18–29,73–77,673–695`).
 
 New BG2 characters use the default biography at TLK reference 33347
 (`GUIScripts/bg2/CharGenEnd.py:105–110`). Built-in biographies resolve through

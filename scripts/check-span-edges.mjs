@@ -81,7 +81,12 @@
 //
 // Population: the same live spec roots `check-spec-cites.mjs` scans — `docs/engine/mechanics`,
 // `docs/engine/verification`, `docs/engine/plans`. `docs/engine/archive/` is skipped: that tree
-// keeps entries verbatim, and a dated quote is history, not a claim about today's code.
+// keeps entries verbatim, and a dated quote is history, not a claim about today's code. A cite is
+// resolved against the tree its extension names: `cpp/h/py/mly/ids` against the oracle, `.js`/`.mjs`
+// against the port (`packages/`, `apps/`, `scripts/` — the sibling gate's own `indexPort`). That
+// second half was SPANEDGE-1: until wave 31 a port-to-port span was not judged at all, and turning
+// the reader on found **25 defects in 357 spans** (blank and comment edges, two spans that stopped
+// inside the function they had just reached).
 //
 // Usage: node --max-old-space-size=1024 scripts/check-span-edges.mjs [--check] [--quiet]
 //          [--exemptions] [--root <path>] [--oracle <path>]
@@ -92,6 +97,7 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
+import { indexPort, JS_CITE } from "./check-spec-cites.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -119,7 +125,7 @@ const SKIP_DIRS = new Set(["archive", "node_modules"]);
  * tree actually uses — a comma and a slash — and every span in the list belongs to the same file.
  */
 export const CITE =
-	/\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids)):(\d+(?:\s*[–-]\s*\d+)?(?:[ \t]*[,/][ \t]*\d+(?:\s*[–-]\s*\d+)?)*)/gu;
+	/\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids|js|mjs)):(\d+(?:\s*[–-]\s*\d+)?(?:[ \t]*[,/][ \t]*\d+(?:\s*[–-]\s*\d+)?)*)/gu;
 
 /** One span out of a cite's list: `123`, `123–130`. */
 export const SPAN = /\d+(?:\s*[–-]\s*\d+)?/gu;
@@ -240,6 +246,18 @@ export function indexOracle(root = ORACLE) {
 
 /** Read + classify a file once; both the bounds and the edges need the answer. */
 export function oracleFile(path) {
+	const text = readFileSync(path, "utf8");
+	return { text, kinds: classify(text, basename(path)) };
+}
+
+/**
+ * The same reader for the port's own JavaScript. A `.js`/`.mjs` cite names `packages/engine/src`
+ * or `apps/`, which the oracle index cannot see — so SPANEDGE-1's second half was a whole class of
+ * spans that no gate judged at all.
+ * @param {string} path absolute path under the repo
+ * @returns {{text: string, kinds: string[]}} the file and its per-line kinds
+ */
+export function portFile(path) {
 	const text = readFileSync(path, "utf8");
 	return { text, kinds: classify(text, basename(path)) };
 }
@@ -393,7 +411,7 @@ export function headCut(file, path, start, end) {
  * @returns {{cites: number, spans: number, unresolved: number, suspects: object[],
  *   exemptions: object[]}}
  */
-export function pageSuspects(text, index, label = "<inline>", read = oracleFile) {
+export function pageSuspects(text, index, label = "<inline>", read = oracleFile, portIndex = null) {
 	const lines = text.split("\n");
 	const records = [];
 	let cites = 0;
@@ -413,12 +431,21 @@ export function pageSuspects(text, index, label = "<inline>", read = oracleFile)
 			return { span: span.trim(), start, end: endText ? Number(endText.trim()) : start };
 		});
 		spans += wanted.length;
-		let candidates = index.get(basename(cite)) ?? [];
+		// A `.js`/`.mjs` cite names the port, not the oracle: different index, different reader.
+		const isPort = JS_CITE.test(cite);
+		if (isPort && !portIndex) {
+			// Not judged is reported, never silently clean.
+			unresolved += wanted.length;
+			continue;
+		}
+		const table = isPort ? portIndex : index;
+		const reader = isPort ? portFile : read;
+		let candidates = table.get(basename(cite)) ?? [];
 		if (cite.includes("/")) {
 			const suffix = `/${cite}`;
 			candidates = candidates.filter((path) => path.replaceAll("\\", "/").endsWith(suffix));
 		}
-		const loaded = candidates.map((path) => ({ path, ...read(path) }));
+		const loaded = candidates.map((path) => ({ path, ...reader(path) }));
 		const fitting = loaded.filter((file) =>
 			wanted.every(
 				(span) => span.start >= 1 && span.end >= span.start && span.end <= file.kinds.length,
@@ -531,6 +558,7 @@ export function treeSuspects(options = {}) {
 	const dirs = options.dirs ?? SCAN_DIRS;
 	const index = options.index ?? indexOracle();
 	const read = options.read ?? oracleFile;
+	const portIndex = options.portIndex ?? indexPort();
 	const root = options.root ?? ROOT;
 	const stats = { files: 0, cites: 0, spans: 0, unresolved: 0, ok: 0, blank: 0, comment: 0 };
 	const suspects = [];
@@ -539,7 +567,7 @@ export function treeSuspects(options = {}) {
 	for (const path of docFiles(dirs)) {
 		const text = readFileSync(path, "utf8");
 		const label = relative(root, path);
-		const page = pageSuspects(text, index, label, read);
+		const page = pageSuspects(text, index, label, read, portIndex);
 		stats.files++;
 		stats.cites += page.cites;
 		stats.spans += page.spans;

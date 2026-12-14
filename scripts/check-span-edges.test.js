@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { CEILING, classify, indexOracle, treeSuspects, verdict } from "./check-span-edges.mjs";
+import { indexPort } from "./check-spec-cites.mjs";
 
 /** The fixture oracle: one C++ file and one Python file with every edge shape the gate names. */
 const CPP = [
@@ -58,6 +59,18 @@ const CUT_CPP = [
 	"    }", // 10
 	"}", // 11
 ].join("\n");
+/** The port fixture: a `.js` span resolves here, not in the oracle (SPANEDGE-1's second half). */
+const PORT_JS = [
+	"export function first() {", // 1
+	"\treturn 1;", // 2
+	"}", // 3
+	"", // 4 blank
+	"// a banner for second", // 5 detached comment
+	"", // 6 blank
+	"export function second() {", // 7
+	"\treturn 2;", // 8
+	"}", // 9
+].join("\n");
 const CUT_PY = [
 	"def long():", // 1
 	"    value = 1", // 2
@@ -81,6 +94,7 @@ function tree(docs = {}) {
 	};
 	write("_blobs_/gemrb-master/gemrb/core/A.cpp", CPP);
 	write("_blobs_/gemrb-master/gemrb/GUIScripts/B.py", PY);
+	write("packages/engine/src/core/Port.js", PORT_JS);
 	write("_blobs_/gemrb-master/gemrb/core/Cut.cpp", CUT_CPP);
 	write("_blobs_/gemrb-master/gemrb/GUIScripts/Cut.py", CUT_PY);
 	for (const [name, text] of Object.entries(docs)) write(`docs/engine/mechanics/${name}`, text);
@@ -88,6 +102,7 @@ function tree(docs = {}) {
 		root,
 		dirs: [join(root, "docs/engine/mechanics")],
 		index: indexOracle(join(root, "_blobs_/gemrb-master/gemrb")),
+		portIndex: indexPort([{ label: "the port", root: join(root, "packages") }]),
 		cleanup: () => rmSync(root, { recursive: true, force: true }),
 	};
 }
@@ -96,7 +111,12 @@ function tree(docs = {}) {
 const page = (markdown) => {
 	const fixture = tree({ "page.md": `${markdown}\n` });
 	try {
-		return treeSuspects({ dirs: fixture.dirs, index: fixture.index, root: fixture.root });
+		return treeSuspects({
+			dirs: fixture.dirs,
+			index: fixture.index,
+			portIndex: fixture.portIndex,
+			root: fixture.root,
+		});
 	} finally {
 		fixture.cleanup();
 	}
@@ -314,4 +334,22 @@ test("a block opener on a closing brace is not a definition head", () => {
 	const result = page("`Cut.cpp:5–8` stops on the `else if` limb.");
 	assert.deepEqual(result.suspects, []);
 	assert.equal(result.stats.spans, 1);
+});
+
+test("a `.js` span is judged against the port, not skipped", () => {
+	// SPANEDGE-1's second half: `.js` was missing from the cite pattern, so every port-to-port span
+	// was invisible. Measured on landing, the extension found 25 defects in 357 spans.
+	const clean = page("`Port.js:1–2` is the top of `first`.");
+	assert.deepEqual(clean.suspects, []);
+	const blank = page("`Port.js:1–4` runs one line past the closing brace.");
+	assert.equal(blank.suspects.length, 1);
+	assert.equal(blank.suspects[0].kind, "blank");
+	// Bounds are the sibling gate's law: a span past EOF is *unresolved* here, never judged.
+	const orphan = page("`Port.js:9–12` is past the end of the file.");
+	assert.equal(orphan.suspects.length, 0);
+	assert.equal(orphan.stats.unresolved, 1);
+	// A JS cite the port does not have is unresolved too, not silently clean.
+	const unknown = page("`Nope.js:1–2` names a file the port does not have.");
+	assert.equal(unknown.suspects.length, 0);
+	assert.equal(unknown.stats.unresolved, 1);
 });
