@@ -1,6 +1,6 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js) · [Large-creature targets](../../../tests/combat/attack-resolution.large.test.js) · [Pre-roll gates](../../../tests/combat/attack-resolution.gates.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js) · [Large-creature targets](../../../tests/combat/attack-resolution.large.test.js) · [Pre-roll gates](../../../tests/combat/attack-resolution.gates.test.js) · [Hand sequence](../../../tests/combat/attack-resolution.hands.test.js)
 
 ## From attack order to swing
 
@@ -105,6 +105,14 @@ return silently after a log line:
     (`attackcount == 1 && IsDualWielding()`); otherwise the hand alternates on
     `(attacksperround - attackcount) & 1`, and an empty off-hand forces the main hand
     (`:7425–7443`).
+    The decrement that drives the alternation is `attackcount--` at `:7484`, _before_
+    the roll, and the next swing is paced by `nextAttack += round_size / attacksperround`
+    (`:7485`): a 2e APR-2 dual-wielder therefore swings main at tick 1 and off-hand three
+    ticks later at `round_size` 6, an odd APR 3 gives main/off/main, and a 3e dual-wielder
+    holds the off hand for the **last** attack only.
+    [The hand file](../../../tests/combat/attack-resolution.hands.test.js) drives those
+    sequences through repeated `performAttack` calls and records the `WeaponInfo` each
+    swing reads.
 13. **Weapon details.** A false `GetCombatDetails` returns here (an empty slot, for one),
     before `RegisterFavourite` (`:7447–7449`), which then runs (`:7451–7453`).
 14. **Initiative.** When `nextAttack` is still zero, `speed factor = header Speed + speed`

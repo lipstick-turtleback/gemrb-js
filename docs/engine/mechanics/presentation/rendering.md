@@ -1,6 +1,6 @@
 # Rendering the game world
 
-[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [EE water vs upstream as pixels](../../../tests/presentation/rendering.water.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
+[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [The 8-bit palette shade as pixels](../../../tests/presentation/rendering.grey-palette.test.js) · [EE water vs upstream as pixels](../../../tests/presentation/rendering.water.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
 
 How an area is drawn, layer by layer, and where the port departs from GemRB to
 render the original data correctly. This page is the maintained source for rendering
@@ -13,8 +13,9 @@ An area is a grid of 64×64 tiles from its TIS tileset. The WED tilemap gives ea
 primary tile (an index list, so a cell can animate), an optional secondary tile, and an
 overlay mask whose bits pick the overlays (water, lava…) drawn under the cell.
 
-**Classic BG2 (8-bit tiles).** GemRB draws a water cell as three layers
-(`TileOverlay.cpp:63–93`):
+**Classic BG2 (8-bit tiles).** GemRB draws a water cell as three layers — the first in
+`TileOverlay::Draw` (`TileOverlay.cpp:45–47`), the other two in `DrawOverlay`
+(`:63–93`):
 
 1. the primary tile;
 2. the water at `HALFTRANS` over the whole square;
@@ -78,20 +79,41 @@ blits with their flags), and checked live in AR0300. Records: WATER-1,
 `Map::DrawMap` asks for `BlitFlags::GREY` during a Time Stop, and in EE games also
 while paused (`GFFlags::HAS_EE_EFFECTS` plus `DF_FREEZE_SCRIPTS` folds the pause into
 `timestop`, `Map.cpp:929–932`). It asks for `SEPIA` only when no Time Stop is active and the
-area carries `AF_DREAM` (`Map.cpp:966–969`, the `GREY`/`SEPIA` selection itself). The flag goes to the tile overlays, area animations, piles and
+area carries `AF_DREAM` (`Map.cpp:966–970`, the `GREY`/`SEPIA` selection itself). The flag goes to the tile overlays, area animations, piles and
 scripted animations.
 
 Actors grey only through `Game::TimeStoppedFor` (`:1056–1060`). So in a real Time Stop
 everyone but the caster and the immune turns grey, while a pause leaves the party in
 colour.
 
-The shade is per pixel (`Pixels.h` `ShaderGreyscale`, `ShaderSepia`):
+The _other_ flag on the same blit is the day/night/dream tint: `TileOverlay::Draw` ORs
+`COLOR_MOD` in and passes `Game::GetGlobalTint()` (`TileOverlay.cpp:29–35`), whose hour
+windows and tint constants are `Game.cpp:2197–2224` and whose stacking is
+`Game::ApplyGlobalTint` (`:2227–2239`). That law has one home —
+[map-rendering.md §3.4 and §5](map-rendering.md#3-terrain-draw-tileoverlaydraw-coretileoverlaycpp2161-drawoverlay-6393) —
+together with the per-object lightmap query `Map::GetLighting` (`Map.cpp:2288–2292`).
+
+The shade is per pixel (`Pixels.h` `ShaderGreyscale` `:127–134`, `ShaderSepia`
+`:136–145`):
 
 - grey: `avg = (r>>2)+(g>>2)+(b>>2)`, then `r = g = b = avg`;
-- sepia: `r = avg+21`, `g = avg`, `b = max(avg−32, 0)`.
+- sepia: `r = avg+21`, `g = avg`, `b = max(avg−32, 0)`;
+- the `uint8_t avg` cannot wrap: three channels of at most `255>>2` sum to 189, and
+  sepia's `+21` tops out at 210 (the oracle's own comment at `:142`).
 
-**8-bit sprites** are shaded through their palette (`SDLSurfaceSprite2D::ShadePalette`,
-`.cpp:163–188`). The colour key stays transparent.
+**8-bit sprites** take those two shaders through their _palette_
+(`SDLSurfaceSprite2D::ShadePalette`, `.cpp:163–188`), once per entry, and the three
+modifiers have a fixed order (`:169–185`): `COLOR_MOD` first, then `ALPHA_MOD`
+(`buffer[i].a = tint.a`), then `GREY` else `SEPIA`. So a greyed, tinted sprite is
+`grey((tint·c)>>8)`, not `tint·grey(c)` — the two differ where the shifts truncate (entry 7
+with a 200 tint: 1 versus 0). Index 0 is copied verbatim (`buffer[0]`, `:166`), which is
+what keeps the colour key transparent; a palette with no colour key still gets that
+verbatim entry 0, a quirk only a palette read (not a blit) can see. The shaded palette is a
+_twin_ (`shadedPalette`), and `NeedToReshade` (`:195–198`) re-shades when the flags, the
+tint or the palette version change — so the next plain blit is in colour again.
+[`rendering.grey-palette.test.js`](../../../tests/presentation/rendering.grey-palette.test.js)
+pins all of that as pixels: 85/70 for GREY, (106,85,53)/(91,70,38) for SEPIA, the (1)
+versus (0) order probe, the key, and the colours returning.
 
 **32-bit sprites — port deviation.** GemRB's default build (`OPENGL_BACKEND=None`) does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),

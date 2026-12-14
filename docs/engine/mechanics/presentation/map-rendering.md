@@ -179,6 +179,11 @@ stencil early-out and the painter-pass visibility union (`Map.cpp:1348`, `:1053`
 
 ## 5. Lighting tint (per object, from the lightmap)
 
+The light **model** — `GetLightLevel`'s arithmetic, the day/night phase table and its tint
+constants, dream tint, and the weather words and roll — has its own page:
+[lighting.md](lighting.md). This section keeps the draw question: which light a draw call reads
+and how the tint is applied.
+
 `Map::GetLighting(p)` (`Map.cpp:2288–2292`) = `tileProps.QueryLighting(SearchmapPoint)`
 = the lightmap `LM` palette color at the object's searchmap cell (`TileProps.cpp:113–122`).
 `NavmapPoint` is a world-pixel `Point` (`Scriptable/Scriptable.h:104`), so the conversion

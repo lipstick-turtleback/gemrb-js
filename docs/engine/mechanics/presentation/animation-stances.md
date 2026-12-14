@@ -1,6 +1,6 @@
 # Actor animation selection (stances, blocks, orientations, FLT)
 
-[Executable tests](../../../tests/presentation/animation-stances.test.js) · [Avatar tables](avatar-selection.md) · [Draw order](draw-order.md) · [Gap: a live animation](#gap-a-live-animation)
+[Executable tests](../../../tests/presentation/animation-stances.test.js) · [Per-type selection tables](../../../tests/presentation/animation-stances.types.test.js) · [Avatar tables](avatar-selection.md) · [Draw order](draw-order.md) · [Gap: a live animation](#gap-a-live-animation)
 
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
@@ -79,11 +79,60 @@ broken; it is correct). The whole table is pinned as a literal vector by
 [the executable test](../../../tests/presentation/animation-stances.test.js),
 together with the stance ids and the compass law below.
 
+### The selection table for every other type
+
+`one_file` is the only per-stance table that encodes _block numbers_; the other per-stance
+tables (`StancePrefix`, `CyclePrefix`, `CycleOffset`, `:455–458`) only name NINE_FRAMES
+files. Every other animation type computes its cycle inside its own `Add*Suffix`
+(`CharAnimations.cpp:1406–2721`); which TYPE routes to which `Add*Suffix` is the dispatch
+census in [avatar-selection.md](avatar-selection.md#full-dispatch-census--getanimresref-switch-charanimationscpp12481366),
+not repeated here. The laws, as the
+oracle writes them — each is pinned by
+[`animation-stances.types.test.js`](../../../tests/presentation/animation-stances.types.test.js)
+as a literal `(suffix, cycle)` per stance and facing:
+
+| type (`AnimCode`) | cycle                                                                     | suffix / name                              | span                     |
+| ----------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ------------------------ |
+| FOUR_FILES (2)    | `block + Orient/2`, blocks 0/8/16/24/32/40 by stance                      | `g2` (attack) or `g1`, `e` if `Orient > 9` | `:2369–2436`             |
+| CODE_MIRROR (0)   | `SixteenToNine[Orient]` + 9/36/45/54/63/81 per stance                     | `ca`, `g11`–`g19`                          | `:1779–1885`             |
+| CODE_MIRROR_2 (4) | `SixteenToNine[Orient]` + 9/18/27/36/45/54                                | `g1`, `g2`, `g11`–`g26`                    | `:1490–1566`             |
+| FOUR_FRAMES (11)  | `SixteenToNine[Orient]` + 16/32/48/64                                     | `g1`/`g2`/`g3` + the part digit            | `:1640–1700`             |
+| NINE_FRAMES (12)  | `SixteenToNine[Orient]` + `CycleOffset[stance]`                           | `StancePrefix`+part+`CyclePrefix`          | `:1766–1777`, `:455–458` |
+| BIRD (7)          | `9 + SixteenToNine[Orient]` (cycles 9–17)                                 | unchanged                                  | `:1267`                  |
+| FRAGMENT (13)     | `(AnimID−0x200)/0x10`, else `RAND(0,8)` for `0x100`, else `SixteenToFive` | unchanged                                  | `:1270–1278`             |
+| TWO_FILES_4 (19)  | `0`                                                                       | `<base>g1`                                 | `:1308–1311`             |
+| PST STAND (58)    | `SixteenToFive[Orient]`                                                   | `<base0>STD<base1..4>`                     | `:1355–1358`             |
+| PST GHOST (57)    | `0`                                                                       | the avatar row's part prefix               | `:1359–1363`             |
+
+Three consequences worth stating, because each is a place a re-implementation drifts:
+
+- the four facing folds are **different** operations: `SixteenToNine` (`Orientation.h:55`)
+  is the `o > 8 ? 16 − o : o` reflection used by the cycle formulas, `SixteenToFive`
+  (`:56`) the 5-way squash, `ReduceToHalf` (`o & ~1`, `:69–72`) the 16→8 _pairing_ the
+  loader uses, and `ReflectOrientation` (`o ^ 8`, `:75–78`) the east/west flip;
+- FOUR_FILES appends `e` for `Orient > 9` (`:2431–2434`), so the same stance names two
+  different files depending on facing;
+- `CharAnimations.h:91–94` numbers the weapon types 1H 0, **2H 1**, 2W 2, and only 2H
+  changes the VHR READY file (`g13` +27 instead of `g1` +9).
+
+### Which orientation slots a type fills
+
+`Anims[stance][orient]` always has 16 slots; the type decides how many are filled
+(`CharAnimations.cpp:1080–1146`): the 16-orientation family (NINE_FRAMES, both
+FOUR_FRAMES, BIRD, CODE_MIRROR/2/3, SIX_FILES, ONE_FILE, TWO_FILES_5, PST_GHOST) writes
+`[Orient]` alone; the paired family (TWO_FILES, TWENTYTWO, TWO_FILES_2/3/3B/3C,
+FOUR_FILES, FOUR_FILES_2, SIX_FILES_2, TWO_PIECE, FRAGMENT, PST_STAND) writes
+`ReduceToHalf(Orient)` and `NextOrientation` of it; FOUR_FILES_3 pairs only WALK;
+TWO_FILES_4 copies one animation into **all 19×16 slots**; and the PST animation types
+pair every stance except WALK, RUN and PST_START. An unknown type errors
+("Unknown animation type", `:1145`).
+
 ### Orientation storage families (demo-probed)
 
 Body BAMs store fewer than 16 orientations for many races; facing 0–15 folds
-onto the stored axis mirroring like `ReduceToHalf` (`o > 8 ? 16 − o : o`,
-`Orientation.h:69`; related 16→9 and 16→5 tables `Orientation.h:55–56`).
+onto the stored axis mirroring with the `o > 8 ? 16 − o : o` reflection — the
+`SixteenToNine` table itself (`Orientation.h:55`); the loader's _pair_ fold is
+`ReduceToHalf` (`o & ~1`, `:69–72`), a different operation.
 Demo probe over all 208 body-like BAMs (per-cycle frame art present/absent):
 
 - `16 orientations × 1..5 blocks` (48-cycle golems/mephits etc.),
@@ -158,7 +207,7 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15`
   facing from the old→new displacement of every committed step
   (`Movable.cpp:540`; `Movable.js` keeps upstream's slow turn through
   `NewOrientation`), script `Attack`/`FaceObject` face the target via
-  `faceTarget` (`Actions.cpp:4484`), spell facing, ARE spawn placement (ARE /
+  `actor->SetOrientation(actor->Pos, target->Pos, false)` (`Actions.cpp:1833`), spell facing, ARE spawn placement (ARE /
   CRE / BCS orientation values **pass through raw** — they already store the
   enum).
 - The renderer indexes BAM sector arrays by the enum **directly**
@@ -175,18 +224,23 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15`
 ## Harness
 
 `apps/game/harness/sprites.html?game=/game` loads any BAM, shows its cycles and
-frames and animates a selected cycle (type a resref such as `MIMPG1`). The
+frames and animates a selected cycle (type a resref such as `MIMPG1`).
+`Actor::GetNextAnimation`/`GetPrevAnimation`/`GetNextStance` (`Actor.cpp:6343–6361`,
+`:6396–6403`) are the developer cycling keys (`GameControl.cpp:926`) — they walk the
+avatars.2da rows, they do not select a cycle for the renderer. The
 retired `apps/web/anim-harness.html` and its e2e suite, which swept whole
 creature bundles, were archived with the old host.
 
 ## Gap: a live animation
 
-The test pins the tables and the arithmetic (stance ids, the ONE_FILE block
-table through `getAnimResRef`, the compass helpers). It does not animate: which
-BAM a creature actually loads, whether a cycle is empty, and the FLT resolution
-are `AnimationFactory`/BAM data paths, exercised by
+The tests pin the tables and the arithmetic (stance ids, the ONE_FILE block table, the
+per-type `(suffix, cycle)` table of §"The selection table for every other type", the
+compass helpers). They do not animate: which BAM a creature actually loads, whether a cycle
+is empty, and the FLT resolution are `AnimationFactory`/BAM data paths, exercised by
 `packages/engine/test/charanimations-load.test.js` and
-`charanimations-lrsuffix.test.js` against synthetic factories. The demo-probed
-orientation _families_ in this page (`16×1..5`, `9×5..7`, `8×3`, single-loop)
-are data measurements of stock BAMs, not engine laws — they cannot be pinned
-without the game data.
+`charanimations-lrsuffix.test.js` against synthetic factories. Nor do they pin §"Which
+orientation slots a type fills": that needs a synthetic factory driven through
+`getAnimation` for each type, which no test does today (the load test checks the `Once` set
+and one slot). The demo-probed orientation _families_ in this page (`16×1..5`, `9×5..7`,
+`8×3`, single-loop) are data measurements of stock BAMs, not engine laws — they cannot be
+pinned without the game data.

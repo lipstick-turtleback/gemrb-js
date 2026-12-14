@@ -1,6 +1,6 @@
 # Stat mods, states and Haste/Slow — the stat-modification law
 
-[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shield hand and touch attack](../../../tests/characters/stat-modifiers.wiring.test.js) · [ToHitStats and op 54](../../../tests/characters/stat-modifiers.tohit.test.js) · [Shipped dexmod/stylbonu/backstab tables](../../../tests/characters/stat-modifiers.bg2ee.test.js)
+[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shield hand and touch attack](../../../tests/characters/stat-modifiers.wiring.test.js) · [ToHitStats and op 54](../../../tests/characters/stat-modifiers.tohit.test.js) · [Shipped dexmod/stylbonu/backstab tables](../../../tests/characters/stat-modifiers.bg2ee.test.js) · [Fatigue, luck and ResolveStatBonus](../../../tests/characters/stat-modifiers.luck.test.js)
 
 Port of GemRB's per-actor stat tables and the effect handlers that modify them.
 Cites are against `_blobs_/gemrb-master/gemrb/` (the oracle checkout; local
@@ -586,6 +586,31 @@ trap-fail spell roll (`FXOpcodes.cpp:7100`); explicit flags-0: the bash
 lock (`Highlightable.cpp:149`) and dstable skill (`FXOpcodes.cpp:4864`),
 and the engine keeps the declaration default. Deviation: upstream's `assert(this != opponent)` (`:10868`) is omitted. Upstream still rolls damage before the hit check
 (`Actor.cpp:7548–7558` precedes `:7562+`) — deviation 15 below applies.
+
+**Where luck comes from — `ResolveStatBonus` and `fatigmod.2da`.** `IE_LUCK`
+is not only an opcode destination: every `RefreshPCStats` pass adds
+`ResolveStatBonus(this, "luck")` to it (`Actor.cpp:3209`). That routine
+(`Interface.cpp:4177–4212`) reads a _master_ table whose row names are
+sub-table names and whose three columns are the stat to read (column 0), the
+sub-table's check column (column 1) and the column to read back (column 2). A
+check column of −1 matches the sub-table by **row name** against the actor's
+safe stat (`:4201–4203`); any other value goes through `FindTableValue`
+(`:4204–4206`); `flags & 1` keeps the caller's value instead of re-reading the
+actor (`:4194–4196`); a missing master table answers 0, a missing sub-table is
+skipped per row. The same routine reads `dstable` for the trap-fail skill roll
+(`FXOpcodes.cpp:4864`).
+A negative result is fatigue: it adds the `FATIGUE` portrait icon and, when the
+pass is the `updated` one, staggers a complaint with
+`Roll(3, round_size, 0) * 5` (`Actor.cpp:3211–3216`); a non-negative one clears
+the icon unless a `DisplayPortraitIcon(FATIGUE)` effect holds it, and resets the
+delay to 0 (`:3217–3223`). The delay then ticks down once per pass and speaks
+`Verbal::Tired` when it reaches zero (`:3225–3230`). The constitution term just
+above it is a subtract-then-floor at zero, not a clamp
+(`:3196–3207`).
+[The luck file](../../../tests/characters/stat-modifiers.luck.test.js) pins the
+table protocol itself with a `fatigmod`-shaped fixture: the two-row sum, the
+row-name versus check-column match, the `flags & 1` bypass and the two missing
+table cases.
 
 Disc ground truth: no demo CRE boots with a nonzero HELD/CASTERHOLD or any
 STATE_STILL/SLEEP bit (the retired sim's `area-boot-real-disc.test.js` — actors boot mobile

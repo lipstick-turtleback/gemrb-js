@@ -186,6 +186,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Avatar selection](presentation/avatar-selection.md)   | avatars.2da lookup, BAM blocks, horizontal reflection                                                                   |
 | [Audio](presentation/audio.md)                         | Audio system — architecture law, port map, and polish plan (r1625)                                                      |
 | [Movies](presentation/movies.md)                       | Movie law — the player seam, `Interface::PlayMovie`, and the two codecs                                                 |
+| [Light and weather](presentation/lighting.md)          | lightmap light levels, day/night tint phases, dream tint, weather words and rolls                                       |
 
 ### User interface and input
 

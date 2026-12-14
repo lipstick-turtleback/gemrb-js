@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`,
 `core/Scriptable/Actor.cpp` (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -605,6 +605,51 @@ narrower binding pin: four IWD2 names bound through `OpcodeRegistry.init`, the r
 port does not register are the two upstream itself comments out (`Cure:ImprovedInvisible`,
 `FXOpcodes.cpp:496`; `PreventAISlowDown`, `IWDOpcodes.cpp:260`). What remains in the effect system is
 behavioral — each handler's _depth_ against its C++ body — not reachability.
+
+### Measured dispatch and documentation coverage
+
+The oracle's extent and the port's are different questions. NearInfinity ships **442** Java files
+under `src/org/infinity/resource/effects/` — 440 zero-padded `OpcodeNNN` classes (`Opcode000`…
+`Opcode457`, with holes) plus `BaseOpcode`/`DefaultOpcode` — but GemRB never switches on a class: it binds _names_ to
+numbers from the game's own `effects.ids`, so the dispatchable set is whatever that file names.
+
+Bound to BG2:EE's `unhardcoded/bg2ee/effects.ids`, the FX table's **375** descriptors fill **354**
+opcode ids (0…367). The other **22** names have no symbol in that file — IWD/PST-only names
+(`State:Sleep`, `UncannyDodge`, `SpellResistance`, …) and the `Unknown` placeholder — so they bind
+only on a game whose ids file names them. One descriptor, `*Crash*`, fills two ids (260 and 312)
+because the file lists the symbol twice (`unhardcoded/bg2ee/effects.ids:262,314`); that is why 353
+bound names produce 354 ids.
+
+- **Tests**: **350** of the 354 ids have a fixture that names the handler (345) or the id (297).
+  The four that do not: `296 Protection:Animation`, `312 *Crash*`, `317 State:Haste2`,
+  `361 CastSpellOnCriticalMiss`.
+- **Docs**: **224** are named on a mechanics page — 95 through their descriptor name, 199 through
+  their id. The other **130** are implemented, dispatched and never described; that is the
+  actionable list:
+
+```
+3, 9, 15, 23, 26, 42, 43, 50, 61, 65, 73, 79, 81, 91, 94, 97, 105, 107, 111, 113, 115, 117,
+119, 122, 123, 134, 137, 143, 151, 153, 159, 161, 169, 171, 179, 181, 182, 191, 194, 197, 199, 202, 203, 205,
+209, 210, 211, 217, 218, 221, 222, 223, 225, 226, 227, 229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249,
+251, 252, 253, 259, 261, 262, 264, 265, 266, 270, 271, 272, 273, 274, 279, 281, 283, 285, 286, 287, 288, 289,
+290, 291, 293, 294, 295, 297, 298, 301, 302, 303, 304, 305, 306, 309, 311, 312, 314, 315, 316, 318, 319, 324,
+325, 326, 327, 328, 329, 330, 331, 332, 333, 335, 336, 337, 339, 340, 341, 342, 343, 347, 366, 367
+```
+
+- **Documented but unimplemented: none.** Only two ids are named numerically on a mechanics page
+  without a bound handler — 322 and 446 — and neither is an effect opcode the port owes: 322 is
+  `Evade Area of Effect`, which upstream declines to bind (`FXOpcodes.cpp:8203`, "0x142 (322)
+  unused in ees, see \"Evade Area of Effect\" on IESDP") and the ids file skips (0x141 → 0x143);
+  446, in `scripting/variables.md`, is a BCS scripting opcode, not an effect.
+
+The measurement is
+[`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js): it builds the FX table,
+binds it through the real `OpcodeRegistry.init` against the vendored ids file, then greps
+`packages/engine/test/**` + `docs/tests/**` (a name match, or the word `op`/`opcode` followed by the
+id, or `0xNN`) and `docs/engine/mechanics/**` the same way. Re-run it with
+`npm run mem:guard -- --limit 4G --label magic-cov -- node --test docs/tests/magic/effects.coverage.test.js`.
+A name-only match is the weak half of the docs arm on purpose, and the counts above are pinned as
+literals there, so adding a sentence about an opcode is a deliberate two-line change.
 
 ### Opening effects on the BG2 demo disc
 
