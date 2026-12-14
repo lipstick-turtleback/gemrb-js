@@ -118,7 +118,7 @@ link. It traces the route in travel order and checks encounter chance
 on each link until an encounter occurs. grb-js reads WMP nodes, links,
 flags and encounter data and can show the map MOS with a destination
 picker. The picker calls the host area loader directly. Travel time is
-GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:520–530`, feeding the
+GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:522–527`, feeding the
 `TravelTime` caption at `core/GUI/WorldMapControl.js:172`), visit state is
 written as areas are reached (`core/WorldMap.js:531`), and ambush resolution
 runs the WMP link's encounter chance/areas in the same control

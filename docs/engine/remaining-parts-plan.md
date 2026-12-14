@@ -11,6 +11,11 @@ Related plans: [full-port roadmap](archive/full-port-roadmap.md) (waves and per-
 [parity re-check plan](parity-recheck-plan.md) (audit method), [boot plan](plans/boot-plan.md) (UI
 strategy).
 
+Each numbered entry below narrates one round in the order it ran, so the `Next:` inside an entry names
+the slice that round handed on, not work still waiting: the later round that took it up is narrated
+further down the file. Paths under `grb-tmp/` are named as they were — the directory is gitignored, so
+a probe is not in a fresh checkout.
+
 ---
 
 ## 1. Starting point (snapshot at r1766)

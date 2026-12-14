@@ -960,8 +960,8 @@ below read `GFFlags.HAS_EE_EFFECTS`.
   state it at the seam or delete it.
 
 **2. The joint doc block credits only the first body.** One `/** A / B (File.cpp:54–59 + 61–66) */`
-above `a()` leaves `b()` with no doc of its own, and a range written as `/ :288–291` (or `+ 589–594`)
-after a file cite is unreadable to the cite parser. The census then reports UNCITED on a faithful
+above `a()` leaves `b()` with no doc of its own, and a range written with a `/` or a `+` and no file
+name (`File.cpp:54–59 + NNN–NNN`) is unreadable to the cite parser. The census then reports UNCITED on a faithful
 body, which reads like a missing port and is not one. r2058 found the three that survived the earlier
 sweeps (`Window.focusGained`, `Window.unRegisterHotKeyCallback`, `ContentContainer.setMargin`).
 
@@ -1485,8 +1485,8 @@ them quietly ignored part of its own input:
 - `check-doc-links` resolved a link target but dropped its `#fragment`, so five renamed
   headings left five links pointing at sections that no longer existed.
 - `check-spec-bare-cites` refused a cite that landed on a blank line — but only for a
-  single-line span. A range whose _edge_ was blank (`:332–425`, `:13256–13280`) passed, and
-  24 of them were real drift.
+  single-line span. A range whose _edge_ was blank — the closing brace's line, or the blank line
+  after it — passed, and 24 such spans were real drift.
 - `check-doc-commands` did not exist until a page named a deleted probe script.
 
 **Why it is hard to notice.** A gate that ignores half its input still prints a clean number,
@@ -1499,10 +1499,12 @@ and test that a new item of that shape is seen — not that the current items ar
 promise the input will stop growing, and it never is. Prefer a shape regex with a floor that
 fails when the count collapses, and add a fixture for an item the instrument has not seen yet.
 
-**Check.** `node --max-old-space-size=1024 scripts/check-found-issues.mjs` now reports 1496
-rows where it reported 967; `check-doc-links` reports 455 anchor links; `check-spec-bare-cites`
-fails on a blank _edge_. Each of the four has a test that feeds it an item the old rule
-rejected.
+**Check.** Each of the four gates has a test that feeds it an item the old rule rejected:
+`scripts/check-found-issues.test.js`, `scripts/check-doc-links.test.js`,
+`scripts/check-spec-bare-cites.test.js`, `scripts/check-doc-commands.test.js`. Run the gate
+itself for the population — `node --max-old-space-size=1024 scripts/check-found-issues.mjs`
+prints its live/archive row counts, `check-doc-links` its anchor count — and read the number
+there rather than here: a count copied into this lesson is the same rot the lesson is about.
 
 ## Lesson 60 — a documented fix is not a fix, and a canary that pins the wrong value is the reason
 
@@ -1574,5 +1576,6 @@ mechanism's own noun (the `walksnd` case was one search).
 **Check.** Wave nine rewrote 25 pages and added eight chapter tests. The four closed rows
 (`FONT-TOOLTIP-1`, `AVATAR-WALKSOND-1`, `INTERACT-EDGE-1`, `TOHIT-DOC-1`) each carry the page, the
 code and the mutant. `docs/tests/index.test.js` now walks every index row's scope words against the
-page it links (97 rows, 643 words, one curated thesaurus in `docs/tests/index-aliases.js`), which is
-the first gate that reads a _description_ rather than a link.
+page it links, through one curated thesaurus (`docs/tests/index-aliases.js`); it floors the
+population (at least 80 subsystem rows and 9 gameplay rows) instead of pinning an exact count, which
+is the first gate that reads a _description_ rather than a link and cannot pass on an empty index.

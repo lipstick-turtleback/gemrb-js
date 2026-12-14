@@ -115,7 +115,7 @@ and resets the map stencil viewport (`door-verify.test.js`). The engine plays th
 - **Movement**: `DOOR_IMPASSABLE` **does block A\*** — `:245` treats
   `GetBlockedTile & (DOOR_IMPASSABLE|SIDEWALL)` as a wall, and the goal /
   neighbor tests at `:753/:786/:844` reject `DOOR_IMPASSABLE|ACTOR|SIDEWALL`.
-  SEARCH_MAP_FIXUP (`:846` area) is our `pathfinder.js:336–337`:
+  SEARCH_MAP_FIXUP (`:846` area) is our `core/PathFinder.js:598–602`:
   door/actor bits clear PASSABLE, `DOOR_OPAQUE ⇒ SIDEWALL`.
 - **Line of sight**: only `SIDEWALL` blocks rays after fixup
   (`:756/:789`) — that is **because** fixup rewrote `DOOR_OPAQUE` to

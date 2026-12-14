@@ -32,7 +32,7 @@ item type and hand filters"), against `Actor.cpp:9552–9615` and the port's
   | cold-iron  | 0x200                    | 0x20000                                 |
 
   The engine applies the same shift when it sanitizes a slot
-  (`packages/engine/src/core/Inventory.js:163–170`) and reads it back as
+  (`packages/engine/src/core/Inventory.js:167–170`) and reads it back as
   `wi.itemflags = weapon.Flags` (`Inventory.js:1482`).
 
 ## Effective enchantment — `Actor.cpp:9552–9615`

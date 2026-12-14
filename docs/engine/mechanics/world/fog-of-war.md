@@ -1,6 +1,6 @@
 # Fog and exploration
 
-[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [DrawMap tuple](../../../tests/world/fog-of-war.drawmap.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
 
 GemRB owns two packed bitmaps per area. The persistent explored mask and
 the transient visible mask use one LSB-first bit per 32×32 world-pixel
@@ -104,15 +104,20 @@ is valid, as in BG2 demo AR0601. The V1.0 writer accepts a decoded bitmap
 or the current explored bytes from a map. Visible data is transient
 (`AREImporter.cpp:1621–1624,1695–1697,1858–1859,2489–2490`).
 
-Still unpinned: the argument tuple `Map::DrawMap` hands to
-`FogRenderer::DrawFog` (`Map.cpp:1162–1170`) — `GetSize()` at 64 px per tilemap
-cell, `FogMapSize()` at 32, `LargeFog`, and the two masks nulled by
-`DEBUG_SHOW_FOG_UNEXPLORED` / `DEBUG_SHOW_FOG_INVISIBLE`. Checking it needs a
-`drawMap` run whose video driver also satisfies the stencil contract
-(`redrawScreenStencil` calls `createBuffer` and the buffer's `clear`), so the
-first such test would stub both and assert the reported `mapSize` is
-`XCellCount * 64` by `YCellCount * 64` while `fogSize` stays
-`XCellCount * 2 + 1` by `YCellCount * 2 + 1`. The drawing half of this page
-(geometry/BAM selection and the viewport-edge paragraph) stays a gap here: it
-renders through the video seam and is exercised as pixels by
-`packages/engine/test/boot-fog.test.js`, not headlessly.
+The tuple itself is now pinned. [fog-of-war.drawmap.test.js](../../../tests/world/fog-of-war.drawmap.test.js)
+runs one `drawMap` against stubbed stencil/driver seams and reads the
+`FogMapData` the map hands the renderer (`FogRenderer.h:20–33`): the two masks,
+the viewport, `GetSize()`, `FogMapSize()` and `LargeFog`, in that order. Two
+corrections came out of writing it. `GetSize()` is `XCellCount * 64` by
+`YCellCount * 64` (`Map.cpp:3007–3010` → `TileMap.cpp:357–359`). `FogMapSize()`
+is `XCellCount * 2 + LargeFog` by `YCellCount * 2 + LargeFog`
+(`Map.cpp:711–717`), so the "+1" this page used to print is the `LargeFog`
+column, not a constant: `LargeFog = !HasFeature(SMALL_FOG)`
+(`GameData.cpp:1050`), and a SmallFog game has an even fog map (20 × 24 for a
+10 × 12 tile map). The test also pins that each debug bit nulls only its own
+mask (`Map.h:243–244`) and that `DrawOverheadText` follows the fog call, as the
+oracle's own comment insists (`Map.cpp:1172–1173`).
+
+The drawing half of this page (geometry/BAM selection and the viewport-edge
+paragraph) stays a gap here: it renders through the video seam and is exercised
+as pixels by `packages/engine/test/boot-fog.test.js`, not headlessly.

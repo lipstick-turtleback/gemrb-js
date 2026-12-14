@@ -3,8 +3,14 @@
 Date: 2026-11-17. This is the active boot implementation plan. The generated
 [port report](../port-status.md) remains the progress ledger. The behavioral oracle
 is GemRB; the archived web host and `packages/sim` are evidence and test ideas,
-not replacements for the engine port. Movies and sound remain deferred, with the
-audio seam retained.
+not replacements for the engine port. Movies and sound are no longer no-op seams:
+`MoviePlayer` (`packages/engine/src/core/MoviePlayer.js`) carries
+`Interface::PlayMovie` (`Interface.cpp:2107–2248`), the web host supplies a real
+player (`apps/game/main.js:499` → `packages/platform-web/src/video.js:134`, an HTML
+`<video>` fed from the resource bytes), the ported start script schedules the EE logo
+through it (`GUIScripts/Start.js:75–82`), and audio runs through
+`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:506`).
+The "deferred" wording survives in `AGENTS.md:431–432` as the original scope line.
 
 ## Goal and current boundary
 
@@ -74,7 +80,10 @@ that the active host already satisfies them.
 - Trace GemRB's new-game entry from GUI scripts through `Game` creation and
   `GAMImporter`; record exact calls, game-mode decisions, start tables and
   defaults before implementing. Compare the archived host's `campaignStart`
-  flow in `_archive_/web-ui/main.js:597` and `:1660–1847` as a clue.
+  flow — `_archive_/web-ui/main.js`, `campaignStart` at `:597` and the start
+  block at `:1660–1847` — as a clue; the `_archive_/` tree was deleted after
+  commit `26dbfabf`, so recover the file with `git show 26dbfabf:_archive_/web-ui/main.js`
+  before reading it (see [the archive's hint sheet](../archive/archive-web-ui-hints.md)).
 - Load the install's `BALDUR.GAM` campaign template, its globals, party and
   nonparty roster, current area, time, journal and other required state. The
   demo template contains persistent NPCs, including Imoen, Minsc and Jaheira;

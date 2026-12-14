@@ -1,6 +1,6 @@
 # Spell learning — Spell:Learn (op 147) / Actor::LearnSpell
 
-[Executable tests](../../../tests/magic/spellbook-and-learning.test.js) · [Specification](../index.md) · [Spell:Cast](spell-cast-opcode.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/spellbook-and-learning.test.js) · [Chargen/slot tests](../../../tests/magic/spellbook-and-learning.chargen.test.js) · [Specification](../index.md) · [Spell:Cast](spell-cast-opcode.md) · [Spellcasting](spellcasting.md)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_learn_spell`), `core/Scriptable/
 Actor.cpp` (`Actor::LearnSpell`), `core/Spellbook.h` (LS_* flags), `core/Spellbook.cpp`
@@ -12,9 +12,18 @@ Actor.cpp` (`Actor::LearnSpell`), `core/Spellbook.h` (LS_* flags), `core/Spellbo
 2DA row and column keys, preserving the table default for absent rows.
 Missing `MXSPLDRU` falls back to `MXSPLPRS` outside IWD2. Specialist wizard
 books and EE sorcerer kits add one slot to each positive entry. IWD2
-specialist wizard books use the kit mask and domain books reduce each
-positive entry to one slot. The helper writes base counts and returns
-their sum (`GUIScripts/Spellbook.py:624–662,923–930`).
+wizard books add one too unless the actor's kit bit is set
+(`!(kit & 0x4000)`), and IWD2 domain books reduce each positive entry to one
+slot. The helper writes base counts and returns their sum
+(`GUIScripts/Spellbook.py:627–662,923–928`).
+
+[`spellbook-and-learning.chargen.test.js`](../../../tests/magic/spellbook-and-learning.chargen.test.js)
+pins that arithmetic through the port's `getPriestSpellTable` and
+`setupSpellLevels` with a synthetic slot table: the `MXSPLDRU` fallback and its
+IWD2 bypass, the row read verbatim with a `*` cell falling back to the table
+default, the specialist/sorcerer `+1` on positive entries only, both sides of
+the IWD2 kit bit, the domain `= 1`, and an absent character-level row writing
+zeros.
 
 ## SPL description strings
 
@@ -320,10 +329,19 @@ The core half — the `LS_*` flags and `LSR_*` codes, `Actor::LearnSpell` row by
 row, the SPL description offsets, and the `Spellbook.cpp` charging, sorcerer
 memory, cleanup and depletion calls — is derived from the oracle in this pass
 and pinned by the chapter test plus the `batch279`/`batch280`/`batch281` files.
-The GUI-script half (the `SetupSpellLevels` slot arithmetic, the
-`CharGen`/`LevelUp`/`DualClass` flows, `GUIMG.py`/`GUIPR.py`, and the
-`GUIScript.cpp` quick-button and Records paths) is **not** re-derived: those
-paragraphs are line claims about `GUIScripts/*.py` and their ported mirrors in
-`packages/engine/src/GUIScripts/`, and no test drives them. Treat their cites as
-unverified until a pass reads them against the oracle the way the
-`Actor::LearnSpell` table above now is.
+The `SetupSpellLevels` slot arithmetic is now derived as well: read against
+`Spellbook.py:627–662,923–928` and pinned by
+[`spellbook-and-learning.chargen.test.js`](../../../tests/magic/spellbook-and-learning.chargen.test.js)
+through the port's `getPriestSpellTable`/`setupSpellLevels`. The rest of the
+GUI-script half — the `CharGen`/`LevelUp`/`DualClass` call chains above
+(`CharGenEnd.py:48`, `GUICommon.py:137–199`, `Spellbook.py:858–878`,
+`LevelUp.py:163–172,471–478`), `GUIMG.py`/`GUIPR.py` beyond what
+[casting-window](casting-window.md) pins, and the `GUIScript.cpp` quick-button
+and Records paths — is **not** re-derived: those paragraphs are line claims
+about `GUIScripts/*.py` and their ported mirrors in
+`packages/engine/src/GUIScripts/`, and no test drives them. What would make them
+checkable: a CharGen scene that owns a real `Spellbook` and walks
+`CharGenEnd`→`GUICommon`→`Spellbook` the way the `.py` does, plus a `GUIScript`
+quick-button/Records fixture; neither exists yet, and the `.py` itself is never
+executed by this tree. Treat their cites as unverified until such a pass reads
+them against the oracle the way the `Actor::LearnSpell` table above now is.

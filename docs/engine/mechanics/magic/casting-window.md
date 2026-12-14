@@ -1,6 +1,6 @@
 # Sequencer and contingency windows, and GUI effect counts
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/casting-window.test.js) · [Spellcasting](spellcasting.md) · [Casting time](casting-time.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/casting-window.test.js) · [GUI-side tests](../../../tests/magic/casting-window.guimg.test.js) · [Spellcasting](spellcasting.md) · [Casting time](casting-time.md)
 
 The GUI side of stored spells: how the sequencer and contingency editors are
 raised and filled, and how GUI scripts count an actor's effects. The cast
@@ -58,8 +58,24 @@ closes the editor and preserves the available spell copies. The wizard book
 opens GUIMG window 7 to show the effects and their spell icons; the hand button
 dispels an entry (`GUIMG.py:657–676,768–839` — note that the sequencer branch at
 `:824` dispels through `CastSpellOnCondition` too, upstream's own copy of the
-"can take out too many" warning). The full editor flow — window 6 wiring, the
-pick/delete/OK path, window 7's list and dispel — is pinned by
-`packages/engine/test/r1627-guimg-sequencer.test.js` with synthetic
-`contcond`/`conttarg`/`contingx` tables; a docs-level pin would duplicate that
-harness, so this page links it instead.
+"can take out too many" warning). The pick/delete/OK flow, the window wiring and
+window 7's list are pinned by `packages/engine/test/r1627-guimg-sequencer.test.js`
+with synthetic `contcond`/`conttarg`/`contingx` tables.
+
+[`casting-window.guimg.test.js`](../../../tests/magic/casting-window.guimg.test.js)
+pins the parts of the Python above that are _laws_ rather than layout, through the
+port's own GUIScript counterparts of `LoadExclusions` (`GUIMG.py:735–753`),
+`BuildSpellList` (`:598–640`), the exclusion test (`:637`) and window 7's hand
+buttons (`:823–824`): the `contingx` columns are spell levels indexed 0-based, `*`
+ends a column so an entry listed after it never excludes anything, and the
+sequencer row's hand button dispels `CastSpellOnCondition` with that row's own
+`Parameter2`. It also pins the picked-copy subtraction (`:610–630`) — a mage book
+debits one copy per match, a sorcerer book debits _every_ entry by the number of
+picks — and the case deviation described above.
+
+Two spans on this page stay line-claims: `InitMageWindow`'s contingencies button
+(`GUIMG.py:61–78`, control 55 classic / 59 on the EE, hidden when
+`CountEffects(CastSpellOnCondition) + CountEffects(Sequencer:Store)` is 0) and the
+Cancel arm's `SetPlayerStat(pc, IE_IDENTIFYMODE, 0)` (`:671–676`). Both need a full
+mage-book scene (sprites, animations and the level-button grid) that no test builds; the
+press target itself is a one-line wiring claim, so it is left to the code read.

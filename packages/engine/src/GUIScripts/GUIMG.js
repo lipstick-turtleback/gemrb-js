@@ -950,7 +950,7 @@ function levelDecrease(svc) {
 
 /** OpenContingenciesWindow (GUIMG.py:768–839) — the list of stored contingencies
  * and sequencers (window 7), each row with a hand button that dispels it. The
- * upstream quirk at :818 (sequencer rows also dispel CastSpellOnCondition —
+ * upstream quirk at GUIMG.py:823–824 (sequencer rows also dispel CastSpellOnCondition —
  * "can take out too many") is preserved verbatim. */
 export function openContingenciesWindow(svc) {
 	const gs = svc.gs;
@@ -1017,7 +1017,7 @@ export function openContingenciesWindow(svc) {
 				setBAM(gs, spellBtn2, `${cont.Spell2Icon}`.slice(0, -1) + "b", 0, 0);
 			if (cont.Resource3 !== "")
 				setBAM(gs, spellBtn3, `${cont.Spell3Icon}`.slice(0, -1) + "b", 0, 0);
-			// warning: can take out too many (:818 quirk, preserved)
+			// warning: can take out too many (GUIMG.py:823–824 quirk, preserved)
 			handBtn?.setAction(ControlAction.Click, () =>
 				dispelEffect(gs, gid, "CastSpellOnCondition", cont.Param2),
 			);
@@ -1031,7 +1031,7 @@ export function openContingenciesWindow(svc) {
 				setBAM(gs, spellBtn2, `${cont.Spell2Icon}`.slice(0, -1) + "b", 0, 0);
 			if (cont.Resource3 !== "")
 				setBAM(gs, spellBtn3, `${cont.Spell3Icon}`.slice(0, -1) + "b", 0, 0);
-			// warning: can take out too many (:818 quirk, preserved)
+			// warning: can take out too many (GUIMG.py:823–824 quirk, preserved)
 			handBtn?.setAction(ControlAction.Click, () =>
 				dispelEffect(gs, gid, "CastSpellOnCondition", cont.Param2),
 			);

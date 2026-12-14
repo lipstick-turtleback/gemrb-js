@@ -163,7 +163,16 @@ info-point trap bit; `infopts` = info points (all kinds); `actors` = actor stubs
 because it parses every spawned CRE.
 
 Re-measured 2026-12-14 against the installed sets: all 28 rows above match `npm run areas:census`
-cell for cell, as do the six BG:EE rows and the eight IWD:EE rows in the tables above.
+cell for cell, as do the six BG:EE and the nine IWD:EE zone rows — those two tables print
+actors / doors / containers / regions, which are the census's `actors` / `doors` / `chests` /
+`infopts`, so compare them in that order. AR1105's cell is the cutscene note rather than a
+count; its census is 0 doors, 0 chests, 6 info points, 6 actors.
+
+`docs/tests/resources/are-entities.census.test.js` pins that promise: it reads the AREs
+straight out of each install's `chitin.key` (no boot) and counts them by the definitions
+above — three BG2:EE rows, the BG:EE `AR2600` row and the IWD:EE rows, in the tables'
+own actors / doors / containers / regions order — and pins the song-slot paragraph below
+(word for word: the four silent sheets and AR1105's three 40s).
 
 ## What a zone cannot show
 

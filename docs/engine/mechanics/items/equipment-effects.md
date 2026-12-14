@@ -274,7 +274,7 @@ the host shows the effect with; every other mode is proven by synthetic
 records (the disc carries no other regen user). As upstream, the heal clock lives in `fx.Parameter5` and `handlePercentageDamage` writes the converted PERCENT points back into `fx.Parameter1` (`FXOpcodes.cpp:958–968`); the retired sim's `fx._nextHeal` / `fx._regenPoints` side fields are gone.
 `target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
 the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
-engine state and is consumed by the effect pass (`Actor.js:3929`), and
+engine state and is consumed by the effect pass (`Actor.js:3962–3970`), and
 `addPortraitIcon` is what the FXOpcodes handlers call on
 `ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:591,:613`).
 
@@ -291,7 +291,7 @@ luck tail and before the haste APR tail (:2839), not rest-only. The engine ports
 the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
 (the banter precedent); on a miss `GameData.getAbilityTables` logs upstream's "unable to read" error and uses a zero table (upstream fails the game-type load, Interface.cpp:112–114). The rest fast-forward consumer
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
-add-per-hour) is ported with `Game.restParty` (`core/Game.js:945`,
+add-per-hour) is ported with `Game.restParty` (`core/Game.js:948`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 (`Actor.cpp:3164–3165`) is dead data on BG2.
 
@@ -505,7 +505,7 @@ synthetic effect records.
 
 Ported, as in §6: the poisoned portrait icon (`:1940` third arg,
 `addPortraitIcon` in the poison handlers) and `Timers.checkHP`-style spawn
-suppression (`Actor.js:3929`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
+suppression (`Actor.js:3962–3970`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
 engine's `EffectQueue` tombstones as upstream does; ENVENOM applies a
 Constitution-modifier copy of itself directly. The
 `STAT_SET(IE_HELD)` / `STATE_SET` pairs write the actor's stats directly.

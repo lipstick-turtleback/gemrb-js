@@ -1,6 +1,6 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js)
 
 ## From attack order to swing
 
@@ -29,6 +29,14 @@ return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1568–1604,1637�
 walks a 4-foot weapon through each of those gates: reach 30 when the
 header says 40, a 70-pixel walk when the target is out of reach, the
 door's 227-pixel walk (14 feet + 3), and one war cry for two swings.
+[Line of sight](../../../tests/combat/attack-resolution.los.test.js) closes the
+gate's last limb with the real ray instead of a stub: a `SIDEWALL` on the line
+refuses the swing (and the padded walk above is the one it then takes), a
+shut-but-transparent door (`PASSABLE|DOOR_IMPASSABLE`) is still seen through and
+an opaque one is not — the `SearchMapFixupEntry` rewrite of
+`PathFinder.h:164–177`, not the door bit — and the gate asks the **pixel**
+overload with `Pos` (`GSUtils.cpp:1585`), which is why the two
+`Map::IsVisibleLOS` overloads (`Map.cpp:2313–2322`) must stay distinct.
 [Attack action and reach](../scripting/bcs-interpreter.md#12-weapon-reach-and-the-attackcore-walk-or-swing-round-65-landed)
 
 APR is stored doubled. CRE import doubles the raw byte and subtracts
@@ -93,7 +101,7 @@ and the next tick from the same actor launches again.
 
 ### What GetCombatDetails hands the comparator
 
-A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6662–6718`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6673–6730`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Inputs and draw order
 
@@ -194,7 +202,7 @@ with gore enabled, `GENERAL = GEN_DEAD`, the `die` trigger and
 with +3 additive morale, the party's `partymemberdied`/`PartyMemberDied`
 and death autopause, reputation from class 155/156 and evil alignment,
 `PM_KILLED`, the `EXTRACOUNT` decrement and the IWD2 plot-critical
-window (`core/Scriptable/Actor.js:4842–4971`; `Actor.cpp:5613–5753`).
+window (`core/Scriptable/Actor.js:4851–4982`; `Actor.cpp:5613–5753`).
 [Death side effects](../../../tests/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the

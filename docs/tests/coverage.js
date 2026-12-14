@@ -20,8 +20,15 @@ const chapters = new Set(tests.map((path) => path.split(".")[0]));
 // The label is the strongest check it has, so the example count only names pages that have
 // nothing better — otherwise "19 executable examples" counted pages that are already tests.
 const exampleOnly = examples.filter((page) => !chapters.has(page));
+// A test pairs with its page by relative path, and not every page it can pair with is a
+// mechanics chapter: `verification/known-issues` and `verification/test-zones` are process
+// pages that live at `docs/engine/verification/`, one directory above `mechanics/`. Two
+// tests pinning them were orphans — the report below still counts mechanics chapters only,
+// because that is what it measures, but the pairing law looks in both roots.
+const enginePages = files(new URL("../engine/", import.meta.url), ".md");
 for (const chapter of [...chapters, ...examples]) {
-	if (!pages.includes(chapter)) throw Error(`Test without a mechanics page: ${chapter}`);
+	if (!pages.includes(chapter) && !enginePages.includes(chapter))
+		throw Error(`Test without a mechanics page: ${chapter}`);
 }
 const pending = pages.filter((page) => !chapters.has(page) && !examples.includes(page));
 console.log(

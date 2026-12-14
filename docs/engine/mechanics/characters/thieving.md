@@ -353,15 +353,16 @@ active and an actor under the pointer, the click arms the mode the hover cursor
 already shows — talk, attack, cast, defend or pick (`:2279–2299`).
 
 **Port status.** The law is ported and pinned — `updateCursor()` with its Pick branch,
-`Door#getCursor` (`Door.js:155`), `Container#getCursor` (`Container.js:101`),
+`Door#getCursor` (`core/Scriptable/Door.js:219`), `Container#getCursor` (`core/Scriptable/Container.js:121`),
 `getTargetActionCursor` + the `PORTWIN` install (`setTargetMode`), `tryToPick`/`tryToDisarm`
 dispatch, and `WindowManager#drawCursor`'s three-step priority with the `GREY|BLENDED`
 path (r1058). **Two links are still missing on the host side**: `GameControl` is not a
 `View` subclass in this port and nothing performs the `Interface.cpp:879` attach, so
 `Window#cursor()`/`#isDisabledCursor()` can never reach it and the world still shows the
 default arrow instead of the pick/lock/trap/greyed cursor; and the mode cannot be armed from
-the mouse — the CHUI action bar is composited (`gui-window.js:596`, painted by
-`renderGuiWindow`) but the host routes no pointer events into the window manager, while the
+the mouse — the CHUI action bar is composited by the HUD canvas (`apps/game/main.js:756`,
+`bottomPane = hudCanvas` at `:1566`, refreshed as `updateActionBar` at `:1473`) but the host
+routes no pointer events into the window manager, while the
 interactive bar is the DOM one (`ui/gameui.jsx:968+`), which implements quick weapons, items
 and spells only — no Thieving button. Wiring those two is the increment that makes thieving
 playable, and it belongs with moving the GUI onto the engine's own surface rather than

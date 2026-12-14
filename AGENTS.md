@@ -428,8 +428,11 @@ simple-files-first): each round picks the missing piece that most unblocks
 **playing the game from a real folder** (read files → Game/Map load → render
 → input → loop → authored campaign), wires it to the platform proxies and
 pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
-difficult modules land on ready infrastructure. Movies, sound output and
-rare high-level spells are deferred (no-op seams, implementable later).
+difficult modules land on ready infrastructure. Rare high-level spells are
+still deferred (no-op seams, implementable later); movies and sound output are
+**not** — the movie player and the SDL audio seam are ported
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:499`,
+`platform-web/src/video.js:134`, `Start.js:75–82`, `main.js:506`).
 
 ## Doc map
 

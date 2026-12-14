@@ -15,10 +15,12 @@ import test from "node:test";
 
 import {
 	chainGates,
+	chainSteps,
 	checkDocCommands,
 	checkGateTable,
 	FLOOR,
 	GATE_FLOOR,
+	tableStep,
 } from "./check-doc-commands.mjs";
 
 /** A throwaway tree with the given relative files. */
@@ -162,4 +164,112 @@ test("a row may carry the gate's flags inside the same code span", () => {
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Wave 14: a row must BE the chain step it sits in — same executable, same flags, same position. The
+// first version matched a basename anywhere on the page, so a row could name a real script the chain
+// no longer calls (or drop the `--check` that makes the gate fail) and the page still read as a map
+// of `npm run check`.
+
+test("the real table matches the real chain row by row, flags included", () => {
+	const report = checkGateTable();
+	assert.deepEqual(report.mismatch, [], "a row is not the chain step in its position");
+	const steps = chainSteps();
+	assert.equal(
+		steps.length,
+		25,
+		`the chain parses ${steps.length} step(s) — the scan and package.json disagree`,
+	);
+	assert.deepEqual(steps[0], { name: "biome", flags: "check ." }, "step 1 is the tool row");
+	assert.deepEqual(steps.at(-1), { name: "verify-status.mjs", flags: "--strict" });
+});
+
+test("a row that names a real file the chain does not run is a mismatch", () => {
+	const root = tree({
+		"package.json": JSON.stringify({
+			scripts: { check: "node scripts/gate-a.mjs && node scripts/gate-b.mjs" },
+		}),
+		// `gate-c.mjs` exists (see below) and reads like a gate — but `npm run check` never calls it.
+		"scripts/gate-c.mjs": "// real, uncalled\n",
+		[TABLE]: "| 1 | `gate-a.mjs` | class | — |\n| 2 | `gate-c.mjs` | class | — |\n",
+	});
+	try {
+		const report = checkGateTable(root);
+		// The older claim still fires on its own: gate-b is named nowhere on this page.
+		assert.deepEqual(report.missing, ["gate-b"], "the basename rule still reports gate-b");
+		assert.deepEqual(report.mismatch, [{ row: 2, chain: "gate-b.mjs", table: "gate-c.mjs" }]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a row that drops the flag the chain passes is a mismatch (the gate would not fail)", () => {
+	const root = tree({
+		"package.json": JSON.stringify({ scripts: { check: "node scripts/gate-a.mjs --check" } }),
+		[TABLE]: "| 1 | `gate-a.mjs` | class | — |\n",
+	});
+	try {
+		// `gate-a.mjs` without `--check` reports and exits 0 — exactly the weaker half of the row.
+		assert.deepEqual(checkGateTable(root).mismatch, [
+			{ row: 1, chain: "gate-a.mjs --check", table: "gate-a.mjs" },
+		]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("the order is a claim too: a swapped pair is two mismatches", () => {
+	const root = tree({
+		"package.json": JSON.stringify({
+			scripts: { check: "node scripts/gate-a.mjs && node scripts/gate-b.mjs" },
+		}),
+		[TABLE]: "| 1 | `gate-b.mjs` | class | — |\n| 2 | `gate-a.mjs` | class | — |\n",
+	});
+	try {
+		assert.deepEqual(checkGateTable(root).mismatch, [
+			{ row: 1, chain: "gate-a.mjs", table: "gate-b.mjs" },
+			{ row: 2, chain: "gate-b.mjs", table: "gate-a.mjs" },
+		]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a chain step with no row at all is a mismatch, not only a missing name", () => {
+	const root = tree({
+		"package.json": JSON.stringify({
+			scripts: { check: "node scripts/gate-a.mjs && node scripts/gate-b.mjs" },
+		}),
+		// gate-b is mentioned in prose, so the old basename rule passed it; the row itself is absent.
+		[TABLE]: "| 1 | `gate-a.mjs` | class | — |\n\nSee `gate-b.mjs` for the rest.\n",
+	});
+	try {
+		const report = checkGateTable(root);
+		assert.deepEqual(report.missing, []);
+		assert.deepEqual(report.mismatch, [{ row: 2, chain: "gate-b.mjs", table: "(no row)" }]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("tableStep reads the executable out of a row, and ignores everything that is not one", () => {
+	assert.deepEqual(tableStep("| 6 | `port-depth.mjs --check` | class | — |"), {
+		row: 6,
+		name: "port-depth.mjs",
+		flags: "--check",
+	});
+	assert.deepEqual(tableStep('| 2 | `prettier --check "**/*.md"` | class | tool |'), {
+		row: 2,
+		name: "prettier",
+		flags: '--check "**/*.md"',
+	});
+	assert.equal(tableStep("| --- | --- | --- | --- |"), null);
+	assert.equal(tableStep("A paragraph about `gate-a.mjs`."), null);
+	// A row whose gate cell is not a code span still yields a step, so it mismatches loudly.
+	assert.deepEqual(tableStep("| 3 | engine-purity.mjs | class | — |"), {
+		row: 3,
+		name: "engine-purity.mjs",
+		flags: "",
+	});
 });

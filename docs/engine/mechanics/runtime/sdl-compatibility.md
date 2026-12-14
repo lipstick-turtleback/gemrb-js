@@ -117,7 +117,13 @@ SDL behaviour the input path keeps (round r1330):
   A removal first recenters an opened controller (`RecenterGameController`: button-ups,
   non-zero axes to 0), then REMOVED goes out for any removed joystick while the
   game-controller subsystem is up. Axis and button events go to opened controllers only;
-  `SDL_GameControllerGetButton/GetAxis` read the last values sent (r2321).
+  `SDL_GameControllerGetButton/GetAxis` read the last values sent (r2321). Pinned by
+  `packages/platform-web/test/sdl-gamepad.test.js:97–121`: a pad that reports **no** mapping
+  (`mapping: ""`) still opens as a game controller, `SDL_GameControllerName` answers
+  `"Standard Gamepad"` (`EMSCRIPTEN_DEFAULT_MAPPING_NAME`,
+  `packages/platform-web/src/sdl-gamepad.js:49`), and button 1 becomes
+  `SDL_CONTROLLER_BUTTON_B`. The header itself is Emscripten's, not this tree's; the adapter
+  cites the one mapping line rather than shipping it.
 - Subsystems (r2321, `SDL.c`): reference counted per flag (`SDL_SubsystemRefCount`,
   saturating at 255), in SDL's init order (EVENTS, TIMER, VIDEO, AUDIO, JOYSTICK,
   GAMECONTROLLER) and quit order. VIDEO, AUDIO and JOYSTICK imply EVENTS; GAMECONTROLLER
@@ -230,9 +236,9 @@ window and a software renderer whose clear/present are no-ops — and a pushed
 GemRB's `srcBlender`, `dstBlender`, `oneMinusDstBlender` and `stencilAlphaBlender`
 (`SDL20Video.cpp:40–58`) are arbitrary factor pairs. Pixi's named blend modes do not
 cover them, but `GlStateSystem.setBlendMode` reads an open `blendModesMap` and applies
-an entry with `blendFuncSeparate`/`blendEquationSeparate` (pixi.js
-`GlStateSystem.mjs:147–167`). `render/pixi.js` registers each decomposed SDL mode there as
-`sdl-<factors>`, so every mode is exact. Each SDL draw is a Pixi `Mesh` with one shader
+an entry with `blendFuncSeparate`/`blendEquationSeparate`; `render/pixi.js:10–12` states
+that contract and `render/pixi.js:95` registers each decomposed SDL mode in
+`blendModesMap` as `sdl-<factors>`, so every mode is exact. Each SDL draw is a Pixi `Mesh` with one shader
 (texel × vertex colour, non-premultiplied, the SDL GLES2 math); meshes queue per target
 and render at SDL's flush points (target switch, texture update/destroy, readback,
 clear, present). The clip rect is a shader scissor: fragments outside the clip box are

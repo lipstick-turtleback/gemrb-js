@@ -205,7 +205,11 @@ export const CEILING = 0;
 export const FLOOR = 900;
 /** …and one that stops finding *pages* must not either (today: 92 pages). */
 export const FILE_FLOOR = 80;
-export const SCAN_DIRS = ["docs/engine/mechanics"];
+/**
+ * `verification/` and `plans/` are read as instructions too, and their bare spans were never
+ * judged — the wave-14 sweep found 176 cites with no problem, but nothing kept it that way.
+ */
+export const SCAN_DIRS = ["docs/engine/mechanics", "docs/engine/verification", "docs/engine/plans"];
 export const EXTENSIONS = [".md"];
 const SKIP_DIRS = new Set(["archive", "dist", "node_modules", "grb-tmp"]);
 /** How much of a page counts as "its own named source": the lead, before the first `## ` heading. */

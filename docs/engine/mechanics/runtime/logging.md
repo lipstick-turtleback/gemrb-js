@@ -1,6 +1,6 @@
 # Logging — one event shape, fixed categories, live filtering
 
-[Executable tests](../../../tests/runtime/logging.test.js) · [Rule 12 gate laws](../../../tests/runtime/logging.gates.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Tick loop](tick-loop.md)
+[Executable tests](../../../tests/runtime/logging.test.js) · [Rule 12 gate laws](../../../tests/runtime/logging.gates.test.js) · [Platform adapter census](../../../tests/runtime/logging.platform.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Tick loop](tick-loop.md)
 
 Every engine and host diagnostic line is one **LogEvent** in one stream. You can
 filter that stream live in the browser dev console. The design keeps GemRB's
@@ -198,7 +198,9 @@ proof that nothing is swallowed:
 - `scripts/check-catch-logs.mjs` walks every `catch` body in `packages/engine/src`,
   `packages/platform-node/src`, `packages/platform-web/src`, `packages/sdl/src` and
   `apps/game`, and requires the body to contain a logging call, a `throw`, or a
-  `rule 12:` marker. Five bodies carry the marker today, in two shapes: the two reporters
+  `rule 12:` marker. `logging.platform.test.js` runs that scanner over both platform-adapter
+  packages: there is no silent body left in either, and the four lookup paths
+  `known-issues.md` lists report. Five bodies carry the marker today, in two shapes: the two reporters
   that cannot log through themselves (`Strings/Format.js:143` would recurse through the
   logger's own formatter; `Logging/Logging.js:57` **is** the logger) and three callers
   whose failure is already named, or is not one (`Strings/StringConversion.js:137` —

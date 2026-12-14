@@ -499,11 +499,11 @@ dispatch slot (`:2283–2290`, `Actions.cpp:98–101`). The substitution is why 
 unbound id warns **once**: the next dispatch finds `NoAction`, which does
 nothing, and the ordinary non-blocking release still runs (`:2308–2312`;
 [pinned here](../../../tests/scripting/bcs-interpreter.dispatch.test.js)).
-The port's `executeAction` logs `Unknown Action: <getActionName(id)>`
-(`GameScript.js:639–643`), where `getActionName` is the linked table's
-`symbolOf` (`ScriptTables.js:432`, `IDSImporter.js:66–68`). It prints the symbol
-only — upstream also prints the numeric id — and it does not guard the lookup,
-so an id missing from ACTION.ids reaches the log as `undefined`.
+The port's `executeAction` logs `Unknown Action: <id> <name>`
+(`GameScript.js:641`) with the same two fields: `getActionName` is the linked
+table's `symbolOf` (`ScriptTables.js:432`, `IDSImporter.js:66–68`), and an id
+ACTION.ids does not carry leaves the name slot empty instead of printing
+`undefined` (ledger BCS-WARN-1, fixed wave 14).
 
 Tests: [the dispatch pin](../../../tests/scripting/bcs-interpreter.dispatch.test.js)
 covers the name-from-the-linked-table limb, the once-per-id warning and the

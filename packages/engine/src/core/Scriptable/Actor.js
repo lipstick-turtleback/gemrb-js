@@ -4845,7 +4845,7 @@ export class Actor extends Movable {
 	}
 
 	/** Die — injected hook (the full Die method is a later slice). */
-	/** Die (Actor.cpp:5613–5752) — the death event: flags/stance/triggers/XP/rep.
+	/** Die (Actor.cpp:5613–5753) — the death event: flags/stance/triggers/XP/rep.
 	 * The STATE_DEAD bit itself lands later in CheckOnDeath (Actor.cpp:5839),
 	 * once the dying animation/action clears. services.die stays as the sim override. */
 	die(killer, giveXP = true) {
@@ -6670,7 +6670,7 @@ export class Actor extends Movable {
 		return classmask;
 	}
 
-	/** GetCombatDetails (Actor.cpp:6985–7058) — verified, unit-tested (r1545-actor-getcombatdetails.test.js; returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
+	/** GetCombatDetails (Actor.cpp:6985–7060) — verified, unit-tested (r1545-actor-getcombatdetails.test.js; returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
 	getCombatDetails(toHit, leftOrRight, damageBonus, speed, criticalBonus, style, target) {
 		// out-params returned as an object
 		this.setBaseAPRandAB(true);

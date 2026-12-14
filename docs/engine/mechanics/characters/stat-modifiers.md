@@ -183,7 +183,7 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7573`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`isHitRoll`, `Actor.js:1299`; call site `:8356–8363`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1289–1300`; called at `Actor.js:8361`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.

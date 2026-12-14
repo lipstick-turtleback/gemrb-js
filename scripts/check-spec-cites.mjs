@@ -26,7 +26,17 @@
 // not generous is the span itself: `1 ≤ start ≤ end ≤ lineCount`, and a cite that names a
 // directory must match that directory as a path suffix.
 //
-// Bounds (rule 21): one pass per spec file, a basename index built once, no recursion.
+// r2160 (CITEJS-1): a spec also cites the *port* — `ParseBCS.js:232`,
+// `core/Scriptable/Actor.js:7017`, `apps/game/main.js:31` — and those 210 `.js`/`.mjs`
+// spans resolved in no gate while the pattern stopped at the oracle's extensions. Two
+// roots answer different questions now, so a failure names both:
+//   · the oracle  — `_blobs_/gemrb-master/gemrb`, every extension;
+//   · the port    — `packages/`, `apps/`, `scripts/`, `.js`/`.mjs` only.
+// A cite resolves when *any* candidate in *any* root satisfies the span; the message
+// lists the roots searched, which is what kept the row open for a wave.
+//
+// Bounds (rule 21): one pass per spec file, two basename indexes built once, no recursion,
+// `node_modules` and `.git` pruned.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
@@ -36,14 +46,85 @@ const ROOT = join(import.meta.dirname, "..");
 /** The oracle checkout (read-only, local only — never shipped). */
 export const ORACLE = resolve(ROOT, "_blobs_/gemrb-master/gemrb");
 
-/** The mechanics pages are the law (rule 25); the decision log and audit reports are history. */
-export const SCAN_DIR = join(ROOT, "docs/engine/mechanics");
+/**
+ * The mechanics pages are the law (rule 25); the decision log and audit reports are history.
+ * `verification/` and `plans/` are scanned too: they are read as instructions, they carry
+ * oracle cites, and nothing checked them until wave 14 (176 cites, no problems).
+ */
+export const SCAN_DIRS = [
+	join(ROOT, "docs/engine/mechanics"),
+	join(ROOT, "docs/engine/verification"),
+	join(ROOT, "docs/engine/plans"),
+];
 
-/** `File.cpp:123`, `File.cpp:123–130`, `File.cpp:123-130`. */
-export const CITE = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids)):(\d+)(?:[–-](\d+))?/gu;
+/**
+ * The port trees a `.js`/`.mjs` cite may name, with the label the failure message prints.
+ * `packages/` is one root because a spec writes `core/Map.js`, which is a suffix of
+ * `packages/engine/src/core/Map.js`; `apps/` and `scripts/` are where the other cites live.
+ */
+export const PORT_ROOTS = [
+	{ label: "packages/", root: join(ROOT, "packages") },
+	{ label: "apps/", root: join(ROOT, "apps") },
+	{ label: "scripts/", root: join(ROOT, "scripts") },
+];
 
-/** Floors: the r2159 measurement found 2 628 cites in 55 files. Below them, the parse broke. */
-export const FLOORS = { cites: 2500, files: 50 };
+/**
+ * Directories never worth walking: `node_modules` and `.git` are huge, and `dist`/`build`/
+ * `coverage` hold *generated copies* whose line numbers have nothing to do with the source a
+ * spec cites — before this prune, `main.js:889–895` in `runtime/boot-order.md` "resolved"
+ * against `apps/game/dist/main.js`, a 272 767-line bundle, while the page means
+ * `apps/game/main.js`.
+ */
+const PRUNED = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
+
+/** `File.cpp:123`, `File.cpp:123–130`, `ParseBCS.js:232`, `main.mjs:7`. */
+export const CITE = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids|js|mjs)):(\d+)(?:[–-](\d+))?/gu;
+
+/**
+ * The docs' own placeholder for "the file this law lives in" (`AGENTS.md` rule 1 and
+ * `lessons-learned.md` both write `File.cpp:54–59` to illustrate a shape). It names no
+ * real file on purpose, so it is not a cite and must not be judged as one.
+ */
+export const PLACEHOLDER = /^File\.(?:cpp|h)$/u;
+
+/** A span whose file part is JavaScript: those resolve against the port, not the oracle. */
+export const JS_CITE = /\.(?:js|mjs)$/u;
+
+/**
+ * Floors: the r2159 measurement found 2 628 cites in 55 files; the r2160 one found 3 700+
+ * with 210 of them JavaScript. Below any floor the parse broke, and a scanner that stopped
+ * seeing the `.js` half must not look clean.
+ */
+export const FLOORS = { cites: 2500, files: 50, portCites: 150 };
+
+/**
+ * Index every file under one or more roots by basename, pruning `PRUNED`.
+ * @param {string[]} roots directories to walk
+ * @param {(name: string) => boolean} [accept] file filter (default: every file)
+ * @returns {Map<string, string[]>} basename → absolute paths
+ */
+export function indexTree(roots, accept = () => true) {
+	const index = new Map();
+	const walk = (dir) => {
+		let entries;
+		try {
+			entries = readdirSync(dir);
+		} catch (error) {
+			// Rule 12: a missing root is reported, never treated as "no cites".
+			console.error(`check-spec-cites: cannot read ${dir}: ${error?.message ?? error}`);
+			return;
+		}
+		for (const name of entries) {
+			if (PRUNED.has(name)) continue;
+			const path = join(dir, name);
+			const stat = statSync(path);
+			if (stat.isDirectory()) walk(path);
+			else if (accept(name)) index.set(name, [...(index.get(name) ?? []), path]);
+		}
+	};
+	for (const root of roots) walk(root);
+	return index;
+}
 
 /**
  * Index every oracle file by basename.
@@ -51,25 +132,19 @@ export const FLOORS = { cites: 2500, files: 50 };
  * @returns {Map<string, string[]>} basename → absolute paths
  */
 export function indexOracle(root = ORACLE) {
-	const index = new Map();
-	const walk = (dir) => {
-		let entries;
-		try {
-			entries = readdirSync(dir);
-		} catch (error) {
-			// Rule 12: a missing oracle is reported, never treated as "no cites".
-			console.error(`check-spec-cites: cannot read ${dir}: ${error?.message ?? error}`);
-			return;
-		}
-		for (const name of entries) {
-			const path = join(dir, name);
-			const stat = statSync(path);
-			if (stat.isDirectory()) walk(path);
-			else index.set(name, [...(index.get(name) ?? []), path]);
-		}
-	};
-	walk(root);
-	return index;
+	return indexTree([root]);
+}
+
+/**
+ * Index the port's JavaScript by basename: `packages/`, `apps/`, `scripts/`.
+ * @param {{ label: string, root: string }[]} [roots] `PORT_ROOTS` by default
+ * @returns {Map<string, string[]>} basename → absolute paths
+ */
+export function indexPort(roots = PORT_ROOTS) {
+	return indexTree(
+		roots.map((entry) => entry.root),
+		(name) => name.endsWith(".js") || name.endsWith(".mjs"),
+	);
 }
 
 /**
@@ -102,48 +177,79 @@ export function resolves(cite, start, end, index) {
 }
 
 /**
+ * The first search root that satisfies a span.
+ * @param {string} cite the file part as written
+ * @param {number} start first line
+ * @param {number} end last line
+ * @param {{ name: string, index: Map<string, string[]> }[]} roots
+ * @returns {{ name: string, index: Map<string, string[]> } | null}
+ */
+export function firstRoot(cite, start, end, roots) {
+	for (const root of roots) {
+		if (resolves(cite, start, end, root.index)) return root;
+	}
+	return null;
+}
+
+/**
  * The unresolvable cites of one spec text.
  * @param {string} text markdown
- * @param {Map<string, string[]>} index from `indexOracle`
+ * @param {Map<string, string[]> | { name: string, index: Map<string, string[]> }[]} roots
+ *   one basename index (the single-root shape the first tests used) or named roots
  * @param {string} [file] spec path for the records
  * @returns {{ file: string, cite: string, line: number }[]}
  */
-export function specProblems(text, index, file = "<inline>") {
+export function specProblems(text, roots, file = "<inline>") {
+	const list = Array.isArray(roots) ? roots : [{ name: "the index", index: roots }];
 	const out = [];
 	for (const match of text.matchAll(CITE)) {
 		const [full, cite, startText, endText] = match;
+		if (PLACEHOLDER.test(cite)) continue;
 		const start = Number(startText);
 		const end = endText ? Number(endText) : start;
-		if (resolves(cite, start, end, index)) continue;
+		if (firstRoot(cite, start, end, list)) continue;
 		out.push({ file, cite: full, line: text.slice(0, match.index).split("\n").length });
 	}
 	return out;
 }
 
 /** Every spec file, in a deterministic order. */
-export function specFiles(root = SCAN_DIR) {
-	return readdirSync(root, { recursive: true, withFileTypes: true })
-		.filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-		.map((entry) => join(entry.parentPath, entry.name))
+export function specFiles(roots = SCAN_DIRS) {
+	return roots
+		.flatMap((root) =>
+			readdirSync(root, { recursive: true, withFileTypes: true })
+				.filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+				.map((entry) => join(entry.parentPath, entry.name)),
+		)
 		.sort();
 }
 
 function main() {
-	const index = indexOracle();
+	const roots = [
+		{ name: `the oracle (${relative(ROOT, ORACLE)})`, index: indexOracle() },
+		{
+			name: `the port (${PORT_ROOTS.map((entry) => entry.label).join(", ")})`,
+			index: indexPort(),
+		},
+	];
+	const searched = roots.map((entry) => entry.name).join(" or ");
 	const files = specFiles();
 	let cites = 0;
+	let portCites = 0;
 	const problems = [];
 	for (const path of files) {
 		const text = readFileSync(path, "utf8");
-		cites += [...text.matchAll(CITE)].length;
-		problems.push(...specProblems(text, index, relative(ROOT, path)));
+		const matches = [...text.matchAll(CITE)].filter((match) => !PLACEHOLDER.test(match[1]));
+		cites += matches.length;
+		portCites += matches.filter((match) => JS_CITE.test(match[1])).length;
+		problems.push(...specProblems(text, roots, relative(ROOT, path)));
 	}
 	console.log(
-		`check-spec-cites: ${cites} cite(s) in ${files.length} spec files, ${problems.length} unresolvable`,
+		`check-spec-cites: ${cites} cite(s) (${portCites} JavaScript) in ${files.length} spec files, ${problems.length} unresolvable`,
 	);
 	for (const problem of problems) {
 		console.error(
-			`  ${problem.file}:${problem.line}: ${problem.cite} does not resolve against the oracle`,
+			`  ${problem.file}:${problem.line}: ${problem.cite} does not resolve against ${searched}`,
 		);
 	}
 	let failed = false;
@@ -151,9 +257,9 @@ function main() {
 		console.error("A spec cite must be resolvable: the specs are read as the law, not as history.");
 		failed = true;
 	}
-	if (cites < FLOORS.cites || files.length < FLOORS.files) {
+	if (cites < FLOORS.cites || files.length < FLOORS.files || portCites < FLOORS.portCites) {
 		console.error(
-			`check-spec-cites: only ${cites} cite(s) in ${files.length} file(s) — the parse or the tree is broken (floors ${FLOORS.cites}/${FLOORS.files})`,
+			`check-spec-cites: only ${cites} cite(s) in ${files.length} file(s), ${portCites} of them JavaScript — the parse or the tree is broken (floors ${FLOORS.cites}/${FLOORS.files}/${FLOORS.portCites})`,
 		);
 		failed = true;
 	}

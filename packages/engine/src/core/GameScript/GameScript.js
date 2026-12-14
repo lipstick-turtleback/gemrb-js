@@ -637,7 +637,7 @@ export class ScriptRuntime {
 		const execute = this.actions[id];
 		if (!execute) {
 			this.actions[id] = noAction;
-			this.log("warning", `Unknown Action: ${this.getActionName(id)}`);
+			this.log("warning", `Unknown Action: ${id} ${this.getActionName(id) ?? ""}`);
 			sender.releaseCurrentAction();
 			return;
 		}

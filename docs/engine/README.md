@@ -92,12 +92,13 @@ with every page and file added (rule 7).
 | 16  | `check-spec-bare-cites.mjs --check` | a bare `:NNNN` span in the spec whose owner file is invisible, or that lands on a blank line (ceiling 0)     | `check-spec-bare-cites.test.js`                                                |
 | 17  | `check-config-defaults.mjs`         | a `CoreSettings` default that differs from the oracle's header                                               | `check-config-defaults.test.js`                                                |
 | 18  | `check-bare-cites.mjs --check`      | the same bare-span law in code comments (ceiling 0)                                                          | `check-bare-cites.test.js`                                                     |
-| 19  | `check-doc-links.mjs`               | a relative link or `#anchor` that resolves to nothing                                                        | `check-doc-links.test.js`                                                      |
-| 20  | `check-doc-commands.mjs`            | an `npm run` name or `scripts/*.mjs` path a page prints that no longer exists                                | `check-doc-commands.test.js`                                                   |
-| 21  | `port-status.mjs --check`           | the generated report disagreeing with its ledger, or its verification section unpacked                       | `port-status.test.js`                                                          |
-| 22  | `port-files.mjs --check`            | a stale file index or generated header                                                                       | `table-compare.test.js` (shared comparison)                                    |
-| 23  | `port-filesystem-audit.mjs --check` | a GemRB source with no JS home, or an unnamed extra                                                          | —                                                                              |
-| 24  | `verify-status.mjs --strict`        | a `verified` marker without a pinning test, or a prose `verified rNNNN` claim outside the counted population | `verify-status-core.test.js`                                                   |
+| 19  | `check-archive-index.mjs`           | an archive page in neither a README row nor the dated-audit policy                                           | `check-archive-index.test.js`                                                  |
+| 20  | `check-doc-links.mjs`               | a relative link or `#anchor` that resolves to nothing                                                        | `check-doc-links.test.js`                                                      |
+| 21  | `check-doc-commands.mjs`            | an `npm run` name or `scripts/*.mjs` path a page prints that no longer exists                                | `check-doc-commands.test.js`                                                   |
+| 22  | `port-status.mjs --check`           | the generated report disagreeing with its ledger, or its verification section unpacked                       | `port-status.test.js`                                                          |
+| 23  | `port-files.mjs --check`            | a stale file index or generated header                                                                       | `table-compare.test.js` (shared comparison)                                    |
+| 24  | `port-filesystem-audit.mjs --check` | a GemRB source with no JS home, or an unnamed extra                                                          | —                                                                              |
+| 25  | `verify-status.mjs --strict`        | a `verified` marker without a pinning test, or a prose `verified rNNNN` claim outside the counted population | `verify-status-core.test.js`                                                   |
 
 ### Classes no gate owns
 
