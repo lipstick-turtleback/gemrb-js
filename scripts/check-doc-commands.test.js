@@ -223,3 +223,112 @@ test("the step scan has a floor, so a broken walk cannot report a clean tree", (
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+test("a parenthesised `(step N)` is judged where it follows its gate, and left alone where it does not", () => {
+	// world-law's hole 3: the short shape is how half the pages write the claim, and it was not in the
+	// scan at all. It is a chain claim only *after* a gate name — "the roll (step 4)" is an algorithm
+	// step that happens to share a line with a gate mentioned in prose.
+	const root = tree({
+		"package.json": STEP_PACKAGE,
+		"docs/guide.md": [
+			"Judge a short claim: `check-beta` (step 2).",
+			"A wrong short claim: `check-alpha` (step 7).",
+			"An algorithm step near a gate: `check-alpha` runs first; the roll (step 4) comes after.",
+		].join("\n"),
+	});
+	try {
+		const result = checkStepClaims(root);
+		assert.equal(result.claims, 2, "only the short shapes that follow a gate are claims");
+		assert.deepEqual(
+			result.problems.map(
+				(problem) => `${problem.gate}: said ${problem.said}, is ${problem.actual}`,
+			),
+			["check-alpha: said 7, is 1"],
+		);
+		assert.deepEqual(
+			result.unjudged.map((row) => `${row.line}: ${row.reason}`),
+			["3: the parenthesised step does not follow a gate name"],
+			"an unjudgeable shape is printed, never a silent pass (rule 12)",
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a gate quoted inside a longer span and an npm alias both resolve to their chain step", () => {
+	// world-law's holes 1 and 4: `check:decisions` names no file, so the claim was skipped instead of
+	// judged, and a gate written inside a longer span (`npm run check:beta`) was not seen at all.
+	const root = tree({
+		"package.json": JSON.stringify({
+			scripts: {
+				check:
+					"node --max-old-space-size=1024 scripts/check-alpha.mjs && node --max-old-space-size=1024 scripts/check-beta.mjs",
+				"check:beta": "node scripts/check-beta.mjs",
+			},
+		}),
+		"docs/guide.md": [
+			"The alias judges: `npm run check:beta` (chain step 2).",
+			"A wrong alias: `check:beta` (chain step 5).",
+			"A wrong file name: `scripts/check-alpha.mjs` (chain step 4).",
+		].join("\n"),
+	});
+	try {
+		const result = checkStepClaims(root);
+		assert.equal(result.claims, 3, "an alias and a quoted file both resolve");
+		assert.deepEqual(
+			result.problems.map(
+				(problem) => `${problem.gate}: said ${problem.said}, is ${problem.actual}`,
+			),
+			["beta: said 5, is 2", "check-alpha.mjs: said 4, is 1"],
+		);
+		assert.deepEqual(result.unjudged, [], "nothing here is unjudgeable");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a wrong step number in the log is history, never a failure and never a silent pass", () => {
+	// Rule 7: the log is append-only. `check-decisions-log` forces the archival move; rewriting a past
+	// entry to satisfy a gate would destroy the evidence the gate exists to keep. So the drift is
+	// reported in its own bucket, and a live page with the same drift still fails.
+	const root = tree({
+		"package.json": STEP_PACKAGE,
+		"docs/engine/decisions.md": "An entry that said `check-alpha` (chain step 9) at the time.",
+		"docs/guide.md": "A live page that says `check-alpha` (chain step 9) today.",
+	});
+	try {
+		const result = checkStepClaims(root);
+		assert.equal(result.claims, 2);
+		assert.deepEqual(
+			result.history.map((row) => row.file),
+			["docs/engine/decisions.md"],
+		);
+		assert.deepEqual(
+			result.problems.map((row) => row.file),
+			["docs/guide.md"],
+			"the same wrong number is a failure only where it is not history",
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a step claim that names no gate is listed as unjudged, not counted as correct", () => {
+	// The wave-32 shape: a sentence said "chain step 24" and the program it meant was never named, so
+	// nothing could check it. Counting it as a pass would be the silent hole the scan exists to close.
+	const root = tree({
+		"package.json": STEP_PACKAGE,
+		"docs/guide.md": "A doc test-name gate (chain step 24) is what the sentence meant.",
+	});
+	try {
+		const result = checkStepClaims(root);
+		assert.equal(result.claims, 0);
+		assert.equal(result.unnamed, 1);
+		assert.deepEqual(
+			result.unjudged.map((row) => row.reason),
+			["no gate named"],
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
