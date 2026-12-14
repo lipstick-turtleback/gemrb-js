@@ -59,6 +59,19 @@
 // state the fact without citing the empty line (`Map.cpp:295` is `face = -1`; `:296` is empty). Any
 // new suspect is a defect: re-derive both ends against the oracle, never raise this number.
 //
+// The third rule (SPANEDGE-3, wave 31) asks a question the two edge rules cannot: **does the span
+// stop in the middle of a definition it has just reached?** A span whose last or second-to-last
+// line carries a definition head — `void Map::UpdateScripts() {`, `class FogRenderer {`, `def
+// LevelIncrease(self):` — while that definition's body runs past the span end names a fragment on
+// purpose, and the pages that did it were describing the *whole* function (`strrefs.h:21–215`
+// stopped 9 enumerators short of the `HCStrings` enum it presented itself as). The body is
+// brace-matched from the opening `{` (Python by indentation), so a span that ends on a class's last
+// initializer or a helper's own closing line is clean: the test is where the body *ends*, not
+// whether a line looks declarative. A declaration with no body cannot cut, macro hooks
+// (`GEMRB_PLUGIN`, `PLUGIN_CLASS`) are registrations rather than definitions, and a bare basename
+// is acquitted by any candidate that does not cut. Measured on landing: 35 suspects, **33 defects**
+// and 2 complete spans extended to whole definitions; the tree is 0 since.
+//
 // What it does not claim: that the cited line says what the page says. Only a reader decides that.
 // A span can be perfectly bounded and still wrong; the reader pass is what waves 23–24 did.
 //
@@ -279,6 +292,99 @@ export function cue(text, index, line) {
 }
 
 /**
+ * Keywords that open a block without defining anything. A line carrying one can end with `{` and
+ * still not be a definition head, which is why they are excluded by name rather than by shape.
+ */
+export const STATEMENT_HEADS =
+	/^(?:if|for|while|switch|do|else|return|case|catch|try|delete|new|throw)\b/u;
+
+/**
+ * The definition that starts on line `at` (0-based), with the last line of its body if that body
+ * can be measured. Answers SPANEDGE-3's question: a span whose edge lands here names a fragment
+ * unless the body ends on that edge.
+ * @param {string[]} lines the file's lines
+ * @param {string[]} kinds `classify`'s per-line kinds (comments are skipped when matching braces)
+ * @param {number} at the 0-based line to test
+ * @param {string} [name] the file's name (`.py`/`.mly` decide the definition syntax)
+ * @returns {{symbol: string, line: number, bodyEnd: number}|null} the head, or null
+ */
+export function definitionHead(lines, kinds, at, name = "x.cpp") {
+	const line = lines[at] ?? "";
+	if (/\.(?:py|mly)$/u.test(name)) {
+		const head = line.match(/^(\s*)(?:def|class)\s+(\w+)/u);
+		if (!head) return null;
+		const indent = head[1].length;
+		let bodyEnd = at + 1;
+		for (let i = at + 1; i < lines.length; i++) {
+			const text = lines[i];
+			if (!text.trim()) continue;
+			if (text.match(/^\s*/u)[0].length <= indent) break;
+			bodyEnd = i + 1;
+		}
+		return { symbol: head[2], line: at + 1, bodyEnd };
+	}
+	const trimmed = line.trim();
+	// A macro hook is a registration (`GEMRB_PLUGIN(0x…, "…")`, `PLUGIN_CLASS(…, "…")`), not a body.
+	if (/^[A-Z][A-Z0-9_]*\s*\(/u.test(trimmed)) return null;
+	// `} else if (…) {` opens a block on the closing brace of the previous one; strip the brace run
+	// so the keyword test sees `else`, not `}`.
+	const bare = trimmed.replace(/^[}\s]+/u, "");
+	if (!bare || bare.endsWith(";")) return null;
+	const braceHere = trimmed.endsWith("{");
+	const braceNext = (lines[at + 1] ?? "").trim() === "{";
+	if (!braceHere && !braceNext) return null; // a declaration with no body cannot cut
+	let symbol;
+	const aggregate = bare.match(/^(?:class|struct|enum|union)\s+(\w+)/u);
+	if (aggregate) symbol = aggregate[1];
+	else {
+		if (!bare.includes("(") || STATEMENT_HEADS.test(bare)) return null;
+		const named = bare.slice(0, bare.indexOf("(")).match(/([A-Za-z_~]\w*)\s*$/u);
+		if (!named) return null;
+		symbol = named[1];
+	}
+	let depth = 0;
+	let opened = false;
+	for (let i = at; i < lines.length; i++) {
+		if (kinds[i] === "comment") continue;
+		for (const character of lines[i]) {
+			if (character === "{") {
+				depth++;
+				opened = true;
+				continue;
+			}
+			if (character !== "}") continue;
+			depth--;
+			if (opened && depth === 0) return { symbol, line: at + 1, bodyEnd: i + 1 };
+		}
+	}
+	return { symbol, line: at + 1, bodyEnd: -1 }; // unbalanced: a body we cannot close cannot cut
+}
+
+/**
+ * Does a span's right edge land on a definition head whose body runs past it? The question is asked
+ * of both the last and the second-to-last line, because the two shapes it found in the tree were one
+ * line apart: `def LevelIncrease` as the span's last line and `SetControlStatus`'s `{` as its
+ * second-to-last.
+ * @param {{text: string, kinds: string[]}} file the candidate source
+ * @param {string} path the candidate's path (decides the comment and definition syntax)
+ * @param {number} start the span's first line (1-based)
+ * @param {number} end the span's last line (1-based)
+ * @returns {{symbol: string, line: number, bodyEnd: number}|null} the cut definition, or null
+ */
+export function headCut(file, path, start, end) {
+	if (end <= start) return null; // a one-line cite names a line, not a body
+	const lines = file.text.split("\n");
+	for (const at of [end, end - 1]) {
+		// A head at or before the span's first line is the span's own subject, not a new definition it
+		// ran into: `Actor.cpp:5425–5427` may open on the function it quotes.
+		if (at <= start) continue;
+		const head = definitionHead(lines, file.kinds, at - 1, path);
+		if (head && head.bodyEnd > end) return head;
+	}
+	return null;
+}
+
+/**
  * Every span of one page with the verdict on its two edges.
  * @param {string} text markdown source
  * @param {Map<string, string[]>} index from `indexOracle`
@@ -351,7 +457,25 @@ export function pageSuspects(text, index, label = "<inline>", read = oracleFile)
 			const start = side("start");
 			const end = single ? null : side("end");
 			const bad = [start, end].filter(Boolean);
-			if (!bad.length) continue;
+			if (!bad.length) {
+				const cuts = fitting.map((file) => ({
+					file,
+					head: headCut(file, file.path, span.start, span.end),
+				}));
+				const cutting = cuts.filter((entry) => entry.head);
+				if (!cutting.length) continue;
+				// Candidate-set attribution: a bare basename is acquitted by any copy that does not cut.
+				if (cutting.length < cuts.length) continue;
+				const cutHead = cutting[0].head;
+				suspects.push({
+					...here,
+					span: span.span,
+					kind: "head",
+					detail: `end inside ${cutHead.symbol}, whose body ends ${cutHead.bodyEnd}`,
+					got: (cutting[0].file.text.split("\n")[cutHead.line - 1] ?? "<eof>").trim(),
+				});
+				continue;
+			}
 			const first = fitting[0];
 			suspects.push({
 				...here,

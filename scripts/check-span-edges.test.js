@@ -44,6 +44,29 @@ const PY = [
 	"",
 ].join("\n");
 
+/** The SPANEDGE-3 fixture: a helper that ends on its own brace, and one whose body runs on. */
+const CUT_CPP = [
+	"int One() {", // 1
+	"    return 1;", // 2
+	"}", // 3
+	"", // 4 blank
+	"int Two() {", // 5 head, body ends 11
+	"    if (1) {", // 6 a block opener that defines nothing
+	"        return 2;", // 7
+	"    } else if (2) {", // 8 a block opener on a closing brace
+	"        return 3;", // 9
+	"    }", // 10
+	"}", // 11
+].join("\n");
+const CUT_PY = [
+	"def long():", // 1
+	"    value = 1", // 2
+	"    return value", // 3
+	"", // 4 blank
+	"def short():", // 5 head, body ends 6
+	"    return 2", // 6
+].join("\n");
+
 /**
  * A fixture tree: `docs` under the mechanics dir, the oracle under the vendored path shape.
  * @param {Record<string, string>} [docs] page name → markdown
@@ -58,6 +81,8 @@ function tree(docs = {}) {
 	};
 	write("_blobs_/gemrb-master/gemrb/core/A.cpp", CPP);
 	write("_blobs_/gemrb-master/gemrb/GUIScripts/B.py", PY);
+	write("_blobs_/gemrb-master/gemrb/core/Cut.cpp", CUT_CPP);
+	write("_blobs_/gemrb-master/gemrb/GUIScripts/Cut.py", CUT_PY);
 	for (const [name, text] of Object.entries(docs)) write(`docs/engine/mechanics/${name}`, text);
 	return {
 		root,
@@ -250,4 +275,43 @@ test("the ceiling is a ratchet: at the ceiling it passes, above it fails", () =>
 	assert.match(over.errors[0], /exceed the ceiling 2/u);
 	// Without --check the same tree only reports: the ratchet is the gate's, not the reader's.
 	assert.equal(verdict(stats, 3, { check: false, ceiling: 2, floors }).failed, false);
+});
+
+test("a span that stops inside the definition it just reached is a head cut", () => {
+	// SPANEDGE-3. `int Two() {` is the span's last line and its body runs to 11, so the span names a
+	// fragment: this is the shape that read `strrefs.h:21–215` as the whole `HCStrings` enum while 9
+	// enumerators sat outside it.
+	const cpp = page("`Cut.cpp:1–5` stops on `Two`'s own head.");
+	assert.equal(cpp.suspects.length, 1);
+	assert.equal(cpp.suspects[0].kind, "head");
+	assert.match(cpp.suspects[0].detail, /end inside Two, whose body ends 11/u);
+	// The second-to-last line counts too: `SetControlStatus`'s `{` sat one line above the span end.
+	const beside = page("`Cut.cpp:1–6` stops one line into `Two`.");
+	assert.equal(beside.suspects.length, 1);
+	assert.match(beside.suspects[0].detail, /end inside Two/u);
+	// Python is measured by indentation, so a `def` on the last line cuts the same way.
+	const py = page("`Cut.py:1–5` stops on `short`'s own line.");
+	assert.equal(py.suspects.length, 1);
+	assert.match(py.suspects[0].detail, /end inside short, whose body ends 6/u);
+});
+
+test("a span that ends on the body's own last line is not a head cut", () => {
+	const helper = page("`Cut.cpp:1–3` is all of `One`.");
+	assert.deepEqual(helper.suspects, []);
+	const whole = page("`Cut.cpp:5–11` is all of `Two`.");
+	assert.deepEqual(whole.suspects, []);
+	const py = page("`Cut.py:1–3` is all of `long`.");
+	assert.deepEqual(py.suspects, []);
+	// A one-line cite names a line, not a body: `Cut.cpp:5` cannot cut anything.
+	const single = page("see `Cut.cpp:5` for the head");
+	assert.deepEqual(single.suspects, []);
+});
+
+test("a block opener on a closing brace is not a definition head", () => {
+	// `} else if (2) {` ends with `{` and carries `(`, so the naive shape test calls it a head. The
+	// three suspects this rule reported on landing were all this shape; the keyword strip after the
+	// brace run is what keeps the tree at zero.
+	const result = page("`Cut.cpp:5–8` stops on the `else if` limb.");
+	assert.deepEqual(result.suspects, []);
+	assert.equal(result.stats.spans, 1);
 });
