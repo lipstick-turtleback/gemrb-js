@@ -100,6 +100,7 @@ async function bootBar({ iwd2 = true } = {}) {
 		UseItem: () => {},
 		playSound: (ref, channel) => sounds.push([ref, channel]),
 	};
+	if (iwd2) mergeIwd2Bar(win); // IWD2 merged the portrait and action windows: slots at 6–17
 	const binding = bindActionsWindow(win, svc);
 	binding.refresh();
 	return { eng, pc, win, binding, svc, sounds };
@@ -118,7 +119,41 @@ function memorizeInBook(pc, bookIndex, resref, level = 0) {
 	pc.spellbook.clearSpellInfo();
 }
 
-const tooltips = (win) => [...Array(12).keys()].map((i) => win.getControl(i).tooltip);
+const IWD2_BAR_OFFSET = 6; // ActionsWindow.py:22–24 — the merged portrait+action window
+
+/** Slot i of the bar: on an IWD2 bar (0–5 are the merged portrait controls) the twelve
+ * slots are ids 6–17; every other game keeps them at 0–11. A control-id assertion (the
+ * clock 62, the EE loot button 63) keeps its raw id instead. */
+const slot = (win, i) => win.getControl(i + (win.iwd2BarOffset ?? 0));
+
+/** Model the merged IWD2 window over a CHU window whose slots sit at 0–11: ids 6–17 answer
+ * the twelve real buttons, 0–5 answer inert portrait controls, everything else (62/63)
+ * passes through (ActionsWindow.py:124, :1323). */
+function mergeIwd2Bar(win) {
+	const inner = win.getControl.bind(win);
+	const portrait = Array.from({ length: IWD2_BAR_OFFSET }, (_, id) => ({
+		controlId: id,
+		tooltip: "",
+		text: "",
+		state: 0,
+		supportsAction: () => false,
+		setText() {},
+		setTooltip() {},
+		setBorder() {},
+		setVisible() {},
+		getStateImage: () => 0,
+	}));
+	win.getControl = (id) =>
+		id < IWD2_BAR_OFFSET
+			? portrait[id]
+			: id < IWD2_BAR_OFFSET + 12
+				? inner(id - IWD2_BAR_OFFSET)
+				: inner(id);
+	win.iwd2BarOffset = IWD2_BAR_OFFSET;
+	return win;
+}
+
+const tooltips = (win) => [...Array(12).keys()].map((i) => slot(win, i).tooltip);
 
 test("W18-S6-03: SetupBookSelection skips itself for one book, or cleric+domain (:286–289)", async () => {
 	const { eng, pc, binding } = await bootBar();
@@ -141,10 +176,10 @@ test("W18-S6-03: SetupSkillSelection paints the fixed skillbar and its presses w
 	assert.equal(eng.dictionary.get("ActionLevel"), UAW.SKILLS, "the skills row is not a refusal");
 	// skillbar (:359) — stealth, search, thieving, wilderness, taming, then the blanks. The
 	// tooltips are the guibtact rows' own strrefs (:4968 Stealth, :4927 Search, :4971 Thieving).
-	assert.equal(win.getControl(0).tooltip, eng.getString(4968), "slot 0 is ACT_STEALTH");
-	assert.equal(win.getControl(1).tooltip, eng.getString(4927), "slot 1 is ACT_SEARCH");
-	assert.equal(win.getControl(2).tooltip, eng.getString(4971), "slot 2 is ACT_THIEVING");
-	assert.equal(win.getControl(5).tooltip, "", "the tail of the row is ACT_NONE");
+	assert.equal(slot(win, 0).tooltip, eng.getString(4968), "slot 0 is ACT_STEALTH");
+	assert.equal(slot(win, 1).tooltip, eng.getString(4927), "slot 1 is ACT_SEARCH");
+	assert.equal(slot(win, 2).tooltip, eng.getString(4971), "slot 2 is ACT_THIEVING");
+	assert.equal(slot(win, 5).tooltip, "", "the tail of the row is ACT_NONE");
 });
 
 test("W18-S6-03: UAW_QSHAPES and UAW_QSONGS are plain spell rows over the shape/song books (:516–525)", async () => {
@@ -192,18 +227,18 @@ test("W18-S6-03: SetupModalFeats draws the Expertise/Power-Attack picker and Sel
 	eng.dictionary.set("ActionLevel", UAW.MODALFEATS);
 	binding.refresh();
 	// maxLevel = min(5, 3): buttons 0–3 exist, 4–11 are the disabled blanks (:426–430)
-	assert.equal(win.getControl(3).state, ButtonState.UNPRESSED, "the highest level is offered");
-	assert.equal(win.getControl(4).state, ButtonState.DISABLED, "beyond the BAB cap");
-	assert.equal(win.getControl(3).text, "3", ":438 — levels 1-5 carry their number");
-	assert.equal(win.getControl(0).text, "", "level 0 is the off button");
+	assert.equal(slot(win, 3).state, ButtonState.UNPRESSED, "the highest level is offered");
+	assert.equal(slot(win, 4).state, ButtonState.DISABLED, "beyond the BAB cap");
+	assert.equal(slot(win, 3).text, "3", ":438 — levels 1-5 carry their number");
+	assert.equal(slot(win, 0).text, "", "level 0 is the off button");
 	// the tooltip is GetString(SpellName) + GetString(39831 + i) (:433–437)
 	const spell = eng.gameData.getSpell("SPWI112", true);
 	assert.equal(
-		win.getControl(2).tooltip,
+		slot(win, 2).tooltip,
 		`${eng.getString(spell.SpellName)}${eng.getString(39831 + 2)}`,
 	);
 
-	win.getControl(3).performAction(ControlAction.Click);
+	slot(win, 3).performAction(ControlAction.Click);
 	// SetCreatureStat stores EXTRASETTINGS ids in PCStats.ExtraSettings[id & 15]
 	// (GUIScript.cpp:295–310, ie_stats.py:366)
 	assert.equal(pc.PCStats.ExtraSettings[featStat & 15], 3, "SelectModalFeat wrote the level");
@@ -229,7 +264,7 @@ test("CHU-77: IWD2's quick spell/song/special rows and the off-hand button are p
 	binding.refresh();
 	// An unset quick slot is LOCKED, "just waiting to be used" (:1341–1343); the port's
 	// chain had no arm for these ranges and left them UNPRESSED and blank.
-	for (const i of [0, 1, 2]) assert.equal(win.getControl(i).state, ButtonState.LOCKED, `slot ${i}`);
+	for (const i of [0, 1, 2]) assert.equal(slot(win, i).state, ButtonState.LOCKED, `slot ${i}`);
 	// SetOffHandButton with an empty off hand: LOCKED (:1647).
-	assert.equal(win.getControl(3).state, ButtonState.LOCKED, "off hand");
+	assert.equal(slot(win, 3).state, ButtonState.LOCKED, "off hand");
 });

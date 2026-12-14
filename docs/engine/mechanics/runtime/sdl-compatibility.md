@@ -188,22 +188,33 @@ SDL behaviour the input path keeps (round r1330):
 
 Rule 23 asks the proxy for **every capability the ported driver calls**, and
 that is checkable instead of asserted: `docs/tests/runtime/sdl-compatibility.test.js`
-scans `plugins/SDLVideo` + `plugins/SDLAudio` for `SDL.SDL_x(` and `SDL.SDL_X`
-and finds 95 calls and 82 constants on a bare `createSDL()` object — none
-missing. Existence is the law here; each function's SDL semantics are pinned
+scans `plugins/SDLVideo` + `plugins/SDLAudio` (16 files today) for `SDL.SDL_x(` and
+`SDL.SDL_X` and finds 95 calls and 82 constants on a bare `createSDL()` object — none
+missing. Those counts are measurements, not a contract: the test asserts the closure
+(every name the driver uses is present) and only floor-checks the size. Existence is the law here; each function's SDL semantics are pinned
 by the proxy's own suite under `packages/sdl/test`.
 
-Two pieces of SDL2's API are _not_ supplied, and neither is called by the
-driver:
+**One family of SDL2's API is not supplied**: the `SDL_GL_*` set — only the
+`SDL_WINDOW_OPENGL` flag exists. That matches the pending GL branch above
+(`OPENGL_BACKEND=None`), so the ported `#else` paths never ask, and nothing in
+`plugins/SDLVideo` reads an `SDL_GL_*` name.
 
-- **`SDL_Quit`** — supplied since 2026-12-14: it is `SDL_QuitSubSystem` over
-  the whole init set, innermost first (`SDL.c`), and `SDL_SDL`'s refcounts make
-  it idempotent and re-openable. GemRB's driver never calls it, so it is a host
-  convenience rather than a driver need; `packages/sdl/test/sdl-quit.test.js`
-  pins the contract.
-- **the `SDL_GL_*` family** — only the `SDL_WINDOW_OPENGL` flag exists. That
-  matches the pending GL branch above (`OPENGL_BACKEND=None`), so the ported
-  `#else` paths never ask.
+**`SDL_Quit` is supplied** (since 2026-12-14): it is `SDL_QuitSubSystem` over
+the whole init set, innermost first (`SDL.c`), and `SDL_SDL`'s refcounts make it
+idempotent and re-openable. GemRB's driver never calls it, so it is a host
+convenience rather than a driver need; `packages/sdl/test/sdl-quit.test.js`
+pins the contract.
+
+**Two host hooks are optional, and absence is a refusal rather than a silent
+no-op.** `SDL_SetWindowFullscreen` without `host.setFullscreen`, and
+`SDL_CaptureMouse` without `host.captureMouse`, return `-1` and set
+`SDL_GetError()` to `"<name> is not supported"` (`SDL_Unsupported`,
+`packages/sdl/src/SDL_error.js:42–43`, used at `packages/sdl/src/index.js:587`
+and `:598`). Both are harmless in the driver as written: `SDL_SetWindowFullscreen`
+is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1085–1091`), and the
+`SDL_CaptureMouse` return is ignored outright (`:1114`), so a refused capture
+simply leaves the canvas uncaptured. The `SDL_CaptureMouse` message is pinned by
+`packages/sdl/test/r1345-sdl-error-paths.test.js:110`.
 
 The same test pins the headless contract behind "`createSDL()` without hooks
 keeps Node runs working": no host, no logger, no video, no audio → `SDL_GetError()`

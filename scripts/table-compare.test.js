@@ -7,7 +7,7 @@
 // a missing row, a changed prose line).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comparable } from "./table-compare.mjs";
+import { comparable, paddedTable } from "./table-compare.mjs";
 
 const RULE_WIDE = "| --- | -------- | ------- |";
 const RULE_NARROW = "| --- | --- | --- |";
@@ -47,4 +47,36 @@ test("port-files' own page compares equal to itself", () => {
 		"| [core/Inventory.cpp](https://example/gemrb/core/Inventory.cpp) | [Inventory.js](../../packages/engine/src/core/Inventory.js) |",
 	];
 	assert.equal(comparable(page.join("\n")), comparable(page.join("\n")));
+});
+
+test("paddedTable pads every cell and widens the rule line to match", () => {
+	const lines = paddedTable(
+		["id", "finding"],
+		[
+			["A-1", "short"],
+			["B-22", "a longer one"],
+		],
+	);
+	assert.deepEqual(lines, [
+		"| id   | finding      |",
+		"| ---- | ------------ |",
+		"| A-1  | short        |",
+		"| B-22 | a longer one |",
+	]);
+	// The point of the padding: prettier's own output for this table is what a bare
+	// generator run now produces, so `prettier --check` cannot fail on a page nobody
+	// edited (the reason docs/engine/README.md carried a "follow it with prettier" note).
+	assert.equal(
+		comparable(lines.join("\n")),
+		comparable(lines.map((l) => l.replace(/ +/g, " ")).join("\n")),
+	);
+});
+
+test("paddedTable fills a short row and a missing cell rather than shifting columns", () => {
+	const lines = paddedTable(["a", "b", "c"], [["1"], ["2", "3", "4"]]);
+	assert.deepEqual(lines, ["| a | b | c |", "| - | - | - |", "| 1 |   |   |", "| 2 | 3 | 4 |"]);
+});
+
+test("paddedTable of a header only is a valid empty table", () => {
+	assert.deepEqual(paddedTable(["only"], []), ["| only |", "| ---- |"]);
 });

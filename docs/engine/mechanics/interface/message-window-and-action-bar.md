@@ -180,16 +180,19 @@ text area, **2** its scrollbar, **3** contract (`RESIZE_BOTTOM`, `GEM_PGDOWN`)
 (`MessageWindow.py:31–38,186–194`). Both maps are pinned against the installed data by
 [the stock-map test](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js).
 
-Port deviation, ledger row **ABAR-IWD2-1** (open): `bindActionsWindow` binds
-`win.getControl(i)` with no offset (`packages/engine/src/GUIScripts/ActionsWindow.js:258`),
-so an IWD2 pack would take the six merged portrait controls as slots 0–5. The clock (62) and
-the loot button (63) are the two readings upstream leaves unshifted (`ActionsWindow.py:124`,
-`:1323`) and the port has them right. The patch is one line —
-`const barOffset = isIWD2(svc) ? 6 : 0;` and `win.getControl(i + barOffset)` — and it is not
-landed because 22 existing IWD2 harnesses model the twelve slots at ids 0–11; the id sets the
-port asks for today are pinned by
-[the action-bar id test](../../../tests/interface/action-bar.iwd2.test.js), whose IWD2 case is
-the one to flip when the offset lands.
+**The port binds the same ids** (ledger row ABAR-IWD2-1, closed): `bindActionsWindow` computes
+`barOffset = isIWD2(svc) ? ACTION_BAR_CONTROL_OFFSET : 0` and binds
+`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:266–267`,
+constant at `:98–100`), so an IWD2 pack reads its twelve slots at 6–17 and every other game at
+0–11. The clock (62) and the loot button (63) are the two readings upstream leaves unshifted
+(`ActionsWindow.py:124`, `:1323`) and the port keeps those ids raw. The id sets both arms ask
+for, in order, are pinned by
+[the action-bar id test](../../../tests/interface/message-window-and-action-bar.iwd2.test.js) — `0–11, 62, 63` on
+BG2 and `6–17, 62, 63` on IWD2 — and the twelve-slot harnesses
+(`packages/engine/test/wave18-s6-iwd2-book-masks.test.js`,
+`wave18-s6-missing-rows.test.js`, `wave19-s6-01-actionbar-setters.test.js`) now model the merged
+window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portrait controls at
+0–5, so a binder that forgets the offset binds the portrait row and the suite goes red.
 
 ## Drawing and clipping
 

@@ -35,7 +35,7 @@ Read gametime.2da column DURATION using the named rows in the table. Failure to 
 The sources are GemRB `unhardcoded/<type>/gametime.2da` and the [port's iwdee composition](../../../../packages/engine/src/data/unhardcoded/iwdee.js), where bg2ee replaces the overlapping file. These are inputs to the loader, subject to [mount priority](../resources/resource-search.md). No raw KEY in the four sampled installations listed a GAMETIME.2DA. ATTACK_ROUND is copied directly. Never derive it from round ticks. For instance an IWD combat calculation can use an attack-round value of 100 alongside a spell round of 105.
 
 GemRB derives round ticks by multiplying ROUND_SECONDS by 15 and rounds per turn by
-unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:896–915`,
+unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:896–916`,
 `ReadGameTimeTable`); a table that cannot be loaded is a startup exception
 (`Interface.cpp:619–624`). Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
 

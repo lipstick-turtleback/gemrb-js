@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins **current** behaviour of docs/engine/mechanics/interface/message-window-and-action-bar.md
-// §"The action bar: twelve slots, and the controls around them", and names the missing port it
-// documents. `ActionsWindow.py:22–24` sets `ActionBarControlOffset = 6` on IWD2 ("portrait and
-// action window were merged") and `:42`, `:62`, `:75–99`, `:181`, `:248`, `:292`, `:417` read
-// every action-bar control as `i + ActionBarControlOffset`; the clock (`:124`) and the EE loot
-// button (`:1323`) keep their own ids. The port binds the twelve slots unshifted
-// (`ActionsWindow.js:258`), ledger row **ABAR-IWD2-1** (open), so the IWD2 case below asserts
-// 0–11 *today*: landing the offset means flipping that expectation to 6–17, and that row is the
-// only place the change is tracked. The two assertions that do not depend on the fix are the
-// fixed ids 62/63, which upstream reads without the offset.
+// Pins the control-id set docs/engine/mechanics/interface/message-window-and-action-bar.md
+// §"The action bar: twelve slots, and the controls around them" states. `ActionsWindow.py:22–24`
+// sets `ActionBarControlOffset = 6` on IWD2 ("portrait and action window were merged") and
+// `:42`, `:62`, `:75–99`, `:181`, `:248`, `:292`, `:417` read every action-bar control as
+// `i + ActionBarControlOffset`; the clock (`:124`) and the EE loot button (`:1323`) keep their
+// own ids. The port applies the same offset at `ActionsWindow.js:266–267`, so an IWD2 bar asks
+// for slots 6–17 and every other game for 0–11 (ledger row ABAR-IWD2-1, fixed in wave 13).
+// The 62/63 assertions are the fixed ids upstream reads without the offset.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -71,16 +69,18 @@ function bindAndRecord(gameType) {
 	return ids;
 }
 
-test("the twelve slots are controls 0–11 on every game the port binds today", () => {
-	for (const gameType of ["bg2ee", "iwd2"]) {
-		assert.deepEqual(
-			bindAndRecord(gameType),
-			[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 62, 63],
-			`${gameType}: twelve slots, then the clock and the loot button`,
-		);
-	}
-	// ABAR-IWD2-1: the iwd2 row is the documented gap — `ActionsWindow.py:22–24` shifts it by
-	// six, and the page says so. Flip this case with the patch, not before it.
+test("the twelve slots are 0–11 on BG2 and 6–17 on IWD2, then the clock and the loot button", () => {
+	assert.deepEqual(
+		bindAndRecord("bg2ee"),
+		[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 62, 63],
+		"bg2ee: twelve slots at 0–11, then the clock and the loot button",
+	);
+	// ActionsWindow.py:22–24 — the merged portrait+action window starts the row at 6.
+	assert.deepEqual(
+		bindAndRecord("iwd2"),
+		[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 62, 63],
+		"iwd2: the twelve slots are the merged window's controls 6–17; 62/63 keep their ids",
+	);
 });
 
 test("the clock and the loot button keep their own ids on both arms", () => {

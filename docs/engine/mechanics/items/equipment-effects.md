@@ -293,7 +293,7 @@ the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
 add-per-hour) is ported with `Game.restParty` (`core/Game.js:945`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
-(`:3161–3162`) is dead data on BG2.
+(`Actor.cpp:3164–3165`) is dead data on BG2.
 
 ## 7. Not ported, and how the port says so
 

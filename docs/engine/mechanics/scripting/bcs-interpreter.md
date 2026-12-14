@@ -1,6 +1,6 @@
 # BCS script execution
 
-[Executable tests](../../../tests/scripting/bcs-interpreter.test.js) · [Record laws](../../../tests/scripting/bcs-interpreter.records.test.js) · [Evaluation laws](../../../tests/scripting/bcs-interpreter.blocks.test.js) · [Target resolution](../../../tests/scripting/bcs-interpreter.targets.test.js)
+[Executable tests](../../../tests/scripting/bcs-interpreter.test.js) · [Record laws](../../../tests/scripting/bcs-interpreter.records.test.js) · [Evaluation laws](../../../tests/scripting/bcs-interpreter.blocks.test.js) · [Target resolution](../../../tests/scripting/bcs-interpreter.targets.test.js) · [Dispatch laws](../../../tests/scripting/bcs-interpreter.dispatch.test.js) · [Range units](../../../tests/scripting/bcs-interpreter.ranges.test.js)
 
 [Specification](../index.md) · [Registrations](registrations.md) · [Action queue](action-queue.md) · [Events](events.md) · [Timers](script-timers.md) · [Object selectors](object-selectors.md)
 
@@ -390,12 +390,16 @@ activation laws out of GemRB produced the map-level spec
   `CanSee` returns 1 on the range check alone (`GSUtils.cpp:581–595`, the
   iwd2 ar6102 SeeDeadMandal comment). LastSeen/LastMarked/LastTrigger
   bookkeeping remains skipped (no objects bag).
-- **`Range` (0x1b)** (`Triggers.cpp:1535–1581`): raw squared px vs `(int0+1)²`
-  (the `+1` is real — `Range(4)` accepts dist² 25), DiffMode on **int1**
-  (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. Port:
-  `core/GameScript/StatTriggerLinks.js`. The retired sim used Manhattan px
-  and always-≤; the law replaced both (this alone kills the
-  phantom dialog's 90-ft trigger).
+- **`Range` (0x1b)** (`Triggers.cpp:1535–1580`): both ends convert to
+  `SearchmapPoint` — `Pos/16` and `Pos/12`, truncated (`Region.h:96–100`) — and the
+  **squared tile** distance is compared with `(int0+1)²`
+  (`SquaredDistance` is plain dx²+dy², `Geometry.cpp:67–72`), DiffMode on **int1**
+  (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. So the unit is a 16×12 px
+  tile, not a pixel: `Range(4)` reaches five tiles (80 px on x, 60 px on y) and
+  `Range(0)` still accepts a target one tile out, because the bound is 1. Port:
+  `core/GameScript/StatTriggerLinks.js:682–713`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
+  The retired sim used Manhattan px and always-≤; the law replaced both (this
+  alone kills the phantom dialog's 90-ft trigger).
 - **Clock family** (`Triggers.cpp:3262–3288`) rides `GemRB::Schedule(mask,
 GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): `hour_sec = 300`, `hour_size = 4500`,
   day = 7200 s; JS equivalent `1 << Math.floor(((t − 2250) >>> 0 / 15 % 7200) / 300)`
@@ -442,11 +446,17 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
 - **Trigger-id binding law**: `TRIGGER.ids`/`ACTION.ids` on this disc are
   decimal except `0x2 AttackedBy`, `0x20 HitBy`, `0x2F Heard`; ids missing
   from the KEY fall back to the numeric-id handlers. The 0x4000 flag bit is never part of the opcode: the engine masks trigger ids with `& 0x3fff` (`ParseBCS.js`, `ScriptTables.js`). Handlers are looked up by the **split name** (before `(`).
+  The bit is not thrown away: an IDS value that carries it marks that slot
+  `TF_CONDITION` when the table is built, and again on the text path
+  (`GameScript.cpp:1392–1423` then `:1597–1614`, `GameScript.h:253`).
+  `MAX_TRIGGERS` is 300 (`GameScript.h:337`, the arrays at `GSUtils.h:33–38`), so a
+  value that survives the mask at or above 300 is logged and dropped instead of bound.
 
-Tests: the retired sim's `script-stats-identity.test.js` (13 pins incl. the TimeLT quirk, the
-signed/unsigned split, the Alignment nibble math, the ellipse boundary),
-the retired sim's `combat-reactions-real-disc.test.js` (real AR0601 scripts — mephit
-retaliation with the honest LeaderOf), the retired sim's `script-registry.test.js` (id binds).
+Tests: `stat-trigger-links.test.js` carries the TimeLT/Alignment stat links and their
+signed/unsigned split; [the registrations test](../../../tests/scripting/registrations.test.js)
+pins the fourteen-bit mask and the `TF_CONDITION` upgrade (`16401 & 0x3fff = 17`).
+The real-disc mephit retaliation and the `LeaderOf` refusal that the retired sim's
+`combat-reactions-real-disc.test.js` covered have no current pin.
 
 ## 11. Typed IDS operands and the EQUIP family (round 64, landed)
 
@@ -482,11 +492,24 @@ changes nothing for an unarmed actor; the ranged arm bails at
 - `Item::GetDamagePotential`.
 
 **Warning naming.** Binary records only carry numeric ids, so the
-no-handler warning resolves the symbol through ACTION.ids
-(`actionSymbolById`, ids entries scanned by `value === id`; unbound opcodes
-included) → `EQUIPRANGED (#174)`.
+no-handler warning names the record from the linked ACTION.ids table:
+`PrintAction` formats `Action: <id> <symbol>` (`GameScript.cpp:2175–2177`) and
+the `Unknown ` warning prints it before installing the empty `NoAction` in that
+dispatch slot (`:2283–2290`, `Actions.cpp:98–101`). The substitution is why an
+unbound id warns **once**: the next dispatch finds `NoAction`, which does
+nothing, and the ordinary non-blocking release still runs (`:2308–2312`;
+[pinned here](../../../tests/scripting/bcs-interpreter.dispatch.test.js)).
+The port's `executeAction` logs `Unknown Action: <getActionName(id)>`
+(`GameScript.js:639–643`), where `getActionName` is the linked table's
+`symbolOf` (`ScriptTables.js:432`, `IDSImporter.js:66–68`). It prints the symbol
+only — upstream also prints the numeric id — and it does not guard the lookup,
+so an id missing from ACTION.ids reaches the log as `undefined`.
 
-Tests: the retired sim's `script-boolean-ids.test.js` (synthetic + GRB_TEST_DATA block).
+Tests: [the dispatch pin](../../../tests/scripting/bcs-interpreter.dispatch.test.js)
+covers the name-from-the-linked-table limb, the once-per-id warning and the
+installed `NoAction`. The typed-operand law itself is pinned by
+`parse-text.test.js` (`SetInterrupt(FALSE)` → 0, `ANYONE` → 0, an unresolved
+symbol → −1), which is where the `boolean.ids` table is exercised.
 
 ## 12. Weapon reach and the AttackCore walk-or-swing (round 65, landed)
 
@@ -742,9 +765,12 @@ stacks and yields zero on a missing target (`GSUtils.cpp:2551–2569`), while
 enabled (`Triggers.cpp:890–927`). `Inventory::CountItems` sums charges
 only for entries marked `IE_INV_ITEM_STACKED` (`Inventory.cpp:263–290`).
 
-Tests in the retired sim's `script-inventory.test.js` cover a live transfer, required flags,
-the dead-slot quirk, and the compiled DOOREXIT and AR1512 triggers against
-demo resources. CRE item mounting is documented in [inventory.md](../items/item-icons-and-trade.md).
+Tests: `inventory.test.js` covers the stack/charge counting this section relies on
+(`CountItems`), `r1528-action-item-transfer-cluster.test.js` the transfer handlers,
+and `r1707-gap-audit-pins.test.js` the deferred-trigger limbs. The compiled
+DOOREXIT and AR1512 triggers against demo resources, the live transfer and the
+dead-slot quirk that the retired sim's `script-inventory.test.js` covered have no
+current pin. CRE item mounting is documented in [item-icons-and-trade.md](../items/item-icons-and-trade.md).
 
 ## 16. Compiled variable scopes
 
@@ -965,9 +991,12 @@ QueryDefault())` grants the table's line-2 default only when
     `gold = −1` and `AddGold(+1)` **mints one gold**, even from an empty
     pool (`0 > −1`). Quirk kept verbatim.
 
-Tests in the retired sim's `script-actions-take.test.js` pin the clamp, the silent
-`AddGold(0)`, the unsigned take-all, the limlim credit, the reverse
-scan's last-match rule, the STACKED split, `setflag`, every `MIC`
+Tests: `r1626-wave6-pins.test.js` pins the signed `AddGold` wrap
+(`Game.cpp:1414`), `r1528-action-item-transfer-cluster.test.js` the reverse party
+scan, the take-all drain and `TakeItemReplace`'s slot reuse, and
+`inventory.test.js` the STACKED split and the charge sum. The retired sim's
+`script-actions-take.test.js` also pinned the limlim credit,
+the `setflag` limb, every `MIC`
 limb including the lost-not-gained quirk, the message matrix across the
 `InParty` border with the `FT_ANY` mute, the `j++` re-consult, the
 `count == 1` default grant, `int0 = 0`, the `UNDROPPABLE` skip, the

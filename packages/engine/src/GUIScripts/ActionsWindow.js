@@ -95,6 +95,10 @@ const BATTLESONG_QSPELLS = ["spin151", "spin144", "spin145", "spin146", "spin147
  * as the DEF_* rows are inlined elsewhere (AREImporter.js:370–373). */
 const CHAN_HITS = "HITS";
 
+/** ActionBarControlOffset (ActionsWindow.py:22–24): IWD2's merged portrait+action
+ * window puts the twelve slots at control ids 6–17; every other game starts at 0. */
+const ACTION_BAR_CONTROL_OFFSET = 6;
+
 /**
  * HasSpellinfoSpell (Spellbook.py:150–152) — `resRef.upper() in GemRB.GetSpelldata(pc)`: the
  * spell is in the actor's spellinfo at all, charged or depleted. SetQSpellBtn asks this for
@@ -255,7 +259,12 @@ export function bindActionsWindow(win, svc) {
 	// ActionsWindow.py:125 — the alias "needs to happen before the first update or
 	// it will be a noop" (Clock.py:50 and GUICommonWindows.py:215 read ACTWIN).
 	viewAddAlias(win, "ACTWIN", 0, true);
-	const buttons = Array.from({ length: GUIBT_COUNT }, (_, i) => win.getControl(i));
+	// ActionsWindow.py:22–24 — IWD2 merged the portrait and action windows, so every
+	// action-bar control there is read as `i + ActionBarControlOffset` (:42, :62,
+	// :75–99, :181, :248, :292, :417). The clock (:124) and the EE loot button
+	// (:1323) keep their own ids below.
+	const barOffset = isIWD2(svc) ? ACTION_BAR_CONTROL_OFFSET : 0;
+	const buttons = Array.from({ length: GUIBT_COUNT }, (_, i) => win.getControl(i + barOffset));
 	createClockButton(win.getControl(62), svc); // ActionsWindow.py:124 — only packs with a dial
 	// BG2EE GUIW control 63 opens the consolidated ground pile
 	// (ActionsWindow.py:1322–1325): upstream sets OnPress only — no tooltip and no

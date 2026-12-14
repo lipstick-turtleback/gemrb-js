@@ -37,3 +37,22 @@ export function comparable(text) {
 		})
 		.join("\n");
 }
+
+/**
+ * Render a markdown table with every cell padded to its column width, which is
+ * what prettier does to a table when `npm run check` formats the tree. The
+ * generator used to emit raw rows, so `npm run port:audit` left
+ * `docs/engine/filesystem-audit.md` unformatted and the next `prettier --check`
+ * failed on a file nobody had edited — the reason the engine doc guide carried
+ * a "follow the generator with prettier" note.
+ *
+ * @param {string[]} header the header cells, in order.
+ * @param {string[][]} rows body cells, one array per row.
+ * @returns {string[]} the table's lines, header and rule included.
+ */
+export function paddedTable(header, rows) {
+	const all = [header, ...rows];
+	const widths = header.map((_, i) => Math.max(...all.map((cells) => (cells[i] ?? "").length)));
+	const line = (cells) => `| ${widths.map((w, i) => (cells[i] ?? "").padEnd(w)).join(" | ")} |`;
+	return [line(header), `| ${widths.map((w) => "-".repeat(w)).join(" | ")} |`, ...rows.map(line)];
+}

@@ -63,13 +63,18 @@ asserts sleep and helplessness.
 ## Casting, saves, and recurring effects
 
 An ordinary SPL header with casting time 4 and no mental speed
-adjustment uses 4/10 of a round. A 90-tick logical round gives
-36 ticks. The current JS scripted cast uses a fixed 60-tick
-round, giving 24 ticks for the same header. The spellbook's
-browser instant path takes neither countdown. On the scripted
-projectile path a self effect can land at cast end and the
-target effect later at impact.
+adjustment uses 4/10 of a round. BG2:EE's `gametime.2da` gives
+`ROUND_SECONDS` 6 at 15 ticks per second, so the round is 90
+ticks and the cast is 36 ticks. The scripted cast takes that
+round from the clock rather than from a constant
+(`core/Scriptable/Scriptable.js:1300`), so the oracle and the
+port agree; 24 ticks is what the same header would cost on a
+4-second round. The spellbook's browser instant path takes
+neither countdown. On the scripted projectile path a self effect
+can land at cast end and the target effect later at impact.
 `core/Scriptable/Scriptable.cpp:1346–1390`, `core/Spell.cpp:234–290`.
+The [worked-example test](../../../tests/verification/worked-examples.test.js)
+drives both rounds through the real clock, so a hard-coded round fails there.
 [Casting paths](../magic/spellcasting.md#script-casting-and-impact)
 
 For a synthetic save mask `0x05`, check spells and death in that

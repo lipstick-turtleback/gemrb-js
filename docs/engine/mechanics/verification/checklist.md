@@ -1,6 +1,6 @@
 # BG2 engine mechanics verification checklist
 
-[Case-index check](../../../tests/verification/checklist.test.js) · [Specification](../index.md) · [Worked examples](worked-examples.md)
+[Case-index check](../../../tests/verification/checklist.test.js) · [Ledger gate](../../../tests/verification/checklist.ledger.test.js) · [Specification](../index.md) · [Worked examples](worked-examples.md)
 
 Use this checklist to audit classic Baldur’s Gate II: Shadows of Amn
 behavior against the local GemRB oracle. Audit Throne of Bhaal,
@@ -323,11 +323,13 @@ there is exactly one place for each kind of record (AGENTS.md rule 7):
   `status`, and the **last** cell is the status: a disposition (`open`, `fixed`, `disproven`,
   `verified`, prose allowed after it), last rather than sixth because a finding may
   quote code containing `|`. `npm run check:ledger` (`scripts/check-found-issues.mjs`)
-  reads the ledger that way and fails on three bookkeeping slips — one Id both open and
+  reads the ledger that way and fails on four bookkeeping slips — one Id both open and
   resolved in the same file, a live `open` while the archive already records the fix,
-  and one Id resolved twice with different dispositions. It counts through floors
+  one Id resolved twice with different dispositions, and a `fixed` row still in the live
+  file (`FIXED_CEILING` is 0, since a fixed row moves to the archive verbatim in the
+  round that fixes it). It counts through floors
   (1496 rows across live + archive, 1444 in the archive), so a parse that stops seeing
-  rows fails instead of reporting a clean ledger.
+  rows fails instead of reporting a clean ledger (`scripts/check-found-issues.mjs:37–38,122,136–166`).
 - **A choice the audit forced** (a deviation, a port decision, a data-layout
   answer) is a dated entry in [decisions](../../decisions.md).
 - **Progress** is never written here: it lives in the generated

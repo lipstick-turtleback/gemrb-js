@@ -55,12 +55,12 @@ grep over the ledger therefore reports those strings by design.
 
 Run `npm run port:report` to refresh the status report, the file index, the
 generated headers and the filesystem audit, and to run the status verifier; it
-ends with Prettier so the generated pages stay formatted. The individual
-generators do not format: `npm run port:audit` writes `filesystem-audit.md`
-and `npm run port:files` (with or without `--seed`) rewrites `port-files.md`,
-both with unpadded tables. Follow either with
-`npx prettier --write docs/engine/filesystem-audit.md docs/engine/port-files.md`
-or use `port:report`, whose Prettier tail covers `docs/**/*.md`.
+ends with Prettier so the generated pages stay formatted. `npm run port:audit`
+pads its own tables (`paddedTable`, `scripts/table-compare.mjs`), so
+`filesystem-audit.md` is already Prettier-stable; `npm run port:files` (with or
+without `--seed`) rewrites `port-files.md` with unpadded tables, so follow it
+with `npx prettier --write docs/engine/port-files.md` or use `port:report`,
+whose Prettier tail covers `docs/**/*.md`.
 Use `npm run port:files -- --seed` when the oracle gains a source file,
 `npm run port:files -- --check` to check that the index and headers are
 current, and `npm run check:audit` to check the filesystem audit the same way.
@@ -115,6 +115,7 @@ Stated so a reader does not mistake a green check for the whole contract:
   page, but it runs under `npm test`, not under `check`.
 - **Progress numbers outside the generated pages** (rule 7). `port-status --check` guards its own
   file; nothing scans a hand-written page for a count or a percentage.
-- **Generated-page formatting after a bare generator run.** `port:files` and `port:audit` write
-  unpadded tables; `prettier --check` catches the result, while `port-files --check` and
-  `check:audit` are padding-blind by design. Use `npm run port:report`, which ends with Prettier.
+- **Generated-page formatting after a bare generator run.** `port:files` writes unpadded
+  tables; `prettier --check` catches the result, while `port-files --check` is padding-blind by
+  design. Use `npm run port:report`, which ends with Prettier. `port:audit` is the exception it
+  no longer needs to be: it pads its own tables, pinned by `scripts/table-compare.test.js`.

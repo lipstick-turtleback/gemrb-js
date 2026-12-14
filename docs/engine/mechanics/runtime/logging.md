@@ -1,6 +1,6 @@
 # Logging — one event shape, fixed categories, live filtering
 
-[Executable tests](../../../tests/runtime/logging.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Tick loop](tick-loop.md)
+[Executable tests](../../../tests/runtime/logging.test.js) · [Rule 12 gate laws](../../../tests/runtime/logging.gates.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Tick loop](tick-loop.md)
 
 Every engine and host diagnostic line is one **LogEvent** in one stream. You can
 filter that stream live in the browser dev console. The design keeps GemRB's
@@ -12,10 +12,10 @@ logging model and adds only what the browser console needs.
   `{}` and dispatches a `Logger::LogMessage {level, owner, message, format}`
   (`core/Logging/Logger.h:49–57`) to every `LogWriter`. Each writer has its own
   level (`Logger.h:59–73`; `Loggers/Stdio.cpp` is the console writer).
-- Levels (`Logger.h:31–40`): `INTERNAL(-1) FATAL(0) ERROR(1) WARNING(2) MESSAGE(3)
+- Levels (`Logger.h:31–38`): `INTERNAL(-1) FATAL(0) ERROR(1) WARNING(2) MESSAGE(3)
 COMBAT(4) DEBUG(5)`. Higher numbers are chattier, and `INTERNAL` cannot be
   suppressed.
-- Verbose traces are gated by **DebugMode** bits (`core/Debug.h:13–24`:
+- Verbose traces are gated by **DebugMode** bits (`core/Debug.h:15–24`:
   `CUTSCENE VARIABLES ACTIONS TRIGGERS VIEWS WINDOWS FONTS TEXT PATHFINDER
 PROJECTILES`), for example `InDebugMode(DebugMode::ACTIONS)` around the action
   trace (`GameScript/GameScript.cpp:2276–2281`) and `ScriptDebugLog(bit, …)`
@@ -189,6 +189,45 @@ unenumerable — the lines are scattered across every module, and
 `packages/engine/test/log-sites.test.js` samples them rather than proving the
 list complete. The browser console's `__grbLog` form and `localStorage` key are
 host code, covered only by the host test named above.
+
+## What rule 12's two gates actually check
+
+Two scripts enforce the mechanical half of "no silent failures", and neither is a general
+proof that nothing is swallowed:
+
+- `scripts/check-catch-logs.mjs` walks every `catch` body in `packages/engine/src`,
+  `packages/platform-node/src`, `packages/platform-web/src`, `packages/sdl/src` and
+  `apps/game`, and requires the body to contain a logging call, a `throw`, or a
+  `rule 12:` marker. Five bodies carry the marker today, in two shapes: the two reporters
+  that cannot log through themselves (`Strings/Format.js:143` would recurse through the
+  logger's own formatter; `Logging/Logging.js:57` **is** the logger) and three callers
+  whose failure is already named, or is not one (`Strings/StringConversion.js:137` —
+  `unmappedEncodings` reports an unknown label once; `apps/game/log-console.js:44`, `:66`
+  — a blocked `localStorage` means "no persisted filter"). It checks that the body **says
+  something**, not that the message names what failed.
+- `scripts/check-refusal-logs.mjs` covers only `return GEM_ERROR` in
+  `packages/engine/src`: the innermost block holding the return must log, or the function
+  must carry `rule 12: exempt`. `false` and `-1` are deliberately out of scope — a `false`
+  is a refusal in one function and an ordinary answer in the next. Two functions carry the
+  marker today: `SaveGameIterator.js:475` (`#saveFailed` is the user-facing tail of a
+  failure every caller has already logged) and `SaveGameAREExtractor.js:123` (a second
+  line would report `extractByEntry`'s refusal twice).
+
+The refusal gate is branch-level only where the branch has braces: for a braceless
+`if (x) return GEM_ERROR;` the innermost block is the function body, so a log in any
+sibling branch satisfies it (`scripts/check-refusal-logs.mjs:86–103` finds the block,
+`:104–127` decides). Read its verdict as "this refusal is not silent", never as "every
+branch reports". `logging.gates.test.js` pins the law above: the marker's spelling, the
+three ways a catch body reports (a `Log(` call, a `throw`, the marker — a value return, or
+the word "log" in a comment, is still silent), the five scanned roots with
+`node_modules`/`dist`/`data` skipped, and the refusal shapes, braceless fallback included.
+
+A guard early-return, a bare `false`/`-1` refusal, or a log line without context can
+therefore pass both gates; those stay a review law (rule 12 itself), and the extra
+observation points listed above are where this port added the lines it needed. Both
+scripts print their population on every run — at the time of writing, 152 `catch` bodies
+across 566 files (5 carrying the marker) and 37 `return GEM_ERROR` sites across 498 files —
+so the numbers move with the code; the closure is the contract, not the count.
 
 ## Bounded diagnostics
 

@@ -1,6 +1,6 @@
 # CRE V2.2 (IWD2) — the record, as three sources describe it
 
-[Offset chain + refusal test](../../../tests/resources/cre-v2-2.test.js) · [Oracle + NI chain](../../../tests/resources/cre-v2-2.oracle.test.js) · [Every row against the oracle's read stream](../../../tests/resources/cre-v2-2.strides.test.js) · [CRE V1.0](cre-v1.md) · [Specification](../index.md)
+[Offset chain + refusal test](../../../tests/resources/cre-v2-2.test.js) · [Oracle + NI chain](../../../tests/resources/cre-v2-2.oracle.test.js) · [Every row against the oracle's read stream](../../../tests/resources/cre-v2-2.strides.test.js) · [Slot-count law](../../../tests/resources/cre-v2-2.inventory.test.js) · [CRE V1.0](cre-v1.md) · [Specification](../index.md)
 
 **Status: spec only — the reader is not ported yet.** Phase 7 item 2 splits into three sub-items
 (see [`../remaining-parts-plan.md`](../../remaining-parts-plan.md) §10): 2a this document, 2b the reader
@@ -13,16 +13,17 @@ read this file and must not re-derive it from the C++.
 ## 1. Where the version sits
 
 `CRE V2.2` is IWD2's signature. `CREImporter.cpp:460–462` maps the eight signature bytes to
-`CREVersion::V2_2` (22, `core/versions.js`); `:887–904` then dispatches:
+`CREVersion::V2_2` (22 — the port's `core/versions.js` mirrors `includes/versions.h`);
+`CREImporter.cpp:887–904` then dispatches on it:
 
-| Step           | V2.2 behaviour                                                                          | Cite                  |
-| -------------- | --------------------------------------------------------------------------------------- | --------------------- |
-| signature      | `"CRE V2.2"`                                                                            | `CREImporter.cpp:460` |
-| slot counts    | quick weapons 8, quick spells 9, quick items 3                                          | `:490–493`            |
-| XP value       | **read into `ignoredFields.iwd2XPValue`, not `IE_XPVALUE`** — IWD2 has no XP value stat | `:830–834`            |
-| portrait fill  | an empty portrait is **left empty** (no `"NONE"` fill)                                  | `:878–885`            |
-| inventory size | **50** bytes per item (`ReadInventory(act, 50)`)                                        | `:901–903`            |
-| body           | `GetActorIWD2`                                                                          | `:1463–1681`          |
+| Step           | V2.2 behaviour                                                                                                                    | Cite                                |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| signature      | `"CRE V2.2"`                                                                                                                      | `CREImporter.cpp:460`               |
+| slot counts    | quick weapons 8, quick spells 9, quick items 3                                                                                    | `:490–493`                          |
+| XP value       | **read into `ignoredFields.iwd2XPValue`, not `IE_XPVALUE`** — IWD2 has no XP value stat                                           | `:830–834`                          |
+| portrait fill  | an empty portrait is **left empty** (no `"NONE"` fill)                                                                            | `:878–885`                          |
+| inventory size | **50 slots** (not bytes): `ReadInventory(act, slotCount)` takes a count and calls `SetSlotCount(slotCount + 1)` for the fist slot | `CREImporter.cpp:902`, `:1088–1090` |
+| body           | `GetActorIWD2`                                                                                                                    | `:1463–1681`                        |
 
 The first 60 bytes after the signature are read by `GetActor` before the dispatch and are therefore
 **identical to every other version**: long/short strref, MC flags, XP, gold, state, hp, max hp, anim id,
@@ -116,8 +117,15 @@ must copy the oracle's order. Then six dwords from **1522** for the innate / son
 (offset + count each), then `ItemSlotsOffset` (1546), `ItemsOffset` (1550), `ItemsCount` (1554),
 `EffectsOffset` (1558), `EffectsCount` (1562), then the dialog resref at **1566**.
 A spell page is `count × 16` bytes (`Iwd2Spell`: index, total count, memorised count, 4 bytes skipped —
-`GetIWD2Spellpage`, `CREImporter.cpp:1401–1461`) plus two trailing dwords (slot counts). Items are 50 bytes
-(`ReadInventory(act, 50)`, `CREImporter.cpp:1088–1146`), effects are the generic V1/V2 effect blocks.
+`GetIWD2Spellpage`, `CREImporter.cpp:1401–1461`) plus two trailing dwords (slot counts). An item entry is
+**20 bytes** on disc — `ItemsOffset + index × 20`, upstream's own `//20 is the size of CREItem on disc
+(8+2+3x2+4)` (`CREImporter.cpp:1125–1128`) — and the `50` the page's §1 table quotes is the V2.2 _slot
+count_, not an item size: `ReadInventory(Actor*, size_t slotCount)` (`:1088`) allocates
+`SetSlotCount(slotCount + 1)` (`:1090`), so BG/PST/IWD2 read 38/46/50 slots of 2-byte indices
+(`:893`, `:898`, `:902`) followed by that many 20-byte entries. The slot region is therefore
+`slotCount × 2 + 4` bytes — the indices, then the signed equipped slot and its header word (`:1107–1109`):
+**80 B** for classic BG2's 38 (the number [CRE V1.0](cre-v1.md) prints) and **104 B** for IWD2's 50.
+Effects are the generic V1/V2 effect blocks.
 
 `GetIWD2Spellpage` resolves each index through `ResolveSpellIndex(spellindex, level, type, kit)`; an
 unresolved index is a **logged error** (`CREImporter.cpp:1416–1419`), not a silent skip. The port

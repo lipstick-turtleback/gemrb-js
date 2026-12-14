@@ -1,6 +1,6 @@
 # Random draws, dice and deterministic replay
 
-[Executable tests](../../../tests/runtime/random-draws.test.js) · [Specification](../index.md) · [Tick scheduling](tick-loop.md) · [Script updates](../scripting/bcs-interpreter.md#3-per-tick-evaluation) · [Attack rolls](../combat/attack-resolution.md#hit-roll-and-defense) · [Encounter traces](../world/rest-encounters.md#conformance-traces)
+[Executable tests](../../../tests/runtime/random-draws.test.js) · [Seed, trace and arity](../../../tests/runtime/random-draws.trace.test.js) · [Specification](../index.md) · [Tick scheduling](tick-loop.md) · [Script updates](../scripting/bcs-interpreter.md#3-per-tick-evaluation) · [Attack rolls](../combat/attack-resolution.md#hit-roll-and-defense) · [Encounter traces](../world/rest-encounters.md#conformance-traces)
 
 A replay needs three records of what happened. First, which raw generator words were produced? Second, how were they mapped to the requested interval? Third, which game operations actually requested a value? Agreement at one level leaves the others untested. For example, two engines with identical state can roll different d20 values from the same raw word.
 
@@ -114,7 +114,7 @@ A signed minimum cannot be safely negated in its own type. The general C++ negat
 
 **Interface::Roll(dice, size, add).** For dice or size below one return add. Above 100 dice return add + trunc(dice × size / 2), with no requests. For 1 through 100 dice add RAND(1, size) independently each time. The shortcut is discontinuous. With add zero, 100d1 returns 100 and 101d1 returns 50. Neither consumes any raw words. The port uses signed 32-bit multiplication in the shortcut and JavaScript addition for the result. Restrict a portable C++ comparison to nonoverflowing operands. [LuckyRoll](../combat/attack-resolution.md#hit-roll-and-defense) has additional combat rules.
 
-A mixed trace from 5489 in the port is RAND(5,5) → 5, Roll(101,1,1) → 51, RAND(1,20) → 16, RAND(0,−6) → −1, RAND(0,99) → 71. As a forced rejection test, inject the maximum unsigned 64-bit word then zero into the port's [1,20] request. It consumes both and returns 1.
+A mixed trace from 5489 in the port is RAND(5,5) → 5, Roll(101,1,1) → 51, RAND(1,20) → 16, RAND(0,−6) → −1, RAND(0,99) → 71. As a forced rejection test, inject the maximum unsigned 64-bit word then zero into the port's [1,20] request. It consumes both and returns 1. The two seeds above, that trace, the rejection arity and the 100/101-dice discontinuity are pinned literally by [`random-draws.trace.test.js`](../../../tests/runtime/random-draws.trace.test.js).
 
 ## Why the same seed produced different dice
 

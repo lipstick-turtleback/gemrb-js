@@ -21,13 +21,23 @@ import {
 	FLOOR,
 	fileSuspects,
 	indexOracle,
+	indexPort,
+	MENTION,
+	mentionKind,
 	pageStats,
+	phantomNames,
+	portAttributed,
 	proseLines,
+	SPEC_MENTION,
 	treeSuspects,
 	verdict,
 } from "./check-spec-bare-cites.mjs";
 
-/** A throwaway oracle under grb-tmp (rule 16): `{ "core/Map.cpp": ["one", "two"] }`. */
+/**
+ * A throwaway checkout under grb-tmp (rule 16): `{ "core/Map.cpp": ["one", "two"] }`. Port sources
+ * join the same index through `indexPort`, exactly as `buildIndex` merges them in the real tree —
+ * `indexOracle` only ever sees the oracle's four extensions.
+ */
 function fixture(files) {
 	mkdirSync("grb-tmp", { recursive: true });
 	const root = mkdtempSync(join("grb-tmp", "spec-bare-cites-"));
@@ -38,7 +48,7 @@ function fixture(files) {
 	}
 	return {
 		root,
-		index: indexOracle(root),
+		index: indexPort(root, root, indexOracle(root)),
 		cleanup: () => rmSync(root, { recursive: true, force: true }),
 	};
 }
@@ -335,4 +345,145 @@ test("the ratchet's numbers are the measured ones, and the floors are not vacuou
 		"the span floor guards a scanner that stops seeing cites",
 	);
 	assert.ok(FILE_FLOOR >= 80, "the file floor guards a walk that stops finding pages");
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Wave 13: the port's own sources are candidates. A page cites `AmbientMgr.js` as readily as a C++
+// file, and `MENTION` (the sibling's law) never saw it — so a `.js` span was judged against whatever
+// C++ file happened to be named nearby. These cases pin the repair and, just as importantly, its
+// limit: the nearest-mention *reading* is advisory only, because enforcing it raised 55 false
+// suspects on the real tree (test files and module mentions alternate with oracle cites).
+
+test("SPEC_MENTION is the sibling's MENTION plus the port's extensions, not a second law", () => {
+	const cases = [
+		"Map.cpp",
+		"Interface.h",
+		"skip.py",
+		"x.mly",
+		"actions.ids",
+		"AmbientMgr.js",
+		"check-spec-bare-cites.mjs",
+	];
+	for (const name of cases) {
+		const mine = [...`see ${name} here`.matchAll(SPEC_MENTION)].map((m) => m[1]);
+		const theirs = [...`see ${name} here`.matchAll(MENTION)].map((m) => m[1]);
+		assert.deepEqual(mine, [name], `${name} is visible to the spec gate`);
+		// The superset relation: every name the sibling gate sees, this gate sees too.
+		assert.deepEqual(mine.slice(0, theirs.length), theirs);
+	}
+	// And nothing else: a number, a word and a path fragment are not files. A member access such as
+	// `picture.Frame.h` does match (the sibling's law takes any `.h`), which is why the phantom
+	// advisory filters by extension rather than trusting the regex to mean "a file".
+	assert.deepEqual(
+		[..."4.5 fps in 2 files".matchAll(SPEC_MENTION)].map((m) => m[1]),
+		[],
+	);
+	assert.deepEqual(
+		[..."`picture.Frame.h`".matchAll(SPEC_MENTION)].map((m) => m[1]),
+		["picture.Frame.h"],
+	);
+});
+
+test("a .js file is a candidate and the span is checked against its real length", () => {
+	const { index, cleanup } = fixture({
+		"plugins/MVEPlayer/MVEPlayer.cpp": Array.from({ length: 900 }, (_, i) => `oracle ${i}`),
+		"packages/engine/src/core/Audio/AmbientMgr.js": Array.from(
+			{ length: 368 },
+			(_, i) => `port ${i}`,
+		),
+	});
+	try {
+		// The AmbientMgr shape: the page says the tick is `AmbientMgr.js` … `:337–368`. Before this
+		// wave the name was invisible, the span was attributed to the C++ file named above and either
+		// "passed" a wrong number or reported an overrun against the wrong file.
+		const good = "`tick` is the background ambient driver (`AmbientMgr.js`) at `:337–368`.\n";
+		assert.deepEqual(fileSuspects(good, index), []);
+		const overrun = "`tick` is the background ambient driver (`AmbientMgr.js`) at `:337–373`.\n";
+		const found = fileSuspects(overrun, index);
+		assert.equal(found.length, 1);
+		assert.equal(found[0].kind, "overrun");
+		assert.match(found[0].detail, /max 368/, "the port file's own length, not the C++ file's");
+	} finally {
+		cleanup();
+	}
+});
+
+test("the nearest name being a .js file is an advisory, never the verdict", () => {
+	const { index, cleanup } = fixture({
+		"core/Actors.cpp": Array.from({ length: 9000 }, (_, i) => `oracle ${i}`),
+		"packages/engine/src/core/Scriptable/Actor.js": Array.from(
+			{ length: 700 },
+			(_, i) => `port ${i}`,
+		),
+	});
+	try {
+		// `feats.md`'s real shape: the paragraph names the port module and quotes an oracle span whose
+		// C++ file was named a paragraph earlier. It fits the oracle, so it is not a defect — and the
+		// advisory still shows the reader the nearest-name reading and that it does not fit.
+		const text = [
+			"**IWD2 only.** The only reader is `CREImporter::GetActorIWD2` (`Actors.cpp:1522–1524`).",
+			"",
+			"The port keeps the same loop in `packages/engine/src/core/Scriptable/Actor.js`.",
+			"",
+			"Its second branch is `:8800`.",
+		].join("\n");
+		assert.deepEqual(fileSuspects(text, index), []);
+		const advisory = portAttributed(text, index);
+		assert.equal(advisory.length, 1, "the `:8800` after the Actor.js mention");
+		assert.equal(advisory[0].cite, "Actor.js:8800");
+		assert.deepEqual(advisory[0].fits, [], "advisory: it does not fit the port file");
+		assert.equal(advisory[0].max, 700);
+	} finally {
+		cleanup();
+	}
+});
+
+test("a .js mention cannot evict the oracle file a following span was written against", () => {
+	const { index, cleanup } = fixture({
+		"core/Map.cpp": Array.from({ length: 4000 }, (_, i) => `oracle ${i}`),
+		"docs/tests/presentation/movies.test.js": Array.from({ length: 182 }, (_, i) => `t ${i}`),
+	});
+	try {
+		// The wave-13 measurement: `map-rendering.md` and `movies.md` name their own test file in one
+		// paragraph and quote the oracle in the next. A single carry let the `.js` name evict `Map.cpp`
+		// and reported 7 false suspects (max 182 against `Map.cpp:2357`).
+		const text = [
+			"The law is pinned by `movies.test.js`.",
+			"",
+			"`Map::DrawArea` (`Map.cpp`) then rasterises the stencil.",
+			"",
+			"The stencil itself is `:2357–2387`.",
+		].join("\n");
+		assert.deepEqual(fileSuspects(text, index), []);
+	} finally {
+		cleanup();
+	}
+});
+
+test("a named .js file that exists in no index is an advisory, not a missing-file suspect", () => {
+	const { index, cleanup } = fixture({
+		"core/Map.cpp": ["a", "b", "c"],
+		"plugins/FXOpcodes/handlers.js": ["a", "b"],
+	});
+	try {
+		const text = "The switch is `handlers.js`; the alias `doors.js` is older prose (`:2`).";
+		// `doors.js` names nothing — but the span resolves against the C++ file, so it is not a defect
+		// this gate may claim; the phantom list is what asks a page pass to reword.
+		assert.deepEqual(fileSuspects(text, index), []);
+		const phantoms = phantomNames(text, index).map((p) => p.name);
+		assert.deepEqual(phantoms, ["doors.js"]);
+		// A member access is not a file: `MENTION`'s bare `h` extension matches `picture.Frame.h`.
+		assert.deepEqual(phantomNames("`picture.Frame.h` and `frame.h`", index), []);
+	} finally {
+		cleanup();
+	}
+});
+
+test("mentionKind separates the two halves of the pool by extension alone", () => {
+	assert.equal(mentionKind("AmbientMgr.js"), "port");
+	assert.equal(mentionKind("docs/tests/resources/cre-v1.test.js"), "port");
+	assert.equal(mentionKind("check-spec-bare-cites.mjs"), "port");
+	assert.equal(mentionKind("Map.cpp"), "oracle");
+	assert.equal(mentionKind("Interface.h"), "oracle");
+	assert.equal(mentionKind("versions.jsx"), "oracle", "only the two port extensions");
 });

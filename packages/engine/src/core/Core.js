@@ -260,7 +260,7 @@ export class TimeStruct {
 	}
 
 	/**
-	 * ReadGameTimeTable (Interface.cpp:896–915) — verified, unit-tested (r1615-timestruct-schedule.test.js).
+	 * ReadGameTimeTable (Interface.cpp:896–916) — verified, unit-tested (r1615-timestruct-schedule.test.js).
 	 * `query(row, col)` reads the gametime.2da DURATION column; hour/day are hardcoded 300s/24h upstream.
 	 */
 	readGameTimeTable(query) {

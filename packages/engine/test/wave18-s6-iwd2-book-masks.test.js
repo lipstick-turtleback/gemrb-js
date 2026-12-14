@@ -78,6 +78,7 @@ async function bootIwd2ActionBar() {
 			getAnimationFactory: eng.cache.peekBamFactory,
 		},
 	);
+	mergeIwd2Bar(win); // the IWD2 merged window: slots at 6–17, portrait controls 0–5
 	const binding = bindActionsWindow(win, {
 		gs: eng.guiScript,
 		game: eng.game,
@@ -124,7 +125,41 @@ function memorizeInBook(pc, bookIndex, resref, level = 0) {
 	pc.spellbook.clearSpellInfo();
 }
 
-const tooltips = (win) => [...Array(12).keys()].map((i) => win.getControl(i).tooltip);
+const IWD2_BAR_OFFSET = 6; // ActionsWindow.py:22–24 — the merged portrait+action window
+
+/** Slot i of the bar, wherever the game keeps it: on IWD2's merged window (0–5 are the
+ * portrait controls) the twelve slots are ids 6–17, so a binder that forgets the offset
+ * reads the portrait controls; every other game keeps them at 0–11. */
+const slot = (win, i) => win.getControl(i + (win.iwd2BarOffset ?? 0));
+
+/** Model the merged IWD2 window over a CHU window whose slots sit at 0–11: ids 6–17 answer
+ * the twelve real buttons, 0–5 answer inert portrait controls, and the clock (62) and loot
+ * button (63) pass straight through (ActionsWindow.py:124, :1323). */
+function mergeIwd2Bar(win) {
+	const inner = win.getControl.bind(win);
+	const portrait = Array.from({ length: IWD2_BAR_OFFSET }, (_, id) => ({
+		controlId: id,
+		tooltip: "",
+		text: "",
+		state: 0,
+		supportsAction: () => false,
+		setText() {},
+		setTooltip() {},
+		setBorder() {},
+		setVisible() {},
+		getStateImage: () => 0,
+	}));
+	win.getControl = (id) =>
+		id < IWD2_BAR_OFFSET
+			? portrait[id]
+			: id < IWD2_BAR_OFFSET + 12
+				? inner(id - IWD2_BAR_OFFSET)
+				: inner(id);
+	win.iwd2BarOffset = IWD2_BAR_OFFSET;
+	return win;
+}
+
+const tooltips = (win) => [...Array(12).keys()].map((i) => slot(win, i).tooltip);
 
 test("W18-S6-02: UAW_SPELLS_DIRECT publishes 255 and lists the wizard's book 6", async () => {
 	const { eng, pc, win, binding } = await bootIwd2ActionBar();
@@ -199,7 +234,7 @@ test("W18-S6-02: UAW_SPELLS opens the book chooser and skips it for a single boo
 	// on this BG2:EE boot SetActionIcon refuses them, so the buttons stay art-less and inert
 	// (GemRB defines no Action*SpellPressed for them either — ActionsWindow.py:296).
 	assert.equal(
-		win.getControl(0).supportsAction(ControlAction.Click),
+		slot(win, 0).supportsAction(ControlAction.Click),
 		false,
 		"inert book buttons, as upstream",
 	);

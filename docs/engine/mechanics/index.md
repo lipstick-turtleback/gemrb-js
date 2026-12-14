@@ -69,7 +69,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Configuration](runtime/configuration.md)         | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps                      |
 | [Tick loop](runtime/tick-loop.md)                 | host loop, ticks, clocks, pause/fade, update order, actor scheduling                             |
 | [Pause](runtime/pause.md)                         | soft pause: what freezes, what greys, what keeps running                                         |
-| [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, live dev-console filter, every log site                        |
+| [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, live dev-console filter, every log site, rule 12's two gates   |
 | [SDL compatibility](runtime/sdl-compatibility.md) | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                      |
 
 ### Resource formats and tables

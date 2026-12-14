@@ -15,7 +15,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { comparable } from "./table-compare.mjs";
+import { comparable, paddedTable } from "./table-compare.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const check = process.argv.includes("--check");
@@ -129,13 +129,28 @@ L.push(`counterpart (port-specific helpers, header-only ports, or module splits)
 L.push("");
 L.push("## Summary");
 L.push("");
-L.push("| Area | GemRB .cpp | Ported | Missed | Engine .js | Extra |");
-L.push("| --- | --- | --- | --- | --- | --- |");
 L.push(
-	`| core | ${gemrbCoreCpp.length} | ${corePorted.length} | ${coreMissed.length} | ${engineCoreJs.length} | ${coreExtra.length} |`,
-);
-L.push(
-	`| plugins | ${gemrbPluginsCpp.length} | ${pluginPorted.length} | ${pluginMissed.length} | ${enginePluginsJs.length} | ${pluginExtra.length} |`,
+	...paddedTable(
+		["Area", "GemRB .cpp", "Ported", "Missed", "Engine .js", "Extra"],
+		[
+			[
+				"core",
+				`${gemrbCoreCpp.length}`,
+				`${corePorted.length}`,
+				`${coreMissed.length}`,
+				`${engineCoreJs.length}`,
+				`${coreExtra.length}`,
+			],
+			[
+				"plugins",
+				`${gemrbPluginsCpp.length}`,
+				`${pluginPorted.length}`,
+				`${pluginMissed.length}`,
+				`${enginePluginsJs.length}`,
+				`${pluginExtra.length}`,
+			],
+		],
+	),
 );
 L.push("");
 L.push(`Deferred by owner: **video** (movies/SDLVideo) skipped; **audio** deferred. These appear`);
@@ -168,17 +183,24 @@ for (const j of pluginExtra) L.push(`- \`plugins/${j}\``);
 L.push("");
 L.push("## Ported core .cpp → engine .js");
 L.push("");
-L.push("| GemRB | Engine |");
-L.push("| --- | --- |");
-for (const { cpp, js } of corePorted)
-	L.push(`| \`core/${cpp}\` | ${js.map((x) => `\`core/${x}\``).join(", ")} |`);
+L.push(
+	...paddedTable(
+		["GemRB", "Engine"],
+		corePorted.map(({ cpp, js }) => [`\`core/${cpp}\``, js.map((x) => `\`core/${x}\``).join(", ")]),
+	),
+);
 L.push("");
 L.push("## Ported plugin .cpp → engine .js");
 L.push("");
-L.push("| GemRB | Engine |");
-L.push("| --- | --- |");
-for (const { cpp, js } of pluginPorted)
-	L.push(`| \`plugins/${cpp}\` | ${js.map((x) => `\`plugins/${x}\``).join(", ")} |`);
+L.push(
+	...paddedTable(
+		["GemRB", "Engine"],
+		pluginPorted.map(({ cpp, js }) => [
+			`\`plugins/${cpp}\``,
+			js.map((x) => `\`plugins/${x}\``).join(", "),
+		]),
+	),
+);
 L.push("");
 
 const out = join(root, "docs/engine/filesystem-audit.md");

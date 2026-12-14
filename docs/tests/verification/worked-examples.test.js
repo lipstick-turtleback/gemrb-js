@@ -8,16 +8,22 @@
 // derived by hand from the cited oracle lines, never copied from the implementation.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TimeStruct } from "../../../packages/engine/src/core/Core.js";
 import { resolveNonCriticalAttack } from "../../../packages/engine/src/core/Scriptable/Actor.js";
 import { getRealPrice } from "../../../packages/engine/src/core/StorePricing.js";
+import { Table } from "../../../packages/engine/src/core/Table.js";
+import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
 import {
 	Actor,
 	ASI,
 	CREItem,
+	EffectQueue,
 	IE,
 	IE_INV_ITEM,
 	Inventory,
 	SAVING_THROWS,
+	SPLExtHeader,
+	Spell,
 } from "../../../packages/engine/src/index.js";
 
 /** A sell-side price request with every optional percentage switched off. */
@@ -169,4 +175,38 @@ test("an attack roll must beat the defense: a tie misses, and a sleeping target 
 		}),
 		true,
 	);
+});
+
+test("a casting time of 4 is 36 ticks on BG2:EE's round, because the round is read, not fixed", () => {
+	// Worked example: ct = 4, no mental-speed record → ct*round_size/10 (Scriptable.cpp:1379).
+	// BG2:EE ships ROUND_SECONDS 6 at 15 ticks/s, so the round is 90 ticks and the answer is
+	// 36. The old page claimed the port used a fixed 60-tick round (24 ticks); it reads the
+	// clock like the oracle does, so 60 is only what a 4-second table would give.
+	const table = new Table(UNHARDCODED_BG2EE["gametime.2da"], "gametime");
+	const time = new TimeStruct();
+	time.readGameTimeTable((row, col) => table.queryFieldUnsigned(row, col));
+	assert.equal(time.round_sec, 6, "gametime.2da ROUND_SECONDS");
+	assert.equal(time.round_size, 90, "6 s × 15 ticks");
+
+	const castTicks = (round) => {
+		const spl = new Spell();
+		spl.SpellType = 1;
+		spl.ext_headers = [new SPLExtHeader()];
+		spl.ext_headers[0].CastingTime = 4;
+		const actor = new Actor({
+			game: { time: round },
+			getSpell: () => spl,
+			makeEffectQueue: () => new EffectQueue({ roll: () => 0 }),
+		});
+		actor.Modified[IE.IE_AVATARREMOVAL] = 1; // skip the casting-glow queue (Scriptable.cpp:1387)
+		actor.SpellResRef = "TRACE";
+		actor.spellbook = { haveSpell: () => true };
+		actor.getCasterLevel = () => 6;
+		return actor.spellCast(false, null, 1);
+	};
+
+	assert.equal(castTicks(time), 36, "4 × 90 / 10");
+	assert.equal(castTicks(time), castTicks(time), "the same clock gives the same answer");
+	// A 4-second round is the only way to 24: the number follows the table.
+	assert.equal(castTicks({ round_size: 60 }), 24, "4 × 60 / 10");
 });

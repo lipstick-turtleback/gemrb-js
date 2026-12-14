@@ -18,6 +18,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	blockAt,
+	CALLEE,
 	logsIn,
 	MARKER,
 	maskSource,
@@ -138,4 +139,15 @@ test("the real tree is clean: every catch body reports or is marked", () => {
 		rows.filter((row) => row.why === "rule 12 marker").length >= 4,
 		"the four documented exemptions should stay visible",
 	);
+});
+
+test("a caller that advanced the shared CALLEE regex cannot make a logged catch look silent", () => {
+	// `CALLEE` is exported and `/gu`, so `matchAll` seeds its clone from `lastIndex`:
+	// before the guard, one `.test(…)` by any consumer made every later `logsIn` start
+	// mid-body and report this body as silent (GATE-CALLEE-1, wave 13).
+	const body = 'Log(LogLevel.ERROR, "X", "{}", error);';
+	CALLEE.test("leftover( ");
+	assert.notEqual(CALLEE.lastIndex, 0, "the fixture really did advance the shared cursor");
+	assert.equal(logsIn(body), true, "the guard resets the cursor before matching");
+	assert.equal(logsIn(body), true, "and it stays reset on the next call");
 });

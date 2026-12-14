@@ -204,7 +204,7 @@ Yes/No, then the type-specific payload, script/key/dialog and deactivated/
 active flags. `packages/engine/test/info-point.test.js` pins each branch and
 the exact Point output.
 
-### 3.3 Container (`GetContainer` :703, stride 0xC0)
+### 3.3 Container (`GetContainer` — `AREImporter.cpp:703`, stride 0xC0)
 
 name(32), pos(4), type word, lockDiff word, flags dword, trapDetect/
 trapRem/trapped/trapDetected (4× word), launchPoint(4), bbox(8 asPoints),
@@ -220,7 +220,7 @@ witness is BG2:EE `AR0706`: five containers whose `itemCount` runs 2+2+1+1+1
 and whose `itemIndex` values tile its seven-entry table exactly once
 ([shop stock test](../../../tests/resources/are-entities.shop.test.js)).
 
-### 3.4 Spawn point (`GetSpawnPoint` :996, stride 0xC8)
+### 3.4 Spawn point (`GetSpawnPoint` — `AREImporter.cpp:996`, stride 0xC8)
 
 name(32), pos(4), CRE resrefs ×10 (80), creatureCount word, difficulty
 word, spawningFrequency word (`0 → 1`!), method word (`SPF_NOSPAWN`/
@@ -230,13 +230,13 @@ word, `appearance` dword, DayChance word, NightChance word, 14 reserved
 dwords. Runtime normalization, activation, and re-arming are specified in
 [area spawn points](../world/area-spawns.md).
 
-### 3.5 Entrance (:1567, 104 B)
+### 3.5 Entrance (`AREImporter.cpp:1567`, 104 B)
 
 name(32), pos(4), face word, 66 B of garbage (preserved for save round-trip
 as `IgnoredGarbage` — we must **store raw bytes** to re-save saves that
 match the original).
 
-### 3.6 Ambient (:1225, 212 B)
+### 3.6 Ambient (`AREImporter.cpp:1225`, 212 B)
 
 name 32 raw, origin(4), radius word, pad 2, pitchVariance dword,
 gainVariance word, gain word, sound resrefs ×10 (80), soundCount word,
@@ -244,7 +244,7 @@ pad 2, interval dword (×1000 ms), intervalVariance dword (×1000 ms),
 appearance dword (schedule/day-night bits), flags dword, skip 64.
 Audio mock keeps these as data + logs playback.
 
-### 3.7 Area animation (:1184, 76 B)
+### 3.7 Area animation (`AREImporter.cpp:1184`, 76 B)
 
 name(32), pos(4), appearance dword, BAM resref(8), sequence word, frame
 word, **flags dword** (0x34; `ReadEnum` of a `uint32_t` enum), **height i16**
@@ -254,7 +254,7 @@ order is startchance _then_ skipcycle, the struct declares them the other way
 round — palette ResRef(8), unknown dword. Record-relative offsets:
 flags 52, height 56, transparency 58, startFrameRange 60.
 
-### 3.8 Automap notes (:1262, 52 B)
+### 3.8 Automap notes (`AREImporter.cpp:1262`, 52 B)
 
 point(4), strref, location word, color word, 40 B reserved (BG2 editable
 builtin notes).
@@ -263,7 +263,7 @@ builtin notes).
 
 Use the [228-byte rest record](../world/rest-encounters.md#are-v1-record) at the offset stored at 0xC0 in V1.0. The pointer includes the label. The [encounter algorithm](../world/rest-encounters.md#encounter-decision-and-state-transitions) chooses the timing and placement rules by game feature.
 
-### 3.10 Door (`GetDoor` :802, stride `0xC8` = 200)
+### 3.10 Door (`GetDoor` — `AREImporter.cpp:802`, stride `0xC8` = 200)
 
 BG2 V1.0 field table (offsets are record-relative; `AREImporter.cpp:802–993`):
 

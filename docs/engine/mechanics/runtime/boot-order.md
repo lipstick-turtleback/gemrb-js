@@ -13,9 +13,10 @@ that one starts.
 
 ## 1. Upstream order (the law)
 
-1. **`main`** (`GemRB.cpp:36–52`): `LoadFromArgs` → logging → `Interface gemrb(cfg)`
-   → `gemrb.Main()`. There is nothing between construction and the main loop.
-2. **`Interface::Interface` = Init** (`core/Interface.cpp:281–643`): search paths,
+1. **`main`** (`GemRB.cpp:36–52`): `LoadFromArgs` → logging → `SanityCheck()` (`:49`) →
+   `Interface gemrb(cfg)` (`:51`) → `gemrb.Main()` (`:52`). There is nothing between
+   construction and the main loop.
+2. **`Interface::Interface` = Init** (`core/Interface.cpp:281–674`): search paths,
    KEY, then — only `if (!config.UseAsLibrary)` — the GUI script engine and
    **`SetNextScript("Start")`** (`:404–413`, "Start is the first script executed");
    options, TLK, palettes, sounds, window manager (again `!UseAsLibrary`,
@@ -53,32 +54,83 @@ the load happens in the next `HandleFlags`. The demo's comment says why
 `SetupGame` is a separate script: "so the game loop runs and the load happens
 before other code (eg. CreatePlayer) depending on it".
 
-## 2. What the port does today (r2281) and where it differs
+## 2. What the port does today and where it differs
 
-The browser host's `boot()` (`apps/game/main.js`) is a host-ordered sequence:
-`bootEngine` → `bootEntry` decides a branch → **the host** loads the game
-(`loadSavedGame` / `loadCampaignTemplate`) and builds the party
-(`createPartyMember`, `createRandomHero`) or runs a separate pre-game loop
-(`runCharGenScreen`) that resolves a promise on `QF_ENTERGAME` → **the host**
-composes and prefetches the area, calls `changeMap`/`getMap` → **then** starts
-the frame loop.
+### 2.1 The engine side — `bootEngine` (`packages/engine/src/boot.js:2703`)
 
-| #   | Divergence                                                                                                                                                                | Upstream                                                                                                  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| D1  | `bootEngine` arms `Start` even with `config.UseAsLibrary` set (r2281)                                                                                                     | armed only `if (!config.UseAsLibrary)` (`:404–408`)                                                       |
-| D2  | Dev entries (`?debug=1`, `?chargen=0`, `?hero=random`) build the game in host code and **erase** the armed script (`clearNextScript`, a non-upstream seam)                | a dev start is a GUI script (`demo/Start.py` + `SetupGame.py`) that raises the same flags as a real start |
-| D3  | `?save=` loads the GAM from host code (`loadSavedGame`) before any frame runs                                                                                             | `SetupLoadGame` + `EnterGame` through `HandleFlags` (`GUILOAD.py:142–150`)                                |
-| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them, in host code                                              | one `Main` loop; `QF_ENTERGAME` → `ChangeMap` inside `HandleFlags`                                        |
-| D5  | Headless tests and soak probes that build a game by hand must remember `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` and clears their `EventFlag` | library users set `UseAsLibrary`; GUI tests enter through flags like the game                             |
-| D6  | A game type whose `Start` is not ported (classic iwd/how) falls back to bg2's `Start`, which refuses → the pre-game loop waits forever                                    | every pack ships its own `Start.py`                                                                       |
+One function, and its order is upstream's:
 
-D3 also carries a precondition the oracle does not have. The port's `loadSavedGame` refuses a
-session that already holds a game — "Save loading requires a fresh game"
-(`packages/engine/src/boot.js:8089–8090`) — and `pumpLoadGame` logs the refusal as `Unable to load
-game.` and rethrows so the flag pump drops the queued follow-up actions (`boot.js:8219–8224`). In GemRB,
-`LoadGame` swaps the running game's objects in place, all or none (`Interface.cpp:2507–2520`). The
-browser host does that by restarting its session, so only the engine-only fallback — a quick-load
-with no host hook — ever meets the refusal. Ledger BO-7.
+1. **Release the previous Interface** — `destroyInterface()` and then the previous boot's
+   resource cache (`boot.js:2735–2737`). Upstream tears the same objects down in `~Interface`
+   (`Interface.cpp:676–699`: `winmgr`, `worldmap`, the audio services, `gamedata`, the cache
+   tree); the port needs the same release because hosts boot again in the same realm.
+2. **The first plugin** — `registerPngPlugin({ compression })` (`:2739`): without it
+   `IsAvailable(IE_PNG_CLASS_ID)` is false and no `.png` portrait can be decoded
+   (`Interface.cpp:2276–2281`).
+3. **Config and Interface statics** — `setConfig` (`:2741`), the dictionary reset (`:2745`),
+   `QuitFlag = QF_CHANGESCRIPT` and `SetNextScript("Start")` only under `!UseAsLibrary`
+   (`:2759–2760`, `Interface.cpp:404–408,568`), empty gamectrl/worldmap and the worldmap name
+   (`:2762–2768`), the VFS config, `CachePath` and the `KeepCache` sweep (`:2770–2786`).
+4. **Game sources** — `createGameSources(filesystem, config, …)` (`:2789`) resolves the type
+   first (`detectGameType`, `core/Resources/game-sources.js:285`: an explicit `GameType` wins,
+   `auto` runs the autodetect modules), then mounts the override/unhardcoded sets
+   (`:303`) and indexes `chitin.key` (`:321`). The boot logs the keyed resource count, or
+   reports that the mount has no `chitin.key` (`:2820`, `:2826`).
+5. **gemrb.ini** — `loadGemRBINI` → `loadGemRBFeatures` → `setGameFeatures`, plus the
+   death-var format (`:2860–2868`, `Interface.cpp:1497–1604`), i.e. the GFFlags set
+   [game-features](game-features.md) documents.
+6. **Drivers** — audio (`setAudioDriver`; `NullSound` and a WARNING when the host has no
+   device, `:2900–2910`) and video (`:2931+`, `Interface.cpp:1083–1105`).
+7. **Tables** — the `gametime` table, or the vendored BG2 fallback with a warning
+   (`:2985–2999`, CLK-4 in [clocks](clocks.md)); then the TLK cache (`:3001`) and the feedback
+   seams (`:3049`).
+8. **Registries that need only the cache** — the effect-opcode registry (`:3161`) and the
+   projectile services/server (`:3443`, `:3480`).
+9. **`GameData`** — `new GameData(...)` (`:3882`), then the scalar half of gemrb.ini that
+   needs it (`loadGemRBINIScalars`, `:4256`, `Interface.cpp:1529–1600`) and the class tables
+   (`:4274`).
+10. **`Game`** — `new Game({...})` (`:5112`), then every effect plugin's initializer
+    (`Globals::Init`, `:5443+`), the script runtime (`:5473`) and the real-time tick
+    (`:7103`).
+
+Nothing in that order is a host decision. In particular detection (step 4) happens before any
+table is read, which is why a wrong `GameType` shows up as the wrong `unhardcoded` set and not
+as a missing file.
+
+### 2.2 The host side — `main.js`, `boot-entry.js`, `dev-entry.js`
+
+`boot()` (`apps/game/main.js:482`) calls `bootEngine`, then `bootEntry`
+(`apps/game/boot-entry.js`, imported at `main.js:201`) turns the URL params into one of five
+entries, in this precedence: `?save=` → save, `?debug=1` → debug party, `?hero=random` → the
+BG2 chargen shortcut (BG2-family games only), `?chargen=0` → the provisional fighter,
+everything else → `pregame` (the game's own start flow). `apps/game/boot-entry.test.js` pins
+the precedence. `pregame` is the only branch the host can refuse: `if (pregame && !eng.hasStartFlow())`
+throws by name (`main.js:889–895`, D6). Every other branch arms the dev recipe
+(`eng.armDevStart`, `main.js:897–912`), and all five then run the **one** pre-game loop,
+`runCharGenScreen` (`main.js:915`), which resolves when `QF_ENTERGAME` has been handled. Only
+after it resolves does the host compose and prefetch the entered area, call `changeMap`/`getMap`
+and start the game frame loop (`main.js:1938–2008`). The party is built inside the DevSetup
+recipe (`apps/game/dev-entry.js:190–191`), not by the host boot.
+
+So three of the six divergences this page first listed are fixed, one is still open, one is
+open by design and one is gated:
+
+| #   | Divergence                                                                                                     | Status today                                                                                                                                         |
+| --- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2760`); `r2282-dev-start.test.js`                            |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`main.js:897`, `boot.js:8369`), and `clearNextScript` survives only for headless drivers (D5) |
+| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8211–8224`)    |
+| D4  | Two loops: `runCharGenScreen`'s pre-game loop, then the host's game frame loop; area load happens between them | **open** — `apps/game/chargen-screen.js:63,69` then `apps/game/main.js:1938–2008`                                                                    |
+| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8365–8366` (`clearNextScript`, "hosts use armDevStart")                                                                |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`main.js:889–895`, `boot.js:8378`)                                                  |
+
+The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
+(`boot.js:8085`) refuses a session that already holds a game — "Save loading requires a fresh game"
+(`boot.js:8089–8090`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
+the flag pump drops the queued follow-up actions (`boot.js:8219–8224`). In GemRB, `LoadGame` swaps the
+running game's objects in place, all or none (`Interface.cpp:2507–2520`). The browser host does that by
+restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —
+a quick-load with no restart — meets the refusal. Ledger BO-7.
 
 The one genuine platform constraint is unchanged ([boot-plan.md](../../plans/boot-plan.md)
 § "The central wiring problem"): file reads are async, so area resources must be
@@ -104,7 +156,7 @@ host main
 Rules for every entry:
 
 1. **Folder open** — no host decision at all: the armed `Start` runs
-   (r2281 already gets this right).
+   (r2281 got this right; D1's library-mode gap was fixed in r2282).
 2. **Dev quickstart** (`?debug=1`, `?chargen=0`, `?hero=random`) — the host calls
    `eng.armDevStart(recipe)`, which is upstream's `SetNextScript("DevStart")` in place of
    the armed `Start` (never an erase). `GUIScripts/DevStart.js` + `DevSetup.js` are port

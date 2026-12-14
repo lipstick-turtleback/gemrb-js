@@ -1,6 +1,6 @@
 # Interface configuration law — `CoreSettings`, the CFG parse, and the clamps
 
-[Executable tests](../../../tests/runtime/configuration.test.js) · [Game features and profile defaults](game-features.md)
+[Executable tests](../../../tests/runtime/configuration.test.js) · [Game-path probe test](../../../tests/runtime/configuration.probe.test.js) · [Game features and profile defaults](game-features.md)
 
 Status: **law, verified r2162** against `_blobs_/gemrb-master/gemrb` (GemRB master). Pinned by
 `check-config-defaults.mjs` (the struct's 54 defaults against the port's constructor) plus the
@@ -76,8 +76,13 @@ Then the **clamps**, which are laws rather than conveniences:
 See [game profiles](game-profiles.md) for the later choice of type, GUI directory and expansion predicates.
 
 - `LoadFromDictionary` (`InterfaceConfig.cpp`) probes `GamePath/chitin.key`; if that is missing it tries `../chitin.key` and
-  `../../chitin.key`, adopting the parent that works, else falls back to the `demo` layouts and sets
-  `GameType = "demo"` (`:252–284`). That is why a config with no `GamePath` can still boot.
+  `../../chitin.key`, adopting the parent that works, else falls back to the `demo` layouts — `../demo/chitin.key` first,
+  then `<GemRBPath>/demo/chitin.key` — and sets `GameType = "demo"` (`:252–284`). The demo branch is reached only when
+  all three probes miss (`gameFound = false`, `:265`), so a parent hit always wins over a demo tree beside it. That is
+  why a config with no `GamePath` can still boot. The chain is pinned in
+  [configuration.probe.test.js](../../../tests/runtime/configuration.probe.test.js), which drives `fileExists` and
+  records the probe order: one probe for a valid path, `../chitin.key` before `../../chitin.key`, and `../demo` before
+  `<GemRBPath>/demo`.
 - `SanityCheck` (`:35–40`) compares the caller's version string with `VERSION_GEMRB`
   (`InterfaceConfig.h:17–18`) and logs an `error` on a mismatch — the plugin/core version handshake.
 
@@ -89,4 +94,5 @@ the clamps and the `chitin.key` probe; the filesystem helpers (`fileExists`, `pa
 `GemRBPath` comes from the host. `scripts/check-config-defaults.mjs` pins the defaults; the parse and
 clamp laws are pinned in [configuration.test.js](../../../tests/runtime/configuration.test.js) — the
 first-`=` split, the trim, `atoi`-then-cast, the `[1, 10]` and `[2, 8]` clamps, the erase law and the
-constructed `CDn` candidates.
+constructed `CDn` candidates; the `chitin.key` probe and its demo fallback have their own sibling,
+[configuration.probe.test.js](../../../tests/runtime/configuration.probe.test.js).
