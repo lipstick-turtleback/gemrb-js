@@ -252,7 +252,7 @@ Name labels follow hover or Tab (`GameControl.cpp:651–683`), and the bar also
 appears on selected and recently damaged actors as feedback in the test host.
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
-(`Actions.cpp:1656–1671,1767–1788`). It wraps in a single contrast panel and
+(`Actions.cpp:1656–1671,1767–1786`). It wraps in a single contrast panel and
 fades near the end of its six-second display (`OverHeadText.cpp:131–166`).
 The web host puts the latest positive damage amount over the target for 1.4
 seconds in its own row. Attack results and roll math remain in the game log

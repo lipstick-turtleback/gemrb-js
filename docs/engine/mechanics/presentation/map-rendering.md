@@ -318,7 +318,7 @@ inside the radius.
 `PathFinder::CalculateRandomWalkPoint(tileProps, s, circleSize, radius,
 caller ? caller->GetSpeed() : 0, outStep)`; step time comes from
 `gamedata->GetStepTime()` (JS DI seam `Map.getStepTime`). Law
-(PathFinder.cpp:169–210): zero speed → false; random 16-way deltas
+(PathFinder.cpp:169–205): zero speed → false; random 16-way deltas
 (dxRand/dyRand × 3) normalized in **tile space** (an 16×12-tile step covers equal
 ground, PathFinder.cpp:613–637 `STEP_RADIUS=2`, cap scale ≤ 1) then
 `ceil/copysign` so a step is ≥ 1 px; wander while inside

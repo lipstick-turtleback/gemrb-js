@@ -64,7 +64,7 @@ Monk unarmed APR is
 `GetMonkBonus(0, GetMonkLevel(), actor)` — monk class levels divided by
 the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 (BG2:EE: `MONK` 3, every other row 0), capped at 6
-(`core/GameData.js:1573–1596`; `GameData.cpp:820–858`).
+(`core/GameData.js:1573–1596`; `GameData.cpp:820–856`).
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:2840–2855,6689–6712,6814–6849,7455–7486`.
 [APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)

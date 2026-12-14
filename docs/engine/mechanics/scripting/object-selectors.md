@@ -137,7 +137,7 @@ The local name scan runs backwards (Map.cpp:1969–1985). A local actor failing 
 
 Direct MatchActor needs a sender and local actor ID. A missing operand succeeds once that actor exists. A present operand checks the rectangle before identifiers and omits the visibility scan. Supply no target flags to its filters. A first filter of −1 violates a native assertion. In the stored-target path, subsequent ticks use the game actor lookup and ValidTarget(flags, sender). Reset CurrentActionTarget on action release (Scriptable.cpp:494–504). See [action queue](action-queue.md).
 
-Myself clears the list, resolves the sender by ID locally or through the game when between maps, and drops GA_NO_UNSCHEDULED on insertion. LastSeenBy and LastTalkedToBy use the first actor, falling back to an actor sender. Resolve LastSeen or LastTalker in that subject’s area. LastSeenBy can also use an input proximity region if no actor supplied the memory. Clear the input before returning the remembered actor at distance zero (Objects.cpp:27–42,204–228,424–440).
+Myself clears the list, resolves the sender by ID locally or through the game when between maps, and drops GA_NO_UNSCHEDULED on insertion. LastSeenBy and LastTalkedToBy use the first actor, falling back to an actor sender. Resolve LastSeen or LastTalker in that subject’s area. LastSeenBy can also use an input proximity region if no actor supplied the memory. Clear the input before returning the remembered actor at distance zero (Objects.cpp:27–42,204–228,424–438).
 
 ## Ranked selectors
 

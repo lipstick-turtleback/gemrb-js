@@ -423,7 +423,7 @@ XP_LEARNSPELL=2 XP_PICKPOCKET=3` (`XP_PICKPOCKET` is a GemRB extension).
 - Demo XPBONUS.2DA: 3 rows; PICK_LOCK L1=250 (L6–10=400, L11–15=950,
   L16–30=1550); DISARM_TRAP L1=**1000**; LEARN_SPELL unused here.
 - `STRINGS.2DA` is POSITIONAL by `HCStrings` index (`DisplayMessage.cpp:45–74,
-113–121`; enum `includes/strrefs.h:21–215`, values counted from `Scattered = 0`):
+113–121`; enum `includes/strrefs.h:21–224`, values counted from `Scattered = 0`):
   `DoorLocked` 2, `ContLocked` 4, `DoorNotPickable` 67, `ContNotpickable` 68 (the
   enum's own spelling: capital N, lowercase p), `LockpickDone` 71,
   `LockpickFailed` 72, `PickpocketDone` 79, `PickpocketNone` 80,

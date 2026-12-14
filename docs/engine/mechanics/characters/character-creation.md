@@ -55,7 +55,7 @@ Accepting a character for a campaign writes the `gembak` export before
 entering the game. BG2 exports wrap the existing CRE bytes in a
 `CHR V2.0` header with the character name and quick slots. Export also
 writes the biography text as a separate file.
-`GUIScripts/bg2/CharGenEnd.py:120–150`, `plugins/GUIScript/GUIScript.cpp:4272–4281`,
+`GUIScripts/bg2/CharGenEnd.py:112–147`, `plugins/GUIScript/GUIScript.cpp:4272–4281`,
 `core/Interface.cpp:3780–3818`, `plugins/CREImporter/CREImporter.cpp:503–579,2625–2643`.
 
 When `PlayMode` is unset, finalization opens the export-only `GUICG:21`

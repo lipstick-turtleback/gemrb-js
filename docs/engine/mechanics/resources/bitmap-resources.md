@@ -276,7 +276,7 @@ uses the delta in steps (`ScrollView.cpp:15–62,273–358,381–390`,
 
 The browser preview recurses through the nested views in window coordinates
 and clips the content to `ContentRegion`; the scrollbar draws above that
-clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,320–338`). Animated
+clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,320–336`). Animated
 scroll transitions are ported, not deferred: a nonzero duration starts a
 `PointAnimation` (`ScrollView.cpp:331–352`), `WillDraw`/`DidDraw` draw at the
 interpolated origin and then restore the true one (`:221–234`, `ScrollView.h:34,64`), and the

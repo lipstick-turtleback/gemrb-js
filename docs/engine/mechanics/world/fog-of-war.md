@@ -9,7 +9,7 @@ axis, plus one cell in each axis unless `SMALL_FOG` is enabled. Fog
 coordinates divide pixel coordinates by 32 with truncation toward zero.
 A search cell uses its top-left pixel at (16x, 12y). Outside the mask,
 queries return false unless their respective debug flag is set
-(`TileMap.cpp:357–360`, `Map.cpp:188–195,711–725,2711–2719`,
+(`TileMap.cpp:357–360`, `Map.cpp:188–199,711–725,2711–2719`,
 `FogRenderer.h:44–54`, `Map.h:243–245`, `Bitmap.h:62–90`).
 
 **Which bits are read, and who reads them.** There are exactly four writes to the two
@@ -137,7 +137,7 @@ or the current explored bytes from a map. Visible data is transient
 
 The tuple itself is now pinned. [fog-of-war.drawmap.test.js](../../../tests/world/fog-of-war.drawmap.test.js)
 runs one `drawMap` against stubbed stencil/driver seams and reads the
-`FogMapData` the map hands the renderer (`FogRenderer.h:20–33`): the two masks,
+`FogMapData` the map hands the renderer (`FogRenderer.h:20–34`): the two masks,
 the viewport, `GetSize()`, `FogMapSize()` and `LargeFog`, in that order. Two
 corrections came out of writing it. `GetSize()` is `XCellCount * 64` by
 `YCellCount * 64` (`Map.cpp:3007–3010` → `TileMap.cpp:357–359`). `FogMapSize()`

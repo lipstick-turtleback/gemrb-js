@@ -228,7 +228,7 @@ IE_TURNUNDEADLEVEL (:3688–3695).
   :5399).
 - evilcleric = `GameScript::ID_Alignment(cleric, AL_EVIL)` at :5404–5405 — the `IE_ALIGNMENT`
   law/chaos and good/evil nibbles, **not** an EA cutoff (`ID_Allegiance` is the EA test;
-  `core/GameScript/Objects.cpp:1204–1218`); level = target level (:5408);
+  `core/GameScript/Objects.cpp:1204–1216`); level = target level (:5408);
   turnlevel += RAND(0,3) (:5409).
 - non-undead (GENERAL ≠ GEN_UNDEAD=4): only a **target** with a paladin level
   can be turned, and only by an evil cleric — `level = GetPaladinLevel()` runs on

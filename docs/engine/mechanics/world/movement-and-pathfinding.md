@@ -199,7 +199,7 @@ search-map byte. Its footprint overload is exactly
 1–8, paint radius `blocksize - 1`, touch only cells carrying `PASSABLE|TRAVEL`,
 and replace only the `PC|NPC` bits while preserving terrain and door flags.
 `PlotCircle` is second-order Bresenham, so radius one fills the full 3×3 square,
-not a plus (`TileProps.cpp:124–175`, `Geometry.cpp:130–194`).
+not a plus (`TileProps.cpp:124–175`, `Geometry.cpp:130–192`).
 `OwningTileProps::CopyFrom` deep-copies pixels without the source image or
 palette; `MakeEmpty` creates a zeroed buffer, or an empty instance for an
 invalid size (`TileProps.cpp:177–185`).
@@ -416,7 +416,7 @@ normalized ray until it reaches the pixel radius. A blocked sample picks
 a new direction and restarts from the origin, up to 16 retries. It then
 backs up until the next cell is passable or actor-occupied and installs
 one route node. Continuous walking queues a `MoveToPoint` followed by a
-fresh continuous action (`Movable.cpp:855–928`, `PathFinder.cpp:170–210`,
+fresh continuous action (`Movable.cpp:855–928`, `PathFinder.cpp:169–205`,
 `Actions.cpp:5730–5778,6089–6109`). The JS port returns failure for zero
 step time and bounds the final retreat on wholly blocked maps.
 

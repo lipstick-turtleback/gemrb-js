@@ -214,7 +214,7 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2551–2579` → port
 **One state, not two.** There is no separate THAC0 field: the to-hit base
 _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 (`CombatInfo.cpp:228–235`) and `RefreshTotal` mirrors the sum back into
-`Modified[IE_TOHIT]` from (`:207–214`). The port keeps exactly that object —
+`Modified[IE_TOHIT]` from (`:207–213`). The port keeps exactly that object —
 `ToHitStats` (`CombatInfo.js:233–250`), `SetBase` (`:283–287`),
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
@@ -245,7 +245,7 @@ generic line (`ToHit.SetGenericBonus(-generic); return ToHit.GetTotal()`,
 `SetBase(base − mod)` / `SetFxBonus(−mod)` (`CombatInfo.cpp:279–293`) — i.e.
 every bonus enters the summed total **negated** over the raw base.
 `ToHitStats::RefreshTotal` sums `base + proficiency + armor + shield +
-ability + weapon + generic + fx` (`:207–214`). The base itself is the CRE
+ability + weapon + generic + fx` (`:207–213`). The base itself is the CRE
 byte verbatim — `ToHit.SetBase(BaseStats[IE_TOHIT])` (`Actor.cpp:6739`),
 imported `ieByteSigned` (`CREImporter.cpp:1299–1301`). Conclusion: **the CRE
 ToHit byte is the THAC0 threshold**; the port's `ToHitStats` base plus its
@@ -641,7 +641,7 @@ already lands there: `convertDamageType` maps weapon header damageType 5 →
 
 The dedupe is `HasEffectWithParamPair` → `HasOpcodeWithParamPair`
 (EffectQueue.cpp:1796–1820): MATCH_OPCODE + **MATCH_LIVE_FX** (the
-`fx_live[MAX_TIMING_MODE]` table, :1300–1305 — `JUST_EXPIRED` tombstones are
+`fx_live[MAX_TIMING_MODE]` table, :1299–1304 — `JUST_EXPIRED` tombstones are
 _not_ live, unlike poison's `CountEffects` which counts them) + exact
 MATCH_PARAM2 + **"0 is always accepted as the first parameter"** — so
 `(39, 0, 0)` matches any stored p1 whose p2 is 0 among live records.

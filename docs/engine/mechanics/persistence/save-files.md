@@ -61,7 +61,7 @@ files except at load / slot listing.
 
 `WriteWorldMap` reads the Interface's current world map and map names
 (`Interface.cpp:3847–3884`). A successful `UpdateWorldMap` replaces that
-same map before the next save (`:2624–2652`).
+same map before the next save (`:2624–2650`).
 
 Load restores the GAM clock, rosters, journal and globals, then runs
 `ResolveItemExpiry` on the GAM inventories. `ChangeMap` loads the saved ARE
@@ -82,7 +82,7 @@ entries until EOF:
 
 GemRB compresses every fresh file with zlib and copies retained compressed
 records from the previous save (`Interface.cpp:3904–3937`,
-`plugins/SAVImporter/SAVImporter.cpp:83–128`, `ZLibManager.cpp:76–89`). Both the eager cache
+`plugins/SAVImporter/SAVImporter.cpp:83–122`, `ZLibManager.cpp:76–89`). Both the eager cache
 path and the lazy ARE extractor pass their records through the zlib
 decoder (`SAVImporter.cpp:44–55`, `SaveGameAREExtractor.cpp:112–118`,
 `FileCache.cpp:20–36`). Equal lengths are valid for a zlib stream.
@@ -146,7 +146,7 @@ A full 512-byte final chunk is followed by a terminating segment so the
 classic reader retains its final byte (`TlkOverride.cpp:56–76,153–193`).
 
 `CompressSave` writes the updated table after the area payloads and uses it in
-place of any copy in the running archive (`core/Interface.cpp:3895–3950`).
+place of any copy in the running archive (`core/Interface.cpp:3895–3948`).
 The port builds a compact snapshot of changed tables, preserving the encoded
 bytes and classic metadata of readable entries. Untouched tables are carried
 forward as archive payloads. A new EE table uses TOH V2 and an imported table
@@ -247,7 +247,7 @@ Other blocks (offset+count, all verified):
   pins the layout and the offset arithmetic through the writer and the
   reader, including the injected space of the PST dictionary key. Both name
   conversions follow the oracle: globals run `MakeVariable`
-  (`includes/ie_types.h:198–213`) — whitespace dropped, 32 **source** bytes
+  (`includes/ie_types.h:198–211`) — whitespace dropped, 32 **source** bytes
   counted — before the uppercase field, while KAPUTZ names take
   `WriteVariableUC` alone, so they keep no strip and no anomaly
   (`PutKillVars`, `GAMImporter.cpp:728–739`; [name fixture](../../../tests/persistence/save-files.names.test.js)).

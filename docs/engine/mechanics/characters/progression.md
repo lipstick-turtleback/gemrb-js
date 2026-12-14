@@ -11,7 +11,7 @@ journal entry, run actions, and jump to another state or DLG, or
 end the conversation. The dialogue flags determine how the world
 pauses. Authored BCS actions and scoped globals, actor locals,
 and area locals carry quest progress between conversations and
-areas. `core/DialogHandler.cpp:51–114,259–369`,
+areas. `core/DialogHandler.cpp:51–114,259–367`,
 `core/GameScript/GameScript.cpp:1859–1926,2142–2173`.
 [Dialogue runtime](../scripting/dialog.md) ·
 [Compiled variable scopes](../scripting/variables.md)

@@ -362,7 +362,7 @@ auto-equip, or a ground slot to drop the item at the selected PC's feet.
 Closing tries the backpack and then the ground. The same entry points
 enforce equipment exclusion, class and item-type usability, cursed items,
 item-specific restrictions from `item_use.2da`, and armor changes during
-combat. (`GUIScripts/bg2/GUIINV.py:24–127`,
+combat. (`GUIScripts/bg2/GUIINV.py:24–125`,
 `GUIScripts/InventoryCommon.py:32–171,753–863`,
 `plugins/GUIScript/GUIScript.cpp:9220–9615`.)
 
@@ -381,7 +381,7 @@ For a stack, Shift-click opens the quantity
 editor in window 4, with a default of half the stack. Confirming lifts the
 specified count. Multi-ability items use window 6 and refresh the weapon
 cache after changing the quick-slot header. The details window can
-use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–214,369–552,571–603,671–750,872–877,953–958,1032–1071`,
+use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–212,369–552,571–603,671–750,872–877,953–958,1032–1071`,
 `plugins/GUIScript/GUIScript.cpp:10899–10919`.)
 
 Dropping onto an eligible bag deposits into its STO, subject to capacity,
@@ -391,7 +391,7 @@ items in without changing gold, then use Done or Escape to return to
 Inventory. Right-click opens item details and double-click edits how many
 stock entries to take. Finite stock keeps the exact remainder after a partial
 transfer. (`GUIScripts/InventoryCommon.py:118–137`,
-`GUIScripts/GUISTORE.py:111–164,282–433,1050–1063,1097–1108,1300–1385`,
+`GUIScripts/GUISTORE.py:111–164,282–433,1050–1063,1097–1108,1300–1383`,
 `plugins/GUIScript/GUIScript.cpp:7206–7289,7493–7603`,
 `core/Store.cpp:270–313`.)
 

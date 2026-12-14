@@ -61,7 +61,7 @@ resize law below, not the CHU/geometry code.
   values: `SMALLDIALOG 0`, `MEDIUMDIALOG 2`, `LARGEDIALOG 6`, `DIALOGMASK 6`,
   `DIALOG 8` (`GUIDefines.py:175–181`).
 - Autoresize is per-control and per-window with the upstream bit law
-  (`View.h:47–54`, `View.cpp:567–635`): `ResizeTop 1<<0`,
+  (`View.h:47–54`, `View.cpp:567–632`): `ResizeTop 1<<0`,
   `ResizeBottom 1<<1`, `ResizeVertical 3`, `ResizeLeft 1<<3`,
   `ResizeRight 1<<4`, `ResizeHorizontal 0x18`, `ResizeAll 0x1B`. Children are
   **not** clamped to the parent — the authored flags alone keep the expand/
@@ -199,7 +199,7 @@ window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portr
 - `View::Draw` clips to the view frame, draws `DrawBackground` + `DrawSelf`,
   then **always** draws subviews (`View.cpp:187`). `DrawBackground` blits the
   solid color and then the `background` sprite at its authored position
-  (`View.cpp:204–237`) — there is no window-level `Draw` override that pads
+  (`View.cpp:204–235`) — there is no window-level `Draw` override that pads
   art beyond its width (gutter stays transparent, as above).
 - **Display resize law (the AR0604 bug):** `Video::BlitSprite` intersects the
   destination with `screenClip` (`clippedDrawingRect`, `Video.cpp:54–69`) and
@@ -277,7 +277,7 @@ control-status bit — there is no per-window visibility API in play.
   (`plugins/GUIScript/GUIScript.cpp:1087–1109`): overwrite evicts the incumbent
   by calling `RemoveScriptingRef` on **its owning object** (`GetObject()`), then
   `AssignScriptingRef`. Registry law: `ScriptEngine::GUIDict` group→id→ref
-  (`core/ScriptEngine.cpp:11–37`, collision refused), `View::ReplaceScriptingRef`
+  (`core/ScriptEngine.cpp:11–35`, collision refused), `View::ReplaceScriptingRef`
   (`core/GUI/View.cpp:895–912`) re-creates via virtual `CreateScriptingRef`,
   `RemoveScriptingRef` tombstones the slot into group `__DEL__`
   (`core/GUI/View.cpp:914–918`). Ref classes: `ViewScriptingRef`/`WindowScriptingRef`/

@@ -39,14 +39,14 @@ finishes it. The ladder, with the span for each rung (`core/GameScript/GSUtils.c
 
 1. **Resolve the resref** — from the action's numeric spell id or its explicit resref
    (`GSUtils.cpp:2255–2265`); an IWD2 marked spell uses `objects.LastMarkedSpell` instead
-   (`:2245–2253`). The result is stored in `SpellResRef` (`:2262`, `:2421`) and is the cast's
+   (`:2245–2251`). The result is stored in `SpellResRef` (`:2262`, `:2421`) and is the cast's
    identity from here on.
 2. **Resolve the level** — `SC_SETLEVEL` takes it from the action: `int0Parameter` when the action
    named a resref, `int1Parameter` when it named a spell id (`:2269–2276`). Zero means "use the
    caster's level", and it is resolved lazily at cast end, per spell type (`:954–961`).
 3. **Cheap gates, in order** — an immobile sender releases the action (`GSUtils.cpp:2281–2284`); a target that
    cannot be seen (invisible, not active-and-visible, or `IE_AVATARREMOVAL`) releases with
-   `targetunreachable` (`:2304–2320`); range and line of sight walk the caster closer and return
+   `targetunreachable` (`:2304–2318`); range and line of sight walk the caster closer and return
    (`:2321–2340`); the modal is cleared and the caster faces the target (`:2342–2349`).
 4. **`SC_AURA_CHECK`** — with a dirty aura the action simply returns and is retried next tick
    (`:2352`), never released (see [casting time](casting-time.md) for the cooldown itself).
@@ -125,7 +125,7 @@ definitions, and the bam/aoe scale factor (`core/Projectile.js:1029,
 `GameData.h:59`) at both click-to-cast gates — the hover/target-mode gate
 (`GameControl.cpp:1470`) and the click gate (`:2368`), ported at
 `core/GUI/GameControl.js:2428–2432` and `core/GUI/GameControl.js:2899–2901`.
-`core/Spell.cpp:234–289`, `core/Projectile.cpp:411–516,555–646,1303–1355,1490–2044`.
+`core/Spell.cpp:234–289`, `core/Projectile.cpp:411–516,555–646,1303–1355,1490–2042`.
 [Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../../packages/engine/test/r1340-combat-ee.test.js)
 

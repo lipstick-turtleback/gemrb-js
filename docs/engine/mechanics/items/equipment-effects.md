@@ -59,7 +59,7 @@ op-98 regen sits at index 21 (VAMPREG1/2 at 26) and op 173 at index 29
 ## 2. Equip: AddSlotEffects → GetEffectBlock(−1) → AddEffects
 
 `Inventory::EquipItem` ends with `if (effect) AddSlotEffects(slot)`
-(`Inventory.cpp:1063–1065`). `AddSlotEffects` (`:173–204`) finishes with
+(`Inventory.cpp:1063–1065`). `AddSlotEffects` (`:173–202`) finishes with
 `Owner->AddEffects(itm->GetEffectBlock(Owner, Owner->Pos, -1, index, 0))`
 (`:196`) — **usage −1 selects the equipping block** (positive usages
 select the item's spell/ability blocks).

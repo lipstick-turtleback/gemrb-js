@@ -24,7 +24,7 @@ target is `InParty` — giving `EA_CHARMEDPC` / `EA_CHARMED` / `EA_ENEMY` at
 `:1253–1258`. `Parameter2` 1/3 (and 1001/1003) additionally write `EA_ENEMY`
 into the _base_ stat unless the target is in the party (`:1204–1230`), 4/1004
 sets `SS_DOMINATION` (`:1231–1241`), and 5/1005 writes `IE_THRULLCHARM` and
-returns before `STATE_CHARMED` is ever set (`:1248–1252`). The charm snap-out
+returns before `STATE_CHARMED` is ever set (`:1248–1250`). The charm snap-out
 when the charmer hurts its victim is part of `Actor.refreshEffects`
 (see [stat modifiers](stat-modifiers.md#refresheffects-tail-limbs)). The
 [executable test](../../../tests/characters/conditions.test.js) parses the

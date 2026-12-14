@@ -222,7 +222,7 @@ its path in the source area.
 and applies an instant-permanent self effect. An unbound opcode falls
 back to the direct action. Projectile immunity can block the generated
 effect while the action still takes the effect path
-(`GSUtils.cpp:1363–1380`, `Interface.cpp:3679–3721`,
+(`GSUtils.cpp:1363–1380`, `Interface.cpp:3679–3719`,
 `EffectQueue.cpp:774–817,2277–2307`).
 
 On the first application, opcode 186 sets `Parameter6` to 1. If the

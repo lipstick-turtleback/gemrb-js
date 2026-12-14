@@ -197,7 +197,7 @@ three extra avatar tables GemRB merges are ported: `walksnd.2da`
 (`mergeWalkSounds`, r1399) and the `shadows.2da` / `wingbuff.2da` merges
 (`CharAnimations.cpp:181–216`, r1601, `r1601-avatars-shadows-wingbuff.test.js`).
 None of the three ships in the retail EE install or the demo disc
-(`grb find "<game>" "^(shadows|walksnd|wingbuff)\.2da$"` → 0 matches), so on
+(`node apps/cli/index.js find "<game>" "^(shadows|walksnd|wingbuff)\.2da$"` → 0 matches), so on
 those targets the merges find nothing to read: `getWalkSoundCount()` is 0, so
 `playWalkSound` returns at its `if (!chosenWalkSnd) return;` guard before it resolves a
 resref or reaches the audio driver.
@@ -351,7 +351,7 @@ GemRB with this install).
 
 Port: `packages/engine/src/core/Paperdoll.js` (`palettesFromImageRows`,
 `setupPaperdollPalette`, from `CharAnimations.cpp:2930–2986` and
-`Interface.h:643–662`). `MaybeUpdateMainPalette`'s reseed (`CharAnimations.cpp:281–295`)
+`Interface.h:643–662`). `MaybeUpdateMainPalette`'s reseed (`CharAnimations.cpp:281–293`)
 is `CharAnimations.maybeUpdateMainPalette` (`core/CharAnimations.js`). Tests: `paperdoll.test.js`
 (golden buffer incl. the `0xa8` gap) and `gui-paperdoll.test.js`. The first
 port (the retired `packages/core` and `apps/web` hosts) was visually verified

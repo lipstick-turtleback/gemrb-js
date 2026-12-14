@@ -160,7 +160,7 @@ RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources g
 - **Spatial law:** `SetChannelPosition` angle = `int16(AngleFromPoints*180/π +
 90)` (+180 on ≤2-channel hardware), distance = `min(255*dist/muteDistance, 255)`
   (`SDLAudio.cpp:23–34`), re-applied on config/position/listener changes
-  (`:153–158, :396–405`). Port: the same formula in `SDLAudio.js`
+  (`:153–158, :409–418`). Port: the same formula in `SDLAudio.js`
   (`setChannelPosition`), with the int16 store and the 2-channel `+180` shift;
   `@grb/sdl`'s `Mix_SetPosition` applies it per sample. It is **idempotent**
   (SDL sets absolute pan/distance per call), which matters because SDL_mixer

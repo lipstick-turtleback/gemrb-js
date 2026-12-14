@@ -77,7 +77,7 @@ One function, and its order is upstream's:
    (`:303`) and indexes `chitin.key` (`:321`). The boot logs the keyed resource count, or
    reports that the mount has no `chitin.key` (`:2820`, `:2826`).
 5. **gemrb.ini** — `loadGemRBINI` → `loadGemRBFeatures` → `setGameFeatures`, plus the
-   death-var format (`:2860–2868`, `Interface.cpp:1497–1604`), i.e. the GFFlags set
+   death-var format (`:2876–2883`, `Interface.cpp:1497–1604`), i.e. the GFFlags set
    [game-features](game-features.md) documents.
 6. **Drivers** — audio (`setAudioDriver`; `NullSound` and a WARNING when the host has no
    device, `:2900–2910`) and video (`:2931+`, `Interface.cpp:1083–1105`).

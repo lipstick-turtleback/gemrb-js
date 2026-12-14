@@ -55,9 +55,9 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   (`Map.cpp:472`).
 - **Every `gameAnimation`** (`Animation.cpp:55–124`). While frozen, `NextFrame`
   holds `time = lastTime` and sets `paused`. On the first unfrozen call it moves
-  `starttime` forward by the gap (`:94–99`), so playback resumes on the same frame
+  `starttime` forward by the gap (`:90–95`), so playback resumes on the same frame
   with no skip. `LastFrame` keeps `starttime = lastTime`. The flag is set on actor
-  stances (`CharAnimations.cpp`), area animations (`AreaAnimation.cpp:75`), VVCs
+  stances (`CharAnimations.cpp`), area animations (`AreaAnimation.cpp:76`), VVCs
   (`ScriptedAnimation.cpp`), animated tiles (`TISImporter.cpp`), projectile
   sprites (`Projectile.cpp`) and GUI button animations made with
   `A_ANI_GAMEANIM`, such as the clock's `CGEAR`/`CPEN` (`Clock.py:17,26`). Other

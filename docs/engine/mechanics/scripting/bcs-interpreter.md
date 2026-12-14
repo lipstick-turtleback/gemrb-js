@@ -400,7 +400,7 @@ activation laws out of GemRB produced the map-level spec
   `core/GameScript/StatTriggerLinks.js:682–713`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
   The retired sim used Manhattan px and always-≤; the law replaced both (this
   alone kills the phantom dialog's 90-ft trigger).
-- **Clock family** (`Triggers.cpp:3262–3288`) rides `GemRB::Schedule(mask,
+- **Clock family** (`Triggers.cpp:3262–3285`) rides `GemRB::Schedule(mask,
 GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): `hour_sec = 300`, `hour_size = 4500`,
   day = 7200 s; JS equivalent `1 << Math.floor(((t − 2250) >>> 0 / 15 % 7200) / 300)`
   — 2250 = the dawn hour offset GemRB folds into `GameTime`
@@ -518,7 +518,7 @@ GetVisualRange())`, both in feet. `GetVisualRange`
 (`Scriptable.cpp:1644–1652`) is the IE_VISUALRANGE (147) stat; CRE import
 seeds 28 (`CREImporter.cpp:827` ← `Scriptable::VOODOO_VISUAL_RANGE`,
 `Scriptable.cpp:34`). The other side, `weaponInfo[hand].range`, comes from
-`Inventory::CacheWeaponInfo` (`Inventory.cpp:1419–1465`) reading the ITM
+`Inventory::CacheWeaponInfo` (`Inventory.cpp:1419–1544`) reading the ITM
 **extended-header Range column** (u16 @0x0e): melee ⇒ the striking header's
 `Range + 1` (`:1515`), ranged ⇒ the launcher header's `Range + 1` (`:1483`
 — "projectile has no effect on it"). The `+1` means the fists ITM (Range 0) reaches **1 ft**, and the bare-hand case is not a special limb because
@@ -596,7 +596,7 @@ no radius correction** (contrast the Scriptable overload `:1606–1645` that
 adds 3 × mover radius, plus 3 × target radius for ST_ACTOR; §12). So a BashDoor
 approach walks **onto** the waypoint/position; the walk keeps the action
 queued while `InMove()`, releases the instant the walk refused to start
-(`:1672–1679`). Otherwise `CureInvisibility` (`Actions.cpp:6632`) + `SetTargetMode
+(`:1669–1679`). Otherwise `CureInvisibility` (`Actions.cpp:6632`) + `SetTargetMode
 (Attack)` (presentation) + `TryBashLock(actor)` + `ReleaseCurrentAction()` —
 **release on success and failure alike** (`Actions.cpp:6638`).
 
@@ -609,8 +609,8 @@ difficulty 0 is bash-friendly). Fail → `DisplayMsgAtLocation(failStr, FT_ANY,
 XPCHANGE)` at the target, **nothing else** (the mount stays locked and
 bashable). Success → `AddTrigger(trigger_unlocked, actor->GetGlobalID())` —
 the **unqualified** call lands on `this`, i.e. on the **door/container**, not
-the basher (`:160`), then `ImmediateEvent()` + `ResetTargetMode()`
-(`:161–162`; the engine calls its `resetTargetMode` service). `Door::TryBashLock` (`Door.cpp:317–324`) is
+the basher (`:165`), then `ImmediateEvent()` + `ResetTargetMode()`
+(`:166–167`; the engine calls its `resetTargetMode` service). `Door::TryBashLock` (`Door.cpp:317–324`) is
 the highlightable body with `DoorBashFail`/`DoorBashDone`, plus
 `SetDoorLocked(false, true)` and `Flags |= DOOR_BROKEN` (16): the bash
 **unlocks but never opens** the door, and because only `== 100` bails,
@@ -908,7 +908,7 @@ DS_NONAME)` under the `HasFeedback(FT_ANY)` gate
   with `world.thieving.strings` as the HC→strref resolver; the demo has
   no `STRINGS.2DA`, so raw HC ordinals (`strrefs.h:42/43` — `GotItem`
   20, `LostItem` 21) pass through.
-- `TakePartyGold` (demo ACTION.ids 117, `Actions.cpp:2908–2922`)
+- `TakePartyGold` (demo ACTION.ids 117, `Actions.cpp:2908–2920`)
   clamps `gold = min(PartyGold, int0)` under an **unsigned** compare —
   `int0 = -1` wraps above any gold and takes everything — then calls
   `Game::AddGold(−gold)` (`Game.cpp:1414–1426`: `if (!add) return` is
@@ -1132,7 +1132,7 @@ today. The laws, in citation order:
   IDs**, retargets those already in the destination area to its scriptable
   (`:4321`), and destroys nothing.
 - **ForceSpellPoint(Range) (`Actions.cpp:2731–2739` →
-  `SpellPointCore` `GSUtils.cpp:2407–2520`)**: SC flags =
+  `SpellPointCore` `GSUtils.cpp:2407–2517`)**: SC flags =
   NOINTERRUPT|SETLEVEL and NOINTERRUPT|RANGE_CHECK. The SETLEVEL limb
   reads the level operands **inverted** against `SpellCore`
   (`:2429–2435` vs `:2271–2275`): the number form takes the caster level
@@ -1162,7 +1162,7 @@ the CRE index error for an out-of-range record, since `ReadItem` also returns
 null for authored `no_drop` rolls (`CREImporter.cpp:1119–1134`,
 `Interface.cpp:3464–3474`).
 
-Op 215 `PlayVisualEffect` (`FXOpcodes.cpp:6123–6200`), once logged as
+Op 215 `PlayVisualEffect` (`FXOpcodes.cpp:6123–6195`), once logged as
 unported in this session, now has its engine handler (`fxPlayVisualEffect`
 in `plugins/FXOpcodes/handlers.js`).
 
@@ -1364,7 +1364,7 @@ index and leave the effects entry intact (Interface.cpp:2737–2760).
   `helptype.ids`. Class uses effective class. A match marks the
   resolved actor. The help-shout producer sets both the event and
   the stored ID (GameScript.cpp:72/209–210,
-  Triggers.cpp:3395–3403/3440–3507, Map.cpp:1623–1645).
+  Triggers.cpp:3395–3403/3440–3507, Map.cpp:1623–1642).
 - For the encounter slice, `IsForcedRandomEncounterActive` tests
   existence of the supplied area in the world map
   (Triggers.cpp:4831–4838).
