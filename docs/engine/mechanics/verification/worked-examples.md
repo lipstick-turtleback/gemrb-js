@@ -2,6 +2,7 @@
 
 [Gameplay index](../index.md) ·
 [Verification checklist](checklist.md) ·
+[Tick-level pins](../../../tests/verification/worked-examples.ticks.test.js) ·
 [Executable tests](../../../tests/verification/worked-examples.test.js) ·
 [Combat vectors](../../../tests/verification/worked-examples.combat.test.js)
 
@@ -102,6 +103,10 @@ regeneration tick is 62. This separates poison's clock boundary
 from regeneration's per-record timer. It also separates poison
 damage resistance from the poisoned state.
 `plugins/FXOpcodes/FXOpcodes.cpp:1921–2024,3478–3535`.
+[The tick pin](../../../tests/verification/worked-examples.ticks.test.js) drives the
+regeneration deadlines (45, 46, 61, 62) through the real `State:Regenerating`
+handler; poison's `GameTime % timeStep` gate stays a source reading because that
+handler also constructs a nested effect.
 [Poison and regeneration](../items/equipment-effects.md)
 
 ## Access checks, inventory, and merchant price

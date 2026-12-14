@@ -1,6 +1,6 @@
 # Avatar tables → body animation files (the avatars.2da law)
 
-[Executable tests](../../../tests/presentation/avatar-selection.test.js) · [VHR suffix switch](../../../tests/presentation/avatar-selection.vhr.test.js) · [Walk-sound merge](../../../tests/presentation/avatar-selection.walksnd.test.js) · [Animation stances](animation-stances.md) · [Draw order](draw-order.md) · [Gap: real BAM art](#gap-real-bam-art)
+[Executable tests](../../../tests/presentation/avatar-selection.test.js) · [Palette measurements](../../../tests/presentation/avatar-selection.palette.test.js) · [VHR suffix switch](../../../tests/presentation/avatar-selection.vhr.test.js) · [Walk-sound merge](../../../tests/presentation/avatar-selection.walksnd.test.js) · [Animation stances](animation-stances.md) · [Draw order](draw-order.md) · [Gap: real BAM art](#gap-real-bam-art)
 
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
@@ -304,22 +304,26 @@ its actual CRE source and verifies its initialized area backlink.
 ## Body palette law (`USE_PALETTE` column, `SetupColors`)
 
 The avatar row's col 6 (`USE_PALETTE`) decides how the body BAM's palette is
-chosen (`SetupColors(type)`, `CharAnimations.cpp:496–553`):
+chosen (`SetupColors(type)`, `CharAnimations.cpp:496–583` — the branch ends at
+`:555` and the colour-mod tail that calls `SetupRGBModification` runs to `:582`):
 
 - **`"1"`** → keep the embedded BAM palette (`:533–535`). Correct for the
   monster families (`MGLC`/`MIMP`/`MDKN` …) — their art ships with its own
   colors.
 - **any other non-`"0"`** → GemRB loads a special gradient palette file
-  `"{Base4}_{pal2}"` (`:535–548`). **Not ported** — the BG2 demo census
-  contains only `0` and `1` for visible creatures, so this branch is
-  unreachable there (deviation).
+  (`:535–548`), named from the row in three forms (`:536–542`):
+  `"{Base4}_{pal2}"` in general, `"{Base4}_{pal2}{c}"` for a `NINE_FRAMES`
+  avatar where `c` is `'1' + UnderType(type)` as a character, and
+  `"{Base4}{pal2}B"` for `MFIE` (upstream's "hack for magic golems"). **Not
+  ported** — the BG2 demo census contains only `0` and `1` for visible
+  creatures, so this branch is unreachable there (deviation).
 - **`"0"`** (humanoid paperdolls: `CHMB1`, `CDMB1`, `MDGU1` …) → the embedded
   palette is **replaced**: `*pal = SetupPaperdollColours(Colors, UnderType
 (type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars
   rendered as rainbow garbage: their embedded palette is dummy gradient bytes
   meant to be overwritten.
 
-`SetupPaperdollColours` (`:2930–2986`) rebuilds a 256-entry palette from the
+`SetupPaperdollColours` (`:2930–2987`) rebuilds a 256-entry palette from the
 CRE per-slot color indices (`Colors`, see below):
 
 - shift `s = Clamp(8 * type, 0, 31)`; every entry is `palette >> s` — a
@@ -338,20 +342,35 @@ CRE per-slot color indices (`Colors`, see below):
 - finally `buffer[1] = (0,0,0,255)` — the shadow slot, opaque black; entry 0
   stays the transparent color key.
 
-The gradient table is `mpalette.bmp` (`[resources] Palette16 = MPALETTE`,
-vendored `unhardcoded/bg2ee/gemrb.ini:56`, in `packages/engine/src/data/unhardcoded/bg2ee.js`), loaded by
-`LoadPalette<16>`-style code (`Interface.h:643–662`): one palette per **BMP
-row**, clipped to `size` entries — the file is 12×120 @24bpp → 120 gradients
-× 12 colors. Row order is a direct top-down mapping, **no flip** (empirically
-confirmed: row 0 = dark reds, which is what makes the Shadow Thief render
-correctly). `decodeBmp` already yields top-left-origin RGBA.
+The gradient table is `MPALETTE`: `[resources] Palette16 = MPALETTE` is line 56
+of the vendored `unhardcoded/bg2ee/gemrb.ini`
+(`packages/engine/src/data/unhardcoded/bg2ee.js`), with `Palette32` on line 57 and
+`Palette256 = MPAL256` on 58 — re-read in
+[the palette measurement test](../../../tests/presentation/avatar-selection.palette.test.js).
+`LoadPalette<16>`-style code (`Interface.h:643–662`) makes one palette per **BMP
+row** and clips each row to `size` entries; `GetPalette16` (`Interface.h:400`)
+answers row `idx` and falls back to row 0 out of range. The bitmap itself is game
+data: the oracle checkout carries `unhardcoded/pst/MPALETTE.bmp` (32 wide × 79 rows
+@24bpp) and `mpal256.bmp` (256 × 120 @24bpp, the `Palette256` source, in
+`bgee`/`bg1`/`pst`/`iwd`), while the `bg2ee` pack carries no bitmap at all (both
+measured), so the engine reads the game's own `mpalette.bmp` through the normal
+resource path. A 12-wide file therefore fills 12 of the 16 entries per row and
+leaves 12…15 at the default (the shape `paperdoll.test.js:36–39` pins). Row order
+is a direct top-down mapping, **no flip** (empirically confirmed: row 0 = dark
+reds, which is what makes the Shadow Thief render correctly). `decodeBmp` already
+yields top-left-origin RGBA.
 
 CRE colors: four palettes (body/weapon/shield/helmet) × seven slots; BG2 CREs
 store the **body** palette as 7 bytes at `0x2C8` (`CREImporter.cpp:849–858`;
-`plugins/CREImporter/CREImporter.js` reads exactly that). `SetupColor`'s `randcolr.2da`
-randomization (`:761–800`) is a **pass-through** — the table is absent from
-the demo install, so colors arrive verbatim (documented deviation; same in
-GemRB with this install).
+`plugins/CREImporter/CREImporter.js` reads exactly that). `CREImporter::SetupColor`
+(`:761–800`) then remaps every colour byte at or above the table's first key (the
+random indices start at 200) through `randcolr.2da`: each column above 0 is one
+index, its rows 1..N are that index's replacement gradients, the pick is a uniform
+`RAND(0, rows-1)`, and an index the table does not name logs an error and falls
+back to the first column's browns (`:787–799`). **The table is not absent**: both
+the BG2 demo and BG2:EE index `randcolr.2da` (type `0x3F4`), measured by
+[the palette measurement test](../../../tests/presentation/avatar-selection.palette.test.js),
+so this is a live path; the port implements it (`CREImporter.js:101–135`).
 
 Port: `packages/engine/src/core/Paperdoll.js` (`palettesFromImageRows`,
 `setupPaperdollPalette`, from `CharAnimations.cpp:2930–2986` and
@@ -405,7 +424,7 @@ ColorMod group (`Actor.cpp` ColorModStorage = 8 entries per PaletteType):
   (:2901–2903). ApplyMod semantics (ADD/HARD/BRIGHTEN/TINT clamps) are the
   existing law; `dest.a = src.a` always (:2745ff).
 
-**SetupPaperdollColours (CharAnimations.cpp:2930–2983)** — the paperdoll
+**SetupPaperdollColours (CharAnimations.cpp:2930–2987)** — the paperdoll
 palette from `Actor::Colors`:
 
 - `s = Clamp(8*type, 0, 31)`; gradient index value = `colors[idx] >> s`
