@@ -221,7 +221,7 @@ Pick-mode door click runs `GameControl::TryToPick`
 (`GameControl.js:1040–1041`), which queues `PickLock([-1])` or
 `RemoveTraps([-1])` (`:2134`).
 
-## 8. BCS actions (`Actions.cpp:2572–2591` / `2594–2611` / `2520–2569` / `2612–2655`)
+## 8. BCS actions (`Actions.cpp:2572–2591` / `2593–2610` / `2520–2569` / `2612–2654`)
 
 - **OpenDoor** (`GameScript.cpp:839`): resolve the object; **null door ⇒
   return with NO `ReleaseCurrentAction`** (`:2576–2578`) — the script retries
@@ -233,7 +233,7 @@ Pick-mode door click runs `GameControl::TryToPick`
   caller that passes **`addTrigger = false`** (no open trigger on BCS open);
   release.
 - **CloseDoor** (`GameScript.cpp:575`): same null-door and TryUnlock quirk
-  (`:2598–2600`, `:2605–2606`), then `SetDoorOpen(false, false, 0)` — openerID
+  (`:2597–2599`, `:2604–2606`), then `SetDoorOpen(false, false, 0)` — openerID
   0 and `addTrigger` **default true**, so BCS close _does_ queue
   harmlessclosed/closed. Release.
 - **ToggleDoor** (`GameScript.cpp:834` as `"nidspecial9"` + `AF_BLOCKING`;
@@ -246,37 +246,39 @@ Pick-mode door click runs `GameControl::TryToPick`
   modal → `TryToPick`, illusion → return, `Cast`+spell → spell — see
   bcs-interpreter §13). Laws kept verbatim, differences from OpenDoor:
   the door is looked up **by global ID** in the sender's area
-  (`GetDoorByGlobalID :2622`), a **null door RELEASES** (`:2624–2627`, unlike
+  (`GetDoorByGlobalID :2621`), a **null door RELEASES** (`:2622–2625`, unlike
   OpenDoor's retry), out of range **walks** instead of giving up
-  (`MoveNearerTo(Sender, *p, 40, MNT::None) :2651–2652` — keep running;
+  (`MoveNearerTo(Sender, *p, 40, MNT::None) :2649–2650` — keep running; 40 is
+  `MAX_OPERATING_DISTANCE`, tripled to 120 under `AREA_OVERRIDE`,
+  `GameScript.cpp:53`,`:1743–1745`;
   MNT::None walk-that-never-started releases per the GSUtils law), and the
-  **unlock refusal RELEASES** after saying so (`:2645–2646`): custom
+  **unlock refusal RELEASES** after saying so (`:2642–2643`): custom
   `LockedStrRef` under `DOOR_LOCKEDINFOTEXT` 0x8000 (`Door.h:33`, iwd2,
   ungated, `SOUND|SPEECH`) else `HCStrings::DoorLocked` under `FT_MISC`
-  (`:2634–2638`), plus `trigger_failedtoopen 0xaf` (`Scriptable.h:182`,
-  `:2640`) on the **door** with the actor gid. Success:
+  (`:2631–2635`), plus `trigger_failedtoopen 0xaf` (`Scriptable.h:182`,
+  `:2636`) on the **door** with the actor gid. Success:
   `SetDoorOpen(!IsOpen(), TRUE, actorGID)` (`:2647`) — playsound TRUE and
   `addTrigger` default TRUE, the opposite of OpenDoor's trigger-less pass —
-  then `SetWait(1)` before release (`:2653–2654`). Our sim: `action.int0`
+  then `SetWait(1)` before release (`:2652–2653`). Our sim: `action.int0`
   lookup in `owner.map ?? world.currentMap`; the iwd2 custom-string leg reads
   `door.flags & DOOR_LOCKEDINFOTEXT` + `door.openFailureText`.
 - **PickLock** (`GameScript.cpp:844` `"picklock"` `AF_BLOCKING`, real
   ACTION.ids name; `Actions.cpp:2520–2569`): queued by
-  `GameControl::TryToPick` (`GameControl.cpp:1826–1832`) for
+  `GameControl::TryToPick` (`GameControl.cpp:1824–1835`) for
   ST_DOOR/ST_CONTAINER when `!(Trapped && TrapDetected)` (else RemoveTraps;
   ST_ACTOR → PickPockets). Non-Actor or unresolved target → release
   (`:2523–2531`); **ST_DOOR already open → release, no message**
-  (`:2536–2541`), pos/distance via `GetClosestApproach` (`:2542`);
+  (`:2539–2545`), pos/distance via `GetClosestApproach` (`:2546`);
   **ST_CONTAINER**: pos = container `Pos`, distance plain
   `Distance(Pos, actor)` with **no radius term** — the `Point×Scriptable`
   overload (`Core.cpp:36–41`; port `distance` in `core/Core.js`;
-  `:2543–2546`), in contrast to BashDoor's container limb which subtracts
+  `:2548–2551`), in contrast to BashDoor's container limb which subtracts
   the sender's radius (`Core.cpp:44`, `Actions.cpp:6620`); any other type
-  → release (`:2547–2549`). In range, `TryPickLock` runs **only when
+  → release (`:2552–2554`). In range, `TryPickLock` runs **only when
   `IsLocked()`** (`:2558–2561`) — door/container dispatch per §7 with the
   mount's strings (container custom fail = ARE `openFailureText` (`AREFormat.js:608`), else
   `HC.ContNotpickable`); beyond 40 px: same `MoveNearerTo` walk branch as
-  ToggleDoor (`:2563–2566`). `SetWait(1)` + release (`:2567–2568`).
+  ToggleDoor (`:2564–2566`). `SetWait(1)` + release (`:2568–2569`).
 - **RemoveTraps** (`GameScript.cpp:894`, `Actions.cpp:2439–2518`): **landed
   round 74** — the full law is §12; door + container limbs ported, the
   ST_PROXIMITY/InfoPoint trap subsystem remains backlog (§10).

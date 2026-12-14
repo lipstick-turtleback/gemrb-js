@@ -78,7 +78,7 @@ and probes CHU existence (`GUICommon.py:21–71`). EE ladder:
 h≥768 && w>1200 && GUIW13 → GUIW13; else GUIW10`; classic games use
 `GUIW08`/`GUIW`. The host passes `canvas.width/height` (the backing store the
 SDL window set, i.e. the video mode) plus `gameData.exists(name, IE_CHU_CLASS_ID)`
-as the probe seam (`apps/game/main.js:842–847`), so a demo disc lacking
+as the probe seam (`apps/game/main.js:842–851`), so a demo disc lacking
 `GUIW13/19/20` lawfully falls to `GUIW10`.
 
 ## Message-window background (MWinBG)

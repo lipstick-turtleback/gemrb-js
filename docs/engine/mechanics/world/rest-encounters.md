@@ -149,6 +149,60 @@ function checkRest(h, hours, day, s) {
   }
   return 0;
 }
+
+// The driver: three vectors the model must answer, so the fence can fail. The service is a
+// double; `place` spends the budget the model passes it, which is what ends the while loop.
+const service = (over = {}) => ({
+  classicIwd: false,
+  level: 1,
+  hof: 0,
+  advanced: 0,
+  messages: 0,
+  placed: 0,
+  draw: (lo) => lo,
+  advance: function (hours) {
+    this.advanced += hours;
+  },
+  probe: () => true,
+  message: function () {
+    this.messages++;
+  },
+  place: function (ref, walk, budget) {
+    this.placed++;
+    if (budget) budget.count++;
+    return true;
+  },
+  ...over,
+});
+const host = (over = {}) => ({
+  creatureNum: 1,
+  enabled: 1,
+  maximum: 1,
+  dayChance: 1,
+  nightChance: 1,
+  difficulty: 1,
+  creatureRefs: ["creature"],
+  strrefs: [100],
+  randomWalkDistance: 0,
+  ...over,
+});
+const closed = service({ draw: () => 99 });
+console.assert(
+  checkRest(host({ dayChance: 50 }), 3, true, closed) === 0,
+  "a failed chance roll returns 0",
+);
+console.assert(
+  closed.advanced === 3 && closed.placed === 0,
+  "the guard advances the clock and places nothing",
+);
+const bg2 = service();
+console.assert(checkRest(host(), 8, true, bg2) === 8, "a successful roll sleeps the whole window");
+console.assert(bg2.messages === 1 && bg2.placed === 1, "one message, one placement");
+const iwd = service({ classicIwd: true });
+console.assert(
+  checkRest(host({ maximum: 3 }), 8, true, iwd) === 7,
+  "the IWD arm returns hours - 1",
+);
 ```
 
 ### Conformance traces

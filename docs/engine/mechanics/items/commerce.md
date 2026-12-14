@@ -88,9 +88,10 @@ GemRB's donation flow charges the amount and rolls for a rumour with
 `min(donarumr.RUMORRATE × donation, 100)`. The current reputation
 row in `reputati.2da` supplies the threshold (column 8) and the
 increase (column 4) — and that is what the port does:
-`increaseReputation` reads `repmod` row 8 as the donation threshold, adds
-`reputati` row 4, then rolls the rumour with
-`min(donarumr.RUMORRATE × donation, 100)` (`GUIScripts/GUISTORE.js:1661–1667`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
+`increaseReputation` reads `reputati` column 8 as the donation threshold and
+adds column 4 (`GUIScripts/GUISTORE.js:1728–1734`); the rumour roll is the
+donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
+(`:1815–1820`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,
 `core/GameData.cpp:672–685`.
 [Reputation scale and script rules](../characters/progression.md#reputation)

@@ -449,7 +449,7 @@ receives the containing Window reference. Window tracks controls through
 these notifications, so a scrollbar attached to a TextArea retains its
 authored ID. Removing a subtree clears pointer tracking for its descendants
 and offers focus to an eligible remaining control
-(`core/GUI/View.cpp:419–488,534–561`, `core/GUI/Window.cpp:79–119`).
+(`core/GUI/View.cpp:419–488,534–553`, `core/GUI/Window.cpp:79–119`).
 
 A scriptable view's `Window` attribute is the owning `Window` returned by
 `View::GetWindow()`, not its immediate `superView`; nested controls can have a

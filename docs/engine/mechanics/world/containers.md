@@ -138,7 +138,7 @@ STR bonus via `GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`mechanics/characters/
 `LuckyRoll(1, 10, bonus, 0)`, fail iff `roll < LockDifficulty ||
 LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, `GUIColors::XPCHANGE`, `Highlightable.cpp:160`),
 nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:185`) queued **on the container**
-(unqualified `AddTrigger` lands on `this`, `:160`), `CONT_LOCKED` cleared
+(unqualified `AddTrigger` lands on `this`, `:165`), `CONT_LOCKED` cleared
 (`SetContainerLocked(false)`, `Container.cpp:83–90`), the `ContBashDone` display (`FT_ANY`, no
 colour, `Container.cpp:144`),
 `ResetTargetMode()` through the `resetTargetMode` service. The body shared with the door variant (`Door.tryBashLock`) is `Highlightable.tryBashLock` (`core/Scriptable/Highlightable.js`), pinned by `batch63-highlightable.test.js`.

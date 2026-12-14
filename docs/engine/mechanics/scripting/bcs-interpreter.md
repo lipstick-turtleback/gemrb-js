@@ -1138,7 +1138,7 @@ today. The laws, in citation order:
   (`:2429–2435` vs `:2271–2275`): the number form takes the caster level
   from **int0 — the spell number itself**, the resref form from int1. Kept
   verbatim. Point casts run the payload chain off `LastTargetPos`
-  (`Triggers.cpp:4231–4240`) so `SpellCastOnMe` never fires; projectiles
+  (`Triggers.cpp:4231–4234`) so `SpellCastOnMe` never fires; projectiles
   deliver to the **caster** (`Projectile.cpp:411–441`), and the point path
   skips `CanCast`/`AuraCooldown` under NOINTERRUPT. Deviations: no AoE
   spread around the point (single impact), no LOS check.

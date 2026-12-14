@@ -65,8 +65,8 @@ export function overlayCellBlend(layeredWater, cell, indices) {
  * @property {RgbaSurface} surface floor + overlay layers, wed.width*64 × wed.height*64
  * @property {ReturnType<typeof parseAreEntities>} entities decoded ARE entity sections
  * @property {{cells: Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null,alpha:number}>}>, tiles: Map<number, Uint8Array>, water: Map<number, Uint8Array[]>}} anim
- *   animated water cells (see composeAreaView) — host recomposites them at 15 fps; each
- *   layer carries the feature-gated mask tile and overlay alpha (overlayCellBlend)
+ *   water cells for `floor: true` only (the live `floor: false` path nulls them): the bake's
+ *   frame-0 descriptors; `TileOverlay.draw` cycles each cell's frame, nothing else composites.
  * @property {?ReturnType<typeof parseSearchmap>} searchmap PathMapFlags grid (null when the area ships no SR.bmp)
  * @property {Array<{name: string, closed: boolean, cells: Array<{x: number, y: number, secondary?: Uint8Array}>}>} doorArt
  *   WED door entries: `name` upper-case short name (ARE doors match on it,
