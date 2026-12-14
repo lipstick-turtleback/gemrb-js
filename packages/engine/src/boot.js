@@ -368,6 +368,7 @@ import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_BGEE,
+	UNHARDCODED_HOW,
 	UNHARDCODED_IWD,
 	UNHARDCODED_IWD2,
 	UNHARDCODED_IWDEE,
@@ -2424,6 +2425,11 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
 	// INIConfig (icewind.ini vs baldur.ini, iwd/gemrb.ini:53), StepTime 637 vs 566 (:61),
 	// MaxFXOpcode 265 vs 317 (:64) and HasEXPTABLE 1 vs 0 (:105).
 	iwd: UNHARDCODED_IWD,
+	// UNHARDCODED-HOW-1 (wave 22): HoW's ini is neither bg2's nor iwd's — 49 of its 111 keys
+	// differ from bg2's and 5 from iwd's (how/gemrb.ini:43 MovieFont NORMAL vs REALMS2, :64
+	// MaxFXOpcode 296 vs 265, :70 WindowTitle "Icewind Dale: Heart of Winter", :116
+	// HasSpecificDamageBonus 1 vs 0, :148 SelectiveMagicRes 1 vs 0).
+	how: UNHARDCODED_HOW,
 	bg2ee: UNHARDCODED_BG2EE,
 	iwd2: UNHARDCODED_IWD2,
 	bgee: UNHARDCODED_BGEE,
@@ -2438,12 +2444,9 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
 export function loadGemRBINI(gameType, logger = mainLogger) {
 	const set = GEMRB_INI_BY_TYPE[gameType];
 	if (!set) {
-		// A type with no vendored set (how, the last of the unsequenced packs of §12; iwd got one
-		// in IWD-PROF-1, bg1 in BG1PROF-1) keeps BG2's engine
-		// setup, which is what the always-bg2ee-first mount + bg2 fallback gave it; a missing
-		// setup must be visible, not silent (rule 12). bg1 had no entry until BG1PROF-1.
-		// engine setup, which is what the always-bg2ee-first mount + bg2 fallback gave it
-		// before; a missing setup must be visible, not silent (rule 12).
+		// A type with no vendored set (every upstream directory is keyed since wave 22; a mod or a
+		// future game id is not) keeps BG2's engine setup — what the bg2 fallback gave it before —
+		// and a missing setup must be visible, not silent (rule 12).
 		logTo(
 			logger,
 			LOG_LEVEL.WARNING,

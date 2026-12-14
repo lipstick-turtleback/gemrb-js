@@ -109,8 +109,10 @@ test("bg1's gemrb.ini sets RandomBanterDialogs, bg2's clears it (Actor.cpp:3713â
 		warning: (...args) => collected.push(["warning", ...args]),
 		error() {},
 	};
-	loadGemRBINI("how", unvendored);
-	assert.equal(warned("how"), true, "an unvendored type still says it fell back");
+	// Every upstream type is keyed since wave 22 (how was the last), so the probe is a game id
+	// upstream does not ship.
+	loadGemRBINI("iwd3", unvendored);
+	assert.equal(warned("iwd3"), true, "an unvendored type still says it fell back");
 });
 
 test("mounting bg1's profile resolves bg1's tables and not bg2's", () => {

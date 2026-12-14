@@ -108,6 +108,8 @@ test("a classic IWD game mounts its own pack plus the shared one", async () => {
 		.filter((source) => /Unhardcoded|Override/u.test(source.getDescription()))
 		.map((source) => [source.getDescription(), source.path]);
 	assert.deepEqual(sources, [
+		// OVR-HOW-1 (wave 22) keyed IWD's high-priority set too: three files, identical to how's.
+		["GemRB Override", "override/iwd"],
 		["shared GemRB Override", "override/shared"],
 		["GemRB Unhardcoded data", "unhardcoded/iwd"],
 		["shared GemRB Unhardcoded data", "unhardcoded/shared"],

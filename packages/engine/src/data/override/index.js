@@ -13,5 +13,7 @@ export { OVERRIDE_BG1 } from "./bg1.js";
 export { OVERRIDE_BG2 } from "./bg2.js";
 export { OVERRIDE_BG2EE } from "./bg2ee.js";
 export { OVERRIDE_BGEE } from "./bgee.js";
+export { OVERRIDE_HOW } from "./how.js";
+export { OVERRIDE_IWD } from "./iwd.js";
 export { OVERRIDE_IWD2 } from "./iwd2.js";
 export { OVERRIDE_SHARED } from "./shared.js";

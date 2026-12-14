@@ -32,6 +32,7 @@ SET_TRAPS        24336       24186       137
 `,
 });
 
+export { UNHARDCODED_HOW } from "./how.js";
 export { UNHARDCODED_IWD } from "./iwd.js";
 export { UNHARDCODED_IWD2 } from "./iwd2.js";
 export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";

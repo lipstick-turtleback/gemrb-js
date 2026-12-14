@@ -44,7 +44,7 @@ const OUT = process.argv[3] || "packages/engine/src/data/override";
 const NOT_A_RESOURCE = new Set(["CMakeLists.txt", ".DS_Store"]);
 
 // Only the game types the port targets today are vendored; upstream also ships
-// override/{bg1,bgee,iwd,iwd2,pst,how} — add a row when a game type is ported
+// override/pst, the last of the nine — add a row when that game type is ported
 // (rule 15: per-game data stays in per-game seams).
 const DIRS = [
 	["bg2ee", "OVERRIDE_BG2EE"],
@@ -66,6 +66,12 @@ const DIRS = [
 	["iwd2", "OVERRIDE_IWD2", ["drmtxt2.2da", "efftext.2da", "skillrac.2da"]],
 	// r2276: BG:EE — upstream's override/bgee is the single EE-engine wildmag.2da.
 	["bgee", "OVERRIDE_BGEE"],
+	// OVR-HOW-1 (wave 22): classic IWD and Heart of Winter. Three files each — baldur.bcs (994
+	// B), drmtxt2.2da (0 B) and efftext.2da (225 B) — and the two directories are byte-identical
+	// to each other, so the key buys presence, exactly like OVR-BG1-1's bg1 row. Keying only
+	// `how` would leave classic IWD on `override/shared` while HOW got IWD's own bytes.
+	["iwd", "OVERRIDE_IWD"],
+	["how", "OVERRIDE_HOW"],
 	["shared", "OVERRIDE_SHARED"],
 ];
 // .bcs and .vvc stay binary: these copies are compiled/binary despite the

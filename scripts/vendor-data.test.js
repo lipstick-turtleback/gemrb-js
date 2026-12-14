@@ -51,7 +51,8 @@ function regenerate(script, tree) {
 }
 
 test("the unhardcoded generator reproduces packages/engine/src/data/unhardcoded byte for byte", () => {
-	// Every pack the script owns, `bg1` included (BG1PROF-1, wave 17). `iwdee.js` and
+	// Every pack the script owns, `bg1` included (BG1PROF-1); `how` since UNHARDCODED-HOW-1
+	// (wave 22). `iwdee.js` and
 	// `iwdee-patch.js` are hand-written modules beside the outputs, which is why they are absent
 	// here: the script does not write them.
 	assert.deepEqual(regenerate("vendor-unhardcoded.mjs", "packages/engine/src/data/unhardcoded"), [
@@ -59,6 +60,7 @@ test("the unhardcoded generator reproduces packages/engine/src/data/unhardcoded 
 		"bg2.js",
 		"bg2ee.js",
 		"bgee.js",
+		"how.js",
 		"index.js",
 		"iwd.js",
 		"iwd2.js",
@@ -69,12 +71,15 @@ test("the unhardcoded generator reproduces packages/engine/src/data/unhardcoded 
 
 test("the override generator reproduces packages/engine/src/data/override byte for byte", () => {
 	// `bg1` is OVR-BG1-1 (wave 18): two resources, and the directory's CMakeLists.txt is not one.
+	// `iwd`/`how` are OVR-HOW-1 (wave 22): three resources each, byte-identical to each other.
 	assert.deepEqual(regenerate("vendor-override.mjs", "packages/engine/src/data/override"), [
 		"bg1.js",
 		"bg2.js",
 		"bg2ee.js",
 		"bgee.js",
+		"how.js",
 		"index.js",
+		"iwd.js",
 		"iwd2.js",
 		"shared.js",
 	]);

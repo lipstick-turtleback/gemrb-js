@@ -63,6 +63,15 @@ const DIRS = [
 	// built bgee on bg1: every bg2ee file wins an overlap, and the iwd-only files fill in
 	// the rest (data/unhardcoded/index.js composes UNHARDCODED_IWDEE; decisions.md r2275).
 	["iwd", "UNHARDCODED_IWD"],
+	// UNHARDCODED-HOW-1 (wave 22): Heart of Winter's own set, 390 files / 340 475 bytes. It is
+	// close to `iwd` but not a copy — 386 names in common of which 372 are byte-identical and
+	// 14 differ (avatars.2da, clab{drui,pala,rngr}.2da, damage.2da, effects.ids, gemrb.ini,
+	// overlay.2da, pdolls.2da, pictures.2da, savegame.2da, strings.2da, terrain.2da,
+	// walksnd.2da), `how` adds four files `iwd` lacks (difflvls.2da, fatiimm.spl, island00.2da,
+	// poisimm.spl, 1 234 bytes) and lacks `iwd`'s mpal256.bmp. Upstream mounts the whole dir
+	// (Interface.cpp:395), so it is vendored whole rather than composed from iwd: a composition
+	// would have to subtract mpal256.bmp to stay faithful.
+	["how", "UNHARDCODED_HOW"],
 	// r2276: upstream's own BG:EE set (183 files), selected by engine.lua engine_mode = 0.
 	["bgee", "UNHARDCODED_BGEE"],
 	["shared", "UNHARDCODED_SHARED"],
