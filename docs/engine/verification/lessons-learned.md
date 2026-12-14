@@ -1676,3 +1676,43 @@ reported **25 blank-edge spans before, 0 after** the tier was repaired; the four
 errors that no cite gate could ever see (the `STATE_CANTMOVE` mask, "both entrances",
 the `START:2DA` row that no install ships, the `- 10` sign) were caught only by reading
 the data — three of them are now pinned by censuses over the installs.
+
+## Lesson 65 — a ratio is a claim with an owner, and an ownerless one drifts
+
+**What happened.** The wave-32 sweep of prose numbers found the ratio `51 of 112` ini keys in three
+places (`decisions.md:230`, `:245` — the log — and `found-issues-archive.md:71`). Both operands were
+true and the ratio was still wrong at the unit it claimed: **51 is the count of differing lines**, and
+the count of differing **keys** is **49 of 112**. The unit was written down only in a test comment —
+`packages/engine/test/iwd-profile.test.js:11`: "of the 112
+keys in the two files, 49 differ (51 differing _lines_ — the extra two are a comment and a blank)" —
+and `mechanics/runtime/game-profiles.md:145` had carried 49 all along. The same shape appears one step
+over: of the prose `chain step N` claims that resolve, four name the wrong position (18 where
+`check-manifest-test-refs` is 22, 20 where `check-decisions-log` is 21, and 24 where
+`check-doc-test-names` is 25, twice). Each of those is an **ordered pair** (gate, position) whose owner
+is the `check` value in `package.json`.
+
+**Why it is hard to notice.** A ratio reads as arithmetic, so a reader checks the arithmetic (112
+keys? yes) and stops: both operands are true, only the relation is false. Nothing on the page side
+asserts "49" and "112" together, so no gate sees the drift, and the file that did assert both sat in
+another subsystem. A census taken with a text diff counts lines; restated as a property of records it
+counts keys — the two differ by exactly the comments and blank lines nobody counted.
+
+**Rule.** A ratio names its **owner**: the test that asserts both numbers, or the input a reader can
+re-measure with the command printed beside it. A ratio with neither is deleted, or turned into a dated
+sentence plus a link. State the unit in the sentence ("49 of the 112 keys", never "49 of 112
+different"), because the same census at another unit is a different claim. Where the owner is a test,
+assert the pair in one object so it cannot drift half-way —
+`assert.deepEqual(seen, { files: 3155, exact: 3152, padded: 3 })` in the
+census test `docs/tests/resources/cre-v1.test.js` — and a "0 of N" needs only its N
+(`docs/tests/resources/ids-symbols.max.test.js` asserts the 72 at `tables.length`).
+
+**Check.** Measured 2026-12-14: 17 prose ratios on 15 lines of live non-plan pages (the log, the
+archive and the ledger excluded). Six were opened and re-measured: four are arithmetic examples owned
+by the formula beside them (`10 of 100` and `18 of 100` in `combat/saving-throws.md:39`, `96 of 100`
+in `magic/wild-surge.md:81`, `2 of 3 charges` in `verification/worked-examples.md:125`), two are dated
+censuses owned by a test (above). Zero wrong in that sample; the wrong sites were both history files
+(the log and the archive), which rule 7 forbids rewriting — which is why the
+step-claim scanner prints log drift as `history` and lets `check-decisions-log` archive it instead of
+rewriting it. `docs/engine/archive/decisions/` (32 files, 54 849 lines, 6 034 file-qualified cites,
+6 381 ranges) stays outside the cite and span gates for the same reason: every entry there is verbatim
+history, and a gate that made it pass would be destroying the evidence it exists to keep.

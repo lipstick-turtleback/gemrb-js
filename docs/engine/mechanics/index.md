@@ -29,12 +29,12 @@ For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/READM
 | 1        | [Character creation and campaign start](characters/character-creation.md) | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, equipment, gold, and the starting area, coordinates and facing. |
 | 2        | [Party, movement, and exploration](world/exploration.md)                  | Selection and orders, clocks and pause, searchmap, visibility, doors, traps, travel, encounters and map notes                                                     |
 | 3        | [Combat and survival](combat/attack-resolution.md)                        | Weapon reach, attacks per round, THAC0, AC, damage, ranged attacks, defenses, death, and recovery.                                                                |
-| 4        | [Spells, saving throws, and effects](magic/spellcasting.md)               | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and state changes.                                                          |
-| 5        | [Inventory, equipment, and loot](items/inventory.md)                      | Item records, charges, stacking, equip slots, worn effects, containers, random treasure, and consumed items.                                                      |
-| 6        | [Merchants, inns, and temples](items/commerce.md)                         | Buy/sell prices, stock and restrictions, identification, the steal check, drinks, rooms, cures, and donations.                                                    |
+| 4        | [Spells, saving throws, and effects](magic/spellcasting.md)               | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and duration.                                                               |
+| 5        | [Inventory, equipment, and loot](items/inventory.md)                      | Item records, charges, stacking, equipment slots, worn effects, containers, random treasure, and consumed items.                                                  |
+| 6        | [Merchants, inns, and temples](items/commerce.md)                         | Buy/sell prices, stock and restrictions, identification, theft, drinks, rooms, cures, and donations.                                                              |
 | 7        | [Dialogue, quests, and advancement](characters/progression.md)            | Scripted recruitment, journal entry, XP sharing, level-up, class progression, and reputation.                                                                     |
-| 8        | [Saving and restoring a campaign](persistence/campaign-state.md)          | The `AF_NOSAVE` autosave rule, quicksave, area state, save slots and files, and the state that survives reload.                                                   |
-| 9        | [Rendering the game world](presentation/rendering.md)                     | Tiles, how EE water composes, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB.                                          |
+| 8        | [Saving and restoring a campaign](persistence/campaign-state.md)          | Save refusal order, `AF_NOSAVE`, the travel autosave, quicksave, area state, save slots and files, and the state that survives reload.                            |
+| 9        | [Rendering the game world](presentation/rendering.md)                     | Tiles, water layering, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB.                                                 |
 
 ## How to verify a rule
 
@@ -80,7 +80,7 @@ covered twice, merge it into one page instead of adding a second.
 | [2DA format](resources/2da-format.md)               | Stream decoding, row and column boundaries, defaults and numeric search                              |
 | [IDS symbols](resources/ids-symbols.md)             | Header probes, duplicate entries, lookup direction, script prototypes and the port table             |
 | [Talk tables](resources/talk-tables.md)             | TLK V1, string selection, sound playback, tokens and localized strings                               |
-| [INI files](resources/ini-format.md)                | Section parsing, duplicate keys and the replacement rule, typed lookups and the `;` comment rule     |
+| [INI files](resources/ini-format.md)                | Section parsing, duplicate sections, the last value of a key, typed lookups and the `;` comment rule |
 | [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements                         |
 | [Game data tables](resources/game-data-tables.md)   | `GameData` table cache: `FindTableValue`, resref tables, fists, item sounds and use                  |
 | [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3152 of 3155 demo, 4733 of 4735 BG2:EE)           |
@@ -101,7 +101,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Rest encounters](world/rest-encounters.md)                   | ARE rest record, interrupt chances, spawn budgets, IWD timing and EE extension fields                         |
 | [Party rest](world/party-rest.md)                             | Eligibility, roster order, item and spell recharge, automatic healing, repeats and dreams                     |
 | [Movement and pathfinding](world/movement-and-pathfinding.md) | DoStep arithmetic, navmap, searchmap flags, pathfinding, LOS                                                  |
-| [Fog of war](world/fog-of-war.md)                             | fog of war, exploration, visible-area rays                                                                    |
+| [Fog of war](world/fog-of-war.md)                             | fog of war, exploration, the visible mask and its rays                                                        |
 | [Doors](world/doors.md)                                       | door state machine, BashDoor/pick/disarm, art swap                                                            |
 | [Containers](world/containers.md)                             | ground containers, random treasure, TileMap pick law, map notes                                               |
 | [World map](world/worldmap.md)                                | WMP records, area and link tables, reveal bits, distances, and the travel/encounter path                      |
@@ -113,9 +113,9 @@ covered twice, merge it into one page instead of adding a second.
 | [Character creation](characters/character-creation.md) | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, equipment, gold, and the starting area, coordinates and facing. |
 | [Progression](characters/progression.md)               | Scripted recruitment, journal entry, XP sharing, level-up, class progression, and reputation.                                                                     |
 | [Stat modifiers](characters/stat-modifiers.md)         | combat hit chain: THAC0/APR/GetDefense/LuckyRoll, typed damage, ability rows                                                                                      |
-| [Conditions](characters/conditions.md)                 | STATE_* mask, condition apply and remove                                                                                                                          |
-| [Modal states](characters/modal-states.md)             | modal actions (bard song, turn undead, stealth) and their tick cost                                                                                               |
-| [Feats](characters/feats.md)                           | IWD2 feat table, the BlindFight Dexterity bonus and the Fortitude save                                                                                            |
+| [Conditions](characters/conditions.md)                 | STATE_* bits, condition apply and remove                                                                                                                          |
+| [Modal states](characters/modal-states.md)             | modal actions (bard song, turn undead, stealth) and their per-tick processing                                                                                     |
+| [Feats](characters/feats.md)                           | the IE_FEATS bitfield, the BlindFight Dexterity AC bonus and the Fortitude save                                                                                   |
 | [Thieving](characters/thieving.md)                     | lockpick/bash/trap-detect/disarm/pickpocket laws                                                                                                                  |
 
 ### Combat and survival
@@ -129,29 +129,29 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Magic and effects
 
-| Chapter                                                      | Scope                                                                                                    |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| [Spellcasting](magic/spellcasting.md)                        | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and state changes. |
-| [Spellbook and learning](magic/spellbook-and-learning.md)    | known/memorized books, learn/scribable rules                                                             |
-| [Casting time](magic/casting-time.md)                        | mental speed and the CastingSpeedModifier cap in how SpellCast computes casting time                     |
-| [Time Stop](magic/time-stop.md)                              | Opcode 231, duration preparation, the owner's immune state, projectile freeze and expiry                 |
-| [Sequencer and contingency windows](magic/casting-window.md) | GUIMG sequencer and contingency editors, stored-spell confirmation, `CountEffects`                       |
-| [Spell disruption](magic/spell-disruption.md)                | hit/damage disruption, concentration checks                                                              |
-| [Spell protection](magic/spell-protection.md)                | spell-level absorption (op 102), the decrementing twin (op 201), globe overlay markers (op 155/156)      |
-| [Spell cast opcode](magic/spell-cast-opcode.md)              | Spell:Cast (op 146) forced casts via the action bridge                                                   |
-| [Wild surge](magic/wild-surge.md)                            | wild surge roll, wildmag.2da surge table, EFFECT_TAMING opcodes, HandleHardcodedSurge                    |
-| [Effects](magic/effects.md)                                  | effect record, timing modes, queue add and remove, opcode dispatch                                       |
-| [Projectiles](magic/projectiles.md)                          | PRO decode, travel, impact, cast-through-projectile                                                      |
-| [Opcode census](magic/opcode-census.md)                      | per-opcode usage measured from the shipped SPL/ITM data, with the section that derives each one          |
+| Chapter                                                      | Scope                                                                                               |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| [Spellcasting](magic/spellcasting.md)                        | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and duration. |
+| [Spellbook and learning](magic/spellbook-and-learning.md)    | known/memorized books, the learn roll and scribable scrolls                                         |
+| [Casting time](magic/casting-time.md)                        | mental speed and the CastingSpeedModifier cap in how SpellCast computes casting time                |
+| [Time Stop](magic/time-stop.md)                              | Opcode 231, duration preparation, the actor's immune stat, projectile freeze and expiry             |
+| [Sequencer and contingency windows](magic/casting-window.md) | GUIMG sequencer and contingency editors, stored-spell confirmation, `CountEffects`                  |
+| [Spell disruption](magic/spell-disruption.md)                | hit/damage disruption, concentration checks                                                         |
+| [Spell protection](magic/spell-protection.md)                | spell-level absorption (op 102), the decrementing twin (op 201), globe overlay markers (op 155/156) |
+| [Spell cast opcode](magic/spell-cast-opcode.md)              | Spell:Cast (op 146) forced casts via the action bridge                                              |
+| [Wild surge](magic/wild-surge.md)                            | wild surge roll, wildmag.2da surge table, EFFECT_TAMING opcodes, HandleHardcodedSurge               |
+| [Effects](magic/effects.md)                                  | effect record, timing modes, queue add and remove, opcode dispatch                                  |
+| [Projectiles](magic/projectiles.md)                          | PRO decode, travel, impact, cast-through-projectile                                                 |
+| [Opcode census](magic/opcode-census.md)                      | per-opcode usage measured from the shipped SPL/ITM data, with the section that derives each one     |
 
 ### Items and trade
 
-| Chapter                                               | Scope                                                                                                          |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [Inventory](items/inventory.md)                       | Item records, charges, stacking, equip slots, worn effects, containers, random treasure, and consumed items.   |
-| [Equipment effects](items/equipment-effects.md)       | ITM equipping fx, AC/weapon dice, regeneration, poison                                                         |
-| [Item icons and trade](items/item-icons-and-trade.md) | stack model, slot-matrix equip, icons, paperdoll                                                               |
-| [Commerce](items/commerce.md)                         | Buy/sell prices, stock and restrictions, identification, the steal check, drinks, rooms, cures, and donations. |
+| Chapter                                               | Scope                                                                                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [Inventory](items/inventory.md)                       | Item records, charges, stacking, equipment slots, worn effects, containers, random treasure, and consumed items. |
+| [Equipment effects](items/equipment-effects.md)       | ITM equipping fx, AC/weapon dice, regeneration, poison                                                           |
+| [Item icons and trade](items/item-icons-and-trade.md) | stack model, slot-matrix equip, icons, paperdoll                                                                 |
+| [Commerce](items/commerce.md)                         | Buy/sell prices, stock and restrictions, identification, theft, drinks, rooms, cures, and donations.             |
 
 ### Scripts, dialogue and quests
 
@@ -163,7 +163,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Action queue](scripting/action-queue.md)          | Response dispatch, overrides, waits, the interruptible flag and cancellation                                                                                                                                                  |
 | [Script events](scripting/events.md)               | Event records, delivery, matching, LastTrigger, effect visibility and clearing                                                                                                                                                |
 | [Script variables](scripting/variables.md)         | Scope resolver, quest flags, arithmetic, bit tests, GAM and ARE records, actor locals                                                                                                                                         |
-| [Script timers](scripting/script-timers.md)        | Numeric IDs, deadline variables, random interval, expiry, wrap and save behavior                                                                                                                                              |
+| [Script timers](scripting/script-timers.md)        | Numeric IDs, deadline variables, random duration, expiry, wrap and save behavior                                                                                                                                              |
 | [Object selectors](scripting/object-selectors.md)  | BCS operands, allegiance and class predicates, visibility, ranked targets and stored targets                                                                                                                                  |
 | [Dialog](scripting/dialog.md)                      | DLG runtime + DialogHandler transitions                                                                                                                                                                                       |
 | [Banter](scripting/banter.md)                      | party selection, area comments, boredom and voice slots                                                                                                                                                                       |
@@ -171,23 +171,23 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Saving and loading
 
-| Chapter                                         | Scope                                                                                                           |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [Campaign state](persistence/campaign-state.md) | The `AF_NOSAVE` autosave rule, quicksave, area state, save slots and files, and the state that survives reload. |
-| [Save files](persistence/save-files.md)         | save dir layout, GAM/ARE/WMP, compression, port round-trip                                                      |
+| Chapter                                         | Scope                                                                                                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [Campaign state](persistence/campaign-state.md) | Save refusal order, `AF_NOSAVE`, the travel autosave, quicksave, area state, save slots and files, and the state that survives reload. |
+| [Save files](persistence/save-files.md)         | save dir layout, GAM/ARE/WMP, compression, port round-trip                                                                             |
 
 ### Rendering, animation and media
 
-| Chapter                                                | Scope                                                                                                                    |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| [Rendering](presentation/rendering.md)                 | Tiles, how EE water composes, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB. |
-| [Draw order](presentation/draw-order.md)               | draw/z-order stack, ground circles                                                                                       |
-| [Map rendering](presentation/map-rendering.md)         | area load/memory, terrain tiles, wall stencils, lighting, area animations, caches, and the frame as a call list          |
-| [Animation stances](presentation/animation-stances.md) | stance/facing/orientation enum, walk cycles                                                                              |
-| [Avatar selection](presentation/avatar-selection.md)   | avatars.2da lookup, BAM blocks, horizontal reflection                                                                    |
-| [Audio](presentation/audio.md)                         | Audio system — architecture law, port map, and polish plan (r1625)                                                       |
-| [Movies](presentation/movies.md)                       | Movie law — the player seam, `Interface::PlayMovie`, and the two codecs                                                  |
-| [Light and weather](presentation/lighting.md)          | lightmap light levels, day/night tint phases, dream tint, weather words and rolls                                        |
+| Chapter                                                | Scope                                                                                                             |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [Rendering](presentation/rendering.md)                 | Tiles, water layering, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB. |
+| [Draw order](presentation/draw-order.md)               | draw/z-order stack, ground circles                                                                                |
+| [Map rendering](presentation/map-rendering.md)         | area load/memory, terrain tiles, wall stencils, lighting, area animations, caches, and the frame as a call list   |
+| [Animation stances](presentation/animation-stances.md) | stance/facing/orientation enum, walk cycles                                                                       |
+| [Avatar selection](presentation/avatar-selection.md)   | avatars.2da lookup, BAM blocks, horizontal reflection                                                             |
+| [Audio](presentation/audio.md)                         | Audio system — architecture law, port map, and polish plan (r1625)                                                |
+| [Movies](presentation/movies.md)                       | Movie law — the player seam, `Interface::PlayMovie`, and the two codecs                                           |
+| [Light and weather](presentation/lighting.md)          | lightmap light levels, day/night tint phases, dream tint, weather words and rolls                                 |
 
 ### User interface and input
 

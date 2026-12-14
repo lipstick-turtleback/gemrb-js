@@ -46,15 +46,29 @@ const CROSS_PAGE = new Map([]);
  */
 const PLACEHOLDERS = new Map([]);
 
-/** Every row of the table, as `{ line, question, spec, checks }`. */
+/**
+ * Every row of the "What to run and read" table, as `{ line, question, spec, checks }`.
+ *
+ * The table is found by its heading, not by "any `|` line": the README has other tables (the
+ * suffix list under "Adding a case" is two columns), and a global parse skipped them silently.
+ * A row here has three cells; one that lost a cell is a defect to report, never a row to drop.
+ */
 function rows() {
 	const lines = readFileSync(README, "utf8").split("\n");
+	const start = lines.findIndex((line) => /^## What to run and read$/mu.test(line));
+	if (start < 0) throw Error("the README has no '## What to run and read' section");
 	const out = [];
-	for (const [index, line] of lines.entries()) {
+	for (let index = start + 1; index < lines.length; index++) {
+		const line = lines[index];
+		if (line.startsWith("## ")) break;
 		if (!line.startsWith("|")) continue;
+		if (/^\|\s*-+/u.test(line)) continue;
 		const cells = line.split("|").map((cell) => cell.trim());
-		if (cells.length < 5) continue;
-		if (/^-+$/.test(cells[1]) || /^Question$/.test(cells[1])) continue;
+		if (/^Question$/u.test(cells[1])) continue;
+		if (cells.length !== 5)
+			throw Error(
+				`README:${index + 1}: an index row has 3 cells, this one has ${cells.length - 2}`,
+			);
 		out.push({
 			line: index + 1,
 			question: cells[1],
@@ -69,9 +83,19 @@ function rows() {
 const links = (cell) =>
 	[...cell.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map((m) => ({ text: m[1], href: m[2] }));
 
+/** Every mechanical dword of a name, so a name is matched as a name. */
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+/** A link text that says nothing about the test: "Tests", "Test.", "tests!" and the like. */
+const PLACEHOLDER = /^tests?[\s.!]*$/iu;
+
 /** The mechanics page a test's header names, if it names one at all. */
 function headerPage(rel) {
-	const head = readFileSync(new URL(rel, TESTS), "utf8").split("\n").slice(0, 16).join("\n");
+	const lines = readFileSync(new URL(rel, TESTS), "utf8").split("\n");
+	// Every comment line before the first import: a fixed window let twenty filler lines hide a
+	// header naming another page (wave 31, H15).
+	const stop = lines.findIndex((line) => /^import /u.test(line));
+	const head = lines.slice(0, stop < 0 ? lines.length : stop).join("\n");
 	const m = head.match(/mechanics\/([A-Za-z0-9._/-]+\.md)/);
 	return m ? m[1] : null;
 }
@@ -115,9 +139,22 @@ test("every check points at a file in this folder, and every row's page exists",
 				assert.ok(slugs.includes(anchor), `L${row.line}: #${anchor} is a heading`);
 			}
 		}
+		const testChecks = links(row.checks).filter((check) => check.href.endsWith(".test.js"));
+		const testSources = testChecks.map((check) => readFileSync(new URL(check.href, TESTS), "utf8"));
 		for (const check of links(row.checks)) {
 			const target = new URL(check.href, README);
 			assert.ok(existsSync(target), `L${row.line}: check ${check.href} exists`);
+			if (check.href.endsWith(".test.js")) continue;
+			// A helper module may sit in the check cell only when a test on the same row *imports* it
+			// (`index-aliases.js` by `index.test.js`, `chapters.js` by `examples.test.js`). A page is
+			// not a check, and a page's own name appears in the test that pins it, so "read by" has
+			// to mean an import, not a mention.
+			const name = check.href.split("/").pop();
+			const imported = new RegExp(`from\\s+"[^"]*${escapeRegExp(name)}"`, "u");
+			assert.ok(
+				/\.(?:js|mjs)$/u.test(check.href) && testSources.some((source) => imported.test(source)),
+				`L${row.line}: check ${check.href} is neither a test nor imported by one`,
+			);
 		}
 	}
 });
@@ -162,7 +199,7 @@ test("a link text describes the test, and no placeholder outlives its row", () =
 	const seen = new Set();
 	for (const row of table) {
 		for (const check of links(row.checks)) {
-			if (check.text.trim() !== "Tests") continue;
+			if (!PLACEHOLDER.test(check.text.trim())) continue;
 			assert.ok(
 				PLACEHOLDERS.has(check.href),
 				`L${row.line}: "${check.text}" says nothing about ${check.href} — describe what it pins`,
@@ -184,13 +221,18 @@ test("every symbol a check names appears in the test it links", () => {
 		const files = links(row.checks).filter((check) => check.href.endsWith(".test.js"));
 		if (!files.length) continue;
 		const sources = files.map((file) => readFileSync(new URL(file.href, TESTS), "utf8")).join("\n");
+		// A symbol is written `moveNearer()`, `.eff` or `ExplType < 0xff`; normalise it, then match
+		// the whole word — `String.includes` let a phantom pass as a prefix of a real name.
 		const tokens = [
 			...[...row.checks.matchAll(/`([^`]+)`/gu)].map((match) => match[1]),
 			...[...row.checks.matchAll(/\b([a-z]+[A-Z][A-Za-z0-9]+)\b/gu)].map((match) => match[1]),
-		].filter((token) => /^[A-Za-z_][\w.:]*$/u.test(token));
+		].flatMap((token) => token.split(/[^\w.]+/u));
 		for (const token of new Set(tokens)) {
-			if (sources.includes(token)) continue;
-			misses.push(`L${row.line}: ${token} (${files.map((file) => file.href).join(", ")})`);
+			const symbol = token.replace(/^\./u, "").replace(/\(\)$/u, "");
+			if (symbol.length < 3 || !/^[A-Za-z_][\w.]*$/u.test(symbol)) continue;
+			const word = new RegExp(`\\b${symbol.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\b`, "u");
+			if (word.test(sources)) continue;
+			misses.push(`L${row.line}: ${symbol} (${files.map((file) => file.href).join(", ")})`);
 		}
 	}
 	assert.deepEqual(misses, [], "symbols a check cell names that its tests never mention");

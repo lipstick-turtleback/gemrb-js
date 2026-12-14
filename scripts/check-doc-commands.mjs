@@ -386,50 +386,146 @@ export function chainSteps(root = ROOT) {
 
 /** `chain step 24` — a prose claim about a gate's position in the root `check` chain. */
 export const STEP_CLAIM = /\bchain\s+step\s+(\d+)\b/giu;
-/** A gate named on the same line: a backticked script or an `npm run check:x` alias. */
-export const STEP_NAME = /`((?:check-[\w-]+|[\w./-]+\.(?:mjs|js)))`|\b(check:[\w-]+)\b/u;
+/**
+ * `(step 24)` — the same claim in the short shape the log uses. It is judged **only when the line
+ * names a gate**, because the parenthesised form is also how the tree writes an algorithm step
+ * ("the roll (step 4)", "detection (step 4)"): 2 of the 4 parenthesised occurrences measured at
+ * landing are those, and the gate-name requirement separates them without a word list.
+ */
+export const STEP_PAREN = /\(step\s+(\d+)\)/giu;
+/**
+ * A gate named on the same line: a backticked script, a bare `check-x` token (the log quotes old text
+ * as `check-doc-test-names (chain step 24)`, where the name sits inside a longer code span),
+ * or an `npm run check:x` alias.
+ */
+export const STEP_NAME = /`([\w./-]+\.(?:mjs|js))`|\b(check-[\w-]+)\b|\b(check:[\w-]+)\b/u;
 /** A scanner that stops finding claims must not report a clean tree. */
 export const STEP_FLOOR = 2;
 
+/** `package.json`'s `scripts`, or an empty map when it cannot be read (`checkDocCommands` reads it too). */
+function npmScripts(root = ROOT) {
+	try {
+		return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts ?? {};
+	} catch {
+		return {};
+	}
+}
+
 /**
- * Check every prose `chain step N` claim against the chain it names. The claim is resolvable only
- * when the same line also names a gate — a bare "step 3" is an algorithm step in these pages, not a
- * chain step (measured: 27 candidates, 25 of them algorithm or plan steps). A claim that names no
- * gate is skipped, never guessed.
+ * Check every prose `chain step N` (and, where a gate is named, `(step N)`) claim against the chain
+ * it names. A claim is resolvable only when the same line also names a gate — a bare "step 3" is an
+ * algorithm step in these pages, not a chain step (measured: 4 parenthesised occurrences, 2 of them
+ * algorithm steps). A claim that names no gate, or a gate that matches no chain step, is counted
+ * unjudgeable (`unnamed`), never guessed and never a silent pass.
  * @param {string} [root]
- * @returns {{claims: number, problems: {file: string, said: number, actual: number, gate: string}[]}}
+ * @returns {{claims: number, unnamed: number, problems: {file: string, line: number, said: number, actual: number, gate: string}[], history: {file: string, line: number, said: number, actual: number, gate: string}[]}}
  */
 export function checkStepClaims(root = ROOT) {
 	const byFile = new Map();
 	for (const [index, step] of chainSteps(root).entries()) byFile.set(step.file, index + 1);
+	const scripts = npmScripts(root);
 	const problems = [];
+	const history = [];
+	const unjudged = [];
 	let claims = 0;
-	for (const page of livePages(root)) {
+	let unnamed = 0;
+	// `HISTORY` hides the log from the command scan (a retired name there is evidence, not a defect),
+	// but a step number names a gate that exists *now*: 4 of the 7 claims measured at landing live in
+	// it. A log problem is printed as `history` and never fails the gate — rule 7 forbids rewriting a
+	// past entry, so the number can only fall as `check-decisions-log` forces the archival move.
+	const log = "docs/engine/decisions.md";
+	const pages = livePages(root);
+	if (statSync(join(root, log), { throwIfNoEntry: false }) && !pages.includes(log)) pages.push(log);
+	for (const page of pages) {
 		const text = readFileSync(join(root, page), "utf8");
-		for (const line of text.split("\n")) {
-			const marks = [...line.matchAll(STEP_CLAIM)];
-			if (!marks.length) continue;
+		for (const [index, line] of text.split("\n").entries()) {
 			// The claim belongs to the gate named **nearest to it**, preferring the name before it: a
 			// sentence may name three gates and then say "check-span-edges (chain step 17)".
 			const gates = [...line.matchAll(new RegExp(STEP_NAME.source, "gu"))].map((match) => ({
 				at: match.index,
-				name: match[1] ?? match[2],
+				name: match[1] ?? match[2] ?? match[3],
 			}));
-			if (!gates.length) continue;
+			const marks = [
+				...[...line.matchAll(STEP_CLAIM)].map((m) => ({
+					at: m.index,
+					said: Number(m[1]),
+					paren: false,
+				})),
+				// The short shape is a claim only where a gate is named on the same line.
+				...(gates.length
+					? [...line.matchAll(STEP_PAREN)].map((m) => ({
+							at: m.index,
+							said: Number(m[1]),
+							paren: true,
+						}))
+					: []),
+			].sort((a, b) => a.at - b.at);
+			if (!marks.length) continue;
+			if (!gates.length) {
+				unnamed += marks.length;
+				unjudged.push({ file: page, line: index + 1, reason: "no gate named" });
+				continue;
+			}
 			for (const mark of marks) {
-				const before = gates.filter((gate) => gate.at < mark.index);
-				const named = (before.length ? before.at(-1) : gates[0]).name;
+				// The parenthesised shape is a chain claim only where it *follows* its gate: "`check-x`
+				// (step 9)" is a claim, "the roll (step 4)" is an algorithm step that happens to share a
+				// line with a gate mentioned in prose. Measured on the tree: 4 parenthesised occurrences,
+				// 2 of them algorithm steps, 0 of those adjacent to a gate.
+				if (mark.paren) {
+					const adjacent = gates.some(
+						(gate) =>
+							gate.at + gate.name.length <= mark.at && mark.at - (gate.at + gate.name.length) <= 3,
+					);
+					if (!adjacent) {
+						unnamed++;
+						unjudged.push({
+							file: page,
+							line: index + 1,
+							reason: "the parenthesised step does not follow a gate name",
+						});
+						continue;
+					}
+				}
+				// Nearest in **either** direction, the preceding name winning a tie: a sentence writes both
+				// "`check-span-edges` (chain step 17)" and "Chain step 20, `npm run check:decisions`", and a
+				// one-sided rule pairs the second with whatever gate the sentence mentioned earlier (measured:
+				// it read `check-doc-links` for a claim about `check:decisions`).
+				const named = gates.reduce((best, gate) => {
+					const distance = Math.abs(gate.at - mark.at);
+					const bestDistance = Math.abs(best.at - mark.at);
+					if (distance !== bestDistance) return distance < bestDistance ? gate : best;
+					return gate.at < mark.at ? gate : best;
+				}).name;
 				const bare = named.replace(/^check:/u, "").replace(/^.*\//u, "");
-				const actual =
-					byFile.get(bare) ?? byFile.get(`${bare}.mjs`) ?? byFile.get(`check-${bare}.mjs`);
-				if (!actual) continue;
+				// An alias (`check:manifest-refs`) names no file: its script does, and only `package.json`
+				// knows the pair (`check-manifest-test-refs.mjs`). Without this the claim was skipped, never
+				// judged — a silent hole, not a pass.
+				const target = named.startsWith("check:")
+					? (String(scripts[named] ?? "").match(/([\w.-]+\.(?:mjs|js))\b/u)?.[1] ?? null)
+					: null;
+				const actual = [target, bare, `${bare}.mjs`, `check-${bare}.mjs`]
+					.map((candidate) => candidate && byFile.get(candidate))
+					.find(Boolean);
+				if (!actual) {
+					// A gate name that matches no chain step (a typo, an alias with no script) is
+					// unjudgeable: counted and printed, never a silent pass.
+					unnamed++;
+					unjudged.push({
+						file: page,
+						line: index + 1,
+						reason: `\`${named}\` is not a chain step`,
+					});
+					continue;
+				}
 				claims++;
-				const said = Number(mark[1]);
-				if (said !== actual) problems.push({ file: page, said, actual, gate: bare });
+				const record = { file: page, line: index + 1, said: mark.said, actual, gate: bare };
+				if (mark.said === actual) continue;
+				if (page === log) history.push(record);
+				else problems.push(record);
 			}
 		}
 	}
-	return { claims, problems };
+	return { claims, unnamed, problems, history, unjudged };
 }
 
 /**
@@ -645,6 +741,14 @@ function main() {
 		);
 		return 1;
 	}
+	for (const u of steps.unjudged)
+		console.log(
+			`${u.file}:${u.line}: a step number here cannot be judged (${u.reason}) — name the gate, or drop the number`,
+		);
+	for (const h of steps.history)
+		console.log(
+			`${h.file}:${h.line}: "chain step ${h.said}" names ${h.gate}, which is step ${h.actual} of the check chain (history — rule 7 forbids rewriting the entry, printed not failed)`,
+		);
 	if (steps.claims < STEP_FLOOR) {
 		console.error(
 			`check-doc-commands: only ${steps.claims} claim(s) of the form "chain step N" resolved — the prose scan broke (floor ${STEP_FLOOR})`,
@@ -678,7 +782,7 @@ function main() {
 		gate.order.length === 0
 	) {
 		console.log(
-			`check-doc-commands: ${report.commands} command claim(s) in ${report.pages} live page(s), 0 stale; ${shell.words} program word(s) in ${shell.fences} shell fence(s), 0 unknown; gate table: ${gate.gates} gate(s), 0 missing, 0 dead, every row the chain step it names; ${steps.claims} prose step claim(s), ${steps.problems.length} wrong`,
+			`check-doc-commands: ${report.commands} command claim(s) in ${report.pages} live page(s), 0 stale; ${shell.words} program word(s) in ${shell.fences} shell fence(s), 0 unknown; gate table: ${gate.gates} gate(s), 0 missing, 0 dead, every row the chain step it names; ${steps.claims} prose step claim(s), ${steps.problems.length} wrong, ${steps.unnamed} unnamed, ${steps.history.length} historical`,
 		);
 		return 0;
 	}

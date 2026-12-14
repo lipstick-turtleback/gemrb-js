@@ -2,6 +2,19 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T02:15Z · Wave thirty-three — one paragraph drifted in two directions, and seven host comments described a renderer that is not there
+
+[Doors](mechanics/world/doors.md) · [Commerce](mechanics/items/commerce.md) · [Equipment effects](mechanics/items/equipment-effects.md) · [Containers](mechanics/world/containers.md) · [Area activation](mechanics/world/area-activation.md) · [Index cells](mechanics/index.md).
+
+| id  | severity | subsystem · port location | oracle cite | finding | status |
+| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+
+| id          | severity | subsystem · port location                        | oracle cite      | finding                                                                                                                                                                                                                                                                 | status |
+| ----------- | -------- | ------------------------------------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| BTN-CYCLE-1 | P4       | `packages/engine/src/core/GUI/Button.js:368–370` | `Button.cpp:113` | The comment says the button colour cycle is "advanced by the host per frame"; `Interface.update` advances it (`Interface.js:4803`), and the grey is `GREY_DISABLED_CONTROLS` (`Button.cpp:113`, not `:100`). Replacement text: `grb-tmp/agents/interface-law-33.md` §4. | open   |
+
+**The rest of the wave's 87 claims held.** `doors.md`'s 40 other spans, `commerce.md`'s pricing ladder, and five pages with no false statement at all: `item-icons-and-trade` (14 claims, store acquisition), `party-rest` (12, the `RestParty(15, 0|2, 1)` entry table), `worldmap` (9), `area-spawns` (10, `SPAWN_RANGE` 400 and the `RAND(0,99)` fail law), `rest-encounters` (8, the 228-byte record at `Map.cpp:2946`) and `inventory` (7). The 22 % rate is one paragraph's, not the pages'.
+
 ## 2026-12-15T01:10Z · The span gate's bare-span blind spot, and a data-run flake
 
 [Span edges](mechanics/verification/worked-examples.md) · [Rendering](mechanics/presentation/rendering.md) · [Characters](mechanics/characters/modal-states.md).
