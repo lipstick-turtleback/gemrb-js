@@ -1,6 +1,11 @@
 /_refs_/gemrb-master
 /_refs_/gemrb-master.zip
 
+# Where the owner drops raw capture-folder screenshots (multi-MB Retina PNGs).
+# What ships is the optimized copy under docs/media/screenshots/ (README
+# "The real game, running"); the originals stay local like _blobs_ and _refs_.
+/_screenshots_/
+
 node_modules/
 dist/
 .DS_Store

@@ -4,7 +4,30 @@ A pure-JavaScript reimplementation of the [GemRB](https://gemrb.org) Infinity En
 runtime, capable of loading and playing original Baldur's Gate II data files
 (starting with GemRB's own redistributable `demo/` game) without converting them.
 
-[Engine specification](docs/engine/mechanics/index.md) · [Documentation guide](docs/README.md) · [Run the engine](#usage)
+[Engine specification](docs/engine/mechanics/index.md) · [Documentation guide](docs/README.md) · [Run the engine](#usage) · [Screenshots](#the-real-game-running)
+
+## The real game, running
+
+Not a mock-up, and not a re-drawn UI: each frame below is grb-js loading an
+**unmodified BG2:EE installation** and drawing the game itself — the stock CHU windows,
+the game's BAM fonts, the engine's own combat and its own message log, composited
+through the video seam. The host only presents the frame; nothing in it is host chrome.
+
+![Combat, a loot drop and a lock pick: the message log reads "Minsc - Attack Roll (Off-hand) 18 + 0 = 18 : Hit", an attack roll of 1, a critical miss, "Mineral Mephit - Death", the dropped item highlighted for pickup, and "IMOEN - Lock Pick Succeeded"](docs/media/screenshots/bg2ee-combat-loot.webp)
+
+_Attack rolls, damage and death resolved by the ported combat rules, a dropped item
+picked up, a lock opened — narrated line by line in the ported message window
+([attack resolution](docs/engine/mechanics/combat/attack-resolution.md) ·
+[message window and action bar](docs/engine/mechanics/interface/message-window-and-action-bar.md))._
+
+| Item description                                                                                                                                                                                                                | Character record                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![The item window for Varscona +2](docs/media/screenshots/bg2ee-item-description.webp)                                                                                                                                          | ![Imoen's Record sheet, THIEF / MAGE](docs/media/screenshots/bg2ee-record-sheet.webp)                                                             |
+| The name and description are the game's own `dialog.tlk` strings; the statistics block is read from the item's ITM resource — THAC0 +2, 1d8+2 damage plus 1 cold, speed factor 3, long-sword proficiency, 6 Strength, weight 3. | The CRE's derived values, live: dual-class levels 8 and 7 with their experience thresholds, THAC0 16, lore, reputation and the thief-skill table. |
+
+_Captured from the project owner's own BG2:EE installation. The frames are published
+here as documentation of the port; the game files they were rendered from never enter
+this repository ([AGENTS.md rule 2](AGENTS.md))._
 
 ## Which games — every modern edition, not just the classics
 
