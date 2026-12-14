@@ -175,8 +175,10 @@ extended quick-slot layout. That makes `GAMEV0.0` self-inconsistent: `Open` and
 `GetStoredFileSize` keep PCSize `0x160` for it (`GAMImporter.cpp:29–31,585–599`)
 while `GetActor` and `PutActor` take the extended branch (`:358,887,906`) and
 its quick-item limb writes five pairs (`:938`), so a native save with two roster
-entries has overlapping records. The port keeps both halves
-(`GAMImporter.js` `actorLayout`).
+entries has overlapping records. The port reads it the way `GetActor` does
+(`GAMImporter.js` `actorLayout`) but **refuses to write it**: `writableGamVersion` logs an
+ERROR and `GetStoredFileSize` answers -1, so `WriteGame` reports "game cannot be saved" instead
+of producing a corrupt file (port deviation UE-RES-12, `decisions.md` 2026-12-14).
 
 Classic BG2 header (`GAMImporter.cpp:84–179/765–850`, size `0xb4`):
 
@@ -264,7 +266,7 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
   the reader takes it straight after the nine resrefs (`:266–288`), while
   `PutFamiliars` writes the `FamiliarsOffset2` dword first (`:1177–1181`), so a
   `Beasts.ini` save round-trips four bytes early. The port reproduces both
-  halves (`GAMImporter.js:1010–1018`).
+  halves (`GAMImporter.js:1132–1140`).
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
 - **Maze**: PST only. The header sizing reserves the fixed
@@ -275,9 +277,18 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
   section 128 bytes after the offset its header names; the port reproduces the
   reserve and the 1848-byte decode.
 
-`parseGam` and `serializeGam` support the classic BG2 SoA and ToB
-signatures. They preserve the opaque quick-slot and statistics blocks
-and pass embedded CRE bytes through. The writer lays out each roster
+`parseGam` reads every signature above. `serializeGam` writes the BG, IWD, PST, BG2, ToB and
+IWD2 layouts (all of `GetStoredFileSize`'s arms but GemRB's own, see above); `exportGame` builds
+each actor record the way `PutActor` does — the extended quick bar for IWD2 (`:887–975`), the
+sound folder under `SOUNDFOLDERS` (`:1010–1014`), the sixteen modal-feat dwords plus 130 fill
+bytes for IWD2 (`:1015–1022`), and the IWD/IWD2 rule that always stores the name
+(`GetMBString(LongStrRef, STRREFOFF)`, `:977–985`). An IWD2 file ends with the single 0 dword
+`PutSavedLocations` writes in place of a saved-location table (`:686–697`). IWD2 keeps HoF mode
+in the header's `SavedLocOffset` slot on read (`:137–140`), but `PutHeader` only writes that
+slot when there are saved locations or for BG2/ToB (`:824–828`), so the writer stores 0 there —
+upstream loses HoF mode on save, and the port reproduces it. The reader decodes the same
+extended fields (`QuickSpellBookType` `:373`, sound folder and modal feats `:534–550`). Both
+pass embedded CRE bytes through. The writer lays out each roster
 table before its CREs, then writes globals, journal, familiar data and
 saved locations (`GAMImporter.cpp:568–677/1027–1080/1186–1249`). It
 regenerates offsets and normalizes unused gaps between sections. The
@@ -620,7 +631,8 @@ selected character, while Cancel and Escape close the window
 (`GUIRECCommon.py:459–480`).
 
 BG2:EE writes the CHR and BIO into the profile's characters directory
-(`Interface.cpp:3780–3814`). The writer uses the actor's short display
+(`Interface.cpp:3780–3814`). The biography's extension comes from `TypeExt`: `.res` when the
+game sets `BIOGRAPHY_RES` (PST), otherwise `.bio` (`ResourceManager.cpp:61`). The writer uses the actor's short display
 name in the CHR header, and the importer restores it as both display
 names (`CREImporter.cpp:545–547,619–632`). The game's naming binding
 populates both names and marks the character exportable

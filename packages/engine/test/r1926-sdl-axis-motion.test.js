@@ -151,3 +151,19 @@ test("r1926: a resting stick still emits a zero-delta motion event (the :281–2
 	assert.equal(dispatched[0].pos.y, 100);
 	assert.equal(gp.xAxisFloatPos, 100);
 });
+
+test("UE-PI-3: PollEvents (SDLVideo.cpp:41–55) does not re-stamp lastAxisMovementTime per event", () => {
+	const { clock, video } = mkDriver();
+	video.gamepadControl.lastAxisMovementTime = 100;
+	clock.now = 900;
+	let queued = 3; // three mouse/key events and no joystick
+	setSDL({ SDL_NumJoysticks: () => 0, SDL_PollEvent: () => queued-- > 0 });
+	video.processEvent = () => 0;
+	video.pollEvents();
+	assert.equal(queued, -1, "the queue drained");
+	assert.equal(
+		video.gamepadControl.lastAxisMovementTime,
+		100,
+		"event traffic does not re-stamp it",
+	);
+});

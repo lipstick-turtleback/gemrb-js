@@ -90,6 +90,16 @@ test("setupInputStatics: TouchInput < 0 asks the video driver, else the config b
 	setupInputStatics({});
 	assert.equal(EventMgr.TouchInputEnabled, false);
 
+	// :326 — UE-PI-1: ConfigurePointer receives the four gamepad settings (defaults when unset).
+	const pointer = [];
+	setVideoDriver({
+		touchInputEnabled: () => false,
+		configurePointer: (...args) => pointer.push(args),
+	});
+	setupInputStatics({ GamepadPointerSpeed: 12, GamepadPointerAccel: 90 });
+	assert.deepEqual(pointer, [[12, 90, 5000, 5000]]);
+	setVideoDriver(null);
+
 	// Restore the upstream static defaults for other suites in this file.
 	EventMgr.DCDelay = 250;
 	EventMgr.DPDelay = 250;

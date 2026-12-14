@@ -1545,7 +1545,7 @@ opened had at least one false sentence:
 
 - **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
   wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
-  `Interface.js:4036–4043` and `:4200` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  `Interface.js:4053–4060` and `:4217` already build; `thieving.md` named `CanDisarmTrap` — a predicate
   that exists **nowhere**, upstream or here.
 - **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
   backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not

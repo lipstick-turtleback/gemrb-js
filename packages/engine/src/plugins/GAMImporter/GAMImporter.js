@@ -156,6 +156,8 @@ function importGame(
 	if (gam.maze) installMazeData(game, gam.maze);
 	game.controlStatus = gam.controlStatus;
 	game.expansion = gam.expansion;
+	if (gam.hofMode !== undefined) game.hofMode = gam.hofMode; // GAMImporter.cpp:137–140
+
 	game.realTime = gam.realTime;
 	if (gam.enhancedHeader) {
 		const header = gam.enhancedHeader;
@@ -276,20 +278,55 @@ const INVALID_STRREF = 0xffffffff;
 export function exportGame(game, services) {
 	const { hasEEEffects = false, width = 640, height = 480 } = services;
 	const putActor = services.putActor ?? ((actor) => putCreature(actor, services));
+	const hasFeature = services.hasFeature ?? (() => false);
+	const newVersion = game.version;
+	// PutActor (GAMImporter.cpp:887, :906, :957, :1015) — IWD2 and GemRB write the extended PCStats.
+	const extended = newVersion === GAMVersion.IWD2 || newVersion === GAMVersion.GemRB;
+	const soundFolders = hasFeature(GFFlags.SOUNDFOLDERS);
 	const actorRecord = (ac) => {
 		const stats = ac.PCStats ?? new PCStatsStruct();
 		const quick = new ByteWriter();
 		quick.u16(stats.Happiness);
 		for (const interact of stats.Interact) quick.u32(interact);
-		// quick weapons, spells and items (GAMImporter.cpp:893–944), the BG2 layout
-		for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponSlots[i]);
-		for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponHeaders[i]);
-		for (let i = 0; i < 3; i++) quick.resRef(stats.QuickSpells[i] ?? "");
+		if (extended) {
+			// GAMImporter.cpp:887–895 — four interleaved pairs of weapon slots, then their headers.
+			for (let i = 0; i < 4; i++)
+				quick.u16(stats.QuickWeaponSlots[i]).u16(stats.QuickWeaponSlots[4 + i]);
+			for (let i = 0; i < 4; i++)
+				quick.u16(stats.QuickWeaponHeaders[i]).u16(stats.QuickWeaponHeaders[4 + i]);
+			// :906–913 — nine quick spells; an innate or bard-song slot (book type >= 0xfe) is blank.
+			for (let i = 0; i < MAX_QSLOTS; i++) {
+				if (stats.QuickSpellBookType[i] >= 0xfe) quick.pad(8);
+				else quick.resRef(stats.QuickSpells[i] ?? "");
+			}
+			if (newVersion === GAMVersion.IWD2) {
+				// :915–925 — the book types, cleared for bard song/innate slots, plus a null terminator.
+				for (const type of stats.QuickSpellBookType) quick.u8(type >= 0xfe ? 0 : type);
+				quick.u8(0);
+			} else {
+				quick.pad(10); // :926–927
+			}
+		} else {
+			// quick weapons and spells (GAMImporter.cpp:896–903, :929–932), the BG2 layout
+			for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponSlots[i]);
+			for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponHeaders[i]);
+			for (let i = 0; i < 3; i++) quick.resRef(stats.QuickSpells[i] ?? "");
+		}
 		// quick items (GAMImporter.cpp:936–953): PST/GemRB write all MAX_QSLOTS slots
 		// and headers, every other version only three (SL-1).
-		const itemSlots = game.version === GAMVersion.PST || game.version === GAMVersion.GemRB ? 5 : 3;
+		const itemSlots = newVersion === GAMVersion.PST || newVersion === GAMVersion.GemRB ? 5 : 3;
 		for (let i = 0; i < itemSlots; i++) quick.u16(stats.QuickItemSlots[i]);
 		for (let i = 0; i < itemSlots; i++) quick.u16(stats.QuickItemHeaders[i]);
+		if (extended) {
+			// :957–975 — "innates, bard songs and quick slots are saved only in iwd2".
+			for (const bookType of [0xff, 0xfe]) {
+				for (let i = 0; i < MAX_QSLOTS; i++) {
+					if (stats.QuickSpellBookType[i] === bookType) quick.resRef(stats.QuickSpells[i] ?? "");
+					else quick.pad(8);
+				}
+			}
+			for (let i = 0; i < MAX_QSLOTS; i++) quick.u32(stats.QSlots[i + 3] ?? 0);
+		}
 		const data = new ByteWriter();
 		data.u32(stats.BestKilledName);
 		for (const key of [
@@ -308,6 +345,13 @@ export function exportGame(game, services) {
 			for (const entry of entries) data.u16(entry.second);
 		}
 		data.resRef((stats.SoundSet ?? "").toUpperCase());
+		// GAMImporter.cpp:1010–1014 — SOUNDFOLDERS games store the sound folder (ieVariable, uppercase).
+		if (soundFolders) writeFixed(data, (stats.SoundFolder ?? "").toUpperCase(), 32);
+		if (extended) {
+			// :1015–1022 — the iwd2 modal-feat presets, then 130 bytes of filling.
+			for (const setting of stats.ExtraSettings) data.u32(setting);
+			data.pad(130);
+		}
 		const longStrRef = (ac.LongStrRef ?? INVALID_STRREF) >>> 0;
 		return {
 			selected: ac.Selected ? 1 : 0,
@@ -320,8 +364,14 @@ export function exportGame(game, services) {
 			viewPos: { x: ac.Pos.x - Math.trunc(width / 2), y: ac.Pos.y - Math.trunc(height / 2) },
 			modalState: ac.Modal.State,
 			quickData: quick.build(),
-			// BG1/BG2 store the name only when the CRE has none (GAMImporter.cpp:959–968)
-			name: longStrRef === INVALID_STRREF ? ac.getLongName() : "",
+			// GAMImporter.cpp:977–985 — BG1/BG2/PST store the name only when the CRE has none;
+			// IWD and IWD2 always store it, resolving the strref without its "Strref On" tag.
+			name:
+				longStrRef === INVALID_STRREF
+					? ac.getLongName()
+					: newVersion === GAMVersion.IWD || newVersion === GAMVersion.IWD2
+						? savedLongName(longStrRef, services)
+						: "",
 			talkCount: ac.TalkCount,
 			statistics: data.build(),
 			embeddedCre: putActor(ac),
@@ -394,23 +444,63 @@ export function exportGame(game, services) {
 }
 
 /**
- * PutGame (GAMImporter.cpp:1186–1249). The BG, BG2, ToB and PST layouts are ported; the other
- * game families — GemRB's own extended layout, IWD and IWD2 — are refused exactly where upstream's
- * `GetStoredFileSize` answers `default: return -1` (:600), which `Interface::WriteGame` turns into
- * "Internal error, game cannot be saved" before a file is created (Interface.cpp:3826–3841). Their
- * *reading* side is ported (r1741: strides and the extended PCStats block, :32–60,347–425), but the
- * writer still emits only the four classic layouts.
+ * PutActor's IWD/IWD2 name limb (GAMImporter.cpp:983–985): `core->GetMBString(LongStrRef,
+ * STRREFOFF)`. The string manager arrives as the `getMBString` writer service.
+ */
+function savedLongName(strref, services) {
+	if (services.getMBString) return services.getMBString(strref);
+	// PORT ADDITION (rule 12): upstream's `core` always has a string manager; a writer built
+	// without the seam stores an empty name, and says so.
+	Log(
+		LogLevel.WARNING,
+		"GAMImporter",
+		`PutActor: no getMBString service; the saved name of strref ${strref} is left empty`,
+	);
+	return "";
+}
+
+/**
+ * The layouts this writer emits. GetStoredFileSize (GAMImporter.cpp:578–600) sizes IWD, BG, BG2,
+ * ToB, GemRB, IWD2 and PST; the port writes all of them but GemRB's own GAMEV0.0.
+ *
+ * Port deviation (UE-RES-1, 2026-12-14): upstream's GemRB arm is not self-consistent — it sizes a
+ * 0x160 actor record (:587–590) while PutActor writes the extended PCStats plus five quick items,
+ * the innate/song tables and the modal-feat block for it (:887–1022, 0x308 bytes), so every CRE
+ * offset in the file is wrong, and its own reader (:358–407) reads a different record. Writing that
+ * file would corrupt the save, so the GemRB arm is still refused, with the reason logged.
+ */
+function writableGamVersion(version) {
+	if (version === GAMVersion.GemRB) {
+		Log(
+			LogLevel.ERROR,
+			"GAMImporter",
+			"GetStoredFileSize: the GemRB (GAMEV0.0) layout is not written — upstream sizes 0x160-byte actor records but PutActor writes 0x308 (GAMImporter.cpp:587–590, :887–1022)",
+		);
+		return false;
+	}
+	if (
+		version === GAMVersion.BG ||
+		version === GAMVersion.IWD ||
+		version === GAMVersion.PST ||
+		version === GAMVersion.BG2 ||
+		version === GAMVersion.TOB ||
+		version === GAMVersion.IWD2
+	)
+		return true;
+	// GAMImporter.cpp:598–599 — `default: return -1`.
+	Log(LogLevel.ERROR, "GAMImporter", `GetStoredFileSize: unknown game version ${version}`);
+	return false;
+}
+
+/**
+ * PutGame (GAMImporter.cpp:1186–1249) for the BG, IWD, PST, BG2, ToB and IWD2 layouts. A version
+ * `writableGamVersion` refuses is the -1 `Interface::WriteGame` turns into "Internal error, game
+ * cannot be saved" before a file is created (Interface.cpp:3826–3841).
  * @returns {number} 0 on success, -1 on failure
  */
 export function putGame(stream, game, services) {
 	if (!stream || !game) return -1;
-	if (
-		game.version !== GAMVersion.BG &&
-		game.version !== GAMVersion.BG2 &&
-		game.version !== GAMVersion.TOB &&
-		game.version !== GAMVersion.PST
-	)
-		return -1;
+	if (!writableGamVersion(game.version)) return -1;
 	const bytes = serializeGam(exportGame(game, services));
 	return stream.write(bytes) === bytes.length ? 0 : -1;
 }
@@ -475,7 +565,10 @@ export function readPCStats(record) {
 				}
 			}
 			for (let i = 0; i < MAX_QSLOTS; i++) stats.QuickSpells[i] = quick.readResRef();
-			quick.read(MAX_QSLOTS); // QuickSpellBookType, 9 bytes (:373)
+			// QuickSpellBookType, 9 bytes (:373 — `str->Read(&ps.QuickSpellBookType, MAX_QSLOTS)`).
+			// UE-RES-1 found this read discarded, so an IWD2/GemRB save lost every spell's book.
+			const bookTypes = quick.read(MAX_QSLOTS);
+			for (let i = 0; i < MAX_QSLOTS; i++) stats.QuickSpellBookType[i] = bookTypes[i];
 			quick.read(1); // the padding byte (:375)
 			for (let i = 0; i < 3; i++) stats.QuickItemSlots[i] = quick.readWord();
 			for (let i = 0; i < 3; i++) {
@@ -533,6 +626,19 @@ export function readPCStats(record) {
 			for (const entry of entries) entry.second = data.readWord();
 		}
 		stats.SoundSet = data.readResRef();
+		// GetPCStats (GAMImporter.cpp:534–538) — SOUNDFOLDERS games store the folder as an ieVariable.
+		if (record.soundFolders) {
+			const folder = data.read(32);
+			const nul = folder.indexOf(0);
+			stats.SoundFolder = new TextDecoder("windows-1252")
+				.decode(nul < 0 ? folder : folder.subarray(0, nul))
+				.trimEnd();
+		}
+		// :541–550 — the iwd2 modal-feat presets of an extended (IWD2/GemRB) record.
+		if (record.extended) {
+			for (let i = 0; i < stats.ExtraSettings.length; i++)
+				stats.ExtraSettings[i] = data.readDword();
+		}
 	}
 	return stats;
 }
@@ -579,7 +685,13 @@ function checkVersion(version, name) {
 	// The signatures this writer emits: GAMEV1.1 is the classic BG envelope (GAMEV1.0 also reads
 	// as BG, GAMImporter.cpp:33–54), GAMEV2.0 is BG2 and GAMEV2.1 is ToB. PST shares GAMEV1.1 and
 	// its own layout, which is chosen by the numeric version instead (:578–600).
-	if (version !== "GAMEV2.0" && version !== "GAMEV2.1" && version !== "GAMEV1.1") {
+	// GAMEV2.2 is IWD2 (:44–47); IWD writes GAMEV1.1 like BG and PST (:767–773).
+	if (
+		version !== "GAMEV2.0" &&
+		version !== "GAMEV2.1" &&
+		version !== "GAMEV1.1" &&
+		version !== "GAMEV2.2"
+	) {
 		throw new UnsupportedFormatError(`Unsupported GAM version ${JSON.stringify(version)}`, {
 			file: name,
 		});
@@ -700,7 +812,14 @@ function actorLayout(gamVersion) {
 	};
 }
 
-function readActors(reader, offset, count, encoding = "windows-1252", layout = actorLayout()) {
+function readActors(
+	reader,
+	offset,
+	count,
+	encoding = "windows-1252",
+	layout = actorLayout(),
+	soundFolders = false,
+) {
 	const nameDecoder = new TextDecoder(encoding);
 	return readTable(reader, offset, count, layout.stride, "actor table", (table) => {
 		// GAMImporter.cpp:336–348/454–496. ReadPoint uses signed words
@@ -754,6 +873,8 @@ function readActors(reader, offset, count, encoding = "windows-1252", layout = a
 			itemSlots: layout.itemSlots,
 			// "gemrb"/"iwd2" select GetPCStats' extended branch (:358–425).
 			extended: layout.extended,
+			// GetPCStats reads the sound folder only under SOUNDFOLDERS (:534–538).
+			soundFolders,
 			name,
 			talkCount,
 			statistics,
@@ -945,8 +1066,9 @@ export function parseGam(
 	// GAMImporter.cpp:32–60/175–193 — the actor record (stride and PCStats variant) is
 	// version-dependent.
 	const layout = actorLayout(gamVersion);
-	const party = readActors(reader, pcOffset, pcCount, encoding, layout);
-	const npcs = readActors(reader, npcOffset, npcCount, encoding, layout);
+	const soundFolders = hasFeature(GFFlags.SOUNDFOLDERS);
+	const party = readActors(reader, pcOffset, pcCount, encoding, layout, soundFolders);
+	const npcs = readActors(reader, npcOffset, npcCount, encoding, layout, soundFolders);
 	const globals = new Map(
 		readTable(reader, globalOffset, globalCount, GLOBAL_SIZE, "global table", (r) => {
 			const name = r.readRTrimString(32);
@@ -1048,6 +1170,8 @@ export function parseGam(
 		controlStatus,
 		expansion,
 		realTime,
+		// GAMImporter.cpp:137–140 — "iwd2 HoF mode was stored at the bg2 location of SavedLocOffset".
+		...(gamVersion === GAMVersion.IWD2 && { hofMode: savedOffset === 1 }),
 		headerPadding,
 		...(enhancedHeader && { enhancedHeader }),
 		party,
@@ -1252,22 +1376,15 @@ function writeActors(w, actors, isParty, layout) {
 /**
  * GetStoredFileSize (GAMImporter.cpp:568–677): the byte count `PutGame` writes, or -1 where the
  * switch answers `default: return -1`. The port's envelope is built by `serializeGam`, so the
- * size is that envelope's length; the writer emits the four classic layouts (BG, BG2, ToB, PST),
- * so a GemRB/IWD/IWD2 game is refused here rather than sized into a file `putGame` would then
- * reject.
+ * size is that envelope's length; a version `writableGamVersion` refuses (GemRB's own layout, see
+ * there) is refused here rather than sized into a file `putGame` would then reject.
  * @param {object} game the live Game
  * @param {object} [services] the writer services `exportGame`/`putGame` use
  * @returns {number} the serialized size, or -1 when the game cannot be sized
  */
 export function gamStoredFileSize(game, services = {}) {
 	if (!game) return -1;
-	if (
-		game.version !== GAMVersion.BG &&
-		game.version !== GAMVersion.BG2 &&
-		game.version !== GAMVersion.TOB &&
-		game.version !== GAMVersion.PST
-	)
-		return -1;
+	if (!writableGamVersion(game.version)) return -1;
 	try {
 		return serializeGam(exportGame(game, services)).length;
 	} catch (error) {
@@ -1311,6 +1428,12 @@ export function serializeGam(game) {
 	// GAMImporter.cpp:586–590 — BG shares BG2's header (0xb4) and 0x160 actor stride; what makes
 	// it its own layout is what it omits, below.
 	const bg = layoutVersion === GAMVersion.BG;
+	const iwd2 = layoutVersion === GAMVersion.IWD2;
+	// :651–656 — BG2, ToB and IWD address a saved-location table; IWD2 has one trailing dword.
+	const hasSavedLocations =
+		layoutVersion === GAMVersion.BG2 ||
+		layoutVersion === GAMVersion.TOB ||
+		layoutVersion === GAMVersion.IWD;
 	if (!pst) checkVersion(version);
 	const layout = actorLayout(layoutVersion);
 	// GetStoredFileSize (GAMImporter.cpp:568–664). The PST header is 0xb8 and a PST file carries the
@@ -1333,17 +1456,28 @@ export function serializeGam(game) {
 	// PutGame's `if (FamiliarsOffset) PutFamiliars` (:1217) skips it.
 	const familiarOffset = bg ? 0 : cursor;
 	if (!bg) cursor += FAMILIAR_SIZE + (getBeastsIni() ? BESTIARY_SIZE : 0); // :1164–1182 beasts live inside the familiar block
-	// PST zeroes SavedLoc (:120–123); BG falls into the `else` limb at :653–656, which forces both
-	// FamiliarsOffset2 and SavedLocCount to 0, so it writes no saved-location table while BG2/TOB
-	// always address theirs (:659–661, :820–824). When the writer grows: IWD2 stores HOFMode here
-	// (:655–658) and IWD writes the cursor too.
-	const savedOffset = pst || bg ? 0 : cursor;
-	const savedLocCount = pst || bg ? 0 : savedLocations.length;
+	// :649–660 — FamiliarsOffset2 is the cursor after the familiar block. BG2/ToB/IWD put their
+	// saved-location table there; IWD2 puts one unknown dword there instead ("the original engine
+	// cannot load this saved game" without it, :692–696) and stores HOFMode in SavedLocOffset,
+	// which PutHeader then never writes because SavedLocCount is 0 (:824–828) — reproduced. PST,
+	// BG and GemRB fall into the `else` limb, which zeroes FamiliarsOffset2 and SavedLocCount.
+	const familiarsOffset2 = hasSavedLocations || iwd2 ? cursor : 0;
+	const savedOffset = hasSavedLocations ? cursor : 0;
+	const savedLocCount = hasSavedLocations ? savedLocations.length : 0;
 	cursor += savedLocCount * LOCATION_SIZE;
-	// :654–662 — PPLocOffset is only non-zero for BG2/TOB; BG (like PST) still appends the entries
-	// and still counts them, so the size includes a table nothing addresses. Reproduced: the port's
-	// size is the envelope it writes, and callers that would lose data log it.
-	const planeOffset = planeLocations.length && !pst && !bg ? cursor : 0;
+	if (iwd2) cursor += 4;
+	// :824–828 — the header carries SavedLocOffset only when there are entries or for BG2/ToB.
+	const headerSavedOffset =
+		savedLocCount || layoutVersion === GAMVersion.BG2 || layoutVersion === GAMVersion.TOB
+			? savedOffset
+			: 0;
+	// :662–667 — PPLocOffset is only non-zero for BG2/TOB; the other layouts (BG, IWD, IWD2, PST)
+	// still append the entries and still count them, so the size includes a table nothing addresses.
+	// Reproduced: the port's size is the envelope it writes, and callers that would lose data log it.
+	const planeOffset =
+		planeLocations.length && (layoutVersion === GAMVersion.BG2 || layoutVersion === GAMVersion.TOB)
+			? cursor
+			: 0;
 
 	const w = new ByteWriter();
 	writeFixed(w, version, 8);
@@ -1379,7 +1513,7 @@ export function serializeGam(game) {
 		w.u32(game.controlStatus ?? 0).u32(game.expansion ?? 0);
 		// :824–830 — the header carries the offsets/count the size switch decided on, which is how
 		// a BG save says "no familiar block, no saved locations" to the reader.
-		w.u32(familiarOffset).u32(savedOffset).u32(savedLocCount);
+		w.u32(familiarOffset).u32(headerSavedOffset).u32(savedLocCount);
 	}
 	w.u32(game.realTime ?? 0)
 		.u32(planeOffset)
@@ -1427,16 +1561,18 @@ export function serializeGam(game) {
 		w.bytes(beasts ?? new Array(BESTIARY_SIZE).fill(0));
 	} else if (familiarOffset) {
 		for (let i = 0; i < FAMILIAR_COUNT; i++) w.resRef(familiar?.resRefs[i] ?? "");
-		w.u32(pst ? 0 : savedOffset);
+		w.u32(familiarsOffset2);
 		if (beastsLen) w.bytes(beasts ?? new Array(BESTIARY_SIZE).fill(0));
 		const rem = FAMILIAR_PADDING_SIZE - beastsLen;
 		writeOpaque(w, familiar?.padding?.slice(0, rem) ?? null, rem);
 	}
-	// PutSavedLocations (:1213) runs only when SavedLocOffset is set; BG's SavedLocCount is 0
-	// (:653–656), so it writes no table even when the live game has saved positions. The PST limb
-	// keeps this writer's existing shape (its header carries no saved-location fields at all).
-	for (const location of bg ? [] : savedLocations)
+	// PutSavedLocations (:1239) runs only when SavedLocOffset is set (or for IWD2); BG and PST fall
+	// into the `else` limb at :657–660, so they write no table even when the live game has saved
+	// positions.
+	for (const location of hasSavedLocations ? savedLocations : [])
 		writePoint(w.resRef(location.area), location.pos);
+	// PutSavedLocations (:686–697) — "iwd2 has a single 0 dword here (at the end of the file)".
+	if (iwd2) w.u32(0);
 	for (const location of planeLocations) writePoint(w.resRef(location.area), location.pos);
 	return w.build();
 }

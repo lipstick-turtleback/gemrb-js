@@ -124,7 +124,7 @@ DoStep(ticks):
   exact = Pos + frac + (dx,dy);  move = floor(exact) - Pos
   stepFraction = exact - (Pos + move)                # sub-pixel carry
   # collision lookahead along the step:
-  r = (circleSize < 3 ? 3 : circleSize - 1) * 3      # px ahead
+  r = ((circleSize < 3 ? 3 : circleSize) - 1) * 3    # px ahead (Movable.cpp:424)
   (last leg: clamp r to leg length)
   for r..1: if GetActor(Pos + (dx,dy)*r, NO_DEAD|NO_UNSCHEDULED|NO_SELF):
       blocker = that actor

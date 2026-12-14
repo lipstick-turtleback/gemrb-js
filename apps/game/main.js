@@ -1936,6 +1936,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		stats: () => gameVideo?.getStats?.() ?? null,
 	};
+	// UE-HOST-1: a frame that throws this many times in a row stops the loop (≈2 s at 60 Hz).
+	const FRAME_FAULT_LIMIT = 120;
+	const frameFaults = { streak: 0 };
 	function frame(now = performance.now()) {
 		if (loopCtl.stopped) return;
 		if (!loopCtl.start) loopCtl.start = now;
@@ -1945,6 +1948,38 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		requestAnimationFrame(frame);
+		// UE-HOST-1 (2026-12-14): rAF is already re-armed, so an engine throw would repeat every
+		// frame and only reach the browser console. Log it through mainLogger (rule 12) with the
+		// game clock and area, count the repeats, and stop the loop visibly after a bounded run.
+		try {
+			frameBody(now);
+			frameFaults.streak = 0;
+		} catch (err) {
+			frameFaults.streak++;
+			if (frameFaults.streak === 1 || frameFaults.streak === FRAME_FAULT_LIMIT) {
+				mainLogger.event(
+					LOG_LEVEL.ERROR,
+					"Host",
+					{
+						error: String(err?.stack ?? err?.message ?? err),
+						gameTime: eng.game?.gameTime,
+						area: eng.game?.currentArea,
+						streak: frameFaults.streak,
+					},
+					"frame loop: the engine threw ({} in a row)",
+					frameFaults.streak,
+				);
+			}
+			if (frameFaults.streak >= FRAME_FAULT_LIMIT) {
+				loopCtl.stopped = true;
+				setStatus(
+					`Engine error — loop stopped after ${FRAME_FAULT_LIMIT} failing frames: ${err?.message ?? err}`,
+				);
+			}
+		}
+	}
+	/** One frame of work; `frame` re-arms rAF and guards it. */
+	function frameBody(now) {
 		if (loopCtl.paused) {
 			if (!loopCtl.steps) return;
 			loopCtl.steps--;

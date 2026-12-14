@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // docs/engine/mechanics/world/area-placement.md §"New-game placement" — `Game::InitActorPos`
-// (`Game.cpp:393–429`) as the port implements it in `Game.initActorPos` (`core/Game.js:1930`).
+// (`Game.cpp:393–429`) as the port implements it in `Game.initActorPos` (`core/Game.js:1942`).
 // The oracle:
 //   :403–410  `ieDword playmode` from the dictionary, `>= PMODE_COUNT` → 0 (the -1 pregenerate
 //             value is unsigned, so it clamps to NORMAL)

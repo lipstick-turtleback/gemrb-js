@@ -50,8 +50,9 @@ const __readText = (ms, n) => {
  *       u32 text offset (relative to string data), u32 text length
  * Text encoding: Windows-1252.
  *
- * Tag resolution ([CHARNAME], [PLAYER1], …) is a dialog-layer feature and
- * deliberately not implemented here yet; raw strings are returned.
+ * Tag resolution ([CHARNAME], [PLAYER1], …) is `ResolveTags`
+ * (TLKImporter.cpp:288–344, `resolveTags` below); `getString` applies it under
+ * RESOLVE_TAGS or a tagged entry (TLKImporter.cpp:399–402).
  */
 
 const TLK_SIGNATURE = "TLK V1  ";

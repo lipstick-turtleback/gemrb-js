@@ -6515,7 +6515,7 @@ export async function bootEngine({
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
-			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4403). */
+			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4420). */
 			getLocalHour: () => new Date().getHours(),
 			/** gamedata->GetResourceHolder<ImageMgr> (PythonConversions.cpp:94–107):
 			 * every ImageMgr plugin in the order the engine tries them — MOS first
@@ -7826,6 +7826,8 @@ export async function bootEngine({
 				hasEEEffects: gamOptions.enhancedEdition,
 				scalePercent: coreGameControl.getScalePercent(),
 				hasFeature: hf,
+				// PutActor's IWD/IWD2 name limb, core->GetMBString (GAMImporter.cpp:983–985)
+				getMBString: (strref) => getString(strref, STRING_FLAGS.STRREFOFF),
 				log: logAs,
 			}),
 	});

@@ -235,8 +235,9 @@ export class SDLVideoDriver extends Video {
 			this.processAxisMotion(); // SDLVideo.cpp:45–47
 		}
 		const currentEvent = {};
+		// :50–52 — upstream re-stamps lastAxisMovementTime only in ProcessAxisMotion (:278); a
+		// per-event stamp here (UE-PI-3) collapsed the pad's deltaTime while mouse/key traffic flowed.
 		while (ret !== GEM_ERROR && SDL.SDL_PollEvent(currentEvent)) {
-			this.gamepadControl.lastAxisMovementTime = this.getMilliseconds(); // :52
 			ret = this.processEvent(currentEvent);
 		}
 		return ret;

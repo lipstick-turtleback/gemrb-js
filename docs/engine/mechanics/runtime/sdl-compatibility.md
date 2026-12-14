@@ -84,8 +84,10 @@ runs inside `SwapBuffers` and the ported `ProcessEvent` chain (`SDL20Video.cpp:8
 `SDL_GetModState()` when an event is processed, not when it was queued. `core->` state the
 driver needs (game control, movie player, AskAndExit, pause, music, config) arrives
 through the driver's `core` seam. Live AR0601: click-to-move, HUD buttons and keymap
-hotkeys (`j` journal) work through SDL alone. Not ported: `ProcessControllerEvent`,
-`ProcessAxisMotion`, touch/gesture branches (no pads or touch devices reported).
+hotkeys (`j` journal) work through SDL alone. `ProcessControllerEvent`
+(`SDL20Video.cpp:780–854`), `ProcessAxisMotion` (`SDLVideo.cpp:274–342`) and the
+touch/gesture branches are ported and pinned headlessly (`r1337-sdl-gamepad`,
+`r1926-sdl-axis-motion`, `r1338-sdl-touch`); no pad or touch device has been tried live.
 
 SDL behaviour the input path keeps (round r1330):
 

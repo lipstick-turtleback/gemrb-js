@@ -620,10 +620,10 @@ only on a game whose ids file names them. One descriptor, `*Crash*`, fills two i
 because the file lists the symbol twice (`unhardcoded/bg2ee/effects.ids:262,314`); that is why 353
 bound names produce 354 ids.
 
-- **Tests**: **350** of the 354 ids have a fixture that names the handler (345) or the id (298).
-  The four that do not: `296 Protection:Animation`, `312 *Crash*`, `317 State:Haste2`,
-  `361 CastSpellOnCriticalMiss`.
-- **Docs**: **248** are named on a mechanics page — 124 through their descriptor name, 221 through
+- **Tests**: **351** of the 354 ids have a fixture that names the handler (346) or the id (302).
+  The three that do not: `312 *Crash*`, `317 State:Haste2`, `361 CastSpellOnCriticalMiss`
+  (pinned by [`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js)).
+- **Docs**: **248** are named on a mechanics page — 126 through their descriptor name, 224 through
   their id. The other **106** are implemented, dispatched and never described. The per-id census with
   usage counts is [Opcode census](opcode-census.md), whose own walker splits the undescribed half by
   shipped-data usage (75 used ids, 882 effect records, 31 never used); that walk reads the same 106
