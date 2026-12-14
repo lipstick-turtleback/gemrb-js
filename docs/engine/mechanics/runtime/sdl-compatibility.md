@@ -28,8 +28,11 @@ engine Video (core/Video/Video.js)
 
 ## Which upstream branch
 
-`OPENGL_BACKEND` defaults to `None` (`CMakeLists.txt:53`), so the port takes every
-`#else` of `#if USE_OPENGL_BACKEND`:
+`OPENGL_BACKEND` carries no default in this checkout: it is an external CMake cache
+variable, and the tree's CMake files only _test_ it, never declare one
+(`CMakeLists.txt:29–31`, `plugins/SDLVideo/CMakeLists.txt:15–30`). A
+`-DOPENGL_BACKEND=None` build compiles the `#else` of every `#if USE_OPENGL_BACKEND`, and
+that is the branch this port mirrors:
 
 - Stencils: scratch buffer cleared, sprite copied, stencil copied with
   `stencilAlphaBlender` (dst alpha ×= 1 − stencil alpha), scratch copied to the target
@@ -121,7 +124,7 @@ SDL behaviour the input path keeps (round r1330):
   `packages/platform-web/test/sdl-gamepad.test.js:97–121`: a pad that reports **no** mapping
   (`mapping: ""`) still opens as a game controller, `SDL_GameControllerName` answers
   `"Standard Gamepad"` (`EMSCRIPTEN_DEFAULT_MAPPING_NAME`,
-  `packages/platform-web/src/sdl-gamepad.js:48`), and button 1 becomes
+  `packages/platform-web/src/sdl-gamepad.js:45`), and button 1 becomes
   `SDL_CONTROLLER_BUTTON_B`. The header itself is Emscripten's, not this tree's; the adapter
   cites the one mapping line rather than shipping it.
 - Subsystems (r2321, `SDL.c`): reference counted per flag (`SDL_SubsystemRefCount`,
@@ -168,7 +171,7 @@ SDL behaviour the input path keeps (round r1330):
 - The clipboard: `@grb/sdl` keeps a mirror of the system clipboard that the host feeds
   from `paste`/`copy`/`cut` events (`setClipboardMirror`). A browser hands clipboard text
   over only in the `paste` event that follows the Ctrl+V keydown, while GemRB reads
-  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1027`). So `sdl-input.js`
+  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1024`). So `sdl-input.js`
   holds the Ctrl+V `SDL_KEYDOWN` until its paste event has filled the mirror (or the
   task ends without one) and then delivers it, and the driver's own paste branch runs
   as on desktop SDL. No synthetic `SDL_TEXTINPUT` is made. GemRB tests only `KMOD_CTRL`, but
@@ -201,13 +204,14 @@ missing. Those counts are measurements, not a contract: the test asserts the clo
 by the proxy's own suite under `packages/sdl/test`.
 
 **One family of SDL2's API is not supplied**: the `SDL_GL_*` set — only the
-`SDL_WINDOW_OPENGL` flag exists. That matches the pending GL branch above
-(`OPENGL_BACKEND=None`), so the ported `#else` paths never ask, and nothing in
-`plugins/SDLVideo` reads an `SDL_GL_*` name.
+`SDL_WINDOW_OPENGL` flag exists. That matches the branch the port mirrors — the
+`#else` of `USE_OPENGL_BACKEND` (§ _Which upstream branch_) — so the ported paths never
+ask, and nothing in `plugins/SDLVideo` reads an `SDL_GL_*` name.
 
 **`SDL_Quit` is supplied** (since 2026-12-14): it is `SDL_QuitSubSystem` over
-the whole init set, innermost first (`SDL.c`), and `SDL_SDL`'s refcounts make it
-idempotent and re-openable. GemRB's driver never calls it, so it is a host
+the whole init set, innermost first (`SDL.c`), and the instance's refcount table
+(`packages/sdl/src/index.js:222–235`, a `Uint8Array(32)` indexed by the flag's most
+significant bit and saturating at 255) makes it idempotent and re-openable. GemRB's driver never calls it, so it is a host
 convenience rather than a driver need; `packages/sdl/test/sdl-quit.test.js`
 pins the contract.
 
@@ -217,7 +221,7 @@ no-op.** `SDL_SetWindowFullscreen` without `host.setFullscreen`, and
 `SDL_GetError()` to `"<name> is not supported"` (`SDL_Unsupported`,
 `packages/sdl/src/SDL_error.js:42–43`, used at `packages/sdl/src/index.js:587`
 and `:598`). Both are harmless in the driver as written: `SDL_SetWindowFullscreen`
-is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1085–1090`), and the
+is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1085–1087`), and the
 `SDL_CaptureMouse` return is ignored outright (`:1114`), so a refused capture
 simply leaves the canvas uncaptured. The `SDL_CaptureMouse` message is pinned by
 `packages/sdl/test/r1345-sdl-error-paths.test.js:110`.
@@ -265,13 +269,13 @@ SDL_mixer 2.x semantics (`SDL_mixer.js`), and the driver relies on each of them:
 
 | Law                                                                                                                                           | Source            | Why GemRB depends on it                                                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| `Mix_PlayChannel(-1)` scans `reserved..num_channels` for a channel that is not playing; none → "No free channels available", -1 (no stealing) | mixer.c           | `Enqueue` logs `Error playing channel!` and drops the sound (SDLAudio.cpp:112–116)                            |
+| `Mix_PlayChannel(-1)` scans `reserved..num_channels` for a channel that is not playing; none → "No free channels available", -1 (no stealing) | mixer.c           | `Enqueue` logs `Error playing channel!` and drops the sound (SDLAudio.cpp:114–117)                            |
 | Playing on a busy channel calls the finished callback for the old chunk first                                                                 | mixer.c           | `ChannelManager::finishedCallback` erases the old owner before the `emplace` (ChannelManager.cpp:44–49,61–65) |
 | A finished channel loses its effects (`_Mix_remove_all_effects`)                                                                              | mixer.c           | `Enqueue` re-applies `Mix_SetPosition` via `ConfigChannel` after every play                                   |
-| `Mix_SetPosition` stereo: the far ear is attenuated by quadrant, the distance is scaled by `(255 − d)/255`, and L/R are swapped past 180°     | effect_position.c | GemRB's "+180° when the hardware reports 2 channels" (SDLAudio.cpp:28–29)                                     |
-| `Mix_FadeOutChannel` ramps the channel volume on `SDL_GetTicks`, halts at the end and restores `fade_volume_reset`                            | mixer.c           | `StopLooping` (SDLAudio.cpp:167–175)                                                                          |
+| `Mix_SetPosition` stereo: the far ear is attenuated by quadrant, the distance is scaled by `(255 − d)/255`, and L/R are swapped past 180°     | effect_position.c | GemRB's "+180° when the hardware reports 2 channels" (SDLAudio.cpp:29–30)                                     |
+| `Mix_FadeOutChannel` ramps the channel volume on `SDL_GetTicks`, halts at the end and restores `fade_volume_reset`                            | mixer.c           | `StopLooping` (SDLAudio.cpp:170–177)                                                                          |
 | A `Mix_HookMusic` hook runs in every callback, before the channels; `Mix_PauseMusic`/`Mix_HaltMusic` only touch SDL_mixer's own music player  | mixer.c, music.c  | the music `RingBuffer` drain (SDLAudio.cpp:300–314)                                                           |
-| `checkchunkintegral` trims `alen` to whole frames and refuses an empty chunk                                                                  | mixer.c           | `LoadSound`'s `len * len_ratio` resize (SDLAudio.cpp:395–396)                                                 |
+| `checkchunkintegral` trims `alen` to whole frames and refuses an empty chunk                                                                  | mixer.c           | `LoadSound`'s `len * len_ratio` resize (SDLAudio.cpp:394–398)                                                 |
 | Integer mixing uses `ADJUST_VOLUME` (`s * v / 128`, truncating) and clamps                                                                    | SDL_mixer.c       | chunk × channel volumes (SDLAudio.cpp:107, 156)                                                               |
 
 Host limits (recorded in the driver header and in decisions.md r1698):

@@ -1,6 +1,6 @@
 # Game features and profile defaults
 
-[Executable tests](../../../tests/runtime/game-features.test.js) · [Matrix check](../../../tests/runtime/game-features.matrix.test.js) · [Game profiles](game-profiles.md) · [INI reader](../resources/ini-format.md) · [Core settings](configuration.md) · [Specification](../index.md)
+[Executable tests](../../../tests/runtime/game-features.test.js) · [Matrix check](../../../tests/runtime/game-features.matrix.test.js) · [Dispatch check](../../../tests/runtime/game-features.dispatch.test.js) · [Game profiles](game-profiles.md) · [INI reader](../resources/ini-format.md) · [Core settings](configuration.md) · [Specification](../index.md)
 
 Once the game type is known, resolve one setup resource and apply its values to the running engine. The file is GemRB's description of each ruleset. Reading it does not establish how the original game executable handled every rule. A campaign, a GUI alias and a game profile can differ.
 
@@ -10,7 +10,7 @@ GemRB `core/Interface.cpp:418–428,1387–1399,1497–1513,1584–1591`. After 
 
 The game_flags array maps enum ordinals to INI keys. For each ordinal read the Boolean with default false, then explicitly set or clear that slot. Treat these numbers as array indices. A single 32-bit mask cannot store them. Reapplying a shorter setup clears omitted features. Later calls to SetFeature or ClearFeature can change individual values. The matrix below is the initial state before such changes.
 
-In [grb-js boot](../../../../packages/engine/src/boot.js) lines 2428–2457 (`loadGemRBINI`) and 2858–2868 (its call, the feature read and `setGameFeatures`) the setup comes from a type-indexed vendored collection. A missing collection logs a warning and uses bg2. A selected collection missing the file throws. This means bg1, iwd and how currently receive the bg2 setup through that entry point. Their GemRB columns remain the reconstruction targets. The port installs a new feature set and also allows an injected feature service. Its [feature and scalar loaders](../../../../packages/engine/src/core/Interface.js) run separately.
+In [grb-js boot](../../../../packages/engine/src/boot.js) lines 2444–2468 (`loadGemRBINI`) and 2876–2880 (its call, the feature read and `setGameFeatures`) the setup comes from a type-indexed vendored collection. An unknown collection logs a warning and uses bg2 (`boot.js:2446–2457`). A selected collection that is present but carries no `gemrb.ini` string throws (`:2458–2460`): the fallback picks the set, not the property. Every shipped type is keyed — bg1 `boot.js:2422`, bg2 `:2423`, iwd `:2427`, how `:2432`, the EE types after them — so bg1, iwd and how each get their own setup, and the columns below are each type's shipped values. The port installs a new feature set and also allows an injected feature service. The [dispatch check](../../../tests/runtime/game-features.dispatch.test.js) pins that routing: each of the nine shipped types is asserted against a hand-written StepTime/HasEXPTABLE vector and then against all 91 feature keys of its own vendored bytes, so a misrouted map entry fails the test. Its [feature and scalar loaders](../../../../packages/engine/src/core/Interface.js) run separately.
 
 ## Non-Boolean settings
 
