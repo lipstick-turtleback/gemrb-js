@@ -142,6 +142,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Wild surge](magic/wild-surge.md)                            | wild surge roll, wildmag.2da surge table, EFFECT_TAMING opcodes, HandleHardcodedSurge                     |
 | [Effects](magic/effects.md)                                  | effect record, timing modes, queue lifecycle, opcode dispatch                                             |
 | [Projectiles](magic/projectiles.md)                          | PRO decode, flight, impact, cast-through-projectile                                                       |
+| [Opcode census](magic/opcode-census.md)                      | per-opcode usage measured from the shipped SPL/ITM data, with the section that derives each one           |
 
 ### Items and trade
 

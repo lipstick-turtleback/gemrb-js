@@ -1612,3 +1612,67 @@ lines, 54 matched a plain three-word phrase, the other 15 are templated and were
 their format string by hand, 0 stale acceptances — the `KEYImporter: Cannot find data/AREA<nn>.bif...`
 row, one of the thirteen "misses", is `KEYImporter.cpp:74` inside `findBIF`'s cited span
 (`:52–77`).
+
+## Lesson 63 — a row you build by splicing strings loses the cell boundary it never wrote
+
+**What happened.** Two ledger rows were moved from `found-issues.md` to
+`found-issues-archive.md` by replacing the trailing `| open |` with the fixed text:
+`row[:-len("| open   |")] + " " + fixed`. The slice ate the closing pipe, so the fixed
+prose became part of the _finding_ cell instead of a status cell of its own. The rows
+read correctly to a human and passed every gate — the ledger guard reported `0
+problems` — but its disposition counter, which reads the last non-empty cell as the
+status, classified both rows as `other` instead of `fixed`. The archive went from
+1245 fixed to 1244 after adding one: a fix that made the count go down.
+
+**Why it is hard to notice.** Nothing failed. The guard's job is contradictions
+between the two files (the same id open and fixed, a fixed row still live), not
+arithmetic on dispositions, so a row that lands in the `other` bucket is invisible
+until someone reads a count and finds a negative delta. Markdown tables are also
+forgiving: a merged cell renders as a wider column, not as an error.
+
+**Rule.** When a row moves, replace the _status cell's contents_, never the row's
+tail — the boundary is what the reader of the file is: `cells[last]` is the status by
+convention, and any text that has to start with `fixed`/`disproven` must start a cell
+(its own `|` on both sides). Check the move by counting: `fixed` in the archive must
+rise by one, and the live file's row count must fall by one. A repairing edit here is
+`l.replace(" fixed 2026-", " | fixed 2026-")`, and the pipe should always be written
+explicitly rather than reconstructed from a suffix.
+
+**Check.** Both rows repaired (`OVR-HOW-1`, `CRTABLE-1`); the guard now reports
+**1246** archive rows fixed, up from 1244, with 20 live rows (11 open).
+
+## Lesson 64 — the span that lands inside the right function and still ends wrong
+
+**What happened.** The cite audit reached a tier nobody had ever read (255 first
+spans, 331 counting `,N–M` continuations, on three pages). Semantic errors were rare
+— 11, about 3 %, in line with wave 23's 0.4–1 % overall. What was not rare was the
+**range boundary**: **49 spans (14.8 %) started or ended on a line that is not part of
+the body they name** — a span that stops one line before the `return`, starts on the
+function's doc comment, ends a paragraph early, runs into the next function, or points
+at a blank line (`Map.cpp:296` for `face = -1`, which is `:295`; `AREImporter.cpp:1067`
+for the discarded animation `Seek`, which is `:1071`). None of those is a wrong file.
+Every one passes `check-spec-cites` (bounds) and `check-spec-bare-cites` (attribution),
+because both ask _can this cite resolve_, not _does this span end where the code does_.
+
+**Why it is hard to notice.** A truncated span still resolves, still points at the right
+function, and usually still contains the line the sentence is about — so a reader
+checking the sentence finds it and stops. The failure is at the edges, which is exactly
+where a skimming read does not go. There is also an anti-pattern that hides it: trimming
+a span to "the closing brace of the cited code" (a wave-21 fix) can cut a body short if
+the body continues after a nested block.
+
+**Rule.** Re-derive a span from both ends, not from the sentence: **start** = the first
+line of the statement the sentence describes (never its comment — cite the comment
+separately if the comment is the claim), **end** = the last line of that body, which for
+a function is the closing brace of the outermost block. Two cheap instruments catch most
+of it, and neither is a gate yet: (1) a span whose endpoints are blank or comment-only
+lines is a defect **25 times out of 25** in wave 24's sample; (2) a span that leaves its
+named definition (`File::Symbol` with a single definition in that file must fall inside
+it) catches a further 12. Both need the wording exemption ("the comment at `Map.cpp:3435`")
+before they can run as a check — that is a spec, not a one-line change.
+
+**Check.** `grb-tmp/citecheck24.mjs` (mechanical: phantom files, past-EOF, blank edges)
+reported **25 blank-edge spans before, 0 after** the tier was repaired; the four claim
+errors that no cite gate could ever see (the `STATE_CANTMOVE` mask, "both entrances",
+the `START:2DA` row that no install ships, the `- 10` sign) were caught only by reading
+the data — three of them are now pinned by censuses over the installs.
