@@ -1,6 +1,6 @@
 # World map — WMP records, reveal state and the travel path
 
-[Executable tests](../../../tests/world/worldmap.records.test.js) · [Specification](../index.md) · [Exploration](exploration.md) · [Area lookup](area-lookup.md) · [Local travel](area-placement.md) · [Save files](../persistence/save-files.md)
+[Executable tests](../../../tests/world/worldmap.records.test.js) · [Chance and travel pin](../../../tests/world/worldmap.chance.test.js) · [Specification](../index.md) · [Exploration](exploration.md) · [Area lookup](area-lookup.md) · [Local travel](area-placement.md) · [Save files](../persistence/save-files.md)
 
 This page owns the overland map: the WMP container, the area-entry and link records, the
 priority/first-visit law, where the visited bits live, and how a travel action or the GUI turns
@@ -48,7 +48,10 @@ decides which of the two offsets a given stream's map index is measured from, an
 offset. The port reproduces that (`WMPImporter.js:57–62`).
 
 BG2:EE's `WORLDMAP.WMP` is **291,920 bytes, one map, 32 area entries, 1,315 link records**
-(`unknown1 = unknown2 = 7` = map width/height in map cells). The classic demo's is
+(the header's two trailing words, `unknown1`/`unknown2` at `WorldMap.h:115–116`, are both 7
+here; the header does not name them further, the importer only carries them through
+(`WMPImporter.cpp:98–99`, written back at `:345`), and no oracle caller reads either word —
+positive control: the neighbouring `MapNumber` _is_ read, at `:96`). The classic demo's is
 **36,896 bytes, 26 area entries, 141 links**. Both measured 2026-12-14 and pinned.
 
 ## 2. The area entry — 240 bytes (`WMPImporter.cpp:139–167`)
@@ -86,10 +89,19 @@ they tile 975–1051 in the order NORTH, EAST, SOUTH, WEST. Destinations: `OH620
 `EncounterChance 0`; the other 56 belong to seven areas (`AR0020` 14, `AR2500` 16, `AR0400` 10,
 `AR1404` 8, `AR0300` 3, `AR0800` 3, `AR0500` 2), with values 5, 10, 25, 50, 67 and the ≥100
 group (100 ×4, 101 ×19, 102 ×8, 103 ×6, 104 ×4, 115 ×1). **A chance of 100 or more is not a
-percentage**: the map window subtracts 100 before rolling (`GUIScript.cpp:2893–2895`), so 101
-means "always ambush", and 100 means "never" (0 after the subtraction). The roll itself is
-`EncounterChance > RAND(0, 99)` on the route's links, first hop first, and the first link that
-beats the roll is the ambush (`WorldMap.cpp:361–396`, `:389`).
+percentage.** The roll is `EncounterChance > RAND(0, 99)` on the route's links, first hop first,
+and the first link that beats the roll is the ambush (`WorldMap.cpp:361–396`, roll at `:389`);
+any stored value of 100 or more therefore wins every roll (100 > 99), so 100 and 101 both mean
+"always ambush" while they last. The subtraction is not part of the roll: the map window applies
+`if (wal->EncounterChance >= 100) wal->EncounterChance -= 100` _after_ a successful roll
+(`GUIScript.cpp:2893–2895`, reached only for the link the roll returned, `:2871`), which spends
+the forced encounter — 100 becomes 0 ("never again"), 101 becomes 1, 115 becomes 15 — and the
+remainder is then an ordinary percentage, below the subtraction: a 101 link ambushes once and
+then 1 % of the time, and nothing spends the remainder a second time (the branch needs
+`>= 100`). The importer writes the mutated value back
+(`WMPImporter.cpp:260`), so the spend survives a save. The port keeps that order:
+`core/WorldMap.js`'s `getEncounterLink` rolls, `core/GUI/WorldMapControl.js:186` subtracts.
+Pinned by [`worldmap.chance.test.js`](../../../tests/world/worldmap.chance.test.js).
 
 ## 3. The link record — 216 bytes (`WMPImporter.cpp:170–184`)
 
@@ -187,12 +199,15 @@ travel dict (`:162–182`), the encounter branch (`:186–215`) and the `TravelT
 - **The drawn map is not pinnable here**: pixel placement, the visited/unvisited tint and the
   hover highlight are `GUI/WorldMapControl.cpp`'s business (`:85–108`) and the port's
   `core/GUI/WorldMapControl.js` reproduces them; a chapter test would need the video seam plus a
-  scripted window. The _data_ those rules read is pinned here, and the picker's pure arithmetic
-  is testable against `WorldMapControl.js` with a fake `game`, which is the next pin.
-- **Encounter rolls are not pinned**: the shipped table of chances is pinned here, but the
-  `EncounterChance > RAND(0, 99)` walk (`WorldMap.cpp:361–396`) needs a seeded random source to
-  pin link-by-link; the port's `WorldMap.js:403+` takes `rand` from its services, so a fake
-  service closes this. The map window's `≥ 100 → −100` step (`GUIScript.cpp:2893–2895`,
-  `WorldMapControl.js:186`) is pure arithmetic and is the cheaper half to pin first.
+  scripted window. The _data_ those rules read is pinned here; the picker's pure arithmetic (the
+  travel dict, the entry point and direction it reports, and the encounter spend) is pinned by
+  [`worldmap.chance.test.js`](../../../tests/world/worldmap.chance.test.js), which drives the
+  real `WorldMapControl` over a real `WorldMap`.
+- **The roll and the spend are pinned** (`worldmap.chance.test.js`): `getEncounterLink` rolls a
+  scripted `rand(0, 99)` link by link — 0 loses at 0, 5 wins at 4 and loses at 5, 100 wins at
+  99 — and leaves the stored chance alone; the map window's `≥ 100 → −100` step
+  (`GUIScript.cpp:2893–2895`, `WorldMapControl.js:186`) runs only after a winning roll, so 100
+  spends to 0 and 101 to 1. What is _not_ pinned is the shipped link graph itself: the test
+  builds two entries by hand, while the records test measures the shipped counts only.
 - **PST's two-header form** is parsed (variant 2) but no shipped PST map is measured here: the
   install is not in this checkout's `_blobs_`.

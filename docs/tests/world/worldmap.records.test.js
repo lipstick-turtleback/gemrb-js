@@ -208,8 +208,9 @@ describe("worldmap.md §1–§3 — BG2:EE's WORLDMAP.WMP", {
 			],
 		);
 		assert.equal(1315 - 1259, 56, "the links that can ambush");
-		// GUIScript.cpp:2893–2895 subtracts 100 from any chance >= 100 before the roll, so only
-		// the 14 links below 100 are plain percentages.
+		// GUIScript.cpp:2893–2895 subtracts 100 from any chance >= 100 *after* a winning roll
+		// (100 > RAND(0,99) always), so the 42 links at >= 100 are forced for their first
+		// encounter and the 14 links below 100 are plain percentages.
 		const plain = [...hist.entries()].filter(([c]) => c > 0 && c < 100);
 		assert.equal(
 			plain.reduce((n, [, k]) => n + k, 0),
