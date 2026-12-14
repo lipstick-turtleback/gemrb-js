@@ -105,6 +105,30 @@ test("a one-level drain takes min(mod × 4, max − 1) hit points from max and c
 	assert.equal(again.stats.get(IE.IE_LEVELDRAIN), 2);
 });
 
+test("the drain's skill loop is the six-stat skillStats[] list, not every thief skill", () => {
+	// FXOpcodes.cpp:6223–6226 names exactly IE_STEALTH, IE_TRAPS, IE_PICKPOCKET,
+	// IE_HIDEINSHADOWS, IE_DETECTILLUSIONS, IE_SETTRAPS. IE_OPENLOCKS is a real
+	// thief skill and is deliberately absent, so a drain never touches it.
+	const actor = body();
+	actor.stats.set(IE.IE_OPENLOCKS, 70);
+	drain(actor);
+	const skills = [
+		IE.IE_STEALTH,
+		IE.IE_TRAPS,
+		IE.IE_PICKPOCKET,
+		IE.IE_HIDEINSHADOWS,
+		IE.IE_DETECTILLUSIONS,
+		IE.IE_SETTRAPS,
+	];
+	assert.deepEqual(
+		skills.map((stat) => actor.stats.get(stat)),
+		[20, 25, 30, 35, 40, 45],
+		"20 × mod off each of the six",
+	);
+	assert.equal(actor.stats.get(IE.IE_OPENLOCKS), 70, "lockpicking is not in the list");
+	assert.equal(actor.stats.get(IE.IE_LORE), 19, "lore is a separate Parameter1 line (:6227)");
+});
+
 test("the drain never subtracts more than max − 1, and a corpse is not drained", () => {
 	const big = body({ maxHp: 30, hp: 30 });
 	drain(big, { parameter1: 10 });

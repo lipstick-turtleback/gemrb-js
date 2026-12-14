@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`,
 `core/Scriptable/Actor.cpp` (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -623,17 +623,17 @@ bound names produce 354 ids.
 - **Tests**: **350** of the 354 ids have a fixture that names the handler (345) or the id (297).
   The four that do not: `296 Protection:Animation`, `312 *Crash*`, `317 State:Haste2`,
   `361 CastSpellOnCriticalMiss`.
-- **Docs**: **224** are named on a mechanics page — 95 through their descriptor name, 199 through
-  their id. The other **130** are implemented, dispatched and never described; that is the
-  actionable list:
+- **Docs**: **238** are named on a mechanics page — 109 through their descriptor name, 209 through
+  their id. The other **116** are implemented, dispatched and never described; that is the
+  actionable list (the next subsection derives eight of them and names four more):
 
 ```
-3, 9, 15, 23, 26, 42, 43, 50, 61, 65, 73, 79, 81, 91, 94, 97, 105, 107, 111, 113, 115, 117,
-119, 122, 123, 134, 137, 143, 151, 153, 159, 161, 169, 171, 179, 181, 182, 191, 194, 197, 199, 202, 203, 205,
-209, 210, 211, 217, 218, 221, 222, 223, 225, 226, 227, 229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249,
-251, 252, 253, 259, 261, 262, 264, 265, 266, 270, 271, 272, 273, 274, 279, 281, 283, 285, 286, 287, 288, 289,
-290, 291, 293, 294, 295, 297, 298, 301, 302, 303, 304, 305, 306, 309, 311, 312, 314, 315, 316, 318, 319, 324,
-325, 326, 327, 328, 329, 330, 331, 332, 333, 335, 336, 337, 339, 340, 341, 342, 343, 347, 366, 367
+3, 15, 23, 26, 42, 43, 65, 73, 79, 91, 94, 97, 105, 107, 113, 115, 117, 122, 123, 134, 137, 143,
+151, 153, 171, 179, 181, 182, 191, 194, 197, 199, 202, 203, 205, 209, 210, 211, 217, 218, 221, 222, 223, 225,
+226, 227, 229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252, 253, 259, 261, 262, 264, 265, 266,
+270, 271, 272, 273, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 295, 297, 298, 301, 302, 303,
+304, 305, 306, 309, 311, 312, 314, 315, 316, 319, 325, 326, 327, 329, 330, 331, 333, 335, 336, 337, 339, 340,
+341, 342, 343, 347, 366, 367
 ```
 
 - **Documented but unimplemented: none.** Only two ids are named numerically on a mechanics page
@@ -650,6 +650,65 @@ id, or `0xNN`) and `docs/engine/mechanics/**` the same way. Re-run it with
 `npm run mem:guard -- --limit 4G --label magic-cov -- node --test docs/tests/magic/effects.coverage.test.js`.
 A name-only match is the weak half of the docs arm on purpose, and the counts above are pinned as
 literals there, so adding a sentence about an opcode is a deliberate two-line change.
+
+### Eight opcodes derived from the shipped data
+
+The list above is ordered by id, which says nothing about which opcodes the game actually uses.
+[`effects.usage.bg2ee.test.js`](../../../tests/magic/effects.usage.bg2ee.test.js) walks all **4515**
+`SPL ` and `ITM ` rows of the BG2:EE `chitin.key` — casting features and extended headers for spells,
+equipping features and abilities for items — decodes every one of them through the real importers and
+counts the effects: the shipped data uses **293 distinct opcodes**. Each row below carries its use as
+`records / distinct resrefs`; the census file pins those sixteen numbers, the 4515 and the 293, so a
+transposed digit fails rather than drifts.
+
+The eight were chosen as the top four undescribed ids by use (`142`, `61`, `328`, `169`) plus four
+whose handler is a self-contained branch a fixture can drive end to end (`318`, `81`, `161`, `119`).
+Four more ids sit between them in the usage order and are _not_ derived here: `9 Color:PulseRGB`
+(495 records), `324 Protection:Spell3` (436), `50 Color:BriefRGB` (243), `111 Item:CreateMagic` (233).
+Naming them in this sentence is enough to satisfy the census's name arm — the weakness the bullet
+above admits — so **116 is a floor, not a promise**: it counts a mention as a description, and none
+of those four has one.
+
+| id  | BG2:EE | IDS name          | handler                                                                                           | fields                                                                           | observable effect                                                                                                                                                                                                                                                                                                                                                             | use        |
+| --- | ------ | ----------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 142 | 0x8e   | `Icon:Display`    | `fx_display_portrait_icon` (`FXOpcodes.cpp:4649–4655`)                                            | `Parameter2` = icon                                                              | `AddPortraitIcon(Parameter2)` unless a live `Icon:Disable` carries the same `Parameter2`; `FX_APPLIED` either way                                                                                                                                                                                                                                                             | 1875 / 593 |
+| 169 | 0xa9   | `Icon:Disable`    | `fx_disable_portrait_icon` (`FXOpcodes.cpp:5226–5230`)                                            | `Parameter2` = icon                                                              | `DisablePortraitIcon(Parameter2)`; `FX_APPLIED`                                                                                                                                                                                                                                                                                                                               | 870 / 137  |
+| 328 | 0x148  | `State:Set`       | `fx_set_state` (`FXOpcodes.cpp:8324–8341`)                                                        | `Parameter2` = spell state (or a HoW extstate index), `IsVariable` on the record | `IsVariable \|\| RULES_3ED` → `SetSpellState(Parameter2)`; else `Parameter2 < 11` → `EXTSTATE_SET(0x40000 << Parameter2)`; `Parameter2 == SS_KAI` (64) also writes `Modified[IE_DAMAGELUCK] = 255`; `FX_APPLIED`                                                                                                                                                              | 1182 / 106 |
+| 318 | 0x13e  | `Stat:SetStat`    | `fx_set_stat` (`FXOpcodes.cpp:8128–8153`)                                                         | `Parameter2` low word = stat, high word = `NewStat` type; `Parameter1` = value   | refuses stat 256…386 and > 400 (`FX_NOT_APPLIED`); 400 → `IE_ENCUMBRANCE` (71); 387…399 → `damage_mod_map` and the record is retargeted at `DamageBonusModifier2`; otherwise `NewStat(stat, Parameter1, type)`                                                                                                                                                                | 198 / 63   |
+| 61  | 0x3d   | `AlchemyModifier` | `fx_alchemy_modifier` (`FXOpcodes.cpp:2736–2751`)                                                 | `Parameter1` = value, `Parameter2` = mode                                        | mode 0 `STAT_ADD(IE_ALCHEMY)` (115), 1 `STAT_SET`, 2 sets 100 and ignores `Parameter1`, other modes touch nothing; `FX_APPLIED` always                                                                                                                                                                                                                                        | 1548 / 362 |
+| 81  | 0x51   | `Cure:Deafness`   | `fx_cure_deaf_state` (`FXOpcodes.cpp:3299–3303`)                                                  | none                                                                             | `RemoveAllEffects("State:Deafness")` (0x50); `FX_NOT_APPLIED`                                                                                                                                                                                                                                                                                                                 | 81 / 41    |
+| 161 | 0xa1   | `Cure:Panic`      | `fx_cure_panic_state` (`FXOpcodes.cpp:5115–5120`)                                                 | none                                                                             | `BASE_STATE_CURE(STATE_PANIC)` (0x4) and `RemoveAllEffects("State:Panic")` (0x18); `FX_NOT_APPLIED`                                                                                                                                                                                                                                                                           | 137 / 121  |
+| 119 | 0x77   | `MirrorImage`     | `fx_mirror_image` `FXOpcodes.cpp:3885–3917`, `fx_mirror_image_modifier` `FXOpcodes.cpp:5079–5099` | `Parameter2 != 0` = one reflection                                               | images = caster level / 3 + 2 capped at 8 (`GetCasterLevel(IE_SPL_WIZARD)`, else `GetAnyActiveCasterLevel`); a live `MirrorImageModifier` is raised to the larger count and promoted to permanent instead of re-applied; otherwise the record is rewritten into op 0x9f, which sets `STATE_MIRROR`, `SS_MIRRORIMAGE` (66) or `SS_REFLECTION` (63) and `IE_MIRRORIMAGES` (254) | 79 / 7     |
+
+Three laws fall out of the table that no single row states:
+
+- **The icon pair is order-independent, not a switch.** `AddPortraitIcon`/`DisablePortraitIcon`
+  write one state bit each (`Actor.cpp:2607–2621`), so a `Icon:Disable` that lands after a display
+  hides it and one that lands before suppresses the add — the same net result either way. Both
+  handlers return `FX_APPLIED`, so both records stay in the queue until they expire; the suppression
+  is a property of the _add_, never a retroactive scan.
+- **`State:Set`'s number is per-game.** One descriptor named `State:Set` binds to `0x148` on
+  `bg2ee`/`bgee` and to `0x120` on `how`/`iwd`/`iwd2` `effects.ids` (`unhardcoded/*/effects.ids`);
+  the handler is the same and the branch it takes is decided by `IsVariable` and `RULES_3ED`, not
+  by the id.
+- **Two frequently used ids have no handler of their own.** `219 ACVsCreatureType` and
+  `296 Protection:Animation` are `fx_generic_effect` (`FXOpcodes.cpp:3558–3561`, an `FX_APPLIED` no-op);
+  their
+  law lives in the consumer — `Actor::GetDefense`'s
+  `fxqueue.BonusAgainstCreature(...)` (`core/Scriptable/Actor.cpp:7316`) and the animation-change
+  handler's `HasEffectWithResource(fx_protection_from_animation_ref, ...)` suppression
+  (`FXOpcodes.cpp:6136`). A page that documents only the handler table would call them
+  unimplemented; they are implemented as queries.
+
+The behaviour above is driven through the real descriptor table by
+[`effects.opcodes.test.js`](../../../tests/magic/effects.opcodes.test.js): it builds
+`buildFxOpcodes()`, binds `resolveEffect` to the BG2:EE ids, and calls each handler against a
+recording target — including the suppressed-add path, the three `State:Set` arms, all thirteen
+`damage_mod_map` entries, the `MirrorImage` upgrade path and the zero-count refusal. Not pinned, and
+not pinnable headlessly today: what an enabled icon looks like — `PCStats->EnableState(UnderType(icon))`
+(`Actor.cpp:2607–2613`) writes a GUI state word and the strip that reads it lives in the presentation
+layer — and every consumer of a spell state set by `State:Set` (`STATE_MIRROR` is read by the renderer,
+`SS_*` by the protection handlers). The handler's own call is what the fixture can see.
 
 ### Opening effects on the BG2 demo disc
 

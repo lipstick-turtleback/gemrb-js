@@ -1,6 +1,6 @@
 # Stat mods, states and Haste/Slow — the stat-modification law
 
-[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shield hand and touch attack](../../../tests/characters/stat-modifiers.wiring.test.js) · [ToHitStats and op 54](../../../tests/characters/stat-modifiers.tohit.test.js) · [Shipped dexmod/stylbonu/backstab tables](../../../tests/characters/stat-modifiers.bg2ee.test.js) · [Fatigue, luck and ResolveStatBonus](../../../tests/characters/stat-modifiers.luck.test.js)
+[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shield hand and touch attack](../../../tests/characters/stat-modifiers.wiring.test.js) · [ToHitStats and op 54](../../../tests/characters/stat-modifiers.tohit.test.js) · [Shipped dexmod/stylbonu/backstab/hpconbon tables](../../../tests/characters/stat-modifiers.bg2ee.test.js) · [Fatigue, luck and ResolveStatBonus](../../../tests/characters/stat-modifiers.luck.test.js) · [The fatigue clock](../../../tests/characters/stat-modifiers.fatigue.test.js)
 
 Port of GemRB's per-actor stat tables and the effect handlers that modify them.
 Cites are against `_blobs_/gemrb-master/gemrb/` (the oracle checkout; local
@@ -667,6 +667,89 @@ the KEY indexes no ITM/SPL/EFF, round 53 census), so the limb is proven
 synthetically in the retired sim's `sleep-on-fists.test.js` (incl. the unsigned-heal quirk: a
 negative _stunning_ damage value passes the guard and lands the target at 1
 HP asleep) and the negative census by the retired sim's `sleep-on-fists-real-disc.test.js`.
+
+## Fatigue — the clock, the CON term and the complaint
+
+`IE_FATIGUE` (30, `ie_stats.h:250`) is written by four things only: effect records
+(`FXOpcodes.cpp:3427–3429`), the CRE importer, the script `Rest`/`RestNoSpells`
+pair (`GameScript/Actions.cpp:5543–5552`, `:5555–5563` — `RemoveAllEffects(fx_fatigue_ref)`
+then `SetBase(IE_FATIGUE, 0)`) and `Actor::UpdateFatigue`
+(`Actor.cpp:3174–3230`), which `RefreshPCStats` calls for every party member at
+`Actor.cpp:3112` — just before the difficulty and intoxication luck terms land
+(`:3114–3115`). A plain `RestParty` does **not** zero the stat; the `Rest()`
+action is what does.
+**There is no fatigue-level table and no forced-rest threshold in GemRB**: the
+level is an ordinary additive stat, and everything IESDP says about "fatigued at
+level N" is enforced — where it is enforced at all — by scripts, not by the
+engine. In file order:
+
+1. **Gates** (`:3178–3180`) — `!InParty`, `!GameTime`, a missing `GameControl`,
+   `GameControl->InDialog()` or `core->InCutSceneMode()` return before any
+   timer is stamped, so a conversation or a cutscene freezes fatigue accrual.
+2. **The rest estimate** (`:3183–3186`) — the first pass after a load has no
+   `Timers.lastRested`, so it is approximated from the current level:
+   `lastRested = GameTime − 2·hour_size·(2·GetBase(IE_FATIGUE) + 1)`, an
+   unsigned subtraction (a low clock wraps), and the pass is marked `updated`.
+   With BG2's `hour_size` 300 a fresh character (fatigue 0) is treated as two
+   hours rested; each fatigue level adds four more hours of assumed travel.
+3. **The four-hour tick** (`:3187–3192`) — only when `lastRested` _and_
+   `lastFatigueCheck` are both set: `FatigueDiff = (now − lastRested)/(4·hour_size)
+− (lastFatigueCheck − lastRested)/(4·hour_size)`, integer division in
+   `tick_t` before the low 32 bits are kept, applied with
+   `NewBase(IE_FATIGUE, diff, MOD_ADDITIVE)` only when non-zero. Three hours
+   therefore accrue nothing and eight accrue two; a second pass over the same
+   span adds nothing because both quotients moved together.
+4. **The check stamp** (`:3194`) — `lastFatigueCheck = GameTime` unconditionally
+   after the gates, whether or not anything accrued.
+5. **The Constitution term** (`:3196–3207`) — skipped entirely on
+   `AREA_OVERRIDE` (pst stores TNO's regeneration there):
+   `bonus = GetConstitutionBonus(STAT_CON_FATIGUE, Modified[IE_CON])` with
+   `STAT_CON_FATIGUE` = 4 (`Interface.h:208`), then
+   `Modified[IE_FATIGUE] = (fatigue >= bonus) ? fatigue − bonus : 0`. It is a
+   **subtract-then-floor**, not a clamp to the bonus: a fatigue of 1 with a
+   bonus of 2 reads 0, and a bonus of 0 leaves the level untouched. The column
+   is the fifth column of `hpconbon.2da` (`Interface.cpp:83, 112`; the columns
+   are `OTHER, WARRIOR, MIN_ROLL, REGENERATION_RATE, FATIGUE_BONUS`, `:4004`),
+   so the bonus is a **shipped row, not a formula**: on BG2:EE a CON of 1
+   reads −3, 6 reads −1, 7–14 read 0, 15/16 read +1, 17/18 +2, 19/20 +3 — and
+   CON 25 reads **0**, because the table's last row is blank, so the best
+   Constitution in the game gets no fatigue help at all. A _negative_ bonus is
+   not a floor: it is subtracted too, so a CON-1 character gains a fatigue
+   level every four hours of the same travel that costs a CON-18 one nothing.
+   IWD2 has no such table: `GetConstitutionBonus` answers `CON/2 − 5` for every
+   column except `STAT_CON_HP_REGEN` (= 3, always 0) under `RULES_3ED`
+   (`Interface.cpp:3998–4003`), and the port dispatches the same way
+   (`GameData.js` `getConstitutionBonus`).
+6. **Luck** (`:3209–3223`) — `ResolveStatBonus(this, "luck")` is added to
+   `IE_LUCK`. Upstream's `Modified` holds `stat_t` (unsigned), so a negative
+   _fatigmod_ row lands as a wrapped dword — 4294967293 for −3 — while the port
+   keeps the JS negative and every reader compares it signed, the same value in
+   every comparison. A negative result adds the `FATIGUE` portrait icon and, on
+   an `updated` pass
+   only, re-staggers the complaint to `Roll(3, round_size, 0) · 5` seconds; a
+   non-negative one clears the icon unless a `DisplayPortraitIcon(FATIGUE)`
+   effect holds it, and zeroes the delay.
+7. **The complaint** (`Actor.cpp:3225–3230`) — the delay ticks down once per pass and
+   `VerbalConstant(Tired, GetVBData("SPECIAL_COUNT"))` speaks on the pass it
+   reaches zero. Because the stagger and the countdown run in the same pass, a
+   5-second delay is 4 by the time the call returns.
+
+A scripted clock jump is free: the `DayNight` action calls
+`AdvanceTime(delta, false)` (`GameScript/Actions.cpp:5505–5512`), and
+`Game::AdvanceTime` then shifts both `lastRested` and `lastFatigueCheck` by the
+same amount "so they think no time has passed" (`Game.cpp:1488–1494`). Rested
+time therefore never manufactures fatigue, and a harness can move the clock
+under a test without touching the level.
+
+The port is `Actor.updateFatigue` (`core/Scriptable/Actor.js`) and matches arm
+for arm; [the fatigue file](../../../tests/characters/stat-modifiers.fatigue.test.js)
+pins the gates, the estimate (`95 800` at clock 100 000, fatigue 3), the
+four-hour quotient with its no-double-count property, the subtract-then-floor,
+and the `Roll(3, 90) · 5` → 14 countdown, each against a literal vector. The
+shipped table is pinned by the `hpconbon` case in
+[the real-data file](../../../tests/characters/stat-modifiers.bg2ee.test.js):
+the twelve CON vectors above, the `-9999` column sentinel and the IWD2
+formula's four values.
 
 ## GetDefense, decoded — invisibility, DEX→AC and the deflection bucket (round 56)
 

@@ -48,17 +48,21 @@ a clean base stat is still a corpse; the revive clears both the base bit and the
 stat. **HP law:** Raise Dead leaves the target at **1 HP**; a Resurrect spell sets max
 HP in a _separate_ effect (the comments at :5471–5472).
 
-## Level drain and the raise — `FXOpcodes.cpp:6197–6230,6351–6361`
+## Level drain and the raise — `FXOpcodes.cpp:6197–6237,6351–6360`
 
 A drain is a stat effect, not a level or XP write. `LevelDrainModifier` (op 216)
 takes `x = min(4 × Parameter1, maxHP − 1)` off `IE_MAXHITPOINTS` and the same
 `x` off current HP on FirstApply, adds `Parameter1` to `IE_LEVELDRAIN`, moves
-each of the five saving-throw stats by `Parameter1` through `HandleBonus` — the
+each of the five saving-throw stats (`IE_SAVEVSDEATH`, `WANDS`, `POLY`,
+`BREATH`, `SPELL` — in that order) by `Parameter1` through `HandleBonus` — the
 stats descend and BG2 sets `REVERSE_TOHIT`, so the stored number grows, while a
-profile without that flag subtracts — costs `Parameter1 / 2` of to-hit,
-`20 × Parameter1` of every
-thieving skill and `Parameter1` of lore, and shows the level-drain portrait
-icon. `Cure:LevelDrain` (op 224) only removes those records; the stat
+profile without that flag subtracts — costs `Parameter1 / 2` of to-hit
+(`STAT_SUB(IE_TOHIT, mod / 2)`, so a one-level drain costs nothing),
+`20 × Parameter1` of **exactly six** skills — `IE_STEALTH`, `IE_TRAPS`,
+`IE_PICKPOCKET`, `IE_HIDEINSHADOWS`, `IE_DETECTILLUSIONS`, `IE_SETTRAPS`
+(`:6223–6226`, the hard-coded `skillStats[]`; `IE_OPENLOCKS` is _not_ in it, so
+lockpicking survives a drain) — and `Parameter1` of lore, and shows the
+level-drain portrait icon. `Cure:LevelDrain` (op 224) only removes those records; the stat
 subtraction undoes itself when the effect leaves the queue, not when the opcode
 runs. None of the three functions reads or writes XP or a class level, and
 `Actor::Resurrect` does not either: the raise restores hit points, state and
@@ -76,10 +80,14 @@ Op 32 is `fxCureDead` (`plugins/FXOpcodes/handlers.js`, `FXOpcodes.cpp:2128`),
 which acts only on a dead target. It and the other raise-dead opcodes share
 `resurrectCore` (`FXOpcodes.cpp:942–954`), which moves the target to the caster's area through `moveBetweenAreasCore` when the
 areas differ, then calls `Actor.resurrect` (`core/Scriptable/Actor.js`,
-`Actor.cpp:5455–5508`). That method ports the whole upstream body: the
-`IF_ACTIVE | IF_VISIBLE` flags, clearing `STATE_DEAD`, the `GEN_HUMANOID`
-reset, morale 10 when `ShouldModifyMorale` allows it, the `IE_ANI_EMERGE`
-stance and the `HAS_KAPUTZ` death-variable decrement. The deviations recorded
+`Actor.cpp:5455–5508`). That method ports the whole upstream body, all fifteen statements in upstream
+order: the `InternalFlags` from-game mask and the `IF_ACTIVE | IF_VISIBLE` set,
+the `STATE_DEAD` base bit, `IE_GENERAL` back to `GEN_HUMANOID`, `IE_STATE_ID`
+and `IE_AVATARREMOVAL` to 0, `deadArea.Reset()`, the destination move when the
+point is non-zero, morale 10 when `ShouldModifyMorale` allows it,
+`IE_HITPOINTS` = 1, `Stop()`, `SetStance(IE_ANI_EMERGE)`, both death-variable
+branches (`HAS_KAPUTZ` + `APP_DEATHVAR` → decrement `{}_DEAD`; without
+`HAS_KAPUTZ` → zero the local), and `ResetCommentTime()`. The deviations recorded
 for the retired sim (same-area only, the flag and morale limbs, a separate
 `dead` flag) no longer apply.
 

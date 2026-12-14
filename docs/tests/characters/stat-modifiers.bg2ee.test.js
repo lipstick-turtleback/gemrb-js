@@ -17,7 +17,7 @@ import { GameData, WS, WSB } from "../../../packages/engine/src/core/GameData.js
 import { Table } from "../../../packages/engine/src/core/Table.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
-const WANTED = /^(dexmod|stylbonu|backstab)$/i;
+const WANTED = /^(dexmod|stylbonu|backstab|hpconbon)$/i;
 
 /** The two 2DA files as the game ships them, parsed by the engine's own reader. */
 async function shipped() {
@@ -129,4 +129,57 @@ test("backstab.2da ships the THIEF row that seeds stat 56 (Actor.cpp:10468–105
 		[1, 2, 2, 2, 3, 3, 4, 4, 5, 5],
 	);
 	assert.equal(table.queryFieldSigned(0, 2), 2);
+});
+
+test("hpconbon.2da's FATIGUE_BONUS column is the CON term of UpdateFatigue (Interface.cpp:3996–4012)", async () => {
+	const tables = await shipped();
+	const hpconbon = tables.get("hpconbon");
+	assert.ok(hpconbon, "hpconbon.2da is missing from the base KEY");
+	const table = hpconbon.table;
+	assert.equal(table.getRowCount(), 25);
+	// Interface.cpp:4004 names the five columns in this order.
+	assert.deepEqual(
+		[0, 1, 2, 3, 4].map((i) => table.getColumnName(i)),
+		["OTHER", "WARRIOR", "MIN_ROLL", "REGENERATION_RATE", "FATIGUE_BONUS"],
+	);
+	// The loader flattens at `column * (MaximumAbility + 1) + value`, so rebuild
+	// that array here rather than calling the engine's own table reader twice.
+	const flat = new Array(5 * 26).fill(0);
+	for (let con = 0; con <= 25; con++) {
+		for (let column = 0; column <= 4; column++) {
+			flat[column * 26 + con] = table.queryFieldSigned(con, column);
+		}
+	}
+	const fake = {
+		svc: () => ({ hasFeature: () => false, getMaximumAbility: () => 25 }),
+		getAbilityTables: () => ({ conmod: flat }),
+	};
+	const bonus = (column, con) => GameData.prototype.getConstitutionBonus.call(fake, column, con);
+	// Literal vectors: CON 1..6 penalise fatigue, 7..14 are neutral, 15+ help.
+	assert.deepEqual(
+		[1, 3, 6, 7, 14, 15, 16, 17, 18, 19, 20, 25].map((con) => bonus(4, con)),
+		[-3, -2, -1, 0, 0, 1, 1, 2, 2, 3, 3, 0],
+	);
+	// A negative bonus *adds* fatigue every pass (UpdateFatigue subtracts it,
+	// Actor.cpp:3202–3205), and the shipped table's last row is blank, so a
+	// CON-25 character gets no fatigue help at all — a real quirk of the data.
+	assert.equal(bonus(4, 25), 0);
+	assert.equal(table.queryFieldSigned(16, 4), 1);
+	assert.equal(bonus(0, 16), 2, "OTHER hit-point column");
+	assert.equal(bonus(5, 16), -9999, "column sentinel (Interface.cpp:4006–4007)");
+	// IWD2 has no conmod table: every column answers CON/2 − 5 except the regen
+	// one, so the fatigue bonus there is a formula, not a shipped row.
+	const iwd2 = {
+		svc: () => ({ hasFeature: () => true, getMaximumAbility: () => 40 }),
+		getAbilityTables: () => {
+			throw new Error("iwd2 has no conmod table");
+		},
+	};
+	const iwd2Bonus = (column, con) =>
+		GameData.prototype.getConstitutionBonus.call(iwd2, column, con);
+	assert.deepEqual(
+		[3, 10, 18, 25].map((con) => iwd2Bonus(4, con)),
+		[-4, 0, 4, 7],
+	);
+	assert.equal(iwd2Bonus(3, 18), 0, "STAT_CON_HP_REGEN is 3 and always zero on iwd2");
 });

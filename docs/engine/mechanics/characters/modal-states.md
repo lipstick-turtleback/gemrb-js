@@ -179,6 +179,31 @@ opens with `if (!third) return 0;` (:11382) — on BG2 the armor check penalty i
 port is needed for BG2 (the whole armor/shield weight-class feat machinery is
 3ed-only).
 
+### The 3e branch is a different formula, not a different constant
+
+On a 3e game (`this.third`, IWD2) `TryToHide` replaces step 7 outright
+(`Actor.cpp:11149–11156`, port `Actor.js:10114–10119`, pinned by
+`packages/engine/test/r1564-actor-trytohide.test.js`):
+
+```
+hideMod = crelight.2da LIGHTMOD for the race            // 0–100, QueryFieldSigned
+chance  = skill - (lightness * hideMod * skill) / 10000 + 10
+skill   = chance                                        // upstream improves feedback in place
+roll    = roll + 1
+```
+
+Three things make it behave unlike the BG2 arm above it. The light term
+**multiplies** the skill instead of subtracting a light differential, so a bright
+cell costs a percentage of the skill rather than a flat slice. The result gains
+**`+ 10`** — the port's `(skill - lightPenalty + 10) >>> 0`. And every term is
+`ieDword`, so `lightness * hideMod * skill` wraps as unsigned before the `/ 10000`
+removes it; the port reproduces the wrap with `Math.imul(...) >>> 0` and cites it
+(`Actor.js:10116`). Nothing here is shared with the BG2 arm — `light_diff` is not
+computed, `ref_lightness` (43) is not used, and the `roll` increment means the
+critical-failure test at step 3 no longer bisects the same window. `crelight` is
+loaded non-silently (`:11149–11150`), so a 3e game without the table asserts
+upstream and gets a logged miss here (rule 12).
+
 ## Turn undead resolution (ported round 288)
 
 The TURN modal spell's effect. `fxTurnUndead` (op 0x6e, `plugins/FXOpcodes/handlers.js`) ports
