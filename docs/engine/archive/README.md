@@ -36,6 +36,8 @@ Each summary sits beside its folder of supporting reports.
 - [BG2 renderer migration to PixiJS v8](pixi-renderer-plan.md) (2026-11-28; the separate drivers were retired in r2324)
 - [Earlier gameplay coverage table](mechanics-coverage.md)
 - [Original demo-route and subsystem audit](audits/feature-audit.md)
+- [Pending CHU and performance parity review](audits/audit-pending-gemrb-parity-2026-12-02.md) (2026-12-02; the gameplay differences left open beside the CHU census and the memory follow-up)
+- [Ability-roll audit](audits/audit-ability-rolls-2026-12-12.md) (2026-12-12; the two synchronous freezes `GUICG4.js` inherited)
 - [Thieving host seam in the retired sim](thieving-sim-host-seam.md)
 - [Modal states in the retired sim](modal-states-sim-port.md) (rounds 279–290)
 - [Avatar resolution in the retired web host](avatar-web-host-integration.md) (2026-11-08)
