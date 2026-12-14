@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Per-id census page](opcode-census.md) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`,
 `core/Scriptable/Actor.cpp` (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -623,18 +623,11 @@ bound names produce 354 ids.
 - **Tests**: **350** of the 354 ids have a fixture that names the handler (345) or the id (297).
   The four that do not: `296 Protection:Animation`, `312 *Crash*`, `317 State:Haste2`,
   `361 CastSpellOnCriticalMiss`.
-- **Docs**: **238** are named on a mechanics page — 109 through their descriptor name, 209 through
-  their id. The other **116** are implemented, dispatched and never described; that is the
-  actionable list (the next subsection derives eight of them and names four more):
-
-```
-3, 15, 23, 26, 42, 43, 65, 73, 79, 91, 94, 97, 105, 107, 113, 115, 117, 122, 123, 134, 137, 143,
-151, 153, 171, 179, 181, 182, 191, 194, 197, 199, 202, 203, 205, 209, 210, 211, 217, 218, 221, 222, 223, 225,
-226, 227, 229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252, 253, 259, 261, 262, 264, 265, 266,
-270, 271, 272, 273, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 295, 297, 298, 301, 302, 303,
-304, 305, 306, 309, 311, 312, 314, 315, 316, 319, 325, 326, 327, 329, 330, 331, 333, 335, 336, 337, 339, 340,
-341, 342, 343, 347, 366, 367
-```
+- **Docs**: **246** are named on a mechanics page — 118 through their descriptor name, 217 through
+  their id. The other **108** are implemented, dispatched and never described: 76 of them are used by
+  the shipped data (887 effect records) and 32 never occur. The per-id census with usage counts is
+  [Opcode census](opcode-census.md); the two subsections below derive sixteen of the 108 and name
+  four more.
 
 - **Documented but unimplemented: none.** Only two ids are named numerically on a mechanics page
   without a bound handler — 322 and 446 — and neither is an effect opcode the port owes: 322 is
@@ -649,7 +642,10 @@ binds it through the real `OpcodeRegistry.init` against the vendored ids file, t
 id, or `0xNN`) and `docs/engine/mechanics/**` the same way. Re-run it with
 `npm run mem:guard -- --limit 4G --label magic-cov -- node --test docs/tests/magic/effects.coverage.test.js`.
 A name-only match is the weak half of the docs arm on purpose, and the counts above are pinned as
-literals there, so adding a sentence about an opcode is a deliberate two-line change.
+literals there, so adding a sentence about an opcode is a deliberate two-line change. The walk
+excludes [Opcode census](opcode-census.md) by name: that page lists every used id and says in its own
+header that a row is not a description, so counting it would report zero undocumented ids by
+construction.
 
 ### Eight opcodes derived from the shipped data
 
@@ -709,6 +705,54 @@ not pinnable headlessly today: what an enabled icon looks like — `PCStats->Ena
 (`Actor.cpp:2607–2613`) writes a GUI state word and the strip that reads it lives in the presentation
 layer — and every consumer of a spell state set by `State:Set` (`STATE_MIRROR` is read by the renderer,
 `SS_*` by the protection handlers). The handler's own call is what the fixture can see.
+
+#### The next eight (the tail of the actionable list)
+
+Same rule as above: each row was re-derived from the handler and, where the handler only sets a
+marker, from its consumer. Usage is `records / distinct resrefs` from the census.
+
+| id  | BG2:EE | IDS name                  | handler                                                  | fields                                                                                      | observable effect                                                                                                                                                                                                      | use       |
+| --- | ------ | ------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 197 | 0xc5   | `Bounce:Projectile`       | `fx_bounce_projectile` (`FXOpcodes.cpp:5800–5805`)       | none                                                                                        | `STAT_BIT_OR_PCF(IE_BOUNCE, BNC_PROJECTILE)` — the bit **only**; no portrait icon, unlike its siblings (`FXOpcodes.cpp:5808–5860`)                                                                                     | 186 / 6   |
+| 171 | 0xab   | `Spell:Add`               | `fx_add_innate` (`FXOpcodes.cpp:5245–5256`)              | `Resource` = spell, `Parameter2` = extra `LS_*` flags                                       | `LearnSpell(Resource, Parameter2 \| LS_MEMO, 1 << IE_SPELL_TYPE_INNATE)`, or `(1 << IE_IWD2_SPELL_INNATE) \| (1 << IE_IWD2_SPELL_SHAPE)` on an IWD book; `FX_NOT_APPLIED`                                              | 180 / 41  |
+| 23  | 0x17   | `MoraleModifier`          | `fx_morale_modifier` (`FXOpcodes.cpp:1845–1862`)         | `Parameter1` = delta, `Parameter2` = type                                                   | berserk → `FX_NOT_APPLIED`; `FIXED_MORALE_OPCODE` → `BASE_SET(IE_MORALE, 10)` and `FX_NOT_APPLIED`; else `ShouldModifyMorale()` gates `STAT_MOD(IE_MORALE)`; `FX_APPLIED`                                              | 133 / 117 |
+| 319 | 0x13f  | `Usability:ItemUsability` | `fx_item_usability` (`FXOpcodes.cpp:8159–8194`)          | `Parameter1` = value, `Parameter2` = IDS type (10 name, 11 script name), `Power` = polarity | sets the internal marker `Parameter3 = 1` when `Power == 0 && match` or `Power == 1 && !match`; `FX_APPLIED` always — the item check reads the marker later                                                            | 123 / 123 |
+| 326 | 0x146  | `ApplyEffectsList`        | `fx_add_effects_list` (`FXOpcodes.cpp:8273–8284`)        | `Resource` = spell, `Parameter1/2` = IWD targeting                                          | `CheckIWDTargeting` gate, then `ApplySpell(Resource, target, …)`, or `ApplySpellPoint(…, fx.Pos, …)` when `Target == FX_TARGET_SELF`; `FX_NOT_APPLIED`                                                                 | 89 / 20   |
+| 151 | 0x97   | `ReplaceCreature`         | `fx_replace_creature` (`FXOpcodes.cpp:4937–4992`)        | `Resource` = CRE, `Resource2` = summon, `Parameter2` = removal mode                         | 0 destroy silently (emulating the kill variables when the actor is half-dead), 1 chunky death + party removal + `~MC_KEEP_CORPSE`, 2 plain `Die`; then `SummonCreature(…, false)` — never unsummoned; `FX_NOT_APPLIED` | 87 / 87   |
+| 65  | 0x41   | `State:Blur`              | `fx_set_blur_state` (`FXOpcodes.cpp:2808–2836`)          | `SourceType` = 2 is the PST non-cumulative case                                             | dead → `FX_NOT_APPLIED`; PST + already blurred + `SourceType == 2` removes the old `SourceRef` first; `INSTANT_PERMANENT` → base state else state; `ENHANCED_EFFECTS` → `PI::BLUR` icon; **`FX_PERMANENT`**            | 86 / 43   |
+| 97  | 0x61   | `StrengthBonusModifier`   | `fx_strength_bonus_modifier` (`FXOpcodes.cpp:3467–3474`) | `Parameter1` = delta                                                                        | `INSTANT_PERMANENT` → `BASE_MOD(IE_STREXTRA)`, else `STAT_MOD(IE_STREXTRA)` (37); `FX_APPLIED`                                                                                                                         | 69 / 7    |
+
+Three laws come out of this batch:
+
+- **`Bounce:Projectile` is half a law.** The handler only sets bit 1 of `IE_BOUNCE` (253); the
+  decision is the block-level gauntlet `check_type`/`CheckImmunity` (`EffectQueue.cpp:891–893`,
+  `:2276–2312`), which needs the bit **and** a live `Bounce:Projectile` record whose `Parameter2` is
+  the incoming projectile id, and returns `-1` (bounced) as distinct from `0` (resisted). The
+  consequence is one line of `Projectile::GetTarget` (`Projectile.cpp:356–370`): a bounced projectile
+  is re-pointed at its **caster**, and dropped when the caster is gone. There is no bounce target
+  list, and no reflect animation in the handler.
+- **`Spell:Add` is the only opcode that writes the spellbook from an effect.** Its `Parameter2` is
+  not a type but extra `LS_*` bits (`:5245`, "param2 handling is a gemrb extension"), and the
+  `| LS_MEMO` is load-bearing: without it `Actor::LearnSpell` returns `LSR_KNOWN` for a spell the
+  actor already has (`Actor.cpp:6407–6411`). The book mask is what decides innate vs shape, and on an
+  IWD book the two-bit mask forces the `FindSpellType` lookup instead of taking the single-bit short
+  path (`Spellbook.cpp:476–510`).
+- **Op 319 and op 326 are markers, not actions.** Both only decide _whether_ the block applies
+  (`Parameter3 = 1`, `FX_APPLIED`) or hand off to another spell. A page that reads their handler and
+  stops would say they do nothing; the consumer is the item-usability check and the spell pipeline
+  respectively.
+
+The bounce and the spellbook halves are pinned:
+[`effects.bounce.test.js`](../../../tests/magic/effects.bounce.test.js) drives the handler, the
+`check_type` triad (bit without record, record without bit, matching pair), the bypass/self arms and
+`Projectile::getTarget`'s re-point; [`effects.spell-add.test.js`](../../../tests/magic/effects.spell-add.test.js)
+drives the mask law, `Parameter2 | LS_MEMO`, and a real `Spellbook` gaining one innate with a slot.
+The other six rows are prose-only: three of them (`MoraleModifier`, `State:Blur`,
+`StrengthBonusModifier`) would need an actor whose `Modified` book-keeping and spell-state set are
+real, which the port does have — the honest reason they are not pinned yet is that their observables
+are the same stat/state writes the `State:Set` and `Stat:SetStat` fixtures already cover, so a fourth
+near-copy would add lines, not law; `ReplaceCreature` and `Usability:ItemUsability` need a live map or
+an item, and `ApplyEffectsList` needs the spell pipeline.
 
 ### Opening effects on the BG2 demo disc
 

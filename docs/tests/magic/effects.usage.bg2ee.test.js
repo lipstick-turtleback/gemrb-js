@@ -149,6 +149,22 @@ test("the eight derived opcodes keep their measured reach", { skip }, () => {
 	assert.deepEqual(use(119), [79, 7], "MirrorImage");
 });
 
+test("the second batch's eight keep their measured reach", { skip }, () => {
+	const use = (id) => {
+		const row = census.counts.get(id);
+		assert.ok(row, `opcode ${id} is used by no shipped record`);
+		return [row.records, row.res.size];
+	};
+	assert.deepEqual(use(197), [186, 6], "Bounce:Projectile");
+	assert.deepEqual(use(171), [180, 41], "Spell:Add");
+	assert.deepEqual(use(23), [133, 117], "MoraleModifier");
+	assert.deepEqual(use(319), [123, 123], "Usability:ItemUsability");
+	assert.deepEqual(use(326), [89, 20], "ApplyEffectsList");
+	assert.deepEqual(use(151), [87, 87], "ReplaceCreature");
+	assert.deepEqual(use(65), [86, 43], "State:Blur");
+	assert.deepEqual(use(97), [69, 7], "StrengthBonusModifier");
+});
+
 test("the most-used single opcode is still PlaySound", { skip }, () => {
 	const top = [...census.counts.entries()].sort((a, b) => b[1].records - a[1].records)[0];
 	assert.deepEqual([top[0], top[1].records], [174, 3040], "0xae playsound");

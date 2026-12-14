@@ -71,7 +71,12 @@ function coverage() {
 		.filter((f) => f !== self)
 		.map((f) => readFileSync(f, "utf8"))
 		.join("\n");
-	const docFiles = walk(fileURLToPath(new URL("docs/engine/mechanics/", ROOT)), ".md");
+	// `opcode-census.md` lists every id the shipped data uses and says in its own header that it is
+	// not a description ("— is not 'not implemented'"); letting its table count as prose would
+	// report 0 undocumented ids by construction. It is excluded here, and says so on the page.
+	const docFiles = walk(fileURLToPath(new URL("docs/engine/mechanics/", ROOT)), ".md").filter(
+		(f) => !f.endsWith("/magic/opcode-census.md"),
+	);
 	const docText = docFiles.map((f) => readFileSync(f, "utf8")).join("\n");
 	const rows = bound.map(([id, name]) => ({
 		id,
@@ -143,7 +148,7 @@ test("350 of the 354 ids are exercised by some fixture; four are not", () => {
 	const byId = rows.filter((r) => r.inTestById).length;
 	const either = rows.filter((r) => r.inTestByName || r.inTestById);
 	assert.equal(byName, 345, "a fixture spells the descriptor name");
-	assert.equal(byId, 297, "a fixture spells the id (op N / Opcode: N / 0xNN)");
+	assert.equal(byId, 298, "a fixture spells the id (op N / Opcode: N / 0xNN)");
 	assert.equal(either.length, 350);
 	assert.deepEqual(
 		rows.filter((r) => !r.inTestByName && !r.inTestById).map((r) => `${r.id}:${r.name}`),
@@ -152,23 +157,23 @@ test("350 of the 354 ids are exercised by some fixture; four are not", () => {
 	);
 });
 
-test("238 of the 354 ids are named on a mechanics page; 116 are not", () => {
+test("246 of the 354 ids are named on a mechanics page; 108 are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
-	assert.equal(byName, 109, "a page spells the descriptor name (weak: prose words collide)");
-	assert.equal(byId, 209, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	assert.equal(byName, 118, "a page spells the descriptor name (weak: prose words collide)");
+	assert.equal(byId, 217, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
-	assert.equal(undocumented.length, 116);
+	assert.equal(undocumented.length, 108);
 	assert.deepEqual(
 		undocumented,
 		[
-			3, 15, 23, 26, 42, 43, 65, 73, 79, 91, 94, 97, 105, 107, 113, 115, 117, 122, 123, 134, 137,
-			143, 151, 153, 171, 179, 181, 182, 191, 194, 197, 199, 202, 203, 205, 209, 210, 211, 217, 218,
-			221, 222, 223, 225, 226, 227, 229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252,
-			253, 259, 261, 262, 264, 265, 266, 270, 271, 272, 273, 274, 279, 281, 283, 285, 286, 287, 289,
-			290, 291, 293, 294, 295, 297, 298, 301, 302, 303, 304, 305, 306, 309, 311, 312, 314, 315, 316,
-			319, 325, 326, 327, 329, 330, 331, 333, 335, 336, 337, 339, 340, 341, 342, 343, 347, 366, 367,
+			3, 15, 26, 42, 43, 73, 79, 91, 94, 105, 107, 113, 115, 117, 122, 123, 134, 137, 143, 153, 179,
+			181, 182, 191, 194, 199, 202, 203, 205, 209, 210, 211, 217, 218, 221, 222, 223, 225, 226, 227,
+			229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252, 253, 259, 261, 262, 264, 265,
+			266, 270, 271, 272, 273, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 295, 297,
+			298, 301, 302, 303, 304, 305, 306, 309, 311, 312, 314, 315, 316, 325, 327, 329, 330, 331, 333,
+			335, 336, 337, 339, 340, 341, 342, 343, 347, 366, 367,
 		],
 		"the actionable list: implemented, dispatched, and never described",
 	);
