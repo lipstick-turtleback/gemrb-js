@@ -1,6 +1,6 @@
 # GUI fonts law — fonts.2da, LoadFonts, GetFont
 
-[Executable tests](../../../tests/interface/fonts.test.js) · [The draw shapes as pixels](../../../tests/interface/fonts.draw.test.js) · [Stock BG2:EE table](../../../tests/interface/fonts.bg2ee.test.js) · [TooltipFont call site](../../../tests/interface/fonts.tooltip.test.js) · [Window drawing](window-drawing.md) · [Bitmap resources](../resources/bitmap-resources.md)
+[Executable tests](../../../tests/interface/fonts.test.js) · [The draw shapes as pixels](../../../tests/interface/fonts.draw.test.js) · [Stock BG2:EE table](../../../tests/interface/fonts.bg2ee.test.js) · [TooltipFont call site](../../../tests/interface/fonts.tooltip.test.js) · [BAM font metrics](../../../tests/interface/fonts.metrics.test.js) · [Window drawing](window-drawing.md) · [Bitmap resources](../resources/bitmap-resources.md)
 
 Ported slice r1015 (`core/Interface.js` — `loadFonts` / `getFont` /
 `getTextFont` / `getButtonFont` / `setFontConfigResRefs`, wired in
@@ -18,14 +18,24 @@ consumer uses; the FONT_NAME column is the resource actually loaded.
 
 Columns read per row (`QueryFieldUnsigned<ieWord>` / `QueryFieldSigned<int>`):
 
-| column      | meaning                                                            |
-| ----------- | ------------------------------------------------------------------ |
-| `RESREF`    | map key — what CHU controls and GUIScript hand to `GetFont`        |
-| `FONT_NAME` | resource to load through a FontManager plugin                      |
-| `PX_SIZE`   | TTF-only; **ignored by BAM fonts** (comment at Interface.cpp:1265) |
-| `STYLE`     | TTF-only (bold/italic); likewise ignored by BAM fonts              |
-| `BACKGRND`  | nonzero → the font prints with its background glyph box            |
-| `FLAGS`     | `& 1` → `preferBAM` — picks `IE_BAM_CLASS_ID` vs `IE_TTF_CLASS_ID` |
+| column      | meaning                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `RESREF`    | map key — what CHU controls and GUIScript hand to `GetFont`                                  |
+| `FONT_NAME` | resource to load through a FontManager plugin                                                |
+| `PX_SIZE`   | TTF-only; **ignored by BAM fonts** (comment at Interface.cpp:1265)                           |
+| `STYLE`     | parsed (`:1266`), passed to `GetFont` (`:1273`) and **ignored by every manager** — see below |
+| `BACKGRND`  | nonzero → the font prints with its background glyph box                                      |
+| `FLAGS`     | `& 1` → `preferBAM` — picks `IE_BAM_CLASS_ID` vs `IE_TTF_CLASS_ID`                           |
+
+Nothing reads the `STYLE` column, and there is no outline or shadow style anywhere to read it
+into: `FontStyle` is `NORMAL (0x00) | BOLD (0x01) | ITALIC (0x02) | UNDERLINE (0x04)`
+(`Font.h:30–35`); the BAM plugin takes the argument unnamed
+(`BAMFontManager::GetFont(unsigned short, FontStyle /*style*/, bool)`, `BAMFontManager.cpp:34`)
+and the TTF plugin does the same (`TTFFontManager.cpp:87`), while the block that would derive a
+style from the loaded face is **commented out** (`TTFFont.cpp:57–112`, "font styles are non
+functional too" at `:111`). A sweep of `core/GUI/TextSystem` for "shadow" or "outline" finds
+nothing (positive control: the same sweep finds "palette" eight times in `Font.cpp`). So a
+"shadows the text" or "outlined font" claim has no engine mechanism behind it on any game.
 
 Fatal failures, both of which abort boot:
 
@@ -101,6 +111,34 @@ Headless verification (r1015 for the demo, re-pinned for the EE root): booting
 resolves all 14 rows, `getFont("normal")`/`getFont("STATES")` hit, the commented
 `STONESM2` is a miss (null), and `getTextFont()`/`getButtonFont()` resolve
 FLOATTXT/STONESML through the ini (line heights 13 and 16 on BG2:EE).
+
+## BAM font metrics (pinned here)
+
+The long form lives in [`bitmap-resources.md`](../resources/bitmap-resources.md#bam-fonts-and-plain-text-layout);
+the four facts a reader needs before touching a font, all from
+`plugins/BAMImporter/BAMFontManager.cpp:34–105` and `core/GUI/TextSystem/Font.cpp:193–216`:
+
+- **Baseline and line height are the _magic_ frames, not the glyphs.** A multi-cycle font takes
+  `baseLine = GetFrame(0, 0)->Frame.h` — frame 0 **of cycle 0** — and
+  `lineHeight = GetFrame(0, 1)->Frame.h` — frame 0 **of cycle 1** (`:65–73`). A one-cycle
+  ("numeric") font has `baseLine = 0` and `lineHeight = GetFrame(0)->Frame.h` (`:67–69`).
+  Reading them as "cycle 0, frames 0 and 1" is the mistake this sentence exists to prevent.
+- **The char code is a 256-cell page per cycle**: `chr = ((frame << 8) | (cycle & 0x00ff)) + 1`
+  in an `ieWord`, so it wraps at 16 bits and cycle 0 frame 255 is `0xFF01`; the numeric font
+  maps frame N to ASCII `'0' + N` instead (`:84–89`). Glyphs sharing one sprite become
+  aliases of the first char (`:90–100`), and a `STATES*` resref lifts the first three state
+  icons by their X (`:26–28, 47–57`).
+- **The cell is the BAM frame, placed at `(0, Baseline − Frame.y)`** (`Font.cpp:193–216`), so a
+  sprite authored 4 px above its cell top lands `Baseline + 4` pixels below the pen.
+- **A page's height is the highest glyph row, not `LineHeight`**: pages start 1024 ×
+  `LineHeight` and `AddGlyph` grows a page to `glyph.h + |pos.y|` (`Font.cpp:68–98`), so an
+  11 px font with a 13 px baseline ends up with a 24-row page. Text metrics (`LineHeight`) and
+  atlas geometry are therefore two different numbers.
+
+[The metrics test](../../../tests/interface/fonts.metrics.test.js) builds synthetic BAM fonts for
+exactly those four: the 13/16 baseline pair, the numeric font, the `((frame << 8) | cycle) + 1`
+table including the 16-bit wrap, cell size and placement, the page grown to 29 rows by a raised
+glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
 
 ## Port deviations ([decision log, 2026-11-23](../../archive/decisions/rounds-1038-1100.md#2026-11-23--fonts2da-layer-loadfontsgetfont-ported-ttfimporter-gap-ruled-inert))
 

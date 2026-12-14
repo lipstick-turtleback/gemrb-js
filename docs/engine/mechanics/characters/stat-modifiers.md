@@ -759,7 +759,7 @@ ReverseToHit form). Round 43 ported only the damage-type switch; this round
 the whole body, in file order:
 
 1. **Damage-type mod** (`:7223–7243`) — `ConvertDamageType(headerDamageType)`
-   (`Actor.cpp:4729–4788`) first, then that type's `IE_AC…MOD` is added to a
+   (`Actor.cpp:4729–4782`) first, then that type's `IE_AC…MOD` is added to a
    signed `int`, so a stored negative lowers the defense (the stat itself is a
    `stat_t`/ieDword, which `SetStat` keeps unsigned). The argument is the
    extended-header index, not a damage bit, and the fold is not the identity:

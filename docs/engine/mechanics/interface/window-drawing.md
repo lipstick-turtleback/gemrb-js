@@ -1,6 +1,6 @@
 # GUI draw chain — View / Window / WindowManager
 
-[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Fade and frame order](../../../tests/interface/window-drawing.fade.test.js) · [Disabled-window overlay](../../../tests/interface/window-drawing.overlay.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
+[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Fade and frame order](../../../tests/interface/window-drawing.fade.test.js) · [Disabled-window overlay](../../../tests/interface/window-drawing.overlay.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [The window frame and its missing edges](../../../tests/interface/window-drawing.frame-edges.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
 
 Behavioral law for the engine-drawn GUI layer (the CHU/BAM UI path). Ported
 r1017 and extended through r1063; pinned by
@@ -174,9 +174,21 @@ dispatches while the tracking window is still set, and then clears it
   decided while walking the stack: a modal that is not `Borderless` sets it (:670), and
   so does any other visible non-borderless window smaller than the screen in either axis
   (:686–689) — a window as big as the screen needs no frame. The edges come from
-  `WinFrameEdge` (:764–803): `STON` + `08` (800 ≤ w < 1024) or `10` (w ≥ 1024) +
-  `L`/`R`/`T`/`B`, loaded as `ImageMgr` resources and cached per manager (`winframes`,
-  WindowManager.h:83, misses included); "if one fails, they all do" (:600–601). Layout:
+  `WinFrameEdge` (:764–803), whose name has **three** width arms, not two: `STON` + `08` for
+  800 ≤ w < 1024, `STON` + `10` for w ≥ 1024, and **no width suffix at all below 800** — a
+  640-wide screen asks for `STONL`/`STONR`/`STONT`/`STONB`. Each name is loaded as an `ImageMgr`
+  resource and cached per manager _including misses_ (`winframes`, WindowManager.h:83; the
+  `emplace` is outside the `if (im)`, `:792–800`), so a pack without frame art is probed once.
+  "If one fails, they all do" (:598–601): `DrawWindowFrame` asks for the **left** edge first and
+  returns before requesting the other three, so a missing border pack costs one probe, not four
+  and never a half-drawn frame. BG2:EE ships no STON frame edge at all (classic has
+  `STON08L`…`STON10R`), so on the stock EE install this is the normal path: upstream skips the
+  frame silently and the port logs one
+  `Window frame edge '<ref>' unavailable` WARNING per ref (rule 12, cached) — an **accepted**
+  line, recorded as such in `verification/known-issues.md`; do not "fix" it into silence.
+  The ladder, the one-probe refusal and the four edge positions are pinned in
+  [the frame-edge test](../../../tests/interface/window-drawing.frame-edges.test.js).
+  Layout:
   `v_margin = (screen.h − left.Frame.h) / 2`, `h_margin = (screen.w − left.w − right.w −
 top.w) / 2`; left `(h_margin, v_margin)`, right `(screen.w − right.w − h_margin,
 v_margin)`, top `(h_margin + left.w, v_margin)`, bottom `(h_margin + left.w,

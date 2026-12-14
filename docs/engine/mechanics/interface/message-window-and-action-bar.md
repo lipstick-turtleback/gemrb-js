@@ -291,7 +291,7 @@ control-status bit — there is no per-window visibility API in play.
   `core/Game.h:68–75`) — then sets `View::Invisible` on every aliased view
   (NAND on show, OR on hide; `SetGroupViewFlags`, `:1832–1837`).
   `ToggleViewsEnabled` (`:1849–1853`) is the `View::Disabled` sibling.
-- **`Game::SetControlStatus`** raises `EF_CONTROL` (`core/Game.cpp:500–510`), and
+- **`Game::SetControlStatus`** raises `EF_CONTROL` (`core/Game.cpp:1405–1412`, the flag at `:1408`), and
   **`Interface::HandleEvents`** consumes it after `EF_ACTION`
   (`core/Interface.cpp:746–755`): toggle **before** clearing the flag ("handle
   this before clearing EF_CONTROL / otherwise we do this every frame"), clear,
