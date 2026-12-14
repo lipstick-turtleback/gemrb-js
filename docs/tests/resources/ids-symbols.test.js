@@ -108,7 +108,7 @@ test("the six-row port table: every recorded JS divergence", () => {
 		ids("-9 LOW", "-2 HIGH"),
 	];
 	// `ReadLine` rewrites TAB to SPACE (`DataStream.cpp:140–142`), so a tab row is an
-	// ordinary row upstream and here: wave-17 S4-03's "no pair" reading was inverted.
+	// ordinary row upstream and here: wave-17 `W17-S4-03`'s "no pair" reading was inverted.
 	assert.deepEqual([tabbed.pairCount, tabbed.highestValue], [1, 5], "tab row: one pair");
 	assert.deepEqual(
 		[loneCr.pairCount, loneCr.symbolAt(0)],

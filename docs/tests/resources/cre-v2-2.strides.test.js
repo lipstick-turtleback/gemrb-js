@@ -120,7 +120,7 @@ test("every §2 row starts where GetActorIWD2 actually reads (CREImporter.cpp:14
 	skip,
 }, () => {
 	const { at } = oracleBoundaries();
-	assert.ok(rows.length >= 50, `parsed ${rows.length} §2 rows`);
+	assert.equal(rows.length, 56, `the page's §2 table has its 56 rows`);
 	assert.equal(rows[0].off, 60, "the V2.2 part opens at byte 60");
 	const offBoundary = rows.filter((row) => !at.has(row.off));
 	assert.deepEqual(

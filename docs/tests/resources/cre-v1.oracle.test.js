@@ -68,7 +68,7 @@ const NAMED = [
 	["dialog resref", "ReadDialog(act)"],
 ];
 
-test("GetActorBG's reads land on the page's 0x44–0x2cc offsets (CREImporter.cpp:1286–1399)", {
+test("GetActorBG's reads land on the page's 0x44–0x2cc offsets and end at 0x2d4 (CREImporter.cpp:1286–1399)", {
 	skip,
 }, () => {
 	const lines = readFileSync(new URL("plugins/CREImporter/CREImporter.cpp", gemrb), "utf8").split(
