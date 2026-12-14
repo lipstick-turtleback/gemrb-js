@@ -273,10 +273,17 @@ uses the delta in steps (`ScrollView.cpp:15–63,273–358,381–391`,
 The browser preview recurses through the nested views in window coordinates
 and clips the content to `ContentRegion`; the scrollbar draws above that
 clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Animated
-scroll transitions remain a future port. GemRB leaves horizontal scrollbar
-attachment unimplemented and handles scroll-view arrow keys with ten-pixel
-deltas gated by `CanScroll`. Its drag handler moves the content by the
-mouse delta while the action button is down (`ScrollView.cpp:116–151,219–234,296–305,360–401`).
+scroll transitions are ported, not deferred: a nonzero duration starts a
+`PointAnimation` (`ScrollView.cpp:331–352`), `WillDraw`/`DidDraw` draw at the
+interpolated origin and then restore the true one (`:221–234`, `ScrollView.h:34,64`), and the
+port's `scrollTo(point, duration)` with `willDraw`/`didDraw`/`isAnimated` mirrors both
+(`packages/engine/src/core/GUI/ScrollView.js`), pinned by the scroll-view suite's "time-animates
+ScrollTo and only needs redraws while animating" case
+(`packages/engine/test/gui-scrollview.test.js:92`). Horizontal scrollbar attachment is the part
+upstream leaves as a TODO — `SetHScroll` is an empty stub (`:148–152`) and the port keeps
+`hscroll = null`. Arrow keys move by a ten-pixel `amount` gated by `CanScroll` (`:354–378`). Its
+drag handler moves the content by the mouse delta while the action button is down
+(`ScrollView.cpp:116–151,219–234,296–305,360–401`).
 
 ## BAM fonts and plain text layout
 

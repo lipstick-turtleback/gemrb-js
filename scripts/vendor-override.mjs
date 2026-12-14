@@ -43,9 +43,7 @@ const OUT = process.argv[3] || "packages/engine/src/data/override";
 // resource and must never be vendored (bg1 ships one).
 const NOT_A_RESOURCE = new Set(["CMakeLists.txt", ".DS_Store"]);
 
-// Only the game types the port targets today are vendored; upstream also ships
-// override/pst, the last of the nine — add a row when that game type is ported
-// (rule 15: per-game data stays in per-game seams).
+// Every upstream `override/<type>` directory is vendored (the last, `pst`, in wave 23).
 const DIRS = [
 	["bg2ee", "OVERRIDE_BG2EE"],
 	["bg2", "OVERRIDE_BG2"],
@@ -72,6 +70,11 @@ const DIRS = [
 	// `how` would leave classic IWD on `override/shared` while HOW got IWD's own bytes.
 	["iwd", "OVERRIDE_IWD"],
 	["how", "OVERRIDE_HOW"],
+	// OVR-HOW-1 (wave 23), the last of the nine: PST's own override directory. 7 files,
+	// 13 135 B of payload, six of them unique to this pack — `drmtxt2.2da` is the empty
+	// placeholder iwd/iwd2/how also carry. `ar1200.ini` is CRLF and is stored as base64 so the
+	// bytes stay exact (see the encoding note below).
+	["pst", "OVERRIDE_PST"],
 	["shared", "OVERRIDE_SHARED"],
 ];
 // .bcs and .vvc stay binary: these copies are compiled/binary despite the
@@ -115,16 +118,20 @@ for (const [dir, name, allowlist] of DIRS) {
 		const bytes = readFileSync(join(srcDir, file));
 		const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase();
 		let value;
-		if (TEXT_EXT.has(ext)) {
+		// A text-format file is stored as a template literal only when it is pure ASCII *and*
+		// LF-only — both are what keeps the payload greppable and byte-exact. CRLF cannot survive
+		// a checked-in literal (the tree is LF), so such a file is stored as base64 instead:
+		// upstream `override/pst/ar1200.ini` is the one such file (112 B, CRLF).
+		if (TEXT_EXT.has(ext) && !bytes.includes(13)) {
 			const text = bytes.toString("latin1");
 			if (/[\x80-\xff]/.test(text)) {
 				throw new Error(`${dir}/${file}: text-format file is not pure ASCII`);
 			}
-			if (text.includes("\r")) throw new Error(`${dir}/${file}: unexpected CR`);
 			const bt = String.fromCharCode(96); // backtick, via code point to keep this file parseable
 			const escaped = text.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$/g, "\\$");
 			value = [bt, escaped, bt].join("");
 		} else {
+			if (TEXT_EXT.has(ext)) console.warn(`${dir}/${file}: CRLF text file stored as base64`);
 			// Multi-line, comma-terminated: the shape biome gives a generated payload, kept here
 			// so the output needs no formatter pass to match the checked-in tree.
 			value = `{\n\t\tb64: "${bytes.toString("base64")}",\n\t}`;

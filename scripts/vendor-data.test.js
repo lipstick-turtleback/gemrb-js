@@ -71,7 +71,8 @@ test("the unhardcoded generator reproduces packages/engine/src/data/unhardcoded 
 
 test("the override generator reproduces packages/engine/src/data/override byte for byte", () => {
 	// `bg1` is OVR-BG1-1 (wave 18): two resources, and the directory's CMakeLists.txt is not one.
-	// `iwd`/`how` are OVR-HOW-1 (wave 22): three resources each, byte-identical to each other.
+	// `iwd`/`how` are OVR-HOW-1 (wave 22): three resources each, byte-identical to each other;
+	// `pst` is its last limb (wave 23): seven resources, six payloads unique.
 	assert.deepEqual(regenerate("vendor-override.mjs", "packages/engine/src/data/override"), [
 		"bg1.js",
 		"bg2.js",
@@ -81,6 +82,7 @@ test("the override generator reproduces packages/engine/src/data/override byte f
 		"index.js",
 		"iwd.js",
 		"iwd2.js",
+		"pst.js",
 		"shared.js",
 	]);
 });

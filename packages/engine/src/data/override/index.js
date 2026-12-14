@@ -16,4 +16,5 @@ export { OVERRIDE_BGEE } from "./bgee.js";
 export { OVERRIDE_HOW } from "./how.js";
 export { OVERRIDE_IWD } from "./iwd.js";
 export { OVERRIDE_IWD2 } from "./iwd2.js";
+export { OVERRIDE_PST } from "./pst.js";
 export { OVERRIDE_SHARED } from "./shared.js";

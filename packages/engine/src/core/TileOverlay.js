@@ -48,13 +48,13 @@ export class TileOverlay {
 
 	/** Draw (TileOverlay.cpp:21–60). */
 	draw(viewport, overlays, flags) {
-		// :20–23 — the visible tile range (64px tiles).
+		// :23–27 — the visible tile range (64px tiles).
 		const sx = Math.max(Math.trunc(viewport.x / 64), 0);
 		const sy = Math.max(Math.trunc(viewport.y / 64), 0);
 		const dx = Math.trunc((Math.max(viewport.x, 0) + viewport.w + 63) / 64);
 		const dy = Math.trunc((Math.max(viewport.y, 0) + viewport.h + 63) / 64);
 
-		const globalTint = this.game?.getGlobalTint() ?? null; // :27 (the method is called unconditionally, W15-10)
+		const globalTint = this.game?.getGlobalTint() ?? null; // :29–35 (the method is called unconditionally, W15-10)
 		let blitFlags = flags;
 		if (globalTint) blitFlags |= BlitFlags.COLOR_MOD;
 		const tintcol = globalTint ?? new Color();
@@ -62,8 +62,8 @@ export class TileOverlay {
 		for (let y = sy; y < dy && y < this.size.h; y++) {
 			for (let x = sx; x < dx && x < this.size.w; x++) {
 				const tile = this.tiles[y * this.size.w + x];
-				const anim = tile.getAnimation(); // :35 — door tiles if any
-				const p = new Point(x * 64 - viewport.x, y * 64 - viewport.y); // :39
+				const anim = tile.getAnimation(); // :41–42 — door tiles if any
+				const p = new Point(x * 64 - viewport.x, y * 64 - viewport.y); // :46
 				const frame = anim.nextFrame();
 
 				// Port deviation (owner directive 2026-12-12, WATER-1): EE water cells are
@@ -94,9 +94,9 @@ export class TileOverlay {
 
 				this.videoDriver?.blitGameSprite(frame, p, blitFlags, tintcol);
 
-				if (!tile.om || tile.tileIndex) continue; // :42
+				if (!tile.om || tile.tileIndex) continue; // :49
 
-				let mask = 2; // :45
+				let mask = 2; // :53
 				for (let z = 1; z < overlays.length; z++) {
 					this.drawOverlay(tile, overlays[z], mask, p, tintcol, blitFlags);
 					mask <<= 1;
@@ -149,10 +149,10 @@ export class TileOverlay {
 		return true;
 	}
 
-	/** DrawOverlay (TileOverlay.cpp:63–96). */
+	/** DrawOverlay (TileOverlay.cpp:63–93). */
 	drawOverlay(tile, overlay, mask, p, tintCol, flags) {
 		if (!overlay || overlay.tiles.length === 0) return;
-		const ovTile = overlay.tiles[0]; // :64 — only 1x1 tiles now
+		const ovTile = overlay.tiles[0]; // :69 — only 1x1 tiles now
 		if (!(tile.om & mask)) return;
 
 		// :75 — half transparent except for BG1.
@@ -166,12 +166,12 @@ export class TileOverlay {
 		);
 
 		if (layered) {
-			const anim1 = tile.getAnimation(1); // :78
+			const anim1 = tile.getAnimation(1); // :82
 			if (anim1) {
 				this.videoDriver?.blitGameSprite(anim1.nextFrame(), p, flags | BlitFlags.BLENDED, tintCol);
 			}
 		} else {
-			// :85 — BG1 blends the terrain tile itself.
+			// :90 — BG1 blends the terrain tile itself.
 			this.videoDriver?.blitGameSprite(
 				tile.getAnimation(0).nextFrame(),
 				p,

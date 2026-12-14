@@ -123,18 +123,22 @@ Look up game-specific GUI modules before generic modules. Never use the GUI alia
 | bgee  | bg2           | bgee with EE itemtype            | bgee                                              |
 | bg2ee | bg2           | bg2ee                            | bg2ee                                             |
 | iwdee | bg2           | bgee with EE itemtype            | iwd, overlaid with bg2ee, then IWD:EE adaptations |
-| pst   | pst           | no named set                     | pst                                               |
+| pst   | pst           | pst (7 files)                    | pst                                               |
 
-The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The [executable tests](../../../tests/runtime/game-profiles.test.js) check the map keys — eight types have a named override set (`bg1`, `bg2`, `bg2ee`, `bgee`, `how`, `iwd`, `iwd2`, `iwdee`) and nine have named low-priority tables (`bg1`, `bg2`, `bg2ee`, `bgee`, `how`, `iwd`, `iwd2`, `iwdee`, `pst`), so `pst` alone lacks an override set — that bgee and iwdee carry the EE itemtype table, that a bg2ee-overlapping iwdee entry is bg2ee's while the adaptation layer still pins randitem back to IWD, and that a type without a named set still mounts the shared one, after it where both exist. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
+The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The [executable tests](../../../tests/runtime/game-profiles.test.js) check the map keys — nine types have a named override set (`bg1`, `bg2`, `bg2ee`, `bgee`, `how`, `iwd`, `iwd2`, `iwdee`, `pst`) and nine have named low-priority tables, so no upstream type is left without a set — that bgee and iwdee carry the EE itemtype table, that a bg2ee-overlapping iwdee entry is bg2ee's while the adaptation layer still pins randitem back to IWD, and that a mount with no pack of its own — now only a game id upstream does not ship — still gets the shared one, after it where both exist. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
 
-Only `pst`'s override directory is still unvendored, so a PST game mounts the shared set alone:
-its 7 files are `ar1200.ini` (112 B), `cannon.mve` (100 B), `drmtxt2.2da` (0 B), `efftext.2da`
-(12 B), `rndtreas.2da` (1 834 B), `spwi506.spl` (298 B) and `wmmos1.mos` (10 779 B) — 13 135 B of
-payload, all seven distinct. Classic IWD and Heart of Winter joined both columns in wave 22
-(OVR-HOW-1, UNHARDCODED-HOW-1): three override files each, 1 219 B payload (`baldur.bcs` 994 B,
-`drmtxt2.2da` 0 B, `efftext.2da` 225 B), and the two directories are byte-identical to each other,
-so that pair of keys buys presence the way OVR-BG1-1's `bg1` row does. Read every size on this
-page as payload bytes; a directory's `du` figure is block-rounded and is not a spec number.
+Every upstream override directory is now vendored. PST's was the last (wave 23): 7 files,
+13 135 B of payload — `ar1200.ini` (112 B), `cannon.mve` (100 B), `drmtxt2.2da` (0 B),
+`efftext.2da` (12 B), `rndtreas.2da` (1 834 B), `spwi506.spl` (298 B) and `wmmos1.mos` (10 779 B).
+Six of those payloads are unique to the pack; `drmtxt2.2da` is the zero-byte placeholder `iwd`,
+`iwd2` and `how` also carry, and `ar1200.ini` is CRLF, which the generator carries as base64 so the
+bytes stay exact rather than being normalised, and [the PST override
+test](../../../../packages/engine/test/pst-override.test.js) pins the seven payloads, the six
+unique ones and the mount order. Classic IWD and Heart of Winter joined both columns
+in wave 22 (OVR-HOW-1, UNHARDCODED-HOW-1): three override files each, 1 219 B payload (`baldur.bcs`
+994 B, `drmtxt2.2da` 0 B, `efftext.2da` 225 B), and the two directories are byte-identical to each
+other, so that pair of keys buys presence the way OVR-BG1-1's `bg1` row does. Read every size on
+this page as payload bytes; a directory's `du` figure is block-rounded and is not a spec number.
 
 The low-priority column carries the behaviour. Classic IWD's pack is 387 files / 430 362 B
 payload (384 of them absent from `shared`, which holds no `gemrb.ini` at all), and

@@ -207,8 +207,8 @@ test("the counterexamples: HasTOB ≠ IsTOB, and HOW/TOTL are independent probes
 });
 
 test("the named sets follow the type, and shared sets exist for the types without one (page table)", () => {
-	// The high-priority column: eight types have a named override set — bg1 since OVR-BG1-1
-	// (wave 18), iwd and how since OVR-HOW-1 (wave 22), the other five from before.
+	// The high-priority column: nine entries — bg1 since OVR-BG1-1 (wave 18), iwd and how in
+	// wave 22 and pst in wave 23 (OVR-HOW-1), the other four from before.
 	assert.deepEqual(Object.keys(OVERRIDE_BY_TYPE).sort(), [
 		"bg1",
 		"bg2",
@@ -218,10 +218,12 @@ test("the named sets follow the type, and shared sets exist for the types withou
 		"iwd",
 		"iwd2",
 		"iwdee",
+		"pst",
 	]);
-	// Every upstream override directory but pst is keyed (OVR-BG1-1 wave 18, OVR-HOW-1 wave 22).
-	for (const type of ["pst"]) {
-		assert.equal(OVERRIDE_BY_TYPE[type], undefined, `${type} has no named override set`);
+	// Every upstream override directory is keyed (OVR-BG1-1 wave 18, OVR-HOW-1 waves 22–23);
+	// `iwdee` is the port's composition, so no type is left without a named set.
+	for (const type of ["bg1", "bg2", "bgee", "bg2ee", "iwd", "how", "iwd2", "iwdee", "pst"]) {
+		assert.ok(OVERRIDE_BY_TYPE[type], `${type} has a named override set`);
 	}
 	// bg1's set is upstream's own two files, and both are byte-identical to bg2's copies — the
 	// key buys presence, not a distinct table (objects/strings, so compare through the JSON form).

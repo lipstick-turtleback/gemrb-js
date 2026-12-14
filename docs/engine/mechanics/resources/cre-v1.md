@@ -242,9 +242,20 @@ the dead bit (`CREImporter.cpp:841–844`). These transformations belong to the
 actor importer, preserving the decoder's byte-for-byte round-trip contract.
 
 Synthetic tests pin dead/sleep poses and the signed sentinel; a real-disc test
-checks all six DSTHIEF area actors before any world tick. Known live-import
-gaps remain: CRE stored effect blocks and known/memorized spell sections are
-decoded but not yet restored into the live actor by `importCreature`.
+checks all six DSTHIEF area actors before any world tick. The stored effect
+blocks and the spellbook are imported, not just decoded: `importCreature`
+appends every saved effect to the actor's own queue in file order with its
+timing intact (`CREImporter.js:616–628`; upstream `CREImporter.cpp:915–923`),
+and `readSpellbook` rebuilds the pages, then the known and memorized lists —
+refusing a duplicate page and an out-of-range memorized index, and logging a
+dangling entry (`CREImporter.js:63–106`, called at `:683`; upstream
+`ReadSpellbook`, `CREImporter.cpp:1147`) — with `GetSpellMemorization` reading
+`Number2` and then deliberately storing `Number` in both counts (`:739`,
+`:755–756`), as the codec does. Both are pinned by
+[the runtime suite](../../../../packages/engine/test/cre-runtime.test.js):
+page stock, reverse known order and spent memorized flags (`:34`), effect order
+and timing (`:92`), and a real creature's counts plus one restored effect
+(`:185–189`).
 
 The importer restores all 100 entries of the BG2 verbal string table into
 the actor's `StrRefs`. The actor uses `-1` for the unset `0xffffffff` value.

@@ -27,6 +27,7 @@ import {
 	OVERRIDE_HOW,
 	OVERRIDE_IWD,
 	OVERRIDE_IWD2,
+	OVERRIDE_PST,
 	OVERRIDE_SHARED,
 } from "../../data/override/index.js";
 import {
@@ -242,9 +243,14 @@ export const OVERRIDE_BY_TYPE = Object.freeze({
 	// OVR-HOW-1 (wave 22): classic IWD and Heart of Winter. Upstream ships three files for each
 	// (baldur.bcs 994 B, drmtxt2.2da 0 B, efftext.2da 225 B) and the two directories are
 	// byte-identical, so this is a presence key like OVR-BG1-1's bg1 row: before it, both games
-	// mounted `override/shared` only. `pst` is the last unvendored override directory.
+	// mounted `override/shared` only.
 	iwd: OVERRIDE_IWD,
 	how: OVERRIDE_HOW,
+	// OVR-HOW-1 (wave 23), the last of the nine upstream directories: PST's own 7 files
+	// (13 135 B payload — `ar1200.ini` 112 B, `cannon.mve` 100 B, `drmtxt2.2da` 0 B,
+	// `efftext.2da` 12 B, `rndtreas.2da` 1 834 B, `spwi506.spl` 298 B, `wmmos1.mos` 10 779 B).
+	// Six payloads are unique to it; `drmtxt2.2da` is the empty placeholder iwd/iwd2/how share.
+	pst: OVERRIDE_PST,
 });
 
 /**
