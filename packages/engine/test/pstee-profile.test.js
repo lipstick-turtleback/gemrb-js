@@ -53,8 +53,10 @@ test("PST:EE: engine_mode 3 selects pstee (its engine.lua:2)", () => {
 test("PST:EE: pst's tables, pst's GUI scripts, and the pst + EE GameCheck answers", () => {
 	assert.equal(UNHARDCODED_BY_TYPE.pstee["classes.2da"], UNHARDCODED_PST["classes.2da"]);
 	for (const name of Object.keys(UNHARDCODED_PST)) {
-		// PSTEE-6 adapts gemrb.ini and effects.ids; PSTEE-14 gemprjtl.ids, PSTEE-4 script.2da.
-		if (["gemrb.ini", "effects.ids", "gemprjtl.ids", "script.2da"].includes(name)) continue;
+		// PSTEE-6 adapts gemrb.ini and effects.ids; PSTEE-14 gemprjtl.ids, PSTEE-4 script.2da,
+		// PSTEE-17 slottype.2da (its own 39-slot layout, pstee-slottype.test.js).
+		if (["gemrb.ini", "effects.ids", "gemprjtl.ids", "script.2da", "slottype.2da"].includes(name))
+			continue;
 		assert.equal(UNHARDCODED_BY_TYPE.pstee[name], UNHARDCODED_PST[name], name);
 	}
 	assert.deepEqual(
@@ -79,8 +81,12 @@ test("PST:EE: pst's tables, pst's GUI scripts, and the pst + EE GameCheck answer
 	assert.deepEqual(createScrollbarArgs(svc), { bam: "CGSCRL1", frames: [0, 1, 2, 3, 4, 5] });
 });
 
-test("PSTEE-1: the override set is only pst/clastext.2da, whose rows cover every pst class", () => {
-	assert.deepEqual(Object.keys(OVERRIDE_BY_TYPE.pstee), ["clastext.2da"]);
+test("PSTEE-1/18: the override set is pst/clastext.2da plus the itemtype matrix", () => {
+	// PSTEE-18 mounts a slot matrix above the install's own EE-format ITEMTYPE.2DA, the way
+	// upstream's `override/bg2ee/itemtype.2da` shadows it for bgee/iwdee (game-sources.js r2280);
+	// its rows are pinned by pstee-slottype.test.js.
+	assert.deepEqual(Object.keys(OVERRIDE_BY_TYPE.pstee), ["clastext.2da", "itemtype.2da"]);
+	assert.ok(parse2da(OVERRIDE_BY_TYPE.pstee["itemtype.2da"]).rowNames.length > 77);
 	assert.equal(OVERRIDE_BY_TYPE.pstee["clastext.2da"], UNHARDCODED_PST["clastext.2da"]);
 	// InitActorTables indexes levelStats (sized by classes.2da's rows) with CLASSID-1
 	// (Actor.cpp:1977–1995): every classes.2da row must read a CLASSID in 0..rowCount.

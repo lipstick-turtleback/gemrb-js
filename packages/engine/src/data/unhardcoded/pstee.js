@@ -8,12 +8,14 @@
  * 91×73 portrait bars, GUIWORLD 1234/5678), so the profile is classic `pst`'s, adapted only
  * where PST:EE's own data proves a classic table wrong, the way r2275 composed `iwdee`.
  *
- * Adapted: `gemrb.ini` and `effects.ids` (PSTEE-6, below), and in the override set
+ * Adapted: `gemrb.ini` and `effects.ids` (PSTEE-6, below), `slottype.2da` (PSTEE-17: PST:EE's
+ * own 39-slot layout, LOAD-1 of audit-load-pipeline-2026-12-14.md), and in the override set
  * (game-sources.js `OVERRIDE_BY_TYPE.pstee`) `pst/clastext.2da` mounted ABOVE PST:EE's own
  * CLASTEXT.2da (PSTEE-1, `PSTEE_OVERRIDE` below).
  *
  * @module data/unhardcoded/pstee
  */
+import { OVERRIDE_BG2EE } from "../override/bg2ee.js";
 import { UNHARDCODED_BG2EE } from "./bg2ee.js";
 import { UNHARDCODED_PST } from "./pst.js";
 
@@ -131,11 +133,225 @@ function psteeGemprjtl(text) {
 	return kept.join("\n");
 }
 
+/**
+ * PSTEE-17 (LOAD-1, audit-load-pipeline-2026-12-14.md): PST:EE's item-slot table.
+ *
+ * GemRB sizes an actor's inventory from the CRE's version, never from slottype.2da
+ * (`act->inventory.SetSlotCount(slotCount + 1)`, CREImporter.cpp:1090, slotCount 38 for
+ * V1_0/V1_1), and maps the saved positional slot i to the runtime slot the table's row i+1
+ * *names* (`core->QuerySlot(i + 1)`, CREImporter.cpp:1129; `slotTypes[row].slot =
+ * strtounsigned(st->GetRowName(row))`, Interface.cpp:2737–2744). So a table whose row names
+ * reach past 38 is unusable for a 38-slot CRE: classic pst's row 10 is named 43, and
+ * `SetSlotItem(43)` is `[[noreturn]] InvalidSlot` (Inventory.cpp:586–590, :45–49).
+ *
+ * PST:EE's saved CREs are that shape — all 1 089 of its `CRE V1.0` records carry an 80-byte
+ * slot region (38 indices + equipped slot + header), exactly like BG2:EE's — but their
+ * *semantics* are classic PST's, not BG2's: PST:EE ships both `SLOTS.IDS` and `ITMSLOTS.2DA`
+ * describing its own 39 slots, and its saved items agree. `SLOTS.IDS` names ids 0..38
+ * (`0 SLOT_HAND`, `1 SLOT_EARRING_RIGHT`/`SLOT_EYEBALL`, `2 SLOT_TATTOO2`, `3 SLOT_WRIST`,
+ * `4 SLOT_RING_LEFT`, `5 SLOT_TATTOO1`, `6 SLOT_RING_RIGHT`, `7 SLOT_EARRING_LEFT`/
+ * `SLOT_MAGNIFYING_LENS`, `8 SLOT_CHEST`, `9 SLOT_TATTOO3`, `10 SLOT_FIST`, `11–14
+ * SLOT_AMMO0–3`, `15–34 SLOT_MISC0–19`, `35–38 SLOT_WEAPON0–3`); `ITMSLOTS.2DA` gives each
+ * block's `SLOT_START` (that same runtime id) and its `SAVE_INDEX` (the CRE position). Both
+ * stop at 38, matching the 39 slots `SetSlotCount(38 + 1)` gives the actor.
+ *
+ * The rows below are therefore PST:EE's layout in `SAVE_INDEX` order — everything is PST's
+ * (position 0 is the left earring, 1 the chest, … 9–12 the four weapons, 37 the magically
+ * created weapon), only compacted from classic PST's 47 slots into PST:EE's 39. Each row's
+ * metadata (SLOTTYPE/ID/RESREF/TOOLTIP/EFFECTS/FLAGS) is taken verbatim from the pst row with
+ * the same meaning: PST:EE has no separate slot-type bit for the earring/tattoo/wrist/chest
+ * slots (its `ITMSLOTS.2DA` SLOT_TYPE column is an EE-internal enum, not GemRB's
+ * `SLOT_*` bitfield, Inventory.h:39–60), so classic PST's reuse of HELM/SHIELD/BELT/ARMOUR is
+ * the only mapping that keeps the meaning and the pst GUI's control ids (GUIINV.py:60–68 draws
+ * one control per row by its ID). The last column is rewritten to the CRE position, which is
+ * what `PutInventory` looks rows up by (`FindTableValue("SAVEORDER", i)`, CREImporter.cpp:1950).
+ *
+ * Not carried: classic PST's eight alias rows (EFFECTS 100 — IVPILENS/IVPIEYER/IVPIBOW/
+ * IVPITETH), because PST:EE's tables define no alias block and two of their names (43–46) no
+ * longer exist; and PST's slot 16 (SLOTTYPE 0, MISSILE effect, no id), which PST:EE drops when
+ * it compacts the five ammo rows to four.
+ */
+const PSTEE_SLOTTYPE_ROWS = [
+	// [the runtime slot id GemRB addresses, the pst row that supplies this row's metadata]
+	[10, "10"], // fist: not a saved position (SAVEORDER -1), like pst's row 0
+	[7, "7"], // 0 EARRING_LEFT                    (ITMSLOTS SAVE_INDEX 0)
+	[8, "6"], // 1 CHEST                            1
+	[2, "2"], // 2 TATTOO2                          2
+	[0, "0"], // 3 HAND                             3
+	[6, "8"], // 4 RING_RIGHT                       4
+	[4, "4"], // 5 RING_LEFT                        5
+	[1, "1"], // 6 EARRING_RIGHT / EYEBALL          6
+	[9, "9"], // 7 TATTOO3                          7
+	[3, "3"], // 8 WRIST                            8
+	[35, "43"], // 9 WEAPON0                        9
+	[36, "44"], // 10 WEAPON1                      10
+	[37, "45"], // 11 WEAPON2                      11
+	[38, "46"], // 12 WEAPON3                      12
+	[11, "11"], // 13 AMMO0                        13
+	[12, "12"], // 14 AMMO1                        14
+	[13, "13"], // 15 AMMO2                        15
+	[14, "14"], // 16 AMMO3                        16
+	[5, "5"], // 17 TATTOO1                        17
+	[15, "17"], // 18 QUICK 1                      18
+	[16, "18"], // 19 QUICK 2                      19
+	[17, "19"], // 20 QUICK 3                      20
+	[18, "22"], // 21 INVENTORY 1                  21
+	[19, "23"],
+	[20, "24"],
+	[21, "25"],
+	[22, "26"],
+	[23, "27"],
+	[24, "28"],
+	[25, "29"],
+	[26, "30"],
+	[27, "31"],
+	[28, "32"],
+	[29, "33"],
+	[30, "34"],
+	[31, "35"],
+	[32, "36"],
+	[33, "37"], // 36 INVENTORY 16                36
+	[34, "42"], // 37 SPECIAL: the magically created weapon (EFFECTS 3, SLOT_EFFECT_MAGIC)  37
+];
+
+/** pst's slottype.2da relaid out as PST:EE's (PSTEE-17); every row must be found exactly once. */
+function psteeSlottype(text) {
+	const lines = text.split("\n");
+	// "2DA V1.0", the default cell and the column names keep their authored text.
+	const head = lines.slice(0, 3);
+	if (!/SAVEORDER\s*$/.test(head[2]))
+		throw new Error("pstee slottype: pst's last column is not SAVEORDER");
+	/** @type {Map<string, string[]>} first row per name; alias rows (EFFECTS 100) repeat a name */
+	const rows = new Map();
+	for (const line of lines.slice(3)) {
+		if (!line.trim()) continue;
+		const cells = line.split(/\s+/);
+		const name = cells[0];
+		const known = rows.get(name);
+		if (known) {
+			// pst's eight aliases are its only repeats: another row for a slot that already has one
+			// (IVPIBOW for a weapon slot, IVPIEYER for an earring). PST:EE defines none.
+			if (cells[5] !== "100") throw new Error(`pstee slottype: pst row ${name} occurs twice`);
+			continue;
+		}
+		rows.set(name, cells);
+	}
+	const out = [...head];
+	const used = new Set();
+	for (const [index, [slot, source]] of PSTEE_SLOTTYPE_ROWS.entries()) {
+		const cells = rows.get(source);
+		if (!cells) throw new Error(`pstee slottype: pst has no row ${source}`);
+		if (used.has(slot)) throw new Error(`pstee slottype: runtime slot ${slot} occurs twice`);
+		used.add(slot);
+		// SAVEORDER is the CRE position PutInventory writes this slot at (CREImporter.cpp:1950).
+		cells[cells.length - 1] = index === 0 ? "-1" : String(index - 1);
+		out.push(`${String(slot).padEnd(11)}${cells.slice(1).join("  ")}`);
+	}
+	// GemRB addresses runtime slots by row index and sizes the actor's Slots from the CRE: a row
+	// name outside 0..38 is the InvalidSlot that broke every PST:EE creature (PSTEE-17).
+	for (const slot of used) {
+		if (slot < 0 || slot >= PSTEE_SLOTTYPE_ROWS.length)
+			throw new Error(
+				`pstee slottype: row name ${slot} is outside 0..${PSTEE_SLOTTYPE_ROWS.length - 1}`,
+			);
+	}
+	return `${out.join("\n")}\n`;
+}
+
+/**
+ * PSTEE-18 (r2280's EE finding, `core/Resources/game-sources.js`; decisions.md): PST:EE's
+ * slot-compatibility matrix.
+ *
+ * `InitItemTypes` reads `itemtype` as a matrix, not as a lookup: every column is one `SLOT_*`
+ * bit in column order (`value |= k`, Interface.cpp:2676–2701), the *row index* is the item type
+ * (row names are never read), and `SLOT_INVENTORY` is always added. Every EE install ships the
+ * EE-format table instead — `TAKESOUND`, `DROPSOUND`, `SLOT` — and game data precedes
+ * `unhardcoded/` (Interface.cpp:356–396), which is why upstream mounts
+ * `override/bg2ee/itemtype.2da` above the game files for its EE games. PST:EE was left with its
+ * own 44-row table, so read as a matrix: `SLOT` is the only numeric column, so each type's row
+ * is whatever `SLOT != 0` makes of bit 2 — `0x8004` (`SLOT_SHIELD|SLOT_INVENTORY`) for 43 of the
+ * 44 rows, nothing for the gauntlets row (its `SLOT` is 0) — and the matrix stops at row 44, so
+ * item types 73–77 can never be placed at all. Measured over PST:EE's own data: of the 1 470
+ * item placements in its creatures' saved slots, `CanUseItemType` accepts 57 under that table,
+ * 1 183 under pst's matrix, 1 181 under bg2ee's, and 1 272 under the matrix below.
+ *
+ * PST:EE's item types are PST's 0..35 (its own ITEMTYPE.2DA says so row by row), then the EE's
+ * renumbered wearables: 36 bag, 39 tattoo, 40 lens, 73 gauntlets, 74 eye, 75 earring, 76 teeth,
+ * 77 bracelet. bg2ee's 39-row matrix therefore cannot serve — it has no row for 39+ — so the
+ * matrix is pst's own, with the four rows PST:EE moved renumbered onto the item PST:EE ships
+ * there, plus the one row PST never had (the bag, taken from GemRB's bg2ee override). 73 follows
+ * PST:EE's own `SLOT` column, which names slot 0 (`SLOT_HAND`, `SLOTS.IDS`), like its armor row
+ * names 8 (`SLOT_CHEST`) and its teeth row 35 (`SLOT_WEAPON0`). Rows 42–72 are empty: PST:EE
+ * defines no such type (the one shipped item that uses one, type 57 `GSKELSW`, is in the game's
+ * own table neither) — they keep `SLOT_INVENTORY` and nothing else, as upstream does for an
+ * unlisted type.
+ */
+const PSTEE_ITEM_TYPES = 78;
+/** pst's slot matrix relaid out on PST:EE's item types; every source row must exist. */
+function psteeItemtype(pstText, bg2eeText) {
+	const read = (text, name) => {
+		const lines = text.split("\n");
+		const header = lines[2].trim().split(/\s+/);
+		const rows = [];
+		for (const line of lines.slice(3)) {
+			if (!line.trim()) continue;
+			rows.push(line.trim().split(/\s+/).slice(1)); // drop the row name: upstream reads columns only
+		}
+		if (!rows.length) throw new Error(`pstee itemtype: ${name} has no rows`);
+		for (const [i, cells] of rows.entries()) {
+			if (cells.length !== header.length)
+				throw new Error(
+					`pstee itemtype: ${name} row ${i} has ${cells.length} cells, header ${header.length}`,
+				);
+		}
+		return { header, rows };
+	};
+	const pst = read(pstText, "pst");
+	const bg2ee = read(bg2eeText, "bg2ee");
+	if (pst.header.length > 32)
+		throw new Error(`pstee itemtype: ${pst.header.length} columns exceed the 32-bit mask`);
+	const column = (header, name) => {
+		const at = header.indexOf(name);
+		if (at < 0) throw new Error(`pstee itemtype: no ${name} column`);
+		return at;
+	};
+	// GemRB's bag row (override/bg2ee/itemtype.2da): PST:EE's 36 is its bag, PST has no such type.
+	const bagRow = bg2ee.rows[36];
+	const bagColumn = column(bg2ee.header, "BAG");
+	if (bagRow?.[bagColumn] !== "1")
+		throw new Error("pstee itemtype: bg2ee's row 36 is not its BAG row");
+	if (pst.rows.length < 42) throw new Error(`pstee itemtype: pst has only ${pst.rows.length} rows`);
+	// PST:EE's own ITEMTYPE.2DA: 73 = gauntlets, SLOT column 0 = SLOT_HAND (its row comment says
+	// "gauntlets", and 0, 8, 35 land on the hand, chest and weapon blocks).
+	const handColumn = column(pst.header, "HAND");
+	const zeroRow = () => new Array(pst.header.length).fill("0");
+	const rows = [];
+	for (let type = 0; type < PSTEE_ITEM_TYPES; type++) rows.push(zeroRow());
+	pst.rows.forEach((cells, type) => {
+		if (type < 42) rows[type] = [...cells];
+	});
+	const moved = [
+		[74, 36], // eye     -> pst's EYE row
+		[75, 38], // earring -> pst's EARRING row
+		[76, 41], // teeth   -> pst's TEETH row (PST:EE's SLOT column agrees: 35 = WEAPON0)
+		[77, 37], // bracelet -> pst's BRACER row: the wrist slot's own type, plus QUICK
+	];
+	for (const [type, source] of moved) rows[type] = [...pst.rows[source]];
+	rows[36] = [...bagRow];
+	rows[73] = zeroRow();
+	rows[73][handColumn] = "1";
+	const pad = (cells) => cells.map((cell) => cell.padEnd(11)).join("");
+	const out = [`2DA V1.0`, "0", `${"".padEnd(11)}${pad(pst.header)}`];
+	for (const [type, cells] of rows.entries()) out.push(`${String(type).padEnd(11)}${pad(cells)}`);
+	return `${out.join("\n")}\n`;
+}
+
 export const UNHARDCODED_PSTEE = Object.freeze({
 	...UNHARDCODED_PST,
 	"gemrb.ini": psteeGemrbIni(UNHARDCODED_PST["gemrb.ini"]),
 	"effects.ids": psteeEffectsIds(UNHARDCODED_BG2EE["effects.ids"]),
 	"gemprjtl.ids": psteeGemprjtl(UNHARDCODED_PST["gemprjtl.ids"]),
+	"slottype.2da": psteeSlottype(UNHARDCODED_PST["slottype.2da"]),
 	// PSTEE-4 (audit-pstee-script-objects-2026-12-14.md): PST:EE's compiled scripts use the BG2/EE
 	// layout. All 133 236 object lines hold 7 IDS fields in BG2's order (ea general race class
 	// specific gender alignmen) plus 5 filters and no rectangle, and no trigger line carries
@@ -158,5 +374,15 @@ export const UNHARDCODED_PSTEE = Object.freeze({
  *   (GUIINV.py:191–195, GUIREC.py:205).
  * GemRB's own pst/clastext.2da, mounted above the game file, fixes both. The strrefs are the
  * same numbers in PST:EE's dialog.tlk.
+ *
+ * `itemtype.2da` rides here too (PSTEE-18, above): like every EE game, PST:EE ships the
+ * EE-format ITEMTYPE.2DA, which shadows the matrix `InitItemTypes` needs, and upstream's answer
+ * for its own EE games is exactly this — `override/bg2ee/itemtype.2da` mounted above the game
+ * files (`core/Resources/game-sources.js` r2280). The composed file is pst's matrix on PST:EE's
+ * item types rather than bg2ee's, because PST:EE keeps PST's tattoos (39), lens (40) and the
+ * wearables it renumbered to 73–77, which bg2ee's 39-row table cannot address.
  */
-export const PSTEE_OVERRIDE = Object.freeze({ "clastext.2da": UNHARDCODED_PST["clastext.2da"] });
+export const PSTEE_OVERRIDE = Object.freeze({
+	"clastext.2da": UNHARDCODED_PST["clastext.2da"],
+	"itemtype.2da": psteeItemtype(UNHARDCODED_PST["itemtype.2da"], OVERRIDE_BG2EE["itemtype.2da"]),
+});
