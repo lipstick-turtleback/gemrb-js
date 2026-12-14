@@ -322,7 +322,7 @@ export function shaderTint(tint, c) {
 	c.b = (tint.b * c.b) >> 8;
 }
 
-/** ShaderGreyscale (Pixels.h:127–133). */
+/** ShaderGreyscale (Pixels.h:127–134). */
 export function shaderGreyscale(c) {
 	c.r >>= 2;
 	c.g >>= 2;
@@ -333,7 +333,7 @@ export function shaderGreyscale(c) {
 	c.b = avg;
 }
 
-/** ShaderSepia (Pixels.h:136–144). */
+/** ShaderSepia (Pixels.h:136–145). */
 export function shaderSepia(c) {
 	c.r >>= 2;
 	c.g >>= 2;

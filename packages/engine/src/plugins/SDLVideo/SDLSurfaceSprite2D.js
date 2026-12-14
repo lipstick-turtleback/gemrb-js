@@ -204,7 +204,7 @@ export class SDLSurfaceSprite2D extends Sprite2D {
 		}
 	}
 
-	/** ShadePalette (.cpp:167–191). */
+	/** ShadePalette (.cpp:163–188). */
 	shadePalette(renderflags, tint) {
 		const src = this.format.palette;
 		const buffer = new Array(256);
