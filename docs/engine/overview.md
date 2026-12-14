@@ -396,7 +396,7 @@ replacing live actors), a WMP for worldmap state, and preview images.
 Writing swaps live maps out (area→ARE) and packs the cache directory into the
 slot: `Interface::CompressSave` writes `<resref>.sav` from the cache, copying
 the ARE blobs and compressing the blob items (`core/Interface.cpp:3895–3948`,
-called from `core/SaveGameIterator.cpp:386–420`). Loading is the reverse: GAM
+called from `core/SaveGameIterator.cpp:386–450`). Loading is the reverse: GAM
 headers, then each referenced ARE rehydrates its actors (embedded or by
 resref), `kaputz` globals restored, `game->AdvanceTime` etc. The record-level
 law — field order, offsets, what a round trip must preserve — lives in

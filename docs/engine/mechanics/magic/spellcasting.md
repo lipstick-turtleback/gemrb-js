@@ -155,7 +155,7 @@ behavior (halve `Parameter1`, or drop it on a successful save; an IWD2
 thief/monk evades for nothing) and are absent from the sampled classic BG2
 effects. Typed damage resistance is applied by the damage path.
 `core/EffectQueue.cpp:659–664,994–1076`,
-`core/Scriptable/Actor.cpp:3233–3312`.
+`core/Scriptable/Actor.cpp:3233–3399`.
 [Saving throw details](../combat/saving-throws.md) ·
 [Resistance and damage types](../combat/attack-resolution.md#damage-ranged-attacks-and-recovery)
 

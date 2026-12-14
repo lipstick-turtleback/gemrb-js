@@ -243,7 +243,7 @@ A missing transition record is distinct from a missing condition. The port skips
 Selecting a displayed reply passes x directly. The transition dispatcher does not rerun the presentation filter. A front end that renumbers after filtering can dispatch an unrelated action.
 
 Both buttons use `GUIWORLD.CloseContinueWindow`, which writes `DialogChoose`
-from `DialogOption` (`GUIScripts/GUIWORLD.py:69–103`). End is a final transition,
+from `DialogOption` (`GUIScripts/GUIWORLD.py:69–105`). End is a final transition,
 not a direct `EndDialog` request: its actions still execute. The active boot
 bridge now follows this for `closeDialogChoice` as well as `continueDialog`.
 The real demo rescue test pins Imoen's final `JoinParty()` action, recruitment
@@ -370,7 +370,7 @@ Two controls isolate the ordering dependencies.
 The [audit](../../archive/audits/audit-action-queue-2026-12-13.md) records
 the harness scope. See `core/GameScript/GameScript.cpp:1885–1927`,
 `core/Scriptable/Scriptable.cpp:377–411,494–554` and
-`core/DialogHandler.cpp:230–299` for the individual decisions.
+`core/DialogHandler.cpp:230–367` for the individual decisions.
 
 ## 8. Implementation and test entry points
 

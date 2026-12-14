@@ -326,7 +326,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
 - `RemoveTraps` landed round 74 (§12) for doors + containers. The remaining
   gap is the InfoPoint proximity-trap **entry point**: the port has the class
-  (`TileMap.addInfoPoint` → `InfoPoint.fromARE`, `core/TileMap.js:99–116`) and
+  (`TileMap.addInfoPoint` → `InfoPoint.fromARE`, `core/TileMap.js:99–121`) and
   the object-matching leg that resolves a proximity by script name
   (`getActorObject`, `core/GameScript/Matching.js:57–61`), but no proximity entry point —
   upstream's is `InfoPoint::Entered` (`InfoPoint.cpp:151–211`; the page used to call it

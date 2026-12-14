@@ -48,7 +48,7 @@ overlapping piles, and the raster's never-covered last row.
 `gd::Rect::PointInside` is **half-open** (`x >= x0 && x < x0+w`; the `Size` law is
 `Region.h:139`) — ported as `Region.pointInside` in `core/Region.js`. The polygon test is not a
 query-time raycast: `Gem_Polygon::PointIn` (`Polygon.cpp:119–134`) looks the row up in a raster
-built from the polygon's trapezoids (`Polygon.cpp:33–89`) and answers whether `x` falls in the
+built from the polygon's trapezoids (`Polygon.cpp:33–91`) and answers whether `x` falls in the
 first span that begins at or before it. Two consequences are law, not accidents: the raster holds
 `BBox.h - 1` rows (`Polygon.cpp:33`), so the bbox's last row is never inside a polygon, and the
 test is relative to `BBox.origin` (`:121`), so the authored box must be right.
@@ -152,7 +152,7 @@ module's services. The same dispatch applies to the bound MessageWindow module.
 
 BG2:EE Quick Loot uses action-bar control 63 (`ActionsWindow.py:1322–1325`).
 `ConsolidateLoot` collects explored ground piles at the selected PC and issues
-`UseContainer()` (`GUIScript.cpp:7989–8011`, `Map.cpp:3195–3240`).
+`UseContainer()` (`GUIScript.cpp:7989–8011`, `Map.cpp:3195–3254`).
 Window 8 shows the current pile on the left and the selected PC's occupied
 backpack slots on the right. Clicking either side transfers the pictured
 entry and refreshes the counts. Done and Escape release the container through

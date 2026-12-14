@@ -6,7 +6,8 @@
 
 Every `SPL ` and `ITM ` record in the BG2:EE retail `chitin.key` was decoded with the real importers
 — **4515** records, none sampled — and every effect in them counted. The shipped data uses **293
-distinct opcodes**; the table below is that set, one row per id, with `records / distinct resrefs`.
+distinct opcodes**; the table below is that set, one row per id, and each id's usage is the pair
+`records / distinct resrefs`.
 
 The census of _documentation_ is a different measurement and lives on
 [Effects](effects.md#measured-dispatch-and-documentation-coverage): of the 354 ids the FX table binds

@@ -629,7 +629,7 @@ swings and never bashes: it just ends the action.
 
 **`Door` model (retired `sim/doors.js`; the engine's is `core/Scriptable/Door.js`; record from `mechanics/resources/are-entities.md`).**
 `scriptName` = ARE longName with whitespace stripped, 32 B truncated, **case
-preserved** (`MakeVariable`, `ie_types.h:198–209`; `TileMap::GetDoor/
+preserved** (`MakeVariable`, `ie_types.h:198–211`; `TileMap::GetDoor/
 GetContainer` compare `ieVariable` case-insensitively `:96–102/:162–168`,
 `ie_types.h:103`, `CString.h:184–189`); `Pos` = center of the current-state polygon's outline bbox (`Door.cpp:70–74`, engine `Door.updateDoor`); `isLocked()` tests the `DOOR_LOCKED` (2) flag,
 `SetDoorLocked` flips it only when the state differs (`Door.cpp:144–160`).

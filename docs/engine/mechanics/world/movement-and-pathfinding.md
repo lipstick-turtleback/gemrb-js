@@ -273,7 +273,7 @@ the game tick and at the end-of-tick sync. When a request has spent 60
 syncs in the scheduled queue, it receives an empty result. A result
 already published wins over expiration. A cancelled, expired, or evicted
 request cannot be revived by a late reply, even after ID reuse
-(`PathFinderScheduler.h:245`, `PathFinderScheduler.cpp:306–338,558–705,709–764,921–1063`).
+(`PathFinderScheduler.h:245`, `PathFinderScheduler.cpp:306–338,558–705,709–764,921–1065`).
 
 Engine queues only run in one JS realm. Message delivery replaces the
 mutex, wakeup, and timed backoff used by GemRB. Workers each retain their
@@ -323,7 +323,7 @@ actors stamp. A simultaneous bumpable/alive transition stamps only once
 because `MarkNewPosition` refreshes both cached flags. New actors stamp last,
 removed cached entries are erased in reverse index order, and new entries are
 appended. Roster reordering alone is not a state change
-(`TraversabilityCache.cpp:68–198,201–260`).
+(`TraversabilityCache.cpp:68–260,201–260`).
 
 Token addition and subtraction retain `uint8_t` modulo-256 wrap. The backing
 store has one extra dumpster cell, which incremental updates neither clear nor

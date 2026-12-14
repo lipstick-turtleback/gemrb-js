@@ -736,7 +736,7 @@ Three laws come out of this batch:
   `| LS_MEMO` is load-bearing: without it `Actor::LearnSpell` returns `LSR_KNOWN` for a spell the
   actor already has (`Actor.cpp:6407–6411`). The book mask is what decides innate vs shape, and on an
   IWD book the two-bit mask forces the `FindSpellType` lookup instead of taking the single-bit short
-  path (`Spellbook.cpp:476–510`).
+  path (`Spellbook.cpp:476–550`).
 - **Op 319's name comparison is not a deviation.** The oracle compares `fx->Resource` (a `ResRef`
   storing 8 bytes) with `GetScriptName()` (an `ieVariable` storing 32) through
   `FixedSizeString::operator==(StringView)`, which requires **equal lengths** and compares with
@@ -808,7 +808,7 @@ not as these opcodes):
 | 7   | 0x07   | `Color:SetPalette`       | `fx_set_color_gradient` (`FXOpcodes.cpp:1295–1301`)        | `Parameter1` = gradient, `Parameter2` = colour location                                                              | `HackColorEffects` first (`EffectQueue.cpp:2173–2182`): a shield-slot effect whose location nibble is `0x10` is rewritten to `0x20` (off-hand); then `SetColor(Parameter2, Parameter1)`; `FX_APPLIED`                                                | 2537 / 780 |
 | 139 | 0x8b   | `DisplayString`          | `fx_display_string` (`FXOpcodes.cpp:4522–4556`)            | `Parameter1` = strref, `Resource` = `.src` or a 2DA                                                                  | dead → `FX_NOT_APPLIED`; a `.src` list yields a random strref (`IsVariable` plays only its sound block), else a 2DA row supplies it; a live `Protection:DisplayString` with that strref suppresses the text; `DisplayStringName(…, SOUND \| SPEECH)` | 1562 / 338 |
 | 240 | 0xf0   | `Icon:Remove`            | `fx_remove_portrait_icon` (`FXOpcodes.cpp:6951–6955`)      | `Parameter2` = icon                                                                                                  | removes every `Icon:Display` carrying that `Parameter2`; `FX_NOT_APPLIED`                                                                                                                                                                            | 485 / 102  |
-| 12  | 0x0c   | `Damage`                 | `fx_damage` (`FXOpcodes.cpp:1372–1422`)                    | `Parameter1` = amount, `Parameter2` high word = damage type, low two bits = mod type, `Parameter3` = set last hitter | `IsVariable & FistOnly` with an empty fist slot → `FX_ABORT`; `Parameter3` adds the `hitby` trigger and `LastHitter`; 3ED invulnerable targets are skipped; then `Damage(amount, type, caster, modtype, …)`; `FX_NOT_APPLIED`                        | 687 / 273  |
+| 12  | 0x0c   | `Damage`                 | `fx_damage` (`FXOpcodes.cpp:1372–1512`)                    | `Parameter1` = amount, `Parameter2` high word = damage type, low two bits = mod type, `Parameter3` = set last hitter | `IsVariable & FistOnly` with an empty fist slot → `FX_ABORT`; `Parameter3` adds the `hitby` trigger and `LastHitter`; 3ED invulnerable targets are skipped; then `Damage(amount, type, caster, modtype, …)`; `FX_NOT_APPLIED`                        | 687 / 273  |
 | 0   | 0x00   | `ACVsDamageTypeModifier` | `fx_ac_vs_damage_type_modifier` (`FXOpcodes.cpp:980–1035`) | `Parameter1` = bonus, `Parameter2` = type bitmask (0 generic, 16 natural AC), `IsVariable` = "ranged only" guard     | `IsVariable` bails out (returning `FX_APPLIED`) when a shield or a two-handed weapon is held; type 0 → `AC.HandleFxBonus` and `FX_PERMANENT`; type 16 → natural AC, `FX_INSERT`; otherwise one `HandleBonus` per bit and `FX_PERMANENT`              | 724 / 324  |
 
 Three notes that the rows cannot carry:
@@ -920,7 +920,7 @@ by one minus the destination color (`SDL20Video.cpp:48–50`).
 
 Opcode 141 reads the first column of SHTABLE by row index and creates a
 blended one-shot spell-hit cell 45 pixels above its position
-(`FXOpcodes.cpp:4609–4641`, `GameData.cpp:620–639`). Parameter1 chooses
+(`FXOpcodes.cpp:4609–4646`, `GameData.cpp:620–639`). Parameter1 chooses
 the target position when nonzero and the effect point otherwise.
 SPWI402 emits two events for row 38, `SPDIMNDR`. The browser reads its VVC
 frame rate, offsets and phase cycles (`ScriptedAnimation.cpp:192–270`).

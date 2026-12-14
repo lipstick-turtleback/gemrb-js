@@ -78,7 +78,7 @@ Row 1 begins at 44, the pool begins at 70 and text occupies bytes 73 through 75 
 
 ## From a request to a result
 
-GemRB `includes/ie_types.h:28–42,61–62,103`, `core/StringMgr.h:40–47`, `core/Interface.cpp:1354–1373`, `plugins/TLKImporter/TLKImporter.cpp:346–446`.
+GemRB `includes/ie_types.h:28–42,61–62,103` (a slice: the typedefs and the `ieStrRef` prologue), `core/StringMgr.h:40–47`, `core/Interface.cpp:1354–1373`, `plugins/TLKImporter/TLKImporter.cpp:346–446`.
 
 **Caller options** occupy a separate word from row flags. In particular 4 in this word means SPEECH. In a row it means expand tags.
 

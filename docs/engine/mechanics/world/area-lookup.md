@@ -43,7 +43,7 @@ An object’s global ID answers “which live instance?” A script name can des
 
 ### Construction and scheduling
 
-GemRB `core/Scriptable/Scriptable.h:63–82,103–114,249–255,388`, `core/Scriptable/Scriptable.cpp:29–71,150–153,161–193`, `core/Game.cpp:70`, `core/Map.cpp:189` and `core/Scriptable/Actor.cpp:262`.
+GemRB `core/Scriptable/Scriptable.h:63–82,103–114,249–255,388`, `core/Scriptable/Scriptable.cpp:29–71,150–153,161–274`, `core/Game.cpp:70`, `core/Map.cpp:189` and `core/Scriptable/Actor.cpp:262`.
 
 1. Initialize the shared unsigned 32-bit counter to 10000 once. On every Scriptable construction increment modulo 2³² and assign the new value. A zero result is fatal. The first value is 10001. This counter spans actors, maps and the Game itself. Freeing an object does not unwind the counter. The [port](../../../../packages/engine/src/core/Scriptable/Scriptable.js) exposes resetGlobalActorCounter for isolated tests. Never call it mid-session to recycle IDs.
 2. Type numbers are actor 0, proximity 1, trigger 2, travel 3, door 4, container 5, area 6 and global 7

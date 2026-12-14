@@ -23,8 +23,8 @@ fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5717–5722`, registered
 `InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3302–3305`,
 registered `:6183`). It grants a _checking_ bonus only: the illusion machinery
 beside it is `IE_DETECTILLUSIONS`, refreshed from the skill columns
-(`Actor.cpp:3130`, `Actor.js:9145`) and read by `IsInvisibleTo`
-(`Actor.cpp:11496–11497`). The see-invisible limb is pinned by the chapter test
+(`Actor.cpp:3139`, `Actor.js:9145`) and read by `IsInvisibleTo`
+(`Actor.cpp:11500–11505`). The see-invisible limb is pinned by the chapter test
 above.
 
 ## Actor::Resurrect — `Actor.cpp:5455–5508`

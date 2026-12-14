@@ -351,7 +351,7 @@ initialization`, mass failures across the suite). For engine-side globals
 ## Lesson 23 — iterator arguments carry exact positions; a one-off strands state (r1208)
 
 - **Error class:** `InsertContentAfter` was ported relaying from the _previous_
-  content instead of the new one (TextContainer.cpp:343–354 passes `it`
+  content instead of the new one (TextContainer.cpp:343–358 passes `it`
   pointing at the inserted content), so appended spans never got a layout
   region: colored markup, TextArea dialog options and the GUISAVE wipe all
   silently kept stale text. Nothing threw; the state was just never updated.
@@ -615,7 +615,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   upstream caller logs it (ResourceManager::AddSource logs "Invalid path given"
   for failed Open, ResourceManager.cpp:75–77 — mirrored with RM_SILENT). Where
   upstream itself is silent (ZLibManager guard/short-read/short-write,
-  ZLibManager.cpp:19–120), add a marked port-addition log at the failure site
+  ZLibManager.cpp:19–126), add a marked port-addition log at the failure site
   (r1380). SDL shim failures funnel through SDL_SetError's log hook. When
   scanning, distinguish lookup predicates (return -1/npos) from failure
   returns.

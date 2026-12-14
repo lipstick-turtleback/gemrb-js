@@ -58,7 +58,7 @@ by one and calls each `PCStats.incrementChapter`.
 Once an actor meets a threshold in `XPLEVEL`, level-up can apply
 new levels and recalculate HP, saves, THAC0 and lore, plus
 eligible skill, proficiency, spell slot and spell selections.
-`GUIScripts/LUCommon.py:15–142,192–455`,
+`GUIScripts/LUCommon.py:15–142,192–457`,
 `GUIScripts/LevelUp.py:52–277,458–513,603–665`.
 
 **The multiclass split.** There is one XP pool (`IE_XP`), not one per class: each

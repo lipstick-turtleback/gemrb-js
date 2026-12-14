@@ -14,7 +14,7 @@ since `LoadGemRBINI` mounts `gemrb` through the INI class and reads `[resources]
 
 ## Reader state
 
-GemRB `plugins/INIImporter/INIImporter.cpp:12–101`, `plugins/INIImporter/INIImporter.h:28–44`, `core/DataFileMgr.h:31–95`, `core/Strings/StringMap.h:37–59,84–92`.
+GemRB `plugins/INIImporter/INIImporter.cpp:12–101`, `plugins/INIImporter/INIImporter.h:28–44`, `core/DataFileMgr.h:31–95`, `core/Strings/StringMap.h:37–59,84–92` (a slice: the template prologue and `Set`/`SetAs`).
 
 Maintain an ordered list of sections. Each has an original name and a case-insensitive key map. For each Open start with no current section and pending = false. The implementation appends to the object's list, so use a fresh object for each independent file. The pending bit means the most recent header has not yet been followed by an accepted assignment. It cannot be computed by testing map size.
 

@@ -73,7 +73,7 @@ inventory. Random treasure resolves when inventories are mounted,
 following resource and table indirection. Scripted transfers
 cover item rewards, quest hand-ins, creation, and destruction.
 `core/TileMap.cpp:175–197`, `core/Interface.cpp:3229–3254,3427`,
-`core/GameScript/Actions.cpp:4151–4160,4207–4240,5820–5862`.
+`core/GameScript/Actions.cpp:4151–4160,4207–4259,5820–5862`.
 [Containers and treasure](../world/containers.md) ·
 [Scripted inventory transfer rules](../scripting/bcs-interpreter.md#19-the-takegive-family-and-the-shared-moveitemcore-rounds-9799-1238)
 
@@ -81,5 +81,5 @@ cover item rewards, quest hand-ins, creation, and destruction.
 
 Resolve the chosen ITM ability and its target before consuming the item.
 The selected header controls charges, projectile and effect dispatch. A self-use
-shortcut cannot describe all headers. Follow `core/Scriptable/Actor.cpp:9827–10028`
+shortcut cannot describe all headers. Follow `core/Scriptable/Actor.cpp:9827–10031`
 and [item casting tests](../../../../packages/engine/test/boot-items-cast.test.js).

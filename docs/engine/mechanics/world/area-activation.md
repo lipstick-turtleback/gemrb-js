@@ -6,7 +6,7 @@ Keep three decisions separate. Is a map resident? Does it receive an update? Whi
 
 ## 1. Load a map and select the view
 
-Fresh starts use `Game::InitActorPos` and start tables (Game.cpp:393–441). Restores use saved actor state. For travel through a named entrance, resolve the destination and offsets using [area placement](area-placement.md).
+Fresh starts use `Game::InitActorPos` and start tables (Game.cpp:393–508). Restores use saved actor state. For travel through a named entrance, resolve the destination and offsets using [area placement](area-placement.md).
 
 1. Look up the area by resource name. A cache hit returns its index immediately. Do not initialize actors again.
 2. On a miss optionally start the loading screen, extract the saved ARE if applicable, open the ARE stream and importer, then request the map for the current day/night phase. Extraction failure, missing importer or failed parse each set load progress to 100 and return `GEM_ERROR` before registration.

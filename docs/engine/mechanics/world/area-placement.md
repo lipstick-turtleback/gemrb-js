@@ -110,7 +110,7 @@ accept its polygon's bounding box, launch point or talk point. Where the
 campaign enables the use-point flag, both travel and proximity regions
 can use the authored use point. The limit is strictly below the operating
 distance using personal distance (`TileMap.cpp:242–269`,
-`AREImporter.cpp:615–699`, `InfoPoint.cpp:20–37,151–188`).
+`AREImporter.cpp:615–699`, `InfoPoint.cpp:20–40,151–188`).
 
 **TileMap registry construction (verified 2026-11-26):** the raw `AddDoor`
 overload constructs a `Door` with overlay 0 and the supplied `DoorTrigger`, then

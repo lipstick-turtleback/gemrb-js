@@ -90,7 +90,7 @@ the same adjustments give 13, so the death save succeeds and
 drops a normal effect. This uses two categories from one cached
 set of d20s. Damage resistance is a later calculation for a
 damage effect that reaches its target.
-`core/EffectQueue.cpp:994–1076`, `core/Scriptable/Actor.cpp:3233–3312`.
+`core/EffectQueue.cpp:994–1076`, `core/Scriptable/Actor.cpp:3233–3399`.
 [Saving throw vectors](../combat/saving-throws.md)
 
 At logical tick 30, consider a poison with a one-second cadence

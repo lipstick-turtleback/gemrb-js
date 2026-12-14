@@ -97,7 +97,7 @@ copying its retained areas succeeds without writing entries. Loading a save
 replaces it with an extractor for that archive (`Interface.h:368`,
 `Interface.cpp:2533`, `SaveGameAREExtractor.cpp:15–17,21–23`). Cache-file creation
 resolves filename case, so extracting `ar0602.are` and later writing
-`AR0602.are` update the same file (`FileCache.cpp:20–36`, `FileStream.cpp:91–105`).
+`AR0602.are` update the same file (`FileCache.cpp:20–36`, `FileStream.cpp:91–113`).
 `serializeSav` compresses entries in caller-supplied order through the
 injected compression service. Choosing and ordering cache files belongs
 to the save iterator.
@@ -143,7 +143,7 @@ character (`core/Strings/StringConversion.cpp:94–124,144–153`). The classic
 writer records the previous and next segment offsets. The
 first TOT dword is the head of the free list (`0xffffffff` when empty).
 A full 512-byte final chunk is followed by a terminating segment so the
-classic reader retains its final byte (`TlkOverride.cpp:56–76,153–193`).
+classic reader retains its final byte (`TlkOverride.cpp:56–81,153–203`).
 
 `CompressSave` writes the updated table after the area payloads and uses it in
 place of any copy in the running archive (`core/Interface.cpp:3895–3948`).
@@ -319,7 +319,7 @@ Area eviction uses the same writer as a manual save. `Game::DelMap` checks
 releases the map. See [ownership transitions](../world/area-lookup.md#ownership-transitions) (`Game.cpp:747–823`, `Interface.cpp:3739–3770`). The engine drops
 the parsed ARE lookup so `Game::LoadMap` reads the rewritten bytes on re-entry.
 The original compressed record is consumed on the first actual map load
-(`SAVImporter.cpp:42–49`, `SaveGameAREExtractor.cpp:88–127`). If swapout deletes
+(`SAVImporter.cpp:42–49`, `SaveGameAREExtractor.cpp:88–131`). If swapout deletes
 the cached ARE for `AF_NOSAVE`, re-entry falls back to the installation.
 
 Dormant projectile traps (skull traps, glyphs, set snares) are ARE state.
@@ -409,9 +409,9 @@ ToB (`GUISAVE.py:153–161`, `GameCheck.py:64–65`). The demo's `keymap.ini:34`
 and GemRB's `unhardcoded/bg2ee/keymap.ini:16` assign Q to this handler through
 `unhardcoded/shared/keymap.2da:31`. Boot reads the installation's INI before
 trying the bundled resource and routes the mapped key through GameControl
-(`Interface.cpp:635–639`, `KeyMap.cpp:11–27,94–119`, `GameControl.cpp:704–809`).
+(`Interface.cpp:635–639`, `KeyMap.cpp:11–96,94–128`, `GameControl.cpp:704–809`).
 The active campaign and GAM expansion supply the start screen's `oldgame`
-choice until that screen is ported (`bg2/Start.py:15–31`; `bg2/Game.py:127–153`).
+choice until that screen is ported (`bg2/Start.py:15–31`; `bg2/Game.py:127–183`).
 
 With `MultipleQuickSaves` enabled, the iterator finds entries of the same
 name case-insensitively, sorts their ages, and uses the first zero bit of
@@ -568,7 +568,7 @@ persistent. It decodes signed happiness, interaction counters, four quick
 weapon and three quick item pairs, three quick spells, kill statistics,
 favorite resources and the sound set. A missing slot forces its header to
 `0xffff`, and a present slot with header `0xffff` enables header zero
-(`GAMImporter.cpp:309–318,352–356,423–452,489–532`). Embedded actor names
+(`GAMImporter.cpp:309–318,352–356,423–452,489–551`). Embedded actor names
 use the game's TLK encoding. The BG2 and ToB saved and planar locations
 and familiar references are installed from the GAM table
 (`GAMImporter.cpp:259–301`).
@@ -589,7 +589,7 @@ then familiar references and saved/planar locations (`GAMImporter.cpp:202–301`
 The SAV resource source uses the memory-backed cache path. The running archive
 serves saved STO and WMP resources and allows the host to preview a retained
 ARE. `LoadMap` extracts that compressed record to CachePath and takes it out of
-the retained registry (`SAVImporter.cpp:42–55`, `SaveGameAREExtractor.cpp:98–127`).
+the retained registry (`SAVImporter.cpp:42–55`, `SaveGameAREExtractor.cpp:98–131`).
 `CompressSave` copies the remaining compressed AREs before writing cached
 files. The immutable input bytes stay available when a save overwrites its own
 slot (`Interface.cpp:3904–3937`, `SaveGameAREExtractor.cpp:19–60`).

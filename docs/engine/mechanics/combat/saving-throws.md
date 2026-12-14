@@ -63,7 +63,7 @@ Only mask AND 31 participates in this loop. In particular bits 5–9 have separa
 3. For each selected bit in increasing index order, GetSavingThrow arms the bit and reads the cached die. A dead target immediately fails without changing the feedback pair. Testing another category or effect does not refresh the cache.
 4. Stop at the first successful category. If none are selected, the saved result is false and no slot was used. At the next refresh all five slots change together if any attempt armed the bit.
 
-See Scriptable.cpp:52, Actor.cpp:285,3233–3242,3258–3275,3276–3285 and Actor.h:301–306.
+See Scriptable.cpp:52, Actor.cpp:285,3233–3242,3258–3275,3276–3285 and Actor.h:301–306; the `3276–3285` span is a slice — the static saving-throw table and the head of `GetSavingThrow`.
 
 ### Competing interpretations
 

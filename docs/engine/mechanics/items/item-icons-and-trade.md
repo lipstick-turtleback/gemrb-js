@@ -263,7 +263,7 @@ from the character and stores the selected header against that same
 inventory slot. The quiver picker uses the mapped slot-table row when
 calling the shared drag and drop actions. It uses the native slot to
 read the item, tooltip and stack count. A slot table may map its rows to
-different native slots (`ActionsWindow.py:130–204`,
+different native slots (`ActionsWindow.py:130–263`,
 `GUIScript.cpp:8993–9033,9220–9615`, `Interface.cpp:2803–2819`).
 
 ## Activating and charging an item
@@ -351,7 +351,7 @@ on close. Portrait presses pick the single inventory owner. With an item on
 the cursor, pressing the portrait instead tries to place it into that party
 member's backpack. The owner stays selected so the distance check compares the
 giver and recipient. Different areas and distances beyond
-`MAX_DRAGGING_DISTANCE` refuse the exchange. (`GUIScripts/GUICommonWindows.py:112–242,295–326`,
+`MAX_DRAGGING_DISTANCE` refuse the exchange. (`GUIScripts/GUICommonWindows.py:112–252,295–329`,
 `GUIScripts/InventoryCommon.py:161–171`, `plugins/GUIScript/GUIScript.cpp:9443–9613`.)
 
 Click an item and then a destination, or drag between slots. Inventory buttons
@@ -381,7 +381,7 @@ For a stack, Shift-click opens the quantity
 editor in window 4, with a default of half the stack. Confirming lifts the
 specified count. Multi-ability items use window 6 and refresh the weapon
 cache after changing the quick-slot header. The details window can
-use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–212,369–552,571–603,671–750,872–877,953–958,1032–1071`,
+use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–212,369–552,571–652,671–750,872–877,953–958,1032–1071`,
 `plugins/GUIScript/GUIScript.cpp:10899–10919`.)
 
 Dropping onto an eligible bag deposits into its STO, subject to capacity,
@@ -391,9 +391,9 @@ items in without changing gold, then use Done or Escape to return to
 Inventory. Right-click opens item details and double-click edits how many
 stock entries to take. Finite stock keeps the exact remainder after a partial
 transfer. (`GUIScripts/InventoryCommon.py:118–137`,
-`GUIScripts/GUISTORE.py:111–164,282–433,1050–1063,1097–1108,1300–1383`,
+`GUIScripts/GUISTORE.py:111–164,282–433,1050–1063,1097–1111,1300–1383`,
 `plugins/GUIScript/GUIScript.cpp:7206–7289,7493–7603`,
-`core/Store.cpp:270–313`.)
+`core/Store.cpp:270–324`.)
 
 ## Sanitization and KillSlot law (round 1220, verified)
 

@@ -76,8 +76,11 @@ const CUT_PY = [
 	"    value = 1", // 2
 	"    return value", // 3
 	"", // 4 blank
-	"def short():", // 5 head, body ends 6
+	"def short():", // 5 head, body ends 6 (a bare `return` is a house-style tail)
 	"    return 2", // 6
+	"def wide():", // 7 head, body ends 9 — a substantive tail after line 7
+	"    value = 3", // 8
+	"    return value", // 9
 ].join("\n");
 
 /**
@@ -310,9 +313,9 @@ test("a span that stops inside the definition it just reached is a head cut", ()
 	assert.equal(beside.suspects.length, 1);
 	assert.match(beside.suspects[0].detail, /end inside Two/u);
 	// Python is measured by indentation, so a `def` on the last line cuts the same way.
-	const py = page("`Cut.py:1–5` stops on `short`'s own line.");
+	const py = page("`Cut.py:1–7` stops on `wide`'s own line.");
 	assert.equal(py.suspects.length, 1);
-	assert.match(py.suspects[0].detail, /end inside short, whose body ends 6/u);
+	assert.match(py.suspects[0].detail, /end inside wide, whose body ends 9/u);
 });
 
 test("a span that ends on the body's own last line is not a head cut", () => {
@@ -352,4 +355,29 @@ test("a `.js` span is judged against the port, not skipped", () => {
 	const unknown = page("`Nope.js:1–2` names a file the port does not have.");
 	assert.equal(unknown.suspects.length, 0);
 	assert.equal(unknown.stats.unresolved, 1);
+});
+
+test("a span that stops on the last statement, with only closing braces left, is house style", () => {
+	// SPANEDGE-4's tail exemption, measured on the tree at 105 spans: the style stops on the last
+	// statement and leaves the `}` lines out. `Cut.cpp:1–9` ends on `return 3;`; only `}` `}` follow.
+	const result = page("`Cut.cpp:1–9` stops on the last statement of `Two`.");
+	assert.deepEqual(result.suspects, []);
+	assert.deepEqual(
+		result.exemptions.map((entry) => entry.kind),
+		["tail"],
+	);
+});
+
+test("a fragment kept on purpose must say `slice`", () => {
+	// A slice and a sloppy cut are structurally identical, so only the sentence can decide — and the
+	// gate makes it say so. Measured on landing: 5 spans needed the word.
+	const unmarked = page("`Cut.cpp:1–6` stops inside `Two`.");
+	assert.equal(unmarked.suspects.length, 1);
+	assert.equal(unmarked.suspects[0].kind, "head");
+	const marked = page("`Cut.cpp:1–6` is a slice of `Two`.");
+	assert.deepEqual(marked.suspects, []);
+	assert.deepEqual(
+		marked.exemptions.map((entry) => entry.kind),
+		["slice:slice"],
+	);
 });

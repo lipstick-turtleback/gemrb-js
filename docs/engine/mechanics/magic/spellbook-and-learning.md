@@ -113,7 +113,7 @@ spell by resource name invalidates the cast list after updating the page
 
 GemRB's BG2 character generation reads the base class or kit CLAB through
 `ResolveClassAbilities`, then grants `GA_` and bare `SPIN` abilities through the
-GUI's learn-or-memorize wrapper (`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–199`,
+GUI's learn-or-memorize wrapper (`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–205`,
 `Spellbook.py:858–878`). Level-up writes the level stats (`LevelUp.py:471–478`) and relies on
 the core post-change functions to apply the kit: the old GUI grant is commented out with
 `# this is handled by core` (`LevelUp.py:163–172`), so the kit arrives through the callbacks
@@ -335,7 +335,7 @@ The `SetupSpellLevels` slot arithmetic is now derived as well: read against
 [`spellbook-and-learning.chargen.test.js`](../../../tests/magic/spellbook-and-learning.chargen.test.js)
 through the port's `getPriestSpellTable`/`setupSpellLevels`. The rest of the
 GUI-script half — the `CharGen`/`LevelUp`/`DualClass` call chains above
-(`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–199`, `Spellbook.py:858–878`,
+(`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–205`, `Spellbook.py:858–878`,
 `LevelUp.py:163–172` (the disabled GUI path), `:471–478`), `GUIMG.py`/`GUIPR.py` beyond what
 [casting-window](casting-window.md) pins, and the `GUIScript.cpp` quick-button
 and Records paths — is **not** re-derived: those paragraphs are line claims

@@ -72,6 +72,14 @@
 // is acquitted by any candidate that does not cut. Measured on landing: 35 suspects, **33 defects**
 // and 2 complete spans extended to whole definitions; the tree is 0 since.
 //
+// The fourth rule (SPANEDGE-4) widens the third from the span's last two lines to **any interior
+// line**: a span may run into a definition's head in its middle (`Game.cpp:393–441` stopped inside
+// `JoinParty`), and the same body test decides it. Two exemptions keep that honest rather than
+// noisy, both measured on the tree: the **closing-brace tail** (the house style stops on the last
+// statement and leaves the `}` lines out — 105 spans today) and the **`slice` marker** (a word in
+// the citing line; a fragment kept on purpose must say so — 5 spans today). Both are printed with
+// their counts, so an exemption never becomes a silent pass.
+//
 // What it does not claim: that the cited line says what the page says. Only a reader decides that.
 // A span can be perfectly bounded and still wrong; the reader pass is what waves 23–24 did.
 //
@@ -147,6 +155,18 @@ export const CUES =
 
 /** Characters of the citing line around the cite that a cue word may sit in. */
 export const CUE_WINDOW = 120;
+
+/**
+ * The word that marks a span as a deliberate **slice** of a definition (SPANEDGE-4). A slice and a
+ * sloppy cut are structurally identical — `saving-throws`'s `3276–3285` is 10 lines of a 120-line
+ * function, and so is a span that simply stopped early — so only the sentence can decide, and the
+ * gate's job is to make it say so. Measured on landing: 6 spans needed the word, all of them pages
+ * that then kept a fragment on purpose.
+ */
+export const SLICE = /\bslices?\b/iu;
+
+/** Characters of the citing line around the cite that `slice` may sit in. */
+export const SLICE_WINDOW = 80;
 
 /**
  * Suspects allowed. The gate landed with the measured backlog of boundary slips the tree already
@@ -310,6 +330,23 @@ export function cue(text, index, line) {
 }
 
 /**
+ * Does the citing sentence call this span a slice? Same window machinery as `cue`, and the match is
+ * reported so a mark is auditable rather than a silent pass.
+ * @param {string} text the whole markdown source
+ * @param {number} index the cite's offset in `text`
+ * @param {number} line 1-based line the cite sits on
+ * @returns {string|null} the matched word, for the report
+ */
+export function sliceMark(text, index, line) {
+	// The whole citing line, not a window: the marker sits at the end of the sentence that lists the
+	// spans (`… 3276–3285 and Actor.h:301–306; the 3276–3285 span is a slice`), and a window narrow
+	// enough to be "near" would miss it there. One line is one claim, and the mark is printed.
+	const window = text.split("\n")[line - 1] ?? "";
+	const match = window.match(SLICE);
+	return match ? match[0] : null;
+}
+
+/**
  * Keywords that open a block without defining anything. A line carrying one can end with `{` and
  * still not be a definition head, which is why they are excluded by name rather than by shape.
  */
@@ -327,6 +364,9 @@ export const STATEMENT_HEADS =
  * @returns {{symbol: string, line: number, bodyEnd: number}|null} the head, or null
  */
 export function definitionHead(lines, kinds, at, name = "x.cpp") {
+	// A head must be *code*: a commented-out `/*if (…) {` is not a definition, and the brace matcher
+	// would happily run from it to the next real one.
+	if (kinds[at] === "comment") return null;
 	const line = lines[at] ?? "";
 	if (/\.(?:py|mly)$/u.test(name)) {
 		const head = line.match(/^(\s*)(?:def|class)\s+(\w+)/u);
@@ -348,6 +388,9 @@ export function definitionHead(lines, kinds, at, name = "x.cpp") {
 	// so the keyword test sees `else`, not `}`.
 	const bare = trimmed.replace(/^[}\s]+/u, "");
 	if (!bare || bare.endsWith(";")) return null;
+	// A member-initializer line (`: ScrollView(frame), manager(mgr) {`) ends with `{` and carries
+	// `(`, but it is not a head: the definition's `:` belongs to the constructor above it.
+	if (/^[:,]/u.test(trimmed)) return null;
 	const braceHere = trimmed.endsWith("{");
 	const braceNext = (lines[at + 1] ?? "").trim() === "{";
 	if (!braceHere && !braceNext) return null; // a declaration with no body cannot cut
@@ -392,14 +435,37 @@ export function definitionHead(lines, kinds, at, name = "x.cpp") {
 export function headCut(file, path, start, end) {
 	if (end <= start) return null; // a one-line cite names a line, not a body
 	const lines = file.text.split("\n");
-	for (const at of [end, end - 1]) {
-		// A head at or before the span's first line is the span's own subject, not a new definition it
-		// ran into: `Actor.cpp:5425–5427` may open on the function it quotes.
-		if (at <= start) continue;
+	// Any interior line can hold the head the span ran into, not just the last two: `CharGenEnd.py`
+	// `100–118` stopped inside `RunGame`, whose `def` sits at 100 (the span's own first line) — that
+	// one is the subject — while `Game.cpp:393–441` stopped inside `JoinParty`'s body.
+	for (let at = end; at > start; at--) {
 		const head = definitionHead(lines, file.kinds, at - 1, path);
 		if (head && head.bodyEnd > end) return head;
 	}
 	return null;
+}
+
+/**
+ * Is what follows the span *just the definition's tail*? The house style stops a span on the last
+ * statement and omits the `}` lines that close it (measured: 74 brace tails and 27 that also omit a
+ * `return`), so a tail of blank lines, comments, closing braces and a bare `return` is not a defect.
+ * @param {{text: string, kinds: string[]}} file the candidate source
+ * @param {number} end the span's last line (1-based)
+ * @param {number} bodyEnd the head's last body line (1-based)
+ * @returns {boolean} true when every line in `(end, bodyEnd]` is house-style tail
+ */
+export function tailOnly(file, end, bodyEnd) {
+	const lines = file.text.split("\n");
+	for (let at = end + 1; at <= bodyEnd; at++) {
+		const kind = file.kinds[at - 1];
+		if (kind === "blank" || kind === "comment") continue;
+		const text = (lines[at - 1] ?? "").trim();
+		if (/^[)\]}{]+[,;]{0,2}$/u.test(text)) continue;
+		// C's `return x;` and Python's `return` both count: the statement is the last one either way.
+		if (/^return\b/u.test(text)) continue;
+		return false;
+	}
+	return true;
 }
 
 /**
@@ -494,6 +560,17 @@ export function pageSuspects(text, index, label = "<inline>", read = oracleFile,
 				// Candidate-set attribution: a bare basename is acquitted by any copy that does not cut.
 				if (cutting.length < cuts.length) continue;
 				const cutHead = cutting[0].head;
+				// House style: the span stops on the last statement and leaves the closing braces out.
+				if (cutting.every((entry) => tailOnly(entry.file, span.end, entry.head.bodyEnd))) {
+					exemptions.push({ ...here, span: span.span, kind: "tail", side: "end" });
+					continue;
+				}
+				// A fragment kept on purpose must say so in the sentence (SPANEDGE-4's marker).
+				const marked = sliceMark(text, match.index, line);
+				if (marked) {
+					exemptions.push({ ...here, span: span.span, kind: `slice:${marked}`, side: "end" });
+					continue;
+				}
 				suspects.push({
 					...here,
 					span: span.span,
@@ -641,16 +718,20 @@ function main() {
 		index: indexOracle(oraclePath),
 		root: process.cwd(),
 	});
-	const attachedCount = exemptions.filter((entry) => entry.kind === "attached").length;
-	const blockCount = exemptions.filter((entry) => entry.kind === "comment-block").length;
-	const cueCount = exemptions.length - attachedCount - blockCount;
+	const count = (kind) => exemptions.filter((entry) => entry.kind === kind).length;
+	const attachedCount = count("attached");
+	const blockCount = count("comment-block");
+	const cueCount = exemptions.filter((entry) => entry.kind.startsWith("cue:")).length;
+	const tailCount = count("tail");
+	const sliceCount = exemptions.filter((entry) => entry.kind.startsWith("slice:")).length;
 	console.log(
 		`check-span-edges: ${stats.spans} span(s) in ${stats.cites} cite(s) across ${stats.files} ` +
 			`doc(s) — ${stats.ok} bounded by a body, ${stats.blank} with a blank edge, ${stats.comment} ` +
 			`with a detached comment edge (${suspects.length} suspect(s), ceiling ${CEILING}); ` +
-			`${exemptions.length} comment edge(s) exempt: ${attachedCount} attached to the body, ` +
-			`${blockCount} a comment block, ${cueCount} cue-worded; ${stats.unresolved} span(s) ` +
-			"unresolved (check-spec-cites owns those)",
+			`edge exemption(s) ${attachedCount} attached to the body, ${blockCount} a comment block, ` +
+			`${cueCount} cue-worded; fragment exemption(s) ${tailCount} a closing-brace tail, ` +
+			`${sliceCount} marked \`slice\`; ${stats.unresolved} span(s) unresolved ` +
+			"(check-spec-cites owns those)",
 	);
 	const overCeiling = suspects.length > CEILING;
 	if (!QUIET && (!CHECK || overCeiling)) {

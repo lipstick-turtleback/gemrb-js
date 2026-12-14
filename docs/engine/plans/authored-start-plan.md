@@ -120,7 +120,7 @@ that the active host already satisfies them.
   creation, movement, unlock/open and `EndCutSceneMode`. The ordering and gates
   are specified in [area boot sequence](../mechanics/world/area-activation.md) and
   [cutscene runner](../mechanics/scripting/bcs-interpreter.md#cutscene-runner)
-  (`Scriptable.cpp:187–190`, `GameScript.cpp:1936–1991,2180–2272`,
+  (`Scriptable.cpp:187–190`, `GameScript.cpp:1936–1991,2180–2316`,
   `Actions.cpp:840–855`). Validate the active engine independently of the
   archived sim.
 - Check the demo's `ACTION.ids` aliases against GemRB's action table. Keep real

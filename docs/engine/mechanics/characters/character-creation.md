@@ -38,7 +38,7 @@ with an editable NORMAL-font text area, prefilled from `BIO` or string 15882. Cl
 Escape and Cancel discard edits. Both paths return to final review.
 Campaign finalization writes a custom biography to string 62016 and
 uses the stock biography for an empty token.
-`GUIScripts/bg2/GUICG23.py:11–68`, `GUIScripts/bg2/CharGenEnd.py:100–118`.
+`GUIScripts/bg2/GUICG23.py:11–68`, `GUIScripts/bg2/CharGenEnd.py:100–147`.
 
 The first-step Import button opens the `GUICG:24` source chooser. Import
 from File lists character exports in `GUICG:20`. After selection, it
@@ -267,7 +267,7 @@ completion it advances to `GUICG6`. Cancel removes the wizard picks and
 slots and returns to `CharGen6`. BG2:EE places Cancel at control 42 and
 the scrollbar at 40 in its CHU pack
 (`GUIScripts/bg2/GUICG7.py:16–60`,
-`GUIScripts/LUSpellSelection.py:47–223,246–321,567–635`).
+`GUIScripts/LUSpellSelection.py:47–223,246–329,567–635`).
 [Skills engine law](../../../../packages/engine/src/GUIScripts/GUICG6.js) ·
 [Skills tests](../../../../packages/engine/test/gui-chargen-skills.test.js) ·
 [Proficiency engine law](../../../../packages/engine/src/GUIScripts/GUICG9.js) ·
@@ -286,7 +286,7 @@ GemRB uses the current area. The `XPOS`, `YPOS`, and `ROT` entries
 select rows in `STARTPOS.2DA`, each read at column `party slot − 1`.
 These are absolute map pixels and an orientation. BG2's `ROT` cell is `*`,
 which is no `STARTPOS` row at all, so the facing comes from the table default 0
-and is then clamped to the orientation enum. `core/Game.cpp:393–441`.
+and is then clamped to the orientation enum. `core/Game.cpp:393–508`.
 
 **grb-js.** A fresh campaign uses the `NORMAL` row. On the demo,
 slot 1 starts in **AR0602 at (3741, 2801), facing 0** (south). The

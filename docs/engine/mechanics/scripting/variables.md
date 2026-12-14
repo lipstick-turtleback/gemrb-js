@@ -29,7 +29,7 @@ Use the sender at execution, including a recipient selected by [ActionOverride](
 | GLOBAL                 | Game locals                               | Shared across maps and party changes.                                                                                        |
 | Remaining context      | Loaded map whose script reference matches | Search from last loaded slot to first. Failure gives index −1 and no map. No resource load, area creation or deferred write. |
 
-See `core/Game.cpp:665–683` and `core/GameScript/GameScript.cpp:1734–1741`. Both HAS_KAPUTZ and NO_NEW_VARIABLES are off in the [seven target configurations](../runtime/game-features.md). These switches remain independent for other configurations.
+See `core/Game.cpp:665–683` and `core/GameScript/GameScript.cpp:1734–1741` — the `1734–1741` span is a slice: the two flag tests at the head of `InitializeIEScript`. Both HAS_KAPUTZ and NO_NEW_VARIABLES are off in the [seven target configurations](../runtime/game-features.md). These switches remain independent for other configurations.
 
 ### Distinguish invalid scope, absence and zero
 

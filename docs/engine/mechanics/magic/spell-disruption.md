@@ -148,7 +148,7 @@ lucky plus an always-drawn plain d20), and the `freeSpell` release on every path
 that found the spell.
 
 IWD2 Spellcraft is a different check with a different gate
-(`Scriptable.cpp:1180–1213`). It runs only when this scriptable is
+(`Scriptable.cpp:1180–1215`). It runs only when this scriptable is
 third-edition, a caster is passed, that **caster** is not party-controllable
 (`GetStat(IE_EA) > EA_CONTROLLABLE`, i.e. neutral or hostile — not the same
 thing as "hostile") and there is an area. The search is

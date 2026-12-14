@@ -181,7 +181,7 @@ INI parsing is `plugins/INIImporter/INIImporter.cpp` over `KeyValueGroup`
   value is empty (`noValue=`) is _consumed but stores nothing_; blank and `;` lines are
   skipped.
 - **Keys are case-insensitive** (`StringMap<std::string>` with `CstrHashCI`/`CstrEqCI`,
-  `core/Strings/StringMap.h:39–42`): `GetKeyAsString("SectionA", "Stringvalue")` finds
+  `core/Strings/StringMap.h:39–42`, a slice: the template prologue): `GetKeyAsString("SectionA", "Stringvalue")` finds
   `stringValue`, and two keys differing only in case are ONE entry. `StringMap::Set`
   (`:48–59`) updates the value in place and **keeps the first spelling**, which is what
   `Interface`'s SaveConfig writes back. The port used a plain `Map` (exact match), so such
