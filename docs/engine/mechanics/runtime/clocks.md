@@ -39,7 +39,7 @@ unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:
 `ReadGameTimeTable`); a table that cannot be loaded is a startup exception
 (`Interface.cpp:619–624`). Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
 
-Ticks2Ms(t) evaluates unsigned 32-bit t × 1000 **before** division by 15. For 1 tick it yields 66, for 15 ticks 1000. At t = 4294968 the product wraps to 704 and the quotient is 46. The [port](../../../../packages/engine/src/core/Core.js) performs the product in Number and yields 286331200 (**CLK-3**; the [clock test](../../../tests/runtime/clocks.test.js) pins both numbers, so the one-line `Math.imul` patch has to flip that assertion). Do not construct long timestamps by summing individually truncated millisecond conversions.
+Ticks2Ms(t) evaluates unsigned 32-bit t × 1000 **before** division by 15. For 1 tick it yields 66, for 15 ticks 1000. At t = 4294968 the product wraps to 704 and the quotient is 46. The [port](../../../../packages/engine/src/core/Core.js) carries the same width: the product is `Math.imul(ticks, 1000) >>> 0` and the quotient is truncated, so 4294968 answers 46 (**CLK-3**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) pins the six-row vector, and a Number product answers 286331200 and fails it). Do not construct long timestamps by summing individually truncated millisecond conversions.
 
 ### Save and load
 
@@ -70,7 +70,7 @@ GemRB `core/Interface.cpp:476–479,1024–1080,1892–1913,2466–2474`, `core/
 
 The dialogue row describes a direct Update call or a changed flag. A stable freeze bit at GameLoop entry takes the earlier Freeze path. Ordinary dialogue with the bit clear permits world updates. Likewise cutscene mode alone is insufficient to infer the flag. RealTime does not advance on every rendered frame.
 
-**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. The port's counter is a JS number and reaches 2³²; the [clock test](../../../tests/runtime/clocks.test.js) pins that value, so narrowing the three increment sites to `(realTime + 1) >>> 0` must flip it. Everything a script reads is already narrowed: `VariableLinks` masks the counter with `>>> 0` when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), so `RealGlobalTimer*` comparisons see upstream's wrapping value even before the counter is fixed. The one unmasked reader left is the fresh-out-of-chargen Constitution window (`Actor.js:3968`, `RealTime < 1000`), which a wrapped counter would re-open after ~9 years of continuous play.
+**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,186`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:3968`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
 
 **Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1602–1621` and `core/Game.cpp:1599–1616`.
 
@@ -104,12 +104,12 @@ Call GameLoop directly with a live game, current map, empty selection, 15 ticks 
 |     694 | Still fading                     | false    |        3 |        7 |       562 |                 1 |
 |     760 | Fade completes                   | true     |        4 |        8 |       760 |                 0 |
 
-The final three counts are 1, 2 and 3 because blocked Update calls keep the old baseline. The [port timer](../../../../packages/engine/src/core/GlobalTimer.js) matched these rows. On ordinary completion the port deliberately keeps the subinterval remainder. From startTime 100 with T = 187 it stores 166, whereas GemRB stores 187. At 232 a direct port update can pass and GemRB's cannot. Through the outer loop, lastGameUpdate 187 still excludes 232. The JS RealTime increment also keeps 4294967296 in memory after incrementing 0xFFFFFFFF, whereas the C++ dword wraps to zero.
+The final three counts are 1, 2 and 3 because blocked Update calls keep the old baseline. The [port timer](../../../../packages/engine/src/core/GlobalTimer.js) matched these rows. On ordinary completion the port deliberately keeps the subinterval remainder. From startTime 100 with T = 187 it stores 166, whereas GemRB stores 187. At 232 a direct port update can pass and GemRB's cannot. Through the outer loop, lastGameUpdate 187 still excludes 232. The JS RealTime increment narrows with `(realTime + 1) >>> 0`, so `0xFFFFFFFF` increments to 0 exactly as the C++ `ieDword` does (CLK-2, pinned by the clock test).
 
 [`clocks.test.js`](../../../tests/runtime/clocks.test.js) drives the real `GlobalTimer`
 with an injected millisecond sample, a live game and a current map, and asserts this
 table row by row (`GSUpdate`, `GameTime`, `RealTime`, `startTime`, `fadeToCounter`); it
-also pins the `GetHour` boundaries, `Ticks2Ms`'s missing 32-bit wrap, the gametime.2da
+also pins the `GetHour` boundaries, `Ticks2Ms`'s 32-bit wrap (`Math.imul`), the gametime.2da
 derivation read from GemRB's own vendored `bg2`/`pst` tables, and the outer
 `mainLoopFrame` gate (one `>=` comparison per frame, no catch-up loop). The fade
 _alpha_ values between the sampled rows and the host's own clock source are not pinned:

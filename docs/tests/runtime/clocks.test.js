@@ -40,14 +40,14 @@ test("GetHour: 15 ticks per second, an hour is 4500 ticks, a day wraps at 108000
 	assert.equal(time.day_size, 108000);
 });
 
-test("Ticks2Ms multiplies before it divides, and the port does the product in Number", () => {
+test("Ticks2Ms multiplies before it divides, in unsigned 32-bit like the oracle", () => {
 	const time = timeFor(UNHARDCODED_BG2, "gametime.2da");
 	assert.deepEqual(
 		[0, 1, 2, 15, 16, 4294968].map((t) => time.ticks2Ms(t)),
-		// Interface.h:116 in C++ evaluates t*1000 as unsigned 32-bit: 4294968*1000 wraps to
-		// 704, so GemRB answers 46. The port multiplies in Number and answers 286331200
-		// (documented deviation in the page's "Reproducible timer traces").
-		[0, 66, 133, 1000, 1066, 286331200],
+		// Interface.h:116 evaluates t*1000 as unsigned 32-bit: 4294968*1000 wraps to 704,
+		// so GemRB answers 46. The port multiplies with Math.imul and masks to 32 bits
+		// (CLK-3); a Number product answers 286331200 and fails this row.
+		[0, 66, 133, 1000, 1066, 46],
 	);
 });
 
@@ -162,7 +162,7 @@ test("the page's ten sample trace: GameLoop samples 100…760 give the same gate
 	assert.deepEqual([state.gameTime, state.fog, state.effects, state.projectiles], [4, 4, 4, 4]);
 });
 
-test("the subinterval remainder is kept (port deviation) and RealTime is not narrowed to 32 bits", () => {
+test("the subinterval remainder is kept (port deviation) and RealTime wraps like an ieDword", () => {
 	const { state, timer } = timerHarness();
 	state.now = 100;
 	timer.update(); // baseline
@@ -171,11 +171,12 @@ test("the subinterval remainder is kept (port deviation) and RealTime is not nar
 	// GlobalTimer.cpp:183 stores 187; the port keeps the remainder: 187 − 87 % 66 = 166.
 	assert.equal(timer.startTime, 166);
 	assert.equal(state.gameTime, 1);
-	// RealTime is `game->RealTime++` on an ieDword: C++ wraps 0xffffffff → 0, the port does not.
+	// RealTime is `game->RealTime++` on an ieDword (Game.h:254, GlobalTimer.cpp:30): the
+	// increment wraps 0xffffffff → 0, and all three increment sites narrow (CLK-2).
 	state.realTime = 0xffffffff;
 	state.now = 300;
 	timer.freeze();
-	assert.equal(state.realTime, 0x100000000);
+	assert.equal(state.realTime, 0);
 });
 
 test("the outer gate is one comparison per frame: no catch-up loop, and the sample that decided is kept", () => {
