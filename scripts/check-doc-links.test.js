@@ -190,3 +190,52 @@ test("headingSlugs follows GitHub: inline code stays, punctuation goes, repeats 
 	assert.ok(slugs.has("notes") && slugs.has("notes-1"), "a repeated heading gets -1");
 	assert.ok(!slugs.has("not-a-heading"), "a heading inside a fence is not a heading");
 });
+
+test("a page nothing links to is an orphan, and an entry page never is", () => {
+	// The mirror image of a broken link: the target exists, the reader still cannot get there. A new
+	// audit page that nobody wired in looked exactly like a reviewed one, because `check-doc-links`
+	// only ever asked "does this link resolve", never "can anything reach this page".
+	const root = mkdtempSync(join(tmpdir(), "grb-doclinks-"));
+	try {
+		mkdirSync(join(root, "docs", "engine"), { recursive: true });
+		writeFileSync(join(root, "docs", "README.md"), "start [here](engine/here.md)\n");
+		writeFileSync(join(root, "docs", "engine", "here.md"), "the page\n");
+		writeFileSync(join(root, "docs", "engine", "lost.md"), "nobody links me\n");
+		const report = checkDocLinks(root);
+		assert.deepEqual(report.orphans, ["docs/engine/lost.md"]);
+		assert.deepEqual(
+			report.broken,
+			[],
+			"an orphan is not a broken link — both must be reported apart",
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a directory link reaches the page that directory's README or index names", () => {
+	// The archive index works this way: one row per bundle, linking the directory. Counting only
+	// file targets would have called all 281 archived pages orphans.
+	const root = mkdtempSync(join(tmpdir(), "grb-doclinks-"));
+	try {
+		mkdirSync(join(root, "docs", "archive"), { recursive: true });
+		writeFileSync(join(root, "docs", "README.md"), "the [archive](archive/)\n");
+		writeFileSync(join(root, "docs", "archive", "README.md"), "index\n");
+		writeFileSync(join(root, "docs", "archive", "one.md"), "a page\n");
+		writeFileSync(join(root, "docs", "archive", "README.md"), "index\n\n[one](one.md)\n");
+		const report = checkDocLinks(root);
+		assert.deepEqual(
+			report.orphans,
+			[],
+			"a directory link reaches its README, which reaches the page",
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("the real docs tree has no orphan page", () => {
+	const report = checkDocLinks();
+	assert.deepEqual(report.orphans, [], "every scanned page is linked from another one");
+	assert.ok(report.files > 350, `the scan sees ${report.files} pages`);
+});

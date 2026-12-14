@@ -1,6 +1,6 @@
 # Message-window HUD law (win12 / win3, CHU + GUI scripts)
 
-[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Message queue + action bar](../../../tests/interface/message-window-and-action-bar.queue.test.js) · [Stock window maps](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js) · [IWD2 slot shift](../../../tests/interface/message-window-and-action-bar.iwd2.test.js) · [What a missing seam logs](../../../tests/interface/message-window-and-action-bar.seams.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
+[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Message queue + action bar](../../../tests/interface/message-window-and-action-bar.queue.test.js) · [Stock window maps](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js) · [IWD2 slot shift](../../../tests/interface/message-window-and-action-bar.iwd2.test.js) · [What a missing seam logs](../../../tests/interface/message-window-and-action-bar.seams.test.js) · [Display clipping law](../../../tests/interface/message-window-and-action-bar.display.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
 
 The bottom message window (`GUIWxxx` win 12) and its action bar (win 3) are
 authored CHU windows sized and repositioned by the ported GUI scripts. This
@@ -199,24 +199,30 @@ window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portr
 
 ## Drawing and clipping
 
-- `View::Draw` clips to the view frame, draws `DrawBackground` + `DrawSelf`,
-  then **always** draws subviews (`View.cpp:187`). `DrawBackground` blits the
+- `View::Draw` clips to the view frame, draws `DrawBackground` + `DrawSelf` when the view
+  needs a draw, then **always** draws subviews (`View.cpp:262–263`, whose walk is
+  `View::DrawSubviews`, `:187–192`). `DrawBackground` blits the
   solid color and then the `background` sprite at its authored position
   (`View.cpp:204–235`) — there is no window-level `Draw` override that pads
   art beyond its width (gutter stays transparent, as above).
-- **Display resize law (the AR0604 bug):** `Video::BlitSprite` intersects the
-  destination with `screenClip` (`clippedDrawingRect`, `Video.cpp:54–69`) and
-  draws nothing when the result is empty. `SetScreenClip(null)` resets the
-  clip to the full `screenSize` (`Video.cpp:148–158`). Upstream there is no
-  resize path at all — `Interface::InitVideo` opens the driver once
-  (`Interface.cpp:1083–1093`) and the video screen _is_ the whole window
-  viewport. Our per-pane host seam
-  makes each pane canvas its own `Video` display, so **whenever
-  `SetMWSize` grows the pane canvas the host must call `video.resize(w, h)`
-  on that pane's video** or the clip keeps the pre-growth height and every
-  blit below it (expand/contract buttons, bottom frame row, lower text rows)
-  is silently dropped. (The canvas-2D driver's `resize()` regression pin was retired with
-  that driver in r2324; the SDL driver keeps one display at the video mode.)
+- **Display clipping law (the AR0604 bug's mechanism):** `Video::BlitSprite` intersects the
+  destination with `screenClip` (`clippedDrawingRect`, `Video.cpp:54–69`) and draws nothing
+  when the result is empty; `SetScreenClip(null)` resets the clip to the full `screenSize`
+  (`Video.cpp:148–158`). Upstream has no resize path at all — `Interface::InitVideo` opens
+  the driver once (`Interface.cpp:1083–1093`) and the video screen _is_ the whole window
+  viewport. **The port has the same shape today:** one display at the video mode
+  (`apps/game/main.js:405–413` creates it at 1024×768), the engine's `Video` seam exposes no
+  `resize` member at all (`packages/engine/src/core/Video/Video.js`), and every pane is drawn
+  into that one frame buffer by `WindowManager.drawWindows`. The per-pane canvas display that
+  once made this a host responsibility — each pane its own `Video`, needing
+  `video.resize(w, h)` whenever `SetMWSize` grew it or the pre-growth clip would drop every
+  blit below (expand/contract buttons, bottom frame row, lower text rows) — was **retired with
+  the canvas-2D driver in r2324**, and the shipped host video service has no `resize` either
+  (`platform-web/src/sdl-video.js:158` sets `screenSize`; nothing resizes it), which is why
+  `apps/game/main.js:422` asks `if (video.resize)` before calling one. So a grown pane cannot
+  re-clip anything today; what would reintroduce the AR0604 symptom is a second display with a
+  fixed clip, and the law to apply then is `SetScreenClip(null)` after the size change — an
+  engine call, not a host-supplied resize.
 - `ScrollView` wraps its content in a `ContentView`; `addSubviewInFrontOfView`
   on the scroll view delegates to the content view, so controls live under
   `contentView`, not directly in the window's `subViews` — expected, not a
@@ -335,8 +341,8 @@ control-status bit — there is no per-window visibility API in play.
   `cache.peekBamFactory` (MWinBG MOS probe + GetSprite BAM path).
 - `hasResource` = `gameData.exists(name, IE_MOS_CLASS_ID, true)` — MWinBG's
   `HasResource(bg, RES_MOS)`; `isAnyEE` = `eng.isEE` (`GameCheck.IsAnyEE`).
-- Pane canvas = per-pane `Video` display; the host's `video.resize()` on
-  canvas growth is our seam for `ResizeSDLViewport` (see display resize law).
+- No pane-canvas seam: panes share the one `Video` display at the video mode (see the
+  display clipping law); the host supplies the mode, not a per-pane surface.
 
 Every seam above is optional on the facade, and an absent one is a **log line with a named
 cause**, never a silent `undefined`:
@@ -361,8 +367,9 @@ wrong art. All six lines, with their order and levels, are pinned verbatim in
 The test drives the ported script with a synthetic window and a fake
 `getSprite`, so it pins the **size law** (bottom edge, button ride-along,
 `ControlStatus` writes, the `MTARestoreSize` round trip) and the **MOS name
-law**. What it cannot prove is the display side: that the grown pane canvas
-re-clips its video display (`display resize law` above), that the CHU-authored
+law**. What it cannot prove is the display side: that the CHU-authored
 `ResizeAll`/`ResizeBottom` flags actually move the text area and scrollbar on
 screen, and that a real dialogue in a live area reaches `UpdateControlStatus`
-through `EF_CONTROL`. Those need a video driver and a running game loop.
+through `EF_CONTROL`. Those need a video driver and a running game loop. (The clip
+arithmetic they rely on is pinned headlessly — `display clipping law` above and
+[its test](../../../tests/interface/message-window-and-action-bar.display.test.js).)

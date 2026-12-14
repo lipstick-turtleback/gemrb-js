@@ -110,7 +110,10 @@ each reader claims its own bytes (`ACMReader.cpp:18–27`, `OGGReader.cpp:61–6
 
 **BG2:EE converted its sound library to Ogg**: `AM0604.wav` (176857 B, 2 ch / 22050 Hz,
 402197 PCM frames) and `AM0604B.wav` (mono, 173943 frames) are `OggS` streams inside
-`.wav` resources, as is `GAM_04.wav` (299 ms). So on the default real-data target most
+`.wav` resources, as is `GAM_04.wav` (299 ms). (Where they live, since no loose file shows
+them: `AM0604`/`AM0604B` in `data/AREA060B.bif`, `GAM_04` in `data/SFXSound.bif` — measured
+through `chitin.key`. The 489 loose files in the installed `sounds/` directory are all voice
+clips — no `AM*` or `GAM_*` name among them.) So on the default real-data target most
 sounds are _OGGReader's_, not ACMReader's — a port that tries ACM first must not report
 the miss.
 

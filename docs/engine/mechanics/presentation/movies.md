@@ -1,9 +1,9 @@
 # Movie law — the player seam, `Interface::PlayMovie`, and the two codecs
 
-[Executable tests](../../../tests/presentation/movies.test.js) · [Player & dispatch pins](../../../tests/presentation/movies.player.test.js)
+[Executable tests](../../../tests/presentation/movies.test.js) · [Player & dispatch pins](../../../tests/presentation/movies.player.test.js) · [The codec seam either side](../../../tests/presentation/movies.seams.test.js)
 
 Status: **law, verified r2161** against `_blobs_/gemrb-master/gemrb` (GemRB master) and pinned by
-the engine suites and chapter tests listed in §5. Movies are **not** deferred: `AGENTS.md:430–432`
+the engine suites and chapter tests listed in §5. Movies are **not** deferred: `AGENTS.md:432–436`
 records that the movie player and the SDL audio seam are ported, and the boot plays them through
 `playGameMovie` (§5). This file still exists because the codec law had to be written down
 somewhere: a caller needs the seam without re-digging three thousand lines of codec C++ (rule 10).
@@ -138,9 +138,10 @@ the movie's file extension. `PLUGIN_RESOURCE(VLCPlayer, "mov")` and `"wbm"`
 (`plugins/BIKPlayer/BIKPlayer.cpp:1467`). Note the collision: Bink claims **`mve`**, not `bik` — IWD2
 ships Bink streams under the MVE extension (`packages/engine/src/plugins/BIKPlayer/BIKPlayer.js`
 records the reason from NearInfinity's `MveDecoder`), so the container is what tells the two decoders
-apart. The port's table (`MOVIE_PLAYER_PLUGINS` in `packages/engine/src/core/MoviePlayer.js`) keeps
-those five rows and adds one: `"bik"` → `BIKPlayer`, the extension Bink files carry outside IWD2
-(a marked port addition, pinned in `docs/tests/presentation/movies.player.test.js`).
+apart. The port's table (`MOVIE_PLAYER_PLUGINS`, `packages/engine/src/core/MoviePlayer.js:338–344`) keeps
+those **four** registrations and adds one: `"bik"` → `BIKPlayer`, the extension Bink files carry
+outside IWD2 — five rows in all (a marked port addition, pinned in
+`docs/tests/presentation/movies.player.test.js`).
 
 Resolution is a **walk, not a lookup**: `ResourceManager::GetResource` takes the descriptors
 registered for the type in registration order and keeps the first whose `Create` succeeds
@@ -192,10 +193,26 @@ the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
 wires that function into the script bindings and the game (`boot.js:5353`, `:5541`, `:6572`,
-`:7012`), and the host supplies the factory — `apps/game/main.js:499` passes
-`createWebMovieFactory(...)` from `@grb/platform-web/video`. So the engine half is ported and
-wired; what a host must add is the player factory and a drawing surface, not a new call path.
-Those three branches are **not pinned**: `playGameMovie` is a closure inside `boot.js` with no
-export, so a test can only reach it by booting the engine. Making them checkable means lifting the
-seam into an exported factory — `makePlayGameMovie({ makeMoviePlayer, interfacePlayMovie, … })`,
-which a test then calls with a stub `makeMoviePlayer` to assert `-1` and the pending skip.
+`:7012`). The host supplies the factory: `apps/game/main.js:500` passes
+`createWebMovieFactory(...)` from `@grb/platform-web/video` (`:134`), and that factory is a
+**codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
+(`platform-web/src/video.js:96–131`) which extends the ported `MoviePlayer` — so `isPlaying`,
+`Stop`'s fade reset and the `'s'`-toggles-subtitles/any-other-key-stops controls law stay the
+engine's — and takes its decode loop from an `HTMLVideoElement` playing `movies/<ref>.wbm`. That
+is the same split upstream has for `.wbm`: `VLCPlayer` decodes through libVLC, a native library
+the port models as a backend seam (`plugins/VLCPlayer/VLCPlayer.js` header), so the browser's own
+WebM codec stands where libVLC stands, not where the engine's decoders do. Two consequences a
+reader will otherwise get wrong:
+
+- the engine's `.mve`/`.bik` route (`createMoviePlayer` → `MOVIE_PLAYER_PLUGINS`) is **not** what
+  the web host runs: the factory asks only for `movies/<ref>.wbm`, so a `.mve` ref fails to open
+  and the playback ends on the browser's error line;
+- nothing in the browser decodes MVE or Bink, and nothing in the engine decodes WebM — the
+  formats split exactly at that seam, and
+  [`movies.seams.test.js`](../../../tests/presentation/movies.seams.test.js) pins both halves.
+
+The three `playGameMovie` branches above are **not pinned**: `playGameMovie` is a closure inside
+`boot.js` with no export, so a test can only reach it by booting the engine. Making them checkable
+means lifting the seam into an exported factory —
+`makePlayGameMovie({ makeMoviePlayer, interfacePlayMovie, … })`, which a test then calls with a
+stub `makeMoviePlayer` to assert `-1` and the pending skip.

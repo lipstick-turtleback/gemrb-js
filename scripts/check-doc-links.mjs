@@ -23,6 +23,14 @@
 //     as evidence. Headings inside fenced blocks are skipped; inline code in a heading is part of
 //     its slug, which is why the slugger unwraps backticks instead of dropping them.
 //
+//   - a scanned page must be **reachable**: some other scanned page links it (directly, or by
+//     linking its directory). A link to a page that is gone and a page nothing links to are the
+//     same defect seen from two ends — the reader cannot get there — and the second one used to be
+//     invisible: `docs/engine/archive/audits/audit-*.md` was reachable only because the archive
+//     index happened to list it, and a new page nobody wired in looked exactly like a page that
+//     was reviewed. The four entry pages (the two READMEs, AGENTS.md and the engine doc guide)
+//     are the roots by definition.
+//
 // Usage: node --max-old-space-size=1024 scripts/check-doc-links.mjs [--root <path>]
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -35,6 +43,8 @@ export const SCAN_FILES = ["README.md", "AGENTS.md"];
 export const FLOOR = 1500;
 /** Same for anchors: the heading scan must keep seeing them. */
 export const ANCHOR_FLOOR = 300;
+/** Pages with no inbound link by definition: the reader arrives from the repo or from git. */
+export const ORPHAN_ROOTS = ["README.md", "AGENTS.md", "docs/README.md", "docs/engine/README.md"];
 
 /** Every markdown page the gate owns. */
 export function markdownFiles(root = ROOT) {
@@ -71,6 +81,7 @@ export function checkDocLinks(root = ROOT) {
 	const files = markdownFiles(root);
 	const broken = [];
 	const deadAnchors = [];
+	const inbound = new Set();
 	const slugs = new Map();
 	let links = 0;
 	let anchors = 0;
@@ -94,6 +105,10 @@ export function checkDocLinks(root = ROOT) {
 				links++;
 				const decoded = decodeURIComponent(rawPath);
 				const resolved = resolve(dirname(page), decoded);
+				// Reachability is counted even for a link that is otherwise fine: a directory target
+				// reaches the page its own index names, which is how the archive index works.
+				const reached = directoryPage(resolved) ?? resolved;
+				if (reached.endsWith(".md")) inbound.add(reached);
 				if (!statSync(resolved, { throwIfNoEntry: false })) {
 					// A directory link may be written with a trailing slash.
 					if (
@@ -117,7 +132,25 @@ export function checkDocLinks(root = ROOT) {
 			}
 		});
 	}
-	return { files: files.length, links, anchors, broken, deadAnchors };
+	// A page nothing links to is unreachable, and an unreachable page is never reviewed. The four
+	// roots are exempt: they are where a reader starts, not where a link takes them.
+	const orphans = files
+		.map((page) => relative(root, page))
+		.filter((page) => !ORPHAN_ROOTS.includes(page))
+		.filter((page) => !inbound.has(resolve(root, page)))
+		.sort();
+	return { files: files.length, links, anchors, broken, deadAnchors, orphans };
+
+	/** The markdown page a directory link lands on, if the directory has one. */
+	function directoryPage(path) {
+		const st = statSync(path, { throwIfNoEntry: false });
+		if (!st?.isDirectory()) return null;
+		for (const name of ["README.md", "index.md"]) {
+			const candidate = join(path, name);
+			if (statSync(candidate, { throwIfNoEntry: false })) return candidate;
+		}
+		return null;
+	}
 
 	/** Heading slugs of one page, memoized per run. */
 	function slugsOf(page) {
@@ -192,17 +225,18 @@ function main() {
 		);
 		return 1;
 	}
+	for (const o of report.orphans) console.log(`orphan: ${o} — no scanned page links it`);
 	for (const b of report.broken) console.log(`${b.page}:${b.line}: ${b.target} -> ${b.resolved}`);
 	for (const d of report.deadAnchors)
 		console.log(`${d.page}:${d.line}: ${d.target} — ${d.file} has no heading "#${d.anchor}"`);
-	if (report.broken.length || report.deadAnchors.length) {
+	if (report.broken.length || report.deadAnchors.length || report.orphans.length) {
 		console.error(
-			`check-doc-links: ${report.broken.length} broken relative link(s), ${report.deadAnchors.length} dead anchor(s) — repoint each at the file or heading that now holds the code (rule 7), or drop the link and say where it went`,
+			`check-doc-links: ${report.broken.length} broken relative link(s), ${report.deadAnchors.length} dead anchor(s), ${report.orphans.length} orphan page(s) — repoint each at the file or heading that now holds the code (rule 7), or drop the link and say where it went; an orphan gets a link from the page that owns it`,
 		);
 		return 1;
 	}
 	console.log(
-		`check-doc-links: ${report.links} relative link(s) and ${report.anchors} anchor link(s) in ${report.files} markdown file(s), 0 broken`,
+		`check-doc-links: ${report.links} relative link(s) and ${report.anchors} anchor link(s) in ${report.files} markdown file(s), 0 broken, 0 orphan`,
 	);
 	return 0;
 }

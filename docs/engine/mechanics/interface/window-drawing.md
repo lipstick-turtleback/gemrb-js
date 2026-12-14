@@ -15,7 +15,9 @@ default, or copies it directly when `toScreen` is false (`Video.cpp:39–52,
 objects. Video initialization fails if the driver cannot initialize
 (`Interface.cpp:1083–1092`).
 The video driver's fullscreen flag changes only after a successful platform
-transition (`SDL20Video.cpp:1078–1100`).
+transition (`SDL20Video.cpp:1078–1100`) — with one exception: the custom-size branch
+(`:1089–1099`) never checks `SDL_SetWindowFullscreen`/`SDL_SetWindowSize` and sets
+`fullscreen = set` regardless, so a failed size change there still flips the flag.
 
 ## View::Draw (View.cpp:237–308)
 
