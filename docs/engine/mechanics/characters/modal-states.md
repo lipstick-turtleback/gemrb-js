@@ -3,7 +3,7 @@
 [Executable tests](../../../tests/characters/modal-states.test.js) · [Enter/leave side effects](../../../tests/characters/modal-states.feedback.test.js) · [Turn undead](../../../tests/characters/modal-states.turn.test.js) · [Condition states](conditions.md) · [Stat modifiers](stat-modifiers.md)
 
 Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
-:6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, the live
+:6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–59, the live
 `ModalState` struct :292–299 behind the `ModalState Modal` member :488, and the
 `ModalStatesStruct` modal.2da row :282–290),
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_modal_movement_check` :8643, op 0x16b).
@@ -15,7 +15,7 @@ undead r288–289; LingeringSong r290** — the modal-ability layer (bard song /
 shaman dance) is ported to `packages/engine/src/core/Scriptable/Actor.js`; see
 § Port. The first port lived in the retired `packages/sim`.
 
-## The Modal enum (Actor.h:50–58)
+## The Modal enum (Actor.h:50–59)
 
 | Value | Name        |
 | ----- | ----------- |
@@ -173,8 +173,9 @@ fx_disable_button ACT_STEALTH effect), IE_STEALTH stat, the kit check.
 `ref_lightness` is a GemRB constant. The 3ed branches (crelight table, d20 roll,
 TryToHideIWD2) are dead on BG2.
 
-**BG2 simplification (dug round 283):** `GetArmorSkillPenalty` (Actor.cpp:11371)
-opens with `if (!third) return 0;` (:11382) — on BG2 the armor check penalty is
+**BG2 simplification (dug round 283):** `GetArmorSkillPenalty`'s three-argument body
+opens with `if (!third) return 0;` (Actor.cpp:11380–11382; the one-argument
+entry at :11371–11375 only delegates) — on BG2 the armor check penalty is
 **always 0**, so step 3's roll is just `LuckyRoll(1, 100, 0)`. No armor-penalty
 port is needed for BG2 (the whole armor/shield weight-class feat machinery is
 3ed-only).
@@ -182,7 +183,7 @@ port is needed for BG2 (the whole armor/shield weight-class feat machinery is
 ### The 3e branch is a different formula, not a different constant
 
 On a 3e game (`this.third`, IWD2) `TryToHide` replaces step 7 outright
-(`Actor.cpp:11149–11156`, port `Actor.js:10114–10119`, pinned by
+(`Actor.cpp:11149–11156`, port `Actor.js:10114–10122`, pinned by
 `packages/engine/test/r1564-actor-trytohide.test.js`):
 
 ```
@@ -219,14 +220,17 @@ IE_TURNUNDEADLEVEL (:3688–3695).
 - turnlevel 0 / dead cleric / cleric invisible to the target → return (the
   `!turnlevel` guard at :5394, then `CanSee(cleric, this, true, GA_NO_DEAD)` at
   :5399).
-- evilcleric = `GameScript::ID_Alignment(cleric, AL_EVIL)` at :5405 — the `IE_ALIGNMENT`
+- evilcleric = `GameScript::ID_Alignment(cleric, AL_EVIL)` at :5404–5405 — the `IE_ALIGNMENT`
   law/chaos and good/evil nibbles, **not** an EA cutoff (`ID_Allegiance` is the EA test;
-  `core/GameScript/Objects.cpp:1204–1218`); level = target level (:5409);
-  turnlevel += RAND(0,3) (:5410).
-- non-undead (GENERAL ≠ GEN_UNDEAD=4): only an evil cleric with a paladin level
-  turns; at/above paladinLevel + TURN_DEATH_LVL_MOD → panic (:5412–5427) — the **death**
-  margin is that branch's panic threshold; TURN_PANIC_LVL_MOD is never read for a
-  non-undead.
+  `core/GameScript/Objects.cpp:1204–1218`); level = target level (:5408);
+  turnlevel += RAND(0,3) (:5409).
+- non-undead (GENERAL ≠ GEN_UNDEAD=4): only a **target** with a paladin level
+  can be turned, and only by an evil cleric — `level = GetPaladinLevel()` runs on
+  the target (:5413) and `if (!(evilcleric && level)) return;` follows (:5414);
+  at/above that level + TURN_DEATH_LVL_MOD → panic (:5412–5427) — the **death**
+  margin is this branch's panic threshold; TURN_PANIC_LVL_MOD is never read for a
+  non-undead. The turn test pins both halves: a non-undead with no paladin level
+  is never touched, and a paladin only panics under an evil cleric.
 - undead: AddTrigger(TRIGGER_TURNEDBY=0x8); at/above level + TURN_DEATH_LVL_MOD(7)
   → an evil cleric controls (control_creature op 241, the charm handler, GEN_UNDEAD
   gate + dire-charm Parameter2=3, 10 rounds, :5434–5446 — landed round 289), a good

@@ -1,6 +1,6 @@
 # Condition states — stun, hold, panic, feeblemind, web and charm
 
-[Executable tests](../../../tests/characters/conditions.test.js) · [State→script test](../../../tests/characters/conditions.scripts.test.js) · [Charm limb](../../../tests/characters/conditions.charm.test.js) · [Immobile gates and sleep](../../../tests/characters/conditions.immobile.test.js) · [Modal states](modal-states.md) · [Stat modifiers](stat-modifiers.md)
+[Executable tests](../../../tests/characters/conditions.test.js) · [State→script test](../../../tests/characters/conditions.scripts.test.js) · [Charm limb](../../../tests/characters/conditions.charm.test.js) · [Immobile gates and sleep](../../../tests/characters/conditions.immobile.test.js) · [Opcode names](../../../tests/characters/conditions.ids.test.js) · [Modal states](modal-states.md) · [Stat modifiers](stat-modifiers.md)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_set_stun_state`,
 `fx_cure_stun_state`, `fx_hold_creature`, `fx_cure_hold_state`),
@@ -23,7 +23,7 @@ two booleans decide it — whether the caster's `IE_EA` is strictly above
 target is `InParty` — giving `EA_CHARMEDPC` / `EA_CHARMED` / `EA_ENEMY` at
 `:1253–1258`. `Parameter2` 1/3 (and 1001/1003) additionally write `EA_ENEMY`
 into the _base_ stat unless the target is in the party (`:1204–1230`), 4/1004
-sets `SS_DOMINATION` (`:1236–1246`), and 5/1005 writes `IE_THRULLCHARM` and
+sets `SS_DOMINATION` (`:1231–1241`), and 5/1005 writes `IE_THRULLCHARM` and
 returns before `STATE_CHARMED` is ever set (`:1248–1252`). The charm snap-out
 when the charmer hurts its victim is part of `Actor.refreshEffects`
 (see [stat modifiers](stat-modifiers.md#refresheffects-tail-limbs)). The
@@ -53,7 +53,7 @@ return FX_APPLIED
 
 `STATE_STUNNED` (0x8, ie_stats.h:89) is a member of `STATE_STILL`
 (0xc8 = STUNNED|FROZEN|PETRIFIED), which is `Actor::Immobile`'s third of **four**
-gates (`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1817–1825`):
+gates (`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1817–1824`):
 `IE_CASTERHOLD` (`:6664`), `IE_HELD` (`:6667`), `STATE_STILL` (`:6670`) and
 `game->TimeStoppedFor(this)` (`:6674`). `STATE_HELPLESS` is **not** among them,
 which is why the attack roll tests sleep on its own line. The stunned actor
@@ -211,7 +211,7 @@ expires by duration
 (FreeAction op 163 = `fx_cure_slow_state` :5140 only clears movement modifiers,
 not web).
 
-## State:Helpless / "State:Sleep", op 39 (`0x27`; BG2:EE `effects.ids:39` spells it `State:Helpless`, `State:Sleep` is the iwd/how name for the same number)
+## State:Helpless, op 39 (`0x27`; the vendored `effects.ids:41` spells it `State:Helpless` in all eight packs — bg1, bg2, bg2ee, bgee, how, iwd, iwd2 and pst — while the bit it sets is `STATE_SLEEP`)
 
 ```
 # IWD2 bloodrage; 3ed elven progeny (race 2/3) — dead on BG2
@@ -228,7 +228,7 @@ The two bits are written **together** and only the sleep bit is ever cured:
 `Cure:Sleep` (op 2, `fx_cure_sleep_state`, `:1066–1074`) base-cures
 `STATE_SLEEP`, removes the op-39 effects and the sleep icon, and sets the
 `IE_ANI_GET_UP` stance — it never touches `STATE_HELPLESS`. Upstream's own
-comment at `:1064` says as much, though the sentence is cut off mid-word in the
+comment at `:1064` says as much, though the sentence is cut off mid-sentence in the
 source. What happens next depends on which side the bit landed on: an
 `INSTANT_PERMANENT` sleep puts `HELPLESS` in **Base**, so it survives
 `ResetStats` (`Modified = BaseStats`, `:2697`) and the creature stays

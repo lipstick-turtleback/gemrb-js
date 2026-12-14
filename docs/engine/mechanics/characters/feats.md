@@ -13,9 +13,10 @@ three stat words from game data is `CREImporter::GetActorIWD2` (`:1522–1524`,
 reached only for `CREVersion::V2_2` at `:901–903`), and the BCS action that
 grants one is `SetFeatValue` (`Actions.cpp:6988–6992`). BG/BG2 CREs never carry
 them, so on BG2 every feat gate reads a zero word. The grb-js CRE importer
-parses only V1.0/V1.1 (`plugins/CREImporter/CREImporter.js:753`), so in this
-port feats can only be set by hand (`setFeatValue`) — no demo area can boot an
-actor that has one. That is why the pins below use a bare stat array, not a
+decodes only the `CRE V1.0` signature (`creVersionFromSignature`,
+`plugins/CREImporter/CREImporter.js:1316–1327`, pinned by `cre-v2-2.test.js`),
+so in this port feats can only be set by hand (`setFeatValue`) — no demo area
+can boot an actor that has one. That is why the pins below use a bare stat array, not a
 CRE fixture.
 
 ## The bitfield law
