@@ -20,16 +20,23 @@
  */
 
 import {
+	OVERRIDE_BG1,
 	OVERRIDE_BG2,
 	OVERRIDE_BG2EE,
 	OVERRIDE_BGEE,
+	OVERRIDE_HOW,
+	OVERRIDE_IWD,
 	OVERRIDE_IWD2,
+	OVERRIDE_PST,
 	OVERRIDE_SHARED,
 } from "../../data/override/index.js";
 import {
+	UNHARDCODED_BG1,
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_BGEE,
+	UNHARDCODED_HOW,
+	UNHARDCODED_IWD,
 	UNHARDCODED_IWD2,
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
@@ -221,6 +228,10 @@ const OVERRIDE_EE_ITEMTYPE = Object.freeze({ "itemtype.2da": OVERRIDE_BG2EE["ite
 export const OVERRIDE_BY_TYPE = Object.freeze({
 	bg2ee: OVERRIDE_BG2EE,
 	bg2: OVERRIDE_BG2,
+	// OVR-BG1-1 (wave 18): upstream mounts `override/<GameType>` ABOVE the game files
+	// (Interface.cpp:347–360), and bg1's set is not bg2's — efftext.2da and minorglb.vvc are
+	// its own copies. Without the key a BG1 game sees only `override/shared`.
+	bg1: OVERRIDE_BG1,
 	// r2276: upstream's own BG:EE set (bg2ee's EE-engine wildmag.2da), plus the EE slot table.
 	bgee: Object.freeze({ ...OVERRIDE_BGEE, ...OVERRIDE_EE_ITEMTYPE }),
 	// r2275: IWD:EE takes bgee's override set (the BG2 content fixes stay behind).
@@ -229,15 +240,41 @@ export const OVERRIDE_BY_TYPE = Object.freeze({
 	// ABOVE the game files (Interface.cpp:347–360); its 781 KB arena script is
 	// deliberately not vendored — see scripts/vendor-override.mjs and decisions.md.
 	iwd2: OVERRIDE_IWD2,
+	// OVR-HOW-1 (wave 22): classic IWD and Heart of Winter. Upstream ships three files for each
+	// (baldur.bcs 994 B, drmtxt2.2da 0 B, efftext.2da 225 B) and the two directories are
+	// byte-identical, so this is a presence key like OVR-BG1-1's bg1 row: before it, both games
+	// mounted `override/shared` only.
+	iwd: OVERRIDE_IWD,
+	how: OVERRIDE_HOW,
+	// OVR-HOW-1 (wave 23), the last of the nine upstream directories: PST's own 7 files
+	// (13 135 B payload — `ar1200.ini` 112 B, `cannon.mve` 100 B, `drmtxt2.2da` 0 B,
+	// `efftext.2da` 12 B, `rndtreas.2da` 1 834 B, `spwi506.spl` 298 B, `wmmos1.mos` 10 779 B).
+	// Six payloads are unique to it; `drmtxt2.2da` is the empty placeholder iwd/iwd2/how share.
+	pst: OVERRIDE_PST,
 });
 
 /**
  * GemRB's vendored `unhardcoded/<gameType>/` sets, mirroring OVERRIDE_BY_TYPE: a mount only
  * ever receives its own game type's tables plus the shared set (Interface.cpp:388–399).
  */
-const UNHARDCODED_BY_TYPE = Object.freeze({
+export const UNHARDCODED_BY_TYPE = Object.freeze({
 	bg2ee: UNHARDCODED_BG2EE,
 	bg2: UNHARDCODED_BG2,
+	// BG1PROF-1: upstream mounts `unhardcoded/<GameType>` (Interface.cpp:395), and bg1's set is
+	// not bg2's — its gemrb.ini:143 sets RandomBanterDialogs = 1 where bg2/gemrb.ini:144 sets 0,
+	// which is the flag `Actor::GetPartyComment`'s V1 branch reads (Actor.cpp:3713–3716; the flag
+	// name itself is Interface.cpp:1478, the V1 helper it calls Actor.cpp:3703–3708).
+	bg1: UNHARDCODED_BG1,
+	// IWD-PROF-1 (wave 19): classic IWD's own 387-file set. It has been vendored since r2275 as
+	// the base layer of the IWD:EE composition, but the type itself had no key, so a classic IWD
+	// install mounted only `unhardcoded/shared` (110 files, and no gemrb.ini at all) and fell back
+	// to bg2's ini. `unhardcoded/iwd/gemrb.ini` differs from bg2's in 49 of 112 keys.
+	iwd: UNHARDCODED_IWD,
+	// UNHARDCODED-HOW-1 (wave 22): Heart of Winter's own 390-file set. It is not a copy of `iwd`:
+	// 372 of the 386 shared names are byte-identical, 14 differ (gemrb.ini among them — 5 keys
+	// against iwd's, 49 against bg2's), it adds four files iwd lacks and it lacks iwd's
+	// mpal256.bmp, so composing it from iwd would not reproduce upstream's directory.
+	how: UNHARDCODED_HOW,
 	// Phase 7 item 1 (r1961): IWD2's own 474-file set. Upstream mounts
 	// `unhardcoded/<GameType>` then `unhardcoded/shared` (Interface.cpp:393–402), so a
 	// game type without an entry gets only the shared tables — which is why adding the

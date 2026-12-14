@@ -1,16 +1,18 @@
 # Area placement law — where the party appears on area entry
 
+[Executable tests](../../../tests/world/area-placement.test.js) · [New-game placement law](../../../tests/world/area-placement.start.test.js) · [The install and AR0601 census](../../../tests/world/area-placement.census.test.js) · [Player movement](exploration.md) · [Area spawn points](area-spawns.md) · [Specification](../index.md)
+
 Ported as `packages/engine/src/core/GameScript/GSUtils.js` and
 `packages/engine/src/core/GameScript/TravelLinks.js`, exercised by `apps/game`
 for authored region and scripted travel. Oracle: `Map::MoveToNewArea`
-(`core/Map.cpp:258–338`), whose InfoPoint caller passes `direction = 0` and the
+(`core/Map.cpp:258–355`), whose InfoPoint caller passes `direction = 0` and the
 destination entrance name from the source region (`Map.cpp:357–388`). Scripted
 transfers share `MoveBetweenAreasCore` (`core/GameScript/GSUtils.cpp:1382–1417`).
 
 ## The law, in order
 
 1. **Named entrance wins.** `GetEntrance(entranceName)` — an ARE
-   `ENTRANCE` record (parsed 104 B/record in `are.js`; GemRB
+   `ENTRANCE` record (parsed 104 B/record in `AREFormat.js`; GemRB
    `AREImporter.cpp:1567`). Hit → `pos = ent->Pos`, `face = ent->Face`,
    then the compass x-offset (below). `Map.cpp:285–330`.
 2. **Unknown name ≠ abort.** GemRB logs
@@ -19,7 +21,7 @@ transfers share `MoveBetweenAreasCore` (`core/GameScript/GSUtils.cpp:1382–1417
 3. **No (usable) entrance → direction flags** (`ADIRF_*`, `Map.h:105–109`:
    NORTH `0x01`, EAST `0x02`, SOUTH `0x04`, WEST `0x08`, CENTER `0x10` —
    CENTER is a GemRB extension, "not in the original engine", `Map.h:109`).
-   Checked north→east→south→west→center (`Map.cpp:296–313`; GemRB notes
+   Checked north→east→south→west→center (`Map.cpp:299–313`; GemRB notes
    the original order differs "but it doesn't seem to matter"). In map-pixel
    terms (GemRB writes `XCellCount * 64` etc. = full width/height):
    | flag                                                           | pos         |
@@ -30,8 +32,8 @@ transfers share `MoveBetweenAreasCore` (`core/GameScript/GSUtils.cpp:1382–1417
    | WEST                                                           | (0, H/2)    |
    | CENTER                                                         | (W/2, H/2)  |
    | All five yield `face = -1` = "keep the actor's current facing" |
-   | (passed to `LeaveArea` as -1, `Map.cpp:296`).                  |
-4. **Nothing matched** → GemRB comment `Map.cpp:314`: "crashes in original
+   | (passed to `LeaveArea` as -1, `Map.cpp:295`).                  |
+4. **Nothing matched** → GemRB comment and fallback (`Map.cpp:315–319`): "crashes in original
    engine" + WARNING `"WARNING!!! EntryPoint '{}' does not exist and
 direction {} is invalid"`; GemRB places at `(XCells*64, YCells*64)` —
    _past_ the bottom-right corner. We mirror the WARNING and the corner.
@@ -48,12 +50,13 @@ entrance x directly. The y is unchanged.
 - ARE `ENTRANCE` records place the party on named travel arrivals. New
   games use the campaign start tables below, and saves carry actor positions.
 - ARE `SPAC` spawn points are **monster spawners**: name, position,
-  creature resrefs, frequency (`AREImporter.cpp:996–1020`); `bootArea`
-  mounts them as `map.spawnPoints`, never used for the party.
+  creature resrefs, frequency (`AREImporter.cpp:996–1039`); `Map` keeps them
+  as `map.spawns` (`core/Map.js:395`, fed from the ARE entities), never used
+  for the party.
 - ARE **actor** records carry their own `pos` — creatures placed in the
-  area stand exactly there (`AREImporter.cpp:1121` `act->SetPos(pos)`).
+  area stand exactly there (`AREImporter.cpp:1124` `act->SetPos(pos)`).
   Their `animationID` field (offset in the 192 B actor record) is read and
-  **thrown away**: `AREImporter.cpp:1067`
+  **thrown away**: `AREImporter.cpp:1071`
   `str->Seek(4, GEM_CURRENT_POS); //actor animation, unused` — the CRE's
   own `AnimationID` drives visuals (see
   [`avatar-selection.md`](../presentation/avatar-selection.md)).
@@ -67,17 +70,27 @@ name rows in `STARTPOS.2DA`, indexed by the party slot minus one. The
 engine sets the absolute position and clamps rotation to the orientation
 enum (`Game.cpp:393–431`).
 
-`resolveCampaignStart` implements the `NORMAL` row for fresh web boot.
-The demo's data selects AR0602, with party slot 1 at **(3741, 2801)** and
-missing rotation resolving to 0. The `STARTARE` X/Y rows have other
-coordinates. `InitActorPos` reads the actor coordinates from `STARTPOS`.
-Tutorial and expansion selection are deferred. Saved-party restoration uses
+`Game.initActorPos` implements that law in the port (`core/Game.js`), and the
+host's fresh boot reaches it through `buildHostParty` (`apps/game/dev-entry.js`)
+→ `Game.joinParty` with `JP_INITPOS` (`Game.cpp:433–441`). Measured against all four shipped installs: **none of them carries `START:2DA`**
+(`chitin.key` of the BG2 demo, BG:EE, BG2:EE and IWD:EE), while each carries `STARTARE` and
+`STARTPOS`. In the tables that do ship, `STARTARE`'s `START_AREA` row is **AR0602**,
+`STARTPOS`'s `START_XPOS`/`START_YPOS` column 1 is **(3741, 2801)**, and `STARTARE`'s own
+`START_XPOS`/`START_YPOS` cells (3666, 2878) are values `InitActorPos` never reads. Because
+`START` is absent, `gamedata->LoadTable("start")` fails on shipped data: upstream that is the
+`error()` at `Game.cpp:399–401`, and the port logs `Game is missing character start data.` and
+leaves the actor untouched. The row-selection half of this law — the `NORMAL`/`TUTORIAL`/
+`EXPANSION` rows, the `ROT` cell and its `GetRowIndex("*")` → −1 → 0 facing — therefore runs
+only on a hand-built table, which is what the chapter test drives.
+`PlayMode` picks the row — 0 `NORMAL`, 1 `TUTORIAL`, 2 `EXPANSION` — and any other value (the −1
+a pregenerate can leave behind) is unsigned, so it falls back to `NORMAL` (`Game.cpp:402–409`). Saved-party restoration uses
 the recorded GAM placements through the [campaign save flow](../persistence/save-files.md#9-named-saves-in-the-active-engine).
 
 Explicit `?area=` and `#areas` previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
-travel continues through `resolveEntrancePlacement` and keeps the offset.
+travel continues through `Map.resolveEntrance` (`core/Map.js:1116`, called by
+`moveToNewArea` at `:1196`) and keeps the offset.
 
 ## Live area transfer and return trips
 
@@ -85,19 +98,19 @@ travel continues through `resolveEntrancePlacement` and keeps the offset.
 and the authored destination to `MoveToNewArea` (`Map.cpp:357–388`). The
 latter loads the destination before issuing `LeaveArea` as a movement
 command. The selection/party branches choose eligible local PCs and NPCs
-or the triggering actor (`Map.cpp:265–283/332–354`). The current browser
+or the triggering actor (`Map.cpp:335–354`). The current browser
 exercises the single-player crossing. The full selection, whole-party,
 familiar and worldmap policies are separate ports.
 
 The direct engine mounts decoded ARE records with
 `TileMap.addInfoPoint` and runs their entry checks in the area script pass.
-Raw ARE types 0, 1 and 2 map to proximity, generic and travel scriptables.
+Raw ARE types 0, 1 and 2 map to proximity, trigger and travel scriptables.
 An authored polygon uses GemRB's raster hit test. A travel region can also
 accept its polygon's bounding box, launch point or talk point. Where the
 campaign enables the use-point flag, both travel and proximity regions
 can use the authored use point. The limit is strictly below the operating
-distance using personal distance (`TileMap.cpp:242–266`,
-`AREImporter.cpp:615–699`, `InfoPoint.cpp:20–37,151–188`).
+distance using personal distance (`TileMap.cpp:242–269`,
+`AREImporter.cpp:615–699`, `InfoPoint.cpp:20–40,151–188`).
 
 **TileMap registry construction (verified 2026-11-26):** the raw `AddDoor`
 overload constructs a `Door` with overlay 0 and the supplied `DoorTrigger`, then
@@ -117,8 +130,8 @@ travel also checks familiars; PST team movement bypasses gathering.
 `UseExit` rate-limits gather feedback and clears the reset bit when every PC
 stops. A destinationless region with slot zero emits `entered` and immediately
 runs that slot and its actions. Destination exits call the direct
-`AreaMap.moveToNewArea` (`Game.cpp:1273–1327`, `InfoPoint.cpp:62–87`,
-`Map.cpp:357–395`).
+`AreaMap.moveToNewArea` (`Game.cpp:1273–1279`, `:1282–1328`, `InfoPoint.cpp:62–87`,
+`Map.cpp:357–397`).
 
 The direct transfer loads the destination without changing the current map.
 For whole-party travel it records the nearest world-map entry and requests
@@ -133,12 +146,12 @@ the generated `LeaveArea` action, and processes it immediately
 The whole-party world-map handoff uses the exact lookup in
 `FindNearestEntry`. It counts down the numeric suffix, stopping at the first
 stored entry or after probing a multiple of 1,000
-(`WorldMap.cpp:228–243`). Both indexed lookups search AreaName before
+(`WorldMap.cpp:228–244`). Both indexed lookups search AreaName before
 AreaResRef, in reverse storage order within each pass. Route calculation and
 encounter resolution may then use the `FLEXIBLE_WMAP` pass to resolve an IWD2
 subarea. That pass uses the first entry in reverse storage order whose
 numeric ID is lower by fewer than 100. `GetDistance` stays exact
-(`WorldMap.cpp:171–221,248–269,361–366,483–490`).
+(`WorldMap.cpp:171–221,248–316,361–396,483–490`).
 
 The world-map control selects the WMP containing the game's active area and
 uses the recorded `WorldMapArea` (or its alias) as the route origin
@@ -146,15 +159,15 @@ uses the recorded `WorldMapArea` (or its alias) as the route origin
 Route relaxation compares unsigned costs but stores signed distances.
 Encounter travel subtracts half the final link's cost and returns that result
 as a signed distance too
-(`WorldMap.cpp:265–306`, `GUIScript.cpp:2897–2923`).
+(`WorldMap.cpp:296–310`, `GUIScript.cpp:2897–2925`).
 Encounter selection follows the predecessor chain and rolls from the source
 toward the destination. The port logs invalid or cyclic chains and reports
 no route. A path through n world-map entries can have at most n − 1 hops
-(`WorldMap.cpp:369–399`).
+(`WorldMap.cpp:361–396`).
 
 When a scripted approach targets an actor in another area, `MoveNearerTo`
 uses the first travel region whose destination matches that area's ResRef and
-arms it with `Actor::UseExit` (`GSUtils.cpp:1616–1627`, `TileMap.cpp:325–334`).
+arms it with `Actor::UseExit` (`GSUtils.cpp:1617–1627`, `TileMap.cpp:325–334`).
 Clearing the latch records the source area and the armed region's script
 name (`Actor.cpp:10840–10859`). PST's `UsedExit` trigger ignores pending travel
 and looks for that recorded pair in its 2DA. The area compares as an
@@ -172,7 +185,7 @@ Nonpersistent actors use the registered `MoveToArea` effect. IWD2
 original-save mode skips effect creation and reports deferred success for
 nonparty actors crossing to a different area.
 A successful `LeaveArea` for the first PC also transfers familiars with
-an area (`Actions.cpp:2671–2684,3194–3275`, `GSUtils.cpp:1365–1417,2005–2016`,
+an area (`Actions.cpp:2671–2684,3194–3275`, `GSUtils.cpp:1365–1419,2005–2015`,
 `Game.cpp:2597–2604`).
 
 `MoveGlobal` resolves its target actor and takes the same effect or direct
@@ -186,13 +199,13 @@ current action before it writes loading art or adds the departure visual.
 
 `MoveBetweenAreasCore` loads the destination without changing the current
 map, removes and reattaches the existing actor, then calls `SetPosition`
-and selects READY and the supplied facing (`GSUtils.cpp:1382–1417`).
+and selects READY and the supplied facing (`GSUtils.cpp:1382–1419`).
 `Map::RemoveActor` invalidates the area-local path and searchmap stamp and
 keeps actions that may be valid after the move (`Map.cpp:2588–2600`).
 `Map::AddActor` reattaches the actor without creating a new ID
 (`Map.cpp:1742–1752`). The area's backlink and initial equipment setup are
-separate concerns (`Actor.cpp:5080–5121`), and `SetPosition` clears the path
-and can adjust the landing point (`Actor.cpp:5139–5156`).
+separate concerns (`Actor.cpp:5080–5136`), and `SetPosition` clears the path
+and can adjust the landing point (`Actor.cpp:5139–5157`).
 With decoded SR terrain, the direct engine uses
 [GemRB's perimeter scan](movement-and-pathfinding.md#direct-search-map-queries-and-landing-placement)
 for position adjustment and stamps the actor's footprint after arrival.
@@ -209,7 +222,7 @@ its path in the source area.
 and applies an instant-permanent self effect. An unbound opcode falls
 back to the direct action. Projectile immunity can block the generated
 effect while the action still takes the effect path
-(`GSUtils.cpp:1363–1379`, `Interface.cpp:3679–3721`,
+(`GSUtils.cpp:1363–1380`, `Interface.cpp:3679–3719`,
 `EffectQueue.cpp:774–817,2277–2307`).
 
 On the first application, opcode 186 sets `Parameter6` to 1. If the
@@ -222,7 +235,7 @@ restores area-local persistence, and places it at the effect point or
 the source point if the effect point is zero or invalid. It then expires.
 `EFFECT_REINIT_ON_LOAD` repeats first-apply dispatch, so the stored
 `Parameter6` prevents repeated departure
-(`FXOpcodes.cpp:617,5492–5538`, `EffectQueue.cpp:432–444`,
+(`FXOpcodes.cpp:617,5492–5536`, `EffectQueue.cpp:432–444`,
 `Game.cpp:828–844,882–889,955–978`, `Actor.cpp:5755–5776`).
 
 The direct engine also attaches pending roster actors when selecting a
@@ -230,12 +243,14 @@ resident destination. The upstream loader skips roster placement on
 cache hits (`Game.cpp:847–854`). NPC level replacement and persistent
 quick-slot initialization remain outside this slice.
 
-The browser stages the destination view and, on first entry, calls
-`bootArea({ mount: false })`. During asynchronous loading the source remains
-current and the session clock holds. A successful load uses `AreaMap.moveActorTo`
-to move the same actor and restamp its footprint, then makes the destination
-current through `Game.addMap`. It keeps the `Game`, clock, RNG, dialog and
-combat hooks, inventory, queued engine actions and global state. The
+The browser stages the destination view (`prepareArea`, `apps/game/main.js:642`)
+and swaps it in only once the engine's current area changes (`swapToArea`,
+`:1853`, reached from the per-tick check at `:1998–2000`). During asynchronous
+loading the source remains current and the session clock holds. The party
+moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1151`)
+resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1264`)
+places the actor on the destination map. The host keeps the `Game`, clock, RNG,
+dialog and combat hooks, inventory, queued engine actions and global state. The
 area-local dialog, hovered target, chest and pending context order close
 on the switch. On spawn or arrival the browser centers the viewport
 on the protagonist at room scale. This is a host presentation choice.
@@ -245,9 +260,9 @@ The Jail Portal and Irenicus Room Teleport use the original `TELE0603`
 script. The keyed response sends slot-specific `LeaveAreaLUA` actions
 to each party member with their own coordinates and facing.
 `LeaveAreaLUAPanic` only sets the optional loading art
-(`Actions.cpp:3216–3235/3263–3275`). The ordinary action adjusts the
+(`Actions.cpp:3216–3234/3263–3271`). The ordinary action adjusts the
 landing point, sets READY, and preserves the actor's identity
-(`GSUtils.cpp:1382–1417`, `Actor.cpp:5139–5156`).
+(`GSUtils.cpp:1382–1419`, `Actor.cpp:5139–5157`).
 The web host batches same-destination orders at the tick boundary and
 loads the destination before moving the party. It follows the
 protagonist when their area changes. A companion-only move keeps the
@@ -258,8 +273,8 @@ BG2:EE probes revalidated the AR0602 ↔ AR0601 route, including deferred
 area-local NPC resume and batch transfers through forced uncached destinations.
 
 Upstream `Game::GetMap(area, change)` separates loading from setting the
-current area (`Game.cpp:685–699`). `DelMap` can archive a non-current area
-when it is safe to free (`Game.cpp:745–783`). The browser keeps one active
+current area (`Game.cpp:685–715`). `DelMap` can archive a non-current area
+when it is safe to free (`Game.cpp:747–783`). The browser keeps one active
 view. `DelMap` purges inactive areas that pass `CanFree`, writes them to
 CachePath through `SwapoutArea`, and releases their map objects
 (`Game.cpp:780–823`, `Interface.cpp:3739–3770`). Returning reconstructs the
@@ -289,17 +304,25 @@ outside the party are pending.
 ### Arrival on an impassable cell
 
 GemRB passes the arrival point through `Actor::SetPosition` with adjustment
-enabled (`GSUtils.cpp:1410`, `Actor.cpp:5139–5156`), so an impassable authored
+enabled (`GSUtils.cpp:1409`, `Actor.cpp:5139–5157`), so an impassable authored
 point moves to a nearby free cell. The engine does the same:
 `moveBetweenAreasCore` (`core/GameScript/GSUtils.js`) calls
 `Actor.setPosition` (`core/Scriptable/Actor.js`). The case is real data: on
 the demo disc AR0601 (2560×1920 map px) has its exact center cell
-`(1280, 960)` **impassable**, while both entrances and their ±32 offset points
-are free. Fresh campaign boot uses the absolute authored point, as in
+`(1280, 960)` **impassable**, while its single entrance (`Exit0602`, 2236,1693) and that
+point's ±32 x-offsets are free — BG2:EE ships the same area with the same census. Fresh campaign boot uses the absolute authored point, as in
 `Game.cpp:419–423`. (The retired sim stood in its own `snapToWalkable` spiral
 for this adjustment.)
 
 ## Law vectors
+
+`docs/tests/world/area-placement.test.js` pins `Game.everyoneNearPoint`
+(`Game.cpp:1282–1328`), the gather half of `InfoPoint::CheckTravel`
+(`InfoPoint.cpp:62–87`) that no engine test exercises un-stubbed: a dead member
+is skipped wherever it stands, the distance comparison is strict (`> 400`
+fails, 400 passes), `CanMove` rejects an EA above `EA_GOODCUTOFF` or a
+`STATE_CANTMOVE` mover (the mask at `ie_stats.h:137`, not just `STATE_HELPLESS`) (and is not consulted otherwise), `OnlySelect` ignores
+unselected PCs, and the familiar limb only runs with `ENP.Familiars`.
 
 `packages/engine/test/area-transfer.test.js` pins scripted transfers
 (`MoveBetweenAreasCore`, failed loads, deferred travel, `MoveGlobal` /

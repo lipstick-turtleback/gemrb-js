@@ -826,7 +826,7 @@ export class Spellbook {
 		return false;
 	}
 
-	/** HaveSpell(spellid, type, flags) (Spellbook.cpp:166–185). */
+	/** HaveSpell(spellid, type, flags) (Spellbook.cpp:166–184). */
 	haveSpellIdType(spellid, type, flags) {
 		const count = this.getSpellLevelCount(type);
 		for (let j = 0; j < count; j++) {

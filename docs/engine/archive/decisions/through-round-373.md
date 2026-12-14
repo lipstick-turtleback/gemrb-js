@@ -7696,7 +7696,7 @@ queues, journal routing, external redirects, and teardown
 (`DialogHandler.cpp:24–517`). The handler uses the structural Dialog model
 and script runtime. It emits string references and options to the host
 and uses injected game-control and area services. The
-[dialog spec](../../mechanics/scripting/dialog.md#5-executing-a-transition-dialogchoosetransition-259)
+[dialog spec](../../mechanics/scripting/dialog.md#5-executing-a-transition-dialogchoosetransition-dialoghandlercpp259)
 records the lifecycle details.
 
 - Preserved the recheck of conditional textless Continue, the explicit

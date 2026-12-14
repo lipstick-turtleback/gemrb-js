@@ -1,14 +1,14 @@
 # Talk tables and string references
 
-[Specification](../index.md) · [Game profiles](../runtime/game-profiles.md) · [2DA lookup](2da-format.md) · [Save-local strings](../persistence/save-files.md#save-local-talk-table)
+[Byte fixtures and result law](../../../tests/resources/talk-tables.test.js) · [Token vectors](../../../tests/resources/talk-tables.tokens.test.js) · [Installation census](../../../tests/resources/talk-tables.install.test.js) · [Specification](../index.md) · [Game profiles](../runtime/game-profiles.md) · [2DA lookup](2da-format.md) · [Save-local strings](../persistence/save-files.md#save-local-talk-table)
 
 A resource can carry a 32-bit string reference (strref) instead of localized text. Keep that number until the point of use. The same number can produce different names as speakers change, and reading a line of dialogue can initiate playback. Separate physical row access, selection of the active string source, and presentation. A table viewer needs the first operation even for rows that gameplay bypasses.
 
 ## Opening the right file
 
-GemRB `core/Interface.cpp:491–535,1606–1629`, `plugins/TLKImporter/TLKImporter.cpp:72–98,426–431`.
+GemRB `core/Interface.cpp:499–534,1607–1662`, `plugins/TLKImporter/TLKImporter.cpp:72–98,426–430`.
 
-1. Select the encoding before reading strings. A game type ending in `ee` selects multibyte UTF-8. Otherwise consult the configured encoding INI, section `encoding`. The TLKEncoding key falls back to the existing encoding and NoSpaces defaults to false. The language number alone cannot select the decoder.
+1. Select the encoding before reading strings. A game type ending in `ee` selects multibyte UTF-8. Otherwise consult the configured encoding INI, section `encoding`. The TLKEncoding key falls back to the existing encoding and NoSpaces defaults to false. The language number alone cannot select the decoder. Autodetection proposes seven game types plus the engine's own `test` type, one hint per script: `bg1` (`GUIScripts/bg1/Autodetect.py:17`), `bg2` (`bg2/Autodetect.py:27`), `demo` (`demo/Autodetect.py:17`), `how` and `iwd` (`iwd/Autodetect.py:25`, `:27`), `iwd2` (`iwd2/Autodetect.py:24`), `pst` (`pst/Autodetect.py:21`) and `test` (`test/Autodetect.py:16`). No `ee` type is among them, so an EE install takes the UTF-8 branch only when the configuration names an `ee` type; otherwise the encoding INI decides.
 2. Try dialog.tlk in the game root, then in the configured language directory if the first open failed. Failure to open the main table is fatal in GemRB. The second location is a file-open fallback. A bad signature in a file already opened fails the importer.
 3. For nonzero language try dialogf.tlk in the same order. GemRB reports a missing alternative and reuses the main manager. A zero language word means English and skips this search.
 4. Each importer checks the header and probes the **resolved** string at index 1. If its last character is LF, enable trailing LF trimming for this table. The C++ probe calls back() without first proving the result nonempty. The result on an empty probe is unspecified. Do not infer this setting from the host operating system.
@@ -36,11 +36,11 @@ All integers are little-endian. Offsets in the second table are relative to the 
 
 Read the half-open interval [B + s, B + s + n). Do not scan for a terminator, multiply n by a character width or derive one row's length from the next. Check bounds in widened arithmetic before allocating. A valid row can reference the same bytes as another row.
 
-**Evidence.** GemRB `plugins/TLKImporter/TLKImporter.cpp:72–98,356–399` supplies the read sequence. IESDP `file_formats/ie_formats/tlk_v1.htm:45–65,94–130` documents the layout and the tagged bit for BG2 and EE. NearInfinity `src/org/infinity/util/StringTable.java:1225–1255` and WeiDU `src/tlk.ml:123–169` corroborate the directory and pool arithmetic. The importer limit, newline heuristic and playback order are GemRB behaviors. Format agreement alone cannot establish those behaviors in the original executable.
+**Evidence.** GemRB `plugins/TLKImporter/TLKImporter.cpp:72–98,357–398` supplies the read sequence. IESDP `file_formats/ie_formats/tlk_v1.htm:45–65,94–130` documents the layout and the tagged bit for BG2 and EE. NearInfinity `src/org/infinity/util/StringTable.java:1225–1255` and WeiDU `src/tlk.ml:123–169` corroborate the directory and pool arithmetic. The importer limit, newline heuristic and playback order are GemRB behaviors. Format agreement alone cannot establish those behaviors in the original executable.
 
 ### Executable byte example
 
-This example uses the bounds of a well-formed directory and throws on an invalid span as a diagnostic. GemRB checks stream seeks in GetString and does not explicitly compare the requested index with N there. The JavaScript port returns null for an out-of-range physical entry. The example stops before tag expansion or sound playback.
+This example uses the bounds of a well-formed directory and throws on an invalid span as a diagnostic. GemRB checks stream seeks in GetString and does not explicitly compare the requested index with N there. The JavaScript port returns null for an out-of-range physical entry. The example stops before tag expansion or sound playback. The [byte fixtures](../../../tests/resources/talk-tables.test.js) pin the same numbers through the importer, including the pool-relative span and both decoders.
 
 ```js
 function readRow(bytes, i, encoding) {
@@ -74,11 +74,11 @@ if (readRow(file, 1, "utf-8").text !== "Aé") throw Error("byte length");
 if (readRow(file, 2, "utf-8") !== null) throw Error("index");
 ```
 
-Row 1 begins at 44, the pool begins at 70 and text occupies bytes 73 through 75 inclusive. Changing the length at 66 to four must fail the example's span check. Decoding the original three bytes under Windows-1252 instead yields three characters.
+Row 1 begins at 44, the pool begins at 70 and text occupies bytes 73 through 75 inclusive; the test asserts exactly these offsets, the 26-byte stride and the three-character Windows-1252 reading. Changing the length at 66 to four must fail the example's span check. Decoding the original three bytes under Windows-1252 instead yields three characters.
 
 ## From a request to a result
 
-GemRB `includes/ie_types.h:28–45,61–62,103`, `core/StringMgr.h:40–47`, `core/Interface.cpp:1354–1373`, `plugins/TLKImporter/TLKImporter.cpp:346–447`.
+GemRB `includes/ie_types.h:28–42,61–62,103` (a slice: the typedefs and the `ieStrRef` prologue), `core/StringMgr.h:40–47`, `core/Interface.cpp:1354–1373`, `plugins/TLKImporter/TLKImporter.cpp:346–446`.
 
 **Caller options** occupy a separate word from row flags. In particular 4 in this word means SPEECH. In a row it means expand tags.
 
@@ -102,7 +102,7 @@ GetStringBlock handles zero without ALLOW_ZERO by returning an empty block. Othe
 
 ## Token resolution
 
-GemRB `plugins/TLKImporter/TLKImporter.cpp:24–49,99–344`, `core/Strings/CString.h:87–91`. Scan from left to right. Ordinary characters append literally.
+GemRB `plugins/TLKImporter/TLKImporter.cpp:24–48,104–344`, `core/Strings/CString.h:87–90`. Scan from left to right. Ordinary characters append literally.
 
 - At a less-than sign collect the token through the next greater-than sign, excluding delimiters. Consume at most 32 source characters in the name. ASCII spaces count against that budget but are omitted from the key. Resume one character beyond the stopping position. With an overlong name this can skip a character that is not the delimiter.
 - First try BuiltinToken. If empty try ExternalToken. If that too is empty append the token dictionary value if present. A missing key contributes nothing. Appended text is not scanned again by this pass. A built-in may itself perform a nested string lookup.
@@ -147,7 +147,7 @@ English main tables only. Read dialog.tlk at the classic demo root or lang/en_US
 | BG2:EE       | 103599 | 2693592 |     16035 |    6733 |       4764 |                        1545 |
 | IWD:EE       |  41288 | 1073506 |      4656 |    5694 |       8747 |                           6 |
 
-Every header had language zero and B = 18 + 26 × N. Every span ended within the file. No row 1 byte span ended in LF. The demo sets the sound bit on every row, so counting that bit cannot measure voiced lines. Across the EE samples 1745 rows had a named sound with zero bytes. GemRB's early return matters even on shipped data. These counts describe the following files, with no inference about other languages, classic BG1 or classic IWD.
+Every header had language zero and B = 18 + 26 × N. Every span ended within the file. No row 1 byte span ended in LF. The demo sets the sound bit on every row, so counting that bit cannot measure voiced lines. Across the EE samples 1745 rows had a named sound with zero bytes. GemRB's early return matters even on shipped data. These counts describe the following files, with no inference about other languages, classic BG1 or classic IWD. The [install census](../../../tests/resources/talk-tables.install.test.js) re-derives every number and hash in both tables from the four files.
 
 | Installation | SHA-256 of dialog.tlk                                            |
 | ------------ | ---------------------------------------------------------------- |
@@ -156,8 +156,10 @@ Every header had language zero and B = 18 + 26 × N. Every span ended within the
 | BG2:EE       | 9e685225ff3c3436a8a35fa7022550620d24a92efe35436a062c02955d9f0952 |
 | IWD:EE       | d7fd154738fffe00f5d5956324603dfc558af46ee57a76886cd5516b914126c7 |
 
+GemRB's own `unhardcoded/bgee/strings.2da` is a row-to-strref map rather than authored text: 200 rows, one numeric cell each, and 28 of those cells are at or above the base table's 34 000 entries (the largest is 73 545). Those strings live in SoD's `dlc/sod-dlc.zip`, which ships `mod.key` and a per-language `dialog.tlk`; neither GemRB nor the port mounts a DLC archive, so those 28 lookups miss on both. The port's vendored copy of the table carries the same 200 cells and the same 28 over-range strrefs. Ledger BGE-1.
+
 ## Port boundaries
 
-The [JavaScript importer](../../../../packages/engine/src/plugins/TLKImporter/TLKImporter.js) separates parseTlkSync, getEntrySync, getStringSync and resolved getString. The parser checks directory and base bounds. The raw decoder defaults to Windows-1252 when called without an encoding. The resolved base path tests entry.text for emptiness where C++ tests byte length. A synthetic sound-only row of positive length with mask 2 can distinguish these conditions if the service supplies empty text. No sampled row combined a named sound, mask 2, positive length and a clear text bit.
+The [JavaScript importer](../../../../packages/engine/src/plugins/TLKImporter/TLKImporter.js) separates parseTlkSync, getEntrySync, getStringSync and resolved getString. The parser checks directory and base bounds. The raw decoder defaults to Windows-1252 when called without an encoding. The resolved base path tests entry.text for emptiness where C++ tests byte length. A synthetic sound-only row of positive length with mask 2 can distinguish these conditions if the service supplies empty text. No sampled row combined a named sound, mask 2, positive length and a clear text bit. The [byte fixtures](../../../tests/resources/talk-tables.test.js) build that synthetic row and pin the port's early return, so the deviation is visible the day the engine stops having it.
 
 [Boot](../../../../packages/engine/src/boot.js) bounds its raw memoization by default at 4096 entries. Preserve actor and dictionary changes across reads of the same reference. Exercise the [binary reader](../../../../packages/engine/test/tlk.test.js), [tag resolver](../../../../packages/engine/test/tlk-tags.test.js) and [save overrides](../../../../packages/engine/test/tlk-override.test.js) separately.

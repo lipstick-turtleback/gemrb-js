@@ -1,19 +1,21 @@
 # Logging — one event shape, fixed categories, live filtering
 
+[Executable tests](../../../tests/runtime/logging.test.js) · [Rule 12 gate laws](../../../tests/runtime/logging.gates.test.js) · [Platform adapter census](../../../tests/runtime/logging.platform.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Tick loop](tick-loop.md)
+
 Every engine and host diagnostic line is one **LogEvent** in one stream. You can
 filter that stream live in the browser dev console. The design keeps GemRB's
 logging model and adds only what the browser console needs.
 
 ## GemRB's model (the base)
 
-- `Log(LEVEL, "Owner", fmt, args…)` (`core/Logging/Logging.h:30–36`) formats with
+- `Log(LEVEL, "Owner", fmt, args…)` (`core/Logging/Logging.h:29–34`) formats with
   `{}` and dispatches a `Logger::LogMessage {level, owner, message, format}`
   (`core/Logging/Logger.h:49–57`) to every `LogWriter`. Each writer has its own
   level (`Logger.h:59–73`; `Loggers/Stdio.cpp` is the console writer).
-- Levels (`Logger.h:31–40`): `INTERNAL(-1) FATAL(0) ERROR(1) WARNING(2) MESSAGE(3)
+- Levels (`Logger.h:31–38`): `INTERNAL(-1) FATAL(0) ERROR(1) WARNING(2) MESSAGE(3)
 COMBAT(4) DEBUG(5)`. Higher numbers are chattier, and `INTERNAL` cannot be
   suppressed.
-- Verbose traces are gated by **DebugMode** bits (`core/Debug.h:14–28`:
+- Verbose traces are gated by **DebugMode** bits (`core/Debug.h:15–24`:
   `CUTSCENE VARIABLES ACTIONS TRIGGERS VIEWS WINDOWS FONTS TEXT PATHFINDER
 PROJECTILES`), for example `InDebugMode(DebugMode::ACTIONS)` around the action
   trace (`GameScript/GameScript.cpp:2276–2281`) and `ScriptDebugLog(bit, …)`
@@ -54,8 +56,8 @@ descriptions live in `LogCategory`.
 The category is **derived from the owner** through `OWNER_CATEGORY` (case-insensitive),
 so engine sites keep GemRB's owners. The exceptions:
 
-- An explicit `data.category` wins. It is used only by boot-side projections, for
-  example `Map` "loading area" → `travel`.
+- An explicit `data.category` wins. Only the boot and host projections of the area
+  loader use it today, and always as `travel` (`Map` "loading area" in `boot.js`).
 - The `Actor` owner logging at `COMBAT` maps to `combat` (`Actor.cpp:4604`). At
   any other level it maps to `state`.
 - An unknown owner at `COMBAT` maps to `combat`. Any other unknown owner maps to
@@ -90,7 +92,7 @@ CUTSCENE; state → VARIABLES; travel → PATHFINDER; spell → PROJECTILES. Onl
 explicit filter changes sync those trace bits. Creating a logger never touches
 them. GUI layout and window overlays stay under explicit DebugMode control
 (`Interface.cpp:288`, `TextContainer.cpp:241–256,321–332`,
-`Window.cpp:192–205`). Changing log levels leaves those overlay bits alone.
+`Window.cpp:193–204`). Changing log levels leaves those overlay bits alone.
 
 **Routing.** `routeGemRBLog(logger)` installs one `LogWriter`, so GemRB's global
 `Log()` reaches the logger. `bootEngine` routes to its injected logger, and the
@@ -142,7 +144,7 @@ folder handle or browser-storage copy.
   on/off is gated by CUTSCENE.
 - **State.** Party join/leave, area changes, doors, regions and pause are MESSAGE.
   SetVariable is a DEBUG trace gated by VARIABLES. An invalid variable scope is a
-  WARNING (`GSUtils.cpp:1792`).
+  WARNING, gated by the `VARIABLES` debug bit (`GSUtils.cpp:1792–1793`).
 - **Combat.** The upstream `Log(COMBAT, "Actor"/"Attack", …)` lines in
   PerformAttack (`Actor.cpp:7382–7664`) and DisplayCombatFeedback (`:4604`,
   `:4658`, `:4671`) carry roll/damage data. Death is a COMBAT line (port addition).
@@ -173,9 +175,63 @@ folder handle or browser-storage copy.
   pickpocket and store outcomes, dialog events and loop ticks. They only observe;
   none of them changes behavior.
 
-Pinned by `packages/engine/test/logging.test.js` (shape, categories, filter,
-DebugMode sync, Log() bridge), `packages/engine/test/log-sites.test.js` (engine
-sites), and `apps/game/log-console.test.js` (`__grbLog` persistence).
+Pinned by [the executable test](../../../tests/runtime/logging.test.js) (the
+seven-field shape and the `text` line, the LogLevel numbers, the fifteen
+categories, the owner→category vector with the `Actor`/unknown fallbacks, the
+threshold plus `off`/`inherit`/config round-trip, the bounded history and
+once-key cache, and the DebugMode table — including that creating a logger never
+touches those bits), `packages/engine/test/logging.test.js` (the same laws from
+the engine side plus the `Log()` bridge), `packages/engine/test/log-sites.test.js`
+(engine sites), and `apps/game/log-console.test.js` (`__grbLog` persistence).
+
+What stays unpinned here: the **per-site census** in "What is logged where". That list is a
+map of call sites, not a law — any port edit can add or move one — so a test that enumerated
+them would pin the tree's current line layout and go stale without failing;
+`packages/engine/test/log-sites.test.js` samples the sites that carry a rule instead. What
+_is_ a law, the fifteen categories and the owner→category map, is pinned above. The browser
+console's `__grbLog` form and `localStorage` key are host code, covered only by the host test
+named above.
+
+## What rule 12's two gates actually check
+
+Two scripts enforce the mechanical half of "no silent failures", and neither is a general
+proof that nothing is swallowed:
+
+- `scripts/check-catch-logs.mjs` walks every `catch` body in `packages/engine/src`,
+  `packages/platform-node/src`, `packages/platform-web/src`, `packages/sdl/src` and
+  `apps/game`, and requires the body to contain a logging call, a `throw`, or a
+  `rule 12:` marker. `logging.platform.test.js` runs that scanner over both platform-adapter
+  packages: there is no silent body left in either, and the four lookup paths
+  `known-issues.md` lists report. Five bodies carry the marker today, in two shapes: the two reporters
+  that cannot log through themselves (`Strings/Format.js:143` would recurse through the
+  logger's own formatter; `Logging/Logging.js:57` **is** the logger) and three callers
+  whose failure is already named, or is not one (`Strings/StringConversion.js:137` —
+  `unmappedEncodings` reports an unknown label once; `apps/game/log-console.js:44`, `:66`
+  — a blocked `localStorage` means "no persisted filter"). It checks that the body **says
+  something**, not that the message names what failed.
+- `scripts/check-refusal-logs.mjs` covers only `return GEM_ERROR` in
+  `packages/engine/src`: the innermost block holding the return must log, or the function
+  must carry `rule 12: exempt`. `false` and `-1` are deliberately out of scope — a `false`
+  is a refusal in one function and an ordinary answer in the next. Two functions carry the
+  marker today: `SaveGameIterator.js:475` (`#saveFailed` is the user-facing tail of a
+  failure every caller has already logged) and `SaveGameAREExtractor.js:123` (a second
+  line would report `extractByEntry`'s refusal twice).
+
+The refusal gate is branch-level only where the branch has braces: for a braceless
+`if (x) return GEM_ERROR;` the innermost block is the function body, so a log in any
+sibling branch satisfies it (`scripts/check-refusal-logs.mjs:86–95` finds the block,
+`:104–127` decides). Read its verdict as "this refusal is not silent", never as "every
+branch reports". `logging.gates.test.js` pins the law above: the marker's spelling, the
+three ways a catch body reports (a `Log(` call, a `throw`, the marker — a value return, or
+the word "log" in a comment, is still silent), the five scanned roots with
+`node_modules`/`dist`/`data` skipped, and the refusal shapes, braceless fallback included.
+
+A guard early-return, a bare `false`/`-1` refusal, or a log line without context can
+therefore pass both gates; those stay a review law (rule 12 itself), and the extra
+observation points listed above are where this port added the lines it needed. Both
+scripts print their population on every run — at the time of writing, 152 `catch` bodies
+across 566 files (5 carrying the marker) and 37 `return GEM_ERROR` sites across 498 files —
+so the numbers move with the code; the closure is the contract, not the count.
 
 ## Bounded diagnostics
 

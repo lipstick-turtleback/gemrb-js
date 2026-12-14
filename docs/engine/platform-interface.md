@@ -34,7 +34,10 @@ GemRB, it reaches the machine in two ways:
 Every host must answer the same engine call the same way. The filesystems are pinned
 against each other by one conformance test
 (`platform-web/test/r2323-filesystem-conformance.test.js`) and the zlib codecs by
-`r2323-platform-portability.test.js`.
+`r2323-platform-portability.test.js`. The boundary's own surface — every capability the
+seams below claim, on a hook-less `createSDL()`, each adapter's factory, both codecs,
+both filesystems' write seam and the export map — is
+[the platform-interface seams test](../tests/platform-interface.seams.test.js).
 
 ## The seams
 
@@ -51,7 +54,7 @@ Optional `modificationTimeSync(path) → Date | epoch milliseconds | null` suppl
 metadata for save-slot dates (`VFS.cpp:231–283`).
 Optional **write seam** (save games, round 977): `makeDirectorySync`, `writeFileSync(path, bytes)`,
 `unlinkSync`, `removeDirectorySync`, each returning success like mkdir/fopen/unlink/rmdir
-(`VFS.cpp:439–498,637–655`), plus `renameDirectorySync` for quicksave aging. The engine reaches it
+(`VFS.cpp:439–496`, `:637–655`), plus `renameDirectorySync` for quicksave aging. The engine reaches it
 only through VFS `makeDirectory`/`delTree`/`unlinkFile`/`removeDirectory`/`renameDirectory` and
 `PosixFile`, which buffers an `OpenNew`/`OpenRW` file and flushes it on close.
 `MemoryFilesystem` and `platform-node/filesystem.js` implement it directly;
@@ -60,10 +63,12 @@ only through VFS `makeDirectory`/`delTree`/`unlinkFile`/`removeDirectory`/`renam
 Case-insensitive resolution like GemRB `ResolveFilePath`. Every host splits a path with
 the engine's `splitGamePath()` (`core/Resources/game-path.js`): empty and `.` components
 are dropped and `..` removes the one before it (never above the root), as the OS does for
-upstream's `access()`-first `ResolveCase` (`VFS.cpp:349–372`). `openSync` on a directory
-throws ENOENT on every host, as `FileStream::Open` refuses it (`FileStream.cpp:50–66`). Implementations:
+upstream's `access()`-first `ResolveCase` (`VFS.cpp:349–374`). `openSync` on a directory
+throws ENOENT on every host, as `FileStream::Open` refuses it (`core/Streams/FileStream.cpp:50–67`). Implementations:
 `platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
-XHR with 256 KiB range blocks; dev server `/game` mount, `/-/ls?long=1` listings),
+XHR; a file over 4 MiB is read as ranged requests served from the 1 MiB block cache, a smaller
+one is fetched whole under a 256 MiB LRU byte budget — `maxCacheBytes`, `block-cache.js`'s
+`DEFAULT_BUDGET`; dev server `/game` mount, `/-/ls?long=1` listings),
 `platform-web/filesystem.js` (File System Access picker) and `platform-web/cache-filesystem.js`
 (OPFS byte cache) read synchronously **on the page** through `blob-sync.js`: a synchronous XHR of
 a `blob:` URL made from `file.slice(a, b)` (Chromium: ~26 MB of random reads in ~180 ms). Their
@@ -75,7 +80,8 @@ serve these reads; the engine stays on the page.)
 All synchronous web reads go through one page-wide in-memory block cache of the **original files**
 (`platform-web/block-cache.js`, 1 MiB blocks, LRU, 384 MiB budget, keyed per original file — not per
 open, since KEYImporter reopens a BIF for every resource as upstream does). A small file is read whole
-once; a BIF block by block as its resources are needed. EE boot: 5804 engine reads → 84 fetches (76 MB).
+once; a BIF block by block as its resources are needed. EE boot to AR0602 over `/game`:
+5804 engine reads → 84 fetches (76 MB), measured 2026-11-19 (decisions archive, that date).
 One-time import: `CachedFilesystem.importAll()` copies the whole install (except `movies/`,
 `music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes, source mtimes);
 `ImportedFilesystem`
@@ -90,15 +96,19 @@ Persistent caching of raw bytes is platform work (outside the engine copy).
 the codec under `ZLibManager`), optional `deflateSync`; async `inflate/deflate` remain for host
 tooling. Optional `inflateSyncInfo(bytes) → {out, consumed}` reports the input the zlib
 stream used, so `ZLibManager` seeks a padded chunk's tail back like upstream
-(`ZLibManager.cpp:67–68`). Implementations: node `zlib.*Sync` (consumed from the zlib
+(`ZLibManager.cpp:67–68`); it is declared by `ZLibManager`'s codec type
+(`plugins/ZLibManager/ZLibManager.js:22`) and by the two host codecs, not by the
+`CompressionService` typedef in `contracts.js`. Implementations: node `zlib.*Sync` (consumed from the zlib
 engine), web `fflate` (`unzlibSync`/`zlibSync`; consumed found from the stream's Adler-32
 trailer). Both report the same `consumed` for the same input.
 
 ### video (drawing primitives)
 
-**Engine `Video` driver (the target contract, 2026-11-19).** World drawing moves into the
-engine in milestones (decisions.md 2026-11-19). Engine code draws through
-`core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
+**Engine `Video` driver (the target contract since 2026-11-19).** World drawing lives in the
+engine now — the move that decision planned is finished, and the host no longer draws a
+wall or a floor (the decision itself is archived: `archive/decisions/2026-11-19.md:461`;
+the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2264`). Engine code draws
+through `core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
 clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
 only the native half as `services`:
 
@@ -117,8 +127,11 @@ only the native half as `services`:
 `plugins/SDLVideo/SDL20Video.js` is a mechanical port of `SDL20Video.cpp` (non-GL branch)
 that calls an injected SDL2 API object, the way upstream links libSDL2. The platform
 supplies that object: `@grb/sdl` (`createSDL()`) implements the SDL2 subset the plugin
-uses, with a raw WebGL2 renderer (browser default), an opt-in PixiJS renderer and a software
-renderer (Node, tests); the three are byte-identical on the parity probe. Hosts build it
+uses, with a raw WebGL2 renderer (browser default), an opt-in PixiJS renderer
+(`createSDLVideo(canvas, { backend: "pixi" })`) and a software renderer (Node, tests). The
+software one is the headless reference, pinned by `packages/sdl/test/sdl-render.test.js`;
+**no committed test compares the three renderers' output** — that needs a GL context, so it
+is a browser check, not a CI one. Hosts build the driver
 with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`).
 With this path the platform boundary is the SDL API itself. See
 [`mechanics/runtime/sdl-compatibility.md`](mechanics/runtime/sdl-compatibility.md).
@@ -157,9 +170,13 @@ boot: ACMReader, OGGReader over the `vorbisfile.js` shim, WAVReader). Specs and 
 
 Input is SDL's: the browser adapter `@grb/platform-web/sdl-input` turns DOM events into
 `@grb/sdl` sender calls (`sendMouseMotion`, `sendKeyboardKey`, `sendKeyboardText`, …), and
-`plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does, from
-the first start-menu frame on (the driver gets the one `EventMgr` before the pre-game loop,
-`Interface.cpp:1086–1092`). Gamepads come from `sdl-gamepad`, pumped by `SDL_PumpEvents`.
+`plugins/SDLVideo` reads them back through `SDL_PollEvent` exactly as upstream does: the
+driver's `PollEvents` dequeues the SDL queue (`SDLVideo.cpp:41–55`, port
+`plugins/SDLVideo/SDLVideo.js:232–243`); `Video::SwapBuffers` ends by returning
+`PollEvents()`, so the frame path is also the input pump (`Video.cpp:145`). `EventMgr` is not handed to a driver — it is the static factory both
+sides build events with (`EventMgr::CreateKeyEvent`, `SDL20Video.cpp:806`; port
+`EventMgr.createKeyEvent`, `SDL20Video.js:820`). Gamepads come from `sdl-gamepad`, pumped by
+`SDL_PumpEvents`.
 There is no other input path: the round-206 `InputService` (r2323) and the DOM key
 translation of the retired drivers (r2324) are gone.
 
@@ -184,8 +201,10 @@ priority, cancellation, expiration, and result publication.
 Node provides `createPathFinderWorker` from
 `@grb/platform-node/pathfinder-worker`. Browser hosts can call
 `pathFinderWorkerFactory(workerURL)` from `@grb/platform-web/pathfinder-worker`
-with their absolute or page-relative URL to the built
-`dist/pathfinder-worker.js` module. Both use the same portable route solver.
+with the absolute or page-relative URL of a module bundle made from
+`@grb/platform-web/pathfinder-worker-entry` (this repo ships no such bundle — the host's
+bundler emits one from that entry, which imports the same engine worker). Both sides use the
+same portable route solver.
 Call `scheduler.stop()` when the host tears down the game. A host without a
 worker factory can select zero-worker `"immediate"` (default) or
 `"queued"` mode.

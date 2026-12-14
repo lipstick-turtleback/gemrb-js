@@ -1,7 +1,8 @@
 // GemRB.js boot host (docs/engine/plans/boot-plan.md). Mounts a real game folder, boots the
-// ported engine through the platform proxies, loads the starting area, and draws it.
-// Movies skipped; audio is a no-op proxy for now. Actor BAM sprites are a later render
-// step — for now actors are marked at their ARE positions over the area floor.
+// ported engine through the platform proxies, loads the starting area — the ENGINE draws it.
+// Movies play through the web movie factory (`createWebMovieFactory`, :200) and audio through
+// `createSDLAudio` (:353); the silent device is `NullSound`, not this host. Actors draw through
+// the engine's own `CharAnimations`, loaded on the first draw (:1321) — no host-drawn markers.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
@@ -1148,14 +1149,14 @@ async function boot(gameFilesystem, label, source = {}) {
 			return 100 / gc.getScalePercent();
 		},
 	};
-	// Fog-of-war overlay (FogRenderer.cpp:46–108): the engine maintains the explored/visible
-	// masks (Map.updateFog each tick) and draws the fog. The layer is rebuilt only when the
-	// camera cell window or the masks change (GemRB redraws every frame; per-cell canvas calls
-	// are too costly in JS to repeat 60 times a second).
+	// Fog of war (FogRenderer.cpp:46–108) is the engine's, end to end: `Map.updateFog` keeps the
+	// explored/visible masks each tick, and `FogRenderer.draw` emits the cell fills and the
+	// fogowar BAM borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393),
+	// called from `Map.drawMap` after the entities (Map.cpp:1159–1170).
+	// This host keeps NO fog layer and caches nothing; the only fog fact it owns is the
+	// missing-FOGOWAR report below (rule 12), so a hard-cell fallback is never silent.
+	//
 	// The engine's Video over the viewport canvas (the SDL driver, @grb/platform-web/sdl-video).
-	// Milestone 1 of moving world drawing into the engine (decisions.md 2026-11-19): the fog
-	// layer is drawn by the engine FogRenderer through it — FillFog rects and the fogowar BAM
-	// borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393).
 	const gameVideo = video; // one engine Video for the whole screen (SDLVideo.cpp:368–482)
 	window.__grbVideo = gameVideo; // debug handle
 	// No display push: upstream keeps the display as the render target and SwapBuffers
@@ -1326,7 +1327,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	if (!loadedCampaign) setSelection(party); // saved selection is already restored by GAM
 
-	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
+	// One viewport frame: `gc.drawSelf` fills worldBuf (outlines → map → rect → text); the host blits it once.
 	// GUICommonWindows.CreateTopWinLoader: authored top windows pause the game while open.
 	// GUICommonWindows.CreateTopWinLoader: authored top windows pause the game while
 	// open. The HUD canvas is the ONLY top-window path (rule 13 — the second
@@ -1652,15 +1653,15 @@ async function boot(gameFilesystem, label, source = {}) {
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// --- World drawing: the engine's GameControl::DrawSelf → Map::DrawMap (decisions.md
 	// 2026-11-19, draw-move milestone 2). The engine draws the world 1:1 into a driver buffer
-	// the size of the visible world rect; the host scales that buffer onto the canvas (zoom is
-	// a host feature) and keeps only DOM text and HUD on top.
+	// the size of the visible world rect, at its own `getScalePercent` zoom; the host scales that
+	// buffer onto the canvas and composites the CHU windows over it — it adds no text.
 	let worldBuf = null;
 	// Screen-sized scene buffer pushed below the GUI buffers, so SwapBuffers
 	// composites world → windows → HUD in upstream order (Interface.cpp:1061–1066,
-	// SDL20Video.cpp:293–313). Upstream the world draws inside gameWin; the host
-	// keeps its zoomed world raster as the bottom layer instead.
+	// SDL20Video.cpp:293–313). Upstream the world draws inside gameWin; here the engine draws
+	// into `worldBuf` and the host presents it as the bottom layer at the engine's zoom.
 	let sceneBuf = null;
-	// Per-stage frame timings (EMA, ms), shown in the fps overlay: map draw / present / labels.
+	// Per-stage frame timings (EMA, ms) for the fps overlay: map draw / present / post (`lbl` is vestigial).
 	const pt = { upd: 0, floor: 0, ent: 0, post: 0, lbl: 0, gpu: 0 };
 	const ema = (k, v) => {
 		pt[k] += (Math.min(v, 50) - pt[k]) * 0.1; // clamp startup/GC stalls so one outlier doesn't linger
@@ -1714,8 +1715,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		// rect); "Highlight creatures" marks every living creature as if hovered (host
 		// convenience).
 		// GameControl::viewport (GameControl.cpp:101) — the engine's draw viewport.
-		// The host's camera/zoom is the platform seam: sync the engine viewport to the
-		// world rect being rastered, then DrawSelf/OverHeadMsg::Draw read it (:592, :170).
+		// The camera RECT is the host's projection; the zoom is the engine's `getScalePercent`.
+		// Sync the engine viewport to the rect being rastered, then DrawSelf reads it (:592, :170).
 		gc.viewport.x = vx;
 		gc.viewport.y = vy;
 		gc.viewport.w = vw;

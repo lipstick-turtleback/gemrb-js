@@ -1162,10 +1162,22 @@ export function mazeFromData(data) {
 }
 
 /** Encode fixed text as the same Windows-1252 bytes read by BinaryReader. */
+/** MakeVariable (ie_types.h:198–213): keep every non-space byte, counting SOURCE bytes against
+ * the 32-byte ieVariable limit (a space costs limit but is not stored). */
+function makeVariable(name) {
+	let out = "";
+	let count = 32;
+	for (const ch of String(name)) {
+		if (count-- === 0) break;
+		if (!/\s/u.test(ch)) out += ch;
+	}
+	return out;
+}
+
 /** MakeVariable + the PST anomaly (GAMImporter.cpp:748–756): the githzerai
  * dictionary variable must keep its injected space ("PST crashes otherwise"). */
 function gamVariableName(name) {
-	const tmp = String(name).toUpperCase();
+	const tmp = makeVariable(name).toUpperCase();
 	return tmp === "DICTIONARY_GITHZERAI_HJACKNIR" ? "DICTIONARY_GITHZERAI_ HJACKNIR" : tmp;
 }
 
@@ -1393,9 +1405,10 @@ export function serializeGam(game) {
 		writeVariable(w, gamVariableName(name)); // GAMImporter.cpp:742–760
 		w.pad(8).u32(value).pad(40);
 	}
-	// PutKillVars (:760–773) — the same record shape, read from the KAPUTZ scope.
+	// PutKillVars (:728–739) — WriteVariableUC alone: uppercase, no MakeVariable, no anomaly
+	// (the anomaly is PutVariables' rule, GAMImporter.cpp:748–756).
 	for (const [name, value] of killVars) {
-		writeVariable(w, gamVariableName(name));
+		writeVariable(w, [...String(name).toUpperCase()].slice(0, 32).join(""));
 		w.pad(8).u32(value).pad(40);
 	}
 	for (const entry of journal) {

@@ -1,5 +1,7 @@
 # BG2 engine mechanics verification checklist
 
+[Case-index check](../../../tests/verification/checklist.test.js) · [Ledger gate](../../../tests/verification/checklist.ledger.test.js) · [Guard coverage](../../../tests/verification/checklist.guard.test.js) · [Specification](../index.md) · [Worked examples](worked-examples.md)
+
 Use this checklist to audit classic Baldur’s Gate II: Shadows of Amn
 behavior against the local GemRB oracle. Audit Throne of Bhaal,
 Enhanced Edition, and other game branches separately. Start with the
@@ -8,6 +10,28 @@ specs. Priorities below follow the dependency order for a playable
 campaign.
 
 Run [the executable specification tests](../../../tests/README.md) with `npm run test:docs`. Use `npm run test:docs:coverage` to identify chapters that still need direct cases.
+
+`test:docs` is memory-guarded (rule 22): the npm script launches `scripts/mem-guard.mjs`,
+whose 250 ms process-tree RSS watchdog is the only ceiling that covers a _synchronous_
+allocation spin, and the guard then starts `node --test` with `scripts/test-env.mjs`.
+Never substitute a bare `node --test`: `test-env.mjs` refuses a process the guard did not
+start — it prints `[mem][refused] this test process was not started by the memory guard` and
+exits 70 before any test file is imported, so under `node --test` the runner marks every file
+failed and itself exits 1 — the refusal, not a test, is what failed.
+
+To run one chapter test, keep the guard:
+
+```sh
+npm run mem:guard -- --label docs-<area> --limit 2G -- \
+  node --max-old-space-size=1024 --test \
+  --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs \
+  --import ./scripts/test-assert-bounds.mjs \
+  docs/tests/<section>/<chapter>.test.js
+```
+
+`test-env.mjs` imports the bounds and probe hooks itself, so a guarded run cannot forget
+them; the explicit `--import`s above only mirror what `package.json` passes, and ES modules
+are cached by URL, so they execute once.
 
 ## Setup and evidence
 
@@ -18,7 +42,21 @@ Run [the executable specification tests](../../../tests/README.md) with `npm run
 2. Keep `_blobs_/gemrb-master` read-only. Use the existing specs for
    rules already traced. Open upstream source when a claim is missing,
    suspect, or tied to a different revision. Cite paths relative to
-   `gemrb/`, with function names and line ranges.
+   `gemrb/`, with function names and line ranges. `npm run check` holds the
+   citation itself: `scripts/check-spec-cites.mjs` rejects a named cite
+   whose file is in neither the oracle nor the port, or whose span leaves
+   it; `scripts/check-spec-bare-cites.mjs` rejects a bare span that is one
+   past the end of every candidate file or lands on a blank line in all of
+   them, and prints — without failing on — one with no file named where the
+   reader can see it; `scripts/check-span-edges.mjs` rejects a named span
+   whose first or last line is blank, or whose range ends on a comment that
+   neither leads nor trails the body it bounds; `scripts/check-doc-links.mjs`
+   resolves every relative link and heading anchor; and
+   `scripts/check-doc-commands.mjs` resolves every `npm run` name and
+   `scripts/*.mjs` path. The port's own comments answer to the same law
+   through `scripts/check-oracle-cites.mjs` and `scripts/check-bare-cites.mjs`.
+   They prove a cite is _resolvable_, never that the cited line says what
+   the sentence claims — that stays your job.
 3. Trace each case from the ordinary entry point to the state it changes.
    For example, exercise the browser Attack command, the BCS action
    queue, and the eventual hit or miss. Direct invocation is useful
@@ -76,8 +114,12 @@ Use [character creation](../characters/character-creation.md),
       and starting equipment by campaign. Record absent demo tables and
       test fallbacks separately.
 - [ ] **NEW-04 Placement.** Trace `START` → `STARTARE` and
-      `STARTPOS`, using slot minus one. Verify normal demo slot 1 is
-      AR0602, (3741, 2801), south. Test a different slot, missing rotation,
+      `STARTPOS`: `START`'s row selects the XPOS/YPOS/AREA _labels_,
+      `STARTPOS` is read by those row labels and column `slot − 1`
+      (`core/Game.cpp:395–396` is `ip = InParty - 1`; the column is read at
+      `:419–420`), and `STARTARE` by the
+      AREA label whose first cell is the area. Verify normal demo slot 1
+      is AR0602, (3741, 2801), south. Test a different slot, missing rotation,
       preview, named entrance, and save restore separately.
 - [ ] **NEW-05 Opening.** Boot without an explicit area. Follow the
       authored cutscene, Dimension Door, Disintegrate, Imoen dialogue,
@@ -275,21 +317,36 @@ Use the [HUD and action bar](../interface/message-window-and-action-bar.md) and
 
 ---
 
-## Verification log (grb-js, 2026-11-12, round 178)
+## Where results go
 
-Revision f5d86d6+; demo data (`_blobs_/bg2-demo/game`), BG2 SoA, dev build.
-Focused suites run: the retired sim's `combat.test.js` (18), the retired sim's `defense.test.js`,
-`equipment-effects`, `spell-casting`, `have-spell`; full `npm test` 827,
-`GRB_TEST_DATA=1` 886, e2e 82.
+A case is not evidence until its outcome and reproduction are written down, and
+there is exactly one place for each kind of record (AGENTS.md rule 7):
 
-| Case                  | Outcome  | Evidence                                                                                                                                  |
-| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| COM-02 THAC0/defense  | match    | combat.test.js equality/nat1/nat20/immobile; defense.test.js typed AC, bypass, invis both directions                                      |
-| COM-03 damage         | match    | combat.test.js dice/alt-dice/luck; dmginfo resist <,=,>100% (equipment-effects)                                                           |
-| COM-04 criticals      | partial  | nat-20 now emits `critical` on hit/kill + host screen shake (Actor.cpp:9914); full crit multiplier/protection still a gap                 |
-| MAG-01 HaveSpell      | mismatch | sim accepts known OR memorized regardless of usable flag; GemRB Spellbook.cpp:281–301 checks usable memorized only (open, see gap review) |
-| ITEM-02 equip effects | partial  | registered opcodes apply; unregistered stay inert (EffectQueue.cpp:1228 parity) — opcode census is the fix path                           |
-| HUD-01/03 input       | match    | round 177 exact GemRB mouse schema + combat harness e2e                                                                                   |
+- **A discrepancy against the oracle** — open, disproven or fixed — is a row in
+  [found issues](../../found-issues.md), with the timestamp, severity,
+  subsystem, port location, oracle cite and the test that pins the fix
+  (rule 18). Fixed rows move to the
+  [archive](../../found-issues-archive.md).
+  The row is a markdown table line under a `## <ISO timestamp>Z · <title>` heading, with
+  the columns `id`, `severity`, `subsystem · port location`, `oracle cite`, `finding` and
+  `status`, and the **last** cell is the status: a disposition (`open`, `fixed`, `disproven`,
+  `verified`, prose allowed after it), last rather than sixth because a finding may
+  quote code containing `|`. `npm run check:ledger` (`scripts/check-found-issues.mjs`)
+  reads the ledger that way and fails on four bookkeeping slips — one Id both open and
+  resolved in the same file, a live `open` while the archive already records the fix,
+  one Id resolved twice with different dispositions, and a `fixed` row still in the live
+  file (`FIXED_CEILING` is 0, since a fixed row moves to the archive verbatim in the
+  round that fixes it). It counts through floors
+  (1496 rows across live + archive, 1444 in the archive), so a parse that stops seeing
+  rows fails instead of reporting a clean ledger (`scripts/check-found-issues.mjs:37–38,95–107,122–167`).
+- **A choice the audit forced** (a deviation, a port decision, a data-layout
+  answer) is a dated entry in [decisions](../../decisions.md).
+- **Progress** is never written here: it lives in the generated
+  [port status](../../port-status.md) and the [file index](../../port-files.md).
+- **A rule that became checkable** gets a chapter test under
+  [docs/tests](../../../tests/README.md), linked from its specification page.
+  `npm run test:docs:coverage` lists the pages that still have no executable
+  check, so an audit that pins nothing is visible instead of implied.
 
-Unverified/missing cases remain unchecked above; see
-[gameplay-gap-review.md](../../archive/gameplay-gap-review.md) for the prioritized fix list.
+A checked box therefore means "the evidence above is recorded somewhere a later
+reader can find and rerun", not "the behavior was watched once".

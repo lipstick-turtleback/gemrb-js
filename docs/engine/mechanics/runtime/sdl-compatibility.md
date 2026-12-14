@@ -1,6 +1,11 @@
 # SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2
 
-Status: drawing and input paths ported and pinned (2026-11-28); input senders follow SDL_mouse.c/SDL_keyboard.c (2026-12-12, r2320). The GL branch is pending.
+[Executable tests](../../../tests/runtime/sdl-compatibility.test.js) · [Boot order](boot-order.md) · [Platform interface](../../platform-interface.md) · [Specification](../index.md)
+
+Status: **law, verified against `_blobs_/gemrb-master/gemrb`**. What the port implements is
+not restated here ([port files](../../port-files.md)); § Input names the event branches the
+ported driver does not have, and the senders that are there follow `SDL_mouse.c` /
+`SDL_keyboard.c` (2026-12-12, r2320).
 
 ## Idea
 
@@ -23,15 +28,20 @@ engine Video (core/Video/Video.js)
 
 ## Which upstream branch
 
-`OPENGL_BACKEND` defaults to `None` (`CMakeLists.txt:53`), so the port takes every
-`#else` of `#if USE_OPENGL_BACKEND`:
+`OPENGL_BACKEND` defaults to `None`: `SET(OPENGL_BACKEND "None" CACHE STRING …)` sits in
+the build's top-level `CMakeLists.txt:53`, one level above the `gemrb/` root this page
+cites from (`../CMakeLists.txt:53` = `_blobs_/gemrb-master/CMakeLists.txt:53`; the value
+is validated by `../cmake/Helpers.cmake:287–299`). Everything under `gemrb/` only _tests_ it
+(`CMakeLists.txt:29–31` for the shader bundle, `plugins/SDLVideo/CMakeLists.txt:15–30`
+for the GL sources). So the default build compiles the `#else` of every
+`#if USE_OPENGL_BACKEND`, and that is the branch this port mirrors:
 
 - Stencils: scratch buffer cleared, sprite copied, stencil copied with
   `stencilAlphaBlender` (dst alpha ×= 1 − stencil alpha), scratch copied to the target
   (`SDL20Video.cpp:400–432`). Only the alpha channel is a stencil; `Map::DrawStencil`
   dithers into alpha for this reason (`core/Map.cpp:2364`).
 - GREY/SEPIA/COLOR_MOD/ALPHA_MOD of paletted sprites: palette reshading in
-  `SDLSurfaceSprite2D::PrepareForRendering` (`SDLSurfaceSprite2D.cpp:203–240`). RGBA
+  `SDLSurfaceSprite2D::PrepareForRendering` (`SDLSurfaceSprite2D.cpp:200–237`). RGBA
   sprites get colour/alpha mod from `SDL_SetTextureColorMod/AlphaMod` only. GREY on
   RGBA sprites therefore does nothing on this path, exactly as in a default GemRB build.
 - Brightness/contrast (`SetGamma`) are stored but only the GL shader consumes them.
@@ -68,8 +78,8 @@ printable key while text input is on, key-ups on focus loss). Explicit
 `SDL_CaptureMouse` (`EventMgr.cpp:259–274`) maps to Pointer Events capture of the canvas
 for the latest press (`canvasMouseCapture`, `platform-web/video.js`); a press already
 released by the time the engine polls it needs no capture. `SDLVideoDriver::PollEvents`
-runs inside `SwapBuffers` and the ported `ProcessEvent` chain (`SDL20Video.cpp:829–1018`
-→ `SDLVideo.cpp:149–258`, `TranslateKeycode`, `BlocksEvents`) dispatches to `EventMgr`;
+runs inside `SwapBuffers` and the ported `ProcessEvent` chain (`SDL20Video.cpp:856–1035`
+→ `SDLVideo.cpp:143–272`, `TranslateKeycode`, `BlocksEvents`) dispatches to `EventMgr`;
 `WindowManager` routes to CHU windows and `gameWin`'s `GameControl`. Upstream reads
 `SDL_GetModState()` when an event is processed, not when it was queued. `core->` state the
 driver needs (game control, movie player, AskAndExit, pause, music, config) arrives
@@ -89,7 +99,8 @@ SDL behaviour the input path keeps (round r1330):
   `state`. `SDL_PollEvent` turns the caller's event into views over one buffer, so union
   aliases read as in C (`event.jdevice.which`, `event.key.keysym.sym` on any event) and a
   reused event never keeps stale members. Floats are C floats. `makeSDLEvent()` builds one
-  for tests.
+  for tests (a module export of `SDL_event_union.js`, not a member of the `createSDL()`
+  object).
 - Touch: FINGERUP reports the finger's last position (`SDL_SendTouch`: `finger->x/y`) and
   finger events carry the window id (r2321).
 - Touch: the adapter feeds touch pointers as SDL touch device 1 (`Emscripten_HandleTouch`:
@@ -111,7 +122,13 @@ SDL behaviour the input path keeps (round r1330):
   A removal first recenters an opened controller (`RecenterGameController`: button-ups,
   non-zero axes to 0), then REMOVED goes out for any removed joystick while the
   game-controller subsystem is up. Axis and button events go to opened controllers only;
-  `SDL_GameControllerGetButton/GetAxis` read the last values sent (r2321).
+  `SDL_GameControllerGetButton/GetAxis` read the last values sent (r2321). Pinned by
+  `packages/platform-web/test/sdl-gamepad.test.js:97–121`: a pad that reports **no** mapping
+  (`mapping: ""`) still opens as a game controller, `SDL_GameControllerName` answers
+  `"Standard Gamepad"` (`EMSCRIPTEN_DEFAULT_MAPPING_NAME`,
+  `packages/platform-web/src/sdl-gamepad.js:45`), and button 1 becomes
+  `SDL_CONTROLLER_BUTTON_B`. The header itself is Emscripten's, not this tree's; the adapter
+  cites the one mapping line rather than shipping it.
 - Subsystems (r2321, `SDL.c`): reference counted per flag (`SDL_SubsystemRefCount`,
   saturating at 255), in SDL's init order (EVENTS, TIMER, VIDEO, AUDIO, JOYSTICK,
   GAMECONTROLLER) and quit order. VIDEO, AUDIO and JOYSTICK imply EVENTS; GAMECONTROLLER
@@ -156,7 +173,7 @@ SDL behaviour the input path keeps (round r1330):
 - The clipboard: `@grb/sdl` keeps a mirror of the system clipboard that the host feeds
   from `paste`/`copy`/`cut` events (`setClipboardMirror`). A browser hands clipboard text
   over only in the `paste` event that follows the Ctrl+V keydown, while GemRB reads
-  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1027`). So `sdl-input.js`
+  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1024`). So `sdl-input.js`
   holds the Ctrl+V `SDL_KEYDOWN` until its paste event has filled the mirror (or the
   task ends without one) and then delivers it, and the driver's own paste branch runs
   as on desktop SDL. No synthetic `SDL_TEXTINPUT` is made. GemRB tests only `KMOD_CTRL`, but
@@ -172,20 +189,62 @@ SDL behaviour the input path keeps (round r1330):
 - The display is created at the host's video mode (`createSDLVideo` `width`/`height`),
   with the refresh rate measured from `requestAnimationFrame` beforehand (bounded, 0 if
   rAF stalls). A hidden page waits until it is visible before sampling: at 0 Hz GemRB's
-  `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:246–255`), and
+  `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:246–254`), and
   text input would stay on (r2321, SWA-20).
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.
+
+## Proxy surface and its gaps
+
+Rule 23 asks the proxy for **every capability the ported driver calls**, and
+that is checkable instead of asserted: `docs/tests/runtime/sdl-compatibility.test.js`
+scans `plugins/SDLVideo` + `plugins/SDLAudio` (16 files today) for `SDL.SDL_x(` and
+`SDL.SDL_X` and finds 95 calls and 82 constants on a bare `createSDL()` object — none
+missing. Those counts are measurements, not a contract: the test asserts the closure
+(every name the driver uses is present) and only floor-checks the size. Existence is the law here; each function's SDL semantics are pinned
+by the proxy's own suite under `packages/sdl/test`.
+
+**One family of SDL2's API is not supplied**: the `SDL_GL_*` set — only the
+`SDL_WINDOW_OPENGL` flag exists. That matches the branch the port mirrors — the
+`#else` of `USE_OPENGL_BACKEND` (§ _Which upstream branch_) — so the ported paths never
+ask, and nothing in `plugins/SDLVideo` reads an `SDL_GL_*` name.
+
+**`SDL_Quit` is supplied** (since 2026-12-14): it is `SDL_QuitSubSystem` over
+the whole init set, innermost first (`SDL.c`), and the instance's refcount table
+(`packages/sdl/src/index.js:222–235`, a `Uint8Array(32)` indexed by the flag's most
+significant bit and saturating at 255) makes it idempotent and re-openable. GemRB's driver never calls it, so it is a host
+convenience rather than a driver need; `packages/sdl/test/sdl-quit.test.js`
+pins the contract.
+
+**Two host hooks are optional, and absence is a refusal rather than a silent
+no-op.** `SDL_SetWindowFullscreen` without `host.setFullscreen`, and
+`SDL_CaptureMouse` without `host.captureMouse`, return `-1` and set
+`SDL_GetError()` to `"<name> is not supported"` (`SDL_Unsupported`,
+`packages/sdl/src/SDL_error.js:42–43`, used at `packages/sdl/src/index.js:587`
+and `:598`). Both are harmless in the driver as written: `SDL_SetWindowFullscreen`
+is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1085–1087`), and the
+`SDL_CaptureMouse` return is ignored outright (`:1114`), so a refused capture
+simply leaves the canvas uncaptured. The `SDL_CaptureMouse` message is pinned by
+`packages/sdl/test/r1345-sdl-error-paths.test.js:110`.
+
+The same test pins the headless contract behind "`createSDL()` without hooks
+keeps Node runs working": no host, no logger, no video, no audio → `SDL_GetError()`
+empty, `SDL_WasInit(0) == 0`, `SDL_NumJoysticks() == 0`, an empty clipboard,
+`SDL_CreateWindow` refuses with "Video subsystem has not been initialized"
+until `SDL_Init(SDL_INIT_VIDEO)` — after which the dummy driver hands out a
+window and a software renderer whose clear/present are no-ops — and a pushed
+`SDL_Event` round-trips through `SDL_PollEvent` with its union aliases intact
+(`event.jdevice.which` reads the same bytes as a key event's modifiers).
 
 ## The Pixi backend
 
 GemRB's `srcBlender`, `dstBlender`, `oneMinusDstBlender` and `stencilAlphaBlender`
 (`SDL20Video.cpp:40–58`) are arbitrary factor pairs. Pixi's named blend modes do not
 cover them, but `GlStateSystem.setBlendMode` reads an open `blendModesMap` and applies
-an entry with `blendFuncSeparate`/`blendEquationSeparate` (pixi.js
-`GlStateSystem.mjs:147–167`). `render/pixi.js` registers each decomposed SDL mode there as
-`sdl-<factors>`, so every mode is exact. Each SDL draw is a Pixi `Mesh` with one shader
+an entry with `blendFuncSeparate`/`blendEquationSeparate`; `render/pixi.js:10–12` states
+that contract and `render/pixi.js:95` registers each decomposed SDL mode in
+`blendModesMap` as `sdl-<factors>`, so every mode is exact. Each SDL draw is a Pixi `Mesh` with one shader
 (texel × vertex colour, non-premultiplied, the SDL GLES2 math); meshes queue per target
 and render at SDL's flush points (target switch, texture update/destroy, readback,
 clear, present). The clip rect is a shader scissor: fragments outside the clip box are
@@ -210,16 +269,16 @@ input path) were retired in r2324; the SDL driver is the only one
 `plugins/SDLAudio` calls SDL2 and SDL_mixer as upstream does. `@grb/sdl` keeps these
 SDL_mixer 2.x semantics (`SDL_mixer.js`), and the driver relies on each of them:
 
-| Law                                                                                                                                           | Source            | Why GemRB depends on it                                                                                 |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------- |
-| `Mix_PlayChannel(-1)` scans `reserved..num_channels` for a channel that is not playing; none → "No free channels available", -1 (no stealing) | mixer.c           | `Enqueue` logs `Error playing channel!` and drops the sound (SDLAudio.cpp:112–116)                      |
-| Playing on a busy channel calls the finished callback for the old chunk first                                                                 | mixer.c           | `ChannelManager::finishedCallback` erases the old owner before the `emplace` (ChannelManager.cpp:44–62) |
-| A finished channel loses its effects (`_Mix_remove_all_effects`)                                                                              | mixer.c           | `Enqueue` re-applies `Mix_SetPosition` via `ConfigChannel` after every play                             |
-| `Mix_SetPosition` stereo: the far ear is attenuated by quadrant, the distance is scaled by `(255 − d)/255`, and L/R are swapped past 180°     | effect_position.c | GemRB's "+180° when the hardware reports 2 channels" (SDLAudio.cpp:28–29)                               |
-| `Mix_FadeOutChannel` ramps the channel volume on `SDL_GetTicks`, halts at the end and restores `fade_volume_reset`                            | mixer.c           | `StopLooping` (SDLAudio.cpp:167–175)                                                                    |
-| A `Mix_HookMusic` hook runs in every callback, before the channels; `Mix_PauseMusic`/`Mix_HaltMusic` only touch SDL_mixer's own music player  | mixer.c, music.c  | the music `RingBuffer` drain (SDLAudio.cpp:302–316)                                                     |
-| `checkchunkintegral` trims `alen` to whole frames and refuses an empty chunk                                                                  | mixer.c           | `LoadSound`'s `len * len_ratio` resize (SDLAudio.cpp:395–396)                                           |
-| Integer mixing uses `ADJUST_VOLUME` (`s * v / 128`, truncating) and clamps                                                                    | SDL_mixer.c       | chunk × channel volumes (SDLAudio.cpp:107, 156)                                                         |
+| Law                                                                                                                                           | Source            | Why GemRB depends on it                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `Mix_PlayChannel(-1)` scans `reserved..num_channels` for a channel that is not playing; none → "No free channels available", -1 (no stealing) | mixer.c           | `Enqueue` logs `Error playing channel!` and drops the sound (SDLAudio.cpp:114–117)                            |
+| Playing on a busy channel calls the finished callback for the old chunk first                                                                 | mixer.c           | `ChannelManager::finishedCallback` erases the old owner before the `emplace` (ChannelManager.cpp:44–49,61–65) |
+| A finished channel loses its effects (`_Mix_remove_all_effects`)                                                                              | mixer.c           | `Enqueue` re-applies `Mix_SetPosition` via `ConfigChannel` after every play                                   |
+| `Mix_SetPosition` stereo: the far ear is attenuated by quadrant, the distance is scaled by `(255 − d)/255`, and L/R are swapped past 180°     | effect_position.c | GemRB's "+180° when the hardware reports 2 channels" (SDLAudio.cpp:29–30)                                     |
+| `Mix_FadeOutChannel` ramps the channel volume on `SDL_GetTicks`, halts at the end and restores `fade_volume_reset`                            | mixer.c           | `StopLooping` (SDLAudio.cpp:170–177)                                                                          |
+| A `Mix_HookMusic` hook runs in every callback, before the channels; `Mix_PauseMusic`/`Mix_HaltMusic` only touch SDL_mixer's own music player  | mixer.c, music.c  | the music `RingBuffer` drain (SDLAudio.cpp:300–314)                                                           |
+| `checkchunkintegral` trims `alen` to whole frames and refuses an empty chunk                                                                  | mixer.c           | `LoadSound`'s `len * len_ratio` resize (SDLAudio.cpp:394–398)                                                 |
+| Integer mixing uses `ADJUST_VOLUME` (`s * v / 128`, truncating) and clamps                                                                    | SDL_mixer.c       | chunk × channel volumes (SDLAudio.cpp:107, 156)                                                               |
 
 Host limits (recorded in the driver header and in decisions.md r1698):
 
@@ -232,4 +291,4 @@ Host limits (recorded in the driver header and in decisions.md r1698):
 - One script processor at a time: a reopen detaches the previous one first, and a refused
   `createScriptProcessor` fails the open with a logged reason (r2320).
 - The browser device runs at 22050 Hz (SDLAudio's rate). At other rates, SDLAudio's
-  `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:240).
+  `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:239).

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Host game-UI renderer: decode a CHU window (background MOS and controls)
-// into a canvas using the ported CHUImporter/Font/BAM/MOS pipeline. This is
-// the view projection of the engine's GUI model (rule 5); the engine owns the controls.
+// Host CHU plumbing: mounts the engine's `WindowManager`, loads the CHU pack (CHUImporter)
+// and carries the hook bag (`guiHooks.windowServices`). It draws nothing — the engine's
+// `drawWindows` paints every window and composites the stack in `apps/game/main.js`.
 
 import {
 	AudioPreset,

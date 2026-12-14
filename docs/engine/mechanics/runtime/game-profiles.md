@@ -1,6 +1,6 @@
 # Game profiles, detection and expansion checks
 
-[Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
+[Executable tests](../../../tests/runtime/game-profiles.test.js) · [Installation census](../../../tests/runtime/game-profiles.install.test.js) · [INI census](../../../tests/runtime/game-profiles.ini.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
 
 **Question.** Given a configuration, an installation and available resources, which behavior should run? Preserve four independent answers. A game can share another game's window layout while loading its own tables and campaign.
 
@@ -17,11 +17,11 @@ Use the internal names literally. `bgee` means the first Baldur's Gate Enhanced 
 
 In the GUI script initialization path, run detection only for GameType exactly equal to `auto`. An explicit string bypasses the vote. The detector enumerates subdirectories of GUIScripts and attempts their Autodetect.py files. The check is per module, so finding a match does not stop enumeration. If directory enumeration cannot begin, return false. If no hint wins, report failure and leave the configuration unchanged. If a hint wins, assign its type and return true. The caller proceeds to resolve the script path.
 
-GemRB `plugins/GUIScript/GUIScript.cpp:13215–13233` and `GUIScript.cpp:13256–13280`. Hint state is external to the enumeration loop (`GUIScript.cpp:12654–12684`). On a fresh process the winner is empty and its weight is zero. Replace both only for a strictly greater weight. An equal weight keeps the first result. Record traversal order for ambiguous data. Re-running a loop with retained hint state is different from a fresh process.
+GemRB `plugins/GUIScript/GUIScript.cpp:13215–13218` and `GUIScript.cpp:13256–13279`. Hint state is external to the enumeration loop (`GUIScript.cpp:12654–12685`). On a fresh process the winner is empty and its weight is zero. Replace both only for a strictly greater weight. An equal weight keeps the first result. Record traversal order for ambiguous data. Re-running a loop with retained hint state is different from a fresh process.
 
 ### Resource probes
 
-Build an uppercase set of immediate names under GamePath. For a root entry whose uppercase name is DATA, add the immediate names inside it instead. Do not descend again. For each requested triple of name, extension and resource type, check the uppercase filename first. On a miss ask HasResource(name, type, true). The final argument requests a silent probe. Stop that list on the first failure. An empty list passes. A KEY listing alone does not model this operation. See `GUIScripts/AutodetectCommon.py:10–34`.
+Build an uppercase set of immediate names under GamePath. For a root entry whose uppercase name is DATA, add the immediate names inside it instead. Do not descend again. For each requested triple of name, extension and resource type, check the uppercase filename first. On a miss ask HasResource(name, type, true). The final argument requests a silent probe. Stop that list on the first failure. An empty list passes. A KEY listing alone does not model this operation. See `GUIScripts/AutodetectCommon.py:9–34`.
 
 Let **base** mean all three of START.CHU, STARTPOS.2DA and STARTARE.2DA. Each row describes its own module. A successful BG1 row can coexist with the other rows.
 
@@ -105,25 +105,65 @@ Read [detectGameType and readEngineMode](../../../../packages/engine/src/core/Re
 | unset         | first line is a Lua comment containing engine_mode = 0 | bgee                           |
 | unset         | no engine.lua                                          | bg2                            |
 
-[Detection tests](../../../../packages/engine/test/r2004-gametype-autodetect.test.js) cover precedence, weights and failure. [EE profile tests](../../../../packages/engine/test/r2275-iwdee-profile.test.js) cover the modes and table composition.
+The [executable tests](../../../tests/runtime/game-profiles.test.js) pin this table row by row, plus the scanner's own quirks (the first line containing the substring wins, even a commented one, and a malformed first candidate ends the search instead of falling through). [Detection tests](../../../../packages/engine/test/r2004-gametype-autodetect.test.js) cover precedence, weights and failure. [EE profile tests](../../../../packages/engine/test/r2275-iwdee-profile.test.js) cover the modes and table composition.
 
 ## Profile, script and table selection
 
-GemRB uses the engine_name entry to locate home overrides (`core/Interface.cpp:217–253`). Start at the user profile root. Stop this home branch if the root is empty or the installation lacks engine.lua. Read the first line containing engine_name and extract its double-quoted value using the line scanner. For an empty result or failed open use the folder named `Infinity Engine - Enhanced Edition` and attempt to create it. For a nonempty name append it directly. Require an existing directory before setting GameProfile. An invalid home path does not choose a different GameType.
+GemRB uses the engine_name entry to locate home overrides (`core/Interface.cpp:217–251`). Start at the user profile root. Stop this home branch if the root is empty or the installation lacks engine.lua. Read the first line containing engine_name and extract its double-quoted value using the line scanner. For an empty result or failed open use the folder named `Infinity Engine - Enhanced Edition` and attempt to create it. For a nonempty name append it directly. Require an existing directory before setting GameProfile. An invalid home path does not choose a different GameType.
 
-Look up game-specific GUI modules before generic modules. Never use the GUI alias to select the data overlay. GemRB `GUIScript.cpp:13220–13245`, `Interface.cpp:347–360` and `Interface.cpp:388–402`. The table below describes the JS maps, including missing per-type entries. Shared sources still apply.
+Look up game-specific GUI modules before generic modules. Never use the GUI alias to select the data overlay. GemRB `GUIScript.cpp:13220–13233`, `Interface.cpp:342–347` and `Interface.cpp:393–402`. The table below describes the JS maps, including missing per-type entries. Shared sources still apply.
 
-| Type  | GUI directory | High-priority port override | Low-priority port tables                          |
-| ----- | ------------- | --------------------------- | ------------------------------------------------- |
-| bg1   | bg1           | no named set                | no named set                                      |
-| bg2   | bg2           | bg2                         | bg2                                               |
-| iwd   | iwd           | no named set                | no named set                                      |
-| how   | iwd           | no named set                | no named set                                      |
-| bgee  | bg2           | bgee with EE itemtype       | bgee                                              |
-| bg2ee | bg2           | bg2ee                       | bg2ee                                             |
-| iwdee | bg2           | bgee with EE itemtype       | iwd, overlaid with bg2ee, then IWD:EE adaptations |
+| Type  | GUI directory | High-priority port override      | Low-priority port tables                          |
+| ----- | ------------- | -------------------------------- | ------------------------------------------------- |
+| bg1   | bg1           | bg1 (bg2's two files, see below) | bg1                                               |
+| bg2   | bg2           | bg2                              | bg2                                               |
+| iwd   | iwd           | iwd (3 files, iwd's = how's)     | iwd                                               |
+| how   | iwd           | how (3 files, how's = iwd's)     | how                                               |
+| iwd2  | iwd2          | iwd2 (3 of upstream's 4 files)   | iwd2                                              |
+| bgee  | bg2           | bgee with EE itemtype            | bgee                                              |
+| bg2ee | bg2           | bg2ee                            | bg2ee                                             |
+| iwdee | bg2           | bgee with EE itemtype            | iwd, overlaid with bg2ee, then IWD:EE adaptations |
+| pst   | pst           | pst (7 files)                    | pst                                               |
 
-The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
+The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The [executable tests](../../../tests/runtime/game-profiles.test.js) check the map keys — nine types have a named override set (`bg1`, `bg2`, `bg2ee`, `bgee`, `how`, `iwd`, `iwd2`, `iwdee`, `pst`) and nine have named low-priority tables, so no upstream type is left without a set — that bgee and iwdee carry the EE itemtype table, that a bg2ee-overlapping iwdee entry is bg2ee's while the adaptation layer still pins randitem back to IWD, and that a mount with no pack of its own — now only a game id upstream does not ship — still gets the shared one, after it where both exist. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
+
+Every upstream override directory is now vendored. PST's was the last (wave 23): 7 files,
+13 135 B of payload — `ar1200.ini` (112 B), `cannon.mve` (100 B), `drmtxt2.2da` (0 B),
+`efftext.2da` (12 B), `rndtreas.2da` (1 834 B), `spwi506.spl` (298 B) and `wmmos1.mos` (10 779 B).
+Six of those payloads are unique to the pack; `drmtxt2.2da` is the zero-byte placeholder `iwd`,
+`iwd2` and `how` also carry, and `ar1200.ini` is CRLF, which the generator carries as base64 so the
+bytes stay exact rather than being normalised, and [the PST override
+test](../../../../packages/engine/test/pst-override.test.js) pins the seven payloads, the six
+unique ones and the mount order. Classic IWD and Heart of Winter joined both columns
+in wave 22 (OVR-HOW-1, UNHARDCODED-HOW-1): three override files each, 1 219 B payload (`baldur.bcs`
+994 B, `drmtxt2.2da` 0 B, `efftext.2da` 225 B), and the two directories are byte-identical to each
+other, so that pair of keys buys presence the way OVR-BG1-1's `bg1` row does. Read every size on
+this page as payload bytes; a directory's `du` figure is block-rounded and is not a spec number.
+
+The low-priority column carries the behaviour. Classic IWD's pack is 387 files / 430 362 B
+payload (384 of them absent from `shared`, which holds no `gemrb.ini` at all), and
+`unhardcoded/iwd/gemrb.ini` differs from `bg2`'s in **49 of the 112 keys** both files name — `INIConfig`
+`icewind.ini` vs `baldur.ini` (`iwd/gemrb.ini:53`, `bg2/gemrb.ini:53`), `StepTime` 637 vs 566
+(`iwd/gemrb.ini:61`), `MaxFXOpcode` 265 vs 317 (`iwd/gemrb.ini:64`), `TextScreenSpeed` 100 vs 175
+(`iwd/gemrb.ini:67`), `WindowTitle` (`iwd/gemrb.ini:70`), `HasEXPTABLE` 1 vs 0 (`iwd/gemrb.ini:105`),
+`HasSongList` 0 vs 1 (`iwd/gemrb.ini:114`). HoW's own is 390 files / 340 475 B payload: 372 of the
+386 names it shares with `iwd` are byte-identical and 14 differ, its `gemrb.ini` differs from
+`bg2`'s in 49 of its own 111 keys and from `iwd`'s in 5: `MovieFont` `NORMAL` vs `REALMS2`
+(`how/gemrb.ini:43`), `MaxFXOpcode` 296 vs 265 (`how/gemrb.ini:64`), `WindowTitle` "Icewind
+Dale: Heart of Winter" (`how/gemrb.ini:70`), `HasSpecificDamageBonus` 1 vs 0
+(`how/gemrb.ini:116`) and `SelectiveMagicRes` 1 vs 0 (`how/gemrb.ini:148`); iwd also has `DamageInnocentRep = 1`
+(`iwd/gemrb.ini:161`), which how's file omits. The three counts are re-derived by [the INI census](../../../tests/runtime/game-profiles.ini.test.js),
+which reads the files through the engine's own INI reader (`INIImporter.cpp:12–59`) rather than
+diffing text, so a diff's line count cannot stand in for a key count. Its clock reads
+`7/70/100/75` where `bg2` reads `6/60/100/150` ([the clock](clocks.md)). Pinned by
+[the IWD profile test](../../../../packages/engine/test/iwd-profile.test.js) and [the HoW profile
+test](../../../../packages/engine/test/how-profile.test.js), each including the byte-identical
+IWD:EE composition they must not disturb. BG1's own override set is two files and both are
+byte-identical to `bg2`'s copies (`efftext.2da` 225 B, `minorglb.vvc` 492 B), so its row is about
+presence: without the key a BG1 game mounted neither. Its low-priority set is the one that matters
+for behaviour — `unhardcoded/bg1/gemrb.ini:143` sets `RandomBanterDialogs = 1` where
+`bg2/gemrb.ini:144` sets 0 (ledger BG1PROF-1, pinned by [the profile
+test](../../../../packages/engine/test/bg1-profile.test.js)).
 
 ## Campaign predicates
 
@@ -165,5 +205,7 @@ Read-only observations on 2026-12-13. Count raw KEY rows before filtering. For e
 | IWD:EE       |    37684 | 2      | howseer                | HOWPARTY        | WORLDM25 and AR9700, no EXPMAP |
 
 All four indices contain every base marker, KITLIST and SONGLIST. None contains EXPTABLE.2DA or MUSIC.2DA. A detector limited to the five classic BG2 KEY markers would therefore vote bg2 for every row. That is a counterfactual using raw indices, not a claim about a live boot. Classic BG1, full classic BG2 and classic IWD were not measured here.
+
+The [installation census](../../../tests/runtime/game-profiles.install.test.js) re-derives every cell of the table above from the four trees — raw KEY row count (header offset 12, sentinel included), the mode read out of `engine.lua`, the four movie markers and the WeiDU/expansion markers by `(name, type)` — so `node --test docs/tests/runtime/game-profiles.install.test.js` is the one command behind these numbers. It also checks the two digests below.
 
 The demo KEY SHA-256 is `09ca36c33160a888c9fc7fe584e45f08e01c675a2ac809c5aaa92790b766f9df`. BG:EE is `728f50c48187f3a095e262fc2cc9e43004b4519ae9b96dd6c2615aeae4f85bce`. See [the archive survey](../resources/resource-archives.md#reproducible-installation-observations) for BG2:EE and IWD:EE fingerprints.

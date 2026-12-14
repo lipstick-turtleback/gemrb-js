@@ -1,6 +1,6 @@
 # BCS script execution
 
-[Executable tests](../../../tests/scripting/bcs-interpreter.test.js)
+[Executable tests](../../../tests/scripting/bcs-interpreter.test.js) · [Record laws](../../../tests/scripting/bcs-interpreter.records.test.js) · [Evaluation laws](../../../tests/scripting/bcs-interpreter.blocks.test.js) · [Target resolution](../../../tests/scripting/bcs-interpreter.targets.test.js) · [Dispatch laws](../../../tests/scripting/bcs-interpreter.dispatch.test.js) · [Range units](../../../tests/scripting/bcs-interpreter.ranges.test.js)
 
 [Specification](../index.md) · [Registrations](registrations.md) · [Action queue](action-queue.md) · [Events](events.md) · [Timers](script-timers.md) · [Object selectors](object-selectors.md)
 
@@ -48,7 +48,7 @@ BCS and BS requests. Slot 4 selects the BS type for a party AI request.
 A missing or invalid resource leaves the slot inert and is retried on a
 later load. Clearing a slot with an empty name or `NONE` releases its
 reference. Library mode allows `NONE` as a resource name
-(`GameScript.cpp:1804–1849`, `Scriptable.cpp:120–138`).
+(`GameScript.cpp:1804–1849`, `core/Scriptable/Scriptable.cpp:120–138`).
 
 `Object` owns ten IDS fields, five filters, a rectangle and the unioned
 name/variable/resref string (`GameScript.h:121–139`). `Trigger` and `Action`
@@ -73,7 +73,7 @@ once on disposal (`GameScript.cpp:1804–1849`).
   width and height. The quoted name comes next, followed by trailing IDS
   values. BG2 has seven IDS values and five filters. IWD2 puts eight
   IDS values up front and two after the name
-  (`GameScript.cpp:1670–1700`, `ParseBCS.cpp:48–101`).
+  (`GameScript.cpp:1670–1696`, `ParseBCS.cpp:48–101`).
 - Object integers scan digits and minus signs up to 32 bytes, then consume
   one separator even if the token was empty. The IWD2 object name
   `"0.0.0.0 "` resets to empty. A selector is null if its name, first
@@ -98,7 +98,13 @@ once on disposal (`GameScript.cpp:1804–1849`).
   `gemtrig.ids:3`).
 - Response weights and action IDs parse as saturated unsigned decimal
   values of 8 and 16 bits respectively. Actions follow only when `AC`
-  immediately follows the weight. Three selectors precede int0, x, y,
+  immediately follows the weight. Each action's parameter line is followed by
+  one more line that the reader consumes without validating: a bare `AC` line
+  between actions, and the `RE` that ends the response after the last one
+  (`ParseBCS.cpp:266–269`). That is why the example above has no `AC` line of
+  its own — its single action is followed by `RE` directly — and why a
+  multi-action response written without the separators misparses every action
+  after the first. Three selectors precede int0, x, y,
   int1 and int2. Invalid action IDs at or above 500 become zero.
   `AF_SCRIPTLEVEL` marks int0 as -1 until execution. `AF_HAS_OBJECT` marks
   `ACF_MISSING_OBJECT` when the first two slots are empty. All compiled
@@ -106,8 +112,13 @@ once on disposal (`GameScript.cpp:1804–1849`).
 - Trigger and action strings are lowercased. An empty first quoted string
   makes the C scanset stop, leaving the second string empty. The JS reader
   bounds fixed-width string writes, checks layout counts and stops reading
-  actions at EOF if a response is truncated. Invalid trigger IDs are
-  discarded without indexing the flags table
+  actions at EOF if a response is truncated. Upstream stamps
+  `TF_MISSING_OBJECT` from `triggerflags[triggerID]` **before** it discards an
+  ID at 300 or above (`ParseBCS.cpp:131` then `:136`), and `triggerflags` is a
+  300-entry `std::array` (`GSUtils.h:38`), so a corrupt ID is an out-of-bounds
+  read; the port tests the ID first (`ParseBCS.js:232`), and the [records
+  test](../../../tests/scripting/bcs-interpreter.records.test.js) pins that order
+  with a flags table that throws when indexed out of range
   (`ParseBCS.cpp:115–138, 241–267`, `GameScript.h:89`).
 
 ## 2. Script slots
@@ -121,8 +132,9 @@ SCR_DEFAULT 7, MAX_SCRIPTS 8`. The ordinary area script uses slot zero. Actors h
 Each active `GameScript::Update` with a loaded script draws
 [`RandomNumValue`](../runtime/random-draws.md#script-visible-randomness) once. Trigger handlers share it across the blocks evaluated
 by that invocation. A fresh block can replace a busy queue only when
-the sender is interruptible and the block differs from the last one selected.
-Otherwise the update sets `done` and returns false. A continued block leaves
+the sender is interruptible and the block differs from the last one selected —
+it calls `Stop()` first (`GameScript.cpp:1913`), which clears the queue with
+cancellation mode zero and drops the path. Otherwise the update sets `done` and returns false. A continued block leaves
 the queue and the recorded block index alone. The continue value can carry
 into the next script slot (`GameScript.cpp:1859–1927`).
 
@@ -190,7 +202,7 @@ malformed actions.
 - Integer parameters use the prototype's optional IDS suffix and accept a
   numeric token first. Point coordinates always parse as decimal.
   Values after the second integer overwrite the third integer slot
-  (`ParseText.cpp:28–79,185–205,357–377`).
+  (`ParseText.cpp:28–78,185–205,357–377`).
 - Objects use script names, the dialog-specific IDS field order or
   innermost-first filters. A bracket nested under filters can leave
   `-1` as the first filter when the empty object token misses the IDS
@@ -227,6 +239,15 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 7. Tests
 
+- The record laws of section 1 are pinned case by case in the [records
+  test](../../../tests/scripting/bcs-interpreter.records.test.js): ID masking and
+  the 300 discard, the `NextTriggerObject` carry-over, weight and action-id
+  saturation, and the metadata flags. The evaluation laws of section 3 — the OR
+  group, the weighted/case response set and the two `Continue()` forms — are in
+  the [blocks test](../../../tests/scripting/bcs-interpreter.blocks.test.js). The
+  `GetScriptableFromObject` operand law of section 9 (empty → sender,
+  named-unresolvable → null, no handler fallback) is in
+  [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js).
 - Parse the synthetic block in section 1. Assert one condition, one weight-100 response, three null selectors, int0 = 2 and action ID 83. See the [stream tests](../../../../packages/engine/test/parse-bcs.test.js).
 - Trace first-match and Continue across two slots. Compare busy cases with IF_NOINT, the same response block and a different block. Record done separately from changed and inspect [event clearing](events.md#evaluation-and-clearing).
 - Verify the [wait trace](action-queue.md#blocking-waits), then replay a protected queue and check the retained suffix and target state. For weighted response tests record [random draws](../runtime/random-draws.md).
@@ -234,18 +255,24 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 8. Script engine law census (rounds 56–57, landed)
 
-Sections 8–21 began as round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks were checked against the engine on 2026-12-13 and now name engine code; the replaced sim remarks are [archived](../../archive/bcs-interpreter-sim-remarks.md). A passage that still says "the retired sim" is history, kept for context.
+Sections 8–21 began as round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks were re-pointed at engine code on 2026-12-13 and again in wave 10, which still found five of the sim's module names in them (`movable.js`, `pathfinder.js`, `script-triggers.js`, `script-actions.js`, plus `thieving.js` for the disarm verb); the replaced sim remarks are [archived](../../archive/bcs-interpreter-sim-remarks.md). A passage that still says "the retired sim" is history, kept for context.
 
 - [Wait operands](action-queue.md#blocking-waits) use int0. The earlier simulation read int1.
 - **Same-cell stop law** (`Movable.cpp:783` `Movable::WalkTo`): when the
   destination shares the current searchmap cell with the actor (`:838–843`),
   upstream calls `ClearPath(true)` — clearing **both** the path _and_
-  `Destination` — turns the head to face the point, and returns; `InMove`
-  stays false. Consequences ported verbatim into `movable.js` `walkTo`:
-  a `MoveToPoint` whose target is within the same 16px cell releases the
-  next scheduler tick; `findPath` on the same cell returns the single-node
-  `[destPoint]` (`pathfinder.js:181`), which would otherwise livelock — the
-  limb runs **before** the path search. The structural engine distinguishes [Stop from ClearPath](action-queue.md#cancellation-modes).
+  `Destination`, cancelling the pending search and, from a WALK/RUN stance,
+  resetting to AWAKE (`Movable.cpp:949–975`) — turns the head to face the point
+  and returns; `InMove()` stays false. The limb is
+  `core/Scriptable/Movable.js:359–367` and it runs **before** any search is
+  filed, which is what makes the opcode behave: `FindPath` answers an empty
+  path for a same-pixel or same-tile request (`PathFinder.cpp:320,327`;
+  `PathFinder.js:432`), and an empty path is _no movement_, not a stop with a
+  head-turn (`Movable.js:509,519`). Pins: `r1449-walkto-guards.test.js:78` (the
+  limb) and `find-path.test.js:232` (the empty route). The mover-side law has
+  its home in [movement and pathfinding](../world/movement-and-pathfinding.md);
+  this page only records why a `MoveToPoint` depends on it. The structural
+  engine distinguishes [Stop from ClearPath](action-queue.md#cancellation-modes).
 - [SetInterrupt](action-queue.md#script-facing-controls) changes IF_NOINT. A nonzero operand enables interruptions.
 - **Dialogue family** (0x8 `Dialogue`, 0xC6 `StartDialogueNoSet`,
   `Actions.cpp:2045`/`:2317`): the engine resolves the speaker and target in `beginDialog` (`core/GameScript/GSUtils.js`). `TalkCount` rises in `DialogChooseInitial` under `DF_TALKCOUNT` (`DialogHandler.cpp:230–257`, engine `DialogHandler.js`), after the top-level condition is chosen, so `NumTimesTalkedTo` (trigger 0x39) counts openings, not completions.
@@ -274,9 +301,10 @@ GetWeaponRange(equipped)`, **+10 for doors/containers**, `:1568–1571`,
 ## 9. Timers, state and status batch (round 58, landed)
 
 Full-disc census first (script probe over the demo KEY): **2725 `.bcs`
-files, 0 parse failures**; 187 action opcodes used / 30108 occurrences,
-149 unimplemented / 8538 (28.4 %); 117 trigger opcodes / 27678
-occurrences, 93 unimplemented / 8262 (29.9 %). The batch picked the
+files, 0 parse failures**; 187 action opcodes in 30108 occurrences and 117
+trigger opcodes in 27678 — the shipped usage that sized this batch. How many of
+them the port binds today is a progress number, not a law: [port
+status](../../port-status.md) measures it. The batch picked the
 highest-usage opcodes whose models already exist: `SetGlobalTimer` (213),
 `StartTimer` (20), `StartCombatCounter` (2) and triggers
 `GlobalTimerExpired` (362), `StateCheck` (720), `HPPercentLT/GT/EQ`
@@ -316,7 +344,7 @@ families the host.
   GemRB's area resref **is** the area name and the disc scripts compare
   names — case-insensitive (ResRef equality). No current area → false.
 - **`CombatCounter` (0x83), `CombatCounterLT` (0x84), `CombatCounterGT`
-  (0x85)** (`Triggers.cpp:3292–3306`): unsigned (`(ieDword) int0`) compare
+  (0x85)** (`Triggers.cpp:3292–3305`): unsigned (`(ieDword) int0`) compare
   against `Game->CombatCounter` — the engine's `Game.combatCounter`, reset to
   150 while the party attacks and decremented per update (`Game.js`); kept via `>>>0` like the `NumTimesTalkedTo`
   family.
@@ -328,9 +356,15 @@ families the host.
   (`if (!scr) return 0` at all call sites). The previous
   `resolveObject(...) ?? owner` shape in `HPEQ/GT/LT` and
   `NumTimesTalkedTo/GT/LT` wrongly fell back to the sender in the second
-  case; `script-triggers.js` now shares one `resolveTarget` helper that
-  encodes the distinction. `See`/`Range`/`Entered` and other
-  `GetTriggerObject` consumers keep their existing behavior for now.
+  case. The engine encodes it in two places: `Matching.getScriptableFromObject`
+  (`Matching.js:348–361`) never substitutes the sender for a name it could not
+  resolve, and each handler answers `0` on the null
+  (`StatTriggerLinks.js:1512–1514` for `HPPercent`). Pinned in
+  [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js):
+  empty operand → sender, named-unresolvable → `null`, and `HPPercentLT 60` at
+  10 % HP answers 0 for the missing name and 1 for the empty one.
+  `See`/`Range`/`Entered` and other `GetTriggerObject` consumers keep their
+  existing behavior for now.
 
 ## 10. Vision, time, identity and queue housekeeping (rounds 59–63, landed)
 
@@ -345,8 +379,8 @@ activation laws out of GemRB produced the map-level spec
   ⇒ 0**; then `CanSee`→`WithinRange` with feet = `GetStat(IE_VISUALRANGE
 = 147)`, seeded **28** by CRE import (`CREImporter.cpp:827` ←
   `VOODOO_VISUAL_RANGE`, `Scriptable.cpp:34`; `GetVisualRange`
-  `Scriptable.cpp:1644–1652`). `WithinRange`
-  (`Core.cpp:201–204` + `Feet2Pixels :175–181`) is an **ellipse**:
+  `Scriptable.cpp:1644–1652`); `WithinRange`
+  (`Core.cpp:201–205` + `Feet2Pixels :175–181`) is an **ellipse**:
   `(dx/16)² + (dy/12)² ≤ feet²` in searchmap px. `CanSee`'s final limb
   `return map->IsVisibleLOS(target->SMPos, Sender->SMPos)`
   (`GSUtils.cpp:596`; SIDEWALL blocks, `Map.cpp:2314–2317`) landed in round
@@ -356,13 +390,17 @@ activation laws out of GemRB produced the map-level spec
   `CanSee` returns 1 on the range check alone (`GSUtils.cpp:581–595`, the
   iwd2 ar6102 SeeDeadMandal comment). LastSeen/LastMarked/LastTrigger
   bookkeeping remains skipped (no objects bag).
-- **`Range` (0x1b)** (`Triggers.cpp:1535–1581`): raw squared px vs `(int0+1)²`
-  (the `+1` is real — `Range(4)` accepts dist² 25), DiffMode on **int1**
-  (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. Port:
-  `core/GameScript/StatTriggerLinks.js`. The retired sim used Manhattan px
-  and always-≤; the law replaced both (this alone kills the
-  phantom dialog's 90-ft trigger).
-- **Clock family** (`Triggers.cpp:3262–3288`) rides `GemRB::Schedule(mask,
+- **`Range` (0x1b)** (`Triggers.cpp:1535–1580`): both ends convert to
+  `SearchmapPoint` — `Pos/16` and `Pos/12`, truncated (`Region.h:96–100`) — and the
+  **squared tile** distance is compared with `(int0+1)²`
+  (`SquaredDistance` is plain dx²+dy², `Geometry.cpp:67–72`), DiffMode on **int1**
+  (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. So the unit is a 16×12 px
+  tile, not a pixel: `Range(4)` reaches five tiles (80 px on x, 60 px on y) and
+  `Range(0)` still accepts a target one tile out, because the bound is 1. Port:
+  `core/GameScript/StatTriggerLinks.js:682–713`, [pinned here](../../../tests/scripting/bcs-interpreter.ranges.test.js).
+  The retired sim used Manhattan px and always-≤; the law replaced both (this
+  alone kills the phantom dialog's 90-ft trigger).
+- **Clock family** (`Triggers.cpp:3262–3285`) rides `GemRB::Schedule(mask,
 GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): `hour_sec = 300`, `hour_size = 4500`,
   day = 7200 s; JS equivalent `1 << Math.floor(((t − 2250) >>> 0 / 15 % 7200) / 300)`
   — 2250 = the dawn hour offset GemRB folds into `GameTime`
@@ -372,7 +410,7 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
   end-of-day bit makes `TimeLT(1)` fire **only** in the hour-24 window
   (`0xFFFFFFu >> 24 == 0`); out-of-range h ⇒ 0.
 - **Stat compare family — operand-slot law** (verified against every body):
-  the text dump prints int0 first, but `CheckStat{,GT,LT}` (`Triggers.cpp:2148–2176`)
+  the text dump prints int0 first, but `CheckStat{,GT,LT}` (`Triggers.cpp:2148–2182`)
   read **int1Parameter = stat**, **int0Parameter = value**, operand defaults
   to sender; compares are **signed** (`(ie dword)`) — negative stats pass;
   **`CheckStat` refuses `IE_ENCUMBRANCE (71)` outright** (`:2171`, returns 0).
@@ -380,12 +418,12 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
   `IE_XP (44)`: `0x80000000` is a huge XP total. `LevelGT` (`:2325–2335`)
   averages the positive multiclass level slots (`(L1 + L2 + L3) / n`,
   n = positives, 0 ⇒ `GetLevel(false)`) vs `int0`.
-- **`Alignment` (0xa2)** (`Objects.cpp:1204–1220`): two **independent nibble
+- **`Alignment` (0xa2)** (`Objects.cpp:1204–1243`): two **independent nibble
   bands** — `(param & 0x0f) vs (value & 0x0f)` then `(param & 0xf0) vs
 (value & 0xf0)`; a **zero** nibble in the operand is the wildcard, any
   other nibble is an exact compare (so `0x2f` matches only `0x2f`; the
   IESDP "group" reading is wrong).
-- **`InParty` (0x67)** (`Triggers.cpp:313–324`): membership test against
+- **`InParty` (0x67)** (`Triggers.cpp:315–324`): membership test against
   `Game->GetParty()` (operand resolves, else sender); **`InPartySlot`
   (0x68)** (`:336–348`): `party[int0] === target` identity (slot 0 is the
   first member).
@@ -408,21 +446,27 @@ GameTime)` (`core/Interface.cpp:908–909`, fields at `Interface.h:108–109`): 
 - **Trigger-id binding law**: `TRIGGER.ids`/`ACTION.ids` on this disc are
   decimal except `0x2 AttackedBy`, `0x20 HitBy`, `0x2F Heard`; ids missing
   from the KEY fall back to the numeric-id handlers. The 0x4000 flag bit is never part of the opcode: the engine masks trigger ids with `& 0x3fff` (`ParseBCS.js`, `ScriptTables.js`). Handlers are looked up by the **split name** (before `(`).
+  The bit is not thrown away: an IDS value that carries it marks that slot
+  `TF_CONDITION` when the table is built, and again on the text path
+  (`GameScript.cpp:1392–1423` then `:1597–1614`, `GameScript.h:253`).
+  `MAX_TRIGGERS` is 300 (`GameScript.h:337`, the arrays at `GSUtils.h:33–38`), so a
+  value that survives the mask at or above 300 is logged and dropped instead of bound.
 
-Tests: the retired sim's `script-stats-identity.test.js` (13 pins incl. the TimeLT quirk, the
-signed/unsigned split, the Alignment nibble math, the ellipse boundary),
-the retired sim's `combat-reactions-real-disc.test.js` (real AR0601 scripts — mephit
-retaliation with the honest LeaderOf), the retired sim's `script-registry.test.js` (id binds).
+Tests: `stat-trigger-links.test.js` carries the TimeLT/Alignment stat links and their
+signed/unsigned split; [the registrations test](../../../tests/scripting/registrations.test.js)
+pins the fourteen-bit mask and the `TF_CONDITION` upgrade (`16401 & 0x3fff = 17`).
+The real-disc mephit retaliation and the `LeaderOf` refusal that the retired sim's
+`combat-reactions-real-disc.test.js` covered have no current pin.
 
 ## 11. Typed IDS operands and the EQUIP family (round 64, landed)
 
 **The typed-table law.** A `I:` operand whose prototype carries a `*name`
 suffix resolves non-numeric text against the ids table of that name —
-`ParseIntParam` (`ParseText.cpp:55–79`) → `GetIdsValue` (`ParseText.cpp:
+`ParseIntParam` (`ParseText.cpp:55–78`) → `GetIdsValue` (`ParseText.cpp:
 30–53`): numeric literal wins; the `anyone` prefix is Nothing (0,
 `ParseText.cpp:47–48`); otherwise `core->LoadSymbol(table)` **lazily** loads
 the table by name. A missing table logs ERROR and returns **−1**
-(`ParseText.cpp:43–45`); a loaded table with an unknown symbol also returns **−1**
+(`ParseText.cpp:43–44`); a loaded table with an unknown symbol also returns **−1**
 (`IDSImporter.cpp:39–47`). `-1` is not a safe sentinel: `SetInterrupt` treats any
 nonzero int0 as _enable_ (`Actions.cpp:6777`), so a missing `boolean.ids`
 turns `SetInterrupt(FALSE)` into "enable interrupts" — the silent inversion
@@ -448,11 +492,24 @@ changes nothing for an unarmed actor; the ranged arm bails at
 - `Item::GetDamagePotential`.
 
 **Warning naming.** Binary records only carry numeric ids, so the
-no-handler warning resolves the symbol through ACTION.ids
-(`actionSymbolById`, ids entries scanned by `value === id`; unbound opcodes
-included) → `EQUIPRANGED (#174)`.
+no-handler warning names the record from the linked ACTION.ids table:
+`PrintAction` formats `Action: <id> <symbol>` (`GameScript.cpp:2175–2177`) and
+the `Unknown ` warning prints it before installing the empty `NoAction` in that
+dispatch slot (`:2283–2290`, `Actions.cpp:98–101`). The substitution is why an
+unbound id warns **once**: the next dispatch finds `NoAction`, which does
+nothing, and the ordinary non-blocking release still runs (`:2308–2312`;
+[pinned here](../../../tests/scripting/bcs-interpreter.dispatch.test.js)).
+The port's `executeAction` logs `Unknown Action: <id> <name>`
+(`GameScript.js:641`) with the same two fields: `getActionName` is the linked
+table's `symbolOf` (`ScriptTables.js:432`, `IDSImporter.js:66–68`), and an id
+ACTION.ids does not carry leaves the name slot empty instead of printing
+`undefined` (ledger BCS-WARN-1, fixed wave 14).
 
-Tests: the retired sim's `script-boolean-ids.test.js` (synthetic + GRB_TEST_DATA block).
+Tests: [the dispatch pin](../../../tests/scripting/bcs-interpreter.dispatch.test.js)
+covers the name-from-the-linked-table limb, the once-per-id warning and the
+installed `NoAction`. The typed-operand law itself is pinned by
+`parse-text.test.js` (`SetInterrupt(FALSE)` → 0, `ANYONE` → 0, an unresolved
+symbol → −1), which is where the `boolean.ids` table is exercised.
 
 ## 12. Weapon reach and the AttackCore walk-or-swing (round 65, landed)
 
@@ -461,12 +518,12 @@ GetVisualRange())`, both in feet. `GetVisualRange`
 (`Scriptable.cpp:1644–1652`) is the IE_VISUALRANGE (147) stat; CRE import
 seeds 28 (`CREImporter.cpp:827` ← `Scriptable::VOODOO_VISUAL_RANGE`,
 `Scriptable.cpp:34`). The other side, `weaponInfo[hand].range`, comes from
-`Inventory::GetWeaponInfo` (`Inventory.cpp:1420–1465`) reading the ITM
+`Inventory::CacheWeaponInfo` (`Inventory.cpp:1419–1544`) reading the ITM
 **extended-header Range column** (u16 @0x0e): melee ⇒ the striking header's
 `Range + 1` (`:1515`), ranged ⇒ the launcher header's `Range + 1` (`:1483`
 — "projectile has no effect on it"). The `+1` means the fists ITM (Range 0) reaches **1 ft**, and the bare-hand case is not a special limb because
-`GetUsedWeapon` (`Inventory.cpp:1561–1600`) falls back to SLOT_FIST, which
-`Actor::SetupFist` (`Actor.cpp:10098–10116`) always fills with a
+`GetUsedWeapon` (`Inventory.cpp:1561–1599`) falls back to SLOT_FIST, which
+`Actor::SetupFist` (`Actor.cpp:10098–10115`) always fills with a
 `fists.2da` row (`GetFist(clamp(XP level | monk level, 1, MAX_LEVEL))`) —
 a real ITM. So `GetWeapon` (`Actor.cpp:6388–6393`) never yields null for an
 Actor and AttackCore's "Weapon unusable" limb is unreachable for an actor, though the engine ports it (`GSUtils.js` `attackCore`).
@@ -477,9 +534,9 @@ isometric ellipse: `Core::Feet2Pixels` (`Core.cpp:175–181`) =
 vertically, ~13.576 diagonally (same law the See trigger's ellipse uses).
 `Core::WithinPersonalRange(a, b, feet)` (`Core.cpp:213–217`) =
 `PersonalDistance(a, b) ≤ Feet2Pixels(feet, angle)`; `PersonalDistance`
-(`Core.cpp:84–98`) is the px hypot minus **each** actor's
+(`Core.cpp:84–97`) is the px hypot minus **each** actor's
 `CircleSize2Radius() × DistanceFactor` (4, `Core.cpp:43`), clamped to 0;
-`Selectable::CircleSize2Radius` (`Selectable.cpp:18–26`) maps cs 1 → 3,
+`Selectable::CircleSize2Radius` (`Selectable.cpp:18–25`) maps cs 1 → 3,
 cs 2 → 4, else (n−1)×4.
 
 **AttackCore (GSUtils.cpp:1535–1604), the walk-or-swing law.** After the
@@ -493,14 +550,14 @@ and then (:1582–1590): if the pair is in **different areas**, or **not**
 Feet2Pixels(weaponRange, angle))` and return; doors/containers that are in
 reach bash the lock and release (:1590–1597); otherwise `FaceTarget`
 (:1600), record `objects.LastTarget{,Persistent}` and `PerformAttack`.
-`MoveNearerTo` (`GSUtils.cpp:1606–1643`) walks to the target's position
+`MoveNearerTo` (`GSUtils.cpp:1606–1642`) walks to the target's position
 but stops short by `Feet2Pixels(distance, angle)` **plus
 3 × CircleSize2Radius for the mover, plus 3 × the target's when it is an
 ST_ACTOR** — the lower DistanceFactor 3, so the walk ends still inside the
 DF-4 PersonalDistance the swing predicate uses (no oscillation).
 There is **no** post-walk recheck — the predicate simply re-runs on the
 next action pass. Both `AttackOneRound` (`Actions.cpp:5214`) and
-`AttackReevaluate` (`Actions.cpp:5375`) call AttackCore on **every** pass
+`AttackReevaluate` (`Actions.cpp:5376`) call AttackCore on **every** pass
 of their hold windows, which is why the engine's `attackCore` (`core/GameScript/GSUtils.js`) is shared by every attack handler in `ActionLinks.js`; the swing itself is `Actor.performAttack`.
 
 **InWeaponRange trigger (Triggers.cpp:3625–3650).** Resolve the object
@@ -519,9 +576,9 @@ round-65 sim deviation list and its disc pins are
 
 ## 13. Doors: ARE record, Door model, BashDoor and the AttackCore lock-mount (rounds 69–71, landed)
 
-**The `BashDoor` action (`Actions.cpp:6594–6641`; `AF_BLOCKING | AF_ALIVE`,
+**The `BashDoor` action (`Actions.cpp:6594–6639`; `AF_BLOCKING | AF_ALIVE`,
 `GameScript.cpp:533`).** Guards first: sender must be an Actor and the operand
-must resolve (`GetScriptableFromObject` null → release, `:6598–6612`). Then
+must resolve (`GetScriptableFromObject` null → release, `:6601–6611`). Then
 the target-type fork picks both the goal point and the distance metric:
 
 - `ST_DOOR`: `pos = door->GetClosestApproach(Sender, distance)`
@@ -530,7 +587,7 @@ the target-type fork picks both the goal point and the distance metric:
 - `ST_CONTAINER`: `pos = target->Pos`, `distance = PersonalDistance(*pos,
 Sender)` — the **Point** overload (`Core.cpp:78–96`) subtracts only the
   **sender's** `CircleSize2Radius × 4`; the target's radius does not count.
-- anything else → release (`:6628`).
+- anything else → release (`Actions.cpp:6621–6623`).
 
 If `distance > MAX_OPERATING_DISTANCE` (**40 px**, `GameScript.cpp:53`) it is
 `MoveNearerTo(Sender, *pos, 40, MNT::None)` and return — and that is the
@@ -539,9 +596,9 @@ no radius correction** (contrast the Scriptable overload `:1606–1645` that
 adds 3 × mover radius, plus 3 × target radius for ST_ACTOR; §12). So a BashDoor
 approach walks **onto** the waypoint/position; the walk keeps the action
 queued while `InMove()`, releases the instant the walk refused to start
-(`:1672–1679`). Otherwise `CureInvisibility` (`:6636`) + `SetTargetMode
+(`:1669–1679`). Otherwise `CureInvisibility` (`Actions.cpp:6632`) + `SetTargetMode
 (Attack)` (presentation) + `TryBashLock(actor)` + `ReleaseCurrentAction()` —
-**release on success and failure alike** (`:6641`).
+**release on success and failure alike** (`Actions.cpp:6638`).
 
 **`Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch) —
 shared by doors and containers** (engine: `Highlightable.tryBashLock`, `core/Scriptable/Highlightable.js`):
@@ -552,8 +609,8 @@ difficulty 0 is bash-friendly). Fail → `DisplayMsgAtLocation(failStr, FT_ANY,
 XPCHANGE)` at the target, **nothing else** (the mount stays locked and
 bashable). Success → `AddTrigger(trigger_unlocked, actor->GetGlobalID())` —
 the **unqualified** call lands on `this`, i.e. on the **door/container**, not
-the basher (`:160`), then `ImmediateEvent()` + `ResetTargetMode()`
-(`:161–162`; the engine calls its `resetTargetMode` service). `Door::TryBashLock` (`Door.cpp:317–324`) is
+the basher (`:165`), then `ImmediateEvent()` + `ResetTargetMode()`
+(`:166–167`; the engine calls its `resetTargetMode` service). `Door::TryBashLock` (`Door.cpp:317–324`) is
 the highlightable body with `DoorBashFail`/`DoorBashDone`, plus
 `SetDoorLocked(false, true)` and `Flags |= DOOR_BROKEN` (16): the bash
 **unlocks but never opens** the door, and because only `== 100` bails,
@@ -572,7 +629,7 @@ swings and never bashes: it just ends the action.
 
 **`Door` model (retired `sim/doors.js`; the engine's is `core/Scriptable/Door.js`; record from `mechanics/resources/are-entities.md`).**
 `scriptName` = ARE longName with whitespace stripped, 32 B truncated, **case
-preserved** (`MakeVariable`, `ie_types.h:198–209`; `TileMap::GetDoor/
+preserved** (`MakeVariable`, `ie_types.h:198–211`; `TileMap::GetDoor/
 GetContainer` compare `ieVariable` case-insensitively `:96–102/:162–168`,
 `ie_types.h:103`, `CString.h:184–189`); `Pos` = center of the current-state polygon's outline bbox (`Door.cpp:70–74`, engine `Door.updateDoor`); `isLocked()` tests the `DOOR_LOCKED` (2) flag,
 `SetDoorLocked` flips it only when the state differs (`Door.cpp:144–160`).
@@ -581,7 +638,7 @@ Doors are ticked as upstream (`Map.cpp:424, 575`; engine `Map.js` calls `door.up
 Tests: `door-verify.test.js`.
 
 **Round 70 extension — OpenDoor / CloseDoor**: `OpenDoor`
-(`Actions.cpp:2572–2592`, id 839 `GameScript.cpp:839`) resolves the object;
+(`Actions.cpp:2572–2591`, id 839 `GameScript.cpp:839`) resolves the object;
 a **null door returns with NO release** (`:2576–2578` — quirk kept, the
 action just never completes), an actor sender that `!TryUnlock` likewise
 refuses to release (`:2583–2589`), then
@@ -597,7 +654,7 @@ UpdateDoor paint + InfoPoint `INFO_DOOR`, ToggleTiles, TryUnlock party scan
 - `DOOR_KEY` consumption, `tryPickDoorLock`, load-time paint):
   `mechanics/world/doors.md`.
 
-**ToggleDoor + PickLock (round 71).** `ToggleDoor` (`Actions.cpp:2612–2655`,
+**ToggleDoor + PickLock (round 71).** `ToggleDoor` (`Actions.cpp:2612–2654`,
 registered `"nidspecial9"` + `AF_BLOCKING`, `GameScript.cpp:834` — an internal
 hack with **no ACTION.ids entry**, table index 772) is the engine's door-**use**
 action, queued only by `GameControl::HandleDoor` (`GameControl.cpp:2036–2064`)
@@ -621,7 +678,9 @@ RemoveTraps instead): ST_DOOR already-open → **silent release**, door pos via
 under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `mechanics/characters/thieving.md`), same walk branch, then `SetWait(1)` + release.
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
-verb runs the real BCS opcode; disarm is `thieving.js tryDisarm` (a fail springs
+verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
+(`core/Scriptable/Highlightable.js:366`, reached from the door verb at
+`ActionLinks.js:7931`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -644,8 +703,8 @@ must mask triggers and must not mask actions.
 
 The demo census recorded 29 RealSetGlobalTimer calls and 21 RealGlobalTimerExpired checks. Of the three real-time predicates only Expired occurred in the scanned scripts. The globaljaheiraromance scripts use 1, 10, 30, 3600 and 36000 seconds.
 
-**`ChangeAIScript` (ACTION.ids 60, `Actions.cpp:897–905` +
-`Scriptable::SetScript` `Scriptable.cpp:120–139`)**: `int0 >= MAX_SCRIPTS
+**`ChangeAIScript` (ACTION.ids 60, `Actions.cpp:897–904` +
+`Scriptable::SetScript` `Scriptable.cpp:120–138`)**: `int0 >= MAX_SCRIPTS
 (8)` → silent release; empty / `"NONE"` resref **clears the slot** (BG2
 `UseAsLibrary = false`); otherwise the slot is swapped. The engine's `Scriptable.setScript` ports the running-script → `dead = true` lifecycle and the `AI_SCRIPT_LEVEL` flag.
 Disc users swap `druidx` (slot 2), `wtarsgt` (slot 7) and clear slots 2/6/7
@@ -654,7 +713,7 @@ with empty resrefs.
 **The 40 px operating distance.** `MoveToObjectNoInterrupt` (ACTION.ids 208,
 `Actions.cpp:1484–1487`) is `MoveToObjectCore(..., IF_NOINT, false)`; both
 it and plain `MoveToObject` (no users among the shipped demo scripts —
-ported to complete the family) share the core (`GSUtils.cpp:1425–1475`): an unresolved
+ported to complete the family) share the core (`GSUtils.cpp:1425–1473`): an unresolved
 operand **releases with no interrupt** (the `R_ERROR` limb); then
 `if (PersonalDistance(owner, target) < MAX_OPERATING_DISTANCE)` —
 `MAX_OPERATING_DISTANCE = 40` px (`GameScript.cpp:53`) — `Interrupt()` (only
@@ -681,18 +740,18 @@ pair releases below 40 + 24 = **64 px center gap**. `Interrupt()` clears
   Both follow the §9 sender default for an absent operand. A failed named
   lookup returns false. `Inventory::HasItem` compares case-insensitive
   resrefs and requires every bit in the optional `int0` CREItem flag mask
-  (`Inventory.cpp:298–313`). An empty resref is a wildcard for `Contains`
+  (`Inventory.cpp:298–313`, `Inventory::HasItem`). An empty resref is a wildcard for `Contains`
   and `PartyHasItem`. The port covers direct items. GemRB also scans bag
   stores using the bag's resref as the store name (`GSUtils.cpp:370–394`),
   which is deferred with the store model.
 - BG2's `script.2da` declares seven IDS fields and five object filters
-  (`GameScript.cpp:1687–1695`). `DecodeObject` reads IDS fields first
+  (`ParseBCS.cpp:48–58`). `DecodeObject` reads IDS fields first
   (`ParseBCS.cpp:53–58`). In the demo, a simple `Player1` or `Myself`
   filter occupies field 7 in either a trigger or an action. In a two-filter
   chain field 7 is the subject and field 8 the outer filter. The name field
   is independent of the numeric filters (`ParseBCS.cpp:72–80`). Named
   objects try a local actor first, then the local door or container
-  (`Matching.cpp:151–160/280–295`). The engine's `Matching.js` then falls back to `Game.findPC` / `findNPC`, the global registry of `Matching.cpp:370–388`.
+  (`Matching.cpp:151–160/280–302`). The engine's `Matching.js` then falls back to `Game.findPC` / `findNPC`, the global registry of `Matching.cpp:370–388`.
 
 The demo census found 309 `PartyHasItem`, 198 `HasItem`, and 125 `Contains`
 occurrences, all with named items and a zero flag mask. Of the `Contains`
@@ -706,9 +765,12 @@ stacks and yields zero on a missing target (`GSUtils.cpp:2551–2569`), while
 enabled (`Triggers.cpp:890–927`). `Inventory::CountItems` sums charges
 only for entries marked `IE_INV_ITEM_STACKED` (`Inventory.cpp:263–290`).
 
-Tests in the retired sim's `script-inventory.test.js` cover a live transfer, required flags,
-the dead-slot quirk, and the compiled DOOREXIT and AR1512 triggers against
-demo resources. CRE item mounting is documented in [inventory.md](../items/item-icons-and-trade.md).
+Tests: `inventory.test.js` covers the stack/charge counting this section relies on
+(`CountItems`), `r1528-action-item-transfer-cluster.test.js` the transfer handlers,
+and `r1707-gap-audit-pins.test.js` the deferred-trigger limbs. The compiled
+DOOREXIT and AR1512 triggers against demo resources, the live transfer and the
+dead-slot quirk that the retired sim's `script-inventory.test.js` covered have no
+current pin. CRE item mounting is documented in [item-icons-and-trade.md](../items/item-icons-and-trade.md).
 
 ## 16. Compiled variable scopes
 
@@ -785,7 +847,7 @@ The active engine opening test now verifies recruitment explicitly after
 pressing the final End button. The earlier check only verified that the dialog
 closed and the PC could walk; the boot bridge's direct-close callback had
 discarded the final transition, including `JoinParty()`. End and Continue now
-both select `DialogOption`, following `GUIScripts/GUIWORLD.py:69–103`.
+both select `DialogOption`, following `GUIScripts/GUIWORLD.py:69–105`.
 `PDIALOG.2DA` and the creature's joined/post-party dialogue variants are prepared
 before actor import so the synchronous action can set `IMOENJ` and later load
 it. Party roster diagnostics observe actual joins and departures once per
@@ -816,7 +878,7 @@ change and emit nothing during idle ticks.
   (`:699–703`); and `MIC::Full` is reachable when `AddSlotItem` fails,
   dropping the item at the target's feet and playing the party
   `InventoryFull` feedback (`:705–724`).
-- On a direct-inventory miss, `GetItemContainer` (`GSUtils.cpp:411–433`)
+- On a direct-inventory miss, `GetItemContainer` (`GSUtils.cpp:411–432`)
   scans inventory slots backward for a `SLOT_BAG` item, frees each item
   cache probe, and opens the store named by the bag's resref.
   `StoreGetItemCore` (`:234–261`) copies the stock entry, applies the
@@ -846,21 +908,21 @@ DS_NONAME)` under the `HasFeedback(FT_ANY)` gate
   with `world.thieving.strings` as the HC→strref resolver; the demo has
   no `STRINGS.2DA`, so raw HC ordinals (`strrefs.h:42/43` — `GotItem`
   20, `LostItem` 21) pass through.
-- `TakePartyGold` (demo ACTION.ids 117, `Actions.cpp:2908–2922`)
+- `TakePartyGold` (demo ACTION.ids 117, `Actions.cpp:2908–2920`)
   clamps `gold = min(PartyGold, int0)` under an **unsigned** compare —
   `int0 = -1` wraps above any gold and takes everything — then calls
   `Game::AddGold(−gold)` (`Game.cpp:1414–1426`: `if (!add) return` is
   silent, gold clamps ≥ 0, and the delta is announced through
   `DisplayConstantStringValue(HC.LostGold/GotGold, GOLD, ±delta)`).
   `DisplayConstantStringValue` is just the `DisplayFormatValue` join
-  `"[p][color=…]{}: {}[/color][/p]"` (`DisplayMessage.cpp:274–280`,
+  `"[p][color=…]{}: {}[/color][/p]"` (`DisplayMessage.cpp:274–279`,
   `:26`); the engine's `DisplayMessage.js` `displayConstantStringValue`
   applies the same join through `formatValue` and shows the markup string. A **non-party** `ST_ACTOR` Sender receives the gold
-  into its own inventory gold ("fixes PST limlim shop", `:2918–2921`);
+  into its own inventory gold ("fixes PST limlim shop", `:2916–2919`);
   party senders are already the pool. The pool itself is the
   `Game::GoldTotal` analogue — the first party member's `inv.gold` —
   not a separate global (deviation).
-- `TakeItemListPartyNum` (demo 226, `Actions.cpp:4826–4854`, a gemrb
+- `TakeItemListPartyNum` (demo 226, `Actions.cpp:4826–4853`, a gemrb
   extension) is a table-driven steal. A missing table bails. `int0` is
   the **signed** item count, so `int0 = 0` harvests every listed resref.
   For each 2DA row 0, the party is walked `j = size−1 … 0`, and after a
@@ -889,7 +951,7 @@ QueryDefault())` grants the table's line-2 default only when
     `ChangeAnimationNoEffect`, 278 `TakeItemReplace`; the 277/278 opcodes in
     earlier notes do not exist), so only text scripts/hosts can reach the
     name — the port registers it with a synthetic test binding id.
-  - `TakeItemListParty` (`Actions.cpp:4808–4824`, `S:ResRef`, demo 220):
+  - `TakeItemListParty` (`Actions.cpp:4809–4824`, `S:ResRef`, demo 220):
     per row `int j = GetPartySize(false); while (j--)` exactly one
     `MoveItemCore(GetPC(j,false), Sender, row0, 0, UNSTEALABLE)` — **no
     `j++` re-consult, no count**: each member is consulted once per row, so
@@ -929,9 +991,12 @@ QueryDefault())` grants the table's line-2 default only when
     `gold = −1` and `AddGold(+1)` **mints one gold**, even from an empty
     pool (`0 > −1`). Quirk kept verbatim.
 
-Tests in the retired sim's `script-actions-take.test.js` pin the clamp, the silent
-`AddGold(0)`, the unsigned take-all, the limlim credit, the reverse
-scan's last-match rule, the STACKED split, `setflag`, every `MIC`
+Tests: `r1626-wave6-pins.test.js` pins the signed `AddGold` wrap
+(`Game.cpp:1414`), `r1528-action-item-transfer-cluster.test.js` the reverse party
+scan, the take-all drain and `TakeItemReplace`'s slot reuse, and
+`inventory.test.js` the STACKED split and the charge sum. The retired sim's
+`script-actions-take.test.js` also pinned the limlim credit,
+the `setflag` limb, every `MIC`
 limb including the lost-not-gained quirk, the message matrix across the
 `InParty` border with the `FT_ANY` mute, the `j++` re-consult, the
 `count == 1` default grant, `int0 = 0`, the `UNDROPPABLE` skip, the
@@ -980,7 +1045,7 @@ Audio follows the TLK sound reference through the host.
 `AddExperienceParty(3000)` divides signed XP among living party members,
 truncates each share, and emits one feedback event for the pool
 (`Actions.cpp:2988–2992`, `Game.cpp:1228–1270`). The XP cue uses row 31
-of `DEFSOUND` (`defsounds.h:43`, `Playback.cpp:124–144`). The demo
+of `DEFSOUND` (`defsounds.h:43`, `Playback.cpp:124–152`). The demo
 resolves that row to `*`. Each actor's share uses `WISXPBON` and the
 active class's positive `XPCAP` (`Actor.cpp:1973–2004/8172–8207`,
 `Interface.cpp:132–164/4032–4039`). The demo supplies `XPCAP` and
@@ -995,9 +1060,12 @@ A browser session (AR0602 new game + early combat) logged ten
 `[GameScript] no handler for action` WARNINGs; the disc-boot test then
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
-opening cutscene). All 26 ids are now registered in `script-actions.js`;
-the AR0602 boot test (the retired sim's `script-actions-census.test.js`) asserts **zero**
-`no handler` lines through `IMOEN10`. The laws, in citation order:
+opening cutscene). Every id from that census has a handler in the port's action table
+(`multiplayersync` at `ActionLinks.js:7762`, `forcespellpoint` at `ActionLinks.js:5362`,
+and `screenshake` at `ActionLinks.js:1971` for the three the browser had not reached). The AR0602
+boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:438`) but filters only
+`ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
+today. The laws, in citation order:
 
 - **Operand slot law (EE compiled layout, `ParseBCS.cpp:241`
   `int0 x y int1 int2 str0 str1`)**: `Named: I:*` operands land in
@@ -1022,7 +1090,7 @@ the AR0602 boot test (the retired sim's `script-actions-census.test.js`) asserts
   `Region::Intercept` (`Region.cpp:179–212`). An offscreen actor keeps its
   position. The intercept uses float32 arithmetic before truncating to
   integer pixels. The same calculation places offscreen HUD arrows
-  (`GameControl.cpp:302–316`).
+  (`GameControl.cpp:302–315`).
   Within the first 100 action ticks, a valid point past the operating
   distance triggers `MoveNearerTo`. When it reports ongoing movement and the
   actor's searchmap tile lacks TRAVEL, the escape remains non-interruptible.
@@ -1031,13 +1099,13 @@ the AR0602 boot test (the retired sim's `script-actions-census.test.js`) asserts
   the current action and queues `DestroySelf()` or
   `MoveBetweenAreas("ARxxxx",[x.y],0)` at the front. `EscapeArea` uses int2
   for the wait when a destination area is supplied and int0 otherwise
-  (`Actions.cpp:6249–6254`).
+  (`Actions.cpp:6250–6254`).
 - **Scripted approach (`GSUtils.cpp:1650–1682`)**: if the actor cannot move
   after `WalkTo`, `MNT.NoRelease` returns the flags to the caller. Otherwise
   the engine releases the action, with an ACTION ABANDON trace when the
   PATHFINDER channel is active. The trace reads the current action ID
   before release.
-- **RandomWalk (`Movable.cpp:855–935`)**: one random point inside
+- **RandomWalk (`Movable.cpp:855–941`)**: one random point inside
   `int0` (radius, no radius ⇒ a `MAX_OPERATING_DISTANCE` circle),
   `walkTo`, release — the engine's `Movable.randomWalk` ports upstream's viewport check (an off-screen actor waits 1–40 s instead) and searchmap use, and `RandomWalkContinuous` re-adds `MoveToPoint` + itself in front of the queue, as upstream does.
 - **Presentation actions**: `HideGUI`/`UnhideGUI` set or clear `CS_HIDEGUI 0x10` through `Game.setControlStatus` (`Game.h:73`). `FadeToColor`/`FadeFromColor`, `MoveViewPoint` and `ScreenShake` drive the engine's global timer (`setFadeToColor`, `setMoveViewPort`, `setScreenShake`). `PlaySound` logs the resref and plays it through the engine's audio playback, as speech or spatially (`Actions.cpp:1935–1939`). `CreateVisualEffect` goes through `createVisualEffectCorePoint` (VEF, else VVC on the area) and `CreateVisualEffectObject` through `createVisualEffectCore` (a VVC on the target).
@@ -1049,27 +1117,28 @@ the AR0602 boot test (the retired sim's `script-actions-census.test.js`) asserts
   ARE name (`TileMap.cpp:245/307–315`, `Scriptable.cpp:83–87`), so
   `Rielevdeadtrigger` resolves `Rielev dead trigger`. A missing name gets
   the verbatim
-  `Script error: No Trigger Named "{}"` WARNING (`:547`). The Reset
-  trigger gate (`Triggers.cpp:2924`) reads `TRIGGER_RESET 0x2` — seeded by
-  the `Reset` action when it lands.
+  `Script error: No Trigger Named "{}"` WARNING (`:547`). `Reset`
+  (`Triggers.cpp:4898–4905`) matches the sender's `trigger_reset` against the
+  trap's global id; there is no `TRIGGER_RESET` constant in the oracle — the
+  page said there was, and the line it cited was `InMyArea`.
 - **DestroyAllEquipment (`Actions.cpp:2280–2292`)**: walks the equipped
   band, destroys each item (the `Map::update` destroys pass drains
   `owner.pendingDestroy`), then `HC.LostItem(21)` to the console via the
   `onDisplayString` seam with `DS_CONSOLE|DS_NONAME`.
-- **MoveBetweenAreas (`GSUtils.cpp:689–730`)**: loaded destination map →
+- **MoveBetweenAreas (`GSUtils.cpp:690–730`)**: loaded destination map →
   full transfer; unloaded → retarget `areaName` + RemoveActor limb. The
   Effect twin passes face −1 (no face change, `:706`).
   `MoveGlobalsTo` (`Actions.cpp:4302–4330`) walks **all actors with global
   IDs**, retargets those already in the destination area to its scriptable
   (`:4321`), and destroys nothing.
 - **ForceSpellPoint(Range) (`Actions.cpp:2731–2739` →
-  `SpellPointCore` `GSUtils.cpp:2407–2520`)**: SC flags =
+  `SpellPointCore` `GSUtils.cpp:2407–2517`)**: SC flags =
   NOINTERRUPT|SETLEVEL and NOINTERRUPT|RANGE_CHECK. The SETLEVEL limb
   reads the level operands **inverted** against `SpellCore`
   (`:2429–2435` vs `:2271–2275`): the number form takes the caster level
   from **int0 — the spell number itself**, the resref form from int1. Kept
   verbatim. Point casts run the payload chain off `LastTargetPos`
-  (`Scriptable.cpp:1284`) so `SpellCastOnMe` never fires; projectiles
+  (`Triggers.cpp:4231–4234`) so `SpellCastOnMe` never fires; projectiles
   deliver to the **caster** (`Projectile.cpp:411–441`), and the point path
   skips `CanCast`/`AuraCooldown` under NOINTERRUPT. Deviations: no AoE
   spread around the point (single impact), no LOS check.
@@ -1085,14 +1154,15 @@ a save (`GSUtils.cpp:1382–1418`).
 **RNDMAG03** — `SKELDED.CRE` in AR0602 points to the third random-magic row
 from a valid inventory record. Both the demo and the tested BG2:EE install
 ship two RNDMAGIC rows and lack the matching ITM. The engine leaves the slot
-empty and reports `RNDMAG03` from the resolver (`Interface.cpp:3423–3428`).
+empty and logs the bad table entry (`Interface.cpp:3423–3428`); `RNDMAG03` is the area's
+resource name, not a token the engine prints.
 The archived sim substituted `RNDMAG02` for this placement. The live port
 follows the original loot resolution, with one logging change. It reserves
 the CRE index error for an out-of-range record, since `ReadItem` also returns
 null for authored `no_drop` rolls (`CREImporter.cpp:1119–1134`,
 `Interface.cpp:3464–3474`).
 
-Op 215 `PlayVisualEffect` (`FXOpcodes.cpp:6123–6200`), once logged as
+Op 215 `PlayVisualEffect` (`FXOpcodes.cpp:6123–6195`), once logged as
 unported in this session, now has its engine handler (`fxPlayVisualEffect`
 in `plugins/FXOpcodes/handlers.js`).
 
@@ -1111,14 +1181,16 @@ See [scripted BG2 autosave](../persistence/save-files.md#8-scripted-bg2-autosave
   unsigned index into the 23-entry BG class-slot table. The class's former-class
   flag must equal the base `IE_MC_FLAGS & MC_WAS_ANY` value. Zero flags and
   indices outside the table fail. An inactive dual class still counts. The
-  final class-slot entry is implicitly zero (fighter)
-  (Triggers.cpp:4585–4595, Actor.cpp:127–144/11638–11652, Actor.h:181–193).
+  table's unmapped rows are internal class 0, i.e. the fighter flag — but the
+  **last** row (BG class 22) maps to `ISCLASS13`, whose flag is zero, so it can
+  never match a nonzero `MC_WAS_ANY` (Triggers.cpp:4585–4595,
+  Actor.cpp:127–144/11638–11652, Actor.h:181–193).
 - `IsInGuardianMantle` resolves an actor and tests the high bit of modified
   `IE_IMMUNITY` (`IMM_GUARDIAN = 0x80000000`). Other immunity bits do not
   satisfy the predicate (Triggers.cpp:4143–4154, EffectQueue.h:77).
 - `StoryModeOn` reads `Story Mode` from the engine dictionary with default zero
   and succeeds for any nonzero value. `HasDLC` always succeeds
-  (Triggers.cpp:3562–3570/4317–4322).
+  (Triggers.cpp:3562–3569/4317–4322).
 - `AreaRestDisabled` succeeds with no current map or when `AreaFlags & 2`
   is nonzero. Bit 2 is `AF_TUTORIAL`, which has the PST rest restriction
   meaning (Triggers.cpp:2965–2975, Map.h:55–63).
@@ -1134,17 +1206,17 @@ See [scripted BG2 autosave](../persistence/save-files.md#8-scripted-bg2-autosave
 - `TargetUnreachable` matches any event of its type in the sender's queue
   (Triggers.cpp:2977–2980). `TrapTriggered` and `TurnedBy` match an event
   and its actor operand (Triggers.cpp:3307–3310/4267–4270).
-  Trap activation records the triggering actor (Highlightable.cpp:76–77).
+  Trap activation records the triggering actor (Highlightable.cpp:76–76).
   Turning records the cleric on an undead target or on a paladin subject
   to evil turning, before the roll thresholds for the resulting effects
-  (Actor.cpp:5412–5431).
+  (Actor.cpp:5412–5430).
 - `TriggerClick` uses `Clicked` and `FailedToOpen` uses `OpenFailed`.
   Each alias reads the same queued event and actor as its canonical handler
   (GameScript.cpp:147/464, Triggers.cpp:1704–1707/1730–1733).
 - `SpellCast`, `SpellCastPriest`, `SpellCastInnate` and `SpellCastOnMe`
   each match their own event type, the caster object, and the spell number
   in `param2`. The script integer is compared as an unsigned dword,
-  with zero as a wildcard (Triggers.cpp:4216–4234, Scriptable.cpp:672–682).
+  with zero as a wildcard (Triggers.cpp:4216–4234, `core/Scriptable/Scriptable.cpp:672–682`).
 - `SecretDoorDetected` resolves a door, checks that the sender's event
   contains that door's global ID, and compares the door's current open
   state to the script integer (Triggers.cpp:4840–4850). EE discovery queues
@@ -1202,12 +1274,12 @@ See [scripted BG2 autosave](../persistence/save-files.md#8-scripted-bg2-autosave
   canonical equipment checks. The real variant requires the equipped
   bit in the four weapon slots. Outside them the backpack and magic
   slot exclusions apply (GameScript.cpp:97/190–194,
-  Triggers.cpp:1104–1119/1151–1215, Inventory.cpp:233–246/768–792).
+  Triggers.cpp:1104–1119/1151–1212, Inventory.cpp:233–246/768–792).
 - `HasItemCategory` first tests the equipped item-type bitset. It then
   scans backward through the inventory and compares the raw masked
   `IE_INV_ITEM_EQUIPPED` value against `int1` before loading the ITM
   and checking `ItemType` (Triggers.cpp:4699–4727,
-  Inventory.cpp:173–200/253–261).
+  Inventory.cpp:173–200/253–259).
 - `CanEquipRanged` calls the sender actor's inventory search with an
   initial damage of -1. The inventory checks both configured ranged
   and melee weapon ranges, rejects cursed entries, and uses the ranged
@@ -1283,7 +1355,7 @@ index and leave the effects entry intact (Interface.cpp:2737–2760).
   the numeric suffix. ResRef operands compare case-insensitively.
   `HaveAnySpells` calls the empty ResRef overload, whose body still
   requires an exact ResRef match (GameScript.cpp:201–205,
-  Triggers.cpp:1260–1340, Spellbook.cpp:144–185/217–301).
+  Triggers.cpp:1260–1339, Spellbook.cpp:144–184/217–301).
 - `AssaltedBy` is the PST name for `AttackedBy` and shares its queued
   event filter and last-marked update. `Help` matches a queued help
   event and marks the resolved requester when the sender is an actor.
@@ -1292,7 +1364,7 @@ index and leave the effects entry intact (Interface.cpp:2737–2760).
   `helptype.ids`. Class uses effective class. A match marks the
   resolved actor. The help-shout producer sets both the event and
   the stored ID (GameScript.cpp:72/209–210,
-  Triggers.cpp:3395–3403/3440–3507, Map.cpp:1623–1645).
+  Triggers.cpp:3395–3403/3440–3507, Map.cpp:1623–1642).
 - For the encounter slice, `IsForcedRandomEncounterActive` tests
   existence of the supplied area in the world map
   (Triggers.cpp:4831–4838).

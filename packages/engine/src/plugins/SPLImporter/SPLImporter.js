@@ -9,7 +9,7 @@
 
 // The byte-level decode lives in @grb/core parseSpl; this module maps the parsed
 // record onto the engine Spell/SPLExtHeader classes, mirroring SPLImporter.cpp
-// GetSpell (:90–168) / GetExtHeader (:171–220). The embedded feature blocks map
+// GetSpell (:90–168) / GetExtHeader (:171–219). The embedded feature blocks map
 // through EFFImporter (the shared effect field map).
 
 import { FX_TARGET } from "../../core/Effect.js";
@@ -21,7 +21,7 @@ import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
-/** GetExtHeader (SPLImporter.cpp:171–220) — one spell ability header. */
+/** GetExtHeader (SPLImporter.cpp:171–219) — one spell ability header. */
 function importExtHeader(h, spell, gameData) {
 	const spellName = spell.Name;
 	const eh = new SPLExtHeader();
@@ -164,7 +164,7 @@ export function importSpell(parsed, gameData = null, options = {}) {
  *
  * Port of GemRB's SPLImporter (plugins/SPLImporter/SPLImporter.cpp):
  * - header reads mirror SPLImporter::GetSpell (:93–134) in field order;
- * - extended-header reads mirror SPLImporter::GetExtHeader (:170–224),
+ * - extended-header reads mirror SPLImporter::GetExtHeader (:171–219),
  *   including its normalizations (TargetNumber 0→1, ProjectileAnimation
  *   0≡1 then minus one if nonzero) and the effect-block slicing
  *   `FeatureBlockOffset + 48 * eh.FeatureOffset` (:227);
@@ -176,9 +176,13 @@ export function importSpell(parsed, gameData = null, options = {}) {
  * consumer here yet.
  */
 
-/** SPL file header size in bytes (SPLImporter reads 114 bytes, V1/V2). */
+/** SPL V1 header size in bytes (SPLImporter reads 114 bytes before the features). */
 export const SPL_HEADER_SIZE = 114;
-/** Extended-header record size (SPLImporter::GetExtHeader seeks by 40, :154). */
+/** SPL V2 header size: V1's 114 plus the 16-byte simplified-duration tail (SPLImporter.cpp:134–136). */
+export const SPL_HEADER_SIZE_V2 = 130;
+/** `char Signature[8]` (SPLImporter.cpp:76). */
+export const SPL_SIGNATURE_SIZE = 8;
+/** Extended-header record size (SPLImporter::GetSpell seeks by 40, :154). */
 export const SPL_EXT_HEADER_SIZE = 40;
 /** V1 effect record size (EFFImporter.cpp:76–112; SPLImporter strides by 48). */
 export const SPL_EFFECT_V1_SIZE = EFFECT_V1_SIZE;
@@ -262,10 +266,11 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 	if (!(bytes instanceof Uint8Array)) {
 		throw new BinaryFormatError(`SPL ${name}: expected Uint8Array`);
 	}
-	// GemRB reads the whole header first (SPLImporter.cpp GetSpell →
-	// ReadBuffer fails before the signature branch), so a short file is a
-	// truncated header, not a signature mismatch.
-	if (bytes.byteLength < SPL_HEADER_SIZE) {
+	// The signature is the first read (SPLImporter.cpp:76–85), so a file shorter than it
+	// is truncated rather than a signature mismatch; the version's own header size is
+	// checked once the version is known (below), exactly where upstream's field reads
+	// would run off the end (SPL-1).
+	if (bytes.byteLength < SPL_SIGNATURE_SIZE) {
 		throw new BinaryFormatError(`SPL ${name}: truncated header`, { name });
 	}
 	const ms = new MemoryStream(name, bytes);
@@ -289,18 +294,29 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 		ms.seek(o, GEM_STREAM_START);
 		return readAscii(ms, len);
 	};
-	const signature = ascii(0, 8).trimEnd(); // "SPL V1  " carries padding spaces
-	// SPLImporter.cpp:76–88 — two accepted signatures: "SPL V1  " (1) and "SPL V2.0" (20,
+	// `strncmp(Signature, "SPL V1  ", 8)` compares all eight bytes, padding spaces
+	// included (SPLImporter.cpp:76–79), so the raw slice is compared — a tab or any
+	// other padding is a bad signature, not an accepted one (SPL-1).
+	const signature = ascii(0, SPL_SIGNATURE_SIZE);
+	// SPLImporter.cpp:76–85 — two accepted signatures: "SPL V1  " (1) and "SPL V2.0" (20,
 	// IWD2). V2.0 was rejected outright, so no IWD2 spell could load (r1702 I5).
-	const version = signature === "SPL V1" ? 1 : signature === "SPL V2.0" ? 20 : 0;
+	const version = signature === "SPL V1  " ? 1 : signature === "SPL V2.0" ? 20 : 0;
 	if (!version) {
-		if (signature === "SPL V3") {
+		if (signature.startsWith("SPL V3")) {
 			throw new UnsupportedFormatError(`SPL ${name}: ${signature} spells are not supported yet`);
 		}
 		throw new BinaryFormatError(`SPL ${name}: bad signature "${signature}"`, {
 			name,
 			signature,
 		});
+	}
+
+	// The header's own size per version: V1's fields end at 114, V2 adds the 16-byte
+	// simplified-duration tail (:134–136). A V2 file shorter than that used to reach the
+	// field reads and surface as an invalid seek instead of a truncated header (SPL-1).
+	const headerSize = version === 20 ? SPL_HEADER_SIZE_V2 : SPL_HEADER_SIZE;
+	if (bytes.byteLength < headerSize) {
+		throw new BinaryFormatError(`SPL ${name}: truncated header`, { name, version, headerSize });
 	}
 
 	// Field order mirrors SPLImporter::GetSpell (SPLImporter.cpp:93–134).
@@ -353,7 +369,7 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 	for (let i = 0; i < spell.extHeaderCount; i++) {
 		const base = spell.extHeaderOffset + i * SPL_EXT_HEADER_SIZE;
 		need(base, SPL_EXT_HEADER_SIZE);
-		// Read order mirrors SPLImporter::GetExtHeader (SPLImporter.cpp:172–219).
+		// Read order mirrors SPLImporter::GetExtHeader (SPLImporter.cpp:171–219).
 		const eh = {
 			form: u8(base + 0),
 			hostile: u8(base + 1),

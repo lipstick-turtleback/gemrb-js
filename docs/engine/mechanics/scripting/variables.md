@@ -1,6 +1,6 @@
 # Script variables and quest state
 
-[Executable tests](../../../tests/scripting/variables.test.js)
+[Executable tests](../../../tests/scripting/variables.test.js) · [GAM record fixture](../../../tests/persistence/save-files.variables.test.js) · [Signed min/max](../../../tests/scripting/variables.maxmin.test.js) · [Word examples](../../../tests/scripting/variables.words.test.js)
 
 [Specification](../index.md) · [Script compiler](bcs-interpreter.md) · [Dispatch](action-queue.md) · [Timers](script-timers.md) · [Save files](../persistence/save-files.md)
 
@@ -29,7 +29,7 @@ Use the sender at execution, including a recipient selected by [ActionOverride](
 | GLOBAL                 | Game locals                               | Shared across maps and party changes.                                                                                        |
 | Remaining context      | Loaded map whose script reference matches | Search from last loaded slot to first. Failure gives index −1 and no map. No resource load, area creation or deferred write. |
 
-See `core/Game.cpp:665–683` and `core/GameScript/GameScript.cpp:1734–1742`. Both HAS_KAPUTZ and NO_NEW_VARIABLES are off in the [seven target configurations](../runtime/game-features.md). These switches remain independent for other configurations.
+See `core/Game.cpp:665–683` and `core/GameScript/GameScript.cpp:1734–1741` — the `1734–1741` span is a slice: the two flag tests at the head of `InitializeIEScript`. Both HAS_KAPUTZ and NO_NEW_VARIABLES are off in the [seven target configurations](../runtime/game-features.md). These switches remain independent for other configurations.
 
 ### Distinguish invalid scope, absence and zero
 
@@ -45,7 +45,7 @@ Use a case-insensitive map of unsigned 32-bit words plus an insertion-order list
 - CheckVariable returns zero on invalid scope and clears the optional validity flag. A successful read leaves the supplied flag alone. Initialize it to true before a fresh comparison. In grb-js null represents invalidity. A caller ignoring validity uses zero for arithmetic. A negated trigger inverts the resulting predicate afterwards.
 - SetVariable on an invalid scope has no effect, with a warning under variable debugging. On a valid scope update existing entries in place. If absent and creation is allowed, append to order and store the word even when zero. Assigning zero never deletes an entry. Raw Create appends unconditionally even for an existing key. CreateIfNew and normal script writes avoid duplicate order entries.
 - VariableExists is a distinct, literal-name, cross-store search (`core/GameScript/GSUtils.cpp:1863–1887`). See [GlobalTimerStarted](script-timers.md#variables-that-store-deadlines). A zero in another store can satisfy this test even when the addressed deadline is absent.
-- SetPointVariable stores the low 16 bits of x and the low 16 bits of y shifted left 16. CheckPointVariable extracts two unsigned halves into int coordinates (`core/Region.h:29–35,60–75`). The point (−1, 65538) becomes 0x0002ffff and reads back as (65535, 2). An invalid address yields (0, 0) with validity false if requested.
+- SetPointVariable stores the low 16 bits of x and the low 16 bits of y shifted left 16. CheckPointVariable extracts two unsigned halves into int coordinates (`core/Region.h:60–61`). The point (−1, 65538) becomes 0x0002ffff and reads back as (65535, 2). An invalid address yields (0, 0) with validity false if requested.
 
 ## Handler contracts
 
@@ -55,7 +55,7 @@ Let A and B be the addresses from string slots zero and one. Use packed addresse
 
 ### Assignment and arithmetic
 
-GemRB `core/GameScript/Actions.cpp:103–125,3403–3457,3527–3541,3577–3594` and `core/GameScript/GameScript.cpp:735–742,762–764,960–962,1016`.
+GemRB `core/GameScript/Actions.cpp:103–125,3403–3456,3527–3541,3577–3593` and `core/GameScript/GameScript.cpp:735–742,762–764,960–962,1016`.
 
 | Handler or alias                           | Operation in order                                                                                                            |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -71,13 +71,13 @@ GemRB `core/GameScript/Actions.cpp:103–125,3403–3457,3527–3541,3577–3594
 
 The once operation has no transaction or rollback. For A = B initially zero and n = 2, the first invocation gives 3 and the second leaves 3. If A is an unavailable map and B a valid counter, repeated invocations can each increment B. If A is writable and B unavailable, the latch still becomes 1. The source converts B to int before addition, so signed overflow in that intermediate has no portable C++ guarantee. The port wraps at storage.
 
-The scalar bound checks can create a **present zero** when an absent key compares greater than −1 for GlobalMax or less than 1 for GlobalMin. For existing high-bit words the port compares unsigned values against n. See [SVAR-1](../../found-issues.md) for the resulting difference in write calls.
+The scalar bound checks can create a **present zero** when an absent key compares greater than −1 for GlobalMax or less than 1 for GlobalMin. The port compares the same signed way, so the redundant write lands in the same branch ([fixture](../../../tests/scripting/variables.maxmin.test.js)).
 
 For SetGlobalRandom and its Plus alias, nonzero integer slot two selects a dice roll with count n, sides mode and bonus slot two. Otherwise use the shared script random value modulo (mode − n + 1), then add n. A nonpositive span gives zero. Supply the handler's resref1 context to the resolver. See [random draws](../runtime/random-draws.md#script-visible-randomness) for shared state and StuffGlobalRandom, and [script timers](script-timers.md) for deadline arithmetic.
 
 ### Boolean, mask and shift operations
 
-GemRB `core/GameScript/Actions.cpp:3458–3526,3543–3576,3595–3616,3765–3778`, `core/GameScript/GSUtils.cpp:139–142` and `includes/globals.h:219–249`. Each action below writes A.
+GemRB `core/GameScript/Actions.cpp:3458–3525,3543–3575,3595–3616,3765–3778`, `core/GameScript/GSUtils.cpp:139–142` and `includes/globals.h:219–249`. Each action below writes A.
 
 | Handler                                            | Result                                                                                                     |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -95,13 +95,13 @@ Mode 0 replaces, 1 intersects, 2 unions, 3 toggles and 4 clears the operand bits
 
 A compiler and an interpreter can agree on the two names but disagree about the mode. IESDP `_data/actions/248-iwd1.yml` and `scripting/triggers/totltriggers.htm:430–434` give GlobalBitGlobal four strings and **one** integer. NearInfinity `resource/bcs/ScriptInfo.java:173–176,345–360` and WeiDU `src/bcs.ml:668–672,702–706` describe two combined pairs with colon separators. For six-byte scopes GemRB reads either spelling. Those packing tables alone cannot settle which integer the game uses.
 
-GemRB `core/GameScript/ParseText.cpp:193–205,365–379` assigns the first integer to int0. The untouched int1 defaults to zero (`core/GameScript/GameScript.h:150,191`). Both GlobalBitGlobal handlers consume **int1**. Preserve both fields on [BCS input](bcs-interpreter.md) even when a text signature only exposes one.
+GemRB `core/GameScript/ParseText.cpp:194–205,366–378` assigns the first integer to int0. The untouched int1 defaults to zero (`core/GameScript/GameScript.h:150,191`). Both GlobalBitGlobal handlers consume **int1**. Preserve both fields on [BCS input](bcs-interpreter.md) even when a text signature only exposes one.
 
 Reproduce with a synthetic classic IWD signature and `GlobalBitGlobal("a","GLOBAL","b","LOCALS",3)`. Start GLOBAL a at 10 and LOCALS b at 0. The port text compiler emits globala and localsb with integers (3, 0). The trigger returns false without writing, then the action replaces a with 0. Reset a to 10 and change the decoded integers to (3, 3). The trigger now returns true and the action leaves 10 after XOR. This distinction follows the GemRB handlers. Original IWD execution remains unverified.
 
 ### Conditions and side effects
 
-GemRB `core/GameScript/Triggers.cpp:507–623,666–778,3753–3764,4881–4886` and `core/GameScript/GameScript.cpp:153–174`. Except where noted, each predicate fails if a required address is invalid. No second read is needed after a failed first address.
+GemRB `core/GameScript/Triggers.cpp:507–622,666–777,3753–3764,4881–4886` and `core/GameScript/GameScript.cpp:153–174`. Except where noted, each predicate fails if a required address is invalid. No second read is needed after a failed first address.
 
 | Predicate                               | Test                                                                                                                                                           |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,7 +117,7 @@ GemRB `core/GameScript/Triggers.cpp:507–623,666–778,3753–3764,4881–4886`
 | BitGlobal, GlobalBitGlobal              | Apply the action's mode to a temporary copy and test for nonzero. No write, even on an unknown mode.                                                           |
 | Xor                                     | True if the bitwise XOR of a and n is nonzero                                                                                                                  |
 
-Three trigger handlers modify state during evaluation. TriggerSetGlobal writes n to A and returns true. Its upstream comment calls the IWD2 interpretation a guess. This documents the GemRB implementation only. StuffGlobalRandom writes the shared random result and returns true. Switch reads with string one as explicit context, sets the sender's weightsAsCases to the low byte, then returns false. Negation changes the logical result after these side effects.
+Three trigger handlers modify state during evaluation. TriggerSetGlobal writes n to A and returns true. Its registration comment calls it `iwd2, but never used` (`GameScript.cpp:465`). This documents the GemRB implementation only. StuffGlobalRandom writes the shared random result and returns true. Switch reads with string one as explicit context, sets the sender's weightsAsCases to the low byte, then returns false. Negation changes the logical result after these side effects.
 
 ## Reproducible word examples
 
@@ -151,7 +151,7 @@ for (const [actual, expected] of cases) {
 
 ### Game and map records
 
-GemRB `plugins/GAMImporter/GAMImporter.cpp:202–240,727–763`, `plugins/AREImporter/AREImporter.cpp:1582–1595,2328–2339`, `core/Streams/DataStream.h:36–37,142–147` and `includes/ie_types.h:198–211`.
+GemRB `plugins/GAMImporter/GAMImporter.cpp:202–240,727–763`, `plugins/AREImporter/AREImporter.cpp:1582–1594,2328–2338`, `core/Streams/DataStream.h:36–37,142–147` and `includes/ie_types.h:198–211`.
 
 GAM global and kill-variable sections and ARE map variables use the same **84-byte** scalar record. Locate the section via the appropriate version's offset and count. Verify offset ≤ file length and count ≤ floor((length − offset) / 84) before iterating. Offsets below are relative to one row. The importer skips fields that may have other meanings to editors.
 
@@ -164,13 +164,15 @@ GAM global and kill-variable sections and ARE map variables use the same **84-by
 
 A zero count requests initial values for GLOBAL, the map's reference or enabled KAPUTZ respectively. Read rows in order and assign through the creating indexer. A repeated key updates its original position. When new variables are allowed, create CHAPTER with 0xffffffff only if missing. The first increment by one wraps to zero. A zero value and a missing record therefore behave differently on reload.
 
-Write using the order list and the current value for each key. The GAM global writer first removes whitespace from up to 32 source bytes via MakeVariable. It restores a space for the special PST dictionary key in GAMImporter.cpp:749–754. ARE and kill-variable output skip that conversion. For example, two distinct global keys `A B` then `AB` with values 3 then 4 serialize as two AB rows. Reading both rows assigns 4 to a single key. This collision is derived from GemRB source. The [port writer](../../../../packages/engine/src/plugins/GAMImporter/GAMImporter.js) preserves the space in A B, and applies the PST dictionary exception to kill variables as well. See [SVAR-2 and SVAR-3](../../found-issues.md).
+Write using the order list and the current value for each key. The GAM global writer first removes whitespace from up to 32 source bytes via MakeVariable. It restores a space for the special PST dictionary key in GAMImporter.cpp:749–753. ARE and kill-variable output skip that conversion. For example, two distinct global keys `A B` then `AB` with values 3 then 4 serialize as two AB rows. Reading both rows assigns 4 to a single key. This collision is derived from GemRB source. The port writer runs the same whitespace-stripping conversion before the uppercase field, and KAPUTZ names skip both the strip and the anomaly ([fixture](../../../tests/persistence/save-files.names.test.js)).
 
-**Binary fixture.** Take five keys KEY0 through KEY4 with words 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff. Write a GAMEV2.0 with those globals. Read the section pointer at 0x38 and count 5 at 0x3c. Expect 420 bytes at the pointer. Relative bytes 292 through 295 hold 00 00 00 80 for KEY3. The same five ARE variables in order give an identical 420-byte block. Compare the entire block, including zero padding. An advertised fifth row with only 419 available bytes fails the bounds check.
+**Binary fixture.** Take five keys KEY0 through KEY4 with words 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff. Write a GAMEV2.0 with those globals. Read the section pointer at 0x38 and count 5 at 0x3c. Expect 420 bytes at the pointer. Relative bytes 292 through 295 hold 00 00 00 80 for KEY3. The same five ARE variables in order give an identical 420-byte block. Compare the entire block, including zero padding. An advertised fifth row with only 419 available
+bytes fails the bounds check. The [GAM record fixture](../../../tests/persistence/save-files.variables.test.js)
+writes exactly this five-key block and reads it back.
 
 ### Actor locals
 
-GemRB `plugins/CREImporter/CREImporter.cpp:33,1903–1937,2541–2583,2721–2722,2774–2784`, `plugins/EFFImporter/EFFImporter.cpp:128–174`, `plugins/FXOpcodes/FXOpcodes.cpp:5538–5546`.
+GemRB `plugins/CREImporter/CREImporter.cpp:33,1904–1936,2541–2582,2721–2722,2774–2783`, `plugins/EFFImporter/EFFImporter.cpp:128–174`, `plugins/FXOpcodes/FXOpcodes.cpp:5538–5546`.
 
 Save actor locals as long effect records. Count existing variable effects (opcode 187). When locals are nonempty the sizing code asserts that there are at least as many locals as variable effects and subtracts that count from the number of new records. A dead actor can have an unexecuted effect and no corresponding local. Either existing variable effects or new records require the 264-byte format. Emit saved effects first, then iterate actor locals. Skip synthesis only when an existing effect matches **opcode, value and name**. The sizing pass uses a count while emission checks identity. A stale effect with the same key and different value can violate the sizing assumption. Keep that case in round-trip tests.
 

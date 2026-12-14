@@ -53,7 +53,9 @@ takes `--pack`, `--root`, `--out`.
 
 Both run inside the rule-22 memory guard and under the rule-19 heap cap.
 BG2:EE has 35 installed packs, including the empty GUIBLANK pack. The full
-gallery renders 476 windows from the other 34 packs. Use
+gallery renders 476 windows from the other 34 packs (re-measured 2026-12-14 with
+`npm run chu:interact`: 34 packs, 476 windows, 4,449 controls, 208 of them carrying
+`Control::actions`; the same sweep reports 0 draw errors). Use
 `--size 2048x1537` to fit every authored frame in this installation. The
 gallery hides the cursor through the window manager while capturing the
 window art and discards each contact sheet's source buffers before starting
@@ -118,8 +120,9 @@ answered.
 
 - Geometry: compare `manifest.json` against the authored CHU record
   (`plugins/CHUImporter/CHUImporter.js`, oracle `plugins/CHUImporter/CHUImporter.cpp`)
-  and against `docs/engine/mechanics/interface/control-drawing.md` /
-  `gui-draw-chain.md` / `gui-fonts.md`.
+  and against [control-drawing](../mechanics/interface/control-drawing.md) /
+  [window-drawing](../mechanics/interface/window-drawing.md) /
+  [fonts](../mechanics/interface/fonts.md).
 - Look: open the pack's contact sheet, then individual PNGs where a tile looks
   wrong. A window rendered at 1:1 with its authored backdrop, control art per
   state, authored font refs and authored z-order is the acceptance bar.

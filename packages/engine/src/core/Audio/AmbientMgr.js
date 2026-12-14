@@ -346,7 +346,7 @@ export class AmbientMgr {
 		const game = this.services.game?.() ?? null; // :181 DI
 		let timeslice = 0; // :182
 		if (game?.time?.getHour) {
-			// SCHEDULE_MASK(game->GameTime) (:184, globals.h:150 — half-hour offset)
+			// SCHEDULE_MASK(game->GameTime) (:184, includes/globals.h:158 — half-hour offset)
 			const hour = game.time.getHour((game.gameTime - Math.trunc(game.time.hour_size / 2)) >>> 0);
 			timeslice = 1 << hour;
 		} else {

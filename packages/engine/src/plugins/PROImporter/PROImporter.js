@@ -221,7 +221,7 @@ export function parsePro(input, name = "<memory>") {
 }
 
 /**
- * Area extension block (PROImporter::GetAreaExtension, :93–131). ExplProjIdx
+ * Area extension block (PROImporter::GetAreaExtension, :94–144). ExplProjIdx
  * off-by-one consolidation and ConeWidth clamp applied here.
  */
 function readExtension(s, base, u16, u32, u8, ref) {

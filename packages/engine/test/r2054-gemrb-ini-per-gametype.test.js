@@ -87,17 +87,18 @@ test("bg2ee keeps its EE setup (the branch every other type must not inherit)", 
 test("a game type with no vendored setup falls back to bg2 and says so (rule 12)", async () => {
 	const warnings = [];
 	const logger = { ...quiet, warning: (...args) => warnings.push(args.join(" ")) };
-	// `how` (Heart of Winter) is an unsequenced pack (§12): no vendored unhardcoded/how set, and
-	// the mount list leaves it without `itemtype.2da`, so the boot stops further down. The ini
-	// fallback happens before that and is what this pin watches.
+	// Every upstream type is keyed since wave 22 (how was the last, UNHARDCODED-HOW-1), so the
+	// probe is a game id upstream does not ship: no vendored unhardcoded/iwd3 set, and the mount
+	// list leaves it without `itemtype.2da`, so the boot stops further down. The ini fallback
+	// happens before that and is what this pin watches.
 	await bootEngine({
 		filesystem: bootFs(),
-		config: { gameType: "how" },
+		config: { gameType: "iwd3" },
 		video: { init: () => 0, screenSize: { w: 800, h: 600 }, createDisplay: () => 0 },
 		logger,
 	}).catch(() => {});
 	assert.ok(
-		warnings.some((line) => line.includes("unhardcoded/how/gemrb.ini")),
+		warnings.some((line) => line.includes("unhardcoded/iwd3/gemrb.ini")),
 		`expected a fallback warning, got: ${warnings.join(" | ")}`,
 	);
 });

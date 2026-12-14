@@ -1,6 +1,6 @@
 # IDS symbol tables
 
-[Specification](../index.md) · [2DA and shared stream rules](2da-format.md) · [BCS interpreter](../scripting/bcs-interpreter.md) · [Game profiles](../runtime/game-profiles.md)
+[Parser and lookup fixtures](../../../tests/resources/ids-symbols.test.js) · [Highest-value seed and bitfield sizing](../../../tests/resources/ids-symbols.max.test.js) · [Installation census](../../../tests/resources/ids-symbols.census.test.js) · [Specification](../index.md) · [2DA and shared stream rules](2da-format.md) · [BCS interpreter](../scripting/bcs-interpreter.md) · [Game profiles](../runtime/game-profiles.md)
 
 An IDS file is an ordered sequence of signed integer and symbol pairs. It is not a bijection. Preserve duplicate names, duplicate values, text after the first token and insertion order. A script compiler may need a prototype, an engine query may need the first matching symbol, and a debugger may need the last matching row.
 
@@ -8,7 +8,7 @@ An IDS file is an ordered sequence of signed integer and symbol pairs. It is not
 
 Use `plugins/IDSImporter/IDSImporter.cpp:13–37`, `core/Streams/DataStream.cpp:110–145`, `core/Strings/String.h:121–156` and `includes/globals.h:168–192` in that order of responsibility.
 
-1. Apply the [shared byte and line rules](2da-format.md#shared-input-stream-for-2da-and-ids), including the encryption check and tab conversion.
+1. Apply the [shared byte and line rules](2da-format.md#shared-input-stream-for-2da-and-ids), including the encryption check and tab conversion. The tab conversion happens in the stream, before the importer sees the text, which is why the first row of the port table below binds in GemRB. The [stream and line fixtures](../../../tests/resources/2da-format.streams.test.js) pin that conversion and the nine-byte probe on the real `MemoryStream`/`DataStream` pair.
 2. Probe with ReadLine(line,10). If the first byte is uppercase I, retain the resulting stream position. Otherwise rewind to logical position zero. This is a nine-byte payload limit, not a full signature test. For a standard eight-character IDS V1.0 header the next read begins after its terminator. For a longer first line the unread tail can become a data row.
 3. Read until EOF. Skip empty lines and lines whose first byte is #. An indented hash is not a raw first-byte comment. Slash is not an IDS comment delimiter in this importer. A standalone optional count line is ignored because it has no second part.
 4. Split on the first space after leading whitespace. Skip the run of separators at the split and right-trim the remaining symbol. The split limit is one. Preserve internal spaces and the entire prototype. Skip fewer than two parts. A literal tab in the physical file has already become a space.
@@ -30,6 +30,8 @@ GemRB `IDSImporter.cpp:39–115`. Match names case-insensitively. Prefix length 
 | FindValue(number)     | Last exact value → row index                                           | −1                                                              |
 | AddSymbol(text,value) | Append exactly the caller's spelling. Do not lowercase this new entry. | No lookup or replacement                                        |
 | GetHighestValue()     | Start with the last actual value and compare every earlier one         | −1 only as the empty-table fallback. Negative maxima are valid. |
+
+`GetHighestValue()` is the last row of this table the port came round to, and it took a ledger row to do it: [`IDSImporter.js:100–108`](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js) now starts from the last pair and scans backwards, exactly `int max = pairs[i].first;` (`IDSImporter.cpp:103–105`), so −1 is only the empty-table fallback. Until 2026-12-14 the port seeded the maximum at −1 and answered −1 for a table whose values all sat below it; ledger row `TBLR-2` recorded that deviation, and the case which pinned it is now flipped — [`ids-symbols.max.test.js`](../../../tests/resources/ids-symbols.max.test.js) and [`ids-symbols.test.js`](../../../tests/resources/ids-symbols.test.js) both expect −2 for `-9 LOW` / `-2 HIGH`. The deviation was inert on everything that ships: all **241** IDS tables measured (72 in BG2:EE's KEY, the rest across BG:EE and IWD:EE, plus the 27 vendored `unhardcoded/*/*.ids`) return the same maximum under both seeds, because every one holds a value at or above zero. The [seed and sizing pins](../../../tests/resources/ids-symbols.max.test.js) re-derive that census and the one consumer: BG2:EE `splstate.ids` has 133 pairs and its maximum is **255** (`cynicism_equipped`; `diseased` is 250), so `Actor.cpp:2290–2301` gives an 8-word spell-state bitfield.
 
 A dictionary can accelerate both forward lookups if it preserves the first insertion and the ordered pairs remain available. Never infer the next free ID from the last inserted pair. An explicit −1 must be disambiguated by checking membership or a matching row.
 
@@ -61,21 +63,24 @@ console.assert(prefix("fire") === 4 && firstName(2) === "FireMist");
 console.assert(firstNumber("fir") === -1);
 ```
 
-The first three rows can be obtained from "0x10 Fire", "010 FIRE" and "16 Flame". The fourth is "31 Fireball". After insertion, the maximum remains 31. For a table containing only −9 and −2 the maximum is −2.
+The first three rows can be obtained from "0x10 Fire", "010 FIRE" and "16 Flame". The fourth is "31 Fireball". After insertion, the maximum remains 31. For a table containing only −9 and −2 the maximum is −2. The [fixtures](../../../tests/resources/ids-symbols.test.js) run these lines and every row of both tables through the port parser; the C++ column of the port table is a source reading, not something the test can execute.
 
 ## Port boundaries
 
 The [JS parser](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js) exposes pairCount for the ordered list and size for distinct normalized names. valueOf, symbolOf, symbolAt and valueAt use undefined for missing entries. findString and findValue preserve the negative index sentinel. For prototypes, preserve the complete symbol for ordinary lookup. The additional prototype index uses an uppercase bare name before the first opening parenthesis and lowercase argument text with one final closing parenthesis removed. A later prototype for the same bare name replaces the previous prototype. This does not change the first exact symbol lookup.
 
-The scheduler decrypts requested IDS bytes before [boot's loadIds](../../../../packages/engine/src/boot.js) decodes Windows-1252. The current text parser splits on LF or CRLF and trims rows before comment handling. It skips an entire first line beginning with I, splits on literal spaces without first converting tabs and initializes the highest value to −1. The linked [audit](../../archive/audits/audit-table-readers-2026-12-13.md) records TBLR-1 and TBLR-2. The [existing tab test](../../../../packages/engine/test/ids-decode.test.js) documents current JS behavior. Its earlier interpretation of GemRB omitted the caller's line normalization. [Oracle fixture tests](../../../../packages/engine/test/gemrb-oracle-ids.test.js) cover the ordinary accessors.
+The scheduler decrypts requested IDS bytes before [boot's loadIds](../../../../packages/engine/src/boot.js) decodes Windows-1252. The current text parser splits on LF or CRLF and trims rows before comment handling. It skips an entire first line beginning with I, converts tabs to spaces before the split (mirroring `ReadLine`, `core/Streams/DataStream.cpp:138–140`) and seeds the highest value from the last pair (`IDSImporter.js:100–108`, mirroring `IDSImporter.cpp:103–105`), leaving −1 as the empty-table fallback. The linked [audit](../../archive/audits/audit-table-readers-2026-12-13.md) records TBLR-1 and TBLR-2, both closed. The [existing tab test](../../../../packages/engine/test/ids-decode.test.js) documents current JS behavior. Its earlier interpretation of GemRB omitted the caller's line normalization. [Oracle fixture tests](../../../../packages/engine/test/gemrb-oracle-ids.test.js) cover the ordinary accessors.
 
 | Physical input, escapes denote bytes | GemRB source trace                                            | Direct JS parse observed  |
 | ------------------------------------ | ------------------------------------------------------------- | ------------------------- |
-| `5\tFIVE`                            | One pair, 5 and five                                          | No pair                   |
+| `5\tFIVE`                            | One pair, 5 and five                                          | One pair                  |
+| `1 One\r` at end of file             | One pair                                                      | One pair                  |
 | `4 Four\r2 Two`                      | Two pairs                                                     | One pair with embedded CR |
 | ` # note`                            | Zero and note                                                 | Skipped                   |
 | `IDS V1.0 5 FIVE\n`                  | Nine-byte probe consumes the header and space, leaving 5 FIVE | Entire first line skipped |
-| `-9 LOW\n-2 HIGH`                    | Maximum −2                                                    | Maximum −1                |
+| `-9 LOW\n-2 HIGH`                    | Maximum −2                                                    | Maximum −2                |
+
+The tab row is an agreement, not a divergence, and so is the negative-maximum row: `W17-S4-03` read `Explode(line, ' ', 1)` without its caller and concluded the opposite, and the port then bound **no** row of the vendored tab-separated `unhardcoded/{iwd2,pst}/effects.ids` where GemRB binds 370 of iwd2's 375 and 215 of pst's 215 (measured 2026-12-14). `parseIds` converts tabs first, so TBLR-1 is closed; `highestValue` seeds from the last pair, so TBLR-2 is closed too, and every row of the table above is now an agreement rather than a deviation. The carriage-return rows stay as they were: a CR that ends the file terminates the final row in both readers, while a CR _between_ two rows only separates them in GemRB.
 
 ## Independent evidence
 

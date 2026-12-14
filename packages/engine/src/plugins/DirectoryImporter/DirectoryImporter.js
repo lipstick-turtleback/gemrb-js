@@ -10,7 +10,10 @@
 // Port of GemRB plugins/DirectoryImporter: the loose-file ResourceSources (override/, data/,
 // cache…). DirectoryImporter stats the file on every lookup; CachedDirectoryImporter lists the
 // directory once (case-insensitive std::set<path_t, CstrLessCI>) and refreshes on demand.
-// ResolveCase is done by the platform filesystem's case-insensitive resolution.
+// Case resolution is the port's own, not the platform's: `resolveCase` (VFS.js:100–130)
+// mirrors VFS.cpp:318–371 — the prefix must exist exactly and the walk is gated on
+// CaseSensitive. Upstream's DirectoryImporter.cpp:15–24 resolves its own path on entry;
+// the port leaves that to the callers' pathJoin (measured, see resources/resource-search.md).
 
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";

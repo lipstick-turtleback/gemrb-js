@@ -1,6 +1,6 @@
 # 2. Party, movement, and exploration
 
-[Gameplay index](../index.md)
+[Executable tests](../../../tests/world/exploration.test.js) · [Map notes](../../../tests/world/exploration.notes.test.js) · [Gameplay index](../index.md) · [Movement and pathfinding](movement-and-pathfinding.md) · [Fog of war](fog-of-war.md)
 
 ## Party selection, orders, and time
 
@@ -11,8 +11,8 @@ and drag-select on the map. Ground clicks issue movement. The
 right-click menu exposes context verbs such as talk, attack, loot, and
 use a travel region. Party AI is a separate campaign flag. With it
 disabled, recruited actors retain their override slot and execute their
-queued actions. `core/GUI/GameControl.cpp:2274–2340`,
-`core/Scriptable/Scriptable.cpp:335–337`.
+queued actions. `core/GUI/GameControl.cpp:2274–2337`,
+`core/Scriptable/Scriptable.cpp:337–337`.
 [Interaction spec](../interface/interaction.md) ·
 [Party AI and control](../../archive/decisions/through-round-373.md#2026-11-11--round-102-manual-party-control-and-the-opening-bird)
 
@@ -23,19 +23,21 @@ ticks while real time can continue driving the host. Dialogue can
 freeze scripts according to its flags. Day/night tint and developer
 time jumps in the browser expose the clock. GemRB also has area
 light-map and time-driven behavior. `core/GlobalTimer.cpp:122–170`,
-`core/Interface.cpp:895–915`.
+`core/Interface.cpp:896–915`.
 [Tick order and clocks](../runtime/tick-loop.md) ·
 [Day/night port](../../archive/decisions/through-round-373.md#2026-11-12--round-148-daynight-ambient-tint)
 
-The pending HUD patch shares pause state between the web status
-control and Space. It gives the action dock Select All for eligible
-party members in the current area and Stop for selected actors.
-Stop cancels interruptible paths and orders and preserves a protected
-current action. When it stops
-the protagonist, it also clears the browser's pending interaction
-so stopping outside a chest cannot open it on the next tick.
-`GUIScripts/Clock.py:10–26`, `GUIScripts/ActionsWindow.py:1231–1234`,
-`plugins/GUIScript/GUIScript.cpp:10740–10759`.
+The action dock's Select All is `GUICommon.SelectAllOnPress`
+(`GUIScripts/GUICommon.js`, bound in `GUIScripts/PortraitWindow.js`), which is
+`GemRB.GameSelectPC(0, 1)`. Its Stop button is `ActionStopPressed`
+(`GUIScripts/ActionsWindow.py:1231–1234`): one `GemRB.ClearActions` per
+selected actor, and `ClearActions` refuses an `IF_NOINT` actor outright
+(`plugins/GUIScript/GUIScript.js`, `GUIScript.cpp:10740–10760`).
+The pause control is `GemRB.GamePause(2, 0)` from the clock button
+(`GUIScripts/Clock.py:10–26`). The port's host seam that clears a pending
+world interaction when the protagonist stops lives in `apps/game` (rule 13:
+a host-side latch, not engine state) — stopping outside a chest must not open
+it on the next tick.
 [Actor commands](../interface/interaction.md) · [HUD and action bar](../interface/message-window-and-action-bar.md)
 
 ## Movement, sight, and discovery
@@ -53,15 +55,71 @@ between script `See` and `Detect` for invisible actors.
 [Pathfinding and line of sight](movement-and-pathfinding.md) ·
 [Script vision and selectors](../scripting/bcs-interpreter.md#10-vision-time-identity-and-queue-housekeeping-rounds-5963-landed)
 
-Exploration remembers cells the party has seen. Current visibility is
-recomputed from party positions and obstruction. The browser fog
-option hides unexplored terrain, shades explored terrain outside sight,
-and culls actors and overhead text outside sight. Fog is **on** by
-default — the host's `?nofog` URL flag is the debug opt-out, and it works by
-adding the engine's own `SHOW_FOG_UNEXPLORED|SHOW_FOG_INVISIBLE` debug flags
-rather than skipping the renderer.
-`core/Map.cpp:3032–3084`, `core/FogRenderer.cpp:60–80`.
+Exploration remembers cells the party has seen. The bit grid, the visibility rays and the
+shading rule are [fog of war](fog-of-war.md)'s and are not restated here; what this page fixes is
+the grid they share with movement — the 16×12-px navmap of
+[movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps), whose
+`SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
+arithmetic by the chapter test below. Fog is **on** by default; the host's `?nofog` URL flag
+(`apps/game/main.js:1745–1755`) is a debug opt-out that ORs the engine's own
+`DEBUG_SHOW_FOG_UNEXPLORED|DEBUG_SHOW_FOG_INVISIBLE` bits (`core/Map.h:243–245`, read at
+`core/Map.cpp:1159–1160`) into `mapDebugFlags` for one `drawSelf` call and restores them
+afterwards — it never skips the renderer.
 [Fog and map behavior](../../archive/decisions/through-round-373.md#2026-11-11--round-124-terrain-fog-of-war-rendering-fogrenderer-parity)
+
+The chapter test `docs/tests/world/exploration.test.js` pins the grid the rest
+of this page assumes: `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20, a
+world point becomes a cell by C `int` division (`(15,11)` is still cell 0,
+`(-1,-13)` is cell `(0,-1)`), `toNavmapOrigin`/`toNavmapCenter` give the
+top-left pixel and the path-node centre, and the actor's `SMPos` follows its
+`Pos` by those divisors.
+
+## Map notes and the area map
+
+Map notes are **Map** state, not item or creature state: `Map::mapnotes`
+(`Map.h:321`) with `GetMapNote`/`GetMapNoteCount` (`Map.h:569–571`). A note is a
+position plus a strref or inline text, a colour index and a `readonly` bit
+(`MapNote`, `Map.h:147–161`). Both constructors clamp the colour to `0..8`
+(`Map.cpp:144–157`), and `GetColor` (`Map.cpp:159–174`) maps those nine indices
+through `RGBAColor.h:95–105`: black, gray, violet, green, orange (yellow
+upstream), red, blue, blue-dark, green-dark.
+
+The three operations are law:
+
+- `AddMapNote(point, note)` (`Map.cpp:2780–2785`) calls `RemoveMapNote(point)`
+  first, then appends the note and copies `point` into `note.Pos`. The removal
+  runs whatever the incoming note's own `readonly` bit is, so adding at a point
+  that holds an **editable** note replaces it (even when the new note is
+  readonly), while adding at a point that holds only a `readonly` note appends a
+  second note — the removal skips readonly entries.
+- `RemoveMapNote(point)` (`Map.cpp:2787–2795`) removes the **first** note that is
+  not readonly and whose `Pos` equals the point exactly, then stops.
+- `MapNoteAtPoint(point, radius)` (`Map.cpp:2797–2806`) scans **backwards**, so
+  the newest note wins, and tests `Distance(point, Pos) < radius` strictly.
+
+The ARE supplies the notes. The BG2 record is 52 B — point, strref, a location
+word, a colour word, then 40 bytes skipped (`AREImporter.cpp:1262–1281`;
+`AREFormat.js:799–820`) — and every built-in note is added `readonly=false`
+because BG2 lets the player edit them (`AREImporter.cpp:1276–1278`). The game
+dispatch matters here: on an `AUTOMAP_INI` game the same table is a 532-byte
+record — two point dwords, 500 bytes of text, a readonly dword and five unknown
+dwords, all in small-map space (`AREImporter.cpp:1294–1316`) — and
+`autonote.ini` entries are added as **readonly** notes after an exact-point
+`MapNoteAtPoint(point, 1)` duplicate check (`:1318–1347`). The port imports only
+the 52-byte form and logs a skip for the PST one (`AREFormat.js:804–813`), so PST
+map notes are a named gap, not a silently empty map.
+
+There is **no GAM "seen" table for areas**. The only `visited` field in `Game.h`
+is `maze_entry.visited` (`Game.h:145,187`, read at `GAMImporter.cpp:1113`), a maze
+cell flag. Per-area explored state is the ARE explored bitmap owned by
+[fog of war](fog-of-war.md); the "have I been here" bit the player sees on the
+world map is the WMP visited bit ([world map](worldmap.md) §4, whose test pins the
+save walk: the save writes that live structure, not a separate table).
+
+[`exploration.notes.test.js`](../../../tests/world/exploration.notes.test.js)
+pins the note law with the real classes: the clamp at both ends, the nine-colour
+table as literal RGB, replace-an-editable / keep-a-readonly, first-match removal,
+and the backwards radius search.
 
 ## Doors, locks, traps, and stealth
 
@@ -76,28 +134,33 @@ rather than skipping the renderer.
   Detection, disarm, and trap firing have separate checks, triggers,
   and feedback. The browser exposes manual detection, including a
   developer control. A full recurring search-mode workflow is pending.
-  `core/Scriptable/Highlightable.cpp:134–239,270–316`.
+  `core/Scriptable/Highlightable.cpp:134–238,270–316`.
   [Thieving rules and XP](../characters/thieving.md)
 - Pickpocketing a creature resolves skill and item eligibility
   separately from shop theft. Stealth is its own modal action upstream
   and checks hiding conditions. The port models invisibility for
   targeting and defense, with the full Hide in Shadows/Move Silently
   workflow still open.
-  `core/GameScript/Actions.cpp:4647–4790`,
-  `core/Scriptable/Actor.cpp:11019–11029,11099–11169`.
+  `core/GameScript/Actions.cpp:4647–4789`,
+  `core/Scriptable/Actor.cpp:11019–11029,11099–11168`.
 
 ## Local exits and overland routes
 
 **Local exits.** Travel regions carry a destination ARE and entrance
-name. The named entrance supplies position and facing with a ±32-pixel
-horizontal adjustment for the relevant compass bands. A party exit
+name. The named entrance supplies position and facing, then a ±32-pixel
+horizontal nudge from its facing (`core/Map.cpp:326–331`: facing strictly between
+`W` and `E` — the north band — moves the exit point 32 px left, facing below `W` or
+above `E` moves it 32 px right, and exact `W`/`E` move it not at all); the port's
+`resolveEntrance` is pinned by `packages/engine/test/area-transfer.test.js`. A party exit
 checks that mobile, living party members are in the area and within
-400 pixels of the actor at the exit. The sim stages the destination
-and moves the same live actors, preserving inventory and campaign
-state. The keyed Jail Portal uses scripted slot-specific coordinates
-through `LeaveAreaLUA`. `core/Map.cpp:258–388`,
+`MAX_TRAVELING_DISTANCE` 400 pixels of the actor at the exit
+(`core/Scriptable/Scriptable.h:30`, tested at `core/Game.cpp:1308`). The port stages the destination view and
+then moves the same live actors through `AreaMap.moveToNewArea`
+(`core/Map.js:1151`) and `Map.addActor` (`:1264`), preserving inventory and
+campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
+through `LeaveAreaLUA`. `core/Map.cpp:258–397`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,
-`core/GameScript/Actions.cpp:3216–3235,3263–3275`.
+`core/GameScript/Actions.cpp:3216–3234,3263–3275`.
 [Local travel and portal rules](area-placement.md#live-area-transfer-and-return-trips)
 
 **Overland routes.** GemRB refreshes WMP reachability and visibility,
@@ -106,13 +169,16 @@ link. It traces the route in travel order and checks encounter chance
 on each link until an encounter occurs. grb-js reads WMP nodes, links,
 flags and encounter data and can show the map MOS with a destination
 picker. The picker calls the host area loader directly. Travel time is
-GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:520–530`, feeding the
-`TravelTime` caption at `core/GUI/WorldMapControl.js:172`), visit state is
-written as areas are reached (`core/WorldMap.js:531`), and ambush resolution
+GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:522–527`, feeding the
+`TravelTime` caption at `core/GUI/WorldMapControl.js:447`), visit state is
+written as areas are reached (`core/WorldMap.js:540`), and ambush resolution
 runs the WMP link's encounter chance/areas in the same control
-(`core/GUI/WorldMapControl.js:184–205`). The demo contains no WMP, so its
-browser test supplies synthetic map data. `core/WorldMap.cpp:248–315,361–395`,
+(`core/GUI/WorldMapControl.js:186–215`). Both shipped installs carry a WMP —
+BG2:EE's `WORLDMAP.WMP` has 32 areas and 1,315 links, the classic demo's has
+26 and 141 — so the browser test can read either instead of supplying
+synthetic map data. `core/WorldMap.cpp:248–315,361–395`,
 `plugins/GUIScript/GUIScript.cpp:2849–2919`.
+[The WMP records, reveal bits and travel law have their own page](worldmap.md) ·
 [WMP reader](../../../../packages/engine/src/plugins/WMPImporter/WMPImporter.js) ·
 [World-map host integration](../../archive/decisions/through-round-373.md#2026-11-11--round-133-overland-world-map-window-on-the-wmp-codec)
 

@@ -149,6 +149,18 @@ test("SetDrawingStencilForScriptable: behind a wall → DITHER + RED, ALPHA when
 		BlitFlags.NONE,
 		"birds are never occluded",
 	);
+	// Map.cpp:1348 tests `& DNJ_BIRD`, not equality: *either* bit makes a bird
+	// (Actor.h:78 — DNJ_BIRD = DNJ_FIT|DNJ_UNHINDERED).
+	for (const [dnj, name] of [
+		[1, "DNJ_FIT"],
+		[2, "DNJ_UNHINDERED"],
+	]) {
+		assert.equal(
+			map.setDrawingStencilForScriptable(actorAt(100, 60, { dnj }), vp),
+			BlitFlags.NONE,
+			`DNJ_BIRD is any bit, so ${name} alone is not occluded`,
+		);
+	}
 });
 
 test("SetDrawingStencilForObject builds a per-object stencil when both behind and in front (Map.cpp:1292–1341)", () => {

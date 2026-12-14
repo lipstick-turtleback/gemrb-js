@@ -130,7 +130,7 @@ test("ColorCycle: step table + Blend weighting (GUIAnimation.cpp:14–27)", () =
 	assert.deepEqual({ r: full.r, g: full.g, b: full.b }, { r: 255, g: 255, b: 255 });
 });
 
-test("ColorCycle: `>>>` ports the uint32 tick_t wrap (AdvanceTime, cpp:18)", () => {
+test("ColorCycle: the tick_t wrap is width-dependent (AdvanceTime, GUIAnimation.cpp:13–16)", () => {
 	const cycle = new ColorCycle(0);
 	// tick_t -8 is 0xFFFFFFF8 upstream: &7 == 0 → steps[0] == 6.
 	cycle.advanceTime(-8);
@@ -170,7 +170,7 @@ test("ColorAnimation: default = ended no-op; param ctor alpha/timeOffset/reverse
 	// alpha is forced opaque ("we don't handle alpha", GUIAnimation.h:105–107).
 	assert.equal(anim.begin.a, 255);
 	assert.equal(anim.end.a, 255);
-	// timeOffset = (now >>> 7) & 7 — `>>>` wraps uint32 clocks past 2^32 ms.
+	// timeOffset = (now >>> 7) & 7 — `>>>` wraps tick_t, which is 32-bit here, not 64-bit (globals.h:160).
 	assert.equal(anim.timeOffset, (100000 >>> 7) & 7);
 	const big = new ColorAnimation(src, dst, false, 2 ** 32 + 1000);
 	assert.equal(big.timeOffset, (1000 >>> 7) & 7);

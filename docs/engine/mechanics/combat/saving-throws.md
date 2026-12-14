@@ -1,16 +1,16 @@
 # Saving throws and effect resistance
 
-[Controlled tests](../../../tests/combat/saving-throws.test.js) · [BG2:EE spell scan](../../../tests/combat/saving-throws.bg2ee.test.js) · [Game features](../runtime/game-features.md) · [Random draws](../runtime/random-draws.md) · [Casting and impact](../magic/spellcasting.md#script-casting-and-impact)
+[Controlled tests](../../../tests/combat/saving-throws.test.js) · [BG2:EE spell scan](../../../tests/combat/saving-throws.bg2ee.test.js) · [The 2nd-edition chain](../../../tests/combat/saving-throws.chain.test.js) · [Save bits and CRE order](../../../tests/combat/saving-throws.bits.test.js) · [Game features](../runtime/game-features.md) · [Random draws](../runtime/random-draws.md) · [Casting and impact](../magic/spellcasting.md#script-casting-and-impact)
 
 A spell may contain several effects. Decide separately whether each reaches its handler. Preserve the percentile shared by the block, the five dice owned by each actor and the mutation of an individual effect's parameters. Rolling a new percentile or d20 inside each effect changes which combinations of effects can land together.
 
 ## Effect application
 
-In GemRB EffectQueue.cpp:653–688, AddAllEffects draws one integer R = d100 − 1, then calls RollSaves on the supplied target if present. Both operations precede the loop, even for an empty queue. Stamp R on each source effect and submit a copy with owner, target and destination. The explicit target is the one offered a refresh here. Do not infer a refresh for every recipient of later targeting expansion.
+In GemRB EffectQueue.cpp:653–687, AddAllEffects draws one integer R = d100 − 1, then calls RollSaves on the supplied target if present. Both operations precede the loop, even for an empty queue. Stamp R on each source effect and submit a copy with owner, target and destination. The explicit target is the one offered a refresh here. Do not infer a refresh for every recipient of later targeting expansion.
 
 Start the block result at FX_NOT_APPLIED. A non-dropped result promotes it to FX_APPLIED. An FX_ABORT stops the loop and returns FX_NOT_APPLIED even after earlier successes. There is no rollback in this loop.
 
-For first application set FirstApply and copy the target position when available. With an actor owner and probability minimum 100, replace the maximum with the owner's safe stat indexed by the old maximum, narrowed to 16 bits, and set the minimum to zero. Run the following gates only when resistance checking is requested on first application. Reprocessing an attached effect does not repeat these rolls (EffectQueue.cpp:1078–1115,1140–1168).
+For first application set FirstApply and copy the target position when available. With an actor owner and probability minimum 100, replace the maximum with the owner's safe stat indexed by the old maximum, narrowed to 16 bits, and set the minimum to zero. Run the following gates only when resistance checking is requested on first application. Reprocessing an attached effect does not repeat these rolls (EffectQueue.cpp:1078–1115,1140–1167).
 
 | Step | Operation                                                       | Early result                                            |
 | ---- | --------------------------------------------------------------- | ------------------------------------------------------- |
@@ -38,7 +38,7 @@ Timing modes 2, 5 and 8 bypass magic resistance. So does equal CasterID and targ
 
 In 2nd Edition resist when R < signed IE_RESISTMAGIC. Equality passes. With range [20,49] and resistance 40, only 40 through 49 reach the next step. This gives 10 of 100 rolls, assuming every other gate passes. Multiplying two independent probabilities would incorrectly give 18 of 100. In general the count is max(0, min(99, maximum) − max(0, minimum, resistance) + 1) when the ordinary resistance comparison applies.
 
-IWD2 instead draws d20 and resists when signed32(caster level + roll + 2 × Spell Penetration rank) < signed32(resistance). A missing caster contributes no feat bonus. A resisted sequencer activation can still reach the save check after resistance feedback (EffectQueue.cpp:251–257,746–762,951–991,1099–1115).
+IWD2 instead draws d20 and resists when signed32(caster level + roll + 2 × Spell Penetration rank) < signed32(resistance). A missing caster contributes no feat bonus. A resisted sequencer activation can still reach the save check after resistance feedback (EffectQueue.cpp:251–257,746–761,951–991,1099–1115).
 
 ## Saving throw bits and cached dice
 
@@ -54,7 +54,7 @@ Read little-endian 48-byte embedded effects. Byte +0x0d is resistance, +0x12 max
 
 Use signed CRE bytes for these thresholds and for luck at 0x6d (CREImporter.cpp:1306–1310,1331). The comparison reads modified stats. Never index the CRE sequentially in mask order. IESDP file_formats/ie_formats/cre_v1.htm:323–347 lists a nominal 0–20 range. NearInfinity CreResource.java:1660–1664 preserves the same field order.
 
-Only mask AND 31 participates in this loop. In particular bits 5–9 have separate EE opcode 322 meanings. Preserve other flags for their consumers. For games without HAS_EE_EFFECTS, if bit 25 or 23 is present, GemRB clears bit 25 and sets internal bit 23 on read, reversing the mapping on write (Effect.h, EFFImporter.cpp:54–65).
+Only mask AND 31 participates in this loop. In particular bits 5–9 have separate EE opcode 322 meanings. Preserve other flags for their consumers. For games without HAS_EE_EFFECTS, if bit 25 or 23 is present, GemRB clears bit 25 and sets internal bit 23 on read, reversing the mapping on write (Effect.h, EFFImporter.cpp:54–64).
 
 ### Who owns each roll
 
@@ -63,7 +63,7 @@ Only mask AND 31 participates in this loop. In particular bits 5–9 have separa
 3. For each selected bit in increasing index order, GetSavingThrow arms the bit and reads the cached die. A dead target immediately fails without changing the feedback pair. Testing another category or effect does not refresh the cache.
 4. Stop at the first successful category. If none are selected, the saved result is false and no slot was used. At the next refresh all five slots change together if any attempt armed the bit.
 
-See Scriptable.cpp:52, Actor.cpp:287,3233–3243,3258–3286 and Actor.h:301–306.
+See Scriptable.cpp:52, Actor.cpp:285,3233–3242,3258–3275,3276–3285 and Actor.h:301–306; the `3276–3285` span is a slice — the static saving-throw table and the head of `GetSavingThrow`.
 
 ### Competing interpretations
 
@@ -82,7 +82,7 @@ Begin with signed32(SavingThrowBonus). Add the target's SpellResistance effects 
 - For a nonzero school outside PST and IWD2 subtract the caster's specialist bonus when present and add the target's. Each bonus is 2 for a mage with nonzero mage level, modified kit different from KIT_BASECLASS and kit bit (school + 5) set. Otherwise it is zero.
 - Add 2 once when IWD_REST_SPAWNS is active, the opcode resolves to Damage, the target has a druid level and Parameter2 AND 0x000c0000 is nonzero. This covers electricity and fire, including both together. Classic IWD and HoW enable it. The port's IWD:EE profile disables it.
 
-See EffectQueue.cpp:994–1028,1298–1317,1885–1960, Actor.cpp:612–622 and includes/damages.h.
+See EffectQueue.cpp:994–1027,1299–1317,1885–1960, Actor.cpp:612–622 and includes/damages.h.
 
 ### Resolve a 2nd Edition category
 
@@ -96,7 +96,7 @@ Use the single SaveVsSchoolModifier returned by the target's HasEffect query. Re
 
 ### IWD2 branch
 
-IWD2 uses separate rules from IWD and IWD:EE. Subtract the effect's own signed bonus from the assembled modifier and include it in DC = 10 + signed spell level + signed bonus. GemRB marks this separation as uncertain. Total starts at die + signed category stat + remaining modifier. Omit luck. Apply these cumulative rules (Actor.cpp:3314–3402, GameData.cpp:503–510).
+IWD2 uses separate rules from IWD and IWD:EE. Subtract the effect's own signed bonus from the assembled modifier and include it in DC = 10 + signed spell level + signed bonus. GemRB marks this separation as uncertain. Total starts at die + signed category stat + remaining modifier. Omit luck. Apply these cumulative rules (Actor.cpp:3314–3399, GameData.cpp:503–510).
 
 | Gate                                                                      | Change                                                                                                              |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -160,4 +160,10 @@ The [scan procedure and exclusions](../../archive/audits/audit-saving-throws-202
 
 No sampled record had multiple ordinary save bits or a nonzero word at +0x2e. The dice gate can still set a half marker at runtime. In BG2:EE SPWI213 index 0 has opcode 39, mask 4 and bonus +2. SPWI304 index 1 has opcode 12, mask 0x01000001 and bonus zero. Both have resistance 1. The latter selects just the spell die.
 
-The controlled suite checks all 32 masks against all 32 possible success patterns, plus feedback, cache refresh, magic resistance, modifiers and halving. The [engine tests](../../../../packages/engine/test/actor-saves.test.js) additionally exercise school modes and evasion. See effectqueue-resist.test.js for gate order and r1636-scriptable-laws.test.js for local caster resolution.
+The controlled suite checks all 32 masks against all 32 possible success patterns, plus feedback, cache refresh, magic resistance, modifiers and halving.
+[The chain test](../../../tests/combat/saving-throws.chain.test.js) pins the modifier
+build and the school adjustment with literal totals: the replace / multiply / add
+modes (including the `−1 × 100 → 42 949 671` unsigned wrap), the `ieWord(school)`
+guard, the specialist bonus table, the exact-`Parameter2` school sums against the
+unfiltered creature sum (`Parameter3` 0 → 2), and an unresolved effect reference
+contributing zero. [Save bits and CRE order](../../../tests/combat/saving-throws.bits.test.js) pins the index→stat vector as a literal (`13, 12, 9, 10, 11`) and drives each of the five mask bits through the real actor with exactly one threshold low, so a swapped table entry fails the behavioural test and not only a constant comparison; it also decodes a synthetic CRE V1.0 whose bytes `0x54`–`0x58` read 11–15 and asserts the stats land as `9/10/11/12/13 = 11/12/13/14/15`. The [engine tests](../../../../packages/engine/test/actor-saves.test.js) additionally exercise school modes and evasion. See effectqueue-resist.test.js for gate order and r1636-scriptable-laws.test.js for local caster resolution.

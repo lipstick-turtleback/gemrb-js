@@ -1,6 +1,8 @@
 # Lessons learned — recurring error classes and how to prevent them
 
-Distilled from the recent commit history (`git log`, rounds ~1090–1348). This file
+Distilled from the commit history (`git log`): the sixteen numbered error classes came
+from rounds ~1106–1271, and the `Lesson N` and "Round refresh" entries after them were
+appended by later refreshes — the newest cites r2244. This file
 is the **pre-flight checklist** for porting and UI work: read it before wiring a
 new mechanism or debugging a live UI flow. It is refreshed on a cadence — every
 10–20 commits, re-audit the commits since the last refresh and append any new
@@ -65,7 +67,7 @@ absent unless upstream would. Flag math runs on defaults, not on `undefined`.
 _Symptom:_ timers never fire (drag never lifted, r1109).
 _Root cause:_ host clock (`performance.now`) and engine timer dates
 (`Date.now`) disagree, so the MainLoop sweep always lagged the fire dates.
-GemRB has **one** clock (`Timer.h:26–29`, sweep `Interface.cpp:1030–1039`).
+GemRB has **one** clock (`Timer.h:26–29`, sweep `Interface.cpp:1030–1038`).
 _Prevention:_ one injected clock through the DI seam (`Interface.setTimerClock`);
 anything that compares fire dates, tick counters or timeouts reads the same
 clock. Pin it (`gui-dragop.test.js`).
@@ -113,7 +115,7 @@ cutscene) before any live probe.
 _Symptom:_ black strip / oversized cell reported as a rendering bug (r1118).
 _Prevention:_ before touching the renderer, dump the CHU window geometry and the
 background MOS dimensions from the pack and compare with upstream caveats
-(`View.cpp:216–221`). The renderer is innocent until a dump proves it guilty.
+(`View.cpp:216–218`). The renderer is innocent until a dump proves it guilty.
 Look improvements belong at a documented seam later, not in a "fix".
 
 ### 9. Host gates intercepting engine event law
@@ -127,7 +129,7 @@ _Prevention:_ never gate keys the EventMgr hotkey table handles; dialogue
 greying is `ToggleViewsEnabled("NOT_DLG")` (`DialogHandler.cpp:112,166`) — a
 dead menu hotkey during dialogue is upstream law, not a bug. Likewise, do not
 cancel surface presses to imitate a modal: `NextEventWindow` already makes the
-modal the only target (`WindowManager.cpp:362–397`). Host owns camera mouse only.
+modal the only target (`WindowManager.cpp:363–397`). Host owns camera mouse only.
 
 ### 10. Erase/dirty law (ghost trails)
 
@@ -135,7 +137,7 @@ _Symptom:_ scrolled text leaves ghost rows (r1117).
 _Root cause:_ the window background is what erases the previous frame, via
 `BlitFlags::NONE` (`View.cpp:204–235`, `Video.h:150–157`); scrolling never
 `MarkDirty` — animated views propagate dirty regions upward
-(`View.cpp:166–176`).
+(`View.cpp:168–176`).
 _Prevention:_ any leftover-pixels report starts at the background/erase path and
 the redraw condition (`dirty || IsAnimated()`), not at the text drawing.
 
@@ -150,7 +152,7 @@ the missing refusal log first; if none exists, the refusal path itself is the bu
 
 _Symptom:_ a table lookup refuses unexpectedly (alignment hex columns
 `0x11…0x33` vs a 0 byte stat, dual-class gate).
-_Root cause:_ GemRB parses table ints with base-0 `strtoll` (`globals.h:187–193`)
+_Root cause:_ GemRB parses table ints with base-0 `strtoll` (`globals.h:187–192`)
 — hex cells parse as hex; JS `Number()` matches, but empty/garbage cells do not
 match C behavior, and stat bytes may legitimately differ from table cells.
 _Prevention:_ port the parse law with cites; when a table comparison fails, dump
@@ -322,6 +324,15 @@ initialization`, mass failures across the suite). For engine-side globals
 - **Related class:** an `edit` anchored on a neighbouring comment or test header
   silently deleted that header. Anchor edits on a unique body fragment, and
   re-read the neighbouring header after inserting code between members.
+- **Arity is part of the surface (2026-12-14):** a GUI test double took three
+  parameters where the ported binding takes four, so the extended-strength path
+  silently dropped `ex` and the pin stayed green (ledger row `R20-TEST-03`).
+  `scripts/check-script-call-arity.mjs` now owns the production half: every
+  `svc.<Name>(…)` call under `packages/engine/src/GUIScripts` is counted against the
+  binding table in `plugins/GUIScript/GUIScript.js` (175 bindings, 1 269 call sites,
+  the leading `gs` dropped, `...rest` unbounded). A _stub's_ parameter list is still
+  unchecked — `check-test-pins` only proves a module loads — so when a double stands
+  in for a binding, count its parameters by hand as well.
 
 ## Lesson 22 — C++ sentinels are not JS values; translate every one (r1208)
 
@@ -340,7 +351,7 @@ initialization`, mass failures across the suite). For engine-side globals
 ## Lesson 23 — iterator arguments carry exact positions; a one-off strands state (r1208)
 
 - **Error class:** `InsertContentAfter` was ported relaying from the _previous_
-  content instead of the new one (TextContainer.cpp:343–354 passes `it`
+  content instead of the new one (TextContainer.cpp:343–358 passes `it`
   pointing at the inserted content), so appended spans never got a layout
   region: colored markup, TextArea dialog options and the GUISAVE wipe all
   silently kept stale text. Nothing threw; the state was just never updated.
@@ -517,7 +528,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   decremented, then `entry.AmountInStock - 1` computed from the already-decremented
   object) produces 5 !== 4 phantom failures; quoting a price from memory instead of
   `sess.price(...)` mispredicts the markup direction (buying from the store's
-  perspective is the SELL markup, GUISTORE.py:1033–1039; a stack slot sells as its
+  perspective is the SELL markup, GUISTORE.py:1034–1039; a stack slot sells as its
   whole Usages[0] count, GUISTORE.py:1226).
 - **Error class (audit-side):** name-based coverage greps false-positive on this
   port's shapes — GUIScript handlers are inline `setAction` lambdas with
@@ -528,8 +539,8 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   the obvious thing — `GemRB.FindStoreItem` counts the FIRST matching entry and
   returns 0 for infinite supply (GUIScript.cpp:7301–7329); `GetRealStockSize` counts
   stock ENTRIES, not copies (Store.cpp:65–69); ChangeStoreItem checks Capacity before
-  selling (GUIScript.cpp:7563–7567); GetRealPrice shifts the markup ±5 for
-  FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1766).
+  selling (GUIScript.cpp:7563–7566); GetRealPrice shifts the markup ±5 for
+  FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1764).
 - **Prevention:** snapshot gold/stock/slots BEFORE the action and derive quotes from
   the price law; probe in grb-tmp first when an assert fails unexpectedly (the engine
   is usually right); when auditing coverage, grep cite comments and property shapes,
@@ -604,7 +615,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   upstream caller logs it (ResourceManager::AddSource logs "Invalid path given"
   for failed Open, ResourceManager.cpp:75–77 — mirrored with RM_SILENT). Where
   upstream itself is silent (ZLibManager guard/short-read/short-write,
-  ZLibManager.cpp:19–120), add a marked port-addition log at the failure site
+  ZLibManager.cpp:19–126), add a marked port-addition log at the failure site
   (r1380). SDL shim failures funnel through SDL_SetError's log hook. When
   scanning, distinguish lookup predicates (return -1/npos) from failure
   returns.
@@ -712,7 +723,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   missing function is left to port: the oracle is independent, exact, and free. Cite the case
   (`Test_PathFinder.cpp:1435`), and prove each pin bites before trusting it.
 - **Error class (value vs reference):** a C++ struct assigned into a container (`colors[i] = c`,
-  `Palette.cpp:58–62`) is a COPY. Porting that as `this.colors[i] = c` makes the container share
+  `Palette.cpp:56–60`) is a COPY. Porting that as `this.colors[i] = c` makes the container share
   the caller's object, so any later caller mutation changes stored state **without** bumping the
   derived cache key (here the MurmurHash `version`). Rule: when porting a value type, audit its
   store methods (`set*`, `copy*`, `add*`) _and_ every `const Foo f = get…()` snapshot of it in the
@@ -738,7 +749,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   When a suite hangs or OOMs with no message, suspect the assertion's inspect before the code.
 - **Companion (hotkey slots):** `Button::SetHotKey` (Button.cpp:690–711) begins with
   `UnregisterHotKey()`, so a button holds **one** hotkey: a script that calls `MakeDefault()`
-  then `MakeEscape()` (LevelUp.py:76–79) ends with ESC only, and ESC then runs the button
+  then `MakeEscape()` (LevelUp.py:76–78) ends with ESC only, and ESC then runs the button
   _instead of_ `Window::OnKeyPress`'s `Close()` — grep every `MakeDefault`/`MakeEscape` pair and
   check which key survives, plus `Control::OnKeyPress`'s RETURN path (Control.cpp:326–333) for
   the focused control. Also: a fixture that returns a raw flag mask
@@ -848,7 +859,7 @@ VideoDriver->CreateSprite(...)` (:126), `Sheet->LockSprite()` before the copy (:
 ## An annotation pass merges into the doc block — it never prepends a second `/** */`
 
 The r1609 verification sweep added its "verified, unit-tested" note by _prepending_ a fresh
-`/** TryToDefend (GameControl.cpp:2030–2034) — verified … */` line above the existing one. In JS the
+`/** TryToDefend (GameControl.cpp:2030–2033) — verified … */` line above the existing one. In JS the
 last comment block before a definition is its doc, so the old (correct) block was orphaned and the new
 one — with a span guessed from a nearby body — became the function's documentation. The same pass did
 it to `TryToPick`, `HandleDoor` and (differently) left the class doc stranded above `runGUIFunction`.
@@ -881,7 +892,7 @@ returns a reference**, so a snapshot became an alias and a later write-through h
 object.
 
 `GlobalTimer` stored `gc->Viewport()` and `gc->Viewport().origin` as its pan/shake snapshots
-(`GlobalTimer.cpp:46,88,99,104,266`). In JS those are the camera's own `Region`/`Point`, so
+(`GlobalTimer.cpp:46,88,99,105,266`). In JS those are the camera's own `Region`/`Point`, so
 `goal` _was_ the camera: `DoStep`'s `goal.Invalidate()` wrote `(-1,-1)` into the viewport and
 the world drew black until a portrait click re-centred it (a critical hit's shake reaches that
 limb every time — `Projectile.cpp:413–416`).
@@ -949,8 +960,8 @@ below read `GFFlags.HAS_EE_EFFECTS`.
   state it at the seam or delete it.
 
 **2. The joint doc block credits only the first body.** One `/** A / B (File.cpp:54–59 + 61–66) */`
-above `a()` leaves `b()` with no doc of its own, and a range written as `/ :288–291` (or `+ 589–594`)
-after a file cite is unreadable to the cite parser. The census then reports UNCITED on a faithful
+above `a()` leaves `b()` with no doc of its own, and a range written with a `/` or a `+` and no file
+name (`File.cpp:54–59 + NNN–NNN`) is unreadable to the cite parser. The census then reports UNCITED on a faithful
 body, which reads like a missing port and is not one. r2058 found the three that survived the earlier
 sweeps (`Window.focusGained`, `Window.unRegisterHotKeyCallback`, `ContentContainer.setMargin`).
 
@@ -1082,7 +1093,7 @@ either untested or pinned-to-the-bug.
 the two that lacked it lied: the test-floor guard's first version resolved specifiers against the wrong base and
 reported **0 of 505** modules loaded — a vacuous pass that read as "everything is untested"; the ledger guard's
 first parser split cells positionally and mis-read ~100 rows because findings quote `a || b`. So: (a) a
-**non-vacuity floor** calibrated above the real count (`> 500 modules`, `> 2 000 files`, `> 1 200 tests`), which
+**non-vacuity floor** calibrated above the real count (`FLOORS = { modules: 500, tests: 1 100, reached: 440 }` in `scripts/check-test-pins.mjs`, measured 505 / 1 212 / 452 when this was written), which
 fails before a broken walk can report success; (b) a **stated limit** in the header — loading is not asserting, a
 `break` in an unreachable branch satisfies a loop scan, a read-out is not a proof; (c) a **mutation check** in the
 round that builds it, recorded in the doc, because "I added a guard" and "the guard fails when the defect returns"
@@ -1417,3 +1428,298 @@ with the sim, as if they still ran.
   names against the test directories finds the dead ones.
 - Quote upstream behaviour from the oracle, not from memory or an older note.
   Check each cited line range against the file.
+
+## Lesson 58 — a cite that resolves can still name the wrong line, so pin the claim, not the span
+
+The 2026-12-13 truthfulness sweep turned 24 `gap` chapters into executable
+checks. The gates were green the whole time: `check-spec-cites` proved every
+span exists, `check-doc-links` proved every link resolves, and the bare-span
+gate (added in the same pass) proved every `:NNNN` has a named owner. None of
+them can tell you that the cited line says what the sentence says. What the
+page rewrites found:
+
+- `containers.md` described a `pointInPolygon` even-odd raycast the port has
+  never had; the real law is a raster span lookup whose raster stores
+  `BBox.h - 1` rows, so a bounding box's last row is never inside.
+- `projectiles.md` called `.PRO` "0x300, all readable" (0x24C is) and stated
+  "one unit per tick" as the travel law when it is the line-projectile case
+  (`PLL_LINE ? Speed : 1`). That one would have produced working-looking,
+  wrong code.
+- `cre-v1.md` claimed 3154 records round-trip byte-identically; the KEY holds
+  3155, 3152 are exact and three are padded. Its two AC bytes were reversed.
+- `are-entities.md` said BG2:EE carries no InfoPoint dialog tail, so a reader
+  would size the section 24 bytes short per record on 196-byte records.
+- `worked-examples.md` described a merchant-price divergence from upstream
+  that the port had already closed — a stale "known difference" is worse than
+  no note, because it tells a reader not to look.
+- `window-drawing.md` cited a `decisions.md` entry that does not exist for a
+  conversion bug that is real. The bug became `WPC-1`.
+
+- **A "not ported", "divergence" or "we do X where upstream does Y" sentence is
+  a claim about code, and prose has no gate.** When you rewrite a page into a
+  test, the test is what proves the sentence; when you cannot write one, mark
+  the law unpinned in the report instead of leaving the sentence unqualified.
+- **An attribution the reader cannot reconstruct is a lie waiting to happen.**
+  A bare span inherits the file named near it; if two files are named in the
+  same block, or a list sits between the name and the spans, say the file in
+  the block. `check-spec-bare-cites` reports the ambiguous ones.
+- **Measure before you restate.** Every resource page corrected this round was
+  wrong in a way a 30-line script against the installed data settled in a
+  minute (row count, stride, the one tile-only archive, 444 TSR rows matching
+  both masks). A page that says "verified against real data" and does not say
+  what was measured is a guess with a citation.
+- **Prove a new test bites.** Mutate the law it pins (a stride, a strideless
+  count, an opcode) and confirm only that test fails; a test that stays green
+  under a wrong implementation is documentation with a checkmark.
+
+## Lesson 59 — an instrument that lists its own inputs stops seeing new ones
+
+**What happened.** Four gates in this tree were built to catch a defect class, and each of
+them quietly ignored part of its own input:
+
+- `check-found-issues` recognised three id schemes with a `{2,4}`-letter prefix. Wave 4 wrote
+  `INDEX-1`, `ANCHOR-1`, `FLAKE-1`, `DONOTJUMP-1`, `CITE-AA-1`, `MAPREND-DOC-1` and
+  `TSTOP-1`; **all seven were invisible**, and widening the rule exposed **472** archive rows
+  that had never been checked either. Nothing was wrong with the rows — the guard had an
+  allowlist where it needed a shape.
+- `check-doc-links` resolved a link target but dropped its `#fragment`, so five renamed
+  headings left five links pointing at sections that no longer existed.
+- `check-spec-bare-cites` refused a cite that landed on a blank line — but only for a
+  single-line span. A range whose _edge_ was blank — the closing brace's line, or the blank line
+  after it — passed, and 24 such spans were real drift.
+- `check-doc-commands` did not exist until a page named a deleted probe script.
+
+**Why it is hard to notice.** A gate that ignores half its input still prints a clean number,
+and a clean number is exactly what a reader wants to believe. The failure looks like the
+absence of the defect.
+
+**Rule.** When you build or extend an instrument, write down the _shape_ of what it recognises
+and test that a new item of that shape is seen — not that the current items are. A closed list
+(a fixed set of ids, an allowlist of files, a `{2,4}` prefix, "the three id schemes") is a
+promise the input will stop growing, and it never is. Prefer a shape regex with a floor that
+fails when the count collapses, and add a fixture for an item the instrument has not seen yet.
+
+**Check.** Each of the four gates has a test that feeds it an item the old rule rejected:
+`scripts/check-found-issues.test.js`, `scripts/check-doc-links.test.js`,
+`scripts/check-spec-bare-cites.test.js`, `scripts/check-doc-commands.test.js`. Run the gate
+itself for the population — `node --max-old-space-size=1024 scripts/check-found-issues.mjs`
+prints its live/archive row counts, `check-doc-links` its anchor count — and read the number
+there rather than here: a count copied into this lesson is the same rot the lesson is about.
+
+## Lesson 60 — a documented fix is not a fix, and a canary that pins the wrong value is the reason
+
+**What happened.** Two clock defects had a ledger row, a paragraph on their mechanics page, the
+one-line patch spelled out, and a test. Both were still in the code:
+
+- `CLK-3`: the page said `Ticks2Ms` must compute `ticks * 1000` as an `unsigned int`
+  (`Interface.h:116`) and that the port "performs the product in Number and yields 286331200
+  (**CLK-3**; the clock test pins both numbers, so the one-line `Math.imul` patch has to flip that
+  assertion)". The test asserted **286331200** — the wrong value — so landing the patch would have
+  turned the suite red, and the patch was never landed. `4294968` ticks answer **46** upstream.
+- `CLK-2`: `game.realTime` is an `ieDword` (`Game.h:254`), incremented at `GlobalTimer.cpp:30,161,186`,
+  so `0xFFFFFFFF + 1` is 0. The test asserted `0x100000000` and its own name said "not narrowed to
+  32 bits", i.e. the test documented the deviation as if it were the law.
+
+**Why it is hard to notice.** Every artifact agreed: the row, the page and the test all described the
+same divergence, so each one looked like evidence for the others. The gate that reads ledger rows
+(`check-found-issues`) checks shape and history, never whether an `open` row's subject still exists
+in the code. A "canary" — a test that asserts today's behaviour with the oracle value in a comment —
+is useful for measuring drift and poisonous as a pin: it converts "we know this is wrong" into "this
+is what the suite requires".
+
+**Rule.** When you write a row that names a fix, either land the fix or say why it cannot land yet —
+and never let the test assert the value you just called wrong. A canary must be labelled in its own
+test name (`… is not narrowed to 32 bits`) so a reader cannot mistake it for a pin, and the day the
+patch lands that name and that assertion change together. Before closing a "documented divergence"
+row, grep for the patch shape in the code (`Math.imul`, `>>> 0`, `Math.fround`).
+
+**Check.** `docs/tests/runtime/clocks.test.js` now pins 46 and 0; both fixes are mutant-proven (the
+Number product fails only the `Ticks2Ms` case, `realTime++` at the freeze site only the `RealTime`
+case). The remaining documented divergences (`PRST-2`, `PRST-4`, `PRST-6`, `CLK-4`) each say in the
+row why they are deliberate, not pending.
+
+## Lesson 61 — status prose is a claim like any other, and it rots in three shapes
+
+**What happened.** A whole wave aimed at the status layer instead of at mechanics, and every page it
+opened had at least one false sentence:
+
+- **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
+  wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
+  `Interface.js:4036–4043` and `:4200` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  that exists **nowhere**, upstream or here.
+- **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
+  backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
+  ported" eight lines above a section saying it is.
+- **It restates progress that belongs to the generated report** (rule 7): twenty pages carried a
+  number — "five engine suites and two chapter tests", `Readiness: 100%`, a dated "grb-js gaps" table
+  with a Cost column, `(round 233, all landed + pinned)`, eleven "Ported round 660" markers, four
+  pages quoting test counts.
+
+Two smaller members of the same family are worth naming because they cost the most per word: a
+**test file named as a pin that has never existed** (`tick-spine.test.js`), and an **invented
+identifier** in prose (`ToHitStats::HandleGenericBonus`, `fxSetPanicState`) — the second is fatal
+because it reads like the API a reader should call.
+
+**Why it is hard to notice.** A status sentence is short, plausible, and located where no reader
+looks twice: the second paragraph. The three gates that exist for prose (`check-spec-cites`,
+`check-spec-bare-cites`, `check-doc-links`) prove a cite resolves, a span has an owner and a link
+points at a file — none of them reads a sentence. And a page contradicting itself passes every
+per-page check by construction.
+
+**Rule.** Write a status sentence as a claim you could test, and prefer the test's name to an
+adjective: "pinned by `fonts.tooltip.test.js`" beats "ported". Never carry a count, a percentage or
+a round number on a mechanics page — that is `port-status.md`'s job, and a copy of a generated number
+is the one number that cannot be regenerated. When a page describes the same mechanism twice, treat
+the two paragraphs as a contradiction until proven otherwise; the cheap instrument is a grep for the
+mechanism's own noun (the `walksnd` case was one search).
+
+**Check.** Wave nine rewrote 25 pages and added eight chapter tests. The four closed rows
+(`FONT-TOOLTIP-1`, `AVATAR-WALKSOND-1`, `INTERACT-EDGE-1`, `TOHIT-DOC-1`) each carry the page, the
+code and the mutant. `docs/tests/index.test.js` now walks every index row's scope words against the
+page it links, through one curated thesaurus (`docs/tests/index-aliases.js`); it floors the
+population (at least 80 subsystem rows and 9 gameplay rows) instead of pinning an exact count, which
+is the first gate that reads a _description_ rather than a link and cannot pass on an empty index.
+
+## Lesson 62 — a sweep that cannot see its own subject reports "stale" for everything it cannot see
+
+**What happened.** The accepted-log-line audit on `known-issues.md` was mechanical: pull every log
+line out of the page's first column, cut it into three-word phrases, and require each line to have its
+format string somewhere in `packages/**` or in the oracle. Thirteen lines came back with no emitter —
+the exact shape of a "stale acceptance", the defect the page itself warns about. All thirteen were
+false. The search roots were `_blobs_/gemrb-master/core` and `…/plugins`, and the oracle keeps its
+sources under `_blobs_/gemrb-master/gemrb/core`; every oracle-side hit was invisible, so the sweep
+could only ever confirm port-side emitters and had no way to notice it was half blind. The same pass
+matched `Unable to fetch refresh rate.` (a `packages/` hit) and missed nothing there, which made the
+output look plausible: a list of misses that is 100% port-side defects is indistinguishable, in
+format, from a list of misses that is 50% blindness.
+
+**Why it is hard to notice.** A miss is silent. `rg` returns exit 1 for "no match" and exit 2 for
+"no such directory", but a sweep that walks a list of roots and takes the first hit throws that
+distinction away, and the summary line — "13 misses of 54" — reads like a measurement. The failure
+also concentrates on one side: everything that lives only in the oracle looks stale, so the sweep
+produces a coherent, wrong story rather than noise.
+
+**Rule.** Every negative-result sweep carries a **positive control**: one known-good specimen that
+must be found by the same walk, in the same root list, in the same invocation. Pick the specimen from
+the side you expect to be populated and assert its hit before trusting any miss (here: one log line
+known to exist only in `gemrb/core`, e.g. `Invalid scripting action`, which is `ParseText.cpp:507`).
+Where a tool distinguishes "not found" from "cannot look", propagate that difference instead of
+collapsing both to `null`. And when a miss list comes back suspiciously one-sided, suspect the
+instrument before the subjects.
+
+**Check.** Re-run with `_blobs_/gemrb-master/gemrb/{core,plugins,GUIScripts}`: 69 unique accepted log
+lines, 54 matched a plain three-word phrase, the other 15 are templated and were confirmed against
+their format string by hand, 0 stale acceptances — the `KEYImporter: Cannot find data/AREA<nn>.bif...`
+row, one of the thirteen "misses", is `KEYImporter.cpp:74` inside `findBIF`'s cited span
+(`:52–77`).
+
+## Lesson 63 — a row you build by splicing strings loses the cell boundary it never wrote
+
+**What happened.** Two ledger rows were moved from `found-issues.md` to
+`found-issues-archive.md` by replacing the trailing `| open |` with the fixed text:
+`row[:-len("| open   |")] + " " + fixed`. The slice ate the closing pipe, so the fixed
+prose became part of the _finding_ cell instead of a status cell of its own. The rows
+read correctly to a human and passed every gate — the ledger guard reported `0
+problems` — but its disposition counter, which reads the last non-empty cell as the
+status, classified both rows as `other` instead of `fixed`. The archive went from
+1245 fixed to 1244 after adding one: a fix that made the count go down.
+
+**Why it is hard to notice.** Nothing failed. The guard's job is contradictions
+between the two files (the same id open and fixed, a fixed row still live), not
+arithmetic on dispositions, so a row that lands in the `other` bucket is invisible
+until someone reads a count and finds a negative delta. Markdown tables are also
+forgiving: a merged cell renders as a wider column, not as an error.
+
+**Rule.** When a row moves, replace the _status cell's contents_, never the row's
+tail — the boundary is what the reader of the file is: `cells[last]` is the status by
+convention, and any text that has to start with `fixed`/`disproven` must start a cell
+(its own `|` on both sides). Check the move by counting: `fixed` in the archive must
+rise by one, and the live file's row count must fall by one. A repairing edit here is
+`l.replace(" fixed 2026-", " | fixed 2026-")`, and the pipe should always be written
+explicitly rather than reconstructed from a suffix.
+
+**Check.** Both rows repaired (`OVR-HOW-1`, `CRTABLE-1`); the guard now reports
+**1246** archive rows fixed, up from 1244, with 20 live rows (11 open).
+
+## Lesson 64 — the span that lands inside the right function and still ends wrong
+
+**What happened.** The cite audit reached a tier nobody had ever read (255 first
+spans, 331 counting `,N–M` continuations, on three pages). Semantic errors were rare
+— 11, about 3 %, in line with wave 23's 0.4–1 % overall. What was not rare was the
+**range boundary**: **49 spans (14.8 %) started or ended on a line that is not part of
+the body they name** — a span that stops one line before the `return`, starts on the
+function's doc comment, ends a paragraph early, runs into the next function, or points
+at a blank line (`Map.cpp:295` is `face = -1` and the next line, `:296`, is empty; `AREImporter.cpp:1067`
+for the discarded animation `Seek`, which is `:1071`). None of those is a wrong file.
+Every one passes `check-spec-cites` (bounds) and `check-spec-bare-cites` (attribution),
+because both ask _can this cite resolve_, not _does this span end where the code does_.
+
+**Why it is hard to notice.** A truncated span still resolves, still points at the right
+function, and usually still contains the line the sentence is about — so a reader
+checking the sentence finds it and stops. The failure is at the edges, which is exactly
+where a skimming read does not go. There is also an anti-pattern that hides it: trimming
+a span to "the closing brace of the cited code" (a wave-21 fix) can cut a body short if
+the body continues after a nested block.
+
+**Rule.** Re-derive a span from both ends, not from the sentence: **start** = the first
+line of the statement the sentence describes (never its comment — cite the comment
+separately if the comment is the claim), **end** = the last line of that body, which for
+a function is the closing brace of the outermost block. Both instruments are gates now, and the
+wording exemption shipped with them: `check-span-edges` (chain step 17) fails a span whose **start
+or end** is blank or comment-only, and fails a required definition that begins on the span's last
+(or second-to-last) line whose brace- or indent-matched body closes past the span end. A sentence
+that deliberately cites a comment is exempt by a cue word within a few characters of the cite, and
+each exemption is counted and printed (6 cue-worded, 17 comment-block today). Its measured state is **0 suspects at ceiling 0** over the whole document set, plus 31 spans in
+`decisions.md` under a ratchet because rule 7 forbids rewriting the quotations they are; the gate
+prints its population (spans, cites, documents, each exemption class) on every run, so quote that
+line rather than this page. The second instrument's
+12-hits sample is what the gate's head rule now measures on every run.
+
+**Check.** `grb-tmp/citecheck24.mjs` (mechanical: phantom files, past-EOF, blank edges)
+reported **25 blank-edge spans before, 0 after** the tier was repaired; the four claim
+errors that no cite gate could ever see (the `STATE_CANTMOVE` mask, "both entrances",
+the `START:2DA` row that no install ships, the `- 10` sign) were caught only by reading
+the data — three of them are now pinned by censuses over the installs.
+
+## Lesson 65 — a ratio is a claim with an owner, and an ownerless one drifts
+
+**What happened.** The wave-32 sweep of prose numbers found the ratio `51 of 112` ini keys in three
+places (`decisions.md:230`, `:245` — the log — and `found-issues-archive.md:71`). Both operands were
+true and the ratio was still wrong at the unit it claimed: **51 is the count of differing lines**, and
+the count of differing **keys** is **49 of 112**. The unit was written down only in a test comment —
+`packages/engine/test/iwd-profile.test.js:11`: "of the 112
+keys in the two files, 49 differ (51 differing _lines_ — the extra two are a comment and a blank)" —
+and `mechanics/runtime/game-profiles.md:145` had carried 49 all along. The same shape appears one step
+over: of the prose `chain step N` claims that resolve, four name the wrong position (18 where
+`check-manifest-test-refs` is 22, 20 where `check-decisions-log` is 21, and 24 where
+`check-doc-test-names` is 25, twice). Each of those is an **ordered pair** (gate, position) whose owner
+is the `check` value in `package.json`.
+
+**Why it is hard to notice.** A ratio reads as arithmetic, so a reader checks the arithmetic (112
+keys? yes) and stops: both operands are true, only the relation is false. Nothing on the page side
+asserts "49" and "112" together, so no gate sees the drift, and the file that did assert both sat in
+another subsystem. A census taken with a text diff counts lines; restated as a property of records it
+counts keys — the two differ by exactly the comments and blank lines nobody counted.
+
+**Rule.** A ratio names its **owner**: the test that asserts both numbers, or the input a reader can
+re-measure with the command printed beside it. A ratio with neither is deleted, or turned into a dated
+sentence plus a link. State the unit in the sentence ("49 of the 112 keys", never "49 of 112
+different"), because the same census at another unit is a different claim. Where the owner is a test,
+assert the pair in one object so it cannot drift half-way —
+`assert.deepEqual(seen, { files: 3155, exact: 3152, padded: 3, creatureBif: 3154 })` in the
+census test `docs/tests/resources/cre-v1.test.js` — and a "0 of N" needs only its N
+(`docs/tests/resources/ids-symbols.max.test.js` asserts the 72 at `tables.length`).
+
+**Check.** Measured 2026-12-14: 17 prose ratios on 15 lines of live non-plan pages (the log, the
+archive and the ledger excluded). Six of those were opened and re-measured: four are arithmetic
+examples owned by the formula beside them (`10 of 100` and `18 of 100` in `mechanics/combat/saving-throws.md:39`, `96 of 100`
+in `mechanics/magic/wild-surge.md:81`, `2 of 3 charges` in `mechanics/verification/worked-examples.md:125`), two are dated
+censuses owned by a test (above). Re-measured at wave 34 with the same rule (prose, not table cells or
+fences, `index.md` excluded): **13 on 10 lines**, the same four arithmetic examples among them. Zero
+wrong in either sample; the wrong sites were both history files
+(the log and the archive), which rule 7 forbids rewriting — which is why the
+step-claim scanner prints log drift as `history` and lets `check-decisions-log` archive it instead of
+rewriting it. `docs/engine/archive/decisions/` (32 files, 54 849 newlines, 6 041 file-qualified cites,
+4 175 of them ranges — counted with the gate's own `CITE` regex, re-measured at wave 34) stays
+outside the cite and span gates for the same reason: every entry there is verbatim
+history, and a gate that made it pass would be destroying the evidence it exists to keep.

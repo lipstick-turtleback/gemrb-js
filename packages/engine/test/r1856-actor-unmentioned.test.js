@@ -226,6 +226,30 @@ test("setFeat writes the Feat bitfield over IE_FEATS1, honouring Feat.count and 
 	assert.deepEqual(a.BaseStats, snapshot, "out-of-range feats are ignored");
 });
 
+test("a feat index outside 0–255 wraps to its low byte, because the enum is uint8_t (ie_feats.h:12)", () => {
+	// The BCS action and the Python binding both hand SetFeatValue/GetFeat a
+	// \`static_cast<Feat>(intParameter)\` (Actions.cpp:6988, GUIScript.cpp:10319) and \`Feat\` is
+	// \`enum class Feat : uint8_t\`, so -1 becomes 255 and is out of range — it must not fold into a
+	// live bit of the last feats word (found-issues FEAT-1).
+	const a = new Actor();
+	const snapshot = [...a.BaseStats];
+	a.setFeat(-1, BitOp.OR);
+	a.setFeatValue(-1, 5);
+	assert.deepEqual(a.BaseStats, snapshot, "0xffffffff is feat 255, above Feat.count");
+	assert.equal(a.getFeat(-1), -1, "and reads back as out of range too");
+
+	// The wrap is the storage, not a clamp: -200 is 56 in a uint8_t, so it is a real feat.
+	a.setFeat(-200, BitOp.OR);
+	const word = IE.IE_FEATS1 + (56 >> 5);
+	assert.equal(a.BaseStats[word] & (1 << (56 & 31)), 1 << (56 & 31));
+	assert.equal(a.getFeat(-200), 1);
+	// The modulus on the positive side too: a `% 96` "fix" would make 300 a live feat.
+	a.setFeat(300, BitOp.OR);
+	assert.equal(a.getFeat(300), 1);
+	assert.equal(a.getFeat(44), 1);
+	assert.equal(a.getFeat(95), 0, "300 wraps to 44; feat 95 stays clear");
+});
+
 test("dumpMaxValues logs every stat through the injected symbol table (Actor.cpp:4991–5000, #if 0)", () => {
 	// The field is `maximumValues` (MAXIMUM_VALUES, Actor.js:958) — `maximum_values` is the
 	// spelling of the dead `#if 0` body and exists nowhere in the port (W19-S3-03).

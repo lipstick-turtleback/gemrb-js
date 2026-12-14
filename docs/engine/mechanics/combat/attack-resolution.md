@@ -1,17 +1,42 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js) · [Large-creature targets](../../../tests/combat/attack-resolution.large.test.js) · [Pre-roll gates](../../../tests/combat/attack-resolution.gates.test.js) · [Hand sequence](../../../tests/combat/attack-resolution.hands.test.js) · [Die gates](../../../tests/combat/attack-resolution.die-gate.test.js)
 
 ## From attack order to swing
 
 An Attack action resolves its target, walks to weapon reach when needed,
 and resumes the attack when close enough. The ITM header's range
-contributes `range + 1` feet and the reach calculation accounts for the
-actors' footprints. One persistent Attack action serves manual orders
-and authored AI alike. Equipped weapon headers supply speed,
-reach, THAC0 bonus, and damage dice. With no weapon the port uses a
-1d2 fist fallback. `core/GameScript/GSUtils.cpp:1638–1641`,
-`core/Inventory.cpp:1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7672`.
+contributes `range + 1` feet, capped by the actor's visual range, and
+door and container targets get ten more feet. The swing itself also
+needs the same area, line of sight and sight of the target; otherwise
+the actor walks to `Feet2Pixels(reach)` plus three times each circle's
+footprint radius — the attacker's always, the target's only when it is an
+actor (`GSUtils.cpp:1637–1642`) — so a stock size-1 circle adds 3 px each
+and a size-5 circle adds 16 × 3 (`Selectable.cpp:18–25`). Attacking a new persistent target announces the
+attack and screams a war cry once; re-issuing on the same target is
+silent. One persistent Attack action serves manual orders and authored
+AI alike. Equipped weapon headers supply speed,
+reach, THAC0 bonus, and damage dice. Empty hands are a real item, not a
+hard-coded fallback: the fist slot holds `GameData::GetFist(cls, level)`
+— `fistweap.2da`, or `monkfist.2da` under the EE creature tables, resref
+`FIST` when the table is absent — so the dice are whatever that ITM says
+(stock BG2:EE `FIST` is 1d2, the level-1 monk `MFIST1` is 1d6). A slot
+with no hitting header makes `GetCombatDetails` fail and the attack
+return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1568–1604,1637–1642`,
+`core/Inventory.cpp:1439,1460,1515`, `core/Scriptable/Actor.cpp:7125–7132,7670–7673`,
+`core/GameData.cpp:791–817`.
+[Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js)
+walks a 4-foot weapon through each of those gates: reach 30 when the
+header says 40, a 70-pixel walk when the target is out of reach, the
+door's 227-pixel walk (14 feet + 3), and one war cry for two swings.
+[Line of sight](../../../tests/combat/attack-resolution.los.test.js) closes the
+gate's last limb with the real ray instead of a stub: a `SIDEWALL` on the line
+refuses the swing (and the padded walk above is the one it then takes), a
+shut-but-transparent door (`PASSABLE|DOOR_IMPASSABLE`) is still seen through and
+an opaque one is not — the `SearchMapFixupEntry` rewrite of
+`PathFinder.h:164–177`, not the door bit — and the gate asks the **pixel**
+overload with `Pos` (`GSUtils.cpp:1585`), which is why the two
+`Map::IsVisibleLOS` overloads (`Map.cpp:2313–2322`) must stay distinct.
 [Attack action and reach](../scripting/bcs-interpreter.md#12-weapon-reach-and-the-attackcore-walk-or-swing-round-65-landed)
 
 APR is stored doubled. CRE import doubles the raw byte and subtracts
@@ -27,20 +52,96 @@ waits for the initiative delay. It uses
 unsigned product narrowed before division. Weapon speed plus its
 bonus floors at zero before the luck-adjusted roll is added. The
 resulting speed factor is clamped to 0–10.
-Later swings add `round_size / attacksperround`.
+Later swings add `round_size / attacksperround` — to that
+initiative-derived time, so a nonzero speed factor _delays_ the first swing
+rather than shortening the round.
+[attack-resolution.test.js](../../../tests/combat/attack-resolution.test.js)
+pins four speed-factor vectors (0, 7, the 10 clamp, the 0 floor) against
+BG2:EE's own `gametime.2da` numbers, and the `(APR + bit) >> 1` alternation.
 IWD2 dual wielding adds a single off-hand swing, assigned at the end
-of the round (`Actor.cpp:6694–6707,7424–7439,7455–7486`).
+of the round (`Actor.cpp:6694–6707,7428–7438,7455–7486`).
 Monk unarmed APR is
-`GetMonkBonus(0, level, actor)` — class levels divided by the
-`clswpbon` `UNARMED_DIVISOR`, capped at 6 (`core/GameData.js:1566–1594`;
-`GameData.cpp:820–858`).
+`GetMonkBonus(0, GetMonkLevel(), actor)` — monk class levels divided by
+the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
+(BG2:EE: `MONK` 3, every other row 0), capped at 6
+(`core/GameData.js:1573–1606`; `GameData.cpp:820–856`).
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
-`core/Scriptable/Actor.cpp:2837–2855,6689–6712,6814–6849,7455–7486`.
+`core/Scriptable/Actor.cpp:2840–2855,6689–6712,6814–6849,7455–7486`.
 [APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
+
+### Before the roll
+
+`PerformAttack` can return without drawing or swinging. The machine runs
+**fifteen** such arms, in this order, before anything is drawn
+(`Actor.cpp:7361–7477`); only two of them stamp `Timers.lastAttack` and the rest
+return silently after a log line:
+
+1. **Avatar removed.** `Modified[IE_AVATARREMOVAL]` non-zero returns at once — above
+   every other arm, so nothing is stamped and no party flag is raised (`:7361`).
+2. **Party attacker flag.** An `InParty` actor sets `game->PartyAttack` (`:7363–7368`).
+   The port also records a `lastPartyAttack` snapshot for the host HUD — a port
+   addition, not upstream.
+3. **Round expiry.** A zero `roundStart`, or `gameTime - roundStart` beyond
+   `attack_round_size`, runs `InitRound` first (`:7367–7370`), which resets
+   `attackcount`, `attacksperround` and `nextAttack`.
+4. **No attacks left.** `attackcount == 0` **stamps `lastAttack`** and returns
+   (`:7373–7377`).
+5. **Zero APR.** Logged as an error and returned, because the division below it
+   would be by zero (`:7381–7384`).
+6. **Too early, or the same tick.** `nextAttack > gameTime` or `gameTime == lastAttack`
+   **stamps `lastAttack`** and returns (`:7388–7392`) — a second attack order processed
+   in the same tick lands here.
+7. **Eligibility.** `ShouldStopAttack()` true logs "Attack by dead actor!" and returns
+   without stamping (`:7394–7398`).
+8. **No target id.** A zero `objects.LastTarget` logs "Attack without valid target ID!"
+   (`:7401–7404`).
+9. **Unknown target.** `area->GetActorByGlobalID` finding nothing logs "Attack without
+   valid target!" (`:7405–7409`).
+10. **Target-side party flag.** A non-party attacker whose target `IsInExtendedParty()`
+    sets the same flag (`:7411–7414`).
+11. **Engagement bookkeeping.** `target->AttackedBy(this)`, then a berserk attacker
+    writes `BaseStats[IE_CHECKFORBERSERK] = 3` (`:7416–7421`).
+12. **Hand choice.** Under 3rd edition only the last attack is off-hand
+    (`attackcount == 1 && IsDualWielding()`); otherwise the hand alternates on
+    `(attacksperround - attackcount) & 1`, and an empty off-hand forces the main hand
+    (`:7425–7443`).
+    The decrement that drives the alternation is `attackcount--` at `:7484`, _before_
+    the roll, and the next swing is paced by `nextAttack += round_size / attacksperround`
+    (`:7485`): a 2e APR-2 dual-wielder therefore swings main at tick 1 and off-hand three
+    ticks later at `round_size` 6, an odd APR 3 gives main/off/main, and a 3e dual-wielder
+    holds the off hand for the **last** attack only.
+    [The hand file](../../../tests/combat/attack-resolution.hands.test.js) drives those
+    sequences through repeated `performAttack` calls and records the `WeaponInfo` each
+    swing reads.
+13. **Weapon details.** A false `GetCombatDetails` returns here (an empty slot, for one),
+    before `RegisterFavourite` (`:7447–7449`), which then runs (`:7451–7453`).
+14. **Initiative.** When `nextAttack` is still zero, `speed factor = header Speed + speed`
+    (floored at 0) plus a `LuckyRoll(1, 6, −4, LR_NEGATIVE)` draw, clamped 0…10, sets
+    `nextAttack = attack_round_size × sf / (attacksperround × 10) + gameTime`; a non-zero
+    result **returns before the attack roll** (`:7455–7470`). This d6 is the first draw an
+    ordinary swing makes — before the attack die.
+15. **Out of reach.** The post-details re-check repeats the area and personal-range test
+    and returns with the log line "Attack action didn't bring us close enough!"
+    (`:7473–7477`).
+
+[The gate file](../../../tests/combat/attack-resolution.gates.test.js) pins the arms a
+swing cannot otherwise observe — the avatar gate's position above the party flag, both
+silent-stamp rules (4 and 6), the two missing-target returns, the two `PartyAttack`
+writes and the berserk stamp. The initiative formula is pinned by
+[the launch file](../../../tests/combat/attack-resolution.ranged.test.js) and the boundary
+vectors below.
+
+The same-tick equality is pinned by [the launch file](../../../tests/combat/attack-resolution.ranged.test.js):
+a second call at the tick already stamped on `lastAttack` records no `useItem`,
+and the next tick from the same actor launches again.
 
 ## Hit roll and defense
 
-**Boundary.** Start after the swing has been scheduled and a hitting header chosen. End at the call to ModifyWeaponDamage or an early miss return. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+**Boundary.** Start after the swing has been scheduled and a hitting header chosen. End at the call to ModifyWeaponDamage or an early miss return.
+
+### What GetCombatDetails hands the comparator
+
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6673–6730`, `Actor.cpp:6985–7060`. [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Inputs and draw order
 
@@ -70,11 +171,11 @@ Apply only the first matching comparison row, then process every subsequent gate
 4. **Ordinary miss.** On remaining failure, perform the same ranged miss launch if ranged, reset state, log the miss and return. No weapon-break roll.
 5. **Hit.** Pass damage and mutable critical status to ModifyWeaponDamage. Protection can still clear the critical. Under third-edition rules the invulnerable target flag then zeros damage. Continue to [damage resolution](#damage-ranged-attacks-and-recovery).
 
-GemRB `Actor.cpp:7566–7651`, `Actor.cpp:9674–9691`. The [port](../../../../packages/engine/src/core/Scriptable/Actor.js) separates resolveNonCriticalAttack from performAttack. The former accepts an already chosen modifier. Testing that helper alone cannot establish draw order or final damage.
+GemRB `Actor.cpp:7566–7650`, `Actor.cpp:9674–9691`. The [port](../../../../packages/engine/src/core/Scriptable/Actor.js) separates resolveNonCriticalAttack from performAttack. The former accepts an already chosen modifier. Testing that helper alone cannot establish draw order or final damage.
 
 ### Boundary vectors
 
-Unless overridden, use classic rules with S = 20, zero critical bonuses, no Eye, no fumble modifier, a mobile awake target and an unbreakable melee weapon. Supply a normal one-die damage result of 4 for each row, consumed even on a miss. These are expected decision traces. The [comparison tests](../../../../packages/engine/test/r2210-attack-hit-law.test.js) pin the isolated comparator. The full traces below are source-derived.
+Unless overridden, use classic rules with S = 20, zero critical bonuses, no Eye, no fumble modifier, a mobile awake target and an unbreakable melee weapon. Supply a normal one-die damage result of 4 for each row, consumed even on a miss. These are expected decision traces. The [comparison tests](../../../../packages/engine/test/r2210-attack-hit-law.test.js) pin the isolated comparator in the engine suite; every row below is pinned end to end by [attack-resolution.test.js](../../../tests/combat/attack-resolution.test.js), which drives `performAttack` with a scripted `LuckyRoll` and asserts the draw order, the branch taken, the payload arguments and that no HP is written. Change one row here and that file fails.
 
 | Mode    |   H |   D |   R | Additional state                          | Provisional → final branch                    |
 | ------- | --: | --: | --: | ----------------------------------------- | --------------------------------------------- |
@@ -102,7 +203,10 @@ alternate dice header can replace the dice and weapon bonus against
 The shared damage routine converts weapon damage type, applies the
 `dmginfo.2da` resistance mapping, and writes HP. A resistance of
 100% can absorb damage, and the supported over-100% rule can heal
-from it. A lethal stunning hit can leave a living, sleeping target
+from it — "supported" is the `HEAL_ON_100PLUS` feature, on for BG1/BG2/PST and
+off for IWD, so the same subtraction heals in one profile and clamps to zero in
+the other. The arithmetic (40% of 10 floors to 4, 100% absorbs, 120% heals 2)
+is pinned by [attack-resolution.test.js](../../../tests/combat/attack-resolution.test.js). A lethal stunning hit can leave a living, sleeping target
 at 1 HP. `core/Scriptable/Actor.cpp:4438–4454,7548–7558,7675–7689,9888`.
 [Damage types and resistances](../characters/stat-modifiers.md#damage-type-resistances-ops-2731-8489--dmginfo2da) ·
 [Stunning damage](../characters/stat-modifiers.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
@@ -112,6 +216,13 @@ critical logs a critical hit, emits feedback and voice outside dialogue and
 applies critical-hit effects. An ordinary success logs a hit. Call UseItem with
 the computed damage, header −2 for ranged or −1 for melee, NOAURA and the
 surviving critical flag. Reset the attack state (`Actor.cpp:7652–7668`).
+A ranged **miss or fumble still launches**: `UseItem(slot, −2, target,
+UI_MISS | UI_NOAURA)` with no damage payload, while a melee miss launches
+nothing at all (`Actor.cpp:7610–7643`).
+[Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js)
+pin both sides: one `useItem(3, −2, target, UI_MISS | UI_NOAURA)` call for a
+ranged miss and for a fumble, no such call for a melee miss, and no HP
+written by either.
 The map carries a ranged projectile to impact. Do not repeat the attack
 comparison when delivering its payload. Launcher/ammunition selection
 and consumption follow the item's extended headers, ranged modifiers
@@ -120,15 +231,49 @@ dormant projectiles written into a save) is the one in
 [Projectile behavior](../magic/projectiles.md).
 [Combat tests](../../../../packages/engine/test/r1340-combat-ee.test.js)
 
-Lethal ordinary damage runs `Actor::Die` in full: the `REALLYDIED`
-once-only guard, kill credit and the party XP split, morale and
-reputation side effects, the death animation and the removal from the
-search map (`core/Scriptable/Actor.js:4815`+; `Actor.cpp:5613–5722`).
-Chunky deaths, the fallen-party overlay and the game-over path follow
-the same law.
+Lethal ordinary damage runs `Actor::Die` in full, and the order is the
+law: the `REALLYDIED` once-only guard (before anything, including the
+runtime's `services.die` override), the deselect and the death-message
+string, the `Verbal::Die` line and its spatial monster-channel sound
+(`:5624–5629`), five cure effects (poison, hold, casterhold with parameter 100,
+stun, portrait icon 37), the search-map clear, `REALLYDIED|JUSTDIED` set
+and `IDLE` cleared, the `DIE` stance unless the killing blow chunked
+with gore enabled, `GENERAL = GEN_DEAD`, the `die` trigger and
+`SendDiedTrigger`, the PST `namelessbitthedust` trigger when the corpse is
+`PC(0)` (`:5673–5675`), then the killer's `LastKilled` — the killer is
+recovered from `objects.LastHitter` when the call passed none (`:5677–5681`),
+so a death with no explicit killer still credits `objects.LastHitter` — the `killed`
+trigger and +3 additive morale **only when the killer actor is not already
+`DEAD|PETRIFIED|FROZEN`** (`:5686–5689`), the party's
+`partymemberdied`/`PartyMemberDied` and death autopause, reputation from
+class 155/156 and evil alignment (only when `ProcessKillXP` granted XP, the
+killer is `EA_CONTROLLABLE` and the game is not in a cutscene). Those three
+indices — 0 for class 155, 3 for class 156, 7 for evil — are `reputati.2da`
+_columns_, read at row `Reputation / 10 − 1` clamped to 0…19
+(`GameData.cpp:672–686`), not rows (`:5699–5715`). `ReleaseCurrentAction` +
+`ClearPath(true)` + `SetModal(None)` (`:5717–5719`), `PM_KILLED`, the
+`EXTRACOUNT` decrement, the IWD2 plot-critical window and the trailing
+`ImmediateEvent()` (`core/Scriptable/Actor.js:4851–4980`; `Actor.cpp:5613–5753`).
+[Death side effects](../../../tests/combat/attack-resolution.die.test.js)
+pins that order against a recording killer: the five cure names and
+parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the
+killer's trigger and morale, and a 100 → 140 reputation for an innocent
+(class 155) with an evil alignment, plus `EXTRACOUNT` 2 → 1. The two limbs
+that file leaves unasserted have their own chapter test: [death flags and
+stance](../../../tests/combat/attack-resolution.stance.test.js) pins the search-map
+clear that runs **before** `REALLYDIED|JUSTDIED` (`Actor.cpp:5653–5656`), and the
+`Gore` + `DAMAGE_CHUNKING` branch that calls `ChunkActor` instead of writing the
+`DIE` stance — the stance is written only when the actor is not already in it
+(`:5665–5670`). The arms this summary adds beyond the die test — the Die sound,
+the `LastHitter` fallback killer, the alive-killer gate, the three reputation
+gates, the PST `namelessbitthedust` trigger and the
+`ReleaseCurrentAction`/`ClearPath`/`SetModal(None)` trio — are
+[the Die gates](../../../tests/combat/attack-resolution.die-gate.test.js), which also
+asserts `ImmediateEvent()` is the last call. Chunky deaths, the fallen-party
+overlay and the game-over path follow the same law.
 Healing, poisons, regeneration, and their timings are covered under
 [effects](../magic/spellcasting.md#effects-stats-and-duration). Inn rest is a separate
 [recovery path](../items/commerce.md#rooms-and-rest).
-`core/Scriptable/Actor.cpp:5613–5722`.
+`core/Scriptable/Actor.cpp:5613–5753`.
 [Combat test](../../../../packages/engine/test/r1340-combat-ee.test.js) ·
 [Weapon dice and bonuses](../items/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)

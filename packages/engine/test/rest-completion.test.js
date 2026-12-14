@@ -164,6 +164,47 @@ test("text dream advances only after its chapter and chance gates and grants the
 	assert.deepEqual(events, [["good", 10], 8192]);
 });
 
+test("a chapter that has not passed the dream counter draws nothing at all", () => {
+	// Game.cpp:1722 is one `&&` chain, so C++ stops at the first false limb:
+	// `chapter > dream` guards the `Roll(1,100,0)`, which in turn guards `Exists`.
+	// A precomputed roll would move the random stream on a rest that shows no
+	// dream, so every later draw in the session would differ from upstream.
+	const draws = [];
+	const lookups = [];
+	const text = new Table("2DA V1.0\n*\nSPELL\nGOOD_POWER good\nBAD_POWER bad");
+	const game = new Game({
+		gameData: new GameData({
+			loadTable: (name) => {
+				if (name === "drmtxt2") lookups.push(name);
+				return name === "drmtxt2" ? text : null;
+			},
+			exists: (name) => {
+				lookups.push(`exists:${name}`);
+				return name === "drmtxt2";
+			},
+		}),
+		rand: (sides, size) => {
+			draws.push([sides, size]);
+			return 33;
+		},
+		setEventFlag: () => {},
+	});
+	party(game, [0]);
+	game.locals.set("CHAPTER", 1);
+	game.locals.set("DREAM", 1); // chapter is not greater than the dream counter
+	game.textDream();
+	assert.deepEqual(draws, [], "no roll before the chapter limb passes");
+	assert.deepEqual(lookups, [], "and no gamedata->Exists either");
+	assert.equal(game.textScreen, "drmtxt2", "the name is formatted before the test (:1720)");
+	assert.equal(game.getGlobal("DREAM", 1), 1);
+
+	game.locals.set("CHAPTER", 2);
+	game.textDream();
+	assert.deepEqual(draws, [[1, 100]], "one d100 once the chapter limb passes");
+	assert.deepEqual(lookups, ["exists:drmtxt2", "drmtxt2"], "Exists, then LoadTable");
+	assert.equal(game.getGlobal("DREAM", 1), 2);
+});
+
 test("full rest installs healed-message protection and the opcode clears its second parameter", () => {
 	const registry = new OpcodeRegistry();
 	registry.registerOpcodes(buildFxOpcodes());

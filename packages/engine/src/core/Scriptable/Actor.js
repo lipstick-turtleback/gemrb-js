@@ -327,8 +327,9 @@ export function updateActorConfig(services = {}) {
 }
 const defaultScheduleTime = bg2TimeStruct();
 
-// mcwasflags and levelslotsbg (Actor.cpp:127–144). The last BG slot is
-// zero-initialized in the upstream 23-element array.
+// mcwasflags and levelslotsbg (Actor.cpp:127–144). The 23-element BG table ends with
+// ISCLASS13, not zero (Actor.cpp:143); it is its *flag* that is 0 (mcwasflags[12]), and
+// WasClass returns early while MC_WAS_ANY is clear, so the row can never match.
 const mcWasFlags = [
 	IE.MC_WAS_FIGHTER,
 	IE.MC_WAS_MAGE,
@@ -2058,7 +2059,7 @@ export class Actor extends Movable {
 			base += 20;
 			if (!this.third) base += 30;
 		}
-		// Actor.cpp:2339–2361 — the chance and armor terms are ieDword values.
+		// Actor.cpp:2339–2362 — the chance and armor terms are ieDword values.
 		if (!arcana) return base >>> 0;
 		let armor = this.getTotalArmorFailure() >>> 0;
 		if (armor) {
@@ -3125,6 +3126,14 @@ export class Actor extends Movable {
 			// `inventory.GetUsedWeapon(true, slot) == nullptr` (:7251) — the shield hand.
 			usedWeaponPresent: (actor) => Boolean(actor.inventory?.getUsedWeapon?.(true)?.item),
 			getStars: (actor, proficiency) => actor.getStars(proficiency),
+			// GameData::GetWeaponStyleBonus (GameData.cpp:858–875) — the four seams above fall
+			// back to the actor's own law, and this one had no fallback at all, so a harness
+			// that builds an actor without the key read **0** from the single-weapon and
+			// sword-and-shield blocks with nothing in the console (ACSEAM-1). The default is
+			// the law again: GameData's own table read, through whatever gameData the actor was
+			// built with (0 when there is none, exactly as an absent `stylbonu.2da` is).
+			getWeaponStyleBonus: (style, stars, bonusType) =>
+				self.services.gameData?.getWeaponStyleBonus?.(style, stars, bonusType) ?? 0,
 			getSubRace: (actor) => actor.getSubRace(),
 			getMonkLevel: (actor) => actor.getMonkLevel(),
 			// Actor.cpp:2808–2825 calls the actor's own law; the seams exist so a harness
@@ -3261,7 +3270,7 @@ export class Actor extends Movable {
 
 		if (!this.third) {
 			// 2ed path (BG2)
-			ret = (ret + modifier + this.getStat(IE.IE_LUCK)) | 0; // int wrap, Actor.cpp:3290
+			ret = (ret + modifier + this.getStat(IE.IE_LUCK)) | 0; // int wrap, Actor.cpp:3288
 			if (fx && sfx) ret = adjustSaveVsSchool(ret, fx.PrimaryType, sfx);
 			// Actor.cpp:3296–3300 — CheckVariable(nullptr, "Morte_Taunt", "GLOBAL"): the
 			// sender is **null** (GLOBAL scope never dereferences it); the seam was passed
@@ -3487,7 +3496,7 @@ export class Actor extends Movable {
 	}
 
 	/**
-	 * LearnSpell (Actor.cpp:6405–6476) — the chance-to-learn roll (specialist
+	 * LearnSpell (Actor.cpp:6405–6477) — the chance-to-learn roll (specialist
 	 * mage adjustment), innate auto-memo, the book-mask lookup, and the XP reward.
 	 * The IWD2 kit/book-mask lookups and the presentation ride seams.
 	 */
@@ -4836,7 +4845,7 @@ export class Actor extends Movable {
 	}
 
 	/** Die — injected hook (the full Die method is a later slice). */
-	/** Die (Actor.cpp:5613–5752) — the death event: flags/stance/triggers/XP/rep.
+	/** Die (Actor.cpp:5613–5753) — the death event: flags/stance/triggers/XP/rep.
 	 * The STATE_DEAD bit itself lands later in CheckOnDeath (Actor.cpp:5839),
 	 * once the dying animation/action clears. services.die stays as the sim override. */
 	die(killer, giveXP = true) {
@@ -6040,7 +6049,10 @@ export class Actor extends Movable {
 			if (this.BaseStats[IE.IE_KIT] === KIT_SWASHBUCKLER) {
 				backstabdamagemultiplier = 1;
 			} else {
-				// optional table (EE ships none): the (level+7)/4 fallback is the designed path → silent
+				// Actor.cpp:10504–10518 — `LoadTable("backstab")`, then `(thiefLevel+7)/4` when the
+				// table is missing. BG2:EE does ship backstab.2da (5 rows), so the table is the
+				// live path on stock data and the fallback is the designed one for installs
+				// without it; `true` keeps a missing table silent (the fallback is not a fault).
 				const tm = this.services.gameData?.loadTable?.("backstab", true);
 				// fallback to a general algorithm (bg2 backstab.2da version) if we can't find backstab.2da
 				if (tm) {
@@ -6658,7 +6670,7 @@ export class Actor extends Movable {
 		return classmask;
 	}
 
-	/** GetCombatDetails (Actor.cpp:6985–7058) — verified, unit-tested (r1545-actor-getcombatdetails.test.js; returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
+	/** GetCombatDetails (Actor.cpp:6985–7060) — verified, unit-tested (r1545-actor-getcombatdetails.test.js; returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
 	getCombatDetails(toHit, leftOrRight, damageBonus, speed, criticalBonus, style, target) {
 		// out-params returned as an object
 		this.setBaseAPRandAB(true);
@@ -6800,12 +6812,16 @@ export class Actor extends Movable {
 
 	/** GetFeat (Actor.cpp:10423–10440) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getFeat(idx) {
-		if (idx >= Feat.count) return -1;
-		const feat = idx;
+		// `Feat` is `enum class Feat : uint8_t` (ie_feats.h:12) and every caller passes the result of
+		// a `static_cast<Feat>(…)` (Actions.cpp:6988, GUIScript.cpp:10319), so a parameter outside
+		// 0–255 wraps to its low byte *before* the range check. Without the wrap a negative
+		// Parameter1 (0xffffffff) folded into a live bit of the feats word (found-issues FEAT-1).
+		const feat = idx & 0xff;
+		if (feat >= Feat.count) return -1;
 		const pos = IE.IE_FEATS1 + (feat >> 5);
 		if (this.BaseStats[pos] & (1 << (feat & 31))) {
 			// return the numeric stat value, instead of the boolean
-			if (featStats[idx]) return this.Modified[featStats[idx]]; // Actor.cpp:78 static
+			if (featStats[feat]) return this.Modified[featStats[feat]]; // Actor.cpp:78 static
 			return 1;
 		}
 		return 0;
@@ -7584,8 +7600,12 @@ export class Actor extends Movable {
 
 	/** HasFeat (Actor.cpp:10442–10450) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	hasFeat(feat) {
-		if (feat >= Feat.count) return false;
-		const idx = feat;
+		// `HasFeat(Feat feat)` (Actor.cpp:10442–10450) takes the same 8-bit enum as the three
+		// accessors above, so a caller's out-of-range value wraps to its low byte *before* the
+		// check — the one method that did not (FEAT-2). `hasFeat(-200)` is feat 56 (false here
+		// either way), but `hasFeat(-1)` is feat 255, which the check rejects, while 560 is 48.
+		const idx = feat & 0xff;
+		if (idx >= Feat.count) return false;
 		const pos = IE.IE_FEATS1 + (idx >> 5);
 		const bit = 1 << (idx & 31);
 		return Boolean(this.BaseStats[pos] & bit);
@@ -9110,7 +9130,7 @@ export class Actor extends Movable {
 				);
 			}
 		}
-		// adjust thieving skills with dex and race (Actor.cpp:3151–3173). Upstream
+		// adjust thieving skills with dex and race (Actor.cpp:3128–3143). Upstream
 		// does this inline, and so does the port now (the former adjustThievingSkills
 		// seam is gone). GetSkillBonus reads skilldex/skillrac
 		// (absent on the demo disc → 0 there, faithful for full installs).
@@ -9661,8 +9681,9 @@ export class Actor extends Movable {
 
 	/** SetFeat (Actor.cpp:10001–10011) — verified, unit-tested (r1856-actor-unmentioned.test.js). */
 	setFeat(idx, mode) {
-		if (idx >= Feat.count) return;
-		const feat = idx;
+		// The uint8_t wrap of `Feat` (ie_feats.h:12) — see getFeat.
+		const feat = idx & 0xff;
+		if (feat >= Feat.count) return;
 		const pos = IE.IE_FEATS1 + (feat >> 5);
 		const bit = 1 << (feat & 31);
 		this.BaseStats[pos] = setBits(this.BaseStats[pos], bit, mode);
@@ -9670,15 +9691,16 @@ export class Actor extends Movable {
 
 	/** SetFeatValue (Actor.cpp:10013–10031) — verified, unit-tested (r1334-actor-statics.test.js). */
 	setFeatValue(idx, value, init = true) {
-		if (idx >= Feat.count) return;
+		const feat = idx & 0xff;
+		if (feat >= Feat.count) return;
 		// featMax/featStats are the Actor.cpp:78–79 statics (featreq.2da pass)
-		const v = Math.max(0, Math.min(value, featMax[idx] ?? 0));
+		const v = Math.max(0, Math.min(value, featMax[feat] ?? 0));
 		if (v) {
-			this.setFeat(idx, BitOp.OR);
-			if (featStats[idx]) this.setBase(featStats[idx], v);
+			this.setFeat(feat, BitOp.OR);
+			if (featStats[feat]) this.setBase(featStats[feat], v);
 		} else {
-			this.setFeat(idx, BitOp.NAND);
-			if (featStats[idx]) this.setBase(featStats[idx], 0);
+			this.setFeat(feat, BitOp.NAND);
+			if (featStats[feat]) this.setBase(featStats[feat], 0);
 		}
 		if (init) this.applyFeats?.();
 	}
@@ -9741,8 +9763,11 @@ export class Actor extends Movable {
 			// potentially remove fx_modal_movement_check and its parent spell
 			const fx = this.fxqueue.hasEffect?.(FX_MODAL_MOVEMENT_CHECK_REF);
 			if (fx && newstate === Modal.None) {
-				// remove this effect and any other effects applied by the same spell
-				this.fxqueue.removeAllEffects?.(fx.SourceRef);
+				// remove this effect and any other effects applied by the same spell.
+				// Actor.cpp:6584 passes `fx->SourceRef`, so the ResRef overload is the one
+				// upstream means (EffectQueue.cpp:1421–1470); the opcode overload resolves a
+				// resref to −1 and removes nothing (r2324 MODAL-1).
+				this.fxqueue.removeAllEffectsBySource?.(fx.SourceRef);
 			}
 		}
 		if (

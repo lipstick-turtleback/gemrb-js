@@ -1,5 +1,7 @@
 # Pause — what freezes and what keeps running
 
+[Executable tests](../../../tests/runtime/pause.test.js) · [What a paused frame still does](../../../tests/runtime/pause.freeze.test.js) · [Specification](../index.md) · [Tick loop](tick-loop.md) · [Clocks](clocks.md) · [Rendering](../presentation/rendering.md)
+
 The soft pause is a single bit, `DF_FREEZE_SCRIPTS` (`GameControlDefs.h:12`), held in
 `GameControl::DialogueFlags`. A new GameControl starts **paused**
 (`GameControl.h:76`). Each game tick, `Interface::GameLoop` copies the bit into
@@ -53,9 +55,9 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   (`Map.cpp:472`).
 - **Every `gameAnimation`** (`Animation.cpp:55–124`). While frozen, `NextFrame`
   holds `time = lastTime` and sets `paused`. On the first unfrozen call it moves
-  `starttime` forward by the gap (`:94–99`), so playback resumes on the same frame
+  `starttime` forward by the gap (`:90–95`), so playback resumes on the same frame
   with no skip. `LastFrame` keeps `starttime = lastTime`. The flag is set on actor
-  stances (`CharAnimations.cpp`), area animations (`AreaAnimation.cpp:64`), VVCs
+  stances (`CharAnimations.cpp`), area animations (`AreaAnimation.cpp:76`), VVCs
   (`ScriptedAnimation.cpp`), animated tiles (`TISImporter.cpp`), projectile
   sprites (`Projectile.cpp`) and GUI button animations made with
   `A_ANI_GAMEANIM`, such as the clock's `CGEAR`/`CPEN` (`Clock.py:17,26`). Other
@@ -81,7 +83,7 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   Time Stop, never the pause.
   How the grey is applied to 8-bit and 32-bit sprites, and the port's deviation for
   32-bit EE tiles, is in [mechanics/presentation/rendering.md](../presentation/rendering.md#grey-and-sepia-pause-time-stop-dreams).
-- **Selection circles** are always drawn (`Actor.cpp:8511–8530`), and the
+- **Selection circles** are always drawn (`Actor.cpp:8512–8530`), and the
   last-actor green arrow is hidden (`GameControl.cpp:596–601`).
 - **Cutscene input.** `BlocksEvents` lets events through during a cutscene while
   the game is paused (`SDLVideo.cpp:136–139`), so the IWD exit text screen works.
@@ -105,3 +107,22 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   take its own `isFreezed` option (tests). Before the first `GameLoop`,
   `update_scripts` is false (`Interface.h:342`), so game animations are frozen,
   just as they are upstream before a game starts.
+
+The [executable test](../../../tests/runtime/pause.test.js) pins that law from the
+outside: a frozen `gameAnimation` holds its frame and latches `paused`, the resume
+call shifts `starttime` by the whole gap so a 700 ms pause costs zero skipped
+frames, `LastFrame` keeps `starttime = lastTime`, a non-game animation ignores the
+freeze, and `isFreezed()` is `!update_scripts` — with `GameLoop` deriving it from
+`DF_FREEZE_SCRIPTS`. The `ONSCREEN_TEXT` countdown (above) is pinned by
+`packages/engine/test/gamecontrol-drawself.test.js`; the stance, area-animation
+and VVC freezes ride the same `Animation`, so that test covers them by
+construction. Not headlessly pinnable here: `CharAnimations::PulseRGBModifiers`,
+the VVC start delay and the wall-clock projectile step are wall-clock readers
+with no injected clock seam.
+
+The `Freeze` side — the one branch a paused frame always takes — is pinned
+separately in [the freeze test](../../../tests/runtime/pause.freeze.test.js):
+`GlobalTimer.freeze()` steps an in-flight pan, runs the fade step and increments
+`Game::RealTime`, while fog, effects, projectiles, `UpdateScripts`, banter and
+boredom stay untouched; an early return inside the viewport interval
+(`advance < 1000 / ticksPerSec`) increments nothing and leaves `startTime` alone.

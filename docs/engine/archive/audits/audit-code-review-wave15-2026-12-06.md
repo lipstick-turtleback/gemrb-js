@@ -44,14 +44,14 @@ Six parallel reviewers on disjoint scopes, each reading the port against the cit
 
 ## 3. Slices
 
-| Slice | Scope                                                                                                                                                                             | Report                   |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| 1     | **Diff self-review** — the whole wave-14 fix diff (`git diff 7abb769a..HEAD`): did the fixes break anything, and does each new test actually fail on the pre-fix code?            | `01-diff-self-review.md` |
-| 2     | **Actor / effects / opcodes** — `Actor.js` (starting with `performAttack`, wave-14 §9 item 1), `EffectQueue.js`, `Spellbook.js`, `PCStatStruct.js`, the FX/IWD/PST opcode plugins | `02-actor-effects.md`    |
-| 3     | **Map / render / importers** — `Map.js`, `TileMap.js`, `Video/AreaView.js`, the ARE/WED/TIS/BAM/CRE plugins, draw order                                                           | `03-map-render.md`       |
-| 4     | **GUI / input / host** — `core/GUI/**`, `plugins/GUIScript`, `GUIScripts/*.js`, `apps/game`                                                                                       | `04-gui-input.md`        |
-| 5     | **Script layer** — `core/GameScript/**` (actions, triggers, objects, links, GSUtils), `Scriptable` dispatch, `DialogHandler`                                                      | `05-script-layer.md`     |
-| 6     | **Boot / I/O / media** — `boot.js`, `Interface.js`, streams, VFS, `memory-fs`, `MoviePlayer`, audio + `WAVReader`/`NullSound`, `platform-node`/`platform-web`                     | `06-boot-io.md`          |
+| Slice | Scope                                                                                                                                                                             | Report                                                                               |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 1     | **Diff self-review** — the whole wave-14 fix diff (`git diff 7abb769a..HEAD`): did the fixes break anything, and does each new test actually fail on the pre-fix code?            | [01-diff-self-review.md](audit-code-review-wave15-2026-12-06/01-diff-self-review.md) |
+| 2     | **Actor / effects / opcodes** — `Actor.js` (starting with `performAttack`, wave-14 §9 item 1), `EffectQueue.js`, `Spellbook.js`, `PCStatStruct.js`, the FX/IWD/PST opcode plugins | [02-actor-effects.md](audit-code-review-wave15-2026-12-06/02-actor-effects.md)       |
+| 3     | **Map / render / importers** — `Map.js`, `TileMap.js`, `Video/AreaView.js`, the ARE/WED/TIS/BAM/CRE plugins, draw order                                                           | [03-map-render.md](audit-code-review-wave15-2026-12-06/03-map-render.md)             |
+| 4     | **GUI / input / host** — `core/GUI/**`, `plugins/GUIScript`, `GUIScripts/*.js`, `apps/game`                                                                                       | [04-gui-input.md](audit-code-review-wave15-2026-12-06/04-gui-input.md)               |
+| 5     | **Script layer** — `core/GameScript/**` (actions, triggers, objects, links, GSUtils), `Scriptable` dispatch, `DialogHandler`                                                      | [05-script-layer.md](audit-code-review-wave15-2026-12-06/05-script-layer.md)         |
+| 6     | **Boot / I/O / media** — `boot.js`, `Interface.js`, streams, VFS, `memory-fs`, `MoviePlayer`, audio + `WAVReader`/`NullSound`, `platform-node`/`platform-web`                     | [06-boot-io.md](audit-code-review-wave15-2026-12-06/06-boot-io.md)                   |
 
 ## 4. Gate baseline (before any fix)
 

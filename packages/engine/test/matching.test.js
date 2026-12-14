@@ -591,6 +591,31 @@ test("nearest/farthest scan the origin's map and preserve unsigned zero-distance
 	assert.equal(m.xthNearestEnemyOf(targets(), 0, 0).Count(), 0);
 });
 
+test("the object table wires farthestenemyof to upstream's (−1, default) and the ordinals to (i, farthest)", () => {
+	// Objects.cpp:805–853. FarthestEnemyOf calls XthNearestEnemyOf(parameters, -1, flags) with the
+	// default `farthest = false`, so XthNearestOf takes the LAST of an ascending list; Second…
+	// Tenth pass 1…9 with `farthest = true`. Reading the first row as (0, true) — the port once
+	// did — returns the closest actor instead of the farthest (found-issues SOBJ-1).
+	const pc = actor("pc", 0, IE.EA_PC);
+	const zero = actor("zero", 0);
+	const near = actor("near", 16, IE.EA_EVILCUTOFF);
+	const far = actor("far", 32);
+	const { game } = scene([pc, zero, near, far]);
+	const m = new Matching({ game });
+	const handler = (name) => objectLinks.find(([n]) => n === name)[1];
+	assert.deepEqual(handler("farthestenemyof")(null, targets(entry(pc)), 0, m).objects, [
+		entry(far),
+	]);
+	assert.deepEqual(handler("secondfarthestenemyof")(null, targets(entry(pc)), 0, m).objects, [
+		entry(far),
+	]);
+	assert.equal(handler("tenthfarthestenemyof")(null, targets(entry(pc)), 0, m).Count(), 0);
+	// The plain Farthest is not the same selector: Objects.cpp:795–803 takes the last *target*.
+	assert.deepEqual(handler("farthest")(null, targets(entry(pc), entry(far)), 0, m).objects, [
+		entry(far),
+	]);
+});
+
 test("IWD2 nearest-enemy re-enables hidden filtering and clears the origin's true-seeing bit", () => {
 	const origin = actor("enemy", 0);
 	origin.setBase(IE.IE_MC_FLAGS, IE.MC_SEENPARTY | IE.MC_NO_TALK);

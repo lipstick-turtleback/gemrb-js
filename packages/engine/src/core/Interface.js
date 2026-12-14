@@ -3288,7 +3288,7 @@ export function getCursorSprite() {
  * (BAM → BAMFontManager, TTF → TTFImporter), keying the resulting Font under the row's
  * RESREF — the name CHU controls and GUIScript hand to GetFont (GUIScript.cpp:2005,
  * :2015, :2069, :2563–2569). Both failures are fatal upstream: ThrowException for the
- * missing table (Interface.cpp:1249), error() = FATAL + exit(1) for the unresolvable font
+ * missing table (Interface.cpp:1251), error() = FATAL + exit(1) for the unresolvable font
  * (Logging.h:37–43); this port throws instead of exiting (a host may have no exit).
  * services: { loadTable(ref) -> Table|null, resolveFont(fontName, { pxSize, style,
  * background, preferredType }) -> Font|null or a promise of that value }.
@@ -3299,7 +3299,7 @@ export async function loadFonts(services = {}) {
 	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Fonts...");
 	const tab = services.loadTable?.("fonts") ?? null;
 	if (!tab) {
-		// Interface.cpp:1249 ThrowException("Cannot find fonts.2da.")
+		// Interface.cpp:1251 ThrowException("Cannot find fonts.2da.")
 		throw new Error("Cannot find fonts.2da.");
 	}
 	for (let row = 0; row < tab.getRowCount(); row++) {

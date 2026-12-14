@@ -103,7 +103,7 @@ export function parseGameDate(stream, { time, tokens, getString, getStringRefere
 	return and ? `${dayText} ${and} ${hourText}` : dayText + hourText;
 }
 
-/** CanSave result codes (SaveGameIterator.cpp:453–545), named for the log only. */
+/** CanSave result codes (SaveGameIterator.cpp:453–549), named for the log only. */
 const CAN_SAVE_REASONS = Object.freeze({
 	1: "cutscene or store",
 	2: "dialog",
@@ -117,7 +117,7 @@ const CAN_SAVE_REASONS = Object.freeze({
 	10: "active area-of-effect projectile",
 });
 
-/** CanSave (SaveGameIterator.cpp:453–547), with feedback in the original check order. */
+/** CanSave (SaveGameIterator.cpp:453–549) — the body ends at `:548`'s `return 0`; `CreateSavePath` is `:551`. */
 export function canSave({ gameControl, game, currentStore, displayMessage, actionFlags }) {
 	const reject = (result, ref = HCStrings.CantSave) => {
 		// Port addition (debugging aid): GemRB only shows the centered string.

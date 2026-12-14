@@ -2211,6 +2211,17 @@ function checkLedger(manifest) {
 		return;
 	}
 	const { drift, missing, stale, gaps } = result;
+	// FA-90's invariant, finally gated: the hand-kept `portPercent` must not claim *less*
+	// than the tool measures. `depthPercent` is the measured share of the upstream file's
+	// functions the JS binds; a record whose `portPercent` sits a full point below it is
+	// under-claiming the port, which is what let `IWDOpcodes.cpp` read 50 against 50.8 for
+	// a dozen rounds with nothing to notice it.
+	const under = [];
+	for (const [rel, rec] of Object.entries(manifest.files ?? {})) {
+		if (typeof rec.portPercent !== "number" || typeof rec.depthPercent !== "number") continue;
+		if (rec.portPercent < Math.floor(rec.depthPercent))
+			under.push({ rel, claim: rec.portPercent, measured: rec.depthPercent });
+	}
 	for (const { rel, measured } of missing)
 		process.stdout.write(
 			`port-depth --check: ${rel} has no stored depthPercent (measured ${measured}%)\n`,
@@ -2221,13 +2232,17 @@ function checkLedger(manifest) {
 		process.stdout.write(
 			`port-depth --check: UNRESOLVED ${gap.rel}:${gap.name} (${gap.span}) — port it, or document the fold in scripts/port-resolve.mjs FOLDED, or a null-handler table row upstream\n`,
 		);
+	for (const { rel, claim, measured } of under)
+		process.stdout.write(
+			`port-depth --check: UNDER-CLAIMED ${rel} portPercent ${claim} < measured depthPercent ${measured} — raise the hand-kept figure (FA-90)\n`,
+		);
 	process.stdout.write(
 		`port-depth --check: ${drift.length} drifted, ${missing.length} unmeasured, ${stale.length} with no ratio (report only; refresh with \`npm run port:ledger\`)\n`,
 	);
 	process.stdout.write(
-		`port-depth --check: ${gaps.length} unresolved row(s) — ${gaps.length ? "FAIL" : "ok"}\n`,
+		`port-depth --check: ${gaps.length} unresolved row(s), ${under.length} under-claimed — ${gaps.length || under.length ? "FAIL" : "ok"}\n`,
 	);
-	if (gaps.length) process.exitCode = 1;
+	if (gaps.length || under.length) process.exitCode = 1;
 }
 
 /**
@@ -2266,9 +2281,17 @@ function main(argv) {
 		return;
 	}
 	let selected;
+	// With no file and no `--all`, a report silently covers only ROUND_A_FILES —
+	// a bare total then reads like the whole tree. Keep the selection, but say
+	// so (a report is only as honest as its stated scope).
+	let scope = null;
 	if (options.files.length) selected = options.files.map((rel) => [rel, manifest.files[rel]]);
 	else if (options.all) selected = selectTargets(manifest, options);
-	else selected = ROUND_A_FILES.map((rel) => [rel, manifest.files[rel]]);
+	else {
+		selected = ROUND_A_FILES.map((rel) => [rel, manifest.files[rel]]);
+		const audited = selectTargets(manifest, options).length;
+		scope = `Round A default (${selected.length} of ${audited} audited files) — pass --all for every file`;
+	}
 
 	const missing = selected.filter(([, rec]) => !rec);
 	if (missing.length) {
@@ -2326,6 +2349,7 @@ function main(argv) {
 		return;
 	}
 	if (options.citeOutside) {
+		if (scope) process.stdout.write(`port-depth --cite-outside: scope: ${scope}\n`);
 		let total = 0;
 		for (const [rel, rec] of selected) {
 			const { planned } = planForFile(rel, rec);

@@ -1,12 +1,10 @@
 # Object filter registrations
 
-[Specification](../../index.md) · [Linking algorithm](../registrations.md) · [Object filter execution](../object-selectors.md)
+[Oracle registration check](../../../../tests/scripting/registrations/objects.test.js) · [Base-column check](../../../../tests/scripting/registrations/objects.installed.test.js) · [Specification](../../index.md) · [Linking algorithm](../registrations.md) · [Object filter execution](../object-selectors.md)
 
-[Executable registration checks](../../../../tests/scripting/registrations/objects.test.js)
+Find the script spelling in the first column. The next two columns locate the registration in `GameScript.cpp`'s `objectnames[]` (`core/GameScript/GameScript.cpp:1123–1264`) and the handler definition in `Objects.cpp`. Numbers following @ are source lines. Both registries on this page are two-field `{ name, function }` entries: `ObjectLink` and `IDSLink` carry no static flag word — unlike the three-field `ActionLink` and `TriggerLink` — so neither table has a Flags column, and neither has a null row (139 filter entries and 14 identifier entries, all bound). Use these source lines to find the implementation. File opcodes come from IDS.
 
-Find the script spelling in the first column. The next two columns locate the registration in GemRB core/GameScript/GameScript.cpp and the handler definition in core/GameScript/Objects.cpp. Numbers following @ are source lines. A dash in the handler column means a null function pointer. Use these source lines to find the implementation. File opcodes come from IDS.
-
-Classic columns give IESDP numeric matches by name for BG1 TotS, BG2 ToB and IWD TotL. A dash means no exact match in the sampled source. Base lists installations where this specific registration wins at least one linked slot before GemRB overrides. **All** includes the BG2 demo and all three EEs. **EE** covers all three EEs. D = demo, B = BG:EE, S = BG2:EE and I = IWD:EE. A dash there can reflect a different alias, an unbound name or a null entry. See [coverage and limitations](../registrations.md#coverage-and-limitations).
+Classic columns give IESDP numeric matches by name for BG1 TotS, BG2 ToB and IWD TotL. A dash means no exact match in the sampled source. [The oracle check](../../../../tests/scripting/registrations/objects.test.js) re-derives every classic cell from the IESDP object listings, so a stale number or a renamed entry fails instead of lingering. Base lists installations where this specific registration wins at least one linked slot before GemRB overrides. **All** includes the BG2 demo and all three EEs. **EE** covers all three EEs. D = demo, B = BG:EE, S = BG2:EE and I = IWD:EE. A dash there can reflect a different alias or an unbound name. The B, S and I limbs are derived from each installation's own `OBJECT.IDS` by walking its pair list backwards (`SetupObjects`, `GameScript.cpp:1503–1533`): the last spelling of a number claims the slot and an earlier spelling of the same number collides. In the shipped EE tables the only duplicated numbers are the `eigth*`/`eighth*` pairs, whose spellings share a handler, so the installed data alone cannot say which one won — [the base-column check](../../../../tests/scripting/registrations/objects.installed.test.js) pins the letters and the walk direction separately. The demo limb has no unpacked `OBJECT.IDS` here. See [coverage and limitations](../registrations.md#coverage-and-limitations).
 
 [B](#b) · [E](#e) · [F](#f) · [G](#g) · [L](#l) · [M](#m) · [N](#n) · [P](#p) · [S](#s) · [T](#t) · [W](#w)
 
@@ -206,7 +204,7 @@ Classic columns give IESDP numeric matches by name for BG1 TotS, BG2 ToB and IWD
 
 ## Identifier fields
 
-These use exact names from script layout tables. They are predicates on identifier fields, outside the numbered OBJECT.IDS filter namespace. Definitions are in Objects.cpp.
+These use exact names from script layout tables. They are predicates on identifier fields, outside the numbered OBJECT.IDS filter namespace, and they live in their own registry, `idsnames[]` (`GameScript.cpp:1266–1282`), not in `objectnames[]`. Definitions are in `Objects.cpp`. The lookup rule differs from the filter table's: a filter spelling is matched as the start of the registration name (`FindLink`, `:1285–1298`), while an identifier name must match in full (`FindIdentifier`, `:1300–1311`). See [the linking algorithm](../registrations.md#building-the-tables).
 
 | Identifier | Link line | Handler @ line       |
 | ---------- | --------: | -------------------- |

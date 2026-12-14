@@ -1,7 +1,7 @@
 {
 	"files": {
 		"core/GameScript/Actions.cpp": {
-			"loc": 7955,
+			"loc": 7954,
 			"functions": 515,
 			"kind": "port",
 			"wave": 4,
@@ -48,7 +48,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/GSUtils.cpp": {
-			"loc": 2726,
+			"loc": 2725,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -99,11 +99,11 @@
 				"packages/engine/test/r1533-action-useitem-cluster.test.js"
 			],
 			"round": 2262,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, ResolveSpellName (both overloads)/ResolveSpellNumber (strtoul base-0 octal quirk kept)/ResolveItemName, GetReaction (rmodchr swapped-Clamp quirk kept)/GetHappiness, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~56%: ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveToObjectCore/AttackCore, LoadSrc/FreeSrc, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear. CreateItemCore (GSUtils.cpp:1485, r645). r844 +6 exported helpers in GSUtils.js: HandleBitMod (setBits wrapper), StoreCountItems, GetEntryPoint (entries.2da x.y), NumItemsCore (inventory.countItems stacks), GetTalkPositionFromScriptable/GetPositionFromScriptable (Type switch, getMostLikelyPosition/getUsePoint/TrapLaunch; fallthrough made explicit for biome). Many listed helpers already live as ActionLinks.js local helpers; these are now also exported from GSUtils.js. r845 +4 NumBouncingSpellLevelCore/NumImmuneToSpellLevelCore (hasEffectWithPower Bounce/Protection SpellLevel + Dec, 0xFFFFFFFF sentinel else Parameter1), ObjectCopy/ParamCopy (deep object/action copy incl. override object[0]). r846 +3 GetVVCEffect (getScriptedAnimation + iterations duration/playOnce), StoreGetItemCore (findItem/getItem/copySTOItem + stock decrement/removeItem + saveStore), GetItemContainer (bag-slot search via checkItemType SLOT.BAG + storeGetItemCore). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r925 (verified): SpellCore/UseItemCore/Interact/plunder/give-item/marked-spell range checks use PersonalDistance(Scriptable,Scriptable) — both circles (Core.cpp:84–98). The port had the Point,Scriptable one-circle overload at six ActionLinks sites, forcing bogus touch-range approaches. Fixed to personalDistanceScriptables; Cure Light Wounds pinned. · r934: sweep 9: CreateCreatureCore at-feet TrapLaunch fixed and verified. · r948: CreateVisualEffectCore overloads split as upstream (actor vs area point, VEF branch ported). · r990: CreateItemCore narrows the expiry field to an ieWord. · r1130 (verified): MoveNearerTo point overload returns the MNT result exactly (GSUtils.cpp:1666–1681 — passed flags when the actor cannot move under NoRelease, MNT::None otherwise; the non-actor ERROR log ported), and EscapeAreaCore gates on it (:1012–1020) with the MESSAGE/WARNING traces (:1032–1039); pinned in escape-area.test.js. · r1131 (verified): PlaySequenceCore tail ported — after the stance set (AWAKE↔EMERGE swap), ONE_BYTE_ANIMID returns early (:338); otherwise the action waits one cycle of the new stance animation: GetAnims().GetAnimation(value, face).at(0), frameCount * Time.defaultTicksPerSec / fps integer division, SetWait (:342–349), with a marked port-addition warning instead of upstream's unguarded at(0). Pinned in play-sequence.test.js. · r1132 (verified): CreateCreatureCore failure law ported — the missing-creature log is ERROR and names the script's string0Parameter, not the resref (GSUtils.cpp:863–865), and a sender without a current area is a logged refusal (port addition, rule 12) instead of upstream's unconditional map deref (:903). Pinned in creature-core.test.js. · r1133 (verified): SpellCore/SpellPointCore faithfulness — the lost-spell WARNING (:2263, :2413) and lost-target ERROR (:2398, :2512) now log upstream's exact text; FreeSpell is called in every upstream arm (:2313, :2320, :2326, :2335, :2345; SpellPointCore frees in BOTH arms of the LOS check, :2446–2453) instead of being dropped; InspectEdges' broken-step ERROR (:781) ported. Pinned in spell-core-branches.test.js and offscreen-point.test.js. | DisplayStringCore+VC canonical round 54 (GSUtils.cpp:434-466,468-557): subtitles console echo, PST suppression, party colour, overHead limbs, voice channel/wait/circle via seams. r1215: DisplayStringCore uses the sender's area fog, the TLK StringBlock, and the unnamed message markup path (:472–519). · r1238 (verified): MoveItemCore uses reverse-slot direct removal plus carried-bag fallback with fallback-only count normalization and store persistence; GetItemDistance releases cache references on both return paths; CreateItemCore explicit charges use ieWord casts. Pinned in move-item.test.js and fxopcodes.test.js; structural coverage unchanged. r1263: GetPolygon2DA's ISLANDxx table/cache/index laws are pinned in stat-trigger-links-verify.test.js (GSUtils.cpp:2157–2188). r1264: GetSpellDistance releases every acquired spell reference before its special-value/target branches (GSUtils.cpp:2029); MIC/MNT values and wrapper defaults are pinned in batch82-cast-end.test.js. · r1286 (structural home): the GSUtils.cpp action cores that lived in ActionLinks.js (Actions.cpp file) moved to GSUtils.js in upstream order — ClickCore, PlaySequenceCore, TransformItemCore, MoveItemCore, PolymorphCopyCore, InspectEdges, FindOffScreenPoint, CreateCreatureCore, ChangeAnimationCore, NearEdge, EscapeAreaCore, MoveToObjectCore, AttackCore, MoveNearerTo (both overloads), SetupWishCore, AmbientActivateCore, GetItemDistance, InterruptSpellcasting, SpellCore, SpellPointCore, AddXPCore, RunAwayFromCore, MoveGlobalObjectCore; ScriptVariables.js (Set/Check/PointVariable, VariableExists) merged in and deleted; GetPolygon2DA/OverrideStatsIDS moved from StatTriggerLinks.js. Duplicates removed: ActionLinks SC/CC/FLEE (now ScriptFlags SC/CC/RunAway, GameScript.h:61–67,265–274,315–319) and the runtime getSpellDistance wrapper. RunAwayFromCore fixed: pst int1 promotes NoInterrupt for both arms (:2632), distance gated on speed only with gamedata step time (:2662–2666), NewBase MOD_ABSOLUTE morale (:2676); pinned in runaway-core.test.js. Remaining: BeginDialog lives in DialogLinks.js alongside duplicate GetTalkPositionFromScriptable/MoveNearerTo variants (talkPosition/approachPoint/approachTarget) to reconcile with the GSUtils.js ones. · r1287: BeginDialog moved from DialogLinks.js into GSUtils.js; its private talkPosition/approachPoint/approachTarget copies were deleted in favour of GetTalkPositionFromScriptable/MoveNearerTo (both overloads), and the test-only dialogMovement runtime stand-in was removed (upstream calls the actor's WalkTo/UseExit). MoveNearerTo now logs upstream's ERROR/WARNING (:1612, :1623, :1654) and resolves the point through GetPositionFromScriptable(target, false) (:1634). Every GSUtils.cpp function now has its counterpart in GSUtils.js (Spell.js keeps ResolveSpellName/Number, re-exported, to break a Movable import cycle). Pinned in move-nearer.test.js and dialog-links.test.js. · r1526 (verified): the movement/view cluster (MoveToObject/NoInterrupt/UntilSee/Follow, MoveViewPoint/Object, MoveToOffset — Actions.cpp:1152–1168,1484–1523,1580–1595 via MoveToObjectCore GSUtils.cpp) unit-pinned in r1526-action-movement-cluster.test.js: release paths (non-actor, null target, cross-area, in-range), walkTo dest = target.Pos + pointParameter, anti-lockup no-rewalk, IF_NOINT interrupt, UntilSee's LastSeen+clearPath, Follow's SetLeader(tar,5), viewport int0<<1 with CenterOnActor NAND. Markers flipped reviewed→verified. · r1531 (verified): the spell-cast cluster (Spell/SpellPoint :2687–2696, ForceSpell/ReallyForceSpell family :2719–2764) unit-pinned in r1531-action-spell-cluster.test.js — SC_* flags observed through spellCore's castSpell(tar, deplete, instant, nointerrupt, level) args, GA.NO_DEAD mapping on finite range, Res-variant handler identity, AF_ALIVE dropped only on ReallyForceSpellDead, AURA_CHECK polluted-aura abort. Markers flipped reviewed→verified. · r1570 (verified, unit-tested): SpellCore (GSUtils.cpp:2236–2404) pinned — marked-spell, SETLEVEL, see/LOS/range checks, aura, duration arms, cast end paths · r1570 (verified, unit-tested): SpellCore (GSUtils.cpp:2236–2404) pinned — marked-spell, SETLEVEL, see/LOS/range checks, aura, duration arms, cast end paths · r1571 (verified, unit-tested): SpellPointCore (GSUtils.cpp:2407–2517) pinned — range/LOS approach to the point (freeSpell in both LOS arms), SETLEVEL, aura, duration arms, CastSpellPointEnd / lost-target · r1592 (verified, unit-tested r1592-map-projectiles-clickcore.test.js): UpdateProjectiles/ClickCore — no gaps; 4 mutants caught · r2261: ResolveSpellName uses resource existence for action passes without acquiring a cached spell. · r2262: ResolveItemName checks the slot's ITM source without taking a cache reference.",
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, ResolveSpellName (both overloads)/ResolveSpellNumber (strtoul base-0 octal quirk kept)/ResolveItemName, GetReaction (rmodchr swapped-Clamp quirk kept)/GetHappiness, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~56%: ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveToObjectCore/AttackCore, LoadSrc/FreeSrc, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear. CreateItemCore (GSUtils.cpp:1485, r645). r844 +6 exported helpers in GSUtils.js: HandleBitMod (setBits wrapper), StoreCountItems, GetEntryPoint (entries.2da x.y), NumItemsCore (inventory.countItems stacks), GetTalkPositionFromScriptable/GetPositionFromScriptable (Type switch, getMostLikelyPosition/getUsePoint/TrapLaunch; fallthrough made explicit for biome). Many listed helpers already live as ActionLinks.js local helpers; these are now also exported from GSUtils.js. r845 +4 NumBouncingSpellLevelCore/NumImmuneToSpellLevelCore (hasEffectWithPower Bounce/Protection SpellLevel + Dec, 0xFFFFFFFF sentinel else Parameter1), ObjectCopy/ParamCopy (deep object/action copy incl. override object[0]). r846 +3 GetVVCEffect (getScriptedAnimation + iterations duration/playOnce), StoreGetItemCore (findItem/getItem/copySTOItem + stock decrement/removeItem + saveStore), GetItemContainer (bag-slot search via checkItemType SLOT.BAG + storeGetItemCore). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r925 (verified): SpellCore/UseItemCore/Interact/plunder/give-item/marked-spell range checks use PersonalDistance(Scriptable,Scriptable) — both circles (Core.cpp:84–98). The port had the Point,Scriptable one-circle overload at six ActionLinks sites, forcing bogus touch-range approaches. Fixed to personalDistanceScriptables; Cure Light Wounds pinned. · r934: sweep 9: CreateCreatureCore at-feet TrapLaunch fixed and verified. · r948: CreateVisualEffectCore overloads split as upstream (actor vs area point, VEF branch ported). · r990: CreateItemCore narrows the expiry field to an ieWord. · r1130 (verified): MoveNearerTo point overload returns the MNT result exactly (GSUtils.cpp:1666–1681 — passed flags when the actor cannot move under NoRelease, MNT::None otherwise; the non-actor ERROR log ported), and EscapeAreaCore gates on it (:1012–1020) with the MESSAGE/WARNING traces (:1032–1039); pinned in escape-area.test.js. · r1131 (verified): PlaySequenceCore tail ported — after the stance set (AWAKE↔EMERGE swap), ONE_BYTE_ANIMID returns early (:338); otherwise the action waits one cycle of the new stance animation: GetAnims().GetAnimation(value, face).at(0), frameCount * Time.defaultTicksPerSec / fps integer division, SetWait (:342–349), with a marked port-addition warning instead of upstream's unguarded at(0). Pinned in play-sequence.test.js. · r1132 (verified): CreateCreatureCore failure law ported — the missing-creature log is ERROR and names the script's string0Parameter, not the resref (GSUtils.cpp:863–865), and a sender without a current area is a logged refusal (port addition, rule 12) instead of upstream's unconditional map deref (:903). Pinned in creature-core.test.js. · r1133 (verified): SpellCore/SpellPointCore faithfulness — the lost-spell WARNING (:2263, :2413) and lost-target ERROR (:2398, :2512) now log upstream's exact text; FreeSpell is called in every upstream arm (:2313, :2320, :2326, :2335, :2345; SpellPointCore frees in BOTH arms of the LOS check, :2446–2453) instead of being dropped; InspectEdges' broken-step ERROR (:781) ported. Pinned in spell-core-branches.test.js and offscreen-point.test.js. | DisplayStringCore+VC canonical round 54 (GSUtils.cpp:434-466,468-557): subtitles console echo, PST suppression, party colour, overHead limbs, voice channel/wait/circle via seams. r1215: DisplayStringCore uses the sender's area fog, the TLK StringBlock, and the unnamed message markup path (:472–519). · r1238 (verified): MoveItemCore uses reverse-slot direct removal plus carried-bag fallback with fallback-only count normalization and store persistence; GetItemDistance releases cache references on both return paths; CreateItemCore explicit charges use ieWord casts. Pinned in move-item.test.js and fxopcodes.test.js; structural coverage unchanged. r1263: GetPolygon2DA's ISLANDxx table/cache/index laws are pinned in stat-trigger-links-verify.test.js (GSUtils.cpp:2157–2188). r1264: GetSpellDistance releases every acquired spell reference before its special-value/target branches (GSUtils.cpp:2029); MIC/MNT values and wrapper defaults are pinned in batch82-cast-end.test.js. · r1286 (structural home): the GSUtils.cpp action cores that lived in ActionLinks.js (Actions.cpp file) moved to GSUtils.js in upstream order — ClickCore, PlaySequenceCore, TransformItemCore, MoveItemCore, PolymorphCopyCore, InspectEdges, FindOffScreenPoint, CreateCreatureCore, ChangeAnimationCore, NearEdge, EscapeAreaCore, MoveToObjectCore, AttackCore, MoveNearerTo (both overloads), SetupWishCore, AmbientActivateCore, GetItemDistance, InterruptSpellcasting, SpellCore, SpellPointCore, AddXPCore, RunAwayFromCore, MoveGlobalObjectCore; ScriptVariables.js (Set/Check/PointVariable, VariableExists) merged in and deleted; GetPolygon2DA/OverrideStatsIDS moved from StatTriggerLinks.js. Duplicates removed: ActionLinks SC/CC/FLEE (now ScriptFlags SC/CC/RunAway, GameScript.h:61–67,265–274,315–319) and the runtime getSpellDistance wrapper. RunAwayFromCore fixed: pst int1 promotes NoInterrupt for both arms (:2632), distance gated on speed only with gamedata step time (:2662–2666), NewBase MOD_ABSOLUTE morale (:2676); pinned in runaway-core.test.js. Remaining: BeginDialog lives in DialogLinks.js alongside duplicate GetTalkPositionFromScriptable/MoveNearerTo variants (talkPosition/approachPoint/approachTarget) to reconcile with the GSUtils.js ones. · r1287: BeginDialog moved from DialogLinks.js into GSUtils.js; its private talkPosition/approachPoint/approachTarget copies were deleted in favour of GetTalkPositionFromScriptable/MoveNearerTo (both overloads), and the test-only dialogMovement runtime stand-in was removed (upstream calls the actor's WalkTo/UseExit). MoveNearerTo now logs upstream's ERROR/WARNING (:1612, :1623, :1654) and resolves the point through GetPositionFromScriptable(target, false) (:1634). Every GSUtils.cpp function now has its counterpart in GSUtils.js (Spell.js keeps ResolveSpellName/Number, re-exported, to break a Movable import cycle). Pinned in move-nearer.test.js and dialog-links.test.js. · r1526 (verified): the movement/view cluster (MoveToObject/NoInterrupt/UntilSee/Follow, MoveViewPoint/Object, MoveToOffset — Actions.cpp:1152–1168,1484–1523,1580–1595 via MoveToObjectCore GSUtils.cpp) unit-pinned in r1526-action-movement-cluster.test.js: release paths (non-actor, null target, cross-area, in-range), walkTo dest = target.Pos + pointParameter, anti-lockup no-rewalk, IF_NOINT interrupt, UntilSee's LastSeen+clearPath, Follow's SetLeader(tar,5), viewport int0<<1 with CenterOnActor NAND. Markers flipped reviewed→verified. · r1531 (verified): the spell-cast cluster (Spell/SpellPoint :2687–2696, ForceSpell/ReallyForceSpell family :2719–2764) unit-pinned in r1531-action-spell-cluster.test.js — SC_* flags observed through spellCore's castSpell(tar, deplete, instant, nointerrupt, level) args, GA.NO_DEAD mapping on finite range, Res-variant handler identity, AF_ALIVE dropped only on ReallyForceSpellDead, AURA_CHECK polluted-aura abort. Markers flipped reviewed→verified. · r1570 (verified, unit-tested): SpellCore (GSUtils.cpp:2236–2404) pinned — marked-spell, SETLEVEL, see/LOS/range checks, aura, duration arms, cast end paths · r1571 (verified, unit-tested): SpellPointCore (GSUtils.cpp:2407–2517) pinned — range/LOS approach to the point (freeSpell in both LOS arms), SETLEVEL, aura, duration arms, CastSpellPointEnd / lost-target · r1592 (verified, unit-tested r1592-map-projectiles-clickcore.test.js): UpdateProjectiles/ClickCore — no gaps; 4 mutants caught · r2261: ResolveSpellName uses resource existence for action passes without acquiring a cached spell. · r2262: ResolveItemName checks the slot's ITM source without taking a cache reference.",
 			"portPercent": 100
 		},
 		"core/GameScript/Objects.cpp": {
-			"loc": 1389,
+			"loc": 1388,
 			"functions": 147,
 			"kind": "port",
 			"wave": 4,
@@ -120,7 +120,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Triggers.cpp": {
-			"loc": 4908,
+			"loc": 4907,
 			"functions": 378,
 			"kind": "port",
 			"wave": 4,
@@ -142,7 +142,7 @@
 			"portPercent": 100
 		},
 		"core/MoviePlayer.cpp": {
-			"loc": 144,
+			"loc": 143,
 			"functions": 10,
 			"kind": "port",
 			"wave": 8,
@@ -157,7 +157,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/Container.cpp": {
-			"loc": 181,
+			"loc": 180,
 			"functions": 12,
 			"kind": "port",
 			"wave": 2,
@@ -175,7 +175,7 @@
 			"portPercent": 100
 		},
 		"core/Spell.cpp": {
-			"loc": 386,
+			"loc": 385,
 			"functions": 7,
 			"kind": "port",
 			"wave": 1,
@@ -195,7 +195,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/FileCache.cpp": {
-			"loc": 46,
+			"loc": 45,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -212,7 +212,7 @@
 			"portPercent": 100
 		},
 		"core/TileMap.cpp": {
-			"loc": 363,
+			"loc": 362,
 			"functions": 26,
 			"kind": "port",
 			"wave": 6,
@@ -234,7 +234,7 @@
 			"portPercent": 100
 		},
 		"core/Video/Video.cpp": {
-			"loc": 347,
+			"loc": 346,
 			"functions": 25,
 			"kind": "port",
 			"wave": 6,
@@ -252,7 +252,7 @@
 			"portPercent": 100
 		},
 		"plugins/2DAImporter/2DAImporter.h": {
-			"loc": 56,
+			"loc": 55,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -261,7 +261,7 @@
 			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.h": {
-			"loc": 62,
+			"loc": 61,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -270,7 +270,7 @@
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.cpp": {
-			"loc": 177,
+			"loc": 176,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -279,7 +279,7 @@
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.h": {
-			"loc": 34,
+			"loc": 33,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -288,7 +288,7 @@
 			"portPercent": 100
 		},
 		"plugins/ACMReader/general.h": {
-			"loc": 21,
+			"loc": 20,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -297,7 +297,7 @@
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.cpp": {
-			"loc": 430,
+			"loc": 429,
 			"functions": 18,
 			"kind": "parser",
 			"wave": 1,
@@ -306,7 +306,7 @@
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.h": {
-			"loc": 80,
+			"loc": 79,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -315,27 +315,28 @@
 			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.cpp": {
-			"loc": 2621,
+			"loc": 2620,
 			"functions": 43,
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/engine/src/plugins/AREImporter/AREFormat.js",
 			"round": 1458,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from the archived @grb/core (absorbed into packages/engine) formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO the archived @grb/core (absorbed into packages/engine) imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip. r1211: GetDoor preserves SearchmapPoint for open/closed impediment coordinates (:935–947), verified by door collision and the ARE round trip. r1306: empty area variable tables load scoped initial values via the boot-wired service; saved locals suppress the fallback (AREImporter.cpp:1581–1593). r1458: area-anim RandStart law applied at import — frame = RAND(0,startFrameRange-1) via the roll dep (AREImporter.cpp:1205–1209) and startFrameRange cleared; was deferred to an unused Math.random helper (areaAnimStartFrame, now mirroring the same law). boot passes roll: interfaceRoll. Pinned: r1458-rng-law-pins.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test) wave 17 W17-S2-01: the IWD2 info-point AlternatePoint is decoded and stored but the exporter never writes it (AREImporter.cpp:2150–2153) — every area change and save drops it.",
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from the archived @grb/core (absorbed into packages/engine) formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO the archived @grb/core (absorbed into packages/engine) imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip. r1211: GetDoor preserves SearchmapPoint for open/closed impediment coordinates (:935–947), verified by door collision and the ARE round trip. r1306: empty area variable tables load scoped initial values via the boot-wired service; saved locals suppress the fallback (AREImporter.cpp:1581–1593). r1458: area-anim RandStart law applied at import — frame = RAND(0,startFrameRange-1) via the roll dep (AREImporter.cpp:1205–1209) and startFrameRange cleared; was deferred to an unused Math.random helper (areaAnimStartFrame, now mirroring the same law). boot passes roll: interfaceRoll. Pinned: r1458-rng-law-pins.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test) wave 17 W17-S2-01: the IWD2 info-point AlternatePoint is decoded and stored but the exporter never writes it (AREImporter.cpp:2150–2153) — every area change and save drops it.",
 			"tests": [
 				"packages/engine/test/boot.test.js",
 				"packages/engine/test/boot-scripts.test.js",
 				"packages/engine/test/terrain-tilemap.test.js",
 				"packages/engine/test/are-write.test.js",
 				"packages/engine/test/are-write-real.test.js",
-				"packages/engine/test/r1752-are-writer.test.js"
+				"packages/engine/test/r1752-are-writer.test.js",
+				"packages/engine/test/r1458-rng-law-pins.test.js"
 			],
 			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
 			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.h": {
-			"loc": 103,
+			"loc": 102,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -344,7 +345,7 @@
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMFontManager.cpp": {
-			"loc": 106,
+			"loc": 105,
 			"functions": 2,
 			"kind": "parser",
 			"wave": 1,
@@ -359,7 +360,7 @@
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMFontManager.h": {
-			"loc": 36,
+			"loc": 35,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -368,7 +369,7 @@
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMImporter.h": {
-			"loc": 78,
+			"loc": 77,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -377,7 +378,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
-			"loc": 1469,
+			"loc": 1468,
 			"functions": 28,
 			"kind": "port",
 			"wave": 8,
@@ -390,7 +391,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/BIKPlayer.h": {
-			"loc": 277,
+			"loc": 276,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -403,7 +404,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/binkdata.h": {
-			"loc": 599,
+			"loc": 598,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -416,7 +417,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/common.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -429,7 +430,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/dct.cpp": {
-			"loc": 77,
+			"loc": 76,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -442,7 +443,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/dsputil.h": {
-			"loc": 213,
+			"loc": 212,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -455,7 +456,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/fft.cpp": {
-			"loc": 371,
+			"loc": 370,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -468,7 +469,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/GetBitContext.cpp": {
-			"loc": 306,
+			"loc": 305,
 			"functions": 12,
 			"kind": "port",
 			"wave": 7,
@@ -481,7 +482,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/GetBitContext.h": {
-			"loc": 96,
+			"loc": 95,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -494,7 +495,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/mem.cpp": {
-			"loc": 63,
+			"loc": 62,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -507,7 +508,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/rational.cpp": {
-			"loc": 70,
+			"loc": 69,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -520,7 +521,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/rational.h": {
-			"loc": 113,
+			"loc": 112,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -533,7 +534,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/rdft.cpp": {
-			"loc": 125,
+			"loc": 124,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -546,7 +547,7 @@
 			"portPercent": 100
 		},
 		"plugins/BMPImporter/BMPImporter.h": {
-			"loc": 51,
+			"loc": 50,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -555,7 +556,7 @@
 			"portPercent": 100
 		},
 		"plugins/CHUImporter/CHUImporter.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -564,7 +565,7 @@
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.h": {
-			"loc": 104,
+			"loc": 103,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -573,7 +574,7 @@
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.h": {
-			"loc": 36,
+			"loc": 35,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -582,7 +583,7 @@
 			"portPercent": 100
 		},
 		"plugins/GAMImporter/GAMImporter.h": {
-			"loc": 74,
+			"loc": 73,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -591,7 +592,7 @@
 			"portPercent": 100
 		},
 		"plugins/IDSImporter/IDSImporter.h": {
-			"loc": 40,
+			"loc": 39,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -600,7 +601,7 @@
 			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.h": {
-			"loc": 49,
+			"loc": 48,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -608,11 +609,11 @@
 			"round": 482,
 			"target": "packages/engine/src/plugins/INIImporter/INIImporter.js",
 			"tests": [],
-			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/core; empty-section quirk kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/engine/src/core; empty-section quirk kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.h": {
-			"loc": 37,
+			"loc": 36,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -621,7 +622,7 @@
 			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.h": {
-			"loc": 59,
+			"loc": 58,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -631,7 +632,7 @@
 			"portPercent": 100
 		},
 		"plugins/MVEPlayer/gstmvedemux.h": {
-			"loc": 66,
+			"loc": 65,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -644,7 +645,7 @@
 			"portPercent": 100
 		},
 		"plugins/MVEPlayer/mve.h": {
-			"loc": 46,
+			"loc": 45,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -657,7 +658,7 @@
 			"portPercent": 100
 		},
 		"plugins/MVEPlayer/mveaudiodec.cpp": {
-			"loc": 66,
+			"loc": 65,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -670,7 +671,7 @@
 			"portPercent": 100
 		},
 		"plugins/MVEPlayer/MVEPlayer.cpp": {
-			"loc": 449,
+			"loc": 448,
 			"functions": 15,
 			"kind": "port",
 			"wave": 8,
@@ -683,7 +684,7 @@
 			"portPercent": 100
 		},
 		"plugins/MVEPlayer/MVEPlayer.h": {
-			"loc": 65,
+			"loc": 64,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -696,7 +697,7 @@
 			"portPercent": 100
 		},
 		"plugins/MVEPlayer/mvevideodec16.cpp": {
-			"loc": 800,
+			"loc": 799,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -709,7 +710,7 @@
 			"portPercent": 100
 		},
 		"plugins/MVEPlayer/mvevideodec8.cpp": {
-			"loc": 753,
+			"loc": 752,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -722,7 +723,7 @@
 			"portPercent": 100
 		},
 		"plugins/OGGReader/OGGReader.cpp": {
-			"loc": 167,
+			"loc": 166,
 			"functions": 3,
 			"kind": "port",
 			"wave": 0,
@@ -737,7 +738,7 @@
 			"portPercent": 100
 		},
 		"plugins/OGGReader/OGGReader.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -752,7 +753,7 @@
 			"portPercent": 100
 		},
 		"plugins/PLTImporter/PLTImporter.h": {
-			"loc": 30,
+			"loc": 29,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -761,7 +762,7 @@
 			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -770,7 +771,7 @@
 			"portPercent": 100
 		},
 		"plugins/PVRZImporter/PVRZImporter.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -778,11 +779,11 @@
 			"round": 483,
 			"target": "packages/engine/src/plugins/PVRZImporter/PVRZImporter.js",
 			"tests": [],
-			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/core; zlib DecompressStream injected; block pixel-mask kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/engine/src/core; zlib DecompressStream injected; block pixel-mask kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.h": {
-			"loc": 26,
+			"loc": 25,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -791,7 +792,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLAudio/ChannelManager.cpp": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 4,
 			"kind": "port",
 			"wave": 7,
@@ -806,7 +807,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLAudio/ChannelManager.h": {
-			"loc": 40,
+			"loc": 39,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -821,7 +822,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLAudio/RingBuffer.h": {
-			"loc": 133,
+			"loc": 132,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -836,7 +837,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLAudio/SDLAudio.cpp": {
-			"loc": 438,
+			"loc": 437,
 			"functions": 30,
 			"kind": "port",
 			"wave": 7,
@@ -851,7 +852,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLAudio/SDLAudio.h": {
-			"loc": 133,
+			"loc": 132,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -866,7 +867,7 @@
 			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -875,7 +876,7 @@
 			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.h": {
-			"loc": 48,
+			"loc": 47,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -884,7 +885,7 @@
 			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.h": {
-			"loc": 50,
+			"loc": 49,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -893,7 +894,7 @@
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.h": {
-			"loc": 66,
+			"loc": 65,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -902,7 +903,7 @@
 			"portPercent": 100
 		},
 		"plugins/VLCPlayer/VLCPlayer.cpp": {
-			"loc": 162,
+			"loc": 161,
 			"functions": 6,
 			"kind": "port",
 			"wave": 8,
@@ -915,7 +916,7 @@
 			"portPercent": 100
 		},
 		"plugins/VLCPlayer/VLCPlayer.h": {
-			"loc": 62,
+			"loc": 61,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -928,7 +929,7 @@
 			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.h": {
-			"loc": 48,
+			"loc": 47,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -936,11 +937,11 @@
 			"round": 482,
 			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
 			"tests": [],
-			"notes": "WAV RIFF header parser ported to packages/core; PCM sample reading is a host audio seam · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "WAV RIFF header parser ported to packages/engine/src/core; PCM sample reading is a host audio seam · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.h": {
-			"loc": 74,
+			"loc": 73,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -949,7 +950,7 @@
 			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.h": {
-			"loc": 53,
+			"loc": 52,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -1069,7 +1070,7 @@
 			"notes": "decodes every BCS an area references (area script, ARE actor overrides, CRE script slots); TRIGGER.ids/ACTION.ids resolution tries rawId then masked id (ids tables bake 0x4000 into condition values); unresolved ids tallied per area with counts r1471: dropped non-evidence reference(s) _archive_/e2e/scripts-harness.spec.js (archived suite, deleted probe script, or missing path — none runs in the gate). r1471: test links matched by symbol search (Scriptable, ParseBCS), not by the original evidence path."
 		},
 		{
-			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse — already ported in packages/core/src/formats/dlg.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs — the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
+			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse — already ported in packages/engine/src/plugins/DLGImporter/DLGImporter.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs — the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
 			"target": "packages/engine/src/plugins/DLGImporter/DLGImporter.js (DLG v1.0/v1.0.4 parse + IE_DLG_TR_* flags)",
 			"status": "ported",
 			"tests": [

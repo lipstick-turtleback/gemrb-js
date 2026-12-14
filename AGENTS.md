@@ -110,7 +110,8 @@ Rules are numbered for citation and the numbers never change. By theme:
    npm test                            # guarded (rule 22): unit + real BG2:EE checks
                                        # (GRB_TEST_EE=1 by default; GRB_TEST_EE=0 = unit-only)
    npm run check:fix && npm run check  # biome + prettier + the repo gates (purity, cites,
-                                       # pins, ledger, catch/refusal logs, loops, doc links…)
+                                       # spec bare cites, doc commands, pins, ledger,
+                                       # catch/refusal logs, loops, doc links…)
    npm run build:web                   # web bundle builds
    npm run test:data                   # + classic BG2 demo checks — only once EE data is
                                        # confirmed working, before a final commit
@@ -427,25 +428,29 @@ simple-files-first): each round picks the missing piece that most unblocks
 **playing the game from a real folder** (read files → Game/Map load → render
 → input → loop → authored campaign), wires it to the platform proxies and
 pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
-difficult modules land on ready infrastructure. Movies, sound output and
-rare high-level spells are deferred (no-op seams, implementable later).
+difficult modules land on ready infrastructure. Rare high-level spells are
+still deferred (no-op seams, implementable later); movies and sound output are
+**not** — the movie player and the SDL audio seam are ported
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:500`,
+`platform-web/src/video.js:134`, `Start.js:75–82`, `main.js:506`).
 
 ## Doc map
 
 Start at the [engine doc guide](docs/engine/README.md); it answers "where do I
 look for X". The ones to know by heart:
 
-| Doc                                                                                   | Use it for                                                                                                |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                                         |
-| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](docs/engine/mechanics/index.md) |
-| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order, with port coverage                                             |
-| [`full-port-plan.md`](docs/engine/plans/full-port-plan.md)                            | C++→JS porting conventions + subsystem map                                                                |
-| [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                  |
-| [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                      |
-| [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                  |
-| [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                  |
-| [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`npm run areas:census` regenerates it)                           |
-| [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                          |
-| [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                    |
-| [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                               |
+| Doc                                                                                   | Use it for                                                                                                                                            |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                                                                                     |
+| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](docs/engine/mechanics/index.md)                                             |
+| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order — priority, mechanic, where to start; progress lives in `port-status.md`                                    |
+| [`full-port-plan.md`](docs/engine/plans/full-port-plan.md)                            | C++→JS porting conventions + subsystem map                                                                                                            |
+| [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                                                              |
+| [`tests/README.md`](docs/tests/README.md)                                             | the executable spec: which chapter is pinned by which test, and `npm run test:docs:coverage` prints every page with its status (test, example or gap) |
+| [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                                                                  |
+| [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                                              |
+| [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
+| [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
+| [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
+| [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
+| [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                                                           |

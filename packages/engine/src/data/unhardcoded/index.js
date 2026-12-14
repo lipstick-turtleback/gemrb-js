@@ -8,6 +8,7 @@
  * @module data/unhardcoded
  */
 
+export { UNHARDCODED_BG1 } from "./bg1.js";
 export { UNHARDCODED_BG2 } from "./bg2.js";
 export { UNHARDCODED_BG2EE } from "./bg2ee.js";
 
@@ -31,6 +32,7 @@ SET_TRAPS        24336       24186       137
 `,
 });
 
+export { UNHARDCODED_HOW } from "./how.js";
 export { UNHARDCODED_IWD } from "./iwd.js";
 export { UNHARDCODED_IWD2 } from "./iwd2.js";
 export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";

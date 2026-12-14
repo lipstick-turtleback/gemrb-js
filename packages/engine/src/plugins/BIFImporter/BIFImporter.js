@@ -76,10 +76,12 @@ export const BIF_ENTRY_INDEX_MASK = 0x3fff;
 /** One opened BIF archive. */
 export class BifArchive {
 	/**
-	 * @param {BinaryReader} reader reader positioned on the `BIFFV1  ` signature
+	 * @param {BinaryReader} reader the archive in memory, or — lazy mode — the 20-byte header
 	 * @param {string} label
+	 * @param {{ tables: BinaryReader, archiveSize: number }|null} [lazy] entry tables read from
+	 *   `tablesAt` on their own (BIFImporter.cpp:159–188 seeks to foffset and reads only these)
 	 */
-	constructor(reader, label) {
+	constructor(reader, label, lazy = null) {
 		this.filename = label;
 		/** @type {BifFileEntry[]} */
 		this.fileEntries = [];
@@ -89,14 +91,15 @@ export class BifArchive {
 		this.fileIndex = new Map();
 		/** @type {Map<number, BifTileEntry>} keyed by `locator & 0xfc000` (BIFImporter.cpp:137–147 tile match mask) */
 		this.tileIndex = new Map();
-		this.#readTables(reader);
+		this.#readTables(reader, lazy);
 		/** Underlying byte source for lazy slices: uncompressed readers wrap the whole file. */
 		this.reader = reader;
 		/**
-		 * Lazy mode (`openBifArchive(..., {lazy:true})`): `reader` holds only the header +
-		 * entry tables and entry bytes are read from this open file on demand — GemRB seeks
-		 * into the BIF per entry (BIFImporter.cpp GetStream) instead of holding the whole
-		 * archive (BG2 CHAAnim/CREAnim BIFs are 100+ MB each).
+		 * Lazy mode (`openBifArchive(..., {lazy:true})`): `reader` holds only the header and
+		 * `fileEntries`/`tileEntries` were parsed from the table bytes, so entry data is read
+		 * from this open file on demand — GemRB seeks into the BIF per entry (BIFImporter.cpp
+		 * GetStream) instead of holding the whole archive (BG2 CHAAnim/CREAnim BIFs are 100+ MB
+		 * each).
 		 * @type {import("../../core/Resources/contracts.js").RandomAccessFile|null}
 		 */
 		this.file = null;
@@ -113,7 +116,7 @@ export class BifArchive {
 	}
 
 	/** @private */
-	#readTables(reader) {
+	#readTables(reader, lazy = null) {
 		if (!__checkSig(reader, 0, BIF_SIGNATURE)) {
 			throw new BinaryFormatError("Not a BIFFV1 archive", { file: reader.filename, offset: 0 });
 		}
@@ -130,41 +133,46 @@ export class BifArchive {
 		}
 		// Port addition (no upstream bound — ReadBIF only reads the counts,
 		// BIFImporter.cpp:159–188): a corrupt count must not drive an unbounded
-		// entry loop (rule 21), so cap against the stream length. r1684 W10-PLG-11:
+		// entry loop (rule 21), so cap against the archive size. r1684 W10-PLG-11:
 		// this compared `reader.length`, which no stream defines (DataStream tracks
-		// `size`), so the guard was always false and never fired.
+		// `size`), so the guard was always false and never fired. In lazy mode the
+		// header reader is 20 bytes long, so the size comes from the caller.
+		const archiveSize = lazy ? lazy.archiveSize : reader.size;
 		if (
-			fileEntryCount > reader.size / BIF_FILE_ENTRY_SIZE ||
-			tileEntryCount > reader.size / BIF_TILE_ENTRY_SIZE
+			fileEntryCount > archiveSize / BIF_FILE_ENTRY_SIZE ||
+			tileEntryCount > archiveSize / BIF_TILE_ENTRY_SIZE
 		) {
 			throw new BinaryFormatError(
-				`Entry counts exceed file size (${fileEntryCount} files, ${tileEntryCount} tiles, ${reader.size} bytes)`,
+				`Entry counts exceed file size (${fileEntryCount} files, ${tileEntryCount} tiles, ${archiveSize} bytes)`,
 				{ file: reader.filename },
 			);
 		}
 		// Ported from ReadBIF(): the entry tables are located at the header's
 		// foffset field (in real archives usually 20, right after the header);
-		// entries' own dataOffset fields are absolute positions in the file.
-		reader.seek(dataOffset, GEM_STREAM_START);
+		// entries' own dataOffset fields are absolute positions in the file. Lazy
+		// mode already holds exactly those bytes (BIFImporter.cpp:165 seeks and
+		// reads them without touching the resource bytes below).
+		const tables = lazy ? lazy.tables : reader;
+		if (!lazy) tables.seek(dataOffset, GEM_STREAM_START);
 		for (let i = 0; i < fileEntryCount; i++) {
 			const entry = {
-				locator: reader.readDword(),
-				dataOffset: reader.readDword(),
-				fileSize: reader.readDword(),
-				type: reader.readWord(),
-				flags: reader.readWord(),
+				locator: tables.readDword(),
+				dataOffset: tables.readDword(),
+				fileSize: tables.readDword(),
+				type: tables.readWord(),
+				flags: tables.readWord(),
 			};
 			this.fileEntries.push(entry);
 			this.fileIndex.set(entry.locator & BIF_ENTRY_INDEX_MASK, entry);
 		}
 		for (let i = 0; i < tileEntryCount; i++) {
 			const entry = {
-				locator: reader.readDword(),
-				dataOffset: reader.readDword(),
-				tilesCount: reader.readDword(),
-				tileSize: reader.readDword(),
-				type: reader.readWord(),
-				flags: reader.readWord(),
+				locator: tables.readDword(),
+				dataOffset: tables.readDword(),
+				tilesCount: tables.readDword(),
+				tileSize: tables.readDword(),
+				type: tables.readWord(),
+				flags: tables.readWord(),
 			};
 			this.tileEntries.push(entry);
 			this.tileIndex.set(entry.locator & 0xfc000, entry);
@@ -310,20 +318,30 @@ export async function openBifArchive(file, services = {}) {
 	const magic = new MemoryStream(file.name, head);
 	if (__checkSig(magic, 0, BIF_SIGNATURE)) {
 		if (services.lazy) {
-			// header (20 B) → entry table location/size → read only [0, tablesEnd)
+			// BIFImporter.cpp:159–188 — ReadBIF reads the 12-byte header, SEEKS to foffset and
+			// reads only the two entry tables; resource bytes are never touched at open
+			// (GetStream slices them later). BG2:EE puts foffset at EOF in all 192 stock
+			// archives, so reading [0, tablesEnd) read the whole archive (ARC-1).
 			const hdr = new MemoryStream(file.name, await file.read(0, 20));
 			hdr.seek(8, GEM_STREAM_START);
 			const files = hdr.readDword();
 			const tiles = hdr.readDword();
 			const tablesAt = hdr.readDword();
-			const end = Math.min(
-				file.size,
-				tablesAt + files * BIF_FILE_ENTRY_SIZE + tiles * BIF_TILE_ENTRY_SIZE,
-			);
-			const archive = new BifArchive(
-				new MemoryStream(file.name, await file.read(0, end)),
-				file.name,
-			);
+			const tableBytes = files * BIF_FILE_ENTRY_SIZE + tiles * BIF_TILE_ENTRY_SIZE;
+			if (
+				!Number.isSafeInteger(tableBytes) ||
+				tablesAt > file.size ||
+				tableBytes > file.size - tablesAt
+			) {
+				throw new BinaryFormatError(
+					`Entry tables [${tablesAt}, ${tablesAt + tableBytes}) exceed the ${file.size}-byte archive`,
+					{ file: file.name, offset: tablesAt },
+				);
+			}
+			const archive = new BifArchive(hdr, file.name, {
+				tables: new MemoryStream(file.name, await file.read(tablesAt, tableBytes)),
+				archiveSize: file.size,
+			});
 			archive.file = file;
 			return archive;
 		}

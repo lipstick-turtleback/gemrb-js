@@ -9,9 +9,17 @@ its .h share one .js module, so both rows link the same file. An alternate
 target identifies implementation already tracked elsewhere. A comment-only
 counterpart carries navigation metadata. The ledger determines coverage.
 
-Partial percentages are reviewed estimates. Unmeasured partials already have
-coverage and await a per-file assessment. Host seams and replacements use
-their ledger disposition.
+`Status` prints the ledger's own value:
+
+- `not-started` (17) — no body yet.
+- `partial` (64) — behavioral coverage exists, no structural 1:1 counterpart.
+- `ported` (110) — faithful counterpart.
+- `verified` (273) — ported, with unit tests pinning the law.
+- `done` (28) — host-side counterpart finished (seam/replaced rows).
+
+`Ported` prints the reviewed `portPercent` — `Unmeasured` for a partial record
+with no assessment (no row reads that way today), `—` on a host-side row, whose
+`Kind` column (`seam` / `replaced`) is its disposition.
 
 [Zero](#zero) · [Partial](#partial) · [Complete](#complete) · [Host seams and replacements](#host-seams-and-replacements)
 
@@ -24,7 +32,7 @@ their ledger disposition.
 
 ## Partial
 
-47 files.
+48 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                           | Kind   | Status  | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------ | ------- | ------ |
@@ -67,8 +75,9 @@ their ledger disposition.
 | [core/System/VFS.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.h)                                           | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                                                                          | port   | partial | 55%    |
 | [core/TileMap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileMap.h)                                                 | [TileMap.js](../../packages/engine/src/core/TileMap.js)                              | —                                                                          | port   | partial | 70%    |
 | [core/Video/Video.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.h)                                         | [Video.js](../../packages/engine/src/core/Video/Video.js)                            | —                                                                          | port   | partial | 85%    |
+| [plugins/CREImporter/CREImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/CREImporter/CREImporter.cpp)       | [CREImporter.js](../../packages/engine/src/plugins/CREImporter/CREImporter.js)       | —                                                                          | parser | partial | 20%    |
 | [plugins/FXOpcodes/FXOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/FXOpcodes/FXOpcodes.cpp)               | [FXOpcodes.js](../../packages/engine/src/plugins/FXOpcodes/FXOpcodes.js)             | [handlers.js](../../packages/engine/src/plugins/FXOpcodes/handlers.js)     | port   | partial | 56%    |
-| [plugins/IWDOpcodes/IWDOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/IWDOpcodes/IWDOpcodes.cpp)           | [IWDOpcodes.js](../../packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js)          | —                                                                          | port   | partial | 50%    |
+| [plugins/IWDOpcodes/IWDOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/IWDOpcodes/IWDOpcodes.cpp)           | [IWDOpcodes.js](../../packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js)          | —                                                                          | port   | partial | 51%    |
 | [plugins/PSTOpcodes/PSTOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PSTOpcodes/PSTOpcodes.cpp)           | [PSTOpcodes.js](../../packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js)          | —                                                                          | port   | partial | 57%    |
 | [plugins/SDLVideo/SDL20Video.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/SDLVideo/SDL20Video.cpp)               | [SDL20Video.js](../../packages/engine/src/plugins/SDLVideo/SDL20Video.js)            | —                                                                          | port   | partial | 90%    |
 | [plugins/SDLVideo/SDLVideo.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/SDLVideo/SDLVideo.cpp)                   | [SDLVideo.js](../../packages/engine/src/plugins/SDLVideo/SDLVideo.js)                | —                                                                          | port   | partial | 90%    |
@@ -78,7 +87,7 @@ their ledger disposition.
 
 ## Complete
 
-325 files.
+324 files.
 
 | GemRB source                                                                                                                                                                          | Mirror                                                                                           | Alternate target                                                                     | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------ | -------- | ------ |
@@ -334,7 +343,6 @@ their ledger disposition.
 | [plugins/BMPWriter/BMPWriter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/BMPWriter/BMPWriter.h)                                     | [BMPWriter.js](../../packages/engine/src/plugins/BMPWriter/BMPWriter.js)                         | —                                                                                    | port   | verified | 100%   |
 | [plugins/CHUImporter/CHUImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/CHUImporter/CHUImporter.cpp)                         | [CHUImporter.js](../../packages/engine/src/plugins/CHUImporter/CHUImporter.js)                   | —                                                                                    | parser | verified | 100%   |
 | [plugins/CHUImporter/CHUImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/CHUImporter/CHUImporter.h)                             | [CHUImporter.js](../../packages/engine/src/plugins/CHUImporter/CHUImporter.js)                   | —                                                                                    | parser | ported   | 100%   |
-| [plugins/CREImporter/CREImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/CREImporter/CREImporter.cpp)                         | [CREImporter.js](../../packages/engine/src/plugins/CREImporter/CREImporter.js)                   | —                                                                                    | parser | verified | 100%   |
 | [plugins/CREImporter/CREImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/CREImporter/CREImporter.h)                             | [CREImporter.js](../../packages/engine/src/plugins/CREImporter/CREImporter.js)                   | —                                                                                    | parser | ported   | 100%   |
 | [plugins/DirectoryImporter/DirectoryImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/DirectoryImporter/DirectoryImporter.cpp) | [DirectoryImporter.js](../../packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js) | —                                                                                    | port   | verified | 100%   |
 | [plugins/DirectoryImporter/DirectoryImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/DirectoryImporter/DirectoryImporter.h)     | [DirectoryImporter.js](../../packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js) | —                                                                                    | port   | verified | 100%   |

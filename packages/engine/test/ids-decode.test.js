@@ -72,13 +72,16 @@ test("value tokens parse as base-0 strtol and garbage yields 0, never throws", (
 	assert.equal(ids.valueOf("DEC"), 42);
 });
 
-test("W17-S4-03: a tab-separated row binds nothing — the split is a single space", () => {
-	// IDSImporter.cpp:26–29 — `Explode<std::string, std::string>(line, ' ', 1)`:
-	// one SPACE, not any whitespace. The vendored `unhardcoded/{iwd2,pst}/effects.ids`
-	// are tab-separated, so upstream skips their rows; a `\s` split used to bind
-	// 370/215 rows the C++ never sees.
+test("a tab-separated row binds, because ReadLine turns the tab into a space", () => {
+	// `core/Streams/DataStream.cpp:140–142` rewrites every TAB to a SPACE as it fills the
+	// line buffer, so `IDSImporter.cpp:26–29`'s `Explode(line, ' ', 1)` never sees a tab.
+	// The vendored `unhardcoded/{iwd2,pst}/effects.ids` are tab-separated and upstream binds
+	// 370 of iwd2's 375 and 215 of pst's 215 rows (measured 2026-12-14). Wave-17 S4-03
+	// asserted the opposite and pinned a wrong law; this case is its inversion.
 	const ids = parseIds("4\n5\tFIVE\n6 SIX", "effects.ids");
-	assert.equal(ids.valueOf("FIVE"), undefined, "tab row → one part → skipped");
-	assert.equal(ids.size, 1, "only the space-separated row binds");
+	assert.equal(ids.valueOf("FIVE"), 5, "the tab row binds");
+	assert.equal(ids.size, 2, "both rows bind");
 	assert.equal(ids.valueOf("SIX"), 6);
+	// A row whose separator is a tab still needs its value before it: `5\tFIVE` → 5 / five.
+	assert.equal(ids.valueToSymbol.get(5), "five");
 });

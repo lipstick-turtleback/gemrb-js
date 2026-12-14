@@ -4,11 +4,13 @@ Start at the [mechanics index](../mechanics/index.md). The acceptance test for a
 
 ## Baseline and first corrections
 
-At revision `1472e01a` the repository tracks 345 Markdown files, including 68 top-level mechanics pages and 12 nested BG2:EE review pages. This inventory measures scope. The following samples explain why the review must check meaning as well as links.
+At revision `1472e01a` the repository tracked 345 Markdown files, including 68 top-level mechanics pages and 12 nested BG2:EE review pages. This inventory measures scope. Measured again on 2026-12-14: **399** Markdown files under `docs/`, of which 96 are mechanics pages — the baseline is history, not the current tree (`find docs -name '*.md' | wc -l`). The number moves whenever a page lands, so read it as a dated sample rather than a constant. The following samples explain why the review must check meaning as well as links.
 
-- The supplied draft accepts attack ties in vectors 07-009 and 07-012. The engine boundary test rejects them. Preserve all 49 draft vectors as research. Distinguish testing a formula in isolation from exercising the implementation.
-- [Worked examples](../mechanics/verification/worked-examples.md) described batched swings despite the per-attack timer in `Actor.js`. Five mechanics pages mentioned the retired simulation tree. Check test existence and what each assertion proves.
-- Eight dated review directories contain 49 supporting reports outside the archive. Keep the reports with their summaries. Separate resolved ledger rows from ongoing findings, including rows in mixed tables. Preserve IDs, timestamps, reasons, clean checks and links.
+- The supplied draft accepts attack ties in vectors 07-009 and 07-012. The engine
+  [boundary-vector test](../../tests/combat/attack-resolution.test.js) rejects them, because
+  `PerformAttack` compares with a strict `>` (`Actor.cpp:7573`): a tie misses. Preserve all 49 draft vectors as research. Distinguish testing a formula in isolation from exercising the implementation.
+- [Worked examples](../mechanics/verification/worked-examples.md) described batched swings despite the per-attack timer in `Actor.js`. Five mechanics pages once described the retired simulation tree as the running implementation; four still name it, and only as retired provenance — a page that cites it as live code is the defect. Check test existence and what each assertion proves.
+- Eight date-named review directories under [the archive's audits](../archive/audits/) hold the 49 supporting reports. Keep the reports with their summaries. Separate resolved ledger rows from ongoing findings, including rows in mixed tables. Preserve IDs, timestamps, reasons, clean checks and links.
 - A single universal game profile would conceal differences. BG2:EE and Icewind Dale:EE are separate data sets. Neither supplies evidence for IWD2 rules. A local installation contains data and scripts. It does not expose the retail engine implementation.
 
 ## Migration order and exit demonstrations

@@ -1,8 +1,8 @@
 # Trigger registrations
 
-[Specification](../../index.md) · [Linking algorithm](../registrations.md) · [Trigger execution](../events.md)
+[Oracle registration check](../../../../tests/scripting/registrations/triggers.test.js) · [Specification](../../index.md) · [Linking algorithm](../registrations.md) · [Trigger execution](../events.md)
 
-Find the script spelling in the first column. The next two columns locate the registration in GemRB core/GameScript/GameScript.cpp and the handler definition in core/GameScript/Triggers.cpp. Numbers following @ are source lines. A dash in the handler column means a null function pointer. Use these source lines to find the implementation. File opcodes come from IDS.
+Find the script spelling in the first column. The next two columns locate the registration in GemRB core/GameScript/GameScript.cpp and the handler definition in core/GameScript/Triggers.cpp. Numbers following @ are source lines. A dash in the handler column means a null function pointer. The table is not hand-maintained prose: [the registration check](../../../../tests/scripting/registrations/triggers.test.js) re-parses `GameScript.cpp`'s `triggernames[]`, the handler bodies in `Triggers.cpp`, `GameScript.h`'s flag macros and the IESDP trigger pages behind the classic columns, then fails on any renamed, inserted, removed or renumbered trigger row, on a handler that moved, on a flags cell that is not the static bit expression, and on a classic cell that the IESDP hex heading does not carry for that name. Use these source lines to find the implementation. File opcodes come from IDS.
 
 Classic columns give IESDP numeric matches by name for BG1 TotS, BG2 ToB and IWD TotL. A dash means no exact match in the sampled source. Base lists installations where this specific registration wins at least one linked slot before GemRB overrides. **All** includes the BG2 demo and all three EEs. **EE** covers all three EEs. D = demo, B = BG:EE, S = BG2:EE and I = IWD:EE. A dash there can reflect a different alias, an unbound name or a null entry. See [coverage and limitations](../registrations.md#coverage-and-limitations).
 

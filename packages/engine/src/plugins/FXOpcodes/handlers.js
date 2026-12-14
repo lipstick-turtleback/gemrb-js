@@ -1410,7 +1410,7 @@ function fxBounceSpellLevelDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_school (op 0xc9, FXOpcodes.cpp:5854).
+// fx_bounce_school (op 0xca, FXOpcodes.cpp:251,5853).
 function fxBounceSchool(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SCHOOL);
 	target.addPortraitIcon(PI.BOUNCE2);
@@ -2620,7 +2620,7 @@ function fxSetColorPulseRGBGlobal(_o, target, fx) {
 function fxBriefRGB(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
 	// FXOpcodes.cpp:2496–2498 — Color::FromBGRA(Parameter1) (not a raw dword) and an
-	// explicit phase 0: the flash restarts its phase and unlocks GlobalColorMod.
+	// explicit phase 0, which LOCKS GlobalColorMod (locked = !phase, Actor.cpp:8128).
 	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -2708,8 +2708,9 @@ function fxProtectionSpellLevel(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_protection_spelllevel_dec (op 0xc8, FXOpcodes.cpp:5840) — decrementing
-// spell-level protection.
+// fx_protection_spelllevel_dec (op 0xc9, FXOpcodes.cpp:250,5839–5841) — decrementing
+// spell-level protection. The non-decrementing `Protection:SpellLevel` is op 0x66
+// (FXOpcodes.cpp:150), so this is its own opcode, not a variant of it.
 function fxProtectionSpellLevelDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
 		playRemoveEffect(target, fx, ctx, "EFF_E02");
@@ -2825,8 +2826,8 @@ function fxModifyLocalVariable(_o, target, fx) {
 /** Rule-21 guard: no spellbook holds this many memorized copies of one resref. */
 const MAX_DEPLETE_ATTEMPTS = 1024;
 
-// fx_remove_spell (op 0x93 "Spell:Remove", FXOpcodes.cpp:5259) — the poor IE
-// design: an 8-char resource removes only known spells; mode 1/2 deplete.
+// fx_remove_spell (op 0xac/172 "Spell:Remove" on BG2:EE, not the 0x93 Spell:Learn;
+// FXOpcodes.cpp:5259) — the poor IE design: an 8-char resource removes known spells.
 function fxRemoveSpell(_o, target, fx) {
 	const book = target.spellbook ?? target.services.spellbook;
 	switch (fx.Parameter2) {
@@ -2876,7 +2877,7 @@ function fxTimeless(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_learn_spell (op 0x92 "Spell:Learn", FXOpcodes.cpp:4787) — Parameter1 toggles
+// fx_learn_spell (op 0x93 "Spell:Learn", FXOpcodes.cpp:196,4787) — Parameter1 toggles
 // the LS_STATS chance-to-learn roll (gemrb lets you skip the XP).
 function fxLearnSpell(_o, target, fx) {
 	target.learnSpell(fx.Resource, fx.Parameter1 ^ LS_STATS);
@@ -3335,7 +3336,7 @@ function fxRevealMagic(_o, target, fx) {
 		let speed = (fx.Parameter2 >> 16) & 0xff;
 		if (!speed) speed = 30;
 		// FXOpcodes.cpp:6370–6371 — Color::FromBGRA(Parameter1) and an explicit phase 0:
-		// the phase restarts the mod and unlocks it (SetColorMod locks when phase is 0).
+		// SetColorMod sets locked = !phase (Actor.cpp:8128), so phase 0 locks the slot.
 		target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
 	}
 	// FXOpcodes.cpp:6377 — FX_NOT_APPLIED: with APPLIED the effect never expires and
@@ -3631,7 +3632,10 @@ function fxFloatText(_o, target, fx, ctx) {
 function fxTimestop(_o, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	const gameTime = game?.gameTime ?? 0;
-	const adjDuration = Math.trunc((fx.Duration - gameTime) / 2) + gameTime;
+	// FXOpcodes.cpp:6441 — `ieDword adjDuration = (fx->Duration - GameTime)/2 + GameTime`:
+	// the subtraction wraps at 32 bits, the halving is an unsigned shift, the add wraps again.
+	const delta = (fx.Duration - gameTime) >>> 0;
+	const adjDuration = (gameTime + (delta >>> 1)) >>> 0;
 	game?.timeStop(target, adjDuration);
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -3682,8 +3686,8 @@ function fxTurnUndead(owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_resist_spell2 (op 0xce "Protection:Spell2", FXOpcodes.cpp:5901) — IWD
-// targeting; stops the spell on first apply when the resource matches.
+// fx_resist_spell2 (op 0xce/206: "Protection:Spell2" on IWD, "Protection:Spell" on
+// BG2:EE; FXOpcodes.cpp:5901) — IWD targeting; stops the spell when the ref matches.
 function fxResistSpell2(owner, target, fx, ctx) {
 	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
 		return FX_RESULT.NOT_APPLIED;

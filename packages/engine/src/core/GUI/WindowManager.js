@@ -61,7 +61,7 @@ export class WindowManager {
 	/** static Holder<Sprite2D> CursorMouseUp/CursorMouseDown (WindowManager.h:45–46),
 	 * the standard arrow pair assigned from the engine cursor table by
 	 * Interface::LoadSprites (Interface.cpp:1222–1223) and cleared again when the
-	 * interface tears down (Interface.cpp:677–678). */
+	 * interface tears down (Interface.cpp:679–680). */
 	static CursorMouseUp = null;
 	static CursorMouseDown = null;
 
@@ -276,9 +276,8 @@ export class WindowManager {
 				: event.pos;
 		let hitGameWindow = false;
 		for (const win of this.windows) {
-			// Event positions stay in screen space; Window.hitTest converts once
-			// (the Window.cpp:515 ConvertPointFromScreen step lives inside Window).
-			if (win.isVisible() && win.hitTest(pos)) {
+			// HIT_TEST (WindowManager.cpp:360–361) — the manager converts once.
+			if (win.isVisible() && win.hitTest(win.convertPointFromScreen(pos))) {
 				if (win === this.gameWin) hitGameWindow = true;
 				yield win;
 			}
@@ -375,7 +374,7 @@ export class WindowManager {
 			}
 		}
 		if (this.gameWin?.isVisible() && (this.fadeColor?.a ?? 0) > 0) {
-			// fade in the screen (WindowManager.cpp:634–637), including an externally drawn world
+			// fade in the screen (WindowManager.cpp:647–649), including an externally drawn world
 			video.drawRect(screen, this.fadeColor, true, BlitFlags.BLENDED);
 		}
 
@@ -750,7 +749,11 @@ export class WindowManager {
 		if (eventMask & AllMouseMask) {
 			WindowManager.TooltipTime = this.#milliseconds();
 			// handle when mouse leaves the window
-			if (event.pos && this.hoverWin && !this.hoverWin.hitTest(event.pos)) {
+			if (
+				event.pos &&
+				this.hoverWin &&
+				!this.hoverWin.hitTest(this.hoverWin.convertPointFromScreen(event.pos))
+			) {
 				this.hoverWin.mouseLeave(event);
 				this.hoverWin = null;
 			}

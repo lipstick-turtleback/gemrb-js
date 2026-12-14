@@ -248,13 +248,19 @@ export class TimeStruct {
 		return Math.trunc((Math.trunc(time / this.defaultTicksPerSec) % this.day_sec) / this.hour_sec);
 	}
 
-	/** Ticks2Ms (Interface.h:116). */
+	/**
+	 * Ticks2Ms (Interface.h:116) — `ticks * 1000 / defaultTicksPerSec` in C++, where the
+	 * product is an `unsigned int`: it wraps at 2^32 **before** the unsigned division.
+	 * A Number product does not wrap, so `ticks2Ms(4294968)` answered 286331200 where the
+	 * oracle answers 46 (CLK-3; the wrap is reachable through `OverHeadText.cpp:68,140`
+	 * at GameTime ≈ 79.5 h).
+	 */
 	ticks2Ms(ticks) {
-		return Math.trunc((ticks * 1000) / this.defaultTicksPerSec);
+		return Math.trunc((Math.imul(ticks, 1000) >>> 0) / this.defaultTicksPerSec);
 	}
 
 	/**
-	 * ReadGameTimeTable (Interface.cpp:896–915) — verified, unit-tested (r1615-timestruct-schedule.test.js).
+	 * ReadGameTimeTable (Interface.cpp:896–916) — verified, unit-tested (r1615-timestruct-schedule.test.js).
 	 * `query(row, col)` reads the gametime.2da DURATION column; hour/day are hardcoded 300s/24h upstream.
 	 */
 	readGameTimeTable(query) {

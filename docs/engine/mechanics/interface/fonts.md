@@ -1,5 +1,7 @@
 # GUI fonts law — fonts.2da, LoadFonts, GetFont
 
+[Executable tests](../../../tests/interface/fonts.test.js) · [The draw shapes as pixels](../../../tests/interface/fonts.draw.test.js) · [Stock BG2:EE table](../../../tests/interface/fonts.bg2ee.test.js) · [TooltipFont call site](../../../tests/interface/fonts.tooltip.test.js) · [BAM font metrics](../../../tests/interface/fonts.metrics.test.js) · [Window drawing](window-drawing.md) · [Bitmap resources](../resources/bitmap-resources.md)
+
 Ported slice r1015 (`core/Interface.js` — `loadFonts` / `getFont` /
 `getTextFont` / `getButtonFont` / `setFontConfigResRefs`, wired in
 `boot.js`; pinned by `packages/engine/test/fonts-table.test.js`).
@@ -8,29 +10,40 @@ Glyph-layout law (baseline, line height, numeric/state fonts) lives in
 
 ## The table: fonts.2da
 
-`Interface::LoadFonts` (`Interface.cpp:1245–1285`), called from `MainInit`
+`Interface::LoadFonts` (`Interface.cpp:1246–1285`), called from `MainInit`
 (`Interface.cpp:549`, after palettes + the `defsound` table and **before**
-`PreloadColors` at :551), reads `fonts.2da` and builds the `fonts` map
+`PreloadColors` at `Interface.cpp:550`), reads `fonts.2da` and builds the `fonts` map
 (Interface.h:404): **RESREF → Font**. The RESREF column is the name every
 consumer uses; the FONT_NAME column is the resource actually loaded.
 
 Columns read per row (`QueryFieldUnsigned<ieWord>` / `QueryFieldSigned<int>`):
 
-| column      | meaning                                                            |
-| ----------- | ------------------------------------------------------------------ |
-| `RESREF`    | map key — what CHU controls and GUIScript hand to `GetFont`        |
-| `FONT_NAME` | resource to load through a FontManager plugin                      |
-| `PX_SIZE`   | TTF-only; **ignored by BAM fonts** (comment at Interface.cpp:1272) |
-| `STYLE`     | TTF-only (bold/italic); likewise ignored by BAM fonts              |
-| `BACKGRND`  | nonzero → the font prints with its background glyph box            |
-| `FLAGS`     | `& 1` → `preferBAM` — picks `IE_BAM_CLASS_ID` vs `IE_TTF_CLASS_ID` |
+| column      | meaning                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `RESREF`    | map key — what CHU controls and GUIScript hand to `GetFont`                                  |
+| `FONT_NAME` | resource to load through a FontManager plugin                                                |
+| `PX_SIZE`   | TTF-only; **ignored by BAM fonts** (comment at Interface.cpp:1265)                           |
+| `STYLE`     | parsed (`:1266`), passed to `GetFont` (`:1273`) and **ignored by every manager** — see below |
+| `BACKGRND`  | nonzero → the font prints with its background glyph box                                      |
+| `FLAGS`     | `& 1` → `preferBAM` — picks `IE_BAM_CLASS_ID` vs `IE_TTF_CLASS_ID`                           |
+
+Nothing reads the `STYLE` column, and there is no outline or shadow style anywhere to read it
+into: `FontStyle` is `NORMAL (0x00) | BOLD (0x01) | ITALIC (0x02) | UNDERLINE (0x04)`
+(`Font.h:30–35`); the BAM plugin takes the argument unnamed
+(`BAMFontManager::GetFont(unsigned short, FontStyle /*style*/, bool)`, `BAMFontManager.cpp:34`)
+and the TTF plugin does the same (`TTFFontManager.cpp:87`), while the block that would derive a
+style from the loaded face is **commented out** (`TTFFont.cpp:57–112`, "font styles are non
+functional too" at `:111`). A sweep of `core/GUI/TextSystem` for "shadow" or "outline" finds
+nothing (positive control: the same sweep finds "palette" eight times in `Font.cpp`). So a
+"shadows the text" or "outlined font" claim has no engine mechanism behind it on any game.
 
 Fatal failures, both of which abort boot:
 
-- no table → `ThrowException("Cannot find fonts.2da.")` (:1249);
+- no table → `ThrowException("Cannot find fonts.2da.")` (Interface.cpp:1251);
 - unresolvable FONT_NAME → `error("Core","Unable to load font resource: {} for ResRef {}
-(check fonts.2da)", …)` — `error()` is `[[noreturn]]` (Logging.h:37–43, FATAL +
-  exit(1)). The JS port **throws** with the same message after the FATAL log
+(check fonts.2da)", …)` (the call at Interface.cpp:1276, inside the `if (!fnt)` block at
+  `:1275–1277`) — `error()` is `[[noreturn]]` (Logging/Logging.h:36–43: FATAL log, then
+  `exit(1)` at `:42`). The JS port **throws** with the same message after the FATAL log
   (a browser has no exit).
 
 ## preferredType is a hint, not a forced plugin
@@ -46,7 +59,7 @@ preferred TTF through the same ported Font pipeline as every other font.
 
 The web raster driver opens the face asynchronously and returns glyph coverage
 and metrics where upstream uses FreeType (`TTFFontManager.cpp:82–151`,
-`TTFFont.cpp:24–192`). The engine owns the palette, baseline placement, blank
+`TTFFont.cpp:23–191`). The engine owns the palette, baseline placement, blank
 glyphs, kerning cache, and font registry. Canvas hinting and missing-glyph
 fallback can differ from FreeType. A host without a face raster driver uses BAM.
 
@@ -60,36 +73,97 @@ fallback can differ from FreeType. A host without a face raster driver uses BAM.
 - Two `[resources]` ini keys pick engine-wide defaults via `ASSIGN_RESREF`
   (macro at Interface.cpp:1512–1513): **ButtonFont** (:1518) and **TextFont**
   (:1522). `GetTextFont` (:1674–1677) feeds `TextEdit` ctor (TextEdit.cpp:17),
-  `GameControl` (GameControl.cpp:613) and `View` (View.cpp:286);
+  `GameControl` (GameControl.cpp:613), `View` (View.cpp:286) and the overhead-text
+  layer (`OverHeadText.cpp:186,194` — actor names and floating damage/heal text);
   `GetButtonFont` (:1679–1682) is the `Button` ctor default (Button.cpp:24) —
   CHU Buttons carry no font field, so their label draw will use this default.
-  TooltipFont (:1519) + MovieFont (:1520) deferred until tooltip/movie draw lands.
+  TooltipFont (:1519) is the hint's own font: `CreateTooltip` builds it with
+  `GetFont(TooltipFontResRef)` instead of the text font (:1973–1980), and MovieFont (:1520)
+  is the subtitle font the movie player is constructed with (:2195). Both are live — the
+  tooltip call site is pinned in
+  [fonts.tooltip.test.js](../../../tests/interface/fonts.tooltip.test.js).
+
 - The vendored unhardcoded tables ship `TextFont = FLOATTXT`,
   `ButtonFont = STONESML` (`data/unhardcoded/bg2.js` :76/:79).
 
-## Data census (bg2-demo, isEE=false)
+## Data census (what actually resolves)
 
-`FONTS.2DA` lives inside `data/*.bif` (no loose copy): 14 rows, `FONT_NAME ==
-RESREF` for all of them (pure BAM), `PX_SIZE = 14` throughout, `FLAGS = 0` except
-**STATES/STATES2 with FLAGS = 1**; one row index absent (commented out in the
-table). The EE install keeps the same classic BAM table (EE's TTF fonts are only
-for its own Lua UI; the CHU GUI still draws BAM glyphs). GemRB's
-`unhardcoded/{bg2,bg2ee,bgee}/fonts.2da` match the classic mapping and add
-`BACKGRND = 1` on NORMAL/FLOATTXT/TOOLFONT/TOOLTIP.
+In this checkout **neither root ships a `FONTS.2DA` resource at all** — there is
+no `FONTS` entry of any resource type in the classic demo's `chitin.key`, and none
+in the BG2:EE one either, so `LoadFonts` reads GemRB's own vendored table, mounted
+**below** the game files (`unhardcoded/<GameType>`, `Interface.cpp:388–399`) so a
+mod's loose `fonts.2da` still shadows it. Both facts are pinned by
+[the BG2:EE test](../../../tests/interface/fonts.bg2ee.test.js).
 
-Headless verification (r1015): booting the real demo root resolves all 14 rows,
-`getFont("normal")`/`getFont("STATES")` hit, a miss returns null, and
-`getTextFont()`/`getButtonFont()` resolve FLOATTXT/STONESML through the ini.
+The three vendored variants are byte-for-byte the same shape: 15 numbered slots
+with `#10 STONESM2` commented out → 14 live rows, `FONT_NAME == RESREF` on every
+row (pure BAM — EE's TTF fonts are for its own Lua UI; the CHU GUI draws BAM
+glyphs), `PX_SIZE = 14` throughout, `STYLE = 1` on STONEBIG/STONESML/STONSML, and
+`BACKGRND = 1` on **NORMAL, FLOATTXT, TOOLFONT, TOOLTIP** (the two-pass glyph
+blit). They differ in exactly one column: `unhardcoded/bg2ee` and `unhardcoded/bgee`
+set **`FLAGS = 1` on STATES/STATES2** (prefer the BAM plugin), `unhardcoded/bg2`
+leaves them at 0. Everything else is the classic mapping.
 
-## Port deviations (also in decisions.md, 2026-11-23)
+Because `BG2:EE` ships no TTF for the CHU names and `bg2ee`'s state rows are
+BAM-first, every CHU font on the stock install resolves as a BAM font.
 
-- throw instead of `exit(1)` on the two fatal paths (browser has no exit);
+Headless verification (r1015 for the demo, re-pinned for the EE root): booting
+resolves all 14 rows, `getFont("normal")`/`getFont("STATES")` hit, the commented
+`STONESM2` is a miss (null), and `getTextFont()`/`getButtonFont()` resolve
+FLOATTXT/STONESML through the ini (line heights 13 and 16 on BG2:EE).
+
+## BAM font metrics (pinned here)
+
+The long form lives in [`bitmap-resources.md`](../resources/bitmap-resources.md#bam-fonts-and-plain-text-layout);
+the four facts a reader needs before touching a font, all from
+`plugins/BAMImporter/BAMFontManager.cpp:34–105` and `core/GUI/TextSystem/Font.cpp:193–216`:
+
+- **Baseline and line height are the _magic_ frames, not the glyphs.** A multi-cycle font takes
+  `baseLine = GetFrame(0, 0)->Frame.h` — frame 0 **of cycle 0** — and
+  `lineHeight = GetFrame(0, 1)->Frame.h` — frame 0 **of cycle 1** (`:65–73`). A one-cycle
+  ("numeric") font has `baseLine = 0` and `lineHeight = GetFrame(0)->Frame.h` (`:67–69`).
+  Reading them as "cycle 0, frames 0 and 1" is the mistake this sentence exists to prevent.
+- **The char code is a 256-cell page per cycle**: `chr = ((frame << 8) | (cycle & 0x00ff)) + 1`
+  in an `ieWord`, so it wraps at 16 bits and cycle 0 frame 255 is `0xFF01`; the numeric font
+  maps frame N to ASCII `'0' + N` instead (`:84–89`). Glyphs sharing one sprite become
+  aliases of the first char (`:90–100`), and a `STATES*` resref lifts the first three state
+  icons by their X (`:26–28, 47–57`).
+- **The cell is the BAM frame, placed at `(0, Baseline − Frame.y)`** (`Font.cpp:193–216`), so a
+  sprite authored 4 px above its cell top lands `Baseline + 4` pixels below the pen.
+- **A page's height is the highest glyph row, not `LineHeight`**: pages start 1024 ×
+  `LineHeight` and `AddGlyph` grows a page to `glyph.h + |pos.y|` (`Font.cpp:68–96`), so an
+  11 px font with a 13 px baseline ends up with a 24-row page. Text metrics (`LineHeight`) and
+  atlas geometry are therefore two different numbers.
+
+[The metrics test](../../../tests/interface/fonts.metrics.test.js) builds synthetic BAM fonts for
+exactly those four: the 13/16 baseline pair, the numeric font, the `((frame << 8) | cycle) + 1`
+table including the 16-bit wrap, cell size and placement, the page grown to 29 rows by a raised
+glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
+
+## Port deviations ([decision log, 2026-11-23](../../archive/decisions/rounds-1038-1100.md#2026-11-23--fonts2da-layer-loadfontsgetfont-ported-ttfimporter-gap-ruled-inert))
+
+- the unresolvable-`FONT_NAME` path logs at FATAL and throws instead of upstream's
+  `error()` (`Logging/Logging.h:36–43`, `[[noreturn]]` with `exit(1)` at `:42`; a
+  browser host has no exit). The missing-table path needs no deviation — upstream is
+  `ThrowException` there too (`Interface.cpp:1251`);
 - `getFont` miss logs at DEBUG (upstream silent; rule 12 marked addition);
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
-  `resolveFont` service seam faithfully even though only the BAM plugin exists;
-- the host's interim `peekBamFont` seam in `apps/game/gui-window.js` now falls
-  back to the BAM cache **after** the engine map, and retires entirely when the
-  `Font::Print`/`RenderText` draw port lands (engine-drawn text, no DOM labels).
+  `resolveFont` service seam faithfully, and **two** font paths answer it:
+  `TTFFontManager` + the platform face driver first, then `BAMFontManager`
+  (`boot.js:2481–2503` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  without `loadFontFace` (every headless one) resolves null for the TTF attempt
+  and lands on BAM (`boot.js:2482`), which is why the EE CHU names are all BAM
+  here; see the TTF/atlas section below for the rows that really are TTF.
+  `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
+  TTF; `Interface.js:3310–3316`) is pinned by
+  `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
+  is the wiring closure's, and has no headless pin (booting an engine with a
+  video that has no face driver is what it would take);
+- the host's `getFont` resolver in `apps/game/gui-window.js:251` asks the engine
+  map first and only then falls back to `cache.peekBamFont` — a **resolver**
+  seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
+  landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the
+  fallback changes nothing about what a glyph looks like.
 
 ## The draw layer: Print → RenderText → RenderLine → drawGlyph (r1016)
 
@@ -104,7 +178,7 @@ Ported in `core/GUI/TextSystem/Font.js`; pinned by
   `LineHeight` under `IE_FONT_SINGLE_LINE`), `MIDDLE` → `y += trunc((rgn.h −
 h)/2)`, `BOTTOM` → `y += rgn.h − h`. When `NO_CALC` (`IE_FONT_NO_CALC`)
   measured fewer chars than the string, the height is taken as `rgn.h` — the
-  BG2 GUIINV quirk (Font.cpp:516–521): a too-tall string scrolls _up_ out of
+  BG2 GUIINV quirk (Font.cpp:516–520): a too-tall string scrolls _up_ out of
   the box. A negative result is still applied.
 - `RenderText` — one loop iteration per line band of `LineHeight` pixels; a
   physical line ends at `\n` or when `StringSize` (bounded, `forceBreak` on
@@ -117,8 +191,8 @@ line.length−1` the code assigns `linePos =` first non-whitespace **and only
   whitespace. `linePos === 0` breaks (no-progress guard). Offscreen fast-path:
   when `video.screenClip` does not intersect `rgn`, `renderLine` is skipped
   and `linePoint.x = lineSize.w`. Trailing `\n` bumps `point.y` by one more
-  `LineHeight` (Font.cpp:388–394) — the point reports the top of the last
-  _rendered_ line.
+  `LineHeight` (Font.cpp:390–396) — the returned point is `dp.y − LineHeight`,
+  the top of the last _rendered_ line either way.
 - `RenderLine` — word loop (`" "`-split; a word starting at the pen is a lone
   `" "`): `StringSize` per word (forceBreak on input); at pen 0 with the word
   forced → truncate `word = word.substr(0, numChars)` and end; otherwise
@@ -133,21 +207,34 @@ getKerningOffset(prev, cur)` **before** the glyph (Font.cpp:454 — the table
 - `drawGlyph` (the `GlyphAtlasPage::Draw` law, three shapes):
   1. font **with background** + palette + bg color → blit the glyph sheet
      `BLENDED|COLOR_MOD` tinted **bg**, then the **inverted sheet**
-     `ADD|COLOR_MOD` tinted **fg** (Font.cpp:139–158); fg `ColorBlack` skips
-     the second pass (adds nothing).
+     `ADD|COLOR_MOD` tinted **fg** (Font.cpp:152–166). The second pass has **two**
+     gates, not one (`:156`): fg `ColorBlack` skips it (adding black adds nothing),
+     and a font without a palette never has an inverted sheet to add (`:135`
+     builds it only `if (font->background && font->palette)`). Either gate alone
+     leaves the bg pass as the whole glyph — pixels for both in
+     [the draw test](../../../tests/interface/fonts.draw.test.js): a 128-grey
+     glyph with a 127 inverted sheet lands on `(127,0,128)` with bg blue + fg red,
+     on `(0,0,128)` when fg is black, and on `(0,0,128)` again for a non-paletted
+     background font.
   2. font without background + colors → one `BLENDED|COLOR_MOD` fg blit.
   3. no colors → plain `BLENDED` tinted `ColorWhite` (host proxy shades by
      tint; a white tint is a no-op shade).
      Boot forwards `BACKGRND` to the BAM font manager and caches each
      background variant separately from the shared BAM resource
      (Interface.cpp:1267–1273, BAMFontManager.cpp:34–100).
-     The inverted sheet is built once at load time by BAMFontManager
-     (r1016): `applyPalette` against the palette with `255−rgb` flipped, alpha
-     kept, and index zero transparent on both sheets (Font.cpp:129–149).
+     Upstream builds that inverted sheet inside `GlyphAtlasPage::Draw` the first
+     time the page is drawn: `invertedSheet = Sheet->copy()` and an
+     `invertedPalette` with `c.r/g/b = 255 − c` for every index, alpha untouched
+     (`Font.cpp:126–149`). The port precomputes the same bytes at load time in
+     `BAMFontManager` (`applyPalette` with the flipped palette), and
+     `GlyphAtlasPage` only wraps them, so the sheet is identical either way. Both
+     sheets are built with the palette's **index 0 as the transparent key**
+     (`PixelFormat::Paletted8Bit(palette, true, 0)` upstream; `applyPalette`'s
+     `colorKey = 0` here), which zeroes that pixel's alpha and keeps its RGB.
 
 ## The glyph atlas and its upload law (r1755, fixed r1762)
 
-`GlyphAtlasPage` is ported (Font.cpp:36–181): a page is 1024 px wide and starts
+`GlyphAtlasPage` is ported (Font.cpp:59–167): a page is 1024 px wide and starts
 `LineHeight` tall, `AddGlyph` packs each glyph to the right of the previous one
 (`pageXPos`), grows the page when the glyph needs more rows (`:80–98`), maps its
 sheet segment (`:100`) and records the page-local `Glyph`. A glyph that does not
@@ -159,16 +246,16 @@ Two halves of that machinery are invisible headlessly and each cost a live bug:
 1. **The sheet is a driver sprite.** `Sheet = VideoDriver->CreateSprite(SheetRegion,
 pageData, fmt)` (`Font.cpp:126–149`, and the inverted copy at `:131–148`). A bare
    engine `Sprite2D` handed to the SDL driver is _adopted_: the driver copies it into a
-   texture on first use (`SDLTextureSprite2D.forSprite`, SDLSurfaceSprite2D.cpp:14–37)
+   texture on first use (`SDLTextureSprite2D.forSprite`, SDLSurfaceSprite2D.cpp:14–36)
    and can never see later writes into `pageData`.
 2. **`AddGlyph` re-uploads it.** Before the copy upstream locks the sheet and asserts the
    lock returns the page buffer itself — `const void* pixels = Sheet->LockSprite();
 assert(pixels == pageData)` (`:88–91`) — and after it `Sheet->UnlockSprite()` (`:110–112`),
    which in the SDL driver is `Invalidate()` → re-upload on the next `GetTexture`
-   (SDLSurfaceSprite2D.cpp:85–94, :310–326).
+   (SDLSurfaceSprite2D.cpp:82–91, :310–326).
 
 Only a lazily built font exercises them: BAM fonts add every glyph before the first draw
-(`BAMFontManager`), but `TTFFont::GetGlyph` rasterizes on demand (`TTFFont.cpp:139–151`),
+(`BAMFontManager`), but `TTFFont::GetGlyph` rasterizes on demand (`TTFFont.cpp:139–150`),
 so pages keep growing after the driver already copied them. Drop either half and every
 later glyph draws as a blank advance — the "missing letters" seen in the web host, where
 BG2:EE's `FLAGS=0` rows (NORMAL, FLOATTXT, REALMS, STONEBIG, TOOLTIP, …) really do load as
@@ -179,16 +266,16 @@ Pins: `packages/engine/test/font-atlas-upload.test.js` (sheet comes from `create
 over the live buffer, lock/unlock around a late glyph, no lock before a sheet exists, the
 inverted sheet too, growth rebuilding the sheet).
 
-## Draw-layer deviations (also in decisions.md, 2026-11-23)
+## Draw-layer deviations ([decision log, 2026-11-23](../../archive/decisions/rounds-1038-1100.md#2026-11-23--font-draw-layer-printrendertextrenderline--color-blit-laws-ported))
 
 - **Canvas out-buffer omitted**: `Print`'s `ieByte** canvas` mode (grow +
   memcpy for offscreen text containers) has no caller in our port yet; when
   one appears, the thin seam goes where the caller is.
 - **video is a method parameter** (`print(rgn, string, alignment, colors,
 video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
-  `BlitSpriteRegion` — keeps the engine platform-free (rule 4); hosts pass
-  their Video proxy (the SDL driver's `blitSpriteRegion` is the ported
-  signature, and it subtracts `spr.Frame.x/y` from dst, hence the glyph
-  sprites carry `Frame.x/y = 0`).
+  `BlitSpriteRegion` — keeps the engine platform-free (rule 4); the caller
+  passes its Video (`Video.blitSpriteRegion`, `core/Video/Video.js:414–418`, the
+  ported `BlitSprite` signature, which subtracts `spr.Frame.x/y` from dst —
+  hence the glyph sprites carry `Frame.x/y = 0`).
 - `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor
   overloads are the caller's business.

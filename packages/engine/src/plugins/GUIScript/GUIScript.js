@@ -2885,7 +2885,7 @@ export function createMovement(gs, area, entrance, direction = 0) {
 	const getGame = () => gs.getGame?.() ?? gs.game ?? null;
 	const game = getGame();
 	// `Game::currentArea` is the MAP (`Game::GetCurrentArea`, Game.h); `game.currentArea`
-	// is only the area-name string (Game.js:216/457), so ask the accessor.
+	// is only the area-name string (Game.js:225/468), so ask the accessor.
 	const map = game?.getCurrentArea?.() ?? null;
 	if (!map?.moveToNewArea) {
 		scriptError("CreateMovement", "no map");

@@ -2,6 +2,8 @@
 // Filesystem audit: compare the ported engine tree against the GemRB C++ source
 // tree by file name, reporting ported / missed / extra files. Writes
 // docs/engine/filesystem-audit.md. Run: node scripts/port-filesystem-audit.mjs
+// (or `npm run port:audit`); `--check` compares the committed page instead of
+// writing it and fails when they differ.
 //
 // Matching: a GemRB source file (core/<rel>.cpp or plugins/<rel>.cpp, and its .h)
 // is "ported" when the engine has a .js at the same relative path, or a .js with
@@ -10,11 +12,13 @@
 // header-only ports, or splits). Video/audio/movie modules are flagged deferred
 // (owner: videos skipped, sound deferred).
 
-import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { comparable, paddedTable } from "./table-compare.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const check = process.argv.includes("--check");
 const GEMRB = join(root, "_blobs_/gemrb-master/gemrb");
 const ENGINE = join(root, "packages/engine/src");
 
@@ -43,11 +47,15 @@ const stem = (p) => basename(p).replace(/\.(cpp|h|js)$/, "");
 const lower = (s) => s.toLowerCase();
 
 // Index engine files by lowercased stem (per area) and by relative path.
-function indexEngine(jsFiles) {
+export function indexEngine(jsFiles) {
 	const byStem = new Map();
-	const byRel = new Set();
+	// lowercased relative path → the engine's own spelling. A Set of lowercased paths was not enough:
+	// `matchCpp` rebuilt the answer from the *input* path, so `Core/Widget.cpp` reported
+	// `Core/Widget.js` even when the engine file was `core/widget.js` — a link to a file that does not
+	// exist (wave 15, found by the test below).
+	const byRel = new Map();
 	for (const f of jsFiles) {
-		byRel.add(lower(f.replace(/\.js$/, "")));
+		byRel.set(lower(f.replace(/\.js$/, "")), f);
 		const s = lower(stem(f));
 		if (!byStem.has(s)) byStem.set(s, []);
 		byStem.get(s).push(f);
@@ -65,12 +73,20 @@ const isAudio = (p) =>
 		p,
 	);
 
-function matchCpp(cppRel, idx) {
+/**
+ * The ported law, in two steps: the same relative path (case-insensitive, `.cpp` → `.js`) wins,
+ * otherwise the same base name anywhere in the index it was given. Which index is "the same area"
+ * is the caller's choice — the whole `core/` tree for a core file, one `plugins/<Dir>/` for a plugin
+ * — and that scoping is what the page's legend has to state (wave 15 corrected it).
+ * @param {string} cppRel GemRB-relative `.cpp` path
+ * @param {{byRel: Set<string>, byStem: Map<string, string[]>}} idx engine index
+ * @returns {string[]|null} engine paths, or null when nothing matches
+ */
+export function matchCpp(cppRel, idx) {
 	const relNoExt = lower(cppRel.replace(/\.cpp$/, ""));
-	if (idx.byRel.has(relNoExt))
-		return idx.byRel.has(relNoExt) ? [cppRel.replace(/\.cpp$/, ".js")] : null;
-	const hits = idx.byStem.get(lower(stem(cppRel)));
-	return hits ?? null;
+	const samePath = idx.byRel.get(relNoExt);
+	if (samePath) return [samePath];
+	return idx.byStem.get(lower(stem(cppRel))) ?? null;
 }
 
 // Classify core .cpp.
@@ -99,10 +115,14 @@ for (const cpp of gemrbPluginsCpp.sort()) {
 const gemrbCoreStems = new Set([...gemrbCoreCpp, ...gemrbCoreH].map((f) => lower(stem(f))));
 const gemrbIncludesStems = new Set(gemrbIncludesH.map((f) => lower(stem(f))));
 const gemrbPluginStems = new Set([...gemrbPluginsCpp, ...gemrbPluginsH].map((f) => lower(stem(f))));
+// "No GemRB counterpart by name" means all three stem sets for BOTH areas: a core module named
+// after a plugin source is not an extra, and the page's sentence does not qualify the area. Measured
+// at wave 15: the symmetry moves nothing (no core .js shares a plugin stem), so the summary numbers
+// stand — the rule now matches the sentence that prints them.
 const coreExtra = engineCoreJs
 	.filter((j) => {
 		const s = lower(stem(j));
-		return !gemrbCoreStems.has(s) && !gemrbIncludesStems.has(s);
+		return !gemrbCoreStems.has(s) && !gemrbIncludesStems.has(s) && !gemrbPluginStems.has(s);
 	})
 	.sort();
 const pluginExtra = enginePluginsJs
@@ -119,23 +139,61 @@ L.push("");
 L.push("# Engine ↔ GemRB filesystem audit");
 L.push("");
 L.push(`Compares \`packages/engine/src\` against \`_blobs_/gemrb-master/gemrb\` by file name.`);
-L.push(`A GemRB \`.cpp\` is **ported** when the engine has a \`.js\` at the same relative path or`);
-L.push(`the same base name in the same area. **Extra** engine files have no GemRB \`.cpp/.h\``);
-L.push(`counterpart (port-specific helpers, header-only ports, or module splits).`);
+L.push(`A GemRB \`.cpp\` is **ported** when the engine has a \`.js\` at the same relative path`);
+L.push(
+	`(case-insensitive, \`.cpp\` → \`.js\`), or else one with the same base name — anywhere under`,
+);
+L.push(`\`core/\` for a core source, and inside \`plugins/<Dir>/\` for a plugin source. **Extra**`);
+L.push(
+	`engine files have no GemRB \`.cpp/.h\` of that name in \`core/\`, \`includes/\` or \`plugins/\``,
+);
+L.push(`(port-specific helpers, header-only ports, or module splits).`);
 L.push("");
 L.push("## Summary");
 L.push("");
-L.push("| Area | GemRB .cpp | Ported | Missed | Engine .js | Extra |");
-L.push("| --- | --- | --- | --- | --- | --- |");
 L.push(
-	`| core | ${gemrbCoreCpp.length} | ${corePorted.length} | ${coreMissed.length} | ${engineCoreJs.length} | ${coreExtra.length} |`,
-);
-L.push(
-	`| plugins | ${gemrbPluginsCpp.length} | ${pluginPorted.length} | ${pluginMissed.length} | ${enginePluginsJs.length} | ${pluginExtra.length} |`,
+	...paddedTable(
+		["Area", "GemRB .cpp", "Ported", "Missed", "Engine .js", "Extra"],
+		[
+			[
+				"core",
+				`${gemrbCoreCpp.length}`,
+				`${corePorted.length}`,
+				`${coreMissed.length}`,
+				`${engineCoreJs.length}`,
+				`${coreExtra.length}`,
+			],
+			[
+				"plugins",
+				`${gemrbPluginsCpp.length}`,
+				`${pluginPorted.length}`,
+				`${pluginMissed.length}`,
+				`${enginePluginsJs.length}`,
+				`${pluginExtra.length}`,
+			],
+		],
+	),
 );
 L.push("");
-L.push(`Deferred by owner: **video** (movies/SDLVideo) skipped; **audio** deferred. These appear`);
-L.push(`in the missed lists tagged 🎬/🔊 and are not boot blockers.`);
+// The legend for the 🎬/🔊 tags. It used to print unconditionally, so the page explained two tags
+// that neither missed list contained (both were empty — wave 15 measured 1 occurrence of the tag on
+// the whole page: this sentence). Name the deferral only when a missed row falls in it.
+const tagged = [...coreMissed, ...pluginMissed].filter((p) => isVideo(p) || isAudio(p));
+if (tagged.length) {
+	L.push(
+		`Deferred by owner: **video** (movies/SDLVideo) skipped; **audio** deferred. These appear`,
+	);
+	L.push(`in the missed lists tagged 🎬/🔊 and are not boot blockers.`);
+} else if (!coreMissed.length && !pluginMissed.length) {
+	L.push(`No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both`);
+	L.push(
+		`missed lists are empty: every GemRB \`.cpp\` in \`core/\` and \`plugins/\` has a JS home.`,
+	);
+} else {
+	L.push(
+		`The deferred categories (**video** 🎬, **audio** 🔊) have no row in the missed lists above.`,
+	);
+}
 L.push("");
 
 function tag(p) {
@@ -164,22 +222,44 @@ for (const j of pluginExtra) L.push(`- \`plugins/${j}\``);
 L.push("");
 L.push("## Ported core .cpp → engine .js");
 L.push("");
-L.push("| GemRB | Engine |");
-L.push("| --- | --- |");
-for (const { cpp, js } of corePorted)
-	L.push(`| \`core/${cpp}\` | ${js.map((x) => `\`core/${x}\``).join(", ")} |`);
+L.push(
+	...paddedTable(
+		["GemRB", "Engine"],
+		corePorted.map(({ cpp, js }) => [`\`core/${cpp}\``, js.map((x) => `\`core/${x}\``).join(", ")]),
+	),
+);
 L.push("");
 L.push("## Ported plugin .cpp → engine .js");
 L.push("");
-L.push("| GemRB | Engine |");
-L.push("| --- | --- |");
-for (const { cpp, js } of pluginPorted)
-	L.push(`| \`plugins/${cpp}\` | ${js.map((x) => `\`plugins/${x}\``).join(", ")} |`);
+L.push(
+	...paddedTable(
+		["GemRB", "Engine"],
+		pluginPorted.map(({ cpp, js }) => [
+			`\`plugins/${cpp}\``,
+			js.map((x) => `\`plugins/${x}\``).join(", "),
+		]),
+	),
+);
 L.push("");
 
 const out = join(root, "docs/engine/filesystem-audit.md");
-writeFileSync(out, L.join("\n"));
-console.log(`wrote ${relative(root, out)}`);
+const output = L.join("\n");
+// The audit only writes when it is the program being run: importing this module (a test needs
+// `matchCpp` and `indexEngine`) must not rewrite the page.
+const runDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (runDirectly && check) {
+	// The committed page was formatted by prettier, the generated one is raw, so the
+	// comparison goes through table-compare: prose must match exactly, a table row is a
+	// sequence of cell texts, and padding is dropped on both sides.
+	if (!existsSync(out) || comparable(readFileSync(out, "utf8")) !== comparable(output))
+		throw new Error(
+			"Filesystem audit is stale: docs/engine/filesystem-audit.md. Run npm run port:audit.",
+		);
+	console.log("filesystem audit: up to date");
+} else if (runDirectly) {
+	writeFileSync(out, output);
+	console.log(`wrote ${relative(root, out)}`);
+}
 console.log(
 	`core: ${corePorted.length}/${gemrbCoreCpp.length} ported, ${coreMissed.length} missed, ${coreExtra.length} extra`,
 );

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadManifest } from "./manifest-io.mjs";
+import { comparable } from "./table-compare.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const engine = "packages/engine/src";
@@ -47,6 +48,19 @@ const purposeFor = (source, file) => {
 		.replace(/\.(cpp|h)$/u, "");
 	return `${name} ${source.endsWith(".h") ? "declarations" : "implementation"} for ${purposeByFolder[parent]}.`;
 };
+/**
+ * The statuses this index can print, with the sentence that explains each. A record carrying any
+ * other value throws — the index used to print `done` on 28 host-side rows while its legend named
+ * only the four porting stages (wave 15). `done` is the host-side spelling, the same one
+ * `port-status.mjs` counts in `DONE`.
+ */
+const STATUS_LEGEND = new Map([
+	["not-started", "no body yet"],
+	["partial", "behavioral coverage exists, no structural 1:1 counterpart"],
+	["ported", "faithful counterpart"],
+	["verified", "ported, with unit tests pinning the law"],
+	["done", "host-side counterpart finished (seam/replaced rows)"],
+]);
 const readiness = (file) => {
 	if (file.kind === "seam" || file.kind === "replaced") return file.kind;
 	return file.portPercent === null
@@ -72,7 +86,15 @@ function register(path, source, file) {
 }
 
 let created = 0;
+const statusCounts = new Map();
 for (const [source, file] of Object.entries(manifest.files)) {
+	if (!STATUS_LEGEND.has(file.status)) {
+		throw new Error(
+			`Unknown status for ${source}: ${file.status} — add it to STATUS_LEGEND before the index ` +
+				"can describe the ledger (rule 12)",
+		);
+	}
+	statusCounts.set(file.status, (statusCounts.get(file.status) ?? 0) + 1);
 	// A .cpp and its .h share one .js counterpart: JS has no separate
 	// declaration files, so both ledger entries point at the same module.
 	const mirror = `${engine}/${source.replace(/\.(cpp|h)$/u, "")}.js`;
@@ -84,6 +106,7 @@ for (const [source, file] of Object.entries(manifest.files)) {
 		partial: [1, 99],
 		ported: [100, 100],
 		verified: [100, 100],
+		done: [100, 100],
 	}[file.status];
 	if (
 		file.kind !== "seam" &&
@@ -218,9 +241,17 @@ const lines = [
 	"target identifies implementation already tracked elsewhere. A comment-only",
 	"counterpart carries navigation metadata. The ledger determines coverage.",
 	"",
-	"Partial percentages are reviewed estimates. Unmeasured partials already have",
-	"coverage and await a per-file assessment. Host seams and replacements use",
-	"their ledger disposition.",
+	"`Status` prints the ledger's own value:",
+	"",
+	...[...STATUS_LEGEND.keys()]
+		.filter((status) => statusCounts.has(status))
+		.map(
+			(status) => `- \`${status}\` (${statusCounts.get(status)}) — ${STATUS_LEGEND.get(status)}.`,
+		),
+	"",
+	"`Ported` prints the reviewed `portPercent` — `Unmeasured` for a partial record",
+	"with no assessment (no row reads that way today), `—` on a host-side row, whose",
+	"`Kind` column (`seam` / `replaced`) is its disposition.",
 	"",
 	[...groups.keys()]
 		.map((name) => `[${name}](#${name.toLowerCase().replaceAll(" ", "-")})`)
@@ -240,7 +271,7 @@ for (const [name, rows] of groups) {
 }
 const output = `${lines.join("\n")}\n`;
 if (check) {
-	if (readFileSync(report, "utf8") !== output)
+	if (comparable(readFileSync(report, "utf8")) !== comparable(output))
 		throw new Error("File index is stale. Run npm run port:files.");
 } else {
 	writeFileSync(report, output);

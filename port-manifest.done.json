@@ -1,7 +1,7 @@
 {
 	"files": {
 		"core/ActorMgr.h": {
-			"loc": 30,
+			"loc": 29,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -15,7 +15,7 @@
 			"portPercent": 100
 		},
 		"core/Animation.cpp": {
-			"loc": 195,
+			"loc": 194,
 			"functions": 10,
 			"kind": "port",
 			"wave": 6,
@@ -29,7 +29,7 @@
 			"portPercent": 100
 		},
 		"core/Animation.h": {
-			"loc": 84,
+			"loc": 83,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -43,7 +43,7 @@
 			"portPercent": 100
 		},
 		"core/AnimationFactory.cpp": {
-			"loc": 74,
+			"loc": 73,
 			"functions": 4,
 			"kind": "port",
 			"wave": 6,
@@ -60,7 +60,7 @@
 			"portPercent": 100
 		},
 		"core/AnimationFactory.h": {
-			"loc": 49,
+			"loc": 48,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -74,7 +74,7 @@
 			"portPercent": 100
 		},
 		"core/AnimationMgr.h": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -88,7 +88,7 @@
 			"portPercent": 100
 		},
 		"core/ArchiveImporter.h": {
-			"loc": 27,
+			"loc": 26,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -102,7 +102,7 @@
 			"portPercent": 100
 		},
 		"core/AreaAnimation.cpp": {
-			"loc": 186,
+			"loc": 185,
 			"functions": 7,
 			"kind": "port",
 			"wave": 6,
@@ -117,7 +117,7 @@
 			"portPercent": 100
 		},
 		"core/AreaAnimation.h": {
-			"loc": 92,
+			"loc": 91,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -131,7 +131,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/Ambient.cpp": {
-			"loc": 43,
+			"loc": 42,
 			"functions": 3,
 			"kind": "seam",
 			"wave": 7,
@@ -145,7 +145,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/Ambient.h": {
-			"loc": 65,
+			"loc": 64,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -158,7 +158,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.cpp": {
-			"loc": 346,
+			"loc": 345,
 			"functions": 20,
 			"kind": "seam",
 			"wave": 7,
@@ -171,7 +171,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.h": {
-			"loc": 98,
+			"loc": 97,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -184,7 +184,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.cpp": {
-			"loc": 12,
+			"loc": 11,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -197,7 +197,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.h": {
-			"loc": 100,
+			"loc": 99,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -210,7 +210,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.cpp": {
-			"loc": 237,
+			"loc": 236,
 			"functions": 19,
 			"kind": "seam",
 			"wave": 7,
@@ -223,7 +223,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.h": {
-			"loc": 86,
+			"loc": 85,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -236,7 +236,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/BufferCache.h": {
-			"loc": 37,
+			"loc": 36,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -250,7 +250,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.cpp": {
-			"loc": 140,
+			"loc": 139,
 			"functions": 7,
 			"kind": "seam",
 			"wave": 7,
@@ -263,7 +263,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.h": {
-			"loc": 51,
+			"loc": 50,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -276,7 +276,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/Playback.cpp": {
-			"loc": 223,
+			"loc": 222,
 			"functions": 16,
 			"kind": "seam",
 			"wave": 7,
@@ -291,7 +291,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/Playback.h": {
-			"loc": 67,
+			"loc": 66,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -304,7 +304,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/PlaybackConfig.h": {
-			"loc": 52,
+			"loc": 51,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -317,7 +317,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.cpp": {
-			"loc": 106,
+			"loc": 105,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
@@ -330,7 +330,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.h": {
-			"loc": 44,
+			"loc": 43,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -343,7 +343,7 @@
 			"portPercent": 100
 		},
 		"core/Bitmap.h": {
-			"loc": 141,
+			"loc": 140,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -357,7 +357,7 @@
 			"portPercent": 100
 		},
 		"core/BucketPriorityQueue.h": {
-			"loc": 317,
+			"loc": 316,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -372,7 +372,7 @@
 			"portPercent": 100
 		},
 		"core/Cache.h": {
-			"loc": 106,
+			"loc": 105,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -386,7 +386,7 @@
 			"portPercent": 100
 		},
 		"core/Calendar.cpp": {
-			"loc": 60,
+			"loc": 59,
 			"functions": 2,
 			"kind": "port",
 			"wave": 1,
@@ -400,7 +400,7 @@
 			"portPercent": 100
 		},
 		"core/Calendar.h": {
-			"loc": 32,
+			"loc": 31,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -414,7 +414,7 @@
 			"portPercent": 100
 		},
 		"core/Callback.h": {
-			"loc": 31,
+			"loc": 30,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -426,7 +426,7 @@
 			"portPercent": 100
 		},
 		"core/CharAnimations.cpp": {
-			"loc": 3031,
+			"loc": 3030,
 			"functions": 58,
 			"kind": "port",
 			"wave": 6,
@@ -441,13 +441,15 @@
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/r1593-charanimations-pulse-rgb.test.js",
 				"packages/engine/test/r1601-avatars-shadows-wingbuff.test.js",
-				"packages/engine/test/r1617-charanim-armour-weapon.test.js"
+				"packages/engine/test/r1617-charanim-armour-weapon.test.js",
+				"packages/engine/test/r1455-parity-log-gaps.test.js",
+				"packages/engine/test/r1674-wave10-lowbatch2.test.js"
 			],
 			"round": 1617,
 			"portPercent": 100
 		},
 		"core/CharAnimations.h": {
-			"loc": 305,
+			"loc": 304,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -461,7 +463,7 @@
 			"portPercent": 100
 		},
 		"core/Compressor.h": {
-			"loc": 25,
+			"loc": 24,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -475,7 +477,7 @@
 			"portPercent": 100
 		},
 		"core/Core.cpp": {
-			"loc": 265,
+			"loc": 264,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -489,7 +491,7 @@
 			"portPercent": 100
 		},
 		"core/DataFileMgr.h": {
-			"loc": 171,
+			"loc": 170,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 1,
@@ -501,7 +503,7 @@
 			"portPercent": 100
 		},
 		"core/Debug.cpp": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -516,7 +518,7 @@
 			"portPercent": 100
 		},
 		"core/Debug.h": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -529,7 +531,7 @@
 			"portPercent": 100
 		},
 		"core/Dialog.cpp": {
-			"loc": 56,
+			"loc": 55,
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
@@ -543,7 +545,7 @@
 			"portPercent": 100
 		},
 		"core/Dialog.h": {
-			"loc": 71,
+			"loc": 70,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -557,7 +559,7 @@
 			"portPercent": 100
 		},
 		"core/DialogHandler.cpp": {
-			"loc": 520,
+			"loc": 519,
 			"functions": 13,
 			"kind": "port",
 			"wave": 8,
@@ -565,14 +567,15 @@
 			"target": "packages/engine/src/core/DialogHandler.js",
 			"tests": [
 				"packages/engine/test/dialog-handler.test.js",
-				"packages/engine/test/dialog-display.test.js"
+				"packages/engine/test/dialog-display.test.js",
+				"packages/engine/test/boot-dialog.test.js"
 			],
 			"round": 346,
 			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected. CENSUS r863 genuine gaps: GetLocalActorByGlobalID, SetVar. CENSUS CORRECTION r869: SetVar (DialogHandler.cpp:487) is already inlined in setSpeaker/setTarget (dictionary DLG_SPEAKER/DLG_TARGET = InParty, id = getGlobalID). Not a gap. r922 (verified end-to-end): wired at boot (loadDialog→importDialog, emit→host DOM panel, dictionary, gameControl flags); driven by the Interface.cpp:1924–1955 pump port (eng.updateDialogBehaviour). Pinned by boot-dialog.test.js: Imoen tree opens (trigger-filtered options), reply/journal/state advance, textless-FINAL end window, PLAYER1 story gates. BG2 parity: ForceDialogPause=0 → no DF_FREEZE_SCRIPTS (time flows during dialog). r1233: actor targets always call SetSpeakerPicture, including null CopyPortrait results, so an ongoing dialog clears stale portraits (DialogHandler.cpp:422–429).",
 			"portPercent": 100
 		},
 		"core/DialogHandler.h": {
-			"loc": 62,
+			"loc": 61,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -586,7 +589,7 @@
 			"portPercent": 100
 		},
 		"core/DialogMgr.h": {
-			"loc": 23,
+			"loc": 22,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -600,7 +603,7 @@
 			"portPercent": 100
 		},
 		"core/DisplayMessage.cpp": {
-			"loc": 403,
+			"loc": 402,
 			"functions": 31,
 			"kind": "port",
 			"wave": 8,
@@ -618,7 +621,7 @@
 			"portPercent": 100
 		},
 		"core/DisplayMessage.h": {
-			"loc": 142,
+			"loc": 141,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -632,7 +635,7 @@
 			"portPercent": 100
 		},
 		"core/Effect.cpp": {
-			"loc": 187,
+			"loc": 186,
 			"functions": 5,
 			"kind": "port",
 			"wave": 1,
@@ -647,7 +650,7 @@
 			"portPercent": 100
 		},
 		"core/Effect.h": {
-			"loc": 179,
+			"loc": 178,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -661,7 +664,7 @@
 			"portPercent": 100
 		},
 		"core/EffectMgr.h": {
-			"loc": 41,
+			"loc": 40,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -675,7 +678,7 @@
 			"portPercent": 100
 		},
 		"core/EnumFlags.h": {
-			"loc": 96,
+			"loc": 95,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -687,7 +690,7 @@
 			"portPercent": 100
 		},
 		"core/EnumIndex.h": {
-			"loc": 209,
+			"loc": 208,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -701,7 +704,7 @@
 			"portPercent": 100
 		},
 		"core/Factory.cpp": {
-			"loc": 36,
+			"loc": 35,
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
@@ -715,7 +718,7 @@
 			"portPercent": 100
 		},
 		"core/Factory.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -729,7 +732,7 @@
 			"portPercent": 100
 		},
 		"core/FactoryObject.h": {
-			"loc": 28,
+			"loc": 27,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -743,7 +746,7 @@
 			"portPercent": 100
 		},
 		"core/FogRenderer.cpp": {
-			"loc": 430,
+			"loc": 429,
 			"functions": 15,
 			"kind": "port",
 			"wave": 6,
@@ -760,18 +763,18 @@
 				"packages/engine/test/r1502-fog-mixed-row.test.js"
 			],
 			"round": 1502,
-			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs. DrawFogCellBAM/DrawFogCellByDirection/DrawFogCellByDirectionBAMs/DrawFogCellVertices/DrawFogSmoothing/DrawVPBorder/LoadFogSprites/SetFogVerticesByOrigin mechanically translated (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r921: FillFog (DrawRect, :389–393) and DrawFogCellBAM (BlitGameSprite, :186–189) draw through the engine Video; the constructor loads the fogowar sprites (:43) and gates geometry on CanDrawRawGeometry (:38–44). The browser host's fog now runs entirely through this path. Remaining: DrawVPBorders, the raw-geometry path. · r1128 (verified): geometry flag follows FogRenderer.cpp:39 exactly — false when no videoDriver is injected (header default, FogRenderer.h:64); DrawFogCellByDirection returns true after DrawFogCellVertices regardless of its result (:280–289); the DrawVisibleCell/DrawExploredCell per-cell edge fills (:118–184) are pinned in boot-fog.test.js and fog-vertices.test.js. · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52). · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52). · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52).",
+			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs. DrawFogCellBAM/DrawFogCellByDirection/DrawFogCellByDirectionBAMs/DrawFogCellVertices/DrawFogSmoothing/DrawVPBorder/LoadFogSprites/SetFogVerticesByOrigin mechanically translated (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r921: FillFog (DrawRect, :389–393) and DrawFogCellBAM (BlitGameSprite, :186–189) draw through the engine Video; the constructor loads the fogowar sprites (:43) and gates geometry on CanDrawRawGeometry (:38–44). The browser host's fog now runs entirely through this path. Remaining: DrawVPBorders, the raw-geometry path. · r1128 (verified): geometry flag follows FogRenderer.cpp:39 exactly — false when no videoDriver is injected (header default, FogRenderer.h:64); DrawFogCellByDirection returns true after DrawFogCellVertices regardless of its result (:280–289); the DrawVisibleCell/DrawExploredCell per-cell edge fills (:118–184) are pinned in boot-fog.test.js and fog-vertices.test.js. · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52).",
 			"portPercent": 100
 		},
 		"core/FogRenderer.h": {
-			"loc": 127,
+			"loc": 126,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/FogRenderer.js",
 			"round": 1502,
-			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52). · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52). · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52).",
+			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52).",
 			"tests": [
 				"packages/engine/test/fog.test.js",
 				"packages/engine/test/fog-bam.test.js",
@@ -785,7 +788,7 @@
 			"portPercent": 100
 		},
 		"core/FontManager.cpp": {
-			"loc": 12,
+			"loc": 11,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -799,7 +802,7 @@
 			"portPercent": 100
 		},
 		"core/FontManager.h": {
-			"loc": 29,
+			"loc": 28,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -813,7 +816,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/GSUtils.h": {
-			"loc": 142,
+			"loc": 141,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -832,7 +835,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Matching.cpp": {
-			"loc": 773,
+			"loc": 772,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -847,7 +850,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Matching.h": {
-			"loc": 59,
+			"loc": 58,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -861,7 +864,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/ParseBCS.cpp": {
-			"loc": 275,
+			"loc": 274,
 			"functions": 3,
 			"kind": "port",
 			"wave": 4,
@@ -875,7 +878,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/ParseText.cpp": {
-			"loc": 547,
+			"loc": 546,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -889,7 +892,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Targets.cpp": {
-			"loc": 141,
+			"loc": 140,
 			"functions": 10,
 			"kind": "port",
 			"wave": 4,
@@ -903,7 +906,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Targets.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -917,7 +920,7 @@
 			"portPercent": 100
 		},
 		"core/Geometry.cpp": {
-			"loc": 253,
+			"loc": 252,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -930,7 +933,7 @@
 			"portPercent": 100
 		},
 		"core/Geometry.h": {
-			"loc": 80,
+			"loc": 79,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -943,7 +946,7 @@
 			"portPercent": 100
 		},
 		"core/GlobalTimer.cpp": {
-			"loc": 281,
+			"loc": 280,
 			"functions": 11,
 			"kind": "port",
 			"wave": 1,
@@ -957,7 +960,7 @@
 			"portPercent": 100
 		},
 		"core/GlobalTimer.h": {
-			"loc": 57,
+			"loc": 56,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -971,7 +974,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Button.cpp": {
-			"loc": 725,
+			"loc": 724,
 			"functions": 36,
 			"kind": "seam",
 			"wave": 7,
@@ -991,7 +994,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Button.h": {
-			"loc": 222,
+			"loc": 221,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1004,7 +1007,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Console.cpp": {
-			"loc": 166,
+			"loc": 165,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
@@ -1017,7 +1020,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Console.h": {
-			"loc": 64,
+			"loc": 63,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1030,7 +1033,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Control.cpp": {
-			"loc": 353,
+			"loc": 352,
 			"functions": 30,
 			"kind": "seam",
 			"wave": 7,
@@ -1051,7 +1054,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Control.h": {
-			"loc": 232,
+			"loc": 231,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1067,7 +1070,7 @@
 			"portPercent": 90
 		},
 		"core/GUI/EventMgr.cpp": {
-			"loc": 536,
+			"loc": 535,
 			"functions": 22,
 			"kind": "seam",
 			"wave": 7,
@@ -1085,7 +1088,7 @@
 			"portPercent": 85
 		},
 		"core/GUI/EventMgr.h": {
-			"loc": 316,
+			"loc": 315,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1098,7 +1101,7 @@
 			"portPercent": 85
 		},
 		"core/GUI/GameControlDefs.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -1113,7 +1116,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/GUIAnimation.cpp": {
-			"loc": 85,
+			"loc": 84,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
@@ -1126,7 +1129,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/GUIAnimation.h": {
-			"loc": 143,
+			"loc": 142,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1139,7 +1142,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/GUIFactory.cpp": {
-			"loc": 26,
+			"loc": 25,
 			"functions": 1,
 			"kind": "seam",
 			"wave": 7,
@@ -1152,7 +1155,7 @@
 			"portPercent": null
 		},
 		"core/GUI/GUIFactory.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1162,12 +1165,12 @@
 			"portPercent": 100
 		},
 		"core/GUI/GUIScriptInterface.cpp": {
-			"loc": 90,
+			"loc": 89,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1014: ViewScriptingRef/WindowScriptingRef/ControlScriptingRef aliases, GetWindow window-only cast (cpp:39–43), GetViews (:45–57) and RegisterScriptableWindow (:81–87) ported; GetScriptGroupFromObject/RegisterScriptableControl/ModifiedCtrlIdForWin still pending. · r1025: port seam for core->GetDictionary() (Interface.cpp:2009–2013) — setGuiDictionary/getGuiDictionary; bootEngine installs the shared variable Map. · r1031: ModifiedCtrlIdForWin composite 64-bit control keys (cpp:10–19; BigInt — window id in the upper 32 bits, MSB flags a control id, low 32 kept), GetControlRef/GetControl resolving through the window's scripting group (cpp:21–42), RegisterScriptableControl (cpp:59–79; ControlID keeps the plain lower-32-bit id, windowless controls go to the global Control group, existing alias replaced in place). · r1031: ModifiedCtrlIdForWin composite 64-bit control keys (cpp:10–19; BigInt — window id in the upper 32 bits, MSB flags a control id, low 32 kept), GetControlRef/GetControl resolving through the window's scripting group (cpp:21–42), RegisterScriptableControl (cpp:59–79; ControlID keeps the plain lower-32-bit id, windowless controls go to the global Control group, existing alias replaced in place). · r1039: GetView with a string alias (GUIScript.cpp:1129–1159) — getScriptingView(group, id = 0) resolves any aliased view.",
+			"notes": "r1014: ViewScriptingRef/WindowScriptingRef/ControlScriptingRef aliases, GetWindow window-only cast (cpp:39–43), GetViews (:45–57) and RegisterScriptableWindow (:81–87) ported; GetScriptGroupFromObject/RegisterScriptableControl/ModifiedCtrlIdForWin still pending. · r1025: port seam for core->GetDictionary() (Interface.cpp:2009–2013) — setGuiDictionary/getGuiDictionary; bootEngine installs the shared variable Map. · r1031: ModifiedCtrlIdForWin composite 64-bit control keys (cpp:10–19; BigInt — window id in the upper 32 bits, MSB flags a control id, low 32 kept), GetControlRef/GetControl resolving through the window's scripting group (cpp:21–42), RegisterScriptableControl (cpp:59–79; ControlID keeps the plain lower-32-bit id, windowless controls go to the global Control group, existing alias replaced in place). · r1039: GetView with a string alias (GUIScript.cpp:1129–1159) — getScriptingView(group, id = 0) resolves any aliased view.",
 			"tests": [
 				"packages/engine/test/gui-hide-cut.test.js",
 				"packages/engine/test/gui-dictvar.test.js",
@@ -1177,17 +1180,17 @@
 			"portPercent": null
 		},
 		"core/GUI/GUIScriptInterface.h": {
-			"loc": 149,
+			"loc": 148,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1014: ref-class trio ported (h:14–120); ScriptingClass() proxy-selector not ported (JS has no proxy layer). · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported. · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported.",
+			"notes": "r1014: ref-class trio ported (h:14–120); ScriptingClass() proxy-selector not ported (JS has no proxy layer). · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported.",
 			"target": "packages/engine/src/core/GUI/GUIScriptInterface.js",
 			"portPercent": null
 		},
 		"core/GUI/Label.cpp": {
-			"loc": 73,
+			"loc": 72,
 			"functions": 5,
 			"kind": "port",
 			"wave": 7,
@@ -1201,7 +1204,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Label.h": {
-			"loc": 65,
+			"loc": 64,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1212,7 +1215,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/MapControl.cpp": {
-			"loc": 379,
+			"loc": 378,
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
@@ -1227,7 +1230,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/MapControl.h": {
-			"loc": 92,
+			"loc": 91,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1241,7 +1244,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Progressbar.cpp": {
-			"loc": 96,
+			"loc": 95,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
@@ -1254,7 +1257,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Progressbar.h": {
-			"loc": 69,
+			"loc": 68,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1267,7 +1270,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.cpp": {
-			"loc": 265,
+			"loc": 264,
 			"functions": 15,
 			"kind": "seam",
 			"wave": 7,
@@ -1285,7 +1288,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.h": {
-			"loc": 109,
+			"loc": 108,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1298,7 +1301,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/ScrollView.cpp": {
-			"loc": 403,
+			"loc": 402,
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
@@ -1314,7 +1317,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/ScrollView.h": {
-			"loc": 88,
+			"loc": 87,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1327,7 +1330,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Slider.cpp": {
-			"loc": 159,
+			"loc": 158,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
@@ -1344,7 +1347,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Slider.h": {
-			"loc": 85,
+			"loc": 84,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1354,7 +1357,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextArea.cpp": {
-			"loc": 754,
+			"loc": 753,
 			"functions": 48,
 			"kind": "seam",
 			"wave": 7,
@@ -1376,7 +1379,7 @@
 			"portPercent": 80
 		},
 		"core/GUI/TextArea.h": {
-			"loc": 236,
+			"loc": 235,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1390,14 +1393,14 @@
 			"portPercent": null
 		},
 		"core/GUI/TextEdit.cpp": {
-			"loc": 141,
+			"loc": 140,
 			"functions": 11,
 			"kind": "port",
 			"wave": 7,
 			"status": "verified",
 			"target": "packages/engine/src/core/GUI/TextEdit.js",
 			"round": 1041,
-			"notes": "r985: constructor, length clamp, QueryText, Change and Return/Done dispatch in the model. · r1024: full port — ctor law (TextContainer MIDDLE|LEFT|SINGLE_LINE, white/black, callback, SetMargin(p.y,p.x), Alpha|Numeric flags, container SetEventProxy), silent SetText (clamp + CursorEnd), SetBufferLength, three background MOS refs, SetAlignment, SetFont, DidFocus/DidUnFocus forwarding; OnKeyPress RETURN→Action::Done else container→Action::Change; OnTextInput per-class filter with remaining-buffer slice (space passes: none of alpha/punct/digit). Header comment about container IgnoreEvents does not match the code — port follows the code. Caret sprite comes from CHUImporter GetFrame(curCycle,curFrame). Host verification pending (web fields still on the DOM input mock). · r1029: max wrap — the unsigned-short ctor parameter makes -1 read 65535 (Console.cpp:98 uses it), pinned in gui-console.test.js. · r1041: SetBackground(type) overload ported (stored MOS re-resolved through the loader seam; missing ref is a logged no-op like upstream `if (mos)`). · r1417 (verified): TextEdit.cpp:52–131 re-read against TextEdit.js — OnKeyPress Return→Done/Change interpose, OnTextInput Alpha/Numeric filter (upstream size_t underflow when len>max clamps to full input; the port clamps to 0, unreachable under the SetText/SetBufferLength len≤max invariant — noted), SetText truncation, SetBufferLength shrink-retext, QueryText all match.",
+			"notes": "r985: constructor, length clamp, QueryText, Change and Return/Done dispatch in the model. · r1024: full port — ctor law (TextContainer MIDDLE|LEFT|SINGLE_LINE, white/black, callback, SetMargin(p.y,p.x), Alpha|Numeric flags, container SetEventProxy), silent SetText (clamp + CursorEnd), SetBufferLength, three background MOS refs, SetAlignment, SetFont, DidFocus/DidUnFocus forwarding; OnKeyPress RETURN→Action::Done else container→Action::Change; OnTextInput per-class filter with remaining-buffer slice (space passes: none of alpha/punct/digit). Header comment about container IgnoreEvents does not match the code — port follows the code. Caret sprite comes from CHUImporter GetFrame(curCycle,curFrame). Host verification pending (web fields still on the DOM input mock). · r1029: max wrap — the unsigned-short ctor parameter makes -1 read 65535 (Console.cpp:98 uses it), pinned for Console (Console.cpp:98's 65535) on the Console record; TextEdit's own limbs are in gui-textedit.test.js. · r1041: SetBackground(type) overload ported (stored MOS re-resolved through the loader seam; missing ref is a logged no-op like upstream `if (mos)`). · r1417 (verified): TextEdit.cpp:52–131 re-read against TextEdit.js — OnKeyPress Return→Done/Change interpose, OnTextInput Alpha/Numeric filter (upstream size_t underflow when len>max clamps to full input; the port clamps to 0, unreachable under the SetText/SetBufferLength len≤max invariant — noted), SetText truncation, SetBufferLength shrink-retext, QueryText all match.",
 			"tests": [
 				"packages/engine/test/gui-textedit.test.js",
 				"packages/engine/test/gui-controls.test.js",
@@ -1408,7 +1411,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextEdit.h": {
-			"loc": 95,
+			"loc": 94,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1422,7 +1425,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/Font.cpp": {
-			"loc": 668,
+			"loc": 667,
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
@@ -1437,7 +1440,7 @@
 			"portPercent": 70
 		},
 		"core/GUI/TextSystem/Font.h": {
-			"loc": 202,
+			"loc": 201,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1446,7 +1449,7 @@
 			"portPercent": null
 		},
 		"core/GUI/TextSystem/GemMarkup.cpp": {
-			"loc": 252,
+			"loc": 251,
 			"functions": 3,
 			"kind": "port",
 			"wave": 7,
@@ -1460,7 +1463,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/GemMarkup.h": {
-			"loc": 88,
+			"loc": 87,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1470,7 +1473,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.cpp": {
-			"loc": 1011,
+			"loc": 1010,
 			"functions": 54,
 			"kind": "seam",
 			"wave": 7,
@@ -1490,7 +1493,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.h": {
-			"loc": 299,
+			"loc": 298,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1501,7 +1504,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Tooltip.cpp": {
-			"loc": 129,
+			"loc": 128,
 			"functions": 8,
 			"kind": "port",
 			"wave": 7,
@@ -1515,7 +1518,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Tooltip.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -1529,7 +1532,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/View.cpp": {
-			"loc": 967,
+			"loc": 966,
 			"functions": 79,
 			"kind": "seam",
 			"wave": 7,
@@ -1548,7 +1551,7 @@
 			"portPercent": null
 		},
 		"core/GUI/View.h": {
-			"loc": 269,
+			"loc": 268,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1561,7 +1564,7 @@
 			"portPercent": null
 		},
 		"core/GUI/ViewInterfaces.h": {
-			"loc": 104,
+			"loc": 103,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1571,7 +1574,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Window.cpp": {
-			"loc": 738,
+			"loc": 737,
 			"functions": 46,
 			"kind": "seam",
 			"wave": 7,
@@ -1588,13 +1591,15 @@
 				"packages/engine/test/gui-dictvar.test.js",
 				"packages/engine/test/gui-container-interaction.test.js",
 				"packages/engine/test/gui-dragop.test.js",
-				"packages/engine/test/gui-actionbar-reset.test.js"
+				"packages/engine/test/gui-actionbar-reset.test.js",
+				"packages/engine/test/window-scale-buffer.test.js",
+				"packages/engine/test/gui-window-buffers.test.js"
 			],
 			"target": "packages/engine/src/core/GUI/Window.js",
 			"portPercent": null
 		},
 		"core/GUI/Window.h": {
-			"loc": 175,
+			"loc": 174,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1604,7 +1609,7 @@
 			"portPercent": null
 		},
 		"core/GUI/WindowManager.cpp": {
-			"loc": 808,
+			"loc": 807,
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
@@ -1621,7 +1626,7 @@
 			"portPercent": null
 		},
 		"core/GUI/WindowManager.h": {
-			"loc": 155,
+			"loc": 154,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1631,7 +1636,7 @@
 			"portPercent": null
 		},
 		"core/GUI/WorldMapControl.cpp": {
-			"loc": 330,
+			"loc": 329,
 			"functions": 11,
 			"kind": "seam",
 			"wave": 7,
@@ -1646,7 +1651,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/WorldMapControl.h": {
-			"loc": 84,
+			"loc": 83,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1660,7 +1665,7 @@
 			"portPercent": 100
 		},
 		"core/Holder.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -1672,7 +1677,7 @@
 			"portPercent": 100
 		},
 		"core/ImageFactory.cpp": {
-			"loc": 17,
+			"loc": 16,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1686,7 +1691,7 @@
 			"portPercent": 100
 		},
 		"core/ImageFactory.h": {
-			"loc": 28,
+			"loc": 27,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1700,7 +1705,7 @@
 			"portPercent": 100
 		},
 		"core/ImageMgr.cpp": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
@@ -1714,7 +1719,7 @@
 			"portPercent": 100
 		},
 		"core/ImageMgr.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1728,7 +1733,7 @@
 			"portPercent": 100
 		},
 		"core/ImageWriter.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1742,7 +1747,7 @@
 			"portPercent": 100
 		},
 		"core/IniSpawn.cpp": {
-			"loc": 852,
+			"loc": 851,
 			"functions": 13,
 			"kind": "port",
 			"wave": 5,
@@ -1757,7 +1762,7 @@
 			"portPercent": 100
 		},
 		"core/IniSpawn.h": {
-			"loc": 154,
+			"loc": 153,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
@@ -1771,7 +1776,7 @@
 			"portPercent": 100
 		},
 		"core/InterfaceConfig.cpp": {
-			"loc": 418,
+			"loc": 417,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1785,7 +1790,7 @@
 			"portPercent": 100
 		},
 		"core/InterfaceConfig.h": {
-			"loc": 129,
+			"loc": 128,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1799,7 +1804,7 @@
 			"portPercent": 100
 		},
 		"core/Item.cpp": {
-			"loc": 294,
+			"loc": 293,
 			"functions": 13,
 			"kind": "port",
 			"wave": 1,
@@ -1813,7 +1818,7 @@
 			"portPercent": 100
 		},
 		"core/Item.h": {
-			"loc": 253,
+			"loc": 252,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -1828,7 +1833,7 @@
 			"portPercent": 100
 		},
 		"core/ItemMgr.cpp": {
-			"loc": 19,
+			"loc": 18,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -1843,7 +1848,7 @@
 			"portPercent": 100
 		},
 		"core/ItemMgr.h": {
-			"loc": 41,
+			"loc": 40,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -1858,7 +1863,7 @@
 			"portPercent": 100
 		},
 		"core/KeyMap.cpp": {
-			"loc": 136,
+			"loc": 135,
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
@@ -1872,7 +1877,7 @@
 			"portPercent": 100
 		},
 		"core/KeyMap.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1886,7 +1891,7 @@
 			"portPercent": 100
 		},
 		"core/Light.cpp": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -1901,7 +1906,7 @@
 			"portPercent": 100
 		},
 		"core/Light.h": {
-			"loc": 17,
+			"loc": 16,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -1915,7 +1920,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Logger.cpp": {
-			"loc": 102,
+			"loc": 101,
 			"functions": 6,
 			"kind": "port",
 			"wave": 8,
@@ -1929,7 +1934,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Logger.h": {
-			"loc": 106,
+			"loc": 105,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1944,7 +1949,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.cpp": {
-			"loc": 173,
+			"loc": 172,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
@@ -1958,7 +1963,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1972,7 +1977,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Logging.cpp": {
-			"loc": 120,
+			"loc": 119,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1990,7 +1995,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Logging.h": {
-			"loc": 52,
+			"loc": 51,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2004,7 +2009,7 @@
 			"portPercent": 100
 		},
 		"core/LRUCache.h": {
-			"loc": 191,
+			"loc": 190,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2018,7 +2023,7 @@
 			"portPercent": 100
 		},
 		"core/MapMgr.h": {
-			"loc": 37,
+			"loc": 36,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2032,7 +2037,7 @@
 			"portPercent": 100
 		},
 		"core/MapReverb.cpp": {
-			"loc": 101,
+			"loc": 100,
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
@@ -2046,7 +2051,7 @@
 			"portPercent": 100
 		},
 		"core/MapReverb.h": {
-			"loc": 159,
+			"loc": 158,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2060,7 +2065,7 @@
 			"portPercent": 100
 		},
 		"core/MoviePlayer.h": {
-			"loc": 127,
+			"loc": 126,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2075,7 +2080,7 @@
 			"portPercent": 100
 		},
 		"core/MurmurHash.cpp": {
-			"loc": 53,
+			"loc": 52,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
@@ -2089,7 +2094,7 @@
 			"portPercent": 100
 		},
 		"core/MurmurHash.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2103,7 +2108,7 @@
 			"portPercent": 100
 		},
 		"core/MusicMgr.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2117,7 +2122,7 @@
 			"portPercent": 100
 		},
 		"core/OccupancyBitmap.h": {
-			"loc": 184,
+			"loc": 183,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2131,7 +2136,7 @@
 			"portPercent": 100
 		},
 		"core/Orientation.h": {
-			"loc": 159,
+			"loc": 158,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2145,7 +2150,7 @@
 			"portPercent": 100
 		},
 		"core/Palette.cpp": {
-			"loc": 108,
+			"loc": 107,
 			"functions": 10,
 			"kind": "port",
 			"wave": 0,
@@ -2159,7 +2164,7 @@
 			"portPercent": 100
 		},
 		"core/Palette.h": {
-			"loc": 83,
+			"loc": 82,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -2173,7 +2178,7 @@
 			"portPercent": 100
 		},
 		"core/PalettedImageMgr.cpp": {
-			"loc": 12,
+			"loc": 11,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2187,7 +2192,7 @@
 			"portPercent": 100
 		},
 		"core/PalettedImageMgr.h": {
-			"loc": 36,
+			"loc": 35,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2201,7 +2206,7 @@
 			"portPercent": 100
 		},
 		"core/Particles.cpp": {
-			"loc": 331,
+			"loc": 330,
 			"functions": 6,
 			"kind": "port",
 			"wave": 6,
@@ -2215,7 +2220,7 @@
 			"portPercent": 100
 		},
 		"core/Particles.h": {
-			"loc": 135,
+			"loc": 134,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2229,7 +2234,7 @@
 			"portPercent": 100
 		},
 		"core/PathFinderRequest.h": {
-			"loc": 282,
+			"loc": 281,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2243,7 +2248,7 @@
 			"portPercent": 100
 		},
 		"core/PathFinderScheduler.cpp": {
-			"loc": 1067,
+			"loc": 1066,
 			"functions": 17,
 			"kind": "port",
 			"wave": 8,
@@ -2259,7 +2264,7 @@
 			"portPercent": 100
 		},
 		"core/PathFinderScheduler.h": {
-			"loc": 417,
+			"loc": 416,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2274,7 +2279,7 @@
 			"portPercent": 100
 		},
 		"core/Plugin.h": {
-			"loc": 93,
+			"loc": 92,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2288,7 +2293,7 @@
 			"portPercent": 100
 		},
 		"core/PluginLoader.cpp": {
-			"loc": 192,
+			"loc": 191,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -2300,19 +2305,19 @@
 			"portPercent": 100
 		},
 		"core/PluginLoader.h": {
-			"loc": 32,
+			"loc": 31,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"notes": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr (batch13-pluginmgr.test.js)",
+			"notes": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr, whose own record and test cover it",
 			"purpose": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr (batch13-pluginmgr.test.js)",
 			"round": 421,
 			"target": "packages/engine/src/core/PluginLoader.js",
 			"portPercent": 100
 		},
 		"core/PluginMgr.cpp": {
-			"loc": 92,
+			"loc": 91,
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
@@ -2326,7 +2331,7 @@
 			"portPercent": 100
 		},
 		"core/PluginMgr.h": {
-			"loc": 162,
+			"loc": 161,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2340,7 +2345,7 @@
 			"portPercent": 100
 		},
 		"core/Polygon.cpp": {
-			"loc": 370,
+			"loc": 369,
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
@@ -2354,7 +2359,7 @@
 			"portPercent": 100
 		},
 		"core/Polygon.h": {
-			"loc": 85,
+			"loc": 84,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2368,7 +2373,7 @@
 			"portPercent": 100
 		},
 		"core/PolymorphCache.h": {
-			"loc": 20,
+			"loc": 19,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2382,7 +2387,7 @@
 			"portPercent": 100
 		},
 		"core/ProjectileMgr.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2396,7 +2401,7 @@
 			"portPercent": 100
 		},
 		"core/ProjectileServer.cpp": {
-			"loc": 244,
+			"loc": 243,
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
@@ -2410,7 +2415,7 @@
 			"portPercent": 100
 		},
 		"core/ProjectileServer.h": {
-			"loc": 79,
+			"loc": 78,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2424,7 +2429,7 @@
 			"portPercent": 100
 		},
 		"core/Region.cpp": {
-			"loc": 269,
+			"loc": 268,
 			"functions": 12,
 			"kind": "port",
 			"wave": 0,
@@ -2438,7 +2443,7 @@
 			"portPercent": 100
 		},
 		"core/Region.h": {
-			"loc": 268,
+			"loc": 267,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -2451,7 +2456,7 @@
 			"portPercent": 100
 		},
 		"core/Resource.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2465,7 +2470,7 @@
 			"portPercent": 100
 		},
 		"core/ResourceDesc.cpp": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
@@ -2479,7 +2484,7 @@
 			"portPercent": 100
 		},
 		"core/ResourceDesc.h": {
-			"loc": 48,
+			"loc": 47,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2493,7 +2498,7 @@
 			"portPercent": 100
 		},
 		"core/ResourceManager.cpp": {
-			"loc": 230,
+			"loc": 229,
 			"functions": 7,
 			"kind": "port",
 			"wave": 1,
@@ -2502,12 +2507,13 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource; search path built by initializeSearchPath (Interface.cpp:328–401) · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js. · r1629 (w7 V6): removed the non-oracle parseWfx/WFX_SIZE/WFX_FLAGS decoder — the oracle only maps IE_WFX_CLASS_ID → \"wfx\" (ResourceManager.cpp:59) and has no WFX reader; WFX files are never opened, as upstream",
 			"target": "packages/engine/src/core/ResourceManager.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1415-resourcemanager-logs.test.js"
 			],
 			"portPercent": 100
 		},
 		"core/ResourceManager.h": {
-			"loc": 63,
+			"loc": 62,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -2516,12 +2522,13 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): RM_* flags + ResourceManager class · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js.",
 			"target": "packages/engine/src/core/ResourceManager.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1415-resourcemanager-logs.test.js"
 			],
 			"portPercent": 100
 		},
 		"core/ResourceSource.h": {
-			"loc": 39,
+			"loc": 38,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2535,7 +2542,7 @@
 			"portPercent": 100
 		},
 		"core/RNG.cpp": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 1,
 			"kind": "port",
 			"wave": 0,
@@ -2549,7 +2556,7 @@
 			"portPercent": 100
 		},
 		"core/RNG.h": {
-			"loc": 102,
+			"loc": 101,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -2563,7 +2570,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGame.h": {
-			"loc": 77,
+			"loc": 76,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2577,7 +2584,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameAREExtractor.cpp": {
-			"loc": 161,
+			"loc": 160,
 			"functions": 7,
 			"kind": "port",
 			"wave": 8,
@@ -2593,7 +2600,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameAREExtractor.h": {
-			"loc": 44,
+			"loc": 43,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2607,7 +2614,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameIterator.cpp": {
-			"loc": 715,
+			"loc": 714,
 			"functions": 15,
 			"kind": "port",
 			"wave": 1,
@@ -2630,7 +2637,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameIterator.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 1,
@@ -2641,7 +2648,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameMgr.h": {
-			"loc": 23,
+			"loc": 22,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2655,7 +2662,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/CombatInfo.cpp": {
-			"loc": 326,
+			"loc": 325,
 			"functions": 31,
 			"kind": "port",
 			"wave": 2,
@@ -2669,7 +2676,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/CombatInfo.h": {
-			"loc": 121,
+			"loc": 120,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2683,7 +2690,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/OverHeadText.cpp": {
-			"loc": 200,
+			"loc": 199,
 			"functions": 7,
 			"kind": "port",
 			"wave": 2,
@@ -2697,7 +2704,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/OverHeadText.h": {
-			"loc": 50,
+			"loc": 49,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2711,7 +2718,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/PCStatStruct.cpp": {
-			"loc": 275,
+			"loc": 274,
 			"functions": 10,
 			"kind": "port",
 			"wave": 2,
@@ -2725,7 +2732,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/PCStatStruct.h": {
-			"loc": 168,
+			"loc": 167,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2739,7 +2746,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/Selectable.cpp": {
-			"loc": 119,
+			"loc": 118,
 			"functions": 11,
 			"kind": "port",
 			"wave": 2,
@@ -2754,7 +2761,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/Selectable.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2768,7 +2775,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/TileObject.cpp": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 2,
 			"kind": "port",
 			"wave": 2,
@@ -2782,7 +2789,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/TileObject.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2796,7 +2803,7 @@
 			"portPercent": 100
 		},
 		"core/ScriptedAnimation.cpp": {
-			"loc": 747,
+			"loc": 746,
 			"functions": 27,
 			"kind": "port",
 			"wave": 6,
@@ -2812,7 +2819,7 @@
 			"portPercent": 100
 		},
 		"core/ScriptedAnimation.h": {
-			"loc": 181,
+			"loc": 180,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2828,7 +2835,7 @@
 			"portPercent": 100
 		},
 		"core/ScriptEngine.cpp": {
-			"loc": 43,
+			"loc": 42,
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
@@ -2842,7 +2849,7 @@
 			"portPercent": 100
 		},
 		"core/ScriptEngine.h": {
-			"loc": 221,
+			"loc": 220,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2856,7 +2863,7 @@
 			"portPercent": 100
 		},
 		"core/SoundMgr.cpp": {
-			"loc": 12,
+			"loc": 11,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2870,7 +2877,7 @@
 			"portPercent": 100
 		},
 		"core/SoundMgr.h": {
-			"loc": 58,
+			"loc": 57,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2884,7 +2891,7 @@
 			"portPercent": 100
 		},
 		"core/Spell.h": {
-			"loc": 163,
+			"loc": 162,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -2901,7 +2908,7 @@
 			"portPercent": 100
 		},
 		"core/SpellMgr.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -2915,7 +2922,7 @@
 			"portPercent": 100
 		},
 		"core/Sprite2D.cpp": {
-			"loc": 142,
+			"loc": 141,
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
@@ -2929,7 +2936,7 @@
 			"portPercent": 100
 		},
 		"core/Sprite2D.h": {
-			"loc": 121,
+			"loc": 120,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2943,7 +2950,7 @@
 			"portPercent": 100
 		},
 		"core/SpriteSheet.h": {
-			"loc": 69,
+			"loc": 68,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2957,7 +2964,7 @@
 			"portPercent": 100
 		},
 		"core/SrcMgr.cpp": {
-			"loc": 67,
+			"loc": 66,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
@@ -2971,7 +2978,7 @@
 			"portPercent": 100
 		},
 		"core/SrcMgr.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2985,7 +2992,7 @@
 			"portPercent": 100
 		},
 		"core/Store.cpp": {
-			"loc": 360,
+			"loc": 359,
 			"functions": 18,
 			"kind": "port",
 			"wave": 1,
@@ -2999,7 +3006,7 @@
 			"portPercent": 100
 		},
 		"core/Store.h": {
-			"loc": 202,
+			"loc": 201,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3013,7 +3020,7 @@
 			"portPercent": 100
 		},
 		"core/StoreMgr.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3027,7 +3034,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.cpp": {
-			"loc": 159,
+			"loc": 158,
 			"functions": 15,
 			"kind": "port",
 			"wave": 0,
@@ -3041,7 +3048,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.h": {
-			"loc": 212,
+			"loc": 211,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3055,7 +3062,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/File.h": {
-			"loc": 30,
+			"loc": 29,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -3067,7 +3074,7 @@
 			"portPercent": 0
 		},
 		"core/Streams/FileCache.h": {
-			"loc": 17,
+			"loc": 16,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3082,7 +3089,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/FileStream.cpp": {
-			"loc": 195,
+			"loc": 194,
 			"functions": 12,
 			"kind": "port",
 			"wave": 0,
@@ -3091,12 +3098,13 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Open/Read/Seek/Clone/OpenFile over PosixFile; Create/Modify fail (no platform write seam yet) · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
 			"target": "packages/engine/src/core/Streams/FileStream.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1385-dropped-error-logs.test.js"
 			],
 			"portPercent": 100
 		},
 		"core/Streams/FileStream.h": {
-			"loc": 72,
+			"loc": 71,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3105,12 +3113,13 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): FileStream class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
 			"target": "packages/engine/src/core/Streams/FileStream.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1385-dropped-error-logs.test.js"
 			],
 			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.cpp": {
-			"loc": 114,
+			"loc": 113,
 			"functions": 5,
 			"kind": "replaced",
 			"wave": 0,
@@ -3121,7 +3130,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.h": {
-			"loc": 34,
+			"loc": 33,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3132,7 +3141,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/MemoryStream.cpp": {
-			"loc": 85,
+			"loc": 84,
 			"functions": 4,
 			"kind": "port",
 			"wave": 0,
@@ -3146,7 +3155,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/MemoryStream.h": {
-			"loc": 31,
+			"loc": 30,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3160,7 +3169,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/PosixFile.cpp": {
-			"loc": 83,
+			"loc": 82,
 			"functions": 9,
 			"kind": "port",
 			"wave": 0,
@@ -3175,12 +3184,12 @@
 			"portPercent": 100
 		},
 		"core/Streams/PosixFile.h": {
-			"loc": 40,
+			"loc": 39,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): PosixFile class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): PosixFile class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned on the FileStream record (FileStream.cpp:178). PosixFile is the platform read seam (PosixFile.js), exercised only transitively through FileStream, Create/Modify write overloads documented as seam-false.",
 			"round": 924,
 			"target": "packages/engine/src/core/Streams/PosixFile.js",
 			"tests": [
@@ -3189,7 +3198,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/SlicedStream.cpp": {
-			"loc": 102,
+			"loc": 101,
 			"functions": 4,
 			"kind": "port",
 			"wave": 0,
@@ -3203,7 +3212,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/SlicedStream.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3217,7 +3226,7 @@
 			"portPercent": 100
 		},
 		"core/StringMgr.h": {
-			"loc": 71,
+			"loc": 70,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3231,7 +3240,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/CString.h": {
-			"loc": 325,
+			"loc": 324,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3245,7 +3254,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/Iconv.h": {
-			"loc": 57,
+			"loc": 56,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3254,10 +3263,13 @@
 			"purpose": "platform iconv const-correctness glue (NetBSD/Sun) — replaced by TextDecoder/TextEncoder in Strings/StringConversion.js; boundary contract exercised by batch29-stringconversion.test.js",
 			"round": 421,
 			"target": "packages/engine/src/core/Strings/Iconv.js",
+			"tests": [
+				"packages/engine/test/batch29-stringconversion.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/Strings/String.h": {
-			"loc": 251,
+			"loc": 250,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3271,7 +3283,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringConversion.cpp": {
-			"loc": 157,
+			"loc": 156,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3285,7 +3297,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringConversion.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3299,7 +3311,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringMap.cpp": {
-			"loc": 43,
+			"loc": 42,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3313,7 +3325,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringMap.h": {
-			"loc": 130,
+			"loc": 129,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3327,7 +3339,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringView.h": {
-			"loc": 169,
+			"loc": 168,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3341,7 +3353,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/UTF8Comparison.cpp": {
-			"loc": 108,
+			"loc": 107,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3355,7 +3367,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/UTF8Comparison.h": {
-			"loc": 18,
+			"loc": 17,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3369,7 +3381,7 @@
 			"portPercent": 100
 		},
 		"core/SymbolMgr.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3383,7 +3395,7 @@
 			"portPercent": 100
 		},
 		"core/System/FileFilters.h": {
-			"loc": 61,
+			"loc": 60,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3397,7 +3409,7 @@
 			"portPercent": 100
 		},
 		"core/System/swab.cpp": {
-			"loc": 37,
+			"loc": 36,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3411,7 +3423,7 @@
 			"portPercent": 100
 		},
 		"core/System/swab.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3425,7 +3437,7 @@
 			"portPercent": 100
 		},
 		"core/TableMgr.h": {
-			"loc": 95,
+			"loc": 94,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3439,7 +3451,7 @@
 			"portPercent": 100
 		},
 		"core/Tile.h": {
-			"loc": 56,
+			"loc": 55,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3453,7 +3465,7 @@
 			"portPercent": 100
 		},
 		"core/TileOverlay.cpp": {
-			"loc": 96,
+			"loc": 95,
 			"functions": 3,
 			"kind": "port",
 			"wave": 6,
@@ -3467,7 +3479,7 @@
 			"portPercent": 100
 		},
 		"core/TileOverlay.h": {
-			"loc": 41,
+			"loc": 40,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -3481,7 +3493,7 @@
 			"portPercent": 100
 		},
 		"core/TileProps.cpp": {
-			"loc": 246,
+			"loc": 245,
 			"functions": 11,
 			"kind": "port",
 			"wave": 8,
@@ -3498,12 +3510,12 @@
 				"packages/engine/test/boot-fog.test.js",
 				"packages/engine/test/r1502-fog-mixed-row.test.js"
 			],
-			"notes": "Packed terrain channels, sprite locking, query/write accessors, both PaintSearchMap overloads and OwningTileProps copy/empty/rebind are verified. r1230 removed the non-upstream argument-order guess and migrated every caller; radius-one Bresenham spans, uint16 clamping, walkable-only actor marks and palette-free owning copies are pinned. Structural status retained at 70% pending a function-level census rather than inflating coverage for verification. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers.",
+			"notes": "Packed terrain channels, sprite locking, query/write accessors, both PaintSearchMap overloads and OwningTileProps copy/empty/rebind are verified. r1230 removed the non-upstream argument-order guess and migrated every caller; radius-one Bresenham spans, uint16 clamping, walkable-only actor marks and palette-free owning copies are pinned. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers.",
 			"round": 1502,
 			"portPercent": 100
 		},
 		"core/TileProps.h": {
-			"loc": 161,
+			"loc": 160,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3520,12 +3532,12 @@
 				"packages/engine/test/boot-fog.test.js",
 				"packages/engine/test/r1502-fog-mixed-row.test.js"
 			],
-			"notes": "PathMapFlags/TileProperty enums, packed pixel format, search-map storage and query contracts are verified against TileProps.h and exercised through live pathfinding. r1230 pins exact overload order, Bresenham footprints and owning-buffer semantics; structural status retained at 70% pending a function-level census. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers.",
+			"notes": "PathMapFlags/TileProperty enums, packed pixel format, search-map storage and query contracts are verified against TileProps.h and exercised through live pathfinding. r1230 pins exact overload order, Bresenham footprints and owning-buffer semantics; structural status retained at 70% pending a function-level census. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers.",
 			"round": 1502,
 			"portPercent": 100
 		},
 		"core/Timer.h": {
-			"loc": 81,
+			"loc": 80,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3539,7 +3551,7 @@
 			"portPercent": 100
 		},
 		"core/TraversabilityCache.cpp": {
-			"loc": 334,
+			"loc": 333,
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
@@ -3554,7 +3566,7 @@
 			"portPercent": 100
 		},
 		"core/TraversabilityCache.h": {
-			"loc": 209,
+			"loc": 208,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3569,7 +3581,7 @@
 			"portPercent": 100
 		},
 		"core/TypeID.h": {
-			"loc": 18,
+			"loc": 17,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3583,7 +3595,7 @@
 			"portPercent": 100
 		},
 		"core/VEFObject.cpp": {
-			"loc": 291,
+			"loc": 290,
 			"functions": 12,
 			"kind": "port",
 			"wave": 6,
@@ -3597,7 +3609,7 @@
 			"portPercent": 100
 		},
 		"core/VEFObject.h": {
-			"loc": 82,
+			"loc": 81,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -3611,7 +3623,7 @@
 			"portPercent": 100
 		},
 		"core/Video/Pixels.cpp": {
-			"loc": 240,
+			"loc": 239,
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
@@ -3626,7 +3638,7 @@
 			"portPercent": 100
 		},
 		"core/Video/Pixels.h": {
-			"loc": 497,
+			"loc": 496,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -3640,7 +3652,7 @@
 			"portPercent": 100
 		},
 		"core/Video/RLE.h": {
-			"loc": 136,
+			"loc": 135,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -3654,7 +3666,7 @@
 			"portPercent": 100
 		},
 		"core/WorldMap.cpp": {
-			"loc": 565,
+			"loc": 564,
 			"functions": 29,
 			"kind": "port",
 			"wave": 5,
@@ -3670,7 +3682,7 @@
 			"portPercent": 100
 		},
 		"core/WorldMap.h": {
-			"loc": 203,
+			"loc": 202,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3684,7 +3696,7 @@
 			"portPercent": 100
 		},
 		"core/WorldMapMgr.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3698,7 +3710,7 @@
 			"portPercent": 100
 		},
 		"includes/attributes.h": {
-			"loc": 27,
+			"loc": 26,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3710,7 +3722,7 @@
 			"portPercent": 100
 		},
 		"includes/CircularBuffer.h": {
-			"loc": 72,
+			"loc": 71,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3724,7 +3736,7 @@
 			"portPercent": 100
 		},
 		"includes/CocoaWrapper.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3736,7 +3748,7 @@
 			"portPercent": 100
 		},
 		"includes/damages.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3749,7 +3761,7 @@
 			"portPercent": 100
 		},
 		"includes/defsounds.h": {
-			"loc": 49,
+			"loc": 48,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3762,7 +3774,7 @@
 			"portPercent": 100
 		},
 		"includes/errors.h": {
-			"loc": 17,
+			"loc": 16,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3775,7 +3787,7 @@
 			"portPercent": 100
 		},
 		"includes/exports.h": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3787,7 +3799,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/args.h": {
-			"loc": 221,
+			"loc": 220,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3799,7 +3811,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/base.h": {
-			"loc": 3011,
+			"loc": 3010,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3811,7 +3823,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/chrono.h": {
-			"loc": 2247,
+			"loc": 2246,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3823,7 +3835,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/color.h": {
-			"loc": 638,
+			"loc": 637,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3835,7 +3847,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/compile.h": {
-			"loc": 589,
+			"loc": 588,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3847,7 +3859,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/core.h": {
-			"loc": 6,
+			"loc": 5,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3859,7 +3871,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/format-inl.h": {
-			"loc": 1949,
+			"loc": 1948,
 			"functions": 2,
 			"kind": "replaced",
 			"wave": 0,
@@ -3871,7 +3883,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/format.h": {
-			"loc": 4396,
+			"loc": 4395,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3883,7 +3895,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/os.h": {
-			"loc": 428,
+			"loc": 427,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3895,7 +3907,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/ostream.h": {
-			"loc": 168,
+			"loc": 167,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3907,7 +3919,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/printf.h": {
-			"loc": 625,
+			"loc": 624,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3919,7 +3931,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/ranges.h": {
-			"loc": 852,
+			"loc": 851,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3931,7 +3943,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/std.h": {
-			"loc": 728,
+			"loc": 727,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3943,7 +3955,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/xchar.h": {
-			"loc": 357,
+			"loc": 356,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3955,7 +3967,7 @@
 			"portPercent": 100
 		},
 		"includes/globals.h": {
-			"loc": 324,
+			"loc": 323,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3969,7 +3981,7 @@
 			"portPercent": 100
 		},
 		"includes/ie_cursors.h": {
-			"loc": 48,
+			"loc": 47,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3982,7 +3994,7 @@
 			"portPercent": 100
 		},
 		"includes/ie_feats.h": {
-			"loc": 95,
+			"loc": 94,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3996,7 +4008,7 @@
 			"portPercent": 100
 		},
 		"includes/ie_stats.h": {
-			"loc": 565,
+			"loc": 564,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4010,7 +4022,7 @@
 			"portPercent": 100
 		},
 		"includes/ie_types.h": {
-			"loc": 257,
+			"loc": 256,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4024,7 +4036,7 @@
 			"portPercent": 100
 		},
 		"includes/opcode_params.h": {
-			"loc": 290,
+			"loc": 289,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4038,7 +4050,7 @@
 			"portPercent": 100
 		},
 		"includes/overlays.h": {
-			"loc": 51,
+			"loc": 50,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4051,7 +4063,7 @@
 			"portPercent": 100
 		},
 		"includes/Platform.h": {
-			"loc": 29,
+			"loc": 28,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -4063,7 +4075,7 @@
 			"portPercent": 100
 		},
 		"includes/plugindef.h": {
-			"loc": 210,
+			"loc": 209,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -4075,7 +4087,7 @@
 			"portPercent": 100
 		},
 		"includes/Plugins/ImporterPlugin.h": {
-			"loc": 41,
+			"loc": 40,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4087,7 +4099,7 @@
 			"portPercent": 0
 		},
 		"includes/Plugins/IndexedArchive.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4099,7 +4111,7 @@
 			"portPercent": 0
 		},
 		"includes/Plugins/TileMapMgr.h": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4111,7 +4123,7 @@
 			"portPercent": 0
 		},
 		"includes/Plugins/TileSetMgr.h": {
-			"loc": 27,
+			"loc": 26,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4123,7 +4135,7 @@
 			"portPercent": 0
 		},
 		"includes/Predicates.h": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -4135,7 +4147,7 @@
 			"portPercent": 100
 		},
 		"includes/RGBAColor.h": {
-			"loc": 112,
+			"loc": 111,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4149,7 +4161,7 @@
 			"portPercent": 100
 		},
 		"includes/SClassID.h": {
-			"loc": 93,
+			"loc": 92,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4163,7 +4175,7 @@
 			"portPercent": 100
 		},
 		"includes/strrefs.h": {
-			"loc": 229,
+			"loc": 228,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4177,7 +4189,7 @@
 			"portPercent": 100
 		},
 		"includes/versions.h": {
-			"loc": 34,
+			"loc": 33,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4190,7 +4202,7 @@
 			"portPercent": 100
 		},
 		"includes/voodooconst.h": {
-			"loc": 53,
+			"loc": 52,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4203,7 +4215,7 @@
 			"portPercent": 100
 		},
 		"includes/win32def.h": {
-			"loc": 32,
+			"loc": 31,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -4215,7 +4227,7 @@
 			"portPercent": 100
 		},
 		"plugins/2DAImporter/2DAImporter.cpp": {
-			"loc": 200,
+			"loc": 199,
 			"functions": 14,
 			"kind": "parser",
 			"wave": 1,
@@ -4229,18 +4241,18 @@
 			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.cpp": {
-			"loc": 133,
+			"loc": 132,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"tests": [],
-			"notes": "Phase 2 (core-mirror-gemrb): ACM decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/acm.js (deleted). BinaryReader/errors imported from core transitionally. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): ACM decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/acm.js (deleted). BinaryReader/errors imported from core transitionally. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMImporter.cpp": {
-			"loc": 298,
+			"loc": 297,
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
@@ -4255,7 +4267,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIFImporter/BIFImporter.cpp": {
-			"loc": 195,
+			"loc": 194,
 			"functions": 5,
 			"kind": "parser",
 			"wave": 1,
@@ -4270,7 +4282,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIFImporter/BIFImporter.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -4285,7 +4297,7 @@
 			"portPercent": 100
 		},
 		"plugins/BMPImporter/BMPImporter.cpp": {
-			"loc": 269,
+			"loc": 268,
 			"functions": 5,
 			"kind": "parser",
 			"wave": 1,
@@ -4295,11 +4307,11 @@
 				"packages/engine/test/bmp.test.js",
 				"packages/engine/test/actor-portrait.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): BMP decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r936: BMPImporter is an ImageMgr (Import/GetSprite2D/GetPalette) over decodeBmp; boot resolves GetResourceHolder<ImageMgr> through it. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): BMP decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r936: BMPImporter is an ImageMgr (Import/GetSprite2D/GetPalette) over decodeBmp; boot resolves GetResourceHolder<ImageMgr> through it. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/BMPWriter/BMPWriter.cpp": {
-			"loc": 57,
+			"loc": 56,
 			"functions": 1,
 			"kind": "port",
 			"wave": 8,
@@ -4313,7 +4325,7 @@
 			"portPercent": 100
 		},
 		"plugins/BMPWriter/BMPWriter.h": {
-			"loc": 16,
+			"loc": 15,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4324,7 +4336,7 @@
 			"portPercent": 100
 		},
 		"plugins/CHUImporter/CHUImporter.cpp": {
-			"loc": 504,
+			"loc": 503,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -4338,32 +4350,11 @@
 				"packages/engine/test/gui-scripting-controls.test.js",
 				"packages/engine/test/gui-container-interaction.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces the archived @grb/core (absorbed into packages/engine) formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from the archived @grb/core (absorbed into packages/engine) (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, view-cursor BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment). · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1039: CHUImporter class = concrete GUIFactory over parseChu — LoadWindowPack via getBytes(IE_CHU_CLASS_ID) with missing/undecodable packs logged (cpp:479–495), GetWindow scans authored ids and instantiates through the manager (cpp:377–475), GetWindowsCount. · r1054: every CHU refusal now goes through the faithful Log pipeline (Logging.h:30–36, not the host mainLogger, which addLogWriter cannot see): bad header signature (cpp:32), unloadable button BAM (cpp:90 — and the control is dropped by the caller's if (ctrl) gate at cpp:463, so a script's GetControl gets None instead of an image-less button), missing knob BAM (cpp:157), missing scrollbar BAM (cpp:348), unsupported control type (cpp:462), plus GUIFactory's DEBUG refusal (core/GUI/GUIFactory.cpp:14–21). Consequence for hosts: opening a real CHU pack requires getAnimationFactory (the synchronous cache.peekBamFactory seam) or every button vanishes — caught by the real-disc save harness. r1216a: apply text, initials and background colors with opaque alpha to TextArea via SetColor (:271–281). · r1262: CHU cursorResRef is the View hover cursor, not the TextCursorBAM caret; GetFrame argument order corrected and a missing cursor BAM logs a warning. · 2026-12-02 CHU audit: checks window and control table spans, control offsets and record lengths before decoding. Missing button art retains the control with contextual diagnostics. Distinct indices pin GemRB GetFrame(curCycle, curFrame). All 35 BG2:EE packs decoded again.",
-			"portPercent": 100
-		},
-		"plugins/CREImporter/CREImporter.cpp": {
-			"loc": 2794,
-			"functions": 45,
-			"kind": "parser",
-			"wave": 1,
-			"status": "verified",
-			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from the archived @grb/core (absorbed into packages/engine) formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem). · r952: ReadInventory distinguishes out-of-range slot indices (1119–1122) from a null ReadItem result. Demo AR0602 retains one missing RNDMAG03 diagnostic and leaves the slot empty. · r979: live PutActor for BG1/BG2 (CREImporter.cpp:1817–2312,2433–2588,2625–2786) — exportCreature builds the Cre record (header, PutActorBG, spell pages, SAVEORDER inventory, V1/V2 effects, locals as FAKE_VARIABLE effects) for serializeCre. Import fixes found by the round trip: creVersion from TotSCEFF, ignoredFields, IE_LEVEL2/3, morale break, hated race, morale recovery, the 21st proficiency byte into IE_UNDEADLEVEL (was IE_TURNUNDEADLEVEL) and the hair colour no longer overwritten by IE_COLORCOUNT. PST/IWD/IWD2/GemRB layouts not written. · r980: PutActor verified on all 3154 BG2 demo CREs — load + write keeps identity, items (low three flag bits), spells and every persistent effect, and a second write is byte-identical. Differences from the source files are GemRB writer conventions only (section order, zero offsets, NONE dialog for V1_0, effective AC, BG2 skipping the stored priest wisdom bonus, SAVEORDER items, equipped slot after EquipBestWeapon, blank FirstApply, while-equipped effects not saved). · r990: Defer the expiry clock when staging GAM actors. ARE item reads continue to use the live clock. · r1005: putActor/exportCreature drive the Records Export window (eng.exportCharacterBytes → SaveCharacter). · r1755 (wave-14 S4-03): the module header now states the decoder's SCOPE — CRE V1.0 only. Upstream's Open accepts five signatures (CREImporter.cpp:452–471: V1.0, V1.2, V2.2, V9.0, V0.0); the port refuses the other four with a logged UnsupportedFormatError naming the version it reads. The 'verified' status covers the V1.0 decode + GetActor mapping, not the four future-game signatures.",
-			"round": 980,
-			"tests": [
-				"packages/engine/test/cre-decode.test.js",
-				"packages/engine/test/cre-real-disc.test.js",
-				"packages/engine/test/boot.test.js",
-				"packages/engine/test/boot-scripts.test.js",
-				"packages/engine/test/boot-item-services.test.js",
-				"packages/engine/test/cre-write.test.js",
-				"packages/engine/test/save-pipeline-real.test.js",
-				"packages/engine/test/gui-records.test.js"
-			],
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces the archived @grb/core (absorbed into packages/engine) formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from the archived @grb/core (absorbed into packages/engine) (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, view-cursor BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment). · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1039: CHUImporter class = concrete GUIFactory over parseChu — LoadWindowPack via getBytes(IE_CHU_CLASS_ID) with missing/undecodable packs logged (cpp:479–495), GetWindow scans authored ids and instantiates through the manager (cpp:377–475), GetWindowsCount. · r1054: every CHU refusal now goes through the faithful Log pipeline (Logging.h:30–36, not the host mainLogger, which addLogWriter cannot see): bad header signature (cpp:32), unloadable button BAM (cpp:90 — and the control is dropped by the caller's if (ctrl) gate at cpp:463, so a script's GetControl gets None instead of an image-less button), missing knob BAM (cpp:157), missing scrollbar BAM (cpp:348), unsupported control type (cpp:462), plus GUIFactory's DEBUG refusal (core/GUI/GUIFactory.cpp:14–21). Consequence for hosts: opening a real CHU pack requires getAnimationFactory (the synchronous cache.peekBamFactory seam) or every button vanishes — caught by the real-disc save harness. r1216a: apply text, initials and background colors with opaque alpha to TextArea via SetColor (:271–281). · r1262: CHU cursorResRef is the View hover cursor, not the TextCursorBAM caret; GetFrame argument order corrected and a missing cursor BAM logs a warning. · 2026-12-02 CHU audit: checks window and control table spans, control offsets and record lengths before decoding. Missing button art retains the control with contextual diagnostics. Distinct indices pin GemRB GetFrame(curCycle, curFrame). All 35 BG2:EE packs decoded again.",
 			"portPercent": 100
 		},
 		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
-			"loc": 137,
+			"loc": 136,
 			"functions": 11,
 			"kind": "port",
 			"wave": 1,
@@ -4372,26 +4363,28 @@
 			"round": 924,
 			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1418-dirimporter-dup-log.test.js"
 			],
 			"portPercent": 100
 		},
 		"plugins/DirectoryImporter/DirectoryImporter.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1418-dirimporter-dup-log.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): class declarations · r1418 (verified): Open/FindIn/SearchIn/Refresh/HasResource/GetResource re-read against DirectoryImporter.cpp:15–122 — faithful; the Duplicate-files ERROR (:76) was a comment-only guard and is now a real Log, pinned in r1418-dirimporter-dup-log.test.js. Case-insensitive cache (CstrLessCI) emulated by lower-cased Map keys; first-seen display name wins like std::set::emplace.",
 			"portPercent": 100
 		},
 		"plugins/DLGImporter/DLGImporter.cpp": {
-			"loc": 363,
+			"loc": 362,
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
@@ -4401,11 +4394,11 @@
 				"packages/engine/test/dialog.test.js"
 			],
 			"round": 345,
-			"notes": "Phase 2 (core-mirror-gemrb): DLG byte decode (parseDlg + DLG_TR_* flags) moved INTO the engine DLGImporter plugin from the archived @grb/core (absorbed into packages/engine) formats/dlg.js (deleted), mirroring DLGImporter.cpp single-file location. DialogHandler + dialog tests + harness re-pointed. No import cycle (Dialog.js imports only RNG). BinaryFormatError imported from core transitionally. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): DLG byte decode (parseDlg + DLG_TR_* flags) moved INTO the engine DLGImporter plugin from the archived @grb/core (absorbed into packages/engine) formats/dlg.js (deleted), mirroring DLGImporter.cpp single-file location. DialogHandler + dialog tests + harness re-pointed. No import cycle (Dialog.js imports only RNG). BinaryFormatError imported from core transitionally. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/DLGImporter/DLGImporter.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -4415,11 +4408,11 @@
 				"packages/engine/test/dialog.test.js"
 			],
 			"round": 345,
-			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.cpp": {
-			"loc": 292,
+			"loc": 291,
 			"functions": 5,
 			"kind": "parser",
 			"wave": 1,
@@ -4433,7 +4426,7 @@
 			"portPercent": 100
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
-			"loc": 1262,
+			"loc": 1261,
 			"functions": 22,
 			"kind": "parser",
 			"wave": 1,
@@ -4452,7 +4445,7 @@
 			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.cpp": {
-			"loc": 13588,
+			"loc": 13587,
 			"functions": 13,
 			"kind": "replaced",
 			"wave": 8,
@@ -4470,14 +4463,15 @@
 				"packages/engine/test/gui-spellbook-window.test.js",
 				"packages/engine/test/gui-options.test.js",
 				"packages/engine/test/r1523-executestring-sender.test.js",
-				"packages/engine/test/r1599-guicg19-voiceset.test.js"
+				"packages/engine/test/r1599-guicg19-voiceset.test.js",
+				"packages/engine/test/r1720-python-bindings-gui.test.js"
 			],
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
 			"round": 2250,
 			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.h": {
-			"loc": 69,
+			"loc": 68,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4486,7 +4480,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonCallbacks.h": {
-			"loc": 144,
+			"loc": 143,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4495,7 +4489,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonConversions.cpp": {
-			"loc": 212,
+			"loc": 211,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4504,7 +4498,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonConversions.h": {
-			"loc": 272,
+			"loc": 271,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4513,7 +4507,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonErrors.cpp": {
-			"loc": 39,
+			"loc": 38,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4522,7 +4516,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonErrors.h": {
-			"loc": 27,
+			"loc": 26,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4531,7 +4525,7 @@
 			"portPercent": 0
 		},
 		"plugins/IDSImporter/IDSImporter.cpp": {
-			"loc": 123,
+			"loc": 122,
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
@@ -4540,11 +4534,11 @@
 			"tests": [
 				"packages/engine/test/ids-decode.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): IDS decode (IdsTable class + parseIds) moved INTO the engine plugin, mirroring IDSImporter.cpp location. Text format (GemRB ReadLine); boot supplies text via getText. Replaces the archived @grb/core (absorbed into packages/engine) formats/ids.js (deleted). First-wins forward scan + backward FindString/FindValue + prototype stash preserved. parseIds re-pointed in boot.js + 23 engine tests + 2 core tests (the latter reach engine src transitionally). Pinned by ids-decode.test.js + the GemRB Test_IDSImporter.cpp oracle suite. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): IDS decode (IdsTable class + parseIds) moved INTO the engine plugin, mirroring IDSImporter.cpp location. Text format (GemRB ReadLine); boot supplies text via getText. Replaces the archived @grb/core (absorbed into packages/engine) formats/ids.js (deleted). First-wins forward scan + backward FindString/FindValue + prototype stash preserved. parseIds re-pointed in boot.js + 23 engine tests + 2 core tests (the latter reach engine src transitionally). Pinned by ids-decode.test.js + the GemRB Test_IDSImporter.cpp oracle suite. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.cpp": {
-			"loc": 108,
+			"loc": 107,
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
@@ -4558,7 +4552,7 @@
 			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.cpp": {
-			"loc": 365,
+			"loc": 364,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -4576,7 +4570,7 @@
 			"portPercent": 100
 		},
 		"plugins/KEYImporter/KEYImporter.cpp": {
-			"loc": 262,
+			"loc": 261,
 			"functions": 7,
 			"kind": "parser",
 			"wave": 1,
@@ -4584,14 +4578,15 @@
 			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/key.test.js"
+				"packages/engine/test/key.test.js",
+				"packages/engine/test/r1419-keyimporter-open-logs.test.js"
 			],
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
 			"round": 924,
 			"portPercent": 100
 		},
 		"plugins/KEYImporter/KEYImporter.h": {
-			"loc": 88,
+			"loc": 87,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -4599,14 +4594,15 @@
 			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/key.test.js"
+				"packages/engine/test/key.test.js",
+				"packages/engine/test/r1419-keyimporter-open-logs.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
 			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.cpp": {
-			"loc": 179,
+			"loc": 178,
 			"functions": 5,
 			"kind": "parser",
 			"wave": 1,
@@ -4621,7 +4617,7 @@
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.cpp": {
-			"loc": 287,
+			"loc": 286,
 			"functions": 10,
 			"kind": "seam",
 			"wave": 0,
@@ -4635,7 +4631,7 @@
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.h": {
-			"loc": 73,
+			"loc": 72,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4649,7 +4645,7 @@
 			"portPercent": 100
 		},
 		"plugins/NullSound/NullSound.cpp": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 3,
 			"kind": "port",
 			"wave": 7,
@@ -4663,7 +4659,7 @@
 			"portPercent": 100
 		},
 		"plugins/NullSound/NullSound.h": {
-			"loc": 72,
+			"loc": 71,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4672,7 +4668,7 @@
 			"portPercent": 100
 		},
 		"plugins/NullSource/NullSource.cpp": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 5,
 			"kind": "replaced",
 			"wave": 7,
@@ -4682,7 +4678,7 @@
 			"portPercent": 0
 		},
 		"plugins/NullSource/NullSource.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4691,7 +4687,7 @@
 			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.cpp": {
-			"loc": 696,
+			"loc": 695,
 			"functions": 31,
 			"kind": "replaced",
 			"wave": 7,
@@ -4701,7 +4697,7 @@
 			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.h": {
-			"loc": 123,
+			"loc": 122,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4710,7 +4706,7 @@
 			"portPercent": 0
 		},
 		"plugins/PLTImporter/PLTImporter.cpp": {
-			"loc": 81,
+			"loc": 80,
 			"functions": 2,
 			"kind": "parser",
 			"wave": 1,
@@ -4723,18 +4719,18 @@
 			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.cpp": {
-			"loc": 203,
+			"loc": 202,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/PNGImporter/PNGImporter.js",
 			"tests": [],
-			"notes": "Phase 2 (core-mirror-gemrb): PNG decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/png.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): PNG decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/png.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/PROImporter/PROImporter.cpp": {
-			"loc": 151,
+			"loc": 150,
 			"functions": 3,
 			"kind": "parser",
 			"wave": 1,
@@ -4748,17 +4744,20 @@
 			"portPercent": 100
 		},
 		"plugins/PROImporter/PROImporter.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/PROImporter/PROImporter.js",
+			"tests": [
+				"packages/engine/test/boot-combat.test.js"
+			],
 			"notes": " r920: the engine ProjectileMgr contract now exists (packages/engine/src/plugins/PROImporter/PROImporter.js) delegating to the core parsePro decode; boot wires it into ProjectileServer.makeProjectileMgr. Pinned by boot-combat.test.js (synthetic offsets + real ARROW/ARROWEX).",
 			"portPercent": 100
 		},
 		"plugins/PVRZImporter/PVRZImporter.cpp": {
-			"loc": 386,
+			"loc": 385,
 			"functions": 8,
 			"kind": "parser",
 			"wave": 1,
@@ -4775,7 +4774,7 @@
 			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.cpp": {
-			"loc": 129,
+			"loc": 128,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -4786,12 +4785,12 @@
 				"packages/engine/test/save-pipeline.test.js",
 				"packages/engine/test/sav.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from the archived @grb/core (absorbed into packages/engine) formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally. · r971: saved resource source inflates ARE/STO/WMP entries on demand and takes precedence over installation files. · r982: CreateArchive/AddToSaveGame (SAVImporter.cpp:57–112) synchronous, with the compressed-size placeholder patched in; serializeSav now uses them. · r989: Registers retained ARE offsets and previews retained entries until LoadMap consumes them. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from the archived @grb/core (absorbed into packages/engine) formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally. · r971: saved resource source inflates ARE/STO/WMP entries on demand and takes precedence over installation files. · r982: CreateArchive/AddToSaveGame (SAVImporter.cpp:57–112) synchronous, with the compressed-size placeholder patched in; serializeSav now uses them. · r989: Registers retained ARE offsets and previews retained entries until LoadMap consumes them. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"round": 982,
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.cpp": {
-			"loc": 100,
+			"loc": 99,
 			"functions": 9,
 			"kind": "port",
 			"wave": 7,
@@ -4804,7 +4803,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.h": {
-			"loc": 48,
+			"loc": 47,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4817,7 +4816,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.cpp": {
-			"loc": 54,
+			"loc": 53,
 			"functions": 4,
 			"kind": "port",
 			"wave": 7,
@@ -4830,7 +4829,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4843,7 +4842,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.cpp": {
-			"loc": 351,
+			"loc": 350,
 			"functions": 17,
 			"kind": "replaced",
 			"wave": 7,
@@ -4854,7 +4853,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.h": {
-			"loc": 49,
+			"loc": 48,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4865,7 +4864,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/OpenGLEnv.h": {
-			"loc": 25,
+			"loc": 24,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4876,7 +4875,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12GamepadMappings.h": {
-			"loc": 46,
+			"loc": 45,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4887,7 +4886,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.cpp": {
-			"loc": 718,
+			"loc": 717,
 			"functions": 33,
 			"kind": "replaced",
 			"wave": 7,
@@ -4898,7 +4897,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.h": {
-			"loc": 238,
+			"loc": 237,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4909,7 +4908,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL20Video.h": {
-			"loc": 300,
+			"loc": 299,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4923,7 +4922,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLPixelIterator.h": {
-			"loc": 125,
+			"loc": 124,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4937,7 +4936,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSpriteRendererRLE.h": {
-			"loc": 388,
+			"loc": 387,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4948,7 +4947,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceDrawing.h": {
-			"loc": 388,
+			"loc": 387,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4959,7 +4958,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
-			"loc": 329,
+			"loc": 328,
 			"functions": 20,
 			"kind": "port",
 			"wave": 7,
@@ -4973,7 +4972,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.h": {
-			"loc": 90,
+			"loc": 89,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4987,7 +4986,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLVideo.h": {
-			"loc": 108,
+			"loc": 107,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -5001,7 +5000,7 @@
 			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.cpp": {
-			"loc": 238,
+			"loc": 237,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -5015,7 +5014,7 @@
 			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.cpp": {
-			"loc": 376,
+			"loc": 375,
 			"functions": 13,
 			"kind": "parser",
 			"wave": 1,
@@ -5031,7 +5030,7 @@
 			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.cpp": {
-			"loc": 217,
+			"loc": 216,
 			"functions": 6,
 			"kind": "parser",
 			"wave": 1,
@@ -5040,11 +5039,11 @@
 			"tests": [
 				"packages/engine/test/terrain-tilemap.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): TIS decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTile(int)/GetTile(indexes, secondary) (:54–85) and GetTilePaletted's key rule as Sprite2D/Tile. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): TIS decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTile(int)/GetTile(indexes, secondary) (:54–85) and GetTilePaletted's key rule as Sprite2D/Tile. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.cpp": {
-			"loc": 453,
+			"loc": 452,
 			"functions": 15,
 			"kind": "parser",
 			"wave": 1,
@@ -5054,11 +5053,11 @@
 				"packages/engine/test/tlk-tags.test.js",
 				"packages/engine/test/tlk-override.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from the archived @grb/core (absorbed into packages/engine) formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs. · r987: UpdateString writes the active save-local table. · r1205: ResolveAuxString upstream empty-string law (:269-284) + LocateString presence check (:240-252); EE combined override only for present aux entries. r1215: GetStringBlock reads the base sound and resolves text flags (:432–447), verified by tlk-override.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from the archived @grb/core (absorbed into packages/engine) formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs. · r987: UpdateString writes the active save-local table. · r1205: ResolveAuxString upstream empty-string law (:269-284) + LocateString presence check (:240-252); EE combined override only for present aux entries. r1215: GetStringBlock reads the base sound and resolves text flags (:432–447), verified by tlk-override.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TlkOverride.h": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -5071,7 +5070,7 @@
 			"portPercent": 100
 		},
 		"plugins/TTFImporter/Freetype.cpp": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -5082,7 +5081,7 @@
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/Freetype.h": {
-			"loc": 44,
+			"loc": 43,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -5093,7 +5092,7 @@
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFont.h": {
-			"loc": 32,
+			"loc": 31,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -5104,7 +5103,7 @@
 			"portPercent": 100
 		},
 		"plugins/TTFImporter/TTFFontManager.h": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -5115,7 +5114,7 @@
 			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.cpp": {
-			"loc": 185,
+			"loc": 184,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -5125,11 +5124,11 @@
 			"tests": [
 				"packages/engine/test/r1625-audio-polish.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): WAV decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/wav.js (deleted). BinaryReader/errors imported from core transitionally. r1625 (A8): parseWavHeader zero-fills fmt fields beyond fmtLen like the oracle memset+short read (WAVReader.cpp:139-143); pinned in r1625-audio-polish.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): WAV decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/wav.js (deleted). BinaryReader/errors imported from core transitionally. r1625 (A8): parseWavHeader zero-fills fmt fields beyond fmtLen like the oracle memset+short read (WAVReader.cpp:139-143); pinned in r1625-audio-polish.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.cpp": {
-			"loc": 414,
+			"loc": 413,
 			"functions": 10,
 			"kind": "parser",
 			"wave": 1,
@@ -5138,11 +5137,11 @@
 			"tests": [
 				"packages/engine/test/terrain-tilemap.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): WED decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/wed.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTileMap/AddOverlay (:76–190) ported; GetDoorIndices via readDoor in the area load. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Phase 2 (core-mirror-gemrb): WED decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/wed.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTileMap/AddOverlay (:76–190) ported; GetDoorIndices via readDoor in the area load. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.cpp": {
-			"loc": 399,
+			"loc": 398,
 			"functions": 11,
 			"kind": "parser",
 			"wave": 1,
@@ -5159,7 +5158,7 @@
 			"portPercent": 100
 		},
 		"plugins/ZLibManager/ZLibManager.cpp": {
-			"loc": 133,
+			"loc": 132,
 			"functions": 2,
 			"kind": "port",
 			"wave": 1,
@@ -5167,20 +5166,22 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Decompress/Compress over the platform inflateSync/deflateSync codec (one window, same bytes) · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
 			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1380-zlib-rule12-logs.test.js"
 			],
 			"round": 924,
 			"portPercent": 100
 		},
 		"plugins/ZLibManager/ZLibManager.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1380-zlib-rule12-logs.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): ZLibManager class · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
@@ -7068,7 +7069,7 @@
 		},
 		{
 			"source": "verification sweep vs gemrb-master (Actor/Inventory/Map/CharAnimations/Game) — see decisions r936",
-			"target": "packages/engine/src/core/* (de-warn reviewed ports) + scripts/capture-warnings.mjs + docs/engine/archive-web-ui-hints.md",
+			"target": "packages/engine/src/core/* (de-warn reviewed ports) + scripts/capture-warnings.mjs (deleted r1693 — W10-SVC-17 in found-issues-archive.md) + docs/engine/archive/archive-web-ui-hints.md",
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/actor-update-state.test.js",

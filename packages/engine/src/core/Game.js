@@ -149,7 +149,7 @@ export class Game extends Scriptable {
 		this.pathFinderScheduler = services.pathFinderScheduler ?? new PathFinderScheduler();
 		this.gameTime = 0;
 		this.weatherBits = 0; // Game.h:259
-		// Game.cpp:72–73: the screen-wide weather particle system
+		// Game.cpp:73–74: the screen-wide weather particle system
 		const config = getConfig();
 		this.weather = new Particles(200, {
 			game: this,
@@ -676,7 +676,7 @@ export class Game extends Scriptable {
 			this.changeSong(false, this.partyAttack); // Game.cpp:1627–1629
 
 		if (this.stateOverrideTime) this.stateOverrideTime--;
-		if (this.banterBlockTime) this.banterBlockTime--;
+		if (this.banterBlockTime) this.banterBlockTime = (this.banterBlockTime - 1) >>> 0; // Game.cpp:1633–1634
 		const mapCount = this.maps.length;
 		if (mapCount > MAX_MAPS_LOADED) {
 			for (let index = 0; index < mapCount; index++) this.delMap(index);
@@ -1130,7 +1130,13 @@ export class Game extends Scriptable {
 			);
 		}
 		const col = Math.min(Math.max(c - 1, 0), Math.max(columns - 1, 0));
-		return Math.floor((this.crtable[row]?.[col] ?? 0) / 2);
+		// C++ `crtable[level-1][cr-1] / 2` is int division: it truncates toward zero,
+		// so a negative cell halves to a smaller magnitude (-7 → -3), not down (-4).
+		// The shipped moncrate tables are non-negative, so this only matters for a
+		// synthetic cell; Math.trunc is the exact C++ result for every int32 (CRTABLE-1).
+		const half = Math.trunc((this.crtable[row]?.[col] ?? 0) / 2);
+		// Math.trunc(-1 / 2) is -0; C++ int division has no negative zero.
+		return half === 0 ? 0 : half;
 	}
 
 	/** ShareXP (Game.cpp:1228–1270) — divide/CR xp among the living party, with the
@@ -1684,11 +1690,13 @@ export class Game extends Scriptable {
 	/** CheckBored (Game.cpp:2465–2493) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkBored() {
 		const rand = this.services.rand ?? RAND;
-		const boredTimeout = this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
+		// Game.cpp:2467 — `static int boredTimeout = Get("Bored Timeout", 3000)`: read once.
+		this._boredTimeout ??= this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
+		const boredTimeout = this._boredTimeout;
 		if (!boredTimeout) return;
 		if (this.services.inCutSceneMode?.()) return;
 		this.nextBored++;
-		if (this.nextBored < boredTimeout / 2) return; // stored in original double ticks
+		if (this.nextBored < ((boredTimeout / 2) | 0)) return; // Game.cpp:2473, C++ int division
 		// randomly pick a pc, make sure he's "orderable"
 		let complained = false;
 		const size = this.pcs.length;
@@ -1769,7 +1777,7 @@ export class Game extends Scriptable {
 		const size = this.pcs.length;
 		if (size < 2) return false;
 		// did scripts disable us
-		if (this.banterBlockFlag || this.banterBlockTime > this.gameTime) return false;
+		if (this.banterBlockFlag || this.banterBlockTime >>> 0 > this.gameTime >>> 0) return false; // Game.cpp:2503, unsigned
 		if (this.services.inCutSceneMode?.()) return false;
 		if (this.combatCounter) return false;
 		const bantTiming =
@@ -2200,18 +2208,19 @@ export class Game extends Scriptable {
 
 	/** TextDream (Game.cpp:1716–1741) — after the chapter passes the dream counter,
 	 * a 33% roll shows drmtxt<DREAM+1> (the TextScreen member) and grants its
-	 * reputation-dependent innate power. Verified. */
+	 * reputation-dependent innate power. The `TextScreen` name is formatted before
+	 * the test (`:1720`), and the test's three limbs short-circuit left to right
+	 * (`:1722`): `chapter > dream`, then `Roll(1,100,0) <= 33`, then `Exists`. A
+	 * chapter that has not passed therefore consumes **no** random draw — the
+	 * stream stays where the caller left it. Verified. */
 	textDream() {
 		const chapter = this.getGlobal("CHAPTER", 0);
 		const dream = this.getGlobal("DREAM", 1);
 		this.textScreen = `drmtxt${dream + 1}`;
+		if (chapter <= dream) return; // :1722's first limb — no roll, no exists()
 		// core->Roll(1, 100, 0) is RAND(1, 100) for a single die
 		const roll = (this.services.rand ?? RAND)(1, 100);
-		if (
-			chapter > dream &&
-			roll <= 33 &&
-			this.services.gameData?.exists?.(this.textScreen, SClassID.IE_2DA_CLASS_ID)
-		) {
+		if (roll <= 33 && this.services.gameData?.exists?.(this.textScreen, SClassID.IE_2DA_CLASS_ID)) {
 			// give innate spell to protagonist
 			const drm = this.services.gameData?.loadTable?.(this.textScreen);
 			if (drm) {

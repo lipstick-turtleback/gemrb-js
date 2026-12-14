@@ -1,5 +1,7 @@
 # Actor animation selection (stances, blocks, orientations, FLT)
 
+[Executable tests](../../../tests/presentation/animation-stances.test.js) · [Per-type selection tables](../../../tests/presentation/animation-stances.types.test.js) · [Stance-entry gates](../../../tests/presentation/animation-stances.setstance.test.js) · [Avatar tables](avatar-selection.md) · [Draw order](draw-order.md) · [Gap: a live animation](#gap-a-live-animation)
+
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
 > host's resolution (`sprites.js`).
@@ -20,24 +22,48 @@ EMERGE 14, HIDE 15 (`IE_ANI_RUN` aliases 15 for PST), SLEEP 16, GET_UP 17,
 PST_START 18. Note the same `IE_ANI_` prefix is reused for **animation types**
 (`CharAnimations.h:54–83`) — a different dimension, see below.
 
-View-side stance rule (our port): `dead → DIE`, else `moving → WALK`, else
-READY; dead actors hold `LastFrame()`. Spawn stance is READY
-(`Actor.cpp:10713` `SetStance(IE_ANI_READY)`).
+Stance _entry_ is `Movable::SetStance` (`core/Scriptable/Movable.cpp:49–93`).
+Four gates live there, and each one changes what the renderer is asked to play:
+
+- a `REALLYDIED` actor in `TWITCH` or `DIE` refuses every stance but `TWITCH`
+  (`:52–57`) — a corpse cannot be talked back into `READY`;
+- a stance id at or above `MAX_ANIMS` falls back to `AWAKE` with an error
+  (`:59–63`), so an out-of-range value never reaches the cycle tables;
+- leaving `CONJURE` stops the casting sound, including the no-op re-set check
+  `StanceID == CONJURE && StanceID != arg` (`:66–71`);
+- an `ATTACK` request is not a stance the renderer ever sees: it is re-rolled
+  out of 100 into `ATTACK_BACKSLASH`, `ATTACK_SLASH` or `ATTACK_JAB` by the two
+  `AttackMovements` thresholds (`:75–84`), which is why the three attack
+  variants above are the ones with cycle tables.
+
+`SetStanceDirect` (`:44–47`) is the plain byte assignment behind them, and
+`GetStance` (`core/Scriptable/Movable.h:159–162`) reads that byte. The port
+mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:233–263`);
+[the stance-entry test](../../../tests/presentation/animation-stances.setstance.test.js)
+pins each gate, including the 49/50 threshold boundary and the `TWITCH` bypass.
+The view itself no longer picks a stance: the retired host's
+`dead → DIE`, `moving → WALK`, else `READY` rule went with `apps/web/sprites.js`.
+Spawn stance is READY (`Actor.cpp:10713` `SetStance(IE_ANI_READY)`).
 
 ## Once stances
 
 Animations flagged `Animation::Flags::Once` hold their last frame instead of
-looping: DAMAGE, SLEEP, TWITCH, DIE, PST_START, HEAD_TURN, CONJURE, SHOOT,
-ATTACK(+variants) (`CharAnimations.cpp:1030–1056`, e.g. :1043/:1048). WALK /
-READY / AWAKE / HIDE loop. `core/CharAnimations.js` sets `AnimationFlags.Once`
-on the same stances.
+looping (`CharAnimations.cpp:1030–1050`): DAMAGE, SLEEP, TWITCH, DIE, PST_START,
+HEAD_TURN, CONJURE, SHOOT and the four attack stances (ATTACK, ATTACK_JAB,
+ATTACK_SLASH, ATTACK_BACKSLASH) set `Once` at `:1043`; **EMERGE and GET_UP set
+it too, together with `playReversed = true`** (`:1045–1049`) — so a get-up plays
+its cycle backwards. WALK / READY / AWAKE / HIDE loop.
+`core/CharAnimations.js` sets `AnimationFlags.Once` on the same stances; the set
+is pinned by `packages/engine/test/charanimations-load.test.js` (which also
+asserts the EMERGE reversal).
 
 ## Animation type: the per-race law lives in avatars.2da
 
 GemRB does **not** infer any layout. Each actor has an animation _type_ from
 its race row in `avatars.2da` (`CharAnimations::GetAnimType` reads
 `AvatarTable[AvatarsRowNum].AnimationType`, `CharAnimations.cpp:248–252`).
-`GetAnimResRef` switches on it (`CharAnimations.cpp:1248–1370`) and produces a
+`GetAnimResRef` switches on it (`CharAnimations.cpp:1248–1366`, the function is
+`1244–1367`) and produces a
 `(resRef suffix, cycle)` pair — one law per type: `IE_ANI_ONE_FILE` (1),
 `IE_ANI_FOUR_FILES` (2), `IE_ANI_TWO_FILES` (3), `IE_ANI_CODE_MIRROR` (0),
 `IE_ANI_TWENTYTWO` (6), `IE_ANI_BIRD` (7), `IE_ANI_NINE_FRAMES` (12), …
@@ -45,7 +71,7 @@ its race row in `avatars.2da` (`CharAnimations::GetAnimType` reads
 (`CharAnimations.cpp:1365`). The loaded animation table is always
 `Anims[stance][16 orientations]`; the type decides which orientation slots get
 filled and whether the south half is mirrored via `ReduceToHalf` +
-`NextOrientation` (`CharAnimations.cpp:1080–1140`).
+`NextOrientation` (`CharAnimations.cpp:1080–1146`).
 
 The demo bundle ships **no avatars.2da**. GemRB's own `unhardcoded/` tables are
 vendored under `packages/engine/src/data/unhardcoded/` (rule 2), and
@@ -62,18 +88,70 @@ block table at `CharAnimations.cpp:1242`:
 static const int one_file[MAX_ANIMS] = { 2, 1, 0, 0, 2, 3, 0, 1, 0, 4, 1, 0, 0, 0, 3, 1, 4, 4, 4 };
 ```
 
-So the stance→block grouping is: block 0 = CAST/CONJURE/HEAD_TURN/SHOOT/
-ATTACK_SLASH/ATTACK_BACKSLASH/ATTACK_JAB/ATTACK(+variants per table);
-block 1 = AWAKE/READY/WALK/HIDE; block 2 = ATTACK/DAMAGE; block 3 =
-DIE/EMERGE; block 4 = TWITCH/SLEEP/GET_UP/PST_START. **Standing monsters
-"glide" on walk art because READY and WALK share block 1 — this is GemRB law,
-not a bug** (it looked broken; it is correct).
+Read off that table, the stance→block grouping is: block 0 = CAST, CONJURE,
+HEAD_TURN, SHOOT and the three attack _variants_ (SLASH, BACKSLASH, JAB);
+block 1 = AWAKE, READY, WALK, HIDE; block 2 = **ATTACK and DAMAGE**; block 3 =
+DIE, EMERGE; block 4 = TWITCH, SLEEP, GET_UP, PST_START. Plain ATTACK is block 2
+— only its variants sit in block 0. **Standing monsters "glide" on walk art
+because READY and WALK share block 1 — this is GemRB law, not a bug** (it looked
+broken; it is correct). The whole table is pinned as a literal vector by
+[the executable test](../../../tests/presentation/animation-stances.test.js),
+together with the stance ids and the compass law below.
+
+### The selection table for every other type
+
+`one_file` is the only per-stance table that encodes _block numbers_; the other per-stance
+tables (`StancePrefix`, `CyclePrefix`, `CycleOffset`, `:455–458`) only name NINE_FRAMES
+files. Every other animation type computes its cycle inside its own `Add*Suffix`
+(`CharAnimations.cpp:1406–2721`); which TYPE routes to which `Add*Suffix` is the dispatch
+census in [avatar-selection.md](avatar-selection.md#full-dispatch-census--getanimresref-switch-charanimationscpp12481366),
+not repeated here. The laws, as the
+oracle writes them — each is pinned by
+[`animation-stances.types.test.js`](../../../tests/presentation/animation-stances.types.test.js)
+as a literal `(suffix, cycle)` per stance and facing:
+
+| type (`AnimCode`) | cycle                                                                     | suffix / name                              | span                     |
+| ----------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ------------------------ |
+| FOUR_FILES (2)    | `block + Orient/2`, blocks 0/8/16/24/32/40 by stance                      | `g2` (attack) or `g1`, `e` if `Orient > 9` | `:2369–2436`             |
+| CODE_MIRROR (0)   | `SixteenToNine[Orient]` + 9/36/45/54/63/81 per stance                     | `ca`, `g11`–`g19`                          | `:1779–1885`             |
+| CODE_MIRROR_2 (4) | `SixteenToNine[Orient]` + 9/18/27/36/45/54                                | `g1`, `g2`, `g11`–`g26`                    | `:1490–1566`             |
+| FOUR_FRAMES (11)  | `SixteenToNine[Orient]` + 16/32/48/64                                     | `g1`/`g2`/`g3` + the part digit            | `:1640–1700`             |
+| NINE_FRAMES (12)  | `SixteenToNine[Orient]` + `CycleOffset[stance]`                           | `StancePrefix`+part+`CyclePrefix`          | `:1766–1777`, `:455–458` |
+| BIRD (7)          | `9 + SixteenToNine[Orient]` (cycles 9–17)                                 | unchanged                                  | `:1267`                  |
+| FRAGMENT (13)     | `(AnimID−0x200)/0x10`, else `RAND(0,8)` for `0x100`, else `SixteenToFive` | unchanged                                  | `:1270–1278`             |
+| TWO_FILES_4 (19)  | `0`                                                                       | `<base>g1`                                 | `:1308–1311`             |
+| PST STAND (58)    | `SixteenToFive[Orient]`                                                   | `<base0>STD<base1..4>`                     | `:1355–1358`             |
+| PST GHOST (57)    | `0`                                                                       | the avatar row's part prefix               | `:1359–1363`             |
+
+Three consequences worth stating, because each is a place a re-implementation drifts:
+
+- the four facing folds are **different** operations: `SixteenToNine` (`Orientation.h:55`)
+  is the `o > 8 ? 16 − o : o` reflection used by the cycle formulas, `SixteenToFive`
+  (`:56`) the 5-way squash, `ReduceToHalf` (`o & ~1`, `:69–72`) the 16→8 _pairing_ the
+  loader uses, and `ReflectOrientation` (`o ^ 8`, `:75–78`) the east/west flip;
+- FOUR_FILES appends `e` for `Orient > 9` (`:2431–2434`), so the same stance names two
+  different files depending on facing;
+- `CharAnimations.h:91–94` numbers the weapon types 1H 0, **2H 1**, 2W 2, and only 2H
+  changes the VHR READY file (`g13` +27 instead of `g1` +9).
+
+### Which orientation slots a type fills
+
+`Anims[stance][orient]` always has 16 slots; the type decides how many are filled
+(`CharAnimations.cpp:1080–1146`): the 16-orientation family (NINE_FRAMES, both
+FOUR_FRAMES, BIRD, CODE_MIRROR/2/3, SIX_FILES, ONE_FILE, TWO_FILES_5, PST_GHOST) writes
+`[Orient]` alone; the paired family (TWO_FILES, TWENTYTWO, TWO_FILES_2/3/3B/3C,
+FOUR_FILES, FOUR_FILES_2, SIX_FILES_2, TWO_PIECE, FRAGMENT, PST_STAND) writes
+`ReduceToHalf(Orient)` and `NextOrientation` of it; FOUR_FILES_3 pairs only WALK;
+TWO_FILES_4 copies one animation into **all 19×16 slots**; and the PST animation types
+pair every stance except WALK, RUN and PST_START. An unknown type errors
+("Unknown animation type", `:1145`).
 
 ### Orientation storage families (demo-probed)
 
 Body BAMs store fewer than 16 orientations for many races; facing 0–15 folds
-onto the stored axis mirroring like `ReduceToHalf` (`o > 8 ? 16 − o : o`,
-`Orientation.h:69`; related 16→9 and 16→5 tables `Orientation.h:55–56`).
+onto the stored axis mirroring with the `o > 8 ? 16 − o : o` reflection — the
+`SixteenToNine` table itself (`Orientation.h:55`); the loader's _pair_ fold is
+`ReduceToHalf` (`o & ~1`, `:69–72`), a different operation.
 Demo probe over all 208 body-like BAMs (per-cycle frame art present/absent):
 
 - `16 orientations × 1..5 blocks` (48-cycle golems/mephits etc.),
@@ -136,8 +214,9 @@ as identity instead of reading garbage.
 Every orientation value in the engine is a GemRB `orient_t` (`Orientation.h:16–45`):
 **S = 0, W = 4, N = 8, E = 12**, the intermediate sectors proceeding
 **clockwise through the west half** — SSW 1, SW 2, WSW 3, WNW 5, NW 6, NNW 7,
-NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
-`ReflectOrientation(o)` is `o ^ 8`.
+NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15` (`Orientation.h:63–66`; port
+`clampToOrientation`, `Orientation.js:51`), and `ReflectOrientation(o)` is `o ^ 8`
+(`Orientation.h:75–78`; port `reflectOrientation`, `Orientation.js:57`).
 
 `packages/engine/src/core/Orientation.js` is the single home, a port of
 `Orientation.h` (frozen `Orient`, `MAX_ORIENT = 0x10`, `clampToOrientation`,
@@ -145,9 +224,9 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
 
 - Every facing writer goes through `getOrient(dx, dy)`: the movement law sets
   facing from the old→new displacement of every committed step
-  (`Movable.cpp:540`; `Movable.js` keeps upstream's slow turn through
+  (`Movable.cpp:540,614`; `Movable.js` keeps upstream's slow turn through
   `NewOrientation`), script `Attack`/`FaceObject` face the target via
-  `faceTarget` (`Actions.cpp:4484`), spell facing, ARE spawn placement (ARE /
+  `actor->SetOrientation(actor->Pos, target->Pos, false)` (`Actions.cpp:1833`), spell facing, ARE spawn placement (ARE /
   CRE / BCS orientation values **pass through raw** — they already store the
   enum).
 - The renderer indexes BAM sector arrays by the enum **directly**
@@ -164,6 +243,24 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
 ## Harness
 
 `apps/game/harness/sprites.html?game=/game` loads any BAM, shows its cycles and
-frames and animates a selected cycle (type a resref such as `MIMPG1`). The
+frames and animates a selected cycle (type a resref such as `MIMPG1`).
+`Actor::GetNextAnimation`/`GetPrevAnimation`/`GetNextStance` (`Actor.cpp:6343–6361`,
+`:6396–6403`) are the developer cycling keys (`GameControl.cpp:926,1049,1109`: keys `a`, `s`, `z`): the first two walk the
+avatars.2da rows and `GetNextStance` cycles a static stance counter; none of them selects a cycle
+for the renderer. The
 retired `apps/web/anim-harness.html` and its e2e suite, which swept whole
 creature bundles, were archived with the old host.
+
+## Gap: a live animation
+
+The tests pin the tables and the arithmetic (stance ids, the ONE_FILE block table, the
+per-type `(suffix, cycle)` table of §"The selection table for every other type", the
+compass helpers). They do not animate: which BAM a creature actually loads, whether a cycle
+is empty, and the FLT resolution are `AnimationFactory`/BAM data paths, exercised by
+`packages/engine/test/charanimations-load.test.js` and
+`charanimations-lrsuffix.test.js` against synthetic factories. Nor do they pin §"Which
+orientation slots a type fills": that needs a synthetic factory driven through
+`getAnimation` for each type, which no test does today (the load test checks the `Once` set
+and one slot). The demo-probed orientation _families_ in this page (`16×1..5`, `9×5..7`,
+`8×3`, single-loop) are data measurements of stock BAMs, not engine laws — they cannot be
+pinned without the game data.

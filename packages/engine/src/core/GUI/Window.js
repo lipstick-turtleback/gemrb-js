@@ -248,7 +248,7 @@ export class Window extends ScrollView {
 					const r = this.trackingView.convertRegionToScreen?.(
 						new Region(0, 0, this.trackingView.frame.w, this.trackingView.frame.h),
 					);
-					r?.expandAllSides?.(-10); // :205–207? (Window.cpp:205)
+					r?.expandAllSides?.(-10); // Window.cpp:201 — ExpandAllSides(-10), the tracking outline (:199–203)
 					if (r) video.drawRect(r, ColorRed, false);
 				}
 			} finally {
@@ -476,10 +476,11 @@ export class Window extends ScrollView {
 	}
 
 	/** HitTest (Window.cpp:326–339) lets visible controls cover transparent window art.
-	 * Takes a screen point (event-space); the Window root strips its origin through
-	 * ConvertPointFromWindow, then the chain yields control-local points. */
+	 * Takes a window-local point, exactly like upstream: WindowManager converts once
+	 * (HIT_TEST, WindowManager.cpp:360–361), then the control chain yields
+	 * control-local points through ConvertPointFromWindow. */
 	hitTest(point) {
-		if (super.hitTest(this.convertPointFromWindow(point))) return true;
+		if (super.hitTest(point)) return true;
 		for (const control of this.controls) {
 			if (
 				control.isVisible() &&
@@ -603,7 +604,7 @@ export class Window extends ScrollView {
 			const mp = eventMgrMousePos();
 			const screenPos = new Point(mp.x, mp.y);
 			if (!this.frame.pointInside(screenPos) && !this.trackingView) return true;
-			const target = this.subviewAt(this.convertPointFromWindow(screenPos), false, true) ?? this;
+			const target = this.subviewAt(this.convertPointFromScreen(screenPos), false, true) ?? this;
 			if (target !== this && target.isDisabled()) return true; // absorb the event
 			if (type === EventType.ControllerButtonDown) {
 				this.setFocused(target);
@@ -627,7 +628,7 @@ export class Window extends ScrollView {
 		// ABSORBED (return true), for every mouse/touch type ("this can happen if the
 		// window is modal since it will absorb all events")
 		if (!inside && !tracking) return true;
-		const target = inside ? this.subviewAt(this.convertPointFromWindow(pos), false, true) : null;
+		const target = inside ? this.subviewAt(this.convertPointFromScreen(pos), false, true) : null;
 		switch (type) {
 			case EventType.TouchDown:
 			case EventType.TouchUp: {
@@ -859,13 +860,15 @@ export class Window extends ScrollView {
 	 * unhandled event propagates to the superView. (Invisible is NOT part of the
 	 * upstream gate here.) */
 	#dispatchMouse(target, handler, point, event) {
+		// One conversion, at the Window (Window.cpp:515/548 SubviewAt(ConvertPointFromScreen)).
+		const winLocal = this.convertPointFromScreen(point);
 		for (let view = target; view; view = view.superView) {
 			if (view.eventProxy) {
-				view.eventProxy[handler]?.(view.eventProxy.convertPointFromWindow(point), event);
+				view.eventProxy[handler]?.(view.eventProxy.convertPointFromWindow(winLocal), event);
 				return;
 			}
 			if ((view.flags & (ViewFlags.Disabled | ViewFlags.IgnoreEvents)) !== 0) return;
-			if (view[handler]?.(view.convertPointFromWindow(point), event)) return;
+			if (view[handler]?.(view.convertPointFromWindow(winLocal), event)) return;
 		}
 	}
 

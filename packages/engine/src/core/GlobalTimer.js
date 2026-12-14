@@ -89,7 +89,8 @@ export class GlobalTimer {
 		if (this.updateViewport(thisTime) === false) return;
 		this.startTime = thisTime;
 		if (!game) return;
-		game.realTime++;
+		// GlobalTimer.cpp:30 increments an `ieDword` (Game.h:254), so it wraps at 2^32.
+		game.realTime = (game.realTime + 1) >>> 0;
 	}
 
 	/** IsFading (GlobalTimer.cpp:33–36). */
@@ -230,7 +231,8 @@ export class GlobalTimer {
 		if (this.isFading() || this.shakeCounter) {
 			if (!this.fadeToCounter) map.updateFog();
 			if (this.shakeCounter) map.updateProjectiles();
-			if (thisTime) game.realTime++;
+			// GlobalTimer.cpp:161 — `ieDword`, so the increment wraps at 2^32.
+			if (thisTime) game.realTime = (game.realTime + 1) >>> 0;
 			return false;
 		}
 		if (!gameControl.inDialog() || !(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS)) {
@@ -243,7 +245,8 @@ export class GlobalTimer {
 				game.checkBored();
 			}
 		}
-		if (thisTime) game.realTime++;
+		// GlobalTimer.cpp:186 — `ieDword`, so the increment wraps at 2^32.
+		if (thisTime) game.realTime = (game.realTime + 1) >>> 0;
 		// GlobalTimer.cpp:183 resets startTime to "now", which quantises the tick rate to whole
 		// multiples of the frame time (a 29 ms frame needs 3 frames per 66 ms tick ⇒ 11.5 tps, so
 		// the game ran slow at 34 fps). Keep the remainder so the tick rate is independent of fps.

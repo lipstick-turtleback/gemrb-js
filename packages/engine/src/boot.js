@@ -364,9 +364,12 @@ import { setVideoDriver, VideoDriver } from "./core/Video/Video.js";
 import { GAMVersion } from "./core/versions.js";
 import {
 	IWDEE_GUI_ART_SCALE,
+	UNHARDCODED_BG1,
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_BGEE,
+	UNHARDCODED_HOW,
+	UNHARDCODED_IWD,
 	UNHARDCODED_IWD2,
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
@@ -2413,7 +2416,20 @@ const GUI_ART_SCALE_BY_TYPE = Object.freeze({
 });
 
 const GEMRB_INI_BY_TYPE = Object.freeze({
+	// BG1PROF-1: upstream reads the `gemrb` resref through the mounted `unhardcoded/<GameType>`
+	// source (Interface.cpp:1499 + :395), so bg1's own gemrb.ini is what a bg1 game gets —
+	// RandomBanterDialogs = 1 (bg1/gemrb.ini:143) against bg2's 0 (:144).
+	bg1: UNHARDCODED_BG1,
 	bg2: UNHARDCODED_BG2,
+	// IWD-PROF-1: classic IWD's gemrb.ini is not bg2's — 49 of 112 keys differ, among them
+	// INIConfig (icewind.ini vs baldur.ini, iwd/gemrb.ini:53), StepTime 637 vs 566 (:61),
+	// MaxFXOpcode 265 vs 317 (:64) and HasEXPTABLE 1 vs 0 (:105).
+	iwd: UNHARDCODED_IWD,
+	// UNHARDCODED-HOW-1 (wave 22): HoW's ini is neither bg2's nor iwd's — 49 of its 111 keys
+	// differ from bg2's and 5 from iwd's (how/gemrb.ini:43 MovieFont NORMAL vs REALMS2, :64
+	// MaxFXOpcode 296 vs 265, :70 WindowTitle "Icewind Dale: Heart of Winter", :116
+	// HasSpecificDamageBonus 1 vs 0, :148 SelectiveMagicRes 1 vs 0).
+	how: UNHARDCODED_HOW,
 	bg2ee: UNHARDCODED_BG2EE,
 	iwd2: UNHARDCODED_IWD2,
 	bgee: UNHARDCODED_BGEE,
@@ -2425,12 +2441,12 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
  * LoadGemRBINI (Interface.cpp:1497–1604) feature half: for a GameType, parse the vendored
  * `unhardcoded/<gameType>/gemrb.ini` for feature and cursor resource names.
  */
-function loadGemRBINI(gameType, logger = mainLogger) {
+export function loadGemRBINI(gameType, logger = mainLogger) {
 	const set = GEMRB_INI_BY_TYPE[gameType];
 	if (!set) {
-		// A type with no vendored set (bg1/how/iwd, the unsequenced packs of §12) keeps BG2's
-		// engine setup, which is what the always-bg2ee-first mount + bg2 fallback gave it
-		// before; a missing setup must be visible, not silent (rule 12).
+		// A type with no vendored set (every upstream directory is keyed since wave 22; a mod or a
+		// future game id is not) keeps BG2's engine setup — what the bg2 fallback gave it before —
+		// and a missing setup must be visible, not silent (rule 12).
 		logTo(
 			logger,
 			LOG_LEVEL.WARNING,
@@ -2982,14 +2998,15 @@ export async function bootEngine({
 	setupInputStatics(config);
 	Spellbook.initializeSpellbook(hf); // static book-type init (Spellbook.cpp:42–55)
 
-	// --- game clock (Interface.cpp:895–914 ReadGameTimeTable) ---
+	// --- game clock (Interface.cpp:896–916 ReadGameTimeTable) ---
 	const timeStruct = new TimeStruct();
 	const gametime = cache.peekTable("gametime");
 	if (gametime) {
 		const gt = new Table(gametime, "gametime");
 		timeStruct.readGameTimeTable((row, col) => gt.queryFieldUnsigned(row, col));
 	} else {
-		// Interface.cpp:896–902 throws when gametime.2da is missing; the port substitutes
+		// The caller throws when the table is missing (Interface.cpp:619–624
+		// `ThrowException("Failed to read game time table...")`); the port substitutes
 		// the vendored BG2 table for a plain boot, so it must say so (rule 12).
 		logger.warning(
 			"Core",
@@ -4441,7 +4458,7 @@ export async function bootEngine({
 	});
 	// InitActorTables splstate sizing (Actor.cpp:2290–2302): the spell-state bitfield
 	// capacity follows splstate.ids' highest value — IWD/IWD2/BG:EE ship the symbol
-	// (BG2:EE reaches SS_DISEASED=250 → 8 words); iwd1's practically empty ids keeps
+	// (BG2:EE's highest splstate value is 255, cynicism_equipped → 8 words); iwd1's practically empty ids keeps
 	// the forced minimum of 6 (Actor.cpp:112). CFGCache is the one global Actor reads
 	// at construction (Actor.cpp:286).
 	const splIds = cache.peekIds("splstate");
@@ -6472,8 +6489,12 @@ export async function bootEngine({
 			// GemRB.SetToken (GUIScript.cpp:3909–3922): a None value ERASES the token (:3915–3917).
 			setToken: setTokenSeam,
 			setNextScript: (name) => interfaceSetNextScript(name),
-			loadTable: (name) => gameData.loadTable(name, true),
-			getSpell: (ref) => gameData.getSpell(ref, true),
+			// The two-argument form is the one GUIScripts use (`svc.loadTable(name, silent)`,
+			// `svc.getSpell(ref, true)`): upstream defaults `silent` to false (`GameData.h:142`,
+			// `:148`), the facade keeps the port's quiet default and honours an explicit argument
+			// instead of dropping it (ARITY-COV-1).
+			loadTable: (name, silent = true) => gameData.loadTable(name, silent),
+			getSpell: (ref, silent = true) => gameData.getSpell(ref, silent),
 			/** GUICommon.py:85–89 — the PST arm of OpenFloatMenuWindow calls the module; the
 			 * facade is the `GemRB` global it reaches, so the hook hands it back in. */
 			openFloatMenuWindow: (x, y) =>
@@ -8728,29 +8749,6 @@ export async function bootEngine({
 		},
 		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
 		control: coreGameControl,
-		/**
-		 * Interim host seam (rule 13, decisions.md 2026-11-24 r1058): the game surface's
-		 * cursor is no longer the host's to resolve — WindowManager::DrawCursor draws it
-		 * (WindowManager.cpp:499–527), and GameControl::SetTargetMode now installs the
-		 * action cursor on the portrait window the way upstream does
-		 * (GameControl.cpp:2650–2658). This entry survives only for the host's own chrome
-		 * panes and retires with them. It reads the upstream source it stands in for: the
-		 * game window's `View::Cursor` (WindowManager.cpp:510), which now carries both the
-		 * dragged item (Interface.cpp:3155) and the scroll cursors (GameControl.cpp:439).
-		 */
-		getGameCursor(surface, mouseDown = false) {
-			if (gameControl.inCutscene()) return { sprite: null, hidden: true, grey: false };
-			const gameWin = guiHooks.windowManager?.getGameWindow?.() ?? null;
-			const override = gameWin ? (View.prototype.cursor.call(gameWin) ?? null) : null;
-			const world = surface === "world";
-			const hovered = world
-				? coreGameControl.cursor() // live EventMgr::MouseDown (:1289, GameControl.cpp)
-				: surface === "portrait"
-					? coreGameControl.getTargetActionCursor(coreGameControl.getTargetMode())
-					: null;
-			const sprite = override ?? hovered ?? cursorAt(Number(mouseDown));
-			return { sprite, hidden: false, grey: world && coreGameControl.isDisabledCursor() };
-		},
 		getQuickWeapon,
 		/** GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11347–11426) for the host action bar. */
 		spellCast: (actor, type, spell, resRef) =>

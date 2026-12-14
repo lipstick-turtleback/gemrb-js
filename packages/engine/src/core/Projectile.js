@@ -1011,7 +1011,7 @@ export class Projectile {
 		return ProjectileState.EXPLODING;
 	}
 
-	/** GetNextTravelState (Projectile.cpp:555–613). */
+	/** GetNextTravelState (Projectile.cpp:555–612). */
 	getNextTravelState() {
 		if (this.Target) {
 			const target = this.area?.getActorByGlobalID?.(this.Target);

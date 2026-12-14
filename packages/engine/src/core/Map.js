@@ -1706,8 +1706,12 @@ export class AreaMap extends Scriptable {
 		}
 		const budget = { difficulty: spawn.difficulty * game.getTotalPartyLevel(true), count: 0 };
 		const { creatures } = spawn;
-		// Empty records have no valid random index (Map.cpp:2897).
-		if (creatures.length) {
+		// Upstream indexes an empty vector (Map.cpp:2897), which is SIZE_MAX — this guard is a
+		// port addition, and rule 12 says a refusal names itself instead of looking like a spawn
+		// point that never fires.
+		if (creatures.length === 0)
+			log(LogLevel.WARNING, "Map", "Spawn point at {} lists no creatures; skipping", spawn.pos);
+		else {
 			let index = rand(0, creatures.length - 1);
 			while (budget.difficulty >= 0 && budget.count < spawn.maximum) {
 				if (
@@ -1921,8 +1925,9 @@ export class AreaMap extends Scriptable {
 	/** AddAnimation (Map.cpp:1588–1600) — verified (insert in height order). */
 	addAnimation(src) {
 		this.animations ??= [];
-		// Map.cpp:1588–1598 stores a copy, and the copy constructor runs InitAnimation
-		// (AreaAnimation.cpp:33–41): that is where the BAM cycles load.
+		// Map.cpp:1588–1598 stores a copy, and the copy constructor (AreaAnimation.cpp:46–49)
+		// delegates to operator=, which calls InitAnimation (:41 → :51–105): that is where
+		// the BAM cycles load.
 		let anim = src;
 		if (src instanceof AreaAnimation) {
 			anim = new AreaAnimation(src, {
@@ -2371,7 +2376,7 @@ export class AreaMap extends Scriptable {
 						// apparently birds and the dead are always visible
 						visible =
 							this.isVisible(actor.Pos) ||
-							(actor.Modified[IE.IE_DONOTJUMP] & 3) /* DNJ_BIRD */ === 3 ||
+							Boolean(actor.Modified[IE.IE_DONOTJUMP] & DNJ.BIRD) ||
 							Boolean(actor.InternalFlags & IF.REALLYDIED);
 						if (visible) {
 							let flags = this.setDrawingStencilForScriptable(actor, viewport);
@@ -2568,8 +2573,8 @@ export class AreaMap extends Scriptable {
 	/** SetDrawingStencilForScriptable (Map.cpp:1343–1392). */
 	setDrawingStencilForScriptable(scriptable, vp) {
 		if (scriptable.Type === ScriptableType.ST_ACTOR) {
-			// birds are never occluded
-			if ((scriptable.getStat(IE.IE_DONOTJUMP) & 3) /* DNJ_BIRD */ === 3) return BlitFlags.NONE;
+			// birds are never occluded (any DNJ_BIRD bit: Map.cpp:1348 tests `& DNJ_BIRD`)
+			if (scriptable.getStat(IE.IE_DONOTJUMP) & DNJ.BIRD) return BlitFlags.NONE;
 		}
 		const bbox = toRegion(scriptable.drawingRegion());
 		if (!bbox.intersectsRegion(vp)) return BlitFlags.NONE;

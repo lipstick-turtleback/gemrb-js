@@ -1,6 +1,6 @@
 # Host loop, ticks, clocks, and script scheduling
 
-[Executable tests](../../../tests/runtime/tick-loop.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
+[Executable tests](../../../tests/runtime/tick-loop.test.js) · [Frame order](../../../tests/runtime/tick-loop.order.test.js) · [World-tick passes](../../../tests/runtime/tick-loop.passes.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
 
 ## 1. Constants
 
@@ -8,39 +8,88 @@ Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between
 
 | Name                      | Value    | Where                    | Meaning                                                      |
 | ------------------------- | -------- | ------------------------ | ------------------------------------------------------------ |
-| script stagger            | 16 ticks | `Scriptable.cpp:187`     | each actor reaches its phase every 16 local updates          |
+| script stagger            | 16 ticks | `Scriptable.cpp:191`     | each actor reaches its phase every 16 local updates          |
 | `TriggerCountdown`        | 5        | `Scriptable.cpp:264–271` | pending events arm before the same pass decrements           |
-| `IdleTicks` threshold     | 15       | `TickScripting`          | request evaluation when IdleTicks exceeds 15                 |
-| `MAX_SCRIPTS`             | 8        | `Scriptable.h`           | script slots                                                 |
+| `IdleTicks` threshold     | 15       | `Scriptable.cpp:211`     | request evaluation when IdleTicks exceeds 15                 |
+| `MAX_SCRIPTS`             | 8        | `Scriptable.h:41`        | script slots                                                 |
 | `MAX_MAPS_LOADED`         | 1        | `Game.cpp:67`            | resident count above which the script pass attempts eviction |
-| `CombatCounter` set value | 150      | `Game.cpp`               | ticks of "recent combat" after an attack                     |
+| `CombatCounter` set value | 150      | `Game.cpp:1619`          | ticks of "recent combat" after an attack                     |
 
 ## 2. Host loop (per frame)
 
-Follow the [two time checks](clocks.md#two-time-checks-per-frame). The host can render without entering GameLoop. A pause selects Freeze, which can still move the viewport, step fades and increment RealTime. The timer result gates the script pass independently of rendering.
+`Interface::Main`'s loop is `do { … } while (SwapBuffers(CapFPS) == GEM_OK && !(QuitFlag & QF_KILL))`
+(`Interface.cpp:1030–1079`). One iteration, in this order:
+
+1. **Timer sweep** — every running `Timers` entry gets `Update(time)` and finished timers
+   are erased (`:1031–1038`). `time` here is the sample taken at the **end of the previous**
+   iteration (`:1024` seeds it, `:1053` refreshes it), so the sweep never sees this frame's
+   clock.
+2. **Quit-pending drain** — `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags()`
+   (`:1041–1043`).
+3. **Events, only when a game control exists** — `if (EventFlag) HandleEvents()`, then
+   `HandleGUIBehaviour(gamectrl)` on every gamectrl frame regardless of
+   `EventFlag` (`:1045–1051`).
+4. **Clock sample and the tick gate** — `time = GetMilliseconds()`; the tick is due when
+   `time - lastGameUpdate >= 1000 / Time.ticksPerSec` (`:1053–1056`), i.e. 66 ms at the
+   default 15 ticks per second.
+5. **A due tick** — `GameLoop()`, then `GlobalColorCycle.AdvanceTime(time)`, then
+   `lastGameUpdate = time` (`:1057–1063`). `Interface::GameLoop` itself (`:1892–1913`) is:
+   derive `update_scripts` from `DF_FREEZE_SCRIPTS`, `GSUpdate(update_scripts)` — which runs
+   `GlobalTimer::Update`, or `Freeze` when the bit is set — then, with a game, retarget the
+   map to the first selected PC when something is selected, and run `game->UpdateScripts()`
+   only when that call returned true. **`ChangeMap` sits outside that gate**: a paused frame
+   still retargets the map.
+6. **Draw, every frame** — `winmgr->DrawWindows()` (`:1065`), then the FPS block when
+   `config.DrawFPS` (`:1066–1077`).
+
+So rendering is independent of the tick: a frame inside the interval draws and does nothing
+else, and the timer result gates the script pass on its own. Follow the
+[two time checks](clocks.md#two-time-checks-per-frame) for what the timer does with a long
+gap; a pause selects `Freeze`, which can still move the viewport, step fades and increment
+`RealTime`. The order above, the 66 ms gate and the paused `ChangeMap` are pinned by
+[the frame-order test](../../../tests/runtime/tick-loop.order.test.js) against the real
+`mainLoopFrame`.
 
 ## 3. One world tick (`GlobalTimer::Update`, GlobalTimer.cpp:122)
 
-On an ordinary eligible update, refresh fog, effects and projectiles on the **current** area. Advance GameTime by one logical tick, [attempt banter and comments, check boredom](../scripting/banter.md), then increment RealTime. After map selection the game runs its script pass over resident areas. A long host delay cannot produce multiple world ticks from a single timer call. See [boundary examples](clocks.md#reproducible-timer-traces) for initialization, dialogue, lag, pause and fades.
+On an ordinary eligible update, refresh fog, effects and projectiles on the **current** area
+(`:169–171`), advance GameTime by one logical tick (`AdvanceTime(1)`, `:175`), [attempt banter and
+comments, check boredom](../scripting/banter.md) (`:178–181`), then increment RealTime (`:186`).
+The script pass is **not** part of this call: `Interface::GameLoop` runs `game->UpdateScripts()`
+only after `GSUpdate` reports an update (`Interface.cpp:1901–1911`). A long host delay cannot
+produce multiple world ticks from one timer call — GameTime moves by exactly one — but the same
+gap _does_ multiply the viewport and fade steps: `UpdateViewport` computes
+`count = advance / interval` and hands it to `DoStep`/`DoFadeStep` (`GlobalTimer.cpp:108–120`),
+which is why a frame after a stall can pan and fade several steps at once. See
+[boundary examples](clocks.md#reproducible-timer-traces) for initialization, dialogue, lag, pause
+and fades.
 
-## 3.5 Pass-1 parity recheck findings (round 233, all landed + pinned)
+The three passes are pinned by [the world-tick test](../../../tests/runtime/tick-loop.passes.test.js)
+against the real `GlobalTimer.update`: the eligible tick's call order including the
+`checkPartyBanter()` → `checkAreaComment()` short circuit, a `DF_FREEZE_SCRIPTS` dialogue skipping
+every call but `RealTime++`, and the fade/shake branch refreshing only fog (when no fade is
+running) and projectiles. The clock arithmetic around them is
+[the clocks test](../../../tests/runtime/clocks.test.js).
 
-The recursive branch diff of this spine (the retired sim's `tick-spine.test.js` pins each law):
+## 3.5 Parity recheck — the laws this spine must keep (round 233)
 
-| Law (cite)                                                                                                                                                                                                                                                                           | Was                         | Now                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------- |
-| Run+display queues iterate in **descending screen-Y** order — `Map::SortQueues` (Map.cpp:2465–2472, `b->Pos.y < a->Pos.y`)                                                                                                                                                           | insertion order             | sorted (stable — upstream `std::sort` is unstable; equal-Y ties are our deviation, deterministic) |
-| **Display-queue actors still get `fxqueue.Cleanup()`** — "clean up effects on dead actors too" (Map.cpp:566–571)                                                                                                                                                                     | skipped                     | cleanup runs                                                                                      |
-| Fog/effects/projectiles refresh the **current area only** — `map = game->GetCurrentArea()` (GlobalTimer.cpp:151/169–171); other loaded maps hibernate                                                                                                                                | all maps                    | current map only                                                                                  |
-| **Eviction never removes the current map** — `Game::DelMap` MapIndex guard                                                                                                                                                                                                           | oldest-first blind          | oldest **non-current** first                                                                      |
-| `die()` sets **`IF_REALLYDIED \| IF_JUSTDIED`** (Actor.cpp:5660) — the dead getter (Scriptable.cpp:199) stays false until the one last script pass spends JUSTDIED (Scriptable.cpp:268); targeting (GA_NO_DEAD, Actor.cpp:6292–6295) already treats JUSTDIED as dead                 | REALLYDIED only             | both flags; `reevaluateTargets` reads REALLYDIED                                                  |
-| The **HELPLESS skip clears `IF_JUSTDIED`** (Map.cpp:510) — a stoned/frozen dying actor still finishes dying                                                                                                                                                                          | flag stuck                  | cleared in the skip limb                                                                          |
-| **Pending triggers arm `TriggerCountdown = 5`** before `ExecuteScript` (Scriptable.cpp:264–266) — not only on a fired block                                                                                                                                                          | armed on fire               | armed on any pending trigger                                                                      |
-| **Charmed throttle**: `STATE_CHARMED && IdleTicks < 5` vetoes needsUpdate (Scriptable.cpp:252–254)                                                                                                                                                                                   | missing                     | ported (state bit 0x2000, ie_stats.h:101)                                                         |
-| **SUMMONDISABLE** joins CASTERHOLD in the evaluation pause (Scriptable.cpp:306–307, IE_SUMMONDISABLE 150 ie_stats.h:416)                                                                                                                                                             | CASTERHOLD only             | both stats                                                                                        |
-| **ST_TRAVEL regions exempt from TRAP_DEACTIVATED**: `wasActive = !(Flags & TRAP_DEACTIVATED) \|\| Type == ST_TRAVEL` (Map.cpp:595–604; raw ARE type 2 ≡ ST_TRAVEL 3, AREImporter.cpp:2118)                                                                                           | deactivated travel silenced | exempt                                                                                            |
-| **Mid-pass area departure**: an actor moved to another area by the area script no longer scripts from this side (Map.cpp:489–491)                                                                                                                                                    | missing                     | `a.map !== this` skip                                                                             |
-| **Bookkeeping precedes suppression**: the countdown arm, `IdleTicks = 0`, JUSTDIED burn and countdown decrement run on EVERY evaluated pass, BEFORE ExecuteScript's cutscene/IF_NOINT/CASTERHOLD/SUMMONDISABLE/dialog suppressions return early (Scriptable.cpp:264–272 vs :278–340) | suppressions skipped it     | restructured to the upstream order (held/cutscene actors drain + finish dying)                    |
+The recursive branch diff of this spine, law by law. The middle column is the reading that
+gets the law wrong — each one is what the retired sim did, and each produced a wrong frame:
+
+| Law (cite)                                                                                                                                                                                                                                                                                                                                                                                           | The misreading that breaks it   | What the law requires                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run+display queues iterate in **descending screen-Y** order — `Map::SortQueues` (Map.cpp:2465–2472, `b->Pos.y < a->Pos.y`)                                                                                                                                                                                                                                                                           | insertion order                 | sorted (stable — upstream `std::sort` is unstable; equal-Y ties are our deviation, deterministic)                                                                                                 |
+| **Display-queue actors still get `fxqueue.Cleanup()`** — "clean up effects on dead actors too" (Map.cpp:566–571)                                                                                                                                                                                                                                                                                     | skipped                         | cleanup runs                                                                                                                                                                                      |
+| Fog/effects/projectiles refresh the **current area only** — `map = game->GetCurrentArea()` (GlobalTimer.cpp:151/169–171); other loaded maps hibernate                                                                                                                                                                                                                                                | all maps                        | current map only                                                                                                                                                                                  |
+| **Eviction never removes the current map** — `Game::DelMap` MapIndex guard                                                                                                                                                                                                                                                                                                                           | oldest-first blind              | oldest **non-current** first                                                                                                                                                                      |
+| `die()` sets **`IF_REALLYDIED \| IF_JUSTDIED`** in one statement (Actor.cpp:5658–5660, "otherwise it is the same as REALLYDIED"). The one-more-script-pass gate is `Scriptable.cpp:201–204` (`(flags & (REALLYDIED\|JUSTDIED)) == REALLYDIED` → return), and `TickScripting` spends JUSTDIED at `:268`. `GA_NO_DEAD` (`Actor.cpp:6292–6295`) tests **REALLYDIED then STATE_DEAD** and never JUSTDIED | JUSTDIED is a separate dead bit | both flags set together; the gate keys on the pair, targeting on REALLYDIED + STATE_DEAD (port `Scriptable.js:517`, `Actor.validTarget` `Actor.js:4646–4649`; engine pin `targets-valid.test.js`) |
+| The **HELPLESS skip clears `IF_JUSTDIED`** (Map.cpp:510) — a stoned/frozen dying actor still finishes dying                                                                                                                                                                                                                                                                                          | flag stuck                      | cleared in the skip limb                                                                                                                                                                          |
+| **Pending triggers arm `TriggerCountdown = 5`** before `ExecuteScript` (Scriptable.cpp:264–266) — not only on a fired block                                                                                                                                                                                                                                                                          | armed on fire                   | armed on any pending trigger                                                                                                                                                                      |
+| **Charmed throttle**: `STATE_CHARMED && IdleTicks < 5` vetoes needsUpdate (Scriptable.cpp:254–257)                                                                                                                                                                                                                                                                                                   | missing                         | ported (state bit 0x2000, ie_stats.h:101)                                                                                                                                                         |
+| **SUMMONDISABLE** joins CASTERHOLD in the evaluation pause (Scriptable.cpp:306–307, IE_SUMMONDISABLE 150 ie_stats.h:416)                                                                                                                                                                                                                                                                             | CASTERHOLD only                 | both stats                                                                                                                                                                                        |
+| **ST_TRAVEL regions exempt from TRAP_DEACTIVATED**: `wasActive = !(Flags & TRAP_DEACTIVATED) \|\| Type == ST_TRAVEL` (Map.cpp:595–604; raw ARE type 2 ≡ ST_TRAVEL 3, AREImporter.cpp:2118)                                                                                                                                                                                                           | deactivated travel silenced     | exempt                                                                                                                                                                                            |
+| **Mid-pass area departure**: an actor moved to another area by the area script no longer scripts from this side (Map.cpp:488–489)                                                                                                                                                                                                                                                                    | missing                         | `a.map !== this` skip                                                                                                                                                                             |
+| **Bookkeeping precedes suppression**: the countdown arm, `IdleTicks = 0`, JUSTDIED burn and countdown decrement run on EVERY evaluated pass, BEFORE ExecuteScript's cutscene/IF_NOINT/CASTERHOLD/SUMMONDISABLE/dialog suppressions return early (Scriptable.cpp:264–271 vs :278–340)                                                                                                                 | suppressions skipped it         | restructured to the upstream order (held/cutscene actors drain + finish dying)                                                                                                                    |
 
 The current [Game.updateScripts](../../../../packages/engine/src/core/Game.js) handles combat transitions, music selection and the death window. [GlobalTimer](../../../../packages/engine/src/core/GlobalTimer.js) calls the area comment check only when the party banter check fails. For replay, [record the random requests](random-draws.md) in execution order.
 
@@ -57,7 +106,7 @@ selected-party map handling (`Interface.cpp:1892–1912`). The pass itself:
    a soft switch. On other ticks, silence accumulates until one round of
    silent ticks has elapsed and requests a soft switch. Music playback and
    combat transitions leave the partial silence count in place
-   (`Game.cpp:1576–1596,1614–1629`).
+   (`Game.cpp:1576–1596,1616–1629`).
 3. Decrements positive state-override and banter timers. Above the resident
    limit it attempts eviction over forward indexes using the initial count.
    When deletion shifts a map into the just-visited slot, that map waits for
@@ -161,7 +210,7 @@ party demotion and search-map cleanup (`Actor.cpp:5788–5856`,
 `Map.cpp:1773–1795`).
 
 `AreaMap.updateEffects` refreshes resident actors in reverse order
-(`Map.cpp:1602–1609`). Deferred NPC arrivals complete in that phase
+(`Map.cpp:1602–1608`). Deferred NPC arrivals complete in that phase
 once their destination is current. See [deferred NPC transfers](../world/area-placement.md#deferred-npc-transfers).
 
 ## 5. Scriptable update and scheduling
@@ -268,7 +317,7 @@ The regeneration effect narrows its frequency multiplier to 32 bits
 before applying haste or slow. Its next-heal latch keeps the low 32 bits
 of the scheduled tick. Percent mode uses the low 32 bits of maximum HP
 times the authored percentage before dividing by 100
-(`FXOpcodes.cpp:958–967,3478–3535`, `Actor.cpp:11699–11710`).
+(`FXOpcodes.cpp:958–967,3478–3535`, `Actor.cpp:11699–11709`).
 
 ## 7. Port mapping
 

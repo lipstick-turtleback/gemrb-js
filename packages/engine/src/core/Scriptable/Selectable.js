@@ -8,7 +8,7 @@
 
 // Faithful 1:1 port of GemRB core/Scriptable/Selectable.h + Selectable.cpp
 // (round 322, wave 2). The selection/ground-circle layer between Scriptable
-// and Movable. DrawCircle is host presentation (omitted); the hit-test and
+// and Movable. drawCircle (Selectable.cpp:32) composes the circle through the video seam; the hit-test and
 // selection law are ported.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

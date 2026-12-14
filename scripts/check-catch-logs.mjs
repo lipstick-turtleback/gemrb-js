@@ -60,6 +60,11 @@ export const CALLEE = /([A-Za-z_$][\w$]*)\s*(?:\?\.)?\(/gu;
  * @returns {boolean}
  */
 export function logsIn(maskedBody) {
+	// `CALLEE` is a shared `/gu` regex, and `matchAll` seeds its clone from `lastIndex`,
+	// so one caller that `.test()`ed it would make every later call start mid-body and
+	// report a logged catch as silent. The gate's own `main()` never touches it, which is
+	// why the verdicts were right and this was invisible; resetting is the whole guard.
+	CALLEE.lastIndex = 0;
 	for (const match of maskedBody.matchAll(CALLEE)) {
 		const before = maskedBody.slice(0, match.index);
 		// `new Error(…)` constructs a value; it does not report anything by itself.

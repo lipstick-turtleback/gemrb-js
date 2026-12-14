@@ -265,7 +265,7 @@ test("GiveAll18 bypasses dice but still derives exceptional Strength from the cl
 	assert.equal(result.total, 108);
 });
 
-test("PlusPress and MinusPress conserve the roll total while respecting points and bounds", () => {
+test("PlusPress and MinusPress move a point without rewriting the recall total (GUICG4.py:239–280)", () => {
 	const state = {
 		abilities: { str: 18, dex: 13, con: 13, int: 13, wis: 13, chr: 13 },
 		strextra: 0,
@@ -279,11 +279,14 @@ test("PlusPress and MinusPress conserve the roll total while respecting points a
 	assert.equal(adjustAbilityPoints(state, 0, -1, limit), true);
 	assert.equal(state.abilities.str, 17);
 	assert.equal(state.points, 1);
-	assert.equal(state.total, 82);
+	// Upstream has no running total: the label shows the points left here, and RecallPress computes
+	// the score total plus the unspent budget from the stored vars (:296–307). The accumulator that
+	// used to move with every point went stale whenever a score was edited in place (CHGEN-1).
+	assert.equal(state.total, 83, "a spent point does not rewrite the recall total");
 	assert.equal(adjustAbilityPoints(state, 0, 1, limit), true);
 	assert.equal(state.abilities.str, 18);
 	assert.equal(state.points, 0);
-	assert.equal(state.total, 83);
+	assert.equal(state.total, 83, "and spending it back does not either");
 
 	state.abilities.str = 19;
 	state.total = 84;

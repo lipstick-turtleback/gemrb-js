@@ -28,7 +28,10 @@ test("indexed BG2:EE abilities retain level breakpoints, zero counts and overlap
 		files++;
 		assert.equal(p.version, 1);
 		assert.equal(p.flags & 64, 0);
-		assert.ok(p.extHeaders.length > 0);
+		// spl-format.md's fixed-header table: the ability table is (offset A at 0x64, count N at
+		// 0x68), so N is the header's own word — a parser that read the count from the wrong
+		// offset, or clamped it, would disagree here on some shipped spell.
+		assert.equal(p.extHeaders.length, data.getUint16(0x68, true), `${name}: N at 0x68`);
 		if (p.extHeaders.length > 1) multiple++;
 		if (p.castingFeatures.length) withCast++;
 		const used = new Set();

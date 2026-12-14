@@ -77,11 +77,23 @@ function makeBar({
 } = {}) {
 	const manager = new WindowManager();
 	const win = manager.createWindow(3, new Region(0, 0, 640, 160));
+	// IWD2 merged the portrait and action windows: its twelve slots are control ids 6–17,
+	// with the portrait controls at 0–5 (ActionsWindow.py:22–24, :42, :75–99). Every other
+	// game keeps the slots at 0–11. `slot(win, i)` below resolves either shape.
+	const barOffset = isIWD2 ? 6 : 0;
+	if (isIWD2) {
+		for (let i = 0; i < 6; i++) {
+			const portrait = new Button(new Region(0, 0, 1, 1));
+			portrait.controlId = i;
+			win.addSubview(portrait);
+		}
+	}
 	for (let i = 0; i < 12; i++) {
 		const button = new Button(new Region(i * 20, 0, 18, 18));
-		button.controlId = i;
+		button.controlId = i + barOffset;
 		win.addSubview(button);
 	}
+	win.iwd2BarOffset = barOffset;
 	const vars = new Map();
 	const bams = [];
 	const casts = [];
@@ -215,6 +227,10 @@ function makeBar({
 
 const level = (vars) => vars.get("ActionLevel");
 
+/** Slot i of the bar: IWD2's merged window puts the twelve slots at ids 6–17, every other
+ * game at 0–11 (ActionsWindow.py:22–24). Control-id assertions (clock 62, loot 63) stay raw. */
+const slot = (bar, i) => bar.win.getControl(i + (bar.win.iwd2BarOffset ?? 0));
+
 test("ShapeChange opens the shape row and its right-press setters publish QSpell (ActionsWindow.py:742–746,656–660)", () => {
 	const bar = makeBar({ isIWD2: true, known: { 10: "spin101" } });
 	actionShapeChangePressed();
@@ -278,7 +294,7 @@ test("the spell row skips SetSprites on IWD2 and sets it elsewhere (Spellbook.py
 	iwd2.vars.set("ActionLevel", UAW.INNATES);
 	iwd2.binding.refresh();
 	assert.equal(
-		iwd2.win.getControl(0).supportsAction(ControlAction.Click),
+		slot(iwd2, 0).supportsAction(ControlAction.Click),
 		true,
 		"the innate row drew (otherwise this case proves nothing)",
 	);
@@ -299,16 +315,16 @@ test("the modal-feat picker anchors its buttons like every other icon row (Spell
 	bar.vars.set("ActionLevel", UAW.MODALFEATS);
 	bar.binding.refresh();
 	for (let i = 0; i <= 5; i++) {
-		const button = bar.win.getControl(i);
+		const button = slot(bar, i);
 		assert.equal((button.flags & ButtonFlags.ANCHOR) !== 0, true, `button ${i}: ALIGN_ANCHOR`);
 		assert.deepEqual(button.anchor, { x: 4, y: 4 }, `button ${i}: the bottom-right inset`);
 	}
 	assert.equal(
-		bar.win.getControl(3).supportsAction(ControlAction.Click),
+		slot(bar, 3).supportsAction(ControlAction.Click),
 		true,
 		"a level button is pressable",
 	);
-	assert.equal(bar.win.getControl(6).state, ButtonState.DISABLED, "past the cap");
+	assert.equal(slot(bar, 6).state, ButtonState.DISABLED, "past the cap");
 });
 
 test("a song press never reaches SpellCast; it selects the song and toggles the battle song (ActionsWindow.py:1137–1140)", () => {
@@ -317,7 +333,7 @@ test("a song press never reaches SpellCast; it selects the song and toggles the 
 	bar.vars.set("Type", 1 << 9);
 	bar.binding.refresh();
 	// the song row's single button carries SpellIndex = index + 1000 * (1 << 9)
-	const button = bar.win.getControl(0);
+	const button = slot(bar, 0);
 	button.performAction(ControlAction.Click);
 	assert.deepEqual(
 		bar.casts.filter(([, type]) => type === 1 << 9),
@@ -341,13 +357,13 @@ test("the innates row writes ModalFeatStat — the picker's only writer (Spellbo
 	bar.binding.refresh();
 	assert.equal(bar.vars.get("ModalFeatStat"), 0x1000 + 3, "modalFeat | EXTRASETTINGS");
 	// the feat button is an ordinary spell button until the decoration takes it over
-	const button = bar.win.getControl(0);
+	const button = slot(bar, 0);
 	assert.equal(button.supportsAction(ControlAction.Click), true);
 	assert.equal(button.supportsAction(ControlAction.RightClick), false, ":362 OnRightPress (None)");
 	button.performAction(ControlAction.Click); // onPress2 (:396–398)
 	assert.equal(level(bar.vars), UAW.MODALFEATS, "SetActionLevel (UAW_MODALFEATS)");
 	// and the picker it opens resolves that same stat: mdfeats row 3 → SPIN276
-	const pickerButton = bar.win.getControl(0);
+	const pickerButton = slot(bar, 0);
 	assert.equal((pickerButton.flags & ButtonFlags.ANCHOR) !== 0, true, "the feat row drew");
 	assert.equal(pickerButton.tooltip.startsWith("[39800]"), true, "SPIN276's SpellName StrRef");
 });
@@ -357,8 +373,8 @@ test("an unlevelled feat still toggles itself and casts, and writes no ModalFeat
 	bar.vars.set("ActionLevel", UAW.INNATES);
 	bar.binding.refresh();
 	assert.equal(bar.vars.get("ModalFeatStat"), undefined, "only Expertise/Power Attack publish it");
-	assert.equal(bar.win.getControl(0).supportsAction(ControlAction.Click), true, "the feat drew");
-	bar.win.getControl(0).performAction(ControlAction.Click);
+	assert.equal(slot(bar, 0).supportsAction(ControlAction.Click), true, "the feat drew");
+	slot(bar, 0).performAction(ControlAction.Click);
 	assert.equal(bar.pc.PCStats.ExtraSettings[5], 1, "SetPlayerStat (actor, featStat, 1)");
 	assert.equal(
 		bar.casts.some(([, type, index]) => type === 1 << 8 && index === 0),
@@ -373,8 +389,8 @@ test("switching an unlevelled feat off still runs SpellPressed (Spellbook.py:366
 	bar.pc.PCStats.ExtraSettings[5] = 1; // the feat is already on
 	bar.vars.set("ActionLevel", UAW.INNATES);
 	bar.binding.refresh();
-	assert.equal(bar.win.getControl(0).state, ButtonState.SELECTED, ":376–381 marks it selected");
-	bar.win.getControl(0).performAction(ControlAction.Click);
+	assert.equal(slot(bar, 0).state, ButtonState.SELECTED, ":376–381 marks it selected");
+	slot(bar, 0).performAction(ControlAction.Click);
 	assert.equal(bar.pc.PCStats.ExtraSettings[5], 0, "SetPlayerStat (actor, featStat, 0)");
 	// upstream's onPress has no early return: SpellPressed follows the if/elif either way
 	assert.equal(
@@ -427,7 +443,7 @@ test("CHU-79: IWD2's nine-wide rows, book buttons and configure-bar right-presse
 });
 
 test("CHU-80: only BG2 gives controlled creatures the summons row; others get the group row led by Defend (ActionsWindow.py:72–79,446–455)", () => {
-	const tip = (bar, i) => bar.win.getControl(i).tooltip;
+	const tip = (bar, i) => slot(bar, i).tooltip;
 	// EA 5 (CONTROLLED, ie_stats.py:15) — a charmed creature, below CONTROLLABLE (15).
 	const charmed = { [IE.IE_EA]: 5 };
 	// BG2: UAW_BG2SUMMONS — slot 1 is Attack (:487–503); the port's CONTROLLABLE

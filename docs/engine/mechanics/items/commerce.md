@@ -1,6 +1,6 @@
 # 6. Merchants, inns, and temples
 
-[Gameplay index](../index.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/items/commerce.test.js)
 
 ## Stores, stock, and eligibility
 
@@ -9,7 +9,7 @@ markups and depreciation, purchased categories, stock and charges,
 and service lists. In GemRB the item and store flags can forbid
 sale, theft, or transfer. Critical items and stolen items have
 special restrictions, and stores can limit which categories they
-buy. `core/Store.cpp:84–153`,
+buy. `core/Store.cpp:84–142`,
 `plugins/STOImporter/STOImporter.cpp` (`GetStore`).
 [STO codec](../../../../packages/engine/src/plugins/STOImporter/STOImporter.js)
 
@@ -20,18 +20,21 @@ separately from the window. A displayed quote is not evidence that a transfer su
 
 ## Buy and sell prices
 
-| Term         | GemRB rule                                                                                                                                                                                             | grb-js coverage                                                                                                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Price basis  | Start with ITM base price. For stackable items multiply by units in the slot. Otherwise, for charged items, multiply by current uses and divide by max charge with integer truncation.                 | The price helpers accept stack and charge inputs. Browser calls supply only a subset of that metadata, so charge and stack parity is incomplete.                                                                     |
-| Player buys  | Start from STO SellMarkup. Apply Charisma adjustment, then the reputation percentage from `repmodst` unless the store opts out. Round the adjusted percentage before applying it to the item price.    | Applies SellMarkup, the charisma adjustment and the reputation modifier, with 100% fallback (`core/StorePricing.js` — `p.chrBonus` at `:36` is the CHA term). The combined percentage rounds once, as upstream does. |
-| Player sells | Start from STO BuyMarkup. When store stock contributes a depreciation count, subtract that count times Depreciation and floor the modifier at 20%. Gems, rings, and amulets are exempt from the count. | Tracks units previously sold to the open session. The helper can exempt the same item categories when supplied. Existing stock and sellable category rules are incomplete.                                           |
-| Final price  | Multiply price basis by adjusted percent and truncate. An item with positive base value costs at least 1 gp.                                                                                           | The helpers implement the positive-value floor.                                                                                                                                                                      |
+| Term         | GemRB rule                                                                                                                                                                                                                   | grb-js coverage                                                                                                                                                                                                                                                                                                                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Price basis  | Start with ITM base price. For stackable items multiply by units in the slot. Otherwise, for charged items, multiply by current uses and divide by max charge with integer truncation.                                       | The price helpers accept stack and charge inputs. Browser calls supply only a subset of that metadata, so charge and stack parity is incomplete.                                                                                                                                                                                    |
+| Player buys  | Start from STO SellMarkup. Apply Charisma adjustment, then the reputation percentage from `repmodst` unless the store opts out. Round the adjusted percentage before applying it to the item price.                          | Applies SellMarkup, the charisma adjustment and the reputation modifier, with 100% fallback (`core/StorePricing.js` — `p.chrBonus` at `:36` is the CHA term). The combined percentage rounds once, as upstream does.                                                                                                                |
+| Player sells | Start from STO BuyMarkup. When store stock contributes a depreciation count, subtract that count times Depreciation and floor the modifier at 20%. Gems, rings, and amulets are exempt from the count.                       | Counts the store's own stock of that resref (`core/StoreSession.js:200–206`), depreciates per unit held with the 20% floor, exempts the jewelry categories and refuses categories the store does not purchase (`core/Store.js:207–237`, `core/StoreSession.js:246`); see [the chapter test](../../../tests/items/commerce.test.js). |
+| Mercantile   | A `FEAT_MERCANTILE_BACKGROUND` character shifts the modifier by five points in the party's favour: +5 when the party sells, −5 when it buys, applied to the markup before depreciation and before the reputation percentage. | `p.mercantile` applies the same ±5, keyed on the bartering PC (`core/StorePricing.js:24–25`, `core/StoreSession.js:225`).                                                                                                                                                                                                           |
+| Final price  | Multiply price basis by adjusted percent and truncate. An item with positive base value costs at least 1 gp.                                                                                                                 | The helpers implement the positive-value floor.                                                                                                                                                                                                                                                                                     |
 
 For example, a 100 gp uncharged item at 150% SellMarkup and 90%
 reputation adjustment costs 135 gp with zero Charisma adjustment.
 At 60% BuyMarkup, 10 percentage points of depreciation, and two
 counted items already in stock, GemRB pays 40 gp for a third.
 `GUIScripts/GUISTORE.py:1747–1800`.
+The [chapter test](../../../tests/items/commerce.test.js) pins both vectors as literal numbers,
+plus the stock count, the jewelry exemption, the mercantile shift and the identification gate.
 
 Compare the preview, selected quantity, transferred units, stock change and
 gold delta separately. The [store UI](../../../../packages/engine/src/GUIScripts/GUISTORE.js)
@@ -40,29 +43,33 @@ before applying any quantity multiplier a second time.
 
 ## Identification, theft, and drinks
 
-- **Identify.** GemRB charges the STO identification price per selected
-  eligible item and sets its identified flag. The port exposes a
-  per-item service gated in the UI, checks the purse, and sets the
-  same flag. Passive Lore and spell-based identification are separate
-  systems. `GUIScripts/GUISTORE.py:1455–1486`.
+- **Identify.** The debit is aggregate, not per item: `IdentifyPressed`
+  computes `EndGold = partyGold − IDPrice × len(toID)` once, refuses when
+  that total is negative, and inside the loop assigns that same absolute
+  total, so a slot whose transfer refuses is still paid for. It sets each
+  identified flag and fills the description box from the identified
+  name and description. The port charges the same way
+  (`GUIScripts/GUISTORE.js:1379`) and exposes the service gated in the
+  UI. Passive Lore and spell-based identification are separate systems.
+  `GUIScripts/GUISTORE.py:1455–1486`.
 - **Steal.** GemRB compares Pick Pockets strictly against
   `1d100 + store StealFailure`. Success moves the stock as stolen
   goods, and failure dispatches `StealFailed` and closes the store.
   The browser merchant's Steal service opens the authored stock and
   backpack window. Select the thief's portrait, choose a stock item,
   and press Steal. Creature
-  pickpocketing is [covered separately](../characters/thieving.md#pickpocket--actionscpp46474790-pickpockets-action).
+  pickpocketing is [covered separately](../characters/thieving.md#pickpocket--actionscpp46474789-pickpockets-action).
   `GUIScripts/GUISTORE.py:1584–1600`.
 - **Drinks.** GemRB refuses when intoxication is already over 80,
   charges the listed price, adds the drink strength to intoxication,
   and uses that strength for a rumour check. The port does the same:
   `pc.setBase(IE_INTOXICATION, intox + strength)` and `GemRB.GetRumour`
   with the tavern's `Rumours` ref (`GUIScripts/GUISTORE.js`, fixed r2208).
-  `GUIScripts/GUISTORE.py:1910–1932`.
+  `GUIScripts/GUISTORE.py:1906–1933`.
 
 ## Rooms and rest
 
-Inn confirmation reads column zero of restheal.2da at RentIndex. It requests [party rest](../world/party-rest.md#entry-points) with checks 18, dream 1 and the selected HP allowance. That enables the gathering check and prevents repeats. The area interruption check is omitted (`GUIScripts/GUISTORE.py:1935–1946`).
+Inn confirmation reads column zero of restheal.2da at RentIndex. It requests [party rest](../world/party-rest.md#entry-points) with checks 18, dream 1 and the selected HP allowance. That enables the gathering check and prevents repeats. The area interruption check is omitted (`GUIScripts/GUISTORE.py:1935–1945`).
 
 For room selection and affordability see the [room controls](../../../../packages/engine/test/gui-store-rent.test.js).
 Confirmation debits gold before RestParty. A refused rest can leave the stay
@@ -81,9 +88,10 @@ GemRB's donation flow charges the amount and rolls for a rumour with
 `min(donarumr.RUMORRATE × donation, 100)`. The current reputation
 row in `reputati.2da` supplies the threshold (column 8) and the
 increase (column 4) — and that is what the port does:
-`increaseReputation` reads `repmod` row 8 as the donation threshold, adds
-`reputati` row 4, then rolls the rumour with
-`min(donarumr.RUMORRATE × donation, 100)` (`GUIScripts/GUISTORE.js:1661–1667`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
+`increaseReputation` reads `reputati` column 8 as the donation threshold and
+adds column 4 (`GUIScripts/GUISTORE.js:1728–1734`); the rumour roll is the
+donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
+(`:1815–1820`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,
 `core/GameData.cpp:672–685`.
 [Reputation scale and script rules](../characters/progression.md#reputation)

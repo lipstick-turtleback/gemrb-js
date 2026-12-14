@@ -1,6 +1,6 @@
 # Script events, pending triggers and LastTrigger
 
-[Specification](../index.md) · [Runtime IDs](../world/area-lookup.md#runtime-identity) · [Tick loop](../runtime/tick-loop.md) · [BCS execution](bcs-interpreter.md) · [Object selectors](object-selectors.md)
+[Executable tests](../../../tests/scripting/events.test.js) · [Broadcast geometry](../../../tests/scripting/events.geometry.test.js) · [Specification](../index.md) · [Runtime IDs](../world/area-lookup.md#runtime-identity) · [Tick loop](../runtime/tick-loop.md) · [BCS execution](bcs-interpreter.md) · [Object selectors](object-selectors.md)
 
 A trigger in a BCS condition is an instruction. A TriggerEntry is a record of something that happened to one recipient. Several instructions can inspect the same record. A third piece of state, LastTrigger, can outlive every record in the list. Keeping these three things separate explains why a script can see a hit twice, ignore it during a later effect refresh, then still address its source.
 
@@ -15,6 +15,8 @@ GemRB `core/Scriptable/Scriptable.h:116–207,249–255`, `core/Scriptable/Scrip
 | param2    | unsigned 32  | 0        | Secondary value such as a spell number                               |
 | flags     | unsigned int | 0        | Bit 0 records an effects pass since delivery                         |
 
+Bit 0 is the effect-visibility rule, not deletion: once an effects pass has seen a record, `GetMatchingTrigger` with `excluded = 1` no longer returns it to that pass, while a predicate that ignores the flag still matches it. Which is why a consumed record still answers `HitBy` and still carries its `LastTrigger` id.
+
 Append a **copy** to the recipient, set IF_FORCEUPDATE, then call SetLastTrigger with the internal ID and param1. Preserve duplicates and arrival order. The producer’s later writes and another recipient’s flags cannot change this record. ClearTriggers empties the list only. It leaves the force bit, countdown and stored object IDs alone.
 
 | Producer               | Entry                                          | Matching instruction                          |
@@ -27,7 +29,7 @@ Append a **copy** to the recipient, set IF_FORCEUPDATE, then call SetLastTrigger
 
 SendTrigger resolves one target using GA_NO_DEAD. A miss returns without delivery. The sender ID is absent from the message. Trigger(0) accepts any pending message of kind 0x24. The saved table in the installations below does not include that kind. This agrees with IESDP `scripting/triggers/bgeetriggers.htm:248–251` on LastTrigger. See GemRB `core/GameScript/Actions.cpp:5131–5138`, `core/GameScript/Triggers.cpp:854–857,1694–1697,3395–3413,4216–4219` and `core/Scriptable/Scriptable.cpp:1000–1007,1077–1084`. For [numeric timers](script-timers.md) the script handler queries a map directly despite the low trigger number.
 
-**Payload boundaries.** In `core/Scriptable/Actor.cpp:6633–6642`, Actor::AttackedBy supplies no style argument. A nonzero style filter cannot match that record. LastAttacker updates separately only when neither participant has EA_PC. At `core/Scriptable/Actor.cpp:4488–4502`, positive damage writes LastDamage and enqueues TookDamage with the amount before HitBy with LastHitter and the damage type. The latter uses exact parameter equality for a nonzero filter. A scalar damage amount is not an actor ID. Do not infer the caster from a missing LastHitter.
+**Payload boundaries.** In `core/Scriptable/Actor.cpp:6633–6642`, Actor::AttackedBy supplies no style argument. A nonzero style filter cannot match that record. LastAttacker updates separately only when neither participant has EA_PC. At `core/Scriptable/Actor.cpp:4488–4501`, positive damage writes LastDamage and enqueues TookDamage with the amount before HitBy with LastHitter and the damage type. The latter uses exact parameter equality for a nonzero filter. A scalar damage amount is not an actor ID. Do not infer the caster from a missing LastHitter.
 
 ### Broadcast geometry
 
@@ -66,17 +68,17 @@ GemRB `core/GameScript/GameScript.h:80,254,337`, `core/GameScript/GameScript.cpp
 
 ## Evaluation and clearing
 
-Follow `core/Scriptable/Scriptable.cpp:187–274,276–369`, `core/GameScript/GameScript.cpp:1859–1928,2067–2093` and `core/GameScript/Actions.cpp:6553–6575`.
+Follow `core/Scriptable/Scriptable.cpp:187–274,276–369`, `core/GameScript/GameScript.cpp:1859–1927,2067–2093` and `core/GameScript/Actions.cpp:6553–6575`.
 
-| Boundary                                                          | Effect on pending events                                                                                                                               |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Waiting for the stagger phase or rejected by the early death gate | No scan and no force-bit consumption here.                                                                                                             |
-| Eligible phase                                                    | A force request sets needsUpdate and clears the force bit. Offscreen inhibition or charm can still prevent evaluation.                                 |
-| Entering ExecuteScript                                            | A nonempty list sets TriggerCountdown to 5. Reset IdleTicks, clear JUSTDIED and decrement a positive countdown. The slot loop sees 4 when newly armed. |
-| Script gate rejects the pass                                      | Keep the entries unless a specific path clears them. The countdown can already have changed.                                                           |
-| Actor OverrideActions succeeds                                    | Clear all entries and return before the slot loop.                                                                                                     |
-| Ordinary slot loop                                                | Accumulate changed by OR over script Update return values. Stop on done. Clear the entire list only when changed is true.                              |
-| SetNoOneOnTrigger                                                 | Explicitly empty the named or sending region’s list and reset nearby actors’ trap state under that action’s filters.                                   |
+| Boundary                                                              | Effect on pending events                                                                                                                                                                     |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Waiting for the stagger phase or rejected by the early death gate     | No scan and no force-bit consumption here.                                                                                                                                                   |
+| Eligible phase                                                        | A force request sets needsUpdate and clears the force bit. Offscreen inhibition or charm can still prevent evaluation.                                                                       |
+| Entering the script pass (`TickScripting` arms, `ExecuteScript` runs) | A nonempty list sets TriggerCountdown to 5. Reset IdleTicks, clear JUSTDIED and decrement a positive countdown. The slot loop sees 4 when newly armed (`:264–271`, then the call at `:273`). |
+| Script gate rejects the pass                                          | Keep the entries unless a specific path clears them. The countdown can already have changed.                                                                                                 |
+| Actor OverrideActions succeeds                                        | Clear all entries and return before the slot loop.                                                                                                                                           |
+| Ordinary slot loop                                                    | Accumulate changed by OR over script Update return values. Stop on done. Clear the entire list only when changed is true.                                                                    |
+| SetNoOneOnTrigger                                                     | Explicitly empty the named or sending region’s list and reset nearby actors’ trap state under that action’s filters.                                                                         |
 
 Done and changed are separate. A noninterruptible busy sender or a busy sender matching its running block can set done while returning false. If no previous slot reported change, events survive. A normal completed response returns true. Continue can carry execution into later blocks and slots. A clear at loop exit also discards events appended to this same list by immediate actions before the clear. A queued action that generates an event afterwards leaves it for a later pass.
 
@@ -99,7 +101,11 @@ NearInfinity `src/org/infinity/resource/bcs/BcsTrigger.java:21–28,121,365` and
 
 Read indexed ACTION, OBJECT, TRIGGER and SVTRIOBJ resources through [KEY and BIFF](../resources/resource-archives.md) and [IDS line parsing](../resources/ids-symbols.md). Use physical line boundaries when recognizing a number followed by a symbol. A whitespace pattern allowed to span lines can pair the standalone 50 with the first opcode, losing AttackedBy. Count distinct masked IDs before discarding unlinked handlers.
 
-The BG2 demo, BG:EE, BG2:EE and IWD:EE each gave **60 distinct masked saved IDs**, with the same decoded SHA-256 prefix `1bd0a4c327`. The leading 50 is not a row limit. All four bind SendTrigger at decimal 62 and LastTrigger at decimal 17. All four have the following raw trigger numbers.
+The BG2 demo, BG:EE, BG2:EE and IWD:EE each gave **60 distinct masked saved IDs**, with the same decoded SHA-256 prefix `1bd0a4c327`. The leading 50 is not a row limit. `SendTrigger` and `LastTrigger` bind in other
+tables: `SendTrigger` is **ACTION.IDS 62** and `LastTrigger` is **OBJECT.IDS 17** in
+all four installs, and **neither name occurs in `svtriobj.ids` at all** — its row 62
+is `ReactionLT` and its row 17 is `HPGT`, which is why the two tables must not be
+conflated. All four have the following raw trigger numbers.
 
 | Present in SVTRIOBJ                             | Absent from SVTRIOBJ                                            |
 | ----------------------------------------------- | --------------------------------------------------------------- |
@@ -137,5 +143,18 @@ if (hit(7) || !scalar(0x20, 10004)) throw Error("detachment");
 pending.length = 0;
 if (last !== 10004 || scalar(0x36)) throw Error("clear");
 ```
+
+[`events.test.js`](../../../tests/scripting/events.test.js) drives the same objects the
+engine does: `Scriptable`'s list (a record is a **copy**, duplicates survive,
+`ClearTriggers` leaves `LastTrigger` and the force bit, `SetLastTrigger` refuses the
+`MAX_TRIGGERS` bound), the three readers with their exact predicates, the four
+`OnCreation`/`!OnCreation` rows above through `ScriptRuntime.evaluateTrigger`, the
+`SendTriggerToAll` order (actors → scriptables → the area, sender included);
+[`events.geometry.test.js`](../../../tests/scripting/events.geometry.test.js) pins the two
+broadcast shapes (`(239,179)` overlaps the 480×360 box, `(240,0)` misses, an actor at
+`(239,179)` is outside the 15-foot radius). An unhandled opcode returns `0` from the
+early branch **before** the negation is applied, so `!` cannot rescue an unlinkable code.
+`SendTrigger`'s own record is pinned by
+[the action sweep](../../../../packages/engine/test/actionlinks-sweep.test.js).
 
 See [event predicate tests](../../../../packages/engine/test/event-triggers.test.js), [saved trigger flags](../../../../packages/engine/test/trigger-flags-parity.test.js) and the [verification record](../../archive/audits/audit-script-events-2026-12-13.md).

@@ -4,7 +4,12 @@ grb-js ports **behavior and structure, not code lines**. Four read-only referenc
 live under `_blobs_/` (never edited, never shipped; game bytes stay out of git —
 AGENTS.md rule 2). Each is the authority for a different layer; when they disagree,
 **GemRB wins for runtime behavior**, the structure references inform file layouts,
-and the contest + winner is recorded in [`decisions.md`](decisions.md).
+and the contest + winner is recorded in [`decisions.md`](decisions.md). Only the GemRB
+checkout has a recorded pin; the other three are local extracts, so quote the decisive
+fragment into the spec when a layout matters. The same directory also holds the installed
+games the specs are measured against — BG2:EE, BG:EE, IWD:EE and the classic BG2 demo at
+[`_blobs_/bg2-demo/game`](../../README.md#test-data-locations) — which are data, not
+references.
 
 ## Resolution order
 
@@ -15,38 +20,46 @@ See the [contract template](plans/specification-plan.md#required-shape-of-a-cont
 
 ## The sources
 
-| Source           | Location                     | Language / license | Authority                                                                                                                                                                                                                                            |
-| ---------------- | ---------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **GemRB**        | `_blobs_/gemrb-master`       | C++ / GPL-2.0      | Runtime **behavior**: combat, AI, scripting, movement, timing. Cite `core/…cpp:NNNN` relative to `gemrb/`.                                                                                                                                           |
-| **NearInfinity** | `_blobs_/NearInfinity-devel` | Java / LGPL-2.1    | **File formats / data layouts**: per-resource structs `src/org/infinity/resource/{are,cre,itm,spl,sto,wmp,pro,…}`, per-opcode classes `…/resource/effects/OpcodeNNN.java`, correctness checkers `…/check/`. Cite `NearInfinity: src/org/infinity/…`. |
-| **WeiDU**        | `_blobs_/weidu-devel`        | OCaml / GPL-2.0    | **Formats + script grammars**: parsers `src/cre.ml`, `src/itm.ml`, …; BCS/BAF grammars `src/bcsparser.mly`, `src/bafparser.mly`. Cite `WeiDU: src/cre.ml`.                                                                                           |
-| **IESDP**        | `_blobs_/iesdp-master`       | docs mirror        | **Field/opcode tables**: the community format encyclopedia. Good for offsets + opcode lists; verify signedness/quirks against GemRB.                                                                                                                 |
+| Source           | Location                     | Language / license       | Authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------- | ---------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **GemRB**        | `_blobs_/gemrb-master`       | C++ / GPL-2.0            | Runtime **behavior**: combat, AI, scripting, movement, timing. Cite `core/…cpp:NNNN` relative to `gemrb/`. Pinned: `_blobs_/gemrb-master.zip`, commit `cf82209b9b668ffb3ff888dc64080214044cc304` (master, 2026-11-05) — [README, "Upstream GemRB"](../../README.md#upstream-gemrb--our-oracle-and-our-thanks).                                                                                                                                                                                                                                                                                                                                                      |
+| **NearInfinity** | `_blobs_/NearInfinity-devel` | Java / LGPL-2.1          | **File formats / data layouts**: per-resource structs `src/org/infinity/resource/{are,cre,itm,spl,sto,wmp,pro,gam,sav,bcs,dlg,chu}/`, KEY/BIF `…/resource/key/{Keyfile,BIFFReader}.java`, BAM/MOS/PLT and palettes `…/resource/graphics/{BamResource,BamV2Decoder,MosResource,PltResource,Palette}.java` (there is no `resource/bam/`, `bif/`, `pal/` or `tlk/`), per-opcode classes `…/resource/effects/OpcodeNNN.java` (440; the directory holds 442 files, the other two being `BaseOpcode`/`DefaultOpcode`), correctness checkers `src/org/infinity/check/` (16 — the package sits beside `resource/`, not inside it). Cite `NearInfinity: src/org/infinity/…`. |
+| **WeiDU**        | `_blobs_/weidu-devel`        | OCaml / GPL-2.0          | **Formats + script grammars**: `src/cre.ml` (CRE), `src/dlg.ml` (DLG); the SPL/ITM _effect tail_ only in `src/load.ml:736` `eff_of_spl_itm` — effect-offset dword at `0x6a`, 48-byte V2 stride, opcode/target/arg1/arg2/resist_dispel, no header layout; BCS/BAF grammars `src/bcsparser.mly`, `src/bafparser.mly`. Cite `WeiDU: src/cre.ml`. The pinned checkout has no `src/itm.ml` and no `src/spl.ml`.                                                                                                                                                                                                                                                          |
+| **IESDP**        | `_blobs_/iesdp-master`       | HTML / no stated licence | **Field/opcode tables**: the community format encyclopedia, as the Jekyll source of the site — per-format pages `file_formats/ie_formats/` (66 files: 47 versioned `<format>_v<version>.htm` such as `cre_v2.2.htm`, 18 unversioned such as `2da.htm`, one `_`-prefixed Jekyll partial), per-opcode pages `_opcodes/opNNN[-<game>].html` (911, per-game variants included) and `scripting/` for triggers and actions. Good for offsets + opcode lists; verify signedness/quirks against GemRB.                                                                                                                                                                      |
 
 > **The oracle's own tests are not our coverage.** GemRB's suite is opt-in
-> (`USE_TESTS`, default off) and narrow: 233 case declarations across 20 files — pathfinding,
-> strings, the VFS, the format parsers and an audio ring buffer — with nothing for `Actor`,
-> combat, effects, scripting or the GUI. A green upstream test says nothing about the ported
-> JavaScript; only a pin of our own does. Counts, coverage table and the maintenance model
-> upstream used instead: [GemRB test-suite audit](archive/audits/gemrb-test-suite-audit.md).
+> (`USE_TESTS`, `OPTION(... OFF)` in the repository-root `CMakeLists.txt:64` — the one file
+> cited from one level above `gemrb/`; the tests are added under `IF (USE_TESTS)` at `:122`)
+> and narrow: 233 case declarations across 20
+> files (measured on the pinned checkout: 164 `TEST`, 31 `TEST_F`, 38 `TEST_P`) covering
+> pathfinding and the walk (`Test_PathFinder`, `Test_Movement`, `Test_Map`), strings, the VFS,
+> five format parsers (2DA, BMP, IDS, INI, PVRZ), data streams, saves (`Test_SaveGame` loads a
+> real save and re-saves it), palette, murmur hash, orientation, a bucket priority queue and an
+> audio ring buffer. Nothing is dedicated to actor stats, combat, effects, scripting or the
+> GUI: an actor appears only as a body that walks (`Test_Movement.cpp:67,130,463`) or as a
+> record a save round-trips (`Test_SaveGame.cpp:82`). A green upstream test says nothing about
+> the ported JavaScript; only a pin of our own does. Counts, coverage table and the
+> maintenance model upstream used instead:
+> [GemRB test-suite audit](archive/audits/gemrb-test-suite-audit.md).
 
 ## Which reference for which subsystem
 
 Use the closest authority; cross-check structure against a second source when a
 layout is ambiguous.
 
-| Subsystem                       | Best reference                          |
-| ------------------------------- | --------------------------------------- |
-| KEY/BIF resource management     | IESDP + NearInfinity                    |
-| ARE/WED area geometry           | IESDP + NearInfinity                    |
-| BAM animations and palettes     | NearInfinity                            |
-| BCS scripting interpreter       | IESDP + WeiDU                           |
-| DLG dialogue state machine      | IESDP + WeiDU                           |
-| ITM/SPL effects and opcodes     | IESDP (behavior: GemRB `FXOpcodes.cpp`) |
-| CRE creature statistics         | IESDP + NearInfinity                    |
-| AI scheduling and action queues | GemRB + behavioral testing              |
-| Combat rules and timing         | GemRB + original BG2 testing            |
-| Pathfinding and movement        | GemRB + original BG2 testing            |
-| Save/load and persistent state  | IESDP + NearInfinity                    |
+| Subsystem                       | Best reference                                                                                                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| KEY/BIF resource management     | IESDP `key_v1.htm`, `bif_v1.htm` + NearInfinity `resource/key/{Keyfile,BIFFReader}.java`                                                                                                                                             |
+| ARE/WED area geometry           | IESDP `are_v1.htm`/`are_v9.1.htm`, `wed_v1.3.htm` + NearInfinity `resource/{are,wed}`                                                                                                                                                |
+| BAM animations and palettes     | NearInfinity `resource/graphics/{BamResource,BamV1Decoder,BamV2Decoder,PltResource,Palette}.java`                                                                                                                                    |
+| BCS scripting interpreter       | IESDP `scripting/` + WeiDU `src/bcs.ml`, `src/bcsparser.mly`, `src/bafparser.mly`                                                                                                                                                    |
+| DLG dialogue state machine      | IESDP `dlg_v1.htm` + WeiDU `src/dlg.ml`                                                                                                                                                                                              |
+| ITM/SPL effects and opcodes     | IESDP `itm_v2.0.htm`/`spl_v2.htm` and `_opcodes/` (behavior: GemRB `FXOpcodes.cpp`)                                                                                                                                                  |
+| CRE creature statistics         | IESDP `cre_v2.2.htm` + NearInfinity `resource/cre` + GemRB `CREImporter.cpp`                                                                                                                                                         |
+| AI scheduling and action queues | GemRB + behavioral testing                                                                                                                                                                                                           |
+| Combat rules and timing         | GemRB + original BG2 testing                                                                                                                                                                                                         |
+| Pathfinding and movement        | GemRB `PathFinder.cpp` + original BG2 testing                                                                                                                                                                                        |
+| Save/load and persistent state  | IESDP `gam_v2.2.htm`, `sav_v1.htm` + NearInfinity `resource/{gam,sav}` + GemRB `SaveGameMgr.h` (interface) and `plugins/GAMImporter/GAMImporter.cpp` (the `LoadGame`/`PutGame` implementation); save slots in `SaveGameIterator.cpp` |
 
 ## How to use them
 
@@ -60,7 +73,7 @@ layout is ambiguous.
   defines the behavior; NearInfinity `OpcodeNNN.java` documents the parameters.
 - **Disagreements**: record the contest in `decisions.md`. Precedent: the CRE
   saves/resists/luck block is **signed** (GemRB `ieByteSigned`, `CREImporter.cpp:1306`)
-  — IESDP's unsigned `0–100` labels lost.
+  — IESDP's unsigned `0–100` labels lost. The block runs `:1306–1331` (saves, then resists, then luck).
 
 ## The oracle is a depleting asset
 
@@ -86,8 +99,17 @@ can only be captured while the box still runs.
 
 ## License hygiene
 
-NearInfinity (LGPL-2.1) and WeiDU (GPL-2.0) are **reference only** — we read their
-structure definitions and re-express the layouts in original JS; no code is copied.
-They stay under `_blobs_/` (local only), like the GemRB oracle. Only GemRB's
-redistributable GPL demo bytes and `unhardcoded/` tables are vendored (AGENTS.md
-rule 2).
+NearInfinity (LGPL-2.1, `LICENSE.txt`) and WeiDU (GPL-2.0, `COPYING`) are **reference
+only** — we read their structure definitions and re-express the layouts in original JS;
+no code is copied. They stay under `_blobs_/` (local only), like the GemRB oracle.
+
+IESDP is stricter: the checkout carries **no licence grant** — `site_info/legal.htm` is a
+trademark notice and the FAQ only says material will be removed on request
+(`site_info/iesdpfaq.htm:63`) — so we use it for field names, offsets and opcode lists and
+never copy text or tables into the repo. The spec restates the fact in our own words with a
+cite; that is also why an IESDP cite names the page and line rather than quoting it.
+
+Of the oracle, only the committed `_blobs_/gemrb-master.zip` and GemRB's own
+`unhardcoded/` tables (12 files under `packages/engine/src/data/unhardcoded/`) are in
+git; GemRB's redistributable GPL demo is the only game data a fixture may use
+(AGENTS.md rule 2).

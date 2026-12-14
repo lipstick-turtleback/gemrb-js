@@ -125,7 +125,7 @@ export class Button extends Control {
 	}
 
 	/**
-	 * The DI clock seam for GetMilliseconds() (Button.cpp:100, 674): the engine has no
+	 * The DI clock seam for GetMilliseconds() (Button.cpp:97, 674): the engine has no
 	 * global core, so the host's clock arrives via manager.services (decision r1018).
 	 */
 	#clock() {
@@ -365,10 +365,10 @@ export class Button extends Control {
 		}
 	}
 
-	/** DrawSelf (Button.cpp:107–240). DEVIATION: upstream's global core->HasFeature and
-	 * GlobalColorCycle are DI seams: hasFeature arrives via manager.services; the
-	 * globalColorCycle import ports GUIAnimation.cpp:17's global (advanced by the host
-	 * per frame, Interface.cpp:1061). */
+	/** DrawSelf (Button.cpp:107–240). DEVIATION: upstream's global core->HasFeature
+	 * (GREY_DISABLED_CONTROLS, :113) and GlobalColorCycle are DI seams: hasFeature arrives
+	 * via manager.services; globalColorCycle ports GUIAnimation.cpp:17's global, advanced by
+	 * the engine's Interface.update step (Interface.js:4803 ≡ Interface.cpp:1061). */
 	drawSelf(video, drawFrame, clip) {
 		// Upstream mutates the pass-by-value rgn (PushOffset below); drawFrame is this
 		// view's own local in View::Draw, so the same mutation is safe and faithful.

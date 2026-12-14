@@ -103,7 +103,10 @@ test("r1555: SetModal — whitelist, FirstApply, ModalStateCheck removal, Linger
 	a._fx = true;
 	a.fxqueue = {
 		hasEffect: () => (a._fx ? { SourceRef: "MODALSPELL" } : null),
-		removeAllEffects: (ref) => rec.removed.push(ref),
+		// Actor.cpp:6584 passes a ResRef, so upstream picks the ResRef overload
+		// (EffectQueue.cpp:1421–1470) — the port's removeAllEffectsBySource, not the
+		// opcode one, which would resolve the resref to −1 and remove nothing.
+		removeAllEffectsBySource: (ref) => rec.removed.push(ref),
 	};
 
 	// invalid state → return, unchanged
@@ -130,7 +133,7 @@ test("r1555: SetModal — whitelist, FirstApply, ModalStateCheck removal, Linger
 	assert.deepEqual(
 		rec.removed,
 		["MODALSPELL"],
-		"None + ModalStateCheck fx → RemoveAllEffects(SourceRef) (:6580–6583)",
+		"None + ModalStateCheck fx → RemoveAllEffects(SourceRef), the ResRef overload (:6580–6583)",
 	);
 
 	// force=false same-state → toggle to None (only when selected)

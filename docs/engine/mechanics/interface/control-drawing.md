@@ -1,38 +1,90 @@
 # GUI control draw laws — Button, ScrollBar, GUIAnimation
 
+[Executable tests](../../../tests/interface/control-drawing.test.js) · [Picture clipping](../../../tests/interface/control-drawing.clipping.test.js) · [Button art through the real video seam](../../../tests/interface/control-drawing.btnpic.test.js) · [Stock BG2:EE options windows](../../../tests/interface/control-drawing.bg2ee.test.js) · [The control census](../../../tests/interface/control-drawing.census.test.js) · [The minimap draw](../../../tests/interface/control-drawing.minimap.test.js) · [Window drawing](window-drawing.md) · [Fonts](fonts.md)
+
 Behavioral law for the engine-drawn CHU controls that paint themselves via
 `Video` (the r1018 slice of the pivot; see
 [window-drawing.md](window-drawing.md) for the `View::Draw` chain they plug
 into). Ported r1018; pinned by `packages/engine/test/gui-button-draw.test.js`.
 
-## GUIAnimation (core/GUI/GUIAnimation.cpp:14–84, GUIAnimation.h:18–90)
+## The control census — twelve constants, seven CHU arms, nine self-drawing classes
+
+Three lists get confused with each other, and the page only ever treated part of one:
+
+- The engine names **twelve** `ControlType` constants (`core/GUI/Control.h:13–24`, mirrored
+  name-for-name in `core/GUI/Control.js`). Eleven are real; `IE_GUI_INVALID` (255) is the
+  not-a-control value.
+- The CHU importer builds **seven** of them — `CHUImporter.cpp:439–462`: `IE_GUI_BUTTON`,
+  `IE_GUI_PROGRESSBAR`, `IE_GUI_SLIDER`, `IE_GUI_EDIT`, `IE_GUI_TEXTAREA`, `IE_GUI_LABEL`,
+  `IE_GUI_SCROLLBAR`. Anything else in a CHU reaches the `default:` arm and is reported as
+  `Log(ERROR, "CHUImporter", "Control Not Supported")` (`:461`); `IE_GUI_WORLDMAP` (8),
+  `IE_GUI_MAP` (9), `IE_GUI_CONSOLE` (10) and `IE_GUI_VIEW` (254) are never authored in a CHU,
+  they are created in code (the world map window, the minimap window, the console, the
+  scrollbar proxies). The port's importer keeps the same seven arms in the same order
+  (`packages/engine/src/plugins/CHUImporter/CHUImporter.js:131–224`, the type table at
+  `:55–63`, `IE_GUI_EDIT` spelled `CHU_CONTROL.TEXTEDIT`).
+- **Nine** classes override `DrawSelf`: Button, Label, Progressbar, ScrollBar, Slider, TextArea,
+  MapControl, WorldMapControl and GameControl. `TextEdit` has none at all — its text is a
+  `TextContainer` subview (`TextEdit.cpp:16–33`) — and `Console` is a `TextEdit` subclass
+  (`Console.h:32`), so it has none either.
+
+| `ControlType`        | value | CHU arm | class             | `DrawSelf`                   | law on                                                            |
+| -------------------- | ----: | :-----: | ----------------- | ---------------------------- | ----------------------------------------------------------------- |
+| `IE_GUI_BUTTON`      |     0 |   yes   | `Button`          | `Button.cpp:107–241`         | this page                                                         |
+| `IE_GUI_PROGRESSBAR` |     1 |   yes   | `Progressbar`     | `Progressbar.cpp:33–65`      | this page                                                         |
+| `IE_GUI_SLIDER`      |     2 |   yes   | `Slider`          | `Slider.cpp:22–36`           | this page                                                         |
+| `IE_GUI_EDIT`        |     3 |   yes   | `TextEdit`        | none                         | this page                                                         |
+| `IE_GUI_TEXTAREA`    |     5 |   yes   | `TextArea`        | `TextArea.cpp:245–250`       | [window drawing](window-drawing.md#textarea--scrollview)          |
+| `IE_GUI_LABEL`       |     6 |   yes   | `Label`           | `Label.cpp:25–33`            | this page                                                         |
+| `IE_GUI_SCROLLBAR`   |     7 |   yes   | `ScrollBar`       | `ScrollBar.cpp:114–157`      | this page                                                         |
+| `IE_GUI_WORLDMAP`    |     8 |   no    | `WorldMapControl` | `WorldMapControl.cpp:69–162` | [world map](../world/worldmap.md)                                 |
+| `IE_GUI_MAP`         |     9 |   no    | `MapControl`      | `MapControl.cpp:139–197`     | this page, below                                                  |
+| `IE_GUI_CONSOLE`     |    10 |   no    | `Console`         | none (`TextEdit` subclass)   | [TextEdit](#the-other-controls-label-progressbar-slider-textedit) |
+| `IE_GUI_VIEW`        |   254 |   no    | `ScrollView`      | none                         | [window drawing](window-drawing.md)                               |
+| `IE_GUI_INVALID`     |   255 |   no    | —                 | —                            | —                                                                 |
+
+All three lists are compared with the port's in
+[the census test](../../../tests/interface/control-drawing.census.test.js), which also draws
+the minimap below through a recording video seam: a dropped importer arm, a changed
+`ControlType` value or a lost `drawSelf` fails there rather than in a screenshot.
+
+## GUIAnimation (core/GUI/GUIAnimation.cpp:9–82, GUIAnimation.h:17–122)
 
 - **`Next(time)`**: if `HasEnded() === false`, `current = GenerateNext(time)`;
   return `current`. Once ended, the animation is frozen — the class never
-  advances again (`GUIAnimation.h:36–41`).
-- **`isPlaying()` = `!hasEnded()`** (.h:38).
-- **`ColorCycle`** (cpp:14–33): step table `[6,4,2,0,2,4,6,8]`;
-  `advanceTime(t)` sets `step = steps[(t >>> speed) & 7]` — **`>>>` because the
-  upstream shift is on unsigned `tick_t`** (matters for the negative
-  `time - timeOffset` argument ColorAnimation passes). `Blend(c1, c2)` mixes
+  advances again (`GUIAnimation.h:37–43`).
+- **`isPlaying()` = `!hasEnded()`** — upstream's `explicit operator bool`
+  (`.h:32–35`), which JS cannot overload, so the port names it `isPlaying`.
+- **`ColorCycle`** (cpp:9–27): step table `[6,4,2,0,2,4,6,8]`;
+  `advanceTime(t)` sets `step = steps[(t >> speed) & 7]` on `tick_t`, which is
+  `unsigned long` (`includes/globals.h:160`) — 64-bit on the LP64 hosts, 32-bit on
+  Win64. The port divides as a full 64-bit unsigned (r1680; the old 32-bit `>>>`
+  was a false claim about `GetMilliseconds()`), and the width is invisible in the
+  step either way: `& 7` keeps bits 7–9 and 2³² shifted by 7 is a multiple of 8,
+  so a 32-bit wrap cannot change them. The same arithmetic reproduces C++'s
+  unsigned wrap for the negative `time − timeOffset` argument ColorAnimation
+  passes (`GUIAnimation.cpp:50–54`).
+  `Blend(c1, c2)` mixes
   `(c1.ch * step + c2.ch * (8 - step)) >> 3` per RGB and keeps **`a = c1.a`**
   — not a constant, not the average. Upstream advances the global instance once
   per frame in `Interface::UpdateAnimations` (Interface.cpp:1061); the shared
   engine loop owns that wiring.
-- **`PointAnimation`** (cpp:36–57): `endtime = begintime + duration`; the ctor
+- **`PointAnimation`** (cpp:29–48): `endtime = begintime + duration`; the ctor
   calls `Next(begintime)`. `GenerateNext` interpolates
   `p.x = trunc(deltax * (t − begintime) / deltaT)` and returns `begin + p`
   while `t < endtime`, else returns `end` — so `HasEnded` (current equals end)
   converges.
-- **`ColorAnimation`** (cpp:59–69): the **no-arg instance is the ended default**
+- **`ColorAnimation`** (cpp:50–59): the **no-arg instance is the ended default**
   (begin=end=current=black-transparent) — that is why Button may tint with it
   unconditionally: zero alpha is the no-op. The parameterized ctor copies both
-  colors, forces `begin.a = end.a = 0xff`, sets a 7-bit-speed cycle and seeds
-  `timeOffset = (now >>> 7) & 7`. `GenerateNext(t)` runs
+  colors, forces `begin.a = end.a = 0xff`, sets a 7-speed cycle (`cycle(7)`, GUIAnimation.h:109)
+  and seeds `timeOffset = (floor(now / 128)) & 7` — again over the full clock in
+  the port's 64-bit arithmetic, never a uint32 truncation (`tick_t time = GetMilliseconds()` at
+  GUIAnimation.h:115, the `>> 7` seed at `:116`). `GenerateNext(t)` runs
   `cycle.advanceTime(t − timeOffset)` then **`blend(end, begin)` — reversed**:
   at full step 8 the blend returns `end`, which is what `HasEnded` compares
   against. `repeat` makes `HasEnded` false forever (infinite pulsing).
-- **`SpriteAnimation`** (cpp:72–95): wraps a BAM `Animation` (null → assert);
+- **`SpriteAnimation`** (cpp:61–82): wraps a BAM `Animation` (null → assert);
   `HasEnded` follows `anim.endReached`; `GenerateNext` keeps the previous
   frame when `nextFrame()` yields null; `isActive()` delegates. Its `flags`
   (blend mode) and current frame feed `Button::DrawSelf`'s animation block.
@@ -40,30 +92,45 @@ into). Ported r1018; pinned by `packages/engine/test/gui-button-draw.test.js`.
   GameControl/Selectable pulses (Button.cpp:234, GameControl.cpp:319/401,
   Selectable.cpp:45).
 
-## Button::DrawSelf (Button.cpp:107–240)
+## Button::DrawSelf (Button.cpp:107–241)
 
 In order (`bf` = blit flags for the base image):
 
 1. Disabled: if `core->HasFeature(GREY_DISABLED_CONTROLS)` → `bf |= GREY`,
-   else `sepiaPic = true` (cpp:113–121). The port injects the feature through
+   else `sepiaPic = true` (cpp:112–118). The port injects the feature through
    `window.manager.services.hasFeature`.
 2. Base image unless `NO_IMAGE`: state→image map — PRESSED and FAKEDISABLED-
    pressed variants; SELECTED→Selected, DISABLED/FAKEDISABLED→Disabled, else
-   Unpressed. `SHADE_BASE` adds `HALFTRANS`. Blit at `(drawFrame.x, drawFrame.y)`.
+   Unpressed. `SHADE_BASE` adds `HALFTRANS`. **Hotspot** at
+   `(drawFrame.x, drawFrame.y)`: `Video::BlitSprite` subtracts the image's own
+   `Frame.origin` before the copy (`Video.cpp:178–181`), so a sprite authored at
+   (2,1) starts two pixels left and one up from the frame origin.
 3. `state === PRESSED` → `drawFrame.x/y += pushOffset` (authored 2,2) — every
    later stage (label, borders, picture) sinks with it.
 4. `PICTURE` + single `picture`: center **on drawFrame**:
    `picPos = (drawFrame.w/2 − picture.Frame.w/2 + drawFrame.x, …h…)` (trunc).
    - `HORIZONTAL`: `picPos += picture.Frame` origin; `overlayHeight =
-trunc(frame.h * (1 − clipping))` clamped; `buttonHeight = picture.Frame.h −
+trunc(picture.Frame.h * (1 − clipping))` clamped to `[0, picture.Frame.h]`
+     (cpp:162–167 — the _picture's_ height, not the button's); `buttonHeight = picture.Frame.h −
 overlayHeight`; if `overlayHeight > 0` tint the **full** picture via
      `BlitGameSprite(picture, picPos, COLOR_MOD, overlayAnim.current)`; then
      blit only the bottom `buttonHeight` rows via a **clip rect** at
-     `picPos` **without** adding `Frame.origin` (cpp:150–190 asymmetry — the
+     `picPos` **without** adding `Frame.origin` (cpp:158–181 asymmetry — the
      vertical path below does add it).
+
    - vertical: `r.w = trunc(picture.Frame.w * clipping)`; `sepiaPic` → `bf |=
-SEPIA`; blit at `(picture.Frame.x + r.x, picture.Frame.y + r.y)` clipped
-     to `r`.
+SEPIA`; the blit argument is `(picture.Frame.x + r.x, picture.Frame.y + r.y)`
+     clipped to `r`, which `BlitSprite` re-subtracts, landing the picture at `r`'s
+     own origin.
+     The clipping geometry is pinned in
+     [the picture-clipping test](../../../tests/interface/control-drawing.clipping.test.js):
+     a 40×20 picture with `Clipping = 0.25` on a 100×60 button shows `buttonHeight = 5`
+     rows (not 0 — `overlayHeight` must use the _picture's_ 20 px, not the button's 60),
+     the horizontal clip starts at `picPos` **without** `Frame.origin`, and the vertical
+     path keeps the unshifted `picPos` as the clip while adding `Frame.origin` only to the
+     blit position. The same file pins the disabled-button pair: no
+     `GREY_DISABLED_CONTROLS` → `SEPIA` on the picture, feature on → the shared `bf`
+     carries `GREY` and no sepia.
 5. BAM `animation` (from `SetAnimation`): center **on `this.frame`** (not
    drawFrame): `xOffs = trunc(frame.w/2 − animPicture.Frame.w/2)`;
    `r = (drawFrame.x + xOffs, drawFrame.y + yOffs, trunc(animPicture.Frame.w *
@@ -73,8 +140,19 @@ clipping), animPicture.Frame.h)`; blend flag `ONE_MINUS_DST` when the
    not a crash.
 6. `pictureList` (only when `PICTURE` and non-empty): `CENTER_PICTURES` →
    `(frame.w/2, frame.h/2)` offsets; `BG1_PAPERDOLL` → `(0,0)`; default centers
-   on the **first** picture; `HORIZONTAL` stacks with `HALFTRANS`, else NONE;
-   each blit at `drawFrame + offset + picture.Frame` origin.
+   on the **first** picture, folding that picture's `Frame.origin` into the
+   shared `offset`; `HORIZONTAL` stacks with `HALFTRANS`, else NONE. Every blit
+   passes the **same point**, `drawFrame.origin + offset` (cpp:200–222) — and that
+   point is a **hotspot**, because `Video::BlitSprite` subtracts the sprite's own
+   `Frame.origin` before the copy (`Video.cpp:178–181`). The consequence is the
+   law BTNPIC-1 got wrong: the first picture's origin moves the whole group (it
+   is inside `offset`), while a later picture's origin at (3,3) displaces **only
+   that picture** three pixels up and left of the shared hotspot. `packages/engine/test/gui-button-draw.test.js`'s
+   pictureList case pins the shared _blit argument_; the pixels are pinned by
+   [the button-picture test](../../../tests/interface/control-drawing.btnpic.test.js),
+   whose three-origin list separates the two readings. "The later pictures do not
+   add their own `Frame.origin`" is true of the _argument_ and false of the
+   placement.
 7. `DrawLabel(video, drawFrame)` — before the borders (label under the frame).
 8. Borders 0..2 unless `NO_IMAGE`: skip `!enabled`; rect =
    `(drawFrame.x + rect.x, drawFrame.y + rect.y, rect.w, rect.h)`.
@@ -127,20 +205,100 @@ drawFrame.y)`.
 - Down button: `DOWN_PRESS` ? DownPressed : DownUnpressed at
   `(drawFrame.x, maxy)`.
 - `AxisPosFromValue` = `round((SliderPxRange() / (max − min)) * value)`,
-  0 when `max <= min`; `SliderPxRange` = `max(0, frame.h − up.h − down.h −
-thumb.h)`. `ScrollTo` always offsets **y** ("FIXME: horizontal broken",
-  cpp:166) and `ScrollDelta` adds `thumb.h` when scrolling down.
+  0 when `max <= min`; `SliderPxRange` = **`frame.h − thumb.h − down.h − up.h`
+  with no clamp** (`ScrollBar.cpp:37–40`) — a bar shorter than its chrome has a
+  _negative_ range, and `AxisPosFromValue` then parks the thumb at 0 because the
+  constructor's range `(0, SliderPxRange())` fails the `max <= min` test. The
+  only clamp is inside `ScrollTo` (`Clamp<double>(p.y, 0, pxRange)`, `:63–64`),
+  which yields the _lower_ bound when `hi < lo`; a zero range is upstream's 0/0
+  (NaN → `value_t`), so the port commits to `min` and logs it (r1680).
+  `ScrollTo` always offsets **y** — the `// FIXME: horizontal broken` sits on
+  `ScrollTo` itself (`:60`), and the two `// FIXME: doesn't respect
+SLIDER_HORIZONTAL` comments are `:144` (draw) and `:162` (press) — and
+  `ScrollDelta` adds `thumb.h` when scrolling down (`:53–56`).
+
+## The other controls: Label, Progressbar, Slider, TextEdit
+
+Everything a control paints reaches the driver through the seams above; these four
+were verified in the same pass and are pinned by
+[`control-drawing.test.js`](../../../tests/interface/control-drawing.test.js), which
+records the video seam's blits rather than the canvas: the Progressbar
+`Count = val * size.w / 100` product and its `Point()` knob loop, the Slider's
+knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-line
+`TextContainer` margin, and `Button::DrawLabel`'s flag-vs-align asymmetry.
+
+- **Label::DrawSelf** (`Label.cpp:25–33`): nothing without a font or text; with
+  `UseColor` it prints `PrintColors(textColor, bgColor)`, otherwise with `null`
+  colors (the plain white pass). The ctor centres it
+  (`CENTER|MIDDLE`, `Label.cpp:19–21`, plus `IgnoreEvents`) and `SetAlignment`
+  (`:52–65`) derives the auto flags from the frame height against
+  `font.LineHeight`: `frame.h <= LineHeight` (or no font) → `IE_FONT_SINGLE_LINE`;
+  `frame.h < 2 × LineHeight` → `IE_FONT_NO_CALC`, the metric-skipping case the
+  `Print` law above turns into "use `rgn.h`".
+- **Progressbar::DrawSelf** (`Progressbar.cpp:33–65`): at `value == 100` with
+  knobs and a backdrop it blits the backdrop at the draw-frame origin and stops.
+  The linear (PST/IWD) bar computes `Count = value * BackGround2.Frame.size.w /
+100` as an unsigned product, fills from `drawFrame.origin + KnobPos` clipped to
+  `Count × size.h`, then blits the cap at `drawFrame.origin + CapPos` with
+  `x += Count − cap.Frame.w` and **no clip**. The animated (BG2) bar computes
+  `Count = value * KnobStepsCount / 100` and blits `PBarAnim.GetFrame(i)` for each
+  step at `Point()` — the screen origin, not the control frame (upstream verbatim;
+  the loading-screen bars are authored for it). A missing filling sprite or cap is
+  logged and the pass returns (port addition, rule 12).
+- **Slider::DrawSelf** (`Slider.cpp:22–36`): only the state's knob sprite —
+  `Knob` or `GrabbedKnob`, chosen by `State` — at `drawFrame.origin + KnobPos`,
+  then `x += Pos * KnobStep`, with no clip. `KnobStep` is a signed 16-bit field
+  (`Slider.h:43,64`), and `SetImg(Background)` is _not_ drawn here: it forwards to
+  `View::SetBackground` (`:93–109`), so the track is the view background blit.
+- **TextEdit** has no `DrawSelf` at all (`TextEdit.cpp:16–33`). It owns one
+  `TextContainer` subview (added in front) with `MIDDLE|LEFT|SINGLE_LINE` and
+  white-on-black, and the CHU caret point becomes that container's margin
+  (`SetMargin(top = p.y, right = p.x)`, mirrored to bottom/left). Its background
+  MOS is another `View::SetBackground` hand-off (`:126–138`), so the chrome is
+  the view's background blit and the text is the container's own draw.
+
+## MapControl::DrawSelf — the minimap (MapControl.cpp:139–197)
+
+The minimap window's control is a `MapControl` (`IE_GUI_MAP`, created in code, never from a
+CHU — see the census above). `WillDraw` (`:100–120`) refreshes the area and centres the small
+map: `mosRgn = origin + (frame.w/2 − mos.w/2, frame.h/2 − mos.h/2)`, or the control's own
+rectangle when the area has no `SmallMap`. `DrawSelf` then paints, in this order:
+
+1. `DrawRect(rgn, ColorBlack, filled)` over the whole draw frame, then nothing more without an
+   area (`:141–145`);
+2. the `SmallMap` MOS at `mosRgn.origin` (`:147–149`);
+3. `DrawFog(mosRgn)` unless `GameControl::DebugFlags & DEBUG_SHOW_FOG_UNEXPLORED`
+   (`:151–152`). The fog law is `DrawFog` (`:45–68`): a mos cell maps to
+   `trunc(px * map.w / mosRgn.w), trunc(py * map.h / mosRgn.h)` and an unexplored cell
+   contributes one black point. The port accumulates those points into one `drawPoints` call
+   instead of a `std::vector<BasePoint>` — a documented perf deviation, same pixels;
+4. the game viewport as a `ColorGreen` outline, scaled into `mosRgn` and offset by its origin
+   (`GetViewport`, `:122–136`);
+5. one **6×4** ellipse per party member the map has, centred on
+   `convertPointFromGame(actor.Pos)` — `ColorGreen` when `actor.Selected`, else
+   `ColorGreenDark` — and the loop is `while (i--)` (`:157–168`), so the party is painted
+   back to front;
+6. when `GetValue() != NO_NOTES` (`:172–196`), one marker per visible note: a `GetFrame(0,
+note.color)` BAM centred on the point (`pos − (Frame.w/2, Frame.h/2)`), else a **12×10**
+   ellipse in the note's own colour. A note is skipped when its cell is unexplored, unless the
+   game has `PST_STATE_FLAGS` and the note is player-authored (`:177–182`).
+
+The party ellipse is the one a reader is most likely to get wrong: it is a `DrawEllipse`, not a
+blit, so a BG2 minimap with no `MAPFLAGS` art still shows the party; and the order is reverse
+because of `while (i--)`. Both, the two ellipse sizes and the whole call order, are pinned in
+[the minimap test](../../../tests/interface/control-drawing.minimap.test.js) against a recording
+video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 
 ## DI seams (no globals, rule 11)
 
-| GemRB global                               | JS seam                                                                                      |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:100)                                        |
-| `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                   |
-| `gamedata->GetTextFont()` label fallback   | host-injected `services.getButtonFont` via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
-| `core->GetGUIFPS()` cycle advance          | host frame loop → `globalColorCycle.advanceTime` (Interface.cpp:1061)                        |
+| GemRB global                               | JS seam                                                                                                                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                 |
+| `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
+| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6502`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
+| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:4803` ≡ Interface.cpp:1061)                                      |
 
-## Window anchors — `Window::SetPosition` (Window.cpp:262–280)
+## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 
 `WindowPosition` (Window.h:38–44 = `WINDOW_*`, GUIDefines.py:155–160):
 `Top 1, Bottom 2, Vmid 3, Left 4, Right 8, Hmid 12`. Law:
@@ -156,17 +314,25 @@ thumb.h)`. `ScrollTo` always offsets **y** ("FIXME: horizontal broken",
    `ScreenSize()`), seeded at ctor (cpp:53) and re-synced from the live video
    size at every `drawWindows` top.
 
-Host HUD anchors: OptionsWin `Left|Vmid` (MessageWindow.py:52/54), PortraitWin
-`Right|Vmid` (PortraitWindow.py:255). Event-space counterpart: dispatch `pos`
+HUD window anchors (GUIScript `SetWindowPos` rows, not host layout): OptionsWin
+`Left|Vmid` (MessageWindow.py:52/54), PortraitWin `Right|Vmid`
+(PortraitWindow.py:255). Event-space counterpart: dispatch `pos`
 is screen-absolute; `Window::DispatchEvent`/`hitTest` convert once
 (Window.cpp:515).
 
 ## Gameplay Options controls — GUIOPT window 8
 
+The ids below are the _script's_ contract — upstream hard-codes them in the shared
+`GUIOPT.py:292–329` — while the strrefs resolve per game. Measured on the retail BG2:EE
+`lang/en_US/dialog.tlk` through the port's `TLKImporter.getStringSync` (wave 11): 17143
+"tooltip delay", 18017 "This slider controls the delay before a tooltip appears over …", 18042
+"This panel controls various user-interface features …". Another game resolves different text for
+the same ids; do not read a BG2:EE string into a BG1 or IWD pack.
+
 `OpenGameplayOptionsWindow` authors help control 40 (strref 18042), Done 7 and
 Cancel 20, then binds the controls below (`GUIScripts/GUIOPT.py:292–329`). The
 shared helpers are `OptSlider`, `OptCheckbox`, `OptButton` and `OptBuddyLabel`
-(`GUIScripts/GUIOPTControls.py:27–107`).
+(`GUIScripts/GUIOPTControls.py:31–107`).
 
 | Slider | Buddy label | Tooltip strref | Help strref | Dictionary variable     | Factor |
 | ------ | ----------- | -------------- | ----------- | ----------------------- | ------ |
@@ -200,8 +366,10 @@ shared helpers are `OptSlider`, `OptCheckbox`, `OptButton` and `OptBuddyLabel`
 (`GUIOPTControls.py:69–99`). A press XORs bit 0 and refreshes SELECTED versus
 UNPRESSED; the buddy label carries the same tooltip and help Click action.
 Defaults are `Always Dither=0`, `Gore=0`, `Infravision=1`, `Weather=1`, and
-`Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`), also
-used by the host's configuration persistence.
+`Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`). The
+same dictionary is what `Interface.saveConfig` writes back
+(`Interface.js:1758` ≡ `Interface.cpp:2384–2425`); the host only supplies the
+filesystem.
 
 Button 51 is authored for BG2/EE with strref 816 ("Assign Keys") and a real
 Click action (`GUIOPT.py:326–327`). Upstream's target only prints a TODO and

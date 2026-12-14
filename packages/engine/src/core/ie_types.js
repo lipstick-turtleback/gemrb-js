@@ -10,8 +10,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The ie* type aliases (ie_types.h:26–31) are the C++→JS masking conventions
-// (full-port-plan.md): JS numbers with >>>0 / &0xffff / getInt8/16 at the exact
-// points GemRB reads them — no runtime counterpart needed.
+// (full-port-plan.md): JS numbers with >>>0 / &0xffff / readByteSigned() /
+// readWordSigned() at the exact points GemRB reads them — no runtime counterpart needed.
 //
 // Deviations: ieVariable/ResRef are FixedSizeString<N, strnicmp> (case-
 // insensitive, fixed width); JS carries plain strings, case-folding happens at

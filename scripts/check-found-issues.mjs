@@ -34,16 +34,17 @@ export const LIVE = "docs/engine/found-issues.md";
 export const ARCHIVE = "docs/engine/found-issues-archive.md";
 
 // Closing findings transfers rows between files. The combined floor survives an empty live ledger.
-export const FLOORS = { total: 967, archive: 957 };
+export const FLOORS = { total: 1496, archive: 1444 };
 export const FIXED_CEILING = 0;
 
-// Three id schemes: the subsystem ids (`FA-23`, `ST-10`, `UAL-1`), the six-auditor waves'
-// per-slice ids (`W16-S1-01`, `W17-S6-10`), and the review rounds' scoped ids
-// (`R20-DOC-01`, `R20-TEST-05`, `R20-CO-01`). The wave scheme was invisible to this parser for
-// two waves — wave 17 filed 36 rows and the count above did not move — and the review-round
-// scheme was invisible for exactly the same reason (r2208 filed eleven rows and the generated
-// page still said seven), so a row could carry any status and no instrument would see it.
-const ID = /^(?:[A-Z]{2,4}-\d+|W\d+-S\d+-\d+|R\d{2}-[A-Z]{2,6}-\d+)$/u;
+// An id is one or more upper-case words, then a hyphen and a number: `FA-23`, `ST-10`, `W16-S1-01`,
+// `R20-DOC-01`, `DONOTJUMP-1`, `MAPREND-DOC-1`. The rule used to be three hand-listed schemes with
+// a `{2,4}`-letter prefix, and every scheme added later stayed invisible until somebody noticed the
+// count did not move: wave 17 filed 36 rows and the count stayed put, r2208 filed eleven and the
+// generated page still said seven. Wave 4 did it again — `INDEX-1`, `ANCHOR-1`, `FLAKE-1`,
+// `DONOTJUMP-1`, `CITE-AA-1` and `TSTOP-1` are all five-plus letters and none of them was counted —
+// so the *shape* is the rule now, not a list of the schemes that happened to exist.
+const ID = /^(?:[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+)$/u;
 
 /**
  * The disposition a status cell records.

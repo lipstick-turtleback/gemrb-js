@@ -1,12 +1,14 @@
 # Click interaction — hover law, default action, context menu, range
 
+[Executable tests](../../../tests/interface/interaction.test.js) · [Early cursor arms](../../../tests/interface/interaction.cursor-early.test.js) · [Hint and cursor law](../../../tests/interface/interaction.tooltip.test.js) · [Hint size and wrap](../../../tests/interface/interaction.tooltip-size.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
+
 Law source: `_blobs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp`).
 Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
 `GameControlDefs.js`), a port of `GameControl.cpp`. The retired sim's own
 interaction layer (a right-click action menu, its range gate and its door
 menu) is [archived](../../archive/interaction-sim-menus.md).
 
-## 1. Hover determines the cursor (`GameControl.cpp:1435–1462`)
+## 1. Hover determines the cursor (`GameControl.cpp:1349–1490`)
 
 For the hovered target (actors beat containers/doors — GemRB hovers the closest actor first):
 
@@ -15,12 +17,68 @@ For the hovered target (actors beat containers/doors — GemRB hovers the closes
   neutrals).
 - else if `allegiance > EA::CHARMED (6)` → talk cursor (`IE_CURSOR_TALK`). `EA > CHARMED` covers
   "can talk" neutrals/goodies (PC=2 and CHARMED=6 are below; a charmed creature is not talkable).
+  In this arm only, a creature with `IE_NOCIRCLE` makes the whole function **return early**
+  (`:1437`), so the previous cursor survives — it is not a fall-through to the plain cursor.
 - container / door / travel → pick cursor (`IE_CURSOR_PICK`).
-- plain ground → walk cursor.
+- else — a party member, or any EA at or below `CHARMED` (6) — `IE_CURSOR_NORMAL` (**0**, the
+  default arrow) at `:1444–1446`. This is _not_ the walk cursor: `IE_CURSOR_WALK` is 4
+  (`includes/ie_cursors.h:15`) and comes from the ground query below, so an actor-arm zero and
+  a walk are different cursors that happen to sit next to each other in the table.
+
+Six returns happen **before** the EA decision, and the player sees each of them:
+
+| when                                                                                                         | cursor    | cite         |
+| ------------------------------------------------------------------------------------------------------------ | --------- | ------------ |
+| no current area                                                                                              | `BLOCKED` | `:1351–1355` |
+| the ground query says `IE_CURSOR_INVALID` (invisible area)                                                   | `BLOCKED` | `:1360–1363` |
+| the ground says `BLOCKED` **and** an invisible actor stands there                                            | `WALK`    | `:1363–1371` |
+| the infopoint under the cursor returns `INVALID` after its own visibility recheck                            | `BLOCKED` | `:1398–1401` |
+| the cell is `IE_CURSOR_TRAVEL` and only NPCs are selected                                                    | `BLOCKED` | `:1404–1407` |
+| a door or container returns `INVALID` after the recheck (bg2 ar0801's long-block door over the vampire beds) | `BLOCKED` | `:1423–1426` |
+
+The third row is the one a re-derivation is most likely to miss: an enemy standing in a
+blocked cell must not leak its presence through the cursor, so the cell answers `WALK`
+(`:1364` — "don't leak that an enemy is invisible and treat its space as passable") even
+though the same actor, if visible, would reach the EA decision and give `ATTACK`. The
+fifth row is upstream's summon rule: a travel region is a normal cursor, but with
+`OnlyNPCsSelected()` it is refused outright rather than queued. A `DNJ_BIRD` actor
+(`IE_DONOTJUMP == 3`) is the last early return, after the EA lookup but before the EA
+decision (`:1430–1431`, "don't change the cursor for birds").
+
+The six returns and the invisible-actor arm are pinned by
+[the early-arm test](../../../tests/interface/interaction.cursor-early.test.js); the EA
+decision itself by [the executable test](../../../tests/interface/interaction.test.js).
+
+**The frozen/stoned gray bit uses XOR, not OR** (`:1441`, `:1456`):
+`state & (STATE_CANTMOVE ^ STATE_SLEEP)`. `STATE_CANTMOVE` already contains `STATE_SLEEP`
+(`includes/ie_stats.h`), so the XOR _removes_ the sleep bit: an asleep creature keeps the plain
+talk cursor while a stunned/helpless/dead one gets `IE_CURSOR_TALK | IE_CURSOR_GRAY` (128).
+
+Target modes then override the hover cursor (`:1449–1485`), and each adds its own gray rule:
+
+- **Talk** — gray when nothing is hovered or the hovered creature is frozen/stoned (same XOR mask).
+- **Attack** — gray only when nothing is hovered and the region under the cursor is absent or
+  `Type <= ST_TRIGGER` (a travel region suppresses it).
+- **Cast** — the local named `blocked` in the source is the cell's
+  `PASSABLE|TRAVEL|ACTOR` mask, i.e. it is **true on walkable ground**:
+  `if (!ignoreSM && (!blocked || (!(targetTypes & GA_POINT) && !lastActor))) nextCursor |= GRAY`.
+  So impassable ground always greys the cast, walkable ground greys a creature-only spell with
+  no actor under the cursor, and `GA_POINT` (64, `Actor.h:131`) or an `AreaTarget` special spell (32,
+  `SpecialSpell::AreaTarget`, `GameData.h:59`) clears it.
+- **Defend** — gray without a hovered actor.
+- **Pick** — a hovered actor gives `IE_CURSOR_PICK`; nothing hovered gives
+  `IE_CURSOR_STEALTH | IE_CURSOR_GRAY`.
+
+`if (nextCursor >= 0) lastCursor = nextCursor` (`:1487–1489`): a mode that decides nothing leaves
+the previous cursor in place. The whole decision is pinned by
+[the executable test](../../../tests/interface/interaction.test.js) against literal cursor ids.
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
-200, ENEMY 255). Our mirror: `isHostileTo` / `isTalkable`. `actor.allegiance` is set to
-`cre.ea` (u8 @ CRE 0x270) at area boot.
+200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
+`performActionOn` (`GameControl.js:2348–2355`) and in the cursor update (`:2866–2875`) —
+`type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
+talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`, `:2558`).
+`actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
 
 ## 2. Left click = target mode (`GameControl.cpp:2282–2294`)
 
@@ -63,14 +121,14 @@ screen position in the synthesized mouse event, and touch keeps its modifiers
 | Left drag                       | Selection rectangle (`OnMouseDrag`, :1523–1565); `WillDraw` highlights controllable actors inside; the release selects them (`MakeSelection`, :2681–2693).                        |
 | Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point.                                                 |
 | Right drag                      | Browser binding for the engine's pan handler. Deltas are previous minus current (`GameControl.cpp:1523–1547`, `EventMgr.cpp:397–399`).                                            |
-| Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1554,2139–2152`). A stationary wheel click resets zoom to 100%.               |
+| Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1553,2139–2152`). A stationary wheel click resets zoom to 100%.               |
 | Wheel                           | Zoom in 27 steps of 5% (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).           |
 | Arrow keys                      | Scroll by "Keyboard Scroll Speed" (64 px) per frame while held; the newest of two opposite keys wins (:704–809, 1153–1189).                                                       |
 | Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                 |
 | Escape                          | `DispatchEvent` raises `EF_RESETTARGET`; boot's `HandleEvents` slice resets the target mode on the next frame.                                                                    |
 
 Action bar (the GUIScripts' part): a spell button calls `GemRB.SpellCast` and an item button
-`GemRB.UseItem` (GUIScript.cpp:11194–11427, ported in `plugins/GUIScript/GUIScript.js`).
+`GemRB.UseItem` (GUIScript.cpp:11194–11426, ported in `plugins/GUIScript/GUIScript.js`).
 Self-target spells and items (Shield, potions) cast at once (`TryToCast(actor, actor)`);
 no-target ones apply directly without spending; creature, dead and area targets arm the
 cast target mode (`SetupCasting`/`SetupItemUse`), so the cursor turns to cast and the next
@@ -98,29 +156,34 @@ the main-hand weapon for curses before switching. For paired weapon sets it uneq
 old offhand only when that slot contains an item, then equips the new offhand if the
 weapon switch succeeds. It sends any refusal to the message window
 (`GUIScript.cpp:10939–10984`). A direct equip of a disabled weapon slot falls back to
-fists and resets the equipped ability header (`Actor.cpp:9390–9399`,
+fists and resets the equipped ability header (`Actor.cpp:9391–9399`,
 `Inventory.cpp:1325–1349`).
 
 The point-item action carries the inventory slot and ability header to `UseItemPoint`.
 An intermediate shot of a multi-target item sets `UI_NOAURA | UI_NOCHARGE`, so the last
-shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–1905,1909–1976`,
+shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–1905,1909–1975`,
 `Actor.h:169–174`). A successful point use turns the actor toward the target and launches
-the projectile there (`Actions.cpp:6923–6970`, `Actor.cpp:9488–9535`). Creature-targeted
+the projectile there (`Actions.cpp:6923–6969`, `Actor.cpp:9488–9535`). Creature-targeted
 item use also sets facing before launching its projectile (`Actor.cpp:9917–9919`).
 
 The browser routes window hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) to the GUI.
-Holding Tab uses `DisplayHeadHPNames` (`GameControl.cpp:651–684,1153–1161`): classic BG2
+Holding Tab uses `DisplayHeadHPNames` (`GameControl.cpp:651–683,1153–1161`): classic BG2
 shows party HP ratios, and EE also names visible actors. Releasing Tab clears the overhead text.
 The stock EE highlight toggle and held Tab contribute separate container and
 door outlines. The port combines them with GemRB's Alt and touch draw flags
-(`GameControl.cpp:587–590,1569–1595`). Releasing Tab clears the temporary
+(`GameControl.cpp:587–590,1569–1594`). Releasing Tab clears the temporary
 outlines even if an authored page has taken keyboard focus.
-Edge scrolling is ported but off: the browser window
-edge is not the screen edge, so the host passes no `EdgeScrollOffset`. Input is ignored in
+Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
+`ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
+`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:977`), which puts the band far outside
+the world viewport — the browser window edge is not the screen edge. The engine default is 5
+(`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
+move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`
+upstream, so `-1e7` is a value only the port's number type can carry.) Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).
 
 Scripted ARE type-1 regions mount as clickable switches
-(`TileMap.cpp:242–264`, `AREImporter.cpp:615–681`). Hit testing skips
+(`TileMap.cpp:242–264`, `AREImporter.cpp:615–701`). Hit testing skips
 deactivated and door-linked regions and uses the polygon or bounding
 box (`TileMap.cpp:272–304`). The click supplies `Clicked` and
 `LastTrigger` to the authored script, which runs immediately
@@ -140,10 +203,13 @@ current action cursor (`GameControl.cpp:1256–1282,2652–2658`). The game-wind
 override for item drags and scroll arrows takes precedence over the hover
 cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`;
 the full draw rule, including "no arrow while a text hint is up", is §8).
-The interim host cursor surface uses the sprite hotspot and lets inputs reach the
-underlying control. Doors, containers and discovered traps retain their engine
-outline rules (`GameControl.cpp:466–554`). The host also outlines a hovered
-clickable information or travel region, as requested.
+The canvas keeps `cursor: none` so the browser's arrow cannot double the engine arrow:
+`SDLVideo.js:216` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
+(`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
+`packages/platform-web/src/sdl-video.js:143–144`). Doors, containers and discovered traps keep their engine outline
+rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2267–2287`,
+a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
 `Actor::CommandActor`, which clears previous actions and the path
@@ -151,8 +217,8 @@ GemRB's ordinary movement click queues a `MoveToPoint` through
 same since milestone 5 (`GameControl.createMovement`).
 Imoen's `WTASIGHT` default slot starts `AttackReevaluate` on `See`,
 without an `ActionListEmpty` check. GemRB's party AI button can limit
-party members to the override slot (`Scriptable.cpp:335–337`,
-`GUIScripts/MenuWindow.py:286–304`). The demo's `BALDUR.GAM` has the
+party members to the override slot (`Scriptable.cpp:336–337`,
+`GUIScripts/MenuWindow.py:287–304`). The demo's `BALDUR.GAM` has the
 party AI bit clear in the control flags at offset `0x60`
 (`GAMImporter.cpp:128–135`, `Game.h:68`). The browser initializes Party
 AI from that field and provides a checkbox that changes the same flag
@@ -167,38 +233,50 @@ its target becomes invalid or the player gives a new command.
 ## 5. Hint and cursor law (`WindowManager::DrawMouse`/`DrawCursor`/`DrawTooltip`)
 
 The hint and the cursor are one decision made per frame in `WindowManager::DrawMouse`
-(`core/GUI/WindowManager.cpp:476–497`):
+(`core/GUI/WindowManager.cpp:478–497`):
 
 - `cursorPos = EventMgr::MousePos()` and `tooltipPos = cursorPos` — the hint is **centered on the
-  pointer by design**: `Tooltip::Draw` (`core/GUI/Tooltip.cpp:107–128`) does `Region textr(pos,
+  pointer by design**: `Tooltip::Draw` (`core/GUI/Tooltip.cpp:107–126`) does `Region textr(pos,
 textSize); textr.x -= textr.w / 2;` under the comment "the tooltip is centered at pos", and with a
   background also `textr.h = maxs.h; textr.y = pos.y - textr.h / 2;`, then `Print` with
   `IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE`.
 - Only PST lifts it: `if (HasFeature(GFFlags::ONSCREEN_TEXT) && gc && gc->IsOverLastActor(tooltipPos))
-tooltipPos.y -= gc->GetOverHeadOffset();` (`:486–490`). `ONSCREEN_TEXT` = "OnScreenText"
+tooltipPos.y -= gc->GetOverheadOffset();` (`:486–491`, the method at `GameControl.h:223`). `ONSCREEN_TEXT` = "OnScreenText"
   (`Interface.cpp:1446`); BG2 does not set it, so BG2 never lifts.
 - **The arrow is not drawn at all while a hint with text is up**:
   `if (tooltip.tt.TextSize().IsZero() || HasFeature(GFFlags::ONSCREEN_TEXT)) DrawCursor(cursorPos);`
-  (`:492–495`). `DrawCursor` has exactly this one call site, so on BG2 the unrolling scroll
-  (`TooltipBackground`, `Tooltip.cpp`, `margin` + animated `animationPos`,
-  `MaxTextSize() = (bg->Frame.w − margin*2, bg->Frame.h)`) _is_ the pointer visual while the hint shows.
+  (`:493–495`). `DrawCursor` has exactly this one call site, so on BG2 the unrolling paper
+  (`TooltipBackground`, `Tooltip.h:14–33`: `margin = 5` at `:17`, `animationPos` at `:16`) _is_
+  the pointer visual while the hint shows. `TooltipBackground::Draw` (`Tooltip.cpp:47–80`) widens
+  the text region by `margin*2` and shifts it left by `margin` (`:49–50`), blits the paper and then
+  the two curls (`:63–68`), clips the screen to the unrolled region (`:71`), and advances
+  `animationPos` towards `min(MaxTextSize().w, rgn.w) + left.w + right.w` (`:74–79`). The port ends
+  the paper one pixel inside the right curl's drawn edge where upstream stops at
+  `animationPos + 1 − leftW − rightW` (`:57–58`) — the two agree for classic `TOOLSCRL` (w 10,
+  xpos 9) and differ for BG2:EE's curl (w 15, xpos 7), which is why it is a marked deviation
+  ([`2026-11-30-to-12-03.md` "tooltip right curl gap"](../../archive/decisions/2026-11-30-to-12-03.md#2026-12-02--tooltip-right-curl-gap-the-paper-reaches-the-curl)).
+  Both cases are pinned in
+  [the engine's tooltip geometry test](../../../../packages/engine/test/gui-tooltip.test.js).
 - Draw order is cursor then tooltip (`:494–496`), so even where both exist the hint wins the pixel.
 
-`DrawCursor` (`:499–527`): `if (cursorFeedback & MOUSE_NO_CURSOR) return;`; sprite priority
+`DrawCursor` (`:499–529`): `if (cursorFeedback & MOUSE_NO_CURSOR) return;`; sprite priority
 `gameWin->View::Cursor()` ("gamewin cursor trumps all (we use this for drag items)") →
 `hoverWin->Cursor()` → `(EventMgr::MouseDown()) ? CursorMouseDown : CursorMouseUp`; then
 `hoverWin->IsDisabledCursor()` blits with `GREY | BLENDED` and `ColorGray`, else `BlitSprite(cur, pos)`.
+There is **no hot-spot offset anywhere**: `pos` is the sprite's top-left corner (`:524`, `:527`),
+so a cursor BAM's first pixel is its hot spot — a reader looking for a separate hot-spot field
+should stop; the hint test pins that the arrow is blitted exactly at `MousePos()`.
 `CursorMouseUp`/`CursorMouseDown` are `WindowManager` statics (`WindowManager.h:45–46`), assigned from
 `Cursors[0]`/`Cursors[1]` in `Interface.cpp:1222–1223` (cleared `:679–680`). Virtuals: `View::Cursor()`
 returns `cursor` (`View.h:253`), `View::IsDisabledCursor()` (`View.h:184`), overridden by
 `Window::Cursor()/IsDisabledCursor()` (`Window.h:128–129`) and `GameControl::Cursor()/IsDisabledCursor()`
 (`GameControl.h:194,121`).
 
-The table those statics point into is filled by `Interface::LoadSprites` (`Interface.cpp:1192–1224`, called
+The table those statics point into is filled by `Interface::LoadSprites` (`Interface.cpp:1193–1223`, called
 from `MainInit` `:548`): `MainCursorsImage` (assigned `:1515`) is loaded, and either — for a BAM —
-`GetFrame(0, i)` runs once per cycle frame (`:1196–1204`), or — for a non-BAM pack — `"{resref}{NN}"`
+`GetFrame(0, i)` runs once per cycle frame (`:1196–1203`), or — for a non-BAM pack — `"{resref}{NN}"`
 names are read with a two-digit index until 99 or the **first miss** (`:1205–1217`; an odd index is the
-pressed frame). Fewer than `IE_CURSOR_WAY` (46) loaded cursors is fatal: `ThrowException` (`:1219–1222`).
+pressed frame). Fewer than `IE_CURSOR_WAY` (46, `includes/ie_cursors.h:36`) loaded cursors is fatal: `ThrowException` (`:1219–1221`).
 `Cursors` (`Interface.h:374`) is then what `GameControl::GetTargetActionCursor`
 (`GameControl.cpp:1256–1282`) indexes for the talk/attack/cast/defend/pick sprites, and
 `GameControl::SetTargetMode` (`:2650–2658`) **installs** that sprite on the portrait window
@@ -209,10 +287,35 @@ upstream has no separate cursor channel, so a target mode reaches the pointer pu
 
 `DrawTooltip` (`:531–586`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
 (:538–540); `ToolTipDelay` (500 ms) applies **only while the text is empty** (:543); the `DS_TOOLTIP`
-sound plays once per reset (:557–568); then the position is clamped with
+sound plays once per reset, after stopping the previous handle and only when the text is non-empty
+(:557–568, pinned in [the engine's tooltip-sound test](../../../../packages/engine/test/r1486-tooltip-sound.test.js));
+then the position is clamped with
 `halfW = TextSize().w / 2 + 16`, `halfH = TextSize().h / 2 + 11`,
 `pos.x = Clamp(pos.x, halfW, screen.w − halfW)`, `pos.y = Clamp(pos.y, halfW, screen.h − halfH)`
-(:575–581 — the y lower bound using `halfW` is an upstream quirk we keep).
+(:576–580 — the y lower bound using `halfW` is an upstream quirk we keep).
+
+That clamp is where the hint can look wrong and still be upstream-faithful, so it is pinned
+line by line in [the hint and cursor test](../../../tests/interface/interaction.tooltip.test.js):
+an 18×10 text gives `halfW = 25`, `halfH = 16`, so a hint at the top-left corner lands at
+`(25, 25)` — the same `halfW` on both axes, not `(25, 16)` — a hint one pixel off the
+bottom-right lands at `(screen.w − 25, screen.h − 16)`, and on a screen narrower than
+`2 · halfW` the `hi < lo` case yields `lo` because `Clamp` is `max(lo, min(n, hi))`
+(`includes/globals.h:263–266`). The same file pins the three draw-side laws that make the
+hint readable: the 500 ms `ToolTipDelay` applies **only while the text is empty** (so the
+first paint is exactly at `TooltipTime + 500`, and a redraw with the text already up is
+immediate), a held press pushes `TooltipTime` to now, and `DrawMouse` blits no arrow while
+`TextSize()` is non-zero — including the `MOUSE_NO_TOOLTIPS` case, where the arrow comes back.
+
+The size the clamp consumes is measured, not guessed: `Tooltip::SetText` (`Tooltip.cpp:89–100`)
+hands the font `metrics.size = background->MaxTextSize()` — `(background.w − 2·margin,
+background.h)`, `:42–45` — with `forceBreak`, so a hint wraps at the paper's inner width on the
+strict `lineW + w > stop->w` boundary (`core/GUI/TextSystem/Font.cpp:572–573`) and its height is
+`LineHeight × lines` (`:655`); with no background the fallback is `128×128` (`Tooltip.cpp:95`) and
+the text does not wrap at all. That is pinned in
+[the hint-size test](../../../tests/interface/interaction.tooltip-size.test.js): a 40 px paper
+gives `MaxTextSize` `(30, 20)`, "abcde" (30 px) stays on one line because the boundary is strict,
+"abcdef" (36 px) breaks mid-word to a 30×20 box, a `setMargin(0)` paper fits the 36 px word again,
+and `setText` re-arms the unroll through `background->Reset()` (`:98–99`, `:22–30`).
 
 The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226–231`) →
 `hoverView->TooltipText()`, with `Button::TooltipText()` (`Button.cpp:396–437`) reading the control's
@@ -220,16 +323,22 @@ The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226�
 `Item.h:123 ieStrRef Tooltip`); worldmap points of interest use `WorldMap.h:66 GetTooltip`. **No
 world-space actor tooltip exists anywhere upstream.**
 
-**Host stand-ins to delete (rule 13):** the browser-native `title=`/`aria-label` hint on CHUI buttons
-(`apps/game/gui-window.js`) still stands in for `DrawTooltip`. The host's DOM cursor canvas is **gone**
-(r1058): `DrawCursor` is the visible path, the canvas keeps `cursor: none` so the browser arrow does not
-double the engine arrow, and `GameControl::SetTargetMode` installs the action cursor on the portrait window
-as upstream does. The remaining host-side cursor resolver (`boot.js getGameCursor`) survives only for the
-interim DOM chrome panes and retires with them; since r1461 it resolves nothing of its own — it reads the
-game window's `View::cursor`, the one channel upstream uses for both the dragged item
-(`Interface.cpp:3155`) and the scroll cursors (`GameControl.cpp:439`), and that `DrawCursor` reads before
-any hovered window (`WindowManager.cpp:503–510`). Together these stand-ins were exactly why a hint read as
-unreadable — the host painted the arrow straight through the hint that upstream would have replaced.
+**Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
+stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window.js` sets no
+`title`/`aria-label` on a control, and the tooltip a player sees is
+`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:631`, reached from `drawWindows`
+`:482` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
+`DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
+`SDLVideo.js:216` disables the browser cursor so it cannot double the engine arrow.
+
+The last interim seam on the cursor path is **gone too** (wave 34, SEAM-CURSOR-1):
+`boot.js getGameCursor` — the "interim host seam" for chrome panes that no longer exist —
+was deleted, because nothing under `apps/` called it and every fact it computed had a ported
+home: the target-action sprite (`GameControl::GetTargetActionCursor`, `GameControl.cpp:1256–1282`,
+installed by `SetTargetMode`, `:2650–2658`), the world cursor (`GameControl::Cursor`, the
+`MouseDown` index) and the hidden-in-cutscene rule (`Interface::Cursor`). The test that used it
+now pins the engine's own answer (`getTargetActionCursor(Talk)` is CURSORS frame `(0, 18)`), so
+the seam is not survived by a copy of itself.
 
 ## 6. Door targets (round 73)
 
@@ -237,7 +346,7 @@ Hover law (`GameControl::UpdateCursor`, law detail in [`doors.md`](../world/door
 `overMe = area->TMap->GetDoor(pos)` (`:1382`) runs **before** the InfoPoint and
 container overrides (`:1392–1418`) — a door beats travel spots and piles under
 the cursor, first HitTest winner in ARE record order (`TileMap.cpp:75–80` ≡
-`doorAt`). A door failing `Visible()` blanks `overMe` **without falling
+`TileMap.getDoor`, `TileMap.js:145`). A door failing `Visible()` blanks `overMe` **without falling
 through** (`:1385–1390`): a hidden door swallows what is beneath it.
 
 Click law (`PerformSelectedAction :2361` → `GameControl::HandleDoor :2036–2064`):
@@ -246,13 +355,13 @@ globalId **on the door** (`:2048–2051`) and queues ToggleDoor `int0 = door
 globalId` (`:2056–2060`) — **even on a locked door**: the refusal is the
 opcode's law (`DoorLocked` + `TRIGGER_FAILEDTOOPEN`, [`doors.md`](../world/doors.md) §8),
 not the click's. ToggleDoor carries its own walk limb
-(`MoveNearerTo` via `closestApproach`, `Actions.cpp:2651`) and re-waits
+(`MoveNearerTo` via `Door.getClosestApproach`, `Door.js:424`, `Actions.cpp:2651`) and re-waits
 (`SetWait(1)`) until in range. ATTACK modal on a door → BashDoor (`:2045–2047`).
 
 ## 7. Engine selection law — `Game::SelectActor` (round 672, Batch 295)
 
 Pinned by `batch295-game-selectactor.test.js`. `SelectActor(actor, select, flags)`
-(`Game.cpp:575–640`) is the engine-side selection primitive the host rectangle /
+(`Game.cpp:575–639`) is the engine-side selection primitive the host rectangle /
 click paths drive:
 
 - **null actor** → (de)select all: clear the current selection (each `Select(0)` +
@@ -292,3 +401,16 @@ static**, not per-instance (`GUI/EventMgr.cpp:47–49`: `DCDelay=250`,
   trigger is `return EventMgr::TouchInputEnabled` (`Triggers.cpp:4312–4315`).
   No host may set a private touch flag — the engine owns the latch (rule 13);
   hosts only supply the video driver's probe.
+
+## Gap
+
+What the executable test cannot reach, and why: the test drives `UpdateCursor`
+with a synthetic area, so it pins the **decision** (EA → cursor, the gray
+bit, the target-mode overrides), not the **routing** that feeds it — the OS
+event becoming `EventMgr::MousePos`, `WindowManager` walking the window list and
+hit-testing each one before dispatching into the game window
+(`HIT_TEST`, `WindowManager.cpp:360–361,383`), and the
+queued `WA_*` action actually running in `Contract`/`MoveNearerTo`. Those need
+a live area and an input device; `docs/tests/world/doors.md`'s test pins the
+door share through the same synthetic seam. A real click end-to-end stays a
+host/e2e concern (rule 8: e2e is skipped until full code parity).

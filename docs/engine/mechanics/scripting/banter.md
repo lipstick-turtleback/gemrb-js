@@ -1,6 +1,6 @@
 # Party banter, area comments and boredom
 
-[BG2:EE tables](../../../tests/scripting/banter.bg2ee.test.js) · [Executable traces](../../../tests/scripting/banter.test.js) · [Clocks](../runtime/clocks.md) · [Random draws](../runtime/random-draws.md) · [Dialogue](dialog.md) · [Action queue](action-queue.md)
+[BG2:EE tables](../../../tests/scripting/banter.bg2ee.test.js) · [Executable traces](../../../tests/scripting/banter.test.js) · [Scheduling gates](../../../tests/scripting/banter.laws.test.js) · [Signed words and the store](../../../tests/scripting/banter.signs.test.js) · [Clocks](../runtime/clocks.md) · [Random draws](../runtime/random-draws.md) · [Dialogue](dialog.md) · [Action queue](action-queue.md)
 
 A party member can start a scripted conversation, trade one-line comments with another member or speak about the terrain. Separately, an idle party can complain. Keep the scheduling decision, the queued action and audible playback distinct. A selected interaction can produce no audible line and still suppress an area comment.
 
@@ -27,11 +27,11 @@ GemRB Game.cpp:2496–2543 and [Game.js](../../../../packages/engine/src/core/Ga
 4. Only when this is the previous originator, draw [1,100] and reject values above SPECIALPROBABILITY. Store this originator immediately, even if the target scan or interaction fails.
 5. For j = 0 through N−1 inspect PCs[(k+j) mod N]. This starts **after** the originator and wraps. Skip the originator, anyone with MC_EXPORTABLE in base IE_MC_FLAGS, anyone on a different map and anyone failing ValidTarget(GA_SELECT). Return the first eligible pair's GetPartyComment result, including false. No distance or camera test is made. Exhaustion returns false.
 
-For the shared values 600, 10 and 25, each fresh originator slot in the current area has probability 0.10/N of reaching the scan on an eligible tick under uniform draws. The previous slot has probability 0.025/N. Target availability and dialogue success can reduce actual conversations further. A nonpositive frequency is outside the verified tables. In particular zero is an invalid divisor in native code. GemRB asserts the table exists and the JS port returns false on a missing table.
+The [scheduling-gates fixture](../../../tests/scripting/banter.laws.test.js) pins that each gate in this ladder returns before the first random draw, that the target scan starts after the originator and skips off-map, exportable and unselectable members, and that a repeat originator clears 25. For the shared values 600, 10 and 25, each fresh originator slot in the current area has probability 0.10/N of reaching the scan on an eligible tick under uniform draws. The previous slot has probability 0.025/N. Target availability and dialogue success can reduce actual conversations further. A nonpositive frequency is outside the verified tables. In particular zero is an invalid divisor in native code. GemRB asserts the table exists and the JS port returns false on a missing table.
 
 ### Script blocking has two tests
 
-BanterBlockTime and BanterBlockFlag assign integer argument 0 directly (GameScript/Actions.cpp:7701–7709). The native fields are unsigned 32-bit words (Game.h:241–243). Each applicable game script pass decrements a nonzero time by one (Game.cpp:1633–1634). This is separate from advancing GameTime. Neither assignment adds the current time. Compare IESDP actions 299 and 300 for the author-facing intent.
+BanterBlockTime and BanterBlockFlag assign integer argument 0 directly (GameScript/Actions.cpp:7701–7709). The two native fields are unsigned 32-bit words (Game.h:241–242; nextBored below them is a signed int). Each applicable game script pass decrements a nonzero time by one (Game.cpp:1633–1634). This is separate from advancing GameTime. Neither assignment adds the current time. Compare IESDP actions 299 and 300 for the author-facing intent.
 
 | Flag | Block time | GameTime | Automatic scheduler gate | Interact action gate |
 | ---- | ---------: | -------: | ------------------------ | -------------------- |
@@ -41,7 +41,7 @@ BanterBlockTime and BanterBlockFlag assign integer argument 0 directly (GameScri
 | 0    |          0 |      600 | Allow                    | Allow                |
 | 1    |          0 |      600 | Reject                   | Reject               |
 
-The action checks either field for **any nonzero value** (GameScript/GSUtils.cpp:1253–1271). Evaluate again at dispatch because the queue can span ticks. The JS assignment in GameScript/ActionLinks.js stores the signed input directly. For −1 the native scheduler sees 4294967295 while the port sees −1. A negative timer also diverges under decrement. See [open findings](../../found-issues.md).
+The action checks either field for **any nonzero value** (GameScript/GSUtils.cpp:1253–1271). Evaluate again at dispatch because the queue can span ticks. The assignment, the scheduler's compare and the per-pass decrement all treat the field as the unsigned 32-bit word it is, so −1 blocks like the native word ([fixture](../../../tests/scripting/banter.signs.test.js)).
 
 ### What GA_SELECT checks
 
@@ -49,7 +49,9 @@ With this flag alone, reject a nonzero UnselectableTimer or an immobile actor. I
 
 ## From pair to conversation or voice line
 
-Follow Scriptable/Actor.cpp:3661–3741. [RANDOM_BANTER_DIALOGS](../runtime/game-features.md) is enabled in the classic BG1 profile among the seven listed configurations. In that branch set originator.LastTalker to the target's global ID, generate Interact with the target script name as a quoted argument, append to the ordinary queue and return true. Skip the interaction matrix.
+Follow Scriptable/Actor.cpp:3661–3741 (the interact decode and both branches). [RANDOM_BANTER_DIALOGS](../runtime/game-features.md) is set in one shipped profile only: `unhardcoded/bg1/gemrb.ini:143` reads `RandomBanterDialogs = 1`, while bg2, bg2ee, bgee, how, iwd, iwd2 and pst all read 0. In that branch set originator.LastTalker to the target's global ID, generate Interact with the target script name as a quoted argument, append to the ordinary queue and return true (`HandleInteractV1`, Scriptable/Actor.cpp:3703–3708; `GetPartyComment` is `:3710–3741`). Skip the interaction matrix.
+
+The port vendors bg1's own setup, so a BG1 game takes this branch as GemRB does: `data/unhardcoded/bg1.js:1548` reads `RandomBanterDialogs = 1` against bg2's 0 (`data/unhardcoded/bg2.js:1323`), and `loadGemRBINI` selects it through `GEMRB_INI_BY_TYPE.bg1` (`boot.js:2418–2438,2445`). Only a game type with no vendored set falls back to bg2's setup, and the fallback logs which key was missing (`boot.js:2446–2456`) — that is the one case that reaches the matrix branch where GemRB would take V1. Both halves are pinned: the V1 branch by `packages/engine/test/r1582-actor-interact-cluster.test.js`, the profile selection by `packages/engine/test/bg1-profile.test.js`.
 
 Otherwise read INTERACT using the originator script name as row and the target script name as column. A missing table returns false. Use the resolved field. A literal single asterisk cell returns the table default before decoding (plugins/2DAImporter/2DAImporter.cpp:102–114). With default 0 a raw star thus produces no interaction. A resolved star is still possible, for example when the default itself is a star.
 
@@ -63,7 +65,7 @@ Otherwise read INTERACT using the originator script name as row and the target s
 | C                   |    5 |                55 | Response only, queue the sound                                                    |
 | *                   |    6 |              None | Set LastTalker, bind the target directly to Interact([-1]), insert at queue front |
 
-A dialogue request returns true upon queueing. For voice lines, dispatch the originator first. Only the exact unmodified types 1 and 2 dispatch a target response. Return true even if speech is suppressed. See Scriptable/Actor.h:160–166,382–418 and Scriptable/Actor.cpp:3514–3552.
+A dialogue request returns true upon queueing. For voice lines, dispatch the originator first. Only the exact unmodified types 1 and 2 dispatch a target response. Return true even if speech is suppressed. See Scriptable/Actor.h:160–166,382–418 and Scriptable/Actor.cpp:3514–3551.
 
 For a multi-character cell of length L, select x = 2 × (roll one die with ceil(L/2) sides − 1). Decode character x. For a suffix digit 1, 2 or 3 in position x+1, add that digit shifted left eight bits to the voice type. This selects exactly one slot at base + digit − 1. Suffix 0 or a digit above 3 uses the ordinary three-slot range. A trailing star can occupy the last unpaired position and ignores the offset. The upstream implementation subtracts ASCII zero and only explicitly clears values above 3. Negative results from malformed suffixes have no established portable semantics. No such cells occurred in the four matrices below.
 
@@ -90,15 +92,23 @@ For example 0x38 chooses city. Adding 0x02 makes the day/night row win. Both pre
 
 ## Boredom
 
-Game.cpp:2465–2494 caches the signed Bored Timeout setting on first use, default 3000. Zero disables the check. Cutscene mode suspends it. Combat is absent from the checks here. Increment the signed nextBored counter. At or above integer division of timeout by two, draw k in [1,N]. Test PCs[(k+j) mod N] for j from 0 to N−1. For the first selectable actor request Bored slot 8 with SPECIAL_COUNT choices, reset the counter to zero and stop, regardless of playback success. If no one qualifies subtract one round_size from the counter. This can leave it negative.
+Game.cpp:2465–2494 caches the signed Bored Timeout setting on first use, default 3000. Zero disables the check. Cutscene mode suspends it — and because `CheckBored`
+calls `InCutSceneMode()` with the default `checkDialog = true` (`Game.cpp:2469`;
+`Interface.cpp:2452–2463`), an open dialogue suspends boredom too, exactly as it
+suspends the banter ladder at `:2506`. Combat is absent from the checks here
+(contrast the banter ladder's `CombatCounter` gate at `:2508`). Increment the signed nextBored counter. At or above integer division of timeout by two, draw k in [1,N]. Test PCs[(k+j) mod N] for j from 0 to N−1. For the first selectable actor request Bored slot 8 with SPECIAL_COUNT choices, reset the counter to zero and stop, regardless of playback success. If no one qualifies subtract one round_size from the counter. This can leave it negative.
 
-With four members and k = 1, boredom begins at member index 1 while the party originator and area speaker would use index 0. At default settings the first attempt occurs on increment 1500. For a 90-tick round and no valid actor it returns to 1410. With timeout 5 native integer division makes the first attempt on increment 2. The port rereads the dictionary each call and uses fractional division, so its first attempt is increment 3. The [ledger](../../found-issues.md) tracks that difference.
+`Actor::ResetCommentTime` is where that setting becomes a schedule (`Actor.cpp:11359–11368`): with a nonzero `CFGCache.boredTimeout` it sets `Timers.nextComment` to `GameTime + Roll(5,1000, boredTimeout/2)`; with zero it first zeroes `game->nextBored` and only then sets `GameTime + Roll(10,500,150)`. The key is cached twice with different lifetimes — `UpdateActorConfig` refreshes `CFGCache.boredTimeout` (`Actor.cpp:1583`), while `CheckBored`'s function-local static (`Game.cpp:2467`) is read once per process — so changing the option moves the comment timer and leaves the boredom threshold where it was. `Game::ResetPartyCommentTimes` loops the PCs (`Game.cpp:2456–2460`); the IWD2 `AdvanceTime` action calls it after advancing the clock (`Actions.cpp:5496–5500`), and the actor transitions at `Scriptable.cpp:1408` and `Actor.cpp:3853/3862/5505/8321/9348/9527` re-arm a single actor. The port keeps both caches (`Game.js:1687–1720`, `Actor.js:283`, `:2193–2204`); the wrap is pinned by `r1373-iedword-timer-wrap.test.js` and the `AdvanceTime` rearm by `batch274-game-simple-methods.test.js`.
 
-An eligible party actor executing scripts with nextBored > 100 can reset the counter when it has a current action, BattleSong or ShamanDance and passes GA_SELECT (Scriptable/Scriptable.cpp:329–335). Actor::ResetCommentTime also clears it in the zero-timeout branch. That routine schedules a separate actor-local nextComment at GameTime + 10d500 + 150 for zero timeout, otherwise GameTime + 5d1000 + truncated half timeout (Scriptable/Actor.cpp:11359–11368). Do not use nextComment in place of the party counter.
+With four members and k = 1, boredom begins at member index 1 while the party originator and area speaker would use index 0. At default settings the first attempt occurs on increment 1500. For a 90-tick round and no valid actor it returns to 1410. With timeout 5 integer division makes the first attempt on increment 2, and the setting is read once like the native function-static ([fixture](../../../tests/scripting/banter.signs.test.js)). The even-timeout ladder, the zero-timeout
+early return and the cutscene return are pinned by the [scheduling-gates fixture](../../../tests/scripting/banter.laws.test.js);
+an odd timeout stays unpinned until the port truncates the division.
+
+An eligible party actor executing scripts with nextBored > 100 can reset the counter when it has a current action, BattleSong or ShamanDance and passes GA_SELECT (Scriptable/Scriptable.cpp:329–334). Actor::ResetCommentTime also clears it in the zero-timeout branch. That routine schedules a separate actor-local nextComment at GameTime + 10d500 + 150 for zero timeout, otherwise GameTime + 5d1000 + truncated half timeout (Scriptable/Actor.cpp:11359–11368). Do not use nextComment in place of the party counter.
 
 ## Verbal selection and playback
 
-Initialize VCMap to identity. For each optional VCREMAP row, read a signed source index and unsigned destination, discard out-of-range values and replace that source mapping. Later rows can overwrite earlier assignments. In Actor::VerbalConstant require a positive count and remap the starting index. Except for mapped Die slot 19, reject STATE_CANTLISTEN. Toggle DS_CONSOLE, DS_SPEECH and DS_CIRCLE using XOR with the incoming flags. Response types 4 and 5 also request DS_QUEUE (Scriptable/Actor.cpp:2150–2164,3514–3612).
+Initialize VCMap to identity. For each optional VCREMAP row, read a signed source index and unsigned destination, discard out-of-range values and replace that source mapping. Later rows can overwrite earlier assignments. In Actor::VerbalConstant require a positive count and remap the starting index. Except for mapped Die slot 19, reject STATE_CANTLISTEN. Toggle DS_CONSOLE, DS_SPEECH and DS_CIRCLE using XOR with the incoming flags. Response types 4 and 5 also request DS_QUEUE (Scriptable/Actor.cpp:2150–2164,3514–3611).
 
 - **Creature references.** Count the consecutive valid references starting at the mapped slot, capped by the requested count. The first invalid reference terminates the range. If empty return false. Otherwise select uniformly from the prefix and send the reference to DisplayStringCore. For [101, INVALID, 103] only 101 can play. The JS port represents a missing verbal reference here as −1.
 - **PCStats with SoundSet.** Probe possible sounds backwards from relative slot count−1 to 0. For the first k with a WAV or OGG resource, request a random relative slot in [0,k], pass DS_CONST and DS_RESOLVED and report success. The chosen lower slot is not checked a second time here. A missing middle sound may therefore be selected. If every probe fails, return false. Do not retry the creature reference branch.

@@ -1,5 +1,7 @@
 # MOS and BAM resources backed by PVRZ
 
+[Format fixtures](../../../tests/resources/bitmap-resources.test.js) · [BAM layout](../../../tests/resources/bitmap-resources.bam-layout.test.js) · [BG2:EE census](../../../tests/resources/bitmap-resources.bg2ee.test.js) · [Specification](../index.md) · [Window drawing](../interface/window-drawing.md)
+
 GemRB opens a CHU window's background through its MOS image resource when the
 window's background flag is set
 (`plugins/CHUImporter/CHUImporter.cpp:404–420`).
@@ -23,17 +25,38 @@ window's background flag is set
   - **decompression** — `MOSCV1` (and `BAMCV1`) go through `DecompressStream`
     (`MOSImporter.cpp:13–21`, `BAMImporter.cpp:24–33`, `Plugin.h:46–57`) → `ZLibManager`; the
     port falls back to the installed zlib codec (`setZLibCodec`, wired at boot) and treats a
-    caller's `compression` option as an override. Before round 1512 `parseMosSync` threw
-    "needs a CompressionService" for callers that did not thread one — every one of the retail
-    install's 617 MOS files is a `MOSCV1` container.
+    caller's `compression` option as an override. `parseMosSync` used to throw
+    "needs a CompressionService" for callers that did not thread one — of the retail
+    install's 617 MOS files only 24 are `MOSCV1` containers — 431 are `MOS V1`
+    and 162 `MOS V2` — so the zlib fallback covers those 24, and the V1/V2
+    decoders are the ones that open everything else.
   - **PVRZ pages** — a MOS V2 / BAM V2 block record names a `mos%04d` page that the importer
     opens through gamedata (`MOSImporter.cpp:47–110`, `BAMImporter.cpp:177–231`). The page
     source is installed at boot (`setPvrzPageSource`) and the per-call `scheduler` option wins;
     without it a V2 decode refused with "needs a resource source".
+- The three headers, at their documented offsets (all little-endian; the
+  [fixture test](../../../tests/resources/bitmap-resources.test.js) writes every
+  field by hand). Each number below is relative to the structure its row names — the
+  file for a header, the 28-byte block record for a V2 block — never to the enclosing
+  container:
+
+  | Structure         | Layout                                                                                                                                                                                                                                                       |
+  | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | MOS V1 header, 24 | 0 signature `MOS V1  `, 8 width u16, 10 height u16, 12 columns u16, 14 rows u16, 16 block size u32 (64), 20 palette-table offset u32                                                                                                                         |
+  | MOS V1 tables     | block i's palette at `paletteOffset + 1024·i`; its pixel offset at `paletteOffset + 1024·cols·rows + 4·i`; the bytes start at `paletteOffset + 1024·cols·rows + 4·cols·rows + offset`                                                                        |
+  | MOS V2 header, 24 | 0 signature `MOS V2  `, 8 width u32, 12 height u32, 16 block count u32, 20 block-table offset u32                                                                                                                                                            |
+  | MOS V2/V2 block   | 0 PVRZ page u32, 4 source x, 8 source y, 12 width, 16 height, 20 destination x, 24 destination y                                                                                                                                                             |
+  | PVRv3 header, 52  | 0 signature `0x03525650`, 4 flags, 8 format low u32 (7 = DXT1, 11 = DXT5), 12 format high u32 (0), 16 colour space u32 (0), 20 channel type u32 (0), 24 height u32, 28 width u32, 32/36/40/44 depth, faces, surfaces, mipmaps (each 1), 48 metadata size u32 |
+
+  A V1 block run is `bw × bh` bytes with `bw = w % 64` on the last column (64 when
+  it divides) and the same rule for `bh`, so the edge blocks are narrower, not padded.
+
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
-  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–360`).
+  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–374`). The tile
+  composition those pages feed — WED overlays, TIS tiles and their draw-time order — is
+  [map rendering](../presentation/map-rendering.md)'s (rule 25); this page owns the codecs.
 - Decompression is **not a caller service**. On a non-PVR first word the importer
   calls `DecompressStream` (`PVRZImporter.cpp:18–28` → `Plugin.h:46–57`), which
   inflates the rest of the stream through `CacheCompressedStream` →
@@ -43,7 +66,7 @@ window's background flag is set
   `compression`/`inflate` option is only an override. Requiring every caller to
   thread the service left retail EE tilesets decoding to nothing: `AR0600`'s nine
   PVRZ pages failed with "unsupported file format" and the whole floor composed
-  blank until round 1510.
+  blank until the boot wiring above landed.
 
 The JavaScript importer returns RGBA bytes to its caller. It reports a missing
 page or an out-of-bounds rectangle as an import error so the host can log the
@@ -62,11 +85,46 @@ GemRB indexes `frames[FLTable[i]]` with no bounds check (`AnimationFactory.cpp:3
 the end of the vector. The port reports such a slot as an empty frame instead: `Bam.decodeFrame`/
 `decodeFrameIndices` return `null`, and `AnimationFactory.getFrameWithoutCycle` already yielded
 `null`. A slot that names a frame outside the table without being `0xffff` is still an error (a
-corrupt file). All 17,188 BAMs of the retail install decode cleanly under that law (5.86 M frames).
+corrupt file). The retail install's 17,188 BAMs are 15,104 `BAMCV1` containers, 1,057 `BAM V1` and
+1,027 `BAM V2`. Decoding every cycle-logical frame of the 16,161 V1-family files
+visits 5,860,185 slots, 35,285 of them `0xffff` holes — 5,824,900 real frames — and raises
+no error; the 1,027 BAM V2 files carry 3,740 cycle-logical frames and take the PVRZ block
+path instead. `docs/tests/resources/bitmap-resources.bg2ee.test.js` walks the KEY and parses
+all 17,188 files, so any of these four numbers drifting reddens it.
+
+## BAM V1 header, frame and cycle layout
+
+GemRB `plugins/BAMImporter/BAMImporter.cpp:47–110`. Offsets are relative to the structure the row
+names; all little-endian.
+
+| Structure       | Layout                                                                                                                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header, 24      | 0 signature `BAM V1  `, 8 frame count u16, 10 cycle count u8, 11 transparent palette index u8, 12 frame-table offset u32, 16 palette offset u32, 20 frame-lookup (FLT) offset u32                         |
+| Frame, 12       | 0 width u16, 2 height u16, 4 origin x s16, 6 origin y s16, 8 data offset u32 whose **bit 31 clear means RLE** (`frame.RLE = (offset & 0x80000000) == 0`, `:84`) and whose low 31 bits are the byte offset |
+| Cycle, 4        | 0 frame count u16, 2 first logical frame u16 — for both versions (`:97–98`), so a cycle entry is four bytes, not twelve                                                                                   |
+| Palette, 1 024  | 256 entries of blue, green, red, alpha; an alpha byte of 0 is stored as 255 (`:110–119`), so the palette itself cannot express transparency                                                               |
+| FLT, 2 per slot | one u16 per cycle-logical frame, mapping it to a physical frame; `0xffff` is `index_t(-1)` (see [the lookup slots](#bam-frame-lookup-slots-and-0xffff))                                                   |
+
+The transparent pixel is the header's **byte 11** (`CompressedColorIndex`), not a palette colour and
+not the palette's alpha byte: it is handed to the RLE and paletted pixel formats
+(`BAMImporter.cpp:152,164,170`), and the port's `applyPalette` gives that index alpha 0 while keeping
+its palette RGB — measured on the fixture, index 0 decodes to `0, 255, 0, 0`, not to black. Dimensions are
+unsigned and origins signed (`core/Streams/DataStream.cpp:76–96`, `BAMImporter.cpp:78–79`), so a frame
+may sit at a negative origin.
+
+**Measured on stock BG2:EE `BOLT.BAM`** (a `BAM V1`, 2 745 bytes): frame count 30 at offset 8, cycle
+count 5 at 10, frame table at 24, palette at 404 = 24 + 12·30 + 4·5, FLT at 1 428 = 404 + 1 024, and
+the five cycles at 384 read `(6,0) (6,6) (6,12) (6,18) (6,24)` — six frames each, first frames
+ascending by six. The palette's first entry is `00 ff 00 00`, the pure green an index-0 entry
+usually is. [The layout fixture](../../../tests/resources/bitmap-resources.bam-layout.test.js)
+writes every field by hand and [the BG2:EE census](../../../tests/resources/bitmap-resources.bg2ee.test.js)
+re-reads the same numbers from the installed file.
 
 ## BAM V2 sprite frames
 
-The BAM V2 header gives the frame, cycle and block-table sizes and offsets.
+The BAM V2 header is **32 bytes**: 0 signature `BAM V2  `, 8 frame count u32, 12 cycle count u32,
+16 block count u32, 20 frame-table offset, 24 cycle-table offset, 28 block-table offset
+(`BAMImporter.cpp:43–70`). It carries the frame, cycle and block-table sizes and offsets.
 Each frame stores its origin and dimensions plus a start index and count into
 the shared block table (`plugins/BAMImporter/BAMImporter.cpp:39–99`).
 Both BAM versions read unsigned 16-bit dimensions and signed 16-bit frame
@@ -213,16 +271,23 @@ uses the enclosing size of its child frames when they extend farther.
 Immediate scrolling clamps each origin component between the negative
 overflow and zero. The vertical wheel handler on the scroll view uses one
 bar increment per event regardless of the delta magnitude. The bar itself
-uses the delta in steps (`ScrollView.cpp:15–63,273–358,381–391`,
+uses the delta in steps (`ScrollView.cpp:15–68,273–379,381–390`,
 `ScrollBar.cpp:211–221`).
 
 The browser preview recurses through the nested views in window coordinates
 and clips the content to `ContentRegion`; the scrollbar draws above that
-clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Animated
-scroll transitions remain a future port. GemRB leaves horizontal scrollbar
-attachment unimplemented and handles scroll-view arrow keys with ten-pixel
-deltas gated by `CanScroll`. Its drag handler moves the content by the
-mouse delta while the action button is down (`ScrollView.cpp:116–151,219–234,296–305,360–401`).
+clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,320–336`). Animated
+scroll transitions are ported, not deferred: a nonzero duration starts a
+`PointAnimation` (`ScrollView.cpp:331–352`), `WillDraw`/`DidDraw` draw at the
+interpolated origin and then restore the true one (`:221–234`, `ScrollView.h:34,64`), and the
+port's `scrollTo(point, duration)` with `willDraw`/`didDraw`/`isAnimated` mirrors both
+(`packages/engine/src/core/GUI/ScrollView.js`), pinned by the scroll-view suite's "time-animates
+ScrollTo and only needs redraws while animating" case
+(`packages/engine/test/gui-scrollview.test.js:92`). Horizontal scrollbar attachment is the part
+upstream leaves as a TODO — `SetHScroll` is an empty stub (`:148–152`) and the port keeps
+`hscroll = null`. Arrow keys move by a ten-pixel `amount` gated by `CanScroll` (`:354–378`). Its
+drag handler moves the content by the mouse delta while the action button is down
+(`ScrollView.cpp:116–151,219–233,296–304,360–400`).
 
 ## BAM fonts and plain text layout
 
@@ -268,7 +333,7 @@ occupies its glyph's full dimensions. A glyph taller than the body line
 reserves three extra horizontal pixels, and wrapped lines avoid that
 rectangle (`TextArea.cpp:469–495`). In markup, `[cap]` swaps both the
 font and its colors, while `[color]` changes the foreground and keeps
-the configured background (`GemMarkup.h:65–69`, `GemMarkup.cpp:145–226`).
+the configured background (`GemMarkup.h:63–72`, `GemMarkup.cpp:145–226`).
 The `[int=…]` tag reads a base-zero unsigned integer prefix and narrows it
 to a single UTF-16 code unit for glyph lookup. `[+int=…]` keeps the
 preceding text in the same run when the next tag flushes it
@@ -295,12 +360,12 @@ the `MAGESCHOOL` variable for TLK expansion, and assigns the full
 `GetStatOverview` result to control 45. Level Up uses the same formatter
 with its preview level differences. The blocks run from class titles and
 state icons through combat details, proficiencies, abilities, resistances,
-and weapon style (`GUIScripts/GUIREC.py:68–86,210–212,256–282`,
+and weapon style (`GUIScripts/GUIREC.py:68–86,210–212,256–277`,
 `GUIScripts/GUICommon.py:673–680`).
 Saving throws show the modified value and the difference from the base
 when it changes. Lore clamps at zero, proficiency ranks repeat `+`, and
 zero resistance rows are omitted
-(`GUIScripts/GUIREC.py:447–453,516–559,578–635`,
+(`GUIScripts/GUIREC.py:447–453,516–557,578–635`,
 `GUIScripts/GUIRECCommon.py:611–655`, `plugins/GUIScript/GUIScript.cpp:6122–6132`).
 Effect descriptions are resolved from `statdesc` strrefs by the formatter,
 and the active AI script comes from the actor's class script slot
@@ -312,7 +377,7 @@ a nonzero value. Negative stats are suppressed. BG2 and BG2:EE read
 `MOVE_SILENTLY` for the stealth stat. The native BG2:EE tables retain
 resource priority. The classic demo can fall back to GemRB's GPL
 `thiefscl.2da` and `thiefskl.2da` for the Record and Level Up paths
-(`GUIRECCommon.py:23,481–500`, `GUIREC.py:475–502`,
+(`GUIRECCommon.py:23,483–500`, `GUIREC.py:475–502`,
 `Interface.cpp:395–401,418–422`).
 
 Level Up falls back to the base class when the kit column is absent
@@ -321,7 +386,7 @@ starting and per-level points. `thiefscl` excludes rows with numeric
 zero. During redraw, `skills.2da` controls whether a displayed row's
 buttons can be used. The initial button value is the authored skill index
 from the filtered list, and the handler adds the scroll offset
-(`LUSkillsSelection.py:177–193,223–274,324–358,369–423`,
+(`LUSkillsSelection.py:177–193,223–274,324–358,369–424`,
 `GUIScript.cpp:660–671`).
 
 Skill picker controls vary by game and mode. BG2 and EE Level Up
@@ -337,7 +402,7 @@ default and back/cancel controls. Completing proficiencies opens the next
 applicable child and closes the proficiency window beneath it. A thief's
 skill window stays modal until Done or Back. Back returns to the prior step
 and discards pending skill allocations
-(`DualClass.py:64–95,247–287,321–333,474–485,504–625`).
+(`DualClass.py:64–95,247–287,321–333,474–484,504–625`).
 
 Multiclass headers expand each class's tokens immediately in the order of
 the combined class name, splitting XP across the classes. A kit replaces
@@ -347,7 +412,7 @@ shows the minimum XP for its stored level and reactivates once the new
 class surpasses it. Level Up's forecast applies its level difference before
 the comparison. Level drain reduces the displayed active level and
 selects the drained text (`GUIREC.py:283–394`,
-`GUICommon.py:371–518`, `LUCommon.py:15–25`).
+`GUICommon.py:371–524`, `LUCommon.py:15–25`).
 
 Window checks its own hotkey table before sending key down or key up to
 the focused view. The focus target can decline focus, and a current focus
@@ -357,7 +422,7 @@ closes it. Enter invokes a focused control's default click action when one
 is bound. Window next offers unhandled keys to its own ScrollView before
 its event proxy (`core/GUI/Window.cpp:79–91,293–314,463–483,629–695`,
 `core/GUI/View.cpp:67–74,686–699`, `core/GUI/View.h:218–219`,
-`core/GUI/Control.cpp:70–93,326–333`).
+`core/GUI/Control.cpp:70–92,326–333`).
 
 The scrollbar advances one configured line step on Up and Down while the
 thumb is idle. Left and Right are consumed by a focused vertical bar and
@@ -377,14 +442,14 @@ sends the wheel event to Window. The browser intersects text and focus
 targets with each ancestor's content clip as the window scrolls
 (`core/GUI/Window.cpp:18–29,540–566,673–695`,
 `core/GUI/ScrollView.cpp:65–84,273–287`,
-`plugins/CHUImporter/CHUImporter.cpp:410–475`).
+`plugins/CHUImporter/CHUImporter.cpp:412–475`).
 
 An attached view notifies every ancestor of the addition or removal and
 receives the containing Window reference. Window tracks controls through
 these notifications, so a scrollbar attached to a TextArea retains its
 authored ID. Removing a subtree clears pointer tracking for its descendants
 and offers focus to an eligible remaining control
-(`core/GUI/View.cpp:419–488,534–561`, `core/GUI/Window.cpp:79–119`).
+(`core/GUI/View.cpp:419–488,534–553`, `core/GUI/Window.cpp:79–119`).
 
 A scriptable view's `Window` attribute is the owning `Window` returned by
 `View::GetWindow()`, not its immediate `superView`; nested controls can have a
@@ -398,10 +463,10 @@ order `0, 1, 2, 3, 5, 4`. ScrollViews copy the template, sharing sprites and
 keeping their own values and state. The default bar aligns to the right
 edge and resizes with its viewport. Authored bars replace it, and TextArea
 uses the normal font's line height as its step
-(`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:15–41`,
-`plugins/GUIScript/GUIScript.cpp:2021–2042`,
-`core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–147`,
-`core/GUI/TextArea.cpp:214–235,652–678`).
+(`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:14–39`,
+`plugins/GUIScript/GUIScript.cpp:2021–2041`,
+`core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–146`,
+`core/GUI/TextArea.cpp:214–238,652–678`).
 
 ## Window manager input
 
@@ -434,29 +499,33 @@ A disabled control or a release outside that control cancels the press.
 The browser also cancels it on lost capture
 (`core/GUI/Button.cpp:315–335,460–505`, `core/GUI/Control.cpp:271–294`,
 `core/GUI/Window.cpp:403–419`). The port covers the default click and
-ordinary press state. Repeat timers, drag-and-drop and checkbox or radio
-dictionary updates are pending.
+ordinary press state, and the three laws this section used to list as pending are
+ported and pinned: the held-button repeat timer (`packages/engine/src/core/GUI/Control.js:156–176,300–306,334–345,435–447`,
+by `packages/engine/test/gui-control-actions.test.js:116`), drag-and-drop
+(`Button.js:697–791`, by `packages/engine/test/gui-dragop.test.js:128`), and the
+checkbox/radio dictionary updates (`Button.js:215–233`, by
+`packages/engine/test/gui-dictvar.test.js:75`).
 
 BG2 Records window 2 uses control 1 to load Information window 4 from
 `GUIREC`. Control 24 closes the window and acts as Escape. The underlying
 window and world receive no pointer or keyboard events from the preview
 while the modal is open. The gray modal shadow is a half-transparent black
 pass below the modal art
-(`GUIScripts/GUIREC.py:31–74,666–769`, `core/GUI/Window.h:48–55`,
-`core/GUI/WindowManager.cpp:691–707`). The browser projects modal captions
+(`GUIScripts/GUIREC.py:33–72,666–769`, `core/GUI/Window.h:48–55`,
+`core/GUI/WindowManager.cpp:691–706`). The browser projects modal captions
 into DOM text over the authored art.
 
 Information reads the selected actor's long name and PCStats, plus raw
 totals and truncated shares of the whole party for chapter and lifetime
 kill counts and kill XP. Zero party totals display 0%. Favorites use the
 first maximum count, and their TLK refs come from the spell name and
-identified weapon name (`GUIScripts/GUIREC.py:681–766`,
+identified weapon name (`GUIScripts/GUIREC.py:682–766`,
 `plugins/GUIScript/GUIScript.cpp:5452–5471,5721–5772`). Class titles use
 `CLASTEXT`, `CLASSES` and `KITLIST`, with explicit title, multiclass,
-dual-class and fallen-class branches (`GUIScripts/GUICommon.py:263–431`).
+dual-class and fallen-class branches (`GUIScripts/GUICommon.py:263–430`).
 Time in party subtracts the join date adjusted by away time from the game
 clock. It sets the `GAMEDAYS` and `HOUR` tokens with 7,200 seconds per day
-and 300 per hour (`GUIScripts/GUICommon.py:682–722`,
+and 300 per hour (`GUIScripts/GUICommon.py:682–721`,
 `plugins/GUIScript/GUIScript.cpp:4775–4781`).
 
 ### Biography
@@ -469,10 +538,10 @@ Biography. Escape goes through the Window default. The browser gives focus
 to the biography text when it has content so the reader can scroll with the
 arrow keys. Closing a modal restores the previous preview window's focus
 (`GUIScripts/GUIRECCommon.py:25–28,402–417`,
-`plugins/GUIScript/GUIScript.cpp:6090–6105`, `core/GUI/Window.cpp:18–26,73–77,673–695`).
+`plugins/GUIScript/GUIScript.cpp:6090–6105`, `core/GUI/Window.cpp:18–29,73–77,673–695`).
 
 New BG2 characters use the default biography at TLK reference 33347
-(`GUIScripts/bg2/CharGenEnd.py:103–110`). Built-in biographies resolve through
+(`GUIScripts/bg2/CharGenEnd.py:105–110`). Built-in biographies resolve through
 the game TLK. Custom biographies use the current save's
 [auxiliary talk table](../persistence/save-files.md#save-local-talk-table) when it is
 mounted (`plugins/TLKImporter/TLKImporter.cpp:363–372`).
@@ -506,4 +575,4 @@ the actor's model-specific `MPALETTE` colors. The button draws these as a
 composite, with the BAM hotspots positioned relative to the control origin.
 (`plugins/GUIScript/GUIScript.cpp:3432–3499`,
 `plugins/PLTImporter/PLTImporter.cpp:22–72`,
-`core/CharAnimations.cpp:2989–3029`, `core/GUI/Button.cpp:203–221`.)
+`core/CharAnimations.cpp:2989–3028`, `core/GUI/Button.cpp:203–221`.)

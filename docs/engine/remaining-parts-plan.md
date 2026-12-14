@@ -11,6 +11,11 @@ Related plans: [full-port roadmap](archive/full-port-roadmap.md) (waves and per-
 [parity re-check plan](parity-recheck-plan.md) (audit method), [boot plan](plans/boot-plan.md) (UI
 strategy).
 
+Each numbered entry below narrates one round in the order it ran, so the `Next:` inside an entry names
+the slice that round handed on, not work still waiting: the later round that took it up is narrated
+further down the file. Paths under `grb-tmp/` are named as they were — the directory is gitignored, so
+a probe is not in a fresh checkout.
+
 ---
 
 ## 1. Starting point (snapshot at r1766)
@@ -27,6 +32,11 @@ strategy).
 | `verified` markers with no real test | **491** (470 name no test, 21 name a missing test file)                                                   | same                                                                  |
 | Seam-kind partials outside must-port | 16 GUI files (`View`, `Window`, `WindowManager`, `TextArea`, `Font`, `EventMgr`, `GUIScriptInterface`, …) | `port-manifest*.json`, `kind: "seam"`                                 |
 | Deferred game targets                | IWD2:EE, then PST:EE (AGENTS.md "Default target and sequencing")                                          | wave 16 `W16-S4-02` deferral                                          |
+
+Every figure in this table is **r1766's**, kept as the plan's baseline. One caveat on the LOC
+figures: they were produced before wave 39 fixed the ledger's line count, which counted the
+empty tail after a file's final newline and so overstated every file by one line (492 in all
+across the oracle). The live number is the generated [port report](port-status.md) and is deliberately not repeated here: rule 7 keeps progress in one place, and a snapshot that starts tracking the present is no longer a baseline.
 
 ### 1.1 What "missing" means now
 
@@ -48,15 +58,17 @@ These ledger notes were spot-checked against the tree for this plan:
 - `core/Scriptable/Actor.cpp` (ledger 95 %) says that `CheckSilenced`, `ConcentrationCheck`,
   `HandleCastingStance`, `CureInvisibility`, `ResetCommentTime`, `WMLevelMod` and
   `wildSurgeMods`/`WSTC` are "not ported yet". All of them exist: for example `checkSilenced()` at
-  `packages/engine/src/core/Scriptable/Actor.js:2130` and `concentrationCheck()` at `:2143`.
+  `packages/engine/src/core/Scriptable/Actor.js:2208` and `concentrationCheck()` at `:2221`.
 - `core/Interface.h` (ledger 44 %) lists `GetRumour`, `CanUseItemType`, `GetListFrom2DA`,
   `SanitizeItem`, `ResolveRandomItem` and autopause as unported. All of them resolve in the engine,
-  but several live in `boot.js` / `index.js` rather than `core/Interface.js`. That may break the
-  "one canonical home" rule, which §3.3 checks.
-- `core/Game.cpp` (ledger 81 %) says "banter/weather later stages", but `Game.js:133–140` carries
-  the `Game.cpp:72–73` weather particle system, and banter is pinned by `game-banter.test.js`.
+  and the §3.3 move has since put every definition in `core/Interface.js` (`getRumour` `:1221`,
+  `canUseItemType` `:1017`, `sanitizeItem` `:2858`), with `boot.js` keeping only the injection wiring.
+- `core/Game.cpp` (ledger 81 %) says "banter/weather later stages", but `Game.js:152–158` carries
+  the `Game.cpp:73–74` weather particle system, and banter is pinned by `game-banter.test.js`.
 - PST `Overlay`, which the ledger lists as missing, is ported at `PSTOpcodes.js:669`.
-- `port-status.md` still prints "Round **1617** · 2026-11-29" in its header after r1766.
+- `port-status.md` printed "Round **1617** · 2026-11-29" in its header after r1766; the generator now
+  takes the round from the decision log (`latestRound()` in `scripts/port-status.mjs`), so the header
+  follows the log instead of the hand-kept `meta.round` and cannot stall that way again.
 
 Conclusion: the 12,334 remaining LOC cannot be trusted to size the work. Re-baseline first, then
 plan rounds against the measured figure.
@@ -157,9 +169,10 @@ Permanent tooling with its own `scripts/port-depth.test.js` (rule 8):
      read**, never a verdict, and a depth is only meaningful next to the file's own body-LOC ceiling
      (`depth ÷ (body LOC ÷ file LOC)`).
 
-4. **Output:** a per-file table under `grb-tmp/port-depth/` while the tool is being built. Once it
-   is stable, add a generated section to `port-status.md`, written by `port-status.mjs` like the
-   other generated sections. Compute `depthPercent` = Σ(min(1, JS branches / upstream branches) ×
+4. **Output:** `scripts/port-depth.mjs` prints the per-file table today (`npm run check:depth`);
+   a round may still drop a scan under `grb-tmp/`, but that directory is gitignored, so the
+   durable form is the generated section in `port-status.md`, written by `port-status.mjs` like
+   the other generated sections. Compute `depthPercent` = Σ(min(1, JS branches / upstream branches) ×
    upstream LOC) / file LOC. Store it in the manifest next to the hand `portPercent`, then replace
    `portPercent` with it.
 5. **Bounds** (rule 21): use a linear scan with a brace-depth counter that clamps at end of file. Do
@@ -208,7 +221,7 @@ gap pinned". Next phase: §6.
 Order (re-sorted after the r1767 depth census, plan §3.4): the same three impact tiers as before —
 files the boot → play loop runs every frame, then files reached by common actions, then rare paths —
 but **inside each tier the rows are ordered by measured remaining depth** (upstream LOC whose function
-bodies the port does not yet mirror; the figures live in [port status](port-status.md) "Measured depth"
+bodies the port does not yet mirror; the **live** figures live in [port status](port-status.md) "Measured depth"
 and never in this file). Inside a file, take the census's `SHALLOW`/`FEATURE-DROP`/`STUB` functions in
 caller order: callees first, so each pin runs against ported callees.
 
@@ -230,7 +243,7 @@ Two order changes the measurement forced. Both are questions to settle by readin
 | 1.4                                | `core/Map.cpp` + `.h` → `Map.js`                    | 352 + 207                   | **Done r1817** ([audit](archive/audits/audit-map-2026-12-06.md)): r1774's slice plus **M-1/M-2** — the two "debug raster" rows were host seams, now engine code: `DrawDebugOverlay` (palettes + block loop + selection waypoints, upstream's SIDEWALL-index/16-entry-material/254-stop quirks pinned) and `DrawWallPolygons` (disabled/live/cover-anims colours, `WF_BASELINE` line). **M-3** the census now reads a cite list that names its file once. 27 flags/0 unresolved/56.3 % → **10/0/59.2 %**, the survivors all measurement artifacts (overload merges, compact bodies); `Spawns::Get` folded (no global singleton). Pins: `r1817-map-debug-rasters.test.js`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `map-*.test.js`; AR0602/AR0400 from [test zones](verification/test-zones.md)              |
 | 1.5                                | `core/Game.cpp` + `.h` → `Game.js`                  | 498 + 61                    | **Done r1819** ([audit](archive/audits/audit-game-2026-12-06.md)): r1775's slice plus the accessor census (21 flags → **10/0**, depth 51.2 → 52.4 %) and the `AdvanceTime` pins (`r1819-game-advancetime.test.js`: hour bucket, heal-only suppression, regeneration vs con rate, fatigue timers, tileset movie, familiar move). Two readings recorded so they are not re-opened: `healOnly` is upstream's dictionary 99 (the port keeps it in a `#restHealOnly` flag because the `getDictionary` seam has no writer), and the transition movie table is named for the state it _leaves_. **GM-1 disproven** (`getPC(onlyAlive)` indexes the array; the r1694 pin was right). Banter is pinned in `game-banter.test.js`, the rest/dream chain in `r1594-game-rest-cluster.test.js`; the PST maze stays deferred to §11.                                                                                                                                                                                                                                                                                                                           | `game-banter.test.js`, `r1819-game-advancetime.test.js` (the planned `game-time.test.js`) |
 | **Common actions**                 |                                                     |                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |                                                                                           |
-| 1.6                                | `core/EffectQueue.cpp` + `.h` → `OpcodeRegistry.js` | 126 + 50                    | **Done r1820** ([audit](archive/audits/audit-effectqueue-2026-12-06.md) §6): r1776's slice plus the whole-file revisit — **0 flags, 0 unresolved, 1 folded**; depth 52.8 → **58.3 %**, and the file's _ceiling_ measured at **60.4 %** (only 1522 of its 2521 lines are body LOC), i.e. 96.6 % of the reachable depth. Two census defects fixed with tests: the cite search could not reach a relocated module (9 rows mis-paired) and a cite-proven overload merge was still called an artifact. One cite corrected (`CountEffects` 2211–2234 → `326–335,2211–2227` — the old span covered `GetEffectOrder`), 10 missing twin-span doc cites filled, D-4b closed for this file. The residual rows are `AddEffect`'s dispatch (asserts + the factored `applyAndKeep`), `Cleanup`, `CheckProbability` and the one-line ref wrappers, each read branch by branch. "Plugin-specific helpers later stages".                                                                                                                                                                                                                                          | `effectqueue.test.js`, new `r1820-effectqueue-ref-overloads.test.js`                      |
+| 1.6                                | `core/EffectQueue.cpp` + `.h` → `OpcodeRegistry.js` | 126 + 50                    | **Done r1820** ([audit](archive/audits/audit-effectqueue-2026-12-06.md) §6): r1776's slice plus the whole-file revisit — **0 flags, 0 unresolved, 1 folded**; depth 52.8 → **58.3 %**, and the file's _ceiling_ measured at **60.4 %** (only 1522 of its **2 520** lines are body LOC), i.e. 96.6 % of the reachable depth. Two census defects fixed with tests: the cite search could not reach a relocated module (9 rows mis-paired) and a cite-proven overload merge was still called an artifact. One cite corrected (`CountEffects` 2211–2234 → `326–335,2211–2227` — the old span covered `GetEffectOrder`), 10 missing twin-span doc cites filled, D-4b closed for this file. The residual rows are `AddEffect`'s dispatch (asserts + the factored `applyAndKeep`), `Cleanup`, `CheckProbability` and the one-line ref wrappers, each read branch by branch. "Plugin-specific helpers later stages".                                                                                                                                                                                                                                     | `effectqueue.test.js`, new `r1820-effectqueue-ref-overloads.test.js`                      |
 | 1.7                                | `core/GUI/GameControl.cpp` + `.h`                   | 59 + 104                    | **Done r1821** ([audit](archive/audits/audit-gamecontrol-2026-12-06.md) §5): **0 flags / 0 unresolved / 1 folded**; depth 65.8 % against the file's **66.5 % body-LOC ceiling** (98.9 % of reachable). The seven flags were documentation, not artifacts: four draw-path spans cited a _different_ body (`DrawFormation` `:155–170` → `:241–247`, the Movable reticle `:382–388` → `:397–404`, `DrawTargetReticles` `:390–413` → `:625–649`, `DrawTrackingArrows` `:424–440` → `:557–574`), `HandleDoor` ran two lines past its brace, and three functions carried **two** `/** */` blocks from an annotation pass that prepended instead of merging (new `lessons-learned.md` rule). One real gap: `OnMouseOver`'s `PulsateBorder` was a `services.pulsateBorder` hook `boot` wired to `null`, so the portrait-button pulse never ran — now engine code (`pulsatePortraitBorder` + the `PORTWIN`/`GetControl` lookup, seam deleted, `r1821-gamecontrol-pulsate-border.test.js`, mutation-checked). New instrument: `port-depth --cite-outside` (report-only), which found the class; repo-wide it reports 369 cites in 26 files (ledger CIT-1). | `gamecontrol-*.test.js`, new `r1821-gamecontrol-pulsate-border.test.js`                   |
 
 | 1.8 | `core/Projectile.cpp` + `.h` → `Projectile.js` | 135 + 92 | **Done r1778** ([audit](archive/audits/audit-projectile-2026-12-06.md)): 71 rows, 0 unresolved, 64.8 % depth; the 8 flags read — 2 are documented overload merges (`SetTarget`, `LineTarget`), 1 was the census's constructor mis-pairing (**D-1**, fixed: class-aware pairing, 9 rows re-paired, 6 depths up), 5 were cite-off-by-N (fixed). `SpawnChild`/`SecondaryTarget`/`Payload`/`GetNextExplosionState` read line-for-line against their spans; no gap found. | `projectile-*.test.js` |
@@ -262,31 +275,39 @@ file lands, a test fails or the ledger's `pending` queue names one. The per-row 
 
 ## 5. Phase 2 — FXOpcodes depth (largest single block; ~20–30 rounds) — **CLOSED r1810**
 
-`:plugins/FXOpcodes/FXOpcodes.cpp` has 8,678 LOC and **334** `EffectDesc` rows, **333 of them bound**
+`:plugins/FXOpcodes/FXOpcodes.cpp` has **8 677** LOC and **334** `EffectDesc` rows, **333 of them bound**
 to a JS body. The matrix is committed:
 [`audit-fxopcodes-depth-2026-12-06.md`](archive/audits/audit-fxopcodes-depth-2026-12-06.md).
 
 - §5.1 step 1 (r1788): **320/334** rows resolve to a BG2:EE `effects.ids` number (GemRB's vendored
   `bg2ee` table); **274** are used by shipped BG2:EE data (2,867 ITM + 1,648 SPL + 559 EFF walked
   through `chitin.key`, 0 parse failures).
-- §5.2 exit criterion: **274/274 used rows name a test** (0 used-but-unpinned, matrix §4). The 21
-  pinned-name gaps left in the matrix are ids the BG2:EE data never resolves (other games' names) and
-  are out of this criterion by definition; they are listed in matrix §4 for the IWD2/PST phases.
+- §5.2 exit criterion: **274/274 used rows name a test** (0 used-but-unpinned, matrix §4). **24**
+  BG2:EE-resolved rows still name no test (all `use=0`, so none is a data-reachable gap); the matrix's
+  `299/320` arithmetic says 21 and its own table says 24 — the table is the record. The 14 names
+  BG2:EE never resolves are listed at the end of matrix §4 and belong to the IWD2/PST phases.
 - The flagged list is down to **8 rows / 10 flag instances**, all read and all artifacts of
-  indirection (r1786, matrix §2.1). The 76 `UNCITED` rows were cite hygiene, closed r1787 (§2.2).
-- Rounds r1788–r1810 pinned the 274 rows in 20 batches and found five engine defects on the way:
-  FX-10, FX-13, FX-14, FX-15, FX-16, FX-17 (`found-issues.md`, all fixed with their pins).
+  indirection (r1786, matrix §2.1). The 76 `UNCITED` rows were cite hygiene, closed r1787 (§2.2). Two read `UNCITED` again —
+  `CurrentHPModifier` and `Bounce:School`, whose only cite is the comment line above the body
+  (`handlers.js:5629`, `:1413`); the census's in-body rule cannot see those, and both laws are complete.
+- Rounds r1788–r1810 pinned the 274 rows in 20 batches and found **six** engine defects on the way:
+  FX-10, FX-13, FX-14, FX-15, FX-16, FX-17 (`found-issues-archive.md`, all fixed with their pins).
 
 ### 5.1 Method
 
-1. **Build the opcode matrix** with `port-depth.mjs --opcodes FX`. Each row is: EffectDesc name,
+1. **Build the opcode matrix** with `node scripts/port-depth.mjs plugins/FXOpcodes/FXOpcodes.cpp`
+   (an opcode plugin is detected from its `EffectDesc` table, so one command produces the
+   Name → fx_fn → JS-handler matrix). Each row is: EffectDesc name,
    upstream `fx_*` span, JS handler, opcode number, the `effects.ids` symbol in BG2:EE data
    (resolved or not), the flags (`EFFECT_NO_ACTOR`, `EFFECT_SPECIAL_UNDO`, …), the census flags
    from §3.1 and the pinning test. Write it to `docs/engine/archive/audits/audit-fxopcodes-depth-<date>.md` before
    fixing anything (rule 20).
 2. **Order:**
    1. Opcodes that BG2:EE's `effects.ids` resolves **and** that appear in BG2:EE SPL/ITM/EFF data.
-      Count usage with a one-off guarded probe in `grb-tmp/`, not with permanent tooling.
+      Usage is counted by a one-off script of the round's own — a `grb-tmp/` file, gitignored,
+      so no later reader inherits it — over two committed inputs: BG2:EE `effects.ids` and its
+      SPL/ITM/EFF records, streamed with `docs/tests/indexed-bg2ee.js`. Permanent tooling is not
+      the answer here; `scripts/review-queue.mjs` is the same idea for action handlers.
    2. Opcodes BG2:EE resolves but its data does not use.
    3. Opcodes only other games resolve. These go after §10/§11 unless they are shared helpers.
 3. **Families** (one or two per round, so fixtures can be shared): stat modifiers and the
@@ -308,7 +329,8 @@ to a JS body. The matrix is committed:
 
 Every BG2:EE-resolved FX opcode has no census flag, or a recorded reason. The opcode matrix is
 committed, and every row names an existing test.
-**Post-close read, r2050.** The opcode matrix was re-censused: `FXOpcodes.cpp` carried 8 flags over 334 rows
+**Post-close read, r2050.** The opcode matrix was re-censused: `FXOpcodes.cpp` carried **9 flags over 334 rows**
+(`SHALLOW=6 · FEATURE-DROP=1 · UNCITED=2`)
 (48.3 %) and every one is a **look-up artefact**, not missing behaviour — two factory rows keep their law in
 the `pre` function they are handed, one handler's `RULES_3ED` arm is a named helper, one's `IWD_MAP_DIMENSIONS`
 choice is boot's `panicFlee` seam, and four are faithful compressions. Two of those were the instrument's
@@ -317,8 +339,9 @@ the regular path), and a factory row now also reads the bodies of the identifier
 (`parseHandlerExpr` gained `args`). Engine-wide FEATURE-DROP went 8 → 5 with nothing increasing; the one
 remaining opcode FEATURE-DROP is the boot seam, recorded rather than taught to the scanner. The same pass
 re-derived `PSTOpcodes.js`'s **19 stale handler spans** (GUI-5 drift), so that plugin is now **clean** —
-and with `IWDOpcodes` clean since r2047, all three opcode plugins are flag-free except FXOpcodes' four
-recorded compressions plus that seam.
+and with `PSTOpcodes` clean, the three opcode plugins are flag-free except FXOpcodes' nine flags and
+`IWDOpcodes`' single `SHALLOW` row — `ChillTouchPanic`, a faithful compression (`IWDOpcodes.cpp:496–515`
+→ `IWDOpcodes.js:209–215`, every branch present), which the census's LOC ratio flags, not the behaviour.
 
 ---
 
@@ -350,12 +373,12 @@ five faithful rows read `SHALLOW`: a preprocessor directive counted as a branch,
 counted as platform facts. Both files now report **0 flags, 0 unresolved, 0 stray cites**:
 `SDLVideo.cpp` 59.4 % of a 63.9 % body-LOC ceiling, `SDL20Video.cpp` 47.9 % of 50.2 %.
 
-| File                                                                          | Ledger remaining | Work                                                                                                                                                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**                             | 350 + 87         | Done: 30.8 % at the close (26.7 % after the r1826 honest baseline), 0 unresolved, 1 folded, 1 flagged (CFBundle `BundlePath`) — [audit-vfs-2026-12-06.md](archive/audits/audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam.                                     |
-| ~~`plugins/TLKImporter/TlkOverride.cpp`~~ **CLOSED r1823**                    | 10               | Done: compaction recorded as the deviation ([audit](archive/audits/audit-tlkoverride-2026-12-06.md)) — no in-place allocator, the compact writer replaces `ClaimFreeSegment`/`ReleaseSegment`, boot opens the save pair for `GetAuxHdr`/`GetAuxTlk`; 0 unresolved, 3 `SHALLOW` rows answered.                                    |
-| ~~`plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`~~ **CLOSED r1824** | 50 + 42          | Done: 22.4 % of a 37.2 % body-LOC ceiling and 32.8 % of 49.4 % — the remainder is FreeType/iconv. Seam contract documented, kerning truncation + missing-glyph alias pinned, stale Import/Close/GetFont folds deleted ([audit](archive/audits/audit-ttf-2026-12-06.md)).                                                         |
-| ~~`plugins/SDLVideo/SDLVideo.cpp` + `SDL20Video.cpp`~~ **CLOSED r1826**       | 50 + 112         | Done: 59.4 % / 47.9 % of their 63.9 % / 50.2 % ceilings, 0 flags. The KMSDRM probe is ported behind a proxy `getWindowWMInfo` hook; `BUILD_DEFINES` and directive-blanking fixed the census ([audit](archive/audits/audit-sdl-drivers-2026-12-06.md)). Rule 23 held throughout: the proxy changed, never the driver's semantics. |
+| File                                                                          | Ledger remaining | Work                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~`core/System/VFS.cpp` + `.h`~~ **CLOSED r1822**                             | 350 + 87         | Done: 30.8 % at the close (26.7 % after the r1826 honest baseline), 0 unresolved, 1 folded, **3 flags at the r1826 baseline, each a recorded boundary** (CFBundle `BundlePath`; the native mmap pair `readonly_mmap`; `DirectoryIterator`'s OS surface) — [audit-vfs-2026-12-06.md](archive/audits/audit-vfs-2026-12-06.md). mmap pair stays the recorded r1288 deviation; OS surface is the injected filesystem seam. |
+| ~~`plugins/TLKImporter/TlkOverride.cpp`~~ **CLOSED r1823**                    | 10               | Done: compaction recorded as the deviation ([audit](archive/audits/audit-tlkoverride-2026-12-06.md)) — no in-place allocator, the compact writer replaces `ClaimFreeSegment`/`ReleaseSegment`, boot opens the save pair for `GetAuxHdr`/`GetAuxTlk`; 0 unresolved, 3 `SHALLOW` rows answered.                                                                                                                          |
+| ~~`plugins/TTFImporter/TTFFont.cpp` + `TTFFontManager.cpp`~~ **CLOSED r1824** | 50 + 42          | Done: 22.4 % of a 37.2 % body-LOC ceiling and 32.8 % of 49.4 % — the remainder is FreeType/iconv. Seam contract documented, kerning truncation + missing-glyph alias pinned, stale Import/Close/GetFont folds deleted ([audit](archive/audits/audit-ttf-2026-12-06.md)).                                                                                                                                               |
+| ~~`plugins/SDLVideo/SDLVideo.cpp` + `SDL20Video.cpp`~~ **CLOSED r1826**       | 50 + 112         | Done: 59.4 % / 47.9 % of their 63.9 % / 50.2 % ceilings, 0 flags. The KMSDRM probe is ported behind a proxy `getWindowWMInfo` hook; `BUILD_DEFINES` and directive-blanking fixed the census ([audit](archive/audits/audit-sdl-drivers-2026-12-06.md)). Rule 23 held throughout: the proxy changed, never the driver's semantics.                                                                                       |
 
 ---
 
@@ -574,7 +597,8 @@ then fix and pin with mutation-checked tests. Order by player impact:
    The two easy-to-invert laws were re-derived from the oracle and confirmed: a summon keeps
    `EA > GOODCUTOFF` / `< EVILCUTOFF`, an enemy-of-type keeps `EA > EVILCUTOFF` / `< GOODCUTOFF`.
 2. `GSUtils.js`: about 60 `*Core` bodies and about 6,600 lines of action/trigger plumbing.
-   **Progress r1853 (first sweep).** The file is 2,462 lines / 66 exports here; 58 exports are named by a
+   **Progress r1853 (first sweep).** The file was 2,462 lines / 66 exports then (2 532 lines today, so
+   re-run the symbol scan before quoting an export count); 58 exports are named by a
    suite and **8 never were** — found by a symbol scan, not by `verify-status` (their markers use the
    `— verified:` spelling, which the counter does not parse). Read + pinned: `playSequenceCore` (the
    AWAKE↔EMERGE swap, the animation fallback, the PST non-blocking branch, the wait duration),
@@ -1039,7 +1063,9 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `gui-dualclass.test.js` and nineteen `r189x`/`r19xx` pin files, plus `r1641-levelup-hp`), with
    `levelUpChrome(svc)` (GUIScripts/LevelUp.js:179) carrying the game-family branches.
 2. **`CREImporter` write path** — closed **by measurement** this round: BG2:EE's `Creature.bif` holds
-   **3205 CRE entries and all 3205 are `CRE V1.0`** (probe under `grb-tmp/`), which is exactly what
+   **3205 CRE entries and all 3205 are `CRE V1.0`** — re-measured 2026-12-14 by walking
+   `chitin.key` type `0x03f1` through every BIFF (the whole install holds 4,735 CREs across 14
+   BIFFs, also all `CRE V1.0`), which is exactly what
    `putActor`/`serializeCre` writes and what `ee-real-data.test.js` re-checks byte-for-byte. Versions
    V1.2 (PST) and V2.2 (IWD2) are _not_ needed for the BG2:EE target; the writer refuses them with a
    logged `UnsupportedFormatError` naming the version it cannot write (rule 12), so they fail loudly
@@ -1241,7 +1267,8 @@ not host work.
    from 15 to 0; `--cite-outside` still lists 16 cross-function cites inside `DispatchEvent`'s and
    `onMouseLeave`'s doc blocks (the same documented instrument limit). `ScrollView.cpp` and
    `Control.cpp` census clean, so the seam set's remaining work is the cite sweeps of the files not
-   yet read plus the GUI-6 autoresize law and the tooltip/cursor stand-in retirements.
+   yet read plus the tooltip/cursor stand-in retirements. The autoresize flag law this paragraph used to
+   list as remaining is pinned (`r1935-view-resize.test.js`, finding GUI-6, archived).
    **View.cpp's frame law corrected r2048** (**VIEW-1**, `found-issues.md`): r1931/r1935 had accepted the
    port's one-method `setFrame` fold as faithful, but upstream runs `SetFrame` as two steps with their own
    early returns (`View.cpp:604–632`) — the fold never called `OriginChanged` (`:618`, a virtual with no
@@ -1280,12 +1307,12 @@ Each capability still needs proxy code in `@grb/sdl`, a web adapter in
 
 ### 9.2 Pending-queue P3 items (`port-manifest.json → pending`) — **verified r1927**
 
-| Item                                       | Status / plan                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Area script pass dependencies              | **Verified r1927**: `Actor::CheckOnDeath`/`DestroySelf` (`Actor.cpp:5783–5920`) are ported (`Actor.js:5474`, `:6005`) and pinned by `r1553-actor-checkondeath.test.js`; `Map::UpdateScripts` (`Map.cpp:424–646`) is `Map.js:815` and drives `checkOnDeath` at `:918`. INI spawns stay PST/IWD-only (§10/§11). |
-| PathFinderScheduler worker-thread loop     | Port only if profiling shows a frame-time problem (unchanged). If it does, use a Worker in `@grb/platform-*` behind the existing scheduler seam and record it in `decisions.md`.                                                                                                                              |
-| VVC rotated/sequenced subset (P0 residual) | **Verified r1927**: no upstream construct carries that name. The VEF/VVC phase machine — `P_ONSET`/`P_HOLD`/`P_RELEASE`, `SetPhase` (`ScriptedAnimation.cpp:314–326`), `UpdatePhase` (`:435–516`) — is ported in `ScriptedAnimation.js:53,301,506`.                                                           |
-| Remaining preservation parsers             | Port each when its first consumer needs it (unchanged): BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV. Movies and sounds stay deferred under the boot plan; ACM renaming waits for the audio milestone.                                                                                                   |
+| Item                                       | Status / plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Area script pass dependencies              | **Verified r1927**: `Actor::CheckOnDeath`/`DestroySelf` (`Actor.cpp:5783–5920`) are ported (`Actor.js:5555`, `:6116`) and pinned by `r1553-actor-checkondeath.test.js`; `Map::UpdateScripts` (`Map.cpp:424–646`) is `Map.js:830` and drives `checkOnDeath` at `:921`. INI spawns stay PST/IWD-only (§10/§11).                                                                                                                                                                          |
+| PathFinderScheduler worker-thread loop     | Port only if profiling shows a frame-time problem (unchanged). If it does, use a Worker in `@grb/platform-*` behind the existing scheduler seam and record it in `decisions.md`.                                                                                                                                                                                                                                                                                                       |
+| VVC rotated/sequenced subset (P0 residual) | **Verified r1927**: no upstream construct carries that name. The VEF/VVC phase machine — `P_ONSET`/`P_HOLD`/`P_RELEASE`, `SetPhase` (`ScriptedAnimation.cpp:314–326`), `UpdatePhase` (`:435–516`) — is ported in `ScriptedAnimation.js:53,301,506`.                                                                                                                                                                                                                                    |
+| Remaining preservation parsers             | **Re-measured this wave**: of the parsers this row used to list, INI, MVE, WBM, OGG, PVRZ, TTF, MUS and WAV are ported (`INIImporter`, `MVEPlayer`, `MoviePlayer`, `OGGReader`, `PVRZImporter`, `TTFImporter`, `MUSImporter`, `WAVReader`); only **BIO, SRC and CHR** are still unported, each to land with its first consumer. Movies and sound are ported (AGENTS.md's selection rule), so nothing here stays deferred on their account; ACM renaming waits for the audio milestone. |
 
 **LB-1 (r1928)** — the generated report now carries a **Method presence (measured)**
 table beside the hand `portPercent` (`scripts/port-methods.mjs` exports `censusMethods()`;
@@ -1409,8 +1436,8 @@ The order follows AGENTS.md "Default target and sequencing".
    (`:1499–1505`), the `IWD2_SCRIPTNAME` name override (`:1131–1136`) and the `RULES_3ED` actor block
    (`:1137–1161` — MC flags, `EA_EVILCUTOFF`, the difficulty margin, the ar6104 `Troll_11` hack). The
    `RULES_3ED` pin found and fixed `SC-1` (`found-issues.md`): a nameless CRE carried `undefined` as its
-   script name. **Next: the IWD2 CRE version `V2_2`** — `exportCreature` still throws the logged
-   `UnsupportedFormatError` (`CREImporter.js:483–484`). **Split r1963** into three sub-items, because
+   script name. **Next: the IWD2 CRE version `V2_2`** — `exportCreature` still throws the named
+   `UnsupportedFormatError` (`CREImporter.js:751–754`). **Split r1963** into three sub-items, because
    the design work showed the layout cannot be ported blind:
    - **2a — the layout spec (DONE r1963).** [`mechanics/resources/cre-v2-2.md`](mechanics/resources/cre-v2-2.md) carries the whole
      record: the dispatch table (`CREImporter.cpp:461,479–489,874–906`), the fixed part byte by byte
@@ -1420,17 +1447,18 @@ The order follows AGENTS.md "Default target and sequencing".
      the stored signature (`creVersionFromSignature`, pinned by
      `r1963-cre-version-signature.test.js`) so a future V2.2 body can never be written back with the
      BG2 layout.
-   - **2b — the reader (blocked on one byte sample).** GemRB and NearInfinity disagree by **two
-     bytes** about where the EA/class/scriptname tail starts (894 vs 892); IESDP's page stops before
-     that region, so it cannot arbitrate, and there is no IWD2 data in `_blobs_`. One real IWD2 CRE
-     settles it in a minute (§4 of the spec says exactly which field to look at). **Ask the owner for
-     an IWD2:EE install** — it unblocks 2b, item 3's live checks and item 6's exit criteria at once.
+   - **2b — the reader (layout settled 2026-12-13; implementation open).** The two-byte
+     disagreement this item used to wait on is closed: the spec's §4 sums GemRB's own reads
+     (`CREImporter.cpp:1599–1602`, `core/Scriptable/Actor.h:351–352`) and lands EA at **892**, the
+     global/local ids at 904/906 and the scripting name at 908, matching NearInfinity — so no IWD2
+     sample is needed to fix the layout. **An IWD2:EE install is still what item 3's live checks and
+     item 6's exit criteria need.**
    - **2c — the writer** (`PutActorIWD2`/`PutHeader` V2.2), after 2b's byte fidelity is pinned.
 
    Until 2b, the reader refuses `CRE V2.2` with a logged, named error rather than half-decoding it.
 
 3. **IWDOpcodes depth** (1,687 LOC left) — **coverage verified complete r1963b; depth only.**
-   Measured line-aware against `IWDOpcodes.cpp:307–322`: 113 registered = 113 active upstream rows (the
+   Measured line-aware against `IWDOpcodes.cpp:162–311`: 113 registered = 113 active upstream rows (the
    114th, `PreventAISlowDown`, is commented out upstream), no duplicates, and **all 370 names in IWD2's
    `effects.ids` resolve** across the FX/IWD/PST tables the boot installs. `IWD-1` in
    [`found-issues.md`](found-issues.md) records the wrong first measurement (a single-line regex) and how
@@ -1459,7 +1487,7 @@ The order follows AGENTS.md "Default target and sequencing".
 5. **GUIScripts:** port `GUIScripts/iwd2/*` window by window — **42 authored files, 0 ported before
    r1965**. The seam they need is now in place instead of being improvised per file: GemRB puts the
    generic `GUIScripts/` dir on `sys.path` and inserts the game's own dir _before_ it, aliasing
-   `how`→`iwd` and `bg2ee`/`bgee`→`bg2` (`GUIScript.cpp:13232–13245`); the port mirrors that as
+   `how`→`iwd` and `bg2ee`/`bgee`→`bg2` (`GUIScript.cpp:13231–13237`); the port mirrors that as
    `GUI_SCRIPT_GAME_DIR` + `GAME_SCRIPT_MODULES` + `resolveGuiScriptModule` in `boot.js`, with the
    engine's own dispatch (`runGUIScript`, the keymap probe, `guiScriptEngine.loadScript/runFunction`)
    passing the mount's `gameType`. `iwd2/QuitGame` is the first window on it (12 lines upstream: a
@@ -1629,8 +1657,9 @@ The order follows AGENTS.md "Default target and sequencing".
    enables, otherwise it hides; the same-size early return). **Slice 2 — the swap itself — is
    deliberately parked and logs its own gap**: reparenting needs `View_AddSubview`'s scripting-id
    half, where upstream _replaces_ the view's ref with the new id while the port registers a second
-   ref that the engine refuses (`Alias Control 1 refused: id already taken in that group`; probe:
-   `grb-tmp/r2007-swap-probe.mjs`).
+   ref that the engine refuses (`Alias Control 1 refused: id already taken in that group`; a
+   one-off probe showed it and is not in the tree — the fixed primitive is pinned by
+   `packages/engine/test/r2009-view-addsubview-id.test.js`).
    **r2008 closed slice 2** by fixing the primitive instead of working around it: `View_AddSubview`
    now takes upstream's optional third argument and, when it is given, **replaces** the view's
    scripting ref with the new id (GUIScript.cpp:1009–1085's net effect, without the stale twin the
@@ -1685,14 +1714,14 @@ The order follows AGENTS.md "Default target and sequencing".
    (`Init`/`New`/`Update`, the cycle, `SelectedNewPlayer`, the info and remove pages, and the three
    memorisation transactions), registered in `GAME_SCRIPT_MODULES.iwd2` so the
    `Spellbook GUISPL ToggleSpellBookWindow` keymap row (`unhardcoded/shared.js:754`) resolves. Pinning
-   the update found FA-17: `Control_SetVarAssoc`'s range is unsigned (`GUIScript.cpp:1858–1861`), so
+   the update found FA-17: `Control_SetVarAssoc`'s range is unsigned (`GUIScript.cpp:1858–1860`), so
    `GUISPL.py:241`'s `known_cnt - 8` wraps to `0xfffffffb` and keeps the scroll position instead of
    collapsing it to 0. **r2019 wired `MessageWindow`** — the last unwired IWD2 script. Its body
    (`OnLoad`'s three loads and every alias, the two-text-area swap, the inventory `MsgSys` overlay and
    the portrait tail) had landed in r2007–r2008, but `iwd2/Game.js` imported the _shared_ module and
    the registry left `GAME_SCRIPT_MODULES.iwd2.MessageWindow` unset, so an IWD2 boot asked for GUIW
    window 12 (bg2's host-mounted pane) and never built its own HUD. `iwd2/Game.py`'s
-   `import MessageWindow` resolves inside the game's dir first (`GUIScript.cpp:13232–13245`), so
+   `import MessageWindow` resolves inside the game's dir first (`GUIScript.cpp:13231–13237`), so
    `iwd2/Game.js` now calls the sibling module and the registry names it — which is also what
    `Interface.cpp:752`'s `UpdateControlStatus` resolves (FA-18, `found-issues.md`).
    **42 of 42 iwd2 scripts ported and wired.** The `openItemInfoWindow` coverage read above is
@@ -1712,22 +1741,23 @@ The order follows AGENTS.md "Default target and sequencing".
    `.bcs`/`.cre`/`.ini`/`.eff`/`.mos`) and `UNHARDCODED_BY_TYPE` carries the `pst` key, so a pst mount
    receives it plus `shared` (Interface.cpp:393–402). The directory's 305th entry is a `source/`
    subdirectory, not a resource — the vendorer now skips non-file entries and logs the skip (LB-3,
-   `found-issues.md`). Decision and provenance: `decisions.md` (r2020), which also records that
-   `override/pst`'s seven files were **not** vendored: four are game resources (`ar1200.ini`,
-   `cannon.mve`, `spwi506.spl`, `wmmos1.mos`) and the three engine tables (`efftext.2da`,
-   `drmtxt2.2da`, `rndtreas.2da`) need a rule-2 decision when the PST milestone starts. **A PST boot
+   `found-issues.md`). Decision and provenance: `decisions.md` (r2020). The `override/pst`
+   pack this item used to call unvendored is now in the tree: seven files, 13 135 B of payload
+   (`ar1200.ini` 112 B, `cannon.mve` 100 B, `drmtxt2.2da` 0 B, `efftext.2da` 12 B, `rndtreas.2da`
+   1 834 B, `spwi506.spl` 298 B, `wmmos1.mos` 10 779 B) as `data/override/pst.js`, keyed in
+   `OVERRIDE_BY_TYPE` (`game-sources.js:253`) and pinned by `pst-override.test.js`. **A PST boot
    reads this set's `gemrb.ini` since r2054** (`PSTStateFlags = 1` now turns on `PST_STATE_FLAGS`), the
    same per-game-type lookup IWD2 got (GFF-1).
 2. **BESTIARY — verified r2021, no work left.** The block is in the port and pinned:
    `BESTIARY_SIZE` 260 (`Game.js:75`, `Game.h:35,236`), the gate (`Interface.js` `getBeastsIni`,
-   Interface.h:465–468), the read (`GAMImporter.js:986–993`, GAMImporter.cpp:281–288) and the write
+   Interface.h:465–468), the read (`GAMImporter.js:986–993`, GAMImporter.cpp:281–287) and the write
    with the PST early-return shape (`GAMImporter.js:1332–1339`, PutFamiliars :1163–1186). `gam.test.js`
    already pins the round trip and — importantly — the fact that upstream's own reader starts four
    bytes early (`gam.test.js:341–367`), so a "fix" there would be a divergence. Only _native-save byte
    fidelity against a real PST save_ still needs the install; the reader/writer law is settled.
 3. **All four present — verified r2021.** `REVERSE_DOOR` inverts the WED's `baseClosed`
    (`AREImporter.cpp:911–915`) at `boot.js:4546`; the PST maze is the full stack — `Game.h:138–193`'s
-   layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:84–120`, 26-byte file records vs the
+   layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:84–119`, 26-byte file records vs the
    28-byte in-memory stride), the bindings (`GUIScript.js:3598–3712`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
    and `r1518`'s for the GAM packing; INI spawns are `Map.js:2998` behind `GFFlags::SPAWN_INI`; and
@@ -1894,9 +1924,10 @@ The order follows AGENTS.md "Default target and sequencing".
 
 ## 12. Phase 9 (optional) — BG1/BGEE/IWD packs
 
-The 112 deferred GUIScripts files (bg1, iwd, demo and test), the `unhardcoded` sets for `bg1`
-(163), `bgee` (183), `iwd` (387) and `how`, and the BG1 chargen packs. The owner schedules this
-phase. It is not part of the current sequencing.
+The 50 deferred GUIScripts files (bg1 24, iwd 9, demo 15, test 2 — counted in the checkout), and
+the BG1 chargen packs. The `unhardcoded` sets this phase used to carry are vendored and keyed now —
+`bg1` 163, `bgee` 183, `iwd` 387 and `how` 390 files, each in `data/unhardcoded/` and named in
+`UNHARDCODED_BY_TYPE`. The owner schedules this phase. It is not part of the current sequencing.
 
 ---
 
@@ -1914,6 +1945,13 @@ phase. It is not part of the current sequencing.
 | 7     | IWD2:EE (§10)           | after BG2:EE exits | IWD2:EE boots, runs chargen, saves and loads              | milestone    |
 | 8     | PST:EE (§11)            | after IWD2:EE      | PST:EE boots, plays, saves and loads                      | milestone    |
 
+Phases 0–4 and 6 are **closed**, phase 5 (§8) is not — its tail still lists work. Where each
+closure is recorded: in the heading for phases 1–3 (§4 r1821, §5 r1810, §6 r1826), in §7.1 and §7.3 for
+phase 4 (r1851, r1960), in §9.1/§9.2 for phase 6 (r1926, r1927), and in §3.4's exit criteria for phase 0
+(met at r1929, which is why that heading carries no marker). For those six the "gate to leave the phase"
+column records how a phase was closed, not work in front of a reader. The IWD2:EE and PST:EE milestones
+(§10–§11) are the phases still open.
+
 Round sizes are guesses from recent rounds (r1595–r1766 averaged one cluster or one batch of
 audit rows per round). Phase 0 replaces them with measured figures.
 
@@ -1927,14 +1965,14 @@ next wave what to skip.
 
 ## 14. Risks and how to contain them
 
-| Risk                                                                            | Containment                                                                                                                                                                             |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The depth heuristic is gamed: bodies are padded to pass the ratio               | The census ranks reading; it never closes an item alone. A flag clears only with a branch-level cite and a pin that kills mutants.                                                      |
-| Deeper opcode or Actor bodies break pins that encoded the old shallow behaviour | Treat a broken pin as a parity question. Re-read the oracle; if upstream agrees with the new code, re-pin and record it. Never weaken the port to keep an old pin green.                |
-| IWD2/PST branches leak into BG2:EE behaviour (rule 15)                          | Every new branch sits behind `HasFeature`/`GameType`. Add a BG2:EE regression pin per family showing that the branch is not taken.                                                      |
-| Memory regressions from larger bodies, more vendored tables and caches          | Rule 21 review on every round, the guarded test runs, and an armed `npm run mem:watchdog` in every session that runs Node work. Vendored tables load lazily through `ResourceManager`.  |
-| Stale ledger again                                                              | `port-depth.mjs` runs in `npm run check`. A note that names a "missing" method the census finds is reported; an unresolved row is a hard failure since r1929 (drift stays report-only). |
-| No IWD2/PST data to check against                                               | Use synthetic fixtures for structure, then ask the owner for retail installs before the milestone live checks. Never commit game data (rule 2).                                         |
+| Risk                                                                            | Containment                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The depth heuristic is gamed: bodies are padded to pass the ratio               | The census ranks reading; it never closes an item alone. A flag clears only with a branch-level cite and a pin that kills mutants.                                                                                                                                                      |
+| Deeper opcode or Actor bodies break pins that encoded the old shallow behaviour | Treat a broken pin as a parity question. Re-read the oracle; if upstream agrees with the new code, re-pin and record it. Never weaken the port to keep an old pin green.                                                                                                                |
+| IWD2/PST branches leak into BG2:EE behaviour (rule 15)                          | Every new branch sits behind `HasFeature`/`GameType`. Add a BG2:EE regression pin per family showing that the branch is not taken.                                                                                                                                                      |
+| Memory regressions from larger bodies, more vendored tables and caches          | Rule 21 review on every round, the guarded test runs, and an armed `npm run mem:watchdog` in every session that runs Node work. The vendored packs are static module data imported once at boot (`game-sources.js:22–44`), so their cost is a bundle-size question, not a per-read one. |
+| Stale ledger again                                                              | `port-depth.mjs` runs in `npm run check`. A note that names a "missing" method the census finds is reported; an unresolved row is a hard failure since r1929 (drift stays report-only).                                                                                                 |
+| No IWD2/PST data to check against                                               | Use synthetic fixtures for structure, then ask the owner for retail installs before the milestone live checks. Never commit game data (rule 2).                                                                                                                                         |
 
 ---
 
@@ -1951,8 +1989,10 @@ next wave what to skip.
    the re-sorted order's _content_ (the Inventory equip/slot cluster, now 1.9) because its fixtures
    already exist and the flags the census reports there are exactly the equip/slot law this file names;
    recorded as a scheduling exception in `decisions.md`.
-4. **Next rounds:** work §4's rows top down. For each file, write the slice report first (rule 20), then
-   deepen and pin. A `SHALLOW`/`FEATURE-DROP`/`STUB` row is the entry point; the read decides the item.
+4. **Rounds C+ (as they were planned then):** work §4's rows top down — write the slice report first
+   (rule 20), then deepen and pin; a `SHALLOW`/`FEATURE-DROP`/`STUB` row is the entry point and the read
+   decides the item. §4 closed at r1821; item 5 is what the next round actually did first, and item 6
+   is what the read-out era did after the phases closed.
 5. **Round D (r1929) — the instrument was lying, so it was fixed first.** Re-running the census before
    trusting its numbers showed four "unresolved" rows that were all tool errors, not missing ports
    (**LB-2**, `found-issues.md`): `PrintAction` is a `static` formatter the method census cannot see
@@ -1982,7 +2022,7 @@ next wave what to skip.
        pstee**, so bgee/pstee read `false` everywhere; every site now asks the ported module.
        - **r2057 — GFF-4.** The last literal family test (`auxOptions.combined = gameType ===
 "bg2ee"`) turned out to be a port-side reading of the **EE save** format — the oracle has no
-         combined aux table at all (`TlkOverride.cpp:23–31`, `TLKImporter.cpp:359–372`) — so it now
+         combined aux table at all (`TlkOverride.cpp:23–30`, `TLKImporter.cpp:359–372`) — so it now
          reads the same `hf(GFFlags.HAS_EE_EFFECTS)` the GAM/SAV writer uses, and a scan test keeps
          `boot.js` free of `gameType === "…"`.
          The pattern is the one to keep hunting: **a law with two homes**. `port-depth`'s FEATURE-DROP
@@ -2119,7 +2159,7 @@ next wave what to skip.
     name is the _effect_ seam's, a different bag), so every `svc.getGameTime?.() ?? 0` read answered
     **0** — the BG2 and PST dials' hour were stuck at 0 and the journal title always printed
     `0 days, hour 0`. Four call sites (`Clock.js` ×2, `GUIJRNL.js`, `pst/Clock.js`) now call the
-    upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`), and the ten test fakes that stand in for
+    upstream `GetGameTime` binding (`GUIScript.cpp:4775–4781`), and the ten test fakes that stand in for
     the facade author the same upstream key — which is what makes the fix visible in `gui-hud` and
     `gui-journal` (their assertions changed from "hour 0" to the real hour/day). Two laws behind it:
     the binding divides with `??` where the port's seam used `|| 15` (upstream has no guard, so the
@@ -2234,7 +2274,7 @@ next wave what to skip.
     about a value's _shape_, the law is probably missing altogether — the divergence is the symptom.
     Pin: `r2074-svc-canlevelup.test.js` (bool not object, XP threshold decides, missing actor is false).
 23. **r2075 — `FA-23` slice 9: `GetCombatDetails` under three names, and the two callers that read the
-    camel one.** The binding is installed (`GUIScript.cpp:12089–12179`) and the port spelled it
+    camel one.** The binding is installed (`GUIScript.cpp:12089–12178`) and the port spelled it
     `svc.GetCombatDetails`, `svc.getCombatDetails` (removed r2070) and `svc.combatDetails`. The three
     surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:758`),
     the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:555`) and `GetACStyleBonus`
@@ -2428,7 +2468,7 @@ next wave what to skip.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`
     parses `"O|i"` with `flags = 0` and calls `core->GetString(strref, STRING_FLAGS(flags))`; that flag
     word is what lets `Interface::GetString` apply the dictionary's "Strref On" and the
-    ALL_STRINGS_TAGGED feature, and `STRREFOFF` is what suppresses the first (Interface.cpp:1353–1372).
+    ALL_STRINGS_TAGGED feature, and `STRREFOFF` is what suppresses the first (Interface.cpp:1354–1374).
     The facade's seam took only the strref, so `options` arrived `undefined` and a game without
     ALL_STRINGS_TAGGED computed `flags | undefined` — NaN, i.e. "Strref On" silently lost. It now
     takes upstream's optional flags with `STRING_FLAGS.NONE` as the default.
@@ -2451,7 +2491,7 @@ next wave what to skip.
     unconditionally on every redraw; the pre-check disappears with it (the binding logs its own
     missing-BAM error).
     The fifth site cannot be a static import: `GUICommonWindows.py:288–291`'s `import GUIINV` resolves
-    through `sys.path`, where the game's own directory wins (`GUIScript.cpp:13245`) — a shared module
+    through `sys.path`, where the game's own directory wins (`GUIScript.cpp:13231–13237`) — a shared module
     importing `./GUIINV.js` would pin PST and IWD2 to BG2's window. The click therefore dispatches
     `RunFunction("GUIINV", "OpenInventoryWindow")` (`Interface.cpp:1959–1967`), the port's own
     resolution of the same order, and the host's `hudServices.openInventoryWindow` seam is deleted
@@ -2481,7 +2521,7 @@ next wave what to skip.
     alias lookup, which is what a boot does.
     `storeExists` is the interesting one: upstream's container test is `Item['Function'] &
 ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB.GetItem` — a
-    SLOT_BAG item type _and_ an existing `.sto` (`GUIScript.cpp:9197–9206`). No facade defines
+    SLOT_BAG item type _and_ an existing `.sto` (`GUIScript.cpp:9193–9202`). No facade defines
     `storeExists`, so `canOpenBag` was always false: no bag could be opened from the shop pane.
     Wiring the port's canonical `itemFunction` (`InventoryCommon.js`) exposed a second defect — the law
     asked `gamedata->Exists` with `item.ItemResRef`, but an engine Item carries its own resref as
@@ -2597,7 +2637,7 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     whose stand-in member called `eng.createMovement` — so the authored click worked and the defect hid —
     but boot's `RunFunction("GUIMA", "OpenTravelWindow", d)` hands the module the plain facade, so that
     pane refused every destination. The binding behind the real name was itself broken: it read
-    `gs.game?.currentArea`, the area-name **string** (`Game.js:216`), instead of `Game::GetCurrentArea()`,
+    `gs.game?.currentArea`, the area-name **string** (`Game.js:225`), instead of `Game::GetCurrentArea()`,
     so it always answered `scriptError(…, "no map")`. The law is one module-level function in
     `plugins/GUIScript` now (feature-selected travel mode, the asynchronous `prepareArea` platform seam
     with every refusal logged), bound as `CreateMovement`; boot's helper delegates and the host member is
@@ -2726,12 +2766,15 @@ toggleRevealDetails` — **19 members, each one a second copy of a facade bindin
 
 59. **r2112 — verification round: a clean boot, a green classic gate, and the lessons refresh (r2102–r2111).**
     No engine change; the round exists to prove the previous three and to pay rule 17's debt.
-    (a) A BG2:EE boot probe (`grb-tmp/r2112-boot-warnings.mjs`) prints **61 log lines at campaign load, of
-    which exactly four are script-table setup diagnostics** — `Couldn't assign function to action: 37
-followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointres` ×2 — and every one is
+    (a) A BG2:EE boot probe (`grb-tmp/r2112-boot-warnings.mjs`, not in the tree) printed **61 log
+    lines at campaign load, of which exactly four are script-table setup diagnostics** — the four
+    are pinned verbatim in `packages/engine/test/ee-real-data.test.js:519–524` and explained in
+    `r2065-script-bindings-census.test.js`, while the 61-line total is a boot observation a reader
+    can reprint only by booting BG2:EE through `npm run dev` and counting `mainLogger` lines. The
+    four are `Couldn't assign function to action: 37 followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointres` ×2 — and every one is
     upstream's own: `Actions.cpp` binds none of the three and `SetupOverrideActions` emits the same text
-    (`GameScript.cpp:1610–1615`). All four already sit in `known-issues.md:31`/`:34`, so the ledger is accurate
-    (FA-82a). (b) The classic gate (`npm run test:data`) is **8294 passed, 0 failed, 0 skipped** — the
+    (`GameScript.cpp:1610–1615`). All four are filed in the ledger (FA-82a, `found-issues-archive.md`), so the ledger is
+    accurate. (b) The classic gate (`npm run test:data`) is **8294 passed, 0 failed, 0 skipped** — the
     r2109–r2111 binding work holds on classic BG2 data, not only on EE (FA-82b). (c) `lessons-learned.md`
     gained its "Round refresh (r2102–r2111)" with the three generic families those rounds produced: the
     accessor-name-is-not-its-type trap (`currentArea` resref vs `getCurrentArea ()` Map, with the test rule
@@ -2897,7 +2940,7 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     to 0 instead of `!(Flags & SF_HOSTILE) && !ContainsDamageOpcode()` (`GUIScript.cpp:8379`); the index was the raw
     `spellinfo` position instead of the `+ 1000 * (1 << BookType)` encoding `SpellPressed` decodes
     (`Spellbook.py:310`, `ActionsWindow.py:1142–1144`); and its lookup matched `(type, level, resref)` while
-    `GetSpelldataIndex` uses `FindSpellInfo`'s per-type offset (`Spellbook.cpp:1004–1023`). With a gap in the vector
+    `GetSpelldataIndex` uses `FindSpellInfo`'s per-type offset (`Spellbook.cpp:1006–1023`). With a gap in the vector
     the three agreed by accident only while every row sat at its level's first slot — so a memorized spell could cast
     the wrong index.
     The private copy and its `spellDataIndex` scan are gone; the painter reads the canonical list and maps the Python
@@ -2979,7 +3022,7 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
 75. **r2156 — the refusal half of rule 12, and eleven refusals GemRB reports silently (SF-3, SF-4).** `check-catch-logs` (item 74) covers caught exceptions; `return GEM_ERROR` is the other half of "every failure is logged", and it took a second instrument: `scripts/check-refusal-logs.mjs`, 37 sites in 494 engine files, reviewed by reading once. The first rule was function-level ("the function logs somewhere") and the mutation check exposed it as decoration — deleting the `OpenArchive: cannot open` line still passed because a sibling branch logged — so the shipped rule is the **innermost block** that holds the return, or a `rule 12: exempt` marker on the function; measured on the tree at 37 sites, 1 exempt, 0 unlogged. It found eleven upstream-silent refusals, all fixed as marked port additions: `SaveGameAREExtractor.copyRetainedAREs`/`extractByEntry` (three — the restore-an-area path) and `BIFImporter.openArchive`/`readBIF` (seven — an unopenable archive, five different ways). Two behavioural pins were added beside the log lines (`batch31-savegameareextractor.test.js`, `bif.test.js`), because a log nobody can observe is not a pin.
 76. **r2157 — rule 21's loop half: 20 `while (true)`/`for (;;)` loops read, all sound, all now annotated (SF-5).** Rule 21 has two halves; the memory half has `mem-guard`, the loop half had nothing. The tree holds exactly **20** unbounded-looking loops — `while (true)`/`for (;;)`, count taken by grep and confirmed by the guard — and this round read every one: no `break`-less body, no index that fails to advance, no cap that can be exceeded. The arguments are ordinary and worth writing down once each: stream EOF (`Interface.streamText`, `ParseBCS`, `StatTriggerLinks`' ini trigger, `2DAImporter` ×2, `OGGReader.nextPacket`), an index that advances (`VFS.makeDirectory`, `IniSpawn`'s token walk, `Map.getNextTrap`/`getNextActor`/animation queue, `FXOpcodes`' row walk, `WorldMap`'s 1000-step name sweep), a shrinking rectangle (`TextContainer`'s exclusion trim), a draining list (`DeleteContentsInRect`), an explicit cap (`Scriptable.ProcessActions`' `MAX_ACTIONS_PER_TICK`), a threshold that must rise (`pst/GUIREC`'s level walk, which already stops with a warning on a flat table), a two-pass inflate (`PVRZImporter`), Bresenham's step (`SDL_render`), and upstream's own `goto retry` phase walk (`ScriptedAnimation.updatePhase`). `scripts/check-loop-bounds.mjs` now requires the `bound:` line inside a two-line window above each loop, so the next one arrives reviewed; the window is tight on purpose so a function doc comment cannot stand in.
 77. **r2158 — the report's last P0 "remaining" claim, measured (DOC-4), and the rule-17 refresh (Lesson 50).** The P0 row still said _"Remaining: VVC rotated/sequenced subset details (vvc-full, P3) and frame-timing polish."_ Both halves are stale: `vvc-full` was removed from the queue at r1514 as already-complete, and the two bodies the sentence points at were re-read here against the oracle — `Draw` (`ScriptedAnimation.cpp:588–649`) matches line for line (every transparency/sequence/mirror flag, the by-value tint multiply, the stencil-mask clear, the light blit) and `UpdatePhase` (`:434–516`) matches the timing machine (the `1000/FrameRate` arithmetic with its truncations, LIGHTSPOT, the forever-`Duration` shift, the `goto retry` walk, the HOLD duration, FREEZE, the HOLD fade), with **6 `Draw` + 11 `UpdatePhase` cases** already pinning them in `r1868-scriptedanimation-bodies.test.js` plus `r1870-scriptedanimation-vvc.test.js`. The fix is a manifest-owned sentence, so it is recorded as **DOC-4** with the replacement text, the same handoff as FA-90. The round also did the rule-17 refresh for r2149–r2157: **Lesson 50** — a guard is only as good as the mutation that proves it (the marker that exempted its own fix, the function-level rule that hid a branch-level defect, the three-line window that let a function's doc comment answer for the loop, and "waits for data" as a claim about a _name_).
-78. **r2159 — the specs are checked against the oracle, and 21 of their cites were unresolvable (DOC-5).** Rule 10 makes `docs/engine/mechanics/` the law ("later work cites the docs and must not re-read upstream C++ for questions the docs already answer"), which only holds if a spec's cite can be opened. `check-oracle-cites` deliberately skips `docs/` — the decision log and audit reports must record history as it stood — so nothing was checking the one doc tree read as instructions. `scripts/check-spec-cites.mjs` now does: **2 630 cites in 55 spec files**, resolving each against the vendored oracle by basename (any same-named candidate may satisfy the span, because `GUIJRNL.py` exists in two GUIScripts dirs) and requiring a named directory to match as a path suffix. It found **21**, in two shapes worth naming: a path remembered rather than looked up (`core/Game/Game.cpp`, `core/View.cpp`, `Scriptable/Actions.cpp`, `plugins/CreImporter/…`, and `misc/Globals.h` for constants that live in `core/Interface.cpp:908–909`), and a span overrunning its file by a few lines (`GUIAnimation.cpp:14–95` in 84, `Tooltip.cpp:109–130` in 128, `SAVImporter.cpp:83–132` in 129). Every replacement span was re-read in the oracle first — `CheckPartyBanter` really does close at 2543, and `Game::GetMap` starts at 677. The guard is in `npm run check`; its tree test fails if fewer than 2 500 cites parse, so a broken regex cannot report clean.
+78. **r2159 — the specs are checked against the oracle, and 21 of their cites were unresolvable (DOC-5).** Rule 10 makes `docs/engine/mechanics/` the law ("later work cites the docs and must not re-read upstream C++ for questions the docs already answer"), which only holds if a spec's cite can be opened. `check-oracle-cites` deliberately skips `docs/` — the decision log and audit reports must record history as it stood — so nothing was checking the one doc tree read as instructions. `scripts/check-spec-cites.mjs` now does: **2 630 cites in 55 spec files**, resolving each against the vendored oracle by basename (any same-named candidate may satisfy the span, because `GUIJRNL.py` exists in two GUIScripts dirs) and requiring a named directory to match as a path suffix. It found **21**, in two shapes worth naming: a path remembered rather than looked up (`core/Game/Game.cpp`, `core/View.cpp`, `Scriptable/Actions.cpp`, `plugins/CreImporter/…`, and `misc/Globals.h` for constants that live in `core/Interface.cpp:908–909`), and a span overrunning its file by a few lines (`GUIAnimation.cpp:14–95` in 84, `Tooltip.cpp:109–130` in 128, `SAVImporter.cpp:83–132` in 128). Every replacement span was re-read in the oracle first — `CheckPartyBanter` really does close at 2543, and `Game::GetMap` starts at 677. The guard is in `npm run check`; its tree test fails if fewer than 2 500 cites parse, so a broken regex cannot report clean.
 79. **r2160 — the ledger gets shorter: 78 all-fixed sections archived, and a three-way id collision settled.** Rule 18 wants the open file short ("so the open file stays short"), and r2119 named the next target — the fixed rows still in the live file — once the guard existed to make the move safe. Done here: **78 sections that contain no `open` row (1 203 lines) moved verbatim to `found-issues-archive.md`**, taking the live file from 320 sections / 5 055 lines to **242 / 3 889** while the guard stayed green (live 153 rows: 6 open, 119 fixed; archive 291). Moving them exposed what the live file could not: **three findings had shared the id `ST-2`** — the Actor stat-index row, the store heal-sound row and the `currentareais` row that was disproven — and once two of them sat in the archive the guard's "resolved twice with different dispositions" rule fired. The two that no other doc cites by id were renumbered **ST-22** and **ST-23**, each row carrying the note; `ST-2` stays with `currentareais`, which the plan and `decisions.md` name. The guard's floors moved with the file (200/90 → 145/270) and its test now reads them from the guard instead of hard-coding, so the next migration cannot silently re-open the question.
 80. **r2161 — the movies get a spec: ported, pinned, and until now undocumented (DOC-6).** Measuring spec coverage against the oracle's 60 largest must-port `.cpp` files left seven uncited — and the movie subsystem was the only one of them that is fully ported: `MoviePlayer`, `MVEPlayer` + its three decoders, `BIKPlayer` + its seven helpers, 3 000+ lines whose law lived only in the source. AGENTS.md parks movies ("Skipped for now"), which is exactly how a subsystem ends up ported but undocumented. The read against the oracle found **no divergence** — the `MoviePlayer` member law, the blocking `Play` loop (centred video buffer, the 50-row `DISPLAY_ALPHA` subtitle buffer, `DecodeFrame`→`Stop()`, the `SwapBuffers` gate, the subview teardown), `Interface::PlayMovie` (the `mvesnd.2da` override, the music/ambient/speech shutdown, the **three** subtitle variable spellings, `IESubtitles`' palette row, `sound_override`, the cutscene flag restored only if it was not already set, the borderless modal window, `vars.Set`+`SaveConfig`) and both codec families — and the port already refuses upstream's `frameWait == 0` hang as a marked rule-21 addition. [`mechanics/presentation/movies.md`](mechanics/presentation/movies.md) now carries that law, deliberately scoped so codec bitstream internals stay in their own cite-headed files. The new spec's cites went through the r2159 guard, which caught two off-by-one spans (a blank line for the sound override, and a header cite that started one line late) before they landed.
 81. **r2162 — a default is behaviour, so the settings struct gets a law and a guard (DOC-7, DOC-8).** `struct CoreSettings` is the aggregate every later subsystem reads — `MaxPartySize` is the party limit the player sees, `CheatFlag` gates the debug keys, `GUIEnhancements` picks the UI variant, `PathfinderThreadsCount` sizes the worker pool — and its **54 defaults are what holds whenever the user's `gemrb.cfg` is silent**, so a drifted constant would be a silent behaviour change. It had no spec and no check. Both now exist: `scripts/check-config-defaults.mjs` parses the oracle's struct (`core/InterfaceConfig.h:37–117`) and the port's constructor (`core/InterfaceConfig.js`) and compares them field by field — **54 oracle fields, 66 in the port, 0 missing, 0 mismatched**, one documented exception (`GemRBPath`, whose upstream default is `GemDataPath()`, i.e. derived from the executable's own location and therefore a host value here) and twelve port-only host/wrapper fields; it exits 0, logs a skip when the oracle checkout is absent, and sits in `npm run check` (alias `check:config`), mutation-checked by dropping the port's `MaxPartySize` to 5 (fails naming the field) and restoring it. [`mechanics/runtime/configuration.md`](mechanics/runtime/configuration.md) writes down the law the guard cannot see: the CFG reader (`#`/blank skip, split on the **first** `=` only, trim), the platform search order, the three consuming lambdas that erase every key they take, and each clamp — `MaxPartySize` to `[1, 10]`, a negative thread count meaning "detect" via `Clamp(hardwareThreads - 1, 2, 8)`, the `immediate`/`queued` whitelist, the `CDn` candidates constructed from `GamePath`, and the `chitin.key` parent probe that lets a config with no `GamePath` still boot. Writing the spec exposed the round's real finding: **nine bare `:NNNN` cites in the port pointed at the wrong lines** (the clamp cited `:175` for `:179`, the demo fallback `:270` for `:272`, `LoadFromStream` `41–70` for `42–73`, …), invisible to `check-oracle-cites` because it requires a `File.cpp:` prefix; all nine plus fourteen spans in the new spec were re-read in the oracle and corrected (DOC-8).

@@ -8,7 +8,7 @@ nesting and disables additional rectangles.
 
 ## From bytes to an operand
 
-[BCS reader](bcs-interpreter.md) · [Dispatch tables](registrations/objects.md) · [Controlled tests](../../../tests/scripting/object-selectors.test.js) · [BG2:EE archive test](../../../tests/scripting/object-selectors.bg2ee.test.js)
+[BCS reader](bcs-interpreter.md) · [Dispatch tables](registrations/objects.md) · [Controlled tests](../../../tests/scripting/object-selectors.test.js) · [IWD2 class groups](../../../tests/scripting/object-selectors.iwd2.test.js) · [BG2:EE archive test](../../../tests/scripting/object-selectors.bg2ee.test.js)
 
 An operand describes a search. The caller supplies the sender, map, target flags, profile and a separate missing-object bit. Preserve three possible outcomes through resolution — no list, an allocated list with zero entries, or an ordered list of scriptables. They drive different fallback paths. A direct membership question and a request for the first target also use different algorithms.
 
@@ -40,12 +40,12 @@ Area enumeration uses floor(sqrt(dx² + dy²)), while the IDS scan uses dx² + d
   precede info points for AR1512. When evaluation returns no target list for
   a name, look for the tile-map object again, then a global PC and global NPC
   by script name. A resolved list later emptied by a rectangle skips the
-  name fallback (`Matching.cpp:143–162, 227–259, 281–302, 348–391`).
+  name fallback (`Matching.cpp:143–161, 227–259, 281–302, 348–391`).
 - An internal first IDS field of `-1` uses the second field as an unsigned
   global ID. A local actor must pass the target flags. With no such actor,
   query the current map's scriptables by ID and exclude the map itself.
   An empty resolved list can still fall back to a global actor by ID
-  (`Matching.cpp:164–180, 348–369`).
+  (`Matching.cpp:164–180, 348–368`).
 - A missing operand without the missing-object flag enumerates the sender's
   area, putting the sender first at distance zero before scanning the actor
   array backwards. `[ANYONE]` shares the empty operand but carries
@@ -88,7 +88,7 @@ CLASS ordinarily tests GetActiveClass(). For these eight values, sum the indicat
 | 208   | Druid + Shaman          | Thief                      |
 | 209   | Ranger                  | Mage + Sorcerer            |
 
-GemRB explicitly calls the Shaman inclusion a guess. It is reproducible in that implementation. Retail equivalence remains unverified. For profiles using ClassMask, first test bit (active class − 1), then intersection with the actor class mask. AVClass always succeeds in this implementation. See Objects.cpp:1204–1386, includes/ie_stats.h and Actor.cpp:5162–5187,11655–11680.
+[`object-selectors.iwd2.test.js`](../../../tests/scripting/object-selectors.iwd2.test.js) drives both columns through the real `idClass`: each query is answered by each of its IWD2 members alone, the BG member of the same id must _not_ answer it under `RULES_3ED` (202 is Mage+Sorcerer on BG and Bard on IWD2; 209 is the mirror), and the specific-class arm still reads `GetActiveClass()`. GemRB explicitly calls the Shaman inclusion a guess. It is reproducible in that implementation. Retail equivalence remains unverified. For profiles using ClassMask, first test bit (active class − 1), then intersection with the actor class mask. AVClass always succeeds in this implementation. See Objects.cpp:1204–1386, includes/ie_stats.h and Actor.cpp:5162–5187,11655–11680.
 
 ## Visibility and object filters
 
@@ -99,14 +99,14 @@ A non-actor sender supplies distance and skips these checks. Protection checks
 the sender's EA, GENERAL, RACE, active CLASS, SPECIFIC, SEX and ALIGNMENT against
 parameter pairs whose second field runs from 2 to 8. Zero in the lookup's
 first parameter matches any first parameter on the effect
-(`Matching.cpp:96–140`, `Actor.h:1081`, `EffectQueue.cpp:1795–1819`).
+(`Matching.cpp:96–140`, `Actor.h:1081`, `EffectQueue.cpp:1796–1819`).
 
 Filter-only selectors can build a list from scratch. Unnamed actor candidates
 are checked for death before filters run. Filters run in order, stop at zero,
 skip negative IDs and warn on unimplemented IDs. An empty result after an
 implemented filter ends resolution. IWD2 clears `GA_NO_HIDDEN` while dispatching
 filters. The final rectangle pass runs after all filters and requires positive
-width and height (`Matching.cpp:54–93, 241–259`, `Targets.cpp:126–138`).
+width and height (`Matching.cpp:54–92, 241–259`, `Targets.cpp:126–138`).
 
 `IsInObjectRect` accepts every position when additional rectangles are disabled,
 either origin coordinate is negative, or width is nonpositive. IWD2 then
@@ -133,11 +133,11 @@ target and does not select a replacement (`Matching.cpp:305–331, 393–462`).
 | No list, named operand    | Retry tile objects, then search PCs and NPCs in forward roster order |
 | No list, other operand    | Return no target                                                     |
 
-The local name scan runs backwards (Map.cpp:1969–1986). A local actor failing the internal-ID validation ends that seed lookup without a tile retry. A failed name lookup stops before filters. Other failed seeds create a working list. A known filter returning zero entries destroys the list, whereas clipping the last entry after filtering leaves an allocated list. These paths explain why a failed filter can expose a global named actor that clipping hides (Game.cpp:179–220, Matching.cpp:143–180,227–259,348–391).
+The local name scan runs backwards (Map.cpp:1969–1985). A local actor failing the internal-ID validation ends that seed lookup without a tile retry. A failed name lookup stops before filters. Other failed seeds create a working list. A known filter returning zero entries destroys the list, whereas clipping the last entry after filtering leaves an allocated list. These paths explain why a failed filter can expose a global named actor that clipping hides (Game.cpp:179–220, Matching.cpp:143–180,227–259,348–391).
 
-Direct MatchActor needs a sender and local actor ID. A missing operand succeeds once that actor exists. A present operand checks the rectangle before identifiers and omits the visibility scan. Supply no target flags to its filters. A first filter of −1 violates a native assertion. In the stored-target path, subsequent ticks use the game actor lookup and ValidTarget(flags, sender). Reset CurrentActionTarget on action release (Scriptable.cpp:493–505). See [action queue](action-queue.md).
+Direct MatchActor needs a sender and local actor ID. A missing operand succeeds once that actor exists. A present operand checks the rectangle before identifiers and omits the visibility scan. Supply no target flags to its filters. A first filter of −1 violates a native assertion. In the stored-target path, subsequent ticks use the game actor lookup and ValidTarget(flags, sender). Reset CurrentActionTarget on action release (Scriptable.cpp:494–504). See [action queue](action-queue.md).
 
-Myself clears the list, resolves the sender by ID locally or through the game when between maps, and drops GA_NO_UNSCHEDULED on insertion. LastSeenBy and LastTalkedToBy use the first actor, falling back to an actor sender. Resolve LastSeen or LastTalker in that subject’s area. LastSeenBy can also use an input proximity region if no actor supplied the memory. Clear the input before returning the remembered actor at distance zero (Objects.cpp:27–42,204–228,424–440).
+Myself clears the list, resolves the sender by ID locally or through the game when between maps, and drops GA_NO_UNSCHEDULED on insertion. LastSeenBy and LastTalkedToBy use the first actor, falling back to an actor sender. Resolve LastSeen or LastTalker in that subject’s area. LastSeenBy can also use an input proximity region if no actor supplied the memory. Clear the input before returning the remembered actor at distance zero (Objects.cpp:27–42,204–228,424–438).
 
 ## Ranked selectors
 
@@ -163,7 +163,7 @@ Myself clears the list, resolves the sender by ID locally or through the game wh
 
 ### Why two ranks can return the same actor
 
-FarthestEnemyOf calls XthNearestEnemyOf with count −1 and the default farthest=false. Select the last entry in ordinary ascending order. For ranks 2 through 10 pass count = rank − 1 and farthest=true. Negate the squared distance modulo 2³² and select that zero-based entry in ascending key order. Zero stays zero, ahead of every nonzero key. Ties in the first case favor the earliest map index. Ties in the second keep reverse map order (Objects.cpp:805–853, Matching.h, Matching.cpp:721–770).
+FarthestEnemyOf calls XthNearestEnemyOf with count −1 and the default farthest=false. Select the last entry in ordinary ascending order. For ranks 2 through 10 pass count = rank − 1 and farthest=true. The link table has to say so per row: the un-prefixed name passes −1 with `farthest` left at its default, and only the ordinals pass `true`. Writing the first row as `(0, true)` — which the port did until found-issues SOBJ-1 — returns the actor at distance 0, the _closest_ one, where upstream answers the farthest; `packages/engine/test/matching.test.js` now pins the arguments of all ten rows and the result each produces. Negate the squared distance modulo 2³² and select that zero-based entry in ascending key order. Zero stays zero, ahead of every nonzero key. Ties in the first case favor the earliest map index. Ties in the second keep reverse map order (Objects.cpp:805–853, Matching.h, Matching.cpp:721–770).
 
 Here the origin is at (0,0). Supply only eligible enemies in map order, y = 0. Results are one-based enemy numbers. The stable sort models insertion order.
 

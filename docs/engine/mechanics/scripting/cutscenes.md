@@ -6,7 +6,7 @@ A cutscene script schedules work. Cutscene mode controls input and ordinary scri
 
 ## Control state
 
-GemRB `core/GameScript/Actions.cpp:826–870`, `core/Interface.cpp:2429–2464`, `core/Interface.h:348,452–457`, `core/GUI/GameControl.cpp:2695–2708,2783–2787`, `core/GUI/GameControl.h:169`.
+GemRB `core/GameScript/Actions.cpp:826–870`, `core/Interface.cpp:2429–2463`, `core/Interface.h:348,452–457`, `core/GUI/GameControl.cpp:2695–2707,2783–2787`, `core/GUI/GameControl.h:169`.
 
 Keep the cutscene screen bit C, dialogue flag D (DF_IN_DIALOG), optional runner reference R and the views hidden under HIDE_CUT. C is a Boolean, with no stack or nesting count. Both a change to C and a change to dialogue flags recompute IgnoreEvents on GameControl. Keep cursor feedback separate from event acceptance.
 
@@ -27,11 +27,11 @@ With no GameControl the query returns false. The interface still calls the view 
 | StartCutScene or StartCutSceneEx, 120 | Load and evaluate the named script using the caller as owner. No implicit enter, save of prior mode, or exit.                                                                                  |
 | CutSceneId, 127                       | Its object operand commonly identifies the runner during default routing. When the action itself executes, it logs the sender's script name and performs no selection.                         |
 
-**Script eligibility.** The [script pass](../runtime/tick-loop.md#5-scriptable-update-and-scheduling) checks C directly. When set, suppress normal script evaluation except for area and proximity scriptables with CUTSCENE_AREASCRIPTS. In the [profile matrix](../runtime/game-features.md) only classic BG1 has that flag among BG1, BG2, IWD, HoW, BG:EE, BG2:EE and the port's IWD:EE. Passing this check does not bypass other guards. Already queued actions can still execute. A mode change is not ClearAllActions or a stopped game clock. The [save gate](../persistence/campaign-state.md) uses the combined query and can therefore reject a save during a dialogue even when C is clear. See `core/Scriptable/Scriptable.cpp:264–303`, `core/SaveGameIterator.cpp:453–466`.
+**Script eligibility.** The [script pass](../runtime/tick-loop.md#5-scriptable-update-and-scheduling) checks C directly. When set, suppress normal script evaluation except for area and proximity scriptables with CUTSCENE_AREASCRIPTS. In the [profile matrix](../runtime/game-features.md) only classic BG1 has that flag among BG1, BG2, IWD, HoW, BG:EE, BG2:EE and the port's IWD:EE. Passing this check does not bypass other guards. Already queued actions can still execute. A mode change is not ClearAllActions or a stopped game clock. The [save gate](../persistence/campaign-state.md) uses the combined query and can therefore reject a save during a dialogue even when C is clear. See `core/Scriptable/Scriptable.cpp:264–369`, `core/SaveGameIterator.cpp:453–466`.
 
 ## Script dispatch
 
-GemRB `core/GameScript/Actions.cpp:850–861`, `core/GameScript/GameScript.cpp:1804–1845,1936–1992,2095–2173`. Resolve action resref zero as BCS. A new script instance can share a compiled script from the cache. The constructor acquires it and the destructor releases its reference. A missing resource or an invalid SC header yields no script. EvaluateAllBlocks returns immediately for a missing owner, an owner without IF_ACTIVE or a missing script. It tests activity once on entry.
+GemRB `core/GameScript/Actions.cpp:850–861`, `core/GameScript/GameScript.cpp:1804–1849,1936–1992,2095–2173`. Resolve action resref zero as BCS. A new script instance can share a compiled script from the cache. The constructor acquires it and the destructor releases its reference. A missing resource or an invalid SC header yields no script. EvaluateAllBlocks returns immediately for a missing owner, an owner without IF_ACTIVE or a missing script. It tests activity once on entry.
 
 The first integer controls the branch even if both source names compile to the same number. Zero is default routing. Any nonzero value requests condition testing. This is a separate entry point from GameScript.Update. It neither refreshes the per-update random word nor applies ordinary busy-block suppression. A weighted response may still draw its own number.
 
@@ -60,7 +60,7 @@ Scan every block. Skip a missing condition or response set. Evaluate the conditi
 
 - The [boot binding](../../../../packages/engine/src/boot.js) at lines 5725–5730 creates a temporary instance, diagnoses a missing script, evaluates when present and disposes it on the ordinary return path. Neither a missing file nor a scene with no successful runners supplies an automatic end action. A host timeout would be an additional policy. No such rule is assumed here.
 - Map.CanFree checks each actor against R. The matching actor can prevent disposal independently of C. A non-actor R does not match that actor loop. DestroySelf only switches off mode for the tracked actor when PST_STATE_FLAGS is active. Do not apply that cleanup indiscriminately to BG2 (`core/Map.cpp:2607–2637`, `core/GameScript/Actions.cpp:1991–2002`).
-- The dialogue initiation path exits mode after checking for GameControl and unbroken prior dialogue, before final dialogue selection. A nonfinal dialogue transition also exits mode before following the next state. Check the [transition order](dialog.md#5-executing-a-transition-dialogchoosetransition-259) and `core/GameScript/GSUtils.cpp:1199–1224`, `core/DialogHandler.cpp:295–311`. Ending mode alone never promises that another dialogue will open successfully.
+- The dialogue initiation path exits mode after checking for GameControl and unbroken prior dialogue, before final dialogue selection. A nonfinal dialogue transition also exits mode before following the next state. Check the [transition order](dialog.md#5-executing-a-transition-dialogchoosetransition-dialoghandlercpp259) and `core/GameScript/GSUtils.cpp:1199–1223`, `core/DialogHandler.cpp:295–311`. Ending mode alone never promises that another dialogue will open successfully.
 
 ### Enhanced Edition skipping
 

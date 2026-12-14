@@ -639,8 +639,6 @@ for (const [edition, install, env, packs] of [
 		assert.equal(win.getControl(0).tooltip, eng.getString(4933));
 		const actionArt = eng.cache.peekBamFactory("GUIBTACT");
 		const cursors = eng.cache.peekBamFactory("CURSORS");
-		assert.equal(eng.getGameCursor("gui").sprite, cursors.getFrame(0, 0));
-		assert.equal(eng.getGameCursor("gui", true).sprite, cursors.getFrame(0, 1));
 		assert.equal(Boolean(win.getControl(63)?.supportsAction(ControlAction.Click)), eng.isEE);
 		// ActionsWindow.py:1322–1325 gives the loot toggle OnPress only — no
 		// tooltip — so the port carries no invented "Quick loot" literal (rule 13).
@@ -655,7 +653,10 @@ for (const [edition, install, env, packs] of [
 		}
 		win.getControl(0).performAction(ControlAction.Click);
 		assert.equal(eng.control.getTargetMode(), TargetMode.Talk);
-		assert.equal(eng.getGameCursor("portrait").sprite, cursors.getFrame(0, 18));
+		// SetTargetMode installs the talk cursor on PORTWIN as a sprite
+		// (GameControl.cpp:1256–1282 → :2650–2658); drawing it is
+		// WindowManager::DrawCursor's job (:499–529), pinned in the interaction chapter.
+		assert.equal(eng.control.getTargetActionCursor(TargetMode.Talk), cursors.getFrame(0, 18));
 		// attack button (row slot 1 is a weapon for the default row; find ACT_ATTACK)
 		const attackIdx = row.indexOf(15);
 		if (attackIdx >= 0) {

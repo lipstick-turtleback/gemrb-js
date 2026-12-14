@@ -6,7 +6,8 @@ Oracle: `_blobs_/gemrb-master/gemrb/` (pinned zip commit
 
 ## 1. Why this plan exists
 
-The port grew round-by-round (231+ rounds), selectively: each round dug one law,
+The port grew round-by-round (231+ rounds when this plan was written; today’s
+total is in [port status](port-status.md)), selectively: each round dug one law,
 ported it, pinned it. That produced deep fidelity in the dug spots — and the
 round-205 pivot diagnosed the cost: _"details are missing/broken in random places
 because the port was selective."_ Three kinds of drift accumulate:
@@ -127,7 +128,7 @@ Passes 1–3 are the P0 spine; 4–8 are breadth; 9–10 are presentation/host c
 (the engine side of each still gets the full checklist — presentation deviations are
 ⚠️ with reasons, never silent).
 
-**Status log (historical, rounds 233–263, written against the retired sim; current progress lives in [port-status](port-status.md)):** pass 1 (tick/update spine) **closed round 233** — 11 branch-diff gaps
+**Status log (historical, rounds 233–263, written against the retired sim; current progress lives in [port-status](port-status.md)).** Test names in this log are as they were written then: several (`tick-spine.test.js`, `effect-result-semantics.test.js`) never existed or do not exist today, and [lessons-learned](verification/lessons-learned.md) keeps `tick-spine.test.js` as the named example. Read the log as a record of claims, not as a pin index. Pass 1 (tick/update spine) **closed round 233** — 11 branch-diff gaps
 found, fixed + pinned in `tick-spine.test.js`, laws recorded in
 [tick-loop.md §3.5](mechanics/runtime/tick-loop.md), leftovers in the gap review
 (StateOverrideTime, CanFree, hibernate partition, AdvanceTime ≥1h limbs);
@@ -141,7 +142,7 @@ Actor.cpp:2740–2888 (resetStats→ApplyAllEffects→endPass→DEX-AC→Refresh
 haste-APR), and CON regen corrected to PC-only (round 235). The remaining pass-2
 items are **subsystem-dependent** and scoped in the gap review, not half-ported:
 AddBonusSpells needs the SlotCount/SlotCountWithBonus slot model (the port uses
-copy-based memorization; mxsplwis.2da, Spellbook.cpp:660–688); the PCF
+copy-based memorization; mxsplwis.2da, Spellbook.cpp:660–687); the PCF
 post-change loop, charm snap-out (needs op 5), EFFECT_REINIT_ON_LOAD (needs those
 opcodes), checkHP hack and FirstApply/SetPosition are latent on unported handlers.
 Next: pass 3 (combat) — **started round 237** with BG2 spell disruption
@@ -227,10 +228,30 @@ grep -n "export function" packages/engine/src/<core-or-plugins>/<Module>.js
 grep -c "\.cpp:\|\.h:" packages/engine/src/<core-or-plugins>/<Module>.js
 
 # cite and doc gates (each is part of npm run check)
-npm run check:cites   # every File.cpp:NNNN cite in code lands on its definition
-npm run check:specs   # every cite in docs/engine/mechanics resolves
-npm run check:bare    # bare line spans are attributed to a source file
+npm run check:cites        # every File.cpp:NNNN cite in code lands on its definition
+npm run check:bare         # code bare :NNNN spans have a visible owner file and miss blanks
+npm run check:specs        # every named cite in docs/engine/mechanics resolves and fits
+npm run check:spec-bare    # spec bare :NNNN spans have a visible owner file and miss blanks
+npm run check:ledger       # found-issues rows keep their shape and one live disposition
+npm run check:arity        # GUI `svc.*` calls pass no more arguments than the binding declares
+npm run check:doc-commands # every `npm run` name and scripts/*.mjs path a page prints exists
+npm run check:span-edges   # a span may not start or end on a blank or foreign comment line
+npm run check:manifest-refs # a record's target exists and its note names a test the record lists
+npm run check:archive      # the archive index rows match the files they index
+npm run check:decisions    # the log's size and its archive are one conserved total
+npm run check:doc-tests    # every `*.test.js` a live page names exists in the tree
+node scripts/check-doc-links.mjs     # links and #anchors resolve (no npm alias; runs inside check)
+node scripts/port-status.mjs --check # the generated report matches its inputs (header included)
+```
 
+Which gate proves which artifact: a code cite → `check:cites`; a code bare span →
+`check:bare`; a spec cite → `check:specs`; a spec bare span → `check:spec-bare`; a
+ledger row → `check:ledger`; a command or script path printed in prose →
+`check:doc-commands`; a link or heading anchor → `check-doc-links`; a GUI
+`svc.*` call site → `check:arity`; the generated report → `port-status --check`.
+No gate reads prose for truth — that stays the auditor's job (§5).
+
+```sh
 # stale-claim sweep in the subsystem's docs
 grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<area>/<page>.md
 
@@ -238,7 +259,7 @@ grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<
 grep -rn "STATE_EXPLODING" _blobs_/gemrb-master/gemrb/
 
 # ledger tally: read the generated report, never the split JSON by hand
-npm run port:report && less docs/engine/port-status.md
+npm run port:report && sed -n '1,40p' docs/engine/port-status.md
 
 # evidence chain (AGENTS.md rule 8) after each round
 npm test && npm run check:fix && npm run check && npm run build:web
@@ -248,7 +269,13 @@ npm run test:data     # classic BG2 demo checks, before a final commit
 
 Census tests worth keeping permanently (pattern: full-disc counts that pin a law's
 reachability): the BCS opcode census (round 58), the op-173/op-39/stun-header
-censuses, the CRE fold census (352/3155), the loadable-area census (8/358).
+censuses, the CRE fold census (352/3155), the loadable-area census (8/358). Of those
+only the CRE fold survives in the tree, as
+[resources/cre-v1.test.js](../tests/resources/cre-v1.test.js) (the BG2 demo's 3155
+CREs: 3152 exact, 3 padded); the rest went out with `packages/sim` and have no file
+here — re-deriving one is a §5 pass task, not a reading of this page. A census that
+does exist is [magic/opcode-census.test.js](../tests/magic/opcode-census.test.js)
+(effect opcodes, pinned against the magic page).
 
 ## 9. Exit criteria
 

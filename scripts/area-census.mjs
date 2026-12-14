@@ -123,17 +123,27 @@ for (const ref of refs.length ? refs : DEFAULT_REFS) {
 	let dialogueActors = null;
 	if (withActors) {
 		dialogueActors = 0;
+		const skipped = new Map();
 		for (const a of actors) {
 			const creBytes = eng.scheduler.getBytesSync(a.name, TYPE_BY_EXT.cre);
-			if (!creBytes) continue;
+			if (!creBytes) {
+				// rule 12: a stub whose CRE is not in the install must not read as "no dialogue".
+				// AR0706's stubs are the shop keeps (Storekeep/Arnolinus), which ship in no BIF.
+				skipped.set(a.name, "no CRE in the install");
+				continue;
+			}
 			let cre;
 			try {
 				cre = parseCre({ name: a.name, bytes: creBytes });
-			} catch {
-				continue; // a CRE the parser refuses is not census data
+			} catch (err) {
+				skipped.set(a.name, `refused by the parser (${err?.message ?? err})`);
+				continue;
 			}
 			const dlg = (cre.dialogResRef ?? "").toUpperCase();
 			if (dlg && dlg !== "NONE") dialogueActors++;
+		}
+		for (const [name, why] of skipped) {
+			console.error(`area-census: ${ref.toUpperCase()}: actor stub ${name} skipped — ${why}`);
 		}
 	}
 	rows.push({

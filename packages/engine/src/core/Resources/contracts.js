@@ -52,6 +52,11 @@
  * @typedef {Object} CompressionService
  * @property {(deflateBytes: Uint8Array) => Uint8Array} inflateSync
  *   Blocking zlib inflate — the codec under ZLibManager (BIF/BIFC, BAMC, PVRZ).
+ * @property {((bytes: Uint8Array) => {out: Uint8Array, consumed: number})?} [inflateSyncInfo]
+ *   Inflate that also reports how many input bytes it consumed. A padded chunk leaves a tail
+ *   past `Z_STREAM_END`, which upstream seeks back onto the source stream (`avail_in > 0`), so a
+ *   codec that omits this reports the whole read as consumed and the next block desyncs
+ *   (`plugins/ZLibManager/ZLibManager.js:52–68`).
  * @property {((bytes: Uint8Array) => Uint8Array)?} [deflateSync]
  * @property {(deflateBytes: Uint8Array) => Promise<Uint8Array>} inflate
  *   zlib (RFC 1950) inflate — the format GemRB's zlib compressor plugin uses
