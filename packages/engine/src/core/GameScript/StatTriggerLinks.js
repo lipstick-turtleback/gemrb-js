@@ -727,6 +727,25 @@ function xpCompare(compare) {
 	};
 }
 
+/** NearSavedLocation (Triggers.cpp:1661–1687), shared by its PST:EE name (PSTEE-5). */
+const nearSavedLocation = (sender, trigger, runtime) => {
+	let actor = asActor(sender);
+	if (trigger.objectParameter) {
+		actor = asActor(runtime.matching.getScriptableFromObject(sender, trigger));
+	}
+	if (!actor) return 0;
+	let p;
+	if ((actor.getStat(IE.IE_SAVEDXPOS) | 0) <= 0 && (actor.getStat(IE.IE_SAVEDYPOS) | 0) <= 0) {
+		p = actor.HomeLocation;
+	} else if (trigger.string0Parameter !== "") {
+		p = runtime.variables.checkPointVariable(actor, trigger.string0Parameter);
+	} else {
+		p = new Point(actor.getStat(IE.IE_SAVEDXPOS), actor.getStat(IE.IE_SAVEDYPOS));
+	}
+	// PST had a bug and checked non-isometric range
+	return withinRange(sender, p, trigger.int0Parameter) ? 1 : 0;
+};
+
 export const statTriggerLinks = [
 	// Allegiance (Triggers.cpp:156–169)
 	[
@@ -1872,28 +1891,13 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NearSavedLocation (Triggers.cpp:1661–1692) — saved pos / HomeLocation / point var.
-	[
-		"nearsavedlocation",
-		(sender, trigger, runtime) => {
-			let actor = asActor(sender);
-			if (trigger.objectParameter) {
-				actor = asActor(runtime.matching.getScriptableFromObject(sender, trigger));
-			}
-			if (!actor) return 0;
-			let p;
-			if ((actor.getStat(IE.IE_SAVEDXPOS) | 0) <= 0 && (actor.getStat(IE.IE_SAVEDYPOS) | 0) <= 0) {
-				p = actor.HomeLocation;
-			} else if (trigger.string0Parameter !== "") {
-				p = runtime.variables.checkPointVariable(actor, trigger.string0Parameter);
-			} else {
-				p = new Point(actor.getStat(IE.IE_SAVEDXPOS), actor.getStat(IE.IE_SAVEDYPOS));
-			}
-			// PST had a bug and checked non-isometric range
-			return withinRange(sender, p, trigger.int0Parameter) ? 1 : 0;
-		},
-		0,
-	],
+	// NearSavedLocation (Triggers.cpp:1661–1687) — saved pos / HomeLocation / point var.
+	["nearsavedlocation", nearSavedLocation, 0],
+	// Port extension (PSTEE-5, audit-pstee-actions-triggers-2026-12-14.md): PST:EE renames classic
+	// PST's NearSavedLocation(I:Range*) to NearSavedLocationPST (0x4111) beside the EE form
+	// (0x40E4). GemRB's one handler already serves that signature ("EEs extend this",
+	// Triggers.cpp:1660), so the PST name shares it.
+	["nearsavedlocationpst", nearSavedLocation, 0],
 	// PartyCount EQ/LT/GT (Triggers.cpp:2982–2995) — GetPartySize(false).
 	// "numinparty*" are the original link names; "partycount*" are aliases.
 	[

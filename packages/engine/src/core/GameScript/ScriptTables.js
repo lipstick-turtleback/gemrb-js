@@ -97,6 +97,17 @@ export const actionAliases = new Map([
 	["useitemslotability", "useitem"],
 	// GameScript.cpp:819–821: both names bind GameScript::MoveToSavedLocation.
 	["movetosavedlocationn", "movetosavedlocation"],
+	// PSTEE-5: PST:EE lists each pair at one ACTION.IDS value, and upstream binds both names to one
+	// function, so its collision check (GameScript.cpp:1460–1465) stays silent: SetFaction
+	// (:558,957), SetTeam (:564,1003), RunAwayFrom (:916–917), ReallyForceSpell (:875,879).
+	["changefaction", "setfaction"],
+	["changeteam", "setteam"],
+	["runawayfromex", "runawayfrom"],
+	["reallyforcespelllevel", "reallyforcespell"],
+	// Port extension (PSTEE-5, audit-pstee-actions-triggers-2026-12-14.md): PST:EE's
+	// StartCutScenePST(S:CutScene*,I:Value*) "seems to work like StartCutSceneEx" (IESDP
+	// _data/actions/459-pstee.yml), which GemRB binds to StartCutScene (GameScript.cpp:1035).
+	["startcutscenepst", "startcutscene"],
 ]);
 
 function canonicalActionLinks(links) {

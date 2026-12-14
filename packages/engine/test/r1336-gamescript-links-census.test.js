@@ -76,6 +76,9 @@ const PORT_ONLY_LINKS = new Set([
 	"waitforvoicechannel", // no voice channel is modelled (audio is a host seam)
 	"playsoundthroughvoice", // through the speaker's voice channel = speech playback
 	"playdeadinterruptible", // upstream registers only the "playdeadinterruptable" spelling
+	// PSTEE-5 (decisions.md 2026-12-14): PST:EE's names for handlers GemRB already has.
+	"nearsavedlocationpst", // classic PST's NearSavedLocation(I:Range*) (Triggers.cpp:1660)
+	"startcutscenepst", // IESDP 459-pstee: works like StartCutSceneEx → StartCutScene
 ]);
 
 test("no port-only link names beyond the documented allow-list (S6-09 reverse census)", () => {
