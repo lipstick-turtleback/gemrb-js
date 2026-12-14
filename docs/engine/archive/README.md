@@ -54,8 +54,10 @@ Each summary sits beside its folder of supporting reports.
 
 ### Audits outside the date-naming convention
 
-Thirteen reports in [audits/](audits) predate the `audit-<topic>-<date>.md` rule and keep their
-original names; the date is in the row. The eight wave reports are one series: wave 4 opens it, and
+Fourteen reports in [audits/](audits) sit outside the `audit-<topic>-<date>.md` convention and keep
+their original names; thirteen are listed here, with the date in the row, and the fourteenth —
+[the original demo-route and subsystem audit](audits/feature-audit.md) — keeps its name under
+[Plans and audits](#plans-and-audits). The eight wave reports are one series: wave 4 opens it, and
 waves 1–3 are summarised in the [archive](../found-issues-archive.md).
 
 - [BG2 new-game setup audit](audits/bg2-new-game-audit.md) (2026-11-17)
@@ -74,9 +76,13 @@ waves 1–3 are summarised in the [archive](../found-issues-archive.md).
 
 ## Audit reports
 
-Every dated audit report (rule 20) lives in [audits/](audits), named
-`audit-<topic>-<date>.md`. New reports are written there directly. They are evidence for
-the rounds that fixed them; the maintained rules are in the
+Rule 20 says the report is a file before any fix lands; by convention that file is
+`audits/audit-<topic>-<date>.md`, and new reports are written there directly. The date suffix is
+the part [the index gate](../../../scripts/check-archive-index.mjs) keys on: a flat
+`audits/*-YYYY-MM-DD.md` is listed by convention and needs no row here, while a report whose name
+starts with `audit-` and carries no date is **not** covered and needs one — which is what the
+[section above](#audits-outside-the-date-naming-convention) is for. Reports are evidence for the
+rounds that fixed them; the maintained rules are in the
 [mechanics pages](../mechanics/index.md) (rule 25).
 
 ## Decision logs
