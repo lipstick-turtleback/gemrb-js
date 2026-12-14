@@ -39,20 +39,25 @@
 //      This is the residue after (a) and (b), so the list stays short and each entry is a real
 //      judgement call; every exemption is counted and printed, and `--exemptions` lists them.
 //
-// Both ends are checked; a one-line cite only for the blank rule. The measurement when the gate
-// landed (**r2250**, 4 786 spans in 4 009 cites across 104 docs): **365 suspects in 71 pages** —
-// 318 with a blank edge and 50 with a detached comment edge (3 spans carry both). The blank family
-// is overwhelmingly one shape: the span ends on the blank line *after* the body's closing brace
-// (`Map.cpp:1602–1609` where 1608 is `}`), which is exactly what lesson 64 forbids and what wave 24
-// found to be a real defect 25 times out of 25. 358 comment edges are exempt: 344 attached,
-// 11 a comment block, 3 cue-worded.
+// Both ends are checked; a one-line cite only for the blank rule.
 //
-// **Why CEILING is not 0 yet, and how to lower it.** These spans cannot be re-derived in one pass:
-// each needs its sentence read, and the mechanical trim is wrong for a whole family — `Actor.cpp:4729–4788`
-// ended on `//Play hit sounds`, the banner of `PlayHitSound` at 4791, where the right end was the `}`
-// at 4782; that one is fixed, and its correction is the recipe for the rest. So the gate is a
-// ratchet: it stops the drift growing, the printed list is the work list, and each family that is
-// fixed lowers CEILING in the same commit. `grb-tmp/agents/tooling-25.md` names every suspect with the oracle line it found.
+// **The backlog is paid** (r2251, wave 26): 365 suspects → **0**. Every one was read against the
+// oracle rather than trimmed blind. The 50 detached-comment edges were the semantically dangerous
+// half — a span stopping on a comment that belongs to the *next* body: `Actor.cpp:4729–4788` ended
+// on `//Play hit sounds`, the banner of `PlayHitSound` at 4791, where the body's `}` is 4782, and
+// `Scriptable.cpp:252–254` stopped three lines *above* the `STATE_CHARMED` test it described (now
+// `254–257`). Of those 50, 49 were wrong spans and 1 was the gate's own cue set missing `commented`
+// (`TTFFont.cpp:57–112` cites commented-out code on purpose). The 315 blank edges split three ways:
+// 197 ended one line past a column-0 closing brace, 115 ended on a nested brace or a statement (the
+// same one-line slip), 3 were single-line cites onto a blank line — one of which named a function
+// that exists nowhere (`ResizeSDLViewport`: `Interface.cpp:1094` is a brace in `InitVideo`), so its
+// sentence was rewritten, not its span.
+//
+// **CEILING is 0 — zero is the law.** The last suspect was deliberate: `verification/lessons-learned.md`
+// quoted `Map.cpp:296` as the *example* of a span landing on a blank line. A cue exemption for "blank
+// line" would whitelist exactly the defect this gate exists to catch, so the example was reworded to
+// state the fact without citing the empty line (`Map.cpp:295` is `face = -1`; `:296` is empty). Any
+// new suspect is a defect: re-derive both ends against the oracle, never raise this number.
 //
 // What it does not claim: that the cited line says what the page says. Only a reader decides that.
 // A span can be perfectly bounded and still wrong; the reader pass is what waves 23–24 did.
@@ -114,7 +119,7 @@ export const PLACEHOLDER = /^File\.(?:cpp|h)$/u;
  * `CUE_WINDOW` characters of the cite so a paragraph's other mentions do not count.
  */
 export const CUES =
-	/\bcomments?\b|\bnotes?\b|\bcaveats?\b|\bbanners?\b|\bheader comment\b|\bdoc(?:tor)? comments?\b|\bsays\b|\bsaid\b|\breads\b|\bpromises\b/i;
+	/\bcomment(?:s|ed)?\b|\bnotes?\b|\bcaveats?\b|\bbanners?\b|\bheader comment\b|\bdoc(?:tor)? comments?\b|\bsays\b|\bsaid\b|\breads\b|\bpromises\b/i;
 
 /** Characters of the citing line around the cite that a cue word may sit in. */
 export const CUE_WINDOW = 120;
@@ -124,7 +129,7 @@ export const CUE_WINDOW = 120;
  * carried (see the header): every one was a real one-line drift, and none was a judgement call —
  * they are the work list, not an exemption. Fixing a family lowers this in the same commit.
  */
-export const CEILING = 365;
+export const CEILING = 0;
 
 /** A scanner that stops finding cites must not report a clean tree. Measured, then cut by a third. */
 export const FLOORS = { spans: 3000, files: 70 };

@@ -215,6 +215,31 @@ test("the floor guard fires: a scanner that stops seeing spans must not look cle
 	assert.match(result.errors[0], /floors 10\/1/u);
 });
 
+test("a too-eager ratchet fails: the ceiling may not sit below the measured backlog", () => {
+	// The ceiling is a *claim* about the tree, so it can only be measured, never guessed. Audit a
+	// fixture, take the backlog the gate itself counts, and show both sides of the error: one below
+	// the measurement fails, the measurement itself passes.
+	const result = page("`A.cpp:4–6` and `A.cpp:5–14`.");
+	const backlog = result.suspects.length;
+	assert.equal(backlog, 2);
+	const floors = { spans: 1, files: 1 };
+	const eager = verdict(result.stats, backlog, { check: true, ceiling: backlog - 1, floors });
+	assert.equal(eager.failed, true);
+	assert.match(
+		eager.errors[0],
+		new RegExp(
+			`check-span-edges: ${backlog} span\\(s\\) with a bad edge exceed the ceiling ${backlog - 1}`,
+			"u",
+		),
+	);
+	assert.equal(
+		verdict(result.stats, backlog, { check: true, ceiling: backlog, floors }).failed,
+		false,
+	);
+	// And the tree-wide constant is a whole number, not a fraction somebody shaved.
+	assert.ok(Number.isInteger(CEILING) && CEILING >= 0);
+});
+
 test("the ceiling is a ratchet: at the ceiling it passes, above it fails", () => {
 	assert.equal(CEILING >= 0, true);
 	const stats = { spans: 100, files: 10 };
