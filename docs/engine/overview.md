@@ -4,8 +4,10 @@ A behavioral description of the engine, reverse-anchored to the GemRB source
 (checked out read-only at `_blobs_/gemrb-master`, treated here by paths
 relative to its `gemrb/` directory, e.g. `core/Interface.cpp:995`).
 It is the reference document for our port: every subsystem described here
-has a concrete page in [`mechanics/`](mechanics/index.md) and a place in the
-[full-port roadmap](archive/full-port-roadmap.md).
+has a concrete page in [`mechanics/`](mechanics/index.md) and a slot in the
+[remaining-parts plan](remaining-parts-plan.md) — the ordering contract this page
+was first written against, the [full-port roadmap](archive/full-port-roadmap.md),
+is archived and marked superseded.
 
 Where GemRB knowingly deviates from the original BG2 engine (Pathfinder
 threading, Python GUI, …) the deviation is called out, because **our target
@@ -42,20 +44,22 @@ Key facts, all verified in GemRB:
 - The host loop lives in `Interface::Main` (`core/Interface.cpp:995`): each
   frame runs the live timers, drains `HandleFlags`, polls events and hardcoded
   GUI behaviour, and only when `time - lastGameUpdate >= oneTick` calls
-  `GameLoop()` and steps the colour cycle (`:1050–1063`). `winmgr->DrawWindows()`
-  runs every frame (`:1064`).
+  `GameLoop()` and steps the colour cycle (`:1055–1063`). `winmgr->DrawWindows()`
+  runs every frame (`:1065`).
 - `GameLoop` computes `update_scripts = !(gc->GetDialogueFlags() & DF_FREEZE_SCRIPTS)`
   and calls `GSUpdate` (`core/Interface.cpp:1892–1901`); `GSUpdate` either steps
   the timer (`GlobalTimer::Update()`) or freezes it (`GlobalTimer::Freeze()`,
   `core/Interface.cpp:2466–2474`). `game->UpdateScripts()` runs **only when the
   timer actually stepped** (`:1908–1911`) — a frozen timer suppresses the whole
   script pass, not just the clock.
-- `oneTick = 1000 / Time.ticksPerSec` (`:1050`);
+- `oneTick = 1000 / Time.ticksPerSec` (`:1055`);
   `TimeStruct` (`core/Interface.h:100`) holds both a **logical** tick rate
   (`ticksPerSec`, config `Time.ticksPerSec`) and the canonical
   `defaultTicksPerSec = 15` (`:101`) used for all time math (`GetHour`,
-  `Ticks2Ms`, round/turn/hour sizes). So a game "round" is 6 s = 90 logical
-  ticks regardless of rendering speed.
+  `Ticks2Ms`, round/turn/hour sizes). The round itself is per-game table data, not a
+  constant: `ReadGameTimeTable` sets `round_size = ROUND_SECONDS × 15`
+  (`core/Interface.cpp:896–905`), so a BG/BG2 round is 6 s = 90 logical ticks, IWD's is
+  7 s and PST's 5 s — regardless of rendering speed (`unhardcoded/<GameType>/gametime.2da`).
 - Pausing does **not** stop the process: `GlobalTimer::Freeze` steps the
   viewport, re-arms its clock and counts `game->RealTime++`
   (`core/GlobalTimer.cpp:17–31`), while `Game::Ticks`/`GameTime` stand still.
@@ -64,12 +68,13 @@ Key facts, all verified in GemRB:
   Pinned by `docs/tests/runtime/pause.freeze.test.js`.
 - A screen fade or shake does not step the world: `GlobalTimer::Update` returns
   after fog (skipped while `fadeToCounter` runs) and projectiles (only while
-  `shakeCounter` runs), counting `RealTime++` (`core/GlobalTimer.cpp:154–161`).
+  `shakeCounter` runs), counting `RealTime++` (`core/GlobalTimer.cpp:156–163`).
 - The port keeps the split: `GlobalTimer.freeze()` counts `realTime`
   (`packages/engine/src/core/GlobalTimer.js:86–94`) and `update()` runs the tick
   (`:206–257`), with one documented deviation — `update()` keeps the millisecond
   remainder so the tick rate does not quantise to the frame time
-  (`docs/engine/decisions.md`, 2026-11-18).
+  (`docs/engine/archive/decisions/2026-11-17-to-18.md`, the 2026-11-18 `GlobalTimer`
+  entry; the live `decisions.md` no longer carries it).
 
 Why this matters for the port: the whole simulation is a **pure function of
 tick count** given initial state and seeded random numbers. That is what makes
@@ -79,12 +84,14 @@ a headless, renderer-less, deterministic test harness possible
 ## 2. Boot: plugins and game selection
 
 GemRB is a plugin factory. `main` (`GemRB.cpp:17`) parses the configuration
-first — `LoadFromArgs`/`LoadDefaultCFG` (`core/InterfaceConfig.cpp:73–110`),
-which is where `GamePath`, `GameType` and the module paths come from, falling
-back to `<datadir>/gemrb.cfg` when nothing is passed on the command line. The
-`Interface` constructor then mounts the search path, loads the game-type setup
-resource `gemrb.ini` (`core/Interface.cpp:428`, `LoadGemRBINI` `:1497–1503`)
-and reads the game's own ini (default `baldur.ini`, `:429–445`). Everything
+first — `LoadFromArgs` (`core/InterfaceConfig.cpp:362–404`), which takes a bare path
+argument as `GamePath` (`:395`) and merges `-c <file>` when given; with no `-c` it
+falls back to `LoadDefaultCFG` (`:75–152`), which tries `<datadir>/gemrb.cfg`, then the
+XDG config dir, `~/.gemrb`, a system config dir, the packaged name and finally the
+current directory. `GamePath`, `GameType` and the module paths come out of that file.
+Inside the `Interface` constructor the search path is mounted, the game-type setup
+resource `gemrb.ini` is loaded (`core/Interface.cpp:428`, `LoadGemRBINI` `:1497–1502`)
+and the game's own ini is read (default `baldur.ini`, `:430–447`). Everything
 else is a plugin chosen by **extension → plugin class**:
 `ARE`→AREImporter, `CRE`→CREImporter, `BIF`/`KEY`→BIFImporter/KEYImporter,
 `WED`→WEDImporter, `BAM/MOS/TIS`→image plugins, `BCS`→GameScript,
@@ -120,7 +127,7 @@ Every request is a **synchronous walk of one ordered source list, first hit wins
 `core/ResourceManager.cpp:128–183`; the list is built in `core/Interface.cpp:333–425`).
 Priority therefore runs down that list: cache → configured `ModPath` dirs → GemRB's
 `override/<GameType>` and `override/shared` → the user profile's and the installation's
-`movies/portraits/sounds/scripts/override` → loose `data/` → **`chitin.key`** → GemRB's
+`movies/portraits/sounds/scripts/override` → loose `data/` → configured CD roots → **`chitin.key`** → GemRB's
 `unhardcoded/` tables → the optional font dir. The BIFFs are the _last_ game-data source,
 not the first: an override file shadows the BIFF, never the reverse. `chitin.key` itself is
 a BIFF list plus a resource table of 8-byte resref, 2-byte type and a 4-byte locator (bif
@@ -130,13 +137,15 @@ index in the high 12 bits, entry index in the low 20:
 ten-row table and each operation's loop order; [KEY and BIFF lookup](mechanics/resources/resource-archives.md)
 owns the archive format — do not restate either here.
 
-Nothing is cached in the manager itself (`core/ResourceManager.cpp:134` still says
-"TODO: check various caches"). Decoded **items, spells, effects and palettes** are
-reference-counted in `GameData` (`ResRefRCCache<Item> ItemCache`, `SpellCache`, `EffectCache`,
-`PaletteCache`, `core/GameData.h:235–238`); creatures are created fresh per request
+Nothing is cached in the manager itself: both search loops still open with
+"TODO: check various caches" (`core/ResourceManager.cpp:132`, `:149`). Decoded
+**items and spells** are reference-counted in `GameData` (`ResRefRCCache<Item> ItemCache`,
+`SpellCache`), while **effects and palettes** are plain resref-keyed maps, not refcounted
+(`ResRefMap<std::unique_ptr<Effect>> EffectCache`, `ResRefMap<Holder<Palette>> PaletteCache`,
+`core/GameData.h:235–238`); creatures are created fresh per request
 (`GetCreature`, `:133`). `GameData` _is_ a `ResourceManager` (`:123`), so the stream-level
 family is `gamedata->GetResourceStream` (`ResourceManager.h:45`), `Exists` (`:41–43`) and
-`GetResourceHolder` (`:48–52`), with the typed decryptors above them — there is no
+`GetResourceHolder` (`:47–51`), with the typed decryptors above them — there is no
 `gamedata->GetResource`, `GetSpriteForResRef` or `GetScript`.
 
 Strings: `dialog.tlk` is opened as a **bare file from the game root**, not through the search
@@ -169,8 +178,9 @@ See [test data locations](../../README.md#test-data-locations).
   (`core/Scriptable/Actor.h:41`, arrays at `:451–452`) — an `EffectQueue`, an
   inventory, a per-creature `Scriptable` script-slot array, stance/speed/path,
   and a `GlobalID` used for script staggering. A stat id at or above 256 is out
-  of the array; the port guards it explicitly
-  (`packages/engine/src/boot.js:4315`).
+  of the array; the port guards it explicitly in the accessors
+  (`packages/engine/src/core/Scriptable/Actor.js:1835`, `getStat`, logging the
+  id as `Actor.cpp:444` does; `getSafeStat` at `Actor.js:1844` does the same).
 - ARE areas reference CRE files **or embed them**: an ARE actor record with
   `creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)` carries a full CRE blob
   in the ARE file (`plugins/AREImporter/AREImporter.cpp:1102`, flag at
@@ -247,16 +257,17 @@ semantics, with `Wait(n)` freezing the queue — see
 [`mechanics/scripting/action-queue.md`](mechanics/scripting/action-queue.md).
 Action _flags_ come from game tables (`scrinst`, `dlginst`, `instant`,
 `actsleep`, `chase`), loaded by `InitializeIEScript`'s `LoadActionFlags`
-(`core/GameScript/GameScript.cpp:1793–1797`), so the same action may be
+(`core/GameScript/GameScript.cpp:1792–1798`), so the same action may be
 "instant" in scripts and delayed in dialogs per game.
 
 ## 7. Stats, effects, magic
 
 A creature is `BaseStats[]` → (effects) → `Modified[]`. Every logical tick
 `Map::UpdateEffects` asks each actor to `RefreshEffects()`
-(`core/Scriptable/Actor.cpp:2740`, walked backwards over the actor vector at
-`Map.cpp:1602–1608`); `RefreshEffects` resets the modified stats and then
-replays the queue. The queue is an **unsorted** `std::list<Effect>`
+(`core/Scriptable/Actor.cpp:2890–2894`, the no-argument overload, walked backwards
+over the actor vector at `Map.cpp:1602–1608`; the worker it delegates to is
+`RefreshEffects(bool, const stats_t&)` at `:2740`, which resets the modified stats and then
+replays the queue). The queue is an **unsorted** `std::list<Effect>`
 (`core/EffectQueue.h:231–232`) applied in insertion order
 (`ApplyAllEffects`, `core/EffectQueue.cpp:432–444`) — order comes from how the
 effects were added, not from a sort by opcode — so the stats are a fold over
@@ -271,7 +282,7 @@ opcode implementation table living in the `FXOpcodes` plugin
 (`EffectQueue_RegisterOpcodes`, `core/EffectQueue.h:186`). The port mirrors
 that registry rather than a bare map: `OpcodeRegistry` binds `EffectDesc` rows
 into an `Opcodes[MAX_EFFECTS]` table from effects.ids
-(`packages/engine/src/core/OpcodeRegistry.js:136–175`), and
+(`packages/engine/src/core/OpcodeRegistry.js:111–145`, `init`), and
 `EffectQueue.applyEffect` resolves through `getOpcodeDesc`
 (`packages/engine/src/core/EffectQueue.js:1210`).
 
@@ -313,13 +324,14 @@ Full spec incl. flags, repathing, and the actor-vs-actor blocking:
 ## 9. Projectiles, spells, animations
 
 Casting resolves ITM/SPL → EFF array → per-effect `Projectile` creation
-(areapro.2da: projectile id → resource `RESOURCE1/2/3`, sounds, extension
-flags at PRO offset 0x2c: bounce, travel, curve, explode, line AoE…).
+(`areapro.2da` maps a projectile id to `RESOURCE1/2/3` plus one flags column,
+`core/ProjectileServer.cpp:59–74`; the PRO itself carries the firing and arrival
+sounds and, at offset 0x2c, the extension flags — bounce, travel, curve, explode, line AoE…).
 `Projectile::Update()` advances along the path and handles explode-on-hit; on
 impact `Projectile::ProcessEffects` splits the payload — `FX_TARGET_PRESET` and
 `FX_TARGET_ORIGINAL` effects stay in the projectile's own queue, the rest go to
 a self queue that `core->ApplyEffectQueue(&selfQueue, target, owner)` applies
-(`core/Projectile.cpp:495–517`).
+(`core/Projectile.cpp:495–516`).
 Explosions may leave `vvcCells` (tile overlays) and scripted animations
 (`ScriptedAnimation` — BAM or CHU sequences with VVC/overlay logic).
 GemRB's own `docs/en/Engine/Projectile.txt` lists all extension flags and
@@ -329,7 +341,7 @@ the areapro.2da column offsets.
 
 DLG files compile to `Dialog` = a list of `DialogState` (speaker text, a
 `weight` field, a condition) → `DialogTransition` (text, condition, action
-list, next dialog or state index) (`core/Dialog.h:35–58`). The entry state is
+list, next dialog or state index) (`core/Dialog.h:36–52`). The entry state is
 **not** chosen by `DialogChooseInitial`: `DialogHandler` sets `initialState`
 from the DLG header or `Dialog::FindFirstState` — the first top-level state in
 the `Order` list whose condition passes (`core/Dialog.cpp:24–33`,
@@ -381,7 +393,7 @@ loaded area (actors, containers, explored bit, with embedded CRE blobs
 replacing live actors), a WMP for worldmap state, and preview images.
 Writing swaps live maps out (area→ARE) and packs the cache directory into the
 slot: `Interface::CompressSave` writes `<resref>.sav` from the cache, copying
-the ARE blobs and compressing the blob items (`core/Interface.cpp:3895–3952`,
+the ARE blobs and compressing the blob items (`core/Interface.cpp:3895–3948`,
 called from `core/SaveGameIterator.cpp:386–420`). Loading is the reverse: GAM
 headers, then each referenced ARE rehydrates its actors (embedded or by
 resref), `kaputz` globals restored, `game->AdvanceTime` etc. The record-level
@@ -401,10 +413,11 @@ name, origin, radius, pitch/gain variance and gain, ten sound resrefs with a
 count, interval and interval variance (each multiplied by 1000 into
 milliseconds), an appearance schedule, flags, and 64 reserved bytes — read
 field by field at
-`plugins/AREImporter/AREImporter.cpp:1225–1261`, and they drive the looping
+`plugins/AREImporter/AREImporter.cpp:1225–1260`, and they drive the looping
 area sounds (`core/Audio/AmbientMgr.h:26–49`). BAM/MOS/TIS/TLK/IDS/2DA/DLG/EFF/SPL/STO/ITM/PRO/INI/CHU/WMP
 importers as listed above; movies through the `BIKPlayer` and `MVEPlayer`
-decoders (there is no ffmpeg plugin, in GemRB or here). All irrelevant to
+decoders (there is no ffmpeg plugin, in GemRB or here; this checkout also builds an
+optional `VLCPlayer` for the same job). All irrelevant to
 simulation except the _tick hooks_ they share. The engine side is a host seam:
 an abstract `AudioBackend` with no platform code of its own
 (`packages/engine/src/core/Audio/AudioBackend.js`), the SDL device API beside
