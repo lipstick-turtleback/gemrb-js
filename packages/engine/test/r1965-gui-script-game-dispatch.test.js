@@ -35,10 +35,11 @@ function deathSpy() {
 }
 
 test("r1965 the game directory aliases follow GUIScript.cpp:13232–13240", () => {
-	// iwdee is the r2275 port extension (upstream has no IWD:EE mapping; decisions.md r2275)
+	// iwdee (r2275) and pstee (2026-12-14) are port extensions: upstream has no IWD:EE or
+	// PST:EE mapping (decisions.md)
 	assert.deepEqual(
 		{ ...GUI_SCRIPT_GAME_DIR },
-		{ how: "iwd", bg2ee: "bg2", bgee: "bg2", iwdee: "bg2" },
+		{ how: "iwd", bg2ee: "bg2", bgee: "bg2", iwdee: "bg2", pstee: "pst" },
 	);
 	// every other game uses a directory named after itself, and the lookup still works
 	assert.equal(typeof resolveGuiScriptModule("bg2", "QuitGame").onLoad, "function");

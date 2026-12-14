@@ -19,7 +19,12 @@ window's background flag is set
   source rectangle, then copies whole rows into a zero-filled bitmap. Later
   blocks replace earlier pixels, including their alpha. Uncovered pixels
   stay transparent
-  (`plugins/MOSImporter/MOSImporter.cpp:38–41,47–75,86–110`).
+  (`plugins/MOSImporter/MOSImporter.cpp:38–41,47–75,86–110`). A block whose source rectangle
+  leaves its page gets no sprite: `PVRZImporter::GetSprite2D` logs "Out-of-bounds access"
+  (`PVRZImporter.cpp:107–110`), and the MOS and BAM V2 blits skip only that block
+  (`MOSImporter.cpp:57–60`, `BAMImporter.cpp:213–216`). IWD:EE's `GOPSNDSB` reads up to x = 995
+  from its 512-wide page 28. The port's `PvrzBlockReader` used to throw and lose the whole image;
+  it now logs the block and skips it (EE-CHU-2).
 - The same plugin rule covers the importers' two resource-side dependencies, and neither is a
   per-call service in GemRB:
   - **decompression** — `MOSCV1` (and `BAMCV1`) go through `DecompressStream`
@@ -188,6 +193,39 @@ image slots. `IGNORE_BUTTON_FRAMES` selects frame 2 in cycles of length three
 or four and uses frame 3 for disabled in a four-frame cycle. `UPPER_BUTTON_TEXT`
 sets the capitalization flag, and a zero-width window sets `NO_IMAGE`
 (`plugins/CHUImporter/CHUImporter.cpp:41–116,439–442`).
+
+Those indices are **cycle-relative**: `AnimationFactory::GetFrame(index, cycle)`
+indexes inside the named cycle, so an index at or past that cycle's frame count,
+or a cycle past the BAM's cycle count, resolves to `nullptr`
+(`core/AnimationFactory.cpp:44–55,65–70`). The importer stores the empty holder
+without a word (`plugins/CHUImporter/CHUImporter.cpp:95–113`) and
+`Button::DrawSelf` skips a null image (`core/GUI/Button.cpp:141–142`), so such a
+button paints **nothing** in exactly that state, often the visible one. The
+shipped CHUs do this a lot: 230 out-of-range button frame indices in BG2:EE, 302
+in BG:EE, 222 in IWD:EE and 36 in PST:EE (all of them on buttons, no scrollbar
+or slider record among them). BG2:EE's inventory slots are the visible case:
+`GUIINV` controls 62 and 63 ask for `INVBUT` cycle 0 frame 4 (unpressed) and 5
+(pressed), while `INVBUT` is a BAM V2 with two cycles of four frames, so both
+slots keep only their selected and disabled art. Every
+`STARTMBT`/`GUBOTC`/`GUIBTBUT` disabled frame is missing the same way.
+
+Cycle-relative is GemRB's law and therefore this port's (AGENTS.md rule 1), and
+it is a deliberate non-fix: the indices read as if the CHUs meant _global_ BAM
+frame numbers (`INVBUT` frames 4 and 5 are the first two frames of cycle 1, a
+believable pressed pair), but GemRB resolves them per cycle and every pixel
+matches it. Do not "correct" the indexing.
+
+What the port does add, as a marked rule-12 port addition, is the report GemRB
+lacks: **one** `WARNING` per imported control whose authored index is out of
+range, naming the pack, window and control, the BAM, the cycle, its frame count
+and every offending index —
+
+`GUIINV window 2 control 62: BAM 'INVBUT' cycle 0 has 4 frames; frame index out of range (unpressed 4, pressed 5), so those button states paint nothing`
+
+A frame count of 0 means the cycle itself is out of range or empty (`GUIREC`'s
+buttons 112+ ask for `GUISTMSC` cycle 10 against a four-cycle BAM), and the
+message names that cycle. The paint is untouched: the nulls are still stored,
+so the pixels stay byte-identical to GemRB's.
 
 The base image follows the button state. Fake pressed and fake disabled use
 the corresponding pressed and disabled sprites. Locked states use the
@@ -459,7 +497,9 @@ Callbacks that need `Window.GetControl` must resolve through this owning-window
 contract.
 
 The BG2 and BG2:EE `SBGLOB` template uses `GUISCRCW` cycle zero in frame
-order `0, 1, 2, 3, 5, 4`. ScrollViews copy the template, sharing sprites and
+order `0, 1, 2, 3, 5, 4`. The port's two EE game types have their own rows in that table: `iwdee`
+uses BG2:EE's, and `pstee` uses pst's `CGSCRL1`, which PST:EE ships, in frame order 0–5. Without a
+row, the lookup falls back to the demo's `scrlbar1`, and PST:EE got no template at all (EE-CHU-1). ScrollViews copy the template, sharing sprites and
 keeping their own values and state. The default bar aligns to the right
 edge and resizes with its viewport. Authored bars replace it, and TextArea
 uses the normal font's line height as its step

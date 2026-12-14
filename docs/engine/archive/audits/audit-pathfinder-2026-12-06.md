@@ -1,6 +1,6 @@
 # Audit — `PathFinder.cpp` (plan §4 item 1.12)
 
-Round r1782, 2026-12-06. Oracle: `_blobs_/gemrb-master/gemrb/core/PathFinder.cpp` (~1,040 LOC).
+Round r1782, 2026-12-06. Oracle: `_refs_/gemrb-master/gemrb/core/PathFinder.cpp` (~1,040 LOC).
 Port: `packages/engine/src/core/PathFinder.js`. Tool: `scripts/port-depth.mjs`.
 
 ## Verdict

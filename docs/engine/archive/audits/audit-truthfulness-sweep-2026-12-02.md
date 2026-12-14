@@ -1,7 +1,7 @@
 # Full truthfulness-sweep audit — grb-js vs GemRB oracle (2026-12-02)
 
-> Full-project line-by-line sanity + parity audit against `_blobs_/gemrb-master` (C++) and
-> `_blobs_/gemrb-master/gemrb/GUIScripts` (Python), run with 14 audit subagents over 8 slices
+> Full-project line-by-line sanity + parity audit against `_refs_/gemrb-master` (C++) and
+> `_refs_/gemrb-master/gemrb/GUIScripts` (Python), run with 14 audit subagents over 8 slices
 > (every engine file assigned; hosts/scripts audited for rule conformance). READ-ONLY sweep;
 > no code was modified. Consolidated per rule 20; findings remain open until fixed and moved
 > to `found-issues.md` by their fixing rounds.

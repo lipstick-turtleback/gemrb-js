@@ -113,7 +113,7 @@ test("SelectAllOnPress selects the whole party (GameSelectPC(0, 1))", async () =
 	};
 	const svc = { game };
 	assert.equal(selectAllOnPress(svc), true);
-	// Game.js:1948 — GameSelectPC(0, 1) reaches selectActor(null, true).
+	// Game.js:1960 — GameSelectPC(0, 1) reaches selectActor(null, true).
 	assert.deepEqual(selected, [[null, true, undefined]]);
 	// No game: a named refusal, not a silent no-op (rule 12).
 	assert.equal(selectAllOnPress({}), false);

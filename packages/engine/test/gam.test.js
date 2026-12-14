@@ -213,7 +213,8 @@ test("BG2 GAM recognizes the ToB signature and rejects other game families", () 
 	const name = "expansion.gam";
 	const bytes = serializeGam({ version: "GAMEV2.1" });
 	assert.equal(parseGam({ name, bytes }).version, "GAMEV2.1");
-	assert.throws(() => serializeGam({ version: "GAMEV2.2" }), UnsupportedFormatError);
+	// GAMEV2.2 (IWD2) is written since UE-RES-1; GemRB's own GAMEV0.0 layout is still refused.
+	assert.throws(() => serializeGam({ version: "GAMEV0.0" }), UnsupportedFormatError);
 });
 
 test("EE GAM header fields round-trip and zero zoom maps to the live default", () => {

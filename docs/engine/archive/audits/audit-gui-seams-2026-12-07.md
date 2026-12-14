@@ -4,7 +4,7 @@ Scope: `remaining-parts-plan.md` §8 items 2 and 3 as written at r1772. The poin
 round is to check each _named_ gap against the oracle before porting anything: a stale gap
 list sends later rounds to re-do finished work, which is exactly what §2.1's definition of
 done is supposed to prevent. Every verdict below is a grep/read against
-`_blobs_/gemrb-master/gemrb/` and the port, cited in place.
+`_refs_/gemrb-master/gemrb/` and the port, cited in place.
 
 ## 1. Item 2 — "known gaps from the notes"
 

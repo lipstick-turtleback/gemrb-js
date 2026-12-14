@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/bg2/Autodetect.py — BG2's contribution to `GameType=auto`.
 //
-// The flat `GUIScripts/` directory in this port **is** BG2's (`boot.js:585`: the flat table
+// The flat `GUIScripts/` directory in this port **is** BG2's (`boot.js:586`: the flat table
 // holds the bg2 scripts the port was built against), which is why this file has no `bg2/`
 // prefix while IWD2's lives in its own directory.
 //

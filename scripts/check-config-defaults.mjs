@@ -32,7 +32,7 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dirname, "..");
 
 /** The two files compared. */
-export const ORACLE_FILE = "_blobs_/gemrb-master/gemrb/core/InterfaceConfig.h";
+export const ORACLE_FILE = "_refs_/gemrb-master/gemrb/core/InterfaceConfig.h";
 export const PORT_FILE = "packages/engine/src/core/InterfaceConfig.js";
 
 /**

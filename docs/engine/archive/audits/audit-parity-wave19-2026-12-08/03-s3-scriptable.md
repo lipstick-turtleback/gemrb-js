@@ -3,7 +3,7 @@
 Date: 2026-12-08 · Branch `truthfulness-sweep` · Tree **`56df0800` (r2202), working tree clean**
 (`git rev-parse --short HEAD` + `git status --short` both checked before the first read; the only
 untracked path at audit time was this report directory) · Auditor: slice S3.
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only, never edited). All oracle cites are
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only, never edited). All oracle cites are
 relative to that `gemrb/` directory; all port cites are relative to `packages/engine/src/`.
 
 **Scope owned by this slice** (files I audited; nothing else):

@@ -42,7 +42,7 @@ function bytesOf(entry) {
 
 /**
  * Provenance digest over `name\0length\0bytes` for every file, sorted by name. Computed
- * independently over `_blobs_/gemrb-master/gemrb/unhardcoded/bg1/` at the pinned checkout
+ * independently over `_refs_/gemrb-master/gemrb/unhardcoded/bg1/` at the pinned checkout
  * (commit cf82209b, 163 files, 268 352 bytes) and identical to the vendored pack, so a
  * truncated, re-encoded or partially copied pack fails here.
  */

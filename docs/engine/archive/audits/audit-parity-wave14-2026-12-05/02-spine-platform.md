@@ -1,7 +1,7 @@
 # S2 — engine spine and platform seam (wave 14)
 
 Audit: parity wave 14 (2026-12-05) · branch `truthfulness-sweep` · tree `12a4416d` (r1747) ·
-oracle `_blobs_/gemrb-master/gemrb/` (pin `cf82209b9b668ffb3ff888dc64080214044cc304`) ·
+oracle `_refs_/gemrb-master/gemrb/` (pin `cf82209b9b668ffb3ff888dc64080214044cc304`) ·
 method `grb-tmp/audit/wave14/BRIEF.md` (inventory → cite check → deep read → sentence rules → report).
 
 Scope owner: **S2**. Finding ids are `S2-nn`. Severity: **P0** boot/unplayable · **P1** wrong
@@ -395,7 +395,7 @@ rational/binkdata`, `MVEPlayer.js` + the two video decoders + `mveaudiodec`, `VL
 ## 7. Note on the scope list
 
 `plugins/ArchiveImporter` in the task's PLUGINS list has **no upstream directory**
-(`_blobs_/gemrb-master/gemrb/plugins/` holds 46 dirs; `ArchiveImporter` is `core/ArchiveImporter.h`
+(`_refs_/gemrb-master/gemrb/plugins/` holds 46 dirs; `ArchiveImporter` is `core/ArchiveImporter.h`
 plus the SAV importer). The port has `core/ArchiveImporter.js` (46 lines, abstract base) and no
 `plugins/ArchiveImporter` — nothing is missing. Plugin directory diff this wave: 46/46 (+ `Tracy`
 absent, a profiler), 0 port-only directories.

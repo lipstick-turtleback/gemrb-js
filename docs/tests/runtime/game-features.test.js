@@ -60,7 +60,7 @@ test("vendored profile defaults match the documented values and omissions", () =
 		compare(p, data["gemrb.ini"]);
 });
 
-const root = new URL("../../../_blobs_/gemrb-master/gemrb/unhardcoded/", import.meta.url);
+const root = new URL("../../../_refs_/gemrb-master/gemrb/unhardcoded/", import.meta.url);
 test("upstream GemRB profile defaults for the six available source configurations", {
 	skip: existsSync(root) ? false : "local GemRB source checkout absent",
 }, () => {

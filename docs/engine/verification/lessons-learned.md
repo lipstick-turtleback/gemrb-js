@@ -716,7 +716,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 
 ## Lesson 42 — upstream's own test suite is an oracle; C++ value types ported as JS references break every save/mutate/restore (r1503–r1504)
 
-- **Method:** `_blobs_/gemrb-master/gemrb/tests/` had never been mined. `tests/core/SearchMapBuilder.h`
+- **Method:** `_refs_/gemrb-master/gemrb/tests/` had never been mined. `tests/core/SearchMapBuilder.h`
   draws an area as ASCII art (`#` wall, `.` floor, `D`/`O` doors, digit/letter actors), so its
   cases need **no game data** and replay verbatim on the port as pure `TileProps` → `PathFinder`
   queries; `Test_MurmurHash.cpp` gives literal expected values. Start a round here when no
@@ -1545,7 +1545,7 @@ opened had at least one false sentence:
 
 - **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
   wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
-  `Interface.js:4036–4043` and `:4200` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  `Interface.js:4053–4060` and `:4217` already build; `thieving.md` named `CanDisarmTrap` — a predicate
   that exists **nowhere**, upstream or here.
 - **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
   backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
@@ -1586,8 +1586,8 @@ is the first gate that reads a _description_ rather than a link and cannot pass 
 line out of the page's first column, cut it into three-word phrases, and require each line to have its
 format string somewhere in `packages/**` or in the oracle. Thirteen lines came back with no emitter —
 the exact shape of a "stale acceptance", the defect the page itself warns about. All thirteen were
-false. The search roots were `_blobs_/gemrb-master/core` and `…/plugins`, and the oracle keeps its
-sources under `_blobs_/gemrb-master/gemrb/core`; every oracle-side hit was invisible, so the sweep
+false. The search roots were `_refs_/gemrb-master/core` and `…/plugins`, and the oracle keeps its
+sources under `_refs_/gemrb-master/gemrb/core`; every oracle-side hit was invisible, so the sweep
 could only ever confirm port-side emitters and had no way to notice it was half blind. The same pass
 matched `Unable to fetch refresh rate.` (a `packages/` hit) and missed nothing there, which made the
 output look plausible: a list of misses that is 100% port-side defects is indistinguishable, in
@@ -1607,7 +1607,7 @@ Where a tool distinguishes "not found" from "cannot look", propagate that differ
 collapsing both to `null`. And when a miss list comes back suspiciously one-sided, suspect the
 instrument before the subjects.
 
-**Check.** Re-run with `_blobs_/gemrb-master/gemrb/{core,plugins,GUIScripts}`: 69 unique accepted log
+**Check.** Re-run with `_refs_/gemrb-master/gemrb/{core,plugins,GUIScripts}`: 69 unique accepted log
 lines, 54 matched a plain three-word phrase, the other 15 are templated and were confirmed against
 their format string by hand, 0 stale acceptances — the `KEYImporter: Cannot find data/AREA<nn>.bif...`
 row, one of the thirteen "misses", is `KEYImporter.cpp:74` inside `findBIF`'s cited span

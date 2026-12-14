@@ -157,6 +157,8 @@ for (const [label, root, expected] of INSTALLS) {
 		} catch {
 			return t.skip(`no unpacked ${label} install here`);
 		}
+		if (label === "BG2 demo" && process.env.GRB_TEST_DATA !== "1")
+			return t.skip("the demo runs only under `npm run test:demo` (GRB_TEST_DATA=1)");
 		const measured = await measure(root);
 		for (const kind of ["action", "trigger", "object"]) {
 			const [rows, slots, linked] = expected[kind];

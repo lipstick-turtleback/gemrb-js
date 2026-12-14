@@ -10,7 +10,7 @@ import test from "node:test";
 import { mechanics } from "../../chapters.js";
 import { classicRows, compareClassic, present as iesdpPresent, triggerNumbers } from "./iesdp.js";
 
-const native = new URL("../../../../_blobs_/gemrb-master/gemrb/core/GameScript/", import.meta.url);
+const native = new URL("../../../../_refs_/gemrb-master/gemrb/core/GameScript/", import.meta.url);
 const page = readFileSync(new URL("scripting/registrations/triggers.md", mechanics), "utf8");
 
 /** The page's table rows: name, link line, handler @ definition line, flags. */

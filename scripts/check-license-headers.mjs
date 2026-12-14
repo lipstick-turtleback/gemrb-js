@@ -23,10 +23,11 @@ import { join, relative, sep } from "node:path";
 const ROOT = join(import.meta.dirname, "..");
 
 /** Trees that are not this project's own source: game data and vendored blobs
- * (`_blobs_`), throwaway probes (`grb-tmp`), build/test output, VCS metadata. */
+ * (`_blobs_`, `_refs_`), throwaway probes (`grb-tmp`), build/test output, VCS metadata. */
 const SKIP = new Set([
 	"node_modules",
 	"_blobs_",
+	"_refs_",
 	"grb-tmp",
 	"test-results",
 	"dist",

@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 /**
  * Mirror the IESDP (Infinity Engine Structures Description Project) into the local-only
- * `_blobs_/iesdp-master/` reference tree as a grep-friendly plain-text corpus.
+ * `_refs_/iesdp-master/` reference tree as a grep-friendly plain-text corpus.
  *
  *   node tools/iesdp-mirror.mjs [path/to/iesdp-gh-pages.zip]
  *
@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
  * relative path; pages we port formats against additionally keep their raw
  * HTML and a `.tables.txt` projection of their tables (Offset|Size|Desc).
  *
- * The corpus is THIRD-PARTY BYTES, so it goes under `_blobs_/` (gitignored, local only —
+ * The corpus is THIRD-PARTY BYTES, so it goes under `_refs_/` (gitignored, local only —
  * AGENTS.md rule 2); r1693 (W10-SVC-16) moved the output out of `docs/refs/iesdp/`, a tree the
  * docs policy removed on purpose. This script is the only thing that ever wrote there.
  *
@@ -24,10 +24,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ZIP_URL = "https://github.com/gibberlings3/iesdp/archive/gh-pages.zip";
-const OUT = "_blobs_/iesdp-master";
-if (!OUT.startsWith("_blobs_/")) {
+const OUT = "_refs_/iesdp-master";
+if (!OUT.startsWith("_refs_/")) {
 	// rule 12 + rule 2: refuse loudly rather than ship third-party bytes into a tracked tree.
-	throw new Error(`iesdp-mirror: refusing to write the IESDP corpus outside _blobs_/ (got ${OUT})`);
+	throw new Error(`iesdp-mirror: refusing to write the IESDP corpus outside _refs_/ (got ${OUT})`);
 }
 const SKIP_DIRS = new Set(["css", "images", "downloads"]);
 const RAW_PAGES = [

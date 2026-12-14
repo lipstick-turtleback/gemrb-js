@@ -1,7 +1,7 @@
 # 06 — UI windows, GUI script flows and controls (review round 20)
 
 Slice: every authored window, every GUI script flow, every control — the stock BG2:EE CHU UI driven by
-the ported GUIScripts. Repo `truthfulness-sweep` @ `6fd42a80` (r2207); oracle `_blobs_/gemrb-master/gemrb/`.
+the ported GUIScripts. Repo `truthfulness-sweep` @ `6fd42a80` (r2207); oracle `_refs_/gemrb-master/gemrb/`.
 
 **Verdict (5 lines).**
 

@@ -151,12 +151,12 @@ test("W19-S2-02: putGame and gamStoredFileSize accept a live BG game (:584–606
 	assert.equal(putGame(out, game, services), 0, "PutGame writes it");
 	assert.deepEqual(out.data.subarray(0, out.Pos), bytes);
 
-	// The families upstream's size switch answers `default: return -1` for are still refused
-	// (:600), with Interface::WriteGame's "game cannot be saved" (:3826–3841) as the caller's word.
-	for (const version of [GAMVersion.GemRB, GAMVersion.IWD, GAMVersion.IWD2]) {
-		const live = new Game();
-		live.version = version;
-		assert.equal(gamStoredFileSize(live, services), -1);
-		assert.equal(putGame(new MemoryStream("x", new Uint8Array(4096)), live, services), -1);
-	}
+	// Upstream's size switch answers IWD and IWD2 too (:580–594; UE-RES-1 corrected this pin, which
+	// once claimed they hit `default: return -1`). Only the GemRB layout stays refused — a port
+	// deviation, because upstream sizes it 0x160 but writes 0x308 (see writableGamVersion) — with
+	// Interface::WriteGame's "game cannot be saved" (:3826–3841) as the caller's word.
+	const live = new Game();
+	live.version = GAMVersion.GemRB;
+	assert.equal(gamStoredFileSize(live, services), -1);
+	assert.equal(putGame(new MemoryStream("x", new Uint8Array(4096)), live, services), -1);
 });

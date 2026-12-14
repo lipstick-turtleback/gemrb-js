@@ -1,7 +1,7 @@
 # S4 — effects & opcodes, rules/tables, items/inventory/stores, spells, projectiles, `data/**`
 
 **Tree state:** branch `truthfulness-sweep`, HEAD **`c2a0dbe5` (r2199)**, working tree clean
-(`git status --short` empty before and after this audit). Oracle: `_blobs_/gemrb-master/gemrb/` @
+(`git status --short` empty before and after this audit). Oracle: `_refs_/gemrb-master/gemrb/` @
 `cf82209b` (read-only, never edited). This report is the only file this slice wrote; the four probes
 live under `grb-tmp/audit18/` and were not applied to any source.
 

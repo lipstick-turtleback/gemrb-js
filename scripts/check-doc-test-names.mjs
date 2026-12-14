@@ -42,7 +42,7 @@ export const SKIP_FILES = [
 	"docs/engine/remaining-parts-plan.md",
 ];
 /** Directory names whose subtrees are history. */
-export const SKIP_DIRS = ["archive", "node_modules", ".git", "grb-tmp", "_blobs_"];
+export const SKIP_DIRS = ["archive", "node_modules", ".git", "grb-tmp", "_blobs_", "_refs_"];
 
 /** A test-file name as a page writes it. */
 const NAME = /([A-Za-z0-9][A-Za-z0-9_.-]*\.test\.js)/gu;

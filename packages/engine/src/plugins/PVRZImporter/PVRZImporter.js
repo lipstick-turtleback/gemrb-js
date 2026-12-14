@@ -11,6 +11,8 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { TYPE_BY_EXT } from "../../core/Resources/resource-types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -354,6 +356,29 @@ export class PvrzBlockReader {
 				if (!bytes) throw new BinaryFormatError(`Missing PVRZ page ${ref}`, context);
 				this.pvrz = parsePvrz(bytes, { compression: this.compression });
 				this.lastPage = page;
+			}
+			const pageW = this.pvrz.width;
+			const pageH = this.pvrz.height;
+			if (x < 0 || x + w > pageW || y < 0 || y + h > pageH) {
+				// PVRZImporter.cpp:107–110 logs and returns no sprite; MOSImporter::Blit and
+				// BAMImporter's blit then skip just this block (MOSImporter.cpp:57–60,
+				// BAMImporter.cpp:213–216), so the rest of the image still assembles. IWD:EE's
+				// GOPSNDSB reads 0..995 wide from its 512-wide page 28.
+				Log(
+					LogLevel.ERROR,
+					"PVRZImporter",
+					"Out-of-bounds access: {} block {} reads {}x{} at ({},{}) from mos{} ({}x{}); block skipped",
+					context.file,
+					i,
+					w,
+					h,
+					x,
+					y,
+					String(page).padStart(4, "0"),
+					pageW,
+					pageH,
+				);
+				continue;
 			}
 			const block = decodePvrzRgba(this.pvrz, { x, y, w, h });
 			const rowBytes = w * 4;

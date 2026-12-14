@@ -102,16 +102,16 @@ function tree(docs = {}) {
 		mkdirSync(join(full, ".."), { recursive: true });
 		writeFileSync(full, text);
 	};
-	write("_blobs_/gemrb-master/gemrb/core/A.cpp", CPP);
-	write("_blobs_/gemrb-master/gemrb/GUIScripts/B.py", PY);
+	write("_refs_/gemrb-master/gemrb/core/A.cpp", CPP);
+	write("_refs_/gemrb-master/gemrb/GUIScripts/B.py", PY);
 	write("packages/engine/src/core/Port.js", PORT_JS);
-	write("_blobs_/gemrb-master/gemrb/core/Cut.cpp", CUT_CPP);
-	write("_blobs_/gemrb-master/gemrb/GUIScripts/Cut.py", CUT_PY);
+	write("_refs_/gemrb-master/gemrb/core/Cut.cpp", CUT_CPP);
+	write("_refs_/gemrb-master/gemrb/GUIScripts/Cut.py", CUT_PY);
 	for (const [name, text] of Object.entries(docs)) write(`docs/engine/mechanics/${name}`, text);
 	return {
 		root,
 		dirs: [join(root, "docs/engine/mechanics")],
-		index: indexOracle(join(root, "_blobs_/gemrb-master/gemrb")),
+		index: indexOracle(join(root, "_refs_/gemrb-master/gemrb")),
 		portIndex: indexPort([{ label: "the port", root: join(root, "packages") }]),
 		cleanup: () => rmSync(root, { recursive: true, force: true }),
 	};

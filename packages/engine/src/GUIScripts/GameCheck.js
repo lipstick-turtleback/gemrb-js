@@ -34,7 +34,11 @@ function gameType(svc) {
 
 /** IsPST (GameCheck.py:15–16). */
 export function isPST(svc) {
-	return gameType(svc) === "pst";
+	// Port extension (decisions.md 2026-12-14): PST:EE runs the pst scripts against the classic
+	// PST CHU packs it ships, so it takes every pst branch, as iwdee takes the bg2ee ones (r2275).
+	// IsPSTEE stays the EE-only test.
+	const t = gameType(svc);
+	return t === "pst" || t === "pstee";
 }
 
 /** IsIWD (GameCheck.py:18–19). */

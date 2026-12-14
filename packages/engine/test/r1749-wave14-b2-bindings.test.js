@@ -24,7 +24,7 @@ function oracleNames() {
 	try {
 		cpp = readFileSync(
 			new URL(
-				"../../../_blobs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
+				"../../../_refs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
 				import.meta.url,
 			),
 			"utf8",
@@ -41,7 +41,7 @@ function oracleNames() {
 test("r1749/S5-02: PY_BINDINGS covers every name of the oracle table", (t) => {
 	const oracle = oracleNames();
 	if (!oracle) {
-		t.skip("_blobs_/gemrb-master is absent");
+		t.skip("_refs_/gemrb-master is absent");
 		return;
 	}
 	assert.ok(oracle.size >= 278, `parsed only ${oracle.size} oracle names`);
@@ -85,7 +85,7 @@ test("r1749/S5-03: the booted facade answers all 278 upstream names", { skip }, 
 	});
 	const svc = eng.guiScriptSvc();
 	const oracle = oracleNames();
-	assert.ok(oracle, "_blobs_/gemrb-master is required for this check");
+	assert.ok(oracle, "_refs_/gemrb-master is required for this check");
 	const broken = [...oracle].filter((name) => typeof svc[name] !== "function");
 	assert.deepEqual(broken, [], "every upstream name is callable on the facade");
 	// the alias machinery forwards, not just installs: a bind-time-safe alias answers from

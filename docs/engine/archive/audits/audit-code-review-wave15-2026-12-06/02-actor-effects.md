@@ -2,7 +2,7 @@
 
 Review of `Actor.js`, `EffectQueue.js`, `Spellbook.js`, `PCStatStruct.js` and the
 `FXOpcodes` / `IWDOpcodes` / `PSTOpcodes` plugins against
-`_blobs_/gemrb-master/gemrb/` (oracle @ `cf82209`, read-only), on tree `85294108`
+`_refs_/gemrb-master/gemrb/` (oracle @ `cf82209`, read-only), on tree `85294108`
 plus slice-6's uncommitted boot/VFS work (neither touches a file in this slice).
 
 ## Method

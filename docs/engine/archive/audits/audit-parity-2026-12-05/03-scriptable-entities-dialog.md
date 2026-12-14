@@ -1,7 +1,7 @@
 # S3 — Scriptable family, dialog/display/journal, DLGImporter — parity audit (wave 13)
 
 Date: 2026-12-05 · Branch `truthfulness-sweep` · Auditor: slice S3
-Oracle: `_blobs_/gemrb-master/gemrb/` (pinned `cf82209b9b668ffb3ff888dc64080214044cc304`)
+Oracle: `_refs_/gemrb-master/gemrb/` (pinned `cf82209b9b668ffb3ff888dc64080214044cc304`)
 Method: `grb-tmp/audit/BRIEF.md` §1–§5, `docs/engine/parity-recheck-plan.md` §2–§4.
 
 **Depth statement up front.** Twelve of the sixteen files in this scope were read

@@ -5,7 +5,7 @@ Scope: `packages/engine/src/core/GameScript/**` (`ActionLinks.js`, `StatTriggerL
 `TravelLinks.js`, `DialogLinks.js`, `JournalLinks.js`, `ParseText.js`, `ParseBCS.js`,
 `ScriptTables.js`, `Matching.js`, and the three redirect stubs), `core/Scriptable/Scriptable.js`
 script dispatch, `core/DialogHandler.js`, `core/DialogMgr.js`, `core/Journal.js`.
-Tree `85294108` (r1758b), branch `truthfulness-sweep`. Oracle `_blobs_/gemrb-master/gemrb/` @
+Tree `85294108` (r1758b), branch `truthfulness-sweep`. Oracle `_refs_/gemrb-master/gemrb/` @
 `cf82209`, read-only, cited relative to `gemrb/`. **No engine, test or doc file was modified by
 this review** — this report is the only artifact.
 

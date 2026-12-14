@@ -206,7 +206,7 @@ regions. The law, now ported end to end:
    `FindPC(1)` when forced. The port keeps all three pieces: `Interface::GameLoop`
    is `gameLoop` in `core/Interface.js` (`:2226–2236`), the control is the real
    `core/GUI/GameControl.js` `changeMap` (`:600–638`), and the boot loop passes
-   that live control (`boot.js:7506`), so `changeMap` still runs before
+   that live control (`boot.js:7513`), so `changeMap` still runs before
    `game.updateScripts()` in the same order.
 4. **Async seam (documented deviation).** GemRB's `GetMap` loads the destination
    synchronously. The browser cache may not hold it yet, so both
@@ -272,7 +272,7 @@ and `RestorePartyLocations`, including forced uncached return trips. The focused
 travel/escape tests cover those paths. `TeleportParty` remains headless-only because the shipped `action.ids` does not
 define the symbol (452 symbols in BG2:EE, BG:EE and IWD:EE alike; measured
 2026-12-14), so no script can name it and only the headless tests reach the
-handler at `ActionLinks.js:3204–3214`. The forced AR0603 probe completed
+handler at `ActionLinks.js:3228–3238`. The forced AR0603 probe completed
 preparation, map load, party transfer and selection, but headless Chromium then
 stopped delivering animation frames while every host suspension gate was clear
 and the engine was unpaused. A manually delivered frame completed the host

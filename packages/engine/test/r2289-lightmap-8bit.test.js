@@ -97,3 +97,32 @@ test("SOAK-23: a WED tile past a PVR TIS's end draws transparent instead of fail
 		"in-range tiles still decode (no page: transparent)",
 	);
 });
+
+test("a PVR TIS tile outside its page draws transparent and is logged once (PVRZImporter.cpp:107–110)", async () => {
+	const { parseTis } = await import("../src/plugins/TISImporter/TISImporter.js");
+	const { setConsoleSink, setConsoleWindowLogLevel } = await import(
+		"../src/core/Logging/Logging.js"
+	);
+	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	// one tile on page 0 at (32,0): a 64-px tile from a 64-wide page leaves it. Upstream's
+	// GetSprite2D returns no sprite and TISImporter::Blit returns (:125–128): a blank tile.
+	const bytes = new Uint8Array(12);
+	new DataView(bytes.buffer).setUint32(4, 32, true);
+	const tis = parseTis({ name: "AR9999", bytes }, { pvr: true });
+	tis.pvrPages.set(0, { format: 7, width: 64, height: 64, data: new Uint8Array(64 * 64) });
+	const lines = [];
+	setConsoleWindowLogLevel(LogLevel.DEBUG);
+	setConsoleSink((msg) => lines.push(msg.message));
+	let tile;
+	try {
+		tile = tis.decodeTile(0);
+		tis.decodeTile(0);
+	} finally {
+		setConsoleSink(null);
+	}
+	assert.ok(
+		tile.rgba.every((b) => b === 0),
+		"the zero-filled tile upstream keeps",
+	);
+	assert.equal(lines.filter((l) => /Out-of-bounds access: AR9999 tile 0/.test(l)).length, 1);
+});

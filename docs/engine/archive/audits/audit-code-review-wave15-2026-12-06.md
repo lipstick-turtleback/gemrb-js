@@ -31,7 +31,7 @@ write, a reboot-only cache bug and four host-input leaks.
 ## 2. Method
 
 Six parallel reviewers on disjoint scopes, each reading the port against the cited GemRB C++
-(oracle `_blobs_/gemrb-master/gemrb/` @ `cf82209`, read-only). Every reviewer was told to:
+(oracle `_refs_/gemrb-master/gemrb/` @ `cf82209`, read-only). Every reviewer was told to:
 
 - read `AGENTS.md`, [`lessons-learned.md`](../../verification/lessons-learned.md) and
   [`known-issues.md`](../../verification/known-issues.md) first (accepted log lines are not findings);

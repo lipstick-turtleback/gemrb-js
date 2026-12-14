@@ -11,7 +11,7 @@
 specification-side [doors tests](../../../tests/world/doors.test.js) pin the two
 load/action passes end to end. The first port
 (round 70) lived in the retired `packages/sim`.
-All cited lines are GemRB master (oracle `_blobs_/gemrb-master/gemrb/`).
+All cited lines are GemRB master (oracle `_refs_/gemrb-master/gemrb/`).
 The ARE record layout and the `TryBashLock`/`BashDoor` law live in
 `mechanics/resources/are-entities.md` §3.10 and `mechanics/scripting/bcs-interpreter.md` §13; this file
 covers the **state machine**: opening, closing, searchmap repaint, InfoPoint
@@ -339,7 +339,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
   (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1138`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
-  (the `picklock` and `removetraps` actions, `ActionLinks.js:6427,7889`) — as
+  (the `picklock` and `removetraps` actions, `ActionLinks.js:6451,8044`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
@@ -357,7 +357,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
   `core/GUI/GameControl.js:2468`, raised as `EventFlags.TARGETMODE`,
-  `core/Interface.js:4681`), not a sim concept (rule 5: sim is model).
+  `core/Interface.js:4698`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
 

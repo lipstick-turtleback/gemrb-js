@@ -180,3 +180,23 @@ test("r2280: every EE profile mounts upstream's EE itemtype.2da above the game d
 	assert.ok(types.slotmatrix[2] & 2, "armor (type 2) enters the armor slot (SLOT_ARMOUR)");
 	assert.equal(types.slotmatrix[2] & 4, 0, "and not the shield slot");
 });
+
+test("UE-RES-3: an unknown or missing engine_mode still boots bg2ee, but logs it (rule 12)", async () => {
+	const { mainLogger } = await import("../src/core/Logging/MainLogger.js");
+	const events = [];
+	const stop = mainLogger.subscribe((entry) => events.push(entry));
+	try {
+		// Mode 3 is PST:EE's since 2026-12-14 (pstee); mode 4 stands for any other EE game.
+		assert.equal(detectGameType(installWith("engine_mode = 4")), "bg2ee");
+		assert.equal(detectGameType(installWith('engine_name = "x"')), "bg2ee");
+		assert.equal(detectGameType(installWith("engine_mode = 1")), "bg2ee");
+	} finally {
+		stop(); // rule 21: the subscription does not outlive the test
+	}
+	const warned = events
+		.map((entry) => String(entry.message))
+		.filter((message) => message.includes("is not a known EE game"));
+	assert.equal(warned.length, 2, "mode 4 and a missing mode warn; BG2:EE's own mode 1 does not");
+	assert.ok(warned[0].includes("engine_mode 4"));
+	assert.ok(warned[1].includes("(none)"));
+});

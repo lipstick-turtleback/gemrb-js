@@ -3,7 +3,7 @@
 Round r1825. Census: `SDLVideo.js` **58.2 %** of a **67.3 % body-LOC ceiling** (336 of 499 lines are
 bodies) — 86.5 % of reachable; `SDL20Video.js` **43.5 %** of a **61.9 % ceiling** (694 of 1122) —
 70.3 % of reachable. Both files: **0 unresolved**, **0 UNCITED**, **0 `--cite-outside` strays**.
-Remaining flags: 1 + 4 `SHALLOW`. Oracle: `_blobs_/gemrb-master/gemrb/plugins/SDLVideo/`.
+Remaining flags: 1 + 4 `SHALLOW`. Oracle: `_refs_/gemrb-master/gemrb/plugins/SDLVideo/`.
 
 Rule 23 governs this row: the driver is a literal port of GemRB's SDL driver and the proxy
 (`@grb/sdl`) plays libSDL2, so nothing here changes driver behaviour to suit a host — the two gaps

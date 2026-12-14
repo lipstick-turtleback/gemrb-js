@@ -8,7 +8,7 @@ Scope: tick loop, area/map lifecycle, movement, travel, world objects. Port file
 `PathFinderWorker.js`, `AreaAnimation.js`, `Spawn.js`, `WorldMap.js`, `Calendar.js`, `Timer.js`,
 `GlobalTimer.js`, `core/Scriptable/{Movable,Door,Container,InfoPoint,Highlightable,Selectable,Scriptable}.js`,
 `core/GUI/GameControl.js` (world paths only), plus the `boot.js` wiring that supplies the map/actor
-seams (`boot.js:5193–5330`). Oracle: `_blobs_/gemrb-master/gemrb/core/{Game,Map,GlobalTimer,
+seams (`boot.js:5193–5330`). Oracle: `_refs_/gemrb-master/gemrb/core/{Game,Map,GlobalTimer,
 Interface,WorldMap,Calendar,TileMap}.cpp`, `core/Scriptable/{Door,Container,InfoPoint,Highlightable,
 Movable}.cpp`, `core/PathFinder.cpp`, `core/PathFinderScheduler.cpp`, `core/Timer.h`,
 `core/Core.cpp`, `includes/globals.h`, `core/Orientation.h`.

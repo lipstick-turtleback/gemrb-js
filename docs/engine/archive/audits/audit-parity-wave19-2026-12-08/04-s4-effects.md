@@ -2,7 +2,7 @@
 
 **Tree state:** branch `truthfulness-sweep`, HEAD **`56df0800` (r2202)**, working tree clean
 (`git rev-parse --short HEAD` + `git status --short` empty before and after this audit). Oracle:
-`_blobs_/gemrb-master/gemrb/` @ `cf82209b` (read-only, never edited). This report is the only file
+`_refs_/gemrb-master/gemrb/` @ `cf82209b` (read-only, never edited). This report is the only file
 this slice wrote; the five probes live under `grb-tmp/audit19/` (`s4-data.mjs`, `s4-fxctx.mjs`,
 `s4-fxctx-order.mjs`, `s4-fxctx-snapshot.mjs`, `s4-opflags.mjs`) and were not applied to any source.
 

@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const ROOT = new URL("../../..", import.meta.url).pathname;
-const ORACLE = `${ROOT}_blobs_/gemrb-master/gemrb`;
+const ORACLE = `${ROOT}_refs_/gemrb-master/gemrb`;
 const FILES = ["core/Game.js", "core/Map.js", "core/Region.js", "core/PathFinder.js"];
 const skip = !existsSync(ORACLE) && "the read-only GemRB oracle checkout is absent";
 

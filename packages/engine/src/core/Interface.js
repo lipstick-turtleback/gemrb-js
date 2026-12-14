@@ -872,6 +872,23 @@ export function setupInputStatics(config = getConfig()) {
 	EventMgr.DCDelay = config?.DoubleClickDelay ?? 250; // :323 (InterfaceConfig.h default)
 	Control.ActionRepeatDelay = config?.ActionRepeatDelay ?? 250; // :324 (Control.cpp:22 default)
 	GameControl.DebugFlags = config?.DebugFlags ?? 0; // :325
+	// :326 — the gamepad pointer settings (UE-PI-1: this line was missing, so the pointer speed
+	// stayed 0 and the left stick never moved the cursor). Defaults are InterfaceConfig.h's.
+	if (VideoDriver?.configurePointer) {
+		VideoDriver.configurePointer(
+			config?.GamepadPointerSpeed ?? 10,
+			config?.GamepadPointerAccel ?? 103,
+			config?.GamepadLDeadZone ?? 5000,
+			config?.GamepadRDeadZone ?? 5000,
+		);
+	} else {
+		// Port addition (rule 12): upstream always has a driver here (InitVideo throws first).
+		Log(
+			LogLevel.DEBUG,
+			"Core",
+			"setupInputStatics: no video driver with configurePointer; gamepad pointer not configured",
+		);
+	}
 }
 
 /**
@@ -1794,7 +1811,7 @@ export function saveConfig({
 			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
 			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
 			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
-			// already do (boot.js:6175/6957 `Number(value) | 0`): a string value stores 0, a float
+			// already do (boot.js:6476/7296 `Number(value) | 0`): a string value stores 0, a float
 			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
 			// (W19-S1-10).
 			const stored = Number(dictionary.get(key)) | 0;
@@ -4879,7 +4896,12 @@ export function writeCharacter(
 		const write = writeFile ?? writeFileSync;
 		if (
 			!write(
-				pathJoinExt(path, name, typeExt(SClassID.IE_BIO_CLASS_ID, false)),
+				// ResourceManager.cpp:61 via str.Create (Interface.cpp:3813): BIOGRAPHY_RES (PST) → .res (UE-RES-2)
+				pathJoinExt(
+					path,
+					name,
+					typeExt(SClassID.IE_BIO_CLASS_ID, Boolean(hasFeature?.(GFFlags.BIOGRAPHY_RES))),
+				),
 				mbStringFromString(text),
 			)
 		) {

@@ -13,7 +13,7 @@
 //      early cites were invisible here while the gate still printed "no stale cites").
 //
 // It deliberately does NOT claim the cited lines say what the comment says — that needs a
-// reader. It cannot run without the local oracle checkout (`_blobs_/gemrb-master`, never
+// reader. It cannot run without the local oracle checkout (`_refs_/gemrb-master`, never
 // shipped), so a checkout without it is SKIPPED (exit 0) with a notice, not failed.
 //
 // Usage: node --max-old-space-size=1024 scripts/check-oracle-cites.mjs [--root <path>]
@@ -110,7 +110,7 @@ if (rootArg >= 0) {
 }
 
 // Resolved AFTER `--root`: the flag names a checkout root, so its oracle is the one under it.
-const oracleRoot = resolve("_blobs_/gemrb-master/gemrb");
+const oracleRoot = resolve("_refs_/gemrb-master/gemrb");
 try {
 	if (!statSync(oracleRoot).isDirectory()) throw new Error("not a directory");
 } catch (error) {
@@ -478,7 +478,8 @@ for (const scan of SCAN) {
 			for (const match of lines[i].matchAll(CITE)) {
 				citeCount++;
 				const [, name, ranges] = match;
-				const known = name.startsWith("_blobs_") ? null : oracle.get(name);
+				const known =
+					name.startsWith("_blobs_") || name.startsWith("_refs_") ? null : oracle.get(name);
 				if (!known) {
 					problems.push(`${file}:${i + 1} — ${name} does not exist in the oracle tree`);
 					continue;

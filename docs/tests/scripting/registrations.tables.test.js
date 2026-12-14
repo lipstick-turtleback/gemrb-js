@@ -13,7 +13,7 @@ import {
 	MAX_TRIGGERS,
 } from "../../../packages/engine/src/core/GameScript/ScriptFlags.js";
 
-const native = new URL("../../../_blobs_/gemrb-master/gemrb/core/GameScript/", import.meta.url);
+const native = new URL("../../../_refs_/gemrb-master/gemrb/core/GameScript/", import.meta.url);
 const page = readFileSync(
 	new URL("../../engine/mechanics/scripting/registrations.md", import.meta.url),
 	"utf8",

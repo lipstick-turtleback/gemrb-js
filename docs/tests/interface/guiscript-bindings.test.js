@@ -31,7 +31,7 @@ const PORT_FILE = new URL(
 	import.meta.url,
 );
 const ORACLE = new URL(
-	"../../../_blobs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
+	"../../../_refs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
 	import.meta.url,
 );
 const absent = !existsSync(ORACLE) && "GemRB checkout absent";

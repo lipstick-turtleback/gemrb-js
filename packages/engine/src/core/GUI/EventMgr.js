@@ -285,19 +285,25 @@ export class EventMgr {
 		e.deltaY = vec.y;
 		return e;
 	}
-	/** CreateKeyEvent (EventMgr.cpp:415–434) — printable window plus SHIFT case. */
+	/** CreateKeyEvent (EventMgr.cpp:415–434) — printable window plus SHIFT case.
+	 * `key` is `KeyboardKey` = `unsigned short` upstream (EventMgr.h:90), so the
+	 * argument and the stored `keycode`/`character` are 16-bit: a scancode-masked
+	 * `SDL_Keycode` (`SDLK_KP_5` = 0x4000005d) arrives as 0x005d, exactly the
+	 * value upstream's printable test (`key >= ' ' && key < GEM_LEFT`) and the
+	 * hotkey table see (INPT-2). */
 	static createKeyEvent(keycode, down, mod = 0) {
+		const key = keycode & 0xffff; // KeyboardKey conversion (EventMgr.h:90)
 		let character = 0;
-		if (keycode >= 0x20 && keycode < GEM_KEY.LEFT) {
+		if (key >= 0x20 && key < GEM_KEY.LEFT) {
 			// printable — SHIFT uppercases it (EventMgr.cpp:429–431; the raw
 			// keycode stays as-is, only the character translates)
-			character = keycode;
+			character = key;
 			if (mod & GEM_MOD.SHIFT)
 				character = String.fromCharCode(character).toUpperCase().charCodeAt(0);
 		}
 		return {
 			type: down ? EventType.KeyDown : EventType.KeyUp,
-			keycode,
+			keycode: key,
 			character,
 			mod,
 			isScreen: false,
@@ -383,20 +389,24 @@ export class EventMgr {
 	}
 
 	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (EventMgr.cpp:328–354):
-	 * keys below 0x20 are refused (only some non-printables are allowed upstream). */
+	 * keys below 0x20 are refused (only some non-printables are allowed upstream).
+	 * `key` is `KeyboardKey` (unsigned short, EventMgr.h:90) upstream, so it
+	 * truncates before the refusal test and the `mod << 16 | key` packing — the
+	 * same 16 bits CreateKeyEvent stores (INPT-2). */
 	registerHotKeyCallback(cb, key, mod = 0) {
-		if (key < 0x20) {
+		const hotKey = key & 0xffff; // KeyboardKey conversion (EventMgr.h:90)
+		if (hotKey < 0x20) {
 			// EventMgr.cpp:328–332 refuses these silently; rule 12 requires a line
-			Log(LogLevel.WARNING, "EventMgr", `RegisterHotKeyCallback: key ${key} below 0x20 refused`);
+			Log(LogLevel.WARNING, "EventMgr", `RegisterHotKeyCallback: key ${hotKey} below 0x20 refused`);
 			return false;
 		}
-		const flags = (mod << 16) | key;
+		const flags = (mod << 16) | hotKey;
 		if (!this.hotKeys.has(flags)) this.hotKeys.set(flags, []);
 		this.hotKeys.get(flags).push(cb);
 		return true;
 	}
 	unRegisterHotKeyCallback(cb, key, mod = 0) {
-		const flags = (mod << 16) | key;
+		const flags = (mod << 16) | (key & 0xffff); // KeyboardKey (EventMgr.h:90)
 		const arr = this.hotKeys.get(flags);
 		if (arr)
 			this.hotKeys.set(

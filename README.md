@@ -4,7 +4,44 @@ A pure-JavaScript reimplementation of the [GemRB](https://gemrb.org) Infinity En
 runtime, capable of loading and playing original Baldur's Gate II data files
 (starting with GemRB's own redistributable `demo/` game) without converting them.
 
-[Engine specification](docs/engine/mechanics/index.md) · [Documentation guide](docs/README.md) · [Run the engine](#usage)
+[Engine specification](docs/engine/mechanics/index.md) · [Documentation guide](docs/README.md) · [Run the engine](#usage) · [Screenshots](#the-real-game-running)
+
+## The real game, running
+
+Not a mock-up, and not a re-drawn UI: each frame below is grb-js loading an
+**unmodified BG2:EE installation** and drawing the game itself — the stock CHU windows,
+the game's BAM fonts, the engine's own combat and its own message log, composited
+through the video seam. The host only presents the frame; nothing in it is host chrome.
+
+| Combat, loot and a lock pick                                                                                                                                                                                                                                                                                                            | A round, paused                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Combat, loot and a lock pick](docs/media/screenshots/bg2ee-combat-loot.webp)                                                                                                                                                                                                                                                          | ![A paused melee round against an otyugh](docs/media/screenshots/bg2ee-paused-melee.webp)                                                                                                                                                                         |
+| Attack rolls, damage and death resolved by the ported rules, a dropped item picked up, a lock opened — narrated line by line in the ported message window ([attack resolution](docs/engine/mechanics/combat/attack-resolution.md) · [message window and action bar](docs/engine/mechanics/interface/message-window-and-action-bar.md)). | The game holds mid-round ([pause](docs/engine/mechanics/runtime/pause.md)): one log carries both sides — the party's attack rolls against the otyugh and the otyugh's against them. The outlines are the Alt-key highlight: doors in magenta, containers in teal. |
+
+| Item description                                                                                                                                                                                                                | Character record                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![The item window for Varscona +2](docs/media/screenshots/bg2ee-item-description.webp)                                                                                                                                          | ![Imoen's Record sheet, THIEF / MAGE](docs/media/screenshots/bg2ee-record-sheet.webp)                                                             |
+| The name and description are the game's own `dialog.tlk` strings; the statistics block is read from the item's ITM resource — THAC0 +2, 1d8+2 damage plus 1 cold, speed factor 3, long-sword proficiency, 6 Strength, weight 3. | The CRE's derived values, live: dual-class levels 8 and 7 with their experience thresholds, THAC0 16, lore, reputation and the thief-skill table. |
+
+_Captured from the project owner's own BG2:EE installation. The frames are published
+here as documentation of the port; the game files they were rendered from never enter
+this repository ([AGENTS.md rule 2](AGENTS.md))._
+
+## Which games — every modern edition, not just the classics
+
+GemRB, the engine this project ports, targets the classic releases. Its documented game
+types are `bg1`, `bg2`, `how`, `iwd`, `iwd2` and `pst`. The two Baldur's Gate Enhanced
+Editions are marked _experimental_ (`bgee`, `bg2ee`), and there is **no game type at all
+for Icewind Dale: Enhanced Edition or Planescape: Torment: Enhanced Edition**
+(`GemRB.cfg.sample.in:20–31` in the pinned checkout). `IsPSTEE()` is a name check with no
+profile behind it.
+
+grb-js aims to run **all of the modern Enhanced Editions** alongside the classics, from the
+data the stores sell today: BG:EE, BG2:EE, IWD:EE and PST:EE. Where GemRB has no profile for
+an edition, the port adds one as a recorded extension built on GemRB's own mechanisms
+(AGENTS.md rule 11) and verified against real game data. IWD:EE was the first (r2275). PST:EE
+boots as the second (`pstee`), with its open gaps tracked in
+[`found-issues.md`](docs/engine/found-issues.md). Progress for each game is in [`port-status.md`](docs/engine/port-status.md).
 
 ## Why this exists — preservation
 
@@ -22,6 +59,12 @@ engine at their **original, unmodified game files** and plays — no conversion,
 patches, no platform-specific binaries, nothing to re-buy or lose when a store
 closes. Classic gems keep running on modern hardware, indefinitely; we can show our
 kids — and theirs — what they missed, and just press Play.
+
+For example: if you already own one of these games on PC or Mac, you should be able to play it
+on an iPad, in the browser, from the files you already have, instead of buying it a second time
+from an app store. The same goes for any other tablet, phone or computer with a modern browser.
+That is the aim. Whether a particular device works today depends on what its browser lets a
+page read, so check [`port-status.md`](docs/engine/port-status.md) for what is verified.
 
 ### Why not just keep the C++ alive? — preservation is a promise to maintain, not to archive
 
@@ -126,9 +169,9 @@ See [port status](docs/engine/port-status.md) for the generated report.
 - Behavior specs live in [`docs/engine/`](docs/engine), grounded in verified GemRB
   source; the [engine guide](docs/engine/README.md) points at the current plans.
 - License: GPL-2.0-or-later (behavioral port of GemRB). Reference checkouts are pinned
-  under `_blobs_/` (read-only, never shipped): **GemRB** (behavioral oracle),
+  under `_refs_/` (read-only, never shipped): **GemRB** (behavioral oracle),
   **NearInfinity** (file-format structs + opcode classes), **WeiDU** (format parsers +
-  script grammars), and the **IESDP** mirror (`_blobs_/iesdp-master`). See
+  script grammars), and the **IESDP** mirror (`_refs_/iesdp-master`). See
   [reference-sources](docs/engine/reference-sources.md) for which source governs which
   subsystem and how disagreements are resolved.
 
@@ -156,7 +199,7 @@ npm run test:verbose              # per-test results, diagnostics, and totals
 GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
 npm run check                     # biome + prettier + the repo gates
 npm run build:web                 # web bundle
-npm run inspect -- _blobs_/gemrb-master/demo
+npm run inspect -- _refs_/gemrb-master/demo
 npm run dev                       # browser host → http://127.0.0.1:8080/ (esbuild watch + serve)
 ```
 
@@ -189,7 +232,7 @@ game's **Debug → World → Overlays** panel. Use `?debugGeometry=1` to enable
 it for a page load or `?debugGeometry=0` to turn it off.
 
 `npm run dev` bundles on every change (esbuild watch), serves `apps/game` only — the
-repo and `_blobs_` stay out of reach — and reloads via esbuild's `/esbuild` SSE
+repo, `_blobs_` and `_refs_` stay out of reach — and reloads via esbuild's `/esbuild` SSE
 endpoint. Game data never crosses HTTP: the page reads your picked folder through the
 File System Access API. Open it in Chrome/Edge, click **Open game folder…**, and select
 an extracted game root (e.g. `_blobs_/bg2-demo/game`). To point it at a real
@@ -216,11 +259,13 @@ to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
 
 ## Test data locations
 
-- `_blobs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures are
+- `_refs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures are
   copied from here into `packages/engine/test/fixtures/gemrb-demo/`).
 - `_blobs_/bg2-demo/game` — canonical BG2 demo data root (chitin.key, dialog.tlk,
   `data/*.bif`, `override/`). Build it from the original ISO with
   [`scripts/extract-bg2-demo.sh`](scripts/extract-bg2-demo.sh). Keep game data out of Git.
+  Its tests are not part of `npm test`: they skip unless `GRB_TEST_DATA=1`, and
+  `npm run test:demo` runs just them (it refuses when the folder is absent).
 - `_blobs_/Baldur's Gate II Enhanced Edition` — local BG2:EE data for the
   real-data checks in `npm test`.
 - `_blobs_/Icewind Dale Enhanced Edition` — local Icewind Dale: Enhanced Edition
@@ -242,9 +287,9 @@ packages was first read out of GemRB's C++ and re-expressed in JavaScript; when 
 a question about how the engine _actually_ behaves, GemRB's source is the answer.
 
 To keep that oracle durable, the exact upstream checkout we port from is committed at
-[`_blobs_/gemrb-master.zip`](_blobs_/gemrb-master.zip) — GitHub archive of `gemrb/gemrb`
+[`_refs_/gemrb-master.zip`](_refs_/gemrb-master.zip) — GitHub archive of `gemrb/gemrb`
 at commit `cf82209b9b668ffb3ff888dc64080214044cc304` (master, 2026-11-05). Extract it to
-`_blobs_/gemrb-master/` (the path all `File.cpp:NNNN` citations resolve against); the
+`_refs_/gemrb-master/` (the path all `File.cpp:NNNN` citations resolve against); the
 extracted tree stays untracked, the zip is the source of truth. GemRB's own
 GPL-2.0-or-later license (in `COPYING` inside the archive) also covers any vendored
 GemRB asset — e.g. `gemrb/unhardcoded/` engine configuration tables, which are part of
@@ -255,5 +300,10 @@ GemRB's own distribution, not of the game install; those may be vendored into
 We owe this project's existence to the GemRB team and contributors — a couple of
 decades of patient reverse engineering of the Infinity Engine, documented in the open,
 plus the IESDP community behind [the file-format documentation](https://gemrb.org/iesdp/)
-this port leans on every day (mirrored at `_blobs_/iesdp-master`). Thank you — this
+this port leans on every day (mirrored at `_refs_/iesdp-master`). Thank you — this
 port exists because you made the originals free.
+
+GemRB is actively maintained (v0.9.5 shipped on 2026-03-23), and it remains the behaviour
+authority here. Supporting the Enhanced Editions it has no profile for (IWD:EE, PST:EE) is
+the one place this port goes beyond it, by stated design. See
+[Which games](#which-games--every-modern-edition-not-just-the-classics).

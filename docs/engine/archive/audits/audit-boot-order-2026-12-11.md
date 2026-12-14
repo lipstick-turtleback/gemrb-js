@@ -2,7 +2,7 @@
 
 Owner report behind r2281: opening a random game folder did not start the game correctly
 and took the debug quickstart by default. This audit reviews r2281's fix against the
-oracle (`_blobs_/gemrb-master/gemrb`) and records the boot-order design it led to,
+oracle (`_refs_/gemrb-master/gemrb`) and records the boot-order design it led to,
 [mechanics/runtime/boot-order.md](../../mechanics/runtime/boot-order.md).
 
 ## Verified clean

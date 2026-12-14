@@ -2,7 +2,7 @@
 
 # Engine ↔ GemRB filesystem audit
 
-Compares `packages/engine/src` against `_blobs_/gemrb-master/gemrb` by file name.
+Compares `packages/engine/src` against `_refs_/gemrb-master/gemrb` by file name.
 A GemRB `.cpp` is **ported** when the engine has a `.js` at the same relative path
 (case-insensitive, `.cpp` → `.js`), or else one with the same base name — anywhere under
 `core/` for a core source, and inside `plugins/<Dir>/` for a plugin source. **Extra**

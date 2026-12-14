@@ -25,7 +25,10 @@ const INSTALLS = {
 	iwd: "Icewind Dale Enhanced Edition/",
 };
 const missing = Object.entries(INSTALLS).filter(
-	([, dir]) => !existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
+	([, dir]) =>
+		// the demo counts as missing outside `npm run test:demo` (GRB_TEST_DATA=1)
+		(dir.startsWith("bg2-demo/") && process.env.GRB_TEST_DATA !== "1") ||
+		!existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
 );
 
 // The gemrb BIF lookup takes the first file-table entry whose locator low 14 bits match

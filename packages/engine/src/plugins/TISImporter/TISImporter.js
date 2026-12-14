@@ -82,7 +82,7 @@ export class Tis {
 		this.pvrPages = new Map();
 	}
 
-	/** Out-of-range PVR tile indices already reported (SOAK-23). */
+	/** PVR tile indices already reported: past the file (SOAK-23) or outside their page. */
 	#rangeWarned = new Set();
 
 	/** Read the {page,x,y} reference of a PVR tile (TISImporter::GetTilePVR:96–99). */
@@ -306,6 +306,29 @@ export class Tis {
 		}
 		const { page, x, y } = this.pvrRef(index);
 		const pvrz = this.pvrPages.get(page);
+		if (pvrz && (x < 0 || y < 0 || x + size > pvrz.width || y + size > pvrz.height)) {
+			// PVRZImporter.cpp:107–110 logs "Out-of-bounds access" and returns no sprite; Blit then
+			// returns (TISImporter.cpp:125–128) and the zero-filled tile stays: transparent.
+			// Throwing here would lose the whole tileset. Logged once per bad tile (rule 12).
+			// bound: one entry per distinct bad index of this tileset (a WED has finitely many)
+			if (!this.#rangeWarned.has(index)) {
+				this.#rangeWarned.add(index);
+				Log(
+					LogLevel.ERROR,
+					"PVRZImporter",
+					"Out-of-bounds access: {} tile {} reads {}x{} at ({},{}) from a {}x{} page; drawn transparent",
+					this.name,
+					index,
+					size,
+					size,
+					x,
+					y,
+					pvrz.width,
+					pvrz.height,
+				);
+			}
+			return { size, rgba: new Uint8Array(size * size * 4) };
+		}
 		const rgba = pvrz
 			? decodePvrzRgba(pvrz, { x, y, w: size, h: size })
 			: new Uint8Array(size * size * 4);

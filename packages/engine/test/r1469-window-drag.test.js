@@ -15,7 +15,10 @@ import {
 	GEM_MOD,
 	Point,
 	Region,
+	ScrollBar,
+	Sprite2D,
 	setModState,
+	View,
 	WindowFlags,
 	WindowManager,
 } from "@grb/engine";
@@ -141,4 +144,61 @@ test("a press on a control keeps the control's tracking, not a window drag", () 
 		before,
 		"a control drag is not a window move",
 	);
+});
+
+// --- INPT-3: the tracked-drag dispatch hands `(viewLocalPoint, event)` ---------------
+// `Window.#dispatchMouse` passes the converted Point first and the MouseEvent second
+// (the `Slider`/`GameControl` convention), but `Window::OnMouseDrag`
+// (Window.cpp:656–666) and `ScrollView::OnMouseDrag` (ScrollView.cpp:392–400) read
+// `me.Delta()`/`MouseButtonState` from the event. Both overrides now take
+// `(point, event)` and read `event ?? point`, so either call shape sees the event.
+
+test("INPT-3: a window drag moves on even when the motion lands on one of its controls (Window.cpp:366–382, :656–666)", () => {
+	const { manager, win } = makeWindow(WindowFlags.Draggable);
+	const button = new Button(new Region(60, 60, 30, 30)); // window-local
+	button.controlId = 9;
+	button.setAction(ControlAction.Click, () => {});
+	win.addSubview(button);
+	const events = new EventMgr({ windowManager: manager });
+	// press at screen (150,80) = window-local (50,30): empty space, the window tracks it
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(150, 80), GEM_MB.ACTION, true));
+	assert.equal(win.trackingView, win);
+	const before = { x: win.frame.x, y: win.frame.y };
+	// screen (170,120) = window-local (70,70) sits on the button: the tracked-drag
+	// branch runs instead of the `!target` one, and must still read me.Delta()
+	events.dispatchEvent({
+		type: EventType.MouseMove,
+		pos: new Point(170, 120),
+		deltaX: -20,
+		deltaY: -40,
+		buttonStates: GEM_MB.ACTION,
+	});
+	assert.deepEqual(
+		{ x: win.frame.x, y: win.frame.y },
+		{ x: before.x + 20, y: before.y + 40 },
+		"frame.origin - me.Delta() with the event delta, over the window's own control",
+	);
+});
+
+test("INPT-3: a window's tracked drag scrolls its content (Window.cpp:663 → ScrollView.cpp:392–400)", () => {
+	const sprites = Array(6).fill(new Sprite2D(new Region(0, 0, 8, 4)));
+	const template = new ScrollBar(new Region(), sprites);
+	const manager = new WindowManager();
+	const win = manager.createWindow(3, new Region(100, 50, 100, 80), template);
+	// narrower than the frame so empty window space exists to press on
+	win.addSubview(new View(new Region(0, 0, 60, 400))); // taller than the frame
+	assert.equal(win.vscroll.max, 320);
+	const events = new EventMgr({ windowManager: manager });
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(185, 90), GEM_MB.ACTION, true));
+	assert.equal(win.trackingView, win, "empty window space tracks the window itself");
+	assert.equal(win.isDraggable(), false, "no flag: OnMouseDrag falls through to the ScrollView");
+	events.dispatchEvent({
+		type: EventType.MouseMove,
+		pos: new Point(175, 120),
+		deltaX: 0,
+		deltaY: -10, // Delta() = MousePos − pos (EventMgr.cpp:398–399)
+		buttonStates: GEM_MB.ACTION,
+	});
+	assert.equal(win.vscroll.value, 10, "ScrollDelta(me.Delta()) ran");
+	assert.deepEqual(win.scrollOffset(), new Point(0, -10));
 });

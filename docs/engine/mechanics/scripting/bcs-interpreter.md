@@ -359,7 +359,7 @@ families the host.
   case. The engine encodes it in two places: `Matching.getScriptableFromObject`
   (`Matching.js:348–361`) never substitutes the sender for a name it could not
   resolve, and each handler answers `0` on the null
-  (`StatTriggerLinks.js:1512–1514` for `HPPercent`). Pinned in
+  (`StatTriggerLinks.js:1521–1523` for `HPPercent`). Pinned in
   [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js):
   empty operand → sender, named-unresolvable → `null`, and `HPPercentLT 60` at
   10 % HP answers 0 for the missing name and 1 for the empty one.
@@ -501,7 +501,7 @@ nothing, and the ordinary non-blocking release still runs (`:2308–2312`;
 [pinned here](../../../tests/scripting/bcs-interpreter.dispatch.test.js)).
 The port's `executeAction` logs `Unknown Action: <id> <name>`
 (`GameScript.js:641`) with the same two fields: `getActionName` is the linked
-table's `symbolOf` (`ScriptTables.js:432`, `IDSImporter.js:66–68`), and an id
+table's `symbolOf` (`ScriptTables.js:436`, `IDSImporter.js:66–68`), and an id
 ACTION.ids does not carry leaves the name slot empty instead of printing
 `undefined` (ledger BCS-WARN-1, fixed wave 14).
 
@@ -680,7 +680,7 @@ under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
 (`core/Scriptable/Highlightable.js:366`, reached from the door verb at
-`ActionLinks.js:7931`; a fail springs
+`ActionLinks.js:8086`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1061,8 +1061,8 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). Every id from that census has a handler in the port's action table
-(`multiplayersync` at `ActionLinks.js:7762`, `forcespellpoint` at `ActionLinks.js:5362`,
-and `screenshake` at `ActionLinks.js:1971` for the three the browser had not reached). The AR0602
+(`multiplayersync` at `ActionLinks.js:7917`, `forcespellpoint` at `ActionLinks.js:5386`,
+and `screenshake` at `ActionLinks.js:1995` for the three the browser had not reached). The AR0602
 boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:438`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
 today. The laws, in citation order:

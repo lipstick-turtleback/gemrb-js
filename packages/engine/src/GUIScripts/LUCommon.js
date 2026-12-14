@@ -8,7 +8,7 @@ import { IE } from "../includes/ie_stats.js";
 import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG1, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isIWD2, isPST as isPSTGame } from "./GameCheck.js";
 import {
 	getClassRowName,
 	getKitIndex,
@@ -79,7 +79,7 @@ function loadTable(svc, name, silent = false) {
  */
 export function getNextLevels(actor, classes, svc = null) {
 	const tables = getCommonTables();
-	const isPST = svc?.gameType === "pst";
+	const isPST = isPSTGame(svc);
 	const out = [0, 0, 0];
 	// "Used only for TNO, all other games divide XP/Number of classes" (:32–33)
 	const xpStats = [IE.IE_XP, IE.IE_XP_MAGE, IE.IE_XP_THIEF];

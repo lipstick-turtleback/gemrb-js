@@ -1,7 +1,7 @@
 # Slice S4 — effects & opcodes, rules/tables, items/inventory/stores, spellbooks, projectiles, chargen, importers
 
 Wave 13 parity audit · date 2026-12-05 · branch `truthfulness-sweep`
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`
 Method: `grb-tmp/audit/BRIEF.md` (five passes), `AGENTS.md`, `docs/engine/parity-recheck-plan.md` §2–§4.
 Finding ids: `S4-nn`.
 

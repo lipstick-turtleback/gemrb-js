@@ -57,3 +57,22 @@ test("a failed write returns -1 and names the character (:3801–3804)", () => {
 	assert.equal(writeCharacter(services, "ann", { getVerbalConstant: () => 1 }), -1);
 	assert.equal(writeCharacter(services, "ann", null), -1);
 });
+
+test("UE-RES-2: BIOGRAPHY_RES writes the biography as .res (ResourceManager.cpp:61, Interface.cpp:3813)", () => {
+	const written = [];
+	const services = {
+		config: { GamePath: "/game", GameCharactersPath: "characters", GameProfile: "gemrb" },
+		hasFeature: (flag) => flag === GFFlags.BIOGRAPHY_RES,
+		putActor: () => new Uint8Array([9]),
+		getString: () => "x",
+		writeFile: (path, bytes) => {
+			written.push([path, bytes]);
+			return true;
+		},
+	};
+	assert.equal(writeCharacter(services, "ann", { getVerbalConstant: () => 1 }), 0);
+	assert.deepEqual(
+		written.map(([p]) => p),
+		["/game/characters/ann.chr", "/game/characters/ann.res"],
+	);
+});

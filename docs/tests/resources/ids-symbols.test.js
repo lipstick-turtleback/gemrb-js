@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins docs/engine/mechanics/resources/ids-symbols.md: the loading rules (probe, comments, the
 // two-part split, base-zero values, lower-casing), the "which occurrence wins" table, and the
-// six-row port table that records where the JS text parser diverges from the C++ stream reader
-// (and the one carriage-return case where it does not).
+// port table that records each physical line shape against the C++ stream reader — after PARS-1
+// (2026-12-14) the lone-CR and indented-comment rows are agreements, and only the header probe
+// and the PSTEE-2 `//` cut remain divergences.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
@@ -22,12 +23,13 @@ test("loading: the probe, the two-part split, comments and base-zero values", ()
 		],
 	);
 	assert.deepEqual([table.pairCount, table.size], [4, 3], "duplicates stay; size counts names");
-	// "4 Name // suffix" keeps the suffix; "// comment" is a value-0 pair; "# comment" is skipped.
+	// "4 Name // suffix" drops the suffix (rule-25 deviation, PSTEE-2: GemRB keeps it, NearInfinity
+	// and WeiDU cut it); "// comment" is a value-0 pair; "# comment" is skipped.
 	const odd = ids("4 Name // suffix", "// comment", "# comment", "garbage Nine");
 	assert.deepEqual(
 		odd.entries.map((e) => [e.value, e.symbol]),
 		[
-			[4, "name // suffix"],
+			[4, "name"],
 			[0, "comment"],
 			[0, "nine"],
 		],
@@ -98,7 +100,7 @@ test("prototypes: bare upper-case key, lower-case arguments, later one wins", ()
 	assert.equal(pairs.highestValue, 31, "insertion does not change the maximum");
 });
 
-test("the six-row port table: every recorded JS divergence", () => {
+test("the port table: every physical shape the page lists, now read like IDSImporter::Open", () => {
 	const [tabbed, trailingCr, loneCr, spacedHash, header, negatives] = [
 		ids("5\tFIVE"),
 		ids("1 One\r"),
@@ -107,21 +109,36 @@ test("the six-row port table: every recorded JS divergence", () => {
 		ids("IDS V1.0 5 FIVE"),
 		ids("-9 LOW", "-2 HIGH"),
 	];
-	// `ReadLine` rewrites TAB to SPACE (`DataStream.cpp:140–142`), so a tab row is an
+	// `ReadLine` rewrites TAB to SPACE (`DataStream.cpp:138–140`), so a tab row is an
 	// ordinary row upstream and here: wave-17 `W17-S4-03`'s "no pair" reading was inverted.
 	assert.deepEqual([tabbed.pairCount, tabbed.highestValue], [1, 5], "tab row: one pair");
+	// PARS-1 (2026-12-14): a LONE `\r` ends a line (`DataStream.cpp:124–133`), so this is two
+	// rows — the port used to split on `/\r?\n/` only and keep one row with an embedded CR
+	// (which also lost the *whole* table of a CR-only file).
 	assert.deepEqual(
-		[loneCr.pairCount, loneCr.symbolAt(0)],
-		[1, "four\r2 two"],
-		"lone CR: one pair with an embedded CR",
+		loneCr.entries.map((e) => [e.value, e.symbol]),
+		[
+			[4, "four"],
+			[2, "two"],
+		],
+		"a lone CR separates two rows",
 	);
-	// The one agreeing row: a CR that ends the file terminates the last row in both readers.
+	// A CR that ends the file terminates the last row in both readers.
 	assert.deepEqual(
 		[trailingCr.pairCount, trailingCr.symbolAt(0)],
 		[1, "one"],
 		"a trailing CR: one pair",
 	);
-	assert.equal(spacedHash.pairCount, 0, "an indented hash is trimmed away, so it is skipped");
+	// IDSImporter.cpp:21–23 tests the RAW `line[0]`; `ReadLine` never trims, so an indented
+	// '#' is data — value 0 (strtol of "#") and the rest of the line as the symbol.
+	assert.deepEqual(
+		[spacedHash.pairCount, spacedHash.symbolAt(0)],
+		[1, "note"],
+		"an indented hash is a row, not a comment",
+	);
+	// Documented divergence: the nine-byte probe (`ReadLine(line, 10)`, IDSImporter.cpp:16–20)
+	// would consume the 9-byte header and leave "5 FIVE" to bind as a pair; the port drops the
+	// whole first line. Unreachable in the shipped corpora (every header is `IDS V1.0[ count]`).
 	assert.equal(header.pairCount, 0, "a first line starting with I is dropped whole");
 	assert.equal(
 		negatives.highestValue,
@@ -129,4 +146,18 @@ test("the six-row port table: every recorded JS divergence", () => {
 		"the scan seeds from the last pair, so the largest negative wins",
 	);
 	// The C++ GetHighestValue seeds from the last pair and would answer -2 here (IDSImporter.cpp:100–115).
+});
+
+test("a CR-only file keeps its whole table (DataStream::ReadLine, PARS-1)", () => {
+	// Classic-Mac text: no LF anywhere. `ReadLine` ends the line at the CR (DataStream.cpp:124–133);
+	// the port's old `/\r?\n/` split saw one giant line whose only space-split pair was the file.
+	const table = parseIds("IDS V1.0\r5 five\r6 six\r", "TEST");
+	assert.deepEqual(
+		table.entries.map((e) => [e.value, e.symbol]),
+		[
+			[5, "five"],
+			[6, "six"],
+		],
+	);
+	assert.deepEqual([table.valueOf("six"), table.valueOf("five")], [6, 5], "lookups resolve");
 });

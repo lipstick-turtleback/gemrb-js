@@ -193,6 +193,10 @@ const DefaultScrollbars = Object.freeze({
 	how: "GUISBR",
 	iwd2: "GBTNSCRL",
 	pst: "CGSCRL1",
+	// Port extension (GUIClasses.py has no EE PST row; "pstee" is the port's own game type):
+	// PST:EE ships PST's CGSCRL1, a 6-frame BAM in pst's default frame order. Without the row
+	// the lookup fell back to "scrlbar1", which PST:EE lacks, and no ScrollView got scrollbars.
+	pstee: "CGSCRL1",
 	demo: "scrlbar1",
 });
 

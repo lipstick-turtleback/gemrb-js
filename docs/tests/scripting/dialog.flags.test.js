@@ -27,7 +27,7 @@ import {
 	DLG_TR_UNSOLVED,
 } from "../../../packages/engine/src/plugins/DLGImporter/DLGImporter.js";
 
-const ORACLE = new URL("../../../_blobs_/gemrb-master/gemrb/", import.meta.url);
+const ORACLE = new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const DIALOG_H = new URL("core/Dialog.h", ORACLE);
 const HANDLER = new URL("core/DialogHandler.cpp", ORACLE);
 const IMPORTER = new URL("plugins/DLGImporter/DLGImporter.cpp", ORACLE);

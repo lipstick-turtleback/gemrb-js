@@ -8,7 +8,7 @@ Read first, in this order: `AGENTS.md` (rules 1, 5, 10–15, 21–25),
 `docs/engine/mechanics/runtime/sdl-compatibility.md`, `docs/engine/platform-interface.md`,
 `docs/engine/found-issues.md`, `docs/engine/archive/audits/audit-viewport-input-2026-12-11.md`.
 
-Then the port, side by side with the oracle (`_blobs_/gemrb-master/gemrb/`), in this order:
+Then the port, side by side with the oracle (`_refs_/gemrb-master/gemrb/`), in this order:
 the CHU draw chain (`WindowManager.js` / `Window.js` / `View.js` whole-file read against
 `WindowManager.cpp` / `Window.cpp` / `View.cpp`), `Control/Button/Label/TextArea/TextEdit/
 ScrollBar/ScrollView/Slider/Progressbar/Console/Tooltip/EventMgr/GUIAnimation`, the text

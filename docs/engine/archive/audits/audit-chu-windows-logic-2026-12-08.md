@@ -1,7 +1,7 @@
 # CHU window logic review — one window at a time
 
 December 8, 2026 · branch `truthfulness-sweep` · base `a21bf50b` · GemRB oracle at
-`_blobs_/gemrb-master/gemrb/` · install `_blobs_/Baldur's Gate II Enhanced Edition`.
+`_refs_/gemrb-master/gemrb/` · install `_blobs_/Baldur's Gate II Enhanced Edition`.
 
 Follow-up to [`audit-chu-windows-look-2026-12-02.md`](audit-chu-windows-look-2026-12-02.md).
 That audit proved the CHU import and draw law. This pass reviews the **logic** each

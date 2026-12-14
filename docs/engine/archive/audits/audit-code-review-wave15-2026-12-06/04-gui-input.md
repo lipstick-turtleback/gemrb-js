@@ -1,6 +1,6 @@
 # Slice 4 — GUI, input and the host (window manager, GameControl, fonts, GUIScript, GUIScripts, `apps/game`) — wave-15 code review
 
-Oracle: `_blobs_/gemrb-master/gemrb` (read-only). Port tree: `85294108` (r1758b).
+Oracle: `_refs_/gemrb-master/gemrb` (read-only). Port tree: `85294108` (r1758b).
 
 ## Method
 

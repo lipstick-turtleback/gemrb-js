@@ -13,7 +13,7 @@ them.
 
 **Method.** Docs first (`mechanics/combat/*.md`, `mechanics/magic/*.md`,
 `mechanics/items/equipment-effects.md`), then the port, then the oracle
-(`_blobs_/gemrb-master/gemrb/…`) read function by function. Where a doc asserts a number I
+(`_refs_/gemrb-master/gemrb/…`) read function by function. Where a doc asserts a number I
 re-derived it from the file it names. Read-only; no suite was run (five sibling reviewers
 share the machine). Cheap probes only: `grep`, `sed`, and four `node -e` set comparisons
 over the C++ `EffectDesc` tables vs the three JS builders.

@@ -223,9 +223,11 @@ function parseSpecList(s) {
 /** ParsePointDef (IniSpawn.cpp:141–150) — "[x,y:orient]" or "[x,y]".
  * Returns { point, orient } (orient -1 when absent) or null on malformed. */
 export function parsePointDef(pointString) {
-	// IniSpawn.cpp:141–150 — sscanf("[%d%*[,.]%d:%d]"): %d skips whitespace, the
-	// [,.] and ':' literals do not. A 2-field match leaves orient absent.
-	const m = /^\[\s*(-?\d+)[,.]\s*(-?\d+)\s*(?::\s*(-?\d+))?/.exec(pointString);
+	// IniSpawn.cpp:141–150 — sscanf("[%d%*[,.]%d:%d]"): %d skips leading whitespace, the
+	// [,.] and ':' literals do not. So a space between the second number and the ':' makes
+	// the third conversion fail, the fallback "[%d%*[,.]%d]" then matches two conversions
+	// and `orient` stays -1 (SAVE-2, 2026-12-14 — the regex used to accept that space).
+	const m = /^\[\s*(-?\d+)[,.]\s*(-?\d+)(?::\s*(-?\d+))?/.exec(pointString);
 	if (!m) {
 		Log(LogLevel.ERROR, "IniSpawn", "Malformed spawn point definition: {}", pointString); // IniSpawn.cpp:145
 		return null;

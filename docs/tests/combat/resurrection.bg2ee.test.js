@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const IDS = new URL(
-	"../../../_blobs_/gemrb-master/gemrb/unhardcoded/bg2ee/effects.ids",
+	"../../../_refs_/gemrb-master/gemrb/unhardcoded/bg2ee/effects.ids",
 	import.meta.url,
 );
 

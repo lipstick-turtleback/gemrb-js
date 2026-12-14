@@ -7,7 +7,7 @@ This audit reads every one of them against the oracle and records a verdict, so 
 not re-open them blindly.
 
 Method: `scripts/port-depth.mjs` census (seam kind) over `core/GUI/**`, then each flagged body read
-side by side with `_blobs_/gemrb-master/gemrb/core/GUI/…`. Flags are report-only; nothing here is a
+side by side with `_refs_/gemrb-master/gemrb/core/GUI/…`. Flags are report-only; nothing here is a
 gate. Findings that needed a fix carry a `found-issues.md` id.
 
 ## Verdicts

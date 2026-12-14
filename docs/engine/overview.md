@@ -1,7 +1,7 @@
 # How the Infinity Engine works
 
 A behavioral description of the engine, reverse-anchored to the GemRB source
-(checked out read-only at `_blobs_/gemrb-master`, treated here by paths
+(checked out read-only at `_refs_/gemrb-master`, treated here by paths
 relative to its `gemrb/` directory, e.g. `core/Interface.cpp:995`).
 It is the reference document for our port: every subsystem described here
 has a concrete page in [`mechanics/`](mechanics/index.md) and a slot in the
@@ -180,8 +180,8 @@ See [test data locations](../../README.md#test-data-locations).
   inventory, a per-creature `Scriptable` script-slot array, stance/speed/path,
   and a `GlobalID` used for script staggering. A stat id at or above 256 is out
   of the array; the port guards it explicitly in the accessors
-  (`packages/engine/src/core/Scriptable/Actor.js:1835`, `getStat`, logging the
-  id as `Actor.cpp:444` does; `getSafeStat` at `Actor.js:1844` does the same).
+  (`packages/engine/src/core/Scriptable/Actor.js:1838`, `getStat`, logging the
+  id as `Actor.cpp:444` does; `getSafeStat` at `Actor.js:1847` does the same).
 - ARE areas reference CRE files **or embed them**: an ARE actor record with
   `creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)` carries a full CRE blob
   in the ARE file (`plugins/AREImporter/AREImporter.cpp:1102`, flag at

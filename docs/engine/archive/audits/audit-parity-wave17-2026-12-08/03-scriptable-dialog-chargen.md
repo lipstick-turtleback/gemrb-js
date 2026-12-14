@@ -2,7 +2,7 @@
 
 Date: 2026-12-08 · Branch `truthfulness-sweep` · Tree `44c07ab9` (r2175) + the AddAction WIP, which
 became `6e79864a` mid-audit (see below; content identical) · Auditor: slice S3
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only, never edited). All oracle cites are
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only, never edited). All oracle cites are
 relative to that `gemrb/` directory; all port cites are relative to `packages/engine/src/`.
 
 **Tree state and WIP.** The audit started at `git rev-parse --short HEAD` = `44c07ab9` (r2175) with
@@ -118,7 +118,7 @@ subset names the subset.
 
 **Census totals for the slice.** 18 same-named `.cpp`+`.h` → one JS module pairs; 1 fold with a
 documented non-`.cpp` oracle (`Journal` → `Game.cpp:1009–1127`); 3 folds with no oracle module in the
-snapshot (`CharGen`, `LevelUp`, `DualClass` — confirmed with `find _blobs_/gemrb-master/gemrb
+snapshot (`CharGen`, `LevelUp`, `DualClass` — confirmed with `find _refs_/gemrb-master/gemrb
 -iname "*chargen*" -o -iname "*levelup*" -o -iname "*dualclass*"`, which returns only `GUIScripts/`
 hits); 0 invented modules; **0 missing method names**; the only non-upstream member names are
 `#private` renames and merged-overload helpers, each documented at its site.

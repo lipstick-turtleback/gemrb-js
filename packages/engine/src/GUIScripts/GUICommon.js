@@ -584,7 +584,7 @@ export function setGamedaysAndHourToken(svc) {
 
 /** SelectAllOnPress (GUICommon.py:92–94) — `GemRB.GameSelectPC(0, 1)`: every party
  * member selected, no single-selection. `Game.selectActor(null, true)` is that call
- * (Game.js:1948 → GameSelectPC(0, 1)), so the portrait pane's Select All button is a
+ * (Game.js:1960 → GameSelectPC(0, 1)), so the portrait pane's Select All button is a
  * real binding instead of the invented `svc.selectAll` seam nothing supplied
  * (W10-GUISC3-4). */
 export function selectAllOnPress(svc) {

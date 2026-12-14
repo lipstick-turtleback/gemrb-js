@@ -108,7 +108,7 @@ test("a facade without the seam logs the refusal by name and returns undefined (
 });
 
 const ORACLE = new URL(
-	"../../../_blobs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
+	"../../../_refs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
 	import.meta.url,
 );
 const absent = !existsSync(ORACLE) && "GemRB checkout absent";

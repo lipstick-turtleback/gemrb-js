@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const SRC = new URL(
-	"../../../_blobs_/gemrb-master/gemrb/core/Scriptable/Actor.cpp",
+	"../../../_refs_/gemrb-master/gemrb/core/Scriptable/Actor.cpp",
 	import.meta.url,
 );
 const PORT = new URL("../src/core/Scriptable/Actor.js", import.meta.url);
@@ -44,7 +44,7 @@ const REPAIRED = [
 ];
 
 test("every repaired Actor cite points at the definition it names", {
-	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+	skip: existsSync(SRC) ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
 }, () => {
 	const lines = readFileSync(SRC, "utf8").split("\n");
 	for (const [name, start, end] of REPAIRED) {
@@ -58,7 +58,7 @@ test("every repaired Actor cite points at the definition it names", {
 });
 
 test("the port cites those exact ranges", {
-	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+	skip: existsSync(SRC) ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
 }, () => {
 	const port = readFileSync(PORT, "utf8");
 	for (const [name, start, end] of REPAIRED) {

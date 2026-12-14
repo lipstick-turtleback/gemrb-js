@@ -6,7 +6,9 @@
 //               GetRowIndex's forward scan (2DAImporter.cpp:120–129)
 //   W10-PLG-10  getField is the named QueryField overload — an empty cell is a value,
 //               and getFieldInt does not fold a cell that merely equals the table
-//               default token into the fallback (2DAImporter.cpp:102–115)
+//               default token into the fallback (2DAImporter.cpp:102–115); PARS-2
+//               (2026-12-14) removed that fallback argument altogether — getFieldInt is
+//               now QueryFieldSigned (TableMgr.h:66–70) over the named overload
 //   W10-PLG-11  BifArchive's entry-count guard reads the stream size (the port compared
 //               a non-existent `length`, so the bound never fired)
 //   W10-PLG-14  PutHeader writes the Capacity word only for version 10/0, a literal 0
@@ -88,9 +90,11 @@ test("W10-PLG-10: getField is the named QueryField overload (no empty-cell foldi
 	assert.equal(table.getField("R0", "NOPE"), "0");
 	// A cell that merely EQUALS the default token is a real value: the old
 	// getFieldInt compared it to `defaultValue` and dropped it to the fallback.
-	assert.equal(table.getFieldInt("R1", "COL0", -7), 0, "literal 0 is not a missing cell");
-	assert.equal(table.getFieldInt("R0", "COL1", -7), -7, '"*" is a missing cell');
-	assert.equal(table.getFieldInt("R0", "COL0", -7), 5);
+	assert.equal(table.getFieldInt("R1", "COL0"), 0, "literal 0 is not a missing cell");
+	// PARS-2 (2026-12-14): "*" reads the table's default value (`"0"`) and strtol parses that;
+	// a caller-supplied fallback does not exist upstream (TableMgr.h:66–70).
+	assert.equal(table.getFieldInt("R0", "COL1"), 0, '"*" reads the default value');
+	assert.equal(table.getFieldInt("R0", "COL0"), 5);
 	// findRowByColumn is FindTableValue(colName, value, 0) — one query, not two.
 	assert.equal(table.findRowByColumn("COL1", "3"), table.findTableValue("COL1", "3"));
 	assert.equal(table.findRowByColumn("COL0", "0"), 1);

@@ -128,7 +128,7 @@ test("the pst override pack is vendored whole, byte-exact, and six of its seven 
 
 test("the profile map selects pst's pack, and every upstream override directory is keyed", () => {
 	assert.equal(OVERRIDE_BY_TYPE.pst, OVERRIDE_PST, "the override map has a pst entry");
-	// Eight upstream directories plus the port's iwdee composition.
+	// Eight upstream directories plus the port's iwdee and pstee compositions.
 	assert.deepEqual(Object.keys(OVERRIDE_BY_TYPE).sort(), [
 		"bg1",
 		"bg2",
@@ -139,6 +139,7 @@ test("the profile map selects pst's pack, and every upstream override directory 
 		"iwd2",
 		"iwdee",
 		"pst",
+		"pstee",
 	]);
 	// iwdee is bgee's set (the EE wildmag.2da) plus the EE slot table, not a pack of its own.
 	assert.deepEqual(

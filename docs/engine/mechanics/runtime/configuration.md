@@ -2,7 +2,7 @@
 
 [Executable tests](../../../tests/runtime/configuration.test.js) · [Game-path probe test](../../../tests/runtime/configuration.probe.test.js) · [Game features and profile defaults](game-features.md)
 
-Status: **law, verified r2162** against `_blobs_/gemrb-master/gemrb` (GemRB master). Pinned by
+Status: **law, verified r2162** against `_refs_/gemrb-master/gemrb` (GemRB master). Pinned by
 `check-config-defaults.mjs` (the struct's 54 defaults against the port's constructor) plus the
 `InterfaceConfig` tests and the chapter test; the parse and clamp laws below are pinned case by case
 in [configuration.test.js](../../../tests/runtime/configuration.test.js).

@@ -7,7 +7,7 @@ at `44c07ab9` (r2175) with the uncommitted WIP the brief describes (`core/GUI/Ga
 ("AddAction's string overload, and the decision log put back together") and the tree went clean. Every
 cite below was read against the working tree and is **unchanged by that commit** — the only two engine
 files in it are `core/GUI/GameControl.js` and `core/Scriptable/Scriptable.js`, neither in this slice
-(verified with `git diff --name-only 44c07ab9 6e79864a`). Oracle `_blobs_/gemrb-master/gemrb/` @
+(verified with `git diff --name-only 44c07ab9 6e79864a`). Oracle `_refs_/gemrb-master/gemrb/` @
 `cf82209` (read-only), cited relative to its `gemrb/` dir.
 
 Prior waves read: 13/14/15 verdicts, wave 16's S1 slice

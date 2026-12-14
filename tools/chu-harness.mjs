@@ -338,12 +338,27 @@ export function readChu(engine, pack) {
  */
 export function makeWindow(engine, chu, index, screen) {
 	const { hasFeature } = engine.gameData.services;
-	const manager = new WindowManager({
-		getScreenSize: () => screen,
-		getMilliseconds: () => 0,
-		getCursorSprite: engine.getCursorSprite,
-		hasFeature,
-	});
+	// One WindowManager per engine, as a boot has one (Interface.cpp builds it once). Its ctor
+	// builds gameWin, whose SetVScroll(nullptr) runs before Main.py registers SBGLOB, so upstream
+	// logs "missing default scrollbar template" once per boot (ScrollView.cpp:114–118, its own
+	// FIXME calls it noise). A manager per window repeated that line for every record.
+	// Callers close each window after use, so the shared manager holds one window at a time.
+	let manager = sharedManagers.get(engine);
+	if (!manager) {
+		manager = new WindowManager({
+			getScreenSize: () => screen,
+			getMilliseconds: () => 0,
+			getCursorSprite: engine.getCursorSprite,
+			hasFeature,
+		});
+		sharedManagers.set(engine, manager);
+	}
+	// A record whose render threw never reached its close(); drop it so it does not draw
+	// under the next window, and say so (rule 12).
+	for (const stale of [...manager.windows]) {
+		console.error(`chu-harness: closing window ${stale.windowId} left open by an earlier record`);
+		stale.close();
+	}
 	const win = createWindowFromChu(chu, index, {
 		windowManager: manager,
 		hasFeature,
@@ -359,6 +374,9 @@ export function makeWindow(engine, chu, index, screen) {
 	win.setFlags(WindowFlags.Borderless, BitOp.OR);
 	return { manager, win };
 }
+
+/** @type {WeakMap<object, WindowManager>} one manager per booted engine (bounded by engines) */
+const sharedManagers = new WeakMap();
 
 /**
  * Draw the manager's windows and read back RGBA of the top-left `w`×`h` region.

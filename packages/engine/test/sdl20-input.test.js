@@ -172,3 +172,38 @@ test("PollEvents without an EventMgr stops with GEM_ERROR (SDLVideo.cpp:146)", (
 	SDL.SDL_PushEvent({ type: SDL.SDL_MOUSEMOTION, motion: { which: 0, x: 0, y: 0 } });
 	assert.equal(video.pollEvents(), -1);
 });
+
+// INPT-2 — `KeyboardKey` is `unsigned short` (EventMgr.h:90), so the keycode and the
+// restamped character are 16-bit before any consumer reads them. `SDLK_KP_5` is
+// 0x4000005d, which truncates to 0x5d ('[' territory: printable) — the value the
+// text-input swallow (SDLVideo.cpp:212–217) and the gui's hotkey table see upstream.
+test("INPT-2: a scancode-masked key truncates to KeyboardKey before the text-input swallow (SDLVideo.cpp:212–217)", () => {
+	const { SDL, video, seen, key } = driver();
+	SDL.SDL_StartTextInput();
+	key(SDL.SDL_KEYDOWN, SDL.SDLK_KP_5, 93); // SDL_SCANCODE_KP_5
+	SDL.SDL_PushEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "5" } });
+	video.pollEvents();
+	assert.deepEqual(
+		seen.map((e) => e.type),
+		[EventType.TextInput],
+		"the printable key down is swallowed, exactly like a real ']'",
+	);
+	SDL.SDL_StopTextInput();
+});
+
+test("INPT-2: the restamped character is 16-bit too (SDLVideo.cpp:217, EventMgr.h:118)", () => {
+	const { SDL, video, seen, key } = driver();
+	SDL.SDL_StartTextInput();
+	SDL.setModState(SDL.KMOD_LSHIFT); // modstate != 0, so the swallow does not apply
+	key(SDL.SDL_KEYDOWN, SDL.SDLK_KP_5, 93);
+	video.pollEvents();
+	assert.equal(seen.length, 1);
+	assert.equal(seen[0].keycode, 0x5d, "the keycode is the truncated KeyboardKey");
+	assert.equal(
+		seen[0].character,
+		0x5d,
+		"SDL_GetKeyFromScancode returns 0x4000005d; C++ narrows it into the 16-bit field",
+	);
+	SDL.setModState(0);
+	SDL.SDL_StopTextInput();
+});

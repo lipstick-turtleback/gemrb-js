@@ -139,7 +139,12 @@ test("no engine source calls the flag as a function (one shape, r2060)", () => {
 const DEMO = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 
 test("a real boot's actor and map bags carry the flag too", {
-	skip: existsSync(DEMO) ? false : "no demo data",
+	skip:
+		process.env.GRB_TEST_DATA !== "1"
+			? "demo data runs only under `npm run test:demo` (GRB_TEST_DATA=1)"
+			: existsSync(DEMO)
+				? false
+				: "no demo data",
 }, async () => {
 	// The three bags are built as separate literals in boot.js, which is how the flag grew five
 	// homes; a real boot proves the actor-facing ones (Inventory.svc reads them) and the map one.

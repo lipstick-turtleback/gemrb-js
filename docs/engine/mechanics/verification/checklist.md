@@ -39,7 +39,7 @@ are cached by URL, so they execute once.
    revision or archive identity. Record game variant, difficulty, relevant
    feature flags and preferences, and whether the data is demo, retail, or
    synthetic.
-2. Keep `_blobs_/gemrb-master` read-only. Use the existing specs for
+2. Keep `_refs_/gemrb-master` read-only. Use the existing specs for
    rules already traced. Open upstream source when a claim is missing,
    suspect, or tied to a different revision. Cite paths relative to
    `gemrb/`, with function names and line ranges. `npm run check` holds the

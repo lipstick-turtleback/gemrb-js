@@ -8,7 +8,7 @@ Saved 2026-11-30T13:14:02Z from the consolidated session ledger `grb-tmp/all-aud
 `audit-gamecore.md`, `audit-gui.md` (+ `audit-gui-{a,b,c,d}.md`, `fxb-chunk-*.md`).
 
 Every row was verified line-by-line by the audit subagent against the GemRB oracle
-(`_blobs_/gemrb-master/gemrb/`, cited relative to `gemrb/`). Fix status is tracked in
+(`_refs_/gemrb-master/gemrb/`, cited relative to `gemrb/`). Fix status is tracked in
 [`found-issues.md`](../../found-issues.md) — wave-4 rows are added there as they are fixed
 (round r1622).
 

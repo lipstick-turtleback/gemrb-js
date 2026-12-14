@@ -108,7 +108,7 @@ test("parseEff decodes the body at file offset 8, not at offset 0", () => {
 	}
 });
 
-test("a V1 record has no signature, and a body-only V2 file is refused", () => {
+test("a V1 record has no signature, and a body-only V2 file is read as upstream reads it", () => {
 	const v1 = new Uint8Array(CRE_EFFECT_V1_SIZE);
 	const view = new DataView(v1.buffer);
 	view.setUint16(V1.opcode, 0x1f, true);
@@ -131,11 +131,14 @@ test("a V1 record has no signature, and a body-only V2 file is refused", () => {
 	assert.equal(out.duration, 600);
 	assert.equal(out.resource, "SPWI112");
 
-	// A V2 file that carries the body but not the file signature is truncated, not
-	// silently read at the wrong offset.
+	// A V2 file that carries the body but not the file signature is 8 bytes short. Upstream has
+	// no size check: GetEffectV20 reads its fields through SecondaryType (file offset 212) and
+	// seeks over the padding (EFFImporter.cpp:182–183), so it decodes, its padding zero-filled
+	// and logged (EE-RES-2). Only a file short of a real field is refused.
 	const short = new Uint8Array(CRE_EFFECT_V2_SIZE);
 	short.set(enc.encode("EFF V2.0"), 0);
-	assert.throws(() => parseEff(short, "short"), /truncated body/u);
+	assert.equal(parseEff(short, "short").version, 2);
+	assert.throws(() => parseEff(short.subarray(0, 211), "cut"), /truncated body/u);
 });
 
 test("the five pre-0.9.5 opcode numbers are rewritten on the V2 record only", () => {

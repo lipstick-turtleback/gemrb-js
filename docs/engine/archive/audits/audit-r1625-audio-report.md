@@ -2,7 +2,7 @@
 
 Four read-only subagent audits of the audio subsystem after the r1625 polish round;
 raw reports in `grb-tmp/audit-r1625-{engine-core-audio,host-audio-seam,music-playlist,sound-decoders}.md`.
-Oracle: `_blobs_/gemrb-master/gemrb/`. Fixed in r1626 (pins
+Oracle: `_refs_/gemrb-master/gemrb/`. Fixed in r1626 (pins
 `packages/engine/test/r1626-audio-parity.test.js` + updated r1625/audio-music pins).
 
 ## Verified divergences (all fixed in r1626 unless noted)

@@ -6,7 +6,7 @@ consolidated record; the six per-slice reports hold the evidence
 ([`audit-parity-wave18-2026-12-08/`](audit-parity-wave18-2026-12-08)), and every row below is also in
 [`found-issues.md`](../../found-issues.md) per AGENTS.md rule 18.
 
-- Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only).
+- Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only).
 - Tree: `truthfulness-sweep`, **HEAD `c2a0dbe5` (r2199), working tree clean** for every slice.
 - Predecessor: [wave 17](audit-parity-wave17-2026-12-08.md) (r2175–r2177) — the same owner request, one
   wave earlier. Wave 18 is that wave's own §6 blind-spot list executed, plus a fresh census at the new

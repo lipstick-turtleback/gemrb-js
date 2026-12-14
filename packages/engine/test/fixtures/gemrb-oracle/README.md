@@ -1,7 +1,7 @@
 # GemRB unit-test oracle fixtures
 
 Vendored verbatim from the GemRB upstream checkout
-(`_blobs_/gemrb-master/gemrb/tests/resources/{2DAImporter,IDSImporter,streams}/`,
+(`_refs_/gemrb-master/gemrb/tests/resources/{2DAImporter,IDSImporter,streams}/`,
 commit-time snapshot), where they serve GemRB's own C++ unit tests
 `tests/{2DAImporter,IDSImporter}/Test_*.cpp` and
 `tests/core/Streams/Test_DataStream.cpp`. The `*.bin` files are the stream

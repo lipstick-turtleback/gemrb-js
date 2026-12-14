@@ -125,18 +125,21 @@ for (const ref of refs.length ? refs : DEFAULT_REFS) {
 		dialogueActors = 0;
 		const skipped = new Map();
 		for (const a of actors) {
-			const creBytes = eng.scheduler.getBytesSync(a.name, TYPE_BY_EXT.cre);
+			// the stub's CRE resref (AREImporter.cpp reads it after the actor's name); `a.name` is the
+			// 32-byte display name, which only matched a resref by accident
+			const creRef = (a.creResRef ?? "").toUpperCase();
+			const creBytes = creRef ? eng.scheduler.getBytesSync(creRef, TYPE_BY_EXT.cre) : null;
 			if (!creBytes) {
 				// rule 12: a stub whose CRE is not in the install must not read as "no dialogue".
 				// AR0706's stubs are the shop keeps (Storekeep/Arnolinus), which ship in no BIF.
-				skipped.set(a.name, "no CRE in the install");
+				skipped.set(`${a.name} (${creRef || "no resref"})`, "no CRE in the install");
 				continue;
 			}
 			let cre;
 			try {
-				cre = parseCre({ name: a.name, bytes: creBytes });
+				cre = parseCre({ name: creRef, bytes: creBytes });
 			} catch (err) {
-				skipped.set(a.name, `refused by the parser (${err?.message ?? err})`);
+				skipped.set(`${a.name} (${creRef})`, `refused by the parser (${err?.message ?? err})`);
 				continue;
 			}
 			const dlg = (cre.dialogResRef ?? "").toUpperCase();

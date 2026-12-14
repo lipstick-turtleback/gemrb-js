@@ -30,7 +30,7 @@
 // `core/Scriptable/Actor.js:7017`, `apps/game/main.js:31` — and those 210 `.js`/`.mjs`
 // spans resolved in no gate while the pattern stopped at the oracle's extensions. Two
 // roots answer different questions now, so a failure names both:
-//   · the oracle  — `_blobs_/gemrb-master/gemrb`, every extension;
+//   · the oracle  — `_refs_/gemrb-master/gemrb`, every extension;
 //   · the port    — `packages/`, `apps/`, `scripts/`, `.js`/`.mjs` only.
 // A cite resolves when *any* candidate in *any* root satisfies the span; the message
 // lists the roots searched, which is what kept the row open for a wave.
@@ -45,7 +45,7 @@ import { lineCount } from "./line-count.mjs";
 const ROOT = join(import.meta.dirname, "..");
 
 /** The oracle checkout (read-only, local only — never shipped). */
-export const ORACLE = resolve(ROOT, "_blobs_/gemrb-master/gemrb");
+export const ORACLE = resolve(ROOT, "_refs_/gemrb-master/gemrb");
 
 /**
  * The mechanics pages are the law (rule 25); the decision log and audit reports are history.

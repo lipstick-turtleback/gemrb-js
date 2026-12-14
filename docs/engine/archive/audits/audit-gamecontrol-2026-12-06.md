@@ -2,7 +2,7 @@
 
 Round r1777. Census: `GameControl.js` **65.2 %** depth (was 65.1 %), 96 functions, **0 unresolved**,
 1 folded (`npm run port:depth -- core/GUI/GameControl.cpp`). Oracle:
-`_blobs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (2931 LOC).
+`_refs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (2931 LOC).
 
 ## 1. `Formations` was engine law living in the host seam — moved
 

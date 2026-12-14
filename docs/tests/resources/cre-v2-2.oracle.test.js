@@ -9,9 +9,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-const gemrb = new URL("../../../_blobs_/gemrb-master/gemrb/", import.meta.url);
+const gemrb = new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const nearInfinity = new URL(
-	"../../../_blobs_/NearInfinity-devel/src/org/infinity/resource/cre/CreResource.java",
+	"../../../_refs_/NearInfinity-devel/src/org/infinity/resource/cre/CreResource.java",
 	import.meta.url,
 );
 const skip = !existsSync(gemrb) && "GemRB checkout absent";

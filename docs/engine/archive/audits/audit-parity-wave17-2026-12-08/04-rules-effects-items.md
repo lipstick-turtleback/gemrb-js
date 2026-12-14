@@ -6,7 +6,7 @@ test files, `decisions.md` and a regenerated `port-status.md`/`port-manifest.jso
 mid-audit as `6e79864a`** ("AddAction's string overload, and the decision log put back together"); its
 `--numstat` is exactly those nine files, **none of them in this slice**, so the tree content I verified is
 unchanged and every cite below resolves on `6e79864a` as well as on `44c07ab9`+WIP. Oracle:
-`_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only). The report is the only file this slice wrote.
+`_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only). The report is the only file this slice wrote.
 
 **Scope (mine alone).**
 
@@ -589,7 +589,7 @@ is `NULL` at `FXOpcodes.cpp:780` — a table entry with a null handler pointer, 
 
 Round 2 executed the read order §6 ranked, plus the call-side end-to-end check on `W17-S4-01` the
 coordinator asked for. Nothing in §1–§6 was rewritten; §1 gained one pointer line. Tree state and oracle
-are unchanged (`6e79864a`; `_blobs_/gemrb-master/gemrb/` @ `cf82209`) — no file in this slice moved between
+are unchanged (`6e79864a`; `_refs_/gemrb-master/gemrb/` @ `cf82209`) — no file in this slice moved between
 the two rounds, so every cite below resolves on both.
 
 **Method.** Bodies were paired by hand, line by line (not by the token screen), with the port's helper

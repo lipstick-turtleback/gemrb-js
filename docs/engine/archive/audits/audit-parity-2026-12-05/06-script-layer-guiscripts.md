@@ -1,7 +1,7 @@
 # Slice S6 — scripting layer: BCS actions/triggers/links, the script engine, GUIScripts
 
 Wave 13 parity audit (2026-12-05), branch `truthfulness-sweep`. Method and vocabulary:
-`grb-tmp/audit/BRIEF.md`. Oracle: `_blobs_/gemrb-master/gemrb/` (cites relative to it).
+`grb-tmp/audit/BRIEF.md`. Oracle: `_refs_/gemrb-master/gemrb/` (cites relative to it).
 **Read-only**: no engine source, test, manifest, decision log, spec or script was modified;
 this file is the only artifact written. Scratch census scripts live in `grb-tmp/audit/s6/`:
 `oracle-tables.mjs`, `js-links.mjs`, `link-names.mjs`, `diff-tables.mjs`, `diff-names2.mjs`,

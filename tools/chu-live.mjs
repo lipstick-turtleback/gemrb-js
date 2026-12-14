@@ -67,7 +67,7 @@ const args = parseArgs(process.argv.slice(2), {
 });
 const outDir = resolve(String(args.out));
 const pack = String(args.pack);
-const doClicks = !args["no-clicks"];
+const doClicks = !args.noClicks; // parseArgs camel-cases `--no-clicks`
 
 const harness = await openHarness({ root: args.root });
 const { engine, video, screenBuffer, screen } = harness;

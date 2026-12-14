@@ -29,7 +29,7 @@ import { Point, SearchmapPoint } from "../src/core/Region.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
 import { assertCiteOnDeclaration, hasOracle, oracleLine, portText } from "./helpers/oracle-cite.js";
 
-const SKIP = hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent";
+const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 /** The eight repaired cites plus the two that were already right, so all ten stay pinned. */
 const CITES = [

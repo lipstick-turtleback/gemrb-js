@@ -198,7 +198,7 @@ function main() {
 	};
 	const rootArg = argValue("--root");
 	if (rootArg) process.chdir(resolve(rootArg));
-	const oraclePath = argValue("--oracle") ?? resolve("_blobs_/gemrb-master/gemrb");
+	const oraclePath = argValue("--oracle") ?? resolve("_refs_/gemrb-master/gemrb");
 	try {
 		if (!statSync(oraclePath).isDirectory()) throw new Error("not a directory");
 	} catch (error) {

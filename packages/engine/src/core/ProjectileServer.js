@@ -92,7 +92,9 @@ export class ProjectileServer {
 		while (rows--) {
 			const value = projlist.getValueIndex(rows);
 			if (value > MAX_PROJ_IDX) continue;
-			this.projectiles[value].resname = projlist.getStringIndex(rows);
+			// ResRef(GetStringIndex(rows)): a FixedSizeString<8> keeps at most 8 characters
+			// (ie_types.h:104, CString.h:93–106; PSTEE-3).
+			this.projectiles[value].resname = projlist.getStringIndex(rows).slice(0, 8);
 		}
 	}
 

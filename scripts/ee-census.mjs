@@ -4,6 +4,7 @@
 // Walks chitin.key, pulls every resource from its BIF and runs the matching engine
 // parser; prints per-type ok/fail counts + first failures. Read-only.
 
+import { isDeepStrictEqual } from "node:util";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import {
@@ -32,6 +33,18 @@ import { parseTis } from "../packages/engine/src/plugins/TISImporter/TISImporter
 import { parseWed } from "../packages/engine/src/plugins/WEDImporter/WEDImporter.js";
 import { parseWmp } from "../packages/engine/src/plugins/WMPImporter/WMPImporter.js";
 
+/** A parsed record without its source bytes, for comparing two parses of different buffers. */
+function comparable(value) {
+	if (value instanceof Uint8Array) return null; // raw views of the source buffer
+	if (Array.isArray(value)) return value.map(comparable);
+	if (value && typeof value === "object") {
+		const out = {};
+		for (const [k, v] of Object.entries(value)) if (k !== "bytes") out[k] = comparable(v);
+		return out;
+	}
+	return value;
+}
+
 const args = process.argv.slice(2);
 const root = args.find((a) => !a.startsWith("--")) ?? "_blobs_/Baldur's Gate II Enhanced Edition";
 const only = (args.find((a) => a.startsWith("--only=")) ?? "").slice(7).split(",").filter(Boolean);
@@ -49,9 +62,19 @@ const T = {
 	1009: [
 		"CRE",
 		(n, b) => {
-			const out = serializeCre(parseCre(rec(n, b)));
-			if (out.length !== b.length || out.some((v, i) => v !== b[i]))
-				throw new Error("CRE round-trip mismatch");
+			// Not byte-exact against the original: GemRB reads resrefs with ReadRTrimString
+			// (DataStream.h:36, :142–147), so stale bytes after a NUL and trailing spaces are
+			// dropped on read and written back as zeros, upstream and port alike
+			// (audit-ee-resource-census-2026-12-14.md). What must hold: the rewrite parses to
+			// the same record, and rewriting that again is byte-stable.
+			const first = parseCre(rec(n, b));
+			const out = serializeCre(first);
+			const again = parseCre(rec(n, out));
+			if (!isDeepStrictEqual(comparable(first), comparable(again)))
+				throw new Error("CRE rewrite parses to a different record");
+			const out2 = serializeCre(again);
+			if (out2.length !== out.length || out2.some((v, i) => v !== out[i]))
+				throw new Error("CRE rewrite is not byte-stable");
 		},
 	],
 	1010: ["ARE", (n, b) => parseAreEntities(b, parseAre(rec(n, b)))],
@@ -101,7 +124,11 @@ for (const e of key.resources.values()) {
 	if (kind === "TIS") {
 		const tile = ar.tileEntries.find((t) => (t.locator & 0xfc000) === (e.locator & 0xfc000));
 		if (tile?.tileSize === 12) {
-			// EE PVRZ page-reference TIS (not decoded by the engine yet)
+			// EE PVRZ page-reference TIS: a list of {page, x, y} refs with no header of its own. The
+			// engine decodes these through Tis.pvrRef and the page cache (TISImporter.js);
+			// parseTis needs the game's feature flags to tell them from classic tiles, so this
+			// census counts them and leaves the tile walk to the PVRZ probe
+			// (audit-ee-resource-census-2026-12-14.md §5).
 			s.pvrz = (s.pvrz ?? 0) + 1;
 			continue;
 		}

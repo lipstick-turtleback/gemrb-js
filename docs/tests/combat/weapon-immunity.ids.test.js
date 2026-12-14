@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/handlers.js";
 
-const ORACLE = "../../../_blobs_/gemrb-master/gemrb/unhardcoded";
+const ORACLE = "../../../_refs_/gemrb-master/gemrb/unhardcoded";
 const GAMES = ["bg1", "bg2", "bg2ee", "bgee", "how", "iwd", "iwd2", "pst"];
 
 /** Parse an effects.ids into a Map of lowercase name -> opcode number. */

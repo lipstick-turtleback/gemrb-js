@@ -1,6 +1,6 @@
 # Audit — `TileMap.cpp` and `Video.cpp` (plan §4 item 1.14)
 
-Round r1784, 2026-12-06. Oracle: `_blobs_/gemrb-master/gemrb/core/TileMap.cpp` (363 LOC) and
+Round r1784, 2026-12-06. Oracle: `_refs_/gemrb-master/gemrb/core/TileMap.cpp` (363 LOC) and
 `core/Video/Video.cpp` (347 LOC). Ports: `TileMap.js`, `Video/Video.js`.
 Tool: `scripts/port-depth.mjs`.
 

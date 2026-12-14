@@ -6,7 +6,7 @@ of them. The SDL video/input proxy was audited earlier today
 ([audit-sdl-proxy-2026-12-02.md](audit-sdl-proxy-2026-12-02.md)), so it is out of scope here.
 This report is the record (AGENTS.md rule 20). It was written before the fixes.
 
-Oracle: `_blobs_/gemrb-master/gemrb/`. SDL2 and SDL_mixer sources are not in `_blobs_`.
+Oracle: `_refs_/gemrb-master/gemrb/`. SDL2 and SDL_mixer sources are not in `_blobs_`.
 Their semantics below come from SDL 2.30 / SDL_mixer 2.x (`mixer.c`,
 `effect_position.c`, `music.c`, `SDL_audiocvt.c`, `SDL_mixer.c`). Rows that depend on
 that knowledge are marked _(SDL)_.

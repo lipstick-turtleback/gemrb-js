@@ -15,8 +15,8 @@
  * matrix — the override is how upstream supplies it, so `ItemTypes` ends up 39
  * (the override's row count), not BG2:EE's 74.
  *
- * Reads from the local upstream checkout (default: _blobs_/gemrb-master, pinned
- * zip: _blobs_/gemrb-master.zip, upstream commit
+ * Reads from the local upstream checkout (default: _refs_/gemrb-master, pinned
+ * zip: _refs_/gemrb-master.zip, upstream commit
  * cf82209b9b668ffb3ff888dc64080214044cc304). Run from the repo root:
  *
  *   node scripts/vendor-override.mjs [srcDir] [outDir]
@@ -37,7 +37,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SRC = process.argv[2] || "_blobs_/gemrb-master/gemrb/override";
+const SRC = process.argv[2] || "_refs_/gemrb-master/gemrb/override";
 const OUT = process.argv[3] || "packages/engine/src/data/override";
 // Directories under override/ carry CMake build plumbing beside the resources; it is not a
 // resource and must never be vendored (bg1 ships one).

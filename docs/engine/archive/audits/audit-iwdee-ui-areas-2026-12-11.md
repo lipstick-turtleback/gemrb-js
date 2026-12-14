@@ -7,7 +7,7 @@ boot of eight IWD:EE areas, and the console of each boot. The rows it produced a
 
 Data: `_blobs_/Icewind Dale Enhanced Edition` (see
 [`test-zones.md`](../../verification/test-zones.md#icewind-dale-enhanced-edition)). Oracle:
-`_blobs_/gemrb-master/gemrb/`.
+`_refs_/gemrb-master/gemrb/`.
 
 ## Method
 

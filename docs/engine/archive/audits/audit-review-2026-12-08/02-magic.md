@@ -1,7 +1,7 @@
 # Round 20 — slice MAGIC: spell learning, casting, effects, opcodes
 
 Reviewer slice: `magic`. Repo `truthfulness-sweep` @ `6fd42a80` (r2207), clean tree.
-Oracle `_blobs_/gemrb-master/gemrb/`. Real data `_blobs_/Baldur's Gate II Enhanced Edition`.
+Oracle `_refs_/gemrb-master/gemrb/`. Real data `_blobs_/Baldur's Gate II Enhanced Edition`.
 Review-only: no engine/test/source file was modified by this slice. Probes live in
 `grb-tmp/review20/magic/` (gitignored).
 

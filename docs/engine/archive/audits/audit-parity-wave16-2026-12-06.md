@@ -6,7 +6,7 @@ the consolidated record; the six per-slice reports hold the evidence
 ([`audit-parity-wave16-2026-12-06/`](audit-parity-wave16-2026-12-06)), and every row below is also
 in [`found-issues.md`](../../found-issues.md).
 
-- Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only).
+- Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only).
 - Tree: `truthfulness-sweep` at `6c98bad5` (r1763) when the wave started; `c5339b1c` (r1764) by the
   time it closed — r1764 is a **concurrent** live-boot fix (see §3.3), not part of this wave.
 - **Verification only.** This wave changed no engine, test or ledger source; its only writes are the

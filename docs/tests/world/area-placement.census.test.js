@@ -41,7 +41,12 @@ const INSTALLS = [
 	["BG:EE", "Baldur's Gate Enhanced Edition/"],
 	["BG2:EE", "Baldur's Gate II Enhanced Edition/"],
 	["IWD:EE", "Icewind Dale Enhanced Edition/"],
-].filter(([, dir]) => existsSync(`${at(dir)}chitin.key`));
+].filter(
+	// the demo joins only under `npm run test:demo` (GRB_TEST_DATA=1)
+	([, dir]) =>
+		(!dir.startsWith("bg2-demo/") || process.env.GRB_TEST_DATA === "1") &&
+		existsSync(`${at(dir)}chitin.key`),
+);
 const skip = INSTALLS.length === 4 ? false : "needs all four installs under _blobs_/";
 
 async function keyOf(dir) {
@@ -103,8 +108,10 @@ test("AR0601 is 2560×1920 with ONE entrance, and only the centre is impassable"
 	skip,
 }, async () => {
 	// the page says "on the demo disc"; BG2:EE ships the same area, so measure every one present
-	const dirs = ["bg2-demo/game/", "Baldur's Gate II Enhanced Edition/"].filter((d) =>
-		existsSync(`${at(d)}chitin.key`),
+	const dirs = ["bg2-demo/game/", "Baldur's Gate II Enhanced Edition/"].filter(
+		(d) =>
+			(!d.startsWith("bg2-demo/") || process.env.GRB_TEST_DATA === "1") &&
+			existsSync(`${at(d)}chitin.key`),
 	);
 	assert.ok(dirs.length > 0, "at least one of the two installs is present");
 	for (const dir of dirs) {

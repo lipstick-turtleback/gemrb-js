@@ -4,7 +4,7 @@ Wave-18 parity audit · 2026-12-08 · slice S5 · **verification only** (no engi
 
 **Tree state.** `git rev-parse --short HEAD` = **`c2a0dbe5` (r2199)**, `git status --short` shows only the wave-18
 report directory (untracked, created by this wave); no engine/test/docs file was dirty. Every port line below
-was read at `c2a0dbe5`. Oracle: `_blobs_/gemrb-master/gemrb/` @
+was read at `c2a0dbe5`. Oracle: `_refs_/gemrb-master/gemrb/` @
 `cf82209b9b668ffb3ff888dc64080214044cc304`, cited relative to `gemrb/`. Method: `grb-tmp/audit18/BRIEF.md`
 §Method 1–5. Laws: `AGENTS.md`; error families: `docs/engine/verification/lessons-learned.md`.
 
@@ -394,6 +394,6 @@ a negative size; `EventMgr`'s six static accessors are module functions with the
 | A live controller pad and a live `?game=` boot                              | both engines synthesize mouse events; only the oracle code was read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `ControllerButtonDown` through `Window.dispatchEvent` and one real boot after the W18-S5-01/03 fixes                                                                                                                                     |
 
 Nothing in this report is inferred from a JS comment alone: every finding quotes an oracle line I opened in
-`_blobs_/gemrb-master/gemrb/` and a port line I read at `c2a0dbe5`. Parked, unapplied helper scripts
+`_refs_/gemrb-master/gemrb/` and a port line I read at `c2a0dbe5`. Parked, unapplied helper scripts
 (read-only, under `grb-tmp/audit18/`): `census-s5.mjs`, `bridge-args.mjs`, `undefined-optional.mjs`,
 `services-supply.mjs`, `suffix-literals.mjs`.

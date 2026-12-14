@@ -23,7 +23,7 @@ const SCRIPT = new URL("./check-oracle-cites.mjs", import.meta.url).pathname;
 function fixture(oracleFiles, portFiles) {
 	const root = mkdtempSync(join(tmpdir(), "grb-oracle-cites-"));
 	for (const [rel, lines] of Object.entries(oracleFiles)) {
-		const path = join(root, "_blobs_/gemrb-master/gemrb", rel);
+		const path = join(root, "_refs_/gemrb-master/gemrb", rel);
 		mkdirSync(dirname(path), { recursive: true });
 		writeFileSync(path, lines.join("\n"));
 	}

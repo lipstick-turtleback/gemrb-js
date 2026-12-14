@@ -1,7 +1,7 @@
 # Slice S6 — script layer and GUIScripts (wave 14)
 
 Parity audit of the BCS/GUIScript surface against the GemRB oracle, branch `truthfulness-sweep`
-@ `12a4416d` (r1747). Method: `grb-tmp/audit/wave14/BRIEF.md`. Oracle: `_blobs_/gemrb-master/gemrb/`
+@ `12a4416d` (r1747). Method: `grb-tmp/audit/wave14/BRIEF.md`. Oracle: `_refs_/gemrb-master/gemrb/`
 @ `cf82209b`, cited relative to `gemrb/`. **Read-only**: no engine, test, manifest, ledger or spec
 file was touched; this report is the only artifact written. Scratch census scripts (all
 `node --max-old-space-size=1024`, none boots the engine) live in `grb-tmp/audit/wave14/S6/`:

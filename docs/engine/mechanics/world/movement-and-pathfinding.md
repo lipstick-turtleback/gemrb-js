@@ -124,7 +124,7 @@ DoStep(ticks):
   exact = Pos + frac + (dx,dy);  move = floor(exact) - Pos
   stepFraction = exact - (Pos + move)                # sub-pixel carry
   # collision lookahead along the step:
-  r = (circleSize < 3 ? 3 : circleSize - 1) * 3      # px ahead
+  r = ((circleSize < 3 ? 3 : circleSize) - 1) * 3    # px ahead (Movable.cpp:424)
   (last leg: clamp r to leg length)
   for r..1: if GetActor(Pos + (dx,dy)*r, NO_DEAD|NO_UNSCHEDULED|NO_SELF):
       blocker = that actor
@@ -437,7 +437,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:212`) owns the law and
-`boot.js` injects the loaded table (`boot.js:4565–4573`), and `setFormation` accepts only 0–4,
+`boot.js` injects the loaded table (`boot.js:4572–4580`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:8504–8509`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are
@@ -686,7 +686,7 @@ Pinned in `packages/engine/test/movable-verify.test.js`.
 
 ## Upstream's own test suite as the oracle (round 1503)
 
-`_blobs_/gemrb-master/gemrb/tests/core/` holds GemRB's C++ test suite — an
+`_refs_/gemrb-master/gemrb/tests/core/` holds GemRB's C++ test suite — an
 **independent oracle** we had never mined. Its searchmap tests draw an area as
 ASCII art (`tests/core/SearchMapBuilder.h`) and therefore need no game data:
 every case is a pure `TileProps` → `PathFinder` query we can replay on the JS

@@ -2,7 +2,7 @@
 
 [Executable tests](../../../tests/interface/interaction.test.js) · [Early cursor arms](../../../tests/interface/interaction.cursor-early.test.js) · [Hint and cursor law](../../../tests/interface/interaction.tooltip.test.js) · [Hint size and wrap](../../../tests/interface/interaction.tooltip-size.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
 
-Law source: `_blobs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp`).
+Law source: `_refs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp`).
 Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
 `GameControlDefs.js`), a port of `GameControl.cpp`. The retired sim's own
 interaction layer (a right-click action menu, its range gate and its door

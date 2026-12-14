@@ -2,7 +2,7 @@
 
 [Draw-call harness](../../../tests/presentation/map-rendering.test.js) · [Stencil branch law](../../../tests/presentation/map-rendering.stencil.test.js) · [Draw order](draw-order.md) · [Specification](../index.md)
 
-Dug once from `_blobs_/gemrb-master` on 2026-11-18 (cite paths relative to its
+Dug once from `_refs_/gemrb-master` on 2026-11-18 (cite paths relative to its
 `gemrb/` dir), re-derived against the oracle 2026-11-19. Complements
 [`draw-order.md`](draw-order.md) (layer stack,
 depth keys, actor draw parts) — this spec adds what that one lacks: **how an area is
@@ -64,7 +64,13 @@ MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
 - Each frame is a `Sprite2D`: **paletted 8-bit 64×64** (4096 B + 1 KB palette,
   `GetTilePaletted` `:144–207`) or, for EE PVRZ tilesets, a 64×64 ARGB (16 KB) copied
   out of a page that is cached only for the last page used (`GetTilePVR` `:87–127`,
-  `lastPVRZ` `:110–125`).
+  `lastPVRZ` `:110–125`). A tile that has no page (page `0xFFFFFFFF`, IESDP's blank tile, or a
+  page the install lacks), or whose 64×64 region leaves its page, stays the zero-filled,
+  transparent image. `PVRZImporter::GetSprite2D` logs "Out-of-bounds access" for the second
+  case (`PVRZImporter.cpp:107–110`), and `Blit` returns (`:125–128`). The port does the same,
+  logging once per tile (EE-RES-3). It used to throw and lose the whole tileset; no shipped EE
+  tile hits that path
+  ([census §5](../../archive/audits/audit-ee-resource-census-2026-12-14.md)).
   A colorkey (`ColorGreen`) marks transparent pixels; BG2 AR1700 has a bad-data
   workaround (`ckTest`). Missing tiles (PST AR0609/AR0612) get one shared `badTile`.
 - **Net memory**: ≈ 5 KB per distinct tile, _shared_ by identical tile indices —
@@ -205,7 +211,7 @@ flags|BLENDED)` (`Map.cpp:1062–1065`). Inside, `Actor::DrawActorSprite` (`Acto
   `tint.a < 255` — so an unlocked palette is always tinted, and a translucent light is alpha-modulated
   rather than halved. Both are pinned by `packages/engine/test/actor-drawsprite.test.js`.
 - Piles `:1086`, scripted VVC `:1108` (`tint.a = 255`), projectiles (`Projectile.cpp`,
-  already ported in `Projectile.js:1475`), area animations **only when `NoShadow`**
+  already ported in `Projectile.js:1477`), area animations **only when `NoShadow`**
   (`:999–1002`; otherwise white tint).
 - Terrain: global tint only (§3.4).
 

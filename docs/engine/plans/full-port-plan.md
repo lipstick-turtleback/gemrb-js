@@ -14,7 +14,7 @@ the full logic is proven to work. Rationale: basic gameplay works, but details a
 missing/broken in random places because the port was selective; a faithful,
 complete translation gives a realistic picture of all functionality.
 
-This is a multi-round effort. The oracle is `_blobs_/gemrb-master/gemrb/core/`
+This is a multi-round effort. The oracle is `_refs_/gemrb-master/gemrb/core/`
 (read-only). We translate behavior + structure, not code lines (AGENTS.md rule 1),
 but **faithfully** — every branch/quirk that affects behavior is kept and cited.
 
@@ -30,7 +30,7 @@ but **faithfully** — every branch/quirk that affects behavior is kept and cite
 | `Stream::Read/Seek`                 | `core/Streams/DataStream.js` (`read`/`seek`, scalar `readDword`/`readWord`)                                                                                                                                             |
 | `GlobalTimer` ticks                 | `game.gameTime` + `core/GlobalTimer.js` (`ticksPerSec: 15`, `:77`)                                                                                                                                                      |
 | `printf/Log`                        | `core/Logging/` `LogLevel` (DEBUG/COMBAT/MESSAGE/WARNING)                                                                                                                                                               |
-| GUI / Video / Audio calls           | host seams the services object carries (`displayStringCore`/`displayStringName` — `GSUtils.js:915` uses `boot.js:3244`; `dialogHandler`; `StoreSession`; `audio.playback.play`) — the engine never touches DOM (rule 5) |
+| GUI / Video / Audio calls           | host seams the services object carries (`displayStringCore`/`displayStringName` — `GSUtils.js:915` uses `boot.js:3250`; `dialogHandler`; `StoreSession`; `audio.playback.play`) — the engine never touches DOM (rule 5) |
 | `std::map/vector`                   | `Map` / array, same iteration order where it matters                                                                                                                                                                    |
 
 **Quirk law:** when GemRB has an odd branch (unsigned compare, off-by-one, a

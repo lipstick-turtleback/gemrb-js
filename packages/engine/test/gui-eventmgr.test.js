@@ -321,3 +321,42 @@ test("EventMgr: controller buttons mirror onto the mouse flags (EventMgr.cpp:215
 	assert.equal(touchMe.buttonStates, 1);
 	assert.equal(touchMe.repeats, 1);
 });
+
+// INPT-2 — `KeyboardKey` is `unsigned short` upstream (EventMgr.h:90), so every
+// keycode truncates to 16 bits on the way into an event. The port kept the full
+// `SDL_Keycode`, and the scancode-masked keys (`SDLK_KP_5` = 0x4000005d → 0x005d)
+// therefore skipped the printable test (EventMgr.cpp:421) and missed the hotkey table.
+test("EventMgr: CreateKeyEvent stores 16-bit KeyboardKey values (EventMgr.h:90, EventMgr.cpp:415–434)", () => {
+	const kp5 = EventMgr.createKeyEvent(0x4000005d, true, 0); // SDLK_KP_5
+	assert.equal(kp5.keycode, 0x5d, "the keycode truncates to the KeyboardKey width");
+	assert.equal(kp5.character, 0x5d, "0x5d is printable, so it carries a character too");
+	assert.equal(
+		EventMgr.createKeyEvent(0x40000005, true, 0).character,
+		0,
+		"0x05 is below ' ' after truncation → no character",
+	);
+	assert.equal(
+		EventMgr.createKeyEvent(-1, true, 0).keycode,
+		0xffff,
+		"unsigned short conversion, not a negative number",
+	);
+});
+
+test("EventMgr: a hotkey registered for the truncated key fires on a masked keycode (EventMgr.cpp:205–206)", () => {
+	let fired = 0;
+	const mgr = new EventMgr({ getMilliseconds: () => 100 });
+	assert.equal(
+		mgr.registerHotKeyCallback(() => {
+			fired++;
+			return true;
+		}, 0x5d), // ']' — the low 16 bits of SDLK_KP_5
+		true,
+	);
+	mgr.dispatchEvent(EventMgr.createKeyEvent(0x4000005d, true, 0));
+	assert.equal(fired, 1, "(mod << 16) | keycode is upstream's 16-bit mask");
+	assert.equal(
+		mgr.registerHotKeyCallback(() => true, 0x20000000),
+		false,
+		"the refusal test sees the truncated key (0x0000 < ' ')",
+	);
+});

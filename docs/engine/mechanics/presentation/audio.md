@@ -3,7 +3,7 @@
 [Executable tests](../../../tests/presentation/audio.test.js) · [Cited numbers](../../../tests/presentation/audio.cites.test.js) · [Platform interface](../../platform-interface.md) · [SDL compatibility](../runtime/sdl-compatibility.md) · [Gap: the device](#gap-the-device)
 
 How GemRB plays sound, where each piece lives in this repo, and what is still
-open from the r1625 audio polish round. Oracle: `_blobs_/gemrb-master/gemrb/`.
+open from the r1625 audio polish round. Oracle: `_refs_/gemrb-master/gemrb/`.
 
 ## 1. GemRB's two-layer audio law
 
@@ -126,7 +126,7 @@ semantics — LE int16, round-half-to-even, clamp — live in the engine-side sh
 no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
 boundary is the **device** only. Pinned by
 [the decode test](../../../tests/presentation/audio.decode.test.js).
-`soundDurationMs` (`boot.js:2525`, exported and unit-tested in
+`soundDurationMs` (`boot.js:2531`, exported and unit-tested in
 `packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE

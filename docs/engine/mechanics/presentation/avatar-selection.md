@@ -10,7 +10,7 @@
 How a creature's CRE `AnimID` selects a body animation file and cycle: the
 `avatars.2da` row, the stance→suffix laws (`AddVHR2Suffix` / `AddLRSuffix` /
 `AddLR3Suffix` / `AddMHRSuffix`), and where the table data comes from. Dug
-from `_blobs_/gemrb-master` on 2026-11-08 while fixing "lesser clay golems
+from `_refs_/gemrb-master` on 2026-11-08 while fixing "lesser clay golems
 render rainbow / Cambion & Shadow Thieves render as dots" (cite paths
 relative to its `gemrb/` dir). Port, under `packages/engine/src/`:
 `core/Avatars.js` (table loading and row lookup), `core/CharAnimations.js`
@@ -73,7 +73,7 @@ Post-load merges, in GemRB's order:
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
   ported (`mergeWalkSounds`, `Avatars.js:291`, called at `:183`); it fills
-  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8853–8875`,
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8857–8879`,
   `Actor.cpp:4682–4715`); [the walk-sound test](../../../tests/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
@@ -155,11 +155,11 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2124–2136`, `CharAnimations.cpp:1784–1798`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2190–2193`, `CharAnimations.cpp:1864–1867`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:9915–9944`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:9919–9948`,
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
-(`services.randomFlip`, supplied at `boot.js:3645`; `:2168–2177`,
+(`services.randomFlip`, supplied at `boot.js:3652`; `:2168–2177`,
 `CharAnimations.cpp:1838–1847`). `HIDE` appends nothing in either tree
 (`:2178–2179`, `CharAnimations.cpp:1850–1851`) — the engine fades the sprite
 during hiding anyway. Pinned by

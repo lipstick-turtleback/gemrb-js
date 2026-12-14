@@ -7,7 +7,7 @@
   above + four tests + the three docs/manifest), and **its file set is disjoint from S2's scope**,
   so every finding and every §5 verdict here still describes the current tree. No finding in this
   slice lands in that WIP.
-- Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`,
+- Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`,
   cited relative to `gemrb/`.
 - Scope (owned files, all read-only here): `core/{Game,Map,MapMgr,WorldMap,Tile,TileMap,
 TileOverlay,TileProps,Searchmap,OccupancyBitmap,TraversabilityCache,PathFinder,
@@ -54,7 +54,7 @@ read against the oracle; **mechanical** = diff/name/offset census only, no body 
 (most of these files are **unchanged** since `c5339b1c`, which is stated explicitly).
 
 **Note 1 — the scope-item `core/Video/AreaCensus.js` does not exist** and the oracle has no
-`AreaCensus` either (`_blobs_/gemrb-master/gemrb/core/Video/` holds only `Pixels`, `RLE`, `Video`).
+`AreaCensus` either (`_refs_/gemrb-master/gemrb/core/Video/` holds only `Pixels`, `RLE`, `Video`).
 The nearest thing is the tool `scripts/area-census.mjs`. Not a gap — a phantom scope entry.
 
 **Note 2 — the WIP (now `6e79864a`) is outside this slice** (`git show --stat 6e79864a` touches

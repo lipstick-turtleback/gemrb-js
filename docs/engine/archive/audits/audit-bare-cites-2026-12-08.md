@@ -55,7 +55,7 @@ work.
 
 ## The first family: `GUIScripts/iwd2/Abilities.js` (76 spans)
 
-Every cite in the file was re-read against `_blobs_/gemrb-master/gemrb/GUIScripts/iwd2/Abilities.py`
+Every cite in the file was re-read against `_refs_/gemrb-master/gemrb/GUIScripts/iwd2/Abilities.py`
 (250 lines) and corrected. The drift is the signature of a remembered snapshot, and it is worth
 recording because it shows why "it resolves" is not "it is right":
 

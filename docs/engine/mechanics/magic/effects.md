@@ -34,7 +34,13 @@ body is embedded in ITM feature blocks, SPL effect blocks, CRE effect lists
 and projectile impact effects, and a standalone `.eff` file holds one behind
 its own 8-byte `EFF V2.0` signature — 8 + 264 = **272** bytes, the port's
 `EFF_V2_FILE_SIZE`; the body itself opens with another 8-byte signature, so
-add `0x08` to every offset below to get a file offset. The in-memory struct is
+add `0x08` to every offset below to get a file offset. Upstream never checks a
+file's size: `GetEffectV20` reads through `SecondaryType` and seeks over 60
+bytes of padding (`EFFImporter.cpp:182–183`), so a file short only in that
+padding (BG:EE's 271-byte `SPANDEAD`) is whole. The port decodes any file of at
+least `EFF_V2_FIELDS_END` (212) bytes the same way, zero-filling and logging the
+missing padding, and refuses a shorter one
+([census audit](../../archive/audits/audit-ee-resource-census-2026-12-14.md), EE-RES-2). The in-memory struct is
 `Effect` (`core/Effect.h:87`); the reader order is
 `EFFImporter::GetEffectV1`/`GetEffectV20` (`plugins/EFFImporter/EFFImporter.cpp:77–115,117–195`,
 full V1→V2 diff in `docs/en/Engine/Effects.txt`). Area _variables_ are not
@@ -616,14 +622,26 @@ numbers from the game's own `effects.ids`, so the dispatchable set is whatever t
 Bound to BG2:EE's `unhardcoded/bg2ee/effects.ids`, the FX table's **375** descriptors fill **354**
 opcode ids (0…367). The other **22** names have no symbol in that file — IWD/PST-only names
 (`State:Sleep`, `UncannyDodge`, `SpellResistance`, …) and the `Unknown` placeholder — so they bind
-only on a game whose ids file names them. One descriptor, `*Crash*`, fills two ids (260 and 312)
+only on a game whose ids file names them.
+
+PST:EE is the case where the ids file is the port's own (PSTEE-6, 2026-12-14): the game ships no
+`EFFECTS.IDS`, and classic PST's file numbers PST's effects, while PST:EE numbers 355 of its 384
+opcodes exactly like BG:EE (IESDP gives them the BG:EE page). The composed `pstee` file
+([`data/unhardcoded/pstee.js`](../../../../packages/engine/src/data/unhardcoded/pstee.js)) is
+bg2ee's without the line GemRB adds as its own extension (PST:EE uses that number for Move View), plus sixteen of PST:EE's own
+opcodes bound to the PST handlers they mirror (347 MoveView … 383 TransferHP), nineteen in all
+since 354 FlashScreen, 357 SetStatus and 375 Overlay joined ([audit](../../archive/audits/audit-pstee-opcodes-2026-12-14.md),
+PSTEE-10). Only 358 Incite Berserk Attack is unbound: GemRB has no handler for it even in classic
+PST (PSTEE-12). One of PST:EE's 2 802 shipped effect uses is left without a handler.
+
+One descriptor, `*Crash*`, fills two ids (260 and 312)
 because the file lists the symbol twice (`unhardcoded/bg2ee/effects.ids:262,314`); that is why 353
 bound names produce 354 ids.
 
-- **Tests**: **350** of the 354 ids have a fixture that names the handler (345) or the id (298).
-  The four that do not: `296 Protection:Animation`, `312 *Crash*`, `317 State:Haste2`,
-  `361 CastSpellOnCriticalMiss`.
-- **Docs**: **248** are named on a mechanics page — 124 through their descriptor name, 221 through
+- **Tests**: **351** of the 354 ids have a fixture that names the handler (346) or the id (302).
+  The three that do not: `312 *Crash*`, `317 State:Haste2`, `361 CastSpellOnCriticalMiss`
+  (pinned by [`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js)).
+- **Docs**: **248** are named on a mechanics page — 126 through their descriptor name, 224 through
   their id. The other **106** are implemented, dispatched and never described. The per-id census with
   usage counts is [Opcode census](opcode-census.md), whose own walker splits the undescribed half by
   shipped-data usage (75 used ids, 882 effect records, 31 never used); that walk reads the same 106

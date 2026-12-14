@@ -3,7 +3,7 @@
 // "Effects — 48 B (TotSCEFF=0) or 264 B (TotSCEFF=1)"): V1's 48 bytes per
 // EFFImporter::GetEffectV1 (EFFImporter.cpp:77-115) and V2's 264 per GetEffectV20
 // (:117-183), at the offsets of IESDP's EFF V2 body table
-// (_blobs_/iesdp-master/file_formats/ie_formats/eff_v2.htm#effv2_Body) minus its
+// (_refs_/iesdp-master/file_formats/ie_formats/eff_v2.htm#effv2_Body) minus its
 // 8-byte file header. Every sentinel is written at a literal offset here, so a field
 // that moves in the reader fails the test, and the page's own arithmetic
 // (8 + 152 + 32 + 4 + 4 + 4 + 60 = 264) is asserted as a literal sum.

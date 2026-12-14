@@ -13,7 +13,7 @@
  *   3. the port still carries the exact cite text, so a later renumbering cannot silently
  *      detach the pin from the code.
  *
- * The oracle checkout (`_blobs_/gemrb-master`) is local-only and never shipped, so every test
+ * The oracle checkout (`_refs_/gemrb-master`) is local-only and never shipped, so every test
  * built on this helper skips without it — the same rule r1719/r1758's cite tests follow. The
  * pins deliberately re-derive the numbers from the oracle rather than trusting the audit report;
  * where the report and the oracle disagree the oracle wins and the test carries the oracle's.
@@ -25,7 +25,7 @@ import { join } from "node:path";
 
 const REPO = join(import.meta.dirname, "..", "..", "..", "..");
 const SRC = join(REPO, "packages/engine/src");
-export const ORACLE_ROOT = join(REPO, "_blobs_/gemrb-master/gemrb");
+export const ORACLE_ROOT = join(REPO, "_refs_/gemrb-master/gemrb");
 export const hasOracle = existsSync(join(ORACLE_ROOT, "core/AreaAnimation.cpp"));
 
 const oracleCache = new Map();

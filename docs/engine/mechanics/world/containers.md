@@ -2,7 +2,7 @@
 
 [Executable tests](../../../tests/world/containers.test.js) · [Wiring and polygons](../../../tests/world/containers.wiring.test.js) · [AR0602 census](../../../tests/world/containers.are0602.test.js) · [Locks, flags and traps](../../../tests/world/containers.locks.test.js) · [Doors](doors.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
 
-Law source: `_blobs_/gemrb-master/gemrb/` — `core/TileMap.cpp`, `core/Map.cpp`,
+Law source: `_refs_/gemrb-master/gemrb/` — `core/TileMap.cpp`, `core/Map.cpp`,
 `plugins/AREImporter/AREImporter.cpp`, `core/Interface.cpp`, `core/GameScript/Actions.cpp`,
 `core/Scriptable/Container.{h,cpp}` and `core/Scriptable/Highlightable.{h,cpp}`.
 Implementation: `packages/engine/src/core/Scriptable/Container.js` and its live

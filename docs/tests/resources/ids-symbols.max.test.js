@@ -24,7 +24,7 @@ import {
 const BG2 = fileURLToPath(
 	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
 );
-const ORACLE = fileURLToPath(new URL("../../../_blobs_/gemrb-master/gemrb/", import.meta.url));
+const ORACLE = fileURLToPath(new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url));
 const decode = (bytes) => new TextDecoder("latin1").decode(bytes);
 
 /** IDSImporter.cpp:100–115 — seed the last pair, then scan the earlier ones. */

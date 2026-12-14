@@ -1,6 +1,6 @@
 # Audit — `GameData.cpp` (plan §4 item 1.10)
 
-Round r1780, 2026-12-06. Oracle: `_blobs_/gemrb-master/gemrb/core/GameData.cpp` (~1,450 LOC).
+Round r1780, 2026-12-06. Oracle: `_refs_/gemrb-master/gemrb/core/GameData.cpp` (~1,450 LOC).
 Port: `packages/engine/src/core/GameData.js`. Tool: `scripts/port-depth.mjs`.
 
 ## Verdict

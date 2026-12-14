@@ -6,6 +6,8 @@
 // readers is pinned in 2da-format.streams.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { timeStructFrom2da } from "../../../packages/engine/src/core/Core.js";
+import { Table } from "../../../packages/engine/src/core/Table.js";
 import { parse2da } from "../../../packages/engine/src/plugins/2DAImporter/2DAImporter.js";
 import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
 
@@ -107,4 +109,57 @@ test("a label-less table keeps its cells by index and sends every name lookup to
 	assert.deepEqual([blank.columnIndex("A"), blank.columnIndex("")], [-1, -1]);
 	assert.equal(blank.queryField("A", "A"), "-1");
 	assert.equal(blank.findTableValue("A", "1 2", 0), -1, "an unknown column name misses at once");
+});
+
+test("the typed accessors are QueryFieldSigned/Unsigned: base 0 over the table default", () => {
+	// PARS-2 (2026-12-14) — `TableMgr.h:60–70`: `QueryFieldUnsigned`/`QueryFieldSigned` are
+	// `strtoul`/`strtol` with base 0 (`globals.h:166–204`) applied to `QueryField`, and
+	// `QueryField` maps a `"*"`/out-of-range cell to the table's default (`2DAImporter.cpp:110–112`).
+	// `getFieldInt` used to be a base-10 `parseInt` with a caller fallback; the live
+	// `ReadGameTimeTable` caller (`Interface.cpp:896–904`) reads it as unsigned.
+	const table = parse2da(
+		["2DA V1.0", "0", "HEX OCT TEXT STAR NONE", "R0 0x10 010 7 3 *"].join("\n"),
+		"typed.2da",
+	);
+	// Base 0: `0x10` is hex 16 and `010` is octal 8 (base 10 would answer 0 and 10).
+	assert.equal(table.getFieldInt("R0", "HEX"), 16);
+	assert.equal(table.getFieldInt("R0", "OCT"), 8);
+	assert.equal(table.getFieldInt("R0", "TEXT"), 7);
+	// "*" and an out-of-range cell read the table's default "0", never a caller fallback —
+	// the STAR column holds `3`, the STAR-named `*` cell is the last column.
+	assert.equal(table.getFieldInt("R0", "STAR"), 3);
+	assert.equal(table.getFieldInt("R0", "NONE"), 0, "the '*' cell → default");
+	assert.equal(table.getFieldInt("NOPE", "HEX"), 0, "an unknown row is out of range too");
+	// The mirror under upstream's names, over the same cells (`core/Table.js`).
+	const mirror = new Table(table);
+	assert.deepEqual(
+		[mirror.queryFieldSigned("R0", "HEX"), mirror.queryFieldUnsigned("R0", "OCT")],
+		[16, 8],
+	);
+	// A non-numeric default is 0, not a throw (strtoul has no failure mode).
+	const named = parse2da("2DA V1.0\nNone\nA\nr1 *", "named.2da");
+	assert.equal(named.getFieldInt("r1", "A"), 0);
+});
+
+test("the live game-time reader takes the unsigned accessor, not getFieldInt", () => {
+	// `Interface::ReadGameTimeTable` (`Interface.cpp:896–904`) reads all five DURATION cells with
+	// `QueryFieldUnsigned<unsigned int>`. PARS-2: the port's `timeStructFrom2da`/`bg2TimeStruct`
+	// went through `Table2da.getFieldInt` (signed, base 10) — the same cells through the signed
+	// accessor would answer -1 for a huge value and a `*` would take the caller's 0.
+	const text = [
+		"2DA V1.0",
+		"0",
+		"DURATION",
+		"ROUND_SECONDS 0x6",
+		"TURN_SECONDS 0x3c",
+		"ATTACK_ROUND 100",
+		"FADE_RESET *",
+		"FADE_DEFAULT 20",
+	].join("\n");
+	const time = timeStructFrom2da(text, "gametime.2da");
+	assert.deepEqual(
+		[time.round_sec, time.turn_sec, time.attack_round_size, time.fade_reset, time.fade_default],
+		[6, 60, 100, 0, 20],
+		"hex/octal cells parse base 0; the '*' cell is the default",
+	);
 });

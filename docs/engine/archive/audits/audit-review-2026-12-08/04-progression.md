@@ -1,7 +1,7 @@
 # Review round 20 — slice 04: progression (chargen · XP/level-up · dual-class · dialogue · journal · reputation)
 
 Auditor: progression slice. Tree: `truthfulness-sweep` @ `6fd42a80` (r2207, clean). Oracle:
-`_blobs_/gemrb-master/gemrb/` (read-only). Real data: `_blobs_/Baldur's Gate II Enhanced Edition`.
+`_refs_/gemrb-master/gemrb/` (read-only). Real data: `_blobs_/Baldur's Gate II Enhanced Edition`.
 Review only: no engine/test/doc source was changed; the probes below live in `grb-tmp/review20/progression/`.
 
 ## Verdict (5 lines)

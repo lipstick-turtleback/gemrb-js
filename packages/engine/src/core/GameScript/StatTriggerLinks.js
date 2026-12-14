@@ -727,6 +727,25 @@ function xpCompare(compare) {
 	};
 }
 
+/** NearSavedLocation (Triggers.cpp:1661–1687), shared by its PST:EE name (PSTEE-5). */
+const nearSavedLocation = (sender, trigger, runtime) => {
+	let actor = asActor(sender);
+	if (trigger.objectParameter) {
+		actor = asActor(runtime.matching.getScriptableFromObject(sender, trigger));
+	}
+	if (!actor) return 0;
+	let p;
+	if ((actor.getStat(IE.IE_SAVEDXPOS) | 0) <= 0 && (actor.getStat(IE.IE_SAVEDYPOS) | 0) <= 0) {
+		p = actor.HomeLocation;
+	} else if (trigger.string0Parameter !== "") {
+		p = runtime.variables.checkPointVariable(actor, trigger.string0Parameter);
+	} else {
+		p = new Point(actor.getStat(IE.IE_SAVEDXPOS), actor.getStat(IE.IE_SAVEDYPOS));
+	}
+	// PST had a bug and checked non-isometric range
+	return withinRange(sender, p, trigger.int0Parameter) ? 1 : 0;
+};
+
 export const statTriggerLinks = [
 	// Allegiance (Triggers.cpp:156–169)
 	[
@@ -742,6 +761,15 @@ export const statTriggerLinks = [
 	],
 	// InParty / InPartyAllowDead (Triggers.cpp:331–338)
 	["inparty", inParty(false), 0],
+	// PartyScriptsActive() (PST:EE 0x40FC). Port deviation (PSTEE-16, owner directive 2026-12-14,
+	// AGENTS.md rule 25): IESDP lists it undescribed; every use guards a party member's AI script
+	// (PCMORTE, PCANNAH, …: InParty(Myself) PartyScriptsActive() ActionListEmpty()), so it reads the
+	// party-AI toggle GemRB keeps in Game::ControlStatus (CS_PARTY_AI, Game.h:68; Scriptable.cpp:337).
+	[
+		"partyscriptsactive",
+		(_sender, _trigger, runtime) => ((runtime.matching.game?.controlStatus ?? 0) & 1 ? 1 : 0),
+		0,
+	],
 	["inpartyallowdead", inParty(true), 0],
 	// Exists (Triggers.cpp:343–351)
 	[
@@ -1872,28 +1900,13 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NearSavedLocation (Triggers.cpp:1661–1692) — saved pos / HomeLocation / point var.
-	[
-		"nearsavedlocation",
-		(sender, trigger, runtime) => {
-			let actor = asActor(sender);
-			if (trigger.objectParameter) {
-				actor = asActor(runtime.matching.getScriptableFromObject(sender, trigger));
-			}
-			if (!actor) return 0;
-			let p;
-			if ((actor.getStat(IE.IE_SAVEDXPOS) | 0) <= 0 && (actor.getStat(IE.IE_SAVEDYPOS) | 0) <= 0) {
-				p = actor.HomeLocation;
-			} else if (trigger.string0Parameter !== "") {
-				p = runtime.variables.checkPointVariable(actor, trigger.string0Parameter);
-			} else {
-				p = new Point(actor.getStat(IE.IE_SAVEDXPOS), actor.getStat(IE.IE_SAVEDYPOS));
-			}
-			// PST had a bug and checked non-isometric range
-			return withinRange(sender, p, trigger.int0Parameter) ? 1 : 0;
-		},
-		0,
-	],
+	// NearSavedLocation (Triggers.cpp:1661–1687) — saved pos / HomeLocation / point var.
+	["nearsavedlocation", nearSavedLocation, 0],
+	// Port extension (PSTEE-5, audit-pstee-actions-triggers-2026-12-14.md): PST:EE renames classic
+	// PST's NearSavedLocation(I:Range*) to NearSavedLocationPST (0x4111) beside the EE form
+	// (0x40E4). GemRB's one handler already serves that signature ("EEs extend this",
+	// Triggers.cpp:1660), so the PST name shares it.
+	["nearsavedlocationpst", nearSavedLocation, 0],
 	// PartyCount EQ/LT/GT (Triggers.cpp:2982–2995) — GetPartySize(false).
 	// "numinparty*" are the original link names; "partycount*" are aliases.
 	[

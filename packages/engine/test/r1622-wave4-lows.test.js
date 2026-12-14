@@ -13,7 +13,7 @@
 //  - PCStatStruct.getHeaderForSlot: ieWordSigned header sign-extends 0xffff → -1
 //    (PCStatStruct.cpp:167–178).
 //  - IniSpawn.parsePointDef: sscanf partial match — orient absent stays -1 with
-//    hasOrient=false (IniSpawn.cpp:141–150).
+//    hasOrient=false (IniSpawn.cpp:141–150), including a space before the ':' (SAVE-2).
 //  - KeyMap.initializeKeyMap: empty check on the RAW value before LTrim; LTrim/RTrim
 //    trim only " \n\t\r" (KeyMap.cpp:52–54).
 //  - MapReverb.obtainProfile: case-insensitive ResRef compare, NaN→0 strtof law
@@ -119,6 +119,21 @@ test("r1622 inispawn: parsePointDef partial match leaves orient unset", () => {
 	assert.equal(three.orient, 5);
 	assert.equal(three.hasOrient, true);
 	assert.equal(parsePointDef("garbage"), null);
+});
+
+test("r2026 inispawn: a space before ':' fails sscanf's literal and leaves orient at -1", () => {
+	// SAVE-2 (2026-12-14): `sscanf("[%d%*[,.]%d:%d]")` (IniSpawn.cpp:143) skips whitespace only
+	// inside a `%d`, so the literal ':' cannot match a space; the fallback
+	// `sscanf("[%d%*[,.]%d]")` (:144) then reports two conversions and its caller keeps the
+	// `orient = -1` it initialised (:167). Compiled check: `[10,20 : 5] first=2 (10,20,-1)`.
+	const spaced = parsePointDef("[10,20 : 5]");
+	assert.deepEqual([spaced.point.x, spaced.point.y], [10, 20]);
+	assert.equal(spaced.orient, -1, "the trailing 5 is not an orientation");
+	assert.equal(spaced.hasOrient, false);
+	// The whitespace a `%d` itself consumes is still accepted, and a trailing space after the
+	// second number (no ':' at all) leaves the two-conversion match in place.
+	assert.equal(parsePointDef("[10,20:5]").orient, 5);
+	assert.equal(parsePointDef("[10,20 ]").orient, -1);
 });
 
 test('r1622 keymap: raw-value empty check precedes LTrim; trim set is " \\n\\t\\r" only', () => {

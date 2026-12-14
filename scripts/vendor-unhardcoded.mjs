@@ -8,8 +8,8 @@
  * priority resource sources (Interface.cpp:393-402). We vendor them as JS
  * data modules so hosts have zero filesystem assumptions.
  *
- * Reads from the local upstream checkout (default: _blobs_/gemrb-master,
- * pinned zip: _blobs_/gemrb-master.zip, upstream commit
+ * Reads from the local upstream checkout (default: _refs_/gemrb-master,
+ * pinned zip: _refs_/gemrb-master.zip, upstream commit
  * cf82209b9b668ffb3ff888dc64080214044cc304). Run from the repo root:
  *
  *   node scripts/vendor-unhardcoded.mjs [srcDir] [outDir]
@@ -36,7 +36,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SRC = process.argv[2] || "_blobs_/gemrb-master/gemrb/unhardcoded";
+const SRC = process.argv[2] || "_refs_/gemrb-master/gemrb/unhardcoded";
 const OUT = process.argv[3] || "packages/engine/src/data/unhardcoded";
 const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 const BT = String.fromCharCode(96); // backtick, via code point to keep this file parseable
@@ -109,6 +109,7 @@ const BGEE_CORRECTION = [
 // iwdee.js is hand-written (r2275) and exports one extra constant, so its re-export line is not
 // the plain shape the loop below emits.
 const IWDEE_EXPORT = `export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";`;
+const PSTEE_EXPORT = `export { PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";`;
 
 const HEADER = (name, srcDir) => `// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: unhardcoded/${srcDir}/ (vendored GemRB engine tables, not game data)
@@ -176,13 +177,19 @@ for (const [dir, name, allowlist] of DIRS) {
 // their alphabetical slots, so the file is a function of this script alone.
 // iwdee.js is hand-written (r2275, composed from iwd + bg2ee + four adapted files) and has no
 // upstream directory to copy, but its re-export line belongs in the generated index at its
-// alphabetical slot: one slot without a source dir.
-const INDEX_SLOTS = [...DIRS.map(([dir, name]) => [dir, name]), ["iwdee", "UNHARDCODED_IWDEE"]];
+// alphabetical slot: one slot without a source dir. pstee.js (PST:EE, composed from pst the same
+// way, decisions.md 2026-12-14) is the second.
+const INDEX_SLOTS = [
+	...DIRS.map(([dir, name]) => [dir, name]),
+	["iwdee", "UNHARDCODED_IWDEE"],
+	["pstee", "UNHARDCODED_PSTEE"],
+];
 const exportsList = INDEX_SLOTS.sort(([a], [b]) => a.localeCompare(b)).map(([dir, name]) => {
 	// The composition is separated from its neighbours by one blank line; the plain
 	// re-exports run together, which is what the checked-in file has always looked like.
 	if (dir === "bgee") return `\n${BGEE_CORRECTION}\n`;
 	if (dir === "iwdee") return IWDEE_EXPORT;
+	if (dir === "pstee") return PSTEE_EXPORT;
 	return `export { ${name} } from "./${dir}.js";`;
 });
 writeFileSync(

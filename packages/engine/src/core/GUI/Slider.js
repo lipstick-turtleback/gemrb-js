@@ -81,8 +81,19 @@ export class Slider extends Control {
 
 	/** SetPosition(Point) (Slider.cpp:56–81). The point is local to the control. */
 	setPositionFromPoint(point) {
-		// An empty step range leaves the knob at its authored starting position.
-		if (!this.knobStepsCount || !this.knobStep) return;
+		// An empty step range leaves the knob at its authored starting position. Upstream divides by
+		// KnobStep (Slider.cpp:66); this guard is a port addition, so it says why (rule 12, UE-PI-7).
+		if (!this.knobStepsCount || !this.knobStep) {
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"Slider {}: no knob steps (KnobStep {}, KnobStepsCount {}); the click is ignored",
+				this.controlId,
+				this.knobStep,
+				this.knobStepsCount,
+			);
+			return;
+		}
 		const previous = this.position;
 		const offset = point.x - this.knobPos.x;
 		if (offset < 0) {

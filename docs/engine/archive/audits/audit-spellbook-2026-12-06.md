@@ -1,6 +1,6 @@
 # Audit — `Spellbook.cpp` (plan §4 item 1.11)
 
-Round r1781, 2026-12-06. Oracle: `_blobs_/gemrb-master/gemrb/core/Spellbook.cpp` (1,157 LOC).
+Round r1781, 2026-12-06. Oracle: `_refs_/gemrb-master/gemrb/core/Spellbook.cpp` (1,157 LOC).
 Port: `packages/engine/src/core/Spellbook.js`. Tool: `scripts/port-depth.mjs`.
 
 ## Verdict

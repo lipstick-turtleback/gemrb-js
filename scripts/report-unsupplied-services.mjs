@@ -168,14 +168,20 @@ function main() {
 		...load("packages/platform-web/src"),
 	];
 	const reads = unsuppliedReads(engineFiles, supplierFiles);
-	console.log(reads.size);
+	// The report is data, so it is written as strings, never through `console.log`'s formatter:
+	// with FORCE_COLOR set (npm does it for a script whose output it thinks is a terminal) Node
+	// wraps a logged number in ANSI escapes, and this file's own test — which parses the first
+	// line as the count — went red inside `npm test` while passing on its own (W24-GATE-1).
+	const out = [];
+	out.push(String(reads.size));
 	const printed = [...reads].sort().slice(0, NAME_LIMIT);
 	for (const [name, sites] of printed) {
-		console.log(name, sites.length, sites.slice(0, SITE_LIMIT).join(" "));
+		out.push([name, sites.length, sites.slice(0, SITE_LIMIT).join(" ")].join(" "));
 	}
 	if (reads.size > printed.length) {
-		console.log(`… ${reads.size - printed.length} more name(s) not printed (limit ${NAME_LIMIT})`);
+		out.push(`… ${reads.size - printed.length} more name(s) not printed (limit ${NAME_LIMIT})`);
 	}
+	process.stdout.write(`${out.join("\n")}\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

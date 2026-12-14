@@ -21,6 +21,7 @@
 *.bmp binary
 *.jpg binary
 *.png binary
+*.webp binary
 *.mp3 binary
 *.sin binary
 *.pro binary

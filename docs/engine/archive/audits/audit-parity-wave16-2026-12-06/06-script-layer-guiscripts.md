@@ -1,7 +1,7 @@
 # S6 — the scripting layer: BCS compiler/engine, link tables, and all 82 GUIScripts
 
 - Tree: `6c98bad5` (r1763), branch `truthfulness-sweep`, clean working tree.
-- Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only; cited relative to `gemrb/`).
+- Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only; cited relative to `gemrb/`).
 - Wave: 16, slice 6. **Verification only** — this file is the only thing written.
 - Scope owned (103 files, 42 173 engine lines):
   - `packages/engine/src/core/GameScript/` (19): `GameScript.js` 763, `ActionLinks.js` 8 161,

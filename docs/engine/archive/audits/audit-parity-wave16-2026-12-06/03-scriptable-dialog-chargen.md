@@ -1,7 +1,7 @@
 # S3 — Scriptable entities, dialog/journal/display, chargen & progression (wave 16)
 
 Date: 2026-12-06 · Branch `truthfulness-sweep` · Tree `6c98bad5` (r1763) · Auditor: slice S3
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only). All oracle cites below are relative to
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only). All oracle cites below are relative to
 that `gemrb/` directory; all port cites are relative to `packages/engine/src/`.
 
 **Scope owned by this slice** (nothing else was audited):
@@ -107,7 +107,7 @@ counts) — **not** declared clean. Prior-wave depth is quoted where it carries 
 **Census totals for the slice:** 18 same-named oracle module pairs (`.cpp`+`.h` → one JS module);
 1 fold with a documented non-`.cpp` oracle (`Journal` → `Game.cpp`); 3 folds with **no oracle module
 in the snapshot** (`CharGen`, `LevelUp`, `DualClass` → `GUIScripts/*.py`, verified with
-`find _blobs_/gemrb-master/gemrb -iname "*chargen*" -o -iname "*levelup*" -o -iname "*dualclass*"`,
+`find _refs_/gemrb-master/gemrb -iname "*chargen*" -o -iname "*levelup*" -o -iname "*dualclass*"`,
 which returns only `GUIScripts/` hits); 0 engine-only invented modules; **0 missing method names**;
 0 invented method names beyond documented helpers and `#private` renames.
 

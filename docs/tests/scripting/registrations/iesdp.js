@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("../../../../_blobs_/iesdp-master/", import.meta.url);
+const ROOT = new URL("../../../../_refs_/iesdp-master/", import.meta.url);
 
 /** The IESDP checkout is optional in a fresh tree; tests skip when it is absent. */
 export const present = existsSync(new URL("_data/actions/", ROOT));

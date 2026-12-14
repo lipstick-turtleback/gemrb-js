@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/CREImporter/CREImporter.cpp plugins/CREImporter/CREImporter.h
 // Purpose: CREImporter implementation for resource or engine plugin behavior.
-// Readiness: 20% (partial)
+// Readiness: 40% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -25,7 +25,7 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
-import { isStar, resRefEquals } from "../../core/ie_types.js";
+import { isStar, makeVariable, resRefEquals } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { RAND } from "../../core/RNG.js";
@@ -466,13 +466,30 @@ export function importCreature(
 		savelocalID: parsed.localId ?? 0,
 		origScriptName: parsed.scriptName ?? "",
 	};
+	const pst = actor.creVersion === CREVersion.V1_2 ? parsed.pst : null;
+	if (pst) {
+		// GetActorPST keeps these only to write them back (Actor.h:344–350; CREImporter.cpp:1014–1050)
+		Object.assign(actor.ignoredFields, {
+			pstBG1colors: [...(parsed.colors ?? [0, 0, 0, 0, 0, 0, 0])],
+			pstDwords: pst.dwords,
+			pstOverlayOffset: pst.overlayOffset,
+			pstPersonalSpace: pst.personalSpace,
+			pstColorBytes: pst.colorBytes,
+			pstWord1: pst.word1,
+			pstWord2: pst.word2,
+			// Port addition: the signature and item-table size a PST:EE "CRE V1.1" was read with,
+			// so it is written back in the form it came in (see CRE_V1_1_PSTEE, EE-RES-1).
+			pstSignature: parsed.version,
+		});
+	}
 	base[IE.IE_ANIMATION_ID] = parsed.animId;
 
 	// Body colors → the IE_COLORS stat range (CREImporter.cpp:849–858): the 7
 	// gradient bytes (metal/minor/major/skin/leather/armor/hair) feed the paperdoll
 	// palette (CharAnimations SetupPaperdollColours). The hair byte lands in
 	// IE_COLORS+6, the stat IE_COLORCOUNT shares; only PST keeps a colour count there.
-	for (let i = 0; i < 7; i++) {
+	// V1.2 keeps these bytes aside (:850) and reads its colours from 0x2e4 below.
+	for (let i = 0; i < 7 && !pst; i++) {
 		let t = setupColor(parsed.colors?.[i] ?? 0, services.gameData);
 		t |= t << 8;
 		t |= t << 16;
@@ -521,7 +538,8 @@ export function importCreature(
 		if (resistStats[i] !== undefined) base[resistStats[i]] = v;
 	});
 	const skillStats = [
-		IE.IE_DETECTILLUSIONS,
+		// PST's first skill byte counts unused proficiency points (CREImporter.cpp:970)
+		pst ? IE.IE_FREESLOTS : IE.IE_DETECTILLUSIONS,
 		IE.IE_SETTRAPS,
 		IE.IE_LORE,
 		IE.IE_LOCKPICKING,
@@ -552,6 +570,25 @@ export function importCreature(
 	// CREImporter.cpp:827–828 — the voodoo ranges are not stored in the CRE.
 	base[IE.IE_VISUALRANGE] = Scriptable.VOODOO_VISUAL_RANGE;
 	base[IE.IE_DIALOGRANGE] = VOODOO_DIALOG_RANGE;
+
+	if (pst) {
+		// GetActorPST (CREImporter.cpp:1021–1069), after the voodoo ranges (:827–828), so PST's dialog range wins
+		base[IE.IE_XP_MAGE] = pst.xpMage;
+		base[IE.IE_XP_THIEF] = pst.xpThief;
+		for (let i = 0; i < 10; i++) base[IE.IE_INTERNAL_0 + i] = pst.internals[i];
+		actor.DeathCounters = [...pst.deathCounters];
+		base[IE.IE_DIALOGRANGE] = pst.dialogRange;
+		base[IE.IE_COLORCOUNT] = pst.colorCount;
+		actor.AppearanceFlags = pst.appearanceFlags;
+		// the seven colour words overwrite the BG1 colour range, but not IE_COLORCOUNT (:1037–1046)
+		for (let i = 0; i < 7; i++) base[IE.IE_COLORS + i] = pst.colors[i];
+		base[IE.IE_COLORCOUNT] = pst.colorCount;
+		base[IE.IE_SPECIES] = pst.species;
+		base[IE.IE_TEAM] = pst.team;
+		base[IE.IE_FACTION] = pst.faction;
+		actor.KillVar = makeVariable(pst.killVar); // :1069
+		actor.IncKillVar = "";
+	}
 
 	// Identity carried for the later TLK / script / dialog wiring (CREImporter.cpp:817–826).
 	actor.LongStrRef = parsed.longStrRef === 0xffffffff ? -1 : parsed.longStrRef;
@@ -632,23 +669,25 @@ export function importCreature(
 
 	// ReadInventory (CREImporter.cpp:1088–1145) fills the actor's own creature inventory
 	// (Actor.cpp:267–270 value member) and sizes the slot array: BG2/BG1 CRE V1_0 uses
-	// inventorySize 38 (CREImporter.cpp:898), +1 for the fist slot.
-	actor.inventory.setSlotCount(38 + 1);
+	// inventorySize 38 (CREImporter.cpp:898), PST's V1.2 46 (:892–894), +1 for the fist slot.
+	// PST:EE's "CRE V1.1" stores 38 (see CRE_V1_1_PSTEE).
+	const inventorySize = creItemSlotCount(parsed.version ?? CRE_V1_0);
+	actor.inventory.setSlotCount(inventorySize + 1);
 
-	// ReadInventory: 38 slot→item indices, then the equipped slot/header words
-	// (parseCre carries them as itemSlots[38]/[39]). The fist slot isn't saved —
+	// ReadInventory: the slot→item indices, then the equipped slot/header words
+	// (parseCre carries them after the slots). The fist slot isn't saved —
 	// slot i maps to QuerySlot(i+1) (CREImporter.cpp:1128).
 	const slotIndices = parsed.itemSlots ?? [];
-	const rawEq = slotIndices[38] ?? 0xffff;
+	const rawEq = slotIndices[inventorySize] ?? 0xffff;
 	const eqslot = rawEq > 0x7fff ? rawEq - 0x10000 : rawEq; // ieWordSigned
-	const eqheader = slotIndices[39] ?? 0;
+	const eqheader = slotIndices[inventorySize + 1] ?? 0;
 	actor.inventory.setEquipped(eqslot, eqheader);
 	const readSvc = readItemServices(services);
 	// Interface.cpp:3233–3237, GAMImporter.cpp:198–200. GAM actors are staged before
 	// the saved clock is installed; Game::ResolveItemExpiry runs after roster import.
 	if (deferItemExpiry) readSvc.game = null;
 	const items = parsed.items ?? [];
-	for (let i = 0; i < 38; i++) {
+	for (let i = 0; i < inventorySize; i++) {
 		const idx = slotIndices[i];
 		if (idx === undefined || idx === 0xffff) continue;
 		if (idx >= items.length) {
@@ -750,11 +789,17 @@ function putVariable(name, value) {
  */
 export function exportCreature(actor, services = {}) {
 	const version = actor.creVersion;
-	if (version !== CREVersion.V1_0 && version !== CREVersion.V1_1)
+	if (version !== CREVersion.V1_0 && version !== CREVersion.V1_1 && version !== CREVersion.V1_2) {
+		Log(LogLevel.ERROR, "CREImporter", "exportCreature: no writer for CREVersion {}", version);
 		throw new UnsupportedFormatError(`Cannot write CRE version ${version}`);
+	}
+	const isPst = version === CREVersion.V1_2;
 	const hasFeature = services.hasFeature ?? (() => false);
 	const base = actor.BaseStats;
 	const cre = new Cre();
+	const ignoredPst = actor.ignoredFields ?? {};
+	// PutHeader's signature (CREImporter.cpp:2015–2020); a PST:EE "CRE V1.1" keeps its own.
+	if (isPst) cre.version = ignoredPst.pstSignature === CRE_V1_1_PSTEE ? CRE_V1_1_PSTEE : CRE_V1_2;
 
 	// effects and locals decide the effect format (GetStoredFileSize, :1896–1937)
 	// the port creates an actor's queue with its first effect; GemRB's always exists
@@ -766,6 +811,7 @@ export function exportCreature(actor, services = {}) {
 	let variablesCount = actor.locals.size;
 	// dead actors will have the effect, but since it was never executed, no var in locals
 	if (variablesCount > 0) variablesCount -= varEffects.length;
+	// GetStoredFileSize (CREImporter.cpp:1830–1844): V1.1 writes V2 effects, V1.0 and V1.2 V1 ones
 	let totSceff = version === CREVersion.V1_1 ? 1 : 0;
 	if (variablesCount || varEffects.length) totSceff = 1;
 
@@ -783,7 +829,10 @@ export function exportCreature(actor, services = {}) {
 	);
 	cre.maxHp = base[IE.IE_MAXHITPOINTS] & 0xffff;
 	cre.animId = base[IE.IE_ANIMATION_ID] >>> 0;
-	cre.colors = Array.from({ length: 7 }, (_, i) => byte(base[IE.IE_COLORS + i]));
+	// PST writes back the bytes it kept aside (CREImporter.cpp:2039–2044)
+	cre.colors = Array.from({ length: 7 }, (_, i) =>
+		byte(isPst ? (ignoredPst.pstBG1colors?.[i] ?? 0) : base[IE.IE_COLORS + i]),
+	);
 	cre.totSceff = totSceff;
 	// see the read: this just ensures save compatibility
 	let smallPortrait = actor.SmallPortrait ?? "";
@@ -851,7 +900,7 @@ export function exportCreature(actor, services = {}) {
 		IE.IE_RESISTMISSILE,
 	].map((stat) => signedByte(base[stat]));
 	cre.skills = [
-		IE.IE_DETECTILLUSIONS,
+		isPst ? IE.IE_FREESLOTS : IE.IE_DETECTILLUSIONS, // CREImporter.cpp:2122–2126
 		IE.IE_SETTRAPS,
 		IE.IE_LORE,
 		IE.IE_LOCKPICKING,
@@ -887,13 +936,44 @@ export function exportCreature(actor, services = {}) {
 	cre.moraleBreak = byte(base[IE.IE_MORALEBREAK]);
 	cre.racialEnemy = byte(base[IE.IE_HATEDRACE]);
 	cre.moraleRecovery = byte(base[IE.IE_MORALERECOVERYTIME]);
-	cre.kit = base[IE.IE_KIT] >>> 0; // serializeCre swaps the words back
+	cre.kit = base[IE.IE_KIT] >>> 0; // serializeCre swaps the words back (not for PST, :2263)
 	// GemRB always holds the CRE's script names; without a script runtime the loaded names stand in.
 	cre.scripts = [SCR.OVERRIDE, SCR.CLASS, SCR.RACE, SCR.GENERAL, SCR.DEFAULT].map(
 		(slot, i) => actor.getScript(slot, true) || (actor.creScripts?.[i] ?? ""),
 	);
 
-	// PutActorBG (:2297–2312)
+	if (isPst) {
+		// PutActorPST (:2314–2345). OverlayMemorySize is a fresh writer's member, so 0; the 0x2fc
+		// block and the single bytes are WriteFilling.
+		cre.pst = {
+			dwords: ignoredPst.pstDwords ?? new Uint8Array(36),
+			overlayOffset: (ignoredPst.pstOverlayOffset ?? 0) >>> 0,
+			overlaySize: 0,
+			xpMage: base[IE.IE_XP_MAGE] >>> 0,
+			xpThief: base[IE.IE_XP_THIEF] >>> 0,
+			internals: Array.from({ length: 10 }, (_, i) => base[IE.IE_INTERNAL_0 + i] & 0xffff),
+			deathCounters: (actor.DeathCounters ?? [0, 0, 0, 0]).map(signedByte),
+			killVarRaw: variableBytes(actor.KillVar ?? ""),
+			killVar: actor.KillVar ?? "",
+			dialogRange: byte(base[IE.IE_DIALOGRANGE]),
+			personalSpace: byte(ignoredPst.pstPersonalSpace ?? 0),
+			unknown2de: 0,
+			colorCount: byte(base[IE.IE_COLORCOUNT]),
+			appearanceFlags: (actor.AppearanceFlags ?? 0) >>> 0,
+			// IE_COLORCOUNT shares IE_HAIR_COLOR, so the seventh word is written as 0 (:2334–2337)
+			colors: Array.from({ length: 7 }, (_, i) => (i < 6 ? base[IE.IE_COLORS + i] & 0xffff : 0)),
+			colorBytes: ignoredPst.pstColorBytes ?? new Uint8Array(10),
+			unknown2fc: new Uint8Array(16),
+			word1: (ignoredPst.pstWord1 ?? 0) & 0xffff,
+			word2: (ignoredPst.pstWord2 ?? 0) & 0xffff,
+			unknown310: 0,
+			species: byte(base[IE.IE_SPECIES]),
+			team: byte(base[IE.IE_TEAM]),
+			faction: byte(base[IE.IE_FACTION]),
+		};
+	}
+
+	// PutActorBG (:2297–2312); PutActorPST ends the same way (:2346–2357)
 	cre.ea = byte(base[IE.IE_EA]);
 	cre.general = byte(base[IE.IE_GENERAL]);
 	cre.race = byte(base[IE.IE_RACE]);
@@ -922,10 +1002,11 @@ export function exportCreature(actor, services = {}) {
 			}
 			const memorized = book.getMemorizedSpellsCount(i, j, false);
 			const slots = book.getMemorizableSpellsCount(i, j, false);
-			// BG2 (V1_1) skips the wisdom bonus; BG1 counted it for priests
+			// BG2 (V1_1) and PST (V1_2) skip the wisdom bonus; BG1 counted it for priests (:2468)
 			let afterEffects = slots;
 			if (
 				version !== CREVersion.V1_1 &&
+				version !== CREVersion.V1_2 &&
 				slots &&
 				i === IE_SPELL_TYPE_PRIEST &&
 				bonuses.length &&
@@ -948,8 +1029,9 @@ export function exportCreature(actor, services = {}) {
 		}
 	}
 
-	// PutInventory (:1941–2009): items in slottype SAVEORDER, so the cloak moves
-	const inventorySize = 38;
+	// PutInventory (:1941–2009): items in slottype SAVEORDER, so the cloak moves.
+	// Inventory_Size is 46 for V1.2 (:2654–2656); a PST:EE "CRE V1.1" keeps its 38.
+	const inventorySize = creItemSlotCount(cre.version);
 	// core->QuerySlot and the slottype table: the same seams ReadInventory used for this actor
 	const gameData = services.gameData ?? actor.services.gameData;
 	const slotTypes = gameData?.loadTable?.("slottype", true);
@@ -1064,6 +1146,18 @@ export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export const CRE_V1_0 = "CRE V1.0";
+/** PST's layout (CREImporter.cpp:457, GetActorPST :934–1086). */
+export const CRE_V1_2 = "CRE V1.2";
+/**
+ * Four PST:EE creatures are signed `CRE V1.1` (3PLANEA, ARMOIRE, SPLINT, THORNCO). GemRB refuses
+ * the signature (CREImporter.cpp:452–474). NearInfinity reads it as V1.2's header with the 38-slot
+ * item table PST:EE's own V1.0 creatures use (CreResource.java:568, :759, :1643, :1972 vs :2005).
+ */
+export const CRE_V1_1_PSTEE = "CRE V1.1";
+/** V1.2's fixed header, signature through dialog resref (GetStoredFileSize, CREImporter.cpp:1841–1844). */
+export const CRE_V1_2_FIXED_SIZE = 0x378;
+/** V1.2's item slots (CREImporter.cpp:892–894). */
+export const CRE_V1_2_ITEM_SLOTS = 46;
 
 /** Fixed header (signature … section table … dialog resref) size. */
 export const CRE_FIXED_SIZE = 0x2d4;
@@ -1077,6 +1171,21 @@ export const CRE_STRREF_UNSET = 0xffffffff;
 export const CRE_ITEM_SLOTS = 38;
 /** Slot region: 38 slot-index words + equipped slot + equipped header. */
 export const CRE_SLOT_REGION_SIZE = 80;
+
+/** True for the signatures read and written with PST's header (V1.2, and PST:EE's V1.1). */
+export function isPstLayout(version) {
+	return version === CRE_V1_2 || version === CRE_V1_1_PSTEE;
+}
+
+/** Item slots stored in a record: 46 for V1.2, 38 for everything else decoded here. */
+export function creItemSlotCount(version) {
+	return version === CRE_V1_2 ? CRE_V1_2_ITEM_SLOTS : CRE_ITEM_SLOTS;
+}
+
+/** The fixed header size of a record's layout. */
+function creFixedSize(version) {
+	return isPstLayout(version) ? CRE_V1_2_FIXED_SIZE : CRE_FIXED_SIZE;
+}
 export const CRE_EMPTY_SLOT = 0xffff;
 
 export {
@@ -1255,6 +1364,12 @@ export class Cre {
 		this.items = [];
 		/** @type {CreEffect[]} */
 		this.effects = [];
+		/**
+		 * PST's fields between the scripts and the EA byte (GetActorPST,
+		 * CREImporter.cpp:1014–1054), present only for the V1.2 layout.
+		 * @type {CrePst | null}
+		 */
+		this.pst = null;
 		/** @type {CreSectionKind[]} on-disk order. New records use the
 		 * classic write order (CREImporter.cpp:2749–2775). */
 		this.layout = ["known", "memorization", "memorized", "itemSlots", "items", "effects"];
@@ -1281,9 +1396,36 @@ function sectionCount(kind, cre) {
 	}
 }
 
+/**
+ * @typedef {object} CrePst
+ * @property {Uint8Array} dwords 36 bytes kept for the writer (pstDwords, Actor.h:350)
+ * @property {number} overlayOffset
+ * @property {number} overlaySize
+ * @property {number} xpMage IE_XP_MAGE
+ * @property {number} xpThief IE_XP_THIEF
+ * @property {number[]} internals IE_INTERNAL_0…9, words
+ * @property {number[]} deathCounters good, law, lady, murder (signed bytes)
+ * @property {Uint8Array} killVarRaw the 32-byte death variable block
+ * @property {string} killVar
+ * @property {number} dialogRange IE_DIALOGRANGE
+ * @property {number} personalSpace
+ * @property {number} unknown2de
+ * @property {number} colorCount IE_COLORCOUNT
+ * @property {number} appearanceFlags
+ * @property {number[]} colors seven words, IE_COLORS+i
+ * @property {Uint8Array} colorBytes 10 palette bytes
+ * @property {Uint8Array} unknown2fc 16 bytes
+ * @property {number} word1
+ * @property {number} word2
+ * @property {number} unknown310
+ * @property {number} species IE_SPECIES (0x311)
+ * @property {number} team IE_TEAM
+ * @property {number} faction IE_FACTION
+ */
+
 /** @param {CreSectionKind} kind @param {Cre} cre */
 function sectionSize(kind, cre) {
-	if (kind === "itemSlots") return CRE_SLOT_REGION_SIZE;
+	if (kind === "itemSlots") return (creItemSlotCount(cre.version) + 2) * 2;
 	if (kind === "effects") {
 		return cre.effects.reduce((n, e) => n + e.bytes.length, 0);
 	}
@@ -1314,12 +1456,15 @@ function sectionSize(kind, cre) {
  */
 export function creVersionFromSignature(signature, totSceff = 0) {
 	if (signature === CRE_V1_0) return totSceff ? CREVersion.V1_1 : CREVersion.V1_0;
+	// CREImporter.cpp:457; PST:EE's V1.1 is read as V1.2 (see CRE_V1_1_PSTEE)
+	if (isPstLayout(signature)) return CREVersion.V1_2;
 	Log(
 		LogLevel.ERROR,
 		"CREImporter",
-		"creVersionFromSignature: signature '{}' has no decoded layout (only '{}' is decoded)",
+		"creVersionFromSignature: signature '{}' has no decoded layout (only '{}' and '{}' are decoded)",
 		signature,
 		CRE_V1_0,
+		CRE_V1_2,
 	);
 	throw new UnsupportedFormatError(
 		`No decoded CRE layout for signature ${JSON.stringify(signature)}`,
@@ -1331,20 +1476,37 @@ export function creVersionFromSignature(signature, totSceff = 0) {
 export function parseCre({ name, bytes }) {
 	const ms = new MemoryStream(name, bytes);
 	const version = ms.readRTrimString(8);
-	if (version !== CRE_V1_0) {
-		// Upstream's signature table (CREImporter.cpp:452–471) also knows V1.2/V2.2/V9.0/V0.0;
-		// this decoder reads V1.0 only, so say which version it WANTS (rule 12).
+	const pstLayout = isPstLayout(version);
+	if (version !== CRE_V1_0 && !pstLayout) {
+		// Upstream's signature table (CREImporter.cpp:452–471) also knows V2.2/V9.0/V0.0;
+		// this decoder reads V1.0 and V1.2 only, so say which versions it WANTS (rule 12).
 		Log(
 			LogLevel.ERROR,
 			"CREImporter",
-			"parseCre: {} carries CRE '{}'; only '{}' is decoded (CREImporter.cpp:452–471)",
+			"parseCre: {} carries CRE '{}'; only '{}' and '{}' are decoded (CREImporter.cpp:452–471)",
 			name,
 			version,
 			CRE_V1_0,
+			CRE_V1_2,
 		); // port addition
 		throw new UnsupportedFormatError(
-			`Unsupported CRE version ${JSON.stringify(version)} (only ${JSON.stringify(CRE_V1_0)} is decoded)`,
+			`Unsupported CRE version ${JSON.stringify(version)} (only ${JSON.stringify(CRE_V1_0)} and ${JSON.stringify(CRE_V1_2)} are decoded)`,
 			{ file: name },
+		);
+	}
+	if (version === CRE_V1_1_PSTEE) {
+		// Port deviation (owner directive 2026-12-14, AGENTS.md rule 25; NearInfinity
+		// CreResource.java:568, :759, :1643, :2005): GemRB refuses "CRE V1.1" (CREImporter.cpp:
+		// 452–474), so four PST:EE creatures placed in AR0601/AR0603/AR0605 never appear. Their
+		// header is V1.2's (section table at 0x344, 888-byte header) and their item table is the
+		// 38-slot one, as NearInfinity reads them. EE-RES-1.
+		Log(
+			LogLevel.WARNING,
+			"CREImporter",
+			"parseCre: {} is signed '{}'; read with the '{}' header and 38 item slots (NearInfinity)",
+			name,
+			version,
+			CRE_V1_2,
 		);
 	}
 	const cre = new Cre();
@@ -1413,8 +1575,46 @@ export function parseCre({ name, bytes }) {
 	// ("MageSpecUpperWorld") before the kit dword (CREImporter.cpp:1372).
 	cre.moraleRecovery = ms.readByte();
 	cre.mageSpecByte = ms.readByte(); // 0x243, reserved
-	cre.kit = swapKitWords(ms.readDword());
+	// PST reads the kit dword as stored (CREImporter.cpp:1007); BG swaps its words (:1374–1376).
+	const kitRaw = ms.readDword();
+	cre.kit = pstLayout ? kitRaw : swapKitWords(kitRaw);
 	for (let i = 0; i < 5; i++) cre.scripts[i] = decodeFixed(ms.read(8));
+	if (pstLayout) {
+		// GetActorPST (CREImporter.cpp:1014–1054), 0x270–0x313
+		const dwords = new Uint8Array(ms.read(36));
+		const overlayOffset = ms.readDword();
+		const overlaySize = ms.readDword();
+		const xpMage = ms.readDword();
+		const xpThief = ms.readDword();
+		const internals = Array.from({ length: 10 }, () => ms.readWord());
+		const deathCounters = Array.from({ length: 4 }, () => ms.readByteSigned());
+		const killVarRaw = new Uint8Array(ms.read(32));
+		cre.pst = {
+			dwords,
+			overlayOffset,
+			overlaySize,
+			xpMage,
+			xpThief,
+			internals,
+			deathCounters,
+			killVarRaw,
+			killVar: decodeFixed(killVarRaw),
+			dialogRange: ms.readByte(),
+			personalSpace: ms.readByte(),
+			unknown2de: ms.readByte(),
+			colorCount: ms.readByte(),
+			appearanceFlags: ms.readDword(),
+			colors: Array.from({ length: 7 }, () => ms.readWord()),
+			colorBytes: new Uint8Array(ms.read(10)),
+			unknown2fc: new Uint8Array(ms.read(16)),
+			word1: ms.readWord(),
+			word2: ms.readWord(),
+			unknown310: ms.readByte(),
+			species: ms.readByte(), // 0x311
+			team: ms.readByte(),
+			faction: ms.readByte(),
+		};
+	}
 	cre.ea = ms.readByte();
 	cre.general = ms.readByte();
 	cre.race = ms.readByte();
@@ -1426,7 +1626,7 @@ export function parseCre({ name, bytes }) {
 	cre.globalId = ms.readWord();
 	cre.localId = ms.readWord();
 	cre.scriptNameRaw = new Uint8Array(ms.read(32)); // 0x280
-	cre.scriptName = decodeFixed(cre.scriptNameRaw); // reader is now at 0x2a0
+	cre.scriptName = decodeFixed(cre.scriptNameRaw); // reader is now at 0x2a0 (V1.2: 0x344)
 	cre.dialogResRef = ""; // set below after section table (0x2cc)
 
 	// Section table 0x2a0 … 0x2cb, dialog resref 0x2cc, fixed block ends 0x2d4.
@@ -1454,7 +1654,7 @@ export function parseCre({ name, bytes }) {
 		known: counts.known * 12,
 		memorization: counts.memorization * 16,
 		memorized: counts.memorized * 12,
-		itemSlots: CRE_SLOT_REGION_SIZE,
+		itemSlots: (creItemSlotCount(version) + 2) * 2,
 		items: counts.items * 20,
 		effects: counts.effects * effStride,
 	};
@@ -1509,7 +1709,7 @@ export function parseCre({ name, bytes }) {
 				}
 				break;
 			case "itemSlots":
-				for (let i = 0; i < CRE_ITEM_SLOTS + 2; i++) cre.itemSlots[i] = ms.readWord();
+				for (let i = 0; i < creItemSlotCount(version) + 2; i++) cre.itemSlots[i] = ms.readWord();
 				break;
 			case "items":
 				for (let i = 0; i < counts.items; i++) {
@@ -1545,11 +1745,24 @@ export function parseCre({ name, bytes }) {
  * @returns {Uint8Array}
  */
 export function serializeCre(cre) {
-	if (cre.version !== CRE_V1_0) {
+	const pstLayout = isPstLayout(cre.version);
+	if (cre.version !== CRE_V1_0 && !pstLayout) {
+		Log(LogLevel.ERROR, "CREImporter", "serializeCre: no writer for CRE '{}'", cre.version);
 		throw new UnsupportedFormatError(`Cannot serialize CRE version ${cre.version}`);
 	}
+	if (pstLayout && !cre.pst) {
+		Log(
+			LogLevel.ERROR,
+			"CREImporter",
+			"serializeCre: a '{}' record has no PST fields",
+			cre.version,
+		);
+		throw new BinaryFormatError(`CRE ${cre.version} record without its PST fields`);
+	}
+	const fixedSize = creFixedSize(cre.version);
+	const slotCount = creItemSlotCount(cre.version);
 	const w = new ByteWriter();
-	writeFixed(w, CRE_V1_0, 8);
+	writeFixed(w, cre.version, 8);
 	w.u32(cre.longStrRef);
 	w.u32(cre.shortStrRef);
 	w.u32(cre.flags);
@@ -1598,8 +1811,35 @@ export function serializeCre(cre) {
 	w.u8(cre.racialEnemy);
 	w.u8(cre.moraleRecovery);
 	w.u8(cre.mageSpecByte); // reserved byte at 0x243 ("MageSpecUpperWorld")
-	w.u32(swapKitWords(cre.kit));
+	// PST stores the kit as is (CREImporter.cpp:2263–2265); BG swaps its words (:2266–2269).
+	w.u32(pstLayout ? cre.kit >>> 0 : swapKitWords(cre.kit));
 	for (const s of cre.scripts) w.resRef(s);
+	if (pstLayout) {
+		// PutActorPST (CREImporter.cpp:2314–2345)
+		const t = cre.pst;
+		w.bytes(t.dwords);
+		w.u32(t.overlayOffset);
+		w.u32(t.overlaySize);
+		w.u32(t.xpMage);
+		w.u32(t.xpThief);
+		for (const v of t.internals) w.u16(v);
+		for (const v of t.deathCounters) w.i8(v);
+		w.bytes(t.killVarRaw);
+		w.u8(t.dialogRange);
+		w.u8(t.personalSpace);
+		w.u8(t.unknown2de);
+		w.u8(t.colorCount);
+		w.u32(t.appearanceFlags);
+		for (const v of t.colors) w.u16(v);
+		w.bytes(t.colorBytes);
+		w.bytes(t.unknown2fc);
+		w.u16(t.word1);
+		w.u16(t.word2);
+		w.u8(t.unknown310);
+		w.u8(t.species);
+		w.u8(t.team);
+		w.u8(t.faction);
+	}
 	w.u8(cre.ea);
 	w.u8(cre.general);
 	w.u8(cre.race);
@@ -1611,14 +1851,14 @@ export function serializeCre(cre) {
 	w.u16(cre.globalId);
 	w.u16(cre.localId);
 	w.bytes(cre.scriptNameRaw); // exact 32 B script-name block
-	if (w.size !== CRE_FIXED_SIZE - 52) {
+	if (w.size !== fixedSize - 52) {
 		// -52 = 11 table dwords (44) + dialog resref (8)
 		throw new BinaryFormatError(`CRE fixed block drift: wrote 0x${w.size.toString(16)}`);
 	}
 
 	// Patch section table + dialog resref against the layout order.
 	const offsets = {};
-	let cursor = CRE_FIXED_SIZE;
+	let cursor = fixedSize;
 	for (const kind of cre.layout) {
 		offsets[kind] = cursor;
 		cursor += sectionSize(kind, cre);
@@ -1634,7 +1874,7 @@ export function serializeCre(cre) {
 	w.u32(rawOff("effects") ?? offsets.effects);
 	w.u32(cre.effects.length);
 	writeFixed(w, cre.dialogResRef, 8);
-	if (w.size !== CRE_FIXED_SIZE) {
+	if (w.size !== fixedSize) {
 		throw new BinaryFormatError(`CRE fixed block drift: wrote 0x${w.size.toString(16)}`);
 	}
 
@@ -1664,7 +1904,7 @@ export function serializeCre(cre) {
 				}
 				break;
 			case "itemSlots":
-				for (let i = 0; i < CRE_ITEM_SLOTS + 2; i++) w.u16(cre.itemSlots[i]);
+				for (let i = 0; i < slotCount + 2; i++) w.u16(cre.itemSlots[i] ?? CRE_EMPTY_SLOT);
 				break;
 			case "items":
 				for (const it of cre.items) {

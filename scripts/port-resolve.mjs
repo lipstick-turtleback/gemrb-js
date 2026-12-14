@@ -21,7 +21,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 export const ROOT = new URL("..", import.meta.url).pathname;
-export const ORACLE = join(ROOT, "_blobs_/gemrb-master/gemrb");
+export const ORACLE = join(ROOT, "_refs_/gemrb-master/gemrb");
 
 // PascalCase / acronym → camelCase used by the JS port (GetStat → getStat,
 // GetHPPercent → getHPPercent, ApplyEffectCopy → applyEffectCopy).

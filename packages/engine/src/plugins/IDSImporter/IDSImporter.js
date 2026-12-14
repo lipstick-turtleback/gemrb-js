@@ -18,6 +18,7 @@
 // primitive (absorbed in P2.3).
 
 import { strtosigned } from "../../core/globals.js";
+import { explode } from "../../core/Strings/String.js";
 
 export class IdsTable {
 	/**
@@ -193,37 +194,46 @@ export function parseIds(text, name = "<memory>") {
 	const prototypes = new Map();
 	/** Ordered pair list mirroring GemRB's `pairs` (IDSImporter.cpp:31). */
 	const entries = [];
-	const lines = text.split(/\r?\n/);
+	// DataStream::ReadLine on the text path (`core/Streams/DataStream.cpp:110–146`), the same
+	// law `2DAImporter.js` `readLines` and `INIImporter.js`'s `open` apply: `\r\n` is one
+	// terminator, a LONE `\r` ends a line too (`:124–133`), and every TAB becomes a SPACE as
+	// the buffer fills (`:138–140`) — so `IDSImporter.cpp:26–29`'s `Explode(line, ' ', 1)`
+	// never sees a tab, which is why the vendored `unhardcoded/{iwd2,pst}/effects.ids` bind
+	// (370 of iwd2's 375 and 215 of pst's 215, measured 2026-12-14). PARS-1, 2026-12-14: the
+	// port used to split on `/\r?\n/` (a CR-only file lost its whole table) and `trim()` the
+	// line before the comment test.
+	const lines = text.split(/\r\n|\r|\n/).map((l) => l.replace(/\t/g, " "));
+	// Bound: one pass over the split lines, each consumed once; `explode` walks its line once.
 	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
 		// GemRB skips a physical first line starting with 'I' — the optional
 		// `IDS V1.0` header (IDSImporter.cpp:75–80; IESDP ids.txt "file id
 		// line"). The C++ checks the untrimmed character; we mirror that.
-		if (i === 0 && lines[0][0] === "I") continue;
-		const line = lines[i].trim();
-		if (line === "" || line.startsWith("#")) continue;
-		// `ReadLine` turns every TAB into a SPACE as it fills the buffer
-		// (`core/Streams/DataStream.cpp:140–142`), so by the time
-		// `IDSImporter.cpp:26–29` explodes on a single ' ' the tab rows are ordinary rows.
-		// The vendored `unhardcoded/{iwd2,pst}/effects.ids` are tab-separated and upstream
-		// binds them: 370 of iwd2's 375 and 215 of pst's 215 (measured 2026-12-14). The port
-		// split the raw line and bound **none** — wave-17 S4-03 got this backwards.
-		const row = line.replaceAll("\t", " ");
-		const sep = row.indexOf(" ");
-		if (sep === -1) {
-			// GemRB tolerates value-only lines by ignoring them.
-			continue;
-		}
-		const token = row.slice(0, sep);
+		if (i === 0 && line[0] === "I") continue;
+		// IDSImporter.cpp:21–23 — both tests read the RAW `line[0]`: `ReadLine` does not trim,
+		// so an indented `#` is data (value 0, symbol "comment"), not a comment.
+		if (line.length === 0 || line[0] === "#") continue;
+		// IDSImporter.cpp:26–28 — `Explode<std::string, std::string>(line, ' ', 1)`
+		// (String.h:121–164): leading whitespace is skipped, the first token is the value and
+		// the trimmed remainder is the symbol; fewer than two parts is a bad line, ignored.
+		const parts = explode(line, " ", 1);
+		if (parts.length < 2) continue;
 		// IDSImporter.cpp:41 — strtosigned<int>(parts[0], nullptr, 0): base-0
 		// strtol semantics (leading 0 = octal, 0x = hex, sign handled) and
 		// garbage parses as 0 without failing.
-		const value = strtosigned(token, 32, 0).val;
+		const value = strtosigned(parts[0], 32, 0).val;
 		// StringToLower (IDSImporter.cpp:32): the *stored* symbol is lower-case, which is
 		// what GetValue(int)/GetStringIndex return; every lookup below is case-insensitive.
-		const symbol = row
-			.slice(sep + 1)
-			.trim()
-			.toLowerCase();
+		let tail = parts[1];
+		// Port deviation (owner directive 2026-12-12, AGENTS.md rule 25; PSTEE-2): a `//` starts a
+		// comment that runs to the end of the row. IDSImporter.cpp:26–33 keeps it in the symbol, but
+		// PST:EE's projectl.ids (76 of 81 rows, e.g. `23  spwi101  // chromatic orb …`) needs it cut,
+		// and NearInfinity (src/org/infinity/util/IdsMap.java:187–191) and WeiDU
+		// (src/idslexer.mll:24) both cut it. No other known IDS file contains `//`
+		// (audit-pstee-projectl-2026-12-14.md).
+		const comment = tail.indexOf("//");
+		if (comment !== -1) tail = tail.slice(0, comment);
+		const symbol = tail.trim().toLowerCase();
 		if (symbol === "") continue;
 		entries.push({ value, symbol });
 		// GemRB's GetValue scans forward, so the **first** pair wins for both

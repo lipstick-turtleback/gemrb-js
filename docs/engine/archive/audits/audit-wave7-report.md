@@ -2,7 +2,7 @@
 
 Six parallel read-only audit subagents over the whole ported engine
 (`packages/engine/src`, 428 files / ~166k lines) against the GemRB oracle
-(`_blobs_/gemrb-master/gemrb/`), plus an independent verification pass by the
+(`_refs_/gemrb-master/gemrb/`), plus an independent verification pass by the
 main agent. Written to disk BEFORE any fix lands (AGENTS.md rule 20); nothing
 was fixed in this wave — this is a review round.
 
@@ -139,7 +139,7 @@ bodies (names/flags were verified clean; bodies only sampled), and the
 
 - **Scope** (read in full or in the cited region; line counts): `boot.js` (6374), `core/Interface.js` (4304), `core/Map.js` (3276, touched regions), `core/GameData.js` (1771), `core/Scriptable/Scriptable.js` (1874, touched regions), `plugins/GUIScript/GUIScript.js` (2099), `GUIScripts/GUIMG.js` (995, whole file + full working-tree diff), `GUIScripts/Spellbook.js` (416, full diff), `GUIScripts/GUIPortraitCommon.js` (464, region), `core/ResourceManager.js` (202), `core/ResourceMgr.js` (140), `core/Cache.js` (63), `core/LRUCache.js` (125), `core/ServiceCache.js` (37), `core/ImageMgr.js` (50), `core/PolymorphCache.js` (22), `core/SpriteSheet.js` (69), `core/Table.js` (109), `core/VarFile.js` (55), `core/Geometry.js` (248, region), `core/Video/AreaView.js` (519, header), `core/Video/AreaCensus.js` (124), `core/Video/RgbaCanvas.js` (97), `core/Video/Pixels.js`/`VEFObject.js`/`Particles.js` (372/269/420, scanned), `includes/ie_action.js` (26), `core/Resources/memory-fs.js` (region), `core/GUI/Button.js`/`Control.js`/`Label.js` (regions), `packages/engine/test/r1627-guimg-sequencer.test.js` (205, untracked).
 - **Oracle read**: `core/ResourceManager.cpp` (60–240), `core/LRUCache.h` (1–190), `core/Cache.h`, `core/ImageMgr.h`, `core/PolymorphCache.h`, `core/SpriteSheet.h`, `core/Geometry.cpp` (190–260), `core/TableMgr.h`, `core/Map.cpp` (890–915), `core/Game.cpp` (171–205), `core/Interface.cpp` (750–775), `plugins/GUIScript/GUIScript.cpp` (119–132 `GET_ACTOR_GLOBAL`, 2495–2600 `Control_SetFont`, 8500–8570, 11925–11995, 12328–12352), `plugins/FXOpcodes/FXOpcodes.cpp` (6720–6750, 7175–7200), `GUIScripts/GUIMG.py` (40–145, 415–845), `GUIScripts/Spellbook.py` (120–150), `GUIScripts/GUICommon.py` (342–356), `GUIScripts/GUIDefines.py` (27–119), `GUIScripts/GUIPortraitCommon.py` (213–233), plus the `core/`, `includes/`, `plugins/` directory listings and `includes/fmt/`.
-- **Method**: mechanical grep over all 428 `packages/engine/src/**/*.js` (rule-14 host leaks, `node:`/`require`, `console.*`, `Math.random`/`Date.now`, catch blocks + their bodies, `while(true)`/`do…while`, TODO/FIXME/HACK, `export default`, commented-out code, oracle-cite coverage per file, 8-line "metadata-only" files, `@grb/core` doc-rot), then every hit was opened and read against the oracle before being called a defect. Structural parity was computed by basename-matching all `_blobs_/gemrb-master/gemrb/{core,includes}/*.{cpp,h}` (plus the `core/*` subdirs and `plugins/*`) against the JS tree, then cross-checked against `port-manifest.json` `splitTargets`. The 4 uncommitted/untracked working-tree files were reviewed line by line against `GUIMG.py`/`Spellbook.py`. `rg` is broken in this sandbox; all scans used `grep -rn`. Pre-existing rulings were checked first in `docs/engine/verification/known-issues.md` and `docs/engine/decisions.md` (grep by keyword); where a doc already owns a finding it is cited in the row.
+- **Method**: mechanical grep over all 428 `packages/engine/src/**/*.js` (rule-14 host leaks, `node:`/`require`, `console.*`, `Math.random`/`Date.now`, catch blocks + their bodies, `while(true)`/`do…while`, TODO/FIXME/HACK, `export default`, commented-out code, oracle-cite coverage per file, 8-line "metadata-only" files, `@grb/core` doc-rot), then every hit was opened and read against the oracle before being called a defect. Structural parity was computed by basename-matching all `_refs_/gemrb-master/gemrb/{core,includes}/*.{cpp,h}` (plus the `core/*` subdirs and `plugins/*`) against the JS tree, then cross-checked against `port-manifest.json` `splitTargets`. The 4 uncommitted/untracked working-tree files were reviewed line by line against `GUIMG.py`/`Spellbook.py`. `rg` is broken in this sandbox; all scans used `grep -rn`. Pre-existing rulings were checked first in `docs/engine/verification/known-issues.md` and `docs/engine/decisions.md` (grep by keyword); where a doc already owns a finding it is cited in the row.
 
 ## 1. Findings
 
@@ -528,7 +528,7 @@ Grouped; later rounds can skip these against the oracle.
 
 ## audit-w7-effects.md
 
-# Wave-7 audit — effect/combat/inventory/audio-video core (`packages/engine/src/core`) vs `_blobs_/gemrb-master/gemrb/core`
+# Wave-7 audit — effect/combat/inventory/audio-video core (`packages/engine/src/core`) vs `_refs_/gemrb-master/gemrb/core`
 
 Read-only audit. Branch `truthfulness-sweep`. No repo files modified; this report is the only artifact.
 

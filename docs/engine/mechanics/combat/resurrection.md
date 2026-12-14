@@ -21,11 +21,19 @@ return FX_NOT_APPLIED                        # :2135 (instant, does not stick)
 see-invisible, and that opcode's whole body is `STAT_SET(IE_SEEINVISIBLE,
 fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5717–5722`, registered as
 `InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3302–3305`,
-registered `:6183`). It grants a _checking_ bonus only: the illusion machinery
-beside it is `IE_DETECTILLUSIONS`, refreshed from the skill columns
-(`Actor.cpp:3139`, `Actor.js:9145`) and read by `IsInvisibleTo`
-(`Actor.cpp:11500–11505`). The see-invisible limb is pinned by the chapter test
-above.
+registered `:6183`). It grants a _checking_ bonus only: `IsInvisibleTo` asks the
+checker for `IE_SEEINVISIBLE` (`Actor.cpp:11503`, port `Actor.js:7968`), never for
+`IE_DETECTILLUSIONS` — which occurs exactly once in `Actor.cpp`, the skill-column
+refresh at `:3139` (port `Actor.js:9149`). The stat's only behavioural reader is the
+`FindTraps` illusion sweep: `diSkill = target->GetStat(IE_DETECTILLUSIONS)`
+(`FXOpcodes.cpp:4857–4858`, only under `Parameter2 == 1` and without
+`GFFlags::RULES_3ED`) feeds the neighbour loop where
+`diSkill < neighbour->LuckyRoll(1,100,0,LR_NEGATIVE)` skips the target and otherwise
+`CureInvisibility()` plus `RemoveLevelEffects(level, RL_MATCHSCHOOL, 5, …)` strip
+every illusion school-5 effect (`:4890–4912`; port `fxFindTraps`,
+`handlers.js:5100–5161`, `diSkill` at `:5115`, the test at `:5153`). Op 150
+`FindTraps` with Parameter2 = 1 is therefore the "see through illusions" mechanic,
+and the see-invisible limb is pinned by the chapter test above.
 
 ## Actor::Resurrect — `Actor.cpp:5455–5508`
 

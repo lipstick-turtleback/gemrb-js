@@ -459,7 +459,7 @@ function makeSession({ gameType = "bg2", pileRefs = [], packed = {} } = {}) {
 		getString: (ref) => `str:${ref}`,
 		playSound: (sound) => world.sounds.push(sound),
 	};
-	// Interface.cpp:1957–1971 (boot.js:2922–2934): the GUI-behaviour loop runs
+	// Interface.cpp:1957–1971 (boot.js:2928–2940): the GUI-behaviour loop runs
 	// OpenContainerWindow on the tick DF_IN_CONTAINER is raised, and
 	// CloseContainerWindow once the container or UseContainer is gone. The
 	// harness drives that same step instead of calling the scripts directly.

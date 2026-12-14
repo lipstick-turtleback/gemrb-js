@@ -2,13 +2,13 @@
 // Every `DisplayMessage.cpp:NNNN` cite in core/DisplayMessage.js must point at the function it
 // names (wave-13 S3-05: all eight original cites were shifted by 4–14 lines, so a reader
 // checking the law landed in the neighbouring function). The oracle checkout is local-only;
-// the test skips when `_blobs_/gemrb-master` is absent.
+// the test skips when `_refs_/gemrb-master` is absent.
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-const SRC = new URL("../../../_blobs_/gemrb-master/gemrb/core/DisplayMessage.cpp", import.meta.url);
+const SRC = new URL("../../../_refs_/gemrb-master/gemrb/core/DisplayMessage.cpp", import.meta.url);
 
 /** [1-based line cited by the port, symbol that line must contain]. */
 const CITED = [
@@ -52,7 +52,7 @@ const CITED_EXACT = [
 ];
 
 test("every DisplayMessage cite points at the function it names", {
-	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+	skip: existsSync(SRC) ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
 }, () => {
 	const lines = readFileSync(SRC, "utf8").split("\n");
 	for (const [line, symbol] of CITED) {
@@ -62,7 +62,7 @@ test("every DisplayMessage cite points at the function it names", {
 });
 
 test("every exact interior cite points at the statement it quotes", {
-	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+	skip: existsSync(SRC) ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
 }, () => {
 	const lines = readFileSync(SRC, "utf8").split("\n");
 	for (const [line, symbol] of CITED_EXACT) {
@@ -71,7 +71,7 @@ test("every exact interior cite points at the statement it quotes", {
 });
 
 test("the port's own cites use only the verified start lines", {
-	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+	skip: existsSync(SRC) ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
 }, () => {
 	const port = readFileSync(new URL("../src/core/DisplayMessage.js", import.meta.url), "utf8");
 	const starts = new Set(CITED.map(([line]) => line));

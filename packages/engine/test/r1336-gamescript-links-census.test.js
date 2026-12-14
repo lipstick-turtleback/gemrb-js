@@ -24,7 +24,7 @@ import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
 import { variableActionLinks, variableTriggerLinks } from "../src/core/GameScript/VariableLinks.js";
 
 const ORACLE = new URL(
-	"../../../_blobs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp",
+	"../../../_refs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp",
 	import.meta.url,
 ).pathname;
 
@@ -76,6 +76,20 @@ const PORT_ONLY_LINKS = new Set([
 	"waitforvoicechannel", // no voice channel is modelled (audio is a host seam)
 	"playsoundthroughvoice", // through the speaker's voice channel = speech playback
 	"playdeadinterruptible", // upstream registers only the "playdeadinterruptable" spelling
+	// PSTEE-5 (decisions.md 2026-12-14): PST:EE's names for handlers GemRB already has.
+	"nearsavedlocationpst", // classic PST's NearSavedLocation(I:Range*) (Triggers.cpp:1660)
+	"startcutscenepst", // IESDP 459-pstee: works like StartCutSceneEx → StartCutScene
+	// PST:EE-only actions and trigger with no GemRB handler (PSTEE-16, rule-25 port deviations;
+	// audit-pstee-only-actions-2026-12-14.md): built from IESDP + the nearest GemRB mechanism.
+	"destroyitemobject", // IESDP 455-pstee: DestroyPartyItem's All rule on one target
+	"partyscriptsactive", // PST:EE trigger 0x40FC: the CS_PARTY_AI toggle (Game.h:68)
+	"randomface", // IESDP 415-pstee: Face's -1 branch (Actions.cpp:1800)
+	"randomruncontinuous", // IESDP 402-pstee: RandomWalkContinuous with RunToPoint
+	"runtoobjectfollow", // IESDP 397-pstee: FollowCreature with IF_RUNNING
+	"runtosavedplace", // IESDP 460-pstee: RunToSavedLocation with no object
+	"setportalcursor", // IESDP 393-pstee: PORTAL_CURSOR/PORTAL_TRAVEL bits (Actions.cpp:6642–6685)
+	"setrenderable", // IESDP 467-pstee: draw-only hide (Actor.renderable)
+	"showfirsttimehelp", // IESDP 468-pstee: undocumented tutorial popup, logged no-op
 ]);
 
 test("no port-only link names beyond the documented allow-list (S6-09 reverse census)", () => {

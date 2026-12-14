@@ -46,7 +46,12 @@ async function bootMap() {
 }
 
 test("a real map's services answer getDebugFlags from the GameControl static", {
-	skip: existsSync(DEMO) ? false : "no demo data",
+	skip:
+		process.env.GRB_TEST_DATA !== "1"
+			? "demo data runs only under `npm run test:demo` (GRB_TEST_DATA=1)"
+			: existsSync(DEMO)
+				? false
+				: "no demo data",
 }, async () => {
 	const { map } = await bootMap();
 	assert.equal(typeof map.services.getDebugFlags, "function", "the seam is supplied");
@@ -66,7 +71,12 @@ test("a real map's services answer getDebugFlags from the GameControl static", {
 });
 
 test("the debug fog flags make IsVisible/IsExplored answer true (Map.cpp:2711–2719)", {
-	skip: existsSync(DEMO) ? false : "no demo data",
+	skip:
+		process.env.GRB_TEST_DATA !== "1"
+			? "demo data runs only under `npm run test:demo` (GRB_TEST_DATA=1)"
+			: existsSync(DEMO)
+				? false
+				: "no demo data",
 }, async () => {
 	const { map } = await bootMap();
 	const saved = GameControl.DebugFlags;

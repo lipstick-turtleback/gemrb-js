@@ -4,7 +4,7 @@
 		"project": "gemrb",
 		"commit": "cf82209b9b668ffb3ff888dc64080214044cc304",
 		"upstream": "https://github.com/gemrb/gemrb",
-		"checkout": "_blobs_/gemrb-master",
+		"checkout": "_refs_/gemrb-master",
 		"license": "GPL-2.0-or-later"
 	},
 	"files": {
@@ -1038,7 +1038,7 @@
 			"wave": 1,
 			"status": "partial",
 			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from the archived @grb/core (absorbed into packages/engine) formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem). · r952: ReadInventory distinguishes out-of-range slot indices (1119–1122) from a null ReadItem result. Demo AR0602 retains one missing RNDMAG03 diagnostic and leaves the slot empty. · r979: live PutActor for BG1/BG2 (CREImporter.cpp:1817–2312,2433–2588,2625–2786) — exportCreature builds the Cre record (header, PutActorBG, spell pages, SAVEORDER inventory, V1/V2 effects, locals as FAKE_VARIABLE effects) for serializeCre. Import fixes found by the round trip: creVersion from TotSCEFF, ignoredFields, IE_LEVEL2/3, morale break, hated race, morale recovery, the 21st proficiency byte into IE_UNDEADLEVEL (was IE_TURNUNDEADLEVEL) and the hair colour no longer overwritten by IE_COLORCOUNT. PST/IWD/IWD2/GemRB layouts not written. · r980: PutActor verified on all 3154 BG2 demo CREs — load + write keeps identity, items (low three flag bits), spells and every persistent effect, and a second write is byte-identical. Differences from the source files are GemRB writer conventions only (section order, zero offsets, NONE dialog for V1_0, effective AC, BG2 skipping the stored priest wisdom bonus, SAVEORDER items, equipped slot after EquipBestWeapon, blank FirstApply, while-equipped effects not saved). · r990: Defer the expiry clock when staging GAM actors. ARE item reads continue to use the live clock. · r1005: putActor/exportCreature drive the Records Export window (eng.exportCharacterBytes → SaveCharacter). · r1755 (wave-14 S4-03): the module header now states the decoder's SCOPE — CRE V1.0 only. Upstream's Open accepts five signatures (CREImporter.cpp:452–471: V1.0, V1.2, V2.2, V9.0, V0.0); the port refuses the other four with a logged UnsupportedFormatError naming the version it reads. The 'verified' status covers the V1.0 decode + GetActor mapping, not the four future-game signatures. · 2026-12-14 (CRE-SCOPE-1): the 100% became 20 (status partial) because four of upstream's five readers are not ported; the notes above always said so, the number did not.",
+			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from the archived @grb/core (absorbed into packages/engine) formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem). · r952: ReadInventory distinguishes out-of-range slot indices (1119–1122) from a null ReadItem result. Demo AR0602 retains one missing RNDMAG03 diagnostic and leaves the slot empty. · r979: live PutActor for BG1/BG2 (CREImporter.cpp:1817–2312,2433–2588,2625–2786) — exportCreature builds the Cre record (header, PutActorBG, spell pages, SAVEORDER inventory, V1/V2 effects, locals as FAKE_VARIABLE effects) for serializeCre. Import fixes found by the round trip: creVersion from TotSCEFF, ignoredFields, IE_LEVEL2/3, morale break, hated race, morale recovery, the 21st proficiency byte into IE_UNDEADLEVEL (was IE_TURNUNDEADLEVEL) and the hair colour no longer overwritten by IE_COLORCOUNT. PST/IWD/IWD2/GemRB layouts not written. · r980: PutActor verified on all 3154 BG2 demo CREs — load + write keeps identity, items (low three flag bits), spells and every persistent effect, and a second write is byte-identical. Differences from the source files are GemRB writer conventions only (section order, zero offsets, NONE dialog for V1_0, effective AC, BG2 skipping the stored priest wisdom bonus, SAVEORDER items, equipped slot after EquipBestWeapon, blank FirstApply, while-equipped effects not saved). · r990: Defer the expiry clock when staging GAM actors. ARE item reads continue to use the live clock. · r1005: putActor/exportCreature drive the Records Export window (eng.exportCharacterBytes → SaveCharacter). · r1755 (wave-14 S4-03): the module header now states the decoder's SCOPE — CRE V1.0 only. Upstream's Open accepts five signatures (CREImporter.cpp:452–471: V1.0, V1.2, V2.2, V9.0, V0.0); the port refuses the other four with a logged UnsupportedFormatError naming the version it reads. The 'verified' status covers the V1.0 decode + GetActor mapping, not the four future-game signatures. · 2026-12-14 (CRE-SCOPE-1): the 100% became 20 (status partial) because four of upstream's five readers are not ported; the notes above always said so, the number did not. · 2026-12-14 (EE-RES-1): PST's V1.2 reader and writer ported (GetActorPST :934–1086, PutActorPST :2314–2357, PutHeader's V1_2 branches, 46 item slots, unswapped kit, PST's spell-page rule); PST:EE's four 'CRE V1.1' creatures are read through it with 38 slots (rule-25 deviation, NearInfinity CreResource.java). Two of upstream's five readers are ported (V1.0, V1.2), so 20 became 40; V2.2, V9.0 and V0.0 remain.",
 			"round": 980,
 			"tests": [
 				"packages/engine/test/cre-decode.test.js",
@@ -1048,9 +1048,10 @@
 				"packages/engine/test/boot-item-services.test.js",
 				"packages/engine/test/cre-write.test.js",
 				"packages/engine/test/save-pipeline-real.test.js",
-				"packages/engine/test/gui-records.test.js"
+				"packages/engine/test/gui-records.test.js",
+				"docs/tests/resources/cre-v1-2.test.js"
 			],
-			"portPercent": 20
+			"portPercent": 40
 		},
 		"plugins/FXOpcodes/FXOpcodes.cpp": {
 			"loc": 8677,
@@ -1146,7 +1147,7 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDLVideo.js",
-			"depthPercent": 59.5,
+			"depthPercent": 60.2,
 			"portPercent": 90
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
@@ -1435,8 +1436,8 @@
 		"oracleFiles": 492,
 		"oracleLoc": 191580,
 		"ledgerGenerated": "2026-12-14",
-		"round": 2334,
-		"updated": "2026-12-11",
+		"round": 2335,
+		"updated": "2026-12-14",
 		"strategy": "docs/engine/remaining-parts-plan.md",
 		"census": {
 			"date": "2026-11-16",

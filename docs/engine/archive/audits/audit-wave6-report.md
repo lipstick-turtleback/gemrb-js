@@ -1,6 +1,6 @@
 # Audit wave 6 report — stores, GUIOPT/Start menus, GUIMG sequencer, fonts, core-2, GameScript sample (2026-11-30)
 
-Six parallel read-only audit subagents against the GemRB oracle (`_blobs_/gemrb-master/gemrb/`).
+Six parallel read-only audit subagents against the GemRB oracle (`_refs_/gemrb-master/gemrb/`).
 **Total findings across the 6 audits: ~77.**
 Raw per-audit reports: `grb-tmp/audit-w6-{sto,guiopt,guimg,fonts,core2,gamescript2}.md` (gitignored).
 Written BEFORE fixes per AGENTS.md rule 21.
@@ -16,7 +16,7 @@ Written BEFORE fixes per AGENTS.md rule 21.
   store actions in `core/GameScript/ActionLinks.js` + `GSUtils.js` vs `core/GameScript/Actions.cpp` / `GSUtils.cpp`;
   `core/Scriptable/Actor.js` UseItem/UseItemPoint vs `core/Scriptable/Actor.cpp`;
   randitem.2da laws: `core/GameData.js` (`readItemTable`/`readRandomItems`/`resolveRandomItem`/`upgradeRandomItem`) + `core/Interface.js` (`readItem`/`getRumour`) vs `core/Interface.cpp:3158–3474`.
-- Method: function-by-function / field-by-field, both sides read. Oracle = `_blobs_/gemrb-master/gemrb/` (cited `File.cpp:NNN`).
+- Method: function-by-function / field-by-field, both sides read. Oracle = `_refs_/gemrb-master/gemrb/` (cited `File.cpp:NNN`).
 - Note: in this GemRB master there is **no** `GUIScripts/bg2/GUISTORE.py`; the shared `GUIScripts/GUISTORE.py` is the BG2 law. There is also **no** Buy/Sell/Identify _script action_ upstream — the script surface is `startstore`, `changestoremarkup`, `addstoreitem`, `removestoreitem`, `buystuff`(=NoAction) (`GameScript.cpp:540,1056,507,893`); Buy/Sell/Identify live in `GUIScript.cpp` ChangeStoreItem + `GUISTORE.py`. Both surfaces were audited.
 
 ## 1. Findings
@@ -38,7 +38,7 @@ Written BEFORE fixes per AGENTS.md rule 21.
 # Wave-6 audit: GUIOPT / Start / GUICommon / MenuWindow GUIScript surface census
 
 Scope: `packages/engine/src/GUIScripts/{GUIOPT,GUIOPTControls,GUIOPTExtra,Start2,Start,GUICommon,GUICommonWindows,MenuWindow}.js`
-vs oracle `_blobs_/gemrb-master/gemrb/GUIScripts/{GUIOPT,GUIOPTControls,GUIOPTExtra,GUICommon,GUICommonWindows,MenuWindow}.py` and `GUIScripts/bg2/{Start2,Start,StartOpt}.py`.
+vs oracle `_refs_/gemrb-master/gemrb/GUIScripts/{GUIOPT,GUIOPTControls,GUIOPTExtra,GUICommon,GUICommonWindows,MenuWindow}.py` and `GUIScripts/bg2/{Start2,Start,StartOpt}.py`.
 Method: mechanical def-vs-export diff (case-insensitive, nested defs included), then every flagged gap verified by reading both sides + grepping the whole engine/host for seams, inlinings and other-module implementations. Reachability checked against BG2:EE flows (start menu via `setNextScript` → `boot.js:363 GUI_SCRIPT_MODULES` registry + `guiScriptEngine.loadScript` at `boot.js:4734`; in-game via host keymap handlers `apps/game/gui-window.js:816` `runKeymapFunction` and engine `RunFunction` paths).
 Read-only audit; no repo files modified.
 
@@ -62,7 +62,7 @@ Window-count note: the task's "23 option sub-windows" corresponds to the BG2:EE 
 # Audit w6 — GUIMG.js missing-half detail plan (read-only)
 
 Scope: `packages/engine/src/GUIScripts/GUIMG.js` (549 lines) vs oracle
-`_blobs_/gemrb-master/gemrb/GUIScripts/GUIMG.py` (839 lines), branch
+`_refs_/gemrb-master/gemrb/GUIScripts/GUIMG.py` (839 lines), branch
 `truthfulness-sweep`. Refines finding **G1 (HIGH)** of
 `grb-tmp/audit-missing-guiscripts.md`. No repo files modified; this report is the
 only artifact.
@@ -122,7 +122,7 @@ All missing items live in `GUIMG.py:420–839` plus the `:61–78` button block.
 # Audit wave 6 — font / text-rendering / image-writer stack vs GemRB oracle
 
 - Date: 2026-12-01 (branch `truthfulness-sweep`, read-only audit subagent)
-- Oracle: `_blobs_/gemrb-master/gemrb/` (cited as `File.cpp:NNN`)
+- Oracle: `_refs_/gemrb-master/gemrb/` (cited as `File.cpp:NNN`)
 - Port: `packages/engine/src/…`
 - Scope: `plugins/TTFImporter/*` vs `plugins/TTFImporter/*`; `core/FontManager.js` vs `core/FontManager.{cpp,h}`; `core/GUI/TextSystem/{Font,GemMarkup,TextContainer}.js` vs `core/GUI/TextSystem/{Font,GemMarkup,TextContainer}.{cpp,h}`; `plugins/BAMImporter/BAMFontManager.js` vs `plugins/BAMImporter/BAMFontManager.cpp` (this GemRB has no separate BAMFont class — BAM fonts are `Font` built by BAMFontManager); `core/ImageWriter.js` vs `core/ImageWriter.h`; `plugins/BMPWriter/BMPWriter.js` vs `plugins/BMPWriter/BMPWriter.cpp`; `plugins/PNGImporter/PNGImporter.js` vs `plugins/PNGImporter/PNGImporter.cpp`; video-text path `core/Video/Video.js` + `core/Sprite2D.js` + `core/GUI/{TextArea,Console}.js` usage. Rule-14 scan included.
 - Method: function-by-function read of both sides; every finding verified on both sides. No repo files modified.
@@ -145,7 +145,7 @@ All missing items live in `GUIMG.py:420–839` plus the `:61–78` button block.
 # Audit wave 6, core-2: Interface.js rest / GameData rest / MapMgr / Selectable+Highlightable / OverHeadText / Map weather / ScriptEngine+script slots / Callback+Holder+Factory
 
 Date: 2026-12 (session 4d274b98). Branch `truthfulness-sweep`. Read-only audit; no repo
-files modified. Oracle: `_blobs_/gemrb-master/gemrb/` cited as `File.cpp:NNN`, relative to
+files modified. Oracle: `_refs_/gemrb-master/gemrb/` cited as `File.cpp:NNN`, relative to
 `gemrb/`.
 
 Scope (per task): `packages/engine/src/core/Interface.js` **remaining** surface vs
@@ -183,7 +183,7 @@ script-slot execution; `core/Callback.js`, `core/Holder.js`, `core/FactoryObject
 
 Date: 2026-12 (truthfulness-sweep). Read-only audit; no repo files modified.
 Scope: ALL actions in the oracle action table (`core/GameScript/GameScript.cpp:487` actionnames, 629 entries) and ALL triggers in the triggernames table (`GameScript.cpp:56`, 426 entries), enumerated and mapped to port handlers in `packages/engine/src/core/GameScript/{ActionLinks,StatTriggerLinks,DialogLinks,TravelLinks,JournalLinks,VariableLinks,ScriptLinks}.js`; then a fresh deep sample of 61 unaudited actions + 75 unaudited triggers audited function-by-function vs the oracle, plus the GSUtils.js helpers NOT covered by wave-1 (grb-tmp/audit-scripts.md) and the Matching.js/Targets.js parts beyond the wave-1 slice.
-Oracle: `_blobs_/gemrb-master/gemrb/` (cited as `File.cpp:NNN`). BG2:EE baseline (EFFICIENT_OR=0, RULES_3ED=0, START_ACTIVE=0, AREA_OVERRIDE=0, NO_NEW_VARIABLES=0, CLEARING_ACTIONOVERRIDE=1); IWD2/PST-only branches not counted as divergences.
+Oracle: `_refs_/gemrb-master/gemrb/` (cited as `File.cpp:NNN`). BG2:EE baseline (EFFICIENT_OR=0, RULES_3ED=0, START_ACTIVE=0, AREA_OVERRIDE=0, NO_NEW_VARIABLES=0, CLEARING_ACTIONOVERRIDE=1); IWD2/PST-only branches not counted as divergences.
 Method: each sampled handler read line-by-line against the oracle function (incl. called helpers), checking numeric laws: ieDword `>>>0`/`Math.imul` wraps and unsigned compares, ieWord `& 0xffff`, signed se16, C++ trunc division = `Math.trunc(a/b)`, inclusive RAND/dice (`Roll(d,s,b)` = sum of uniform[1..s] + b), signed `int` params (GameScript.h:148–151,189–192 — so JS `>>` on them matches C++ arithmetic shift), and the AF__/TF__ table flags.
 
 ## 0. Enumeration result

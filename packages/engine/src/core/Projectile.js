@@ -439,6 +439,8 @@ export class Projectile {
 		this.IDSValue2 = 0;
 		this.failureSpell = "";
 		this.successSpell = "";
+		/** PST:EE's own .PRO words at 0x54–0x63 (PSTEE-15 port deviation); null until imported. */
+		this.psteeFields = null;
 		this.travelData = new TravelData();
 		this.BAMRes1 = "";
 		this.BAMRes2 = "";

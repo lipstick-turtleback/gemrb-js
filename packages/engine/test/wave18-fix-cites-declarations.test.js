@@ -30,7 +30,7 @@ import { SaveGame } from "../src/core/SaveGame.js";
 import { WMPAreaEntry, WMPAreaLink } from "../src/core/WorldMap.js";
 import { assertCiteOnDeclaration, hasOracle, oracleLine, portText } from "./helpers/oracle-cite.js";
 
-const SKIP = hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent";
+const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 const STRUCT = "};";
 

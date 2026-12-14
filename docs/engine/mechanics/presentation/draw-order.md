@@ -4,7 +4,7 @@
 
 How the original engine composes one world frame — background → entities →
 fog → text — and how actors/enemies/objects/items/spell effects are depth
-sorted. Dug once from `_blobs_/gemrb-master` on 2026-11-07, spans re-checked
+sorted. Dug once from `_refs_/gemrb-master` on 2026-11-07, spans re-checked
 2026-12-14 (cite paths are relative to its `gemrb/` dir; the ones without a
 `core/` prefix — `Scriptable/Actor.cpp`, `GUI/GameControl.cpp` — are relative
 to `gemrb/core/`). Per AGENTS.md rule 10 this replaces re-reading the C++ for
@@ -238,7 +238,7 @@ up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zer
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
-(`Scriptable/Actor.js:9508–9571`, `Actor.cpp:475–528`), and the engine's
+(`Scriptable/Actor.js:9512–9575`, `Actor.cpp:475–528`), and the engine's
 `Selectable.drawCircle` (`Scriptable/Selectable.js:90`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 
@@ -246,8 +246,8 @@ The palette is GemRB's, not a viewer's: `Actor.setCircleSize` switches on the
 live EA and state — green for party/ally/charmed, red for enemy/`GOODBUTRED`,
 yellow for `EVILCUTOFF`/panic, magenta while unselectable, white for the dialog
 target or a talking actor, and **cyan** for the default case
-(`Actor.js:9538–9575` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
-(`Actor.js:9974–10032` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
+(`Actor.js:9542–9579` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
+(`Actor.js:9978–10037` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
 invisible enemies, cutscenes (except the speaker) and the ankheg/underground
 case all suppress it.
 
@@ -265,7 +265,7 @@ The port draws the same pass in the engine: `Map.drawOverheadText`
 retired (`apps/game/main.js:1772–1774`). Tab's HP-ratio/name fill is
 `GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:710–725`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
-`Actor.js:6256`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
+`Actor.js:6259`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
 `GameControl.js:1875–1878`).
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
@@ -315,7 +315,7 @@ NearInfinity-style composition.
 ## Viewport, culling and camera (boot host, round 913)
 
 The world is drawn through a **viewport**, never as a whole-map blit. Dug from
-`_blobs_/gemrb-master` (cite paths relative to its `gemrb/` dir):
+`_refs_/gemrb-master` (cite paths relative to its `gemrb/` dir):
 
 - The viewport is a `Region(origin, size)` owned by the GameControl, initialized to the
   control's frame: `viewport(Point{0,0}, frame.size)` (`GUI/GameControl.cpp:101`).

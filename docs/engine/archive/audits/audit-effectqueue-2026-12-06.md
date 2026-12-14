@@ -2,7 +2,7 @@
 
 Round r1776. Census: `OpcodeRegistry.js`/`EffectQueue.js` **52.7 %** depth (was 50.7 %), 102 functions,
 **0 unresolved**, 1 folded (`npm run port:depth -- core/EffectQueue.cpp`). Oracle:
-`_blobs_/gemrb-master/gemrb/core/EffectQueue.cpp` (2521 LOC).
+`_refs_/gemrb-master/gemrb/core/EffectQueue.cpp` (2521 LOC).
 
 ## 1. The census was measuring shims — fixed (D-4)
 

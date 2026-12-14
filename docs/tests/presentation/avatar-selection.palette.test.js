@@ -19,6 +19,8 @@ import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded
 
 const BLOBS = new URL("../../../_blobs_/", import.meta.url);
 const blob = (rel) => fileURLToPath(new URL(rel, BLOBS));
+const REFS = new URL("../../../_refs_/", import.meta.url);
+const ref = (rel) => fileURLToPath(new URL(rel, REFS));
 
 test("gemrb.ini line 56 selects MPALETTE for Palette16 (bg2ee pack)", () => {
 	const lines = UNHARDCODED_BG2EE["gemrb.ini"].split("\n");
@@ -39,17 +41,17 @@ function bmpHeader(path) {
 }
 
 test("the shipped gradient bitmaps are 32×79 and 256×120 at 24 bpp", (t) => {
-	const palette = blob("gemrb-master/gemrb/unhardcoded/pst/MPALETTE.bmp");
+	const palette = ref("gemrb-master/gemrb/unhardcoded/pst/MPALETTE.bmp");
 	if (!existsSync(palette)) return t.skip("oracle checkout absent");
 	assert.deepEqual(bmpHeader(palette), { width: 32, height: 79, bpp: 24 }, "pst/MPALETTE.bmp");
 
 	for (const dir of ["bgee", "bg1", "pst", "iwd"]) {
-		const p = blob(`gemrb-master/gemrb/unhardcoded/${dir}/mpal256.bmp`);
+		const p = ref(`gemrb-master/gemrb/unhardcoded/${dir}/mpal256.bmp`);
 		if (!existsSync(p)) continue;
 		assert.deepEqual(bmpHeader(p), { width: 256, height: 120, bpp: 24 }, `${dir}/mpal256.bmp`);
 	}
 	assert.equal(
-		existsSync(blob("gemrb-master/gemrb/unhardcoded/bg2ee/mpalette.bmp")),
+		existsSync(ref("gemrb-master/gemrb/unhardcoded/bg2ee/mpalette.bmp")),
 		false,
 		"the bg2ee pack ships no gradient bitmap (measured)",
 	);
@@ -73,7 +75,7 @@ function keyNames(path) {
 
 test("randcolr.2da is indexed by both measured installs (type 0x3F4)", (t) => {
 	const installs = [
-		blob("bg2-demo/game/chitin.key"),
+		...(process.env.GRB_TEST_DATA === "1" ? [blob("bg2-demo/game/chitin.key")] : []), // `npm run test:demo`
 		blob("Baldur's Gate II Enhanced Edition/chitin.key"),
 	];
 	for (const path of installs) {

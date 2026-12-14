@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const ORACLE = new URL("../../../_blobs_/gemrb-master/gemrb/", import.meta.url);
+const ORACLE = new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const absent = !existsSync(ORACLE) && "GemRB checkout absent";
 
 /** Line `n` (1-based) of an oracle file, trimmed. */

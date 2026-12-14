@@ -26,7 +26,12 @@ const INSTALLS = [
 	["BG2:EE", "Baldur's Gate II Enhanced Edition/"],
 	["IWD:EE", "Icewind Dale Enhanced Edition/"],
 ];
-const missing = INSTALLS.filter(([, dir]) => !existsSync(`${at(dir)}chitin.key`));
+// the demo counts as missing outside `npm run test:demo` (GRB_TEST_DATA=1)
+const missing = INSTALLS.filter(
+	([, dir]) =>
+		(dir.startsWith("bg2-demo/") && process.env.GRB_TEST_DATA !== "1") ||
+		!existsSync(`${at(dir)}chitin.key`),
+);
 const skip = missing.length ? `missing ${missing.map(([name]) => name).join(", ")}` : false;
 
 /** The type a marker's extension carries, from the engine's own SClassID enum. */

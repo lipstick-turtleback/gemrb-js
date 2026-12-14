@@ -228,3 +228,46 @@ test("ProcessEvent routes through ProcessControllerEvent only when GamepadSuppor
 	assert.equal(dispatched.length, 1, "GamepadSupport on: dispatched via ProcessControllerEvent");
 	assert.equal(dispatched[0].type, EventType.ControllerButtonDown);
 });
+
+// --- INPT-4 / INPT-1: the driver's own gamepad seams -----------------------------------
+
+test("INPT-4: ConfigurePointer forwards to gamepadControl (SDLVideo.cpp:346–349)", () => {
+	const { video } = gamepadDriver();
+	video.configurePointer(2500, 103, 1000, 2000);
+	const gp = video.gamepadControl;
+	assert.equal(
+		gp.getPointerSpeed(),
+		5,
+		"speed = pointerSpeed / JOY_SPEED_MOD (GamepadControl.cpp:9)",
+	);
+	assert.equal(gp.joyPointerAccel, 1.03, "accel = pointerAccel / 100 (:10)");
+	assert.equal(gp.deadZoneL, 1000, "the drive's left dead zone (:11)");
+	assert.equal(gp.deadZoneR, 2000, "the drive's right dead zone (:12)");
+	assert.equal(
+		video.pointerConfig,
+		undefined,
+		"upstream keeps no driver-side copy — a stored-but-unread copy hid the missing forwarding",
+	);
+});
+
+test("INPT-1: SDL_MOUSEMOTION re-syncs the gamepad cursor when a pad is attached (SDLVideo.cpp:225–229)", () => {
+	const { SDL, video } = gamepadDriver();
+	video.core = { config: { GamepadSupport: 1 } };
+	// no joystick: the pad's virtual cursor is left alone
+	video.processEvent(makeSDLEvent({ type: SDL.SDL_MOUSEMOTION, motion: { x: 30, y: 20 } }));
+	assert.deepEqual(
+		[video.gamepadControl.xAxisFloatPos, video.gamepadControl.yAxisFloatPos],
+		[0, 0],
+		"SDL_NumJoysticks() == 0 → no re-sync",
+	);
+	// with a pad attached the mouse motion moves the virtual cursor
+	SDL.SDL_InitSubSystem(SDL.SDL_INIT_JOYSTICK | SDL.SDL_INIT_GAMECONTROLLER);
+	SDL.joystickAdded({ instanceId: 1, name: "pad", isGameController: true });
+	assert.equal(SDL.SDL_NumJoysticks(), 1);
+	video.processEvent(makeSDLEvent({ type: SDL.SDL_MOUSEMOTION, motion: { x: 41, y: 31 } }));
+	assert.deepEqual(
+		[video.gamepadControl.xAxisFloatPos, video.gamepadControl.yAxisFloatPos],
+		[41, 31],
+		"a following stick nudge continues from the mouse",
+	);
+});

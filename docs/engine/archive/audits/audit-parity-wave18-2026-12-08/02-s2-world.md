@@ -2,7 +2,7 @@
 
 - **Tree state:** branch `truthfulness-sweep`, HEAD **`c2a0dbe5` (r2199)**, working tree **clean**
   (`git status --porcelain` empty, `git rev-parse --short HEAD` = `c2a0dbe5`). Verified before any read.
-- **Oracle:** `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`,
+- **Oracle:** `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`,
   cited relative to `gemrb/`.
 - **Scope (the files I owned, all read-only):**
   `packages/engine/src/core/{Game,Map,MapMgr,WorldMap,AreaAnimation,FogRenderer,Searchmap,Tile,

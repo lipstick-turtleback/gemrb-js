@@ -1,7 +1,7 @@
 # Universal-engine review — 2026-12-14
 
 Six parallel subsystem reviews of the whole engine, read against the GemRB oracle
-(`_blobs_/gemrb-master`), plus a cross-cutting architecture pass. The question was not
+(`_refs_/gemrb-master`), plus a cross-cutting architecture pass. The question was not
 "is the port progressing" but **"is this a perfectly working, valid, _universal_
 Infinity Engine implementation today, and if not, exactly what is missing"**.
 

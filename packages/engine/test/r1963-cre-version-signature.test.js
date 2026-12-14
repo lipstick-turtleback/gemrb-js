@@ -43,7 +43,8 @@ test("r1963 a V1.0 signature maps to V1.0, and TotSCEFF promotes it to BG2's V1.
 });
 
 test("r1963 an undecoded signature is refused by name, not silently claimed as V1.0", () => {
-	for (const signature of ["CRE V1.2", "CRE V2.2", "CRE V9.0", "CRE V0.0"]) {
+	// V1.2 (and PST:EE's V1.1) now map to CREVersion.V1_2 (EE-RES-1, pinned in cre-v1-2.test.js)
+	for (const signature of ["CRE V2.2", "CRE V9.0", "CRE V0.0"]) {
 		const lines = captureLogs(() => {
 			assert.throws(
 				() => creVersionFromSignature(signature, 1),
@@ -71,7 +72,7 @@ test("r1963 parseCre still refuses a non-V1.0 body with a logged, named error", 
 		);
 	});
 	assert.equal(lines.length, 1);
-	assert.match(lines[0].message, /only 'CRE V1\.0' is decoded/);
+	assert.match(lines[0].message, /only 'CRE V1\.0' and 'CRE V1\.2' are decoded/);
 });
 
 test("r1963 importCreature reports the parsed body's own version (writer layout input)", () => {

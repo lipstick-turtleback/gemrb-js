@@ -28,7 +28,7 @@ const PAGE = new URL("../../engine/mechanics/magic/opcode-census.md", import.met
 const BLOBS = new URL("../../../_blobs_/", import.meta.url);
 const DIR = "Baldur's Gate II Enhanced Edition/";
 const IDS = new URL(
-	"_blobs_/gemrb-master/gemrb/unhardcoded/bg2ee/effects.ids",
+	"_refs_/gemrb-master/gemrb/unhardcoded/bg2ee/effects.ids",
 	new URL("../", BLOBS),
 );
 const skip =

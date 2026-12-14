@@ -6,7 +6,7 @@ The live engine routes the GUIW Thieving action through `core/GUI/GameControl.js
 and `core/GameScript/ActionLinks.js`. Locks and traps resolve in
 `core/Scriptable/Highlightable.js` and its subclasses. The BG2 and BG2:EE
 branches are the current gameplay targets. Source citations refer to the local
-GemRB oracle under `_blobs_/gemrb-master/gemrb/`.
+GemRB oracle under `_refs_/gemrb-master/gemrb/`.
 
 The [executable test](../../../tests/characters/thieving.test.js) drives the real
 `Highlightable`/`Container`/`Door` methods with every seam (`displaymsg`,
@@ -494,8 +494,8 @@ lookup is skipped when the first row is narrower than `col` (`:11329`, `:11342`)
 and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
 hardcoded +20 pickpocket, off-3ed only (`:3132–3133`). The block is PC-only (the
 `RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
-data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4538`, read at
-`Actor.js:7185`; arrays of rows, row[0] =
+data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4545`, read at
+`Actor.js:7189`; arrays of rows, row[0] =
 race/dex key). Pinned engine-side by `actor-refresh-pcstats.test.js` and
 `r1543-actor-skill-feat-cluster.test.js`, page-side by
 `thieving.skills.test.js`.

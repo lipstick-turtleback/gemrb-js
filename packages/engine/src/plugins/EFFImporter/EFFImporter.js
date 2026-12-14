@@ -15,6 +15,8 @@
 import { Effect, FX_DURATION, SF } from "../../core/Effect.js";
 import { BinaryFormatError } from "../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { Point } from "../../core/Region.js";
 import { ByteWriter, writeFixed } from "../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
@@ -43,6 +45,12 @@ export const EFFECT_V1_SIZE = 48;
  * only this decomposition names the two halves.
  */
 export const EFF_V2_FILE_SIZE = 16 + 256;
+
+/**
+ * End of the last field GetEffectV20 reads in a standalone EFF V2 file: SecondaryType
+ * (EFFImporter.cpp:182), before the 60 bytes of padding it seeks over (:183).
+ */
+export const EFF_V2_FIELDS_END = EFF_V2_FILE_SIZE - 60;
 
 /** GetEffectV1/GetEffectV20 + FixSaveFlags (EFFImporter.cpp:43–194). */
 export function importEffect(record, { hasFeature = () => false, useAsLibrary = false } = {}) {
@@ -231,11 +239,31 @@ export function parseEff(input, name = "<memory>") {
 		const body = decodeCreEffect(bytes.subarray(0, CRE_EFFECT_V1_SIZE));
 		return { name, signature: header, fileVersion: "V1.0", ...body };
 	}
+	let source = bytes;
 	if (bytes.length < EFF_V2_FILE_SIZE) {
-		throw new Error(`EFF ${name}: truncated body (${bytes.length}, need ${EFF_V2_FILE_SIZE})`);
+		// GetEffectV20 never checks the size: it reads every field through SecondaryType
+		// (EFFImporter.cpp:182) and seeks over 60 bytes of padding (:183), so a file short only
+		// in that padding still yields a whole effect (BG:EE's SPANDEAD is 271 bytes). The port
+		// zero-fills the missing padding and says so (rule 12); a file short of a real field is
+		// refused, where upstream would leave that field at its zero default.
+		if (bytes.length < EFF_V2_FIELDS_END) {
+			Log(
+				LogLevel.ERROR,
+				"EFFImporter",
+				`EFF ${name}: truncated body (${bytes.length}, need ${EFF_V2_FIELDS_END} for its fields)`,
+			);
+			throw new Error(`EFF ${name}: truncated body (${bytes.length}, need ${EFF_V2_FIELDS_END})`);
+		}
+		Log(
+			LogLevel.WARNING,
+			"EFFImporter",
+			`EFF ${name}: ${EFF_V2_FILE_SIZE - bytes.length} padding byte(s) missing (${bytes.length} of ${EFF_V2_FILE_SIZE}); zero-filled`,
+		);
+		source = new Uint8Array(EFF_V2_FILE_SIZE);
+		source.set(bytes);
 	}
 	// Skip over Signature1 (:79–80), then GetEffectV20
-	const body = decodeCreEffect(bytes.subarray(8, 8 + CRE_EFFECT_V2_SIZE));
+	const body = decodeCreEffect(source.subarray(8, 8 + CRE_EFFECT_V2_SIZE));
 	return { name, signature, fileVersion: version, ...body };
 }
 

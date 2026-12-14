@@ -5,7 +5,7 @@
 // e.g. `1 | 4 // SX_DIVIDE | SX_COMBAT` or `0x20 /* IE_INV_ITEM_DESTRUCTIBLE */`. This
 // script compares every `NUMBER /* NAME */` and `NUMBER // NAME` pair in
 // packages/engine/src with the `#define NAME value` and `NAME = value` entries of the
-// local GemRB checkout (_blobs_/gemrb-master, read-only, never shipped), and reports
+// local GemRB checkout (_refs_/gemrb-master, read-only, never shipped), and reports
 // every pair whose value no upstream definition of NAME has.
 //
 // Usage: node scripts/check-annotated-literals.mjs   (exit 1 on unreviewed mismatches)
@@ -14,7 +14,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const UPSTREAM = "_blobs_/gemrb-master/gemrb";
+const UPSTREAM = "_refs_/gemrb-master/gemrb";
 const ENGINE = "packages/engine/src";
 
 // Reviewed false positives: the number is an expression operand or a different

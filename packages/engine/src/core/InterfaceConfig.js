@@ -46,7 +46,7 @@ export const GEMRB_STRING = "GemRB";
 
 /**
  * VERSION_GEMRB (InterfaceConfig.h:18) — the stamp of the pinned upstream checkout the port
- * mirrors (`_blobs_/gemrb-master`, the committed oracle backup). `GEMRB_STRING` is
+ * mirrors (`_refs_/gemrb-master`, the committed oracle backup). `GEMRB_STRING` is
  * `"GemRB v" VERSION_GEMRB` upstream (:20); the port keeps the two apart because its own
  * `GEMRB_STRING` is the bare name (see above) and only the version label needs the stamp.
  */

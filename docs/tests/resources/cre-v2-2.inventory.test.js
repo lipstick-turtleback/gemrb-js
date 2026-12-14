@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { mechanics } from "../chapters.js";
 
-const GEMRB = new URL("../../../_blobs_/gemrb-master/gemrb/", import.meta.url);
+const GEMRB = new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const skip = !existsSync(GEMRB) && "GemRB checkout absent";
 const SOURCE = new URL("plugins/CREImporter/CREImporter.cpp", GEMRB);
 const page = readFileSync(new URL("resources/cre-v2-2.md", mechanics), "utf8");

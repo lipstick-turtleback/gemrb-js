@@ -31,6 +31,7 @@ import { IE } from "../includes/ie_stats.js";
 import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
 import { angleFromPoints, squaredDistance as pointSquaredDistance } from "./Geometry.js";
 import { GFFlags } from "./globals.js";
+import { Table } from "./Table.js";
 
 const f = Math.fround;
 
@@ -281,7 +282,7 @@ export class TimeStruct {
 
 const GAMETIME_2DA = "gametime.2da";
 /** Parsed once: the table is immutable, only the TimeStruct is per-call mutable. */
-/** @type {import("../plugins/2DAImporter/2DAImporter.js").Table2da|null} */
+/** @type {import("./Table.js").Table|null} */
 let bgGametime = null;
 
 /**
@@ -292,9 +293,12 @@ let bgGametime = null;
  * @returns {TimeStruct}
  */
 export function timeStructFrom2da(text, name = GAMETIME_2DA) {
-	const table = parse2da(text, name);
+	// Interface.cpp:903–913 reads `QueryFieldUnsigned<unsigned int>` (TableMgr.h:60–64), i.e.
+	// strtoul base 0 over `QueryField` — `Table2da.getFieldInt` is the signed, named accessor
+	// and must not stand in for it (PARS-2, 2026-12-14).
+	const table = new Table(parse2da(text, name));
 	const t = new TimeStruct();
-	t.readGameTimeTable((row, col) => table.getFieldInt(row, col));
+	t.readGameTimeTable((row, col) => table.queryFieldUnsigned(row, col));
 	return t;
 }
 
@@ -315,10 +319,11 @@ export function bg2TimeStruct() {
 				`bg2TimeStruct: vendored unhardcoded/bg2/${GAMETIME_2DA} is missing from the data bundle`,
 			);
 		}
-		bgGametime = parse2da(text, GAMETIME_2DA);
+		bgGametime = new Table(parse2da(text, GAMETIME_2DA));
 	}
 	const t = new TimeStruct();
-	t.readGameTimeTable((row, col) => bgGametime.getFieldInt(row, col));
+	// Interface.cpp:903–913 — `QueryFieldUnsigned<unsigned int>` (see timeStructFrom2da).
+	t.readGameTimeTable((row, col) => bgGametime.queryFieldUnsigned(row, col));
 	return t;
 }
 

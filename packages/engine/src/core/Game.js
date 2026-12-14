@@ -1783,7 +1783,19 @@ export class Game extends Scriptable {
 		const bantTiming =
 			this.services.gameData?.loadTable?.("banttimg", true) ??
 			this.services.loadTable?.("banttimg", true);
-		if (!bantTiming) return false;
+		if (!bantTiming) {
+			// Game.cpp:2510 asserts the table; the port refuses instead and says why (rule 12,
+			// UE-WR-4). This runs every tick, so it logs once per Game (one boolean, bounded).
+			if (!this._bantTimingMissingLogged) {
+				this._bantTimingMissingLogged = true;
+				Log(
+					LogLevel.ERROR,
+					"Game",
+					"CheckPartyBanter: banttimg.2da cannot be loaded; party banter is disabled (Game.cpp:2510 asserts)",
+				);
+			}
+			return false;
+		}
 		if (this.gameTime % bantTiming.queryFieldSigned("FREQUENCY", "VALUE") !== 0) return false;
 		if (rand(1, 100) > bantTiming.queryFieldSigned("PROBABILITY", "VALUE")) return false;
 		// randomly pick a pc

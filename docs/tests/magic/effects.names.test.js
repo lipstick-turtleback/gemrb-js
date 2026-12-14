@@ -16,7 +16,7 @@ import { buildFxOpcodes } from "../../../packages/engine/src/plugins/FXOpcodes/h
 import { buildIwdOpcodes } from "../../../packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js";
 import { buildPstOpcodes } from "../../../packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js";
 
-const gemrb = new URL("../../../_blobs_/gemrb-master/gemrb/plugins/", import.meta.url);
+const gemrb = new URL("../../../_refs_/gemrb-master/gemrb/plugins/", import.meta.url);
 const skip = !existsSync(gemrb) && "GemRB checkout absent";
 
 /** EffectQueue.h:147–153. */

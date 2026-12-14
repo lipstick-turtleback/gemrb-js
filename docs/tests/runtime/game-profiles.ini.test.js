@@ -10,7 +10,7 @@
 // it folds cannot inflate them — a plain text diff of the two files counts 51 differing LINES
 // (49 keys + one comment + one blank), which is the number this pin replaced.
 //
-// Oracle: `_blobs_/gemrb-master/gemrb/unhardcoded/{iwd,bg2,how}/gemrb.ini`; the mount that makes
+// Oracle: `_refs_/gemrb-master/gemrb/unhardcoded/{iwd,bg2,how}/gemrb.ini`; the mount that makes
 // these the files a classic IWD or HoW game reads is `Interface.cpp:395`
 // (`unhardcoded/<GameType>`, above `unhardcoded/shared`).
 import assert from "node:assert/strict";

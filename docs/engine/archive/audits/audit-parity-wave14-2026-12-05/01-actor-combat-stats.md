@@ -1,7 +1,7 @@
 # S1 — Actor, combat and the stat core (wave 14, the dedicated second pass)
 
 Date: 2026-12-05 · Branch `truthfulness-sweep` @ `12a4416d` (r1747) · Auditor: slice S1
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only)
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only)
 Method: `grb-tmp/audit/wave14/BRIEF.md` §1–§5, `docs/engine/parity-recheck-plan.md` §2–§4.
 
 **Depth statement up front.** This wave gave `Actor.js` the method-by-method pass wave 13
