@@ -21,7 +21,7 @@ GemRB `includes/globals.h:160`, `core/Interface.h:100–117`, `core/Game.h:253�
 
 ### Ruleset time
 
-Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB. The [JS boot path](../../../../packages/engine/src/boot.js) lines 2985–3000 warns and substitutes the vendored BG2 time structure. An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
+Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB. The [JS boot path](../../../../packages/engine/src/boot.js) lines 2985–2999 warns and substitutes the vendored BG2 time structure (**CLK-4**: a deliberate deviation, recorded in [`decisions.md`](../../decisions.md) on 2026-12-14 — GemRB throws `Failed to read game time table...`, `Interface.cpp:619–624`). An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
 
 | Profile source   | ROUND_SECONDS | TURN_SECONDS | Round ticks | Rounds per turn | ATTACK_ROUND | FADE_RESET | FADE_DEFAULT |
 | ---------------- | ------------: | -----------: | ----------: | --------------: | -----------: | ---------: | -----------: |
@@ -39,7 +39,7 @@ unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:
 `ReadGameTimeTable`); a table that cannot be loaded is a startup exception
 (`Interface.cpp:619–624`). Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
 
-Ticks2Ms(t) evaluates unsigned 32-bit t × 1000 **before** division by 15. For 1 tick it yields 66, for 15 ticks 1000. At t = 4294968 the product wraps to 704 and the quotient is 46. The [port](../../../../packages/engine/src/core/Core.js) performs the product in Number and yields 286331200. Do not construct long timestamps by summing individually truncated millisecond conversions.
+Ticks2Ms(t) evaluates unsigned 32-bit t × 1000 **before** division by 15. For 1 tick it yields 66, for 15 ticks 1000. At t = 4294968 the product wraps to 704 and the quotient is 46. The [port](../../../../packages/engine/src/core/Core.js) performs the product in Number and yields 286331200 (**CLK-3**; the [clock test](../../../tests/runtime/clocks.test.js) pins both numbers, so the one-line `Math.imul` patch has to flip that assertion). Do not construct long timestamps by summing individually truncated millisecond conversions.
 
 ### Save and load
 
@@ -69,6 +69,8 @@ GemRB `core/Interface.cpp:476–479,1024–1080,1892–1913,2466–2474`, `core/
 | Ordinary update                                   | Current map fog, effects, projectiles in order                             |       +1 |         +1 | T                 | true     |
 
 The dialogue row describes a direct Update call or a changed flag. A stable freeze bit at GameLoop entry takes the earlier Freeze path. Ordinary dialogue with the bit clear permits world updates. Likewise cutscene mode alone is insufficient to infer the flag. RealTime does not advance on every rendered frame.
+
+**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. The port's counter is a JS number and reaches 2³²; the [clock test](../../../tests/runtime/clocks.test.js) pins that value, so narrowing the three increment sites to `(realTime + 1) >>> 0` must flip it. Everything a script reads is already narrowed: `VariableLinks` masks the counter with `>>> 0` when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), so `RealGlobalTimer*` comparisons see upstream's wrapping value even before the counter is fixed. The one unmasked reader left is the fresh-out-of-chargen Constitution window (`Actor.js:3968`, `RealTime < 1000`), which a wrapped counter would re-open after ~9 years of continuous play.
 
 **Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1602–1621` and `core/Game.cpp:1599–1616`.
 

@@ -1,6 +1,6 @@
 # Party banter, area comments and boredom
 
-[BG2:EE tables](../../../tests/scripting/banter.bg2ee.test.js) · [Executable traces](../../../tests/scripting/banter.test.js) · [Clocks](../runtime/clocks.md) · [Random draws](../runtime/random-draws.md) · [Dialogue](dialog.md) · [Action queue](action-queue.md)
+[BG2:EE tables](../../../tests/scripting/banter.bg2ee.test.js) · [Executable traces](../../../tests/scripting/banter.test.js) · [Scheduling gates](../../../tests/scripting/banter.laws.test.js) · [Clocks](../runtime/clocks.md) · [Random draws](../runtime/random-draws.md) · [Dialogue](dialog.md) · [Action queue](action-queue.md)
 
 A party member can start a scripted conversation, trade one-line comments with another member or speak about the terrain. Separately, an idle party can complain. Keep the scheduling decision, the queued action and audible playback distinct. A selected interaction can produce no audible line and still suppress an area comment.
 
@@ -27,11 +27,11 @@ GemRB Game.cpp:2496–2543 and [Game.js](../../../../packages/engine/src/core/Ga
 4. Only when this is the previous originator, draw [1,100] and reject values above SPECIALPROBABILITY. Store this originator immediately, even if the target scan or interaction fails.
 5. For j = 0 through N−1 inspect PCs[(k+j) mod N]. This starts **after** the originator and wraps. Skip the originator, anyone with MC_EXPORTABLE in base IE_MC_FLAGS, anyone on a different map and anyone failing ValidTarget(GA_SELECT). Return the first eligible pair's GetPartyComment result, including false. No distance or camera test is made. Exhaustion returns false.
 
-For the shared values 600, 10 and 25, each fresh originator slot in the current area has probability 0.10/N of reaching the scan on an eligible tick under uniform draws. The previous slot has probability 0.025/N. Target availability and dialogue success can reduce actual conversations further. A nonpositive frequency is outside the verified tables. In particular zero is an invalid divisor in native code. GemRB asserts the table exists and the JS port returns false on a missing table.
+The [scheduling-gates fixture](../../../tests/scripting/banter.laws.test.js) pins that each gate in this ladder returns before the first random draw, that the target scan starts after the originator and skips off-map, exportable and unselectable members, and that a repeat originator clears 25. For the shared values 600, 10 and 25, each fresh originator slot in the current area has probability 0.10/N of reaching the scan on an eligible tick under uniform draws. The previous slot has probability 0.025/N. Target availability and dialogue success can reduce actual conversations further. A nonpositive frequency is outside the verified tables. In particular zero is an invalid divisor in native code. GemRB asserts the table exists and the JS port returns false on a missing table.
 
 ### Script blocking has two tests
 
-BanterBlockTime and BanterBlockFlag assign integer argument 0 directly (GameScript/Actions.cpp:7701–7709). The native fields are unsigned 32-bit words (Game.h:241–243). Each applicable game script pass decrements a nonzero time by one (Game.cpp:1633–1634). This is separate from advancing GameTime. Neither assignment adds the current time. Compare IESDP actions 299 and 300 for the author-facing intent.
+BanterBlockTime and BanterBlockFlag assign integer argument 0 directly (GameScript/Actions.cpp:7701–7709). The two native fields are unsigned 32-bit words (Game.h:241–242; nextBored below them is a signed int). Each applicable game script pass decrements a nonzero time by one (Game.cpp:1633–1634). This is separate from advancing GameTime. Neither assignment adds the current time. Compare IESDP actions 299 and 300 for the author-facing intent.
 
 | Flag | Block time | GameTime | Automatic scheduler gate | Interact action gate |
 | ---- | ---------: | -------: | ------------------------ | -------------------- |
@@ -92,7 +92,9 @@ For example 0x38 chooses city. Adding 0x02 makes the day/night row win. Both pre
 
 Game.cpp:2465–2494 caches the signed Bored Timeout setting on first use, default 3000. Zero disables the check. Cutscene mode suspends it. Combat is absent from the checks here. Increment the signed nextBored counter. At or above integer division of timeout by two, draw k in [1,N]. Test PCs[(k+j) mod N] for j from 0 to N−1. For the first selectable actor request Bored slot 8 with SPECIAL_COUNT choices, reset the counter to zero and stop, regardless of playback success. If no one qualifies subtract one round_size from the counter. This can leave it negative.
 
-With four members and k = 1, boredom begins at member index 1 while the party originator and area speaker would use index 0. At default settings the first attempt occurs on increment 1500. For a 90-tick round and no valid actor it returns to 1410. With timeout 5 native integer division makes the first attempt on increment 2. The port rereads the dictionary each call and uses fractional division, so its first attempt is increment 3. The [ledger](../../found-issues.md) tracks that difference.
+With four members and k = 1, boredom begins at member index 1 while the party originator and area speaker would use index 0. At default settings the first attempt occurs on increment 1500. For a 90-tick round and no valid actor it returns to 1410. With timeout 5 native integer division makes the first attempt on increment 2. The port rereads the dictionary each call and uses fractional division, so its first attempt is increment 3. The [ledger](../../found-issues.md) tracks that difference. The even-timeout ladder, the zero-timeout
+early return and the cutscene return are pinned by the [scheduling-gates fixture](../../../tests/scripting/banter.laws.test.js);
+an odd timeout stays unpinned until the port truncates the division.
 
 An eligible party actor executing scripts with nextBored > 100 can reset the counter when it has a current action, BattleSong or ShamanDance and passes GA_SELECT (Scriptable/Scriptable.cpp:329–335). Actor::ResetCommentTime also clears it in the zero-timeout branch. That routine schedules a separate actor-local nextComment at GameTime + 10d500 + 150 for zero timeout, otherwise GameTime + 5d1000 + truncated half timeout (Scriptable/Actor.cpp:11359–11368). Do not use nextComment in place of the party counter.
 

@@ -152,3 +152,45 @@ test("the writer emits one 228-byte block, zero-fills the EE region, and round-t
 	assert.deepEqual([...block.subarray(172, 228)], new Array(56).fill(0));
 	assert.deepEqual(parseAreEntities(out, back).restHeader, EXPECTED, "byte round trip");
 });
+
+test("a zero rest pointer leaves the object null instead of reading offset 32 (PRST-2)", () => {
+	// AREImporter.cpp:1525 seeks to RestHeader + 32 unconditionally, so R = 0 makes GemRB
+	// read the area-name field at 0x10..0x2f as a rest header. The port gates on the
+	// pointer, which is the deliberate divergence the page's Installed-data census counts
+	// (17 BG:EE areas with R = 0). Bytes at 32 must never become a block.
+	const { bytes, view } = buildRecord();
+	bytes.set(ascii("AR0001\u0000"), 0x10); // a plausible name right where upstream would read
+	view.setUint32(POINTER_OFFSET, 0, true);
+	const are = parseAre({ name: "AR0001", bytes });
+	assert.equal(are.restHeader, 0);
+	assert.equal(parseAreEntities(bytes, are).restHeader, null);
+
+	// The writer still allocates its fixed 228-byte block (PutRestHeader is unconditional),
+	// so a null block comes back as a zero-valued block with a real pointer — the asymmetry
+	// the page states ("emits a zero-filled 228-byte block for an absent object").
+	const out = serializeAre({
+		name: "AR0001",
+		entities: {
+			actors: [],
+			infoPoints: [],
+			spawns: [],
+			entrances: [],
+			containers: [],
+			doors: [],
+			items: [],
+			animations: [],
+			ambients: [],
+			variables: [],
+			vertices: [],
+			notes: [],
+			restHeader: null,
+		},
+	});
+	const back = parseAre({ name: "AR0001", bytes: out });
+	const block = parseAreEntities(out, back).restHeader;
+	assert.notEqual(block, null, "the writer always emits the block");
+	assert.equal(block.creatureNum, 0);
+	assert.equal(block.enabled, 0);
+	assert.deepEqual(block.strrefs, new Array(MAX_RESCOUNT).fill(0));
+	assert.deepEqual(block.creatureRefs, new Array(MAX_RESCOUNT).fill(""));
+});

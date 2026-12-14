@@ -8,7 +8,7 @@ An IDS file is an ordered sequence of signed integer and symbol pairs. It is not
 
 Use `plugins/IDSImporter/IDSImporter.cpp:13–37`, `core/Streams/DataStream.cpp:110–145`, `core/Strings/String.h:121–156` and `includes/globals.h:168–192` in that order of responsibility.
 
-1. Apply the [shared byte and line rules](2da-format.md#shared-input-stream-for-2da-and-ids), including the encryption check and tab conversion.
+1. Apply the [shared byte and line rules](2da-format.md#shared-input-stream-for-2da-and-ids), including the encryption check and tab conversion. The tab conversion happens in the stream, before the importer sees the text, which is why the first row of the port table below binds in GemRB. The [stream and line fixtures](../../../tests/resources/2da-format.streams.test.js) pin that conversion and the nine-byte probe on the real `MemoryStream`/`DataStream` pair.
 2. Probe with ReadLine(line,10). If the first byte is uppercase I, retain the resulting stream position. Otherwise rewind to logical position zero. This is a nine-byte payload limit, not a full signature test. For a standard eight-character IDS V1.0 header the next read begins after its terminator. For a longer first line the unread tail can become a data row.
 3. Read until EOF. Skip empty lines and lines whose first byte is #. An indented hash is not a raw first-byte comment. Slash is not an IDS comment delimiter in this importer. A standalone optional count line is ignored because it has no second part.
 4. Split on the first space after leading whitespace. Skip the run of separators at the split and right-trim the remaining symbol. The split limit is one. Preserve internal spaces and the entire prototype. Skip fewer than two parts. A literal tab in the physical file has already become a space.
@@ -72,10 +72,13 @@ The scheduler decrypts requested IDS bytes before [boot's loadIds](../../../../p
 | Physical input, escapes denote bytes | GemRB source trace                                            | Direct JS parse observed  |
 | ------------------------------------ | ------------------------------------------------------------- | ------------------------- |
 | `5\tFIVE`                            | One pair, 5 and five                                          | No pair                   |
+| `1 One\r` at end of file             | One pair                                                      | One pair                  |
 | `4 Four\r2 Two`                      | Two pairs                                                     | One pair with embedded CR |
 | ` # note`                            | Zero and note                                                 | Skipped                   |
 | `IDS V1.0 5 FIVE\n`                  | Nine-byte probe consumes the header and space, leaving 5 FIVE | Entire first line skipped |
 | `-9 LOW\n-2 HIGH`                    | Maximum −2                                                    | Maximum −1                |
+
+The last row is the one place the two readers agree on a carriage return: a CR that ends the file terminates the final row in both, while a CR _between_ two rows only separates them in GemRB. The highest-value row is TBLR-2 and the tab row is TBLR-1 in the [audit](../../archive/audits/audit-table-readers-2026-12-13.md); neither changes a shipped table's ordinary accessors, and both are pinned as current JS behaviour by [the parser fixtures](../../../tests/resources/ids-symbols.test.js).
 
 ## Independent evidence
 

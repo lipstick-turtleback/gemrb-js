@@ -11,6 +11,23 @@ A proposal is an authored answer to an unresolved behavior question. It is provi
 | [PROPOSED-0001](resources/resource-archives.md#proposed-0001) | proposed | Atomic refusal of inconsistent archive spans                             | Compare both reader paths on truncated payloads and overflow, record a reviewed malformed-input contract |
 | [PROPOSED-0002](world/rest-encounters.md#proposed-0002)       | proposed | Preserve EE rest label and extension on isolated chance or message edits | Compare retail round trips and independent editor output for changed records                             |
 
+## Where the port already stands
+
+The register tracks the _rule_, not the code, so each row needs its implementation
+status next to it — otherwise a reader implements a decision twice or assumes the
+repo has no position.
+
+- **PROPOSED-0001** — the entry tables are refused atomically: `openBifArchive`
+  throws when `[tablesAt, tablesAt + tableBytes)` leaves the archive
+  (`plugins/BIFImporter/BIFImporter.js:331–343`). A _payload_ window is not refused:
+  the in-memory `#slice` clamps it through `subarray` (`:203–207`). So the table arm of
+  the proposal is implemented, the payload arm is not, and the remaining question — whether
+  GemRB isolates the second failure instead of rejecting the directory — is untouched.
+- **PROPOSED-0002** — the port's ARE serializer clears both fields like GemRB does:
+  `w.pad(32)` for the label and `w.pad(56)` for the tail
+  (`plugins/AREImporter/AREFormat.js:1436,1444`, matching `AREImporter.cpp:2539,2555`).
+  The proposal is an editor rule, so nothing in the port implements it and nothing should.
+
 ## Lifecycle
 
 1. Trace GemRB, then IESDP, NearInfinity and WeiDU. Record which question each answers. Check local data without distributing it. If the answer is known, cite it directly. Record a port divergence separately.

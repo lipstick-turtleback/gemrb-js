@@ -1,6 +1,6 @@
 # CRE V1.0 (classic BG2/BG1 creature files)
 
-[Layout fixtures](../../../tests/resources/cre-v1.test.js) · [BG2:EE census](../../../tests/resources/cre-v1.bg2ee.test.js) · [V2.2/IWD2 records](cre-v2-2.md) · [Specification](../index.md)
+[Layout fixtures](../../../tests/resources/cre-v1.test.js) · [BG2:EE census](../../../tests/resources/cre-v1.bg2ee.test.js) · [Oracle offset walk](../../../tests/resources/cre-v1.oracle.test.js) · [V2.2/IWD2 records](cre-v2-2.md) · [Specification](../index.md)
 
 Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp` (master) —
 `GetActorBG` starts at `CREImporter.cpp:1286` — cross-checked against IESDP
@@ -44,7 +44,10 @@ automatically while keeping bytes stable.
 ## 2. Fixed header (0x0000–0x02d3)
 
 Field order is GemRB's; offsets/sizes are the verified on-disk ones (IESDP
-agrees except where noted). All strings are ResRef(N) NUL-padded, all
+agrees except where noted). The [oracle offset
+walk](../../../tests/resources/cre-v1.oracle.test.js) sums `GetActorBG`'s own read statements on
+every run and checks each row below lands where the code reads it, so a widened read or a cite that
+slipped onto the neighbouring field fails there. All strings are ResRef(N) NUL-padded, all
 numbers little-endian. "signed" = GemRB treats it as signed (storage is the
 same bytes).
 
@@ -67,22 +70,22 @@ same bytes).
 | 0x3c  | 8     | large portrait resref                                                                                                                                   | `:871`                                                                                                                |
 | 0x44  | 1     | reputation (**unsigned** `ieByte`)                                                                                                                      | `:1288` (`ReadScalar<stat_t, ieByte>`; a `0xfa` byte is 250, not −6)                                                  |
 | 0x45  | 1     | hide in shadows                                                                                                                                         | `:1289`                                                                                                               |
-| 0x46  | 2     | **last computed AC — read and discarded** (signed)                                                                                                      | `:1293` (the first `ReadScalar(tmpWord)`; upstream calls it "probably just the last computed value and thus useless") |
-| 0x48  | 2     | AC natural (signed) → `AC::SetNatural`                                                                                                                  | `:1294`                                                                                                               |
+| 0x46  | 2     | **last computed AC — read and discarded** (signed)                                                                                                      | `:1291` (the first `ReadScalar(tmpWord)`; upstream calls it "probably just the last computed value and thus useless") |
+| 0x48  | 2     | AC natural (signed) → `AC::SetNatural`                                                                                                                  | `:1293–1294`                                                                                                          |
 | 0x4a  | 8     | AC mods: crushing, missile, piercing, slashing (signed)                                                                                                 | `:1295-1298`                                                                                                          |
 | 0x52  | 1     | THAC0                                                                                                                                                   | `:1300-1301`                                                                                                          |
-| 0x53  | 1     | attacks/round (signed byte) — the engine doubles it and subtracts 11 when the result exceeds 10                                                         | `:1303-1306`; codec keeps raw                                                                                         |
-| 0x54  | 5     | saves: death, wands, polymorph, breath, spells                                                                                                          | `:1307-1311`                                                                                                          |
-| 0x59  | 11    | resistances: fire, cold, electricity, acid, magic, magic fire, magic cold, slashing, crushing, piercing, missile                                        | `:1312-1322`                                                                                                          |
-| 0x64  | 10    | thief skills + luck (luck signed): detect illusions, set traps, lore, lockpicking, move silently, find traps, pick pockets, fatigue, intoxication, luck | `:1323-1332`                                                                                                          |
+| 0x53  | 1     | attacks/round (signed byte) — the engine doubles it and subtracts 11 when the result exceeds 10                                                         | `:1303–1305`; codec keeps raw                                                                                         |
+| 0x54  | 5     | saves: death, wands, polymorph, breath, spells                                                                                                          | `:1306–1310`                                                                                                          |
+| 0x59  | 11    | resistances: fire, cold, electricity, acid, magic, magic fire, magic cold, slashing, crushing, piercing, missile                                        | `:1311–1321`                                                                                                          |
+| 0x64  | 10    | thief skills + luck (luck signed): detect illusions, set traps, lore, lockpicking, move silently, find traps, pick pockets, fatigue, intoxication, luck | `:1322–1331`                                                                                                          |
 | 0x6e  | 20    | weapon proficiencies                                                                                                                                    | `:1332-1334` (see quirk below)                                                                                        |
 | 0x82  | 1     | turn undead                                                                                                                                             |                                                                                                                       |
 | 0x83  | 1     | tracking skill                                                                                                                                          | `:1336`                                                                                                               |
 | 0x84  | 32    | reserved (BG1 "tracking target"; raw-preserved)                                                                                                         | `:1337` (GemRB `Seek(32)`)                                                                                            |
 | 0xa4  | 4×100 | creature strref block (sounds etc.); `0xffffffff` = unset                                                                                               | `:1338-1340`                                                                                                          |
 | 0x234 | 3     | levels (class 1/2/3, multi/dual split)                                                                                                                  | `:1341-1343`                                                                                                          |
-| 0x237 | 1     | sex byte (ignored; `:1344`)                                                                                                                             | engine uses 0x275 for SEX                                                                                             |
-| 0x238 | 10    | STR, STR% (extra), INT, WIS, DEX, CON, CHR, morale, morale break, racial enemy                                                                          | `:1346-1354`                                                                                                          |
+| 0x237 | 1     | sex byte (ignored; `:1345`)                                                                                                                             | engine uses 0x275 for SEX                                                                                             |
+| 0x238 | 10    | STR, STR% (extra), INT, WIS, DEX, CON, CHR, morale, morale break, racial enemy                                                                          | `:1346–1355`                                                                                                          |
 | 0x242 | 1     | morale recovery time (byte)                                                                                                                             | `:1356`                                                                                                               |
 | 0x243 | 1     | reserved ("MageSpecUpperWorld"; raw-preserved)                                                                                                          | `:1357-1358`                                                                                                          |
 | 0x244 | 4     | **kit — stored word-swapped**                                                                                                                           | `:1359-1361`; see quirk below                                                                                         |
@@ -92,7 +95,7 @@ same bytes).
 | 0x27b | 1     | alignment                                                                                                                                               | `:1375`                                                                                                               |
 | 0x27c | 2     | global ID                                                                                                                                               | `:1376`                                                                                                               |
 | 0x27e | 2     | local ID                                                                                                                                                | `:1377`                                                                                                               |
-| 0x280 | 32    | script name (area-script identity; NUL-terminated + trailing garbage possible; raw kept, string is the NUL-truncated prefix)                            | `:1378-1382`                                                                                                          |
+| 0x280 | 32    | script name (area-script identity; NUL-terminated + trailing garbage possible; raw kept, string is the NUL-truncated prefix)                            | `:1378–1381`                                                                                                          |
 | 0x2a0 | —     | section table (below), then dialog ResRef at 0x2cc                                                                                                      | `:1385-1396`, `:1398` (`ReadDialog`, `:802`)                                                                          |
 
 ### Quirks ported into the codec

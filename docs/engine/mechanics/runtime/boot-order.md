@@ -72,6 +72,14 @@ the frame loop.
 | D5  | Headless tests and soak probes that build a game by hand must remember `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` and clears their `EventFlag` | library users set `UseAsLibrary`; GUI tests enter through flags like the game                             |
 | D6  | A game type whose `Start` is not ported (classic iwd/how) falls back to bg2's `Start`, which refuses → the pre-game loop waits forever                                    | every pack ships its own `Start.py`                                                                       |
 
+D3 also carries a precondition the oracle does not have. The port's `loadSavedGame` refuses a
+session that already holds a game — "Save loading requires a fresh game"
+(`packages/engine/src/boot.js:8089–8090`) — and `pumpLoadGame` logs the refusal as `Unable to load
+game.` and rethrows so the flag pump drops the queued follow-up actions (`boot.js:8219–8224`). In GemRB,
+`LoadGame` swaps the running game's objects in place, all or none (`Interface.cpp:2507–2520`). The
+browser host does that by restarting its session, so only the engine-only fallback — a quick-load
+with no host hook — ever meets the refusal. Ledger BO-7.
+
 The one genuine platform constraint is unchanged ([boot-plan.md](../../plans/boot-plan.md)
 § "The central wiring problem"): file reads are async, so area resources must be
 prefetched before the synchronous `ChangeMap`. That is the **only** reason the

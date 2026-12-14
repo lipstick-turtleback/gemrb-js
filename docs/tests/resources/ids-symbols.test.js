@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins docs/engine/mechanics/resources/ids-symbols.md: the loading rules (probe, comments, the
 // two-part split, base-zero values, lower-casing), the "which occurrence wins" table, and the
-// five-row port table that records where the JS text parser diverges from the C++ stream reader.
+// six-row port table that records where the JS text parser diverges from the C++ stream reader
+// (and the one carriage-return case where it does not).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseIds } from "../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js";
@@ -97,9 +98,10 @@ test("prototypes: bare upper-case key, lower-case arguments, later one wins", ()
 	assert.equal(pairs.highestValue, 31, "insertion does not change the maximum");
 });
 
-test("the five-row port table: every recorded JS divergence", () => {
-	const [tabbed, loneCr, spacedHash, header, negatives] = [
+test("the six-row port table: every recorded JS divergence", () => {
+	const [tabbed, trailingCr, loneCr, spacedHash, header, negatives] = [
 		ids("5\tFIVE"),
+		ids("1 One\r"),
 		ids("4 Four\r2 Two"),
 		ids(" # note"),
 		ids("IDS V1.0 5 FIVE"),
@@ -111,8 +113,14 @@ test("the five-row port table: every recorded JS divergence", () => {
 		[1, "four\r2 two"],
 		"lone CR: one pair with an embedded CR",
 	);
+	// The one agreeing row: a CR that ends the file terminates the last row in both readers.
+	assert.deepEqual(
+		[trailingCr.pairCount, trailingCr.symbolAt(0)],
+		[1, "one"],
+		"a trailing CR: one pair",
+	);
 	assert.equal(spacedHash.pairCount, 0, "an indented hash is trimmed away, so it is skipped");
 	assert.equal(header.pairCount, 0, "a first line starting with I is dropped whole");
 	assert.equal(negatives.highestValue, -1, "the JS scan starts at -1, so negatives never win");
-	// The C++ GetHighestValue seeds from the last pair and would answer -2 here (IDSImporter.cpp:100–112).
+	// The C++ GetHighestValue seeds from the last pair and would answer -2 here (IDSImporter.cpp:100–115).
 });

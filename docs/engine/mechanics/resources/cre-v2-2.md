@@ -1,6 +1,6 @@
 # CRE V2.2 (IWD2) — the record, as three sources describe it
 
-[Offset chain + refusal test](../../../tests/resources/cre-v2-2.test.js) · [CRE V1.0](cre-v1.md) · [Specification](../index.md)
+[Offset chain + refusal test](../../../tests/resources/cre-v2-2.test.js) · [Oracle + NI chain](../../../tests/resources/cre-v2-2.oracle.test.js) · [CRE V1.0](cre-v1.md) · [Specification](../index.md)
 
 **Status: spec only — the reader is not ported yet.** Phase 7 item 2 splits into three sub-items
 (see [`../remaining-parts-plan.md`](../../remaining-parts-plan.md) §10): 2a this document, 2b the reader
@@ -97,16 +97,25 @@ are the field widths; `skip` marks bytes GemRB seeks past.
 ## 3. The offset table and the sections (GemRB `CREImporter.cpp:1626–1681`)
 
 From **946** — immediately after the 6-byte class/class-mask skip, and the same offset in both
-sources — come **72 dwords** of spell-page offsets: `[class][level]` for 7 classes × 9 levels, then the
-8th class (domain) × 9; then the same 72 counts (`:1626–1643`). Then six dwords for the innate / song / shape pages (offset + count each), then
-`ItemSlotsOffset`, `ItemsOffset`, `ItemsCount`, `EffectsOffset`, `EffectsCount`, then the dialog resref.
+sources — the eight spell-book arrays are stored as **four runs, not two**: the seven classic books'
+offsets (63 dwords, 946–1197), their counts (63 dwords, 1198–1449), the domain book's 9 offsets
+(1450–1485), then its 9 counts (1486–1521) (`CREImporter.cpp:1627–1643`). NearInfinity prints the
+same split (`CreResource.java:1399–1401` bard offsets at `946 + i*4` and counts at `1198 + i*4`,
+`:1490–1492` domain at `1450`/`1486`). The arrays are indexed `[type × 9 + level]`, so the domain
+entries occupy slots 63–71 of the same array; a file with 72 offsets and then 72 counts would put
+the first domain offset where the oracle reads the first classic count, which is why the §2b reader
+must copy the oracle's order. Then six dwords from **1522** for the innate / song / shape pages
+(offset + count each), then `ItemSlotsOffset` (1546), `ItemsOffset` (1550), `ItemsCount` (1554),
+`EffectsOffset` (1558), `EffectsCount` (1562), then the dialog resref at **1566**.
 A spell page is `count × 16` bytes (`Iwd2Spell`: index, total count, memorised count, 4 bytes skipped —
 `GetIWD2Spellpage`, `CREImporter.cpp:1401–1461`) plus two trailing dwords (slot counts). Items are 50 bytes
 (`ReadInventory(act, 50)`, `CREImporter.cpp:1088–1146`), effects are the generic V1/V2 effect blocks.
 
 `GetIWD2Spellpage` resolves each index through `ResolveSpellIndex(spellindex, level, type, kit)`; an
-unresolved index is a **logged error** (`CREImporter.cpp:1416–1419`), not a silent skip. That resolver is not ported
-either, so 2b inherits it.
+unresolved index is a **logged error** (`CREImporter.cpp:1416–1419`), not a silent skip. The port
+already carries the six spell tables and the name-based half of this (`FindSpellType`/`FindSpell`,
+`plugins/CREImporter/CREImporter.js:191–384`), but not the index resolver, so 2b inherits only that
+one function.
 
 ## 4. The tail: one word, not two (settled 2026-12-13)
 
@@ -123,7 +132,10 @@ agree, and this page no longer claims an open question it does not have.
 
 What this changes for 2b: nothing structural (the offsets are the ones §2 lists), but the record no
 longer needs a real IWD2 sample to _settle_ the tail. A future master that adds or removes a read in
-`GetActorIWD2` will break the §2 offset chain, which the page's test re-derives on every run.
+`GetActorIWD2` will break the §2 offset chain: the [oracle chain
+test](../../../tests/resources/cre-v2-2.oracle.test.js) re-sums `GetActorIWD2`'s own read statements
+(including the 63/63/9/9 section runs) and then checks that NearInfinity prints the same bytes, so
+these numbers are not the page grading itself.
 
 ## 5. What V2.2 must NOT inherit (rule 15)
 

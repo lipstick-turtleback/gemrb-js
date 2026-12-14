@@ -156,6 +156,8 @@ Every header had language zero and B = 18 + 26 × N. Every span ended within the
 | BG2:EE       | 9e685225ff3c3436a8a35fa7022550620d24a92efe35436a062c02955d9f0952 |
 | IWD:EE       | d7fd154738fffe00f5d5956324603dfc558af46ee57a76886cd5516b914126c7 |
 
+GemRB's own `unhardcoded/bgee/strings.2da` is a row-to-strref map rather than authored text: 200 rows, one numeric cell each, and 28 of those cells are at or above the base table's 34 000 entries (the largest is 73 545). Those strings live in SoD's `dlc/sod-dlc.zip`, which ships `mod.key` and a per-language `dialog.tlk`; neither GemRB nor the port mounts a DLC archive, so those 28 lookups miss on both. The port's vendored copy of the table carries the same 200 cells and the same 28 over-range strrefs. Ledger BGE-1.
+
 ## Port boundaries
 
 The [JavaScript importer](../../../../packages/engine/src/plugins/TLKImporter/TLKImporter.js) separates parseTlkSync, getEntrySync, getStringSync and resolved getString. The parser checks directory and base bounds. The raw decoder defaults to Windows-1252 when called without an encoding. The resolved base path tests entry.text for emptiness where C++ tests byte length. A synthetic sound-only row of positive length with mask 2 can distinguish these conditions if the service supplies empty text. No sampled row combined a named sound, mask 2, positive length and a clear text bit. The [byte fixtures](../../../tests/resources/talk-tables.test.js) build that synthetic row and pin the port's early return, so the deviation is visible the day the engine stops having it.

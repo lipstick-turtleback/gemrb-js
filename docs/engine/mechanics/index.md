@@ -33,7 +33,7 @@ For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/READM
 | 5        | [Inventory, equipment, and loot](items/inventory.md)                      | Item records, charges, stacking, wielding, worn effects, containers, random treasure, and consumables.                                                          |
 | 6        | [Merchants, inns, and temples](items/commerce.md)                         | Buy/sell prices, stock and restrictions, identification, stealing, drinks, rooms, cures, and donations.                                                         |
 | 7        | [Dialogue, quests, and advancement](characters/progression.md)            | Scripted choices, recruitment, journal entries, XP sharing, level-up, class progression, and reputation.                                                        |
-| 8        | [Saving and restoring a campaign](persistence/campaign-state.md)          | Save eligibility, autosave, quicksave, area state, portable files, and the state that survives reload.                                                          |
+| 8        | [Saving and restoring a campaign](persistence/campaign-state.md)          | Save eligibility, autosave, quicksave, area state, save slots and files, and the state that survives reload.                                                    |
 | 9        | [Rendering the game world](presentation/rendering.md)                     | Tiles, EE water composition, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB.                                         |
 
 ## How to verify a rule
@@ -83,7 +83,7 @@ covered twice, merge it into one page instead of adding a second.
 | [INI files](resources/ini-format.md)                | Section parsing, duplicate precedence, typed values and comment dialects                                             |
 | [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements                                         |
 | [Game data tables](resources/game-data-tables.md)   | `GameData` table cache: `FindTableValue`, resref tables, fists, area aliases, spell protections, item sounds and use |
-| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)                                                   |
+| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3152 of 3155 demo, 4733 of 4735 BG2:EE)                           |
 | [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                                           |
 | [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)                                               |
 | [SPL spells](resources/spl-format.md)               | SPL V1/V2 header, ability and casting-effect tables, flag normalization, BG2:EE archive observations                 |
@@ -132,13 +132,13 @@ covered twice, merge it into one page instead of adding a second.
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | [Spellcasting](magic/spellcasting.md)                        | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and status changes. |
 | [Spellbook and learning](magic/spellbook-and-learning.md)    | known/memorized bookkeeping, learn/scribe rules                                                           |
-| [Casting time](magic/casting-time.md)                        | casting-time initiative, speed factor, interruption window                                                |
+| [Casting time](magic/casting-time.md)                        | mental speed and the CastingSpeedModifier cap in SpellCast's casting-time computation                     |
 | [Time Stop](magic/time-stop.md)                              | Opcode 231, duration preparation, owner immunity, projectile suspension and expiry                        |
 | [Sequencer and contingency windows](magic/casting-window.md) | GUIMG sequencer and contingency editors, stored-spell confirmation, `CountEffects`                        |
 | [Spell disruption](magic/spell-disruption.md)                | hit/damage disruption, concentration checks                                                               |
 | [Spell protection](magic/spell-protection.md)                | spell protections, op 146/147 interactions, spell shield                                                  |
 | [Spell cast opcode](magic/spell-cast-opcode.md)              | Spell:Cast (op 146) forced casts via the action bridge                                                    |
-| [Wild surge](magic/wild-surge.md)                            | wild surge roll, surge table, Nahal's reckoning                                                           |
+| [Wild surge](magic/wild-surge.md)                            | wild surge roll, wildmag.2da surge table, EFFECT_TAMING opcodes, HandleHardcodedSurge                     |
 | [Effects](magic/effects.md)                                  | effect record, timing modes, queue lifecycle, opcode dispatch                                             |
 | [Projectiles](magic/projectiles.md)                          | PRO decode, flight, impact, cast-through-projectile                                                       |
 
@@ -169,10 +169,10 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Saving and loading
 
-| Chapter                                         | Scope                                                                                                  |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [Campaign state](persistence/campaign-state.md) | Save eligibility, autosave, quicksave, area state, portable files, and the state that survives reload. |
-| [Save files](persistence/save-files.md)         | save dir layout, GAM/ARE/WMP, compression, port round-trip                                             |
+| Chapter                                         | Scope                                                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [Campaign state](persistence/campaign-state.md) | Save eligibility, autosave, quicksave, area state, save slots and files, and the state that survives reload. |
+| [Save files](persistence/save-files.md)         | save dir layout, GAM/ARE/WMP, compression, port round-trip                                                   |
 
 ### Rendering, animation and media
 

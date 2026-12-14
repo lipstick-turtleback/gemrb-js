@@ -69,7 +69,7 @@ if (game.end !== 0xffffffff || queries(game, b).remaining !== 15) throw Error("w
 
 ### Signedness
 
-`FXOpcodes.cpp:6442` computes the deadline in `ieDword` arithmetic: `adjDuration = (Duration − GameTime)/2 + GameTime`. The subtraction wraps at 32 bits, the halving is an unsigned shift (so `0xFFFFFFFF` becomes `0x7FFFFFFF`, not −0.5), and the add wraps again — [Game.timeStop](../../../../packages/engine/src/core/Game.js) narrows the stored end the same way. A duration below the current game time therefore installs a stop roughly 2³¹ ticks long, which is what the original does; the [JS handler](../../../../packages/engine/src/plugins/FXOpcodes/handlers.js) runs the same three 32-bit operations, `>>> 0`, `>>> 1`, `>>> 0`, in that order.
+`FXOpcodes.cpp:6442` computes the deadline in `ieDword` arithmetic: `adjDuration = (Duration − GameTime)/2 + GameTime`. The subtraction wraps at 32 bits, the halving is an unsigned shift (so `0xFFFFFFFF` becomes `0x7FFFFFFF`, not −0.5), and the add wraps again — [Game.timeStop](../../../../packages/engine/src/core/Game.js) narrows the stored end the same way. A duration below the current game time therefore installs a stop roughly 2³¹ ticks long, which is what the original does; the [JS handler](../../../../packages/engine/src/plugins/FXOpcodes/handlers.js) runs the same three 32-bit operations, `>>> 0`, `>>> 1`, `>>> 0`, in that order (**CLK-1**, fixed; the table below is pinned literal-by-literal by [the chapter test](../../../tests/magic/time-stop.test.js) against a BigInt evaluation of the C++ expression).
 
 |          G |   D |        end | Interpretation                                  |
 | ---------: | --: | ---------: | ----------------------------------------------- |

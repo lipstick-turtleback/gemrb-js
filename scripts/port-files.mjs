@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadManifest } from "./manifest-io.mjs";
+import { comparable } from "./table-compare.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const engine = "packages/engine/src";
@@ -240,7 +241,7 @@ for (const [name, rows] of groups) {
 }
 const output = `${lines.join("\n")}\n`;
 if (check) {
-	if (readFileSync(report, "utf8") !== output)
+	if (comparable(readFileSync(report, "utf8")) !== comparable(output))
 		throw new Error("File index is stale. Run npm run port:files.");
 } else {
 	writeFileSync(report, output);
