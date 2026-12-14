@@ -251,7 +251,8 @@ export const OWNERSHIP = { depth: 6, budget: 4000 };
  * @param {Map<string, {targets?: {target: string}[], tests: Set<string>}>} records
  * @param {{root?: string, depth?: number, budget?: number,
  *   read?: (path: string) => string | null}} [options]
- * @returns {{claims: number, imports: number, oracle: number, replacement: number, other: number,
+ * @returns {{claims: number, imports: number, oracle: number, replacement: number,
+ *   indirect: number, unpinned: number,
  *   flagged: {entry: string, target: string, test: string, bucket: string}[],
  *   files: number, budgetHit: boolean, depth: number}}
  */
@@ -348,15 +349,28 @@ export function ownership(records, options = {}) {
 		}
 		return seen;
 	};
-	const buckets = { claims: 0, imports: 0, oracle: 0, replacement: 0, other: 0 };
+	const buckets = {
+		claims: 0,
+		imports: 0,
+		oracle: 0,
+		replacement: 0,
+		indirect: 0,
+		unpinned: 0,
+	};
 	const flagged = [];
 	for (const [entry, record] of records) {
 		const declared = record.targets?.[0]?.target;
 		// A manifest path is repo-relative: resolve it against `root`, not the process CWD, or a
 		// fixture root would compare against the real tree.
 		const target = declared ? normalize(resolve(root, declared)) : null;
-		for (const test of record.testPaths ?? record.tests) {
-			if (!existsSync(test)) continue;
+		const tests = [...(record.testPaths ?? record.tests)].filter((test) => existsSync(test));
+		// Is the record pinned at all — does *any* listed test reach its target? A test that does
+		// not is an integration listing when the answer is yes (a platform test on the engine plugin
+		// it drives) and the record's only defect when the answer is no. Measured in wave 20: 27 of
+		// the 29 such claims sit on records that already list a reaching test; 3 do not, on two
+		// records (`plugins/SDLVideo/SDLVideo.cpp`, `.h`).
+		const pinned = target && tests.some((test) => reachable(test).has(target));
+		for (const test of tests) {
 			buckets.claims++;
 			if (target && reachable(test).has(target)) {
 				buckets.imports++;
@@ -371,7 +385,9 @@ export function ownership(records, options = {}) {
 				? "oracle"
 				: stub.includes("Readiness: replaced")
 					? "replacement"
-					: "other";
+					: pinned
+						? "indirect"
+						: "unpinned";
 			buckets[bucket]++;
 			flagged.push({ entry, target: declared ?? "", test, bucket });
 		}
@@ -451,8 +467,13 @@ function main(argv) {
 		);
 	} else {
 		console.log(
-			`check-manifest-test-refs: ownership (report-only, depth ${closure.depth}): ${closure.imports} of ${closure.claims} listed test claim(s) import their target, ${closure.oracle} name only the oracle basename, ${closure.replacement} point at a stub documenting a replacement, ${closure.other} reach neither`,
+			`check-manifest-test-refs: ownership (report-only, depth ${closure.depth}): ${closure.imports} of ${closure.claims} listed test claim(s) import their target, ${closure.oracle} name only the oracle basename, ${closure.replacement} point at a stub documenting a replacement, ${closure.indirect} are integration listings on an already-pinned record, ${closure.unpinned} leave their record pinned only indirectly`,
 		);
+		// The last figure is the only actionable one. It is printed with the claim, never judged:
+		// the ownership question stays a measurement, but a reader should not have to rerun the
+		// closure to find out which records it names.
+		for (const row of closure.flagged.filter((claim) => claim.bucket === "unpinned").slice(0, 5))
+			console.log(`  unpinned: ${row.entry} lists ${row.test}, which does not reach ${row.target}`);
 	}
 	return 0;
 }

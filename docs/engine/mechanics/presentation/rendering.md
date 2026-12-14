@@ -1,6 +1,6 @@
 # Rendering the game world
 
-[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
+[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [EE water vs upstream as pixels](../../../tests/presentation/rendering.water.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
 
 How an area is drawn, layer by layer, and where the port departs from GemRB to
 render the original data correctly. This page is the maintained source for rendering
@@ -54,8 +54,23 @@ As draw calls (`TileOverlay.drawEEWaterOverlay`):
 
 Cells with no secondary are open water: their primary is fully opaque and the water
 draws at half over it, in the port, in GemRB and in NearInfinity alike. Classic 8-bit
-tiles and BG1's path keep GemRB's order. Pinned by `r2334-ee-water-grey.test.js` (pixel
-results through the SDL driver) and checked live in AR0300. Records: WATER-1,
+tiles and BG1's path keep GemRB's order.
+
+What the two orders measure on the _same_ 64×64 cell — terrain opaque in one 8-px zone, a
+secondary-only hole in the next, an empty hole in the third
+([`rendering.water.test.js`](../../../tests/presentation/rendering.water.test.js)):
+
+| zone                         | upstream (`DrawOverlay`) | the port's compose    |
+| ---------------------------- | ------------------------ | --------------------- |
+| terrain opaque (primary)     | `128, 0, 127` (washed)   | `255, 0, 0` (terrain) |
+| primary clear, secondary set | `0, 255, 0` (mask wins)  | `0, 127, 128` (half)  |
+| both clear                   | `0, 0, 127`              | `0, 0, 255` (water)   |
+
+The upstream column is the artefact: a 50 % water sheet over the whole square, so even
+opaque terrain reads half blue. Pinned by `r2334-ee-water-grey.test.js` (pixel results
+through the SDL driver), by `rendering.water.test.js` (the contrast above, the branch
+predicate — `format.Bpp > 1`, a slot-1 animation, `LAYERED_WATER_TILES` — and the three
+blits with their flags), and checked live in AR0300. Records: WATER-1,
 [audit](../../archive/audits/audit-ee-water-grey-2026-12-12.md).
 
 ## Grey and sepia (pause, Time Stop, dreams)

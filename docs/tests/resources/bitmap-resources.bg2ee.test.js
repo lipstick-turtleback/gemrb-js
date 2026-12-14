@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Installed-data pins for docs/engine/mechanics/resources/bitmap-resources.md:
-// the MOS signature split (most of the install is not MOSCV1) and the BAM
-// container census, plus the BAM V2 cycle count parsed through the real reader.
+// the MOS signature split (most of the install is not MOSCV1), the BAM container
+// census, the BAM V2 cycle count parsed through the real reader, and the shipped
+// BOLT.BAM whose header, cycle table and palette the page quotes byte for byte.
 // Headers are read at each entry's offset so the census stays a few MB of I/O;
 // only the 1,027 V2 files are parsed in full.
 import assert from "node:assert/strict";
@@ -97,4 +98,61 @@ test("stock BG2:EE: 617 MOS files (431 V1, 162 V2, 24 MOSCV1) and 17,188 BAMs", 
 	assert.deepEqual(bam, { BAMCV1: 15104, "BAM V1": 1057, "BAM V2": 1027 }, "BAM container split");
 	assert.equal(v2Files, 1027, "BAM V2 files parsed");
 	assert.equal(v2Frames, 3740, "cycle-logical frames across the BAM V2 files");
+});
+
+test("stock BG2:EE BOLT.BAM: the page's V1 header, cycle and palette numbers, re-read", {
+	skip: process.env.GRB_TEST_EE === "0" ? "BG2:EE explicitly disabled" : false,
+}, async () => {
+	const base = fileURLToPath(new URL(ROOT, import.meta.url));
+	const fs = new NodeFilesystem(base);
+	const opened = await fs.open("chitin.key");
+	const key = await parseChitinKey(opened).finally(() => opened.close());
+	const bolts = [...key.resources.values()].filter(
+		(row) => row.resRef === "BOLT" && row.type === SClassID.IE_BAM_CLASS_ID,
+	);
+	assert.equal(bolts.length, 1, "exactly one BOLT BAM in the KEY");
+	const { bifIndex } = splitLocator(bolts[0].locator);
+	const name = key.bifs[bifIndex].name;
+	const dir = await directoryOf(fs, name);
+	const entry = dir.get(bolts[0].locator & 0x3fff);
+	assert.ok(entry, "BOLT resolves in its archive");
+	const file = await fs.open(name);
+	let bytes;
+	try {
+		bytes = await file.read(entry.offset, entry.length);
+	} finally {
+		await file.close();
+	}
+	// The page's opening sentence: a 2,745-byte BAM V1 with 30 frames and 5 cycles.
+	assert.equal(entry.length, 2745, "file length");
+	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	assert.equal(String.fromCharCode(...bytes.subarray(0, 8)), "BAM V1  ");
+	assert.equal(dv.getUint16(8, true), 30, "frame count at 8");
+	assert.equal(dv.getUint8(10), 5, "cycle count at 10");
+	assert.equal(dv.getUint8(11), 0, "transparent index at 11");
+	assert.equal(dv.getUint32(12, true), 24, "frame table at 24");
+	// Literal offsets, not the importer's own arithmetic: 24 + 12·30 + 4·5 and 404 + 256·4.
+	assert.equal(dv.getUint32(16, true), 404, "palette at 24 + 12·30 + 4·5");
+	assert.equal(dv.getUint32(20, true), 1428, "FLT at 404 + 1024");
+	assert.deepEqual([...bytes.subarray(404, 408)], [0, 255, 0, 0], "palette[0] is 00 ff 00 00");
+	// The five 4-byte cycle entries sit at 384 and start their six frames six apart.
+	const cycles = [];
+	for (let c = 0; c < 5; c++) {
+		const at = 384 + 4 * c;
+		cycles.push([dv.getUint16(at, true), dv.getUint16(at + 2, true)]);
+	}
+	assert.deepEqual(cycles, [
+		[6, 0],
+		[6, 6],
+		[6, 12],
+		[6, 18],
+		[6, 24],
+	]);
+	// The reader agrees with the raw bytes it is given.
+	const parsed = parseBamSync({ name: "BOLT", bytes }, { compression: { inflateSync } });
+	assert.equal(parsed.frames.length, 30);
+	assert.deepEqual(
+		parsed.cycles.map((c) => [c.framesCount, c.firstFrame]),
+		cycles,
+	);
 });

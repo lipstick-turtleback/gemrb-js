@@ -1,6 +1,6 @@
 # MOS and BAM resources backed by PVRZ
 
-[Format fixtures](../../../tests/resources/bitmap-resources.test.js) · [BG2:EE census](../../../tests/resources/bitmap-resources.bg2ee.test.js) · [Specification](../index.md) · [Window drawing](../interface/window-drawing.md)
+[Format fixtures](../../../tests/resources/bitmap-resources.test.js) · [BAM layout](../../../tests/resources/bitmap-resources.bam-layout.test.js) · [BG2:EE census](../../../tests/resources/bitmap-resources.bg2ee.test.js) · [Specification](../index.md) · [Window drawing](../interface/window-drawing.md)
 
 GemRB opens a CHU window's background through its MOS image resource when the
 window's background flag is set
@@ -88,9 +88,39 @@ corrupt file). The retail install's 17,188 BAMs are 15,104 `BAMCV1` containers, 
 gives 5,824,900 frames, 35,285 of them `0xffff` holes, and no error; the 1,027 BAM V2
 files carry 3,740 cycle-logical frames and take the PVRZ block path instead.
 
+## BAM V1 header, frame and cycle layout
+
+GemRB `plugins/BAMImporter/BAMImporter.cpp:46–110`. Offsets are relative to the structure the row
+names; all little-endian.
+
+| Structure       | Layout                                                                                                                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header, 24      | 0 signature `BAM V1  `, 8 frame count u16, 10 cycle count u8, 11 transparent palette index u8, 12 frame-table offset u32, 16 palette offset u32, 20 frame-lookup (FLT) offset u32                         |
+| Frame, 12       | 0 width u16, 2 height u16, 4 origin x s16, 6 origin y s16, 8 data offset u32 whose **bit 31 clear means RLE** (`frame.RLE = (offset & 0x80000000) == 0`, `:84`) and whose low 31 bits are the byte offset |
+| Cycle, 4        | 0 frame count u16, 2 first logical frame u16 — for both versions (`:97–98`), so a cycle entry is four bytes, not twelve                                                                                   |
+| Palette, 1 024  | 256 entries of blue, green, red, alpha; an alpha byte of 0 is stored as 255 (`:110–119`), so the palette itself cannot express transparency                                                               |
+| FLT, 2 per slot | one u16 per cycle-logical frame, mapping it to a physical frame; `0xffff` is `index_t(-1)` (see [the lookup slots](#bam-frame-lookup-slots-and-0xffff))                                                   |
+
+The transparent pixel is the header's **byte 11** (`CompressedColorIndex`), not a palette colour and
+not the palette's alpha byte: it is handed to the RLE and paletted pixel formats
+(`BAMImporter.cpp:152,164,170`), and the port's `applyPalette` gives that index alpha 0 while keeping
+its palette RGB — measured on the fixture, index 0 decodes to `0, 255, 0, 0`, not to black. Dimensions are
+unsigned and origins signed (`core/Streams/DataStream.cpp:76–96`, `BAMImporter.cpp:78–79`), so a frame
+may sit at a negative origin.
+
+**Measured on stock BG2:EE `BOLT.BAM`** (a `BAM V1`, 2 745 bytes): frame count 30 at offset 8, cycle
+count 5 at 10, frame table at 24, palette at 404 = 24 + 12·30 + 4·5, FLT at 1 428 = 404 + 1 024, and
+the five cycles at 384 read `(6,0) (6,6) (6,12) (6,18) (6,24)` — six frames each, first frames
+ascending by six. The palette's first entry is `00 ff 00 00`, the pure green an index-0 entry
+usually is. [The layout fixture](../../../tests/resources/bitmap-resources.bam-layout.test.js)
+writes every field by hand and [the BG2:EE census](../../../tests/resources/bitmap-resources.bg2ee.test.js)
+re-reads the same numbers from the installed file.
+
 ## BAM V2 sprite frames
 
-The BAM V2 header gives the frame, cycle and block-table sizes and offsets.
+The BAM V2 header is **32 bytes**: 0 signature `BAM V2  `, 8 frame count u32, 12 cycle count u32,
+16 block count u32, 20 frame-table offset, 24 cycle-table offset, 28 block-table offset
+(`BAMImporter.cpp:43–70`). It carries the frame, cycle and block-table sizes and offsets.
 Each frame stores its origin and dimensions plus a start index and count into
 the shared block table (`plugins/BAMImporter/BAMImporter.cpp:39–99`).
 Both BAM versions read unsigned 16-bit dimensions and signed 16-bit frame

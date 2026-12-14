@@ -1,6 +1,6 @@
 # Casting time (mental speed + CastingSpeedModifier) — BG2
 
-[Executable tests](../../../tests/magic/casting-time.test.js) · [Round-size pin](../../../tests/magic/casting-time.rounds.test.js) · [Aura cooldown](../../../tests/magic/casting-time.aura.test.js) · [Spellcasting](spellcasting.md) · [Specification](../index.md)
+[Executable tests](../../../tests/magic/casting-time.test.js) · [Round-size pin](../../../tests/magic/casting-time.rounds.test.js) · [Aura cooldown](../../../tests/magic/casting-time.aura.test.js) · [Shipped op-189 census](../../../tests/magic/casting-time.corpus.test.js) · [Corpus counts](../../../tests/magic/casting-time.corpus.test.js) · [Spellcasting](spellcasting.md) · [Specification](../index.md)
 
 Oracle: `core/Scriptable/Scriptable.cpp:1346–1414` (`Scriptable::SpellCast`),
 `core/Scriptable/Scriptable.cpp:1626–1642` (`Scriptable::AuraPolluted`),
@@ -42,11 +42,17 @@ if instant: duration = 0                                        # :1380–1382
   `MENTALSPEED −2` (`fx_set_slowed_state`, `FXOpcodes.cpp:2247,2268`), so a slowed caster takes
   longer.
 - **CastingSpeedModifier cap**: an op-189 effect with `Parameter2 == 2` caps the
-  casting time at `Parameter1`; on that branch mental speed is NOT subtracted. The code calls the
-  parameter the home of the BGEE2 casting-time cap (`FXOpcodes.cpp:5561–5563`). How many retail
-  records actually carry `Parameter2 == 2` is **not measured here** — the demo install keeps its
-  spells inside BIFs and no wave has decoded its whole corpus — so the page pins the arithmetic,
-  not the reach.
+  casting time at `Parameter1`; on that branch mental speed is NOT subtracted
+  (`FXOpcodes.cpp:5561–5563`). **The cap never fires on shipped data**: a full decode of both
+  installed discs — every one of BG2:EE's 1 648 SPL and 2 867 ITM records, and the demo's 965 SPL
+  and 1 941 decodable ITM records — finds **fifteen** op-189 effects (eight on BG2:EE, seven on the
+  demo) and **all fifteen carry `Parameter2 == 0`** (type 1: zero; type 2: zero). The carriers are `MARW201` (four headers,
+  +1…+4), `SPWM104` (−2, i.e. `0xfffffffe`), `AMUL21` (+1), `DWCHAN01` (+1) and `WA2ROBE` (+4);
+  the demo has the same spell-side five and the first two items. The census, its method and the
+  command that reprints it are
+  [`casting-time.corpus.test.js`](../../../tests/magic/casting-time.corpus.test.js). The arm
+  therefore exists for mods and for EE content the two discs do not carry — it is code the discs
+  never exercise.
 - The clamp is `[0, 10]`; `round_size` comes from `gametime.2da` (the vendored
   `unhardcoded/bg2` copy) — **90** ticks on BG2:EE (6 s × 15 Hz), so casting time
   N → `N × 9` ticks. Non-actors use the signed header time directly, unclamped.
@@ -57,7 +63,16 @@ if instant: duration = 0                                        # :1380–1382
 
 `fx_castingspeed_modifier` (FXOpcodes.cpp:5557–5564) is `STAT_MOD(IE_MENTALSPEED)` =
 `NewStat(MENTALSPEED, Parameter1, Parameter2)` (EffectQueue.h:101) and returns
-`FX_APPLIED`. The `param2==2` casting-time cap is handled "in the user"
+`FX_APPLIED`. **`Parameter2` is not a bespoke enum here — it is the shared `NewStat` modifier
+type** (`MOD_ADDITIVE` 0, `MOD_ABSOLUTE` 1, `MOD_PERCENT` 2, `Actor.h:62–64`; the switch is
+`Actor.cpp:3404–3425`), which is why the same field both rewrites `IE_MENTALSPEED` and selects the
+casting-time cap. IESDP documents the three types from the player's side
+(`_opcodes/op189.html`): 0 increments the stat, 1 sets every spell's casting time to the value,
+2 caps a casting time that is above it. Two deviations follow, and neither is on the discs:
+GemRB only ever looks at the `Parameter2 == 2` record — a type-1 record changes
+`IE_MENTALSPEED` and nothing else, so IESDP's "set every spell" is not implemented as such — and
+the cap arm additionally requires `max < 10` (`Scriptable.cpp:1370`), a guard IESDP does not
+state. The `param2==2` casting-time cap is handled "in the user"
 (SpellCast above), not in the handler. Port: `fxCastingSpeed`
 (`plugins/FXOpcodes/handlers.js:1578`, registered under the descriptor name
 `"CastingSpeedModifier"` at `:6040`) calls `STAT_MOD(target, IE_MENTALSPEED, fx)`,

@@ -1,6 +1,6 @@
 # CRE V1.0 (classic BG2/BG1 creature files)
 
-[Layout fixtures](../../../tests/resources/cre-v1.test.js) · [BG2:EE census](../../../tests/resources/cre-v1.bg2ee.test.js) · [Oracle offset walk](../../../tests/resources/cre-v1.oracle.test.js) · [V2.2/IWD2 records](cre-v2-2.md) · [Specification](../index.md)
+[Layout fixtures](../../../tests/resources/cre-v1.test.js) · [Shipped records](../../../tests/resources/cre-v1.demo-record.test.js) · [BG2:EE census](../../../tests/resources/cre-v1.bg2ee.test.js) · [Oracle offset walk](../../../tests/resources/cre-v1.oracle.test.js) · [V2.2/IWD2 records](cre-v2-2.md) · [Specification](../index.md)
 
 Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp` (master) —
 `GetActorBG` starts at `CREImporter.cpp:1286` — cross-checked against IESDP
@@ -141,6 +141,13 @@ same bytes).
 GemRB reads exactly this sequence (`:1385-1398`); the fixed block ends at
 0x2d4 = start of the first section.
 
+Two shipped records keep this table honest from the data side:
+[the demo records test](../../../tests/resources/cre-v1.demo-record.test.js)
+reads `DSTHIEF` (1 176 B, V1.1) and `GNOLLSU` (1 116 B) through the real KEY and
+BIFF readers and checks the eleven dwords above literally —
+`[724, 0, 724, 17, 996, 0, 1096, 996, 5, 996, 0]` for the first — so a moved
+column or a wrong stride fails there without any fixture being consulted.
+
 A new `Cre` uses GemRB's classic write order of known spells, spell
 pages, memorized spells, inventory slots and items, then effects
 (`CREImporter.cpp:2749–2775`). Empty sections still receive offsets.
@@ -255,9 +262,13 @@ that is a single space). `ReadResRef`/`ReadVariable` rtrim those bytes
 (`DataStream.h:142`, `String.h:89–98`), so the decoded value cannot carry them
 and re-encoding writes NULs where the file had 0x20 — which is what upstream's
 `WriteResRef` does too, so the codec cannot be "fixed" without breaking the
-reader's own law. Measured: 3 demo records (`GNOLLSU`, `PPSHAD01`, `SEVPAT02`)
-and 2 stock BG2:EE records (`GNOLLSU`, `PPSHAD01`) differ **only** by that
-rewrite; every other byte of every other record matches.
+reader's own law. The first shape is real: `GNOLLSU`'s General script at 0x260
+is the bytes `None  \0\0` and re-serializes as `None\0\0\0\0`, the only two
+bytes of that record that move ([shipped records
+test](../../../tests/resources/cre-v1.demo-record.test.js)). Measured: 3 demo
+records (`GNOLLSU`, `PPSHAD01`, `SEVPAT02`) and 2 stock BG2:EE records
+(`GNOLLSU`, `PPSHAD01`) differ **only** by that rewrite; every other byte of
+every other record matches.
 
 Guarantees: every uninterpreted byte region (0x84 block, 0x243 byte, 0x276
 bytes, script-name trailing bytes, effect filler) is kept verbatim; sections

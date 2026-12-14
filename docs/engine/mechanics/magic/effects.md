@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`,
 `core/Scriptable/Actor.cpp` (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -108,17 +108,27 @@ There is no second offset list to consult. The port decodes a record into one
 plain object per effect (`decodeCreEffect`,
 `packages/engine/src/plugins/EFFImporter/EFFImporter.js`), so the table above is
 the only place the offsets exist; the names it produces (`parameter1`,
-`timingMode`, `isVariable`, …) are the ones quoted throughout this page. Those
-key names are not asserted as a list anywhere. Most of them are pinned
-**transitively**: a fixture that reads a field spells the key this page spells, so
-a renamed key fails the fixture that drives it. Five are not, because no other
-fixture reads them — `unknown2`, `jeremyIsAnIdiot`, `variableRaw`,
-`variableName` and `trailingRaw` — and those five carry their own assertions in
-[`effects.records-standalone.test.js`](../../../tests/magic/effects.records-standalone.test.js):
-the high half of the timing-mode dword at `0x1e` (`EFFImporter.cpp:128–129`), the
-`0x48` dword (`:143`), the 32-byte window the reader parses **or seeks over**
-(`:169–172`), the name it decodes there, and the sixty uninterpreted bytes at
-`0xcc` (`:183`).
+`timingMode`, `isVariable`, …) are the ones quoted throughout this page. The key
+set itself is now a literal: `decodeCreEffect` returns **18** names for a V1 entry
+and **44** for a V2 one, and
+[`effects.keys.test.js`](../../../tests/magic/effects.keys.test.js) asserts both
+lists as sorted arrays, so a renamed or dropped field fails there instead of
+surviving as a silently-undefined property. That pin matters because the older
+"transitive" story was much weaker than it read: a name search over `docs/tests/**`
+and `packages/engine/test/**` finds nearly all 44, but a fixture that _writes_ the
+name into its own bytes, or into an `Effect` it builds, protects nothing. Measured
+as reads of a **decoded** object, only `variableRaw` and `variableName` are
+exercised outside this page's two records tests
+(`packages/engine/test/cre-decode.test.js:348–349`); every other name rests on
+[`effects.records.test.js`](../../../tests/magic/effects.records.test.js) for its
+offset and
+[`effects.records-standalone.test.js`](../../../tests/magic/effects.records-standalone.test.js)
+for the high half of the timing-mode dword at `0x1e` (`EFFImporter.cpp:128–129`),
+the `0x48` dword (`:143`), the 32-byte window the reader parses **or seeks over**
+(`:169–173`), the name it decodes there, and the sixty uninterpreted bytes at
+`0xcc` (`:183`). Two earlier revisions of this paragraph counted the unprotected
+names wrongly — first as none, then as five that included `variableRaw` and
+`variableName`, which `cre-decode.test.js` does read.
 
 ## 2. Timing modes (`core/Effect.h:33-48`)
 

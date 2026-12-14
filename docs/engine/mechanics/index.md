@@ -104,6 +104,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Fog of war](world/fog-of-war.md)                             | fog of war, exploration, visibility rays                                                               |
 | [Doors](world/doors.md)                                       | door state machine, bash/pick/disarm, art swap                                                         |
 | [Containers](world/containers.md)                             | ground containers, random treasure, TileMap pick law                                                   |
+| [World map](world/worldmap.md)                                | WMP records, area and link tables, reveal bits, distances, and the travel/encounter path               |
 
 ### Characters and progression
 

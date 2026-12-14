@@ -1,12 +1,14 @@
 # Rendering order & z-order (GemRB ground truth)
 
-[Executable tests](../../../tests/presentation/draw-order.test.js) · [Mechanics index](../index.md) · [Rendering](rendering.md)
+[Executable tests](../../../tests/presentation/draw-order.test.js) · [The composited frame as pixels](../../../tests/presentation/draw-order.composite.test.js) · [Mechanics index](../index.md) · [Rendering](rendering.md)
 
 How the original engine composes one world frame — background → entities →
 fog → text — and how actors/enemies/objects/items/spell effects are depth
-sorted. Dug once from `_blobs_/gemrb-master` on 2026-11-07 (cite paths are
-relative to its `gemrb/` dir). Per AGENTS.md rule 10 this replaces re-reading
-the C++ for these questions.
+sorted. Dug once from `_blobs_/gemrb-master` on 2026-11-07, spans re-checked
+2026-12-14 (cite paths are relative to its `gemrb/` dir; the ones without a
+`core/` prefix — `Scriptable/Actor.cpp`, `GUI/GameControl.cpp` — are relative
+to `gemrb/core/`). Per AGENTS.md rule 10 this replaces re-reading the C++ for
+these questions.
 
 ## Entry point
 
@@ -43,34 +45,35 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
 6. **The interleaved entity loop** (`Map.cpp:1024–1148`): actors, ground
    piles, area animations, scripted animations (spell VVC cells), projectiles
    and particles are merged **by height into a single painter pass** by
-   `SelectObject` (`Map.cpp:86–142`):
+   `SelectObject` (`Map.cpp:87–143`):
    - Actor depth key = **`Pos.y` — the feet row in world pixels**
-     (`Map.cpp:88–94`). _Not_ the searchmap cell row, _not_ the sprite top.
-   - Area animation key = `Pos.y + GetHeight()` (`Map.cpp:96–101`); a positive
+     (`Map.cpp:89–95`). _Not_ the searchmap cell row, _not_ the sprite top.
+   - Area animation key = `Pos.y + GetHeight()` (`Map.cpp:97–102`); a positive
      height (canopy trees, roofs) lets it cover actors standing south of it.
-   - Scripted (spell) animation key = `Pos.y` (`Map.cpp:103–108`); its
+   - Scripted (spell) animation key = `Pos.y` (`Map.cpp:104–109`); its
      `XOffset/YOffset/ZOffset` are orientation/height-relative
      (`ScriptedAnimation.h:110`) — e.g. `ZOffset = -1` puts an effect under
      an actor, `ZOffset = height` over it (`Scriptable/Actor.cpp:1347`,
      `2325`), `circleSize*20` for ground-sized glows
      (`core/GameScript/Actions.cpp:7378`), the PST `±9999` twins force a strict
      under/over pair (`plugins/PSTOpcodes/PSTOpcodes.cpp:267–279`).
-   - Projectile / particle key = `GetHeight()` (`Map.cpp:110–123`);
+   - Projectile / particle key = `GetHeight()` (`Map.cpp:111–124`);
      projectiles are inserted into the list already sorted by height
      (`Map.cpp:2474–2482`).
-   - **Ground piles — CORRECTED 2026-11-18** (re-read of `SelectObject`, `Map.cpp:86–142`): the
+   - **Ground piles — CORRECTED 2026-11-18** (re-read of `SelectObject`, `Map.cpp:87–143`): the
      function first returns `ACTOR` whenever the _candidate_ actor is `STATE_DEAD`, otherwise returns
      `PILE` whenever any pile remains, and only then compares heights. So piles paint **after the
      Display-queue/dead actors and before every living actor, area animation, scripted animation,
      projectile and particle** — i.e. a corpse lies _under_ the pile, and the pile lies under
      everything alive. (The in-code comment "piles should always be drawn last" refers to being picked
      _last_ by the selector, which makes them paint at the bottom of the live stack — not on top.)
+     The two limbs are `Map.cpp:126–128` (dead actor) and `:129–131` (any pile).
    - **Which actors paint at all** (`SetPriority`, `Map.cpp:2402–2431`; `GenerateQueues` `:2437–2463`):
      `Display` = active-and-twitching-idle actors, or inactive actors in `TWITCH`/`DIE` stance (draw only);
      `RunScripts` = scheduled actors (active, or activated now because visible / `ForceScriptCheck`);
      `Ignore` = everything else (**out of schedule, or dormant and unseen ⇒ not drawn**). Display-queue
-     actors get depth key `0` (`if (q) actorh = 0`, `:89–94`), so they precede all other objects. Ties between
-     object kinds resolve in the order projectile → spark → area anim → scripted anim → actor (`:133–141`).
+     actors get depth key `0` (`if (q) actorh = 0`, `:90–91`), so they precede all other objects. Ties between
+     object kinds resolve in the order projectile → spark → area anim → scripted anim → actor (`:136–141`).
    - Actor iteration: two priority queues — `Priority::RunScripts` (active)
      and `Priority::Display` (dead/idle, draw-only) (`Map.h:220–226`,
      `Map.cpp:2438–2463`). Each queue is sorted by `Pos.y` descending
@@ -182,6 +185,28 @@ overhead text, with the stencil dropped after the painter pass), the background
 override skipping terrain and outlines, and the ground circle's ellipse radii and
 bitmap path.
 
+[`docs/tests/presentation/draw-order.composite.test.js`](../../../tests/presentation/draw-order.composite.test.js)
+pins the same stack as **framebuffer pixels** through the software renderer, so a wrong
+order is a wrong colour: a 2×2-tile area whose terrain is one real `TileOverlay` colour,
+one real `AreaAnimation` at key 20 under the actor, an actor row at `Pos.y` 24, and a
+second animation whose `Pos.y` is 22 but whose height makes its key 62 — that canopy
+covers the actor only because the area-animation key is `Pos.y + height` (`Map.cpp:98`),
+which is the mutant that turns it red. A Display-queue actor on the same spot sorts as
+key 0 and disappears under the key-20 animation (`Map.cpp:91–92`). The second case drives
+the real `FogRenderer` over unexplored ground: the fog's opaque fills cover the terrain,
+and the overhead string is still white pixels because `DrawOverheadText` runs after the
+fog (`Map.cpp:1172–1173`) — move the call above the fog and the string goes black.
+
+What stays **unpinned**: `Actor::Draw`'s own part order (under-VVCs, circle, mirror/blur
+copies, shadow, body, over-VVCs, `Actor.cpp:8717–8850`). The port draws it, but observing
+the order needs avatar/BAM art plus a `CharAnimations` avatar row — and no headless test
+calls it today (grep `Actor.prototype.draw` under `packages/engine/test` finds only
+`drawActorSprite`), which leaves `DrawActorSprite`'s tint and blit
+(`packages/engine/test/actor-drawsprite.test.js`) and `DrawingRegion`'s maths
+(`r1576-actor-drawingregion.test.js`). What would make it checkable: a synthetic
+`shadows.2da` row and a one-frame avatar BAM through the same seam, then the pixel ladder
+above repeated for the part stack.
+
 Known deviations:
 
 - **Area animations are not hidden by WF_COVERANIMS walls.** This is the owner's product call
@@ -279,7 +304,7 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
   `GameControl::DrawSelf` (`GUI/GameControl.cpp:577`) draws the world with a single
   `area->DrawMap(viewport, fogRenderer, flags)` (`GUI/GameControl.cpp:591–592`).
 - **Terrain culling**: `Map::DrawMap` passes the viewport straight to
-  `TMap->DrawOverlays(viewport, rain, flags)` (`core/Map.cpp:975` →
+  `TMap->DrawOverlays(viewport, rain, flags)` (`core/Map.cpp:977` →
   `TileMap::DrawOverlays` `core/TileMap.cpp`), so only tiles intersecting the viewport
   are drawn. Wall stencils are likewise rebuilt only for `WallsIntersectingRegion(viewport)`
   (`core/Map.cpp:983–985`).
@@ -295,9 +320,9 @@ frame.h/2)` then `MoveViewportTo(viewport.origin + vpVector)` (`GUI/GameControl.
   (`GUI/GameControl.cpp:1727–1795`). On area
   load the camera is centered on the start position from `startare.2da`
   (`START_AREA`/`START_XPOS`/`START_YPOS`, `core/Game.cpp:425 LoadTable("startare")`).
-- **Zoom**: GemRB's EE-style zoom (`GetScalePercent` = 20 + 5 × zoomLevel, 25–160%,
-  `GUI/GameControl.cpp:2902–2913`) scales the viewport about its centre (`ScaleViewport`,
-  `Region::Scale`, :2476–2489). Since milestone 5 the camera is the ported GameControl's
+- **Zoom**: GemRB's EE-style zoom (`GetScalePercent` = 20 + 5 × zoomLevel,
+  `GUI/GameControl.cpp:2911–2914`; the 25–160 % clamp is `SetScalePercent` `:2902–2909`)
+  scales the viewport about its centre (`ScaleViewport`, `Region::Scale`, `:2476–2489`). Since milestone 5 the camera is the ported GameControl's
   viewport: the host sizes it to its canvas (`setFrameSize`) and scales the drawn world
   buffer by 100 / scale onto the canvas.
 

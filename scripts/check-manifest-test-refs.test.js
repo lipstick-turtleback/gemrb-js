@@ -222,11 +222,12 @@ test("the ownership closure buckets a claim three ways and judges none of them",
 		assert.equal(result.claims, 3);
 		assert.equal(result.imports, 1, "the test that imports the target");
 		assert.equal(result.oracle, 1, "the test whose header names the oracle file");
-		assert.equal(result.other, 1, "the test that does neither");
+		assert.equal(result.indirect, 1, "the test that does neither, on a record already pinned");
+		assert.equal(result.unpinned, 0);
 		assert.equal(result.budgetHit, false);
 		assert.deepEqual(
 			result.flagged.map((row) => row.bucket).sort(),
-			["oracle", "other"],
+			["indirect", "oracle"],
 			"only the two non-importing claims are flagged, and nothing fails",
 		);
 	} finally {
@@ -278,13 +279,50 @@ test("a target that is a generated stub documenting a replacement is its own buc
 		]);
 		const result = ownership(records, { root });
 		assert.equal(result.replacement, 1);
-		assert.equal(result.other, 0);
+		assert.equal(result.unpinned, 0, "a replacement stub is not an unpinned record");
 		assert.deepEqual(result.flagged, [
 			{
 				entry: "core/A.cpp",
 				target: "packages/pkg/src/stub.js",
 				test: join(root, "packages/pkg/test/other.test.js"),
 				bucket: "replacement",
+			},
+		]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a claim that reaches neither is unpinned only when no listed test reaches the target", () => {
+	const root = mkdtempSync(join(tmpdir(), "manifest-unpinned-"));
+	const write = (rel, text) => {
+		const full = join(root, rel);
+		mkdirSync(join(full, ".."), { recursive: true });
+		writeFileSync(full, text);
+	};
+	try {
+		write("packages/pkg/src/mod.js", "export const a = 1;\n");
+		write("packages/pkg/test/other.test.js", "// imports nothing\n");
+		const records = new Map([
+			[
+				"core/Actor.cpp",
+				{
+					tests: new Set(),
+					notes: [],
+					targets: [{ target: "packages/pkg/src/mod.js", from: "port-manifest.json" }],
+					testPaths: new Set([join(root, "packages/pkg/test/other.test.js")]),
+				},
+			],
+		]);
+		const result = ownership(records, { root });
+		assert.equal(result.unpinned, 1, "nothing on the record reaches the target");
+		assert.equal(result.indirect, 0);
+		assert.deepEqual(result.flagged, [
+			{
+				entry: "core/Actor.cpp",
+				target: "packages/pkg/src/mod.js",
+				test: join(root, "packages/pkg/test/other.test.js"),
+				bucket: "unpinned",
 			},
 		]);
 	} finally {

@@ -2995,14 +2995,15 @@ export async function bootEngine({
 	setupInputStatics(config);
 	Spellbook.initializeSpellbook(hf); // static book-type init (Spellbook.cpp:42–55)
 
-	// --- game clock (Interface.cpp:895–914 ReadGameTimeTable) ---
+	// --- game clock (Interface.cpp:896–916 ReadGameTimeTable) ---
 	const timeStruct = new TimeStruct();
 	const gametime = cache.peekTable("gametime");
 	if (gametime) {
 		const gt = new Table(gametime, "gametime");
 		timeStruct.readGameTimeTable((row, col) => gt.queryFieldUnsigned(row, col));
 	} else {
-		// Interface.cpp:896–902 throws when gametime.2da is missing; the port substitutes
+		// The caller throws when the table is missing (Interface.cpp:619–624
+		// `ThrowException("Failed to read game time table...")`); the port substitutes
 		// the vendored BG2 table for a plain boot, so it must say so (rule 12).
 		logger.warning(
 			"Core",

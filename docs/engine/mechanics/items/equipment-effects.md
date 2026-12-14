@@ -1,6 +1,6 @@
 # Equipment effects — the ITM equipping feature block
 
-[Executable tests](../../../tests/items/equipment-effects.test.js) · [Order tests](../../../tests/items/equipment-effects.order.test.js) · [BG2:EE disc census](../../../tests/items/equipment-effects.bg2ee.test.js) · [Commerce](commerce.md) · [Inventory](inventory.md)
+[Executable tests](../../../tests/items/equipment-effects.test.js) · [Order tests](../../../tests/items/equipment-effects.order.test.js) · [BG2:EE disc census](../../../tests/items/equipment-effects.bg2ee.test.js) · [AC opcode 0 signs](../../../tests/items/equipment-effects.ac.test.js) · [Commerce](commerce.md) · [Inventory](inventory.md)
 
 Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
 `core/Item.cpp` (`GetEffectBlock`, `GetWeaponHeaderNumber`),
@@ -194,6 +194,14 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   (CHAN01: +2 slashing better, −2 crushing worse). The generic mask-0 branch
   negates too (`ArmorClass::HandleFxBonus`, `CombatInfo.cpp:154–170`):
   CLCK01's +1 improves AC by 1.
+
+  [The AC test](../../../tests/items/equipment-effects.ac.test.js) pins those four
+  vectors as literals through the real op-0 handler: the reversed `−2` lands
+  `IE_ACMISSILEMOD`/`IE_ACPIERCINGMOD` = **2** and the crushing/slashing stats stay 0;
+  the same record without `ReverseToHit` stores **4294967294** (the unsigned −2);
+  the generic `+1` moves the AC total from 0 to **−1**; and a `p2=16` record over a
+  natural 10 leaves natural at 10 with the total clamped to **8** (permanent form:
+  natural becomes 8).
   - **These four slots are also import-seeded from the CRE.** The same
     `IE_ACCRUSHINGMOD…ACSLASHINGMOD` (3/4/5/6) are the destination of four
     consecutive `ieWordSigned` words right after the AC words —
@@ -212,6 +220,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
     just the last computed value and thus useless" — upstream comment), and
     hands the _effective_ AC word to `AC.SetNatural`; `CREImporter.js` makes
     the same choice (`actor.AC.SetNatural`).
+
 * **The consumer — `Actor::GetDefense(headerDamageType, …)`
   (`Actor.cpp:7219–7300`):** a hit check does not use one AC number; it sums
   the modifier stat matching `ConvertDamageType(header damageType)`

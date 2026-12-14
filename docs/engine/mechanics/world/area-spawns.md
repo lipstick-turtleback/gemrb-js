@@ -1,6 +1,6 @@
 # Area spawn points
 
-[Executable tests](../../../tests/world/area-spawns.test.js) · [Area placement](area-placement.md) · [Rest encounters](rest-encounters.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/area-spawns.test.js) · [Spawn census](../../../tests/world/area-spawns.census.test.js) · [Area placement](area-placement.md) · [Rest encounters](rest-encounters.md) · [Specification](../index.md)
 
 The area owns runtime copies of authored ARE spawn points. The importer
 normalizes zero frequency to one (upstream's own comment: it is "used in a

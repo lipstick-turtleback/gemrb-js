@@ -1,6 +1,6 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js) · [Large-creature targets](../../../tests/combat/attack-resolution.large.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js) · [Large-creature targets](../../../tests/combat/attack-resolution.large.test.js) · [Pre-roll gates](../../../tests/combat/attack-resolution.gates.test.js)
 
 ## From attack order to swing
 
@@ -71,25 +71,57 @@ the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 
 ### Before the roll
 
-`PerformAttack` can return without drawing or swinging. Only two of these gates
-stamp `Timers.lastAttack`; the rest log or return silently
-(`Actor.cpp:7367–7392,7447–7477`):
+`PerformAttack` can return without drawing or swinging. The machine runs
+**fifteen** such arms, in this order, before anything is drawn
+(`Actor.cpp:7361–7477`); only two of them stamp `Timers.lastAttack` and the rest
+return silently after a log line:
 
-1. **Round expiry.** A zero `roundStart`, or `gameTime - roundStart` beyond
+1. **Avatar removed.** `Modified[IE_AVATARREMOVAL]` non-zero returns at once — above
+   every other arm, so nothing is stamped and no party flag is raised (`:7361`).
+2. **Party attacker flag.** An `InParty` actor sets `game->PartyAttack` (`:7363–7368`).
+   The port also records a `lastPartyAttack` snapshot for the host HUD — a port
+   addition, not upstream.
+3. **Round expiry.** A zero `roundStart`, or `gameTime - roundStart` beyond
    `attack_round_size`, runs `InitRound` first (`:7367–7370`), which resets
    `attackcount`, `attacksperround` and `nextAttack`.
-2. **No attacks left.** `attackcount == 0` stamps `lastAttack` and returns
+4. **No attacks left.** `attackcount == 0` **stamps `lastAttack`** and returns
    (`:7373–7377`).
-3. **Zero APR.** Logged as an error and returned, because the division below it
+5. **Zero APR.** Logged as an error and returned, because the division below it
    would be by zero (`:7381–7384`).
-4. **Too early, or the same tick.** `nextAttack > gameTime` or
-   `gameTime == lastAttack` returns silently after stamping `lastAttack`
-   (`:7388–7392`) — a second attack order processed in the same tick lands here.
-5. **No weapon details.** A false `GetCombatDetails` (an empty slot, for one)
-   returns before the roll and before `RegisterFavourite` (`:7447–7449`).
-6. **Out of reach.** The post-`GetCombatDetails` re-check repeats the area and
-   personal-range test and returns with the log line "Attack action didn't
-   bring us close enough!" (`:7473–7477`).
+6. **Too early, or the same tick.** `nextAttack > gameTime` or `gameTime == lastAttack`
+   **stamps `lastAttack`** and returns (`:7388–7392`) — a second attack order processed
+   in the same tick lands here.
+7. **Eligibility.** `ShouldStopAttack()` true logs "Attack by dead actor!" and returns
+   without stamping (`:7394–7398`).
+8. **No target id.** A zero `objects.LastTarget` logs "Attack without valid target ID!"
+   (`:7401–7404`).
+9. **Unknown target.** `area->GetActorByGlobalID` finding nothing logs "Attack without
+   valid target!" (`:7405–7409`).
+10. **Target-side party flag.** A non-party attacker whose target `IsInExtendedParty()`
+    sets the same flag (`:7411–7414`).
+11. **Engagement bookkeeping.** `target->AttackedBy(this)`, then a berserk attacker
+    writes `BaseStats[IE_CHECKFORBERSERK] = 3` (`:7416–7421`).
+12. **Hand choice.** Under 3rd edition only the last attack is off-hand
+    (`attackcount == 1 && IsDualWielding()`); otherwise the hand alternates on
+    `(attacksperround - attackcount) & 1`, and an empty off-hand forces the main hand
+    (`:7425–7443`).
+13. **Weapon details.** A false `GetCombatDetails` returns here (an empty slot, for one),
+    before `RegisterFavourite` (`:7447–7449`), which then runs (`:7451–7453`).
+14. **Initiative.** When `nextAttack` is still zero, `speed factor = header Speed + speed`
+    (floored at 0) plus a `LuckyRoll(1, 6, −4, LR_NEGATIVE)` draw, clamped 0…10, sets
+    `nextAttack = attack_round_size × sf / (attacksperround × 10) + gameTime`; a non-zero
+    result **returns before the attack roll** (`:7455–7470`). This d6 is the first draw an
+    ordinary swing makes — before the attack die.
+15. **Out of reach.** The post-details re-check repeats the area and personal-range test
+    and returns with the log line "Attack action didn't bring us close enough!"
+    (`:7473–7477`).
+
+[The gate file](../../../tests/combat/attack-resolution.gates.test.js) pins the arms a
+swing cannot otherwise observe — the avatar gate's position above the party flag, both
+silent-stamp rules (4 and 6), the two missing-target returns, the two `PartyAttack`
+writes and the berserk stamp. The initiative formula is pinned by
+[the launch file](../../../tests/combat/attack-resolution.ranged.test.js) and the boundary
+vectors below.
 
 The same-tick equality is pinned by [the launch file](../../../tests/combat/attack-resolution.ranged.test.js):
 a second call at the tick already stamped on `lastAttack` records no `useItem`,

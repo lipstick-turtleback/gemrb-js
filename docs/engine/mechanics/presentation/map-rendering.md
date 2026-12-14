@@ -73,7 +73,7 @@ MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
   `RgbaSurface` per composed view — `AreaView.js:334`; there is no second floor
   canvas, see gap 5 in §8).
 
-## 3. Terrain draw (`TileOverlay::Draw`, `core/TileOverlay.cpp:21–96`)
+## 3. Terrain draw (`TileOverlay::Draw`, `core/TileOverlay.cpp:21–61`, `DrawOverlay` `:63–93`)
 
 Per frame, only tiles intersecting the viewport (`sx = vp.x/64 … dy`,
 `:23–27`):
@@ -89,7 +89,7 @@ Per frame, only tiles intersecting the viewport (`sx = vp.x/64 … dy`,
    `globals.h:118`; the feature name string is `Interface.cpp:1482`), then a
    second blit with `BLENDED` of either `tile.anim[1]` (layered feature: the blend mask)
    or the base tile again (BG1).
-4. `flags`: `GREY` during timestop, `SEPIA` if `AF_DREAM` (`Map.cpp:966–969`); an EE
+4. `flags`: `GREY` during timestop, `SEPIA` if `AF_DREAM` (`Map.cpp:966–970`); an EE
    pause sets the same `timestop` locally first (`:928–932`), so paused EE areas take `GREY`
    too — see [rendering.md](rendering.md#grey-and-sepia-pause-time-stop-dreams) for the
    32-bit-sprite deviation that follows from it;
@@ -105,14 +105,17 @@ Per frame, only tiles intersecting the viewport (`sx = vp.x/64 … dy`,
 
 **Port deviation (EE water).** On BG2:EE PVRZ data the two tiles of a water cell swap
 roles, and upstream's three-blit order (terrain, water `HALFTRANS`, mask `BLENDED`)
-paints 64-pixel water squares over the terrain. `core/TileOverlay.js`
-(`eeWaterCell`/`drawEEWaterOverlay`) therefore _composes_ such a cell — water, then the
-secondary at `BLENDED|HALFTRANS`, then the primary at `BLENDED` — whenever the frame is
-not 8-bit (`Bpp > 1`), the tile has a slot-1 animation and the `LAYERED_WATER_TILES`
-feature is on. Classic paletted tiles keep the upstream path above.
+paints 64-pixel water squares over the terrain. The port composes such a cell instead
+(`core/TileOverlay.js` `eeWaterCell`/`drawEEWaterOverlay`) whenever the frame is not
+8-bit (`Bpp > 1`), the tile has a slot-1 animation and the `LAYERED_WATER_TILES` feature
+is on; classic paletted tiles keep the upstream path above. The compose's law, its
+upstream-vs-port pixel table and the recorded audit (WATER-1) live in
+[rendering.md](rendering.md#area-tiles-and-water), which rule 25 makes the home — this
+section owns only the classic order.
 [`map-rendering.test.js`](../../../tests/presentation/map-rendering.test.js) pins the
-upstream order, the BG1/both-BG2 split and the frame advance; the EE compose path is not
-pinned headlessly (a PVRZ fixture would have to be synthesised).
+upstream order, the BG1/both-BG2 split and the frame advance; the compose is pinned by
+`packages/engine/test/r2334-ee-water-grey.test.js` and by
+[`rendering.water.test.js`](../../../tests/presentation/rendering.water.test.js).
 
 ## 4. Wall occlusion: stencil buffer + dither, NOT painter redraw
 
@@ -277,7 +280,7 @@ applies them; progress is not restated here — see [port status](../../port-sta
 | 9   | per-frame cell walk (GemRB does it in C++ with a GPU quad batch)                                                                                                                                                                                                                                                                                                                                   | the engine `FogRenderer` draws through the video seam, and the host keeps one off-screen fog layer that is rebuilt only when the camera cell window or the explored/visible masks change (`apps/game/main.js:1151–1153`)                                                                              |
 | 10  | paletted frames from the cached `AnimationFactory`; recolour via palette                                                                                                                                                                                                                                                                                                                           | decoded RGBA `ImageBitmap`s per (animId, colors, cycle), shared across orientations and actors; a palette-swap shader is the GemRB-faithful path (WebGL)                                                                                                                                              |
 | 11  | stencil rebuilt only on viewport change                                                                                                                                                                                                                                                                                                                                                            | the same: the screen stencil is rebuilt only when the viewport moves (`stencilViewport == vp`, `Map.cpp:2338`), so a wall costs one polygon rasterisation per rebuild, not per frame                                                                                                                  |
-| 12  | a dead candidate actor wins outright (`Map.cpp:125–127`), then any pile (`:128–130`), then the lowest height — so piles paint after the dead/display actors and before every living one; up to `MAX_GROUND_ICON_DRAWN` (3) item `GroundIcon` BAMs at the container's own `Pos`, cycle 0 frame 0, palette index 1 transparent unless highlighted (`Container.cpp:45–60,118–131`, `Scriptable.h:27`) | the same: `selectObject` (`Map.js:250–271`) is a literal port, `drawMap` draws both kinds from the one merged queue (`case PILE`, `Map.js:2403–2418`), and [draw-order.test.js](../../../tests/presentation/draw-order.test.js) pins the dead-actor and pile limbs, every depth key and the tie order |
+| 12  | a dead candidate actor wins outright (`Map.cpp:126–128`), then any pile (`:129–131`), then the lowest height — so piles paint after the dead/display actors and before every living one; up to `MAX_GROUND_ICON_DRAWN` (3) item `GroundIcon` BAMs at the container's own `Pos`, cycle 0 frame 0, palette index 1 transparent unless highlighted (`Container.cpp:45–60,118–131`, `Scriptable.h:27`) | the same: `selectObject` (`Map.js:250–271`) is a literal port, `drawMap` draws both kinds from the one merged queue (`case PILE`, `Map.js:2403–2418`), and [draw-order.test.js](../../../tests/presentation/draw-order.test.js) pins the dead-actor and pile limbs, every depth key and the tie order |
 
 ### What the host does _right_ already
 
@@ -348,22 +351,27 @@ the colourless `STENCIL_DITHER` a door/trigger gets, the `Pos + height` and
 `Pos + offsets − ZOffset` anchors, the area-animation `honourCoverAnims` deviation, and
 the per-object stencil cache.
 
-Still **unpinned**, and what would make it checkable:
+Still **unpinned**, and what would make it checkable. Two items left this list this
+cycle. The EE PVRZ water compose was listed here as unpinned, which was wrong twice over:
+the engine had already pinned it (`packages/engine/test/r2334-ee-water-grey.test.js`), and
+the upstream-vs-compose contrast is now a pixel table in
+[rendering.md](rendering.md#area-tiles-and-water) with
+[`rendering.water.test.js`](../../../tests/presentation/rendering.water.test.js). The
+fog's opaque cell fill and the overhead-text order are now pixels in
+[`draw-order.composite.test.js`](../../../tests/presentation/draw-order.composite.test.js)
+(real `FogRenderer` over unexplored ground).
 
 - **The stencil raster itself** (the R/G/B/A mask a driver tests per pixel, `:2357–2387`).
   The seam records the polygons and colours, which
   `packages/engine/test/map-stencil.test.js` pins; the _result_ needs
   `plugins/SDLVideo`'s stencil test, i.e. a rendered surface — a device capability, not an
   engine decision.
-- **The EE PVRZ water compose** (`TileOverlay.js` `eeWaterCell`/`drawEEWaterOverlay`).
-  A synthetic fixture with a BAM/TIS frame whose `format.Bpp > 1`, a slot-1 animation and
-  `LAYERED_WATER_TILES` would let the same recording driver pin the three composed
-  blits; only the PVRZ/BAM builder is missing, not the seam.
-- **Fog, weather and overhead-text pixels.** The engine only calls
-  `FogRenderer::DrawFog` / `Game::DrawWeather` / `OverHeadText::Draw`; the order is pinned
-  (here and in `draw-order.md`), the pixels are the host's. `AreaView.js` bakes the
-  terrain, so a fog pixel law would have to be pinned in a `FogRenderer` chapter of its
-  own.
+- **The fog's edges and smoothing, and the weather sprites.** `DrawFog`'s _cell fill_ is
+  pinned (opaque `drawRect`s, `FogRenderer.cpp:389–393`), but the `fogowar` BAM edges
+  (`DrawFogCellByDirection`) and the geometry smoothing (`DrawFogSmoothing`) need the fog
+  art and a driver that can draw raw geometry; weather particles are `Game::DrawWeather`'s
+  sprite pass and have no synthetic fixture yet. The overhead _text_ is the host's DOM in
+  `apps/game`, so only its position in the order (after the fog) is a law here.
 - **The 640×480 wall bucketing on real data** — needs a synthetic WED with a known PLT;
   `packages/engine/test/terrain-tilemap.test.js` and `wed-wallpolygons.test.js` already
   build such fixtures, so this is a port of an existing fixture, not new capability.

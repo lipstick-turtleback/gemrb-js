@@ -1,6 +1,6 @@
 # Clock units, frame scheduling and replay
 
-[Executable tests](../../../tests/runtime/clocks.test.js) · [Fade alpha](../../../tests/runtime/clocks.fade.test.js) · [Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
+[Executable tests](../../../tests/runtime/clocks.test.js) · [Fade alpha](../../../tests/runtime/clocks.fade.test.js) · [Clock census](../../../tests/runtime/clocks.consumers.test.js) · [Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
 
 A displayed frame, an accepted host update, an advance of GameTime and a script pass are separate events. In particular a late frame can move the camera several steps while advancing the world once. The first call can run scripts with zero elapsed game ticks.
 
@@ -21,7 +21,7 @@ GemRB `includes/globals.h:160`, `core/Interface.h:100–117`, `core/Game.h:253�
 
 ### Ruleset time
 
-Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB. The [JS boot path](../../../../packages/engine/src/boot.js) lines 2985–2999 warns and substitutes the vendored BG2 time structure (**CLK-4**: a deliberate deviation, recorded in [`decisions.md`](../../decisions.md) on 2026-12-14 — GemRB throws `Failed to read game time table...`, `Interface.cpp:619–624`. A PST or IWD profile therefore runs BG2's numbers — PST's 5-second round is **75** ticks — and the substitution is logged as a warning; only a mounted `gametime.2da` makes the profile numbers right.). An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
+Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB: `ReadGameTimeTable` returns false (`Interface.cpp:899–901`) and `Interface::Init` throws on that false (`:619–624`). The [JS boot path](../../../../packages/engine/src/boot.js) lines 2998–3012 warns and substitutes the vendored BG2 time structure (**CLK-4**: a deliberate deviation, recorded in [`decisions.md`](../../decisions.md) on 2026-12-14 — upstream's message is `Failed to read game time table...`. A PST or IWD profile therefore runs BG2's numbers — PST's 5-second round is **75** ticks — and the substitution is logged as a warning; only a mounted `gametime.2da` makes the profile numbers right.). An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
 
 | Profile source   | ROUND_SECONDS | TURN_SECONDS | Round ticks | Rounds per turn | ATTACK_ROUND | FADE_RESET | FADE_DEFAULT |
 | ---------------- | ------------: | -----------: | ----------: | --------------: | -----------: | ---------: | -----------: |
@@ -34,12 +34,51 @@ Read gametime.2da column DURATION using the named rows in the table. Failure to 
 
 The sources are GemRB `unhardcoded/<type>/gametime.2da` and the [port's iwdee composition](../../../../packages/engine/src/data/unhardcoded/iwdee.js), where bg2ee replaces the overlapping file. These are inputs to the loader, subject to [mount priority](../resources/resource-search.md). No raw KEY in the four sampled installations listed a GAMETIME.2DA. ATTACK_ROUND is copied directly. Never derive it from round ticks. For instance an IWD combat calculation can use an attack-round value of 100 alongside a spell round of 105.
 
+**Measured across the eight directories GemRB ships** (`unhardcoded/<type>/gametime.2da`, rows
+ROUND_SECONDS/TURN_SECONDS/ATTACK_ROUND/FADE_RESET, FADE_DEFAULT 20 everywhere): `6/60/100/75`
+for `bg1`, `6/60/100/150` for `bg2`, `bg2ee` and `bgee`, `7/70/100/75` for `how`, `iwd` and
+`iwd2`, `5/50/50/75` for `pst`. `rounds_per_turn` is **ten in every one** — 60/6, 70/7 and
+50/5 — so that field never separates the games; only `round_size` (90, 105, 75 ticks) and
+`attack_round_size` (100, 100, 50) do. A reader who divides TURN_SECONDS by the round _size_
+gets no usable number: the oracle divides TURN_SECONDS by ROUND_SECONDS (`Interface.cpp:906`).
+The port vendors seven game packs plus the `iwdee` composition (bg2ee's rows win, so IWD:EE
+answers `6/60/100/150`) and vendored no `how` pack, so a HoW install mounts only
+`unhardcoded/shared` and reaches the BG2 fallback above. [The census
+test](../../../tests/runtime/clocks.consumers.test.js) asserts the three configurations, the
+hardcoded hour row, and that `how` is the one upstream type with no key.
+
 GemRB derives round ticks by multiplying ROUND_SECONDS by 15 and rounds per turn by
 unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:896–916`,
 `ReadGameTimeTable`); a table that cannot be loaded is a startup exception
 (`Interface.cpp:619–624`). Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
 
 Ticks2Ms(t) evaluates unsigned 32-bit t × 1000 **before** division by 15. For 1 tick it yields 66, for 15 ticks 1000. At t = 4294968 the product wraps to 704 and the quotient is 46. The [port](../../../../packages/engine/src/core/Core.js) carries the same width: the product is `Math.imul(ticks, 1000) >>> 0` and the quotient is truncated, so 4294968 answers 46 (**CLK-3**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) pins the six-row vector, and a Number product answers 286331200 and fails it). Do not construct long timestamps by summing individually truncated millisecond conversions.
+
+### Who reads the clock
+
+The five fields are not interchangeable, and two of them govern adjacent parts of one attack:
+
+| Reader                               | Field                         | GemRB                                       | Port                 |
+| ------------------------------------ | ----------------------------- | ------------------------------------------- | -------------------- |
+| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:942`        |
+| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8235`      |
+| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8253–8255` |
+| Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8091,8101` |
+| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:765,828`    |
+| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:633`        |
+| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:966`        |
+| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1781`       |
+| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1661`       |
+| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1692–1712`  |
+
+Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
+before and after the add and, on a change, re-rolls weather, refreshes the clock display,
+runs `inventory.CheckExpiry(hours2)` for every actor on the current map and, when exactly one
+side of the pair is daylight, changes the song (`Game.cpp:1433–1456`). A jump of at least an
+hour then resets party comment timers, regenerates by Constitution, and — on a day/night area
+— switches the tileset and may play the day/night transition movie (`:1458–1514`; port
+`Game.js:1000–1002` for the hour-crossing effects and `:1027–1031` for the tileset
+change). Anything that advances GameTime by an hour also advances those effects.
 
 ### Save and load
 
