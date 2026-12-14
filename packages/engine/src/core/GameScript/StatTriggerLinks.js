@@ -761,6 +761,15 @@ export const statTriggerLinks = [
 	],
 	// InParty / InPartyAllowDead (Triggers.cpp:331–338)
 	["inparty", inParty(false), 0],
+	// PartyScriptsActive() (PST:EE 0x40FC). Port deviation (PSTEE-16, owner directive 2026-12-14,
+	// AGENTS.md rule 25): IESDP lists it undescribed; every use guards a party member's AI script
+	// (PCMORTE, PCANNAH, …: InParty(Myself) PartyScriptsActive() ActionListEmpty()), so it reads the
+	// party-AI toggle GemRB keeps in Game::ControlStatus (CS_PARTY_AI, Game.h:68; Scriptable.cpp:337).
+	[
+		"partyscriptsactive",
+		(_sender, _trigger, runtime) => ((runtime.matching.game?.controlStatus ?? 0) & 1 ? 1 : 0),
+		0,
+	],
 	["inpartyallowdead", inParty(true), 0],
 	// Exists (Triggers.cpp:343–351)
 	[

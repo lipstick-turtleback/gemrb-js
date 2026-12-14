@@ -108,6 +108,10 @@ export const actionAliases = new Map([
 	// StartCutScenePST(S:CutScene*,I:Value*) "seems to work like StartCutSceneEx" (IESDP
 	// _data/actions/459-pstee.yml), which GemRB binds to StartCutScene (GameScript.cpp:1035).
 	["startcutscenepst", "startcutscene"],
+	// Port deviation (PSTEE-16, rule 25): RunToSavedPlace() (IESDP 460-pstee: "return to their home
+	// location, running … overridden by SavePlace()") is RunToSavedLocation with no object
+	// (Actions.cpp:1387–1415: saved position, else HomeLocation, IF_RUNNING).
+	["runtosavedplace", "runtosavedlocation"],
 ]);
 
 function canonicalActionLinks(links) {

@@ -1456,6 +1456,9 @@ export class Actor extends Movable {
 		this.SetDeathVar = 0;
 		this.IncKillCount = 0;
 		this.deadArea = "";
+		// PST:EE SetRenderable (PSTEE-16 port deviation): a draw-only switch, read by draw() and
+		// shouldDrawCircle() alone, so a hidden creature stays a valid target. Runtime state only.
+		this.renderable = true;
 		this.appearance = services.appearance ?? 0xffffff;
 		this.InTrap = 0;
 		this.disarmTrap = 0;
@@ -6290,6 +6293,7 @@ export class Actor extends Movable {
 			return;
 		// iwd has this flag saved in the creature
 		if (this.Modified[IE.IE_AVATARREMOVAL]) return;
+		if (!this.renderable) return; // PST:EE SetRenderable (PSTEE-16): animation and effects hidden
 		if (!this.drawingRegion().intersectsRegion(vp)) return;
 		// explored or visibilitymap (bird animations are visible in fog); 0 means opaque
 		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT], 255);
@@ -9973,6 +9977,7 @@ export class Actor extends Movable {
 	/** ShouldDrawCircle (Actor.cpp:8481–8544) — verified, unit-tested (actor-palette.test.js); cutscene mask fixed to 1<<ScreenFlags.Cutscene (=4, GameControlDefs.h:30). */
 	shouldDrawCircle() {
 		if (this.Modified[IE.IE_NOCIRCLE]) return false;
+		if (!this.renderable) return false; // PST:EE SetRenderable (PSTEE-16)
 		const State = this.Modified[IE.IE_STATE_ID];
 		if (State & IE.STATE_DEAD || this.InternalFlags & IF.REALLYDIED) return false;
 		// adjust invisibility for enemies

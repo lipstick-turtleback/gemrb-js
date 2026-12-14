@@ -232,6 +232,30 @@ function randomWalkContinuous(sender, _action, runtime) {
 	sender.releaseCurrentAction();
 }
 
+/** RandomRunContinuous (PST:EE 402, PSTEE-16 port deviation): randomWalkContinuous with a running
+ * step — IESDP: "run around randomly, without pausing. Otherwise … like RandomWalkContinuous()". */
+function randomRunContinuous(sender, _action, runtime) {
+	const actor = asActor(sender);
+	const area = actor?.getCurrentArea();
+	const step = area?.randomWalkStep(actor, Math.max(5, actor.maxWalkDistance), runtime.rand);
+	if (step) {
+		const move = runtime.generateAction("RunToPoint()");
+		const repeat = runtime.generateAction("RandomRunContinuous()");
+		if (move && repeat) {
+			move.pointParameter = step.point;
+			actor.addActionInFront(repeat);
+			actor.addActionInFront(move);
+		} else {
+			Log(
+				LogLevel.WARNING,
+				"GameScript",
+				"RandomRunContinuous: RunToPoint or itself is not in ACTION.IDS",
+			);
+		}
+	}
+	sender.releaseCurrentAction();
+}
+
 /** RandomTurn (Actions.cpp:6089–6110). */
 function randomTurn(sender, action, runtime) {
 	const actor = asActor(sender);
@@ -7651,6 +7675,137 @@ export const actionLinksBatch = [
 			if (action.int0Parameter)
 				ip.Trapped |= 2; // PORTAL_TRAVEL
 			else ip.Trapped &= ~2;
+		},
+		0,
+	],
+	// --- PST:EE-only actions (PSTEE-16, audit-pstee-only-actions-2026-12-14.md). Port deviation
+	// (owner directive 2026-12-14, AGENTS.md rule 25): GemRB has no handler for these; each is built
+	// from its IESDP page (_data/actions/<n>-pstee.yml) out of the nearest GemRB mechanism.
+	// SetPortalCursor(O:Object*,I:Value*PORTAL,I:SetReset*BOOLEAN) (393): sets or clears portal.ids
+	// bits 1 PORTAL_CURSOR / 2 PORTAL_TRAVEL (Scriptable.h:44–45) on the region's Trapped field —
+	// classic PST's ActivatePortalCursor + EnablePortalTravel (Actions.cpp:6642–6685) in one action.
+	[
+		"setportalcursor",
+		(sender, action) => {
+			const name = action.objects[1]?.objectNameVar;
+			const ip = action.objects[1]
+				? sender.getCurrentArea()?.getTileMap()?.getInfoPoint(name)
+				: sender;
+			if (!ip) {
+				Log(LogLevel.WARNING, "GameScript", "SetPortalCursor: no region {}", name);
+				return;
+			}
+			if (ip.Type !== ScriptableType.ST_PROXIMITY && ip.Type !== ScriptableType.ST_TRAVEL) {
+				Log(
+					LogLevel.WARNING,
+					"GameScript",
+					"SetPortalCursor: {} is not a proximity or travel region",
+					name,
+				);
+				return;
+			}
+			const bits = action.int0Parameter & 3; // PORTAL_CURSOR | PORTAL_TRAVEL
+			if (action.int1Parameter) ip.Trapped |= bits;
+			else ip.Trapped &= ~bits;
+		},
+		0,
+	],
+	// RandomFace() (415): "face a random direction" — Face's -1 branch (Actions.cpp:1800–1819).
+	[
+		"randomface",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				Log(LogLevel.WARNING, "GameScript", "RandomFace: sender is not an actor");
+				sender.releaseCurrentAction();
+				return;
+			}
+			actor.setOrientation(randomOrientation(), false);
+			actor.setWait(1);
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// RandomRunContinuous() (402): "run around randomly, without pausing. Otherwise … like
+	// RandomWalkContinuous()" — randomWalkContinuous (Actions.cpp:5750–5779) queuing RunToPoint.
+	["randomruncontinuous", randomRunContinuous, AF_BLOCKING | AF_ALIVE],
+	// RunToObjectFollow(O:Object*) (397): run to the target and keep following it until another
+	// action or the target leaves the area — FollowCreature (Actions.cpp:7141–7161) with IF_RUNNING.
+	[
+		"runtoobjectfollow",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) {
+				Log(LogLevel.WARNING, "GameScript", "RunToObjectFollow: sender is not an actor");
+				sender.releaseCurrentAction();
+				return;
+			}
+			const actor = asActor(runtime.matching.getStoredActorFromObject(sender, action));
+			if (!actor) {
+				Log(LogLevel.DEBUG, "GameScript", "RunToObjectFollow: target gone, stop following");
+				sender.releaseCurrentAction();
+				return;
+			}
+			scr.objects.LastFollowed = actor.getGlobalID();
+			if (scr.FollowOffset?.invalidate) scr.FollowOffset.invalidate();
+			else scr.FollowOffset = new Point(-1, -1);
+			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
+				scr.walkTo(actor.Pos, IF.RUNNING, 1);
+			}
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// DestroyItemObject(S:Object*,O:Target*,I:All*BOOLEAN) (455): removes one or all of the item
+	// from the target — DestroyPartyItem's All rule (count 0 = all, 1 = one) on one inventory.
+	[
+		"destroyitemobject",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			const inv =
+				tar?.Type === ST_ACTOR
+					? asActor(tar)?.inventory
+					: tar?.Type === ST_CONTAINER
+						? tar.inventory
+						: null;
+			if (!inv) {
+				Log(
+					LogLevel.WARNING,
+					"GameScript",
+					"DestroyItemObject: target has no inventory ({})",
+					action.resref0Parameter,
+				);
+				return;
+			}
+			inv.destroyItem(action.resref0Parameter, 0, action.int0Parameter ? 0 : 1);
+		},
+		AF_DLG_INSTANT,
+	],
+	// SetRenderable(O:Target*,I:Renderable*BOOLEAN) (467): hides the creature's animation, circle
+	// and effects while it stays a valid target. Neither IE_AVATARREMOVAL nor IF_VISIBLE fits (both
+	// make it untargetable, GSUtils.cpp:1545, GSUtils.cpp:2310), so Actor.renderable is a draw-only flag read by
+	// Actor.draw and Actor.shouldDrawCircle alone.
+	[
+		"setrenderable",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) {
+				Log(LogLevel.WARNING, "GameScript", "SetRenderable: no target actor");
+				return;
+			}
+			actor.renderable = action.int0Parameter !== 0;
+		},
+		0,
+	],
+	// ShowFirstTimeHelp() (468): undocumented (IESDP no_result); its one use is Morte's join
+	// dialog (DMORTE1), a first-time tutorial popup no source describes. Not modelled: log only.
+	[
+		"showfirsttimehelp",
+		() => {
+			Log(
+				LogLevel.MESSAGE,
+				"GameScript",
+				"ShowFirstTimeHelp: PST:EE tutorial popup is not modelled",
+			);
 		},
 		0,
 	],
