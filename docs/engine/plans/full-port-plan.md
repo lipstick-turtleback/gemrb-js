@@ -20,18 +20,18 @@ but **faithfully** — every branch/quirk that affects behavior is kept and cite
 
 ## Translation conventions (C++ → JS)
 
-| C++ construct                       | JS translation                                                                                                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `ieDword`/`ieWord`/`ieByte`         | number with explicit `>>> 0` / `& 0xffff` / `& 0xff` masking at the same points GemRB masks                   |
-| signed `ieByte`/`ieWord`            | `getInt8/16` or `                                                                                             | 0` sign-extension, exactly where GemRB reads signed |
-| `Holder<T>` / `AutoTable`           | plain object / parsed 2da table; lifetime is GC                                                               |
-| `core->GetDictionary()` / init vars | `game.vars` map with the same defaults                                                                        |
-| `core->Roll / LuckyRoll`            | `core/RNG.js` / `core/Scriptable/Actor.js` `luckyRoll` (already faithful)                                     |
-| `Stream::Read/Seek`                 | `BinaryReader` positional reads (already used by core formats)                                                |
-| `GlobalTimer` ticks                 | `game.gameTime` + `core/GlobalTimer.js` (`ticksPerSec: 15`, `:77`)                                            |
-| `printf/Log`                        | `core/Logging/` `LogLevel` (DEBUG/COMBAT/MESSAGE/WARNING)                                                     |
-| GUI / Video / Audio calls           | host seams (`onDisplayString`, `onDialogEvent`, `onStoreOpen`, audio) — the engine never touches DOM (rule 5) |
-| `std::map/vector`                   | `Map` / array, same iteration order where it matters                                                          |
+| C++ construct                       | JS translation                                                                                                                                                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ieDword`/`ieWord`/`ieByte`         | number with explicit `>>> 0` / `& 0xffff` / `& 0xff` masking at the same points GemRB masks                                                                                                                             |
+| signed `ieByte`/`ieWord`            | `DataStream.readByteSigned()` / `readWordSigned()` (sign extension at source width, `(v << 24) >> 24`), exactly where GemRB reads signed                                                                                |
+| `Holder<T>` / `AutoTable`           | plain object / parsed 2da table; lifetime is GC                                                                                                                                                                         |
+| `core->GetDictionary()` / init vars | `InterfaceConfig.vars` (`StringMap`; `core/InterfaceConfig.js:139`, defaults loaded at `:333`)                                                                                                                          |
+| `core->Roll / LuckyRoll`            | `core/RNG.js` / `core/Scriptable/Actor.js` `luckyRoll` (already faithful)                                                                                                                                               |
+| `Stream::Read/Seek`                 | `core/Streams/DataStream.js` (`read`/`seek`, scalar `readDword`/`readWord`)                                                                                                                                             |
+| `GlobalTimer` ticks                 | `game.gameTime` + `core/GlobalTimer.js` (`ticksPerSec: 15`, `:77`)                                                                                                                                                      |
+| `printf/Log`                        | `core/Logging/` `LogLevel` (DEBUG/COMBAT/MESSAGE/WARNING)                                                                                                                                                               |
+| GUI / Video / Audio calls           | host seams the services object carries (`displayStringCore`/`displayStringName` — `GSUtils.js:915` uses `boot.js:3244`; `dialogHandler`; `StoreSession`; `audio.playback.play`) — the engine never touches DOM (rule 5) |
+| `std::map/vector`                   | `Map` / array, same iteration order where it matters                                                                                                                                                                    |
 
 **Quirk law:** when GemRB has an odd branch (unsigned compare, off-by-one, a
 "unused but working" field, a sign flip), keep it and cite `File.cpp:NNNN`. Do not
@@ -73,7 +73,7 @@ the table names; `Animation*.cpp` is a wildcard). Read the column as history, ne
 | `Interface.cpp`                                                                          | host + `game.js`                            | 🟡     | the big orchestrator; game loop/config                                                                           |
 | `GameData.cpp`                                                                           | core data loaders                           | 🟡     | table loading                                                                                                    |
 | `FogRenderer.cpp` + `TileMap.cpp` + `TileOverlay.cpp` + `Polygon.cpp`                    | host canvas + `searchmap.js`                | 🟡     | rendering                                                                                                        |
-| `RNG.cpp`                                                                                | `engine/core/RNG.js`                        | ✅     | mt19937_64 + libstdc++ distribution (round 309); the retired sim's xorshift32 `rng.js` is a documented deviation |
+| `RNG.cpp`                                                                                | `packages/engine/src/core/RNG.js`           | ✅     | mt19937_64 + libstdc++ distribution (round 309); the retired sim's xorshift32 `rng.js` is a documented deviation |
 | `Core.cpp` + `Geometry.cpp` + `Region.cpp`                                               | core utils                                  | 🟡     | Feet2Pixels etc.                                                                                                 |
 | `Particles.cpp` + `VEFObject.cpp` + `Light.cpp`                                          | host canvas                                 | ❌     | visual subsystems                                                                                                |
 | `Audio/*` + `SoundMgr.cpp` + `MusicMgr.h`                                                | host `sound.js`                             | 🟡     |                                                                                                                  |

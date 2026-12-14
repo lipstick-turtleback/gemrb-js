@@ -6,7 +6,8 @@ Oracle: `_blobs_/gemrb-master/gemrb/` (pinned zip commit
 
 ## 1. Why this plan exists
 
-The port grew round-by-round (231+ rounds), selectively: each round dug one law,
+The port grew round-by-round (231+ rounds when this plan was written; today’s
+total is in [port status](port-status.md)), selectively: each round dug one law,
 ported it, pinned it. That produced deep fidelity in the dug spots — and the
 round-205 pivot diagnosed the cost: _"details are missing/broken in random places
 because the port was selective."_ Three kinds of drift accumulate:
@@ -261,7 +262,13 @@ npm run test:data     # classic BG2 demo checks, before a final commit
 
 Census tests worth keeping permanently (pattern: full-disc counts that pin a law's
 reachability): the BCS opcode census (round 58), the op-173/op-39/stun-header
-censuses, the CRE fold census (352/3155), the loadable-area census (8/358).
+censuses, the CRE fold census (352/3155), the loadable-area census (8/358). Of those
+only the CRE fold survives in the tree, as
+[resources/cre-v1.test.js](../tests/resources/cre-v1.test.js) (the BG2 demo's 3155
+CREs: 3152 exact, 3 padded); the rest went out with `packages/sim` and have no file
+here — re-deriving one is a §5 pass task, not a reading of this page. A census that
+does exist is [magic/opcode-census.test.js](../tests/magic/opcode-census.test.js)
+(effect opcodes, pinned against the magic page).
 
 ## 9. Exit criteria
 
