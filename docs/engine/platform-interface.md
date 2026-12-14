@@ -34,7 +34,10 @@ GemRB, it reaches the machine in two ways:
 Every host must answer the same engine call the same way. The filesystems are pinned
 against each other by one conformance test
 (`platform-web/test/r2323-filesystem-conformance.test.js`) and the zlib codecs by
-`r2323-platform-portability.test.js`.
+`r2323-platform-portability.test.js`. The boundary's own surface — every capability the
+seams below claim, on a hook-less `createSDL()`, each adapter's factory, both codecs,
+both filesystems' write seam and the export map — is
+[the platform-interface seams test](../tests/platform-interface.seams.test.js).
 
 ## The seams
 
@@ -101,9 +104,11 @@ trailer). Both report the same `consumed` for the same input.
 
 ### video (drawing primitives)
 
-**Engine `Video` driver (the target contract, 2026-11-19).** World drawing moves into the
-engine in milestones (decisions.md 2026-11-19). Engine code draws through
-`core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
+**Engine `Video` driver (the target contract since 2026-11-19).** World drawing lives in the
+engine now — the move that decision planned is finished, and the host no longer draws a
+wall or a floor (the decision itself is archived: `archive/decisions/2026-11-19.md:461`;
+the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2264`). Engine code draws
+through `core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
 clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
 only the native half as `services`:
 

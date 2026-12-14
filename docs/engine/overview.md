@@ -168,11 +168,12 @@ See [test data locations](../../README.md#test-data-locations).
   `CombatCounter`, `GameTime`/`RealTime`, weather bits, gold, reputation,
   current/worldmap area resrefs.
 - `Map` (`core/Map.h:282`) is one ARE area: `TileMap*` (tiles, searchmap,
-  doors, infopoints), `ExploredBitmap`/`VisibleBitmap`, `actors[]`,
-  `entrances[]`, `containers[]` (as `Container`), `infopoints[]`, `spawns[]`,
-  `ambients[]`, `mapnotes[]`, `projectiles[]`, `vvcCells[]` (visual effects on
-  tiles), wall polygon groups (for occlusion), scripted `animations[]`, and
-  the **per-tick actor priority queues** (`queue[int(Priority::Ignore)]`).
+  doors, `containers` as `Container`, `infoPoints` — they belong to the TileMap,
+  not to `Map`, `core/TileMap.h:55–87`), `ExploredBitmap`/`VisibleBitmap`,
+  `actors[]`, `entrances[]`, `spawns[]`, `ambients[]`, `mapnotes[]`,
+  `projectiles[]`, `vvcCells[]` (visual effects on tiles), wall polygon groups
+  (for occlusion), scripted `animations[]`, and the **per-tick actor priority
+  queues** (`queue[int(Priority::Ignore)]`).
 - `Actor` extends `Movable` extends `Selectable` extends `Scriptable`:
   256 stats — `std::array<stat_t, MAX_STATS>` with `MAX_STATS 256`
   (`core/Scriptable/Actor.h:41`, arrays at `:451–452`) — an `EffectQueue`, an
@@ -210,11 +211,11 @@ clocks_, then the game runs the _script pass_ — and only if the timer stepped.
 **`Game::UpdateScripts()`** (`core/Game.cpp:1599`), reached only when the timer
 stepped (`Interface::GameLoop`, `core/Interface.cpp:1908–1911`): the global
 script slot updates, completed async pathfinding results drain
-(`PathFinderScheduler::DrainCompletedPathsEarly`, `:1601–1610`), every loaded
+(`PathFinderScheduler::DrainCompletedPathsEarly`, `core/Game.cpp:1601–1610`), every loaded
 map runs `Map::UpdateScripts()` (`core/Map.cpp:424` — area script, the three
 actor priority queues, and the door/container/infopoint updates), the combat
 counter decays, maps above `MAX_MAPS_LOADED` are evicted, and the scheduler
-syncs (`PathFinderScheduler::Sync`, `:1646`). Eviction does **not** save: the
+syncs (`PathFinderScheduler::Sync`, `core/Game.cpp:1646`). Eviction does **not** save: the
 current map and master areas are skipped, `CanFree()` decides, and the map is
 `PurgeArea(false)`d, `SwapoutArea`d and deleted (`Game::DelMap`,
 `core/Game.cpp:747–823`) — an ARE reaches disk only through a save.
@@ -231,16 +232,21 @@ file (`packages/engine/src/core/GlobalTimer.js:206–257` for the timer, then
 
 Every `Scriptable` has 8 script slots (`Scriptable.h:32-41`, `scrlev.ids`):
 `OVERRIDE, AREA, SPECIFICS, RESERVED, CLASS, RACE, GENERAL, DEFAULT`
-(MAX_SCRIPTS=8). Slots execute in order until one queues an action or sets
-the `done` flag; OVERRIDE can pre-empt the rest (`ACF_OVERRIDE`), cutscenes
-and dialogs suppress normal scripts.
+(MAX_SCRIPTS=8). Slots execute in order until one sets the `done` flag
+(`Scriptable.cpp:347`) and the loop breaks on it (`:358`). An action that
+`ActionOverride` created carries `ACF_OVERRIDE` and is never interrupted
+(`Scriptable.cpp:301–303`, flag at `core/GameScript/GameScript.h:69`); with
+party AI off the loop is cut to the OVERRIDE slot alone (`scriptCount = 1`,
+`Scriptable.cpp:337`); cutscenes (`:282–286`, the `ScreenFlags::Cutscene`
+guard) and dialogs (`:322–326`) suppress normal scripts.
 
 A slot points at a `.BCS` file: a **line-record, text-like binary** compiled
-script (`SC` header, `CR` response block → `CO` condition → `TR` trigger
-(+`OB` object) → `RS` response set → `RE weight` → `AC action` —
-`core/GameScript/ParseBCS.cpp:177`, loaded in `GameScript::CacheScript`,
-`core/GameScript/GameScript.cpp:1818`). Parsing is not a problem: blocks are
-just arrays of tagged lines.
+script (the `SC` header is checked by `GameScript::CacheScript`,
+`core/GameScript/GameScript.cpp:1832`; then `CR` response block → `CO`
+condition → `TR` trigger (+`OB` object) → `RS` response set → `RE weight` →
+`AC action`, `core/GameScript/ParseBCS.cpp:177`; the script is cached at
+`GameScript.cpp:1816`). Parsing is not a problem: blocks are just arrays of
+tagged lines.
 
 The interpreter (`GameScript::Update`, `core/GameScript/GameScript.cpp:1859`)
 walks response blocks in file order under one `RandomNumValue` draw per tick
@@ -266,8 +272,8 @@ A creature is `BaseStats[]` → (effects) → `Modified[]`. Every logical tick
 `Map::UpdateEffects` asks each actor to `RefreshEffects()`
 (`core/Scriptable/Actor.cpp:2890–2894`, the no-argument overload, walked backwards
 over the actor vector at `Map.cpp:1602–1608`; the worker it delegates to is
-`RefreshEffects(bool, const stats_t&)` at `:2740`, which resets the modified stats and then
-replays the queue). The queue is an **unsorted** `std::list<Effect>`
+`RefreshEffects(bool, const stats_t&)` at `core/Scriptable/Actor.cpp:2740`, which resets the
+modified stats and then replays the queue). The queue is an **unsorted** `std::list<Effect>`
 (`core/EffectQueue.h:231–232`) applied in insertion order
 (`ApplyAllEffects`, `core/EffectQueue.cpp:432–444`) — order comes from how the
 effects were added, not from a sort by opcode — so the stats are a fold over
@@ -286,8 +292,8 @@ into an `Opcodes[MAX_EFFECTS]` table from effects.ids
 `EffectQueue.applyEffect` resolves through `getOpcodeDesc`
 (`packages/engine/src/core/EffectQueue.js:1210`).
 
-The eleven timing modes (`FX_DURATION_*`, `core/Effect.h:32–45`) decide when an
-effect is applied, how long it lives and what it becomes at expiry (0 limited,
+The twelve `FX_DURATION_*` constants (`core/Effect.h:33–45`, `MAX_TIMING_MODE` = 12) — eleven usable modes 0–10 plus the internal `JUST_EXPIRED` 11 — decide when
+an effect is applied, how long it lives and what it becomes at expiry (0 limited,
 1 permanent, 2 while-equipped, 3–5 delayed, 6 pending with an absolute onset, 7
 the expired hook, 8 unsaved permanent, 9 permanent-after-bonuses, 10 limited in
 ticks, 11 internal). The conversion table and the cleanup/FirstApply rules are
