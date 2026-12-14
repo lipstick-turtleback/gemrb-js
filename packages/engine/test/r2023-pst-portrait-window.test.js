@@ -91,7 +91,7 @@ function fakeSvc({ pcs = {}, rolls = [], hpBarSettings = 0, window = null } = {}
 		gs,
 		calls,
 		variables,
-		// The real camelCase seam takes an actor and throws on a party id (boot.js:5912); the
+		// The real camelCase seam takes an actor and throws on a party id (boot.js:5918); the
 		// script must use the GetPlayerStat binding, which resolves the id (CHU-41).
 		getPlayerStat: (pc) => {
 			if (typeof pc !== "object")

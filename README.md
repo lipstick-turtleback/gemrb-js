@@ -18,8 +18,9 @@ profile behind it.
 grb-js aims to run **all of the modern Enhanced Editions** alongside the classics, from the
 data the stores sell today: BG:EE, BG2:EE, IWD:EE and PST:EE. Where GemRB has no profile for
 an edition, the port adds one as a recorded extension built on GemRB's own mechanisms
-(AGENTS.md rule 11) and verified against real game data. IWD:EE is the first (r2275); PST:EE
-is next. Progress for each game is in [`port-status.md`](docs/engine/port-status.md).
+(AGENTS.md rule 11) and verified against real game data. IWD:EE was the first (r2275). PST:EE
+boots as the second (`pstee`), with its open gaps tracked in
+[`found-issues.md`](docs/engine/found-issues.md). Progress for each game is in [`port-status.md`](docs/engine/port-status.md).
 
 ## Why this exists — preservation
 
@@ -37,6 +38,12 @@ engine at their **original, unmodified game files** and plays — no conversion,
 patches, no platform-specific binaries, nothing to re-buy or lose when a store
 closes. Classic gems keep running on modern hardware, indefinitely; we can show our
 kids — and theirs — what they missed, and just press Play.
+
+For example: if you already own one of these games on PC or Mac, you should be able to play it
+on an iPad, in the browser, from the files you already have, instead of buying it a second time
+from an app store. The same goes for any other tablet, phone or computer with a modern browser.
+That is the aim. Whether a particular device works today depends on what its browser lets a
+page read, so check [`port-status.md`](docs/engine/port-status.md) for what is verified.
 
 ### Why not just keep the C++ alive? — preservation is a promise to maintain, not to archive
 

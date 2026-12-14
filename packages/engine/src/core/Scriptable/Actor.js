@@ -175,7 +175,7 @@ export const CFGCache = {
 	// `InitActorTables()` only when `CFGCache.currentGameType != core->config.GameType`
 	// (Actor.cpp:271–277), i.e. once per process per game type. AC-1 (r1954): the port never
 	// reads or writes this field, because `initActorTables(gameData)` is a pure function the
-	// boot assembly calls per boot (boot.js:3549) — a second game type in the same process
+	// boot assembly calls per boot (boot.js:3555) — a second game type in the same process
 	// re-derives the tables instead of reusing the first game's. The field stays for upstream
 	// parity of the struct; nothing gates on it.
 	currentGameType: null,

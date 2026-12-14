@@ -37,4 +37,5 @@ export { UNHARDCODED_IWD } from "./iwd.js";
 export { UNHARDCODED_IWD2 } from "./iwd2.js";
 export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";
 export { UNHARDCODED_PST } from "./pst.js";
+export { PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";
 export { UNHARDCODED_SHARED } from "./shared.js";

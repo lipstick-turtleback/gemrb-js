@@ -124,7 +124,7 @@ export const KNOWN_OVERFLOWS = new Map([
 	// Empty by construction: every site the map ever held was a facade seam dropping its second
 	// argument — `svc.getSpell(ref, true)` in GUIScripts/Spellbook.js:421,:446,:524, and
 	// `svc.loadTable(name, silent)` in GUIScripts/CommonTables.js:5, which turned out to be a
-	// *comment* (see `stripComments`). The Spellbook sites were real, and boot.js:6486–6487 now
+	// *comment* (see `stripComments`). The Spellbook sites were real, and boot.js:6492–6493 now
 	// honours the explicit argument instead of dropping it, which is what the ratchet asks for —
 	// "fix the seam and delete its row". The map stays exported so the next overflow is a
 	// deliberate, reviewable entry rather than a silently tolerated one.

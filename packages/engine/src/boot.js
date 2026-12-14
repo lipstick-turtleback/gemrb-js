@@ -373,6 +373,7 @@ import {
 	UNHARDCODED_IWD2,
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
+	UNHARDCODED_PSTEE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 import * as ActionsWindowGui from "./GUIScripts/ActionsWindow.js";
@@ -702,6 +703,10 @@ export const GUI_SCRIPT_GAME_DIR = Object.freeze({
 	bg2ee: "bg2",
 	bgee: "bg2",
 	iwdee: "bg2",
+	// Port extension (decisions.md 2026-12-14): PST:EE ships the classic PST CHU packs, so it
+	// runs the pst scripts, as how runs iwd's. Upstream would look for GUIScripts/pstee, which
+	// does not exist (GUIScript.cpp:13227–13233).
+	pstee: "pst",
 });
 
 /**
@@ -2435,6 +2440,7 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
 	bgee: UNHARDCODED_BGEE,
 	iwdee: UNHARDCODED_IWDEE,
 	pst: UNHARDCODED_PST,
+	pstee: UNHARDCODED_PSTEE,
 });
 
 /**
@@ -3637,7 +3643,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
-		// is built after this factory (boot.js:3692), so the seam resolves through the same
+		// is built after this factory (boot.js:3698), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).

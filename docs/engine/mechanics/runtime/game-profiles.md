@@ -11,7 +11,7 @@
 | GUI directory  | Alias derived from GameType                                        | Module lookup before generic scripts                          |
 | Campaign state | Resource availability plus game variables at the time of the query | Expansion menu, campaign selection, story branches            |
 
-Use the internal names literally. `bgee` means the first Baldur's Gate Enhanced Edition. `how` is the Heart of Winter profile for IWD. `iwdee` is the port's Icewind Dale Enhanced Edition extension. `iwd2` is a separate ruleset. An expansion predicate can be true even if its campaign is inactive.
+Use the internal names literally. `bgee` means the first Baldur's Gate Enhanced Edition. `how` is the Heart of Winter profile for IWD. `iwdee` is the port's Icewind Dale Enhanced Edition extension, and `pstee` its Planescape: Torment Enhanced Edition one. `iwd2` is a separate ruleset. An expansion predicate can be true even if its campaign is inactive.
 
 ## GemRB detection
 
@@ -92,7 +92,7 @@ Read [detectGameType and readEngineMode](../../../../packages/engine/src/core/Re
 1. Return any nonempty configured gameType other than the exact string `auto` unchanged. This branch does not validate membership or normalize case.
 2. Only explicit `auto` invokes the injected detector for selection. A nonempty hint wins before any Lua probe. The boot registry currently runs bg2, iwd2 and pst, in that order. It supplies AddGameTypeHint but no HasResource at this point, so these checks see the file dictionary. The classic bg1 and iwd votes above are missing from this registry. A failed vote logs the fallback. An unset type skips voting altogether.
 3. Without engine.lua return bg2. If present, decode the bytes as Windows-1252 and scan the text top to bottom for the first line containing the case-sensitive substring `engine_mode`. Search that line for the token followed by optional whitespace, an equals sign, optional whitespace and one or more decimal digits. Return the numeric prefix. A malformed first candidate warns and ends the search. No candidate gives no mode. This is a line scanner, so commented assignments can win.
-4. Mode 0 selects bgee, 2 selects iwdee. Every other result with the file present selects bg2ee, including 1, missing text or an unknown mode; for a missing or unknown mode (anything but 1) the selection logs a WARNING naming the mode (UE-RES-3, rule 12). GemRB documents no profile for other EE games (`GemRB.cfg.sample.in:20–31` has no `pstee` or `iwd2ee`), so there is nothing else to select. A classic BG1 or IWD installation without a recognized hint therefore requires explicit configuration. Selecting a string alone does not supply missing tables.
+4. Mode 0 selects bgee, 2 selects iwdee and 3 selects pstee (PST:EE's `engine.lua:2`). Every other result with the file present selects bg2ee, including 1, missing text or an unknown mode; for a missing or unknown mode (anything but 1) the selection logs a WARNING naming the mode (UE-RES-3, rule 12). GemRB documents no profile for any EE game but the two BG ones (`GemRB.cfg.sample.in:20–31`), so `iwdee` and `pstee` are port extensions and there is nothing else to select. A classic BG1 or IWD installation without a recognized hint therefore requires explicit configuration. Selecting a string alone does not supply missing tables.
 5. For classic bg2 selected without explicit auto, boot also runs the probe for its demo flag. Its vote does not replace the chosen type. The runner retains module state. Isolate independent replay cases using a fresh runtime or the test reset functions.
 
 | Configuration | Available evidence                                     | Selected type                  |
@@ -124,8 +124,9 @@ Look up game-specific GUI modules before generic modules. Never use the GUI alia
 | bg2ee | bg2           | bg2ee                            | bg2ee                                             |
 | iwdee | bg2           | bgee with EE itemtype            | iwd, overlaid with bg2ee, then IWD:EE adaptations |
 | pst   | pst           | pst (7 files)                    | pst                                               |
+| pstee | pst           | pst's clastext.2da only          | pst                                               |
 
-The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The [executable tests](../../../tests/runtime/game-profiles.test.js) check the map keys — nine types have a named override set (`bg1`, `bg2`, `bg2ee`, `bgee`, `how`, `iwd`, `iwd2`, `iwdee`, `pst`) and nine have named low-priority tables, so no upstream type is left without a set — that bgee and iwdee carry the EE itemtype table, that a bg2ee-overlapping iwdee entry is bg2ee's while the adaptation layer still pins randitem back to IWD, and that a mount with no pack of its own — now only a game id upstream does not ship — still gets the shared one, after it where both exist. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
+The IWD:EE and PST:EE compositions and their GUI aliases are port extensions. PST:EE ships classic PST's CHU packs, so it runs the pst scripts; it mounts none of override/pst's seven classic-data patches, which would sit above its remastered files, and instead puts GemRB's `pst/clastext.2da` above its own CLASTEXT.2da: that file's `-1` default gives the four pst classes it lacks a CLASSID of `0xFFFFFFFF`, which `InitActorTables` uses as an index (`Actor.cpp:1977–1995`), and its LOWER/MIXED cells are swapped against what the pst scripts print ([audit](../../archive/audits/audit-pstee-boot-2026-12-14.md), PSTEE-1). [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The [executable tests](../../../tests/runtime/game-profiles.test.js) check the map keys — ten types have a named override set (`bg1`, `bg2`, `bg2ee`, `bgee`, `how`, `iwd`, `iwd2`, `iwdee`, `pst`, `pstee`) and ten have named low-priority tables, so no upstream type is left without a set — that bgee and iwdee carry the EE itemtype table, that a bg2ee-overlapping iwdee entry is bg2ee's while the adaptation layer still pins randitem back to IWD, and that a mount with no pack of its own — now only a game id upstream does not ship — still gets the shared one, after it where both exist. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
 
 Every upstream override directory is now vendored. PST's was the last (wave 23): 7 files,
 13 135 B of payload — `ar1200.ini` (112 B), `cannon.mve` (100 B), `drmtxt2.2da` (0 B),
@@ -175,6 +176,7 @@ Use the effective resource lookup, including active overrides. Evaluate game var
 | IsBG1OrEE        | bg1 or bgee                                                                       |
 | IsBG2OrEE        | bg2 or bg2ee                                                                      |
 | IsBG2EE          | bg2ee in GemRB. The port also accepts iwdee for GUI branches.                     |
+| IsPST            | pst in GemRB. The port also accepts pstee, which runs the pst scripts.            |
 | IsAnyEE          | IsBG2EE, IsBGEE or IsPSTEE                                                        |
 | UsesBG2GUI       | bg2, bg2ee, bgee or demo flag. The port adds iwdee.                               |
 | HasTOB           | type differs from bgee and WORLDM25.WMP exists                                    |
@@ -189,6 +191,7 @@ Counterexamples for a new implementation:
 - For bgee with WORLDM25.WMP and oldgame = 0, HasTOB is false while IsTOB is true. Do not implement one by calling the other.
 - For bg2ee with that map and oldgame = 1, HasTOB is true and IsTOB is false.
 - For iwdee, the JS GUI predicates IsBG2EE and UsesBG2GUI are true. Both IsBG2OrEE and IsIWD1 are false. Do not infer the campaign from the GUI.
+- For pstee, IsPST, IsPSTEE and IsAnyEE are all true; for pst, IsPSTEE is false.
 - With only AR9700.ARE, HasTOTL is true and HasHOW is false. These probes are independent.
 
 ## Cross-checks and measured installations

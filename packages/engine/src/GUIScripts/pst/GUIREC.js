@@ -31,6 +31,7 @@ import {
 	tableGetValue,
 } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
+import { isPST } from "../GameCheck.js";
 import { setCellText } from "../GUIClasses.js";
 import {
 	getActorClassTitle,
@@ -673,7 +674,7 @@ export function openLevelUpWindow(svc) {
 	currWeapProf = 0;
 
 	// :932–947 — TNO counts his unassigned slots, companions their favoured weapon
-	const tno = isNamelessOne(pc, svc?.gameType === "pst");
+	const tno = isNamelessOne(pc, isPST(svc));
 	if (tno) {
 		currWeapProf = pc.getStat(IE.IE_FREESLOTS);
 	} else {
@@ -1040,7 +1041,7 @@ export function getCharacterHeader(svc, pc) {
 	const multi = hasMultiClassBits(pc, getCommonTables()); // :370
 	const classes = getCommonTables()?.Classes ?? null;
 
-	if (isNamelessOne(pc, svc?.gameType === "pst")) {
+	if (isNamelessOne(pc, isPST(svc))) {
 		// :373–390 — TNO: PrimClass is his current one, no second class.
 		avatarHeader.PrimClass = classes?.getRowName?.(classId) ?? "";
 		avatarHeader.SecoClass = "*";
@@ -1247,7 +1248,7 @@ export function getStatOverview(svc, pc) {
 
 	// :566–583 — weapon proficiencies, with the free-slot row only for TNO.
 	stats.push(4227);
-	if (isNamelessOne(pc, svc?.gameType === "pst")) stats.push([55011, GS(IE.IE_FREESLOTS), "0"]);
+	if (isNamelessOne(pc, isPST(svc))) stats.push([55011, GS(IE.IE_FREESLOTS), "0"]);
 	stats.push([33642, GS(IE.IE_PROFICIENCYBASTARDSWORD), "+"]);
 	stats.push([33649, GS(IE.IE_PROFICIENCYLONGSWORD), "+"]);
 	stats.push([33651, GS(IE.IE_PROFICIENCYSHORTSWORD), "+"]);
@@ -1343,7 +1344,7 @@ export function isNewMaxTNOLevel(gained) {
 export function getSingleClassHP(svc, pc, className, level, levelDiff) {
 	let total = 0;
 	let diff = levelDiff;
-	if (isNamelessOne(pc, svc?.gameType === "pst")) {
+	if (isNamelessOne(pc, isPST(svc))) {
 		// :1229–1234
 		const newHighPrimLevels = isNewMaxTNOLevel(levelDiff);
 		if (newHighPrimLevels === 0) return levelDiff;
@@ -1383,7 +1384,7 @@ export function getSingleClassHP(svc, pc, className, level, levelDiff) {
  */
 export function getConHPBonus(svc, pc, numPrimLevels, numSecoLevels, levelUpType) {
 	let prim = numPrimLevels;
-	if (isNamelessOne(pc, svc?.gameType === "pst")) {
+	if (isNamelessOne(pc, isPST(svc))) {
 		// :1255–1258 — only genuinely new levels carry a CON bonus
 		prim = isNewMaxTNOLevel(prim);
 		if (prim === 0) return 0;
@@ -1445,8 +1446,7 @@ export function gainedWeapProfs(svc, pc, currProf, currLevel, avatarName) {
 		return maxProf - currProf;
 	}
 	// :1294–1296 — TNO keeps gaining one point every three levels
-	if (isNamelessOne(pc, svc?.gameType === "pst") && currProf - 3 <= Math.trunc(nextLevel / 3))
-		return 1;
+	if (isNamelessOne(pc, isPST(svc)) && currProf - 3 <= Math.trunc(nextLevel / 3)) return 1;
 	return 0;
 }
 
@@ -1497,7 +1497,7 @@ export function acceptLevelUp(svc) {
 	else set(IE.IE_FREESLOTS, get(IE.IE_FREESLOTS) + weapProfGained);
 
 	// :763–771 — TNO stores the level in the stat of the class he is currently in
-	const switcherClass = namelessOneClass(pc, svc?.gameType === "pst", getCommonTables());
+	const switcherClass = namelessOneClass(pc, isPST(svc), getCommonTables());
 	if (switcherClass) {
 		const newLevel = avatarHeader.PrimLevel + numOfPrimLevUp;
 		set(LEVEL_STATS[switcherClass] ?? IE.IE_LEVEL, newLevel);

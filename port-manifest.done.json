@@ -5250,6 +5250,18 @@
 			]
 		},
 		{
+			"id": "pstee-profile",
+			"source": "unhardcoded/pst + GUIScripts/pst + GUIScripts/GameCheck.py:15–16,48–52 + core/Interface.cpp:418–422 + core/Scriptable/Actor.cpp:1977–1995",
+			"target": "packages/engine/src/data/unhardcoded/pstee.js",
+			"status": "verified",
+			"round": 2281,
+			"notes": "PST:EE detected from engine.lua engine_mode 3 as pstee; unhardcoded = pst; override = pst/clastext.2da only (PSTEE-1); pst GUI scripts; IsPST true for pstee. Port extension, decisions.md 2026-12-14. A real install boots; PSTEE-2–8 open.",
+			"tests": [
+				"packages/engine/test/pstee-profile.test.js",
+				"packages/engine/test/ue-ua-4-boot-matrix.test.js"
+			]
+		},
+		{
 			"id": "r2275-iwdee-profile",
 			"source": "unhardcoded/bgee (composition precedent) + unhardcoded/iwd + unhardcoded/bg2ee + override/bgee + GUIScripts/GUIClasses.py:15–39 + GUIScripts/GameCheck.py:39–52",
 			"target": "packages/engine/src/core/Resources/game-sources.js",

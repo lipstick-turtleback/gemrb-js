@@ -47,7 +47,12 @@ function mkIdentifyWindow(windows, gameType = "bg2ee") {
 	add(win, 23, new TextArea(new Region(0, 200, 400, 100)));
 	add(win, 7, new ScrollBar(new Region(400, 60, 16, 200)));
 	// The caption ids are family-dependent (:1405–1412).
-	const base = gameType === "iwd2" ? 0x1000000d : gameType === "pst" ? 0x10000009 : 0x1000000c;
+	const base =
+		gameType === "iwd2"
+			? 0x1000000d
+			: gameType === "pst" || gameType === "pstee"
+				? 0x10000009
+				: 0x1000000c;
 	for (let i = 0; i < 6; i++) {
 		button(8 + i);
 		add(win, base + i, new Label(new Region(45, 60 + i * 30, 200, 28)));

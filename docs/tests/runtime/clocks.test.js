@@ -20,7 +20,7 @@ import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/b
 import { UNHARDCODED_IWD } from "../../../packages/engine/src/data/unhardcoded/iwd.js";
 import { UNHARDCODED_PST } from "../../../packages/engine/src/data/unhardcoded/pst.js";
 
-/** The gametime.2da derivation from a shipped table, exactly as boot does it (boot.js:2986). */
+/** The gametime.2da derivation from a shipped table, exactly as boot does it (boot.js:2992). */
 function timeFor(tables, key) {
 	const table = new Table(tables[key], "gametime");
 	const time = new TimeStruct();

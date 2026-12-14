@@ -32,6 +32,8 @@ import {
 	isBG2EE,
 	isBG2OrEE,
 	isIWD1,
+	isPST,
+	isPSTEE,
 	isTOB,
 	usesBG2GUI,
 } from "../../../packages/engine/src/GUIScripts/GameCheck.js";
@@ -167,6 +169,8 @@ test("the GameCheck predicate table is what the page says (GameCheck.py:15–89)
 		[isBG2EE, "bg2ee", true],
 		[isBG2EE, "bg2", false],
 		[isAnyEE, "pstee", true],
+		[isPST, "pstee", true],
+		[isPSTEE, "pst", false],
 		[isAnyEE, "bg2", false],
 		[usesBG2GUI, "bg2", true],
 		[usesBG2GUI, "bg1", false],
@@ -207,8 +211,9 @@ test("the counterexamples: HasTOB ≠ IsTOB, and HOW/TOTL are independent probes
 });
 
 test("the named sets follow the type, and shared sets exist for the types without one (page table)", () => {
-	// The high-priority column: nine entries — bg1 since OVR-BG1-1 (wave 18), iwd and how in
-	// wave 22 and pst in wave 23 (OVR-HOW-1), the other four from before.
+	// The high-priority column: ten entries — bg1 since OVR-BG1-1 (wave 18), iwd and how in
+	// wave 22 and pst in wave 23 (OVR-HOW-1), pstee's composition (2026-12-14), the other four
+	// from before.
 	assert.deepEqual(Object.keys(OVERRIDE_BY_TYPE).sort(), [
 		"bg1",
 		"bg2",
@@ -219,17 +224,29 @@ test("the named sets follow the type, and shared sets exist for the types withou
 		"iwd2",
 		"iwdee",
 		"pst",
+		"pstee",
 	]);
 	// Every upstream override directory is keyed (OVR-BG1-1 wave 18, OVR-HOW-1 waves 22–23);
 	// `iwdee` is the port's composition, so no type is left without a named set.
-	for (const type of ["bg1", "bg2", "bgee", "bg2ee", "iwd", "how", "iwd2", "iwdee", "pst"]) {
+	for (const type of [
+		"bg1",
+		"bg2",
+		"bgee",
+		"bg2ee",
+		"iwd",
+		"how",
+		"iwd2",
+		"iwdee",
+		"pst",
+		"pstee",
+	]) {
 		assert.ok(OVERRIDE_BY_TYPE[type], `${type} has a named override set`);
 	}
 	// bg1's set is upstream's own two files, and both are byte-identical to bg2's copies — the
 	// key buys presence, not a distinct table (objects/strings, so compare through the JSON form).
 	assert.equal(OVERRIDE_BY_TYPE.bg1, OVERRIDE_BG1);
 	assert.deepEqual(Object.keys(OVERRIDE_BY_TYPE.bg1).sort(), ["efftext.2da", "minorglb.vvc"]);
-	// The low-priority column: nine named sets. `iwd` joined in IWD-PROF-1 (wave 19); `how` in
+	// The low-priority column: ten named sets (pstee since 2026-12-14). `iwd` joined in IWD-PROF-1 (wave 19); `how` in
 	// UNHARDCODED-HOW-1 (wave 22), which is every upstream `unhardcoded/<type>` directory.
 	assert.deepEqual(Object.keys(UNHARDCODED_BY_TYPE).sort(), [
 		"bg1",
@@ -241,6 +258,7 @@ test("the named sets follow the type, and shared sets exist for the types withou
 		"iwd2",
 		"iwdee",
 		"pst",
+		"pstee",
 	]);
 	assert.equal(UNHARDCODED_BY_TYPE.how, UNHARDCODED_HOW, "how mounts its own pack");
 	// bgee and iwdee carry the EE itemtype fix; bg2 does not.

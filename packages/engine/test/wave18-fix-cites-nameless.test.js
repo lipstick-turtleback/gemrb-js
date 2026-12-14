@@ -29,7 +29,7 @@ import { assertCiteOnDeclaration, hasOracle } from "./helpers/oracle-cite.js";
 const SKIP = hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent";
 
 /**
- * The six in-repo sites of the row. `boot.js:7927` carries the seventh (`(SDLVideo.cpp:136)` in
+ * The six in-repo sites of the row. `boot.js:7933` carries the seventh (`(SDLVideo.cpp:136)` in
  * the `getMoviePlayer` seam comment) and is the coordinator's file.
  */
 const CITES = [

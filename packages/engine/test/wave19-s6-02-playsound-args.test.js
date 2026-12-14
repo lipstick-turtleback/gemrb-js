@@ -5,7 +5,7 @@
 //	GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex], "CHARACT" + str(pc - 1), 0, 0, SND_SPEECH)
 //
 // The port called `svc.playSound(ref, channel)` (`GUIRECCommon.js:313` at 272443ae). The facade —
-// `playSound(ref, channel = null, x = 0, y = 0, flags = 0)` (boot.js:6266) — defaults the tail, and
+// `playSound(ref, channel = null, x = 0, y = 0, flags = 0)` (boot.js:6272) — defaults the tail, and
 // `GemRB_PlaySound`'s whole speech branch is `if (pyref == Py_None && (flags & GEM_SND_SPEECH))
 // StopSpeech();` (GUIScript.cpp:3773), with the flag documented as *"use 4 for speeches or other
 // sounds that should stop the previous sounds"* (:3732). So the dropped tail is the difference

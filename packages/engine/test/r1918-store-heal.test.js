@@ -76,7 +76,12 @@ function mkHealWindow(gameType = "bg2ee") {
 	add(win, 23, new TextArea(new Region(100, 100, 300, 120)));
 	add(win, 5, new Button(new Region(0, 300, 80, 24)));
 	add(win, 7, new ScrollBar(new Region(400, 100, 16, 200)));
-	const labelBase = gameType === "iwd2" ? 0x1000000d : gameType === "pst" ? 0x10000008 : 0x1000000c;
+	const labelBase =
+		gameType === "iwd2"
+			? 0x1000000d
+			: gameType === "pst" || gameType === "pstee"
+				? 0x10000008
+				: 0x1000000c;
 	for (let i = 0; i < 6; i++) {
 		add(win, 8 + i, new Button(new Region(0, 60 + i * 30, 40, 28)));
 		add(win, labelBase + i, new Label(new Region(45, 60 + i * 30, 200, 28)));
@@ -224,7 +229,8 @@ test("r1918: ItemButtonCount is IsIWD2 OR IsAnyEE → 6 rows, everything else 4"
 		// scrollbar is the pane's own witness of how many rows it owns.
 		assert.equal(win.getControl(7).max, 10 - rows, `${gameType} owns ${rows} rows`);
 		// The 5th row exists only on the 6-row tail: on bg2 control 12 is never touched.
-		const fifth = win.getControl(0x1000000c + 4).text;
+		// pstee takes PST's label base (0x10000008), as it runs the pst scripts on PST's CHUs.
+		const fifth = win.getControl((gameType === "pstee" ? 0x10000008 : 0x1000000c) + 4).text;
 		assert.equal(
 			fifth !== "",
 			rows === 6,

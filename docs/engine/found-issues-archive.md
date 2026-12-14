@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-14T10:46Z · PST:EE first boot — the row fixed in the round that found it
+
+[Audit](archive/audits/audit-pstee-boot-2026-12-14.md) · open rows: [found-issues](found-issues.md).
+
+| id      | severity | subsystem · port location                                                                            | oracle cite                                                                                       | finding                                                                                                                                                                                                                                                                                                                        | status                                                                                                                                                                                                      |
+| ------- | -------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PSTEE-1 | P1       | profile · `packages/engine/src/data/unhardcoded/pstee.js`, `packages/engine/src/core/CharGen.js:514` | `core/Interface.cpp:418–422`, `core/Scriptable/Actor.cpp:1977–1995`, `includes/globals.h:194–205` | PST:EE's own CLASTEXT.2da shadows `pst/clastext.2da`. Its default is `-1`, so the four pst classes it lacks read CLASSID `0xFFFFFFFF` and `initActorTables` indexes `levelStats[0xFFFFFFFE]` (out of bounds upstream; a TypeError boot crash here). Its LOWER/MIXED cells are also swapped against what the pst scripts print. | fixed 2026-12-14 — `pst/clastext.2da` mounted in the `pstee` override set (`PSTEE_OVERRIDE`), above the game's copy; pinned by `packages/engine/test/pstee-profile.test.js` (row coverage + real-data boot) |
+
 ## 2026-12-14T08:23Z · Universal-engine review — the rows the UE wave fixed or disproved
 
 [Open rows](found-issues.md) · [Review](archive/audits/audit-universal-engine-2026-12-14.md) · [Save files](mechanics/persistence/save-files.md).

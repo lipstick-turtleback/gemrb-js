@@ -186,7 +186,8 @@ test("UE-RES-3: an unknown or missing engine_mode still boots bg2ee, but logs it
 	const events = [];
 	const stop = mainLogger.subscribe((entry) => events.push(entry));
 	try {
-		assert.equal(detectGameType(installWith("engine_mode = 3")), "bg2ee");
+		// Mode 3 is PST:EE's since 2026-12-14 (pstee); mode 4 stands for any other EE game.
+		assert.equal(detectGameType(installWith("engine_mode = 4")), "bg2ee");
 		assert.equal(detectGameType(installWith('engine_name = "x"')), "bg2ee");
 		assert.equal(detectGameType(installWith("engine_mode = 1")), "bg2ee");
 	} finally {
@@ -195,7 +196,7 @@ test("UE-RES-3: an unknown or missing engine_mode still boots bg2ee, but logs it
 	const warned = events
 		.map((entry) => String(entry.message))
 		.filter((message) => message.includes("is not a known EE game"));
-	assert.equal(warned.length, 2, "mode 3 and a missing mode warn; BG2:EE's own mode 1 does not");
-	assert.ok(warned[0].includes("engine_mode 3"));
+	assert.equal(warned.length, 2, "mode 4 and a missing mode warn; BG2:EE's own mode 1 does not");
+	assert.ok(warned[0].includes("engine_mode 4"));
 	assert.ok(warned[1].includes("(none)"));
 });

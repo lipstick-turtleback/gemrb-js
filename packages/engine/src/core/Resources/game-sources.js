@@ -31,6 +31,7 @@ import {
 	OVERRIDE_SHARED,
 } from "../../data/override/index.js";
 import {
+	PSTEE_OVERRIDE,
 	UNHARDCODED_BG1,
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
@@ -40,6 +41,7 @@ import {
 	UNHARDCODED_IWD2,
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
+	UNHARDCODED_PSTEE,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
 import { keyMapKey } from "../../plugins/KEYImporter/KEYImporter.js";
@@ -186,6 +188,8 @@ export function detectGameType(filesystem, config = {}, autodetect = null) {
 	const mode = readEngineMode(readInstallText(filesystem, "engine.lua", mainLogger));
 	if (mode === 0) return "bgee";
 	if (mode === 2) return "iwdee";
+	// 2026-12-14 (port extension): engine_mode 3 is PST:EE's (its engine.lua:2).
+	if (mode === 3) return "pstee";
 	if (mode !== 1) {
 		// UE-RES-3 (rule 12): an install whose engine.lua names no mode, or one this heuristic
 		// does not know (an EE game GemRB has no profile for, e.g. PST:EE), used to become bg2ee
@@ -263,6 +267,11 @@ export const OVERRIDE_BY_TYPE = Object.freeze({
 	// `efftext.2da` 12 B, `rndtreas.2da` 1 834 B, `spwi506.spl` 298 B, `wmmos1.mos` 10 779 B).
 	// Six payloads are unique to it; `drmtxt2.2da` is the empty placeholder iwd/iwd2/how share.
 	pst: OVERRIDE_PST,
+	// 2026-12-14 (port extension): PST:EE mounts none of override/pst. Those seven files patch
+	// the classic release's data (its spwi506.spl, rndtreas.2da, wmmos1.mos, ar1200.ini, …) and
+	// would sit ABOVE PST:EE's own, already re-mastered copies (Interface.cpp:347–360). It
+	// mounts GemRB's pst/clastext.2da there instead (data/unhardcoded/pstee.js says why).
+	pstee: PSTEE_OVERRIDE,
 });
 
 /**
@@ -300,6 +309,8 @@ export const UNHARDCODED_BY_TYPE = Object.freeze({
 	// r2275: IWD:EE's composed profile (data/unhardcoded/iwdee.js) — iwd + bg2ee + the
 	// four adapted files, built the way upstream built unhardcoded/bgee.
 	iwdee: UNHARDCODED_IWDEE,
+	// 2026-12-14: PST:EE's composed profile (data/unhardcoded/pstee.js) — classic pst's set.
+	pstee: UNHARDCODED_PSTEE,
 });
 
 /**
