@@ -74,8 +74,10 @@ skips 128 (`WMPImporter.cpp:164`), and the writer's size calculation is
 tail is 240. A stride read as 280 would shift every entry after the first and corrupt a save.
 
 The four direction slots are `WMPDirection` (`WorldMap.h:27–34`: NORTH 0, WEST 1, SOUTH 2,
-EAST 3, NONE `0xff`). A link's direction is therefore _not_ in the link record — it is which
-slot pointed at it.
+EAST 3, NONE `0xff`). Which compass slot a link sits in is the _origin-side_ direction and is
+not stored in the link; the link's own `DirectionFlags` is a different value — the arrival
+direction on the destination map (`WorldMap.h:97`, "where will the player appear on dest.
+area"), which the map window passes on as the travel dict's `Direction` (`GUIScript.cpp:2877`).
 
 **Measured, BG2:EE:** `OH5100` carries **19 destinations in each of the four directions**
 (76 links). The per-direction `(index, count)` pairs are **not** in compass order — NORTH 975,
@@ -169,10 +171,16 @@ dword back over the shipped one (`WMPImporter.cpp:276–277`, `GetAreaStatus(tru
   reachability and visibility (`:250–252`), then returns early for direction `NONE` (`:253–255`),
   and relaxes every walkable neighbour; a link is followed only when the destination's status is
   `WALKABLE` (`:301`).
-- **A travel action** resolves the target area entry by resref, then walks that entry's link
-  list for an edge whose `AreaIndex` is the destination; `DestEntryPoint` becomes the entrance
-  argument of the map move (`Actions.cpp`'s travel family → `MoveToNewArea`, see
-  [area placement](area-placement.md#live-area-transfer-and-return-trips)).
+- **Who moves the party.** No script action travels: the move is the GUI's.
+  `GUIMACommon.MoveToNewArea` (`GUIScripts/GUIMACommon.py:12–57`) takes the dict from
+  `WorldMap_GetDestinationArea`, falls back to `FROMMAP` when the entrance is empty (`:31–34`),
+  calls `CreateMovement` — `Map::MoveToNewArea` (`GUIScript.cpp:2789`) — and then advances the
+  clock with `AdvanceTime(hours*300)` (`:40`), so the distance is in hours and the action takes
+  seconds. `DestEntryPoint` reaches it as `dict["Entrance"]` and `DirectionFlags` as
+  `dict["Direction"]` (`:2876–2877`). The two Actions.cpp users of the link table are encounter
+  writers, not travel: `SetEncounterProbability` (`Actions.cpp:6437–6449`) and
+  `ForceRandomEncounter` (`:7795–7809`, which may also rewrite `DestEntryPoint`). See
+  [area placement](area-placement.md#live-area-transfer-and-return-trips).
 - **The GUI's travel dict.** The map window resolves the clicked entry through
   `GetEncounterLink`, reports `DestEntryPoint` and `DirectionFlags` from the link, and the
   distance from `GetDistance` (`GUIScript.cpp:2871–2878`); the click on the party's own area

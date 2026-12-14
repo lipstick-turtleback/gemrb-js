@@ -173,13 +173,24 @@ The [port loop](../../../../packages/engine/src/core/Map.js) takes its display s
 
 Using the [archive inventories](../resources/resource-archives.md#reproducible-installation-observations), walk KEY type 0x03F2 and match BIFF record types. Require AREAV1.0, read R, count zero pointers separately and check R + 228 against resource length before decoding populated records. Gated means count, maximum and enabled all nonzero. Possible also requires at least one nonzero chance. These predicates do not test area eligibility or CRE availability.
 
-| Installation | Read | R zero | Gated | Possible | Gated with unequal chances | Nonzero word at 172 |
-| ------------ | ---: | -----: | ----: | -------: | -------------------------: | ------------------: |
-| BG2 demo     |  356 |      0 |    38 |       38 |                          7 |                   0 |
-| BG:EE        |  520 |     17 |    79 |       79 |                         14 |                  14 |
-| BG2:EE       |  423 |      0 |    87 |       87 |                         30 |                   9 |
-| IWD:EE       |  173 |      0 |    64 |       63 |                          4 |                   0 |
+| Installation | Read | R zero | Gated | Possible | Gated with unequal chances | Nonzero word at 172 (all rows) |
+| ------------ | ---: | -----: | ----: | -------: | -------------------------: | -----------------------------: |
+| BG2 demo     |  356 |      0 |    38 |       38 |                          7 |                              0 |
+| BG:EE        |  520 |     17 |    79 |       79 |                         14 |                             14 |
+| BG2:EE       |  423 |      0 |    87 |       87 |                         30 |                              9 |
+| IWD:EE       |  173 |      0 |    64 |       63 |                          4 |                              0 |
 
-Only the three retail rows are current: re-measured 2026-12-14, they reproduce as printed. The BG2 demo row is carried over from the earlier pass and has **not** been re-measured: the install is available at `_blobs_/bg2-demo/game` ([Test data locations](../../../../README.md#test-data-locations)), so a re-measure is a walk of this same recipe over that KEY's ARE records — a job, not a missing disc. What _is_ measured and pinned on the same install is the spawn-point half of the pair: AR0602 ships 13 spawn-point records and AR0700 none — [`area-spawns.census.test.js`](../../../tests/world/area-spawns.census.test.js). The rest table itself still has no install row: its six columns need the 228-byte rest-spawn decode the recipe describes, which no committed test drives.
+All four rows are measured with the recipe above; re-walked 2026-12-14 they reproduce as
+printed. The demo row needs one tolerance the extract forces: its
+`chitin.key` still lists `data/progtest.bif`, which `_blobs_/bg2-demo/game` does not carry, so a
+walk has to skip that archive; with the skip the demo reproduces **356 / 0 / 38 / 38 / 7 / 0**.
+What _is_ pinned on the same install is the spawn-point half of the pair: AR0602 ships 13
+spawn-point records and AR0700 none —
+[`area-spawns.census.test.js`](../../../tests/world/area-spawns.census.test.js). No committed
+test drives the rest census: the recipe above is a walk a test could make, and none does.
 
-Two additional demo rows referenced unavailable archive paths. Among the gated rows 13 BG:EE and 9 BG2:EE records held 0x0400. The extra BG:EE nonzero word belongs to OH2000, with raw count 12336. BG2:EE OH8400 has count 17746. Neither passes the three gates. They demonstrate why a corrupt count must never extend the fixed arrays, and why nonzero bytes alone cannot prove use of weighted selection.
+The `Nonzero word at 172` column counts every decoded record; 13 of BG:EE's 14 and all 9 of
+BG2:EE's are gated records that hold `0x0400`. The one non-gated BG:EE word belongs to OH2000
+(word `0x1c`, raw count 12336); BG2:EE OH8400 carries count 17746 with maximum and enabled zero.
+Neither passes the three gates. They demonstrate why a corrupt count must never extend the fixed
+arrays, and why nonzero bytes alone cannot prove use of weighted selection.
