@@ -48,22 +48,27 @@ function psteeGemrbIni(text) {
  * the base is bg2ee/effects.ids. The other 29 are PST:EE's own pages; 16 of them say they mirror
  * a classic PST opcode (or carry its exact parameters), so they bind GemRB's pst handler for it.
  * 0x15B `Protection:Spell2` is a GemRB extension that PST:EE uses for Move View, so it goes.
- * Still unbound (PSTEE-10): 348–351 Cloak of Warding, Pain Mirror, Guardian Mantle and Armor,
- * 354 Flash Screen (white, no RGB), 357 Set State (not classic 186's parameters), 358 Incite
- * Berserk Attack, 368 and 375 the BAM spell states.
+ * PSTEE-10 (audit-pstee-opcodes-2026-12-14.md) adds three more from the shipped data: 354 carries
+ * classic 194's RGB in parameter 1 in all 80 uses, 357 has classic 186's set/clear + state-bits
+ * parameters, and 375 "mirrors … PST opcode 201" with the same 0–16 spell list and its visual in
+ * the resource field. Still unbound: 358 Incite Berserk Attack (GemRB has no handler even for
+ * classic PST, PSTOpcodes.cpp:24; one use, PSTEE-12) and 348–351, 368, which nothing ships uses.
  */
 const PSTEE_OPCODES = [
 	[347, "MoveView"], // op347-pstee = op205-pst
 	[352, "ChangeBackground"], // op352-pstee; GemRB binds it at pst 199
 	[353, "TintScreen"], // op353-pstee = op195-pst
+	[354, "FlashScreen"], // PSTEE-10: every shipped use passes op194-pst's RGB in parameter 1
 	[355, "HostileImage"], // Soul Exodus, op355-pstee = op209-pst
 	[356, "StopAllAction"], // op356-pstee = op207-pst
+	[357, "SetStatus"], // PSTEE-10: op186-pst's parameters (PSTOpcodes.cpp:118–135)
 	[369, "PlayBAM1"], // "mirrors functionality of PST opcode 187"
 	[370, "PlayBAM2"], // op370–373: op188–191's Method bits (0x1000, 0x30000, 0x100000)
 	[371, "PlayBAM3"],
 	[372, "PlayBAM4"],
 	[373, "PlayBAM5"],
 	[374, "SpecialEffect"], // "mirrors … PST opcode 196"
+	[375, "Overlay"], // PSTEE-10: "mirrors … PST opcode 201" (fx_overlay, PSTOpcodes.cpp:745)
 	[376, "DetectEvil"], // "mirrors … PST opcode 210"
 	[377, "SpeakWithDead"], // GemRB's pst 212
 	[378, "Prayer"], // op378-pstee = op204-pst

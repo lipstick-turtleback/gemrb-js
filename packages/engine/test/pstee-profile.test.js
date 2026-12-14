@@ -106,7 +106,9 @@ test("PSTEE-1: a real PST:EE install boots as pstee", {
 	assert.equal(eng.registry.opcodes[12]?.name, "Damage");
 	assert.equal(eng.registry.opcodes[347]?.name, "MoveView");
 	assert.equal(eng.registry.opcodes[383]?.name, "TransferHP");
-	assert.equal(eng.registry.opcodes[354], null, "PSTEE-10");
+	assert.equal(eng.registry.opcodes[354]?.name, "FlashScreen", "PSTEE-10");
+	assert.equal(eng.registry.opcodes[375]?.name, "Overlay", "PSTEE-10");
+	assert.equal(eng.registry.opcodes[358], null, "PSTEE-12: no upstream handler");
 });
 
 /** effects.ids text → Map(opcode → name), the IDS reader's view (IDSImporter.cpp:21–33). */
@@ -141,7 +143,7 @@ test("PSTEE-6: gemrb.ini is pst's with the three EE keys (audit-pstee-flags-2026
 	}
 });
 
-test("PSTEE-6: effects follow BG:EE numbering plus the sixteen PST mirrors", () => {
+test("PSTEE-6/10: effects follow BG:EE numbering plus the nineteen PST mirrors", () => {
 	const bg2ee = ids(UNHARDCODED_BG2EE["effects.ids"]);
 	const pstee = ids(UNHARDCODED_BY_TYPE.pstee["effects.ids"]);
 	// The 355 shared opcodes are BG:EE's: e.g. 186 is BG:EE's MoveToArea, not classic PST's
@@ -173,8 +175,14 @@ test("PSTEE-6: effects follow BG:EE numbering plus the sixteen PST mirrors", () 
 			"TransferHP",
 		],
 	);
-	for (const opcode of [348, 349, 350, 351, 354, 357, 358, 368, 375]) {
-		assert.equal(pstee.has(opcode), false, `opcode ${opcode} stays unbound (PSTEE-10)`);
+	// PSTEE-10: the three in use that mirror a classic handler.
+	assert.deepEqual(
+		[354, 357, 375].map((o) => pstee.get(o)),
+		["FlashScreen", "SetStatus", "Overlay"],
+	);
+	// 358 has no GemRB handler even for classic PST (PSTOpcodes.cpp:24); 348–351, 368 are unused.
+	for (const opcode of [348, 349, 350, 351, 358, 368]) {
+		assert.equal(pstee.has(opcode), false, `opcode ${opcode} stays unbound`);
 	}
 	// The Clashing-Opcodes rule (EffectQueue.cpp:106–109): no name binds twice.
 	const names = [...pstee.values()].filter((name) => !name.startsWith("*"));

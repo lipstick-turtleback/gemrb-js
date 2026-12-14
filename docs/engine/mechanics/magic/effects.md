@@ -623,8 +623,10 @@ PST:EE is the case where the ids file is the port's own (PSTEE-6, 2026-12-14): t
 opcodes exactly like BG:EE (IESDP gives them the BG:EE page). The composed `pstee` file
 ([`data/unhardcoded/pstee.js`](../../../../packages/engine/src/data/unhardcoded/pstee.js)) is
 bg2ee's without the line GemRB adds as its own extension (PST:EE uses that number for Move View), plus sixteen of PST:EE's own
-opcodes bound to the PST handlers they mirror (347 MoveView … 383 TransferHP). 354, 357, 358 and
-375 are still unbound ([audit](../../archive/audits/audit-pstee-flags-2026-12-14.md), PSTEE-10).
+opcodes bound to the PST handlers they mirror (347 MoveView … 383 TransferHP), nineteen in all
+since 354 FlashScreen, 357 SetStatus and 375 Overlay joined ([audit](../../archive/audits/audit-pstee-opcodes-2026-12-14.md),
+PSTEE-10). Only 358 Incite Berserk Attack is unbound: GemRB has no handler for it even in classic
+PST (PSTEE-12). One of PST:EE's 2 802 shipped effect uses is left without a handler.
 
 One descriptor, `*Crash*`, fills two ids (260 and 312)
 because the file lists the symbol twice (`unhardcoded/bg2ee/effects.ids:262,314`); that is why 353
