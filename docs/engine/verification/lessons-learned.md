@@ -1093,7 +1093,7 @@ either untested or pinned-to-the-bug.
 the two that lacked it lied: the test-floor guard's first version resolved specifiers against the wrong base and
 reported **0 of 505** modules loaded — a vacuous pass that read as "everything is untested"; the ledger guard's
 first parser split cells positionally and mis-read ~100 rows because findings quote `a || b`. So: (a) a
-**non-vacuity floor** calibrated above the real count (`> 500 modules`, `> 2 000 files`, `> 1 200 tests`), which
+**non-vacuity floor** calibrated above the real count (`FLOORS = { modules: 500, tests: 1 100, reached: 440 }` in `scripts/check-test-pins.mjs`, measured 505 / 1 212 / 452 when this was written), which
 fails before a broken walk can report success; (b) a **stated limit** in the header — loading is not asserting, a
 `break` in an unreachable branch satisfies a loop scan, a read-out is not a proof; (c) a **mutation check** in the
 round that builds it, recorded in the doc, because "I added a guard" and "the guard fails when the defect returns"
