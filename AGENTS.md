@@ -432,7 +432,7 @@ difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
 (`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:500`,
-`platform-web/src/video.js:134`, `Start.js:75–82`, `main.js:505`).
+`platform-web/src/video.js:134`, `Start.js:75–82`, `main.js:506`).
 
 ## Doc map
 

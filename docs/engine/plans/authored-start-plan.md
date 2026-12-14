@@ -6,11 +6,13 @@ is GemRB; the archived web host and `packages/sim` are evidence and test ideas,
 not replacements for the engine port. Movies and sound are no longer no-op seams:
 `MoviePlayer` (`packages/engine/src/core/MoviePlayer.js`) carries
 `Interface::PlayMovie` (`Interface.cpp:2107–2248`), the web host supplies a real
-player (`apps/game/main.js:499` → `packages/platform-web/src/video.js:134`, an HTML
+player (`apps/game/main.js:500` → `packages/platform-web/src/video.js:134`, an HTML
 `<video>` fed from the resource bytes), the ported start script schedules the EE logo
 through it (`GUIScripts/Start.js:75–82`), and audio runs through
-`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:505`).
-The "deferred" wording survives in `AGENTS.md:431–432` as the original scope line.
+`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:506`).
+`AGENTS.md:431–433` carries the surviving "deferred" wording, now scoped to rare high-level
+spells: movies and sound are explicitly **not** deferred there, with the same
+`Interface.cpp:2107–2248` and `apps/game/main.js:500` cites this page uses.
 
 ## Goal and current boundary
 
@@ -47,8 +49,8 @@ The current `apps/game` default is the game's own start flow: the engine arms
 chooser / main menu and chargen (r2281, [audit](../archive/audits/audit-start-entry-2026-12-11.md)).
 A dev URL picks the shortcuts instead: `?debug=1` creates the debug party and permits
 area previews, `?hero=random` rolls a hero, `?chargen=0` keeps the labelled provisional
-level-7 fighter, and `?save=` restores a save. A demo-data headless test reaches the authored
-Imoen dialogue, accepts a reply and walks out of the cell, but the full opening
+level-7 fighter, and `?save=` restores a save. A demo-data headless test (`packages/engine/test/boot-scripts.test.js:430–495`) reaches the
+authored Imoen dialogue, accepts a reply and walks out of the cell, but the full opening
 and playable campaign remain incomplete. Doors now use engine state; other
 interactions still include host-side shortcuts. Previous claims in the boot plan
 that it already boots and plays the authored game are too broad. Some older specs
@@ -120,7 +122,7 @@ that the active host already satisfies them.
   creation, movement, unlock/open and `EndCutSceneMode`. The ordering and gates
   are specified in [area boot sequence](../mechanics/world/area-activation.md) and
   [cutscene runner](../mechanics/scripting/bcs-interpreter.md#cutscene-runner)
-  (`Scriptable.cpp:187–190`, `GameScript.cpp:1936–1991,2180–2316`,
+  (`Scriptable.cpp:282–286`, `GameScript.cpp:1936–1992,2180–2316`,
   `Actions.cpp:840–855`). Validate the active engine independently of the
   archived sim.
 - Check the demo's `ACTION.ids` aliases against GemRB's action table. Keep real
