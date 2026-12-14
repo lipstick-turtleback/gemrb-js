@@ -36,7 +36,7 @@ All integers are little-endian. Offsets in the second table are relative to the 
 
 Read the half-open interval [B + s, B + s + n). Do not scan for a terminator, multiply n by a character width or derive one row's length from the next. Check bounds in widened arithmetic before allocating. A valid row can reference the same bytes as another row.
 
-**Evidence.** GemRB `plugins/TLKImporter/TLKImporter.cpp:72–98,357–399` supplies the read sequence. IESDP `file_formats/ie_formats/tlk_v1.htm:45–65,94–130` documents the layout and the tagged bit for BG2 and EE. NearInfinity `src/org/infinity/util/StringTable.java:1225–1255` and WeiDU `src/tlk.ml:123–169` corroborate the directory and pool arithmetic. The importer limit, newline heuristic and playback order are GemRB behaviors. Format agreement alone cannot establish those behaviors in the original executable.
+**Evidence.** GemRB `plugins/TLKImporter/TLKImporter.cpp:72–98,357–398` supplies the read sequence. IESDP `file_formats/ie_formats/tlk_v1.htm:45–65,94–130` documents the layout and the tagged bit for BG2 and EE. NearInfinity `src/org/infinity/util/StringTable.java:1225–1255` and WeiDU `src/tlk.ml:123–169` corroborate the directory and pool arithmetic. The importer limit, newline heuristic and playback order are GemRB behaviors. Format agreement alone cannot establish those behaviors in the original executable.
 
 ### Executable byte example
 
@@ -78,7 +78,7 @@ Row 1 begins at 44, the pool begins at 70 and text occupies bytes 73 through 75 
 
 ## From a request to a result
 
-GemRB `includes/ie_types.h:28–45,61–62,103`, `core/StringMgr.h:40–47`, `core/Interface.cpp:1354–1373`, `plugins/TLKImporter/TLKImporter.cpp:346–447`.
+GemRB `includes/ie_types.h:28–42,61–62,103`, `core/StringMgr.h:40–47`, `core/Interface.cpp:1354–1373`, `plugins/TLKImporter/TLKImporter.cpp:346–446`.
 
 **Caller options** occupy a separate word from row flags. In particular 4 in this word means SPEECH. In a row it means expand tags.
 
@@ -102,7 +102,7 @@ GetStringBlock handles zero without ALLOW_ZERO by returning an empty block. Othe
 
 ## Token resolution
 
-GemRB `plugins/TLKImporter/TLKImporter.cpp:24–49,99–344`, `core/Strings/CString.h:87–91`. Scan from left to right. Ordinary characters append literally.
+GemRB `plugins/TLKImporter/TLKImporter.cpp:24–48,104–344`, `core/Strings/CString.h:87–90`. Scan from left to right. Ordinary characters append literally.
 
 - At a less-than sign collect the token through the next greater-than sign, excluding delimiters. Consume at most 32 source characters in the name. ASCII spaces count against that budget but are omitted from the key. Resume one character beyond the stopping position. With an overlong name this can skip a character that is not the delimiter.
 - First try BuiltinToken. If empty try ExternalToken. If that too is empty append the token dictionary value if present. A missing key contributes nothing. Appended text is not scanned again by this pass. A built-in may itself perform a nested string lookup.

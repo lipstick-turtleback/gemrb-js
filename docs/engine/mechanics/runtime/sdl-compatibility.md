@@ -184,7 +184,7 @@ SDL behaviour the input path keeps (round r1330):
 - The display is created at the host's video mode (`createSDLVideo` `width`/`height`),
   with the refresh rate measured from `requestAnimationFrame` beforehand (bounded, 0 if
   rAF stalls). A hidden page waits until it is visible before sampling: at 0 Hz GemRB's
-  `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:246–255`), and
+  `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:246–254`), and
   text input would stay on (r2321, SWA-20).
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
@@ -217,7 +217,7 @@ no-op.** `SDL_SetWindowFullscreen` without `host.setFullscreen`, and
 `SDL_GetError()` to `"<name> is not supported"` (`SDL_Unsupported`,
 `packages/sdl/src/SDL_error.js:42–43`, used at `packages/sdl/src/index.js:587`
 and `:598`). Both are harmless in the driver as written: `SDL_SetWindowFullscreen`
-is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1085–1091`), and the
+is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1085–1090`), and the
 `SDL_CaptureMouse` return is ignored outright (`:1114`), so a refused capture
 simply leaves the canvas uncaptured. The `SDL_CaptureMouse` message is pinned by
 `packages/sdl/test/r1345-sdl-error-paths.test.js:110`.
@@ -285,4 +285,4 @@ Host limits (recorded in the driver header and in decisions.md r1698):
 - One script processor at a time: a reopen detaches the previous one first, and a refused
   `createScriptProcessor` fails the open with a logged reason (r2320).
 - The browser device runs at 22050 Hz (SDLAudio's rate). At other rates, SDLAudio's
-  `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:240).
+  `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:239).

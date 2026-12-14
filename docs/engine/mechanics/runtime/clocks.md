@@ -52,7 +52,7 @@ hardcoded hour row, and that all nine maps carry the table — how's own, not iw
 GemRB derives round ticks by multiplying ROUND_SECONDS by 15 and rounds per turn by
 unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:896–916`,
 `ReadGameTimeTable`); a table that cannot be loaded is a startup exception
-(`Interface.cpp:619–624`). Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
+(`Interface.cpp:619–623`). Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
 
 Ticks2Ms(t) evaluates unsigned 32-bit t × 1000 **before** division by 15. For 1 tick it yields 66, for 15 ticks 1000. At t = 4294968 the product wraps to 704 and the quotient is 46. The [port](../../../../packages/engine/src/core/Core.js) carries the same width: the product is `Math.imul(ticks, 1000) >>> 0` and the quotient is truncated, so 4294968 answers 46 (**CLK-3**, fixed 2026-12-14; the [clock test](../../../tests/runtime/clocks.test.js) pins the six-row vector, and a Number product answers 286331200 and fails it). Do not construct long timestamps by summing individually truncated millisecond conversions.
 
@@ -76,7 +76,7 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
 before and after the add and, on a change, re-rolls weather, refreshes the clock display,
 runs `inventory.CheckExpiry(hours2)` for every actor on the current map and, when exactly one
-side of the pair is daylight, changes the song (`Game.cpp:1433–1456`). A jump of at least an
+side of the pair is daylight, changes the song (`Game.cpp:1433–1455`). A jump of at least an
 hour then resets party comment timers, regenerates by Constitution, and — on a day/night area
 — switches the tileset and may play the day/night transition movie (`:1458–1514`; port
 `Game.js:1000–1002` for the hour-crossing effects and `:1027–1031` for the tileset
@@ -120,7 +120,7 @@ The dialogue row describes a direct Update call or a changed flag. A stable free
 
 ## Viewport, fades and shake
 
-GemRB `core/GlobalTimer.cpp:33–119,193–279`. Use the post-step counters to decide whether the world is blocked. A final step completing a fade allows a world tick on that same call.
+GemRB `core/GlobalTimer.cpp:33–119,193–278`. Use the post-step counters to decide whether the world is blocked. A final step completing a fade allows a world tick on that same call.
 
 - For a centered pan subtract half the viewport width and height from the destination. A repeated goal returns without changing speed. Zero speed moves immediately. Otherwise the step budget is count × speed. Snap when distance ≤ budget. Else interpolate each coordinate from current to goal by budget / distance using float arithmetic and truncate toward zero. A failed bounded move replaces the goal with the actual origin.
 - Shake takes absolute x and y amplitudes and starts the counter at max(0, requested count + 1). If there is no goal, initialize it at the viewport origin with speed 1000. After the ordinary pan subtract count, flooring at zero. Only while still positive request [RandomPoint](random-draws.md#interval-and-dice-api) in the two inclusive symmetric intervals, x first. Apply the offset using the unlocked viewport move. Capture the resulting viewport.

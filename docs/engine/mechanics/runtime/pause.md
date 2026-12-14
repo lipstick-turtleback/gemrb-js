@@ -57,7 +57,7 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   holds `time = lastTime` and sets `paused`. On the first unfrozen call it moves
   `starttime` forward by the gap (`:94–99`), so playback resumes on the same frame
   with no skip. `LastFrame` keeps `starttime = lastTime`. The flag is set on actor
-  stances (`CharAnimations.cpp`), area animations (`AreaAnimation.cpp:64`), VVCs
+  stances (`CharAnimations.cpp`), area animations (`AreaAnimation.cpp:75`), VVCs
   (`ScriptedAnimation.cpp`), animated tiles (`TISImporter.cpp`), projectile
   sprites (`Projectile.cpp`) and GUI button animations made with
   `A_ANI_GAMEANIM`, such as the clock's `CGEAR`/`CPEN` (`Clock.py:17,26`). Other
@@ -83,7 +83,7 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   Time Stop, never the pause.
   How the grey is applied to 8-bit and 32-bit sprites, and the port's deviation for
   32-bit EE tiles, is in [mechanics/presentation/rendering.md](../presentation/rendering.md#grey-and-sepia-pause-time-stop-dreams).
-- **Selection circles** are always drawn (`Actor.cpp:8511–8530`), and the
+- **Selection circles** are always drawn (`Actor.cpp:8512–8530`), and the
   last-actor green arrow is hidden (`GameControl.cpp:596–601`).
 - **Cutscene input.** `BlocksEvents` lets events through during a cutscene while
   the game is paused (`SDLVideo.cpp:136–139`), so the IWD exit text screen works.

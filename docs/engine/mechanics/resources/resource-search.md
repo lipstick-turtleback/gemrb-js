@@ -50,7 +50,7 @@ For an empty name return false for membership or null for a read without visitin
 
 For decoded resources, a zero preferred type preserves registration order. For a nonzero preference visit the original descriptor list once. Prepend each matching KEY type to a fresh list and append every other entry. Multiple matching descriptors arrive in reverse order. A failed stream open or unsuccessful factory returns control to the **next source for the same descriptor**. Restart from the first source for the next descriptor. At most D × S source probes occur for D descriptors and S mounted sources, excluding work performed inside the factories.
 
-On exhaustion return false or null. Unless silent, a failed single-class operation names the expected extension. A descriptor miss lists the extensions in original registration order even if the preferred type changed the actual search order. Successful reads can log the supplying description. Membership does not invoke a decoder. GemRB `ResourceManager.cpp:112–228` and [the JS manager](../../../../packages/engine/src/core/ResourceManager.js).
+On exhaustion return false or null. Unless silent, a failed single-class operation names the expected extension. A descriptor miss lists the extensions in original registration order even if the preferred type changed the actual search order. Successful reads can log the supplying description. Membership does not invoke a decoder. GemRB `ResourceManager.cpp:112–227` and [the JS manager](../../../../packages/engine/src/core/ResourceManager.js).
 
 ### Runnable precedence example
 

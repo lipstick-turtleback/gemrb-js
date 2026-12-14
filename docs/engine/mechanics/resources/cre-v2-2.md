@@ -107,7 +107,7 @@ are the field widths; `skip` marks bytes GemRB seeks past.
 From **946** — immediately after the 6-byte class/class-mask skip, and the same offset in both
 sources — the eight spell-book arrays are stored as **four runs, not two**: the seven classic books'
 offsets (63 dwords, 946–1197), their counts (63 dwords, 1198–1449), the domain book's 9 offsets
-(1450–1485), then its 9 counts (1486–1521) (`CREImporter.cpp:1627–1643`, the read run inside this
+(1450–1485), then its 9 counts (1486–1521) (`CREImporter.cpp:1629–1643`, the read run inside this
 section's 1626–1681 span). NearInfinity prints the
 same split (`CreResource.java:1399–1401` bard offsets at `946 + i*4` and counts at `1198 + i*4`,
 `:1490–1492` domain at `1450`/`1486`). The arrays are indexed `[type × 9 + level]`, so the domain

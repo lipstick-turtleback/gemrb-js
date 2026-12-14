@@ -54,7 +54,7 @@ window's background flag is set
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
-  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–360`). The tile
+  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–359`). The tile
   composition those pages feed — WED overlays, TIS tiles and their draw-time order — is
   [map rendering](../presentation/map-rendering.md)'s (rule 25); this page owns the codecs.
 - Decompression is **not a caller service**. On a non-PVR first word the importer
@@ -94,7 +94,7 @@ all 17,188 files, so any of these four numbers drifting reddens it.
 
 ## BAM V1 header, frame and cycle layout
 
-GemRB `plugins/BAMImporter/BAMImporter.cpp:46–110`. Offsets are relative to the structure the row
+GemRB `plugins/BAMImporter/BAMImporter.cpp:47–110`. Offsets are relative to the structure the row
 names; all little-endian.
 
 | Structure       | Layout                                                                                                                                                                                                    |
@@ -271,12 +271,12 @@ uses the enclosing size of its child frames when they extend farther.
 Immediate scrolling clamps each origin component between the negative
 overflow and zero. The vertical wheel handler on the scroll view uses one
 bar increment per event regardless of the delta magnitude. The bar itself
-uses the delta in steps (`ScrollView.cpp:15–63,273–358,381–391`,
+uses the delta in steps (`ScrollView.cpp:15–62,273–358,381–390`,
 `ScrollBar.cpp:211–221`).
 
 The browser preview recurses through the nested views in window coordinates
 and clips the content to `ContentRegion`; the scrollbar draws above that
-clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Animated
+clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,320–338`). Animated
 scroll transitions are ported, not deferred: a nonzero duration starts a
 `PointAnimation` (`ScrollView.cpp:331–352`), `WillDraw`/`DidDraw` draw at the
 interpolated origin and then restore the true one (`:221–234`, `ScrollView.h:34,64`), and the
@@ -287,7 +287,7 @@ ScrollTo and only needs redraws while animating" case
 upstream leaves as a TODO — `SetHScroll` is an empty stub (`:148–152`) and the port keeps
 `hscroll = null`. Arrow keys move by a ten-pixel `amount` gated by `CanScroll` (`:354–378`). Its
 drag handler moves the content by the mouse delta while the action button is down
-(`ScrollView.cpp:116–151,219–234,296–305,360–401`).
+(`ScrollView.cpp:116–151,219–233,296–304,360–400`).
 
 ## BAM fonts and plain text layout
 
@@ -360,12 +360,12 @@ the `MAGESCHOOL` variable for TLK expansion, and assigns the full
 `GetStatOverview` result to control 45. Level Up uses the same formatter
 with its preview level differences. The blocks run from class titles and
 state icons through combat details, proficiencies, abilities, resistances,
-and weapon style (`GUIScripts/GUIREC.py:68–86,210–212,256–282`,
+and weapon style (`GUIScripts/GUIREC.py:68–86,210–212,256–277`,
 `GUIScripts/GUICommon.py:673–680`).
 Saving throws show the modified value and the difference from the base
 when it changes. Lore clamps at zero, proficiency ranks repeat `+`, and
 zero resistance rows are omitted
-(`GUIScripts/GUIREC.py:447–453,516–559,578–635`,
+(`GUIScripts/GUIREC.py:447–453,516–557,578–635`,
 `GUIScripts/GUIRECCommon.py:611–655`, `plugins/GUIScript/GUIScript.cpp:6122–6132`).
 Effect descriptions are resolved from `statdesc` strrefs by the formatter,
 and the active AI script comes from the actor's class script slot
@@ -377,7 +377,7 @@ a nonzero value. Negative stats are suppressed. BG2 and BG2:EE read
 `MOVE_SILENTLY` for the stealth stat. The native BG2:EE tables retain
 resource priority. The classic demo can fall back to GemRB's GPL
 `thiefscl.2da` and `thiefskl.2da` for the Record and Level Up paths
-(`GUIRECCommon.py:23,481–500`, `GUIREC.py:475–502`,
+(`GUIRECCommon.py:23,483–500`, `GUIREC.py:475–502`,
 `Interface.cpp:395–401,418–422`).
 
 Level Up falls back to the base class when the kit column is absent
@@ -402,7 +402,7 @@ default and back/cancel controls. Completing proficiencies opens the next
 applicable child and closes the proficiency window beneath it. A thief's
 skill window stays modal until Done or Back. Back returns to the prior step
 and discards pending skill allocations
-(`DualClass.py:64–95,247–287,321–333,474–485,504–625`).
+(`DualClass.py:64–95,247–287,321–333,474–484,504–625`).
 
 Multiclass headers expand each class's tokens immediately in the order of
 the combined class name, splitting XP across the classes. A kit replaces
@@ -422,7 +422,7 @@ closes it. Enter invokes a focused control's default click action when one
 is bound. Window next offers unhandled keys to its own ScrollView before
 its event proxy (`core/GUI/Window.cpp:79–91,293–314,463–483,629–695`,
 `core/GUI/View.cpp:67–74,686–699`, `core/GUI/View.h:218–219`,
-`core/GUI/Control.cpp:70–93,326–333`).
+`core/GUI/Control.cpp:70–92,326–333`).
 
 The scrollbar advances one configured line step on Up and Down while the
 thumb is idle. Left and Right are consumed by a focused vertical bar and
@@ -442,7 +442,7 @@ sends the wheel event to Window. The browser intersects text and focus
 targets with each ancestor's content clip as the window scrolls
 (`core/GUI/Window.cpp:18–29,540–566,673–695`,
 `core/GUI/ScrollView.cpp:65–84,273–287`,
-`plugins/CHUImporter/CHUImporter.cpp:410–475`).
+`plugins/CHUImporter/CHUImporter.cpp:412–475`).
 
 An attached view notifies every ancestor of the addition or removal and
 receives the containing Window reference. Window tracks controls through
@@ -464,8 +464,8 @@ keeping their own values and state. The default bar aligns to the right
 edge and resizes with its viewport. Authored bars replace it, and TextArea
 uses the normal font's line height as its step
 (`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:15–41`,
-`plugins/GUIScript/GUIScript.cpp:2021–2042`,
-`core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–147`,
+`plugins/GUIScript/GUIScript.cpp:2021–2041`,
+`core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–146`,
 `core/GUI/TextArea.cpp:214–235,652–678`).
 
 ## Window manager input
@@ -511,21 +511,21 @@ BG2 Records window 2 uses control 1 to load Information window 4 from
 window and world receive no pointer or keyboard events from the preview
 while the modal is open. The gray modal shadow is a half-transparent black
 pass below the modal art
-(`GUIScripts/GUIREC.py:31–74,666–769`, `core/GUI/Window.h:48–55`,
-`core/GUI/WindowManager.cpp:691–707`). The browser projects modal captions
+(`GUIScripts/GUIREC.py:33–72,666–769`, `core/GUI/Window.h:48–55`,
+`core/GUI/WindowManager.cpp:691–706`). The browser projects modal captions
 into DOM text over the authored art.
 
 Information reads the selected actor's long name and PCStats, plus raw
 totals and truncated shares of the whole party for chapter and lifetime
 kill counts and kill XP. Zero party totals display 0%. Favorites use the
 first maximum count, and their TLK refs come from the spell name and
-identified weapon name (`GUIScripts/GUIREC.py:681–766`,
+identified weapon name (`GUIScripts/GUIREC.py:682–766`,
 `plugins/GUIScript/GUIScript.cpp:5452–5471,5721–5772`). Class titles use
 `CLASTEXT`, `CLASSES` and `KITLIST`, with explicit title, multiclass,
-dual-class and fallen-class branches (`GUIScripts/GUICommon.py:263–431`).
+dual-class and fallen-class branches (`GUIScripts/GUICommon.py:263–430`).
 Time in party subtracts the join date adjusted by away time from the game
 clock. It sets the `GAMEDAYS` and `HOUR` tokens with 7,200 seconds per day
-and 300 per hour (`GUIScripts/GUICommon.py:682–722`,
+and 300 per hour (`GUIScripts/GUICommon.py:682–721`,
 `plugins/GUIScript/GUIScript.cpp:4775–4781`).
 
 ### Biography
@@ -541,7 +541,7 @@ arrow keys. Closing a modal restores the previous preview window's focus
 `plugins/GUIScript/GUIScript.cpp:6090–6105`, `core/GUI/Window.cpp:18–26,73–77,673–695`).
 
 New BG2 characters use the default biography at TLK reference 33347
-(`GUIScripts/bg2/CharGenEnd.py:103–110`). Built-in biographies resolve through
+(`GUIScripts/bg2/CharGenEnd.py:105–110`). Built-in biographies resolve through
 the game TLK. Custom biographies use the current save's
 [auxiliary talk table](../persistence/save-files.md#save-local-talk-table) when it is
 mounted (`plugins/TLKImporter/TLKImporter.cpp:363–372`).
@@ -575,4 +575,4 @@ the actor's model-specific `MPALETTE` colors. The button draws these as a
 composite, with the BAM hotspots positioned relative to the control origin.
 (`plugins/GUIScript/GUIScript.cpp:3432–3499`,
 `plugins/PLTImporter/PLTImporter.cpp:22–72`,
-`core/CharAnimations.cpp:2989–3029`, `core/GUI/Button.cpp:203–221`.)
+`core/CharAnimations.cpp:2989–3028`, `core/GUI/Button.cpp:203–221`.)

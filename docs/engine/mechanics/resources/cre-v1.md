@@ -237,7 +237,7 @@ the demo's `DSTHIEF` has HP 5 and `STATE_DEAD` (0x800), used by six AR0602
 hallway corpses. The live importer now preserves that state instead of dropping
 it. The existing `InitStatsOnLoad` selects TWITCH, deactivates the actor and
 sets REALLYDIED for dead actors; sleeping actors select SLEEP
-(`Actor.cpp:6177–6211`). HP <= 0 with signed XP value < 0 additionally sets
+(`Actor.cpp:6177–6210`). HP <= 0 with signed XP value < 0 additionally sets
 the dead bit (`CREImporter.cpp:841–844`). These transformations belong to the
 actor importer, preserving the decoder's byte-for-byte round-trip contract.
 

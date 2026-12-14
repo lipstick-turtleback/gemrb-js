@@ -68,7 +68,7 @@ first; returns false when the table is missing. A `*` cell resolves to the table
 **default** via `QueryField` (`2DAImporter.cpp:107–118`), so the `IsStar` reset to
 `""` fires when the default itself is `*` (the usual case for resref tables).
 
-## GetFist — `GameData.cpp:791–818`
+## GetFist — `GameData.cpp:791–817`
 
 The class/level unarmed weapon from `fistweap.2da` (row = class id, column =
 level); a level past the last column clamps to the last column ("extend the last
@@ -181,7 +181,7 @@ INI parsing is `plugins/INIImporter/INIImporter.cpp` over `KeyValueGroup`
   value is empty (`noValue=`) is _consumed but stores nothing_; blank and `;` lines are
   skipped.
 - **Keys are case-insensitive** (`StringMap<std::string>` with `CstrHashCI`/`CstrEqCI`,
-  `core/Strings/StringMap.h:47–49`): `GetKeyAsString("SectionA", "Stringvalue")` finds
+  `core/Strings/StringMap.h:48–49`): `GetKeyAsString("SectionA", "Stringvalue")` finds
   `stringValue`, and two keys differing only in case are ONE entry. `StringMap::Set`
   (`:54–66`) updates the value in place and **keeps the first spelling**, which is what
   `Interface`'s SaveConfig writes back. The port used a plain `Map` (exact match), so such

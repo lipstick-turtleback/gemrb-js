@@ -87,7 +87,7 @@ One function, and its order is upstream's:
 8. **Registries that need only the cache** — the effect-opcode registry (`:3161`) and the
    projectile services/server (`:3443`, `:3480`).
 9. **`GameData`** — `new GameData(...)` (`:3882`), then the scalar half of gemrb.ini that
-   needs it (`loadGemRBINIScalars`, `:4256`, `Interface.cpp:1529–1600`) and the class tables
+   needs it (`loadGemRBINIScalars`, `:4256`, `Interface.cpp:1529–1599`) and the class tables
    (`:4274`).
 10. **`Game`** — `new Game({...})` (`:5112`), then every effect plugin's initializer
     (`Globals::Init`, `:5443+`), the script runtime (`:5473`) and the real-time tick
@@ -128,7 +128,7 @@ The load seam also carries a precondition the oracle does not have. The engine's
 (`boot.js:8085`) refuses a session that already holds a game — "Save loading requires a fresh game"
 (`boot.js:8089–8090`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
 the flag pump drops the queued follow-up actions (`boot.js:8219–8224`). In GemRB, `LoadGame` swaps the
-running game's objects in place, all or none (`Interface.cpp:2507–2520`). The browser host does that by
+running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
 restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —
 a quick-load with no restart — meets the refusal. Ledger BO-7.
 

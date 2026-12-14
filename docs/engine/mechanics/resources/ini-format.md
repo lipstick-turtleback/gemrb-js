@@ -1,8 +1,16 @@
 # INI resources and typed lookups
 
-[Reader and typed-lookup fixtures](../../../tests/resources/ini-format.test.js) · [Installation census](../../../tests/resources/ini-format.census.test.js) · [Specification](../index.md) · [Resource search](resource-search.md) · [Game features](../runtime/game-features.md) · [Area spawn rules](../world/area-spawns.md#the-spawnini-pipeline-inispawn)
+[Reader and typed-lookup fixtures](../../../tests/resources/ini-format.test.js) · [Installation census](../../../tests/resources/ini-format.census.test.js) · [Byte fixtures](../../../tests/resources/ini-format.bytes.test.js) · [Specification](../index.md) · [Resource search](resource-search.md) · [Game features](../runtime/game-features.md) · [Area spawn rules](../world/area-spawns.md#the-spawnini-pipeline-inispawn)
 
 Use this grammar for GemRB's INIImporter. The engine's [startup CFG](../runtime/configuration.md), the EE engine.lua probe and scripts that rewrite installation paths have separate grammars. A generic settings library that merges sections or removes trailing comments will change the result.
+
+The one key a boot cares about is not in a game INI at all. `GameType` is the startup CFG string
+that selects the [profile](../runtime/game-profiles.md) (`core/InterfaceConfig.cpp:249`, with the
+`demo` fallbacks at `:276–284`). `GameName` is **not** a CFG key: it is a `CoreSettings` field
+defaulting to `GEMRB_STRING` (`core/InterfaceConfig.h:65`) that `Interface.cpp:1546–1553`
+composes into the window title from the `[resources] WindowTitle` line — which is this reader,
+since `LoadGemRBINI` mounts `gemrb` through the INI class and reads `[resources]` from it
+(`Interface.cpp:1497–1519`). `GameType`'s own law belongs to the CFG page, not here (rule 25).
 
 ## Reader state
 
@@ -76,7 +84,9 @@ const first = sections.find((s) => s.name.toLowerCase() === "b");
 if (first.values.get("x") !== "2=3" || first.values.has("y")) throw Error("scope");
 ```
 
-The [fixtures](../../../tests/resources/ini-format.test.js) run this exact input and the type table below through the port, and the [census test](../../../tests/resources/ini-format.census.test.js) re-derives the installation table. The example folds keys for lookup only. A writer must keep the original spelling separately. C survives because z received a blank assignment. D survives because EOF follows its header. A line containing a space followed by a semicolon is data here and can generate a bad-line diagnostic. A line `//x=1` inside a section stores the key //x.
+The [fixtures](../../../tests/resources/ini-format.test.js) run this exact input and the type table below through the port, and the [byte fixtures](../../../tests/resources/ini-format.bytes.test.js) write the same laws as exact bytes — one
+file under LF, CRLF, a lone CR and mixed endings, a bare CR at EOF, a Windows-1252 value, the
+tab/quote/comment rules, and malformed shapes that must log and continue, and the [census test](../../../tests/resources/ini-format.census.test.js) re-derives the installation table. The example folds keys for lookup only. A writer must keep the original spelling separately. C survives because z received a blank assignment. D survives because EOF follows its header. A line containing a space followed by a semicolon is data here and can generate a bad-line diagnostic. A line `//x=1` inside a section stores the key //x.
 
 ## Why different tools report different values
 

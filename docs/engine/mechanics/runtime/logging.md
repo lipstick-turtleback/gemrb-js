@@ -92,7 +92,7 @@ CUTSCENE; state → VARIABLES; travel → PATHFINDER; spell → PROJECTILES. Onl
 explicit filter changes sync those trace bits. Creating a logger never touches
 them. GUI layout and window overlays stay under explicit DebugMode control
 (`Interface.cpp:288`, `TextContainer.cpp:241–256,321–332`,
-`Window.cpp:192–205`). Changing log levels leaves those overlay bits alone.
+`Window.cpp:193–204`). Changing log levels leaves those overlay bits alone.
 
 **Routing.** `routeGemRBLog(logger)` installs one `LogWriter`, so GemRB's global
 `Log()` reaches the logger. `bootEngine` routes to its injected logger, and the

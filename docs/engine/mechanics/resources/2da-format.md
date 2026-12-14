@@ -1,12 +1,15 @@
 # 2DA files and table queries
 
-[Byte and query fixtures](../../../tests/resources/2da-format.test.js) · [Stream and line fixtures](../../../tests/resources/2da-format.streams.test.js) · [Table boundaries](../../../tests/resources/2da-format.tables.test.js) · [Installation census](../../../tests/resources/2da-format.census.test.js) · [Resource selection](resource-search.md) · [IDS symbols](ids-symbols.md) · [GameData consumers](game-data-tables.md) · [Specification](../index.md)
+[Byte and query fixtures](../../../tests/resources/2da-format.test.js) · [Stream and line fixtures](../../../tests/resources/2da-format.streams.test.js) · [Table boundaries](../../../tests/resources/2da-format.tables.test.js) · [Byte fixtures](../../../tests/resources/2da-format.bytes.test.js) · [Installation census](../../../tests/resources/2da-format.census.test.js) · [Resource selection](resource-search.md) · [IDS symbols](ids-symbols.md) · [GameData consumers](game-data-tables.md) · [Specification](../index.md)
 
 A 2DA maps a row label and a column label to text. Keep its ordered names, ragged cell arrays and table default separate. For example, an absent cell, a literal star and a literal zero can have three different meanings to an editor and the same value to the game. Store strings until the consumer selects a conversion.
 
 ## Shared input stream for 2DA and IDS
 
-GemRB `core/Streams/DataStream.cpp:11–45`, `DataStream.cpp:110–146`, `DataStream.h:188`. Both importers check encryption before reading a line. Test the first two bytes of the complete resource. For FF FF, hide the marker, reduce logical length by two and XOR each payload byte at logical position p with key[p modulo 64]. For other inputs rewind to the start without changing the length. A one-byte FF is ordinary data. Read the marker only once. A slice starting 17 bytes into the decoded stream starts with key index 17, even if it is the first read from that slice: the index is the _transport's_ own position, and a `SlicedStream` leaves the decryption to its parent, whose position is absolute (`SlicedStream.cpp:34–52`; the ≤16 KiB window copies plaintext into a fresh stream instead, `:82–99`).
+GemRB `core/Streams/DataStream.cpp:11–45`, `DataStream.cpp:110–146`, `DataStream.h:188`. Both importers check encryption before reading a line. Test the first two bytes of the complete resource. For FF FF, hide the marker, reduce logical length by two and XOR each payload byte at logical
+position p with key[p modulo 64]. The hide and the XOR both live inside the read itself: `MemoryStream::Read`
+copies from `data + Pos + (Encrypted ? 2 : 0)` and decrypts with `(Pos + i) & 63` (`core/Streams/MemoryStream.cpp:31–45`),
+so `Pos` stays a logical position and a payload byte at p always meets key[p modulo 64]. For other inputs rewind to the start without changing the length. A one-byte FF is ordinary data. Read the marker only once. A slice starting 17 bytes into the decoded stream starts with key index 17, even if it is the first read from that slice: the index is the _transport's_ own position, and a `SlicedStream` leaves the decryption to its parent, whose position is absolute (`SlicedStream.cpp:34–52`; the ≤16 KiB window copies plaintext into a fresh stream instead, `:82–99`).
 
 The fixed 64-byte format constant, in hexadecimal, agrees with IESDP `file_formats/ie_formats/encryption.htm` and the [port's byte decoder](../../../../packages/engine/src/core/Streams/Encryption.js).
 
@@ -33,6 +36,11 @@ Follow `plugins/2DAImporter/2DAImporter.cpp:19–79`, the whitespace set in `cor
 4. For each accepted data line, split at the first literal space. If none exists, skip a zero-length line but retain any nonempty label as a row with no cells. Otherwise the entire prefix is the row name, possibly empty. In particular an indented row has an empty name and its apparent name enters the data.
 5. Split the remainder on spaces, skipping leading and repeated whitespace. Use a split limit of max(1, N − 1) for N ≥ 1 column labels. After that many splits, preserve the remaining text as a single final cell with its outer whitespace trimmed. Do not interpret quotes or inline comments. Remove one empty final cell from the row, leaving the header unchanged.
 6. Append even a duplicate row. The importer asserts fewer than 4,294,967,295 rows. Retain the actual length of every row. Do not pad physical storage to the width of the header.
+
+The [byte fixtures](../../../tests/resources/2da-format.bytes.test.js) write these rules as exact bytes:
+the same table under LF, CRLF and a lone CR, a Windows-1252 cell, two rows sharing a label
+(`GetRowCount` two, `GetRowIndex` the first), the split limit at N = 1 and at N = 0, and three
+malformed files that must parse rather than throw.
 
 For N = 1 the splitter permits two cells. For N = 0 the C++ subtraction wraps to SIZE_MAX before max, so the split limit is effectively unbounded for a finite input. JS computes a limit of one. See [TBLR-3](../../archive/audits/audit-table-readers-2026-12-13.md). No indexed table in the four samples has an empty column line — 0 of 1 951, measured 2026-12-14 — so the difference is malformed-input only. An empty header is a useful diagnostic case.
 

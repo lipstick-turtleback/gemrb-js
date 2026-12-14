@@ -6,7 +6,7 @@ Once the game type is known, resolve one setup resource and apply its values to 
 
 ## Selection and lifetime
 
-GemRB `core/Interface.cpp:418–429,1387–1399,1497–1513,1584–1591`. After game detection replace the type-specific override and unhardcoded mounts. Resolve gemrb.ini by the [normal search order](../resources/resource-search.md). Failure to obtain a stream raises an exception. Open the selected file with the INI importer and read the first matching resources section. Do not merge missing keys from a lower-priority file.
+GemRB `core/Interface.cpp:418–428,1387–1399,1497–1513,1584–1591`. After game detection replace the type-specific override and unhardcoded mounts. Resolve gemrb.ini by the [normal search order](../resources/resource-search.md). Failure to obtain a stream raises an exception. Open the selected file with the INI importer and read the first matching resources section. Do not merge missing keys from a lower-priority file.
 
 The game_flags array maps enum ordinals to INI keys. For each ordinal read the Boolean with default false, then explicitly set or clear that slot. Treat these numbers as array indices. A single 32-bit mask cannot store them. Reapplying a shorter setup clears omitted features. Later calls to SetFeature or ClearFeature can change individual values. The matrix below is the initial state before such changes.
 
@@ -165,4 +165,4 @@ Read columns as initial Boolean values. A dash means no stored key, resulting in
 | IWDRestSpawns enabled                  | The flag also grants a saving throw bonus of 2 to an actor with a nonzero druid level against a damage opcode whose Parameter2 high word contains the fire or electricity bit. Changing this flag solely to tune encounters changes saves too. |
 | EfficientORTrigger off in every column | The script interpreter still evaluates subsequent triggers inside a successful OR block. An implementation using short-circuit Boolean expressions can lose side effects.                                                                      |
 
-Consumers are in GemRB `core/Interface.cpp:1354–1373`, `core/Game.cpp:888–898`, `core/Map.cpp:2959–2985`, `core/EffectQueue.cpp:1019–1037` and `core/GameScript/GameScript.cpp:2026–2048`. IESDP, NearInfinity and WeiDU provide [independent INI format evidence](../resources/ini-format.md#why-different-tools-report-different-values). The GemRB-specific flag names and their ordering are internal engine interfaces.
+Consumers are in GemRB `core/Interface.cpp:1354–1373`, `core/Game.cpp:888–897`, `core/Map.cpp:2959–2985`, `core/EffectQueue.cpp:1019–1037` and `core/GameScript/GameScript.cpp:2026–2048`. IESDP, NearInfinity and WeiDU provide [independent INI format evidence](../resources/ini-format.md#why-different-tools-report-different-values). The GemRB-specific flag names and their ordering are internal engine interfaces.
