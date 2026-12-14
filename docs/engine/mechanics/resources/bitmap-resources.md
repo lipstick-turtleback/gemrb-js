@@ -194,6 +194,39 @@ or four and uses frame 3 for disabled in a four-frame cycle. `UPPER_BUTTON_TEXT`
 sets the capitalization flag, and a zero-width window sets `NO_IMAGE`
 (`plugins/CHUImporter/CHUImporter.cpp:41–116,439–442`).
 
+Those indices are **cycle-relative**: `AnimationFactory::GetFrame(index, cycle)`
+indexes inside the named cycle, so an index at or past that cycle's frame count,
+or a cycle past the BAM's cycle count, resolves to `nullptr`
+(`core/AnimationFactory.cpp:44–55,65–70`). The importer stores the empty holder
+without a word (`plugins/CHUImporter/CHUImporter.cpp:95–113`) and
+`Button::DrawSelf` skips a null image (`core/GUI/Button.cpp:141–142`), so such a
+button paints **nothing** in exactly that state, often the visible one. The
+shipped CHUs do this a lot: 230 out-of-range button frame indices in BG2:EE, 302
+in BG:EE, 222 in IWD:EE and 36 in PST:EE (all of them on buttons, no scrollbar
+or slider record among them). BG2:EE's inventory slots are the visible case:
+`GUIINV` controls 62 and 63 ask for `INVBUT` cycle 0 frame 4 (unpressed) and 5
+(pressed), while `INVBUT` is a BAM V2 with two cycles of four frames, so both
+slots keep only their selected and disabled art. Every
+`STARTMBT`/`GUBOTC`/`GUIBTBUT` disabled frame is missing the same way.
+
+Cycle-relative is GemRB's law and therefore this port's (AGENTS.md rule 1), and
+it is a deliberate non-fix: the indices read as if the CHUs meant _global_ BAM
+frame numbers (`INVBUT` frames 4 and 5 are the first two frames of cycle 1, a
+believable pressed pair), but GemRB resolves them per cycle and every pixel
+matches it. Do not "correct" the indexing.
+
+What the port does add, as a marked rule-12 port addition, is the report GemRB
+lacks: **one** `WARNING` per imported control whose authored index is out of
+range, naming the pack, window and control, the BAM, the cycle, its frame count
+and every offending index —
+
+`GUIINV window 2 control 62: BAM 'INVBUT' cycle 0 has 4 frames; frame index out of range (unpressed 4, pressed 5), so those button states paint nothing`
+
+A frame count of 0 means the cycle itself is out of range or empty (`GUIREC`'s
+buttons 112+ ask for `GUISTMSC` cycle 10 against a four-cycle BAM), and the
+message names that cycle. The paint is untouched: the nulls are still stored,
+so the pixels stay byte-identical to GemRB's.
+
 The base image follows the button state. Fake pressed and fake disabled use
 the corresponding pressed and disabled sprites. Locked states use the
 unpressed sprite. The blitter subtracts the sprite's frame origin and clips

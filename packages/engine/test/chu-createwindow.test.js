@@ -55,6 +55,30 @@ function withLogCapture(fn, sink) {
 	}
 }
 
+// GUI-1's report is a WARNING, so it sits above the ERROR gate of the sink above.
+let warningSink = null;
+addLogWriter({
+	writeLogMessage(msg) {
+		if (msg.level !== LogLevel.WARNING) return;
+		warningSink?.push([msg.owner, msg.message]);
+	},
+	flush() {},
+});
+
+/** Run `fn` with only WARNING lines captured into `sink` (as [owner, message]). */
+function withWarningCapture(fn, sink) {
+	const saved = getMainLogLevel();
+	toggleLogging(true);
+	setMainLogLevel(LogLevel.INTERNAL);
+	warningSink = sink;
+	try {
+		return fn();
+	} finally {
+		warningSink = null;
+		setMainLogLevel(saved);
+	}
+}
+
 test("CHU background flag attaches a decoded MOS through the resource cache", () => {
 	const mos = readFileSync(new URL("./fixtures/gemrb-demo/override/ar0100.mos", import.meta.url));
 	const bytes = Buffer.alloc(20 + 2 * 28);
@@ -190,6 +214,109 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	const hidden = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews.at(-1);
 	assert.equal(hidden.getStateImage(), null);
 	assert.equal(hidden.buttonImages[ButtonImage.Unpressed], frames[3]);
+});
+
+// GUI-1 (audit-chu-gui-rendering-2026-12-14, rule-12 gap): GemRB resolves an authored
+// frame index past its cycle to nullptr (AnimationFactory.cpp:44–55 · CHUImporter.cpp:95–113)
+// and Button::DrawSelf then skips the empty image (Button.cpp:141–142), so the button paints
+// nothing in that state and upstream says nothing about it. The port keeps the paint law —
+// the nulls are still stored — and adds one WARNING per control naming the window, the
+// control, the BAM, its cycle size and every out-of-range index.
+test("GUI-1: a button frame index past its cycle logs one WARNING and still paints nothing", () => {
+	// The shipped INVBUT shape: a BAM V2 with two 4-frame cycles (GUIINV 62/63 in BG2:EE).
+	const frames = Array.from({ length: 8 }, () => new Sprite2D());
+	const factory = new AnimationFactory(
+		"INVBUT",
+		frames,
+		[new CycleEntry(4, 0), new CycleEntry(4, 4)],
+		[0, 1, 2, 3, 4, 5, 6, 7],
+	);
+	const control = {
+		type: CHU_CONTROL.BUTTON,
+		x: 0,
+		y: 0,
+		width: 52,
+		height: 52,
+		image: "INVBUT",
+		cycle: 0,
+		frameUnpressed: 4, // INVBUT cycle 0 has frames 0..3
+		framePressed: 5,
+		frameSelected: 2,
+		frameDisabled: 3,
+	};
+	const controls = [
+		{ ...control, controlId: 61, frameUnpressed: 0, framePressed: 1 }, // in range: no line
+		{ ...control, controlId: 62 }, // frame index past the cycle
+		{ ...control, controlId: 63, cycle: 7 }, // cycle past the BAM: every index is out of range
+	];
+	const chu = {
+		name: "GUIINV",
+		windows: [
+			{
+				windowId: 2,
+				x: 0,
+				y: 0,
+				width: 60,
+				height: 60,
+				controlCount: controls.length,
+				firstControlIndex: 0,
+			},
+		],
+		controls,
+	};
+	// IGNORE_BUTTON_FRAMES on: a 4-frame cycle resets selected to 2 and disabled to 3
+	// (CHUImporter.cpp:102–108), so only unpressed/pressed stay out of range.
+	const hasFeature = (flag) => flag === GFFlags.IGNORE_BUTTON_FRAMES;
+	const warnings = [];
+	const window = withWarningCapture(
+		() =>
+			createWindowFromChu(chu, 0, {
+				hasFeature,
+				getAnimationFactory: (ref) => (ref === "INVBUT" ? factory : null),
+			}),
+		warnings,
+	);
+	// One line per control — never one per index — and nothing for the in-range button.
+	assert.deepEqual(warnings, [
+		[
+			"CHUImporter",
+			"GUIINV window 2 control 62: BAM 'INVBUT' cycle 0 has 4 frames; frame index out of range (unpressed 4, pressed 5), so those button states paint nothing",
+		],
+		[
+			"CHUImporter",
+			"GUIINV window 2 control 63: BAM 'INVBUT' cycle 7 has 0 frames; frame index out of range (unpressed 4, pressed 5, selected 2, disabled 3), so those button states paint nothing",
+		],
+	]);
+	// The control is still created (CHUImporter.cpp:44 sets ctrl = btn) and the empty
+	// holders are still what it stores: the draw law is upstream's, unchanged.
+	const outOfRange = window.getControl(62);
+	assert.ok(outOfRange, "the control exists");
+	assert.equal(outOfRange.getStateImage(), null);
+	assert.equal(outOfRange.getStateImage(ButtonState.PRESSED), null);
+	assert.equal(outOfRange.controlId, 62);
+	// The in-range selected/disabled frames still resolve, so the reset is not collateral.
+	assert.equal(outOfRange.getStateImage(ButtonState.SELECTED), frames[2]);
+	assert.equal(outOfRange.getStateImage(ButtonState.DISABLED), frames[3]);
+	const inRange = window.getControl(61);
+	assert.equal(inRange.getStateImage(), frames[0]);
+	// DrawSelf on both states blits nothing (Button.cpp:141–142): a null image is skipped.
+	const video = {
+		blits: 0,
+		blitSprite() {
+			this.blits++;
+		},
+	};
+	const blitNothing = (button, state) => {
+		button.setState(state);
+		video.blits = 0;
+		button.drawSelf(video, new Region(0, 0, 52, 52), null);
+		return video.blits;
+	};
+	assert.equal(blitNothing(outOfRange, ButtonState.UNPRESSED), 0);
+	assert.equal(blitNothing(outOfRange, ButtonState.PRESSED), 0);
+	assert.equal(blitNothing(outOfRange, ButtonState.SELECTED), 1, "selected still paints");
+	assert.equal(blitNothing(outOfRange, ButtonState.DISABLED), 1, "disabled still paints");
+	assert.equal(blitNothing(inRange, ButtonState.UNPRESSED), 1);
 });
 
 test("CHU labels expose their font and authored colors", () => {

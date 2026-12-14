@@ -409,16 +409,43 @@ function getButton(c, frame, noImage, services, location) {
 		return button;
 	}
 	const cycle = c.cycle;
-	const cycleSize = bam.getCycleSize(cycle);
+	const cycleSize = bam.getCycleSize(cycle); // CHUImporter.cpp:101
 	const resetIndex =
 		services.hasFeature?.(GFFlags.IGNORE_BUTTON_FRAMES) && (cycleSize === 3 || cycleSize === 4);
-	button.setImage(ButtonImage.Unpressed, bam.getFrame(c.frameUnpressed, cycle));
-	button.setImage(ButtonImage.Pressed, bam.getFrame(c.framePressed, cycle));
-	button.setImage(ButtonImage.Selected, bam.getFrame(resetIndex ? 2 : c.frameSelected, cycle));
-	button.setImage(
-		ButtonImage.Disabled,
-		bam.getFrame(resetIndex && cycleSize === 4 ? 3 : c.frameDisabled, cycle),
-	);
+	// CHUImporter.cpp:106–108 — the reset overwrites the authored selected/disabled index.
+	const selectedIndex = resetIndex ? 2 : c.frameSelected;
+	const disabledIndex = resetIndex && cycleSize === 4 ? 3 : c.frameDisabled;
+	button.setImage(ButtonImage.Unpressed, bam.getFrame(c.frameUnpressed, cycle)); // :95
+	button.setImage(ButtonImage.Pressed, bam.getFrame(c.framePressed, cycle)); // :98
+	button.setImage(ButtonImage.Selected, bam.getFrame(selectedIndex, cycle)); // :110
+	button.setImage(ButtonImage.Disabled, bam.getFrame(disabledIndex, cycle)); // :112
+
+	// rule-12 port addition (GUI-1, 2026-12-14): GemRB resolves an authored frame index
+	// past its cycle to nullptr (AnimationFactory.cpp:44–55), SetImage stores the empty
+	// holder and Button::DrawSelf then skips the null image (Button.cpp:141–142 ≡
+	// Button.js:405–406) — the button paints nothing and no line says why. The paint law
+	// stays upstream's (the nulls are still stored); only the report is ours. The list is
+	// exactly upstream's four indices (:95, :98, :110, :112), so this is at most one line
+	// per control (rule 21). A cycleSize of 0 means the cycle itself is out of range or
+	// empty (AnimationFactory.cpp:45–47, :65–70) — the same message then names that cycle.
+	const unpaintable = [
+		["unpressed", c.frameUnpressed],
+		["pressed", c.framePressed],
+		["selected", selectedIndex],
+		["disabled", disabledIndex],
+	].filter(([, index]) => index >= cycleSize);
+	if (unpaintable.length) {
+		Log(
+			LogLevel.WARNING,
+			"CHUImporter",
+			"{}: BAM '{}' cycle {} has {} frames; frame index out of range ({}), so those button states paint nothing",
+			location,
+			c.image,
+			cycle,
+			cycleSize,
+			unpaintable.map(([field, index]) => `${field} ${index}`).join(", "),
+		);
+	}
 	return button;
 }
 
