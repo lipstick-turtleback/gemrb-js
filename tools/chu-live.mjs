@@ -23,7 +23,9 @@
  *     node --max-old-space-size=1024 tools/chu-live.mjs --panel inventory
  *
  * Flags: --out DIR (default grb-tmp/chu-live), --root GAME_DIR, --pack CHU
- *        (default GUIW10), --panel NAME (repeatable), --no-clicks
+ *        (default GUIW10), --panel NAME (repeatable), --no-clicks,
+ *        --area ARE (default AR0601, the area the panels are opened over),
+ *        --crop x,y,w,h (render one strip at 1:1 instead of the whole window)
  *
  * Outputs: <out>/<panel>-before.png, <out>/<panel>-after.png (post-click),
  *          <out>/report.json, <out>/summary.txt
