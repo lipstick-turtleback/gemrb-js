@@ -241,8 +241,8 @@ and [`mechanics/combat/saving-throws.md`](mechanics/combat/saving-throws.md).
 `WalkTo(dest)` on a Movable requests a path (in GemRB: async, via a
 threaded A*, state machine `NoMovement/FindPathScheduled/PathSearchFailed/
 Moving`, `core/Scriptable/Movable.h:51-56` — _*original BG2 does synchronous
-A* on the searchmap_*, and `docs/en/Engine/Multithreaded_pathfinding.md`
-documents GemRB's deviation). `DoStep` (`Movable.cpp:319`) then walks the
+A* on the searchmap_*, and GemRB's own `docs/en/Engine/Multithreaded_pathfinding.md`
+documents its deviation). `DoStep` (`Movable.cpp:319`) then walks the
 path: step length = `scale * speed/100` (0 speed = cannot move), sub-pixel
 accumulation (`stepFractionX/Y`), and per-axis scaling through
 `PathFinder::ScaleDeltas` (`core/PathFinder.cpp:611`) which normalizes steps
@@ -264,8 +264,8 @@ flags at PRO offset 0x2c: bounce, travel, curve, explode, line AoE…).
 on impact calls `castSpell` → target selection → `EffectQueue::AddAllEffects`.
 Explosions may leave `vvcCells` (tile overlays) and scripted animations
 (`ScriptedAnimation` — BAM or CHU sequences with VVC/overlay logic).
-GemRB's `docs/en/Engine/Projectile.txt` lists all extension flags and the
-areapro.2da column offsets.
+GemRB's own `docs/en/Engine/Projectile.txt` lists all extension flags and
+the areapro.2da column offsets.
 
 ## 10. Dialog
 

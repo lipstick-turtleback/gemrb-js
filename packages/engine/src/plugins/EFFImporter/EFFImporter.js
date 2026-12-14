@@ -298,7 +298,7 @@ export function decodeCreEffect(bytes) {
 		isVariable: ms.readWord(),
 		saveForHalf: ms.readWord(),
 		primaryType: ms.readDword(),
-		jeremyIsAnIdiot: ms.readDword(), // GemRB's name for the unused field at 0x1c
+		jeremyIsAnIdiot: ms.readDword(), // GemRB's name for the unused field at 0x48 (EFFImporter.cpp:137)
 		minAffectedLevel: ms.readDword(),
 		maxAffectedLevel: ms.readDword(),
 		resistance: ms.readDword(),

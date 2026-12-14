@@ -1,6 +1,6 @@
 # CRE V2.2 (IWD2) — the record, as three sources describe it
 
-[Offset chain + refusal test](../../../tests/resources/cre-v2-2.test.js) · [Oracle + NI chain](../../../tests/resources/cre-v2-2.oracle.test.js) · [CRE V1.0](cre-v1.md) · [Specification](../index.md)
+[Offset chain + refusal test](../../../tests/resources/cre-v2-2.test.js) · [Oracle + NI chain](../../../tests/resources/cre-v2-2.oracle.test.js) · [Every row against the oracle's read stream](../../../tests/resources/cre-v2-2.strides.test.js) · [CRE V1.0](cre-v1.md) · [Specification](../index.md)
 
 **Status: spec only — the reader is not ported yet.** Phase 7 item 2 splits into three sub-items
 (see [`../remaining-parts-plan.md`](../../remaining-parts-plan.md) §10): 2a this document, 2b the reader
@@ -32,7 +32,14 @@ The first 60 bytes after the signature are read by `GetActor` before the dispatc
 
 Two independent sources agree on every offset in this range: GemRB's sequential reads
 (`CREImporter.cpp:1463–1640`) and NearInfinity's field table (`CreResource.java:1200–1395`,
-`readIWD2`). The single offset column is what both produce (see §4 — this page used to carry two). Offsets are relative to the start of the CRE (after any `CHR ` header). `u8`/`s8`/`u16`/`u32`
+`readIWD2`). The single offset column is what both produce (see §4 — this page used to carry
+two). Each of the 56 rows below is also checked against the byte boundary where `GetActorIWD2`
+performs its own read, not just against its neighbour
+([strides test](../../../tests/resources/cre-v2-2.strides.test.js)), so a row that chains
+correctly but sits between two oracle reads fails. Offsets are relative to the start of the CRE
+body — the first byte after the eight-byte signature, or after any `CHR ` header — so
+[the V1.0 page](cre-v1.md), which numbers from the signature included, prints every shared field
+exactly eight higher (this page's 60 is its `0x44`). `u8`/`s8`/`u16`/`u32`
 are the field widths; `skip` marks bytes GemRB seeks past.
 
 | Off | Size               | Field                                                  | Notes                                                                                                                                                          |

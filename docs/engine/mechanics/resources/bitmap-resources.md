@@ -36,7 +36,9 @@ window's background flag is set
     without it a V2 decode refused with "needs a resource source".
 - The three headers, at their documented offsets (all little-endian; the
   [fixture test](../../../tests/resources/bitmap-resources.test.js) writes every
-  field by hand):
+  field by hand). Each number below is relative to the structure its row names — the
+  file for a header, the 28-byte block record for a V2 block — never to the enclosing
+  container:
 
   | Structure         | Layout                                                                                                                                                                                                                                                       |
   | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

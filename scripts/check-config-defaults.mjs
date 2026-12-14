@@ -18,8 +18,10 @@
 //
 // Comparison rules: numbers numerically, `true`/`false` as booleans, strings after quote
 // removal, so `"sdl"` and `'sdl'` agree. A field set in the port but absent upstream is
-// reported as *info*, not an error — the port has three (`GamePath` handling helpers,
-// `hostSeam` bookkeeping) that do not come from the struct.
+// reported as *info*, not an error, and listed by name so a reader can judge it: two shapes
+// produced false "port-only" counts before this note — a member the struct declares as an
+// array (`std::vector<path_t> CD[MAX_CD];`, `InterfaceConfig.h:49`) and `this.name` inside an
+// `extends Error` class in the same module (`InterfaceConfig.js:31–38`). Both parse correctly now.
 //
 // Bounds (rule 21): two linear regex passes over two files, no recursion over input.
 // Skips with exit 0 when the oracle checkout is absent (it is local-only, never shipped).
@@ -102,10 +104,42 @@ export function structDeclarations(text) {
 		.replaceAll(/\/\*[\s\S]*?\*\//g, " ")
 		.replaceAll(/\/\/[^\n]*/g, " ");
 	const out = new Set();
+	// A member may be an array (`std::vector<path_t> CD[MAX_CD];`): the brackets sit between
+	// the name and the semicolon, and a pattern that expects `=` or `;` walked past the member.
 	for (const match of body.matchAll(
-		/^\t[A-Za-z_][\w:<>,\s*&]*?\s+([A-Za-z_]\w*)\s*(?:=[^;]*)?;/gmu,
+		/^\t[A-Za-z_][\w:<>,\s*&]*?\s+([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?:=[^;]*)?;/gmu,
 	)) {
 		out.add(match[1]);
+	}
+	return out;
+}
+
+/**
+ * Drop `class X extends Error { … }` blocks. Their `this.name` is an Error property, not a
+ * `CoreSettings` field: `InterfaceConfig.js:31–38` declares `CoreInitializationException` in the
+ * same module, and counting its `this.name` blamed the port for a field the oracle never had.
+ * bound: each pass removes one balanced block, so the input shortens every iteration.
+ * @param {string} text JS source
+ * @returns {string} source without Error subclasses
+ */
+export function stripErrorSubclasses(text) {
+	let out = text;
+	// A fresh regex per probe: a shared `lastIndex` would skip blocks after a slice.
+	const find = () => /class\s+[A-Za-z_]\w*\s+extends\s+Error\s*\{/u.exec(out);
+	let match = find();
+	while (match) {
+		const open = out.indexOf("{", match.index);
+		let depth = 0;
+		let end = open;
+		for (; end < out.length; end++) {
+			if (out[end] === "{") depth++;
+			else if (out[end] === "}") {
+				depth--;
+				if (depth === 0) break;
+			}
+		}
+		out = out.slice(0, match.index) + out.slice(end + 1);
+		match = find();
 	}
 	return out;
 }
@@ -117,7 +151,9 @@ export function structDeclarations(text) {
  */
 export function constructorDefaults(text) {
 	const out = new Map();
-	for (const match of text.matchAll(/^\t\tthis\.([A-Za-z_]\w*)\s*=\s*([^;]+);/gmu)) {
+	for (const match of stripErrorSubclasses(text).matchAll(
+		/^\t\tthis\.([A-Za-z_]\w*)\s*=\s*([^;]+);/gmu,
+	)) {
 		out.set(match[1], match[2].trim());
 	}
 	return out;
@@ -191,6 +227,8 @@ function main() {
 			`  ${field}: declared upstream without an initialiser, not set in the constructor`,
 		);
 	for (const field of missing) console.error(`  ${field}: in the struct, not in the constructor`);
+	for (const field of extra)
+		console.log(`  ${field}: set in the port, not a CoreSettings field (info, not an error)`);
 	for (const row of mismatch) {
 		console.error(`  ${row.field}: oracle ${row.oracle} vs port ${row.port}`);
 	}

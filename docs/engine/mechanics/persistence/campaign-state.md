@@ -2,11 +2,15 @@
 
 [Gameplay index](../index.md) · [Executable tests](../../../tests/persistence/campaign-state.test.js) · [Save files](save-files.md)
 
+This page owns **when a save is allowed, what a slot is to a player and which state survives a
+reload**; the on-disk GAM/SAV/WMP layouts and the save flow are
+[`save-files.md`](save-files.md)'s (rule 25).
+
 ## When a save is allowed
 
 GemRB's save iterator answers one integer, and the _order_ of its checks is
 what decides which refusal a player sees
-(`SaveGameIterator.cpp:453–545`): cutscene `1`, an open store `1` (with its
+(`SaveGameIterator.cpp:453–549`): cutscene `1`, an open store `1` (with its
 own message), in dialog `2`, combat `3`, an active area-of-effect projectile
 `10`, an `AF_NOSAVE` area `4`, then the party loop — a member in
 `STATE_NOSAVE`/`STATE_MINDLESS` or with `IE_CHECKFORBERSERK` `5`, a member in
@@ -22,7 +26,7 @@ member decides first when two conditions collide.
 
 Whole-party travel (`CT_GO_CLOSER`) requests an autosave _before_ the move,
 into slot 0, provided the destination exists and does not carry `AF_NOSAVE`
-(`Map.cpp:268–278`). The browser captures the live state at the request and
+(`Map.cpp:266–279`). The browser captures the live state at the request and
 publishes the complete slot to storage afterward.
 
 [Executable test: the refusal order and its codes](../../../tests/persistence/campaign-state.test.js).

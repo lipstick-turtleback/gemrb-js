@@ -73,9 +73,9 @@ The SoA compatibility upgrade adds the areas and links from
 `plugins/GUIScript/GUIScript.cpp:2642–2751,9713–9751`,
 `core/Interface.cpp:778–781,857`.
 
-**grb-js.** `CharGenCommon.js` ports the whole overview hub
+**grb-js.** `GUIScripts/CharGenCommon.js` ports the whole overview hub
 (`displayOverview`, the step-button law and the Back/Next/Import/Cancel/
-Biography handlers), and `CharGen.js`/`CharGen2–9.js` port the step entries.
+Biography handlers), and `GUIScripts/CharGen.js` and `CharGen2.js`–`CharGen9.js` port the step entries.
 `CharGen.onLoad` creates the `charbase` actor through the ported
 `GemRB.CreatePlayer`. Boot registers the authored BG2/EE GUI modules and
 `setNextScript` dispatch; the `?chargen=1` host runs `Start` through the

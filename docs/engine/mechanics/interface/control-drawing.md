@@ -56,7 +56,7 @@ into). Ported r1018; pinned by `packages/engine/test/gui-button-draw.test.js`.
 In order (`bf` = blit flags for the base image):
 
 1. Disabled: if `core->HasFeature(GREY_DISABLED_CONTROLS)` → `bf |= GREY`,
-   else `sepiaPic = true` (cpp:113–121). The port injects the feature through
+   else `sepiaPic = true` (cpp:112–118). The port injects the feature through
    `window.manager.services.hasFeature`.
 2. Base image unless `NO_IMAGE`: state→image map — PRESSED and FAKEDISABLED-
    pressed variants; SELECTED→Selected, DISABLED/FAKEDISABLED→Disabled, else
@@ -71,7 +71,7 @@ trunc(picture.Frame.h * (1 − clipping))` clamped to `[0, picture.Frame.h]`
 overlayHeight`; if `overlayHeight > 0` tint the **full** picture via
      `BlitGameSprite(picture, picPos, COLOR_MOD, overlayAnim.current)`; then
      blit only the bottom `buttonHeight` rows via a **clip rect** at
-     `picPos` **without** adding `Frame.origin` (cpp:150–190 asymmetry — the
+     `picPos` **without** adding `Frame.origin` (cpp:158–181 asymmetry — the
      vertical path below does add it).
 
    - vertical: `r.w = trunc(picture.Frame.w * clipping)`; `sepiaPic` → `bf |=
@@ -95,8 +95,11 @@ clipping), animPicture.Frame.h)`; blend flag `ONE_MINUS_DST` when the
    not a crash.
 6. `pictureList` (only when `PICTURE` and non-empty): `CENTER_PICTURES` →
    `(frame.w/2, frame.h/2)` offsets; `BG1_PAPERDOLL` → `(0,0)`; default centers
-   on the **first** picture; `HORIZONTAL` stacks with `HALFTRANS`, else NONE;
-   each blit at `drawFrame + offset + picture.Frame` origin.
+   on the **first** picture, folding that picture's `Frame.origin` into the
+   shared `offset`; `HORIZONTAL` stacks with `HALFTRANS`, else NONE. Every blit
+   is at `drawFrame.origin + offset` — the later pictures do **not** add their
+   own `Frame.origin`, only the first one's is in the offset (cpp:200–222; pinned by
+   `gui-button-draw.test.js`'s pictureList case, both blits at the same point).
 7. `DrawLabel(video, drawFrame)` — before the borders (label under the frame).
 8. Borders 0..2 unless `NO_IMAGE`: skip `!enabled`; rect =
    `(drawFrame.x + rect.x, drawFrame.y + rect.y, rect.w, rect.h)`.
@@ -232,6 +235,13 @@ is screen-absolute; `Window::DispatchEvent`/`hitTest` convert once
 (Window.cpp:515).
 
 ## Gameplay Options controls — GUIOPT window 8
+
+The ids below are the _script's_ contract — upstream hard-codes them in the shared
+`GUIOPT.py:292–329` — while the strrefs resolve per game. Measured on the retail BG2:EE
+`lang/en_US/dialog.tlk` through the port's `TLKImporter.getStringSync` (wave 11): 17143
+"tooltip delay", 18017 "This slider controls the delay before a tooltip appears over …", 18042
+"This panel controls various user-interface features …". Another game resolves different text for
+the same ids; do not read a BG2:EE string into a BG1 or IWD pack.
 
 `OpenGameplayOptionsWindow` authors help control 40 (strref 18042), Done 7 and
 Cancel 20, then binds the controls below (`GUIScripts/GUIOPT.py:292–329`). The

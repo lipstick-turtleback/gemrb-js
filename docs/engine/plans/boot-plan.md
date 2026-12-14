@@ -22,7 +22,8 @@ priority (the mechanical copy continues, but **ordered by what boot needs**).
 A new host drives the **ported engine** (`@grb/engine`) against a real game install:
 
 1. Pick/mount a game root (folder) → the resource pipeline indexes `chitin.key` + BIFs +
-   override/data (`createGameSources`, already ported in `@grb/core`).
+   override/data (`createGameSources`, already ported at
+   `packages/engine/src/core/Resources/game-sources.js:262`).
 2. The engine reads resources through **platform proxies** (the strict
    [platform interface](../platform-interface.md)): filesystem, compression, video, input,
    time, ui — and a **no-op audio proxy** for now.
@@ -52,12 +53,13 @@ before the engine asks. (Same pattern as the sim's `createTableLoader`.)
 new host (apps/game)            ← swaps per device; owns DOM/canvas/fs
   └ PlatformServices proxies    ← fs/compression/video/audio(no-op)/input/time/ui
       └ @grb/engine (ported)    ← GameData/Game/Map/Actor… sync, platform-free
-          └ @grb/core parsers   ← KEY/BIF/2DA/CRE/ITM/SPL/ARE/WED/TIS/BAM…
+          └ @grb/engine parsers ← KEY/BIF/2DA/CRE/ITM/SPL/ARE/WED/TIS/BAM…
 ```
 
 `packages/engine/src/boot.js` assembles the proxies + resource cache + `GameData`/`Game`
-by injection (no platform imports in the engine). The old `apps/web` UI is archived as
-reference; the new host is built fresh around the engine, not the sim walk-demo.
+by injection (no platform imports in the engine). The old web host (`apps/web`) and its e2e
+suite were deleted in 2026-12-12 (`decisions.md`); the live host is `apps/game`, built
+around the engine, not the sim walk-demo.
 
 ## Phases (ordered by boot dependency)
 
@@ -208,6 +210,8 @@ and live use over new transcription.
 
 ## Archive
 
-The previous web UI (`apps/web`), its e2e suite, and the old plan docs are archived under
-`_archive_/` as reference examples (owner directive). The engine/core/sim packages and the
-platform adapters stay — they are the foundation the new host wires up.
+The previous web UI (`apps/web`), its e2e suite, the legacy `@grb/sim` and the old plan docs
+were deleted on 2026-12-12 (owner directive; `decisions.md` records the deletion commit).
+There is no `_archive_/` to read: the surviving packages are `@grb/engine`, `@grb/sdl`,
+`@grb/platform-web` and `@grb/platform-node`, plus `@grb/cli` and the `apps/game` host — they
+are the foundation the host wires up.

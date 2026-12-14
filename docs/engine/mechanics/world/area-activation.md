@@ -263,10 +263,9 @@ Pinned headlessly on the demo disc (`boot-scripts.test.js` "first-region
 travel"): AR0602 → AR0601 lands at the authored `Exit0602` entrance, the cache
 miss is reported once, `ChangeMap` enters the destination and centers, same-area
 `ChangeMap` is a no-op, and the return trip lands at AR0602's `Exit0601`.
-`first-selected-pc.test.js` pins the slot/fallback law. The scratch browser
-probes `grb-tmp/probe-boot-travel.mjs` and
-`grb-tmp/probe-boot-batch-travel.mjs` revalidated the live EE view swap both
-ways, area-local NPC deferral/resume, and `MoveGlobalsTo`, `ExitPocketPlane`
+`first-selected-pc.test.js` pins the slot/fallback law. Scratch browser probes
+run during those rounds (throwaway scripts under `grb-tmp`, not kept in the
+tree) revalidated the live EE view swap both ways, area-local NPC deferral/resume, and `MoveGlobalsTo`, `ExitPocketPlane`
 and `RestorePartyLocations`, including forced uncached return trips. The focused
 travel/escape tests cover those paths. `TeleportParty` remains headless-only because the shipped `action.ids` does not
 define the symbol (452 symbols in BG2:EE, BG:EE and IWD:EE alike; measured

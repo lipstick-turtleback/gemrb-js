@@ -1,6 +1,6 @@
 # GUI draw chain — View / Window / WindowManager
 
-[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
+[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Fade and frame order](../../../tests/interface/window-drawing.fade.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
 
 Behavioral law for the engine-drawn GUI layer (the CHU/BAM UI path). Ported
 r1017 and extended through r1063; pinned by
@@ -182,9 +182,11 @@ screen.h − bottom.Frame.h − v_margin)`. `frame_flags` is `HALFTRANS` when th
 
 `WillDraw` (293–313): narrow the incoming clip by the content margins —
 if `clip.x - drawFrame.x < margin.left` push `clip.x` to `drawFrame.x +
-margin.left` and shrink `w` by the push; the right margin shrinks `w` too;
-`clip.y += margin.top`, `clip.h -= margin.top + margin.bottom`;
-`SetScreenClip(clip)`. `DidDraw` restores the incoming clip.
+margin.left` and shrink `w` by the push; on the right the gap is
+`(drawFrame.x + drawFrame.w) - (clip.x + clip.w)`, and when it is smaller than
+`margin.right` the code adds the shortfall to `w` (`sc.w += margin.right - diff`,
+`:311–313`) — the clip grows there rather than shrinking; then `clip.y +=
+margin.top`, `clip.h -= margin.top + margin.bottom`; `SetScreenClip(clip)`. `DidDraw` restores the incoming clip.
 `DrawSelf` walks layout lines from `drawFrame.origin + margin` and prints
 **one run per colored segment** (colored spans are separate print calls —
 each with its own `PrintColors`, plain runs pass `null` colors). Layout
@@ -197,9 +199,10 @@ call (the Font.cpp:654 carry-over law).
 - `TextArea::DrawSelf` blits `speakerPic` at the draw-frame origin
   (TextArea.cpp:245–250); `UpdateTextFrame` puts the text container at
   `pic.w + 5` and shrinks its width (292–302).
-- `SetSpeakerPicture` stores the nullable holder and calls `UpdateTextFrame`;
-  the width comes from canonical `Sprite2D.Frame.w + 5`, not a lowercase
-  `frame` alias (TextArea.cpp:252–255,292–302; Sprite2D.h:85).
+- `SetSpeakerPicture` (after the `DIALOGUE_SCROLLS` early return at `:254–258`)
+  stores the nullable holder and calls `UpdateTextFrame` (`:260–264`); the width
+  comes from canonical `Sprite2D.Frame.w + 5`, not a lowercase `frame` alias
+  (TextArea.cpp:298; Sprite2D.h:85).
   `DialogHandler::DialogChoose` invokes it for every actor target, including
   `CopyPortrait(1) == null`, so a missing portrait clears the prior one
   (DialogHandler.cpp:422–429; Actor.cpp:6478–6485).
@@ -258,7 +261,13 @@ classic sprite inside a 71×48 frame.
    than a global driver; the HUD, modal, and window buffer stack follows
    `WindowManager::DrawWindows` and the host remains responsible for presenting
    the completed frame. The game window's zoom scale buffer is ported (`Window.useScaleBuffer`, `WindowManager.cpp:635–643`).
-2. `WindowManager.fadeColor` is upstream's `FadeColor` member, driven by `GlobalTimer`'s fade steps and drawn over the game window (`WindowManager.cpp:634–637`). The `DebugMode::WINDOWS` rect overlay is ported (`:712–725`).
+2. `WindowManager.fadeColor` is upstream's `FadeColor` member, driven by `GlobalTimer`'s fade
+   steps. Upstream draws it inside the visible-game-window branch, straight after
+   `gameWin->Draw()` and **below every CHU window** (`WindowManager.cpp:647–649`); the port keeps
+   that position, and additionally applies the fade when the host composites the world itself
+   (`WindowManager.js:376–379` — a marked port addition, since the fade must cover the host
+   raster too). The `DebugMode::WINDOWS` rect overlay is ported (`:711–725`). Order and flags are
+   pinned by [the fade test](../../../tests/interface/window-drawing.fade.test.js).
 3. TextContainer layout keeps a JS `lines[] + segments[]` model instead of
    upstream's `LayoutRegion` canvas; TextEdit and the editable caret/cursor path
    are ported (r1024).

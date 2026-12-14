@@ -89,13 +89,21 @@ export class IdsTable {
 	}
 
 	/**
-	 * GemRB `TableMgr::GetHighestValue()` (`IDSImporter.cpp:100–112`): maximum
-	 * value over all pairs.
+	 * GemRB `GetHighestValue()` (`IDSImporter.cpp:100–115`): seed from the **last** pair and
+	 * scan backwards, so an all-negative table answers its largest value (the `-1` is only
+	 * the empty-table fallback). 0 of 241 shipped+vendored IDS tables distinguish the two
+	 * seeds (measured 2026-12-14), which is why the `-1` seed survived — but it is a wrong
+	 * answer for a table of negatives, and `Actor.cpp:2290–2302`'s `numstates > 0` guard is
+	 * the only consumer that would have noticed.
 	 * @returns {number}
 	 */
 	get highestValue() {
-		let max = -1;
-		for (const { value } of this.entries) if (value > max) max = value;
+		if (this.entries.length === 0) return -1;
+		let max = this.entries[this.entries.length - 1].value;
+		for (let i = this.entries.length - 2; i >= 0; i--) {
+			const value = this.entries[i].value;
+			if (value > max) max = value;
+		}
 		return max;
 	}
 

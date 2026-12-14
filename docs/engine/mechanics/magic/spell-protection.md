@@ -35,8 +35,9 @@ The **bits** are a different story. `IE_MINORGLOBE` (64, `includes/ie_stats.h:28
 and `IE_IMMUNITY` (203, `:500`) are written by op 102 so the overlay and the
 "protected" scripting checks see them, but the _level_ bits op 102 writes —
 `1 << value` into MINORGLOBE and `IMM_LEVEL` (4, `EffectQueue.h:65`) into
-IE_IMMUNITY — have no reader outside the opcodes: `IMM_LEVEL` appears in exactly
-one place in the whole tree, the `STAT_BIT_OR` that sets it (`FXOpcodes.cpp:3579`).
+IE_IMMUNITY — have no reader outside the opcodes: `IMM_LEVEL` has exactly one
+_use_ site outside its own definition, the `STAT_BIT_OR` that sets it
+(`FXOpcodes.cpp:3579`; the definition is `EffectQueue.h:65`).
 Other `IE_IMMUNITY` bits are read (`IMM_GUARDIAN` at `Triggers.cpp:4151` and
 `Actor.cpp:7734`), and `HasImmunityEffects` tests the whole word the level bit lives in
 (`Triggers.cpp:4170–4179`), so the stat itself is live — only these two bits are markers.

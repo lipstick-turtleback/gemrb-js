@@ -27,6 +27,15 @@ codec and throw `UnsupportedFormatError`.
 0x02d4  sections, in file order — contiguous, last ends at EOF
 ```
 
+Two coordinate systems appear in this page and each says which it is: §2 and §3 print
+**absolute byte offsets from the start of the file, signature included**, while §4's `12 B each` /
+`48 B` are **record sizes** inside a section, not offsets. Only the 60 bytes that `GetActor` reads
+before it dispatches on the version are shared with the IWD2 record — file bytes 0x08–0x43, ending
+at 0x44, the reputation byte both pages start their own table from.
+[V2.2](cre-v2-2.md) numbers from the first byte _after_ the signature, so its offsets are these
+minus eight: its `60` is this page's `0x44`. Everything past that shared prefix belongs to one
+page or the other, and V2.2 never inherits these offsets.
+
 Sections live in the order their offsets appear in the file (ascending),
 **not** in table order, and the order is per file — the codec keeps the decoded
 order in `cre.layout`. Measured on the 4735 stock BG2:EE records: 4123 are

@@ -51,8 +51,11 @@ the previous cursor in place. The whole decision is pinned by
 [the executable test](../../../tests/interface/interaction.test.js) against literal cursor ids.
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
-200, ENEMY 255). Our mirror: `isHostileTo` / `isTalkable`. `actor.allegiance` is set to
-`cre.ea` (u8 @ CRE 0x270) at area boot.
+200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
+`performActionOn` (`GameControl.js:2348–2355`) and in the cursor update (`:2866–2875`) —
+`type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
+talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`, `:2558`).
+`actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
 
 ## 2. Left click = target mode (`GameControl.cpp:2282–2294`)
 
@@ -289,7 +292,7 @@ Hover law (`GameControl::UpdateCursor`, law detail in [`doors.md`](../world/door
 `overMe = area->TMap->GetDoor(pos)` (`:1382`) runs **before** the InfoPoint and
 container overrides (`:1392–1418`) — a door beats travel spots and piles under
 the cursor, first HitTest winner in ARE record order (`TileMap.cpp:75–80` ≡
-`doorAt`). A door failing `Visible()` blanks `overMe` **without falling
+`TileMap.getDoor`, `TileMap.js:145`). A door failing `Visible()` blanks `overMe` **without falling
 through** (`:1385–1390`): a hidden door swallows what is beneath it.
 
 Click law (`PerformSelectedAction :2361` → `GameControl::HandleDoor :2036–2064`):
@@ -298,7 +301,7 @@ globalId **on the door** (`:2048–2051`) and queues ToggleDoor `int0 = door
 globalId` (`:2056–2060`) — **even on a locked door**: the refusal is the
 opcode's law (`DoorLocked` + `TRIGGER_FAILEDTOOPEN`, [`doors.md`](../world/doors.md) §8),
 not the click's. ToggleDoor carries its own walk limb
-(`MoveNearerTo` via `closestApproach`, `Actions.cpp:2651`) and re-waits
+(`MoveNearerTo` via `Door.getClosestApproach`, `Door.js:424`, `Actions.cpp:2651`) and re-waits
 (`SetWait(1)`) until in range. ATTACK modal on a door → BashDoor (`:2045–2047`).
 
 ## 7. Engine selection law — `Game::SelectActor` (round 672, Batch 295)

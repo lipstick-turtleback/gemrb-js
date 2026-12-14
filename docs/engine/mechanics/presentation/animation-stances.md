@@ -146,8 +146,9 @@ as identity instead of reading garbage.
 Every orientation value in the engine is a GemRB `orient_t` (`Orientation.h:16–45`):
 **S = 0, W = 4, N = 8, E = 12**, the intermediate sectors proceeding
 **clockwise through the west half** — SSW 1, SW 2, WSW 3, WNW 5, NW 6, NNW 7,
-NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
-`ReflectOrientation(o)` is `o ^ 8`.
+NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15` (`Orientation.h:63–66`; port
+`clampToOrientation`, `Orientation.js:51`), and `ReflectOrientation(o)` is `o ^ 8`
+(`Orientation.h:75–78`; port `reflectOrientation`, `Orientation.js:57`).
 
 `packages/engine/src/core/Orientation.js` is the single home, a port of
 `Orientation.h` (frozen `Orient`, `MAX_ORIENT = 0x10`, `clampToOrientation`,

@@ -123,6 +123,10 @@ test("the six-row port table: every recorded JS divergence", () => {
 	);
 	assert.equal(spacedHash.pairCount, 0, "an indented hash is trimmed away, so it is skipped");
 	assert.equal(header.pairCount, 0, "a first line starting with I is dropped whole");
-	assert.equal(negatives.highestValue, -1, "the JS scan starts at -1, so negatives never win");
+	assert.equal(
+		negatives.highestValue,
+		-2,
+		"the scan seeds from the last pair, so the largest negative wins",
+	);
 	// The C++ GetHighestValue seeds from the last pair and would answer -2 here (IDSImporter.cpp:100–115).
 });

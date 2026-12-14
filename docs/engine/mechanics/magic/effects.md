@@ -1,9 +1,9 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
-Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`, `core/Actor.cpp`
-(`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
+Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`,
+`core/Scriptable/Actor.cpp` (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
 (GemRB — IESDP mirror). Opcode _implementations_ (~200) live in the
 FXOpcodes plugin: one table row per opcode with flags + a function pointer
 (registered via `EffectQueue_RegisterOpcodes`, `core/EffectQueue.h:186`).
@@ -25,18 +25,36 @@ service to effect queues so the message reaches the normal feedback path.
 ## 1. The effect record (the universal effect struct)
 
 Two sizes, both fixed: **48 bytes** for a V1 (BG1-era) record and
-**264 bytes** for a V2 body (`CRE_EFFECT_V1_SIZE` / `CRE_EFFECT_V2_SIZE` in
-`plugins/EFFImporter`). The very same V2 body is embedded in ITM feature
-blocks, SPL effect blocks, CRE effect lists and projectile impact effects,
-and a standalone `.eff` file holds one behind its 8-byte `EFF V2.0`
-signature — 16 + 256 = **272** bytes (`EFF_V2_FILE_SIZE`), so add `0x08` to
-every offset below to get a file offset. The in-memory struct is
+**264 bytes** for a V2 body — GemRB hard-codes the 264 where it sizes a CRE
+(`CREImporter.cpp:1932`) and the V1 reader's reads add up to exactly `0x30`
+bytes (`EFFImporter.cpp:84–109`); the port names the two
+`CRE_EFFECT_V1_SIZE` / `CRE_EFFECT_V2_SIZE`
+(`packages/engine/src/plugins/EFFImporter/EFFImporter.js`). The very same V2
+body is embedded in ITM feature blocks, SPL effect blocks, CRE effect lists
+and projectile impact effects, and a standalone `.eff` file holds one behind
+its own 8-byte `EFF V2.0` signature — 8 + 264 = **272** bytes, the port's
+`EFF_V2_FILE_SIZE`; the body itself opens with another 8-byte signature, so
+add `0x08` to every offset below to get a file offset. The in-memory struct is
 `Effect` (`core/Effect.h:87`); the reader order is
-`EFFImporter::GetEffectV1`/`GetEffectV20` (`plugins/EFFImporter/EFFImporter.cpp:82–100,117–175`,
+`EFFImporter::GetEffectV1`/`GetEffectV20` (`plugins/EFFImporter/EFFImporter.cpp:77–115,117–195`,
 full V1→V2 diff in `docs/en/Engine/Effects.txt`). Area _variables_ are not
 effect records — they are their own ARE struct — and the effect-name table
-is `effects.ids`, read through `Globals::Init` (`EffectQueue.cpp:65–123`); a 2da
+is `effects.ids`, read through `Globals::Init` (`EffectQueue.cpp:65–122`); a 2da
 stores no records.
+
+**Legacy opcode numbers.** The V2 reader rewrites five opcode numbers that
+pre-0.9.5 writers emitted, and only when the stored value is `>= 396`
+(`plugins/EFFImporter/EFFImporter.cpp:186–192`): 458 → `0x24`, 459 → `0x25`,
+511 → `0xc0`, 396 → `0x76`, 398 → `0x79`; every other value — including a
+`>= 396` one that is not in that set — is kept as written. The block lives in
+`GetEffectV20` alone: the V1 reader has no equivalent (`:77–115`), and the
+rewrite lands on the `Effect` the reader returns, so it covers a standalone
+`.eff` and the ITM/SPL/CRE records that share the reader alike. The port splits
+the same step in two — the raw record keeps what the file said, and the
+five-entry table is applied in the record→`Effect` import
+(`importEffect`, `packages/engine/src/plugins/EFFImporter/EFFImporter.js:108–109`)
+— pinned with a non-remapped control and a V1 control in
+[`effects.records-standalone.test.js`](../../../tests/magic/effects.records-standalone.test.js).
 
 V2 writes the 8-byte signature (blank in non-3E records), so its fields start
 at `0x08`; V1 has no signature and packs the small fields:
@@ -82,24 +100,18 @@ Note the trap the old table fell into: the **in-memory** `Effect` is an
 `ieDword`-aligned struct with four resrefs, but the **record** keeps 8-bit
 target/power/timing in V1 and only three resrefs in V2. Read offsets off the
 importer, never off the struct. Pinned field by field in
-[`effects.records.test.js`](../../../tests/magic/effects.records.test.js).
+[`effects.records.test.js`](../../../tests/magic/effects.records.test.js), and the
+one-body/two-sizes law — 48 vs 264, and 272 for a standalone file — in
+[`effects.records-standalone.test.js`](../../../tests/magic/effects.records-standalone.test.js).
 
-| Off     | Field                     | Meaning (port-relevant)                                                                               |
-| ------- | ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 0x00    | opcode                    | `fx.ids`/hard-coded id → dispatch                                                                     |
-| 0x02    | target                    | 0 self, 1 preset, 2 party, 3–9 others (`FX_TARGET_*`)                                                 |
-| 0x04    | power                     | spell power for saving throws                                                                         |
-| 0x06/08 | param1/param2             | opcode args                                                                                           |
-| 0x0a    | timing mode               | §2 below                                                                                              |
-| 0x0c    | resistance flags          | `FX_NO_RESIST_NO_DISPEL 0`, `FX_CAN_DISPEL 1`, … dispellable/magic bits                               |
-| 0x0e    | duration                  | **seconds** unless mode 10 (ticks) or `FX_DURATION_ABSOLUTE (0x1000)` set in mode → absolute GameTime |
-| 0x10/12 | probability1/2            | 0–100 roll gate                                                                                       |
-| 0x14…   | resource1..4              | resrefs / `variableName` (union)                                                                      |
-| …       | dice/sides                | for damage/healing opcodes                                                                            |
-| …       | saveType / saveBonus      | saving throw vs spell/breath/pellet/staff, modifier                                                   |
-| …       | casterLevel, casterSource | dispel-check strength                                                                                 |
-| …       | sourceID, sourceRef       | who/what applied it (feedback immunity)                                                               |
-| …       | firstApply                | GameTime of application                                                                               |
+There is no second offset list to consult. The port decodes a record into one
+plain object per effect (`decodeCreEffect`,
+`packages/engine/src/plugins/EFFImporter/EFFImporter.js`), so the table above is
+the only place the offsets exist; the names it produces (`parameter1`,
+`timingMode`, `isVariable`, …) are the ones quoted throughout this page. Those
+key names are not asserted one by one anywhere: they are pinned transitively,
+because every fixture that reads a field spells the key this page spells, so a
+renamed key fails the fixture that drives it rather than a list test.
 
 ## 2. Timing modes (`core/Effect.h:33-48`)
 
@@ -267,14 +279,17 @@ first_apply:
   FirstApply=1; SetPosition(target->Pos)
   ProbabilityRangeMin==100 → roll vs stat (:1149–1151, stat-gated)
   CheckResistances (:1155); SF_HOSTILE → AttackedBy (:1163)
-  if NeedPrepare(full mode):                      # :1168–1194
+  if NeedPrepare(full mode):                      # :1169–1195
     SecondaryDelay = Duration                     # onset kept for re-prepare
     # TWO INDEPENDENT if-chains — mode 0 → ABSOLUTE at :1173 still falls
     # through to PrepareDuration below. Get this structure wrong and
     # 0-duration effects never prepare (found in round-3 testing).
     if mode == 0: mode = ABSOLUTE                 # :1173–1174
-    if mode == 10: mode = ABSOLUTE; inTicks = true  # :1180–1182
+    if mode == 10: mode = ABSOLUTE; inTicks = true  # :1181–1183
     inTicks ? Duration = (Duration?:1) + GameTime : PrepareDuration(GameTime)
+# Two PST-only arms ride the same block and are omitted above: DELAY_LIMITED with
+# `IsVariable` set replaces the onset with that value in ticks (:1175–1179), and
+# pstflags with no SF_SIMPLIFIED_DURATION makes every other mode tick-based (:1184–1189).
 # trigger/expire switch, DelayType(mode & 0xff)     # :1195–1223
 Delayed:   if Duration > GameTime: return FX_NOT_APPLIED   # :1200–1202 no tombstone!
            if NeedPrepare: Duration = SecondaryDelay; PrepareDuration  # :1204–1209
@@ -283,13 +298,21 @@ Duration:  if Duration <= GameTime: mode = JUST_EXPIRED     # :1212–1216
            # handler STILL runs this pass (comment there: "add a return here
            # if 0-duration effects shouldn't work")
 Permanent: pass
-res = globals.Opcodes[fx->Opcode](owner, target, fx)         # :1228–1233
-switch res:                                                  # :1240–1283
+ed = globals.Opcodes[fx->Opcode]                            # :1231–1234 (unknown → FX_ABORT)
+if !target && !(ed.Flags & EFFECT_NO_ACTOR): return NOT_APPLIED  # :1236–1239, no tombstone
+res = ed(owner, target, fx)                                  # :1252
+switch res:                                                  # :1256–1281
   FX_ABORT(0) / FX_NOT_APPLIED(3) → mode = JUST_EXPIRED      # "instant, pending removal" — the fx_damage law, FXOpcodes.cpp:1412
   FX_INSERT(4)    → push at queue FRONT (all inserts are permanent)
-  FX_PERMANENT(2) / INSERT with mode==1 → JUST_EXPIRED       # "don't stick around", :1264–1268
+  FX_PERMANENT(2) / INSERT, and mode == INSTANT_PERMANENT(1) → JUST_EXPIRED   # "don't stick around", :1272–1278
   FX_APPLIED(1)   → keep as-is
 ```
+
+A `SF_LIMIT_EFFECT_STACKING` effect that already has a live record of the same opcode and
+source is kept but not run (`:1248–1250`), and the first-apply display string is gated on a
+live `Protection:FromDisplayString` record (`:1241–1245`). Both gates, the targetless refusal
+and the result switch are pinned by `packages/engine/test/effectqueue-apply.test.js`
+("targetless … NO_ACTOR", "SF_LIMIT_EFFECT_STACKING skip", "opcode dispatch + result handling").
 
 FX_RESULT codes (`EffectQueue.h:31–40`): ABORT 0, APPLIED 1, PERMANENT 2,
 NOT_APPLIED 3, INSERT 4 — note NOT_APPLIED from the _Delayed_ pre-check
@@ -488,25 +511,38 @@ states are themselves effects (opcodes 3/18/…), which is how
 
 1. **ITM decoding and equipping:** `plugins/ITMImporter/ITMImporter.js`
    decodes the header (`flags`, `Enchantment`) and both feature blocks into
-   `Item.equipping_features` and per-header `features` (the shared fx record);
-   `Inventory.addSlotEffects` pushes the equipping block onto the actor queue
-   while the item is worn ([equipment effects](../items/equipment-effects.md)).
-2. **SPL → cast:** `Spellbook::CastSpell` → target resolution → if a
-   projectile field is set: `Map::CreateProjectile`, else immediate
-   `ApplyAllEffects(spell.fxlist, caster, target)`.
-3. **Projectile impact:** `Projectile::Update` → on hit: `Impact()`
-   (`core/Projectile.cpp`): read `areapower` → per-target loop (radius
-   from areapower.2da + `Spell::GetEffectRadius`), for each target
-   `Spell::ApplyAllEffects` with the projectile's embedded SPL or the
-   caster's stored effects. **Area spells** = the same loop once per
-   area-power cell.
-4. **Casting animations:** `IE Casting` = sequence + `spell.ids`-based
-   timing; the actual effect fire tick = `SpellHeader.castTime` from
-   `spstate`, `spell`, `casting` 2da tables.
-5. **Powers (spell-like abilities, `item_power`):** CRE abilities are
-   fx records with resource=SPL resref; `UsePower` queues the same cast.
+   `Item.equipping_features` (`core/Item.js`, the oracle's `Item.h:163`) and per-header
+   `features` (the shared fx record); `Inventory.addSlotEffects` (`core/Inventory.js`)
+   pushes the equipping block onto the actor queue while the item is worn
+   ([equipment effects](../items/equipment-effects.md)).
+2. **SPL → cast:** the cast ends in `Scriptable::CastSpellEnd` and
+   `Scriptable::CastSpellPointEnd` (`Scriptable.cpp:1021`, `:941`). Both call
+   `Scriptable::CreateProjectile` (`:797`); there is no immediate-apply branch in this path. A
+   spell with no projectile animation still travels as whatever
+   `seh->ProjectileAnimation` names, with the effect block attached to that projectile
+   (`Spell::GetProjectile`, `Spell.cpp:291–303` — `GetProjectileByIndex` at `:299`,
+   `pro->SetEffects(...)` at `:302`), and a header past the ext list returns null so the cast
+   ends silently (`:294–298`, `Scriptable.cpp:831–833`).
+3. **Projectile impact:** `Projectile::Payload` (`core/Projectile.cpp:411`) runs the per-target
+   pass and hands each target to `ProcessEffects` (`:495`): `PRESET`/`ORIGINAL` records stay in
+   the caller's queue, everything else goes into a fresh queue applied through
+   `core->ApplyEffectQueue` (`:503–515`). The area radius is the PRO extension's
+   `ExplosionRadius` (`:1210`, halved to an ellipse axis at `:1156`); `areapro.2da` supplies
+   only the explosion animation rows ([projectiles](projectiles.md)). **Area spells** = the
+   same per-target pass once per explosion cell of the extension.
+4. **Casting timing:** the fire tick is the countdown computed from the SPL ext header's
+   `CastingTime` — `Scriptable.cpp:1360` reads it and `:1379` turns it into
+   `casting_time * round_size / 10` ticks ([casting time](casting-time.md)). No
+   `spstate`/`spell`/`casting` table is loaded for this anywhere in the tree.
+5. **Powers:** GemRB has no separate spell-like-ability path. A CRE's spell records load into
+   the actor's spellbook (`plugins/CREImporter/CREImporter.cpp:1149,1628`) and are cast through
+   the ordinary `Spell` / `ForceSpell` / `ReallyForceSpell` actions (`GameScript.cpp:1025`,
+   `:701`, `:875`).
 
-The opcode registry and its handlers are mapped in §5.
+[`effects.spell-pipeline.test.js`](../../../tests/magic/effects.spell-pipeline.test.js) pins the
+two load-bearing halves of this pipeline: the block is attached to the projectile (and a missing
+header yields null), and impact routes `PRESET`/`ORIGINAL` to the caller while applying the rest
+through the `ApplyEffectQueue` seam, without mutating the payload.
 
 ## 5. Port mapping
 
@@ -523,7 +559,7 @@ The opcode registry and its handlers are mapped in §5.
 
 Upstream binds opcodes by name: `Globals::Init` walks the game's `effects.ids` and looks each
 symbol up in the sorted `effectnames[]` table built from the `EffectDesc(name, fn, flags, -1)`
-rows of the three opcode plugins (`core/EffectQueue.cpp:65–123`). A function that exists in C++ but
+rows of the three opcode plugins (`core/EffectQueue.cpp:65–122`). A function that exists in C++ but
 has no `EffectDesc` row is **unreachable**, and the port inherits that exactly: a JS handler that
 `buildFxOpcodes`/`buildIwdOpcodes`/`buildPstOpcodes` never names can never be bound, so the effect
 silently does nothing.
@@ -545,7 +581,7 @@ the `EFFECT_*` numbers written as literals from `EffectQueue.h:145–154` so a r
 constant cannot make it agree with itself. `test/r1514-iwdopcodes-registration.test.js` remains the
 narrower binding pin: four IWD2 names bound through `OpcodeRegistry.init`, the real path, which
 `error()`s on an unregistered name. The last two PST names landed in r1516/r1517: `TintScreen` (0xc3,
-`PSTOpcodes.cpp:447–597`) and `Overlay` (0xc9, `:745–1018`), pinned by
+`PSTOpcodes.cpp:447–598`) and `Overlay` (0xc9, `:745–1020`), pinned by
 `test/r1516-pst-tint-screen.test.js` and `test/r1517-pst-overlay.test.js`.
 
 **Name parity is therefore complete for all three plugins**: the only upstream `EffectDesc` rows the

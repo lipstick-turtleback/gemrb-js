@@ -19,6 +19,7 @@ import {
 	normalise,
 	ORACLE_FILE,
 	PORT_FILE,
+	stripErrorSubclasses,
 	structDeclarations,
 	structDefaults,
 } from "./check-config-defaults.mjs";
@@ -119,4 +120,54 @@ test("the real tree agrees, field for field", () => {
 	assert.deepEqual(missing, [], "every struct field has a constructor default");
 	assert.deepEqual(mismatch, [], "every default matches the struct's");
 	assert.ok(oracle.size >= FLOOR, `only ${oracle.size} fields parsed`);
+});
+
+test("an array member is a declaration, not a port-only field", () => {
+	// `std::vector<path_t> CD[MAX_CD];` (InterfaceConfig.h:49) has no initialiser and its
+	// brackets sit between the name and the semicolon: the declaration pattern must still see it,
+	// or the port's `this.CD` reads as an invented field.
+	const header = HEADER.replace(
+		"\tvariables_t vars;\n",
+		"\tvariables_t vars;\n\tstd::vector<path_t> CD[MAX_CD];\n",
+	);
+	const declared = structDeclarations(header);
+	assert.ok(declared.has("CD"), "the array member must be declared");
+	const port = PORT.replace("\t}\n}", "\t\tthis.CD = [];\n\t\tthis.vars = {};\n\t}\n}");
+	const { extra, unset } = compareDefaults(
+		structDefaults(header),
+		constructorDefaults(port),
+		declared,
+	);
+	assert.deepEqual(extra, []);
+	assert.deepEqual(unset, [], "the constructor sets the declared member");
+});
+
+test("this.name inside an Error subclass is not a config field", () => {
+	// InterfaceConfig.js declares CoreInitializationException in the same module; its `this.name`
+	// is an Error property and was counted as a port-only CoreSettings field.
+	const port = `export class CoreInitializationException extends Error {
+	constructor(message) {
+		super(message);
+		this.name = "CoreInitializationException";
+	}
+}
+
+export class CoreSettings {
+	constructor() {
+		this.Width = 640;
+	}
+}
+`;
+	assert.ok(!stripErrorSubclasses(port).includes("this.name"));
+	assert.ok(!constructorDefaults(port).has("name"));
+	assert.ok(constructorDefaults(port).has("Width"));
+});
+
+test("the real tree has no unexplained port-only field either", () => {
+	const header = readFileSync(join(ROOT, ORACLE_FILE), "utf8");
+	const oracle = structDefaults(header);
+	const port = constructorDefaults(readFileSync(join(ROOT, PORT_FILE), "utf8"));
+	const { extra, unset } = compareDefaults(oracle, port, structDeclarations(header));
+	assert.deepEqual(extra, [], "a field the port sets and the struct never declares");
+	assert.deepEqual(unset, [], "a declared field the constructor forgets");
 });

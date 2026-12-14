@@ -2,6 +2,10 @@
 
 [Executable tests](../../../tests/persistence/save-files.test.js) · [GAM header fixture](../../../tests/persistence/save-files.gam.test.js) · [Global record fixture](../../../tests/persistence/save-files.variables.test.js)
 
+This page owns the **file formats and the slot machinery**; _when_ a save is allowed, what a
+slot is to a player and which state survives a reload are
+[`campaign-state.md`](campaign-state.md)'s (rule 25).
+
 Ground truth: `core/SaveGameIterator.cpp` (`DoSaveGame` :387),
 `core/Interface.cpp` (`CompressSave` :3895), `plugins/SAVImporter/SAVImporter.cpp`,
 `plugins/GAMImporter/GAMImporter.{h,cpp}` — all read verbatim this round.
@@ -282,9 +286,13 @@ dwords) exist so an unchanged area re-serializes byte-identically.
 The ARE writer places embedded CREs before the actor stubs and fills
 their absolute offsets and lengths (`AREImporter.cpp:2208–2224`).
 Each area local uses an 84-byte record with a 40-byte tail after its
-value (`AREImporter.cpp:1586–1593/2328–2337`). `bootArea` accepts the
-saved ARE payload, restores its variables and talk counts, and resolves
-unchanged resources through the game installation. The real-disc test
+value (`AREImporter.cpp:1586–1593/2328–2337`). Re-entry goes through
+`Game.getMap(ref, change)` (`core/Game.js:456–486`): a cached saved ARE is
+parsed back into a live `Map`, its locals and door/container state restored,
+and any changed resource still resolved through the game installation — the
+AR0602 round trip in `packages/engine/test/are-write-real.test.js:84–92` pins a
+local and a door's open state surviving `delMap` + reload. (There is no
+`bootArea` function in the port; earlier revisions of this page named one.) The real-disc test
 loads a rewritten AR0602 from SAV and observes changed actor HP, talk
 count, door state and two variables. The live exporter rebuilds actor
 and container inventories, door and region flags, and area locals.
@@ -359,8 +367,8 @@ GemRB captures an optional screenshot and passes `int0` and
 `mqs=false` to the numbered save iterator on BG2
 (`Actions.cpp:6194–6212`, `unhardcoded/bg2/gemrb.ini:157`). The
 iterator resolves the name and quick-save bit from `SAVEGAME.2DA`,
-checks whether saving is allowed, and overwrites the slot with that
-number (`SaveGameIterator.cpp:453–547/573–625`). The guard covers
+checks whether saving is allowed ([the refusal order is campaign-state.md's](campaign-state.md#when-a-save-is-allowed), `CanSave` `SaveGameIterator.cpp:453–549`), and overwrites the slot with that
+number (`SaveGameIterator.cpp:573–625`). The guard covers
 cutscenes, dialogue, combat, scattered party members, nearby enemies,
 and other save restrictions. Slot 0 is `Auto-Save` on the demo disc.
 
@@ -370,7 +378,7 @@ The demo's AR0602 response requires Imoen in the party and
 opening test verifies one save containing both party members in AR0602.
 `Map::MoveToNewArea` also calls slot 0 for whole-party travel before it
 queues movement, provided the destination exists and permits saving
-(`Map.cpp:258–277`).
+(`Map.cpp:273–278`).
 
 The engine calls the mounted host's save handler at the point of the request.
 The browser writes the GAM, SAV and preview to its synchronous draft before

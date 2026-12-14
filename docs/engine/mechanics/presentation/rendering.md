@@ -33,7 +33,8 @@ terrain of every shoreline cell, as 64-pixel squares. AR0300 has 374 such cells:
 cell 400 the primary is transparent on 1054 pixels and the secondary is opaque on
 exactly those pixels. The WED overlay field that selects the rendering mode,
 `MovementType` ("Alternate rendering" in NearInfinity `wed/Overlay.java:27`), is read
-by `WEDImporter.cpp:57` and never used.
+by `WEDImporter.cpp:58` into a field its own header marks "currently unused"
+(`WEDImporter.h:20`) and never used.
 
 The port composes a layered cell whose primary is 32-bit the way NearInfinity's
 `TilesetRenderer.drawTileBlended` does per pixel:
@@ -75,7 +76,7 @@ The shade is per pixel (`Pixels.h` `ShaderGreyscale`, `ShaderSepia`):
 - sepia: `r = avg+21`, `g = avg`, `b = max(avg−32, 0)`.
 
 **8-bit sprites** are shaded through their palette (`SDLSurfaceSprite2D::ShadePalette`,
-`.cpp:167–191`). The colour key stays transparent.
+`.cpp:163–188`). The colour key stays transparent.
 
 **32-bit sprites — port deviation.** GemRB's default build (`OPENGL_BACKEND=None`) does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),

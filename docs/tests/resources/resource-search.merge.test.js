@@ -139,3 +139,40 @@ test("AddPathToSource merges into the first description match and adds no source
 	assert.equal(rm.searchPath.length, 1);
 	assert.equal(rm.searchPath[0].biffiles[0].path, untouched);
 });
+
+test("an empty language data directory merges nothing (KEYImporter.js:384–403 vs KEYImporter.cpp:170–195)", (t) => {
+	// Upstream opens the enumeration with `do { … } while (++dirIt)`, so a directory with no `.bif`
+	// still runs the body once: GetName() returns "" for the null entry (core/System/VFS.cpp:706–710),
+	// checkName becomes "data/", and the resized comparison matches the first `data/…` KEY name —
+	// upstream rewrites that archive to an empty name. Interface.cpp:388–391 makes it reachable
+	// whenever the language data directory exists and holds no archive. The port iterates only valid
+	// entries, so both rows survive untouched; this test is what keeps that immunity.
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "grb-merge-"));
+	t.after(() => {
+		setPlatformFilesystem(null);
+		fs.rmSync(root, { recursive: true, force: true });
+	});
+	fs.mkdirSync(path.join(root, "data"), { recursive: true });
+	fs.mkdirSync(path.join(root, "lang/en_US/data"), { recursive: true });
+	const keyPath = path.join(root, "chitin.key");
+	fs.writeFileSync(keyPath, buildKey(["data/foo.bif", "data/bar.bif"]));
+	setPlatformFilesystem(new NodeFilesystem(root));
+
+	const key = new KEYImporter(configFor(root));
+	assert.equal(key.open(keyPath, "chitin.key"), true);
+	const before = key.biffiles.map((b) => ({ ...b }));
+
+	key.mergeBifsFromPath("lang/en_US/data");
+
+	assert.deepEqual(
+		key.biffiles.map((b) => b.name),
+		["data/foo.bif", "data/bar.bif"],
+		"an empty directory leaves both KEY names as stored",
+	);
+	assert.deepEqual(
+		key.biffiles.map((b) => b.path),
+		before.map((b) => b.path),
+		"and both paths, so no archive is pointed at an empty name",
+	);
+	assert.equal(key.biffiles[0].found, before[0].found);
+});

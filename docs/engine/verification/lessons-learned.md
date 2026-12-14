@@ -324,6 +324,15 @@ initialization`, mass failures across the suite). For engine-side globals
 - **Related class:** an `edit` anchored on a neighbouring comment or test header
   silently deleted that header. Anchor edits on a unique body fragment, and
   re-read the neighbouring header after inserting code between members.
+- **Arity is part of the surface (2026-12-14):** a GUI test double took three
+  parameters where the ported binding takes four, so the extended-strength path
+  silently dropped `ex` and the pin stayed green (ledger row `R20-TEST-03`).
+  `scripts/check-script-call-arity.mjs` now owns the production half: every
+  `svc.<Name>(…)` call under `packages/engine/src/GUIScripts` is counted against the
+  binding table in `plugins/GUIScript/GUIScript.js` (175 bindings, 1 269 call sites,
+  the leading `gs` dropped, `...rest` unbounded). A _stub's_ parameter list is still
+  unchecked — `check-test-pins` only proves a module loads — so when a double stands
+  in for a binding, count its parameters by hand as well.
 
 ## Lesson 22 — C++ sentinels are not JS values; translate every one (r1208)
 

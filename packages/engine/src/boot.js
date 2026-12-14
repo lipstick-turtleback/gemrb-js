@@ -4441,7 +4441,7 @@ export async function bootEngine({
 	});
 	// InitActorTables splstate sizing (Actor.cpp:2290–2302): the spell-state bitfield
 	// capacity follows splstate.ids' highest value — IWD/IWD2/BG:EE ship the symbol
-	// (BG2:EE reaches SS_DISEASED=250 → 8 words); iwd1's practically empty ids keeps
+	// (BG2:EE's highest splstate value is 255, cynicism_equipped → 8 words); iwd1's practically empty ids keeps
 	// the forced minimum of 6 (Actor.cpp:112). CFGCache is the one global Actor reads
 	// at construction (Actor.cpp:286).
 	const splIds = cache.peekIds("splstate");

@@ -106,7 +106,9 @@ slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
 - **AUTOEQUIP walk** (`Inventory.cpp:610–652`): scans slot types in file
   order, skips MAGIC-effect rows (:636) **and inventory-band rows** — the
   mask −1 trap: BG2 rows 18–33 match every item, so without the skip an
-  auto-equip lands in the backpack (`packSlot`, `handSlot` exclusions);
+  auto-equip lands in the backpack — the port's own exclusion is the band test
+  `i < SLOT_INV || i > LAST_INV` (`core/Inventory.js:918`) plus `SLOT_MAGIC`
+  (`:917`);
   then WhyCantEquip, then first mask match wins. Faithful walk consequences,
   disc-pinned: a 1H sword autoequips **slot 9** (off-hand) before the 35–38
   quick-weapon band; `POTN54` lands **row 15** because BG2's POTIONS ITEMTYPE

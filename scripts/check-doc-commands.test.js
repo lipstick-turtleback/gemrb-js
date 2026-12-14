@@ -13,7 +13,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { checkDocCommands, FLOOR } from "./check-doc-commands.mjs";
+import {
+	chainGates,
+	checkDocCommands,
+	checkGateTable,
+	FLOOR,
+	GATE_FLOOR,
+} from "./check-doc-commands.mjs";
 
 /** A throwaway tree with the given relative files. */
 function tree(files) {
@@ -85,6 +91,74 @@ test("a command claim inside a code fence is checked too", () => {
 			checkDocCommands(root).missing.map((m) => m.name),
 			["npm run missing:name"],
 		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+// ── the gate table in docs/engine/README.md ─────────────────────────────────────────────────
+// The table is the reader's map from "what is gated" to "which gate". It cannot live in
+// docs/tests/ (coverage.js refuses a test with no mechanics page), so its consistency rule lives
+// here: every gate in the `check` chain has a row, and every test a row names exists.
+
+const TABLE = "docs/engine/README.md";
+
+test("the real gate table names every gate in the check chain", () => {
+	const report = checkGateTable();
+	assert.ok(report.gates >= GATE_FLOOR, `only ${report.gates} gate(s) parsed from the chain`);
+	assert.deepEqual(report.missing, [], "a gate runs in `npm run check` but has no table row");
+	assert.deepEqual(report.dead, [], "a table row names a test that does not exist");
+});
+
+test("a gate added to the chain without a row is reported", () => {
+	const root = tree({
+		"package.json": JSON.stringify({
+			scripts: { check: "node scripts/gate-a.mjs && node scripts/gate-b.mjs --check" },
+		}),
+		[TABLE]: "| 1 | `gate-a.mjs` | class | `gate-a.test.js` |\n",
+		"scripts/gate-a.test.js": "// pin\n",
+	});
+	try {
+		const report = checkGateTable(root);
+		assert.equal(report.gates, 2);
+		assert.deepEqual(report.missing, ["gate-b"]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a row whose test file is gone is reported with its line", () => {
+	const root = tree({
+		"package.json": JSON.stringify({ scripts: { check: "node scripts/gate-a.mjs" } }),
+		[TABLE]: "# gates\n\n| 1 | `gate-a.mjs` | class | `gone-away.test.js` |\n",
+	});
+	try {
+		const report = checkGateTable(root);
+		assert.deepEqual(report.dead, [{ name: "gone-away.test.js", line: 3 }]);
+		assert.deepEqual(report.missing, []);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a table that is gone is a failure, not a clean run", () => {
+	const root = tree({
+		"package.json": JSON.stringify({ scripts: { check: "node scripts/gate-a.mjs" } }),
+	});
+	try {
+		assert.equal(checkGateTable(root).absent, true);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a row may carry the gate's flags inside the same code span", () => {
+	const root = tree({
+		"package.json": JSON.stringify({ scripts: { check: "node scripts/gate-a.mjs --check" } }),
+		[TABLE]: "| 1 | `gate-a.mjs --check` | class | — |\n",
+	});
+	try {
+		assert.deepEqual(checkGateTable(root).missing, []);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

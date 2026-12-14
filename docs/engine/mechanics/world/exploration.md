@@ -104,8 +104,9 @@ name. The named entrance supplies position and facing with a ±32-pixel
 horizontal adjustment for the relevant compass bands. A party exit
 checks that mobile, living party members are in the area and within
 400 pixels of the actor at the exit. The port stages the destination view and
-then moves the same live actors (`AreaMap.moveToNewArea` +
-`AreaMap.moveActorTo`), preserving inventory and campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
+then moves the same live actors through `AreaMap.moveToNewArea`
+(`core/Map.js:1151`) and `Map.addActor` (`:1264`), preserving inventory and
+campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–388`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,
 `core/GameScript/Actions.cpp:3216–3235,3263–3275`.

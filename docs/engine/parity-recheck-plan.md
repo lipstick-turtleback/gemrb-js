@@ -127,7 +127,7 @@ Passes 1–3 are the P0 spine; 4–8 are breadth; 9–10 are presentation/host c
 (the engine side of each still gets the full checklist — presentation deviations are
 ⚠️ with reasons, never silent).
 
-**Status log (historical, rounds 233–263, written against the retired sim; current progress lives in [port-status](port-status.md)):** pass 1 (tick/update spine) **closed round 233** — 11 branch-diff gaps
+**Status log (historical, rounds 233–263, written against the retired sim; current progress lives in [port-status](port-status.md)).** Test names in this log are as they were written then: several (`tick-spine.test.js`, `effect-result-semantics.test.js`) never existed or do not exist today, and [lessons-learned](verification/lessons-learned.md) keeps `tick-spine.test.js` as the named example. Read the log as a record of claims, not as a pin index. Pass 1 (tick/update spine) **closed round 233** — 11 branch-diff gaps
 found, fixed + pinned in `tick-spine.test.js`, laws recorded in
 [tick-loop.md §3.5](mechanics/runtime/tick-loop.md), leftovers in the gap review
 (StateOverrideTime, CanFree, hibernate partition, AdvanceTime ≥1h limbs);
@@ -232,6 +232,7 @@ npm run check:bare         # code bare :NNNN spans have a visible owner file and
 npm run check:specs        # every named cite in docs/engine/mechanics resolves and fits
 npm run check:spec-bare    # spec bare :NNNN spans have a visible owner file and miss blanks
 npm run check:ledger       # found-issues rows keep their shape and one live disposition
+npm run check:arity        # GUI `svc.*` calls pass no more arguments than the binding declares
 npm run check:doc-commands # every `npm run` name and scripts/*.mjs path a page prints exists
 node scripts/check-doc-links.mjs     # links and #anchors resolve (no npm alias; runs inside check)
 node scripts/port-status.mjs --check # the generated report matches its inputs (header included)
@@ -239,9 +240,9 @@ node scripts/port-status.mjs --check # the generated report matches its inputs (
 Which gate proves which artifact: a code cite → `check:cites`; a code bare span →
 `check:bare`; a spec cite → `check:specs`; a spec bare span → `check:spec-bare`; a
 ledger row → `check:ledger`; a command or script path printed in prose →
-`check:doc-commands`; a link or heading anchor → `check-doc-links`; the generated
-report → `port-status --check`. No gate reads prose for truth — that stays the
-auditor's job (§5).
+`check:doc-commands`; a link or heading anchor → `check-doc-links`; a GUI
+`svc.*` call site → `check:arity`; the generated report → `port-status --check`.
+No gate reads prose for truth — that stays the auditor's job (§5).
 
 # stale-claim sweep in the subsystem's docs
 grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<area>/<page>.md

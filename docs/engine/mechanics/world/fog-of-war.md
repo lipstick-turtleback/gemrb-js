@@ -63,15 +63,18 @@ clamp on the range argument and `SetVisualRange`'s **strict** gate
 `int0 == 0` resets the range to `Scriptable::VOODOO_VISUAL_RANGE`
 (`Scriptable/Scriptable.cpp:34`). That constant is 28 only until a PST game
 touches it: `PST_STATE_FLAGS` sets 34 while the config loads
-(`Interface.cpp:1593–1595`), a PST GAM load of the actor whose `IE_SPECIFIC` is
+(`Interface.cpp:1594–1596`), a PST GAM load of the actor whose `IE_SPECIFIC` is
 2 sets `(14 + IE_LEVELFIGHTER) × 2` (`GAMImporter.cpp:186–188`), and the GUI
 fighter-level write repeats that formula under the same feature and specific
 checks (`GUIScript.cpp:246–248`).
 On such a game `GetVisualRange()` ignores the actor's `IE_VISUALRANGE` and
-returns the shared value (`Scriptable/Scriptable.cpp:1645–1653`), so
+returns the shared value (`Scriptable/Scriptable.cpp:1644–1652`), so
 `SetVisualRange` only moves the base stat there; everywhere else the stat is
-what fog reads. The [PST sibling test](../../../tests/world/fog-of-war.pst.test.js)
-pins that branch without a retail PST install.
+what fog reads. The gate is `pst_flags || Type != ST_ACTOR`, so it is not a
+PST-only branch: every non-actor object — info point, door, container — gets
+the shared constant on every game. The
+[PST sibling test](../../../tests/world/fog-of-war.pst.test.js) pins both halves
+without a retail PST install.
 
 The current-area timer drives fog updates. Each update clears visible bits
 outside cutscenes. Actors with `IE_EXPLORE`, no `STATE_CANTSEE` bits and

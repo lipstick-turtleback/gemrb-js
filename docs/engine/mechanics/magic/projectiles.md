@@ -300,7 +300,8 @@ max(1, trunc(Ticks2Ms(1) / Speed))` and the leftover-time sub-pixel lerp
   `EXPIRED` without payload.
 - Payload → the spell's effect block at impact: `FX_TARGET_SELF` effects were
   already routed to the caster at launch (`Spell.cpp:273–283` law), the rest go
-  through `applySpellEffects` on arrival, which preserves the single shared
+  through `processEffects` on arrival (`Projectile.js`, the oracle's `Projectile::Payload` →
+  `ProcessEffects`, `Projectile.cpp:411–516`), which preserves the single shared
   probability roll law; `ProcessEffects`' immediate-apply branch for
   non-PRESET/ORIGINAL modes lands in the same call.
 

@@ -1,6 +1,6 @@
 # Message-window HUD law (win12 / win3, CHU + GUI scripts)
 
-[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
+[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Message queue + action bar](../../../tests/interface/message-window-and-action-bar.queue.test.js) · [Stock window maps](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
 
 The bottom message window (`GUIWxxx` win 12) and its action bar (win 3) are
 authored CHU windows sized and repositioned by the ported GUI scripts. This
@@ -120,6 +120,76 @@ gutter inside the 1024-px window. The port reaches the same outcome through
 the upstream retry (`GUIW10` miss → `tries = 1` → `GUIW08` recompute), not a
 hand-built candidate list. Reference shots of a full 1024-px stone frame come
 from a full BG2EE install, which ships the `GUIW10` art.
+
+## The message log: append-only, 100 lines, trimmed late
+
+Every message reaches the pane through one call: `DisplayMessage::DisplayMarkupString`
+(`core/DisplayMessage.cpp:139–144`) takes `core->GetMessageTextArea()` and calls
+`TextArea::AppendText`; `DisplayString` (`:146–149`) is only the markup wrapper. Nothing in
+that path replaces a line — there is no per-message slot, no overwrite rule, and no fade:
+the pane is a growing log whose only removal is the trim below. (What fades is the floating
+overhead-text layer, `OverHeadText.cpp`, not this pane.)
+
+The log's limits live in `TextArea::AppendText` under the `ClearHistory` flag
+(`core/GUI/TextArea.cpp:446–462`) — the flag MSGWIN control 1 sets:
+
+- `heightLimit = LineHeight * 100` — a **100-line** cap (`:451`);
+- it measures `ContentHeight()` _before_ appending and, when that is already over the cap,
+  computes `lines = (currHeight − heightLimit) / LineHeight` (`:452–454`);
+- the trim is **deferred 500 ms** through `core->SetTimer` (`:456–460`), so a burst costs
+  one trim and the newest rows stay;
+- `TrimHistory` (`:427–444`) scrolls by the band and deletes the top `lines` rows — and
+  returns at once while `dialogBeginNode` is set (`:429–435`): **a dialogue's history is
+  never trimmed**, so the whole conversation stays addressable while options are installed;
+- a second append cancels the pending timer first (`ClearHistoryTimer`, `:448–449`).
+
+`MessageWindow.py:31–36` authors the pane: `GetControl(1)` gets
+`IE_GUI_TEXTAREA_AUTOSCROLL|IE_GUI_TEXTAREA_HISTORY` through `SetFlags` with **no second
+argument** — a set, so any other authored text-area bit is dropped — then
+`SetResizeFlags(RESIZE_ALL)` and the OPTIONS/HOVER colours (red/white). Autoscroll runs at
+the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
+`ScrollToY(−bottom, 500)` when positive.
+
+The port keeps the whole state machine (`core/GUI/TextArea.js:540–581`,
+`GUIScripts/MessageWindow.js:193–201`). The timer half is pinned by
+`packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
+trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
+
+## The action bar: twelve slots, and the controls around them
+
+Win 3 is a twelve-slot action row: `GUIBT_COUNT = 12` (`GUIScripts/ActionsWindow.py:26`) and
+the buttons are controls **0–11** (`EmptyControls` hides `range(GUIBT_COUNT)`, `:41–43`;
+`SetupFormation` re-labels the same twelve, `:61–68`). IWD2 merges the portrait and action
+windows, so every loop there starts at `ActionBarControlOffset = 6` (`:22–24`) and the slots
+are controls 6–17.
+
+Around the row: control **62** is the clock (`OpenActionsWindowControls`,
+`ActionsWindow.py:123–127`, into `Clock.CreateClockButton`), shown or hidden by
+`ToggleActionbarClock` when the options pane opens (`MessageWindow.py:145–152`, behind
+`if clock:` — a pack without a dial has no control 62); **60** toggles the options menu and
+**61** minimizes the portrait pane (`MessageWindow.py:65–69`); BG2:EE's **63** is the loot
+toggle (`ActionsWindow.py:1322–1325`).
+
+Stock BG2:EE packs split the extras exactly that way, measured through the port's `parseChu`:
+`GUIW10`/`GUIW13` window 3 is controls 0–11 plus **63**, while `GUIW08`/`GUIW19`/`GUIW20`
+carry 0–11 plus **60, 61, 62**. The row is 770×58 px in `GUIW10`/`GUIW13`, 800×45 in
+`GUIW08`, 1920×68 in `GUIW19` and 2048×116 in `GUIW20`; the pane sits directly above it,
+`MessageWindow.SetPos(mFrame.x, mFrame.y − aFrame.h)` (`MessageWindow.py:47–49`). Window 12's
+four controls are the same in every pack: **0** expand (`RESIZE_TOP`, `GEM_PGUP`), **1** the
+text area, **2** its scrollbar, **3** contract (`RESIZE_BOTTOM`, `GEM_PGDOWN`)
+(`MessageWindow.py:31–38,186–194`). Both maps are pinned against the installed data by
+[the stock-map test](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js).
+
+Port deviation, ledger row **ABAR-IWD2-1** (open): `bindActionsWindow` binds
+`win.getControl(i)` with no offset (`packages/engine/src/GUIScripts/ActionsWindow.js:258`),
+so an IWD2 pack would take the six merged portrait controls as slots 0–5. The clock (62) and
+the loot button (63) are the two readings upstream leaves unshifted (`ActionsWindow.py:124`,
+`:1323`) and the port has them right. The patch is one line —
+`const barOffset = isIWD2(svc) ? 6 : 0;` and `win.getControl(i + barOffset)` — and it is not
+landed because 22 existing IWD2 harnesses model the twelve slots at ids 0–11; the id sets the
+port asks for today are pinned by
+[the action-bar id test](../../../tests/interface/action-bar.iwd2.test.js), whose IWD2 case is
+the one to flip when the offset lands.
 
 ## Drawing and clipping
 

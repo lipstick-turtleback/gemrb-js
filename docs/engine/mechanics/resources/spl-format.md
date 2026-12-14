@@ -6,7 +6,9 @@ Read the resource as a fixed header plus two independently addressed tables. An 
 
 ## Fixed header
 
-All offsets below are hexadecimal bytes. Read unsigned little-endian integers unless a consumer explicitly reinterprets them. R8 denotes an eight-byte resource reference. A strref is a 32-bit [talk table](talk-tables.md) reference. The resource name comes from the lookup key. GameData.cpp:179–207 rejects the empty name, checks the spell cache, opens the stream and sets the name before decoding. The importer needs that name for target corrections and source attribution.
+All offsets below are hexadecimal **byte offsets from the start of the file**; the ability table in
+§2 is the one exception, and it says so — its rows count from their own base `A`. Read unsigned
+little-endian integers unless a consumer explicitly reinterprets them. R8 denotes an eight-byte resource reference. A strref is a 32-bit [talk table](talk-tables.md) reference. The resource name comes from the lookup key. GameData.cpp:179–207 rejects the empty name, checks the spell cache, opens the stream and sets the name before decoding. The importer needs that name for target corrections and source attribution.
 
 | Offset         |      Width | GemRB field or operation                                           |
 | -------------- | ---------: | ------------------------------------------------------------------ |

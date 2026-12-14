@@ -105,7 +105,7 @@ lockDifficulty == 100` → `ContBashFail` (`FT_ANY`, `XPCHANGE`).
   `TRIGGER_TRAP_DETECTED (0x54)` is queued, then `TrapFound` is displayed
   (`WHITE`, `FT_ANY`; :233–237).
 
-## `CanDetectTrap` virtuals + `Door::TryDetectSecret` + the Ctrl+D cheat (`thieving.js`, `doors.js`)
+## `CanDetectTrap` virtuals + `Door::TryDetectSecret` + the Ctrl+D cheat (`GameControl.js`, `Door.js`, `Container.js`, `InfoPoint.js`)
 
 `Highlightable::TrapResets` (`Highlightable.h:20`) is **pure virtual**, so only
 the four concrete classes are constructible upstream and each supplies its own
@@ -233,7 +233,7 @@ no per-tick detector behind it.
 ## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:151–211`)
 
 The ST_PROXIMITY (type 1) trap-region arm, run each map tick after movement
-(`AreaMap.checkTrapRegions`, map.js). For each trap region whose polygon (or bbox
+(`Map`'s `#updateInfoPoints`, `Map.js:1056–1108`). For each trap region whose polygon (or bbox
 for the small clickable-radius regions) contains the actor:
 
 - `IF_INTRAP` already set → skip (`:191`, prevents re-triggering while inside).
@@ -454,7 +454,8 @@ lookup is skipped when the first row is narrower than `col` (`:11329`, `:11342`)
 and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
 hardcoded +20 pickpocket, off-3ed only (`:3132–3134`). The block is PC-only (the
 `RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
-data — injected via `game.skillRac` / `game.skillDex` (arrays of rows, row[0] =
+data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4538`, read at
+`Actor.js:7185`; arrays of rows, row[0] =
 race/dex key). Pinned engine-side by `actor-refresh-pcstats.test.js` and
 `r1543-actor-skill-feat-cluster.test.js`, page-side by
 `thieving.skills.test.js`.

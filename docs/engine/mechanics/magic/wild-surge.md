@@ -1,6 +1,6 @@
 # Wild-magic surge check
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/wild-surge.test.js) · [Retail vs override table](../../../tests/magic/wild-surge.bg2ee.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/wild-surge.test.js) · [Forcesurge one-shot](../../../tests/magic/wild-surge.forcesurge.test.js) · [Retail vs override table](../../../tests/magic/wild-surge.bg2ee.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
 
 Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
 `HandleHardcodedSurge` :1495–1598, `CastSpell` :1301–1340), `core/GameData.cpp`
@@ -50,6 +50,39 @@ A wild-magic caster's spell may "surge" into a different spell from
 
 `CheckWildSurge` returns 0 (continue, possibly with a replaced SpellResRef) or
 1 (abort). The caller (`CastSpell` :1329) aborts on 1.
+
+## The one-shot forcesurge (op 280)
+
+`SpellCast` spends the force-surge when a cast actually happens: after installing
+the effect block it clears `WMLevelMod` and then, if `Modified[IE_FORCESURGE] == 1`,
+calls `RemoveAllEffectsWithParam(fx_force_surge_modifier_ref, 1)`
+(`Scriptable.cpp:1402–1407`; upstream's comment — "affects only the next spell
+cast" — is the intent of that line). The matcher tests **Parameter2**, not
+Parameter1 (`EffectQueue.cpp:1572–1585`; the Parameter1 twin is
+`RemoveAllEffectsWithParam1`, `:1594–1598`), so what is spent is the record whose
+`Parameter2` is exactly 1.
+
+Op 280's own write explains why that is the interesting case:
+`fx_force_surge_modifier` is `STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE)`
+(`FXOpcodes.cpp:7587–7592`), i.e. `NewStat(stat, (MOD_ABSOLUTE), fx->Parameter2)`
+(`EffectQueue.h:102`). The value written is therefore the constant **1**
+(`MOD_ABSOLUTE` = 1, `Actor.h:63`), never `Parameter1`, while `Parameter2` is the
+modifier _type_ (`MOD_ADDITIVE` 0 … `MOD_ABSOLUTE` 1 … `MOD_PERCENT` 2, `:62–64`).
+Consequences worth knowing before reading a `wildmag` row:
+
+- a `Parameter1 = 5` record and a `Parameter1 = 1` record are the same record — both
+  set the stat to 1, both carry `Parameter2 == 1`, both are spent by one cast;
+- `Parameter2 = 0` is `MOD_ADDITIVE`, not "unset": it adds the same constant 1, and
+  such a record **survives** the cast, because the removal matches `Parameter2 == 1`;
+- the gate is the stat being exactly 1 (`SpellCast` compares `== 1`), so a stat of 0
+  or 7 — the case-'3' reroll sets 7 — spends nothing.
+
+Port: `fxForceSurge` writes through the same macro
+(`packages/engine/src/plugins/FXOpcodes/handlers.js:2267–2272`) and `spellCast`
+performs the same removal (`core/Scriptable/Scriptable.js:1334–1339`). Pinned by
+[`wild-surge.forcesurge.test.js`](../../../tests/magic/wild-surge.forcesurge.test.js):
+the constant value, the additive and percent arms, the Parameter2-vs-Parameter1
+matchers, and the cast-time spend with its `0` / `7` controls.
 
 ## wildmag.2da (GetSurgeSpell, GameData.cpp:772–789)
 
@@ -124,14 +157,14 @@ first character selects the case:
 | `+`    | cast normally, but also cast SPELLREF first | `ApplySpell(SubStr(surgeSpell,1), caster, caster, level)` (:1509)                                                                      |
 | `0`    | cast spell param1 times                     | `wildSurgeMods.num_castings = param1` (:1513)                                                                                          |
 | `1`    | change projectile id to param1              | `wildSurgeMods.projectile_id = param1` (:1517)                                                                                         |
-| `2`    | also target target-type param1              | `target_type = param1`, `target_change_type = WSTC_ADDTYPE` (:1521)                                                                    |
+| `2`    | also target target-type param1              | `target_type = param1`, `target_change_type = WSTC_ADDTYPE` (:1521–1522)                                                               |
 | `3`    | roll param1 more times                      | save FORCESURGE + WMLevelMod, set FORCESURGE=7, loop param1 × CastSpell/CastSpellPoint (instant) + CastSpell*End, restore (:1524–1560) |
 | `4`    | change target type to param1                | `target_type = param1`, `target_change_type = WSTC_SETTYPE` (:1563)                                                                    |
 | `5`    | random target                               | `target_change_type = WSTC_RANDOMIZE` (:1567)                                                                                          |
 | `6`    | saving throw +param1                        | `wildSurgeMods.saving_throw_mod = param1` (:1571)                                                                                      |
 | `7`    | random spell of the same level              | pick a random known spell across types at lvl, `SpellResRef = ck->SpellResRef` (:1573–1585)                                            |
 | `8`    | projectile speed param1 %                   | `wildSurgeMods.projectile_speed_mod = param1` (:1588)                                                                                  |
-| other  | abort                                       | `SpellResRef.Reset()`, log, `SetStance(READY)`, return false (:1590–1595)                                                              |
+| other  | abort                                       | `SpellHeader = -1`, `SpellResRef.Reset()`, log, `SetStance(READY)`, return false (:1591–1595)                                          |
 
 Returns true on success, false on the default (abort) case.
 

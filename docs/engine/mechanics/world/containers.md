@@ -115,7 +115,7 @@ deviation and deferred lists are [archived](../../archive/containers-sim-notes.m
 STR bonus via `GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`mechanics/characters/stat-modifiers.md`),
 `LuckyRoll(1, 10, bonus, 0)`, fail iff `roll < LockDifficulty ||
 LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, XPCHANGE),
-nothing else; success → `TRIGGER_UNLOCKED` (0x57) queued **on the container**
+nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:185`) queued **on the container**
 (unqualified `AddTrigger` lands on `this`, `:160`), `CONT_LOCKED` cleared
 (`SetContainerLocked(false)`, `Container.cpp:83–88`), `ContBashDone` display,
 `ResetTargetMode()` through the `resetTargetMode` service. The body shared with the door variant (`Door.tryBashLock`) is `Highlightable.tryBashLock` (`core/Scriptable/Highlightable.js`), pinned by `batch63-highlightable.test.js`.
@@ -167,8 +167,9 @@ pick law itself is §2's, pinned by
 
 - `Container.h:52` declares `Point toOpen;` without an initializer. The `Point`
   default constructor is `(0,0)` (`Region.h:31`), not `(-1,-1)`; the port's
-  sentinel default was corrected. The inventory is `IE_INV_ITEM_HEAP` and the
-  three ground-icon slots start null (`Container.h:46–53`).
+  sentinel default was corrected. The inventory's type is `ieInventoryType.HEAP`
+  (`Container.cpp:26`, `Inventory.h:66`; port `Container.js:42`) and the three
+  ground-icon slots start null (`Container.h:46–53`).
 - `DrawingRegion` (`Container.cpp:29–43`) starts as a zero-size region at
   `Pos`. Each icon frame's **frame origin** is subtracted from `Pos`
   (`Pos.x - Frame.x`, `Pos.y - Frame.y`), then all resulting rectangles are

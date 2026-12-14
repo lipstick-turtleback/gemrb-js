@@ -1,6 +1,6 @@
 # IDS symbol tables
 
-[Parser and lookup fixtures](../../../tests/resources/ids-symbols.test.js) · [Installation census](../../../tests/resources/ids-symbols.census.test.js) · [Specification](../index.md) · [2DA and shared stream rules](2da-format.md) · [BCS interpreter](../scripting/bcs-interpreter.md) · [Game profiles](../runtime/game-profiles.md)
+[Parser and lookup fixtures](../../../tests/resources/ids-symbols.test.js) · [Highest-value seed and bitfield sizing](../../../tests/resources/ids-symbols.max.test.js) · [Installation census](../../../tests/resources/ids-symbols.census.test.js) · [Specification](../index.md) · [2DA and shared stream rules](2da-format.md) · [BCS interpreter](../scripting/bcs-interpreter.md) · [Game profiles](../runtime/game-profiles.md)
 
 An IDS file is an ordered sequence of signed integer and symbol pairs. It is not a bijection. Preserve duplicate names, duplicate values, text after the first token and insertion order. A script compiler may need a prototype, an engine query may need the first matching symbol, and a debugger may need the last matching row.
 
@@ -31,7 +31,7 @@ GemRB `IDSImporter.cpp:39–115`. Match names case-insensitively. Prefix length 
 | AddSymbol(text,value) | Append exactly the caller's spelling. Do not lowercase this new entry. | No lookup or replacement                                        |
 | GetHighestValue()     | Start with the last actual value and compare every earlier one         | −1 only as the empty-table fallback. Negative maxima are valid. |
 
-`GetHighestValue()` is the one row of this table the port does not follow: [`IDSImporter.js:96–100`](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js) seeds the maximum at −1, so a nonempty table whose values all sit below −1 reports −1 where GemRB reports its largest value (`IDSImporter.cpp:108` `int max = pairs[i].first;`). Ledger row TBLR-2 records the deviation and `ids-symbols.test.js` pins it as current behaviour.
+`GetHighestValue()` is the one row of this table the port does not follow: [`IDSImporter.js:96–100`](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js) seeds the maximum at −1, so a nonempty table whose values all sit below −1 reports −1 where GemRB reports its largest value (`IDSImporter.cpp:108` `int max = pairs[i].first;`). Ledger row TBLR-2 records the deviation and `ids-symbols.test.js` pins it as current behaviour. The deviation is inert on everything that ships: all **241** IDS tables measured (72 in BG2:EE's KEY, the rest across BG:EE and IWD:EE, plus the 27 vendored `unhardcoded/*/*.ids`) return the same maximum under both seeds, because every one holds a value at or above zero. The [seed and sizing pins](../../../tests/resources/ids-symbols.max.test.js) re-derive that census and the one consumer: BG2:EE `splstate.ids` has 133 pairs and its maximum is **255** (`cynicism_equipped`; `diseased` is 250), so `Actor.cpp:2290–2302` gives an 8-word spell-state bitfield.
 
 A dictionary can accelerate both forward lookups if it preserves the first insertion and the ordered pairs remain available. Never infer the next free ID from the last inserted pair. An explicit −1 must be disambiguated by checking membership or a matching row.
 

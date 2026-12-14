@@ -73,11 +73,11 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   to `IMPASSABLE(0)` and the **current state's** are painted `pmdflags`, via
   `ImpedeBlocks` per cell. Open door ⇒ closed cells cleared, open cells
   painted; closed ⇒ the reverse. (Upstream `Door.cpp:57–63` `ImpedeBlocks`
-  is `tmp = QuerySearchMap(p) & NOTDOOR(207); Paint(p, tmp | value)` — we
-  keep the equivalent split: `searchmap.base[]` holds terrain ∪ door bits and
-  `current[] = base | actor stamps`, so `paintDoor` masks the door mask
-  `0x30` out of `base` and ORs the new value in, leaving terrain and stamps
-  untouched.)
+  is `tmp = QuerySearchMap(p) & NOTDOOR(207); Paint(p, tmp | value)`, and the
+  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:436–450`)
+  masks NOTDOOR out through `tileProps.querySearchMap` and writes the result
+  with `tileProps.paintSearchMap`. There is no separate searchmap `base[]` /
+  `stamps` pair to keep in step — the tile props own the byte.)
 - **InfoPoint link** (`:93–100`): if the door has `LinkedInfo`, look up
   `map->GetInfoPoint(linkedInfo)` and set `INFO_DOOR` (2048,
   `Scriptable.h:59`) on it while **closed**, clear it while **open**.
@@ -259,7 +259,7 @@ Pick-mode door click runs `GameControl::TryToPick`
   the sender's radius (`Core.cpp:44`, `Actions.cpp:6625`); any other type
   → release (`:2547–2549`). In range, `TryPickLock` runs **only when
   `IsLocked()`** (`:2558–2561`) — door/container dispatch per §7 with the
-  mount's strings (container custom fail = ARE `OpenFailureText`, else
+  mount's strings (container custom fail = ARE `openFailureText` (`AREFormat.js:608`), else
   `HC.ContNotpickable`); beyond 40 px: same `MoveNearerTo` walk branch as
   ToggleDoor (`:2563–2566`). `SetWait(1)` + release (`:2567–2568`).
 - **RemoveTraps** (`GameScript.cpp:894`, `Actions.cpp:2439–2518`): **landed
@@ -297,17 +297,23 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   (§3, §14; wall groups r1198).
 - Sounds are played by the engine, including ToggleDoor's refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL` (`Actions.cpp:2642–2644`, engine `ActionLinks.js`) and the pick-success `DS_PICKLOCK` (`Highlightable.js`).
 - The GUI door click path landed in round 73: `Door::HitTest` (§11),
-  `TileMap::GetDoor(Point)` ≡ `doorAt`, hover/click through
-  `hoverTarget`/`defaultActionFor` and the host `orderDoor` → real opcodes.
+  `TileMap::GetDoor(Point)` (`TileMap.cpp:75–81`) ≡ `TileMap.getDoor(point)`
+  (`core/TileMap.js:145–151`; the exact-`toOpen` pick is the separate
+  `GetDoorByPosition`, `:83–94`), hover through `GameControl.getHoverObject`
+  (`core/GUI/GameControl.js:562`) and the click handler `mouseDown` (`:73`),
+  which issues the real opcodes.
   `Door::GetCursor` (`:327–350`) is ported (r1223): concealed secret doors
   show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
-- `RemoveTraps` landed round 74 (§12) for doors + containers; the
-  InfoPoint/ST_PROXIMITY trap subsystem (`InfoPoint.cpp:160–207`
-  `TriggerSpot`/`IF_INTRAP`, InfoPoint Scriptable identity + globalId
-  allocation, `resolveObject` InfoPoint leg) remains backlog.
+- `RemoveTraps` landed round 74 (§12) for doors + containers. The remaining
+  gap is the InfoPoint proximity-trap **entry point**: the port has the class
+  (`TileMap.addInfoPoint` → `InfoPoint.fromARE`, `core/TileMap.js:99–116`) and
+  the object-matching leg that resolves a proximity by script name
+  (`getActorObject`, `core/GameScript/Matching.js:57–61`), but no
+  `InfoPoint::TriggerSpot` (`InfoPoint.cpp:160–207`, `IF_INTRAP`).
 - Pick XP events (`kind:"xp"`) wait for `Game::PartyGiveXP`
   (`Game.cpp:1228–1248`); the engine dispatch drops them too
-  (`pickLockMount`/`disarmMount`, rounds 73–74) — as does the host UI path.
+  (the `picklock` and `removetraps` actions, `ActionLinks.js:6427,7889`) — as
+  does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
   (`core/Scriptable/Door.js:464–467`, `Door.cpp:304–308`) and
@@ -322,8 +328,9 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   `FindTraps` modal (`Actions.cpp:6025–6032` → `Modal::DetectTraps`) is a
   GUI cursor state only — upstream has no per-tick detector behind it — and
   the modal subsystem is backlog.
-- EF_TARGETMODE is a host seam (`world.onResetTargetMode`), not a sim
-  concept (rule 5: sim is model).
+- EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
+  `core/GUI/GameControl.js:2468`, raised as `EventFlags.TARGETMODE`,
+  `core/Interface.js:4681`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
 
@@ -344,11 +351,13 @@ door's clickable region **for its current state**:
    non-positive bbox (`Polygon.cpp:14–25` asserts upstream, so the C++ aborts).
 3. Else the current state's bbox: `Flags & DOOR_OPEN ? OpenBBox : ClosedBBox`
    (`:183–187`), tested with `Region::PointInside` (`Region.h:139`), which is
-   **half-open** (`x >= X && x < X+W`) — our `inBBox` matches verbatim.
+   **half-open** (`x >= X && x < X+W`) — `Region.pointInside` (`core/Region.js:293`)
+   matches verbatim.
 
 `TileMap::GetDoor(const Point&)` (`core/TileMap.cpp:75–81`) scans the map's
 doors **in ARE record order** and returns the first `HitTest` winner (overlaps
-are resolved by record order, not depth). Our mirror: `interaction.js doorAt`.
+are resolved by record order, not depth). Our mirror: `TileMap.getDoor(point)`
+(`core/TileMap.js:145–151`), called from `GameControl.getHoverObject`.
 
 Cursor law (`GameControl::UpdateCursor`, `GameControl.cpp:1360–1420`):
 `overMe = area->TMap->GetDoor(pos)` runs **before** the InfoPoint/container
@@ -396,7 +405,8 @@ CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
   ported as `thieving.js tryDisarm` (`mechanics/characters/thieving.md`: strict `skill+roll >
 TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
-    reset-target-mode; failure → DisarmFail + `TRIGGER_DISARM_FAILED` 0x5f and
+    reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:189`,
+    queued at `Highlightable.js:406`) and
     the trap **springs** via `TriggerTrap` (`Highlightable.cpp:318`), spending a
     non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +
     traptriggered 0x87 in that order (`:76–77`, LastTrigger law)).

@@ -12,7 +12,7 @@ transfers share `MoveBetweenAreasCore` (`core/GameScript/GSUtils.cpp:1382–1417
 ## The law, in order
 
 1. **Named entrance wins.** `GetEntrance(entranceName)` — an ARE
-   `ENTRANCE` record (parsed 104 B/record in `are.js`; GemRB
+   `ENTRANCE` record (parsed 104 B/record in `AREFormat.js`; GemRB
    `AREImporter.cpp:1567`). Hit → `pos = ent->Pos`, `face = ent->Face`,
    then the compass x-offset (below). `Map.cpp:285–330`.
 2. **Unknown name ≠ abort.** GemRB logs
@@ -50,8 +50,9 @@ entrance x directly. The y is unchanged.
 - ARE `ENTRANCE` records place the party on named travel arrivals. New
   games use the campaign start tables below, and saves carry actor positions.
 - ARE `SPAC` spawn points are **monster spawners**: name, position,
-  creature resrefs, frequency (`AREImporter.cpp:996–1020`); `bootArea`
-  mounts them as `map.spawnPoints`, never used for the party.
+  creature resrefs, frequency (`AREImporter.cpp:996–1020`); `Map` keeps them
+  as `map.spawns` (`core/Map.js:395`, fed from the ARE entities), never used
+  for the party.
 - ARE **actor** records carry their own `pos` — creatures placed in the
   area stand exactly there (`AREImporter.cpp:1121` `act->SetPos(pos)`).
   Their `animationID` field (offset in the 192 B actor record) is read and
@@ -85,7 +86,8 @@ the recorded GAM placements through the [campaign save flow](../persistence/save
 Explicit `?area=` and `#areas` previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
-travel continues through `resolveEntrancePlacement` and keeps the offset.
+travel continues through `Map.resolveEntrance` (`core/Map.js:1116`, called by
+`moveToNewArea` at `:1196`) and keeps the offset.
 
 ## Live area transfer and return trips
 
@@ -238,12 +240,14 @@ resident destination. The upstream loader skips roster placement on
 cache hits (`Game.cpp:847–854`). NPC level replacement and persistent
 quick-slot initialization remain outside this slice.
 
-The browser stages the destination view and, on first entry, calls
-`bootArea({ mount: false })`. During asynchronous loading the source remains
-current and the session clock holds. A successful load uses `AreaMap.moveActorTo`
-to move the same actor and restamp its footprint, then makes the destination
-current through `Game.addMap`. It keeps the `Game`, clock, RNG, dialog and
-combat hooks, inventory, queued engine actions and global state. The
+The browser stages the destination view (`prepareArea`, `apps/game/main.js:642`)
+and swaps it in only once the engine's current area changes (`swapToArea`,
+`:1853`, reached from the per-tick check at `:1998–1999`). During asynchronous
+loading the source remains current and the session clock holds. The party
+moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1151`)
+resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1264`)
+places the actor on the destination map. The host keeps the `Game`, clock, RNG,
+dialog and combat hooks, inventory, queued engine actions and global state. The
 area-local dialog, hovered target, chest and pending context order close
 on the switch. On spawn or arrival the browser centers the viewport
 on the protagonist at room scale. This is a host presentation choice.

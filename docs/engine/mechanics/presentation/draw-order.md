@@ -36,7 +36,7 @@ matches it. Bottom → top:
    animations** — every `AreaAnimation` whose `GetHeight() ==
 ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
    Background flag `AreaAnimation.cpp:126`) — are drawn before anything
-   else (`Map.cpp:987`, `1013–1019`). Other area animations do _not_ get a
+   else (`Map.cpp:987`, `1014–1017`). Other area animations do _not_ get a
    pass here; they join the depth sort below.
 5. **Info-point / container / door / trap outlines** (`Map.cpp:1021`,
    colors + "traps always take precedence" `GUI/GameControl.cpp:540–555`).
@@ -103,9 +103,9 @@ occlusion when disabled (`Polygon.cpp:33–171,177–368`).
 Inside its depth slot, bottom → top:
 
 1. Attached VVC effects with `YOffset < 0` (under the actor — shadows,
-   ground glows) (`Actor.cpp:8714–8719`); world-space VVCs don't live here,
+   ground glows) (`Actor.cpp:8717–8724`); world-space VVCs don't live here,
    they sort in the map loop above.
-2. Selection ground circle / reticle (`Actor.cpp:8721–8729`).
+2. Selection ground circle / reticle (`Actor.cpp:8726–8735`).
 3. Mirror-image copies behind + motion-blur copies behind
    (`Actor.cpp:8762–8795`).
 4. **Shadow animation parts** (`Actor.cpp:8797–8799`).
@@ -114,11 +114,11 @@ Inside its depth slot, bottom → top:
    orientation (`GetZOrder` `CharAnimations.cpp:1389`, applied
    `Actor.cpp:8423–8431`) so a weapon flips between behind/in-front of the
    torso as the actor turns. Draw position is `Pos - viewport.origin`, then
-   `y -= GetElevation()` for flying/offset actors (`Actor.cpp:8761`).
+   `y -= GetElevation()` for flying/offset actors (`Actor.cpp:8761–8762`).
 6. Blur/mirror copies in front, then attached VVC effects with
    `YOffset ≥ 0` (over the actor) (`Actor.cpp:8818–8850`).
 
-Tints (`Actor.cpp:8687–8707`): translucency, invisibility, blur, per-position
+Tints (`Actor.cpp:8687–8703`): translucency, invisibility, blur, per-position
 lighting, global tint.
 
 ## How the frame for an actor is picked and ticked

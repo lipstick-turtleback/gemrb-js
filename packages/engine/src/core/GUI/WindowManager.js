@@ -374,7 +374,7 @@ export class WindowManager {
 			}
 		}
 		if (this.gameWin?.isVisible() && (this.fadeColor?.a ?? 0) > 0) {
-			// fade in the screen (WindowManager.cpp:634–637), including an externally drawn world
+			// fade in the screen (WindowManager.cpp:647–649), including an externally drawn world
 			video.drawRect(screen, this.fadeColor, true, BlitFlags.BLENDED);
 		}
 

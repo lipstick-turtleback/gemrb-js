@@ -74,7 +74,7 @@ restrictions, silence and concentration run through the same
 `SpellResRef` is the cast's identity and it outlives the action that set it:
 `SpellCore` writes it when the action starts (`GSUtils.cpp:2262,2421`),
 `SpellCast` reads it to fetch and copy the cached spell (`:1348`), and
-`ResetCastingState` (`:929–938`) clears it — together with `SpellHeader = -1`,
+`ResetCastingState` (`:930–939`) clears it — together with `SpellHeader = -1`,
 the stored target/point and the wild-surge mods — from `CastSpellEnd` and
 `CastSpellPointEnd`, on the success path and the early return alike
 (`:978,1018,1056,1095`). Anything that reads the ref during the countdown (the

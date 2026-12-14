@@ -20,18 +20,18 @@ but **faithfully** — every branch/quirk that affects behavior is kept and cite
 
 ## Translation conventions (C++ → JS)
 
-| C++ construct                       | JS translation                                                                              |
-| ----------------------------------- | ------------------------------------------------------------------------------------------- |
-| `ieDword`/`ieWord`/`ieByte`         | number with explicit `>>> 0` / `& 0xffff` / `& 0xff` masking at the same points GemRB masks |
-| signed `ieByte`/`ieWord`            | `getInt8/16` or `                                                                           | 0` sign-extension, exactly where GemRB reads signed |
-| `Holder<T>` / `AutoTable`           | plain object / parsed 2da table; lifetime is GC                                             |
-| `core->GetDictionary()` / init vars | `game.vars` map with the same defaults                                                      |
-| `core->Roll / LuckyRoll`            | `core/RNG.js` / `core/Scriptable/Actor.js` `luckyRoll` (already faithful)                   |
-| `Stream::Read/Seek`                 | `BinaryReader` positional reads (already used by core formats)                              |
-| `GlobalTimer` ticks                 | `game.gameTime` + `time.js` (15 ticks/s default)                                            |
-| `printf/Log`                        | `core/Logging/` `LogLevel` (DEBUG/COMBAT/MESSAGE/WARNING)                                   |
-| GUI / Video / Audio calls           | host seams (`onDisplayString`, `onSpellHit`, audio) — the sim never touches DOM (rule 5)    |
-| `std::map/vector`                   | `Map` / array, same iteration order where it matters                                        |
+| C++ construct                       | JS translation                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `ieDword`/`ieWord`/`ieByte`         | number with explicit `>>> 0` / `& 0xffff` / `& 0xff` masking at the same points GemRB masks                   |
+| signed `ieByte`/`ieWord`            | `getInt8/16` or `                                                                                             | 0` sign-extension, exactly where GemRB reads signed |
+| `Holder<T>` / `AutoTable`           | plain object / parsed 2da table; lifetime is GC                                                               |
+| `core->GetDictionary()` / init vars | `game.vars` map with the same defaults                                                                        |
+| `core->Roll / LuckyRoll`            | `core/RNG.js` / `core/Scriptable/Actor.js` `luckyRoll` (already faithful)                                     |
+| `Stream::Read/Seek`                 | `BinaryReader` positional reads (already used by core formats)                                                |
+| `GlobalTimer` ticks                 | `game.gameTime` + `core/GlobalTimer.js` (`ticksPerSec: 15`, `:77`)                                            |
+| `printf/Log`                        | `core/Logging/` `LogLevel` (DEBUG/COMBAT/MESSAGE/WARNING)                                                     |
+| GUI / Video / Audio calls           | host seams (`onDisplayString`, `onDialogEvent`, `onStoreOpen`, audio) — the engine never touches DOM (rule 5) |
+| `std::map/vector`                   | `Map` / array, same iteration order where it matters                                                          |
 
 **Quirk law:** when GemRB has an odd branch (unsigned compare, off-by-one, a
 "unused but working" field, a sign flip), keep it and cite `File.cpp:NNNN`. Do not
@@ -43,7 +43,11 @@ Status at round 205: ✅ faithful · 🟡 partial (selective) · ❌ not ported.
 [port status](../port-status.md) and the [GemRB file index](../port-files.md): no must-port file is left
 unstarted.
 
-| GemRB core                                                                               | grb-js                                      | Status | Notes                                                                                                            |
+The right-hand column is the round-205 `sim/` layout, which no longer exists. For every `.cpp` in the
+first column the current counterpart is `packages/engine/src/core/<same path>.js` (verified for every `.cpp`
+the table names; `Animation*.cpp` is a wildcard). Read the column as history, never as a path to open.
+
+| GemRB core                                                                               | grb-js at round 205 (retired `sim/`)        | Status | Notes                                                                                                            |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------- |
 | `Scriptable/Scriptable.cpp`                                                              | `scriptable.js`                             | 🟡     | triggers/actions/queue exist; full update order to verify                                                        |
 | `Scriptable/Actor.cpp`                                                                   | `combat.js`,`stats.js`,`area-boot.js`       | 🟡     | hit chain/GetDefense/LuckyRoll faithful; RefreshEffects/stat rebuild partial                                     |

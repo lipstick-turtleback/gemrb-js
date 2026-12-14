@@ -52,11 +52,14 @@ the mechanics that consume individual feats are listed below.
 
 - **LingeringSong:** the modal limb (`Actor.cpp:6588`) reads `hasFeat`.
 - **BlindFight:** the Dexterity AC bonus is negated under `STATE_BLIND` unless the
-  actor has BlindFight (`GetDexterityAC`, `Actor.cpp:2386`), and the feat also
-  gates the concealment reroll in the attack roll.
+  actor has BlindFight (`GetDexterityAC`, `Actor.cpp:2386`) — **third-edition
+  path only**: the `!third` early return at `:2367–2369` skips the gate, so on BG2
+  the feat is inert here (port `getDexterityAC`, `Actor.js:2321–2323` returns
+  before `:2334`). The feat also gates the concealment reroll in the attack roll
+  (`:7516`) and the blindness opcode (`FXOpcodes.cpp:3093`).
 - **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save
-  (`Actor.cpp:3329–3330`), on the `IE_SAVEFORTITUDE` path that classic BG2 does
-  not use.
+  (`Actor.cpp:3326–3330`, the dwarf's +2 sits at `:3327`), on the
+  `IE_SAVEFORTITUDE` path that classic BG2 does not use.
 
 ## Tests
 
@@ -68,5 +71,8 @@ The chapter test builds a bare `BaseStats` array and calls the real
 `setFeatValue`'s `featMax` clamp and its `featStats` write, and `getFeat`'s
 "MULTIPLE feat answers its stat, not 1". The engine tests pin the same methods in situ:
 `packages/engine/test/r1543-actor-skill-feat-cluster.test.js` pins `HasFeat`
-(`Actor.cpp:10442–10450`), and `r1856-actor-unmentioned.test.js` pins `SetFeat`
-(`Actor.cpp:10001–10011`) together with the `uint8_t` wrap of the index (found-issues FEAT-1).
+(`Actor.cpp:10441–10451`), and `r1856-actor-unmentioned.test.js` pins `SetFeat`
+(`Actor.cpp:9998–10008`) together with the `uint8_t` wrap of the index (found-issues FEAT-1).
+[The Dexterity-AC sibling](../../../tests/characters/feats.dexterity.test.js) pins
+the BlindFight gate itself: 2e ignores the feat, and 3e restores the Dexterity
+bonus only when the bit is set.

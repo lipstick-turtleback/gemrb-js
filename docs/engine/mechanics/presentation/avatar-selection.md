@@ -1,6 +1,6 @@
 # Avatar tables → body animation files (the avatars.2da law)
 
-[Executable tests](../../../tests/presentation/avatar-selection.test.js) · [Walk-sound merge](../../../tests/presentation/avatar-selection.walksnd.test.js) · [Animation stances](animation-stances.md) · [Draw order](draw-order.md) · [Gap: real BAM art](#gap-real-bam-art)
+[Executable tests](../../../tests/presentation/avatar-selection.test.js) · [VHR suffix switch](../../../tests/presentation/avatar-selection.vhr.test.js) · [Walk-sound merge](../../../tests/presentation/avatar-selection.walksnd.test.js) · [Animation stances](animation-stances.md) · [Draw order](draw-order.md) · [Gap: real BAM art](#gap-real-bam-art)
 
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
@@ -147,14 +147,21 @@ Shadow Thieves `CHMB1`, …). Half-circle folded **inside one suffixed file**:
 `cycle = SIXTEEN_TO_NINE[orient] + cycleBase` (`CharAnimations.cpp:1782`); no `E` files. Suffix
 → base-cycle: WALK `G11`:0 · READY `G1`:9 · DAMAGE `G14`:36 · DIE `G15`:45 ·
 SLEEP/TWITCH `G16`:54 · AWAKE `G17`:63 · GET_UP/EMERGE/PST_START `G19`:81 ·
-CAST `CA`:0 · CONJURE `CA`:9 · HEAD_TURN `G12`:18. Deviations (deviation
-notes in `avatars.js` `VHR_SUFFIXES`): ATTACK*/SHOOT need
-`Slash/Back/Jab/RangedPrefix[WeaponType]` from CRE equipment → null; READY's
-two-handed branch (`g13`:27, `CharAnimations.cpp:1853–1862`) always takes one-handed `g1`:9;
-HEAD_TURN's `RandomFlip()` g12/g18 coin (`CharAnimations.cpp:1838–1847`) deterministically
-picks `g12`:18; HIDE keeps the previous suffix upstream (`CharAnimations.cpp:1850–1851`) — a
-stateless lookup picks `G1`:0 (the engine fades the sprite during hiding
-anyway).
+CAST `CA`:0 · CONJURE `CA`:9 · HEAD_TURN `G12`:18. The port keeps that
+switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
+(`:2115–2208`, `CharAnimations.cpp:1779–1885`), so the equipment-dependent
+arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
+(`:2124–2136`, `CharAnimations.cpp:1784–1798`) and `SHOOT` indexes
+`RangedPrefix[RangedType]` (`:2190–2193`, `CharAnimations.cpp:1864–1867`), fed
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:9915–9940`,
+`Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
+`WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
+`CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
+(`services.randomFlip`, supplied at `boot.js:3645`; `:2168–2177`,
+`CharAnimations.cpp:1838–1848`). `HIDE` appends nothing in either tree
+(`:2178–2179`, `CharAnimations.cpp:1850–1852`) — the engine fades the sprite
+during hiding anyway. Pinned by
+[`avatar-selection.vhr.test.js`](../../../tests/presentation/avatar-selection.vhr.test.js).
 
 ### Horizontal reflection
 

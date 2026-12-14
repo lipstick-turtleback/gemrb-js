@@ -157,4 +157,6 @@ Using the [archive inventories](../resources/resource-archives.md#reproducible-i
 | BG2:EE       |  423 |      0 |    87 |       87 |                         30 |                   9 |
 | IWD:EE       |  173 |      0 |    64 |       63 |                          4 |                   0 |
 
+Only the three retail rows are current: re-measured 2026-12-14, they reproduce as printed. The BG2 demo row is a demo-only quotation — that install is not available here, so its numbers are carried over from the earlier pass rather than re-measured.
+
 Two additional demo rows referenced unavailable archive paths. Among the gated rows 13 BG:EE and 9 BG2:EE records held 0x0400. The extra BG:EE nonzero word belongs to OH2000, with raw count 12336. BG2:EE OH8400 has count 17746. Neither passes the three gates. They demonstrate why a corrupt count must never extend the fixed arrays, and why nonzero bytes alone cannot prove use of weighted selection.

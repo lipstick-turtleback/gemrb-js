@@ -295,13 +295,17 @@ BG2 V1.0 field table (offsets are record-relative; `AREImporter.cpp:802–993`):
 Door **state** (open/closed tile sets) lives in WED door entries, not the ARE
 record — the record adds traps/key/sounds/lock and the `toOpen` waypoints.
 The searchmap repaint runs the real
-`Door::UpdateDoor` law (`Door.cpp:65–101`): ARE boot calls
-`door.setDoorOpen(false, { addTrigger: true })` (`AREImporter.cpp:424–428`
-equivalent), which paints `closedImpeded` cells through
-`searchmap.paintDoor(x, y, TRANSPARENT ? 32 : 48)`
-(`DOOR_IMPASSABLE` / `DOOR_OPAQUE|DOOR_IMPASSABLE`), clears the
-`openImpeded` cells to `0`, and flags the linked InfoPoint `INFO_DOOR`
-(2048). Full law: `mechanics/world/doors.md`.
+`Door::UpdateDoor` law (`Door.cpp:65–101`): ARE boot re-applies the WED state with
+`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:599`,
+`AREImporter.cpp:426–428`; `addTrigger` is the fourth parameter and defaults to
+true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:437–447`) →
+`TileProps.paintSearchMap(point, (querySearchMap(point) & 207) | pmdflags)`.
+`207` is NOTDOOR (ACTOR|AREAMASK), so the actor stamps survive the repaint;
+`pmdflags` is `DOOR_IMPASSABLE` (32) for a TRANSPARENT door and
+`DOOR_OPAQUE|DOOR_IMPASSABLE` (48) otherwise. The other cell set gets
+`IMPASSABLE` (0), and the linked InfoPoint is flagged `INFO_DOOR` (2048).
+Values pinned in `packages/engine/test/door-verify.test.js:76–135`. Full law:
+`mechanics/world/doors.md`.
 
 Demo census: the classic BG2 demo's AR0700 is an outdoor area and ships 8 doors
 — every one carries TRANSPARENT (512) because the _area_ is outdoor (`AT_OUTDOOR`

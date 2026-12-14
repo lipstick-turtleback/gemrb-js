@@ -47,6 +47,12 @@ percentage has yet to be assessed. A comment-only placeholder provides a
 navigation point. Read the linked implementation when the ledger maps the
 source to an existing parser or split module.
 
+`target` and `notes` are a record of the round that wrote them, not a live map.
+Rows written before the sim retirement keep their `_archive_/…` path as
+provenance — that tree was deleted after `26dbfabf`, and the row's
+`packages/…` path, when it names one, is where the behavior lives now. A symbol
+grep over the ledger therefore reports those strings by design.
+
 Run `npm run port:report` to refresh the status report, the file index, the
 generated headers and the filesystem audit, and to run the status verifier; it
 ends with Prettier so the generated pages stay formatted. The individual
@@ -58,3 +64,57 @@ or use `port:report`, whose Prettier tail covers `docs/**/*.md`.
 Use `npm run port:files -- --seed` when the oracle gains a source file,
 `npm run port:files -- --check` to check that the index and headers are
 current, and `npm run check:audit` to check the filesystem audit the same way.
+
+## What the gates prove
+
+`npm run check` runs 22 static gates plus Biome and Prettier, in the order below. It runs **no
+test**: `npm test` runs every suite through the memory guard, and `npm run test:docs` runs only the
+mechanics chapters. Each gate prints its own totals; they are not copied here, because they drift
+with every page and file added (rule 7).
+
+| #   | Gate                                | Defect class it owns                                                                                         | Pinned by                                                                      |
+| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| 1   | `biome check .`                     | JS style, lint and formatting across the repo                                                                | tool                                                                           |
+| 2   | `prettier --check "**/*.md"`        | Markdown formatting, generated pages included                                                                | tool                                                                           |
+| 3   | `engine-purity.mjs`                 | host vocabulary (DOM/browser idioms) inside `packages/engine/src`                                            | `r1702-audit-fixes.test.js` (scanner fixture), `r1683-wave10-services.test.js` |
+| 4   | `check-annotated-literals.mjs`      | a `NUMBER /* NAME */` literal that disagrees with the oracle's constant                                      | —                                                                              |
+| 5   | `check-oracle-cites.mjs`            | a code cite (`File.cpp:123`) that does not land on the definition it names                                   | `check-oracle-cites.test.js`                                                   |
+| 6   | `port-depth.mjs --check`            | a depth row that drifted from its measurement, or was never measured                                         | `port-depth.test.js`                                                           |
+| 7   | `check-license-headers.mjs`         | a shipped source without its SPDX identifier (rule 2)                                                        | `check-license-headers.test.js`                                                |
+| 8   | `check-test-pins.mjs`               | an engine module no suite ever imports — the floor of rule 8                                                 | `check-test-pins.test.js`                                                      |
+| 9   | `check-script-call-arity.mjs`       | an `svc.<Name>(…)` call passing more arguments than its GUIScript binding declares                           | `check-script-call-arity.test.js`                                              |
+| 10  | `check-found-issues.mjs`            | a ledger row with a broken shape or two live dispositions (rule 18)                                          | `check-found-issues.test.js`                                                   |
+| 11  | `check-catch-logs.mjs`              | a `catch` that swallows its failure (rule 12)                                                                | `check-catch-logs.test.js`                                                     |
+| 12  | `check-enum-members.mjs`            | a read of a member an imported enum does not define                                                          | `check-enum-members.test.js`                                                   |
+| 13  | `check-refusal-logs.mjs`            | a `return GEM_ERROR` with no log line saying why (rule 12)                                                   | `check-refusal-logs.test.js`                                                   |
+| 14  | `check-loop-bounds.mjs`             | an unbounded-looking loop with no `bound:` argument (rule 21)                                                | `check-loop-bounds.test.js`                                                    |
+| 15  | `check-spec-cites.mjs`              | a named cite in the mechanics spec that does not resolve                                                     | `check-spec-cites.test.js`                                                     |
+| 16  | `check-spec-bare-cites.mjs --check` | a bare `:NNNN` span in the spec whose owner file is invisible, or that lands on a blank line (ceiling 0)     | `check-spec-bare-cites.test.js`                                                |
+| 17  | `check-config-defaults.mjs`         | a `CoreSettings` default that differs from the oracle's header                                               | `check-config-defaults.test.js`                                                |
+| 18  | `check-bare-cites.mjs --check`      | the same bare-span law in code comments (ceiling 0)                                                          | `check-bare-cites.test.js`                                                     |
+| 19  | `check-doc-links.mjs`               | a relative link or `#anchor` that resolves to nothing                                                        | `check-doc-links.test.js`                                                      |
+| 20  | `check-doc-commands.mjs`            | an `npm run` name or `scripts/*.mjs` path a page prints that no longer exists                                | `check-doc-commands.test.js`                                                   |
+| 21  | `port-status.mjs --check`           | the generated report disagreeing with its ledger, or its verification section unpacked                       | `port-status.test.js`                                                          |
+| 22  | `port-files.mjs --check`            | a stale file index or generated header                                                                       | `table-compare.test.js` (shared comparison)                                    |
+| 23  | `port-filesystem-audit.mjs --check` | a GemRB source with no JS home, or an unnamed extra                                                          | —                                                                              |
+| 24  | `verify-status.mjs --strict`        | a `verified` marker without a pinning test, or a prose `verified rNNNN` claim outside the counted population | `verify-status-core.test.js`                                                   |
+
+### Classes no gate owns
+
+Stated so a reader does not mistake a green check for the whole contract:
+
+- **Behaviour.** The chain is static. `npm test` runs the four suites through the guard
+  (`packages`, `apps`, `scripts`, `docs/tests`); nothing in `check` executes a test.
+- **A cite that points at the wrong body.** Every gate above proves a cite _resolves_; none proves
+  it sits on the function its sentence names. `npm run port:depth -- --all --cite-outside` lists
+  those — 398 cites in 25 files at the last measurement — and is report-only by design (ledger row
+  `CIT-1`).
+- **A test double's parameter list.** `check-script-call-arity` reads production call sites; a stub
+  that re-declares a signature is still unchecked (the other half of ledger row `R20-TEST-03`).
+- **An index row's description.** `docs/tests/index.test.js` requires every scope word on the linked
+  page, but it runs under `npm test`, not under `check`.
+- **Progress numbers outside the generated pages** (rule 7). `port-status --check` guards its own
+  file; nothing scans a hand-written page for a count or a percentage.
+- **Generated-page formatting after a bare generator run.** `port:files` and `port:audit` write
+  unpadded tables; `prettier --check` catches the result, while `port-files --check` and
+  `check:audit` are padding-blind by design. Use `npm run port:report`, which ends with Prettier.

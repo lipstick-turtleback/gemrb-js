@@ -78,7 +78,7 @@ The loop is **synchronous**: `Play` does not return until the movie ends or is s
   and **`sound_override`** replaces its sound. Both columns are looked up by name
   (`GetColumnIndex("override")`, `GetColumnIndex("sound_override")`) and a missing column leaves that
   field untouched. All of this runs **before** the holder is fetched, so the override is what gets
-  opened (`core/Interface.cpp:2113–2126`, columns at `:2119` and `:2123`).
+  opened (`core/Interface.cpp:2113–2127`, columns at `:2118` and `:2122`).
 - **Sound is shut down before the picture**: music `HardEnd()`, the ambient manager deactivated, and
   the current speech stopped (through the handler when there is one, else
   `audioPlayback->StopSpeech()`) (`core/Interface.cpp:2130–2138`).

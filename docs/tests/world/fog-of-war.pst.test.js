@@ -2,8 +2,8 @@
 // docs/engine/mechanics/world/fog-of-war.md §"The current-area timer drives fog updates" and the
 // SetVisualRange paragraph: the visual range fog adds is the actor's IE_VISUALRANGE, except on a
 // PST game, where Scriptable::GetVisualRange returns the shared VOODOO_VISUAL_RANGE instead
-// (Scriptable/Scriptable.cpp:1645–1653). The value is therefore per game — 28 by default, 34 once
-// PST_STATE_FLAGS loads the config (Interface.cpp:1592–1595), (14 + fighter level) * 2 after a PST
+// (Scriptable/Scriptable.cpp:1644–1652). The value is therefore per game — 28 by default, 34 once
+// PST_STATE_FLAGS loads the config (Interface.cpp:1594–1596), (14 + fighter level) * 2 after a PST
 // GAM load (GAMImporter.cpp:186–188) — and SetVisualRange's int0 == 0 branch resets to the shared
 // constant, not to a literal (Actions.cpp:3780–3799). The engine suite pins the config half
 // (interface-gemrbini.test.js); this pins what the fog pass then reads.
@@ -52,6 +52,37 @@ test("a PST actor's visual range is the shared voodoo value, not IE_VISUALRANGE"
 			Scriptable.prototype.getVisualRange.call(rangeReader({ pst: true, visualRange: 7 })),
 			28,
 			"the default constant, not a table lookup",
+		);
+	});
+});
+
+test("a non-actor scriptable reads the shared range on any game (Type != ST_ACTOR)", () => {
+	// Scriptable.cpp:1646 — `pst_flags || Type != ST_ACTOR`: the override is not PST-only, it is
+	// also what every non-actor object gets, so a door or an info point never owns a stat range.
+	withVoodoo(28, () => {
+		const stat = 99;
+		for (const Type of [
+			ScriptableType.ST_PROXIMITY,
+			ScriptableType.ST_TRIGGER,
+			ScriptableType.ST_TRAVEL,
+			ScriptableType.ST_DOOR,
+			ScriptableType.ST_CONTAINER,
+			ScriptableType.ST_AREA,
+		]) {
+			assert.equal(
+				Scriptable.prototype.getVisualRange.call({ Type, pst_flags: false, getStat: () => stat }),
+				28,
+				`ScriptableType ${Type} must not read IE_VISUALRANGE`,
+			);
+		}
+		assert.equal(
+			Scriptable.prototype.getVisualRange.call({
+				Type: ScriptableType.ST_ACTOR,
+				pst_flags: false,
+				getStat: () => stat,
+			}),
+			stat,
+			"an ordinary actor still reads its stat",
 		);
 	});
 });

@@ -29,7 +29,7 @@ const writeResRef = (view, bytes, at, text) => {
 	bytes.set(enc.encode(text).subarray(0, 8), at);
 };
 
-/** The V2 body offsets, from the importer's read order (EFFImporter.cpp:117–175). */
+/** The V2 body offsets, from the importer's read order (EFFImporter.cpp:117–195). */
 const V2 = {
 	opcode: 0x08,
 	target: 0x0c,

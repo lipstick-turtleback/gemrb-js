@@ -13,7 +13,7 @@ buffers in bounded chunks via `read_samples(short* memory, size_t cnt)` — core
 never holds a whole file. `SoundMgr::GetLengthMs` is the integer-truncation law
 (`SoundMgr.h:29–35`). Music streams through `MusicMgr` plugins (`MUSImporter`)
 into `core/Audio/MusicLoop.*`, chunked at `CHUNK_BUFFER_SIZE_MS = 125`
-(`MusicLoop.cpp:13`).
+(`MusicLoop.cpp:15`).
 
 **Output layer (the platform seam).** Core holds
 `PluginHolder<AudioBackend> AudioDriver` (`core/Interface.h:285`), selected by
@@ -25,6 +25,57 @@ PlaySpeech` (`core/Audio/Playback.cpp:107,143,159`), `AmbientMgr.cpp:264`,
 reverb on map change (`Game.cpp:899`). Concrete drivers are plugins: `SDLAudio`
 (SDL_mixer), `OpenALAudio`, `NullSound`. SDL specifics live only in
 `plugins/SDLAudio/` — core never includes SDL headers.
+
+## 1b. The music and ambient state machines
+
+**Music** is a playlist, not a clip. `MusicMgr` (`core/MusicMgr.h:18–33`) exposes
+`OpenPlaylist(name)`, `Start()`, `End()` (finish the current entry), `HardEnd()` (stop now),
+`SwitchPlayList(name, hard)`, `PlayNext()` and the two predicates `IsPlaying()` /
+`IsCurrentPlayList(name)`. The whole transition law is `MUSImporter::SwitchPlayList`
+(`plugins/MUSImporter/MUSImporter.cpp:184–210`):
+
+1. while playing, asking for the **same** playlist returns 0 and does nothing else
+   (`:186–190` — "this fixed PST's infinite song start");
+2. otherwise `hard` chooses `HardEnd()`, else `End()` (`:191–195`);
+3. if a soft `End()` left the manager playing, the request is **parked** in `PLNameNew` and
+   returns 0 (`:196–201`) — the track finishes before the switch;
+4. when nothing is playing, `OpenPlaylist` + `Start()` (`:204–207`); a playlist that will not
+   open returns `-1` (`:209`).
+
+Callers keep that contract: the area-music path skips the call when the same playlist is
+already current unless a restart is forced (`core/Map.cpp:2270–2271`), the scripted song
+action passes its `force` bit as `hard` (`core/GameScript/Actions.cpp:1863–1875`), and a
+movie `HardEnd`s the music and `Start`s it again afterwards (`core/Interface.cpp:2131`,
+`:2241`; quitting hard-ends it, `:2483`).
+
+**Ambients** are a scheduler, not a loop. `AmbientMgr` (`core/Audio/AmbientMgr.h:35–52`)
+holds one `AmbientSource` per area ambient and an `active` gate: `Deactivate()` clears the
+gate and hard-stops every source (`core/Audio/AmbientMgr.cpp:134–139`), and `Tick` then
+returns the idle **60 000 ms** wait (`:171–177`). With the gate open:
+
+- the time slice is `SCHEDULE_MASK(GameTime)` = `1 << GetHour(time − hour_size/2)`
+  (`includes/globals.h:158`, `AmbientMgr.cpp:184`); a source is disabled — and its stream
+  stopped — when `IE_AMBI_ENABLED` is clear **or** the ambient's appearance mask misses that
+  slice (`:204–211`);
+- the first tick seeds `nextdelay = GetTotalInterval()`; while `lastticks + nextdelay > ticks`
+  it just waits the remainder (`:213–224`);
+- on fire, `IE_AMBI_RANDOM` picks `RAND(0, size−1)`, otherwise the ref index advances and
+  wraps (`:228–232`); the next delay is again `GetTotalInterval()`, or **1000 ms** when the
+  interval is 0 (`:234–239`);
+- a point ambient out of earshot is not played, while `IE_AMBI_MAIN` never checks hearing
+  (`:241–247`); main ambients get `ConfigPresetMainAmbient(gain, loop)`, point ambients
+  `ConfigPresetPointAmbient(gain, origin, radius, loop)` (`:258–259`).
+
+Movies are the one hard gate: `Interface::PlayMovie` calls `ambientManager->Deactivate()`
+before the picture and `Activate()` after it (`core/Interface.cpp:2132`, `:2242`).
+
+Port: `core/MusicMgr.js` + `plugins/MUSImporter/MUSImporter.js` (`switchPlayList`
+`:242–260`) and `core/Audio/AmbientMgr.js` (`tick`, `AmbientMgr.js:337–368`). Pinned by
+`packages/engine/test/audio-music.test.js`, `map-music.test.js`, `r1483-startsong.test.js`,
+`audio-ambient.test.js` and `r1379-ambient-volume-trunc.test.js`. The one seam worth naming:
+upstream always has a `GameTime`, so the schedule mask is never 0; a host that supplies no
+clock seam gets `timeslice = 0`, which disables every ambient — the port logs that once
+(`AmbientMgr.js:352–363`) instead of hiding it behind the per-ambient "disabled" line.
 
 ## 2. Port map (who owns what here)
 
@@ -84,7 +135,7 @@ BufferInUse>` (`core/Audio/BufferCache.h:29`), fixed entry count — **40** in
   `packages/engine/test/r1619-wave2-fixes.test.js`.
 - **Stream queue:** `STREAM_QUEUE_MIN_SIZE = 16384` bytes per stream queue,
   "don't increase too much since it will make the volume slider delay"
-  (`AudioBackend.h:15`); SDL ring capacity = `audioChannels * minQueueSize`
+  (`AudioBackend.h:17`); SDL ring capacity = `audioChannels * minQueueSize`
   (`SDLAudio.cpp:363–364`), `Feed` blocks with `SDL_Delay(5)` until there is room
   (`:247–252`, backpressure). Port: `SDLSoundStreamSourceHandle` allocates the
   same `audioChannels * minQueueSize` ring (`@grb/sdl`'s `Mix_*` feeds it), and
@@ -100,15 +151,15 @@ RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources g
   `plugins/SDLAudio/ChannelManager.js`, driven from `SDLAudioBackend.init()`
   (`Mix_AllocateChannels(24)` + `Mix_ReserveChannels(1)`).
 - **Fade law:** `StopLooping` = `Mix_FadeOutChannel(channel, 1000)` and releases
-  the channel only if not reserved (`SDLAudio.cpp:172–178`).
+  the channel only if not reserved (`SDLAudio.cpp:170–178`).
 - **Volume law:** chunk volume `MIX_MAX_VOLUME * channelVolume/100`
   (`SDLAudio.cpp:108`), channel volume `* masterVolume/100` (`:156`),
-  `SetVolume` takes percent (`:190–196`). Port: `SDLAudio.js` computes both
+  `SetVolume` takes percent (`:193–198`). Port: `SDLAudio.js` computes both
   products with the same truncating integer math and hands them to
   `Mix_VolumeChunk`/`Mix_Volume`; the mixer multiplies them per sample.
 - **Spatial law:** `SetChannelPosition` angle = `int16(AngleFromPoints*180/π +
 90)` (+180 on ≤2-channel hardware), distance = `min(255*dist/muteDistance, 255)`
-  (`SDLAudio.cpp:24–37`), re-applied on config/position/listener changes
+  (`SDLAudio.cpp:23–34`), re-applied on config/position/listener changes
   (`:152–158, :396–405`). Port: the same formula in `SDLAudio.js`
   (`setChannelPosition`), with the int16 store and the 2-channel `+180` shift;
   `@grb/sdl`'s `Mix_SetPosition` applies it per sample. It is **idempotent**
