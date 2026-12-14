@@ -8,7 +8,7 @@ nesting and disables additional rectangles.
 
 ## From bytes to an operand
 
-[BCS reader](bcs-interpreter.md) · [Dispatch tables](registrations/objects.md) · [Controlled tests](../../../tests/scripting/object-selectors.test.js) · [BG2:EE archive test](../../../tests/scripting/object-selectors.bg2ee.test.js)
+[BCS reader](bcs-interpreter.md) · [Dispatch tables](registrations/objects.md) · [Controlled tests](../../../tests/scripting/object-selectors.test.js) · [IWD2 class groups](../../../tests/scripting/object-selectors.iwd2.test.js) · [BG2:EE archive test](../../../tests/scripting/object-selectors.bg2ee.test.js)
 
 An operand describes a search. The caller supplies the sender, map, target flags, profile and a separate missing-object bit. Preserve three possible outcomes through resolution — no list, an allocated list with zero entries, or an ordered list of scriptables. They drive different fallback paths. A direct membership question and a request for the first target also use different algorithms.
 
@@ -88,7 +88,7 @@ CLASS ordinarily tests GetActiveClass(). For these eight values, sum the indicat
 | 208   | Druid + Shaman          | Thief                      |
 | 209   | Ranger                  | Mage + Sorcerer            |
 
-GemRB explicitly calls the Shaman inclusion a guess. It is reproducible in that implementation. Retail equivalence remains unverified. For profiles using ClassMask, first test bit (active class − 1), then intersection with the actor class mask. AVClass always succeeds in this implementation. See Objects.cpp:1204–1386, includes/ie_stats.h and Actor.cpp:5162–5187,11655–11680.
+[`object-selectors.iwd2.test.js`](../../../tests/scripting/object-selectors.iwd2.test.js) drives both columns through the real `idClass`: each query is answered by each of its IWD2 members alone, the BG member of the same id must _not_ answer it under `RULES_3ED` (202 is Mage+Sorcerer on BG and Bard on IWD2; 209 is the mirror), and the specific-class arm still reads `GetActiveClass()`. GemRB explicitly calls the Shaman inclusion a guess. It is reproducible in that implementation. Retail equivalence remains unverified. For profiles using ClassMask, first test bit (active class − 1), then intersection with the actor class mask. AVClass always succeeds in this implementation. See Objects.cpp:1204–1386, includes/ie_stats.h and Actor.cpp:5162–5187,11655–11680.
 
 ## Visibility and object filters
 

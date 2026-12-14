@@ -45,3 +45,26 @@ test("clear modes retain the protected suffix independently of current state", (
 		}
 	}
 });
+
+test("the action queue is unbounded: append and front-insert never drop a record", () => {
+	// Scriptable.cpp:377–421 — AddAction ends in push_back (:410) and AddActionInFront in
+	// push_front (:420); neither tests a length and nothing trims the deque. The port mirrors
+	// it, so the only rule-21 bound is the per-visit dispatch cap (ProcessActions), not growth.
+	const runtime = new ScriptRuntime({ actionFlags: {} });
+	const actor = new Scriptable(ScriptableType.ST_ACTOR, { scriptRuntime: runtime });
+	const record = (id) => ({ actionID: id, flags: 0, objects: [null, null, null] });
+	const N = 5000;
+	for (let i = 0; i < N; i++) actor.addAction(record(63));
+	assert.equal(actor.actionQueue.length, N);
+	assert.equal(actor.actionQueue[0].actionID, 63);
+	assert.equal(actor.actionQueue.at(-1).actionID, 63);
+	// A front insertion still lands at the front of the same unbounded deque.
+	actor.addActionInFront(record(83));
+	assert.equal(actor.actionQueue.length, N + 1);
+	assert.equal(actor.actionQueue[0].actionID, 83);
+	assert.equal(actor.actionQueue[1].actionID, 63);
+	// A null never reaches the deque (the warning path, Actor.cpp's AA/AAIF messages).
+	actor.addAction(null);
+	actor.addActionInFront(null);
+	assert.equal(actor.actionQueue.length, N + 1);
+});

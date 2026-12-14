@@ -73,7 +73,7 @@ For state conditions only, trigger index 0xffffffff reads trigger zero. The orde
 | 0x008           | `TR_FINAL`: last reply — `EndDialog`, return -1, postponing the transition's scripts if any               | DialogHandler.cpp:295–300 |
 | 0x010           | `TR_JOURNAL`: journalStrRef present — the gate on the transition's journal write                          | DialogHandler.cpp:37      |
 | 0x040, 0x100    | `UNSOLVED`, `SOLVED`: contribute 1 and 2 to the section-map index                                         | DialogHandler.cpp:40–45   |
-| 0x200           | `IMMEDIATE`: run this transition's actions now instead of after the fade (BGEE)                           | DialogHandler.cpp:284     |
+| 0x200           | `IMMEDIATE`: skip the `BreakInstants()` that otherwise defers the queued actions to the next cycle (BGEE) | DialogHandler.cpp:284     |
 | 0x080           | `ADDJOURNAL` — **defined, never read**: no test site in the C++; the write is gated by 0x010 alone        | Dialog.h:24               |
 | 0x4000          | `QUEST_GROUP` — **defined, never read**: a GemRB extension kept for the record, nothing branches on it    | Dialog.h:30               |
 | 0x020, 0x400    | **comment-only**: the "interjection" bit and EE's "clear actions" have no macro, so no code can test them | Dialog.h:22,27–28         |
@@ -226,7 +226,7 @@ for x from transitionsCount - 1 down to 0:
 reverse(options)
 install options with their original x values
 if accepted == 0:
-    log warning and request End (:445)
+    log warning (:443) and request End (:444)
 ```
 
 The window bits are a request, not a window: the presentation pass only ORs them into the dialogue flags. `Interface::HandleGUIBehaviour` reads the flag word once at entry and afterwards opens `GUIWORLD.OpenContinueMessageWindow` or `GUIWORLD.OpenEndMessageWindow`, clearing both bits. A choose that ends the dialogue is therefore decided by the flags the entry sample saw, not by the state the choose reaches. `GUIWORLD.CloseContinueWindow` stores the selected index in `DialogChoose` and `HandleGUIBehaviour` passes that value to `DialogChoose`, so the continue window re-enters through the same dictionary slot as a reply selection (`core/Interface.cpp:1919–1954`, `GUIScripts/GUIWORLD.py:69–71`). The [window test](../../../tests/scripting/dialog.windows.test.js) pins that producer and consumer pair.

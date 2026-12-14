@@ -59,8 +59,10 @@ resource scheduler and passes the text as overrides, with `resdata.ini` or
 
 Columns (`AV_*`, `CharAnimations.h:20–27`): `AT_1..AT_4` = 0–3 (prefixes;
 `Prefixes[0]` = body, others = equipment parts), `ANIMTYPE` = 4,
-`CIRCLESIZE` = 5, `USE_PALETTE` = 6, `SIZE` = 7, table ends at `MAX_ANIMS`
-= 19. Row name = AnimID, hex (`0x20`) or decimal — `strtoul` base 0
+`CIRCLESIZE` = 5, `USE_PALETTE` = 6, `SIZE` = 7 — the columns end there
+(`CharAnimations.h:20–27`). `MAX_ANIMS` = 19 enters the row instead: every row
+fills `StanceOverride[0..19)` with its own index (`:80–82`), the identity the
+`stances.2da` merge below overwrites. Row name = AnimID, hex (`0x20`) or decimal — `strtoul` base 0
 (`num()` in the port). `SIZE` is the first char of col 7; `*` → 0. Rows are
 sorted by AnimID ascending before any lookup (`:97–99`).
 

@@ -1,6 +1,6 @@
 # Actor animation selection (stances, blocks, orientations, FLT)
 
-[Executable tests](../../../tests/presentation/animation-stances.test.js) · [Per-type selection tables](../../../tests/presentation/animation-stances.types.test.js) · [Avatar tables](avatar-selection.md) · [Draw order](draw-order.md) · [Gap: a live animation](#gap-a-live-animation)
+[Executable tests](../../../tests/presentation/animation-stances.test.js) · [Per-type selection tables](../../../tests/presentation/animation-stances.types.test.js) · [Stance-entry gates](../../../tests/presentation/animation-stances.setstance.test.js) · [Avatar tables](avatar-selection.md) · [Draw order](draw-order.md) · [Gap: a live animation](#gap-a-live-animation)
 
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
@@ -22,9 +22,28 @@ EMERGE 14, HIDE 15 (`IE_ANI_RUN` aliases 15 for PST), SLEEP 16, GET_UP 17,
 PST_START 18. Note the same `IE_ANI_` prefix is reused for **animation types**
 (`CharAnimations.h:54–83`) — a different dimension, see below.
 
-View-side stance rule (our port): `dead → DIE`, else `moving → WALK`, else
-READY; dead actors hold `LastFrame()`. Spawn stance is READY
-(`Actor.cpp:10713` `SetStance(IE_ANI_READY)`).
+Stance _entry_ is `Movable::SetStance` (`core/Scriptable/Movable.cpp:49–93`).
+Four gates live there, and each one changes what the renderer is asked to play:
+
+- a `REALLYDIED` actor in `TWITCH` or `DIE` refuses every stance but `TWITCH`
+  (`:52–57`) — a corpse cannot be talked back into `READY`;
+- a stance id at or above `MAX_ANIMS` falls back to `AWAKE` with an error
+  (`:59–63`), so an out-of-range value never reaches the cycle tables;
+- leaving `CONJURE` stops the casting sound, including the no-op re-set check
+  `StanceID == CONJURE && StanceID != arg` (`:66–71`);
+- an `ATTACK` request is not a stance the renderer ever sees: it is re-rolled
+  out of 100 into `ATTACK_BACKSLASH`, `ATTACK_SLASH` or `ATTACK_JAB` by the two
+  `AttackMovements` thresholds (`:75–84`), which is why the three attack
+  variants above are the ones with cycle tables.
+
+`SetStanceDirect` (`:44–47`) is the plain byte assignment behind them, and
+`GetStance` (`core/Scriptable/Movable.h:159–162`) reads that byte. The port
+mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:233–263`);
+[the stance-entry test](../../../tests/presentation/animation-stances.setstance.test.js)
+pins each gate, including the 49/50 threshold boundary and the `TWITCH` bypass.
+The view itself no longer picks a stance: the retired host's
+`dead → DIE`, `moving → WALK`, else `READY` rule went with `apps/web/sprites.js`.
+Spawn stance is READY (`Actor.cpp:10713` `SetStance(IE_ANI_READY)`).
 
 ## Once stances
 
@@ -226,7 +245,7 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15`
 `apps/game/harness/sprites.html?game=/game` loads any BAM, shows its cycles and
 frames and animates a selected cycle (type a resref such as `MIMPG1`).
 `Actor::GetNextAnimation`/`GetPrevAnimation`/`GetNextStance` (`Actor.cpp:6343–6361`,
-`:6396–6403`) are the developer cycling keys (`GameControl.cpp:925–927`): the first two walk the
+`:6396–6403`) are the developer cycling keys (`GameControl.cpp:926,1049,1109`: keys `a`, `s`, `z`): the first two walk the
 avatars.2da rows and `GetNextStance` cycles a static stance counter; none of them selects a cycle
 for the renderer. The
 retired `apps/web/anim-harness.html` and its e2e suite, which swept whole

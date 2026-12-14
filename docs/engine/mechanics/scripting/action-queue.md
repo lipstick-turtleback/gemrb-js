@@ -52,6 +52,14 @@ GemRB `core/GameScript/GameScript.cpp:2095–2173`, `core/Scriptable/Scriptable.
 4. AddAction rejects a null argument with a warning. Set IF_ACTIVE, clear IF_IDLE when START_ACTIVE and substitute the slot number for SCRIPTLEVEL. Peek at the queue front. Allow instant insertion only if there is an area, no current action and either no queued action or RULES_3ED with an override selector in the first queued record’s object slot zero.
 5. Under those conditions, select DLG_INSTANT when in dialogue and SCR_INSTANT otherwise. If selected, install the action as current, execute immediately and return. Otherwise append it. WaitCounter is absent from this test. AddActionInFront instead warns on null, sets IF_ACTIVE and prepends directly. It skips instant dispatch, idle clearing and slot substitution.
 
+**There is no queue maximum.** `AddAction` ends in `actionQueue.push_back` (`Scriptable.cpp:410`)
+and `AddActionInFront` in `push_front` (`:420`); neither tests a length, and no other member
+grows or trims the deque, so a script can enqueue without bound and the only limit on how
+much _runs_ is the per-visit loop below. The port mirrors this — its `addAction` has no size
+check either; the rule-21 bound is on dispatch (`MAX_ACTIONS_PER_TICK`), not on growth.
+[The chapter test](../../../tests/scripting/action-queue.test.js) pins both: 5 000 appended
+records survive intact and a front insertion still prepends.
+
 **Ordering example.** With an area, empty queue and the surveyed BG2 flags, SetGlobal then Continue can update a variable before a later block tests it. Put SmallWait(2) before SetGlobal and the variable write queues behind it. The continued block still sees the old value. An insertion-instant action does not jump over ordinary queued work in these profiles.
 
 ## Direct dispatch
