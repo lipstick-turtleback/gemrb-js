@@ -1,6 +1,6 @@
 # Door open/close law
 
-[Executable tests](../../../tests/world/doors.test.js) · [Door census](../../../tests/world/doors.census.test.js) · [Overlay swap and tile index](../../../tests/world/doors.overlay.test.js) · [Containers](containers.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/doors.test.js) · [Door census](../../../tests/world/doors.census.test.js) · [Overlay swap and tile index](../../../tests/world/doors.overlay.test.js) · [Door bits and the searchmap fixup](../../../tests/world/doors.fixup.test.js) · [Containers](containers.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
 
 **Implementation:** `packages/engine/src/core/Scriptable/Door.js`
 (`Door.cpp`: `SetDoorOpen`, `UpdateDoor` with its searchmap repaint,
@@ -49,8 +49,10 @@ trigger_harmlessopened(0x9d), openerID)` — and symmetric
    calls `gameControl.updateTargetMode()` (`Interface.cpp:795–799`, port
    `core/Interface.js`), i.e. the same deferred path upstream takes.
 
-`Door::SetDoorLocked` (`:144–161`) only flips the `DOOR_LOCKED` flag (and, with `playsound`, plays the door's own `LockSound` / `UnLockSound` at `toOpen[0]` on the spatial preset and actions channel — the engine's `Door.playDoorSound`) and is
-idempotent per state.
+`Door::SetDoorLocked` (`:144–161`) flips the `DOOR_LOCKED` flag (and, with `playsound`, plays the door's own `LockSound` / `UnLockSound` at `toOpen[0]` on the spatial preset and actions channel — the engine's `Door.playDoorSound`) and is
+idempotent per state. One more limb, easy to miss: on a `REVERSE_DOOR` game (PST) **locking
+also closes** the door — `if (REVERSE_DOOR) SetDoorOpen(false, playsound, 0)` (`:149–150`).
+BG2 flips neither flag, so there locking never moves the door.
 
 ## 2. `Door::UpdateDoor` — position, paint, InfoPoint (`Door.cpp:65–101`)
 
@@ -68,7 +70,8 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   gets its position from this line at load, once the ARE's open/closed polygons
   (`AREImporter.cpp:887–910`) are bound to its `DoorTrigger`.
 - **Paint flags** (`:77–85`): `pmdflags = TRANSPARENT ? DOOR_IMPASSABLE(32)
-: DOOR_OPAQUE(16)|DOOR_IMPASSABLE(32) = 48` (`TileProps.h:34–35`).
+: DOOR_OPAQUE(16)|DOOR_IMPASSABLE(32) = 48` (`TileProps.h:33–34`, and
+  `NOTDOOR = ACTOR|AREAMASK = 192|15 = 207` at `:40`).
 - **Repaint** (`:86–91`): the **opposite state's** impede-blocks are cleared
   to `IMPASSABLE(0)` and the **current state's** are painted `pmdflags`, via
   `ImpedeBlocks` per cell. Open door ⇒ closed cells cleared, open cells
@@ -112,15 +115,25 @@ and resets the map stencil viewport (`door-verify.test.js`). The engine plays th
 
 ## 4. Door-blocking semantics (`PathFinder.cpp`)
 
-- **Movement**: `DOOR_IMPASSABLE` **does block A\*** — `:245` treats
-  `GetBlockedTile & (DOOR_IMPASSABLE|SIDEWALL)` as a wall, and the goal /
-  neighbor tests at `:753/:786/:844` reject `DOOR_IMPASSABLE|ACTOR|SIDEWALL`.
-  SEARCH_MAP_FIXUP (`:846` area) is our `core/PathFinder.js:598–602`:
-  door/actor bits clear PASSABLE, `DOOR_OPAQUE ⇒ SIDEWALL`.
-- **Line of sight**: only `SIDEWALL` blocks rays after fixup
-  (`:756/:789`) — that is **because** fixup rewrote `DOOR_OPAQUE` to
-  SIDEWALL, i.e. an opaque closed door blocks sight, a TRANSPARENT closed
-  door (all BG2 outdoor doors, §record) does not.
+- **Movement**: `DOOR_IMPASSABLE` **does block A\*** — `PathFinder.cpp:245` treats
+  `GetBlockedTile & (DOOR_IMPASSABLE|SIDEWALL)` as a wall; the goal / neighbour gates at
+  `:753`/`:786` reject `DOOR_IMPASSABLE|ACTOR|SIDEWALL`, and `:844` rejects
+  `SIDEWALL|DOOR_IMPASSABLE` (no `ACTOR` in that mask).
+- **The fixup is a header table, not a code path**: `SearchMapFixupEntry`
+  (`PathFinder.h:164–177`) is applied by `GetBlockedTile` (`PathFinder.cpp:703–706`), with three
+  rules in this order — `TRAVEL ⇒ |PASSABLE`; `DOOR_IMPASSABLE|ACTOR ⇒ &~PASSABLE`; and
+  `DOOR_OPAQUE` makes the value **become** `SIDEWALL`, discarding PASSABLE and both door bits.
+  `RadiusFixupEntry` (`PathFinder.h:200–211`) composes the same rules a second time for a circle
+  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:597–612`), pinned by
+  [`doors.fixup.test.js`](../../../tests/world/doors.fixup.test.js) against a recomputation of
+  the three rules, not against the port's own constants.
+- **Line of sight**: only `SIDEWALL` stops a ray — and it stops it through the fixup above, not
+  through the post-accumulation test. `PathFinder.cpp:756–758` (and its twin `:789–791`) reads
+  `if (ret & DOOR_OPAQUE) ret = SIDEWALL`, which can never fire: every child status those
+  accumulators OR in has already been through `GetBlockedTile`, so a `DOOR_OPAQUE` cell arrives
+  as `SIDEWALL` and nothing else. An opaque closed door blocks sight, a TRANSPARENT one (all BG2
+  outdoor doors, §record) does not — the same conclusion, by the table rather than by the dead
+  test.
 
 ## 5. Load-time paint (`AREImporter.cpp:1628–1632`, `:423–429`)
 
@@ -277,8 +290,13 @@ Upstream `Door` **does not override `Trigger()`** (nor has any timer):
 (`Scriptable.cpp:161–185`). A door therefore changes state only through:
 
 - ARE boot → `SetDoorOpen(false, …, addTrigger=true)` (`AREImporter.cpp:424–428`);
-- BCS actions OpenDoor / CloseDoor / ToggleDoor / SetDoorOpenState
-  (`Actions.cpp:2405–2437`) and unlock via PickLock/BashDoor;
+- BCS actions OpenDoor (`:2572–2592`), CloseDoor (`:2593–2610`), ToggleDoor (`:2612–2655`),
+  **SetDoorFlag** (`:2403–2437` — the page used to call this `SetDoorOpenState`, which exists
+  nowhere in the tree) and unlock via PickLock/BashDoor. `SetDoorFlag` splits the two special
+  bits out of the requested flag word — `DOOR_LOCKED` goes to `SetDoorLocked`, `DOOR_OPEN` to
+  `SetDoorOpen` (`:2414–2421`) — then ORs or clears the remainder (`:2428–2432`), rewrites iwd2's
+  `DOOR_KEY` request to `DOOR_TRANSPARENT` under `RULES_3ED` (`:2424–2426`) and re-runs
+  `UpdateDoor()` only when transparency changed (`:2433–2436`).
 - the GUI click path → `GameControl::HandleDoor` → ToggleDoor/BashDoor (above);
 - BG1-only `TileMap::AutoLockDoors` (`RANDOM_BANTER_DIALOGS` gate,
   `TileMap.cpp:112–123`) — document-only, BG2 never runs it.
@@ -310,10 +328,15 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   gap is the InfoPoint proximity-trap **entry point**: the port has the class
   (`TileMap.addInfoPoint` → `InfoPoint.fromARE`, `core/TileMap.js:99–116`) and
   the object-matching leg that resolves a proximity by script name
-  (`getActorObject`, `core/GameScript/Matching.js:57–61`), but no
-  `InfoPoint::TriggerSpot` (`InfoPoint.cpp:160–207`, `IF_INTRAP`).
-- Pick XP events (`kind:"xp"`) wait for `Game::PartyGiveXP`
-  (`Game.cpp:1228–1248`); the engine dispatch drops them too
+  (`getActorObject`, `core/GameScript/Matching.js:57–61`), but no proximity entry point —
+  upstream's is `InfoPoint::Entered` (`InfoPoint.cpp:151–211`; the page used to call it
+  `TriggerSpot`, which exists nowhere): it tests the outline or the `TRAP_USEPOINT`/
+  `TrapLaunch`/`TalkPos` distances, refuses while `IF_INTRAP` is set (`:191–193`), skips a trap
+  the actor is already disarming (`:195–198`), and on the `TRAP_NPC` side match calls
+  `TriggerTrap` (`:130–148`) before marking the object (`:200–209`).
+- Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
+  (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1138`; the page used to call it
+  `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
   (the `picklock` and `removetraps` actions, `ActionLinks.js:6427,7889`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:

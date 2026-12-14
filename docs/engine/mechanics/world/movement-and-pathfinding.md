@@ -15,7 +15,7 @@ absence of an injected worker factory.
   `SEARCHMAP_TILE_HEIGHT=12`, `SEARCHMAP_DIAGONAL=20` (`core/Region.h`);
   one cell is one "foot" of the engine's own scale — `Feet2Pixels` builds its
   ellipse from exactly 16 px horizontally and 12 px vertically
-  (`Core.cpp:170–181`). Anisotropic: a cell is 16 px wide, 12 px tall.
+  (`Feet2Pixels`, `Core.cpp:175–181` — the two divisors are its `16` and `12`). Anisotropic: a cell is 16 px wide, 12 px tall.
 - Flags per cell (`core/TileProps.h:25–42`, `enum class PathMapFlags : uint8_t`
   — corrected r1503; the old "`WALKABLE`/`UNREACHABLE`/`mask<<8 | cost`" note
   described a vocabulary upstream no longer has): `IMPASSABLE 0` == `UNMARKED 0`
@@ -105,7 +105,7 @@ DoStepForActor(actor, ticks):
 DoStep(ticks):
   if movementState != Moving: return         # GemRB async states; sync port:
                                              # just "have path / not"
-  speed = actor->GetSpeed() = 1500 / movementRate   # inverted (Actor.cpp:5343)
+  speed = actor->GetSpeed() = 1500 / movementRate   # inverted (Actor.cpp:5343–5356: 1500 / movementRate)
   if speed == 0: hold stance, keep path       # zero speed (Movable.cpp:330)
   stepTime  = gamedata->GetStepTime()        # BG2 gemrb.ini StepTime = 566
   if stepTime == 0: Stop(); return           # areas without walking anims
@@ -160,7 +160,7 @@ ScaleDeltas(dx, dy, factor):                      # master PathFinder.cpp:611
 The length is in searchmap tiles (`/16`, `/12`) while deltas are pixels —
 a deliberate BG2 artifact: the navmap is anisotropic, so normalizing in
 tile space keeps the walk _isotropic in ground covered_, not on screen.
-`factor = stepTime / speed` (DoStep, Movable.cpp:397); for BG2 (StepTime
+`factor = stepTime / speed` (DoStep, `Movable.cpp:388`); for BG2 (StepTime
 566, human rate 15 → speed 100) a straight leg scales to 0.7075 → **11.32
 px/tick** (16-px tile ≈ 15 ticks of walking via the fraction carry), and a
 one-tile diagonal scales to 0.0883884 × 5.66 = 0.500278 → 8.0044/6.0033
