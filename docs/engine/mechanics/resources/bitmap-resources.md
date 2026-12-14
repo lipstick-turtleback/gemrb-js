@@ -54,7 +54,9 @@ window's background flag is set
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
-  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–360`).
+  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–360`). The tile
+  composition those pages feed — WED overlays, TIS tiles and their draw-time order — is
+  [map rendering](../presentation/map-rendering.md)'s (rule 25); this page owns the codecs.
 - Decompression is **not a caller service**. On a non-PVR first word the importer
   calls `DecompressStream` (`PVRZImporter.cpp:18–28` → `Plugin.h:46–57`), which
   inflates the rest of the stream through `CacheCompressedStream` →
@@ -85,8 +87,10 @@ the end of the vector. The port reports such a slot as an empty frame instead: `
 `null`. A slot that names a frame outside the table without being `0xffff` is still an error (a
 corrupt file). The retail install's 17,188 BAMs are 15,104 `BAMCV1` containers, 1,057 `BAM V1` and
 1,027 `BAM V2`. Decoding every cycle-logical frame of the 16,161 V1-family files
-gives 5,824,900 frames, 35,285 of them `0xffff` holes, and no error; the 1,027 BAM V2
-files carry 3,740 cycle-logical frames and take the PVRZ block path instead.
+visits 5,860,185 slots, 35,285 of them `0xffff` holes — 5,824,900 real frames — and raises
+no error; the 1,027 BAM V2 files carry 3,740 cycle-logical frames and take the PVRZ block
+path instead. `docs/tests/resources/bitmap-resources.bg2ee.test.js` walks the KEY and parses
+all 17,188 files, so any of these four numbers drifting reddens it.
 
 ## BAM V1 header, frame and cycle layout
 
@@ -495,8 +499,12 @@ A disabled control or a release outside that control cancels the press.
 The browser also cancels it on lost capture
 (`core/GUI/Button.cpp:315–335,460–505`, `core/GUI/Control.cpp:271–294`,
 `core/GUI/Window.cpp:403–419`). The port covers the default click and
-ordinary press state. Repeat timers, drag-and-drop and checkbox or radio
-dictionary updates are pending.
+ordinary press state, and the three laws this section used to list as pending are
+ported and pinned: the held-button repeat timer (`packages/engine/src/core/GUI/Control.js:156–176,300–306,334–345,435–450`,
+by `packages/engine/test/gui-control-actions.test.js:116`), drag-and-drop
+(`Button.js:697–771`, by `packages/engine/test/gui-dragop.test.js:128`), and the
+checkbox/radio dictionary updates (`Button.js:215–235`, by
+`packages/engine/test/gui-dictvar.test.js:75`).
 
 BG2 Records window 2 uses control 1 to load Information window 4 from
 `GUIREC`. Control 24 closes the window and acts as Escape. The underlying

@@ -1,6 +1,6 @@
 # Savegame structure (GAM / SAV / WMP) and save/load flow
 
-[Executable tests](../../../tests/persistence/save-files.test.js) · [GAM header fixture](../../../tests/persistence/save-files.gam.test.js) · [Global record fixture](../../../tests/persistence/save-files.variables.test.js)
+[Executable tests](../../../tests/persistence/save-files.test.js) · [GAM header fixture](../../../tests/persistence/save-files.gam.test.js) · [Global record fixture](../../../tests/persistence/save-files.variables.test.js) · [Slot-name fixture](../../../tests/persistence/save-files.slots.test.js)
 
 This page owns the **file formats and the slot machinery**; _when_ a save is allowed, what a
 slot is to a player and which state survives a reload are
@@ -14,7 +14,19 @@ See [variable records](../scripting/variables.md#crossing-a-save-boundary) for g
 
 ## 1. What a save slot is (BG2)
 
-`data/save/game1/` (slot directory):
+Every slot path hangs from `PathJoin(config.SavePath, SaveDir())`, where `SaveDir()` is the
+game's `SaveDir` token, `save` by default (`core/SaveGameIterator.cpp:175–178,267`); the same
+join sits at each of the five sites that touch a slot (`:323,345,553,674`). A written slot
+directory is `{index:09d}-{slotname}`, the slotname read from column 0 of the `SAVEGAME` row
+`index` (`:345,573–590`), while the reader accepts any `%d - %[^\n\\/]` name (§7), so a
+folder the game itself wrote without padding still lists. The port makes the root a single
+seam, the `services.savePath` key (`packages/engine/src/core/SaveGameIterator.js:181–220`), so
+the rescan, the prune and the writer cannot drift; a bag without that key falls back to the
+host root and says so once (rule 12). Pinned by
+`packages/engine/test/wave19-s2-save-path.test.js:83,108,133,161` and, for the directory name
+below, by [the slot-name fixture](../../../tests/persistence/save-files.slots.test.js).
+
+`data/save/000000000-Auto-Save/` (BG2:EE slot 0 — `savegame.2da` row 0 is `Auto-Save`):
 
 ```
 SLOT1.GAM      # Game state: party, NPCs, globals, journal, flags
@@ -154,7 +166,10 @@ close the editor without writing the draft.
 
 Signatures (`GAMImporter.cpp:26-56`): `GAMEV0.0` GemRB native,
 `GAMEV2.0` BG2-SOA, `GAMEV2.1` TOB, `GAMEV1.0` BG1, `GAMEV2.2` IWD2,
-`GAMEV1.1` IWD/PST. **PCSize** (party record stride): BG family `0x160`,
+`GAMEV1.1` IWD/PST. There is no upgrade step between them: the reader only branches on the
+signature (`GAMImporter.cpp:26–60`), and `PutHeader` re-derives the eight bytes from the live
+`game->version` (`:765–774`), so a save keeps the version it was opened with. **PCSize**
+(party record stride): BG family `0x160`,
 PST `0x168`, IWD `0x180`, IWD2 `0x340`; GemRB-native uses the IWD2-style
 extended quick-slot layout. That makes `GAMEV0.0` self-inconsistent: `Open` and
 `GetStoredFileSize` keep PCSize `0x160` for it (`GAMImporter.cpp:29–31,585–599`)
@@ -416,15 +431,19 @@ their original files stay in the installation.
 
 ## 9. Named saves in the active engine
 
-`CanSave` follows the order in `SaveGameIterator.cpp:451–545`. It checks the
-cutscene and dialogue state, the current store, combat, active area-of-effect
-projectiles and the area's `AF_NOSAVE` flag. It then walks the living party from
-last to first, checking actor control, same-area membership, nearby enemies and
-the EE `DisableRest` effect when its second parameter blocks saving. Finally
-it checks the current action of actors within 15 units of the first living PC
-for `AF_DIALOG`. The runtime's action table holds those flags. The host can
-call before a party exists, so that call returns an error. In BG2, the first
-cutscene check includes dialogue (`Interface.h:457`, `Interface.cpp:2452–2463`).
+`CanSave` follows the order in `SaveGameIterator.cpp:453–549`, and each refusal carries
+its own code: cutscene (`InCutSceneMode`, 1), an open store (1), a missing GameControl
+(`GEM_ERROR`), dialogue (2), a missing game (`GEM_ERROR`), combat (3), a missing current area
+(`GEM_ERROR`), an active area-of-effect projectile (10), the area's `AF_NOSAVE` flag (4), then
+the party walked from last to first for actor control (5), same-area membership (6), nearby
+enemies (7) and the EE `DisableRest` effect when its second parameter blocks saving (9), and
+finally the current action of actors within 15 units of the first living PC for `AF_DIALOG`
+(8). The runtime's action table holds those flags. The host can call before a party exists, so
+that call returns an error instead of dereferencing a null leader. `InCutSceneMode()` defaults
+`checkDialog = true` (`Interface.h:457`, `Interface.cpp:2452–2463`), so the first probe already
+covers dialogue in every game and the later explicit `InDialog` probe (`:473`) can no longer
+fire. The order and the codes are pinned by
+`packages/engine/test/save-writing.test.js:114–158`.
 
 `GetSaveGames` and `GetSaveGame` call `RescanSaveGames` on every access
 (`SaveGameIterator.cpp:262–317`). The iterator clears `save_slots`, creates the

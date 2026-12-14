@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Installed-data pins for docs/engine/mechanics/resources/bitmap-resources.md:
 // the MOS signature split (most of the install is not MOSCV1), the BAM container
-// census, the BAM V2 cycle count parsed through the real reader, and the shipped
-// BOLT.BAM whose header, cycle table and palette the page quotes byte for byte.
-// Headers are read at each entry's offset so the census stays a few MB of I/O;
-// only the 1,027 V2 files are parsed in full.
+// census with the FLT census the page quotes (16,161 V1-family files, 5,860,185
+// cycle-logical slots, 35,285 of them 0xffff holes), the BAM V2 cycle count parsed
+// through the real reader, and the shipped BOLT.BAM whose header, cycle table and
+// palette the page quotes byte for byte. MOS files are read only for their
+// signature; every BAM is parsed in full through parseBamSync.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -65,6 +66,10 @@ test("stock BG2:EE: 617 MOS files (431 V1, 162 V2, 24 MOSCV1) and 17,188 BAMs", 
 	let bamFiles = 0;
 	let v2Frames = 0;
 	let v2Files = 0;
+	let v1Files = 0;
+	let v1Slots = 0;
+	let v1Holes = 0;
+	let v1Errors = 0;
 	for (const [index, rows] of groups) {
 		const dir = await directoryOf(fs, key.bifs[index].name);
 		const file = await fs.open(key.bifs[index].name);
@@ -81,11 +86,28 @@ test("stock BG2:EE: 617 MOS files (431 V1, 162 V2, 24 MOSCV1) and 17,188 BAMs", 
 				}
 				bam[signature] = (bam[signature] ?? 0) + 1;
 				bamFiles++;
-				if (signature !== "BAM V2") continue;
 				const bytes = await file.read(entry.offset, entry.length);
-				const parsed = parseBamSync({ name: row.resRef, bytes }, { compression: { inflateSync } });
-				v2Files++;
-				for (const cycle of parsed.cycles) v2Frames += cycle.framesCount;
+				let parsed;
+				try {
+					parsed = parseBamSync({ name: row.resRef, bytes }, { compression: { inflateSync } });
+				} catch {
+					v1Errors++;
+					continue;
+				}
+				if (signature === "BAM V2") {
+					v2Files++;
+					for (const cycle of parsed.cycles) v2Frames += cycle.framesCount;
+					continue;
+				}
+				// The V1 family: every slot a cycle's (firstFrame + i) indexes in the FLT.
+				v1Files++;
+				const flt = parsed.flt ?? [];
+				for (const cycle of parsed.cycles) {
+					for (let i = 0; i < cycle.framesCount; i++) {
+						v1Slots++;
+						if (flt[(cycle.firstFrame + i) & 0xffff] === 0xffff) v1Holes++;
+					}
+				}
 			}
 		} finally {
 			await file.close();
@@ -98,6 +120,12 @@ test("stock BG2:EE: 617 MOS files (431 V1, 162 V2, 24 MOSCV1) and 17,188 BAMs", 
 	assert.deepEqual(bam, { BAMCV1: 15104, "BAM V1": 1057, "BAM V2": 1027 }, "BAM container split");
 	assert.equal(v2Files, 1027, "BAM V2 files parsed");
 	assert.equal(v2Frames, 3740, "cycle-logical frames across the BAM V2 files");
+	// The page's FLT census: 16,161 V1-family files, 5,860,185 cycle-logical slots,
+	// 35,285 of them the 0xffff hole, and not one unreadable file.
+	assert.equal(v1Files, 16161, "V1-family files parsed");
+	assert.equal(v1Errors, 0, "V1-family files with a decode error");
+	assert.equal(v1Slots, 5860185, "cycle-logical frames across the V1 family");
+	assert.equal(v1Holes, 35285, "0xffff FLT holes among them");
 });
 
 test("stock BG2:EE BOLT.BAM: the page's V1 header, cycle and palette numbers, re-read", {
