@@ -1,6 +1,6 @@
 # GUI control draw laws — Button, ScrollBar, GUIAnimation
 
-[Executable tests](../../../tests/interface/control-drawing.test.js) · [Picture clipping](../../../tests/interface/control-drawing.clipping.test.js) · [Stock BG2:EE options windows](../../../tests/interface/control-drawing.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Fonts](fonts.md)
+[Executable tests](../../../tests/interface/control-drawing.test.js) · [Picture clipping](../../../tests/interface/control-drawing.clipping.test.js) · [Button art through the real video seam](../../../tests/interface/control-drawing.btnpic.test.js) · [Stock BG2:EE options windows](../../../tests/interface/control-drawing.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Fonts](fonts.md)
 
 Behavioral law for the engine-drawn CHU controls that paint themselves via
 `Video` (the r1018 slice of the pivot; see
@@ -60,7 +60,10 @@ In order (`bf` = blit flags for the base image):
    `window.manager.services.hasFeature`.
 2. Base image unless `NO_IMAGE`: state→image map — PRESSED and FAKEDISABLED-
    pressed variants; SELECTED→Selected, DISABLED/FAKEDISABLED→Disabled, else
-   Unpressed. `SHADE_BASE` adds `HALFTRANS`. Blit at `(drawFrame.x, drawFrame.y)`.
+   Unpressed. `SHADE_BASE` adds `HALFTRANS`. **Hotspot** at
+   `(drawFrame.x, drawFrame.y)`: `Video::BlitSprite` subtracts the image's own
+   `Frame.origin` before the copy (`Video.cpp:178–181`), so a sprite authored at
+   (2,1) starts two pixels left and one up from the frame origin.
 3. `state === PRESSED` → `drawFrame.x/y += pushOffset` (authored 2,2) — every
    later stage (label, borders, picture) sinks with it.
 4. `PICTURE` + single `picture`: center **on drawFrame**:
@@ -75,8 +78,9 @@ overlayHeight`; if `overlayHeight > 0` tint the **full** picture via
      vertical path below does add it).
 
    - vertical: `r.w = trunc(picture.Frame.w * clipping)`; `sepiaPic` → `bf |=
-SEPIA`; blit at `(picture.Frame.x + r.x, picture.Frame.y + r.y)` clipped
-     to `r`.
+SEPIA`; the blit argument is `(picture.Frame.x + r.x, picture.Frame.y + r.y)`
+     clipped to `r`, which `BlitSprite` re-subtracts, landing the picture at `r`'s
+     own origin.
      The clipping geometry is pinned in
      [the picture-clipping test](../../../tests/interface/control-drawing.clipping.test.js):
      a 40×20 picture with `Clipping = 0.25` on a 100×60 button shows `buttonHeight = 5`
@@ -97,9 +101,17 @@ clipping), animPicture.Frame.h)`; blend flag `ONE_MINUS_DST` when the
    `(frame.w/2, frame.h/2)` offsets; `BG1_PAPERDOLL` → `(0,0)`; default centers
    on the **first** picture, folding that picture's `Frame.origin` into the
    shared `offset`; `HORIZONTAL` stacks with `HALFTRANS`, else NONE. Every blit
-   is at `drawFrame.origin + offset` — the later pictures do **not** add their
-   own `Frame.origin`, only the first one's is in the offset (cpp:200–222; pinned by
-   `gui-button-draw.test.js`'s pictureList case, both blits at the same point).
+   passes the **same point**, `drawFrame.origin + offset` (cpp:200–222) — and that
+   point is a **hotspot**, because `Video::BlitSprite` subtracts the sprite's own
+   `Frame.origin` before the copy (`Video.cpp:178–181`). The consequence is the
+   law BTNPIC-1 got wrong: the first picture's origin moves the whole group (it
+   is inside `offset`), while a later picture's origin at (3,3) displaces **only
+   that picture** three pixels up and left of the shared hotspot. `packages/engine/test/gui-button-draw.test.js`'s
+   pictureList case pins the shared _blit argument_; the pixels are pinned by
+   [the button-picture test](../../../tests/interface/control-drawing.btnpic.test.js),
+   whose three-origin list separates the two readings. "The later pictures do not
+   add their own `Frame.origin`" is true of the _argument_ and false of the
+   placement.
 7. `DrawLabel(video, drawFrame)` — before the borders (label under the frame).
 8. Borders 0..2 unless `NO_IMAGE`: skip `!enabled`; rect =
    `(drawFrame.x + rect.x, drawFrame.y + rect.y, rect.w, rect.h)`.

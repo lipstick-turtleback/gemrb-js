@@ -2,7 +2,7 @@
 // The op 146 / 148 laws of docs/engine/mechanics/magic/spell-cast-opcode.md, driven through the
 // real handlers. The names→numbers come from the vendored BG2:EE effects.ids, so the page's
 // 0x92/0x93/0x94 are pinned from data, not from the test's own table:
-//  - op 146 refuses on a dead caster (FXOpcodes.cpp:4744–4749);
+//  - op 146 refuses on a dead caster (FXOpcodes.cpp:4745–4750);
 //  - Parameter2 == 0 (or a container/door/infopoint at fx.Pos with no actor target) queues
 //    `ForceSpellRES("<Resource>",[-1],<Parameter1>)` in **front** of the caster's queue and fires
 //    ImmediateEvent (:4761–4770); modes 1 and 2 cast instantly at CasterLevel / Parameter1 and
@@ -97,7 +97,7 @@ test("the three opcode numbers and the two registration flags", () => {
 	assert.equal(reg.getOpcodeDesc(147).flags & EFFECT_FLAGS.NO_ACTOR, 0, "op 147 is not");
 });
 
-test("op 146: a dead caster vetoes every mode (FXOpcodes.cpp:4744–4749)", () => {
+test("op 146: a dead caster vetoes every mode (FXOpcodes.cpp:4745–4750)", () => {
 	const cast = fn(registry(), 146);
 	for (const Parameter2 of [0, 1, 2]) {
 		const dead = owner({ dead: true });
@@ -183,6 +183,51 @@ test("op 146 with no actor target: a container at fx.Pos is refetched as the tar
 	);
 	assert.equal(bare.calls.length, 0, "`if (!target2) return FX_NOT_APPLIED` (:4767)");
 	assert.equal(bare.events, 0);
+});
+
+test("the non-actor probe only runs with no actor target, so mode 1 stays instant (FXOpcodes.cpp:4753)", () => {
+	// `bool allowsNATarget = !target && map;` — the container/door/infopoint scan is skipped
+	// whenever a Target exists, even if one sits exactly on fx.Pos.
+	const door = { kind: "container" };
+	const area = {
+		tileMap: {
+			getContainerByPosition: () => door,
+			getDoorByPosition: () => null,
+			getInfoPoint: () => null,
+		},
+		getScriptable: () => ({ kind: "scriptable" }),
+	};
+	const queued = [];
+	const runtime = {
+		generateActionDirect: (text) => {
+			queued.push(text);
+			return { text };
+		},
+		generateAction: (text) => {
+			queued.push(text);
+			return { text };
+		},
+	};
+	const cast = fn(registry(), 146);
+
+	// a target is present -> the probe never sets nonActor -> Parameter2 == 1 casts instantly
+	const targeted = owner({ area });
+	targeted.services.scriptRuntime = runtime;
+	const actorTarget = { kind: "actor" };
+	assert.equal(
+		cast(targeted, actorTarget, fx({ Resource: "SPWI112", Parameter2: 1, Pos: new Point(7, 8) })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.deepEqual(queued, [], "no action is generated when a target exists");
+	assert.equal(targeted.casts.length, 1, "DirectlyCastSpell(target, …, CasterLevel, instant)");
+	assert.equal(targeted.casts[0].kind, "actor");
+
+	// the same scene with no target at all -> the container forces the queued arm (:4761)
+	const pointwise = owner({ area });
+	pointwise.services.scriptRuntime = runtime;
+	cast(pointwise, null, fx({ Resource: "SPWI112", Parameter2: 1, Pos: new Point(7, 8) }));
+	assert.deepEqual(queued, ['ForceSpellRES("SPWI112",[-1],0)'], "the non-actor arm wins");
+	assert.equal(pointwise.casts.length, 0);
 });
 
 test("op 146 modes 1 and 2 cast instantly and restore the caster's SpellResRef", () => {

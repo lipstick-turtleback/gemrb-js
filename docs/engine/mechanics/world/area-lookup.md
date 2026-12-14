@@ -1,6 +1,6 @@
 # Game and area lookups
 
-[Executable tests](../../../tests/world/area-lookup.test.js) · [Specification](../index.md) · [Runtime identity](#runtime-identity) · [Starting rosters](#starting-rosters) · [Event delivery](../scripting/events.md)
+[Executable tests](../../../tests/world/area-lookup.test.js) · [Constructor constants](../../../tests/world/area-lookup.constants.test.js) · [Specification](../index.md) · [Runtime identity](#runtime-identity) · [Starting rosters](#starting-rosters) · [Event delivery](../scripting/events.md)
 
 The structural `Game` and `AreaMap` are global and area scriptables. The
 script runtime reuses the game's journal, and named area variables resolve
@@ -46,7 +46,11 @@ An object’s global ID answers “which live instance?” A script name can des
 GemRB `core/Scriptable/Scriptable.h:63–82,103–114,249–255,388`, `core/Scriptable/Scriptable.cpp:29–71,150–153,161–194`, `core/Game.cpp:70`, `core/Map.cpp:189` and `core/Scriptable/Actor.cpp:262`.
 
 1. Initialize the shared unsigned 32-bit counter to 10000 once. On every Scriptable construction increment modulo 2³² and assign the new value. A zero result is fatal. The first value is 10001. This counter spans actors, maps and the Game itself. Freeing an object does not unwind the counter. The [port](../../../../packages/engine/src/core/Scriptable/Scriptable.js) exposes resetGlobalActorCounter for isolated tests. Never call it mid-session to recycle IDs.
-2. Type numbers are actor 0, proximity 1, trigger 2, travel 3, door 4, container 5, area 6 and global 7. ANY = 8 is a matching sentinel. Initialize actor flags to VISIBLE (0x40000) and USEDSAVE (0x400). Add ACTIVE (0x10000) if START_ACTIVE is enabled. Other types start ACTIVE, VISIBLE and NOINT (0x20). These are base constructor values before subclass and load changes.
+2. Type numbers are actor 0, proximity 1, trigger 2, travel 3, door 4, container 5, area 6 and global 7
+   (`core/Scriptable/Scriptable.h:106–114`). The flag words that follow are
+   `Scriptable.h:66,72,79,80` (NOINT 32, USEDSAVE 0x400, ACTIVE 0x10000, VISIBLE 0x40000) and the
+   tick-phase law below is `Scriptable.cpp:191`; the counter start and these words are pinned by
+   [`area-lookup.constants.test.js`](../../../tests/world/area-lookup.constants.test.js). ANY = 8 is a matching sentinel. Initialize actor flags to VISIBLE (0x40000) and USEDSAVE (0x400). Add ACTIVE (0x10000) if START_ACTIVE is enabled. Other types start ACTIVE, VISIBLE and NOINT (0x20). These are base constructor values before subclass and load changes.
 3. Reset casting, clear pending triggers, then enqueue OnCreation. This adds FORCEUPDATE (0x400000) even to an inactive actor. See [event delivery](../scripting/events.md). In the [feature matrix](../runtime/game-features.md) row 66, bg2, bgee, bg2ee and iwdee enable START_ACTIVE. bg1, iwd and how leave it off. GemRB stores the feature switches in file statics refreshed on construction. The port captures them per instance. The comparison assumes one profile per running game.
 4. The constructor order influences script order. Each object increments its own Ticks before checking Ticks modulo 16 against ID modulo 16. An area also gets its initial update. If the first five allocations are Game, map, A, B and door, the phases are 1, 2, 3, 4 and 5. Creating a temporary actor before A shifts all subsequent phases. A replay must account for temporary allocations even if they never enter the area. See [tick gating](../runtime/tick-loop.md).
 5. At base destruction release a current action if present, then ClearActions(4). The ID is no longer a valid way to recover that instance once it leaves all searchable collections. An old scalar event can still contain the number.

@@ -71,7 +71,6 @@ export const SCOPE_ALIASES = {
 		timing: ["tick"], // "timing" — the page states the modal timing in ticks
 	},
 	"characters/feats.md": {
-		table: ["feat"], // "IWD2 feat table" ↔ `feat.2da` / "the feat row"
 		effects: ["bonus"], // "feat effects" — the page's effects are described as bonuses
 		combat: ["attack"], // "on combat" ↔ the attack roll
 	},
@@ -84,9 +83,6 @@ export const SCOPE_ALIASES = {
 	},
 	"items/commerce.md": {
 		stealing: ["steal"], // "stealing" ↔ `StealFailed` / "steal"
-	},
-	"magic/spellcasting.md": {
-		status: ["state"], // "status changes" ↔ `STATE_*` changes
 	},
 	"magic/casting-time.md": {
 		computation: ["computes"], // "casting-time computation" ↔ "computes"

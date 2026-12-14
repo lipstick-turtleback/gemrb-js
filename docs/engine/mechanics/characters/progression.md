@@ -1,6 +1,6 @@
 # 7. Dialogue, quests, and advancement
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js) · [Backstab seeding](../../../tests/characters/progression.backstab.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js) · [Backstab seeding](../../../tests/characters/progression.backstab.test.js) · [CR grid fill](../../../tests/characters/progression.crtable.test.js)
 
 ## Dialogue and authored quest state
 
@@ -86,8 +86,17 @@ spell progression, reactivation and high-level abilities.
 extends to fill it. `Game::GetXPFromCR` (`Game.cpp:1209–1226`) takes the average
 of the living party's levels, clamps the CR to `1..MAX_CRLEVEL`, and returns
 `crtable[level-1][cr-1] / 2` (the halving is an upstream rebalancing tweak);
-0 when the table is missing or the party is empty. Pinned by
+0 when the table is missing or the party is empty. The grid is `MAX_LEVEL` 128
+(`Actor.h:42`) by `MAX_CRLEVEL` 32 (`Game.h:195`), and the column bound is read
+**per row** (`GetColumnCount(row)`, `:1199`), so a short row clamps earlier than a
+long one; the reader queries only clamped pairs, which
+[the grid test](../../../tests/characters/progression.crtable.test.js) proves by
+recording every `(row, column)` a 3-row fake table receives. Pinned by
 `batch292-game-crtable.test.js`.
+One arithmetic difference worth knowing: upstream's `crtable[level-1][cr-1] / 2`
+is C++ integer division, which truncates toward zero, while the port halves with
+`Math.floor` — identical for every non-negative cell a shipped `moncrate.2da`
+holds, one apart for a negative one (−7 halves to −3 upstream, −4 in the port).
 
 **Chapter advancement (round 673).** `Game::IncrementChapter`
 (`Game.cpp:1378–1388`) bumps the `CHAPTER` global via

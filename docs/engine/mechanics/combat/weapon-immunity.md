@@ -89,6 +89,14 @@ pairs collapsed; 12 and 13 are a GemRB extension, `FXOpcodes.cpp:3921`):
 | 10 / 11    | -1         | COLDIRON       | COLDIRON / 0  | cold-iron / non           |
 | 12 / 13    | -1         | Parameter1 / 0 | Parameter1    | custom mask+value / value |
 
+The decode stores `level` back as `(ieDword) level` (`FXOpcodes.cpp:3977`), so
+every mode that leaves the `int level = -1` initialiser alone (`:3926`) writes
+**4294967295** into `Parameter1`, not a signed −1. The port keeps the JS `-1`
+there; the only reader is the block's `(int) fx.Parameter1`
+(`EffectQueue.cpp:1994`), which the port mirrors with `| 0`, so both see −1.
+The difference would only surface in code that serialises or compares a live
+op-120 record's raw field — recorded here, not changed.
+
 ## The block — `EffectQueue::WeaponImmunity` (`EffectQueue.cpp:1988`)
 
 For each live op-120 record: `magic=Parameter1`, `mask=Parameter3`,

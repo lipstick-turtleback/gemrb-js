@@ -195,6 +195,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Window drawing](interface/window-drawing.md)                               | View::Draw chain, screen-absolute convert terminus, event-space law, WM composition |
 | [Control drawing](interface/control-drawing.md)                             | Button/ScrollBar DrawSelf + GUIAnimation laws, DI seams                             |
 | [Fonts](interface/fonts.md)                                                 | fonts.2da + LoadFonts/GetFont resolution, glyph/color blit laws                     |
+| [GUIScript bindings](interface/guiscript-bindings.md)                       | `GemRB`/`_GemRB` PyMethodDef tables, the duplicate row and the port arity split     |
 
 ### Examples and verification
 

@@ -1,6 +1,6 @@
 # Area activation, script eligibility and map release
 
-[Executable tests](../../../tests/world/area-activation.test.js) · [Placement](area-placement.md) · [Script events](../scripting/events.md) · [Cutscenes](../scripting/cutscenes.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/area-activation.test.js) · [Roster census](../../../tests/world/area-activation.roster.test.js) · [Placement](area-placement.md) · [Script events](../scripting/events.md) · [Cutscenes](../scripting/cutscenes.md) · [Specification](../index.md)
 
 Keep three decisions separate. Is a map resident? Does it receive an update? Which actors can run scripts during that update? A resident map may be idle, and an actor outside the viewport may still act. The rules below follow GemRB under `gemrb/core`. The identifiers and trigger descriptions in IESDP help decode calls. The NearInfinity and WeiDU readers do not establish this runtime order.
 
@@ -107,7 +107,9 @@ Otherwise CanFree succeeds. This grants permission to unload without ordering an
 
 The demo's resource index supplies `BALDUR.GAM` as `GAMEV2.0`. It has
 22 nonparty roster entries of 0x160 bytes each
-(`GAMImporter.cpp:32–35/191–196`). Three belong to AR0602.
+(`GAMImporter.cpp:32–35/191–196`; re-measured on the demo and pinned by
+[`area-activation.roster.test.js`](../../../tests/world/area-activation.roster.test.js)). Three
+belong to AR0602.
 
 | CRE       | Script name | Position     |
 | --------- | ----------- | ------------ |

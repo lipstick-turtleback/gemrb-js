@@ -164,9 +164,10 @@ Permanent tooling with its own `scripts/port-depth.test.js` (rule 8):
      read**, never a verdict, and a depth is only meaningful next to the file's own body-LOC ceiling
      (`depth ÷ (body LOC ÷ file LOC)`).
 
-4. **Output:** a per-file table under `grb-tmp/port-depth/` while the tool is being built. Once it
-   is stable, add a generated section to `port-status.md`, written by `port-status.mjs` like the
-   other generated sections. Compute `depthPercent` = Σ(min(1, JS branches / upstream branches) ×
+4. **Output:** `scripts/port-depth.mjs` prints the per-file table today (`npm run check:depth`);
+   a round may still drop a scan under `grb-tmp/`, but that directory is gitignored, so the
+   durable form is the generated section in `port-status.md`, written by `port-status.mjs` like
+   the other generated sections. Compute `depthPercent` = Σ(min(1, JS branches / upstream branches) ×
    upstream LOC) / file LOC. Store it in the manifest next to the hand `portPercent`, then replace
    `portPercent` with it.
 5. **Bounds** (rule 21): use a linear scan with a brace-depth counter that clamps at end of file. Do
@@ -293,7 +294,10 @@ to a JS body. The matrix is committed:
    fixing anything (rule 20).
 2. **Order:**
    1. Opcodes that BG2:EE's `effects.ids` resolves **and** that appear in BG2:EE SPL/ITM/EFF data.
-      Count usage with a one-off guarded probe in `grb-tmp/`, not with permanent tooling.
+      Usage is counted by a one-off script of the round's own — a `grb-tmp/` file, gitignored,
+      so no later reader inherits it — over two committed inputs: BG2:EE `effects.ids` and its
+      SPL/ITM/EFF records, streamed with `docs/tests/indexed-bg2ee.js`. Permanent tooling is not
+      the answer here; `scripts/review-queue.mjs` is the same idea for action handlers.
    2. Opcodes BG2:EE resolves but its data does not use.
    3. Opcodes only other games resolve. These go after §10/§11 unless they are shared helpers.
 3. **Families** (one or two per round, so fixtures can be shared): stat modifiers and the
@@ -1046,7 +1050,9 @@ then fix and pin with mutation-checked tests. Order by player impact:
    `gui-dualclass.test.js` and nineteen `r189x`/`r19xx` pin files, plus `r1641-levelup-hp`), with
    `levelUpChrome(svc)` (GUIScripts/LevelUp.js:179) carrying the game-family branches.
 2. **`CREImporter` write path** — closed **by measurement** this round: BG2:EE's `Creature.bif` holds
-   **3205 CRE entries and all 3205 are `CRE V1.0`** (probe under `grb-tmp/`), which is exactly what
+   **3205 CRE entries and all 3205 are `CRE V1.0`** — re-measured 2026-12-14 by walking
+   `chitin.key` type `0x03f1` through every BIFF (the whole install holds 4,735 CREs across 14
+   BIFFs, also all `CRE V1.0`), which is exactly what
    `putActor`/`serializeCre` writes and what `ee-real-data.test.js` re-checks byte-for-byte. Versions
    V1.2 (PST) and V2.2 (IWD2) are _not_ needed for the BG2:EE target; the writer refuses them with a
    logged `UnsupportedFormatError` naming the version it cannot write (rule 12), so they fail loudly
@@ -1636,8 +1642,9 @@ The order follows AGENTS.md "Default target and sequencing".
    enables, otherwise it hides; the same-size early return). **Slice 2 — the swap itself — is
    deliberately parked and logs its own gap**: reparenting needs `View_AddSubview`'s scripting-id
    half, where upstream _replaces_ the view's ref with the new id while the port registers a second
-   ref that the engine refuses (`Alias Control 1 refused: id already taken in that group`; probe:
-   `grb-tmp/r2007-swap-probe.mjs`).
+   ref that the engine refuses (`Alias Control 1 refused: id already taken in that group`; a
+   one-off probe showed it and is not in the tree — the fixed primitive is pinned by
+   `packages/engine/test/r2009-view-addsubview-id.test.js`).
    **r2008 closed slice 2** by fixing the primitive instead of working around it: `View_AddSubview`
    now takes upstream's optional third argument and, when it is given, **replaces** the view's
    scripting ref with the new id (GUIScript.cpp:1009–1085's net effect, without the stale twin the
@@ -2739,12 +2746,15 @@ toggleRevealDetails` — **19 members, each one a second copy of a facade bindin
 
 59. **r2112 — verification round: a clean boot, a green classic gate, and the lessons refresh (r2102–r2111).**
     No engine change; the round exists to prove the previous three and to pay rule 17's debt.
-    (a) A BG2:EE boot probe (`grb-tmp/r2112-boot-warnings.mjs`) prints **61 log lines at campaign load, of
-    which exactly four are script-table setup diagnostics** — `Couldn't assign function to action: 37
-followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointres` ×2 — and every one is
+    (a) A BG2:EE boot probe (`grb-tmp/r2112-boot-warnings.mjs`, not in the tree) printed **61 log
+    lines at campaign load, of which exactly four are script-table setup diagnostics** — the four
+    are pinned verbatim in `packages/engine/test/ee-real-data.test.js:519–524` and explained in
+    `r2065-script-bindings-census.test.js`, while the 61-line total is a boot observation a reader
+    can reprint only by booting BG2:EE through `npm run dev` and counting `mainLogger` lines. The
+    four are `Couldn't assign function to action: 37 followpath`, `… override action: 93 leaveareaname`, `… 399 applyspellpointres` ×2 — and every one is
     upstream's own: `Actions.cpp` binds none of the three and `SetupOverrideActions` emits the same text
-    (`GameScript.cpp:1610–1615`). All four already sit in `known-issues.md:31`/`:34`, so the ledger is accurate
-    (FA-82a). (b) The classic gate (`npm run test:data`) is **8294 passed, 0 failed, 0 skipped** — the
+    (`GameScript.cpp:1610–1615`). All four are filed in the ledger (FA-82a, `found-issues-archive.md`), so the ledger is
+    accurate. (b) The classic gate (`npm run test:data`) is **8294 passed, 0 failed, 0 skipped** — the
     r2109–r2111 binding work holds on classic BG2 data, not only on EE (FA-82b). (c) `lessons-learned.md`
     gained its "Round refresh (r2102–r2111)" with the three generic families those rounds produced: the
     accessor-name-is-not-its-type trap (`currentArea` resref vs `getCurrentArea ()` Map, with the test rule

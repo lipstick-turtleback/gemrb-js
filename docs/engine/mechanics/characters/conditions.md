@@ -1,6 +1,6 @@
 # Condition states — stun, hold, panic, feeblemind, web and charm
 
-[Executable tests](../../../tests/characters/conditions.test.js) · [State→script test](../../../tests/characters/conditions.scripts.test.js) · [Modal states](modal-states.md) · [Stat modifiers](stat-modifiers.md)
+[Executable tests](../../../tests/characters/conditions.test.js) · [State→script test](../../../tests/characters/conditions.scripts.test.js) · [Charm limb](../../../tests/characters/conditions.charm.test.js) · [Modal states](modal-states.md) · [Stat modifiers](stat-modifiers.md)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_set_stun_state`,
 `fx_cure_stun_state`, `fx_hold_creature`, `fx_cure_hold_state`),
@@ -12,11 +12,20 @@ follows upstream line for line, IWD2/EE spell-state gates and portrait icons
 included: `fxSetStun` / `fxCureStun`, `fxHoldCreature` / `fxHoldCreatureNoIcon` /
 `fxCureHold`, `fxSetPanic` (the flight is `panicFleeCore` in `boot.js`),
 `fxSetFeeblemind` / `fxCureFeeblemind`, `fxSetWeb` and `fxSetCharmed`. The
-IDS gate is `matchIds` in `core/EffectQueue.js`. Charm (op 5, `FXOpcodes.cpp:1141`)
-flips the target's EA to the caster's side, keeps only the newest charm
-(`countEffects` / `getEffectOrder`), clears actions on first apply, shows the
-charm/dire/controlled strings and sets `SS_DOMINATION` for domination. The charm
-snap-out when the charmer hurts its victim is part of `Actor.refreshEffects`
+IDS gate is `matchIds` in `core/EffectQueue.js`. Charm (op 5,
+`FXOpcodes.cpp:1145–1259`) is refused outright by `SS_BLOODRAGE` or
+`SS_PROTFROMEVIL` (`:1149–1159`) and by a nonzero `Parameter1` that does not
+equal the target's `IE_GENERAL` (`:1161`); it keeps only the newest charm on the
+queue (`countEffects` / `getEffectOrder`, `:1172–1175`) and clears actions on
+first apply only (`:1181`). The EA it writes is not simply "the caster's side":
+two booleans decide it — whether the caster's `IE_EA` is strictly above
+`EA_GOODCUTOFF` (`:1186`, a non-actor caster counts as an enemy) and whether the
+target is `InParty` — giving `EA_CHARMEDPC` / `EA_CHARMED` / `EA_ENEMY` at
+`:1253–1258`. `Parameter2` 1/3 (and 1001/1003) additionally write `EA_ENEMY`
+into the _base_ stat unless the target is in the party (`:1204–1230`), 4/1004
+sets `SS_DOMINATION` (`:1236–1246`), and 5/1005 writes `IE_THRULLCHARM` and
+returns before `STATE_CHARMED` is ever set (`:1248–1252`). The charm snap-out
+when the charmer hurts its victim is part of `Actor.refreshEffects`
 (see [stat modifiers](stat-modifiers.md#refresheffects-tail-limbs)). The
 [executable test](../../../tests/characters/conditions.test.js) parses the
 vendored BG2:EE `effects.ids` for the opcode numbers, dispatches the real
@@ -215,10 +224,14 @@ tests is `STATE_HELPLESS` (`:509`), and op 39 sets that too — so a sleeping
 creature _is_ skipped unless it also carries `SLEEP` without `HELPLESS`, which
 op 39 never produces.
 
-**Stays unpinned.** Op 5 Charm — the handler reads five seams
-(`getCasterObject`, `clearActions`, the `IE_EA` good/evil cutoff, `InParty`,
-the constant-string display) and the engine tests `fxopcodes.test.js` /
-`actor-refresh.test.js` cover it; a chapter sibling would need a caster `Actor`
-plus a queue stub for `countEffects`/`getEffectOrder`, which is the next file
-this page should grow. The `Cure:Hold`-spares-`State:Hold2` quirk and the
+[The charm limb test](../../../tests/characters/conditions.charm.test.js) now
+covers op 5 end to end through the real registry and real Actors: both
+spell-state refusals (with no `ClearActions` on a refused charm), the
+`Parameter1` general filter, all four EA-matrix cells with a literal `EA_ENEMY`
+(255) caster and a literal `EA_GOODCUTOFF` (30) ally, the base-stat write of
+modes 1/3 versus the party-member carve-out, `SS_DOMINATION`, thrall's
+`Modified`-only `EA_ENEMY` (255) with `IE_THRULLCHARM` (149) and no
+`STATE_CHARMED`, the newest-only suppression, and the cached
+`DiceThrown`/`DiceSides` on a re-apply.
+The `Cure:Hold`-spares-`State:Hold2` quirk and the
 `match_ids` table are already pinned by the chapter test.

@@ -39,7 +39,8 @@ if destPoint non-zero: SetPosition(destPoint, true)  # :5467–5468
 if ShouldModifyMorale: SetBase(IE_MORALE, 10)        # :5470
 SetBase(IE_HITPOINTS, 1)                     # :5473
 Stop(); SetStance(IE_ANI_EMERGE)
-# death variable afterwards: HAS_KAPUTZ decrements "{}_DEAD", else the local is zeroed
+# death variable afterwards: with HAS_KAPUTZ **and** APP_DEATHVAR decrement "{}_DEAD" (:5479-5493);
+# with HAS_KAPUTZ clear, zero the local (:5494-5503) - that arm ignores APP_DEATHVAR
 ```
 
 The liveness test reads the **modified** `IE_STATE_ID`, so a death-flagged actor with
@@ -61,8 +62,9 @@ icon. `Cure:LevelDrain` (op 224) only removes those records; the stat
 subtraction undoes itself when the effect leaves the queue, not when the opcode
 runs. None of the three functions reads or writes XP or a class level, and
 `Actor::Resurrect` does not either: the raise restores hit points, state and
-stance, and the comment at `:5505–5509` records that the effect queue is
-deliberately left alone. A drained corpse therefore comes back at 1 HP with its
+stance, and the comment at `:5506–5508` records that the effect queue is
+deliberately left alone (only `ResetCommentTime()` at `:5505` runs after the
+death-variable block). A drained corpse therefore comes back at 1 HP with its
 drain still live; only a Restoration removes it. There is no XP ordering to
 state — [the level-drain test](../../../tests/combat/resurrection.drain.test.js)
 pins the drained/raised stat table, the `min(4 × mod, max − 1)` cap, the

@@ -1,6 +1,6 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js) · [Large-creature targets](../../../tests/combat/attack-resolution.large.test.js)
 
 ## From attack order to swing
 

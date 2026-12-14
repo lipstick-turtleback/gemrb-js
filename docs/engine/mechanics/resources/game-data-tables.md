@@ -41,7 +41,7 @@ at all. Two measured facts on stock BG2:EE (a game KEY read plus the vendored
 | Table      | BG2:EE game KEY                     | GemRB `unhardcoded/bg2ee/`                            | Consequence on stock BG2:EE                                                                                     |
 | ---------- | ----------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `splprot`  | present, 146 rows, default `0xffff` | —                                                     | the game's rows are what `GetSpellProt` answers                                                                 |
-| `monkfist` | present, 40 rows, default `MFIST8`  | —                                                     | reachable only without `fistweap` (see above)                                                                   |
+| `monkfist` | present, 40 rows, default `MFIST8`  | —                                                     | reachable only without `fistweap` (see GetFist below)                                                           |
 | `fistweap` | **absent**                          | present, row `20`, 41 columns, default `FIST`         | the row-20 monk table answers; `monkfist` is not read                                                           |
 | `itemsnd`  | **absent**                          | present, 43 rows, default `*`                         | row 0 (`MISC`) is `GAM_21B GAM_21A * *`: two cells, so `GetSwingCount(0) = 0` and column ≥ 2 misses             |
 | `colors`   | **absent**                          | present, 27 rows, `TOOLTIP` = `0x00000000`            | `PreloadColors` needs the overlay or nothing loads                                                              |
@@ -118,7 +118,11 @@ Pinned by `batch284-gamedata-itemsnd.test.js`:
   `ReadResRefTable`, `QueryField` resolves `*` to the table default, so this works
   because `itemsnd.2da`'s default is `*`.
 - `GetSwingCount` (`GameData.cpp:456–464`) is the row's sound count minus the 2
-  preceding non-swing columns (TAKE/DROP); a missing type yields −2.
+  preceding non-swing columns (TAKE/DROP). Upstream indexes the row unchecked
+  (`ItemSounds[ItemType].size()`, with no `empty()` or range guard), so a type
+  past the table's end is undefined behaviour there; the port substitutes an
+  empty row and reports −2. The −2 is the port's guard, not GemRB's arithmetic,
+  and `batch284-gamedata-itemsnd.test.js` pins it as current behaviour.
 - `GetItemSound` (`GameData.cpp:431–454`) returns the sound at `(itemType, col)`.
   The upstream `ResRef& Sound` out-param + bool become a returned `{ sound, ok }`.
   PST item-animation ids `'1A'..'4A'` remap `itemType` to the last four rows

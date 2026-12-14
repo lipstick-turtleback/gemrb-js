@@ -1,6 +1,6 @@
 # Spell disruption on damage
 
-[Executable tests](../../../tests/magic/spell-disruption.test.js) · [Spellcraft check](../../../tests/magic/spell-disruption.spellcraft.test.js) · [Specification](../index.md) · [Spell casting](spellcasting.md) · [Casting time](casting-time.md)
+[Executable tests](../../../tests/magic/spell-disruption.test.js) · [Spellcraft check](../../../tests/magic/spell-disruption.spellcraft.test.js) · [Miscast chance](../../../tests/magic/spell-disruption.miscast.test.js) · [Specification](../index.md) · [Spell casting](spellcasting.md) · [Casting time](casting-time.md)
 
 `Actor::Damage` calls `GetHit` for positive damage. The hit handler
 can set `InterruptCasting` while the actor has a stored spell target
@@ -62,16 +62,32 @@ The action resolver prefers its explicit resource reference, or
 decodes the numeric spell type and ID. It checks the resulting SPL
 source before the action proceeds. The caller that needs the parsed
 record performs its own lookup and release
-(`GSUtils.cpp:151–165,2236–2263`).
+(`GSUtils.cpp:151–165` is the name resolver; the borrow a caller needs is
+`SpellCore`'s own `gamedata->GetSpell`/`FreeSpell` pair at `:2307,2316,2324,2329,2337,2349`,
+not inside the `:2236–2263` head).
 
 ## Miscast chance and Spellcraft
 
-The priest and wizard miscast chances use unsigned 32-bit addition.
-Deafness and domination modify both. For wizard spells, armor and shield
-penalties are added at five percentage points per point remaining after
-Armored Arcana. Because both terms are `ieDword`, a stored negative
-modifier and an equal positive penalty wrap to a chance of zero
-(`Actor.cpp:2339–2362`, `base + armor * 5` on unsigned values).
+The priest and wizard miscast chances are `Actor::GetSpellFailure`
+(`Actor.cpp:2339–2363`) and use unsigned 32-bit addition throughout.
+Domination adds a flat **100** to either base (`:2342`). Deafness adds
+**20**, and a further **30 on every engine that is not IWD2** — 50 there,
+20 on IWD2, which is what the oracle's own comment says and a per-game
+branch worth remembering (`:2346–2349`). Blink is _not_ in this function;
+its 20 % is a separate effect, says the comment on `:2344`. For wizard
+spells only (`:2349` returns the base untouched otherwise) the total armor
+failure is reduced by the Armored Arcana feat — `armor < feat` pins it to
+zero, else `armor -= feat` — and added at five percentage points per
+remaining point, `return base + armor * 5` (`:2351–2361`). Because both
+terms are `ieDword`, a stored negative modifier and an equal positive
+penalty wrap to a chance of zero: a base of `0xfffffffb` (−5) plus one
+armor point is exactly 0, not −0.
+
+[`spell-disruption.miscast.test.js`](../../../tests/magic/spell-disruption.miscast.test.js)
+pins that block through the real `getSpellFailure`: the mage/priest base
+pair and the wizard-only armor arm, +100 for domination, the 20/50
+deafness split on both sides of `third`, the `armor < feat` threshold and
+the `ieDword` wrap.
 
 The [executable test](../../../tests/magic/spell-disruption.test.js) pins the
 eight rows of the table above against an independent copy of each formula, the
@@ -81,11 +97,14 @@ that found the spell.
 
 IWD2 Spellcraft is a different check with a different gate
 (`Scriptable.cpp:1180–1213`). It runs only when this scriptable is
-third-edition, a caster is passed, that **caster** is hostile
-(`GetStat(IE_EA) > EA_CONTROLLABLE`) and there is an area. The search is
+third-edition, a caster is passed, that **caster** is not party-controllable
+(`GetStat(IE_EA) > EA_CONTROLLABLE`, i.e. neutral or hostile — not the same
+thing as "hostile") and there is an area. The search is
 `caster->Pos` at the caster's own visual range, with
 `GA_NO_DEAD | GA_NO_ENEMY | GA_NO_SELF | GA_NO_UNSCHEDULED`; a
-neighbour with `EA > EA_CONTROLLABLE` (a neutral) is skipped, and so is
+neighbour with `EA > EA_CONTROLLABLE` is skipped — the comment says "disallow
+neutrals from helping the party", and because `GA_NO_ENEMY` already dropped the
+enemies the skip effectively catches the neutrals — and so is
 one whose `GetSkill(IE_SPELLCRAFT) <= 0`. Note the two lookups: the
 _gate_ reads the skill, the _roll_ reads the stat —
 `Roll(1,20,0) + GetStat(IE_SPELLCRAFT)`. The DC is the spell's own

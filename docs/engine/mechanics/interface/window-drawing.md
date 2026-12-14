@@ -1,6 +1,6 @@
 # GUI draw chain — View / Window / WindowManager
 
-[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Fade and frame order](../../../tests/interface/window-drawing.fade.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
+[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Fade and frame order](../../../tests/interface/window-drawing.fade.test.js) · [Disabled-window overlay](../../../tests/interface/window-drawing.overlay.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
 
 Behavioral law for the engine-drawn GUI layer (the CHU/BAM UI path). Ported
 r1017 and extended through r1063; pinned by
@@ -149,7 +149,12 @@ dispatches while the tracking window is still set, and then clears it
 - `Window::DrawAfterSubviews` (Window.cpp:158–168): disabled window →
   `DrawRect(Region(Point(), Dimensions()), ColorBlack, true, HALFTRANS|BLENDED)`
   over the finished subtree — buffer-local, and the scaled size when
-  `scaleBuffer` exists (:162–164).
+  `scaleBuffer` exists (:162–164). Buffer-local is observable: the rect starts at
+  the buffer's (0,0), not at the window's frame origin, which `WillDraw` already
+  consumed with `backBuffer->SetOrigin` (:170–173). Both facts are pixels in
+  [the overlay test](../../../tests/interface/window-drawing.overlay.test.js):
+  a 20×10 window turns rows 0–9 of columns 0–19 to 50 % black on a white buffer,
+  and an 8×6 `scaleBuffer` shrinks that to 8×6.
 - `WindowManager::DrawWindows` (WindowManager.cpp:624–731): the HUD buffer is
   cleared (:627) and an empty stack returns before anything at all (:629–631);
   then the game window (`GAME_WIN`, visible only — `fadeColor` applies as a
@@ -169,7 +174,7 @@ dispatches while the tracking window is still set, and then clears it
   decided while walking the stack: a modal that is not `Borderless` sets it (:670), and
   so does any other visible non-borderless window smaller than the screen in either axis
   (:686–689) — a window as big as the screen needs no frame. The edges come from
-  `WinFrameEdge` (:764–802): `STON` + `08` (800 ≤ w < 1024) or `10` (w ≥ 1024) +
+  `WinFrameEdge` (:764–803): `STON` + `08` (800 ≤ w < 1024) or `10` (w ≥ 1024) +
   `L`/`R`/`T`/`B`, loaded as `ImageMgr` resources and cached per manager (`winframes`,
   WindowManager.h:83, misses included); "if one fails, they all do" (:600–601). Layout:
   `v_margin = (screen.h − left.Frame.h) / 2`, `h_margin = (screen.w − left.w − right.w −
@@ -266,12 +271,23 @@ classic sprite inside a 71×48 frame.
    `gameWin->Draw()` and **below every CHU window** (`WindowManager.cpp:647–649`); the port keeps
    that position, and additionally applies the fade when the host composites the world itself
    (`WindowManager.js:376–379` — a marked port addition, since the fade must cover the host
-   raster too). The `DebugMode::WINDOWS` rect overlay is ported (`:711–725`). Order and flags are
-   pinned by [the fade test](../../../tests/interface/window-drawing.fade.test.js).
-3. TextContainer layout keeps a JS `lines[] + segments[]` model instead of
+   raster too). Order and flags are pinned by
+   [the fade test](../../../tests/interface/window-drawing.fade.test.js).
+3. The two debug overlays are ported and headless: `DebugMode::VIEWS`
+   (`View.cpp:271–304` — blue outside a window, red while the view still needs a draw, green
+   otherwise, on the view's **drawing frame**, not its authored frame) and
+   `DebugMode::WINDOWS`, which comes in two flavours that move in **opposite directions**:
+   `Window::DidDraw` insets the _view_ outlines by 5 (hover, blue) and 10 (tracking, red)
+   around a white focus outline (`Window.cpp:188–203`), while `DrawWindows` outsets the
+   _window_ outlines by +5 (tracking, red) and +10 (hover, white)
+   (`WindowManager.cpp:712–725`). [The debug-overlay test](../../../tests/interface/window-drawing.debug.test.js)
+   pins the view-level pair and the VIEWS colour set as pixels; the manager-level outset pair
+   is pinned with a rect recorder in `packages/engine/test/r1680-wave10-uicore.test.js`, so a
+   mis-signed inset cannot pass both.
+4. TextContainer layout keeps a JS `lines[] + segments[]` model instead of
    upstream's `LayoutRegion` canvas; TextEdit and the editable caret/cursor path
    are ported (r1024).
-4. `View.convertPointFromWindow` used to read its argument as screen-space (the
+5. `View.convertPointFromWindow` used to read its argument as screen-space (the
    root applied the window frame, where `View.cpp:335` returns `p` unchanged),
    with `WindowManager` handing `Window.hitTest`/`dispatchEvent` the raw event
    position instead of converting once as `HIT_TEST` does

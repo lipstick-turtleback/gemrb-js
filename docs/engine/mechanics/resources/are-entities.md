@@ -1,6 +1,6 @@
 # ARE area files and their entity records
 
-[Record layout fixtures](../../../tests/resources/are-entities.test.js) · [Installed-data census](../../../tests/resources/are-entities.records.test.js) · [Shop stock](../../../tests/resources/are-entities.shop.test.js) · [Specification](../index.md) · [Doors](../world/doors.md) · [Fog of war](../world/fog-of-war.md)
+[Record layout fixtures](../../../tests/resources/are-entities.test.js) · [Installed-data census](../../../tests/resources/are-entities.records.test.js) · [The shipped-ARE record census](../../../tests/resources/are-entities.census.test.js) · [Shop stock](../../../tests/resources/are-entities.shop.test.js) · [Specification](../index.md) · [Doors](../world/doors.md) · [Fog of war](../world/fog-of-war.md)
 
 Ground truth: `plugins/AREImporter/AREImporter.cpp` (GemRB master). The header
 offsets and every record field below are pinned byte-exactly by

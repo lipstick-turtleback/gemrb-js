@@ -355,21 +355,21 @@ C++ side: `Window`/`View`/`Control` widgets with a `GameControl`
 (`MapControl` viewport: camera, selection, walking cursor, targeting) and a
 GUI-scripting boundary (`ScriptEngine` plugin, `core/ScriptEngine.h:65`):
 all game logic is exposed to Python (`GUIScripts/bg2/*.py`), which drives
-windows through the `GemRB` module — the method table `GemRBMethods`
-(`plugins/GUIScript/GUIScript.cpp:12810`), whose rows name the 278 distinct
-functions; `GetSprite` is registered twice in a row (`:12934–12935`), a
-duplication in the table rather than a second function. Events fired from the
-engine (`EF_CONTROL`, `EF_SELECTION`, …, `core/Interface.h`) call into Python.
+windows through the `GemRB` module — two `PyMethodDef` tables,
+`GemRBMethods` and `GemRBInternalMethods` (`plugins/GUIScript/GUIScript.cpp:12810`,
+`:13034`), where one row is registered twice. Events fired from the engine
+(`EF_CONTROL`, `EF_SELECTION`, …, `core/Interface.h`) call into Python.
 
 This is GemRB's biggest _architectural deviation_ from the original engine
 (where the GUI was native, script-driven by `GUIEDIT`/`CHU`/`TURBO`-like
 mechanisms). For the port: widgets + game controls in JS, the CHU/CHUv2 GUI
 layout tables parsed as data, and the Python layer replaced by direct JS — the
 `PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2939`) carries one plain
-function per distinct name of `GemRBMethods`, so a GUIScript that calls an
-unbound name fails at the call site rather than in a Python runtime. The two
-name sets are equal as this is written; **no gate compares them**, so treat that
-as a measurement and not a guarantee. Behavioral equivalence matters only for
+function per distinct name of those tables, so a GUIScript that calls an
+unbound name fails at the call site rather than in a Python runtime. The row
+counts, the duplicated row and the name-set equality in both directions are
+[the GUIScript bindings page](mechanics/interface/guiscript-bindings.md), which
+pins them. Behavioral equivalence matters only for
 **what the scripts can observe** (what actions they get, when scripts run,
 what GUI state gets saved).
 

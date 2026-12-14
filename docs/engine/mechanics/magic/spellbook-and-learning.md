@@ -60,7 +60,7 @@ falls through to the next.
 | Step | Condition                                                             | Outcome                                                                | Cite       |
 | ---- | --------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------- |
 | 1    | `!(flags & LS_MEMO)` and `HaveSpell(name, 0)`                         | `LSR_KNOWN` (1) — only a _known_ copy counts, a memorized one does not | :6407–6411 |
-| 2    | `GetSpell(name)` is null                                              | `LSR_INVALID` (2)                                                      | :6413–6416 |
+| 2    | `GetSpell(name)` is null                                              | `LSR_INVALID` (2)                                                      | :6412–6416 |
 | 3    | `spell->SpellType == IE_SPL_INNATE`                                   | `flags` ORed with `LS_MEMO`: innates are always memorized              | :6418–6421 |
 | 4    | `LS_STATS` set **and** `CFGCache.gameDifficulty > Difficulty::Normal` | draw `LuckyRoll(1, 100, 0)`                                            | :6425–6427 |
 | 5    | …and `!third`, `GetKitIndex(kit)`, `spell->PrimaryType`               | `kit == 1 << (PrimaryType + 5)` → `roll += 15`, else `roll -= 15`      | :6430–6436 |

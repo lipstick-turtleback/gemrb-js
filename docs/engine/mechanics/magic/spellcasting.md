@@ -1,6 +1,6 @@
 # 4. Spells, saving throws, and effects
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/magic/spellcasting.test.js) · [Cast-time pin](../../../tests/magic/spellcasting.cast.test.js) · [Save arithmetic](../../../tests/magic/spellcasting.saves.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/magic/spellcasting.test.js) · [Cast-time pin](../../../tests/magic/spellcasting.cast.test.js) · [Spell/SpellCast split](../../../tests/magic/spellcasting.split.test.js) · [Save arithmetic](../../../tests/magic/spellcasting.saves.test.js) · [Casting time](casting-time.md) · [Effects](effects.md) · [Split spells](../../../tests/magic/spellcasting.split.test.js)
 
 ## Learning, preparing, and spending spells
 
@@ -11,7 +11,7 @@ usable flag controls whether it can be cast. Casting with depletion
 spends a usable copy. Sorcerer-style books also spend the shared
 level pool. Rest recharges prepared copies and rebuilds spontaneous
 memory. Arcane spell selection, priest access, and learning from
-scrolls have different eligibility paths. `core/Spellbook.cpp:281–301,459–495,746–763,853–869`,
+scrolls have different eligibility paths. `core/Spellbook.cpp:281–301,459–501,746–763,853–872`,
 `GUIScripts/Spellbook.py:515–675,706–775,860–896`.
 
 **grb-js.** `core/Spellbook.js` is the ported spellbook: known spells,
@@ -32,44 +32,74 @@ the class/kit eligibility paths are the GUIScripts side
 
 ## Script casting and impact
 
-A spell action resolves a resource from its numeric spell identifier
-or explicit resref, selects the extended header for caster level,
-and may walk into range. GemRB's cast time is one `if`, not a clamp of a
-single expression:
+A cast is an action, not a function call: `SpellCore` starts it, `CastSpell(Point)` gates it,
+`SpellCast` computes the delay and applies the feature block, and only the arrival of the countdown
+finishes it. The ladder, with the span for each rung (`core/GameScript/GSUtils.cpp` and
+`core/Scriptable/Scriptable.cpp`):
 
-```
-ct = header->CastingTime                          # Scriptable.cpp:1360
-if actor:
-    fx  = fxqueue.HasEffectWithParam(CastingSpeedModifier, 2)
-    max = fx ? fx->Parameter1 : 1000              # :1366–1368
-    if max < 10 and ct > max: ct = max            # cap arm: mental speed skipped
-    else:                     ct -= Modified[IE_MENTALSPEED]   # :1373
-    ct = clamp(ct, 0, 10)                         # :1375
-ticks = ct * round_size / 10                      # :1379, integer division
-```
+1. **Resolve the resref** — from the action's numeric spell id or its explicit resref
+   (`GSUtils.cpp:2255–2265`); an IWD2 marked spell uses `objects.LastMarkedSpell` instead
+   (`:2245–2253`). The result is stored in `SpellResRef` (`:2262`, `:2421`) and is the cast's
+   identity from here on.
+2. **Resolve the level** — `SC_SETLEVEL` takes it from the action: `int0Parameter` when the action
+   named a resref, `int1Parameter` when it named a spell id (`:2269–2276`). Zero means "use the
+   caster's level", and it is resolved lazily at cast end, per spell type (`:954–961`).
+3. **Cheap gates, in order** — an immobile sender releases the action (`GSUtils.cpp:2281–2285`); a target that
+   cannot be seen (invisible, not active-and-visible, or `IE_AVATARREMOVAL`) releases with
+   `targetunreachable` (`:2304–2320`); range and line of sight walk the caster closer and return
+   (`:2321–2340`); the modal is cleared and the caster faces the target (`:2342–2349`).
+4. **`SC_AURA_CHECK`** — with a dirty aura the action simply returns and is retried next tick
+   (`:2352`), never released (see [casting time](casting-time.md) for the cooldown itself).
+5. **`CastSpell(Point)`** — `HandleCastingStance` refuses a spell the caster does not know or have
+   memorized (`:1269–1272`, `:1306–1309`), `CanCast` runs the concentration-side checks
+   (`:1099–1181`), then `CheckWildSurge` may replace or abort the spell (`:1425–1494`).
+6. **`SpellCast`** — the delay and the feature block ([casting time](casting-time.md) owns the
+   arithmetic).
+7. **The countdown** — `SpellCore` stores the returned duration in `CurrentActionState` and clears
+   its own first-tick flag (`:2375–2379`); every later tick takes the other arm
+   (`:2364–2365`) and decrements it by one. The cast resolves on the tick the counter reaches
+   zero, when the same function calls `CastSpellEnd` (stored actor target) or `CastSpellPointEnd`
+   (`:2392–2397`), which fire the projectile and the `spellcast*` triggers. An instant cast has
+   duration 0 and finishes inside the call that started it.
 
-Two independent knobs. `Parameter2 == 2` only _selects_ the
-`CastingSpeedModifier` record — it is the mod type the handler also passes to
-`NewStat`, so that one record both rewrites `IE_MENTALSPEED` and caps the cast
-time at `Parameter1` (`FXOpcodes.cpp:5557–5563`; see
-[casting time](casting-time.md)). **`Parameter1` is the cap**, and the cap
-applies solely while it is below 10 and below the header time — and when it
-does, mental speed is not subtracted at all. Otherwise `IE_MENTALSPEED` is
-subtracted, so a negative value _lengthens_ the cast. Instant variants skip
-the countdown (`duration = 0`, `:1380–1382`). The port implements both arms
-(`core/Scriptable/Scriptable.js:1250–1310`; `Scriptable.cpp:1346–1390`), and
-[`spellcasting.cast.test.js`](../../../tests/magic/spellcasting.cast.test.js)
-pins the branch as a vector: `4 / mental 2 → 18`, `4 / mental −3 → 63`,
-`4 + cap 2 / mental 3 → 18` (not 9), `4 + cap 12 / mental 1 → 27`, and the
-clamp at `40 → 90`.
-`round_size` is the game's own ini value: **90** ticks on BG2:EE (`round_sec`
-6 at 15 Hz, `Interface.h:98–106`), so a casting time of N ≤ 10 is N × 9 ticks.
-Depleting script casts spend the copy through the spellbook
-(`directlyCastSpell(..., deplete)`, `boot.js:5137`), and dead-magic, indoor
-restrictions, silence and concentration run through the same
-`CanCast`/`SpellCore` gates as the GUI. `core/Spell.cpp:62–75`,
-`core/GameScript/GSUtils.cpp:2236–2403`,
-`core/Scriptable/Scriptable.cpp:1100–1169,1346–1390`.
+Two consequences a reader usually gets wrong. First, the countdown is _action state_, not a timer
+inside `SpellCast`: `SpellCast` returns a number and never schedules anything. Second, the argument
+`CastSpell*End` receives is named `keepStance` upstream, but `SpellCore` passes its `SC_INSTANT`
+flag (`:2394`, `:2397`), so "instant" also means "keep the stance and stay silent".
+
+### The `Spell` record and `Scriptable::SpellCast`
+
+`Spell` is the decoded SPL file; `Scriptable::SpellCast` is the engine step that turns it into a
+cast. They are separated by a **copy**: `SpellCast` fetches the cached record and clones it before
+using it (`:1348–1349`), and releases the cache reference at the end (`:1411`). The copy is not
+defensive style — `Spell::GetEffectBlock` rewrites the records it is handed
+(`Effect& fx = features->at(i)`, then `fx.CasterLevel`, `fx.Duration`, `fx.SourceFlags`,
+`fx.Target`, `Spell.cpp:216–284`), so a second cast of the same spell would otherwise start from a
+record the first one already rewrote (an unknown target already forced to preset, `:265–270`). The
+port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1098–1107`) and
+[`spellcasting.split.test.js`](../../../tests/magic/spellcasting.split.test.js) pins the observable
+law: two casts of one cached record leave it byte-for-byte unchanged.
+
+### Cast time
+
+`ct = header->CastingTime`, capped by a `CastingSpeedModifier` record with `Parameter2 == 2`,
+reduced by the signed `IE_MENTALSPEED`, clamped to `[0, 10]`, then
+`ticks = ct × round_size / 10` (`:1360–1379`). Two independent knobs share one record:
+`Parameter2 == 2` _selects_ the record (it is also the mod type the handler passes to `NewStat`),
+and `Parameter1` is the cap — the cap applies only while it is under 10 and under the header time,
+and when it does, mental speed is not subtracted at all (`FXOpcodes.cpp:5557–5563`).
+[casting-time.md](casting-time.md) owns the derivation of `round_size` (**90** ticks on BG2:EE,
+from the vendored `unhardcoded/bg2/gametime.2da` — the retail install ships none) and its pin;
+the vectors are `4 / mental 2 → 18`, `4 / mental −3 → 63`, `4 + cap 2 / mental 3 → 18` (not 9),
+`4 + cap 12 / mental 1 → 27`, and the clamp at `40 → 90`
+([`spellcasting.cast.test.js`](../../../tests/magic/spellcasting.cast.test.js)).
+Depleting script casts carry `SC_DEPLETE` into `CastSpell` (`GSUtils.cpp:2367`), and the spend
+happens in `Actor::HandleCastingStance`: with `deplete` set it asks
+`spellbook.HaveSpell(resref, HS_DEPLETE)` — the flag that spends one memorized copy — and refuses
+the cast when that fails, except under 3E rules (`Actor.cpp:4201–4213`). Concentration is not decided here: the damage/threshold side is
+[spell-disruption.md](spell-disruption.md)'s, and the gate that consumes it is
+`InterruptSpellcasting` (`GSUtils.cpp:2191–2233`), called from `SpellCore` between the cast and its
+completion (`:2380`, `:2386`) and from `CanCast` (`:1099–1181`) before it.
 
 `SpellResRef` is the cast's identity and it outlives the action that set it:
 `SpellCore` writes it when the action starts (`GSUtils.cpp:2262,2421`),
@@ -150,12 +180,13 @@ a record explicitly. `core/EffectQueue.cpp:1127–1280`,
 | Poison, cures, and regeneration        | Poison's modulo gate, deduplication, poison resistance and cure, opcode 98 regeneration cadence, and Constitution regeneration when the table exists. [Poison](../items/equipment-effects.md#11-opcode-25--statepoisoned-fx_set_poisoned_state) · [Regeneration](../items/equipment-effects.md#6-opcode-98--regeneration-fx_set_regenerating_state) |
 | Opening cutscene effects               | Position-aware Dimension Door, IDS-gated Disintegrate, spell hit visuals, and PlaySound are exercised in the opening slice. [Opening effects](effects.md#opening-effects-on-the-bg2-demo-disc)                                                                                                                                                      |
 
-The supported opcode set lives in the
-[handler registry](../../../../packages/engine/src/plugins/FXOpcodes/handlers.js).
-A decoded effect is only executable when it has a handler. Specialist
-save modifiers, full spell-defense and dispel interactions, area
-projectiles, and broad retail spell coverage are tracked in
-[remaining coverage](../verification/migration-map.md).
+The executable opcode set is the
+[handler registry](../../../../packages/engine/src/plugins/FXOpcodes/handlers.js): a decoded
+effect runs only when a descriptor exists for its number, and the port logs the opcode it skipped
+when none does (`core/EffectQueue.js:1221`). The registry's shape, the descriptor flags and the
+opcode tables are [effects.md](effects.md)'s; how much of the retail corpus that covers is a
+measurement, so this page points at [port-status.md](../../port-status.md) instead of quoting a
+number.
 
 The save arithmetic of §"Saving throws, probability, and resistance" is pinned
 by [`spellcasting.saves.test.js`](../../../tests/magic/spellcasting.saves.test.js)

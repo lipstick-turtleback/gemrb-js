@@ -1,6 +1,6 @@
 # Projectiles — the law
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/projectiles.test.js) · [BG2:EE projectile indices](../../../tests/magic/projectiles.bg2ee.test.js) · [Server and motion](../../../tests/magic/projectiles.motion.test.js) · [Effect queue](effects.md) · [Time Stop](time-stop.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/projectiles.test.js) · [BG2:EE projectile indices](../../../tests/magic/projectiles.bg2ee.test.js) · [Server and motion](../../../tests/magic/projectiles.motion.test.js) · [Travel state](../../../tests/magic/projectiles.travel-state.test.js) · [Effect queue](effects.md) · [Time Stop](time-stop.md)
 
 Ported behavior for `.PRO` resources and the `Projectile` runtime. Sources dug
 from the GemRB checkout: `core/Projectile.cpp`, `core/Projectile.h`,
@@ -44,7 +44,7 @@ resref (the BG2 demo disc ships 154 such rows; the retail BG2:EE install ships
 (`0x1fff`, `:21`) ignored — a row that high sizes nothing and lands nowhere,
 pinned in [`projectiles.motion.test.js`](../../../tests/magic/projectiles.motion.test.js).
 `areapro.2da` feeds the hardcoded explosion rows (`explosions[]`, read at
-`:59–75` and applied over a `.pro`'s own fields at `:147–185`). The table is in
+`:59–75` and applied over a `.pro`'s own fields at `:150–190`). The table is in
 neither game's `chitin.key`, but GemRB ships one per game type and mounts
 `unhardcoded/<GameType>` as its own resource source (`Interface.cpp:421–422`) —
 so **both** local installs do load it: `unhardcoded/bg2/areapro.2da` and
@@ -239,33 +239,54 @@ The path carries one node per pixel. Per call:
 
 ## 6. Impact: `GetNextTravelState` → `Payload` → `ProcessEffects`
 
-`GetNextTravelState()` (`core/Projectile.cpp:555–613`):
+`GetNextTravelState()` (`core/Projectile.cpp:555–612`) is a straight-line
+ladder of eight tests, in this order:
 
-1. `Target` set but the actor is gone → `EXPIRED` (no payload).
-2. `TRAVELLING` + `PEF_DELAY` + `extensionDelay` → countdown, stay.
-3. `Extension` present → `EndTravel()` (:633–646: stop sound; `PAF_TRIGGER` →
-   `AWAITING_TRIGGER` else `EXPLODING` — **area projectiles, out of scope
-   this round, §8**).
+1. `Target` set but the actor is gone → `EXPIRED` (no payload, `:557–562`).
+2. `TRAVELLING` + `PEF_DELAY` + `extensionDelay` → countdown, `UpdateSound()`,
+   stay (`:564–568`). The gate tests the _delay_, so the tick that brings it to
+   zero fires the payload below.
+3. `Extension` present → `EndTravel()` (`:571–573`; `:633–647` is
+   `StopSound(); UpdateSound();` then `PAF_TRIGGER` → `AWAITING_TRIGGER` else
+   `EXPLODING` — **area projectiles, out of scope this round, §8**).
 4. Otherwise (no extension), `state == TRAVELLING` → `PEF_DEFSPELL` →
-   `ApplyDefault()` (cast the namesake spell at the caster, `:518–526`);
-   stop arrival sound; `Payload()`; `state = HIT`.
-5. `HIT` (no extension, no `extensionDelay`) → `EndTravel()` → `EXPIRED`.
+   `ApplyDefault()` (cast the namesake spell at the caster, `:518–526`); stop
+   the arrival sound _only if one is set_ (`:581`); `Payload()` (`:582`);
+   `state = HIT` (`:584`).
+5. `PEF_FREEZE` + `extensionDelay` → countdown, `UpdateSound()` on each hovered
+   tick, stay (`:589–595`). The flag's header comment is the intent: "stay
+   around (ice dagger)", "recommended only for child projectiles as the
+   projectile won't go away on its own" (`:587–588`, `Projectile.h:67`).
+6. `HIT` + `extensionDelay` → countdown, stay (`:598–601`) — the same countdown
+   _without_ the sound refresh, which is the only way a test can tell the two
+   arms apart in a real state.
+7. `PEF_FADE` → clear `PTF_TINT` and decrement `tint.a`, stay while it is
+   non-zero (`:603–609`). `tint.a` is an `ieByte`, so the decrement **wraps**:
+   an alpha of 0 becomes 255 and buys the projectile another 255 ticks. The
+   header pairs the flag with the freeze (`Projectile.h:88`).
+8. `EndTravel()` — with no extension that is `EXPIRED` (`:611`).
 
 So an extensionless projectile delivers its payload on arrival, sits one tick
-as `HIT`, then expires.
+as `HIT`, then expires — unless it is frozen or fading, in which case the
+`extensionDelay`/`tint.a` counters keep it alive. All eight tests are pinned by
+[`projectiles.travel-state.test.js`](../../../tests/magic/projectiles.travel-state.test.js).
 
 `Payload()` (`core/Projectile.cpp:411–493`):
 
 - `Shake` → screen shake (display, not modeled).
-- No `effects` and no `successSpell`/`failureSpell` → return.
+- The early return is `if (!(effects || !successSpell.IsEmpty() || (!Target &&
+!failureSpell.IsEmpty()))) return;` (`:419`), i.e. an **empty** effect queue is
+  rescued by a `successSpell`, or by a `failureSpell` **only when there is no
+  `Target`** — a `failureSpell` on a targeted, effectless projectile never
+  fires, which is what the static limb below can never reach.
 - `PEF_CONTINUE` → `effects` are cleared (they were spent during travel).
 - Payload target: `Target` actor → else `FakeTarget` → else the `Caster`
   actor; none of them exists → drop the effects.
 - Owner for ApplySpell purposes: the caster's `Scriptable`, falling back to
   the target.
-- `FailedIDS(target) && !target->TouchAttack(this)` → `ApplySpell(failureSpell,
-...)` (as point if there was no `Target` actor) and return.
-- Else: `successSpell` non-empty → `ApplySpell(successSpell, target, owner)`;
+- `FailedIDS(target) && !target->TouchAttack(this)` (`:462`) → `ApplySpell(failureSpell,
+..., Level)` (as a point spell if there was no `Target` actor) and return (`:462–471`).
+- Else (`:473–476`): `successSpell` non-empty → `ApplySpell(successSpell, target, owner, Level)`;
   `PEF_RGB` → color modulation (display); then `ProcessEffects(projQueue,
 Owner, target, true)` and `AddAllEffects(target, Destination)` — the queue
   lands in the target's effect queue on the next actor refresh (the
@@ -311,7 +332,8 @@ Area extensions are **ported** (r1219, verified r1468):
   `AWAITING_TRIGGER`/`EXPLODING`/`EXPLODING_AGAIN`/`BURNING_DOWN`,
   `checkTrigger` + `getNextExplosionState` (`core/Projectile.cpp:1715–1805`),
   `initExplodingPhase1` (`:1490–1557`), `spawnChildren`/`spawnFragments`
-  (`:1600–1660`, `:1476–1489`), `secondaryTarget` and the `SetScreenShake`
+  (`:1675–1713`, `:1476–1489`; the per-child body is `SpawnChild`, `:1560–1674`),
+  `secondaryTarget` and the `SetScreenShake`
   limb, plus `InCone` (`:1121`) for the cone shapes. `Update` keeps upstream's
   frozen gate (`core->IsFreezed`, `:1315–1318`) and timestop gate
   (`PTF_TIMELESS`, `:1320–1323`).
@@ -342,10 +364,11 @@ Known gaps (display-side, host seams per rule 5):
   this is a correction of the round-3 deviation, not a new one.
 
 Everything else in `Projectile.cpp` is ported and exercised: `PEF_LINE`/
-`PEF_CONTINUE` (`lineTarget`, `:1034–1120`), `PEF_BOUNCE` (`:672`), fragments
-(`spawnFragments`, `:1476–1489`), `PEF_CURVE`/`PEF_FALLING` (`:1617`, `:1111`),
-`FailedIDS` + `touchAttack` (`:388–410`, `:849`), `ApplyDefault` (`:518–526`)
-and the `successSpell`/`failureSpell` limbs (`:850–861`).
+`PEF_CONTINUE` (`lineTarget`, `:1034–1119`), `PEF_BOUNCE` → `GL_REBOUND` in the
+path call (`:830`), fragments (`spawnFragments`, `:1476–1489`),
+`PEF_CURVE`/`PEF_FALLING` (`Setup`, `:182`, `:229–232`), `FailedIDS`
+(`:388–410`) and its `TouchAttack` gate (`:462`), `ApplyDefault` (`:518–526`)
+and the `successSpell`/`failureSpell` limbs (`:462–476`).
 
 ## Missile sound law — PSF.SOUND2 (round 1219, corrected)
 
@@ -371,7 +394,7 @@ unset; `UpdateSound` marks it after the respawn (:547). Pinned in
 
 ## Explosion/state batch census (round 1219, verified)
 
-- `LineTarget` (:1034–1102): null-effects guard (:1041); orient-group sweep;
+- `LineTarget` (:1034–1119): null-effects guard (:1041); orient-group sweep;
   actor within 1px of the segment (`PersonalLineDistance`, Core.cpp:115–146);
   prev/next same-orient skips for hits before/after the group (:1075–1083);
   `CheckImmunity <= 0` skips (:1085); the queue is **copied by value**

@@ -1,6 +1,6 @@
 # Thieving law (lockpicking, bashing, traps, pickpocket)
 
-[Executable tests](../../../tests/characters/thieving.test.js) · [Stock BG2:EE strength tables](../../../tests/characters/thieving.bg2ee.test.js) · [Actor-side skills](../../../tests/characters/thieving.skills.test.js) · [Modal states](modal-states.md)
+[Executable tests](../../../tests/characters/thieving.test.js) · [Stock BG2:EE strength tables](../../../tests/characters/thieving.bg2ee.test.js) · [Actor-side skills](../../../tests/characters/thieving.skills.test.js) · [Message indices](../../../tests/characters/thieving.strings.test.js) · [Modal states](modal-states.md)
 
 The live engine routes the GUIW Thieving action through `core/GUI/GameControl.js`
 and `core/GameScript/ActionLinks.js`. Locks and traps resolve in
@@ -397,12 +397,21 @@ XP_LEARNSPELL=2 XP_PICKPOCKET=3` (`XP_PICKPOCKET` is a GemRB extension).
 - Demo XPBONUS.2DA: 3 rows; PICK_LOCK L1=250 (L6–10=400, L11–15=950,
   L16–30=1550); DISARM_TRAP L1=**1000**; LEARN_SPELL unused here.
 - `STRINGS.2DA` is POSITIONAL by `HCStrings` index (`DisplayMessage.cpp:45–75,
-113–121`, enum in `includes/strrefs.h`: DoorLocked 2, ContLocked 4,
-  NotPickable 67/68, LockpickDone 71, LockpickFailed 72, PickpocketDone 79,
-  None 80, Fail 81, Evil 82, DisarmDone 86, DisarmFail 87, BashDone 88,
-  Fail 89, ContBashDone 90, Fail 91, InventoryFull 110,
-  PickpocketInventoryFull 185, TrapFound 189). Demo map: 15874/16517/16518/
-  10072/55369/10069/10068/16520/1608/9916/9914/61794/32879/16519.
+113–121`; enum `includes/strrefs.h:21–215`, values counted from `Scattered = 0`):
+  `DoorLocked` 2, `ContLocked` 4, `DoorNotPickable` 67, `ContNotpickable` 68 (the
+  enum's own spelling: capital N, lowercase p), `LockpickDone` 71,
+  `LockpickFailed` 72, `PickpocketDone` 79, `PickpocketNone` 80,
+  `PickpocketFail` 81, `PickpocketEvil` 82, `PickpocketArmor` 83,
+  `DisarmDone` 86, `DisarmFail` 87, `DoorBashDone` 88, `DoorBashFail` 89,
+  `ContBashDone` 90, `ContBashFail` 91, `InventoryFull` 110,
+  `PickpocketInventoryFull` 185, `TrapFound` 189. There is no `HCStrings.None`,
+  `.Fail`, `.BashDone` or bare `.NotPickable` — those names never existed, and
+  [the strings test](../../../tests/characters/thieving.strings.test.js) pins the
+  twenty literals above, the enum's contiguous 0–200 block and the absence of the
+  old names. The TLK numbers a shipped `strings.2da` maps these indices to are
+  **not** pinned: reading them needs a mounted game plus `TableMgr`, which no docs
+  test builds, so the fourteen-number "demo map" this bullet used to print is
+  gone — it did not cover the eighteen indices it claimed to.
 
 ## Equip-slot layout (FindStealableItem skip set)
 
@@ -453,7 +462,7 @@ skill.
 is dead there) and the DEX row keyed by `Modified[IE_DEX]` (`:11339`). Each
 lookup is skipped when the first row is narrower than `col` (`:11329`, `:11342`),
 and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
-hardcoded +20 pickpocket, off-3ed only (`:3132–3134`). The block is PC-only (the
+hardcoded +20 pickpocket, off-3ed only (`:3132–3133`). The block is PC-only (the
 `RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
 data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4538`, read at
 `Actor.js:7185`; arrays of rows, row[0] =

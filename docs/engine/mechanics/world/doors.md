@@ -1,6 +1,6 @@
 # Door open/close law
 
-[Executable tests](../../../tests/world/doors.test.js) · [Overlay swap and tile index](../../../tests/world/doors.overlay.test.js) · [Containers](containers.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/doors.test.js) · [Door census](../../../tests/world/doors.census.test.js) · [Overlay swap and tile index](../../../tests/world/doors.overlay.test.js) · [Containers](containers.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
 
 **Implementation:** `packages/engine/src/core/Scriptable/Door.js`
 (`Door.cpp`: `SetDoorOpen`, `UpdateDoor` with its searchmap repaint,
@@ -128,8 +128,10 @@ The initial load ends with `door->SetDoorOpen(door->IsOpen(), false, 0)`
 (`AREImporter.cpp:1628–1632`) and the day/night tileset swap
 (`AREImporter::ChangeMap`, `AREImporter.cpp:370, 423–429`) repeats it as `oldOpen = door->IsOpen(); SetTiles(...);
 SetDoorOpen(oldOpen, false, 0)` — i.e. **each door is toggled into its OWN
-authored state**; a `DOOR_OPEN`-authored door boots open (demo census: 31 of
-831 doors). `IsOpen()` inverts the raw `DOOR_OPEN` bit for PST's
+authored state**; a `DOOR_OPEN`-authored door boots open (demo census, re-measured 2026-12-14: 31 of
+831 door records across 356 areas — pinned by
+[`doors.census.test.js`](../../../tests/world/doors.census.test.js), which also pins the
+`Door.h:18–34` bit words). `IsOpen()` inverts the raw `DOOR_OPEN` bit for PST's
 `REVERSE_DOOR` (`Door.cpp:163–170`).
 **addTrigger defaults true**, so every booted door queues
 `trigger_harmlessclosed` (0x9e) / `trigger_harmlessopened` (0x9d) on

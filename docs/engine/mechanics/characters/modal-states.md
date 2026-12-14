@@ -1,6 +1,6 @@
 # Modal ability state machine
 
-[Executable tests](../../../tests/characters/modal-states.test.js) · [Enter/leave side effects](../../../tests/characters/modal-states.feedback.test.js) · [Condition states](conditions.md) · [Stat modifiers](stat-modifiers.md)
+[Executable tests](../../../tests/characters/modal-states.test.js) · [Enter/leave side effects](../../../tests/characters/modal-states.feedback.test.js) · [Turn undead](../../../tests/characters/modal-states.turn.test.js) · [Condition states](conditions.md) · [Stat modifiers](stat-modifiers.md)
 
 Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 :6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, the live
@@ -194,29 +194,38 @@ IE_TURNUNDEADLEVEL (:3688–3695).
 - turnlevel 0 / dead cleric / cleric invisible to the target → return (the
   `!turnlevel` guard at :5394, then `CanSee(cleric, this, true, GA_NO_DEAD)` at
   :5399).
-- evilcleric = `GameScript::ID_Alignment(cleric, AL_EVIL)` at :5404 — the `IE_ALIGNMENT`
+- evilcleric = `GameScript::ID_Alignment(cleric, AL_EVIL)` at :5405 — the `IE_ALIGNMENT`
   law/chaos and good/evil nibbles, **not** an EA cutoff (`ID_Allegiance` is the EA test;
-  `core/GameScript/Objects.cpp:1204–1218`); level = target level (:5408);
-  turnlevel += RAND(0,3) (:5409).
+  `core/GameScript/Objects.cpp:1204–1218`); level = target level (:5409);
+  turnlevel += RAND(0,3) (:5410).
 - non-undead (GENERAL ≠ GEN_UNDEAD=4): only an evil cleric with a paladin level
-  turns; at/above paladinLevel + TURN_DEATH_LVL_MOD → panic (:5412–5424).
+  turns; at/above paladinLevel + TURN_DEATH_LVL_MOD → panic (:5412–5427) — the **death**
+  margin is that branch's panic threshold; TURN_PANIC_LVL_MOD is never read for a
+  non-undead.
 - undead: AddTrigger(TRIGGER_TURNEDBY=0x8); at/above level + TURN_DEATH_LVL_MOD(7)
   → an evil cleric controls (control_creature op 241, the charm handler, GEN_UNDEAD
   gate + dire-charm Parameter2=3, 10 rounds, :5434–5446 — landed round 289), a good
-  cleric destroys (:5446); at/above level + TURN_PANIC_LVL_MOD(3) → panic (:5449).
+  cleric destroys (:5448); at/above level + TURN_PANIC_LVL_MOD(3) → panic (:5449–5451).
 
 The death/panic modifiers are miscrule.2da TURN_DEATH_LVL_MOD=7 /
 TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fx_set_panic_state
-(op 24, `FXOpcodes.cpp:71`, registered as `State:Panic` at `:476`; port
-`fxSetPanic`, `handlers.js:3418`). ControlCreature (op 241, effects.ids 0xf1)
-maps to the same fx_set_charmed_state handler as op 5: `State:Charmed` is
-registered at `FXOpcodes.cpp:720` and `ControlCreature` at `:737` with the
-comment "same as charm" — the port registers both on `fxSetCharmed`
+(op 24, declared `FXOpcodes.cpp:71`, registered as `State:Panic` at `:737`; port
+`fxSetPanic`, `handlers.js:3418`, registered at `handlers.js:6193`). ControlCreature (op 241, effects.ids 0xf1)
+maps to the same fx_set_charmed_state handler as op 5: `ControlCreature` is
+registered at `FXOpcodes.cpp:476` with the comment "same as charm" and
+`State:Charmed` at `:720` — the port registers both on `fxSetCharmed`
 (`handlers.js:6056–6057`). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
 `actor-verify.test.js` pins its gates.
 
-**Stays unpinned.** Turn undead's resolution (`Actor::Turn`,
-`Actor.cpp:5387–5453`) is described above but no docs test drives it: it needs
-a cleric actor with an alignment, the target's level/paladin level, `CanSee`
-and a `miscrule.2da` fixture for the two level modifiers. The engine test
-`packages/engine/test/actor-verify.test.js` pins its gates.
+[The turn test](../../../tests/characters/modal-states.turn.test.js) drives
+`Actor.turn` on real Actors with a synthetic visible-area map and a stubbed
+level, one case per branch: the `!turnlevel` no-op (no trigger at all), the
+undead death margin, the evil cleric's `ControlCreature` effect (opcode 241,
+`Parameter1` `GEN_UNDEAD`, `Parameter2` 3, `Duration` `round_sec × 10`), the
+panic margin, the below-margin silence where only `TRIGGER_TURNEDBY` is written,
+and the paladin branch in both alignments plus a paladin with no levels. Every
+margin is chosen so all four `RAND(0,3)` values take the same branch, so the
+real RNG needs no seeding. What it cannot reach: `fx_turn_undead`'s
+`IE_NOTURNABLE`/self-target gate and its `Parameter1` override
+(`FXOpcodes.cpp:3685–3696`) are a separate handler, and the visible-area map is a
+stub — `CanSee`'s own range/LOS rules are pinned on the script pages, not here.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the Actor side of characters/thieving.md: GetSkillBonus
 // (Actor.cpp:11320–11351), the RefreshPCStats thieving block (:3128–3143) with
-// its `!third` columns and the tiefling +20 (:3132–3134), and the 3ed GetSkill
+// its `!third` columns and the tiefling +20 (:3131–3133), and the 3ed GetSkill
 // mapping (:10397–10419). The five skilldex values are distinct powers of two,
 // so every delta names the column that produced it.
 import assert from "node:assert/strict";
@@ -94,7 +94,7 @@ test("RefreshPCStats adds each column to its own stat, and 3ed drops 3, 6 and 7 
 	}
 });
 
-test("a tiefling gets a hardcoded +20 pickpocket, off-3ed only (:3132–3134)", () => {
+test("a tiefling gets a hardcoded +20 pickpocket, off-3ed only (:3131–3133)", () => {
 	for (const third of [false, true]) {
 		const actor = quiet(actorOf({ third }));
 		actor.getSubRace = () => 153;

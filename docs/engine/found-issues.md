@@ -2,21 +2,50 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-14T13:20Z · A C++ truncation where the port floors (CRTABLE-1)
+
+[Progression](mechanics/characters/progression.md).
+
+| id        | severity | subsystem · port location                 | oracle cite                    | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | status |
+| --------- | -------- | ----------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| CRTABLE-1 | P4       | characters · `core/Game.js` `GetXPFromCR` | `Game.cpp:1209–1226` (`:1222`) | Upstream divides the table cell as `crtable[level-1][cr-1] / 2` on an integer, i.e. C++ truncation toward zero; the port writes `Math.floor(cell / 2)`. The two agree on every non-negative cell — the shipped tables are non-negative, so no shipped path can see it — and differ by one on a negative cell (`-7` → `-3` upstream, `-4` in the port). Recorded rather than changed: the fix is a one-line `Math.trunc`, and the only way to observe the difference today is a synthetic negative `moncrate` cell. | open   |
+
+## 2026-12-14T13:05Z · The override packs nobody vendored, and a profile that is vendored but never mounted
+
+[Game profiles](mechanics/runtime/game-profiles.md) · [Reference sources](reference-sources.md).
+
+| id        | severity | subsystem · port location                                       | oracle cite                     | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | status |
+| --------- | -------- | --------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| OVR-HOW-1 | P4       | resources · `core/Resources/game-sources.js` `OVERRIDE_BY_TYPE` | `gemrb/override/{how,iwd,pst}/` | After `bg1` was vendored, three override packs remain unkeyed and unvendored, measured on the pinned checkout: `how` = `baldur.bcs` 994 B (**unique**) + `drmtxt2.2da` 0 B + `efftext.2da` 225 B (a duplicate of bg2's); `iwd` is byte-identical to `how`; `pst` = 7 files, 6 distinct (`ar1200.ini` 112, `cannon.mve` 100, `efftext.2da` **12** — a different table from bg2's 225-byte one, `rndtreas.2da` 1 834, `spwi506.spl` 298, `wmmos1.mos` 10 779, `drmtxt2.2da` 0). The `baldur.bcs` pair is a script override, not a data table, so it needs a decision before a copy: vendoring it changes which BCS the engine resolves for IWD/HOW. | open   |
+
+## 2026-12-14T12:10Z · Three gaps the bg1-profile vendor step exposed
+
+[Reference sources](reference-sources.md) · [Game data tables](mechanics/resources/game-data-tables.md) · [Boot order](mechanics/runtime/boot-order.md).
+
+| id        | severity | subsystem · port location                      | oracle cite                                 | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | status |
+| --------- | -------- | ---------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| AUTODET-1 | P4       | scripting · `boot.js:908` `AUTODETECT_MODULES` | `GUIScripts/<type>/Autodetect.py` (7 types) | `GameType=auto` runs three of the seven `Autodetect.py` bodies the pinned checkout ships: bg2, iwd2 and pst are ported; **bg1, demo, iwd and test are not** (`bg1` one `AddGameTypeHint`, `demo` one, `iwd` two, `test` one — `GUIScripts/<dir>/Autodetect.py`). A BG1 install booted with `GameType=auto` therefore falls through to the unmatched path instead of detecting itself, which is the case that matters most for the BG1:EE target. `GUIScript.cpp:13256–13283` walks the directory, so the port's frozen map is the whole bug surface. | open   |
+
+## 2026-12-14T11:20Z · The arity gate sees two thirds of the table (ARITY-COV-1)
+
+[Engine doc guide](README.md) · [GUIScript bindings](mechanics/interface/guiscript-bindings.md).
+
+| id  | severity | subsystem · port location | oracle cite | finding | status |
+| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+
 ## 2026-12-14T10:30Z · Plan pages name probes that cannot be run (PLANPROBE-1)
 
 [Remaining parts plan](remaining-parts-plan.md) · [Specification plan](plans/specification-plan.md).
 
-| id          | severity | subsystem · port location                      | oracle cite | finding                                                                                                                                                                                                                                                                                                                                                                                                                           | status |
-| ----------- | -------- | ---------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| PLANPROBE-1 | P4       | docs · `remaining-parts-plan.md`, `plans/*.md` | — (docs)    | Plan entries name throwaway probes under `grb-tmp/` as if a reader could run them ("run the probe named here"), and that directory is gitignored by rule 16, so the named file does not exist in any checkout. A preamble now states the convention — an entry's paths are named as they were, and its `Next:` is the slice that round handed on — but the class recurs whenever a round records a probe instead of promoting it. | open   |
+| id  | severity | subsystem · port location | oracle cite | finding | status |
+| --- | -------- | ------------------------- | ----------- | ------- | ------ |
 
-## 2026-12-14T08:40Z · Three gaps a gate sweep left open
+## 2026-12-14T08:40Z · Two gaps a gate sweep left open
 
 [BCS interpreter](mechanics/scripting/bcs-interpreter.md) · [Banter](mechanics/scripting/banter.md) · [Spec citations](../engine/README.md).
 
-| id        | severity | subsystem · port location                                             | oracle cite                     | finding                                                                                                                                                                                                                                                                                                                                                              | status |
-| --------- | -------- | --------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| BG1PROF-1 | P3       | scripting · `boot.js:2431–2441`, `core/Resources/game-sources.js:238` | `unhardcoded/bg1/gemrb.ini:143` | The vendored `unhardcoded/` tree has no `bg1` profile, so a BG1 install boots on BG2's defaults: `RandomBanterDialogs` is 0 where `bg1/gemrb.ini:143` sets 1, which makes `HandleInteractV1`'s branch unreachable for BG1 (`GameScript.cpp:3703–3708`). Fix = vendor the bg1 pack (rule 2 allows GemRB's own tables) and add the `bg1` key to `UNHARDCODED_BY_TYPE`. | open   |
+| id  | severity | subsystem · port location | oracle cite | finding | status |
+| --- | -------- | ------------------------- | ----------- | ------- | ------ |
 
 ## 2026-12-14T00:55Z · Wave nine — a door index, and a manifest claim wider than the code
 

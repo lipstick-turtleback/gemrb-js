@@ -1,6 +1,6 @@
 # Saving throws and effect resistance
 
-[Controlled tests](../../../tests/combat/saving-throws.test.js) · [BG2:EE spell scan](../../../tests/combat/saving-throws.bg2ee.test.js) · [The 2nd-edition chain](../../../tests/combat/saving-throws.chain.test.js) · [Game features](../runtime/game-features.md) · [Random draws](../runtime/random-draws.md) · [Casting and impact](../magic/spellcasting.md#script-casting-and-impact)
+[Controlled tests](../../../tests/combat/saving-throws.test.js) · [BG2:EE spell scan](../../../tests/combat/saving-throws.bg2ee.test.js) · [The 2nd-edition chain](../../../tests/combat/saving-throws.chain.test.js) · [Save bits and CRE order](../../../tests/combat/saving-throws.bits.test.js) · [Game features](../runtime/game-features.md) · [Random draws](../runtime/random-draws.md) · [Casting and impact](../magic/spellcasting.md#script-casting-and-impact)
 
 A spell may contain several effects. Decide separately whether each reaches its handler. Preserve the percentile shared by the block, the five dice owned by each actor and the mutation of an individual effect's parameters. Rolling a new percentile or d20 inside each effect changes which combinations of effects can land together.
 
@@ -166,4 +166,4 @@ build and the school adjustment with literal totals: the replace / multiply / ad
 modes (including the `−1 × 100 → 42 949 671` unsigned wrap), the `ieWord(school)`
 guard, the specialist bonus table, the exact-`Parameter2` school sums against the
 unfiltered creature sum (`Parameter3` 0 → 2), and an unresolved effect reference
-contributing zero. The [engine tests](../../../../packages/engine/test/actor-saves.test.js) additionally exercise school modes and evasion. See effectqueue-resist.test.js for gate order and r1636-scriptable-laws.test.js for local caster resolution.
+contributing zero. [Save bits and CRE order](../../../tests/combat/saving-throws.bits.test.js) pins the index→stat vector as a literal (`13, 12, 9, 10, 11`) and drives each of the five mask bits through the real actor with exactly one threshold low, so a swapped table entry fails the behavioural test and not only a constant comparison; it also decodes a synthetic CRE V1.0 whose bytes `0x54`–`0x58` read 11–15 and asserts the stats land as `9/10/11/12/13 = 11/12/13/14/15`. The [engine tests](../../../../packages/engine/test/actor-saves.test.js) additionally exercise school modes and evasion. See effectqueue-resist.test.js for gate order and r1636-scriptable-laws.test.js for local caster resolution.

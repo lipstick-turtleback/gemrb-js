@@ -3270,7 +3270,7 @@ export class Actor extends Movable {
 
 		if (!this.third) {
 			// 2ed path (BG2)
-			ret = (ret + modifier + this.getStat(IE.IE_LUCK)) | 0; // int wrap, Actor.cpp:3290
+			ret = (ret + modifier + this.getStat(IE.IE_LUCK)) | 0; // int wrap, Actor.cpp:3288
 			if (fx && sfx) ret = adjustSaveVsSchool(ret, fx.PrimaryType, sfx);
 			// Actor.cpp:3296–3300 — CheckVariable(nullptr, "Morte_Taunt", "GLOBAL"): the
 			// sender is **null** (GLOBAL scope never dereferences it); the seam was passed

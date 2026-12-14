@@ -1,6 +1,6 @@
 # Feats — the IE_FEATS bitfield (ported round 292)
 
-[Executable tests](../../../tests/characters/feats.test.js) · [Index wrap](../../../tests/characters/feats.wrap.test.js) · [The BlindFight Dexterity gate](../../../tests/characters/feats.dexterity.test.js)
+[Executable tests](../../../tests/characters/feats.test.js) · [Index wrap](../../../tests/characters/feats.wrap.test.js) · [The BlindFight Dexterity gate](../../../tests/characters/feats.dexterity.test.js) · [The Python spellings](../../../tests/characters/feats.python.test.js)
 
 GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
 `HasFeat` / `SetFeat` / `SetFeatValue` / `GetFeat`. grb-js: `Actor.hasFeat` /
@@ -11,7 +11,7 @@ GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
 **IWD2 only.** Feats are an Icewind Dale II concept: the only reader of the
 three stat words from game data is `CREImporter::GetActorIWD2` (`:1522–1524`,
 reached only for `CREVersion::V2_2` at `:901–903`), and the BCS action that
-grants one is `SetFeatValue` (`Actions.cpp:6988–6991`). BG/BG2 CREs never carry
+grants one is `SetFeatValue` (`Actions.cpp:6988–6992`). BG/BG2 CREs never carry
 them, so on BG2 every feat gate reads a zero word. The grb-js CRE importer
 parses only V1.0/V1.1 (`plugins/CREImporter/CREImporter.js:753`), so in this
 port feats can only be set by hand (`setFeatValue`) — no demo area can boot an
@@ -31,7 +31,7 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
 - **The index is a `uint8_t`.** `Feat` is `enum class Feat : uint8_t` (ie_feats.h:12), and the
   BCS action passes `static_cast<Feat>(parameters->int0Parameter)`
   (`Actions.cpp:6988`) and the Python binding parses straight into a `Feat`
-  variable (`GUIScript.cpp:10316–10320`), so a value outside 0–255 wraps to its low byte
+  variable (`plugins/GUIScript/GUIScript.cpp:10312–10315`), so a value outside 0–255 wraps to its low byte
   **before** the range check: `-1` is feat 255 and out of range, while `-200` is feat 56 and a real
   feat (word 1, bit 24). A clamp would turn `-200` into a silent no-op. The
   [index-wrap test](../../../tests/characters/feats.wrap.test.js) pins that
@@ -47,6 +47,16 @@ feats, 0–74, plus `count = 96`. The order is alphabetical except that
 `BlindFight=6`, `ExtraTurning=23`, `ImprovedTurning=33`, `LingeringSong=36`,
 `WildshapeShambler=74`. The full enum is ported verbatim (`includes/ie_feats.js`);
 the mechanics that consume individual feats are listed below.
+
+The same file carries the **Python spelling** the IWD2 GUI scripts import, `FEAT`
+(`GUIScripts/ie_feats.py`, 75 `FEAT_*` rows from `FEAT_AEGIS_OF_RIME = 0`). Both
+tables were measured against the oracle: 75 names each, no extra or missing member,
+and every pair agrees on its value. They are not related by one rule —
+`ie_feats.h` says `SpellFocusEnchant` (60) where the Python says
+`FEAT_SPELL_FOCUS_ENCHANTMENT`; the mechanical form `FEAT_SPELL_FOCUS_ENCHANT`
+exists on neither side. [The spelling test](../../../tests/characters/feats.python.test.js)
+pins the 75 Python pairs, the value bijection between the two tables, that one
+irregular pair and `count = 96`.
 
 ## Feat-consuming mechanics
 

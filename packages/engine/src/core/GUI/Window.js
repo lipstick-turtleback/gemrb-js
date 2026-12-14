@@ -248,7 +248,7 @@ export class Window extends ScrollView {
 					const r = this.trackingView.convertRegionToScreen?.(
 						new Region(0, 0, this.trackingView.frame.w, this.trackingView.frame.h),
 					);
-					r?.expandAllSides?.(-10); // :205–207? (Window.cpp:205)
+					r?.expandAllSides?.(-10); // Window.cpp:201 — ExpandAllSides(-10), the tracking outline (:199–203)
 					if (r) video.drawRect(r, ColorRed, false);
 				}
 			} finally {

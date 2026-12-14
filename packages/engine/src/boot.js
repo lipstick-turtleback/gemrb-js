@@ -364,9 +364,11 @@ import { setVideoDriver, VideoDriver } from "./core/Video/Video.js";
 import { GAMVersion } from "./core/versions.js";
 import {
 	IWDEE_GUI_ART_SCALE,
+	UNHARDCODED_BG1,
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_BGEE,
+	UNHARDCODED_IWD,
 	UNHARDCODED_IWD2,
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
@@ -2413,7 +2415,15 @@ const GUI_ART_SCALE_BY_TYPE = Object.freeze({
 });
 
 const GEMRB_INI_BY_TYPE = Object.freeze({
+	// BG1PROF-1: upstream reads the `gemrb` resref through the mounted `unhardcoded/<GameType>`
+	// source (Interface.cpp:1499 + :395), so bg1's own gemrb.ini is what a bg1 game gets —
+	// RandomBanterDialogs = 1 (bg1/gemrb.ini:143) against bg2's 0 (:144).
+	bg1: UNHARDCODED_BG1,
 	bg2: UNHARDCODED_BG2,
+	// IWD-PROF-1: classic IWD's gemrb.ini is not bg2's — 51 of 112 keys differ, among them
+	// INIConfig (icewind.ini vs baldur.ini, iwd/gemrb.ini:53), StepTime 637 vs 566 (:61),
+	// MaxFXOpcode 265 vs 317 (:64) and HasEXPTABLE 1 vs 0 (:105).
+	iwd: UNHARDCODED_IWD,
 	bg2ee: UNHARDCODED_BG2EE,
 	iwd2: UNHARDCODED_IWD2,
 	bgee: UNHARDCODED_BGEE,
@@ -2425,10 +2435,13 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
  * LoadGemRBINI (Interface.cpp:1497–1604) feature half: for a GameType, parse the vendored
  * `unhardcoded/<gameType>/gemrb.ini` for feature and cursor resource names.
  */
-function loadGemRBINI(gameType, logger = mainLogger) {
+export function loadGemRBINI(gameType, logger = mainLogger) {
 	const set = GEMRB_INI_BY_TYPE[gameType];
 	if (!set) {
-		// A type with no vendored set (bg1/how/iwd, the unsequenced packs of §12) keeps BG2's
+		// A type with no vendored set (how, the last of the unsequenced packs of §12; iwd got one
+		// in IWD-PROF-1, bg1 in BG1PROF-1) keeps BG2's engine
+		// setup, which is what the always-bg2ee-first mount + bg2 fallback gave it; a missing
+		// setup must be visible, not silent (rule 12). bg1 had no entry until BG1PROF-1.
 		// engine setup, which is what the always-bg2ee-first mount + bg2 fallback gave it
 		// before; a missing setup must be visible, not silent (rule 12).
 		logTo(
@@ -6472,8 +6485,12 @@ export async function bootEngine({
 			// GemRB.SetToken (GUIScript.cpp:3909–3922): a None value ERASES the token (:3915–3917).
 			setToken: setTokenSeam,
 			setNextScript: (name) => interfaceSetNextScript(name),
-			loadTable: (name) => gameData.loadTable(name, true),
-			getSpell: (ref) => gameData.getSpell(ref, true),
+			// The two-argument form is the one GUIScripts use (`svc.loadTable(name, silent)`,
+			// `svc.getSpell(ref, true)`): upstream defaults `silent` to false (`GameData.h:142`,
+			// `:148`), the facade keeps the port's quiet default and honours an explicit argument
+			// instead of dropping it (ARITY-COV-1).
+			loadTable: (name, silent = true) => gameData.loadTable(name, silent),
+			getSpell: (ref, silent = true) => gameData.getSpell(ref, silent),
 			/** GUICommon.py:85–89 — the PST arm of OpenFloatMenuWindow calls the module; the
 			 * facade is the `GemRB` global it reaches, so the hook hands it back in. */
 			openFloatMenuWindow: (x, y) =>

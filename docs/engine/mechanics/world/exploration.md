@@ -57,8 +57,9 @@ between script `See` and `Detect` for invisible actors.
 
 Exploration remembers cells the party has seen. Current visibility is
 recomputed from party positions and obstruction; the grid those cells live on
-is the 16×12-px navmap of [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps),
-pinned as arithmetic in the chapter test below. The browser fog
+is the 16×12-px navmap of [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps)
+— `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
+arithmetic by the chapter test below. The browser fog
 option hides unexplored terrain, shades explored terrain outside sight,
 and culls actors and overhead text outside sight. Fog is **on** by
 default — the host's `?nofog` URL flag is the debug opt-out, and it works by
@@ -100,10 +101,14 @@ top-left pixel and the path-node centre, and the actor's `SMPos` follows its
 ## Local exits and overland routes
 
 **Local exits.** Travel regions carry a destination ARE and entrance
-name. The named entrance supplies position and facing with a ±32-pixel
-horizontal adjustment for the relevant compass bands. A party exit
+name. The named entrance supplies position and facing, then a ±32-pixel
+horizontal nudge from its facing (`core/Map.cpp:326–331`: facing strictly between
+`W` and `E` — the north band — moves the exit point 32 px left, facing below `W` or
+above `E` moves it 32 px right, and exact `W`/`E` move it not at all); the port's
+`resolveEntrance` is pinned by `packages/engine/test/area-transfer.test.js`. A party exit
 checks that mobile, living party members are in the area and within
-400 pixels of the actor at the exit. The port stages the destination view and
+`MAX_TRAVELING_DISTANCE` 400 pixels of the actor at the exit
+(`core/Scriptable/Scriptable.h:30`, tested at `core/Game.cpp:1308`). The port stages the destination view and
 then moves the same live actors through `AreaMap.moveToNewArea`
 (`core/Map.js:1151`) and `Map.addActor` (`:1264`), preserving inventory and
 campaign state. The keyed Jail Portal uses scripted slot-specific coordinates

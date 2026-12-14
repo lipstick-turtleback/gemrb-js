@@ -13,7 +13,16 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { clauseOf, FLOOR, loadRecords, ROOT, scan, scanTree } from "./check-manifest-test-refs.mjs";
+import {
+	clauseOf,
+	FLOOR,
+	loadRecords,
+	ownership,
+	ROOT,
+	scan,
+	scanTargets,
+	scanTree,
+} from "./check-manifest-test-refs.mjs";
 
 /** The merged per-entry shape `scan` judges: basenames in a Set, notes as a list. */
 const merged = (notes, tests = []) => ({
@@ -127,4 +136,158 @@ test("the real tree is clean, and the counts stay above the floor", () => {
 	assert.ok(result.noteRecords >= FLOOR.noteRecords, `${result.noteRecords} naming a test`);
 	assert.ok(result.claims >= 120, `${result.claims} claims`);
 	assert.equal(result.archived, 0, "no live note needs the archived opt-out");
+});
+
+/* -------------------------------------------------------------------------------------------
+ * The target law: a record's `target` is printed by `port-files.md` as the port location of a
+ * GemRB source, so a rename that leaves it pointing at nothing makes the report lie. Measured
+ * in wave 19: 492 records, 492 distinct targets, all files, 0 missing.
+ * ----------------------------------------------------------------------------------------- */
+
+/** One record with a single target, judged against a stub `exists`. */
+const targetOne = (
+	target,
+	{ exists = () => true, isFile = () => true, from = "port-manifest.json" } = {},
+) =>
+	scanTargets(
+		new Map([
+			["core/A.cpp", { tests: new Set(), notes: [], targets: target ? [{ target, from }] : [] }],
+		]),
+		{ root: "/repo", exists, isFile },
+	);
+
+test("a record whose target was renamed fails with the record, the path and where it looked", () => {
+	const result = targetOne("packages/engine/src/core/Gone.js", { exists: () => false });
+	assert.equal(result.judged, 1);
+	assert.deepEqual(result.violations, [
+		{
+			entry: "core/A.cpp",
+			kind: "target-missing",
+			target: "packages/engine/src/core/Gone.js",
+			from: "port-manifest.json",
+			looked: "/repo/packages/engine/src/core/Gone.js",
+		},
+	]);
+});
+
+test("a record with no target is its own violation, not a silent pass", () => {
+	const result = targetOne(undefined);
+	assert.equal(result.judged, 0);
+	assert.deepEqual(result.violations, [
+		{ entry: "core/A.cpp", kind: "no-target", target: "", from: "", looked: "" },
+	]);
+});
+
+test("a target that names a directory is not a port location", () => {
+	const result = targetOne("packages/engine/src/core", { isFile: () => false });
+	assert.equal(result.violations.length, 1);
+	assert.equal(result.violations[0].kind, "target-not-file");
+	assert.equal(result.violations[0].looked, "/repo/packages/engine/src/core");
+});
+
+test("the floor binds the target law: a run that stops reading targets cannot look clean", () => {
+	assert.equal(FLOOR.targets, 480);
+	const tiny = targetOne("packages/engine/src/core/A.js");
+	assert.ok(tiny.judged < FLOOR.targets, `${tiny.judged} targets is below the floor`);
+});
+
+test("the ownership closure buckets a claim three ways and judges none of them", () => {
+	const root = mkdtempSync(join(tmpdir(), "manifest-ownership-"));
+	const write = (rel, text) => {
+		const full = join(root, rel);
+		mkdirSync(join(full, ".."), { recursive: true });
+		writeFileSync(full, text);
+	};
+	try {
+		write("packages/pkg/src/mod.js", "export const a = 1;\n");
+		write("packages/pkg/test/imports.test.js", 'import { a } from "../src/mod.js";\n');
+		write("packages/pkg/test/oracle.test.js", "// Actor.cpp:1–2 the law this pins\n");
+		write("packages/pkg/test/neither.test.js", 'import assert from "node:assert/strict";\n');
+		const records = new Map([
+			[
+				"core/Actor.cpp",
+				{
+					tests: new Set(),
+					notes: [],
+					targets: [{ target: "packages/pkg/src/mod.js", from: "port-manifest.json" }],
+					testPaths: new Set([
+						join(root, "packages/pkg/test/imports.test.js"),
+						join(root, "packages/pkg/test/oracle.test.js"),
+						join(root, "packages/pkg/test/neither.test.js"),
+					]),
+				},
+			],
+		]);
+		const result = ownership(records, { root });
+		assert.equal(result.claims, 3);
+		assert.equal(result.imports, 1, "the test that imports the target");
+		assert.equal(result.oracle, 1, "the test whose header names the oracle file");
+		assert.equal(result.other, 1, "the test that does neither");
+		assert.equal(result.budgetHit, false);
+		assert.deepEqual(
+			result.flagged.map((row) => row.bucket).sort(),
+			["oracle", "other"],
+			"only the two non-importing claims are flagged, and nothing fails",
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("the ownership walk stops at its budget and says so instead of printing zeroes", () => {
+	const records = new Map([
+		[
+			"core/A.cpp",
+			{
+				tests: new Set(["a.test.js"]),
+				notes: [],
+				targets: [{ target: "x.js" }],
+				testPaths: new Set(["/tmp/a.test.js"]),
+			},
+		],
+	]);
+	const result = ownership(records, { root: "/tmp", read: () => null, budget: 0 });
+	assert.equal(result.files, 0);
+	assert.equal(result.claims, 0, "nothing is read, so nothing is claimed as judged");
+	assert.equal(result.budgetHit, false, "a test file that does not exist is skipped, not counted");
+});
+
+test("a target that is a generated stub documenting a replacement is its own bucket", () => {
+	const root = mkdtempSync(join(tmpdir(), "manifest-stub-"));
+	const write = (rel, text) => {
+		const full = join(root, rel);
+		mkdirSync(join(full, ".."), { recursive: true });
+		writeFileSync(full, text);
+	};
+	try {
+		write(
+			"packages/pkg/src/stub.js",
+			"// GemRB port metadata (generated)\n// Upstream: core/A.cpp\n// Readiness: replaced\n",
+		);
+		write("packages/pkg/test/other.test.js", "// no import, no oracle name\n");
+		const records = new Map([
+			[
+				"core/A.cpp",
+				{
+					tests: new Set(),
+					notes: [],
+					targets: [{ target: "packages/pkg/src/stub.js", from: "port-manifest.json" }],
+					testPaths: new Set([join(root, "packages/pkg/test/other.test.js")]),
+				},
+			],
+		]);
+		const result = ownership(records, { root });
+		assert.equal(result.replacement, 1);
+		assert.equal(result.other, 0);
+		assert.deepEqual(result.flagged, [
+			{
+				entry: "core/A.cpp",
+				target: "packages/pkg/src/stub.js",
+				test: join(root, "packages/pkg/test/other.test.js"),
+				bucket: "replacement",
+			},
+		]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });

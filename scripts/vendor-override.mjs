@@ -19,17 +19,29 @@
  * zip: _blobs_/gemrb-master.zip, upstream commit
  * cf82209b9b668ffb3ff888dc64080214044cc304). Run from the repo root:
  *
- *   node scripts/vendor-override.mjs
+ *   node scripts/vendor-override.mjs [srcDir] [outDir]
+ *
+ * CONTRACT (VENDOR-DRIFT-1): the output is byte-identical to
+ * `packages/engine/src/data/override/`, so a regeneration is a reviewable no-op. The
+ * script therefore owns the SPDX line every sibling carries and the multi-line
+ * `{ b64 }` shape biome formats a payload to. Prove it with:
+ *
+ *   node scripts/vendor-override.mjs "" grb-tmp/gen-override \
+ *     && for f in grb-tmp/gen-override/*.js; do \
+ *          diff "$f" "packages/engine/src/data/override/$(basename "$f")" || exit 1; done
  *
  * Text-format files (.2da/.ids/.ini/.bcs/.vvc) are stored as template-string
  * literals so they stay greppable in git; everything else (.pro) as base64.
  */
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SRC = process.argv[2] ?? "_blobs_/gemrb-master/gemrb/override";
-const OUT = "packages/engine/src/data/override";
+const SRC = process.argv[2] || "_blobs_/gemrb-master/gemrb/override";
+const OUT = process.argv[3] || "packages/engine/src/data/override";
+// Directories under override/ carry CMake build plumbing beside the resources; it is not a
+// resource and must never be vendored (bg1 ships one).
+const NOT_A_RESOURCE = new Set(["CMakeLists.txt", ".DS_Store"]);
 
 // Only the game types the port targets today are vendored; upstream also ships
 // override/{bg1,bgee,iwd,iwd2,pst,how} — add a row when a game type is ported
@@ -37,6 +49,11 @@ const OUT = "packages/engine/src/data/override";
 const DIRS = [
 	["bg2ee", "OVERRIDE_BG2EE"],
 	["bg2", "OVERRIDE_BG2"],
+	// OVR-BG1-1 (wave 18): classic BG1's own override set. Upstream mounts
+	// `override/<GameType>` above the game files (Interface.cpp:347–360), so without this key a
+	// BG1 game sees only `override/shared`. Two resources; the directory's CMakeLists.txt is
+	// build plumbing and is skipped (NOT_A_RESOURCE).
+	["bg1", "OVERRIDE_BG1"],
 	// Phase 7 item 1 (r1961): IWD2 is being ported now, so its engine tables join —
 	// efftext.2da (the 3ED effect-text table) and skillrac.2da (the skill/race map) are
 	// what the game itself lacks, plus the empty drmtxt2.2da placeholder.
@@ -55,10 +72,8 @@ const DIRS = [
 // text-looking extensions (minorglb.vvc is not pure ASCII).
 const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 
-const HEADER = (
-	name,
-	srcDir,
-) => `// Upstream: gemrb/override/${srcDir}/ — GemRB engine-distribution data, vendored verbatim
+const HEADER = (name, srcDir) => `// SPDX-License-Identifier: GPL-2.0-or-later
+// Upstream: gemrb/override/${srcDir}/ — GemRB engine-distribution data, vendored verbatim
 // (GPL-2.0-or-later)
 // \`override/${srcDir}/\` of the pinned upstream checkout (commit
 // cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
@@ -72,11 +87,21 @@ const HEADER = (
 export const ${name} = Object.freeze({
 `;
 
+// The output directory may be a scratch path (the proof command); create it so the run is
+// one command, not two.
+mkdirSync(OUT, { recursive: true });
+
 let totalBytes = 0;
 for (const [dir, name, allowlist] of DIRS) {
 	const srcDir = join(SRC, dir);
-	const entries = readdirSync(srcDir)
-		.filter((f) => f !== ".DS_Store")
+	const entries = readdirSync(srcDir, { withFileTypes: true })
+		.filter((entry) => {
+			if (entry.isFile()) return true;
+			console.warn(`vendor-override: skipping non-file ${dir}/${entry.name}`);
+			return false;
+		})
+		.map((entry) => entry.name)
+		.filter((f) => !NOT_A_RESOURCE.has(f))
 		.filter((f) => !allowlist || allowlist.includes(f))
 		.sort((a, b) => a.localeCompare(b));
 	const parts = [HEADER(name, dir)];
@@ -94,7 +119,9 @@ for (const [dir, name, allowlist] of DIRS) {
 			const escaped = text.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$/g, "\\$");
 			value = [bt, escaped, bt].join("");
 		} else {
-			value = `{ b64: "${bytes.toString("base64")}" }`;
+			// Multi-line, comma-terminated: the shape biome gives a generated payload, kept here
+			// so the output needs no formatter pass to match the checked-in tree.
+			value = `{\n\t\tb64: "${bytes.toString("base64")}",\n\t}`;
 		}
 		parts.push(`\t"${file}": ${value},\n`);
 		totalBytes += bytes.length;

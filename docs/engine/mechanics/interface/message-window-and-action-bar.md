@@ -159,8 +159,8 @@ trim are pinned by [the queue test](../../../tests/interface/message-window-and-
 
 Win 3 is a twelve-slot action row: `GUIBT_COUNT = 12` (`GUIScripts/ActionsWindow.py:26`) and
 the buttons are controls **0–11** (`EmptyControls` hides `range(GUIBT_COUNT)`, `:41–43`;
-`SetupFormation` re-labels the same twelve, `:61–68`). IWD2 merges the portrait and action
-windows, so every loop there starts at `ActionBarControlOffset = 6` (`:22–24`) and the slots
+`SetupFormation` re-labels the same twelve, `:62–68`). IWD2 merges the portrait and action
+windows, so every loop there starts at `ActionBarControlOffset = 6` (`:21–23`) and the slots
 are controls 6–17.
 
 Around the row: control **62** is the clock (`OpenActionsWindowControls`,

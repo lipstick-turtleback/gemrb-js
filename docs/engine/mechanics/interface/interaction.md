@@ -1,6 +1,6 @@
 # Click interaction — hover law, default action, context menu, range
 
-[Executable tests](../../../tests/interface/interaction.test.js) · [Hint and cursor law](../../../tests/interface/interaction.tooltip.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
+[Executable tests](../../../tests/interface/interaction.test.js) · [Early cursor arms](../../../tests/interface/interaction.cursor-early.test.js) · [Hint and cursor law](../../../tests/interface/interaction.tooltip.test.js) · [Reproducible gap: a real click end-to-end](#gap) · [Window drawing](window-drawing.md) · [Doors](../world/doors.md)
 
 Law source: `_blobs_/gemrb-master/gemrb/core/GUI/GameControl.cpp` (+ `Actions.cpp`).
 Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
@@ -8,7 +8,7 @@ Implementation: `packages/engine/src/core/GUI/GameControl.js` (with
 interaction layer (a right-click action menu, its range gate and its door
 menu) is [archived](../../archive/interaction-sim-menus.md).
 
-## 1. Hover determines the cursor (`GameControl.cpp:1428–1490`)
+## 1. Hover determines the cursor (`GameControl.cpp:1349–1490`)
 
 For the hovered target (actors beat containers/doors — GemRB hovers the closest actor first):
 
@@ -20,11 +20,34 @@ For the hovered target (actors beat containers/doors — GemRB hovers the closes
   In this arm only, a creature with `IE_NOCIRCLE` makes the whole function **return early**
   (`:1437`), so the previous cursor survives — it is not a fall-through to the plain cursor.
 - container / door / travel → pick cursor (`IE_CURSOR_PICK`).
-- plain ground → walk cursor.
+- else — a party member, or any EA at or below `CHARMED` (6) — `IE_CURSOR_NORMAL` (**0**, the
+  default arrow) at `:1444–1446`. This is _not_ the walk cursor: `IE_CURSOR_WALK` is 4
+  (`includes/ie_cursors.h:15`) and comes from the ground query below, so an actor-arm zero and
+  a walk are different cursors that happen to sit next to each other in the table.
 
-Two more early exits: a `DNJ_BIRD` actor (`IE_DONOTJUMP == 3`) returns before the EA decision
-(`:1430–1431`, "don't change the cursor for birds"), and an `IE_CURSOR_INVALID` ground cursor
-latches `IE_CURSOR_BLOCKED` (`:1355–1362`).
+Six returns happen **before** the EA decision, and the player sees each of them:
+
+| when                                                                                                         | cursor    | cite         |
+| ------------------------------------------------------------------------------------------------------------ | --------- | ------------ |
+| no current area                                                                                              | `BLOCKED` | `:1351–1355` |
+| the ground query says `IE_CURSOR_INVALID` (invisible area)                                                   | `BLOCKED` | `:1360–1363` |
+| the ground says `BLOCKED` **and** an invisible actor stands there                                            | `WALK`    | `:1363–1371` |
+| the infopoint under the cursor returns `INVALID` after its own visibility recheck                            | `BLOCKED` | `:1398–1401` |
+| the cell is `IE_CURSOR_TRAVEL` and only NPCs are selected                                                    | `BLOCKED` | `:1404–1407` |
+| a door or container returns `INVALID` after the recheck (bg2 ar0801's long-block door over the vampire beds) | `BLOCKED` | `:1423–1426` |
+
+The third row is the one a re-derivation is most likely to miss: an enemy standing in a
+blocked cell must not leak its presence through the cursor, so the cell answers `WALK`
+(`:1364` — "don't leak that an enemy is invisible and treat its space as passable") even
+though the same actor, if visible, would reach the EA decision and give `ATTACK`. The
+fifth row is upstream's summon rule: a travel region is a normal cursor, but with
+`OnlyNPCsSelected()` it is refused outright rather than queued. A `DNJ_BIRD` actor
+(`IE_DONOTJUMP == 3`) is the last early return, after the EA lookup but before the EA
+decision (`:1430–1431`, "don't change the cursor for birds").
+
+The six returns and the invisible-actor arm are pinned by
+[the early-arm test](../../../tests/interface/interaction.cursor-early.test.js); the EA
+decision itself by [the executable test](../../../tests/interface/interaction.test.js).
 
 **The frozen/stoned gray bit uses XOR, not OR** (`:1441`, `:1456`):
 `state & (STATE_CANTMOVE ^ STATE_SLEEP)`. `STATE_CANTMOVE` already contains `STATE_SLEEP`

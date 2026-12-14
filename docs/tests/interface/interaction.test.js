@@ -188,7 +188,7 @@ test("UpdateCursor: target modes override the hover cursor and add their gray ru
 	assert.equal(run(cursorCtx({ targetMode: TargetMode.Pick })), IE_CURSOR.IE_CURSOR_STEALTH | GRAY);
 });
 
-test("UpdateCursor: an invalid ground cursor latches BLOCKED; a negative nextCursor keeps lastCursor (GameControl.cpp:1355–1362,1487–1489)", () => {
+test("UpdateCursor: an invalid ground cursor latches BLOCKED; a negative nextCursor keeps lastCursor (GameControl.cpp:1360–1363,1487–1489)", () => {
 	assert.equal(run(cursorCtx({ base: IE_CURSOR.IE_CURSOR_INVALID })), IE_CURSOR.IE_CURSOR_BLOCKED);
 	// Pick mode over a travel region: the region's cursor is INVALID for a non-travel mode,
 	// which latches BLOCKED before the actor test — not STEALTH.

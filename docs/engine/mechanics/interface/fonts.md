@@ -1,6 +1,6 @@
 # GUI fonts law — fonts.2da, LoadFonts, GetFont
 
-[Executable tests](../../../tests/interface/fonts.test.js) · [Stock BG2:EE table](../../../tests/interface/fonts.bg2ee.test.js) · [TooltipFont call site](../../../tests/interface/fonts.tooltip.test.js) · [Window drawing](window-drawing.md) · [Bitmap resources](../resources/bitmap-resources.md)
+[Executable tests](../../../tests/interface/fonts.test.js) · [The draw shapes as pixels](../../../tests/interface/fonts.draw.test.js) · [Stock BG2:EE table](../../../tests/interface/fonts.bg2ee.test.js) · [TooltipFont call site](../../../tests/interface/fonts.tooltip.test.js) · [Window drawing](window-drawing.md) · [Bitmap resources](../resources/bitmap-resources.md)
 
 Ported slice r1015 (`core/Interface.js` — `loadFonts` / `getFont` /
 `getTextFont` / `getButtonFont` / `setFontConfigResRefs`, wired in
@@ -141,8 +141,8 @@ line.length−1` the code assigns `linePos =` first non-whitespace **and only
   whitespace. `linePos === 0` breaks (no-progress guard). Offscreen fast-path:
   when `video.screenClip` does not intersect `rgn`, `renderLine` is skipped
   and `linePoint.x = lineSize.w`. Trailing `\n` bumps `point.y` by one more
-  `LineHeight` (Font.cpp:388–394) — the point reports the top of the last
-  _rendered_ line.
+  `LineHeight` (Font.cpp:390–396) — the returned point is `dp.y − LineHeight`,
+  the top of the last _rendered_ line either way.
 - `RenderLine` — word loop (`" "`-split; a word starting at the pen is a lone
   `" "`): `StringSize` per word (forceBreak on input); at pen 0 with the word
   forced → truncate `word = word.substr(0, numChars)` and end; otherwise
@@ -157,8 +157,15 @@ getKerningOffset(prev, cur)` **before** the glyph (Font.cpp:454 — the table
 - `drawGlyph` (the `GlyphAtlasPage::Draw` law, three shapes):
   1. font **with background** + palette + bg color → blit the glyph sheet
      `BLENDED|COLOR_MOD` tinted **bg**, then the **inverted sheet**
-     `ADD|COLOR_MOD` tinted **fg** (Font.cpp:139–158); fg `ColorBlack` skips
-     the second pass (adds nothing).
+     `ADD|COLOR_MOD` tinted **fg** (Font.cpp:152–166). The second pass has **two**
+     gates, not one (`:156`): fg `ColorBlack` skips it (adding black adds nothing),
+     and a font without a palette never has an inverted sheet to add (`:135`
+     builds it only `if (font->background && font->palette)`). Either gate alone
+     leaves the bg pass as the whole glyph — pixels for both in
+     [the draw test](../../../tests/interface/fonts.draw.test.js): a 128-grey
+     glyph with a 127 inverted sheet lands on `(127,0,128)` with bg blue + fg red,
+     on `(0,0,128)` when fg is black, and on `(0,0,128)` again for a non-paletted
+     background font.
   2. font without background + colors → one `BLENDED|COLOR_MOD` fg blit.
   3. no colors → plain `BLENDED` tinted `ColorWhite` (host proxy shades by
      tint; a white tint is a no-op shade).

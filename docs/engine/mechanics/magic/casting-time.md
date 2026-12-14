@@ -1,15 +1,29 @@
 # Casting time (mental speed + CastingSpeedModifier) — BG2
 
-Oracle: `core/Scriptable/Scriptable.cpp` (`Scriptable::SpellCast`),
-`plugins/FXOpcodes/FXOpcodes.cpp` (`fx_castingspeed_modifier`),
-`core/EffectQueue.h` (`STAT_MOD`). Status: ported round 238 (pass-3 recheck),
-pinned by `packages/engine/test/batch80-spellcast.test.js` and
-`r1767-nonactor-cast-getspell.test.js`, and re-measured on the retail BG2:EE install at r2212:
-`round_size` = **90**, `attack_round_size` = **100**. The branch this page describes — the
-`CastingSpeedModifier` cap arm and its mental-speed alternative — is also pinned as a chapter
-test: [`spellcasting.cast.test.js`](../../../tests/magic/spellcasting.cast.test.js).
+[Executable tests](../../../tests/magic/casting-time.test.js) · [Round-size pin](../../../tests/magic/casting-time.rounds.test.js) · [Aura cooldown](../../../tests/magic/casting-time.aura.test.js) · [Spellcasting](spellcasting.md) · [Specification](../index.md)
 
-## The law (`Scriptable::SpellCast`, Scriptable.cpp:1346–1390)
+Oracle: `core/Scriptable/Scriptable.cpp:1346–1414` (`Scriptable::SpellCast`),
+`core/Scriptable/Scriptable.cpp:1626–1642` (`Scriptable::AuraPolluted`),
+`plugins/FXOpcodes/FXOpcodes.cpp:5557–5564` (`fx_castingspeed_modifier`),
+`core/EffectQueue.h:101` (`STAT_MOD`), `core/Interface.cpp:896–916`
+(`Interface::ReadGameTimeTable`). Status: ported round 238 (pass-3 recheck),
+pinned by `packages/engine/test/batch80-spellcast.test.js` and
+`r1767-nonactor-cast-getspell.test.js`: `round_size` = **90**, `attack_round_size` = **100** on
+BG2:EE. **The retail install ships no `gametime.2da`** — both numbers are GemRB's own, from the
+vendored `unhardcoded/bg2/gametime.2da` that boot mounts as a resource source
+(`Interface.cpp:421–422`): the round is derived (`ROUND_SECONDS` 6 × the hardcoded 15 Hz,
+`Interface.h:98–106`) and the attack round is copied straight from `ATTACK_ROUND`
+(`Interface.cpp:905,907`). Earlier revisions of this page called them "re-measured on the retail
+install"; [`casting-time.rounds.test.js`](../../../tests/magic/casting-time.rounds.test.js) shows
+the retail `chitin.key` indexes no such table and pins the derivation. The branch this page
+describes — the `CastingSpeedModifier` cap arm and its mental-speed alternative — is also pinned
+as a chapter test: [`spellcasting.cast.test.js`](../../../tests/magic/spellcasting.cast.test.js).
+
+## The law (`Scriptable::SpellCast`, Scriptable.cpp:1346–1414)
+
+The block below is the duration half of the function (`:1360–1382`); the tail (`:1384–1414`)
+adds the casting glow, applies the spell's feature block and clears the one-shot force-surge —
+that half is [spellcasting.md](spellcasting.md)'s pipeline.
 
 ```
 casting_time = (int) header->CastingTime                      # :1360
@@ -23,16 +37,19 @@ duration = uint32(casting_time * round_size) / 10               # :1379
 if instant: duration = 0                                        # :1380–1382
 ```
 
-- **Mental speed** (`IE_MENTALSPEED`, stat 77) is subtracted **signed**: a
+- **Mental speed** (`IE_MENTALSPEED`, stat 77, `ie_stats.h:301`) is subtracted **signed**: a
   positive value shortens the cast, a negative value lengthens it. Slow sets
-  `MENTALSPEED −2` (`fx_set_slowed_state`), so a slowed caster takes longer.
+  `MENTALSPEED −2` (`fx_set_slowed_state`, `FXOpcodes.cpp:2247,2268`), so a slowed caster takes
+  longer.
 - **CastingSpeedModifier cap**: an op-189 effect with `Parameter2 == 2` caps the
-  casting time at `Parameter1` (a BGEE2 mechanic); on that branch mental speed is
-  NOT subtracted. Classic BG2 ships no `param2==2` records, so the cap is latent
-  on the demo but ported verbatim.
-- The clamp is `[0, 10]`; `round_size` is read from `gametime.2da` — **90** ticks on BG2:EE
-  (6 s × 15 Hz), so casting time
-  N → `N × 9` ticks. Non-actors use the signed header time directly.
+  casting time at `Parameter1`; on that branch mental speed is NOT subtracted. The code calls the
+  parameter the home of the BGEE2 casting-time cap (`FXOpcodes.cpp:5561–5563`). How many retail
+  records actually carry `Parameter2 == 2` is **not measured here** — the demo install keeps its
+  spells inside BIFs and no wave has decoded its whole corpus — so the page pins the arithmetic,
+  not the reach.
+- The clamp is `[0, 10]`; `round_size` comes from `gametime.2da` (the vendored
+  `unhardcoded/bg2` copy) — **90** ticks on BG2:EE (6 s × 15 Hz), so casting time
+  N → `N × 9` ticks. Non-actors use the signed header time directly, unclamped.
   The product narrows to 32 unsigned bits before integer division
   (`Spell.h:69`, `Interface.h:105`, `Scriptable.cpp:1359–1382`).
 
@@ -49,22 +66,68 @@ which is `target.newStat(IE_MENTALSPEED, fx.Parameter1, fx.Parameter2)`
 not called `fxCastingSpeedModifier`; the op-189 constant and the descriptor keep
 the IDS name.)
 
+## The other clock: `attack_round_size` and the aura cooldown
+
+`attack_round_size` is **100** ticks — the _attack_ round, not the 90-tick spell round. It drives
+the to-hit cadence (`Actor::PerformAttack` measures its round with it and divides it by
+`attacksperround` for `nextAttack`, `Actor.cpp:7367,7465`; the attack-round override check reads it
+at `:4023`) and it is also what arms the **aura cooldown**, the delay before the caster may start
+another spell.
+
+- `CastSpellPoint` and `CastSpell` set `AuraCooldown = core->Time.attack_round_size` when the
+  cast is neither instant nor `noInterrupt` (`Scriptable.cpp:1274`, `:1314`). A forced cast goes
+  through `DirectlyCastSpell(Point)`, which passes `instant = true, noInterrupt = true`
+  (`:1231`, `:1253`), so op 146 and the other internal casts never dirty the aura.
+- Item use arms the same cooldown (`Actor::UseItemPoint` `:9513,9525`, `Actor::UseItem`
+  `:9852,9876`; the port's `UI_NOAURA` flag is honoured at `Actor.js:10806,10831,10908,10922`).
+- `Scriptable::Update` decrements it once per tick while it is non-zero (`:165`), so the recovery
+  is 100 ticks — a different number from the 90-tick round the casting time uses.
+- `Scriptable::AuraPolluted` (`:1626–1642`) reports `false` for a non-actor and for a clean aura;
+  with `IE_AURACLEANSING` (Improved Alacrity) set it **clears the cooldown** and reports `false`;
+  otherwise it reports `true`.
+- `SpellCore`'s `SC_AURA_CHECK` arm (`GSUtils.cpp:2352`, and `:2473` for the point variant)
+  returns without starting the cast while the aura is dirty **and** the action has already run —
+  it does not release the action, so the cast is retried next tick until the cooldown expires.
+
+Port: `Scriptable.js:1866,1922` (assignment), `:476` (decrement), `:1029–1042`
+(`auraPolluted`), `GSUtils.js:1894,2010` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
+chain, including that the assignment reads `attack_round_size` and not `round_size`.
+
 ## Port mapping
 
-`Scriptable.spellCast` computes the delay for both actor- and
-point-targeted casts. It resolves the cap from the caster's effect
-queue and reads mental speed as signed. `Spell.addCastingGlow` uses
-the resulting delay (`Scriptable.cpp:1360–1391`).
+`Scriptable.spellCast` (`Scriptable.js:1250–1336`) computes the delay for both actor- and
+point-targeted casts. It resolves the cap from the caster's effect queue and reads mental speed as
+signed. `Spell.addCastingGlow` (`Spell.js`, called at `Scriptable.js:1301`) uses the resulting
+delay as the glow's duration (`Scriptable.cpp:1384–1391`).
 
 ### Spell lookup during scripted casts
 
-Cast preparation makes a mutable spell copy. Completion reads the
-spell type and sound before visiting the validity gates. Spellcraft
-reads its level and name for the identification check. The port releases
-each lookup when it has its copy or metadata, and also balances the
-casting-sanity lookup (`Scriptable.cpp:943–948,1023–1028,1099–1214,1348–1413`).
+`SpellResRef` names the spell; the cached `Spell` is a borrowed handle and every reader returns
+it. The lifetimes differ per site, and one of them leaks:
 
-Directly cast spells and wild-surge replacements check resource
-existence. A replacement's first cached lookup is made when casting
-begins. The surge check releases the original spell even when a taming
-opcode prevents the surge (`Scriptable.cpp:1219–1258,1333,1442–1492`).
+- **Cast start** clones the record before touching it: `const Spell* splBase =
+gamedata->GetSpell(SpellResRef);` then `Spell spl(*splBase)` (`:1348–1349`), because
+  `Spell::GetEffectBlock` rewrites feature fields in place — `Effect& fx = features->at(i)`, then
+  `fx.CasterLevel`, `fx.Duration`, `fx.Target` (`Spell.cpp:216–284`). The clone is released at the
+  end of the function (`:1411`), so the next cast of the same spell starts from the pristine
+  cached record rather than from one an earlier cast already rewrote.
+- **Cast completion** re-reads the record only for its `SpellType` and its completion sound, and
+  drops its reference immediately (`:947–948` point, `:1027–1028` actor). The drop is a refcount
+  decrement on the cache, not a destruction (`GameData.cpp:206–209`), and it happens _before_ the
+  validity gates (`:963–979` point, `:1043–1059` actor): a cast that fails a gate fires no
+  `spellcast*` trigger and plays no completion sound. The sound itself is played later and only
+  when the second argument is false (`:989`, `:1065`).
+- The second argument is named `keepStance` but `SpellCore` feeds it the `SC_INSTANT` flag
+  (`GSUtils.cpp:2399,2401`), so an instant cast keeps the caster's stance and stays silent;
+  `DirectlyCastSpell(Point)` passes `true` literally (`:1232`, `:1254`), which is why op 146's
+  nested casts are silent too.
+- **The resource checks are existence probes**, not lookups: `DirectlyCastSpell(Point)` refuses a
+  resref that `gamedata->Exists(..., IE_SPL_CLASS_ID)` does not know (`:1221`, `:1243`), and the
+  surge handler probes the replacement spell the same way before substituting it (`:1477`).
+- **The surge check** fetches the record once (`:1444`) and frees it on the HLA/trigger early
+  return (`:1447`) and at the end (`:1491`) — but **not** on the taming-opcode early return
+  (`:1451–1453`), which is an upstream leak, not a law. The port does not reproduce it: its
+  clone/free pair is a `try/finally` (`Scriptable.js:1735–1738`) and releases on that arm too.
+
+The `SpellResRef` value itself outlives the cast that set it; that lifetime is
+[spellcasting.md](spellcasting.md)'s, not this page's.

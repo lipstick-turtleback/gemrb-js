@@ -8,6 +8,7 @@
  * @module data/unhardcoded
  */
 
+export { UNHARDCODED_BG1 } from "./bg1.js";
 export { UNHARDCODED_BG2 } from "./bg2.js";
 export { UNHARDCODED_BG2EE } from "./bg2ee.js";
 

@@ -134,7 +134,11 @@ test("item sounds: rows stop at `*`, swing count drops TAKE/DROP, and the PST '1
 	);
 	assert.equal(gd.getSwingCount(0), 2, "four cells minus TAKE/DROP");
 	assert.equal(gd.getSwingCount(1), 0);
-	assert.equal(gd.getSwingCount(9), -2, "a missing type is −2, not 0");
+	assert.equal(
+		gd.getSwingCount(9),
+		-2,
+		"the port's empty-row guard: upstream indexes ItemSounds[9] unchecked",
+	);
 	// PST item-animation ids map onto the last four rows; the column bound is
 	// still tested against the ORIGINAL type, which is the upstream quirk.
 	const pst = gdWith({

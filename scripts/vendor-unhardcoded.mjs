@@ -5,32 +5,51 @@
  * GemRB ships game-configuration data (2DA/IDS tables, .pro effect files,
  * GUI chus) that is **not part of any game install** — the real GemRB
  * mounts `unhardcoded/<gameType>` and `unhardcoded/shared` as the lowest
- * priority resource sources (Interface.cpp:328-401). We vendor them as JS
+ * priority resource sources (Interface.cpp:393-402). We vendor them as JS
  * data modules so hosts have zero filesystem assumptions.
  *
  * Reads from the local upstream checkout (default: _blobs_/gemrb-master,
  * pinned zip: _blobs_/gemrb-master.zip, upstream commit
  * cf82209b9b668ffb3ff888dc64080214044cc304). Run from the repo root:
  *
- *   node scripts/vendor-unhardcoded.mjs
+ *   node scripts/vendor-unhardcoded.mjs [srcDir] [outDir]
+ *
+ * CONTRACT (VENDOR-DRIFT-1): the output is byte-identical to
+ * `packages/engine/src/data/unhardcoded/`, so a regeneration is a reviewable
+ * no-op and a diff is always a real change. That means this script owns three
+ * things a naive copy would lose — the SPDX line every sibling carries, the
+ * multi-line `{ b64 }` shape (what biome formats the payload to), and the two
+ * hand-written pieces in `index.js` (BG:EE's `skills.2da` correction and the
+ * `IWDEE_GUI_ART_SCALE` re-export), which are declared below as data. Prove
+ * the contract with:
+ *
+ *   node scripts/vendor-unhardcoded.mjs "" grb-tmp/gen \
+ *     && diff -r grb-tmp/gen packages/engine/src/data/unhardcoded
+ *
+ * (`""` keeps the default source directory.)
  *
  * Text-format files (.2da/.ids/.ini, must be pure ASCII) are stored as
  * template-string literals so they stay greppable in git; everything else
  * (.pro/.spl/.vvc/.chu) as base64.
  */
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SRC = process.argv[2] ?? "_blobs_/gemrb-master/gemrb/unhardcoded";
-const OUT = "packages/engine/src/data/unhardcoded";
+const SRC = process.argv[2] || "_blobs_/gemrb-master/gemrb/unhardcoded";
+const OUT = process.argv[3] || "packages/engine/src/data/unhardcoded";
 const TEXT_EXT = new Set(["2da", "ids", "ini"]);
+const BT = String.fromCharCode(96); // backtick, via code point to keep this file parseable
 // Optional third element = allowlist of files to vendor from that dir.
 // GemRB mounts the whole `unhardcoded/<GameType>` dir, then `unhardcoded/shared`,
 // as the lowest-priority sources (Interface.cpp:393–402), so each game-type dir
 // is vendored whole. The classic-BG2 dir carries tables the original data lacks
 // (clsrcreq, racethac, stylbonu, HPBARB, the k_m_* kit lists, ...).
 const DIRS = [
+	// BG1PROF-1 (wave 17): classic BG1's own set, 163 files. Upstream mounts
+	// `unhardcoded/<GameType>` per game (Interface.cpp:395), and bg1's gemrb.ini:143
+	// sets RandomBanterDialogs = 1 where bg2/gemrb.ini:144 sets 0.
+	["bg1", "UNHARDCODED_BG1"],
 	["bg2ee", "UNHARDCODED_BG2EE"],
 	["bg2", "UNHARDCODED_BG2"],
 	// Phase 7 item 1 (r1961): the IWD2 set, 474 files. Same licence exception as
@@ -49,12 +68,43 @@ const DIRS = [
 	["shared", "UNHARDCODED_SHARED"],
 ];
 
-const HEADER = (
-	name,
-	srcDir,
-) => `// Upstream: unhardcoded/${srcDir}/ (vendored GemRB engine tables, not game data)
+// Hand-written pieces of the generated `index.js` that no upstream file contains. They live here
+// so a regeneration reproduces the checked-in tree byte for byte; `index.js` is output, never
+// edited by hand (VENDOR-DRIFT-1).
+//
+// Port correction to unhardcoded/bgee/skills.2da:1–10. BG:EE's TLK uses different references for
+// the four split stealth and trap rows. Keep the original table's priority so installed overrides
+// still win.
+const BGEE_SKILLS_2DA = `2DA V1.0
+-1
+                 DESC_REF    CAP_REF     ID
+PICK_POCKETS     9597        9463        29
+OPEN_LOCKS       9598        9460        26
+FIND_TRAPS       9599        9462        28
+MOVE_SILENTLY    24332       24183       27
+HIDE_IN_SHADOWS  24334       24184       135
+DETECT_ILLUSION  24335       24185       136
+SET_TRAPS        24336       24186       137
+`;
+const BGEE_CORRECTION = [
+	`import { UNHARDCODED_BGEE as bgee } from "./bgee.js";`,
+	"",
+	"// Port correction to unhardcoded/bgee/skills.2da:1–10. BG:EE's TLK",
+	"// uses different references for the four split stealth and trap rows.",
+	"// Keep the original table's priority so installed overrides still win.",
+	"export const UNHARDCODED_BGEE = Object.freeze({",
+	"\t...bgee,",
+	`\t"skills.2da": ${BT}${BGEE_SKILLS_2DA}${BT},`,
+	"});",
+].join("\n");
+// iwdee.js is hand-written (r2275) and exports one extra constant, so its re-export line is not
+// the plain shape the loop below emits.
+const IWDEE_EXPORT = `export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";`;
+
+const HEADER = (name, srcDir) => `// SPDX-License-Identifier: GPL-2.0-or-later
+// Upstream: unhardcoded/${srcDir}/ (vendored GemRB engine tables, not game data)
 // Vendored verbatim from GemRB (GPL-2.0-or-later)
-// \`unhardcoded/${srcDir}/\` of the pinned upstream checkout (commit
+// ${BT}unhardcoded/${srcDir}/${BT} of the pinned upstream checkout (commit
 // cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
 // engine mounts them as lowest-priority resource sources (Interface.cpp:328-401).
@@ -64,6 +114,10 @@ const HEADER = (
 
 export const ${name} = Object.freeze({
 `;
+
+// The output directory may be a scratch path (the proof command); create it so the run is
+// one command, not two.
+mkdirSync(OUT, { recursive: true });
 
 let totalBytes = 0;
 for (const [dir, name, allowlist] of DIRS) {
@@ -93,11 +147,12 @@ for (const [dir, name, allowlist] of DIRS) {
 			}
 			if (text.includes("\r")) throw new Error(`${dir}/${file}: unexpected CR`);
 			// Wrap in a JS template literal; escape \, ` and ${.
-			const bt = String.fromCharCode(96); // backtick, via code point to keep this file parseable
 			const escaped = text.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$/g, "\\$");
-			value = [bt, escaped, bt].join("");
+			value = [BT, escaped, BT].join("");
 		} else {
-			value = `{ b64: "${bytes.toString("base64")}" }`;
+			// Multi-line, comma-terminated: the shape biome gives a generated payload, kept here
+			// so the output needs no formatter pass to match the checked-in tree.
+			value = `{\n\t\tb64: "${bytes.toString("base64")}",\n\t}`;
 		}
 		parts.push(`\t"${file}": ${value},\n`);
 		totalBytes += bytes.length;
@@ -108,9 +163,19 @@ for (const [dir, name, allowlist] of DIRS) {
 	console.log(`${dir}.js: ${entries.length} files, ${out.length} bytes of source`);
 }
 
-// The index lists every vendored set from DIRS (it used to be a hand list that had
-// dropped PST), then the composed IWD:EE profile (iwdee.js, hand-written; r2275).
-const exportsList = DIRS.map(([dir, name]) => `export { ${name} } from "./${dir}.js";`).sort();
+// The index lists every vendored set from DIRS in name order, with the two composed pieces in
+// their alphabetical slots, so the file is a function of this script alone.
+// iwdee.js is hand-written (r2275, composed from iwd + bg2ee + four adapted files) and has no
+// upstream directory to copy, but its re-export line belongs in the generated index at its
+// alphabetical slot: one slot without a source dir.
+const INDEX_SLOTS = [...DIRS.map(([dir, name]) => [dir, name]), ["iwdee", "UNHARDCODED_IWDEE"]];
+const exportsList = INDEX_SLOTS.sort(([a], [b]) => a.localeCompare(b)).map(([dir, name]) => {
+	// The composition is separated from its neighbours by one blank line; the plain
+	// re-exports run together, which is what the checked-in file has always looked like.
+	if (dir === "bgee") return `\n${BGEE_CORRECTION}\n`;
+	if (dir === "iwdee") return IWDEE_EXPORT;
+	return `export { ${name} } from "./${dir}.js";`;
+});
 writeFileSync(
 	join(OUT, "index.js"),
 	`// SPDX-License-Identifier: GPL-2.0-or-later
@@ -124,7 +189,6 @@ writeFileSync(
  */
 
 ${exportsList.join("\n")}
-export { UNHARDCODED_IWDEE } from "./iwdee.js";
 `,
 );
 console.log(`total vendored source bytes: ${totalBytes}`);

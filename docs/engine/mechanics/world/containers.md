@@ -1,6 +1,6 @@
 # Ground containers (ARE CONTAINER blocks)
 
-[Executable tests](../../../tests/world/containers.test.js) · [Wiring and polygons](../../../tests/world/containers.wiring.test.js) · [Doors](doors.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/containers.test.js) · [Wiring and polygons](../../../tests/world/containers.wiring.test.js) · [AR0602 census](../../../tests/world/containers.are0602.test.js) · [Doors](doors.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
 
 Law source: `_blobs_/gemrb-master/gemrb/` — `core/TileMap.cpp`, `core/Map.cpp`,
 `plugins/AREImporter/AREImporter.cpp`, `core/Interface.cpp`, `core/GameScript/Actions.cpp`,
@@ -92,8 +92,17 @@ resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :34
 - `ReadItem` (`Interface.cpp:3229`): resref8, expired byte, 3×word usages, flags dword — matches
   the ARE ITEM block decode in `AREFormat.js`.
 
-BG2 census: `randitem.2da` GOLD→`MISC07`; RND→`5`; RNDTRE→`RNDTREAS` etc. `RNDTREAS` col0 =
-`"1"` → WeightOdds false. AR0602: 42 containers, 0 piles (disc census).
+`randitem.2da` is **GemRB's**, not a game table: neither the BG2:EE nor the demo `chitin.key`
+names it (0 hits in either), so the engine constant every game shares is
+`unhardcoded/bg2/randitem.2da` (vendored at `data/unhardcoded/bg2.js`: columns `RESREF` and
+`FURY_MODE`, rows `GOLD MISC07 *`, `RND 5 5`, `RNDEQU RNDEQUIP RNDEQUIP`, `RNDMAG RNDMAGIC
+RNDMAGIC`, `RNDSCR RNDSCROL RNDSCROL`, `RNDTRE RNDTREAS RNDTREAS`). The second column is the
+difficulty index, which is why `RND` is `5` twice — five `RNDTRExx` tables load. The tables it
+names are game data (`rndtreas.2da` _is_ in the BG2:EE key); `RNDTREAS` col0 = `"1"` →
+`WeightOdds` false. AR0602's "42 containers, 0 piles" is re-measured on the demo install
+(`_blobs_/bg2-demo/game`): 42 container records, none carrying the pile bit, none shipped
+`CONT_DISABLED` — pinned by
+[`containers.are0602.test.js`](../../../tests/world/containers.are0602.test.js).
 The whole pipeline above is pinned on synthetic 2DAs in the engine suite
 (`gamedata-cores.test.js`: the row key and `WeightOdds` gate, the gold resref and the
 `i < 1` / count branches, gold, `no_drop`, `*N` stacks and the `UP` tier walk), so no

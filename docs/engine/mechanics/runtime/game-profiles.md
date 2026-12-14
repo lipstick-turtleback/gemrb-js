@@ -113,17 +113,23 @@ GemRB uses the engine_name entry to locate home overrides (`core/Interface.cpp:2
 
 Look up game-specific GUI modules before generic modules. Never use the GUI alias to select the data overlay. GemRB `GUIScript.cpp:13220–13233`, `Interface.cpp:342–347` and `Interface.cpp:388–402`. The table below describes the JS maps, including missing per-type entries. Shared sources still apply.
 
-| Type  | GUI directory | High-priority port override | Low-priority port tables                          |
-| ----- | ------------- | --------------------------- | ------------------------------------------------- |
-| bg1   | bg1           | no named set                | no named set                                      |
-| bg2   | bg2           | bg2                         | bg2                                               |
-| iwd   | iwd           | no named set                | no named set                                      |
-| how   | iwd           | no named set                | no named set                                      |
-| bgee  | bg2           | bgee with EE itemtype       | bgee                                              |
-| bg2ee | bg2           | bg2ee                       | bg2ee                                             |
-| iwdee | bg2           | bgee with EE itemtype       | iwd, overlaid with bg2ee, then IWD:EE adaptations |
+| Type  | GUI directory | High-priority port override      | Low-priority port tables                          |
+| ----- | ------------- | -------------------------------- | ------------------------------------------------- |
+| bg1   | bg1           | bg1 (bg2's two files, see below) | bg1                                               |
+| bg2   | bg2           | bg2                              | bg2                                               |
+| iwd   | iwd           | no named set                     | iwd                                               |
+| how   | iwd           | no named set                     | no named set                                      |
+| iwd2  | iwd2          | iwd2 (3 of upstream's 4 files)   | iwd2                                              |
+| bgee  | bg2           | bgee with EE itemtype            | bgee                                              |
+| bg2ee | bg2           | bg2ee                            | bg2ee                                             |
+| iwdee | bg2           | bgee with EE itemtype            | iwd, overlaid with bg2ee, then IWD:EE adaptations |
+| pst   | pst           | no named set                     | pst                                               |
 
-The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The [executable tests](../../../tests/runtime/game-profiles.test.js) check the map keys (no named set for bg1, iwd, how or pst), that bgee and iwdee carry the EE itemtype table, that a bg2ee-overlapping iwdee entry is bg2ee's while the adaptation layer still pins randitem back to IWD, and that a type without a named set still mounts the shared one, after it where both exist. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
+The IWD:EE composition and GUI alias are port extensions. [The composition module](../../../../packages/engine/src/data/unhardcoded/iwdee.js) and the profile tests establish overlap precedence. The [executable tests](../../../tests/runtime/game-profiles.test.js) check the map keys — six types have a named override set (`bg1`, `bg2`, `bg2ee`, `bgee`, `iwd2`, `iwdee`) and eight have named low-priority tables (`bg1`, `bg2`, `bg2ee`, `bgee`, `iwd`, `iwd2`, `iwdee`, `pst`), so `how` alone has neither — that bgee and iwdee carry the EE itemtype table, that a bg2ee-overlapping iwdee entry is bg2ee's while the adaptation layer still pins randitem back to IWD, and that a type without a named set still mounts the shared one, after it where both exist. The named override tables precede game data. The low-priority tables supply defaults that game resources can shadow.
+
+Three of GemRB's override directories are still unvendored, so those types fall back to the shared set only: `how` (3 files, of which `baldur.bcs` is 994 B and the other two are duplicates of bytes already vendored), `iwd` (byte-identical to `how`) and `pst` (7 files, 6 distinct). Classic IWD is keyed in both columns since IWD-PROF-1: its pack is 387 files (384 of them absent from `shared`, which holds no `gemrb.ini` at all), and `unhardcoded/iwd/gemrb.ini` differs from `bg2`'s in **51 of 112 keys** — `INIConfig` `icewind.ini` vs `baldur.ini` (`iwd/gemrb.ini:53`, `bg2/gemrb.ini:53`), `StepTime` 637 vs 566 (`iwd/gemrb.ini:61`), `MaxFXOpcode` 265 vs 317 (`iwd/gemrb.ini:64`), `TextScreenSpeed` 100 vs 175 (`iwd/gemrb.ini:67`), `WindowTitle` (`iwd/gemrb.ini:70`), `HasEXPTABLE` 1 vs 0 (`iwd/gemrb.ini:105`), `HasSongList` 0 vs 1 (`iwd/gemrb.ini:114`). Pinned by [the IWD profile test](../../../../packages/engine/test/iwd-profile.test.js), including the byte-identical IWD:EE composition it must not disturb. BG1's own override set is two files and both are byte-identical to `bg2`'s copies (`efftext.2da` 225 B, `minorglb.vvc` 492 B), so its row is about presence: without the key a BG1 game mounted neither. Its low-priority set is the one that changes behaviour — `unhardcoded/bg1/gemrb.ini:143` sets `RandomBanterDialogs = 1` where `bg2/gemrb.ini:144` sets 0 (ledger BG1PROF-1, pinned by [the profile test](../../../../packages/engine/test/bg1-profile.test.js)).
+
+Three of GemRB's override directories are still unvendored, so those types fall back to the shared set only: `how` (3 files, of which `baldur.bcs` 994 B and two duplicates), `iwd` (byte-identical to `how`) and `pst` (7 files, 6 distinct). BG1's own set is two files and both are byte-identical to `bg2`'s copies (`efftext.2da` 225 B, `minorglb.vvc` 492 B), so its row is about presence: without the key a BG1 game mounted neither. Its low-priority set is the one that matters for behaviour — `unhardcoded/bg1/gemrb.ini:143` sets `RandomBanterDialogs = 1` where `bg2/gemrb.ini:144` sets 0 (ledger BG1PROF-1, pinned by [the profile test](../../../../packages/engine/test/bg1-profile.test.js)).
 
 ## Campaign predicates
 
