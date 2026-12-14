@@ -52,7 +52,7 @@ finishes it. The ladder, with the span for each rung (`core/GameScript/GSUtils.c
    (`:2352`), never released (see [casting time](casting-time.md) for the cooldown itself).
 5. **`CastSpell(Point)`** — `HandleCastingStance` refuses a spell the caster does not know or have
    memorized (`:1269–1272`, `:1306–1309`), `CanCast` runs the concentration-side checks
-   (`:1099–1181`), then `CheckWildSurge` may replace or abort the spell (`:1425–1494`).
+   (`:1099–1178`), then `CheckWildSurge` may replace or abort the spell (`:1425–1494`).
 6. **`SpellCast`** — the delay and the feature block ([casting time](casting-time.md) owns the
    arithmetic).
 7. **The countdown** — `SpellCore` stores the returned duration in `CurrentActionState` and clears
@@ -87,7 +87,8 @@ reduced by the signed `IE_MENTALSPEED`, clamped to `[0, 10]`, then
 `ticks = ct × round_size / 10` (`:1360–1379`). Two independent knobs share one record:
 `Parameter2 == 2` _selects_ the record (it is also the mod type the handler passes to `NewStat`),
 and `Parameter1` is the cap — the cap applies only while it is under 10 and under the header time,
-and when it does, mental speed is not subtracted at all (`FXOpcodes.cpp:5557–5563`).
+and when it does, mental speed is not subtracted at all (`Scriptable.cpp:1365–1375`, the handler at `FXOpcodes.cpp:5557–5563` only
+passes the record on).
 [casting-time.md](casting-time.md) owns the derivation of `round_size` (**90** ticks on BG2:EE,
 from the vendored `unhardcoded/bg2/gametime.2da` — the retail install ships none) and its pin;
 the vectors are `4 / mental 2 → 18`, `4 / mental −3 → 63`, `4 + cap 2 / mental 3 → 18` (not 9),
@@ -99,7 +100,8 @@ happens in `Actor::HandleCastingStance`: with `deplete` set it asks
 the cast when that fails, except under 3E rules (`Actor.cpp:4201–4213`). Concentration is not decided here: the damage/threshold side is
 [spell-disruption.md](spell-disruption.md)'s, and the gate that consumes it is
 `InterruptSpellcasting` (`GSUtils.cpp:2191–2233`), called from `SpellCore` between the cast and its
-completion (`:2380`, `:2386`) and from `CanCast` (`:1099–1181`) before it.
+completion (`:2380`, `:2386`) and again on the point-cast path (`:2500`, `:2505`) — never from
+`CanCast`, whose own last gate is `actor->ConcentrationCheck()` (`Scriptable.cpp:1173`).
 
 `SpellResRef` is the cast's identity and it outlives the action that set it:
 `SpellCore` writes it when the action starts (`GSUtils.cpp:2262,2421`),
