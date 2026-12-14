@@ -419,4 +419,4 @@ GetStartOffset(caster)`, replan (:874–889).
   EXPLODING/AGAIN → CheckTrigger, still exploding → GetNextExplosionState
   (:1338–1345); BURNING_DOWN → UpdateChildren, empty → EXPIRED (:1347–1352).
 
-Pinned in `packages/engine/test/projectile-verify.test.js` (10 tests).
+Pinned in `packages/engine/test/projectile-verify.test.js`.

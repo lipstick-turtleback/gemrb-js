@@ -455,7 +455,7 @@ ERROR + throws.
   Round 1220 added the two missing `FreeItem` calls and `GetItem(..., true)`
   hard-mode lookups to killSlot.
 
-Pinned in `packages/engine/test/inventory-verify.test.js` (7 tests).
+Pinned in `packages/engine/test/inventory-verify.test.js`.
 
 ## Canonical store acquisition (round 1239, verified)
 
