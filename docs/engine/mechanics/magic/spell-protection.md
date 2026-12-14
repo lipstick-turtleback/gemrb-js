@@ -82,16 +82,26 @@ The dispatch is a **stat-indexed table**, not a name lookup:
 `pcf_shieldglobe` / `pcf_grease` / `pcf_web` (`:1534`), with `pcf_bounce` at 253
 (`:1557`). Slot 64 _is_ `IE_MINORGLOBE` and 65 _is_ `IE_SHIELDGLOBE`; a slot that
 moves by one silently attaches an overlay to a different stat. Two sites run the
-table: `Actor::SetStat` (`:2524–2543`) runs the slot **only when the clamped value
+table: `Actor::SetStat` (`:2524–2542`) runs the slot **only when the clamped value
 differs** and the caller asked for it, and the `RefreshEffects` tail
-(`:2858–2865`) runs every changed slot — every slot at all on the first pass. So
+(`:2858–2864`) runs every changed slot — every slot at all on the first pass. So
 op 102's `1 << value` write reaches `pcf_minorglobe`, and only its bit-0 test
 (`newValue & 1`) decides the overlay; the VVC cells are removed when the bit
-clears (`:1403–1405`; the shield globe's twin is `:1391–1393`). Because of the
-change test a repeated write of the same word raises nothing a second time. Two
+clears (`:1404–1406`; the shield globe's twin is `:1392–1394`). Because of the
+change test a repeated write of the same word raises nothing a second time.
+
+Which of the two sites runs is decided by the **write macro**, and the globe handlers do not use
+the same one (`core/EffectQueue.h:90–93`): `STAT_BIT_OR` and `STAT_SET` pass `pcf = 0`, so op 102's
+two writes (`FXOpcodes.cpp:3578–3579`) are seen only when the next `RefreshEffects` walks the changed
+slots; `STAT_SET_PCF` passes `pcf = 1` (op 156, `:5046`), and `STAT_BIT_OR_PCF` is `NewStat(stat,
+1, MOD_BITOR)`, which ORs into **`BaseStats`** and then calls `SetStat(…, 1)` (`Actor.cpp:3450`; op
+155, `:5035`). So the overlays' own marker bits raise their animation at write time, while a
+minor-globe level bit waits for the refresh — and op 155 leaves its bit in the _base_ word, which a
+`RefreshEffects` rebuild keeps, where op 156's `SetStat` write is re-established only by re-running
+the queued effect. Two
 numbers must not be confused here: the **stat** is
 `IE_MINORGLOBE` 64 / `IE_SHIELDGLOBE` 65, while the **overlay** is
-`OV_MINORGLOBE` 6 / `OV_SHIELDGLOBE` 3 (`includes/overlays.h:20,23`, port
+`OV_MINORGLOBE` 6 / `OV_SHIELDGLOBE` 3 (`includes/overlays.h:20` and `:23`, port
 `includes/overlays.js`) — the shield globe is overlay 3, not 65 and not 7
 (`OV_GLOBE`). [`spell-protection.overlay.test.js`](../../../tests/magic/spell-protection.overlay.test.js)
 drives both PCFs directly: a level-3 op-102 write (`0b1000`) leaves the globe

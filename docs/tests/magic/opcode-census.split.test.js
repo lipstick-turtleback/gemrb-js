@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Chapter: docs/engine/mechanics/magic/opcode-census.md §3 "Undescribed and unused"
 //
-// §3 states a split of the effects page's **108** undescribed ids against this install's data:
-// 32 never occur, 76 do and carry **887** effect records, and the census's `—` column is therefore
-// 267 rows = 76 + 191 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
-// used set and its per-id counts by `opcode-census.test.js`, the 108 by `effects.coverage.test.js`
+// §3 states a split of the effects page's **107** undescribed ids against this install's data:
+// 32 never occur, 75 do and carry **882** effect records, and the census's `—` column is therefore
+// 267 rows = 75 + 192 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
+// used set and its per-id counts by `opcode-census.test.js`, the 107 by `effects.coverage.test.js`
 // (which greps the mechanics tree for each handler) — but the intersection *was* asserted by
 // nothing, so a count could move and all three pages would still read fine. This file closes that:
-// it reads the 108 literal from the coverage test, intersects it with the census table, and sums.
+// it reads the 107 literal from the coverage test, intersects it with the census table, and sums.
 //
 // Deliberately no install read: the census test already re-derives every `records` cell from
 // `chitin.key`, so this one only has to add the two sets together. The one hard-coded dependency is
@@ -44,12 +44,12 @@ export function tail(page = readFileSync(PAGE, "utf8")) {
 		.map(Number);
 }
 
-/** The 108 undescribed ids, as the literal in the coverage test that derives them. */
+/** The 107 undescribed ids, as the literal in the coverage test that derives them. */
 export function undocumented(source = readFileSync(COVERAGE, "utf8")) {
 	const m = /assert\.deepEqual\(\s*undocumented,\s*\[([\s\S]*?)\]/u.exec(source);
 	assert.ok(
 		m,
-		"effects.coverage.test.js still spells the 108 ids as an array after `undocumented,`",
+		"effects.coverage.test.js still spells the 107 ids as an array after `undocumented,`",
 	);
 	return m[1]
 		.split(/[,\s]+/u)
@@ -57,10 +57,10 @@ export function undocumented(source = readFileSync(COVERAGE, "utf8")) {
 		.map(Number);
 }
 
-test("the undescribed list is 108 ids, and the 32 never occur in the shipped data", () => {
+test("the undescribed list is 107 ids, and the 32 never occur in the shipped data", () => {
 	const ids = undocumented();
-	assert.equal(ids.length, 108);
-	assert.equal(new Set(ids).size, 108, "no duplicates");
+	assert.equal(ids.length, 107);
+	assert.equal(new Set(ids).size, 107, "no duplicates");
 	const table = rows();
 	const unused = ids.filter((id) => !table.has(id));
 	assert.deepEqual(
@@ -71,19 +71,19 @@ test("the undescribed list is 108 ids, and the 32 never occur in the shipped dat
 	assert.equal(unused.length, 32);
 });
 
-test("76 of the 108 are used, and they carry 887 effect records", () => {
+test("75 of the 107 are used, and they carry 882 effect records", () => {
 	const table = rows();
 	const used = undocumented().filter((id) => table.has(id));
-	assert.equal(used.length, 76);
+	assert.equal(used.length, 75);
 	const records = used.reduce((sum, id) => sum + table.get(id).records, 0);
-	assert.equal(records, 887, "the used half's record sum");
+	assert.equal(records, 882, "the used half's record sum");
 	// §3 states both, so a wrong sum on either side fails here.
 	const page = readFileSync(PAGE, "utf8");
-	assert.match(page, /carry 887 effect records between them/u);
-	assert.match(page, /other 76 are the used half/u);
+	assert.match(page, /carry 882 effect records between them/u);
+	assert.match(page, /other 75 are the used half/u);
 });
 
-test("the dash column is 267 rows, which is 76 undescribed plus 191 mentioned", () => {
+test("the dash column is 267 rows, which is 75 undescribed plus 192 mentioned", () => {
 	const table = rows();
 	const derived = [...table.values()].filter((row) => row.derived).length;
 	assert.equal(derived, 26, "the curated `derived in` rows");

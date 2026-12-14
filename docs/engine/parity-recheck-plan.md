@@ -235,6 +235,11 @@ npm run check:spec-bare    # spec bare :NNNN spans have a visible owner file and
 npm run check:ledger       # found-issues rows keep their shape and one live disposition
 npm run check:arity        # GUI `svc.*` calls pass no more arguments than the binding declares
 npm run check:doc-commands # every `npm run` name and scripts/*.mjs path a page prints exists
+npm run check:span-edges   # a span may not start or end on a blank or foreign comment line
+npm run check:manifest-refs # a record's target exists and its note names a test the record lists
+npm run check:archive      # the archive index rows match the files they index
+npm run check:decisions    # the log's size and its archive are one conserved total
+npm run check:doc-tests    # every `*.test.js` a live page names exists in the tree
 node scripts/check-doc-links.mjs     # links and #anchors resolve (no npm alias; runs inside check)
 node scripts/port-status.mjs --check # the generated report matches its inputs (header included)
 ```

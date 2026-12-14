@@ -157,18 +157,18 @@ test("350 of the 354 ids are exercised by some fixture; four are not", () => {
 	);
 });
 
-test("246 of the 354 ids are named on a mechanics page; 108 are not", () => {
+test("248 of the 354 ids are named on a mechanics page; 107 are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
 	assert.equal(byName, 119, "a page spells the descriptor name (weak: prose words collide)");
-	assert.equal(byId, 218, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	assert.equal(byId, 220, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
-	assert.equal(undocumented.length, 108);
+	assert.equal(undocumented.length, 107);
 	assert.deepEqual(
 		undocumented,
 		[
-			3, 15, 26, 42, 43, 73, 79, 91, 94, 105, 107, 113, 115, 117, 122, 123, 134, 137, 143, 153, 179,
+			3, 15, 42, 43, 73, 79, 91, 94, 105, 107, 113, 115, 117, 122, 123, 134, 137, 143, 153, 179,
 			181, 182, 191, 194, 199, 202, 203, 205, 209, 210, 211, 217, 218, 221, 222, 223, 225, 226, 227,
 			229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252, 253, 259, 261, 262, 264, 265,
 			266, 270, 271, 272, 273, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 295, 297,

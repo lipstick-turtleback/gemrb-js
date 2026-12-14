@@ -11,7 +11,7 @@ distinct opcodes**; the table below is that set, one row per id, and each id's u
 
 The census of _documentation_ is a different measurement and lives on
 [Effects](effects.md#measured-dispatch-and-documentation-coverage): of the 354 ids the FX table binds
-on this game, 108 have no describing sentence in this tree, and that count is pinned there as a
+on this game, 107 have no describing sentence in this tree, and that count is pinned there as a
 literal. That grep deliberately skips this page: listing an id is not describing it.
 
 Three things this page is **not**:
@@ -325,7 +325,7 @@ Three things this page is **not**:
 
 ## 3. Undescribed and unused
 
-Thirty-two of the 108 undescribed ids never occur in a shipped `SPL `/`ITM ` record on this install
+Thirty-two of the 107 undescribed ids never occur in a shipped `SPL `/`ITM ` record on this install
 — they are reachable only through scripts or other content. They are the tail of the to-do list:
 
 ```
@@ -335,12 +335,12 @@ Thirty-two of the 108 undescribed ids never occur in a shipped `SPL `/`ITM ` rec
 333, 335, 336, 339, 340, 343, 347, 366
 ```
 
-The other 76 are the used half of the documentation gap and carry 887 effect records between them;
-they appear above with `—`, next to 191 more used ids that the grep counts as mentioned but that no
+The other 75 are the used half of the documentation gap and carry 882 effect records between them;
+they appear above with `—`, next to 192 more used ids that the grep counts as mentioned but that no
 section derives. The `—` column is therefore 267 rows — "not derived", not "not described". The
 split is measured, not asserted: the census test re-derives the used set and proves the 32 never
-occur, so the 267-row column and the 191 mentioned-but-not-derived ids follow from the table and the
-26 derived links; the 108 undescribed ids are the literal in
+occur, so the 267-row column and the 192 mentioned-but-not-derived ids follow from the table and the
+26 derived links; the 107 undescribed ids are the literal in
 [`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js), and
 [`opcode-census.split.test.js`](../../../tests/magic/opcode-census.split.test.js) pins the
 intersection — 76 ids, 887 records — so the three numbers cannot drift apart.

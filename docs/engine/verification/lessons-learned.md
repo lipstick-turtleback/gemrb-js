@@ -1664,12 +1664,16 @@ the body continues after a nested block.
 **Rule.** Re-derive a span from both ends, not from the sentence: **start** = the first
 line of the statement the sentence describes (never its comment — cite the comment
 separately if the comment is the claim), **end** = the last line of that body, which for
-a function is the closing brace of the outermost block. Two cheap instruments catch most
-of it, and neither is a gate yet: (1) a span whose endpoints are blank or comment-only
-lines is a defect **25 times out of 25** in wave 24's sample; (2) a span that leaves its
-named definition (`File::Symbol` with a single definition in that file must fall inside
-it) catches a further 12. Both need the wording exemption ("the comment at `Map.cpp:3435`")
-before they can run as a check — that is a spec, not a one-line change.
+a function is the closing brace of the outermost block. Both instruments are gates now, and the
+wording exemption shipped with them: `check-span-edges` (chain step 17) fails a span whose **start
+or end** is blank or comment-only, and fails a required definition that begins on the span's last
+(or second-to-last) line whose brace- or indent-matched body closes past the span end. A sentence
+that deliberately cites a comment is exempt by a cue word within a few characters of the cite, and
+each exemption is counted and printed (6 cue-worded, 17 comment-block today). Its measured state is **0 suspects at ceiling 0** over the whole document set, plus 31 spans in
+`decisions.md` under a ratchet because rule 7 forbids rewriting the quotations they are; the gate
+prints its population (spans, cites, documents, each exemption class) on every run, so quote that
+line rather than this page. The second instrument's
+12-hits sample is what the gate's head rule now measures on every run.
 
 **Check.** `grb-tmp/citecheck24.mjs` (mechanical: phantom files, past-EOF, blank edges)
 reported **25 blank-edge spans before, 0 after** the tier was repaired; the four claim
@@ -1702,17 +1706,20 @@ re-measure with the command printed beside it. A ratio with neither is deleted, 
 sentence plus a link. State the unit in the sentence ("49 of the 112 keys", never "49 of 112
 different"), because the same census at another unit is a different claim. Where the owner is a test,
 assert the pair in one object so it cannot drift half-way —
-`assert.deepEqual(seen, { files: 3155, exact: 3152, padded: 3 })` in the
+`assert.deepEqual(seen, { files: 3155, exact: 3152, padded: 3, creatureBif: 3154 })` in the
 census test `docs/tests/resources/cre-v1.test.js` — and a "0 of N" needs only its N
 (`docs/tests/resources/ids-symbols.max.test.js` asserts the 72 at `tables.length`).
 
 **Check.** Measured 2026-12-14: 17 prose ratios on 15 lines of live non-plan pages (the log, the
-archive and the ledger excluded). Six were opened and re-measured: four are arithmetic examples owned
-by the formula beside them (`10 of 100` and `18 of 100` in `combat/saving-throws.md:39`, `96 of 100`
-in `magic/wild-surge.md:81`, `2 of 3 charges` in `verification/worked-examples.md:125`), two are dated
-censuses owned by a test (above). Zero wrong in that sample; the wrong sites were both history files
+archive and the ledger excluded). Six of those were opened and re-measured: four are arithmetic
+examples owned by the formula beside them (`10 of 100` and `18 of 100` in `mechanics/combat/saving-throws.md:39`, `96 of 100`
+in `mechanics/magic/wild-surge.md:81`, `2 of 3 charges` in `mechanics/verification/worked-examples.md:125`), two are dated
+censuses owned by a test (above). Re-measured at wave 34 with the same rule (prose, not table cells or
+fences, `index.md` excluded): **13 on 10 lines**, the same four arithmetic examples among them. Zero
+wrong in either sample; the wrong sites were both history files
 (the log and the archive), which rule 7 forbids rewriting — which is why the
 step-claim scanner prints log drift as `history` and lets `check-decisions-log` archive it instead of
-rewriting it. `docs/engine/archive/decisions/` (32 files, 54 849 lines, 6 034 file-qualified cites,
-6 381 ranges) stays outside the cite and span gates for the same reason: every entry there is verbatim
+rewriting it. `docs/engine/archive/decisions/` (32 files, 54 849 newlines, 6 041 file-qualified cites,
+4 175 of them ranges — counted with the gate's own `CITE` regex, re-measured at wave 34) stays
+outside the cite and span gates for the same reason: every entry there is verbatim
 history, and a gate that made it pass would be destroying the evidence it exists to keep.

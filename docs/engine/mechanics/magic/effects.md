@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Item usability](../../../tests/magic/effects.item-usability.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Per-id census page](opcode-census.md) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Item usability](../../../tests/magic/effects.item-usability.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Per-id census page](opcode-census.md) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Contingency effects](../../../tests/magic/effects.contingency.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`,
 `core/Scriptable/Actor.cpp` (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -620,14 +620,14 @@ only on a game whose ids file names them. One descriptor, `*Crash*`, fills two i
 because the file lists the symbol twice (`unhardcoded/bg2ee/effects.ids:262,314`); that is why 353
 bound names produce 354 ids.
 
-- **Tests**: **350** of the 354 ids have a fixture that names the handler (345) or the id (297).
+- **Tests**: **350** of the 354 ids have a fixture that names the handler (345) or the id (298).
   The four that do not: `296 Protection:Animation`, `312 *Crash*`, `317 State:Haste2`,
   `361 CastSpellOnCriticalMiss`.
-- **Docs**: **246** are named on a mechanics page — 118 through their descriptor name, 217 through
-  their id. The other **108** are implemented, dispatched and never described: 76 of them are used by
-  the shipped data (887 effect records) and 32 never occur. The per-id census with usage counts is
-  [Opcode census](opcode-census.md); the two subsections below derive sixteen of the 108 and name
-  four more.
+- **Docs**: **248** are named on a mechanics page — 119 through their descriptor name, 220 through
+  their id. The other **107** are implemented, dispatched and never described. The per-id census with
+  usage counts is [Opcode census](opcode-census.md), whose own walker splits the undescribed half by
+  shipped-data usage (76 used ids, 887 effect records, 32 never used); the two walks read the same
+  pages with slightly different patterns, which is why their underscribed counts differ by one.
 
 - **Documented but unimplemented: none.** Only two ids are named numerically on a mechanics page
   without a bound handler — 322 and 446 — and neither is an effect opcode the port owes: 322 is
@@ -1019,3 +1019,108 @@ Pinned in `packages/engine/test/r1505-addeffect-copies.test.js`. Consequence for
 that drives a queued effect (expiry, parameter decrease, `ModifyEffectPoint`, say) must assert on
 `queue.effects[i]`, never on the object it passed in — 19 older pins did the latter and were
 updated in the same round.
+
+## Stored spells: CastSpellOnCondition (op 232) and CreateContingency (op 234)
+
+The contingency family is **one payload and one editor**: op 234 raises the editor, and the record
+it writes — op 232 `CastSpellOnCondition` — is what fires (`FXOpcodes.cpp:6722`, the effect name at
+`:827`). The same handler is also Fire Shield's ("cast a spell when a trigger is true"), so
+"contingency" is a _mode_ of op 232 and not an opcode of its own: `Parameter3 != 0` is the mode
+(`:6452–6466`), and it does three things — on first apply the four spell slots are spent from the
+spellbook (`HaveSpell(…, HS_DEPLETE)`, `:6468–6482`), the `PI::CONTINGENCY` icon goes up
+(`:6485–6487`), and a firing removes the effect instead of leaving it queued (`:6697–6700`).
+
+| field          | meaning                                                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Parameter1`   | cast target: 0 = myself, 1 = `LastHitter` (abandoned when that is the owner itself, `:6500–6503`), 2 = nearest enemy, 3/anything else = nearest (`:6493–6513`)             |
+| `Parameter2`   | the condition, `COND_*` 0…21 (`includes/opcode_params.h:44–65`)                                                                                                            |
+| `Parameter3`   | non-zero = stored contingency (the three effects above); 0 = a persistent Fire-Shield-style trigger                                                                        |
+| `IsVariable`   | the extra operand of the parametric conditions (`:6603–6627`); the EEs overload the same word as a feature bitfield, which this code does **not** interpret (`:6632–6634`) |
+| `Resource`…`4` | up to four spells, cast in that order                                                                                                                                      |
+| `Power`        | the level all four are cast at (`:6689`)                                                                                                                                   |
+
+The condition table (`:6522–6630`), one row per `Parameter2`:
+
+| #   | IDS name        | what the code evaluates                                                                                                     | checked every round? |
+| --- | --------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| 0   | `GOTHIT`        | a queued `HitBy([ANYONE])` trigger (`trigger_hitby`, `TEF_PROCESSED_EFFECTS`)                                               | no — every frame     |
+| 1   | `NEAR`          | `GetNearestEnemyOf(map, target, ORIGIN_SEES_ENEMY) != null`                                                                 | yes                  |
+| 2   | `HP_HALF`       | `GetBase(IE_HITPOINTS) < GetStat(IE_MAXHITPOINTS) / 2` (integer division)                                                   | yes                  |
+| 3   | `HP_QUART`      | the same against `/ 4`                                                                                                      | yes                  |
+| 4   | `HP_LOW`        | the same against `/ 10`                                                                                                     | yes                  |
+| 5   | `HELPLESS`      | `IE_STATE_ID & STATE_CANTMOVE` — the comment says `STATE_HELPLESS`, the code tests `CANTMOVE` (`:6548–6550`)                | yes                  |
+| 6   | `POISONED`      | `IE_STATE_ID & STATE_POISONED`                                                                                              | yes                  |
+| 7   | `ATTACKED`      | a queued `AttackedBy([ANYONE])` trigger                                                                                     | no                   |
+| 8   | `NEAR4`         | `GetNearestOf(…, ORIGIN_SEES_ENEMY)` non-null **and** the selected cast target within 4 feet of the _target_ (`:6561–6567`) | yes                  |
+| 9   | `NEAR10`        | the same with 10                                                                                                            | yes                  |
+| 10  | `EVERYROUND`    | `true`                                                                                                                      | yes                  |
+| 11  | `TOOKDAMAGE`    | a queued `TookDamage()` trigger                                                                                             | no                   |
+| 12  | `KILLER`        | a queued `Killed()` trigger (BGEE: Dorn's sword)                                                                            | no                   |
+| 13  | `TIMEOFDAY`     | `GameScript::TimeOfDay` with `int0 = IsVariable`, and only when the cast target _is_ the target (`:6588–6594`)              | yes                  |
+| 14  | `NEARX`         | nearest-of seen non-null **and** within `IsVariable` feet — this row uses `nearest`, rows 8/9 use `actor` (`:6592–6596`)    | yes                  |
+| 15  | `STATECHECK`    | `IE_STATE_ID & IsVariable`                                                                                                  | yes                  |
+| 16  | `DIED_ME`       | a queued `Die()` trigger — **never fires, see below** (`FXOpcodes.cpp:6601–6605`)                                           | no                   |
+| 17  | `DIED_ANY`      | `GameScript::EvaluateString(target, "Died([ANYONE])")` — **never fires, see below** (`:6606–6609`)                          | no                   |
+| 18  | `TURNEDBY`      | a queued `TurnedBy([ANYONE])` trigger — **never fires, see below** (`:6612`)                                                | no                   |
+| 19  | `HP_LT`         | `GetBase(IE_HITPOINTS) < IsVariable`                                                                                        | yes                  |
+| 20  | `HP_PERCENT_LT` | `GetBase(IE_HITPOINTS) < IsVariable * GetStat(IE_MAXHITPOINTS) / 100`                                                       | yes                  |
+| 21  | `SPELLSTATE`    | `HasSpellState(IsVariable)`                                                                                                 | yes                  |
+
+Three of those rows are dead, and not by accident of the port: rows 16, 17 and 18 assign their
+result to `condition` (`:6603`, `:6608`, `:6612`) while the other trigger rows assign to `entry`, and
+the per-frame arm then _overwrites_ `condition` with `entry != nullptr` (`:6653`) — so a stored
+contingency on `Die()`, `Died([ANYONE])` or `TurnedBy([ANYONE])` can never fire, however true the
+trigger is. All three are kept verbatim (the port matches at `handlers.js:4596–4606`); the pin below
+asserts the silence rather than the intent, so "fixing" it shows up as a failing test.
+
+"Every round" is a **modulo on the caster's own clock**, not a timer: an actor uses
+`Ticks % GetAdjustedTime(round_size)` and a non-actor `AdjustedTicks % round_size` (`:6636–6652`),
+so a stored contingency added mid-round waits for the next tick where the modulo is zero. The
+frame-rate arms are debounced instead: the same cast target may not fire again within
+`defaultTicksPerSec / 2`, remembered in `Parameter4` (the actor id) and `Parameter5` (the GameTime),
+`:6655–6661`.
+
+Firing casts the stored spells with `Owner->DirectlyCastSpell(actor, ref, fx->Power, true, false)`
+(`:6689`) — the upstream comment above it spells the four flags out: _no casting animation, no
+deplete, instant, no interrupt_. The `COND_GOTHIT` row alone adds a range check first: the spell's
+own distance is compared with `WithinPersonalRange`, and a failure displays
+`HCStrings::ContingencyFail` and skips that one spell (`:6678–6687`). `GOTHIT`'s screenshot-worthy
+quirk is in rows 8/9 above: they compute `nearest` and then range-test `actor`, the _selected_ cast
+target, while row 14 tests `nearest`. Both are kept verbatim in the port
+(`plugins/FXOpcodes/handlers.js:4562–4593`), because "fixing" either silently changes when a
+contingency fires.
+
+Op 234 (`:6722–6745`) is the editor trigger, in this order: cutscene mode refuses
+(`if (core->InCutSceneMode()) return FX_NOT_APPLIED`, `:6727`); a duplicate source
+(`HasEffectWithSource(fx_contingency_ref, fx->SourceRef)`) displays `HCStrings::ContingencyDupe`
+and refuses (`:6729–6732`); a party member sets `P0/P1/P2` in the GUI dictionary, raises
+`EF_SEQUENCER` and records `objects.LastSpellOnMe` so the window can find the spell
+(`FXOpcodes.cpp:6735–6742`). It always returns `FX_NOT_APPLIED` — it is an action, never a queued effect.
+
+The sequencer trio mirrors it with two asymmetries worth knowing:
+
+- op 256 `Sequencer:Store` (`FXOpcodes.cpp:7153–7173`) is the payload carrier: `PI::SEQUENCER` icon, the same
+  `FirstApply && Parameter3` depletion block, and **`FX_APPLIED`** — it stays queued so op 258 can
+  find its resrefs.
+- op 257 `Sequencer:Create` (`:7176–7194`) has **no cutscene veto** (op 234 does), guards on
+  `fx_spell_sequencer_active_ref` with `HCStrings::SequencerDupe`, and writes
+  `P2 = Parameter2 | (2 << 16)` — the tag that tells the shared window this is a sequencer, not a
+  contingency. The window half is [the casting window](casting-window.md)'s.
+- op 258 `Sequencer:Activate` (`FXOpcodes.cpp:7197–7218`) needs an actor owner and a live `Sequencer:Store`
+  record, casts its four resrefs at `fx->CasterLevel` with `keepStance = false` (`:7211–7214` —
+  audible, unlike op 146's nested casts), then marks the store record
+  `FX_DURATION_JUST_EXPIRED` (`:7217`).
+
+`ContingencyFail`, `ContingencyDupe` and `SequencerDupe` are the three messages this family owns;
+the port keeps all three (`handlers.js:4651`, `:4803`, `:4069`).
+
+[`effects.contingency.test.js`](../../../tests/magic/effects.contingency.test.js) pins the 22
+`COND_*` ids as literals, the `Parameter1` selector, the three HP thresholds with a `maxhp` that
+makes the integer division visible, the per-round/per-frame split, the debounce, the `Parameter3`
+mode (depletion, icon, self-destruct), the `DirectlyCastSpell` arguments, and op 234's cutscene,
+duplicate and dictionary arms, and the three dead rows above (a queued `Die()` or
+`TurnedBy()` trigger and a true `Died([ANYONE])` all leave the spell uncast). What it cannot see is the map geometry — rows 1, 8, 9 and 14 ask
+`Map` for neighbours and personal-space distances, and `COND_GOTHIT`'s range check needs a real
+`SPL ` with a projectile distance — so those rows are pinned by name and number only until a
+`Map`-bearing fixture exists (the missing scene: a `Map` with two actors whose personal-space
+distance is known, and one `SPL ` whose extended header carries a projectile distance).
