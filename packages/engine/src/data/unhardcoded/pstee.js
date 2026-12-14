@@ -22,13 +22,19 @@ import { UNHARDCODED_PST } from "./pst.js";
  * (audit-pstee-flags-2026-12-14.md). PST:EE is the EE engine: PVRZ-backed TIS (upstream reads
  * them only under HasEEEffects, TISImporter.cpp:45), a GAM V2.0 with the EE fields
  * (GAMImporter.cpp:146) and EE effect parameters, so HasEEEffects is 1. MaxFXOpcode follows
- * upstream's own note (bg2ee/gemrb.ini:64, "383 in pstee"). Every other key keeps pst's value:
+ * upstream's own note (bg2ee/gemrb.ini:64, "383 in pstee"); HasSongList is PSTEE-11's. Every other
+ * key keeps pst's value:
  * the PST fonts, KAPUTZ variables, RESDATA.INI and 0xF0xx animation INIs are all in the data.
  */
 const PSTEE_INI_KEYS = [
 	["MaxFXOpcode = 212", "MaxFXOpcode = 383"],
 	["WindowTitle = Planescape: Torment", "WindowTitle = Planescape: Torment: Enhanced Edition"],
 	["HasEEEffects = 0", "HasEEEffects = 1"],
+	// PSTEE-11 (audit-pstee-stateflags-songlist-2026-12-14.md): PST:EE ships SONGLIST.2DA, whose 36
+	// rows name the same .mus files as GemRB's stand-in pst/music.2da; read the game's own table
+	// (Interface.cpp:1115–1121). PSTStateFlags stays 1: no shipped script tests a state bit whose
+	// PST and BG meanings differ.
+	["HasSongList = 0", "HasSongList = 1"],
 ];
 
 /** pst/gemrb.ini with PSTEE_INI_KEYS applied; each old line must occur exactly once. */

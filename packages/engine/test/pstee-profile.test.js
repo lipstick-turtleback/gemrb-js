@@ -10,6 +10,7 @@ import test from "node:test";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { bootEngine, GUI_SCRIPT_GAME_DIR, resolveGuiScriptModule } from "../src/boot.js";
+import { getMusicPlaylist } from "../src/core/Interface.js";
 import {
 	detectGameType,
 	OVERRIDE_BY_TYPE,
@@ -109,6 +110,9 @@ test("PSTEE-1: a real PST:EE install boots as pstee", {
 	assert.equal(eng.registry.opcodes[354]?.name, "FlashScreen", "PSTEE-10");
 	assert.equal(eng.registry.opcodes[375]?.name, "Overlay", "PSTEE-10");
 	assert.equal(eng.registry.opcodes[358], null, "PSTEE-12: no upstream handler");
+	// PSTEE-11: the music list is the game's SONGLIST.2DA column 1 (Interface.cpp:1115–1116).
+	assert.equal(getMusicPlaylist(1).toUpperCase(), "MAIN.MUS");
+	assert.equal(getMusicPlaylist(35).toUpperCase(), "END_02.MUS");
 });
 
 /** effects.ids text → Map(opcode → name), the IDS reader's view (IDSImporter.cpp:21–33). */
@@ -121,7 +125,7 @@ function ids(text) {
 	return out;
 }
 
-test("PSTEE-6: gemrb.ini is pst's with the three EE keys (audit-pstee-flags-2026-12-14.md)", () => {
+test("PSTEE-6/11: gemrb.ini is pst's with the four EE keys", () => {
 	const pst = parseIni(UNHARDCODED_PST["gemrb.ini"]);
 	const pstee = parseIni(UNHARDCODED_BY_TYPE.pstee["gemrb.ini"]);
 	const key = (ini, name) => ini.getKeyAsString("resources", name, "");
@@ -131,6 +135,9 @@ test("PSTEE-6: gemrb.ini is pst's with the three EE keys (audit-pstee-flags-2026
 		"PVRZ TIS, GAM V2.0 EE fields (TISImporter.cpp:45)",
 	);
 	assert.equal(key(pstee, "MaxFXOpcode"), "383", "bg2ee/gemrb.ini:64 says 383 in pstee");
+	// PSTEE-11: PST:EE ships SONGLIST.2DA (Interface.cpp:1115–1121); PSTStateFlags stays below.
+	assert.equal(key(pst, "HasSongList"), "0");
+	assert.equal(key(pstee, "HasSongList"), "1", "the game's own SONGLIST.2DA");
 	for (const name of [
 		"HasKaputz",
 		"OneByteAnimationID",
