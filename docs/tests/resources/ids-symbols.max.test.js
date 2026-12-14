@@ -118,7 +118,9 @@ test("every vendored IDS table agrees too, tab-separated ones included", () => {
 			files++;
 		}
 	}
-	assert.ok(files >= 20, `expected the vendored .ids set, saw ${files}`);
+	// The page states the census as a number — "the 27 vendored `unhardcoded/*/*.ids`" — so an
+	// `>= 20` would accept a deleted or a duplicated table. The count is the assertion.
+	assert.equal(files, 27, `the vendored .ids set: ${files} files`);
 });
 
 test("splstate sizes the spell-state bitfield: 255 is the maximum, 8 words is the size", {

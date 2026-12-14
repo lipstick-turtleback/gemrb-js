@@ -58,7 +58,10 @@ test("the step crosses 1 px/tick between speed 1132 and 1133 — the sub-pixel c
 	const atBoundary = scaleDeltas(16, 0, STEP_TIME / (2 * STEP_TIME))[0];
 	assert.equal(atBoundary, 1, "speed 1132: exactly one pixel per tick");
 	const past = scaleDeltas(16, 0, STEP_TIME / 1133)[0];
-	assert.ok(past < 1 && past > 0.999, `speed 1133 keeps a fraction (${past})`);
+	// The law, not a range: dx = 2 × 566 / 1133 = 1132/1133 — the first speed past the
+	// boundary keeps exactly that fraction of a pixel (a range would accept a wrong boundary).
+	close(past, 1132 / 1133, "speed 1133: dx = 2·566/1133");
+	assert.ok(past < 1 && past > 0.999, `and it is a fraction (${past})`);
 	close(scaleDeltas(16, 0, factorOf(1))[0], 0.754667, "rate 1 → speed 1500 → 2×566/1500 px");
 	// NormalizeDeltas rounds that away from zero, which is why the contract is two functions.
 	assert.deepEqual(normalizeDeltas(16, 0, factorOf(1)), [1, 0]);

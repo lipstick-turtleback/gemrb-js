@@ -228,7 +228,39 @@ test("the shipped ar0100.are: one Swirldoor with the documented region, sounds a
 	);
 	assert.equal(d.openFailureText, 0xffffffff, "openStrRef 0 → 0xffffffff (AREImporter.cpp:986)");
 	assert.equal(d.openSound, "SPELL_02");
-	assert.ok(d.closedImpeded.length > 0, "a closed door paints its impede cells");
+	// AREImporter.cpp:935–948 — both lists are SearchmapPoint indices into the vertex pool,
+	// one pair per cell. The fixture's door is closed, so openImpeded is empty and the 23
+	// cells are the authored 10×10 region at (350,150) in searchmap space.
+	assert.deepEqual(
+		d.closedImpeded.map((c) => [c.x, c.y]),
+		[
+			[31, 29],
+			[31, 30],
+			[31, 31],
+			[31, 32],
+			[32, 29],
+			[32, 30],
+			[32, 31],
+			[32, 32],
+			[33, 28],
+			[33, 29],
+			[33, 30],
+			[33, 31],
+			[34, 27],
+			[34, 28],
+			[34, 29],
+			[34, 30],
+			[35, 27],
+			[35, 28],
+			[35, 29],
+			[35, 30],
+			[36, 28],
+			[36, 29],
+			[37, 28],
+		],
+		"23 closed impede cells, in file order",
+	);
+	assert.deepEqual(d.openImpeded, [], "a closed door has no open impede cells");
 });
 
 test("the BG2 demo's AR0700: 8 doors, one LOCKED|LINKED target at lock 60", {
