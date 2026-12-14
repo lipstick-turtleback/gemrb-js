@@ -20,8 +20,8 @@ read this file and must not re-derive it from the C++.
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | signature      | `"CRE V2.2"`                                                                                                                      | `CREImporter.cpp:460`               |
 | slot counts    | quick weapons 8, quick spells 9, quick items 3                                                                                    | `:490–493`                          |
-| XP value       | **read into `ignoredFields.iwd2XPValue`, not `IE_XPVALUE`** — IWD2 has no XP value stat                                           | `:830–834`                          |
-| portrait fill  | an empty portrait is **left empty** (no `"NONE"` fill)                                                                            | `:878–885`                          |
+| XP value       | **read into `ignoredFields.iwd2XPValue`, not `IE_XPVALUE`** — IWD2 has no XP value stat                                           | `:830–836`                          |
+| portrait fill  | an empty portrait is **left empty** (no `"NONE"` fill)                                                                            | `:879–884`                          |
 | inventory size | **50 slots** (not bytes): `ReadInventory(act, slotCount)` takes a count and calls `SetSlotCount(slotCount + 1)` for the fist slot | `CREImporter.cpp:902`, `:1088–1090` |
 | body           | `GetActorIWD2`                                                                                                                    | `:1463–1681`                        |
 
@@ -130,15 +130,15 @@ Effects are the generic V1/V2 effect blocks.
 `GetIWD2Spellpage` resolves each index through `ResolveSpellIndex(spellindex, level, type, kit)`; an
 unresolved index is a **logged error** (`CREImporter.cpp:1416–1419`), not a silent skip. The port
 already carries the six spell tables (`getSpellTable`/`getKitSpell`,
-`plugins/CREImporter/CREImporter.js:211,236`) and the name-based half of this (`findSpell`,
-`:165–182`, and `findSpellType`, `:331–378`), but not the index resolver, so 2b inherits only that
+`plugins/CREImporter/CREImporter.js:211,236`) and the name-based half of this (`findSpell`/`findSpellLevel`,
+`:164–173`, and `findSpellType`, `:331–378`), but not the index resolver, so 2b inherits only that
 one function.
 
 ## 4. The tail: one word, not two (settled 2026-12-13)
 
 An earlier revision of this page recorded a **two-byte disagreement**: GemRB reading two `u16`s at
 765 and 767, landing EA at 894, against NearInfinity's 892. That reading is stale.
-`CREImporter.cpp:1599–1602` reads one byte (invisibility), **one** `u16` (`tmpWord`, `:1600`), then
+`CREImporter.cpp:1599–1601` reads one byte (invisibility), **one** `u16` (`tmpWord`, `:1600`), then
 `IE_UNUSED_SKILLPTS`; and `ignoredFields.saveGlobalID`/`savelocalID` are `ieWord`
 (`core/Scriptable/Actor.h:351`), so the ids after alignment are 2+2 bytes, not 4+4. Summed from byte
 60 the fixed part therefore lands EA at **892**, the global/local ids at **904/906**, the scripting

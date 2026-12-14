@@ -61,7 +61,7 @@ let measured;
 function coverage() {
 	if (measured) return measured;
 	const { descs, table, bound } = dispatch();
-	// A test cannot count itself: the four-name list and the id literals below would "cover"
+	// A test cannot count itself: the gap list and the id literals below would "cover"
 	// the very handlers they record as uncovered.
 	const self = fileURLToPath(import.meta.url);
 	const testText = [
@@ -142,17 +142,17 @@ test("the FX table dispatches 354 opcode ids on BG2:EE, out of 375 descriptors",
 	]);
 });
 
-test("350 of the 354 ids are exercised by some fixture; four are not", () => {
+test("351 of the 354 ids are exercised by some fixture; three are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inTestByName).length;
 	const byId = rows.filter((r) => r.inTestById).length;
 	const either = rows.filter((r) => r.inTestByName || r.inTestById);
-	assert.equal(byName, 345, "a fixture spells the descriptor name");
-	assert.equal(byId, 300, "a fixture spells the id (op N / Opcode: N / 0xNN)");
-	assert.equal(either.length, 350);
+	assert.equal(byName, 346, "a fixture spells the descriptor name");
+	assert.equal(byId, 302, "a fixture spells the id (op N / Opcode: N / 0xNN)");
+	assert.equal(either.length, 351);
 	assert.deepEqual(
 		rows.filter((r) => !r.inTestByName && !r.inTestById).map((r) => `${r.id}:${r.name}`),
-		["296:Protection:Animation", "312:*Crash*", "317:State:Haste2", "361:CastSpellOnCriticalMiss"],
+		["312:*Crash*", "317:State:Haste2", "361:CastSpellOnCriticalMiss"],
 		"the honest gap list — every other handler has a fixture that names it",
 	);
 });
@@ -161,8 +161,8 @@ test("248 of the 354 ids are named on a mechanics page; 106 are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
-	assert.equal(byName, 124, "a page spells the descriptor name (weak: prose words collide)");
-	assert.equal(byId, 221, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	assert.equal(byName, 126, "a page spells the descriptor name (weak: prose words collide)");
+	assert.equal(byId, 224, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
 	assert.equal(undocumented.length, 106);
 	assert.deepEqual(

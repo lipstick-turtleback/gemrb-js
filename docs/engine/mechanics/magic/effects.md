@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Item usability](../../../tests/magic/effects.item-usability.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Per-id census page](opcode-census.md) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Contingency effects](../../../tests/magic/effects.contingency.test.js) · [Protection setters](../../../tests/magic/effects.immune.test.js) · [Protection setters on retail data](../../../tests/magic/effects.immune.bg2ee.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Item usability](../../../tests/magic/effects.item-usability.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Per-id census page](opcode-census.md) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Contingency effects](../../../tests/magic/effects.contingency.test.js) · [Protection setters](../../../tests/magic/effects.immune.test.js) · [Protection setters on retail data](../../../tests/magic/effects.immune.bg2ee.test.js) · [Colour, 296 and 141](../../../tests/magic/effects.colour.test.js) · [Colour/296/141 on retail data](../../../tests/magic/effects.colour.bg2ee.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`,
 `core/Scriptable/Actor.cpp` (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -1250,3 +1250,98 @@ shapes — 101's all-zero `Parameter1` with 57 distinct blocked opcodes, 206's u
 discarded second value, 324's type/value split and 172's `{0: 977, 1: 17, 3: 17}` histogram over the
 7/8-character split — by
 walking the install's own `chitin.key`, so the prose cannot drift from the data.
+
+## The colour writes — opcode 8, 9 and 50
+
+Three opcodes with one shape, and the largest undescribed family left that carries real code: `Parameter1`
+is a colour, `Parameter2` a location byte plus (for the pulse forms) a speed byte, and the handler writes
+the actor's **renderer state**, not a stat. No refusal paths, no queue scan — the whole law is the field
+decode and the two guards inside `Actor::SetColorMod`.
+
+| id  | IDS name         | handler                                        | location            | speed                       | return                                       | records / resrefs |
+| --- | ---------------- | ---------------------------------------------- | ------------------- | --------------------------- | -------------------------------------------- | ----------------- |
+| 8   | `Color:SetRGB`   | `fx_set_color_rgb` (`FXOpcodes.cpp:1304–1312`) | `Parameter2 & 0xff` | `-1` (steady)               | `FX_APPLIED`                                 | 296 / 87          |
+| 9   | `Color:PulseRGB` | `fx_set_color_pulse_rgb` (`:1324–1332`)        | `Parameter2 & 0xff` | `(Parameter2 >> 16) & 0xff` | `FX_APPLIED`                                 | 495 / 140         |
+| 50  | `Color:BriefRGB` | `fx_brief_rgb` (`:2491–2500`)                  | `0xff` (global)     | `(Parameter2 >> 16) & 0xff` | `FX_NOT_APPLIED` (one flash, no record left) | 243 / 95          |
+
+The colour is `Color::FromBGRA(Parameter1)` (`includes/RGBAColor.h:73–76`): `r = p >> 8`, `g = p >> 16`,
+`b = p >> 24`, `a = p` — so a record's `Parameter1 = 0xAABBGGRR` reads as a low byte of alpha. Every
+shipped colour in the samples has that low byte zero, i.e. the writes are pure tints. The one pre-handler
+fixup is `EffectQueue::HackColorEffects` (`core/EffectQueue.cpp:2173–2183`): if the record's
+`InventorySlot` equals the actor's shield slot, a gradient nibble of `0x10` is rewritten to `0x20`
+(off-hand paperdoll colour); otherwise it does nothing.
+
+`Actor::SetColorMod(location, type, speed, color, phase = -1)` (`core/Scriptable/Actor.cpp:8120–8152`)
+then applies two guards that a reader of the opcode table alone would miss:
+
+- `location == 0xff` selects the **global** modifier (`GlobalColorMod`, `CharAnimations.h:160`), and the
+  phase argument is a lock switch, not a timer: `locked = !phase` (`:8128`), so op 50's explicit **phase
+  0 locks the slot** and any later call with a nonzero phase is refused while it is locked (`:8127`),
+  whereas the pulse ops pass no phase (`-1`) and so write and unlock. A stored phase past `2 * speed`
+  wraps to 0 (`:8134`). The port comment at `handlers.js:2621` says "unlocks"; the oracle says lock.
+- every other location is refused when `location & 0xffffffc8` is non-zero (`:8140`) — only bits 0–2, 4
+  and 5 may be set, i.e. 0…7, 16…23, 32…39 and 48…55 — and a surviving value is remapped
+  `00xx0yyy → 000xxyyy` by `(loc & 7) | ((loc >> 1) & 0x18)` (`:8141`) into one of the eight slots per
+  palette (`ColorMods[PaletteType × 8]`, `CharAnimations.h:158`).
+
+The type is `RGBModifier::ADD` for all three (`core/Palette.h:19–30`: NONE, ADD, TINT, BRIGHTEN — TINT is
+op 0x33's, BRIGHTEN op 0x34's). What the shipped data puts in the two bytes (measured over the same 4515
+SPL/ITM records as the census): op 9's locations are 0…6, 16…18, 20 and 21 with **181** records on `0xff`
+(global) and its speeds cluster at 20 (145), 30 (42), 40 (39), 45 (33), 50 (34), 55 (24), 65 (24), 90 (24)
+and 0 (27, which `SetColorMod` treats like a steady write); op 8 is the steady form and carries speed 0 in
+**all 296** records — the field is simply ignored; op 50 always writes the global slot, so its low byte is
+meaningless in the record (228 show 0, 14 show 255) and its speeds are 20 (111) and 25 (101) in the main.
+
+What no headless pin can show is the palette substitution itself — `SetupRGBModification`/`applyMod`
+(`CharAnimations.cpp`) builds a new palette per frame; the driver applies it. The pin below asserts the
+call arguments (`location`, `type`, `speed`, the decoded `Color`), which is where every defect would be.
+
+## `Protection:Animation` — opcode 296
+
+`fx_generic_effect` is the handler (`FXOpcodes.cpp:3558–3562`, descriptor at `:643`), and its body is
+`return FX_APPLIED;` — the record exists only so that it _stays in the queue_. The consumer is op 215:
+`PlayVisualEffect` drops its VVC when the target holds any live `Protection:Animation` record whose
+**`Resource`** equals the VVC's resref (`FXOpcodes.cpp:6136–6139`, `HasEffectWithResource` →
+`EffectQueue.cpp:2069–2079`, case-insensitive over `ResRef`'s eight characters). It is therefore the same
+resref-scan shape as op 206 and not a stat write, and two consequences follow that the field table alone
+does not give:
+
+- `Parameter2` is **not read**. The shipped records carry values anyway — 0, 5, 23, 24, 106, 109, 128, 175
+  and 185 — and those are op 101's blocked-opcode vocabulary reused by the EE data, ignored here.
+- Suppression is by _name_, and case does not matter: the install's 569 records use 13 distinct resrefs in
+  six case pairs (`spmindat`/`SPMINDAT`, `spconfus`/`SPCONFUS`, `cdhorror`/`CDHORROR`, `spflayer`/
+  `SPFLAYER`, `spnwchrm`/`SPNWCHRM`, plus `PARALH`, `CONFUSH`, `SPFDEATH`), and either spelling matches.
+
+Where the data sits is the interesting part: **408 of the 569 records come from items** and only 161 from
+spells, with timing mode 2 (equipping) on 406 of them, and the resrefs are the mind-affecting VVCs
+(`spmindat`, `spconfus`, `cdhorror`, `spnwchrm`, `spflayer`) — the marker is worn by equipment as often as
+it is cast.
+
+## `VisualSpellHit` — opcode 141 (display-only)
+
+This is the largest undescribed id by shipped records (**1132**) and it earns a section only to say what
+it is not: `fx_visual_spell_hit` (`FXOpcodes.cpp:4610–4646`) spawns **one** scripted animation and returns
+`FX_NOT_APPLIED`, so nothing about the actor, its stats or the queue changes. Its fields are a 2DA index
+and an anchor flag:
+
+| field        | meaning                                                                                                                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Parameter2` | row into `shtable.2da`, whose column 0 is the VVC resref (`gamedata->spellHits`, `:4612–4614`)                                                                                                 |
+| `Parameter1` | non-zero anchors the cell at `target->Pos`; zero anchors it at the effect's own `fx->Pos` (`:4622–4626`)                                                                                       |
+| —            | `ZOffset += 45` ("roughly half the target height", `:4627`), a full palette `Parameter2 >> 2` when `Parameter2 < 32` (`:4628–4632`), blend on, play once, then `map->AddVVCell` (`:4633–4636`) |
+
+Three refusals, all silent drops: no current area (`:4617–4619`), a `Parameter2` past the table
+(`:4638–4640`, which logs `Unhandled Type` instead of playing), and a resref the animation importer cannot
+build (`:4620–4622`). The shipped data uses 32 distinct types over 0…39 — so the palette arm applies to
+most of them and the types from 32 up get no palette — and `Parameter1` is 0 in **1131 of 1132** records,
+i.e. retail's spell hits play at the _effect point_, not on the target.
+
+The measurement that matters, though, is a negative one with a positive control: BG2:EE ships **no**
+`shtable.2da` — the base `chitin.key` holds **611** resources typed 2DA (457 of them with a `2DA `
+signature) and none is called `shtable`, nor is any resource of any type called `SHTA*`, and a
+case-insensitive `find` over the install directory returns nothing. `ReadResRefTable` therefore logs `Cannot find shtable.2da` once (`GameData.cpp:620–641`) and the
+vector stays empty, so on this install **every one of the 1132 records takes the `Unhandled Type` arm and
+no spell-hit animation is ever played**. The opcode is live only on a game that ships the table; that
+divergence is the game's data, not the port's code — the port mirrors the oracle line for line
+(`handlers.js:3069–3094`). A pin can assert the four arms and the spawn arguments with a synthetic table
+(it does, below); it cannot assert the art.

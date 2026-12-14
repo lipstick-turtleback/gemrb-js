@@ -6,7 +6,7 @@
 //    row for row, so a transposed digit or a dropped row fails here.
 //  - The IDS column must equal `unhardcoded/bg2ee/effects.ids` (the file the FX table binds through,
 //    EffectQueue.cpp:65–119), and the hex column must equal the id.
-//  - The `derived in` column is curated, not grepped: the test pins the exact 31 ids that carry
+//  - The `derived in` column is curated, not grepped: the test pins the exact 36 ids that carry
 //    a link, and checks that every link's target page exists and really contains the heading it
 //    anchors — a link to a section that no longer says it is the failure mode this guards.
 //  - The 31-id tail ("undescribed and unused") is pinned as the set of ids that are both in the
@@ -185,6 +185,11 @@ const DERIVED = new Map([
 	[267, "effects.md#the-protection-setters--opcode-101-206-267-and-324"],
 	[324, "effects.md#the-protection-setters--opcode-101-206-267-and-324"],
 	[172, "effects.md#spellremove--opcode-172"],
+	[8, "effects.md#the-colour-writes--opcode-8-9-and-50"],
+	[9, "effects.md#the-colour-writes--opcode-8-9-and-50"],
+	[50, "effects.md#the-colour-writes--opcode-8-9-and-50"],
+	[296, "effects.md#protectionanimation--opcode-296"],
+	[141, "effects.md#visualspellhit--opcode-141-display-only"],
 ]);
 
 /** GitHub's anchor rule: lowercase, delete punctuation, hyphens/spaces collapse to one space. */
@@ -218,7 +223,7 @@ test("the IDS-name column is the vendored effects.ids, not a paraphrase", { skip
 	for (const [id, row] of pageRows()) assert.equal(row.name, names.get(id), `${id}: name`);
 });
 
-test("the derived column is curated: 31 ids, each anchored in a section that exists", {
+test("the derived column is curated: 36 ids, each anchored in a section that exists", {
 	skip,
 }, () => {
 	const rows = pageRows();
@@ -256,7 +261,7 @@ test("the 31-id tail is undescribed *and* unused", { skip }, () => {
 	assert.equal(tail.length, 31);
 	assert.equal(new Set(tail).size, 31, "no duplicates");
 	for (const id of tail) assert.ok(!measured.counts.has(id), `${id} must not occur in the data`);
-	// 293 rows, 31 derived, so the `—` column is 262 rows — of which the 75 used-and-undescribed
+	// 293 rows, 36 derived, so the `—` column is 257 rows — of which the 75 used-and-undescribed
 	// ids are the ones the effects page's 107 counts (107 − 32 unused).
 	const unDerived = [...pageRows()].filter(([, row]) => row.doc === "—").length;
 	assert.equal(unDerived, 293 - DERIVED.size);

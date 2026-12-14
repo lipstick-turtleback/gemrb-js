@@ -1,6 +1,6 @@
 # CRE V1.0 (classic BG2/BG1 creature files)
 
-[Layout fixtures](../../../tests/resources/cre-v1.test.js) · [Shipped records](../../../tests/resources/cre-v1.demo-record.test.js) · [BG2:EE census](../../../tests/resources/cre-v1.bg2ee.test.js) · [Oracle offset walk](../../../tests/resources/cre-v1.oracle.test.js) · [V2.2/IWD2 records](cre-v2-2.md) · [Specification](../index.md)
+[Layout fixtures](../../../tests/resources/cre-v1.test.js) · [Shipped records](../../../tests/resources/cre-v1.demo-record.test.js) · [BG2:EE census](../../../tests/resources/cre-v1.bg2ee.test.js) · [Oracle offset walk](../../../tests/resources/cre-v1.oracle.test.js) · [Effect record layout](../../../tests/resources/cre-v1.eff-layout.test.js) · [V2.2/IWD2 records](cre-v2-2.md) · [Specification](../index.md)
 
 Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp` (master) —
 `GetActorBG` starts at `CREImporter.cpp:1286` — cross-checked against IESDP
@@ -216,15 +216,25 @@ by index, `:1123-1133`) — the codec keeps indices and entries independent.
 
 The codec stores each entry as exact bytes and exposes `decodeCreEffect`
 as a typed view: V1 per `EFFImporter::GetEffectV1` (`EFFImporter.cpp:77`),
-V2 per `GetEffectV20` (`:117`). V2 = 8 B signature echo, 196 B of fields
-through `inventorySlot` (layout mirrors the standalone `EFF V2.0` table,
-`eff_v2.tables.txt`, shifted by the 8 B echo), a **conditional** 32 B
-variable name — present iff `isVariable || opcode == 187` (the fake
-variable opcode), otherwise the 32 B are raw filler
-(`EFFImporter.cpp:169-173`) — then caster level, first-apply, secondary
-type, and 60 B padding (`:176-183`). This is what makes the entry
-264 B; anything less (the oft-quoted 192/144) breaks the stride — measured
-stride 264 holds for all 3154 demo CREs.
+V2 per `GetEffectV20` (`:117`). V2 = 8 B signature echo + 152 B of fields
+through `inventorySlot` = **160 B**, a **conditional** 32 B variable name
+— present iff `isVariable || opcode == 187` (the fake variable opcode),
+otherwise the 32 B are raw filler (`EFFImporter.cpp:169-173`) — then
+caster level at 0xc0, first-apply at 0xc4, secondary type at 0xc8, and
+60 B padding (`:174-183`). This is what makes the entry
+264 B = 8 + 152 + 32 + 4 + 4 + 4 + 60; anything less (the oft-quoted
+192/144) breaks the stride — measured stride 264 holds for all 3154 demo
+CREs. The offsets are IESDP's EFF V2 _body_ table
+(`_blobs_/iesdp-master/file_formats/ie_formats/eff_v2.htm`, `#effv2_Body`)
+minus its 8-byte file header: the table's `0x08` echo is the entry's
+`0x00`, so `opcode` sits at `0x08`, `inventorySlot` at `0x9c` and the
+variable name at `0xa0`. A standalone `.EFF` file is that body with the
+header in front of it (272 B), which is why `Open` rewinds after sniffing
+it (`:35`) and `GetEffect` skips it before `GetEffectV20` skips the echo
+(`:72`, `:122`).
+Every offset above is written by hand in [the effect-record
+test](../../../tests/resources/cre-v1.eff-layout.test.js), V1's 17 fields and
+V2's 40.
 
 Engine-side only: the opcode ≥ 396 legacy fix (`:186-192`), save-flag
 fixes, `ResolveRandomItem`/`SanitizeCharges` on items, gold loot roll.

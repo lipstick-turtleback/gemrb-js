@@ -37,8 +37,8 @@ Three things this page is **not**:
 | 5   | 0x5   | `State:Charmed`                 | 32      | 31      | —                                                                                                    |
 | 6   | 0x6   | `CharismaModifier`              | 45      | 26      | —                                                                                                    |
 | 7   | 0x7   | `Color:SetPalette`              | 2537    | 780     | [effects.md](effects.md#the-next-six-by-use)                                                         |
-| 8   | 0x8   | `Color:SetRGB`                  | 296     | 87      | —                                                                                                    |
-| 9   | 0x9   | `Color:PulseRGB`                | 495     | 140     | —                                                                                                    |
+| 8   | 0x8   | `Color:SetRGB`                  | 296     | 87      | [effects.md](effects.md#the-colour-writes--opcode-8-9-and-50)                                        |
+| 9   | 0x9   | `Color:PulseRGB`                | 495     | 140     | [effects.md](effects.md#the-colour-writes--opcode-8-9-and-50)                                        |
 | 10  | 0xa   | `ConstitutionModifier`          | 28      | 25      | —                                                                                                    |
 | 11  | 0xb   | `Cure:Poison`                   | 49      | 28      | —                                                                                                    |
 | 12  | 0xc   | `Damage`                        | 687     | 273     | [effects.md](effects.md#the-next-six-by-use)                                                         |
@@ -78,7 +78,7 @@ Three things this page is **not**:
 | 46  | 0x2e  | `Cure:Stun`                     | 40      | 27      | —                                                                                                    |
 | 48  | 0x30  | `Cure:Silence`                  | 4       | 4       | —                                                                                                    |
 | 49  | 0x31  | `WisdomModifier`                | 19      | 19      | —                                                                                                    |
-| 50  | 0x32  | `Color:BriefRGB`                | 243     | 95      | —                                                                                                    |
+| 50  | 0x32  | `Color:BriefRGB`                | 243     | 95      | [effects.md](effects.md#the-colour-writes--opcode-8-9-and-50)                                        |
 | 51  | 0x33  | `Color:DarkenRGB`               | 2       | 2       | —                                                                                                    |
 | 52  | 0x34  | `Color:GlowRGB`                 | 3       | 3       | —                                                                                                    |
 | 53  | 0x35  | `AnimationIDModifier`           | 13      | 11      | —                                                                                                    |
@@ -160,7 +160,7 @@ Three things this page is **not**:
 | 138 | 0x8a  | `AnimationStateChange`          | 3       | 2       | —                                                                                                    |
 | 139 | 0x8b  | `DisplayString`                 | 1562    | 338     | [effects.md](effects.md#the-next-six-by-use)                                                         |
 | 140 | 0x8c  | `CastingGlow`                   | 7       | 3       | —                                                                                                    |
-| 141 | 0x8d  | `VisualSpellHit`                | 1132    | 368     | —                                                                                                    |
+| 141 | 0x8d  | `VisualSpellHit`                | 1132    | 368     | [effects.md](effects.md#visualspellhit--opcode-141-display-only)                                     |
 | 142 | 0x8e  | `Icon:Display`                  | 1875    | 593     | [effects.md](effects.md#eight-opcodes-derived-from-the-shipped-data)                                 |
 | 143 | 0x8f  | `Item:CreateInSlot`             | 39      | 11      | —                                                                                                    |
 | 144 | 0x90  | `DisableButton`                 | 275     | 99      | —                                                                                                    |
@@ -289,7 +289,7 @@ Three things this page is **not**:
 | 293 | 0x125 | `OffscreenAIModifier`           | 1       | 1       | —                                                                                                    |
 | 294 | 0x126 | `ExistanceDelayModifier`        | 1       | 1       | —                                                                                                    |
 | 295 | 0x127 | `DisableChunk`                  | 5       | 5       | —                                                                                                    |
-| 296 | 0x128 | `Protection:Animation`          | 569     | 169     | —                                                                                                    |
+| 296 | 0x128 | `Protection:Animation`          | 569     | 169     | [effects.md](effects.md#protectionanimation--opcode-296)                                             |
 | 297 | 0x129 | `Protection:Turn`               | 6       | 6       | —                                                                                                    |
 | 298 | 0x12a | `CutScene2`                     | 1       | 1       | —                                                                                                    |
 | 300 | 0x12c | `NPCBump`                       | 1       | 1       | —                                                                                                    |
@@ -336,11 +336,11 @@ Thirty-one of the 106 undescribed ids never occur in a shipped `SPL `/`ITM ` rec
 ```
 
 The other 75 are the used half of the documentation gap and carry 882 effect records between them;
-they appear above with `—`, next to 187 more used ids that the grep counts as mentioned but that no
-section derives. The `—` column is therefore 262 rows — "not derived", not "not described". The
+they appear above with `—`, next to 182 more used ids that the grep counts as mentioned but that no
+section derives. The `—` column is therefore 257 rows — "not derived", not "not described". The
 split is measured, not asserted: the census test re-derives the used set and proves the 32 never
-occur, so the 262-row column and the 187 mentioned-but-not-derived ids follow from the table and the
-31 derived links; the 106 undescribed ids are the literal in
+occur, so the 257-row column and the 182 mentioned-but-not-derived ids follow from the table and the
+36 derived links; the 106 undescribed ids are the literal in
 [`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js), and
 [`opcode-census.split.test.js`](../../../tests/magic/opcode-census.split.test.js) pins the
 intersection — 75 ids, 882 records — so the three numbers cannot drift apart.

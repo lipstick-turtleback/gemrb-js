@@ -1,6 +1,6 @@
 # GameData table-driven lookups
 
-[Table fixtures](../../../tests/resources/game-data-tables.test.js) · [BG2:EE tables](../../../tests/resources/game-data-tables.bg2ee.test.js) · [Install and pack census](../../../tests/resources/game-data-tables.census.test.js) · [2DA files and table queries](2da-format.md) · [Resource selection](resource-search.md) · [Specification](../index.md)
+[Table fixtures](../../../tests/resources/game-data-tables.test.js) · [BG2:EE tables](../../../tests/resources/game-data-tables.bg2ee.test.js) · [Install and pack census](../../../tests/resources/game-data-tables.census.test.js) · [TranslateStat pin](../../../tests/resources/game-data-tables.translatestat.test.js) · [2DA files and table queries](2da-format.md) · [Resource selection](resource-search.md) · [Specification](../index.md)
 
 For byte decoding and the query contract, see [2DA files and table queries](2da-format.md).
 
@@ -14,10 +14,11 @@ Pinned by `batch283-gamedata-tables.test.js`.
 ## FindTableValue
 
 Numeric searches resolve each cell's default and parse it with base-zero
-`valid_signednumber`, including hexadecimal and octal prefixes. Scanning
+`valid_signednumber` (`includes/globals.h:186-192`), including hexadecimal
+and octal prefixes. Scanning
 starts at the supplied row and stops at the first numeric match. String
-searches compare the resolved text case-insensitively
-(`2DAImporter.cpp:158–193`).
+searches compare the resolved text case-insensitively — `StringCompKey` is a
+`stricmp` (`:12-15`) — over the same scan (`2DAImporter.cpp:158-179`).
 
 ### Character Record descriptions
 
@@ -65,7 +66,7 @@ installed `chitin.key` and each vendored pack and compares the presence maps.
 
 Fills the caller's array with column 0 of a 2DA, one resref per row, clearing it
 first; returns false when the table is missing. A `*` cell resolves to the table
-**default** via `QueryField` (`2DAImporter.cpp:107–118`), so the `IsStar` reset to
+**default** via `QueryField` (`2DAImporter.cpp:102-114`), so the `IsStar` reset to
 `""` fires when the default itself is `*` (the usual case for resref tables).
 
 ## GetFist — `GameData.cpp:791–817`
@@ -103,14 +104,15 @@ PST worldmap area-name mapping from `wmaplay.2da` (row name → column-0 unsigne
 value), cached into `AreaAliasTable`; returns the mapped value or −1. A missing
 table sets `_ignoreAreaAlias` and returns −1.
 
-## ReadSpellProtTable / GetSpellProt — `GameData.cpp:643–668`
+## ReadSpellProtTable / GetSpellProt — `GameData.cpp:643-657`
 
 `splprot.2da` into `{ stat, value, relation }` entries (the IWD IDS-targeting
 conditions consumed by `EffectQueue.checkIWDTargeting`). Column 0 is a stat NAME
 resolved by `TranslateStat` (`Interface.cpp:4154`); column 1 the unsigned value;
 column 2 the `DiffMode` relation. `GetSpellProt` lazily loads the table and
-returns `badEntry` for an out-of-range index (`GameData.cpp:660–670`); the index
-is unsigned upstream, so negatives miss too. `badEntry` is **not zeroed**: the
+returns `badEntry` for an out-of-range index (`GameData.cpp:660-670`); the index
+is a `uint16_t` upstream (`GameData.h:130`), so a negative argument wraps and
+misses too. `badEntry` is **not zeroed**: the
 `IWDIDSEntry` default member initialiser sets `stat = 0xffff`
 (`GameData.h:41–45`), which is the value `checkIWDTargeting`'s
 `STI.INVALID` guard depends on (value and relation stay 0).
@@ -118,10 +120,12 @@ is unsigned upstream, so negatives miss too. `badEntry` is **not zeroed**: the
 **TranslateStat deviation (shared helper):** the `stats` symbol is compiled from
 `ie_stats.h` and not shipped as a table, so the port resolves against the
 transcribed `IE` registry — a numeric cell is the index, a name tries the bare
-then `IE_`-prefixed key, and anything unresolved → 0 (exactly what
-`TranslateStat`'s unknown-name path yields). Round 661 extracted this as a single
-module-level `translateStat` used by `readDamageTypeTable`, `readSpellProtTable`
-and `getItemUse`.
+then `IE_`-prefixed key. A name that resolves nowhere logs a WARNING and yields
+`0xffffffff`, which is upstream's `~0` from `Symbol::GetValue`
+(`Interface.cpp:4163-4170`), **not** 0: callers compare against the sentinel.
+The same module-level `translateStat` serves `readDamageTypeTable`,
+`readSpellProtTable`, `getItemUse` and `resolveStatBonus`
+(`packages/engine/src/core/GameData.js:797,1166,1561,1842`).
 
 ## Item sounds — ReadItemSounds / GetItemSound / GetSwingCount
 
@@ -132,7 +136,7 @@ Pinned by `batch284-gamedata-itemsnd.test.js`:
   `ReadResRefTable`, `QueryField` resolves `*` to the table default, so this works
   because `itemsnd.2da`'s default is `*`.
 - `GetSwingCount` (`GameData.cpp:456–464`) is the row's sound count minus the 2
-  preceding non-swing columns (TAKE/DROP). Upstream indexes the row unchecked
+  preceding non-swing columns (`DROP`, `TAKE` — the file's own order). Upstream indexes the row unchecked
   (`ItemSounds[ItemType].size()`, with no `empty()` or range guard), so a type
   past the table's end is undefined behaviour there; the port substitutes an
   empty row and reports −2. The −2 is the port's guard, not GemRB's arithmetic,
@@ -167,19 +171,19 @@ Pinned by `batch294-gamedata-colors.test.js`:
 ## INI files: `KeyValueGroup` keys are case-insensitive
 
 INI parsing is `plugins/INIImporter/INIImporter.cpp` over `KeyValueGroup`
-(`core/DataFileMgr.h:31–146`). The laws upstream's own suite
+(`core/DataFileMgr.h:31-95`; the `GetAs` specialisations follow at `:97-149`). The laws upstream's own suite
 (`tests/INIImporter/Test_INIImporter.cpp`) pins, all replayed in
 `packages/engine/test/upstream-ini-pins.test.js`:
 
-- **Sections** (`INIImporter.cpp:24–48`): a `[name]` line starts a section; when the next
+- **Sections** (`INIImporter.cpp:21-47`): a `[name]` line starts a section; when the next
   section starts and the previous one got no key/value line, the previous is popped and a
   WARNING logged ("ignore empty sections" — pst `ar0502.ini` garbage). So a keyless section
   never appears, `[]` (empty name) never appears, but a _repeated_ name does — `find()` takes
   the first (`:60–65`, `stricmp`), so a later same-named section is unreachable by name.
-- **Lines** (`KeyValueGroup::AddLine`, DataFileMgr.h:66–95): no `=` → bad line, ERROR logged;
+- **Lines** (`KeyValueGroup::AddLine`, `DataFileMgr.h:66-94`): no `=` → bad line, ERROR logged;
   the key is left-trimmed and right-trimmed, the value is trimmed on both sides; a key whose
   value is empty (`noValue=`) is _consumed but stores nothing_; blank and `;` lines are
-  skipped.
+  skipped by the reader before it reaches `AddLine` (`INIImporter.cpp:18-20`).
 - **Keys are case-insensitive** (`StringMap<std::string>` with `CstrHashCI`/`CstrEqCI`,
   `core/Strings/StringMap.h:39–42`, a slice: the template prologue): `GetKeyAsString("SectionA", "Stringvalue")` finds
   `stringValue`, and two keys differing only in case are ONE entry. `StringMap::Set`
@@ -187,6 +191,6 @@ INI parsing is `plugins/INIImporter/INIImporter.cpp` over `KeyValueGroup`
   `Interface`'s SaveConfig writes back. The port used a plain `Map` (exact match), so such
   reads silently returned the default — the port now keeps an upper-cased index.
 - **A repeated key keeps the last value** (same `Set` path).
-- **`GetAs<T>`** (`DataFileMgr.h:98–146`): `StringView` returns the stored text or the
+- **`GetAs<T>`** (`DataFileMgr.h:97-149`): `StringView` returns the stored text or the
   default; `int` is `atoi` (`"abc"` → 0, not the default; `"2.5"` → 2); `float` is `atof`;
   `bool` compares `stricmp(str,"true")` / `"false"` first, else `atoi != 0`.

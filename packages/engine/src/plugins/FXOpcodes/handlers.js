@@ -2620,7 +2620,7 @@ function fxSetColorPulseRGBGlobal(_o, target, fx) {
 function fxBriefRGB(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
 	// FXOpcodes.cpp:2496–2498 — Color::FromBGRA(Parameter1) (not a raw dword) and an
-	// explicit phase 0: the flash restarts its phase and unlocks GlobalColorMod.
+	// explicit phase 0, which LOCKS GlobalColorMod (locked = !phase, Actor.cpp:8128).
 	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -3336,7 +3336,7 @@ function fxRevealMagic(_o, target, fx) {
 		let speed = (fx.Parameter2 >> 16) & 0xff;
 		if (!speed) speed = 30;
 		// FXOpcodes.cpp:6370–6371 — Color::FromBGRA(Parameter1) and an explicit phase 0:
-		// the phase restarts the mod and unlocks it (SetColorMod locks when phase is 0).
+		// SetColorMod sets locked = !phase (Actor.cpp:8128), so phase 0 locks the slot.
 		target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
 	}
 	// FXOpcodes.cpp:6377 — FX_NOT_APPLIED: with APPLIED the effect never expires and

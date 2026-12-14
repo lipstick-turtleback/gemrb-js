@@ -75,7 +75,7 @@ export const SCAN_DIRS = [
  * of the entry. So the law there is "never worse": the count is measured, printed, and may only
  * fall. A new file with an allowance is a design decision, not a shrug.
  */
-export const RATCHET = new Map([["docs/engine/decisions.md", 3]]);
+export const RATCHET = new Map([["docs/engine/decisions.md", 1]]);
 
 /**
  * The words that make a cite a **quotation of a defect** rather than a defect. A ratcheted line

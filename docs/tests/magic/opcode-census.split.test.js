@@ -3,7 +3,7 @@
 //
 // §3 states a split of the effects page's **106** undescribed ids against this install's data:
 // 31 never occur, 75 do and carry **882** effect records, and the census's `—` column is therefore
-// 262 rows = 75 + 187 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
+// 257 rows = 75 + 182 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
 // used set and its per-id counts by `opcode-census.test.js`, the 107 by `effects.coverage.test.js`
 // (which greps the mechanics tree for each handler) — but the intersection *was* asserted by
 // nothing, so a count could move and all three pages would still read fine. This file closes that:
@@ -83,13 +83,13 @@ test("75 of the 106 are used, and they carry 882 effect records", () => {
 	assert.match(page, /other 75 are the used half/u);
 });
 
-test("the dash column is 262 rows, which is 75 undescribed plus 187 mentioned", () => {
+test("the dash column is 257 rows, which is 75 undescribed plus 182 mentioned", () => {
 	const table = rows();
 	const derived = [...table.values()].filter((row) => row.derived).length;
-	assert.equal(derived, 31, "the curated `derived in` rows");
+	assert.equal(derived, 36, "the curated `derived in` rows");
 	const dash = table.size - derived;
 	assert.equal(table.size, 293);
-	assert.equal(dash, 262);
-	assert.equal(dash - 75, 187, "75 used-and-undescribed leaves the mentioned-but-not-derived rest");
-	assert.match(readFileSync(PAGE, "utf8"), /column is therefore 262 rows/u);
+	assert.equal(dash, 257);
+	assert.equal(dash - 75, 182, "75 used-and-undescribed leaves the mentioned-but-not-derived rest");
+	assert.match(readFileSync(PAGE, "utf8"), /column is therefore 257 rows/u);
 });
