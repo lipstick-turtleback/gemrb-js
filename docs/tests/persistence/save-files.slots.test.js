@@ -10,7 +10,15 @@
 // rather than against a literal repeated in this file.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEM_OK } from "../../../packages/engine/src/core/errors.js";
+import { GEM_ERROR, GEM_OK } from "../../../packages/engine/src/core/errors.js";
+import { LogLevel } from "../../../packages/engine/src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	removeLogWriter,
+	setMainLogLevel,
+	toggleLogging,
+} from "../../../packages/engine/src/core/Logging/Logging.js";
 import { MemoryFilesystem } from "../../../packages/engine/src/core/Resources/memory-fs.js";
 import {
 	isSaveGameSlot,
@@ -20,6 +28,23 @@ import { FileStream } from "../../../packages/engine/src/core/Streams/FileStream
 import { setPlatformFilesystem } from "../../../packages/engine/src/core/System/VFS.js";
 import { Table } from "../../../packages/engine/src/core/Table.js";
 import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
+
+/** Run fn with a throwaway log writer attached; returns the rendered lines. */
+function captureLogs(fn) {
+	const lines = [];
+	const writer = { writeLogMessage: (m) => lines.push(m), flush() {} };
+	toggleLogging(true);
+	addLogWriter(writer);
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		fn();
+	} finally {
+		setMainLogLevel(previous);
+		removeLogWriter(writer); // rule 21: the writer does not outlive the test
+	}
+	return lines.map((m) => `${m.owner ?? ""} ${m.message ?? m}`);
+}
 
 function mount(t) {
 	const filesystem = new MemoryFilesystem();
@@ -101,4 +126,39 @@ test("the reader still accepts a folder the game wrote without nine-digit paddin
 	assert.equal(isSaveGameSlot("custom/save", "1 - Unpadded", services), true);
 	// A folder that does not match the matcher is refused and logged.
 	assert.equal(isSaveGameSlot("custom/save", "no number here", services), false);
+});
+
+test("a named save whose slot name cannot be a folder is refused with a logged reason", (t) => {
+	// SAVE-1 (2026-12-14, rule 12): `CreateSaveGame`'s upstream refusal is only the empty
+	// StringView (SaveGameIterator.cpp:629–631); the port's `validSlotName` guard is an
+	// addition, so it must say what it refused and why — a bare `return GEM_ERROR` left the
+	// GUI's Save button doing nothing after it had already closed the dialog.
+	mount(t);
+	const { services, saved } = slotServices({ savePath: "custom" });
+	const iterator = new SaveGameIterator(services);
+	const lines = captureLogs(() => {
+		assert.equal(iterator.createSaveGame(null, "A\\B", null), GEM_ERROR, "a backslash");
+		assert.equal(iterator.createSaveGame(null, "A\u0007B", null), GEM_ERROR, "a control char");
+		assert.equal(iterator.createSaveGame(null, "", null), GEM_ERROR, "an empty name");
+	});
+	assert.deepEqual(saved, [], "nothing is written for a refused name");
+	const refused = lines.filter((l) => l.includes("No usable save name"));
+	assert.equal(refused.length, 3, lines.join("\n"));
+	assert.ok(
+		refused[0]?.includes("A\\B") && refused[0]?.includes("path separator U+005C"),
+		refused[0],
+	);
+	assert.ok(
+		refused[1]?.includes("control character U+0007"),
+		refused[1],
+		"the reason names the offending code point, not just 'invalid'",
+	);
+	assert.ok(refused[2]?.includes("the name is empty"), refused[2]);
+	// A legal name keeps writing (the guard is the only thing under test here).
+	const legal = slotServices({ savePath: "custom" });
+	assert.equal(
+		new SaveGameIterator(legal.services).createSaveGame(null, "Chapter One", null),
+		GEM_OK,
+	);
+	assert.deepEqual(legal.saved, ["custom/save/000000007-Chapter One"]);
 });

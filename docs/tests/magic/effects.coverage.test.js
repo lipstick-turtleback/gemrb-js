@@ -162,7 +162,9 @@ test("248 of the 354 ids are named on a mechanics page; 106 are not", () => {
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
 	assert.equal(byName, 126, "a page spells the descriptor name (weak: prose words collide)");
-	assert.equal(byId, 224, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	// 225 after `combat/resurrection.md` named FindTraps as `Op 150` (2026-12-14); the id form is
+	// weak on purpose, which is why the union and the gap list are pinned next to it.
+	assert.equal(byId, 225, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
 	assert.equal(undocumented.length, 106);
 	assert.deepEqual(

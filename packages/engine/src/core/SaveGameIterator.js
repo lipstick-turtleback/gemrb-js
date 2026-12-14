@@ -387,10 +387,21 @@ export class SaveGameIterator {
 	 * is replaced in its index; otherwise the next free index after the savegame.2da
 	 * rows and every existing slot is used. Services: canSave, doSaveGame,
 	 * displayMsgCentered, loadTable, saveGameAREExtractor.
+	 *
+	 * Upstream's only refusal is an empty `StringView` (`:629–631`); the `validSlotName`
+	 * guard is the port's (a `\`, `/` or control character cannot be a slot folder, and
+	 * the GUI has already replaced `/` with `|` — GUISAVE.py:180, `GUISAVE.js:312`), so it
+	 * logs the reason like its `createSaveGameAtIndex` twin (`:296–299`) instead of
+	 * returning bare (rule 12 — SAVE-1, 2026-12-14). The return value stays GemRB's
+	 * `GEM_ERROR`.
 	 */
 	createSaveGame(save, slotname, preview, force = false, displaySuccess = true) {
 		const services = this.services;
-		if (!validSlotName(slotname)) return GEM_ERROR;
+		const refusal = slotNameRefusal(slotname);
+		if (refusal) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "No usable save name '{}': {}", slotname, refusal);
+			return GEM_ERROR;
+		}
 		const cannotSave = services.canSave?.() ?? 0;
 		if (cannotSave && !force) return cannotSave;
 
@@ -651,9 +662,24 @@ function deleteSavePath(path) {
 	return removeDirectory(path);
 }
 
+/**
+ * Why a slot name cannot be a slot folder, in words (for the rule-12 log), or null
+ * when the VFS can take it (SaveGameIterator.h:16 — the folder is `{:09d}-{slotname}`).
+ * @param {unknown} name
+ * @returns {string|null}
+ */
+function slotNameRefusal(name) {
+	if (typeof name !== "string" || name.length === 0) return "the name is empty";
+	const bad = /[/\\\p{Cc}]/u.exec(name);
+	if (!bad) return null;
+	const kind = /\p{Cc}/u.test(bad[0]) ? "control character" : "path separator";
+	const code = (bad[0].codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0");
+	return `it contains the ${kind} U+${code}`;
+}
+
 /** The VFS receives a single slot name (SaveGameIterator.h:16). */
 function validSlotName(name) {
-	return typeof name === "string" && name.length > 0 && !/[/\\\p{Cc}]/u.test(name);
+	return slotNameRefusal(name) === null;
 }
 
 /** The slot folder name, fmt "{:09d}-{}" (SaveGameIterator.cpp:556,683). */

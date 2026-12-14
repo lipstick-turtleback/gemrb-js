@@ -11,7 +11,7 @@
 // into the engine plugin (GemRB single-file importer location). Table2da/parse2da/
 // queryRow unchanged.
 
-import { validSignedNumber } from "../../core/globals.js";
+import { strtosigned, validSignedNumber } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 
@@ -146,18 +146,21 @@ export class Table2da {
 	}
 
 	/**
-	 * Port-side typed convenience over `getField`: base-10 parse; an absent /
-	 * `"*"` cell or an unparseable token → `fallback` (the `valid_signednumber`
-	 * failure path of `FindTableValue`, `2DAImporter.cpp:166`).
+	 * GemRB `QueryFieldSigned<int>` over the named overload (`TableMgr.h:47–52`,
+	 * `:66–70`): `strtosigned(QueryField(row, column))` — base 0 (`0x10` is 16, `010`
+	 * is 8, garbage is 0 without failing) and a `"*"`/out-of-range cell reads the
+	 * table's **default value** (`2DAImporter.cpp:110–112`) before it is parsed.
+	 *
+	 * PARS-2 (2026-12-14): this used to be a base-10 `parseInt` with a caller-supplied
+	 * `fallback` for a `"*"`/missing cell — neither exists upstream (`strtol` has no
+	 * failure mode, and the default value is the table's, not the caller's). The
+	 * mirrored accessor under upstream's own names is `Table.queryFieldSigned`
+	 * (`core/Table.js:101–104`), which the live `ReadGameTimeTable` caller now uses.
 	 * @param {string} rowName
 	 * @param {string} column
-	 * @param {number} [fallback=0]
 	 */
-	getFieldInt(rowName, column, fallback = 0) {
-		const cell = this.rowValues[this.rowIndex(rowName)]?.[this.columnIndex(column)];
-		if (cell === undefined || cell === "*") return fallback;
-		const v = Number.parseInt(cell.trim(), 10);
-		return Number.isNaN(v) ? fallback : v;
+	getFieldInt(rowName, column) {
+		return strtosigned(this.getField(rowName, column), 32).val;
 	}
 
 	/**

@@ -152,7 +152,9 @@ test('"*" cell reads as the table default (2DAImporter.cpp:110–112)', () => {
 	);
 	assert.equal(table.getField("R0", "COL1"), "0"); // "*" → default
 	assert.equal(table.queryField(0, 1), "0");
-	assert.equal(table.getFieldInt("R0", "COL1", -7), -7); // default marker → fallback
+	// QueryFieldSigned (TableMgr.h:66–70) parses the *default value*, not a caller fallback —
+	// PARS-2 (2026-12-14); this used to answer the caller's -7.
+	assert.equal(table.getFieldInt("R0", "COL1"), 0); // default marker → the table's "0"
 	assert.equal(table.getField("R0", "COL0"), "5"); // plain value untouched
 	assert.equal(table.getField("R1", "COL1"), "7");
 });
