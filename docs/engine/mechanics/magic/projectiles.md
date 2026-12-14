@@ -35,12 +35,17 @@ AWAITING_TRIGGER, HIT, EXPLODING, EXPLODING_AGAIN, BURNING_DOWN, EXPIRED`.
 
 `ProjectileServer` (`core/ProjectileServer.cpp`) is a global registry loaded at
 startup from **two IDS-style symbol tables**, `gemprjtl` and `projectl`
-(GemRB replaced the original engine's `PRODIR.2da` with these .ids files). A
+(GemRB replaced the original engine's `PRODIR.2da` with these .ids files). `gemprjtl` is added
+second and always wins (`:50–55`). PST:EE's `projectl.ids` puts `// comment` tails on its rows;
+the port's IDS reader cuts them, a rule-25 deviation backed by NearInfinity and WeiDU
+([audit](../../archive/audits/audit-pstee-projectl-2026-12-14.md), PSTEE-2). On `pstee`, GemRB's pst
+`gemprjtl` still replaces 74 of those 81 rows with GemRB's classic PST projectiles (PSTEE-14). A
 `projectl.ids` file is an `IDS V1.0` header followed by `0xNNNN RESREF` lines —
 the numeric first column is the projectile index, the string is the `.pro`
 resref (the BG2 demo disc ships 154 such rows; the retail BG2:EE install ships
 253). `PrepareSymbols` `:196–213` takes the max index, `AddSymbols`
-`:215–225` fills `projectiles[index].resname`, values above `MAX_PROJ_IDX`
+`:215–225` fills `projectiles[index].resname` with an 8-character `ResRef` (the port truncates
+too since PSTEE-3), values above `MAX_PROJ_IDX`
 (`0x1fff`, `:21`) ignored — a row that high sizes nothing and lands nowhere,
 pinned in [`projectiles.motion.test.js`](../../../tests/magic/projectiles.motion.test.js).
 `areapro.2da` feeds the hardcoded explosion rows (`explosions[]`, read at

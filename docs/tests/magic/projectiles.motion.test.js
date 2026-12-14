@@ -80,7 +80,8 @@ test("an out-of-range index resolves to projectile 0, and the fallback is a defa
 	});
 	const fallback = srv.getProjectileByIndex(99);
 	assert.equal(fallback.type, 0, "index 99 -> GetProjectile(0)");
-	assert.equal(fallback.projectileName, "invisible");
+	// resname is ResRef(symbol): 8 characters (ie_types.h:104, ProjectileServer.cpp:223; PSTEE-3).
+	assert.equal(fallback.projectileName, "invisibl");
 	assert.equal(fallback.Speed, 20, "the default projectile's Speed (Projectile.h:227)");
 	assert.equal(fallback.SFlags & PSF.FLYING, PSF.FLYING, "PSF_FLYING (Projectile.h:228)");
 	// A named projectile with no readable .pro takes the same path, keeping its own identity.

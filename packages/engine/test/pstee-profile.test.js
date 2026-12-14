@@ -10,7 +10,7 @@ import test from "node:test";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { bootEngine, GUI_SCRIPT_GAME_DIR, resolveGuiScriptModule } from "../src/boot.js";
-import { getMusicPlaylist } from "../src/core/Interface.js";
+import { getMusicPlaylist, getProjectileServer } from "../src/core/Interface.js";
 import {
 	detectGameType,
 	OVERRIDE_BY_TYPE,
@@ -110,6 +110,14 @@ test("PSTEE-1: a real PST:EE install boots as pstee", {
 	assert.equal(eng.registry.opcodes[354]?.name, "FlashScreen", "PSTEE-10");
 	assert.equal(eng.registry.opcodes[375]?.name, "Overlay", "PSTEE-10");
 	assert.equal(eng.registry.opcodes[358], null, "PSTEE-12: no upstream handler");
+	// PSTEE-2/3: projectl.ids rows carry `// comment` tails; the names are the bare ResRefs.
+	// gemprjtl (GemRB's pst set) overrides 74 of its 81 rows (ProjectileServer.cpp:30–45,
+	// PSTEE-14), so 23 is GemRB's chromorb; 270 and 295–298 are PST:EE's own trap projectiles.
+	const projectiles = getProjectileServer()?.projectiles ?? [];
+	assert.equal(projectiles[23]?.resname, "chromorb");
+	assert.equal(projectiles[270]?.resname, "spwi001");
+	assert.equal(projectiles[298]?.resname, "spwi010");
+	assert.ok(projectiles.every((p) => p.resname.length <= 8 && !p.resname.includes("/")));
 	// PSTEE-11: the music list is the game's SONGLIST.2DA column 1 (Interface.cpp:1115–1116).
 	assert.equal(getMusicPlaylist(1).toUpperCase(), "MAIN.MUS");
 	assert.equal(getMusicPlaylist(35).toUpperCase(), "END_02.MUS");

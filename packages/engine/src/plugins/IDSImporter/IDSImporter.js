@@ -220,10 +220,16 @@ export function parseIds(text, name = "<memory>") {
 		const value = strtosigned(token, 32, 0).val;
 		// StringToLower (IDSImporter.cpp:32): the *stored* symbol is lower-case, which is
 		// what GetValue(int)/GetStringIndex return; every lookup below is case-insensitive.
-		const symbol = row
-			.slice(sep + 1)
-			.trim()
-			.toLowerCase();
+		let tail = row.slice(sep + 1);
+		// Port deviation (owner directive 2026-12-12, AGENTS.md rule 25; PSTEE-2): a `//` starts a
+		// comment that runs to the end of the row. IDSImporter.cpp:26–33 keeps it in the symbol, but
+		// PST:EE's projectl.ids (76 of 81 rows, e.g. `23  spwi101  // chromatic orb …`) needs it cut,
+		// and NearInfinity (src/org/infinity/util/IdsMap.java:187–191) and WeiDU
+		// (src/idslexer.mll:24) both cut it. No other known IDS file contains `//`
+		// (audit-pstee-projectl-2026-12-14.md).
+		const comment = tail.indexOf("//");
+		if (comment !== -1) tail = tail.slice(0, comment);
+		const symbol = tail.trim().toLowerCase();
 		if (symbol === "") continue;
 		entries.push({ value, symbol });
 		// GemRB's GetValue scans forward, so the **first** pair wins for both

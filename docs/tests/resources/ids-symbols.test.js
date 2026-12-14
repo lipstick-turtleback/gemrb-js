@@ -22,12 +22,13 @@ test("loading: the probe, the two-part split, comments and base-zero values", ()
 		],
 	);
 	assert.deepEqual([table.pairCount, table.size], [4, 3], "duplicates stay; size counts names");
-	// "4 Name // suffix" keeps the suffix; "// comment" is a value-0 pair; "# comment" is skipped.
+	// "4 Name // suffix" drops the suffix (rule-25 deviation, PSTEE-2: GemRB keeps it, NearInfinity
+	// and WeiDU cut it); "// comment" is a value-0 pair; "# comment" is skipped.
 	const odd = ids("4 Name // suffix", "// comment", "# comment", "garbage Nine");
 	assert.deepEqual(
 		odd.entries.map((e) => [e.value, e.symbol]),
 		[
-			[4, "name // suffix"],
+			[4, "name"],
 			[0, "comment"],
 			[0, "nine"],
 		],
