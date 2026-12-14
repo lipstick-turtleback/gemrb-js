@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Scope-word data for docs/tests/index.test.js — the curated half of the "does the index row
-// describe the page it links" check.
+// Scope-word matcher for docs/tests/index.test.js — the mechanical half of the "does the index
+// row describe the page it links" check, plus its defect register.
 //
 // An index row's scope cell is what a reader chooses a page by, so it must be true of the page.
-// The mechanical half of that check is cheap: take every content word of the cell (length ≥ 5,
-// stoplist out), fold inflections with `stem`, and require the same stem on the page. That alone
-// leaves ~50 misses over 36 pages, and almost all of them are the language being the language:
-// a row says "composition" where the page's heading says "composes", "aliases" for "alias",
-// "flight" for "travel". Those are not defects; they are a thesaurus gap, and the honest fix is a
-// map a human maintains, not a looser matcher (a looser matcher is what makes scope checks
-// worthless). So this file has two registers:
+// The mechanical half of that check is cheap: take every content word of the cell (length ≥ 4,
+// stoplist out), fold inflections with `stem`, and require the same stem in the page's **prose** —
+// fenced code blocks and link targets are stripped first, because a word the page only carries as a
+// symbol or a file name is not a promise its text keeps (measured in wave 31: `time-stop.md`'s
+// "immunity" lived only in a JS fence and `events.md`'s "visibility" only in a link path).
 //
-//   SCOPE_ALIASES  — page path → row word → page words that carry the same meaning. Every entry
-//                    is checked live in both directions: the row word must still be in that page's
-//                    scope cell, and the alias word must still be on the page. A rewording on
-//                    either side fails the test instead of silently rotting here.
+// A four-character floor is where the check has to start. Five let `every log site` through —
+// "every" is stop-listed and "site" is four letters — so a cell could promise a law the page did not
+// carry. The floor and the stoplist are the only levers: when a word misses, the **cell** is
+// rewound to what the page says, because the page is the maintained home.
+//
+// This file used to hold a second, curated register, `SCOPE_ALIASES` (row word → page synonyms).
+// Wave 31 measured it to be the defect it was meant to absorb: its 37 entries passed a word while
+// the page said something else, and after the 30 row rewrites of that wave every one of them was
+// "decorative" at once — the page now says the row's own word. It is empty by law; see
+// `SCOPE_ALIASES` below. The registers that remain:
+//
 //   SCOPE_DEFECTS  — page path → row words the page does not deliver in any wording. These are
 //                    *row* bugs: the page is the home, the cell over-promises (or spends its
 //                    budget on a modifier no reader matches). They are reported to the owner of
@@ -47,6 +52,8 @@ const STOP = new Set([
 	"which",
 	"while",
 	"with",
+	"what",
+	"that",
 	"page",
 	"pages",
 	"test",
@@ -54,104 +61,16 @@ const STOP = new Set([
 ]);
 
 /**
- * Row word → words a page may use for it instead. Keys are exact row words as `scopeWords`
- * lowercases them; values are lowercase page words, matched as whole tokens of any length.
- * Each group carries the page line it was justified against, so a future reader can re-derive it.
+ * The alias register is **empty by law** (INDEX-SCOPE-1, wave 31). It held 37 entries, and every
+ * one was a synonym that let a row word pass while the page said something else — measured: after
+ * the 30 row rewrites of that wave, all 37 became "decorative" at once, because the page now says
+ * the row's own word. A synonym whose only job is to make a phrase match is a gate defect dressed
+ * as data: it hides the next genuine drift in a pile of dead entries. The matcher keeps the
+ * parameter so a fixture can pin alias behaviour (and so a future *proven* synonym has a home), but
+ * the live tree runs with nothing in it, and the test fails if an entry appears without the page
+ * changing.
  */
-export const SCOPE_ALIASES = {
-	"characters/progression.md": {
-		choices: ["scripted"], // "Scripted choices" — the page's section is about scripted recruitment
-		entries: ["entry"], // "journal entries" ↔ `journal entry`
-	},
-	"characters/conditions.md": {
-		bitmask: ["state"], // "STATE_* bitmask" — the page's word for the mask is `STATE_*`
-		application: ["apply"], // "condition application/removal" ↔ "apply"
-	},
-	"characters/modal-states.md": {
-		timing: ["tick"], // "timing" — the page states the modal timing in ticks
-	},
-	"characters/feats.md": {
-		effects: ["bonus"], // "feat effects" — the page's effects are described as bonuses
-		combat: ["attack"], // "on combat" ↔ the attack roll
-	},
-	"combat/saving-throws.md": {
-		conflicting: ["interpret"], // "conflicting mask interpretations" ↔ how the port interprets the mask
-	},
-	"items/inventory.md": {
-		wielding: ["equip"], // "wielding" ↔ "equipping effects" / "off hand"
-		consumables: ["consumed", "charges"], // "consumables" ↔ "a key can be consumed" / "has charges"
-	},
-	"items/commerce.md": {
-		stealing: ["steal"], // "stealing" ↔ `StealFailed` / "steal"
-	},
-	"magic/casting-time.md": {
-		computation: ["computes"], // "casting-time computation" ↔ "computes"
-	},
-	"magic/effects.md": {
-		lifecycle: ["queue"], // "queue lifecycle" — the page's word for it is the effect queue itself
-	},
-	"magic/projectiles.md": {
-		flight: ["travel", "flies"], // "flight" ↔ "travel"
-	},
-	"magic/spellbook-and-learning.md": {
-		bookkeeping: ["books"], // "known/memorized bookkeeping" ↔ the known/memorized books
-		scribe: ["learn"], // "learn/scribe rules" ↔ the page's "learn" rule
-	},
-	"magic/time-stop.md": {
-		immunity: ["immune"], // "owner immunity" ↔ "immune"
-		suspension: ["freeze", "frozen"], // "projectile suspension" ↔ the frozen pass
-	},
-	"presentation/rendering.md": {
-		composition: ["composes"], // "EE water composition" ↔ "composes"
-	},
-	"resources/ids-symbols.md": {
-		differences: ["port"], // "port differences" — the page's table is the port table
-	},
-	"resources/ini-format.md": {
-		precedence: ["duplicate", "last"], // "duplicate precedence" ↔ duplicates kept, last assignment wins
-		dialects: ["comment"], // "comment dialects" ↔ the page's comment-syntax rules
-	},
-	"resources/resource-search.md": {
-		overlays: ["override"], // "mod overlays" ↔ override directories
-	},
-	"resources/talk-tables.md": {
-		localization: ["localized"], // "localization" ↔ "localized"
-	},
-	"runtime/game-profiles.md": {
-		aliases: ["alias"], // "GUI aliases" ↔ "alias"
-	},
-	"runtime/game-features.md": {
-		switches: ["feature"], // "feature switches" — the page's noun is "feature"
-		gameplay: ["feature"], // "gameplay effects" ↔ feature effects
-		seven: ["profiles"], // "seven profiles" — the count is asserted by game-features.matrix.test.js
-	},
-	"scripting/cutscenes.md": {
-		restoration: ["restore"], // "control restoration" ↔ "restore control"
-		limits: ["skip"], // "EE skip limits" ↔ the page's "skip" rules
-	},
-	"scripting/action-queue.md": {
-		interruption: ["interruptible"], // "interruption" ↔ the interruptible flag
-	},
-	"scripting/variables.md": {
-		resolution: ["resolver"], // "scope resolution" ↔ the resolver
-	},
-	"scripting/script-timers.md": {
-		ranges: ["interval"], // "random ranges" ↔ "minimum to maximum interval"
-	},
-	"scripting/dialog.md": {
-		model: ["record", "runtime"], // "DLG runtime model" ↔ "DLG runtime" / the DLG record
-	},
-	"scripting/object-selectors.md": {},
-	"interface/fonts.md": {
-		resolution: ["resolves"], // "LoadFonts/GetFont resolution" ↔ "resolves"
-	},
-	"verification/worked-examples.md": {
-		trade: ["commerce"], // "trade" ↔ the commerce example
-	},
-	"world/fog-of-war.md": {
-		visibility: ["visible"], // "visibility rays" ↔ "visible"
-	},
-};
+export const SCOPE_ALIASES = {};
 
 /**
  * Row words no wording on the page satisfies. Each is a defect in `index.md` (the page is the
@@ -174,7 +93,7 @@ export function scopeWords(cell) {
 				.toLowerCase()
 				.replace(/[`*]/gu, " ")
 				.split(/[^a-z0-9]+/u)
-				.filter((word) => word.length >= 5 && !STOP.has(word)),
+				.filter((word) => word.length >= 4 && !STOP.has(word)),
 		),
 	];
 }
@@ -186,10 +105,20 @@ export function stem(word) {
 		.replace(/e$/u, "");
 }
 
+/**
+ * What a page *says*: its prose, not its plumbing. Fenced code blocks and link targets are removed
+ * before a word is counted, because a scope word satisfied only by a symbol in a fence or a file
+ * name in a path is not a promise the page keeps in prose (`time-stop.md`'s "immunity" lived only in
+ * a JS fence; `events.md`'s "visibility" only in a link path).
+ */
+function proseOf(text) {
+	return text.replaceAll(/```[\s\S]*?```/gu, " ").replaceAll(/\]\([^)\s]*\)/gu, "] ");
+}
+
 /** Every word on a page, folded to stems. Whole tokens only: no substring matching. */
 export function pageStems(text) {
 	return new Set(
-		text
+		proseOf(text)
 			.toLowerCase()
 			.split(/[^a-z0-9]+/u)
 			.filter(Boolean)
@@ -200,7 +129,7 @@ export function pageStems(text) {
 /** Every token on a page, unfolded, of any length — the alias side may legitimately be short. */
 function pageWords(text) {
 	return new Set(
-		text
+		proseOf(text)
 			.toLowerCase()
 			.split(/[^a-z0-9]+/u)
 			.filter(Boolean),

@@ -15,6 +15,8 @@ GemRB `core/Scriptable/Scriptable.h:116–207,249–255`, `core/Scriptable/Scrip
 | param2    | unsigned 32  | 0        | Secondary value such as a spell number                               |
 | flags     | unsigned int | 0        | Bit 0 records an effects pass since delivery                         |
 
+Bit 0 is the effect-visibility rule, not deletion: once an effects pass has seen a record, `GetMatchingTrigger` with `excluded = 1` no longer returns it to that pass, while a predicate that ignores the flag still matches it. Which is why a consumed record still answers `HitBy` and still carries its `LastTrigger` id.
+
 Append a **copy** to the recipient, set IF_FORCEUPDATE, then call SetLastTrigger with the internal ID and param1. Preserve duplicates and arrival order. The producer’s later writes and another recipient’s flags cannot change this record. ClearTriggers empties the list only. It leaves the force bit, countdown and stored object IDs alone.
 
 | Producer               | Entry                                          | Matching instruction                          |

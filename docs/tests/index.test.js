@@ -7,8 +7,10 @@
 //   2. a listed page is renamed or deleted — the index points at prose that is gone;
 //   3. a page is listed twice, or under the wrong subsystem — "one home" stops being true;
 //   4. a row's scope cell promises what the page does not deliver — the cell is how a reader
-//      chooses a page, so a stale word sends them to prose that is not there. That check needs a
-//      thesaurus the matcher must not invent, so the curated half lives in `index-aliases.js`.
+//      chooses a page, so a stale word sends them to prose that is not there. The matcher is
+//      literal (four characters and up, page prose only, no synonyms of its own): an alias that
+//      exists to make a false phrase match is a gate defect dressed as data, which is why the
+//      curated register is empty and the row is what gets rewritten.
 // It also has to keep local anchors honest: a heading renamed in a chapter page leaves the row's
 // `#anchor` pointing at nothing, and the file-level gate in scripts/check-doc-links.mjs only
 // resolves those fragments against GitHub slugs, which is why the slugger is imported rather than
@@ -237,4 +239,55 @@ test("no alias is decorative: each rescues a word the page alone does not satisf
 			.map((word) => `${page}: ${word}`),
 	);
 	assert.deepEqual(stale, [], "aliases for scope words the page already satisfies");
+});
+
+test("the scope floor is four characters, so a four-letter promise cannot hide", () => {
+	// INDEX-SCOPE-1: a five-character floor let `every log site` pass — "every" is stop-listed and
+	// "site" is four letters — so a cell promised a law the page did not carry. A fixture, because
+	// today's tree would have to lie to reproduce it.
+	const index = [
+		"| Chapter | Scope |",
+		"| --- | --- |",
+		"| [Alpha](area/alpha.md) | dispatch, log site |",
+		"| [Beta](area/beta.md) | dispatch, log sites |",
+	].join("\n");
+	const read = (page) =>
+		page === "area/alpha.md" ? "Opcode dispatch only." : "The log sites and their dispatch.";
+	assert.deepEqual(
+		scopeMisses(index, read, {}).map(({ page, word }) => `${page}: ${word}`),
+		["area/alpha.md: site"],
+		"a four-letter word the page does not carry must be a miss",
+	);
+});
+
+test("a scope word is satisfied by the page's prose, not by a fence or a link path", () => {
+	// Measured live: `time-stop.md`'s "immunity" lived only in a JS fence and `events.md`'s
+	// "visibility" only in a link path. A symbol is not a promise the text keeps.
+	const index = [
+		"| Chapter | Scope |",
+		"| --- | --- |",
+		"| [Alpha](area/alpha.md) | immunity |",
+		"| [Beta](area/beta.md) | visibility |",
+		"| [Gamma](area/gamma.md) | expiry |",
+	].join("\n");
+	const read = (page) =>
+		({
+			"area/alpha.md": "The stat is checked here.\n\n```js\nconst immune = { disable: 1 };\n```\n",
+			"area/beta.md": "See [the flag](../events.md#effect-visibility) for the record.\n",
+			"area/gamma.md": "The deadline expires on its own; expiry is the law here.",
+		})[page] ?? null;
+	assert.deepEqual(
+		scopeMisses(index, read, {}).map(({ page, word }) => `${page}: ${word}`),
+		["area/alpha.md: immunity", "area/beta.md: visibility"],
+		"a fence and a link path must not satisfy a scope word",
+	);
+});
+
+test("the alias register is empty by law, and the defect register with it", () => {
+	// A synonym whose only job is to make a phrase match is a gate defect dressed as data: it hides
+	// the next genuine drift in a pile of dead entries. Wave 31 emptied the register by rewriting 30
+	// rows to the pages' own words; an entry here must therefore justify itself against a page that
+	// has not changed, which no rewrite leaves behind.
+	assert.deepEqual(Object.keys(SCOPE_ALIASES), [], "the alias register is empty by law");
+	assert.deepEqual(Object.keys(SCOPE_DEFECTS), [], "no row may defer its scope to the register");
 });
