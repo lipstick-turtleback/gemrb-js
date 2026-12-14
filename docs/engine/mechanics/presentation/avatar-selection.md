@@ -167,7 +167,7 @@ during hiding anyway. Pinned by
 
 For CODE_MIRROR and VHR2 the west and east facings share the same
 cycle. GemRB flips the east half (`Orient > 8`) horizontally after
-selection (`CharAnimations.cpp:1050–1070`). It also changes the frame
+selection (`CharAnimations.cpp:1051–1071`). It also changes the frame
 hotspot to `width - hotspotX` (`Animation.cpp:153–175`). The browser
 reflects around the actor's feet, which gives the same adjusted
 anchor and lets both facings share a decoded bitmap. North and south

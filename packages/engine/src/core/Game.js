@@ -149,7 +149,7 @@ export class Game extends Scriptable {
 		this.pathFinderScheduler = services.pathFinderScheduler ?? new PathFinderScheduler();
 		this.gameTime = 0;
 		this.weatherBits = 0; // Game.h:259
-		// Game.cpp:72–73: the screen-wide weather particle system
+		// Game.cpp:73–74: the screen-wide weather particle system
 		const config = getConfig();
 		this.weather = new Particles(200, {
 			game: this,
