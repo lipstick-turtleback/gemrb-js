@@ -95,7 +95,7 @@ paths so consumers can resolve each cache filename unambiguously.
 `Interface` owns an empty `SaveGameAREExtractor` even before a save is loaded;
 copying its retained areas succeeds without writing entries. Loading a save
 replaces it with an extractor for that archive (`Interface.h:368`,
-`Interface.cpp:2533`, `SaveGameAREExtractor.cpp:16–20`). Cache-file creation
+`Interface.cpp:2533`, `SaveGameAREExtractor.cpp:15–17,21–23`). Cache-file creation
 resolves filename case, so extracting `ar0602.are` and later writing
 `AR0602.are` update the same file (`FileCache.cpp:20–36`, `FileStream.cpp:91–105`).
 `serializeSav` compresses entries in caller-supplied order through the

@@ -2,7 +2,8 @@
 
 [Gameplay index](../index.md) ·
 [Verification checklist](checklist.md) ·
-[Executable tests](../../../tests/verification/worked-examples.test.js)
+[Executable tests](../../../tests/verification/worked-examples.test.js) ·
+[Combat vectors](../../../tests/verification/worked-examples.combat.test.js)
 
 These examples isolate rules that are easy to confuse when several systems
 run in the same tick. Values marked synthetic are inputs to a test or a
@@ -13,7 +14,10 @@ calculation. The opening and quest examples use authored BG2 demo resources.
 1. On a normal new game, `START.NORMAL.AREA` selects `START_AREA` in
    `STARTARE`. Column 0 gives AR0602. Slot 1 uses column 0 of
    `START_XPOS` and `START_YPOS` in `STARTPOS`, yielding (3741, 2801).
-   The demo's missing ROT entry resolves to south, orientation 0.
+   GemRB's own `unhardcoded/bg2/start.2da:4` leaves `NORMAL`'s ROT cell
+   as `*`: `GetRowIndex("*")` is −1, the cell reads 0, and
+   `ClampToOrientation` keeps it — south, orientation 0. (The demo ships
+   `STARTARE` and `STARTPOS` but no `START.2DA`; that table is GemRB's.)
 2. Returning from AR0601 uses the destination ARE entrance
    `Exit0601`. Its raw (1993, 316) and facing 2 produce (2025, 316)
    after the +32 X entrance adjustment, before any host landing
@@ -30,7 +34,8 @@ calculation. The opening and quest examples use authored BG2 demo resources.
 ## Attack resolution with fractional APR and typed damage
 
 For a synthetic actor with raw CRE APR 7, importing doubles it to 14
-and subtracts 11. Doubled APR 3 produces 2 then 1 swings as the actor's
+and subtracts 11, storing 3 — the half-attack count `InitRound` halves.
+Stored APR 3 produces 2 then 1 swings as the actor's
 round flag alternates. Treat those as per-round counts. GemRB applies
 initiative before the first swing. The [port](../../../../packages/engine/src/core/Scriptable/Actor.js) advances nextAttack from the previous deadline by the integer swing interval. See [attack scheduling](../combat/attack-resolution.md#from-attack-order-to-swing).
 
@@ -46,7 +51,7 @@ pins both the tie and the asleep-target case. The [fumble gate](../combat/attack
 8 points of a damage type with 25% resistance, reduction is 2 and HP
 falls by 6. At 100% resistance, a hit can connect and leave HP unchanged.
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
-`core/Scriptable/Actor.cpp:6814–6849,7530–7574`.
+`core/Scriptable/Actor.cpp:6814–6849,7455–7485,7530–7574,7815–7875`.
 [Damage and APR details](../combat/attack-resolution.md) ·
 [Resistance effect tests](../../../../packages/engine/test/r1794-fx-pins-resistance-family.test.js)
 

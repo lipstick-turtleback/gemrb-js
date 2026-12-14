@@ -105,7 +105,7 @@ then 1 % of the time, and nothing spends the remainder a second time (the branch
 `core/WorldMap.js`'s `getEncounterLink` rolls, `core/GUI/WorldMapControl.js:186` subtracts.
 Pinned by [`worldmap.chance.test.js`](../../../tests/world/worldmap.chance.test.js).
 
-## 3. The link record — 216 bytes (`WMPImporter.cpp:170–184`)
+## 3. The link record — 216 bytes (`WMPImporter.cpp:169–182`)
 
 ```
 0x00  4  AreaIndex      (index into the area-entry table, not a resref)

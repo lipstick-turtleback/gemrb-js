@@ -723,7 +723,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   missing function is left to port: the oracle is independent, exact, and free. Cite the case
   (`Test_PathFinder.cpp:1435`), and prove each pin bites before trusting it.
 - **Error class (value vs reference):** a C++ struct assigned into a container (`colors[i] = c`,
-  `Palette.cpp:58–62`) is a COPY. Porting that as `this.colors[i] = c` makes the container share
+  `Palette.cpp:56–60`) is a COPY. Porting that as `this.colors[i] = c` makes the container share
   the caller's object, so any later caller mutation changes stored state **without** bumping the
   derived cache key (here the MurmurHash `version`). Rule: when porting a value type, audit its
   store methods (`set*`, `copy*`, `add*`) _and_ every `const Foo f = get…()` snapshot of it in the

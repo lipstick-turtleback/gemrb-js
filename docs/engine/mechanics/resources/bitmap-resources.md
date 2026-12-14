@@ -333,7 +333,7 @@ occupies its glyph's full dimensions. A glyph taller than the body line
 reserves three extra horizontal pixels, and wrapped lines avoid that
 rectangle (`TextArea.cpp:469–495`). In markup, `[cap]` swaps both the
 font and its colors, while `[color]` changes the foreground and keeps
-the configured background (`GemMarkup.h:65–69`, `GemMarkup.cpp:145–226`).
+the configured background (`GemMarkup.h:63–72`, `GemMarkup.cpp:145–226`).
 The `[int=…]` tag reads a base-zero unsigned integer prefix and narrows it
 to a single UTF-16 code unit for glyph lookup. `[+int=…]` keeps the
 preceding text in the same run when the next tag flushes it
@@ -463,7 +463,7 @@ order `0, 1, 2, 3, 5, 4`. ScrollViews copy the template, sharing sprites and
 keeping their own values and state. The default bar aligns to the right
 edge and resizes with its viewport. Authored bars replace it, and TextArea
 uses the normal font's line height as its step
-(`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:15–41`,
+(`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:14–39`,
 `plugins/GUIScript/GUIScript.cpp:2021–2041`,
 `core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–146`,
 `core/GUI/TextArea.cpp:214–235,652–678`).

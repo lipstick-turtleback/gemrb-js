@@ -240,7 +240,7 @@ pageData, fmt)` (`Font.cpp:126–149`, and the inverted copy at `:131–148`). A
    lock returns the page buffer itself — `const void* pixels = Sheet->LockSprite();
 assert(pixels == pageData)` (`:88–91`) — and after it `Sheet->UnlockSprite()` (`:110–112`),
    which in the SDL driver is `Invalidate()` → re-upload on the next `GetTexture`
-   (SDLSurfaceSprite2D.cpp:85–94, :310–326).
+   (SDLSurfaceSprite2D.cpp:82–91, :310–326).
 
 Only a lazily built font exercises them: BAM fonts add every glyph before the first draw
 (`BAMFontManager`), but `TTFFont::GetGlyph` rasterizes on demand (`TTFFont.cpp:139–150`),

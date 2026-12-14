@@ -64,7 +64,7 @@ with synthetic `contcond`/`conttarg`/`contingx` tables.
 
 [`casting-window.guimg.test.js`](../../../tests/magic/casting-window.guimg.test.js)
 pins the parts of the Python above that are _laws_ rather than layout, through the
-port's own GUIScript counterparts of `LoadExclusions` (`GUIMG.py:735–753`),
+port's own GUIScript counterparts of `LoadExclusions` (`GUIMG.py:735–750`),
 `BuildSpellList` (`:598–640`), the exclusion test (`:637`) and window 7's hand
 buttons (`:823–824`): the `contingx` columns are spell levels indexed 0-based, `*`
 ends a column so an entry listed after it never excludes anything, and the

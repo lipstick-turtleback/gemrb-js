@@ -45,7 +45,7 @@ Use a case-insensitive map of unsigned 32-bit words plus an insertion-order list
 - CheckVariable returns zero on invalid scope and clears the optional validity flag. A successful read leaves the supplied flag alone. Initialize it to true before a fresh comparison. In grb-js null represents invalidity. A caller ignoring validity uses zero for arithmetic. A negated trigger inverts the resulting predicate afterwards.
 - SetVariable on an invalid scope has no effect, with a warning under variable debugging. On a valid scope update existing entries in place. If absent and creation is allowed, append to order and store the word even when zero. Assigning zero never deletes an entry. Raw Create appends unconditionally even for an existing key. CreateIfNew and normal script writes avoid duplicate order entries.
 - VariableExists is a distinct, literal-name, cross-store search (`core/GameScript/GSUtils.cpp:1863–1887`). See [GlobalTimerStarted](script-timers.md#variables-that-store-deadlines). A zero in another store can satisfy this test even when the addressed deadline is absent.
-- SetPointVariable stores the low 16 bits of x and the low 16 bits of y shifted left 16. CheckPointVariable extracts two unsigned halves into int coordinates (`core/Region.h:29–34,60–75`). The point (−1, 65538) becomes 0x0002ffff and reads back as (65535, 2). An invalid address yields (0, 0) with validity false if requested.
+- SetPointVariable stores the low 16 bits of x and the low 16 bits of y shifted left 16. CheckPointVariable extracts two unsigned halves into int coordinates (`core/Region.h:60–61`). The point (−1, 65538) becomes 0x0002ffff and reads back as (65535, 2). An invalid address yields (0, 0) with validity false if requested.
 
 ## Handler contracts
 

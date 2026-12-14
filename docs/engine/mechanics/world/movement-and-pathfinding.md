@@ -442,7 +442,7 @@ orientation or keeps its heading, then uses a single line endpoint for
 
 Personal space is a pixel subtraction, not a second grid: `PersonalDistance`
 (`Core.cpp:44–112`) is `hypot(Δ)` minus `CircleSize2Radius() * 4` for each
-actor side — `max((circleSize − 1) * 4, 3)` (`Selectable.cpp:20–27`), so one
+actor side — `max((circleSize − 1) * 4, 3)` (`Selectable.cpp:18–25`), so one
 size step is 16 px and even size 1 subtracts 12 — clamped at 0.
 `SquaredPersonalDistance` is the same shape with the squared factor 14. The
 scripts consume it through `MAX_OPERATING_DISTANCE`
@@ -693,7 +693,7 @@ the "read it against upstream" method is what to keep doing:
   palette _version_ is a MurmurHash of all 256 `Color::Packed()` words
   (`Palette.cpp:93–104`), so it is the cache key every palette consumer trusts.
 - **`core/Palette` — a real divergence, fixed (r1504).** Upstream's
-  `void SetColor(size_t index, const Color& c) { colors[index] = c; … }` (`Palette.cpp:58–62`)
+  `void SetColor(size_t index, const Color& c) { colors[index] = c; … }` (`Palette.cpp:56–60`)
   assigns the `Color` _struct_: the palette owns its entries. The port stored the caller's
   object, so `pal.setColor(1, c); c.a = 123;` changed an entry **without** bumping the
   version — a cache key that lies. `setColor`/`copyColors` now copy the values into the

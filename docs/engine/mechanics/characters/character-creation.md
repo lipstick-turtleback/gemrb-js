@@ -207,7 +207,7 @@ choices. Class and kit abilities are applied separately from ordinary
 arcane spell selection. The ToB setup adds equipment using class or kit
 columns in `25stweap`. `GUIScripts/bg2/GUICG6.py:26–75`,
 `GUIScripts/LUSkillsSelection.py:199–319`,
-`GUIScripts/LUProfsSelection.py:169–281,409–453`,
+`GUIScripts/LUProfsSelection.py:169–281,399–427`,
 `GUIScripts/bg2/GUICG7.py:16–60`, `GUIScripts/GUICommon.py:137–205`,
 `GUIScripts/bg2/CharGenEnd.py:112–140,149–211`.
 

@@ -128,7 +128,7 @@ sound before r1630 (voice waits, ambient chaining).
 BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
   `AudioPlayback` (`Playback.h:54`), **60** in `AmbientMgr` (`AmbientMgr.h:87`).
   Evict-once-before-insert; scan from LRU front for the first _disposable_ entry
-  (`handle->Disposable()`, `BufferCache.h:23–27`; OpenAL deletes and returns
+  (`handle->Disposable()`, `BufferCache.h:25–30`; OpenAL deletes and returns
   success = free, `OpenALAudio.cpp:144–154`); else evict the back
   (`LRUCache.h:143–157`). `Lookup` is const (no recency refresh); duplicate keys
   no-op. Port: `core/Audio/BufferCache.js`; pinned A7 in
@@ -204,7 +204,8 @@ It is recorded here so nobody re-plans the same items.
   `packages/engine/test/audio-*.test.js` for the abstract contract.
 - **M5** (rule-12 logging proxies when no audio driver exists) was superseded:
   boot now installs `NullSound` instead of a null driver, so every audio call
-  keeps upstream's "accepts and drops" contract (boot.js, wave-13 S1-09).
+  keeps upstream's "accepts and drops" contract (boot.js, wave-13 `S1-09` — the `NullSound` row of
+  the r1740 batch; the same id is also a wave-17 feat-gate row, so name the batch when you cite it).
 
 ## 5. Deliberate deviations already recorded (do not "fix")
 

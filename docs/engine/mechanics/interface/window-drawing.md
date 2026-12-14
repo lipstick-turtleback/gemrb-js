@@ -229,7 +229,7 @@ call (the Font.cpp:654 carry-over law).
   folds the gaps into margins (`MINIMUM_H_MARGIN = 3` on both h-margins),
   then `ConvertPointFromWindow(sbFrameOrigin)` into the resized area before
   reparenting into the scrollview.
-- `ScrollView::ContentView::WillDraw` (ScrollView.cpp:72–91) clips to the
+- `ScrollView::ContentView::WillDraw` (ScrollView.cpp:70–89, `DidDraw` at 86–89) clips to the
   parent's `ContentRegion` translated through `convertPointToWindow`,
   intersected with the incoming clip; invalid → return (keeping View::Draw's
   clip); `DidDraw` restores the incoming clip param, not the current clip.
