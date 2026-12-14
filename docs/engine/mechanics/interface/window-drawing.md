@@ -57,6 +57,42 @@ The chain per draw, in order:
 (View.cpp:194–197). Under the coordinate law below this is window-buffer-local,
 so `Window` needs no override.
 
+## The erase law — a repaint rebuilds the window layer
+
+A window's back buffer is **persistent** (`Window.cpp:139–148`): between repaints
+it keeps what was drawn, and the only thing that erases it is step 7's
+`DrawBackground` (View.cpp:204–235) — an opaque `backgroundColor` fill if one is
+set, then `BlitSprite(background, dp)` for the art. `Video::BlitSprite` always ORs
+`BlitFlags::BLENDED` (Video.cpp:201), so the art **source-over**s the previous
+frame instead of replacing it. With opaque art that is a full erase; with
+translucent art it is not.
+
+That matters for the shipped data: the BG2:EE panes are 32-bit MOS **V2** art
+(PVRZ pages, `MOSImporter.cpp:47–110`) and their interiors are translucent — the
+message pane's `guwbtp39` reports alpha **202** (79 %) over its whole text
+region, the frame edges 255. So upstream's erase removes 79 % of the previous
+frame per repaint and leaves 21 %, 4 %, 1 % … of it: scrolled or dialog text
+keeps a fading copy of the **last 3–4 frames**, which reads as "semi-transparent
+previous frames" (reported from a live BG2:EE boot, 2026-12-15).
+
+- **What upstream does:** nothing else clears a window. `GameWindow` is the only
+  place that worries about it, and only for the _invisible_ case — "something
+  must get drawn or else we get smearing" (`WindowManager.cpp:649–655`).
+- **What the port does instead (deviation, owner directive 2026-12-15):**
+  `Window.drawBackground` clears the pushed drawing target — `scaleBuffer` when
+  `WillDraw` pushed one, else `backBuffer` (`Window.cpp:170–179`) — with
+  `VideoBuffer::Clear` (Video.h:42–43, upstream's own API) before the art is
+  blitted. A repaint is therefore a **layer rebuild**: the layer is built fresh
+  and then drawn normally by step 7–9, and `DISPLAY_ALPHA` windows
+  (`Window.h:61,139`) stay see-through in their transparent parts instead of
+  accumulating whatever was drawn there earlier.
+- **Monitored:** moving `Window::DrawBackground` without keeping the clear
+  re-opens the trail; the law is pinned by
+  [`gui-window-erase.test.js`](../../../../packages/engine/test/gui-window-erase.test.js)
+  (a repaint equals a cold build of the same window, pixel for pixel; measured on
+  the real pane: 0 differing pixels after, 103 823 before, max |Δ| 46 = the
+  21 % residue of a 238-white glyph).
+
 ## Window-local drawing and screen-space events
 
 `ConvertPointToSuper/FromSuper` are plain `±frame.origin` (View.cpp:310–318).

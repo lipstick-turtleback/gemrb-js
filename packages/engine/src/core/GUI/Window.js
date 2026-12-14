@@ -261,6 +261,31 @@ export class Window extends ScrollView {
 		}
 	}
 
+	/**
+	 * DrawBackground (View.cpp:204–235) for a window — the layer rebuild.
+	 *
+	 * Port deviation (owner directive 2026-12-15; rules 11/25). Upstream erases a
+	 * repainting window only by re-blitting its background art (`View::DrawBackground`
+	 * → `BlitSprite`, and `Video::BlitSprite` always ORs `BlitFlags::BLENDED`,
+	 * Video.cpp:201). The shipped BG2:EE panes are *translucent* 32-bit
+	 * art — the message pane's MOS (PVRZ V2) has alpha 202 in its text region — so
+	 * the erase leaves `1 − a` of the previous frame behind: every scrolled or
+	 * dialog line keeps a fading copy of the last four frames ("3–4 semi-transparent
+	 * previous frames"). Nothing else clears a window: its back buffer is a
+	 * persistent layer (Window.cpp:139–148) that only the background redraws.
+	 *
+	 * So the drawing target (`scaleBuffer` when WillDraw pushed one, else the back
+	 * buffer, Window.cpp:170–179) is cleared before the art is blitted, and a
+	 * repaint rebuilds the layer exactly like a fresh one. `VideoBuffer::Clear` is
+	 * upstream's own API (Video.h:42–43); the buffer is transparent afterwards, which
+	 * is what a `DISPLAY_ALPHA` window (Window.h:61, :139) needs to stay see-through
+	 * instead of accumulating. Pinned by gui-window-erase.test.js.
+	 */
+	drawBackground(video, frame = this.drawingFrame()) {
+		(this.scaleBuffer ?? this.backBuffer)?.clear?.();
+		super.drawBackground(video, frame);
+	}
+
 	/** DrawWithoutComposition (Window.cpp:150–156) — draw, then hand the window's
 	 * buffer back for the manager's explicit composite (the modal path). */
 	drawWithoutComposition(video) {

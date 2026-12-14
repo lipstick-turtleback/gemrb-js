@@ -2,6 +2,12 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T00:20Z · Scrolled message-pane text left a ghost trail of the previous frames
+
+[Window drawing → the erase law](mechanics/interface/window-drawing.md#the-erase-law--a-repaint-rebuilds-the-window-layer) · `gui-window-erase.test.js` · fixed in the round that found it, so the row is in the [verification history](found-issues-archive.md).
+
+Reported from a live BG2:EE boot: wheel-scrolling the message pane — during a dialog and in the plain log — showed "3–4 previous frames, semi transparent" of the text, each copy offset by the frame's scroll step and fading with age. **GUI-ERASE-1 (P2)** is not a text-drawing bug: upstream erases a repainting window only by re-blitting its `background` art, and `Video::BlitSprite` ORs `BlitFlags::BLENDED` (`Video.cpp:201`), so translucent art blends over the persistent back buffer (`Window.cpp:139–148`) instead of replacing it. The shipped BG2:EE panes are 32-bit MOS V2/PVRZ art with a translucent interior (`guwbtp39`, the message pane's large MOS: alpha 202 across the text region), so each repaint kept 21 %, 4 %, 1 % … of the old text. `Window.drawBackground` now clears the pushed target with `VideoBuffer::Clear` (Video.h:41–42) before the art lands — a layer rebuild; a scrolled pane is now pixel-identical to a cold one. No row is open.
+
 ## 2026-12-14T20:50Z · The Record window's four bottom panels are blank (RECBOX-1)
 
 [CHU window audit harness](verification/chu-window-audit-harness.md) · [Control drawing](mechanics/interface/control-drawing.md).

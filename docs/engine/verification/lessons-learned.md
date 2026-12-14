@@ -133,13 +133,23 @@ modal the only target (`WindowManager.cpp:363–397`). Host owns camera mouse on
 
 ### 10. Erase/dirty law (ghost trails)
 
-_Symptom:_ scrolled text leaves ghost rows (r1117).
-_Root cause:_ the window background is what erases the previous frame, via
-`BlitFlags::NONE` (`View.cpp:204–235`, `Video.h:150–157`); scrolling never
+_Symptom:_ scrolled text leaves ghost rows (r1117); a fading trail of the last
+few frames after a scroll or a dialog advance (GUI-ERASE-1, 2026-12-15).
+_Root cause:_ the window background is what erases the previous frame, and it
+**blends** rather than copies — `Video::BlitSprite` always ORs
+`BlitFlags::BLENDED` (`Video.cpp:201`), so `View::DrawBackground`
+(`View.cpp:204–235`) only fully erases when the art is opaque. EE panes are
+32-bit MOS V2/PVRZ art with translucent interiors (the message pane's is alpha
+202), so a 79 % erase leaves 21 %, 4 %, 1 % of the old frame; scrolling never
 `MarkDirty` — animated views propagate dirty regions upward
 (`View.cpp:168–176`).
 _Prevention:_ any leftover-pixels report starts at the background/erase path and
-the redraw condition (`dirty || IsAnimated()`), not at the text drawing.
+the redraw condition (`dirty || IsAnimated()`), not at the text drawing — and
+check the art's **alpha**, not just the flags: dump `Sprite2D.getPixel` over the
+window's `background` before blaming the text. The port clears a window's drawing
+target before the art (a layer rebuild, `Window.js` `drawBackground`); a "previous
+frames" trail still means that clear is gone, or a buffer other than the pushed
+one is being cleared.
 
 ### 11. Silent refusals
 
