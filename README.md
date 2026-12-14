@@ -6,6 +6,21 @@ runtime, capable of loading and playing original Baldur's Gate II data files
 
 [Engine specification](docs/engine/mechanics/index.md) · [Documentation guide](docs/README.md) · [Run the engine](#usage)
 
+## Which games — every modern edition, not just the classics
+
+GemRB, the engine this project ports, targets the classic releases. Its documented game
+types are `bg1`, `bg2`, `how`, `iwd`, `iwd2` and `pst`. The two Baldur's Gate Enhanced
+Editions are marked _experimental_ (`bgee`, `bg2ee`), and there is **no game type at all
+for Icewind Dale: Enhanced Edition or Planescape: Torment: Enhanced Edition**
+(`GemRB.cfg.sample.in:20–31` in the pinned checkout). `IsPSTEE()` is a name check with no
+profile behind it.
+
+grb-js aims to run **all of the modern Enhanced Editions** alongside the classics, from the
+data the stores sell today: BG:EE, BG2:EE, IWD:EE and PST:EE. Where GemRB has no profile for
+an edition, the port adds one as a recorded extension built on GemRB's own mechanisms
+(AGENTS.md rule 11) and verified against real game data. IWD:EE is the first (r2275); PST:EE
+is next. Progress for each game is in [`port-status.md`](docs/engine/port-status.md).
+
 ## Why this exists — preservation
 
 Games like Baldur's Gate II are legendary, but the _software that runs them_ is
@@ -257,3 +272,8 @@ decades of patient reverse engineering of the Infinity Engine, documented in the
 plus the IESDP community behind [the file-format documentation](https://gemrb.org/iesdp/)
 this port leans on every day (mirrored at `_blobs_/iesdp-master`). Thank you — this
 port exists because you made the originals free.
+
+GemRB is actively maintained (v0.9.5 shipped on 2026-03-23), and it remains the behaviour
+authority here. Supporting the Enhanced Editions it has no profile for (IWD:EE, PST:EE) is
+the one place this port goes beyond it, by stated design. See
+[Which games](#which-games--every-modern-edition-not-just-the-classics).
