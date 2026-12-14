@@ -396,10 +396,18 @@ export class ScrollView extends View {
 	}
 
 	/** OnMouseDrag (ScrollView.cpp:392–400). The port carries the live button
-	 * mask on the event (`buttonStates`) instead of EventMgr's global static. */
-	onMouseDrag(me) {
+	 * mask on the event (`buttonStates`) instead of EventMgr's global static.
+	 *
+	 * Argument shape: the tracked-drag dispatch passes `(viewLocalPoint, event)`
+	 * (`Window.#dispatchMouse`), while the touch/controller paths call it with
+	 * the event alone (View.js:323, :337). `event ?? point` accepts both, so
+	 * `me.Delta()`/`MouseButtonState(GEM_MB_ACTION)` are read from the event on
+	 * either path — the drag-scroll of a window (Window.cpp:663 → here) never ran
+	 * before that (INPT-3). */
+	onMouseDrag(point, event) {
+		const me = event ?? point;
 		if ((me.buttonStates ?? 0) & GEM_MB.ACTION) {
-			this.scrollDelta(new Point(me.deltaX ?? 0, me.deltaY ?? 0));
+			this.scrollDelta(new Point(me.deltaX ?? 0, me.deltaY ?? 0)); // me.Delta()
 			return true;
 		}
 		return false;

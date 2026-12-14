@@ -28,8 +28,11 @@ const {
 	SDL_CONTROLLER_AXIS_RIGHTY,
 } = SDLConsts;
 
-/** The driver with a fake clock and screen; speed 1 (500/500) and accel 1 (100/100) keep
- * the expected pixels exact, dead zones 1 so small test values pass the gate. */
+// The driver with a fake clock and screen; speed 1 (500/500) and accel 1 (100/100) keep
+// the expected pixels exact, dead zones 1 so small test values pass the gate. The
+// configuration goes through the **driver** (`SDLVideoDriver::ConfigurePointer`,
+// SDLVideo.cpp:346–349) — calling `gamepadControl.configurePointer` here would keep the
+// port's missing forwarding invisible, which is exactly how INPT-4 stayed green.
 function mkDriver() {
 	const clock = { now: 0 };
 	const sdl = createSDL({ now: () => clock.now, log: () => {} });
@@ -38,7 +41,7 @@ function mkDriver() {
 	video.screenSize = { w: 320, h: 200 }; // Video.h:75
 	const dispatched = [];
 	video.EvntManager = { dispatchEvent: (e) => dispatched.push(e) };
-	video.gamepadControl.configurePointer(500, 100, 1, 1); // GamepadControl.cpp:15–21
+	video.configurePointer(500, 100, 1, 1); // SDLVideo.cpp:346–349 → GamepadControl.cpp:7–13
 	return { clock, video, dispatched, gp: video.gamepadControl };
 }
 

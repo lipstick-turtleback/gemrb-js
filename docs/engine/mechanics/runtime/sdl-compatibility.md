@@ -89,6 +89,29 @@ hotkeys (`j` journal) work through SDL alone. `ProcessControllerEvent`
 touch/gesture branches are ported and pinned headlessly (`r1337-sdl-gamepad`,
 `r1926-sdl-axis-motion`, `r1338-sdl-touch`); no pad or touch device has been tried live.
 
+The pad's virtual cursor is the driver's own state, not SDL's, and two laws keep it
+alive (INPT-1/INPT-4, [audit](../../archive/audits/audit-event-input-handlers-2026-12-14.md)):
+`ConfigurePointer` (`SDLVideo.cpp:346–349`) forwards straight to
+`gamepadControl.ConfigurePointer` (`GamepadControl.cpp:7–13` — speed = value /
+`JOY_SPEED_MOD` 500, accel = value / 100, both dead zones), the driver keeps no copy of
+its own; and every `SDL_MOUSEMOTION` first re-syncs that cursor with
+`gamepadControl.SetGamepadPosition(x, y)` while `SDL_NumJoysticks() > 0`
+(`SDLVideo.cpp:225–229`). Without the forwarding `GetPointerSpeed()` stays 0 and the left
+stick never moves the cursor; without the re-sync the first stick nudge jumps the pointer
+to wherever the pad last left it. `Interface::SetupInputStatics` is the caller
+(`Interface.cpp:326`, `GamepadPointerSpeed`/`…Accel`/`…LDeadZone`/`…RDeadZone`). Pinned by
+`r1337-sdl-gamepad` and `r1926-sdl-axis-motion`.
+
+Key events narrow to GemRB's `KeyboardKey` = `unsigned short` (`EventMgr.h:90`, `:118`) at
+both places C++ does the conversion: `EventMgr::CreateKeyEvent` (`EventMgr.cpp:415–434`)
+and the driver's `SDL_GetKeyFromScancode` character restamp (`SDLVideo.cpp:217`).
+`SDL_Keycode`'s scancode-masked values therefore arrive as their low 16 bits
+(`SDLK_KP_5` 1073741917 → 93): the printable test (`key >= ' ' && key < GEM_LEFT`), the
+text-input swallow (`SDLVideo.cpp:212–217`) and the `(mod << 16) | keycode` hotkey table
+(`EventMgr.cpp:205–206`) see what upstream sees. Held to 16 bits anywhere else (e.g. the
+full `SDL_Keycode` in a hotkey registration) and the key silently stops matching. Pin:
+`gui-eventmgr`, `sdl20-input` (INPT-2).
+
 SDL behaviour the input path keeps (round r1330):
 
 - Wheel: the host is SDL's web backend (`Emscripten_HandleWheel`): 100 pixels, 3 lines or

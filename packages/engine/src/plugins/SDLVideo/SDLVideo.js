@@ -397,12 +397,21 @@ export class SDLVideoDriver extends Video {
 					if (this.inTextInput() && modstate === 0) {
 						return GEM_OK;
 					}
-					e.character = SDL.SDL_GetKeyFromScancode(event.key.keysym.scancode);
+					// SDLVideo.cpp:217 — C++ narrows the `SDL_Keycode` (uint32) into
+					// `KeyboardEvent::character`, a `KeyboardKey` = unsigned short
+					// (EventMgr.h:118), so the assigned value is 16-bit there too (INPT-2).
+					e.character = SDL.SDL_GetKeyFromScancode(event.key.keysym.scancode) & 0xffff;
 				}
 
 				this.EvntManager.dispatchEvent(e);
 				break;
 			case SDL.SDL_MOUSEMOTION:
+				// SDLVideo.cpp:225–229 — with a pad attached the mouse re-syncs the
+				// gamepad's virtual cursor, so a following stick nudge continues from
+				// where the mouse is instead of from the pad's last position (INPT-1).
+				if (SDL.SDL_NumJoysticks() > 0) {
+					this.gamepadControl.setGamepadPosition(event.motion.x, event.motion.y);
+				}
 				e = EventMgr.createMouseMotionEvent(new Point(event.motion.x, event.motion.y), modstate);
 				this.EvntManager.dispatchEvent(e);
 				break;
@@ -441,9 +450,14 @@ export class SDLVideoDriver extends Video {
 		return 0;
 	}
 
-	/** ConfigurePointer (SDLVideo.cpp:346–349) — gamepad pointer settings, kept. */
+	/** ConfigurePointer (SDLVideo.cpp:346–349) — upstream forwards straight to
+	 * the gamepad's pointer settings (`gamepadControl.ConfigurePointer`, which
+	 * scales speed/accel and stores both dead zones, GamepadControl.cpp:7–13).
+	 * Keeping the values here instead left the gamepad at its field defaults, so
+	 * `GetPointerSpeed()` stayed 0 and the left stick never moved the cursor
+	 * (INPT-4). The driver keeps no copy: upstream has none. */
 	configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR) {
-		this.pointerConfig = { pointerSpeed, pointerAccel, deadZoneL, deadZoneR };
+		this.gamepadControl.configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR);
 	}
 
 	/** CreateSprite (SDLVideo.cpp:351–366), SDL 2: RLE is decoded first. */

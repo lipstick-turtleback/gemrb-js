@@ -905,15 +905,26 @@ export class Window extends ScrollView {
 	/**
 	 * OnMouseDrag (Window.cpp:656–666): dragging the window to a new position —
 	 * "only happens with left mouse" — otherwise the base ScrollView scroll.
+	 *
+	 * Upstream hands this the `MouseEvent` and reads `me.Delta()` (:662–664). The
+	 * port's dispatch convention passes `(viewLocalPoint, event)`
+	 * (`#dispatchMouse`, the signature `Slider`/`GameControl` use), while the
+	 * direct calls that build the event themselves — `View::OnTouchGesture`
+	 * (View.js:323) and the `!target && IsDraggable()` arm below (:689 ↔
+	 * Window.cpp:551–577) — pass the event alone. Reading `event ?? point` makes
+	 * both shapes see the event's delta and button states, which is what fixed
+	 * the frozen window drag once a motion landed on one of the window's own
+	 * controls (INPT-3) and let `ScrollView::OnMouseDrag`'s drag-scroll run.
 	 */
-	onMouseDrag(me) {
+	onMouseDrag(point, event) {
+		const me = event ?? point;
 		if (this.isDraggable()) {
 			// frame.origin - me.Delta() (:662–664)
 			this.setFrameOrigin(
 				new Point(this.frame.x - (me.deltaX ?? 0), this.frame.y - (me.deltaY ?? 0)),
 			);
 		} else {
-			super.onMouseDrag(me);
+			super.onMouseDrag(point, event);
 		}
 		return true;
 	}
