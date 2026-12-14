@@ -2,6 +2,26 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T03:05Z · Wave thirty-nine — two gates read one line past EOF
+
+[Engine overview](overview.md) · [Platform interface](platform-interface.md) · [SDL compatibility](mechanics/runtime/sdl-compatibility.md).
+
+Three findings, all fixed in the round that found them, so their rows are in the
+[verification history](found-issues-archive.md) (`PHANTOM-1`, `PRIMER-1`,
+`PLATSEAM-1`):
+
+- **`PHANTOM-1`.** `text.split("\n").length` counts the empty tail after a final
+  newline, so the cite gate resolved a span one line past EOF (the r2159 overrun
+  shape) and every `loc` in `port-manifest*.json` was one too high. One helper now
+  owns the count (`scripts/line-count.mjs`).
+- **`PRIMER-1`.** `overview.md` credited `Map` with its `TileMap`'s containers and
+  infopoints, followed three bare spans into the wrong file, conflated
+  `ACF_OVERRIDE` with the party-AI-off cut, gave the `SC` header to the wrong
+  function, and counted eleven timing modes where `Effect.h` defines twelve.
+- **`PLATSEAM-1`.** `platform-interface.md` still described world drawing as
+  arriving "in milestones" for work finished rounds ago; the seam surface it
+  claims is now a test (`docs/tests/platform-interface.seams.test.js`).
+
 ## 2026-12-15T02:15Z · Wave thirty-three — one paragraph drifted in two directions, and seven host comments described a renderer that is not there
 
 [Doors](mechanics/world/doors.md) · [Commerce](mechanics/items/commerce.md) · [Equipment effects](mechanics/items/equipment-effects.md) · [Containers](mechanics/world/containers.md) · [Area activation](mechanics/world/area-activation.md) · [Index cells](mechanics/index.md).
