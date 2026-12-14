@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { loadManifest } from "./manifest-io.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const ORACLE = join(ROOT, "_blobs_/gemrb-master/gemrb");
+const ORACLE = join(ROOT, "_refs_/gemrb-master/gemrb");
 const manifest = loadManifest();
 const args = process.argv.slice(2);
 const dry = args.includes("--dry");

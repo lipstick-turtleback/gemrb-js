@@ -3,7 +3,7 @@
 Date: 2026-12-08 · Branch `truthfulness-sweep` · Tree `c2a0dbe5` (r2199), **working tree clean** for
 every audited file (`git status --porcelain` shows only the untracked
 `docs/engine/archive/audits/audit-parity-wave18-2026-12-08/` report directory) · Auditor: slice S3
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only, never edited). All oracle cites are
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only, never edited). All oracle cites are
 relative to that `gemrb/` directory; all port cites are relative to `packages/engine/src/`.
 
 **Scope owned by this slice** (nothing else was audited):

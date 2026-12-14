@@ -12,7 +12,7 @@ The first command runs this folder through the project memory guard. The regular
 The second command inventories the [mechanics tree](../engine/mechanics/index.md). Each page gets one primary label. A **test** has a matching chapter test file. An **example** has a checked JavaScript excerpt only. A **gap** has neither here. The inventory includes index and reference pages. It measures the presence of fixtures, not the percentage of behaviors verified. The engine's [existing tests](../../packages/engine/test/) are a separate source of evidence.
 
 The index test reads each row's scope words against the page it links, and the words a page legitimately spells differently live in one curated file, [`index-aliases.js`](index-aliases.js). An entry there is a synonym with the page evidence beside it, and the entry for a word no page carries is a work item against `index.md` — never a relaxation of the check.
-The profile checks also compare the local GemRB configuration files when `_blobs_/gemrb-master` is installed.
+The profile checks also compare the local GemRB configuration files when `_refs_/gemrb-master` is installed.
 
 The [indexed reader](indexed-bg2ee.js) streams SPL, BCS, IDS and DLG records from game archives, ignoring loose overrides. The selector registration test also checks the cited GemRB source lines when that checkout is present.
 

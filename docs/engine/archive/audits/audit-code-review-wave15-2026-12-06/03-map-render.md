@@ -2,7 +2,7 @@
 
 Scope: `core/Map.js`, `core/TileMap.js`, `core/Tile.js`, `core/TileOverlay.js`,
 `core/Video/AreaView.js`, `core/MapMgr.js`, `plugins/{AREImporter,WEDImporter,TISImporter,BAMImporter,CREImporter,PROImporter}`.
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only, cited as `core/Foo.cpp:1234`).
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only, cited as `core/Foo.cpp:1234`).
 
 ## Method
 

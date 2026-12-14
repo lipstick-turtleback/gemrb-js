@@ -211,10 +211,10 @@ test("r1693 w10-SVC-16/17/18: the dead tooling stays dead", () => {
 	const mirror = readFileSync("tools/iesdp-mirror.mjs", "utf8");
 	assert.match(
 		mirror,
-		/const OUT = "_blobs_\/iesdp-master";/,
-		"the IESDP corpus writes under the local-only _blobs_ tree",
+		/const OUT = "_refs_\/iesdp-master";/,
+		"the IESDP corpus writes under the local-only _refs_ tree",
 	);
-	assert.match(mirror, /refusing to write the IESDP corpus outside _blobs_\//);
+	assert.match(mirror, /refusing to write the IESDP corpus outside _refs_\//);
 
 	const ledger = readFileSync("scripts/port-ledger.mjs", "utf8");
 	assert.equal(ledger.includes("PARSER_TARGETS["), false, "the dead upgrade table is not used");

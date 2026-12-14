@@ -1,7 +1,7 @@
 # S1 — spine, boot, IO/media plugins, platform + hosts (wave 19)
 
 **Tree state.** `git rev-parse --short HEAD` = `56df0800` (r2202), branch `truthfulness-sweep`,
-`git status --short` **empty** (clean). Oracle `_blobs_/gemrb-master/gemrb/` @
+`git status --short` **empty** (clean). Oracle `_refs_/gemrb-master/gemrb/` @
 `cf82209b9b668ffb3ff888dc64080214044cc304`, read-only, cited relative to its `gemrb/` dir.
 Verification only: no engine/test/docs/ledger file touched. My probes are under `grb-tmp/audit19/`
 (`bagkeys.mjs`, `readcensus.mjs`, `fxorder.mjs`, `gamedata-bag2.mjs`, `gfflags.mjs`, `gameflags.mjs`,

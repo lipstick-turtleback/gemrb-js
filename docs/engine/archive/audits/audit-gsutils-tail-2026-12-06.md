@@ -2,7 +2,7 @@
 
 Phase 4 §7.2 item 2. `GSUtils.js` is 2,462 lines with 66 exports; 58 of them are mentioned by name in the
 suites, but eight never were. Those eight are read here branch by branch against
-`_blobs_/gemrb-master/gemrb/core/GameScript/GSUtils.cpp`, and each gets a pin.
+`_refs_/gemrb-master/gemrb/core/GameScript/GSUtils.cpp`, and each gets a pin.
 
 Ordering note (rule 20): the read produced two findings, and the report file follows them by minutes in the
 same round — the deviations are recorded verbatim here and nothing else changed.

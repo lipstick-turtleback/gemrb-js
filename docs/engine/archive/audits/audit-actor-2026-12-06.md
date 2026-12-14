@@ -1,6 +1,6 @@
 # Actor.cpp depth audit — plan §4 item 1.1 (opened r1811)
 
-Oracle: `_blobs_/gemrb-master/gemrb/core/Scriptable/Actor.cpp` + `.h`
+Oracle: `_refs_/gemrb-master/gemrb/core/Scriptable/Actor.cpp` + `.h`
 Port: `packages/engine/src/core/Scriptable/Actor.js`
 
 This is the Phase-1 item 1.1 audit (plan §4): the largest remaining hub and the file the boot →

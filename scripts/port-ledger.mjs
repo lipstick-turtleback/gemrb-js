@@ -1,6 +1,6 @@
 // port-ledger.mjs — the mechanical completeness ledger (single source of truth).
 //
-// Scans the read-only GemRB oracle checkout (_blobs_/gemrb-master) and records
+// Scans the read-only GemRB oracle checkout (_refs_/gemrb-master) and records
 // EVERY core/plugin source file in port-manifest.json under `files`, with LOC,
 // an approximate function count, a wave assignment and a disposition
 // (port | parser | seam | replaced). Regeneration preserves any recorded
@@ -20,12 +20,12 @@ import { loadManifest, saveManifest } from "./manifest-io.mjs";
 import { censusFile } from "./port-depth.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const ORACLE = join(ROOT, "_blobs_/gemrb-master/gemrb");
+const ORACLE = join(ROOT, "_refs_/gemrb-master/gemrb");
 const MANIFEST = join(ROOT, "port-manifest.json");
 const DRY = process.argv.includes("--dry");
 
 if (!existsSync(ORACLE)) {
-	console.error("oracle checkout missing: _blobs_/gemrb-master (see README.md, Upstream GemRB)");
+	console.error("oracle checkout missing: _refs_/gemrb-master (see README.md, Upstream GemRB)");
 	process.exit(1);
 }
 

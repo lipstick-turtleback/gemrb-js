@@ -4,7 +4,7 @@ Wave-19 parity audit · 2026-12-08 · slice S5 · **verification only** (no engi
 
 **Tree state.** `git rev-parse --short HEAD` = **`56df0800` (r2202)**, branch `truthfulness-sweep`;
 `git status --short` was **empty** at the start and at the end of every read below — no engine/test/docs file
-was dirty. Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, every cite
+was dirty. Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, every cite
 relative to its `gemrb/` dir. Method: `grb-tmp/audit19/BRIEF.md` §Method 1–5. Laws: `AGENTS.md`; trap
 catalogue: `docs/engine/verification/lessons-learned.md`.
 
@@ -552,6 +552,6 @@ AssignViewAttributes/ConstructObject*` are the driver/`ScriptEngine` interface, 
 | `plugins/TGAImporter/` and `plugins/VVCImporter/`                                                                                            | present in the port, absent from the oracle at `cf82209b`; I did not read their port-manifest rows to confirm the addition is recorded (rule 2) — a cheap wave-20 check                                                                                                                                                             |
 
 Nothing in this report is inferred from a JS comment alone: every finding quotes an oracle line opened in
-`_blobs_/gemrb-master/gemrb/` and a port line read at `56df0800`. Parked, unapplied helper scripts (read-only,
+`_refs_/gemrb-master/gemrb/` and a port line read at `56df0800`. Parked, unapplied helper scripts (read-only,
 under `grb-tmp/audit19/s5/`): `census.mjs`, `table.mjs`, `bag-census.mjs`, `facade-census.mjs`,
 `facade2.mjs`.

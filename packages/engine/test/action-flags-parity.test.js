@@ -18,12 +18,12 @@ import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
 import { variableActionLinks } from "../src/core/GameScript/VariableLinks.js";
 
 const SRC = new URL(
-	"../../../_blobs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp",
+	"../../../_refs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp",
 	import.meta.url,
 ).pathname;
 
 test("action flags match GemRB's actionnames table", {
-	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+	skip: existsSync(SRC) ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
 }, () => {
 	const links = [
 		...actionLinks,

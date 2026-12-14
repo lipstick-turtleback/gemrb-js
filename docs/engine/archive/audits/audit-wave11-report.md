@@ -3,7 +3,7 @@
 **What this is.** A read-only, whole-project audit driven by **six** verifier
 subagents, each owning a slice of the tree, followed by a fixing pass. Every
 finding carries a JavaScript `file:line` **and** a GemRB oracle cite (paths
-relative to `_blobs_/gemrb-master/gemrb/`). The verifiers also re-checked the
+relative to `_refs_/gemrb-master/gemrb/`). The verifiers also re-checked the
 still-open rows of the two previous sweeps
 ([`audit-truthfulness-sweep-2026-12-02.md`](audit-truthfulness-sweep-2026-12-02.md),
 [`audit-wave10-report.md`](audit-wave10-report.md)) and classified them

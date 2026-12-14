@@ -3,7 +3,7 @@
 Wave-16 parity audit · 2026-12-06 · slice S5 · verification only (no engine/test/docs edit; rule 20).
 
 Tree state: `git rev-parse --short HEAD` = **6c98bad5 (r1763)**, clean working tree (`git status --porcelain` empty).
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, cited relative to `gemrb/`.
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, cited relative to `gemrb/`.
 Method: `grb-tmp/audit16/BRIEF.md` §Method 1–5; project law `AGENTS.md`; error families
 `docs/engine/verification/lessons-learned.md` classes 1–48.
 
@@ -351,4 +351,4 @@ supply `getGame: () => gameRef.game` (and `cache`, `feats`, `worldMapSeams`, `re
 | GUIOPT pair (W16-S5-01/02)                                                                    | I verified both against the oracle but did **not** run the pages                                                                                                                                                                  | a headless render of one GUIOPTExtra page would turn `TypeError` into a pin; the fix shape is in §4, and an earlier attempt at it is parked at `grb-tmp/audit16/patches/agent-inflight-4.diff` (not mine, not applied) |
 
 Nothing in this report is inferred from a JS comment alone: every finding quotes an oracle line I opened in
-`_blobs_/gemrb-master/gemrb/` and a port line I read at `6c98bad5`.
+`_refs_/gemrb-master/gemrb/` and a port line I read at `6c98bad5`.

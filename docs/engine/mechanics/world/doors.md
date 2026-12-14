@@ -11,7 +11,7 @@
 specification-side [doors tests](../../../tests/world/doors.test.js) pin the two
 load/action passes end to end. The first port
 (round 70) lived in the retired `packages/sim`.
-All cited lines are GemRB master (oracle `_blobs_/gemrb-master/gemrb/`).
+All cited lines are GemRB master (oracle `_refs_/gemrb-master/gemrb/`).
 The ARE record layout and the `TryBashLock`/`BashDoor` law live in
 `mechanics/resources/are-entities.md` §3.10 and `mechanics/scripting/bcs-interpreter.md` §13; this file
 covers the **state machine**: opening, closing, searchmap repaint, InfoPoint

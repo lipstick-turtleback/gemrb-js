@@ -3,7 +3,7 @@
 ## Scope and method
 
 Read-only review of the resource layer, the binary parsers and the save/load path, against
-`_blobs_/gemrb-master/gemrb` as behavioural oracle.
+`_refs_/gemrb-master/gemrb` as behavioural oracle.
 
 Docs read first (claims), then the code, then the oracle for every suspected divergence:
 `mechanics/resources/{resource-search,resource-archives,2da-format,ids-symbols,talk-tables,

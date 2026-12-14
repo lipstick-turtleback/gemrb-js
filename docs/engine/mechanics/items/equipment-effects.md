@@ -147,7 +147,7 @@ at the head of the actor pass rather than after it.
 per-game `effects.ids` symbol (`EffectQueue.cpp:66–80` loads `effects` and
 maps id → name → `fx_ac_vs_damage_type_modifier`); `unhardcoded/bg2/effects.ids:2`
 is `0x0 ACVsDamageTypeModifier` in **every** supported variant, and IESDP's
-own BG2:ToB list agrees (`_blobs_/iesdp-master/opcodes/bg2tob.htm`: `#0` = AC,
+own BG2:ToB list agrees (`_refs_/iesdp-master/opcodes/bg2tob.htm`: `#0` = AC,
 `#2` = `Cure: Sleep`; the EE page `bgee.htm` numbers it `#0` too). "AC is
 op 2" is a persistent lore error; binding our handler to 2 would have made
 Cure:Sleep records modify AC.

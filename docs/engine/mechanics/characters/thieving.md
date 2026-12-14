@@ -6,7 +6,7 @@ The live engine routes the GUIW Thieving action through `core/GUI/GameControl.js
 and `core/GameScript/ActionLinks.js`. Locks and traps resolve in
 `core/Scriptable/Highlightable.js` and its subclasses. The BG2 and BG2:EE
 branches are the current gameplay targets. Source citations refer to the local
-GemRB oracle under `_blobs_/gemrb-master/gemrb/`.
+GemRB oracle under `_refs_/gemrb-master/gemrb/`.
 
 The [executable test](../../../tests/characters/thieving.test.js) drives the real
 `Highlightable`/`Container`/`Door` methods with every seam (`displaymsg`,

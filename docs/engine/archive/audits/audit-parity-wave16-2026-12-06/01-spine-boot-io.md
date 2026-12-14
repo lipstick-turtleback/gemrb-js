@@ -1,7 +1,7 @@
 # S1 — engine spine, boot, resources/streams/strings, video/audio core, IO + media/archive plugins, platform packages and hosts
 
 Wave 16, slice 1 (verification-only). Tree `6c98bad5` (r1763), branch `truthfulness-sweep`.
-Oracle `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only). Prior waves: 13 (97 rows), 14 (61),
+Oracle `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only). Prior waves: 13 (97 rows), 14 (61),
 15 (39) — verdicts + verified-clean lists read, open ledger and archive checked so no row below
 re-reports a fixed or accepted item.
 

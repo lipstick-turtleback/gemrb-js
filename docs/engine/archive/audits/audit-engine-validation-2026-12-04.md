@@ -6,7 +6,7 @@ written **before** any fix landed. Fix status is appended in § "Outcome" at the
 round; the per-row ledger lives in [`found-issues.md`](../../found-issues.md) /
 [`found-issues-archive.md`](../../found-issues-archive.md).
 
-Cites are relative to `_blobs_/gemrb-master/gemrb/`.
+Cites are relative to `_refs_/gemrb-master/gemrb/`.
 
 ## Scope and method
 

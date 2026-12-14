@@ -1,6 +1,6 @@
 # Round 20 — slice 03: inventory, equipment, containers, commerce
 
-Repo `truthfulness-sweep` @ r2207 (`6fd42a80`), oracle `_blobs_/gemrb-master/gemrb`, real data
+Repo `truthfulness-sweep` @ r2207 (`6fd42a80`), oracle `_refs_/gemrb-master/gemrb`, real data
 `_blobs_/Baldur's Gate II Enhanced Edition` (BG2:EE). Review only: nothing outside this file and
 `grb-tmp/review20/inventory/` was written.
 

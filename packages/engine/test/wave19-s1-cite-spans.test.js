@@ -16,7 +16,7 @@ import test from "node:test";
 import { CHANNEL_SPLIT_SAMPLE_SIZE } from "../src/plugins/ACMReader/ACMReader.js";
 import { assertCiteOnDeclaration, hasOracle, oracleLine, portText } from "./helpers/oracle-cite.js";
 
-const SKIP = hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent";
+const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 /** @type {Parameters<typeof assertCiteOnDeclaration>[0][]} */
 const CITES = [

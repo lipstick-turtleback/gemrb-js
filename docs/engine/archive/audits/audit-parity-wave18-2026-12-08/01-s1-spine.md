@@ -1,7 +1,7 @@
 # S1 — spine, boot, IO/media plugins, and the hosts (wave 18)
 
 **Tree state:** `git rev-parse --short HEAD` = `c2a0dbe5` (r2199), branch `truthfulness-sweep`,
-`git status --short` **empty** (clean). Oracle `_blobs_/gemrb-master/gemrb/` @
+`git status --short` **empty** (clean). Oracle `_refs_/gemrb-master/gemrb/` @
 `cf82209b9b668ffb3ff888dc64080214044cc304`, read-only, cited relative to its `gemrb/` dir.
 Verification only: no engine/test/docs/ledger file touched; my probes are under
 `grb-tmp/audit18/s1/` (`census.mjs`, `blankcite.mjs`, `midbody.mjs`, `lowercite.mjs`, `fxctx.mjs`,

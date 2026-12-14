@@ -8,8 +8,8 @@
  * priority resource sources (Interface.cpp:393-402). We vendor them as JS
  * data modules so hosts have zero filesystem assumptions.
  *
- * Reads from the local upstream checkout (default: _blobs_/gemrb-master,
- * pinned zip: _blobs_/gemrb-master.zip, upstream commit
+ * Reads from the local upstream checkout (default: _refs_/gemrb-master,
+ * pinned zip: _refs_/gemrb-master.zip, upstream commit
  * cf82209b9b668ffb3ff888dc64080214044cc304). Run from the repo root:
  *
  *   node scripts/vendor-unhardcoded.mjs [srcDir] [outDir]
@@ -36,7 +36,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SRC = process.argv[2] || "_blobs_/gemrb-master/gemrb/unhardcoded";
+const SRC = process.argv[2] || "_refs_/gemrb-master/gemrb/unhardcoded";
 const OUT = process.argv[3] || "packages/engine/src/data/unhardcoded";
 const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 const BT = String.fromCharCode(96); // backtick, via code point to keep this file parseable

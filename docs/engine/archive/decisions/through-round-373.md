@@ -1029,7 +1029,7 @@ luck}` replaces reading the legacy ×10 CRE skill bytes; `interaction.js` gating
   through the ported `ReadAbilityTable` (`Interface.cpp:138–164`) column-major,
   including its row-0-"fix" quirk (unreachable on real tables, tested anyway).
 
-Authority: law bodies verified line-by-line against `_blobs_/gemrb-master`
+Authority: law bodies verified line-by-line against `_refs_/gemrb-master`
 (`core/Scriptable/Highlightable.cpp`, `core/Scriptable/Container.cpp`,
 `core/GameScript/Actions.cpp`, `core/Interface.{h,cpp}`, `core/Inventory.cpp`,
 `core/Game.cpp`, `core/GameData.cpp`) and tables from the BG2 demo disc
@@ -1138,7 +1138,7 @@ effects never expire.
 
 Request: test the C++ parser code's data and make sure the JS parses the same
 way — so we **vendored GemRB's own unit-test corpus**
-(`_blobs_/gemrb-master/gemrb/tests/resources/{2DAImporter,IDSImporter}`, GPL
+(`_refs_/gemrb-master/gemrb/tests/resources/{2DAImporter,IDSImporter}`, GPL
 like this repo) into `packages/core/test/fixtures/gemrb-oracle/` and ported
 every `EXPECT_EQ` of `Test_2DAImporter.cpp` / `Test_IDSImporter.cpp` 1:1 into
 `test/gemrb-oracle-2da.test.js` / `gemrb-oracle-ids.test.js` (C++ expectation
@@ -1587,7 +1587,7 @@ and restore level+sink in `finally`.
 ## 2026-11-07 — Dig-once law: GemRB findings go to docs the same session
 
 The same upstream questions (draw order, depth key, stance→cycle mapping)
-kept costing fresh greps of `_blobs_/gemrb-master`. New AGENTS.md rule 10:
+kept costing fresh greps of `_refs_/gemrb-master`. New AGENTS.md rule 10:
 anything dug out of the checkout is documented in-session with `File.cpp`
 cites — mechanics → `specs/`, porting choices → this file — so future work
 cites the docs instead of re-reading C++. First product:
@@ -4952,7 +4952,7 @@ Refactored the whole docs tree for accuracy and size; **no behavior change**.
   seven-check checklist, six-class finding taxonomy, 10-pass L0 queue, recording
   protocol, exit criteria. Seeded with known findings (manifest under-coverage:
   60 entries vs 48 sim modules; full-port-plan map freshness; stale "deferred" notes).
-- **IESDP mirror** moved `docs/refs/iesdp` → `_blobs_/iesdp-master` (commit c9215b7);
+- **IESDP mirror** moved `docs/refs/iesdp` → `_refs_/iesdp-master` (commit c9215b7);
   fixed all live references (README, AGENTS, reference-sources, mechanics/coverage,
   and the equipment-effects/cre-format/stat-mods/saving-throws cites; the new mirror
   is `.htm`). Historical decisions entries left as-is (append-only).

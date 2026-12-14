@@ -13,7 +13,7 @@
 //     asserts >= 3 vertices and a non-empty bbox), the port keeps the object and drops
 //     only the outline. Pinned through `importArea`, the site that decides it.
 //
-// The oracle checkout is local-only (`_blobs_/gemrb-master`, never shipped), so the cite
+// The oracle checkout is local-only (`_refs_/gemrb-master`, never shipped), so the cite
 // half skips without it — exactly as r1719's cite test does.
 
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ import {
 	serializeCre,
 } from "../src/plugins/CREImporter/CREImporter.js";
 
-const ORACLE_ROOT = new URL("../../../_blobs_/gemrb-master/gemrb/", import.meta.url);
+const ORACLE_ROOT = new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const oracleFile = (rel) => new URL(rel, ORACLE_ROOT);
 const hasOracle = existsSync(new URL("core/Scriptable/Actor.cpp", ORACLE_ROOT));
 
@@ -229,7 +229,7 @@ const REDIRECTS = [
 const portText = (rel) => readFileSync(new URL(`../src/${rel}`, import.meta.url), "utf8");
 
 test("every wave-14 repaired cite starts the limb it names (S1-06, S1-07, S4-01, S5-10)", {
-	skip: hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+	skip: hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
 }, () => {
 	/** @type {Map<string, string[]>} file → lines, read once per oracle file */
 	const lines = new Map();

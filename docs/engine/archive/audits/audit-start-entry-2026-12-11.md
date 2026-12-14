@@ -6,7 +6,7 @@ options screen"_, then _"opening a game folder should not act as a quickstart sh
 should be normal game loading and flow"_ and _"after one game was already loaded … the
 whole game state should be reset"_.
 
-Oracle: `_blobs_/gemrb-master/gemrb` (GemRB master). Behaviour wins over structure, per
+Oracle: `_refs_/gemrb-master/gemrb` (GemRB master). Behaviour wins over structure, per
 AGENTS.md.
 
 ## What upstream does at start

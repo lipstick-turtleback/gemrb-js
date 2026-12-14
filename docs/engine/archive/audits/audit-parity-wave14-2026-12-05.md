@@ -6,7 +6,7 @@ This file is the consolidated record; the six per-slice reports hold the evidenc
 ([`audit-parity-wave14-2026-12-05/`](audit-parity-wave14-2026-12-05)), and the per-row ledger
 entries are in [`found-issues.md`](../../found-issues.md).
 
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`.
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`.
 Branch `truthfulness-sweep`, tree `12a4416d` (r1747), clean. **No engine, test, ledger or doc file
 was modified by this wave** — it is a verification wave; the fix order is scoped in
 [§10](#10-recommended-fix-order). All 61 rows are `open` in the ledger.

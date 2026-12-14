@@ -6,7 +6,7 @@ consolidated record; the six per-slice reports hold the evidence
 ([`audit-parity-wave17-2026-12-08/`](audit-parity-wave17-2026-12-08)), and every row below is also in
 [`found-issues.md`](../../found-issues.md).
 
-- Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only).
+- Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only).
 - Tree: `truthfulness-sweep`. The wave opened on `44c07ab9` (r2175) plus a small uncommitted WIP
   (the `AddAction` string-overload fix), and a **concurrent session committed that WIP as `6e79864a`
   while the six auditors were reading** (§3.3). No slice's cite changed across the commit: its file set

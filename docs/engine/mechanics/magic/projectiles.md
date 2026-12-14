@@ -6,7 +6,7 @@ Ported behavior for `.PRO` resources and the `Projectile` runtime. Sources dug
 from the GemRB checkout: `core/Projectile.cpp`, `core/Projectile.h`,
 `core/ProjectileServer.cpp`, `core/Spell.cpp`, `core/Scriptable/Scriptable.cpp`,
 `core/Map.cpp`, `core/PathFinder.cpp`, `plugins/PROImporter/PROImporter.cpp`.
-All line cites are to `_blobs_/gemrb-master/gemrb/`.
+All line cites are to `_refs_/gemrb-master/gemrb/`.
 
 ## 1. Ownership and the update loop
 

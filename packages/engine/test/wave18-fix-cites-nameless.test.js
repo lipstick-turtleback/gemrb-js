@@ -26,7 +26,7 @@ import { setUpdateScripts } from "../src/core/Interface.js";
 import { SDL20VideoDriver } from "../src/plugins/SDLVideo/SDL20Video.js";
 import { assertCiteOnDeclaration, hasOracle } from "./helpers/oracle-cite.js";
 
-const SKIP = hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent";
+const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 /**
  * The six in-repo sites of the row. `boot.js:7933` carries the seventh (`(SDLVideo.cpp:136)` in

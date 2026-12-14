@@ -3,7 +3,7 @@
 Wave 14 (2026-12-05), scope **S3**: `core/{Game,GameData,Map,MapMgr,AreaAnimation,TileMap,Tile,TileOverlay,TileProps,Searchmap,TraversabilityCache,PathFinder,PathFinderRequest,PathFinderScheduler,PathFinderWorker,BucketPriorityQueue,OccupancyBitmap,FogRenderer,Light,WorldMap,Rest,Calendar,IniSpawn,Spawn,SaveGame,SaveGameAREExtractor,SaveGameIterator,SaveGameMgr}.js`,
 `core/Scriptable/{Movable,Door,Container,InfoPoint,Highlightable,TileObject}.js`, and the
 area/save plugins `{ARE,WED,TIS,WMP,GAM,SAV,PVRZ}Importer`. Oracle:
-`_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only). Method:
+`_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only). Method:
 `grb-tmp/audit/wave14/BRIEF.md`. Port paths are relative to `packages/engine/src` unless stated.
 Finding ids: `S3-nn`.
 

@@ -3,7 +3,7 @@
 [Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shield hand and touch attack](../../../tests/characters/stat-modifiers.wiring.test.js) · [ToHitStats and op 54](../../../tests/characters/stat-modifiers.tohit.test.js) · [Shipped dexmod/stylbonu/backstab/hpconbon tables](../../../tests/characters/stat-modifiers.bg2ee.test.js) · [Fatigue, luck and ResolveStatBonus](../../../tests/characters/stat-modifiers.luck.test.js) · [The fatigue clock](../../../tests/characters/stat-modifiers.fatigue.test.js)
 
 Port of GemRB's per-actor stat tables and the effect handlers that modify them.
-Cites are against `_blobs_/gemrb-master/gemrb/` (the oracle checkout; local
+Cites are against `_refs_/gemrb-master/gemrb/` (the oracle checkout; local
 upstream differs from public GemRB in places — e.g. **this checkout has no
 `ModifyStat`, no `ModType` enum and no `0xAE/0xB2` handlers**; stat mods are
 `Actor::NewStat/NewBase` + `STAT_MOD/BASE_MOD` macros).
@@ -102,7 +102,7 @@ stat) and the `SetBaseBit` bit round trip.
 ## Handler law (FXOpcodes)
 
 Main-ability `*Modifier` opcodes (this world's IESDP mirror
-`_blobs_/iesdp-master/opcodes/bg2tob.htm`: **STR 44, CHR 6, CON 10, DEX 15, INT 19,
+`_refs_/iesdp-master/opcodes/bg2tob.htm`: **STR 44, CHR 6, CON 10, DEX 15, INT 19,
 WIS 49**) all share the shape of `fx_strength_modifier`
 (`FXOpcodes.cpp:2340–2368`): if `TimingMode == FX_DURATION_INSTANT_PERMANENT`
 then `BASE_MOD(stat)` else `STAT_MOD(stat)`, return `FX_PERMANENT`. The macros

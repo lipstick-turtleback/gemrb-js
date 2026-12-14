@@ -13,7 +13,7 @@ import { parseCre } from "../../../packages/engine/src/plugins/CREImporter/CREIm
 import { mechanics } from "../chapters.js";
 
 const page = readFileSync(new URL("resources/cre-v2-2.md", mechanics), "utf8");
-const gemrb = new URL("../../../_blobs_/gemrb-master/gemrb/", import.meta.url);
+const gemrb = new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 
 /** Every row of §2's fixed-part table: offset, width in bytes, field name. */
 const rows = page

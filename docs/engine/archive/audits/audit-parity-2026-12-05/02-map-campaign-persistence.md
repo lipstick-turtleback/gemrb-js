@@ -1,6 +1,6 @@
 # S2 — Game/Map state, campaign loop, persistence, area/world data formats
 
-Wave 13 (2026-12-05), scope **S2**. Oracle: `_blobs_/gemrb-master/gemrb/` (pinned
+Wave 13 (2026-12-05), scope **S2**. Oracle: `_refs_/gemrb-master/gemrb/` (pinned
 `cf82209b9b668ffb3ff888dc64080214044cc304`, read-only). Method: `grb-tmp/audit/BRIEF.md`
 (§1 inventory, §2 cite check, §3 risk-priority deep read, §4 sentence rules).
 Finding ids: `S2-nn`. Port paths are relative to `packages/engine/src` unless stated.
@@ -130,7 +130,7 @@ Upstream `MOSImporter::GetSprite2Dv1` (`plugins/MOSImporter/MOSImporter.cpp:120�
 straight `str->Read(&Col[0], 1024)` into `Color Col[256]`, and `Color` is
 `unsigned char r, g, b, a` in that order (`includes/RGBAColor.h:14–15`). There is **no swap**
 in the MOS path (unlike TIS, which does `std::swap(c.b, c.r)` at `TISImporter.cpp:170`).
-IESDP agrees: "each entry is an RGBAQUAD" (`_blobs_/iesdp-master/file_formats/ie_formats/mos_v1.htm:102`).
+IESDP agrees: "each entry is an RGBAQUAD" (`_refs_/iesdp-master/file_formats/ie_formats/mos_v1.htm:102`).
 
 So every MOS V1 image (area/worldmap backgrounds, `MapControl` small maps) decodes with red and
 blue exchanged. The unit pin encodes the divergence rather than catching it:
@@ -167,7 +167,7 @@ the only production call is `core/Video/AreaView.js:509`,
 `parseSearchmap({name, bytes}, {size, elevation, lighting})`. `grep -rn terrainTable
 packages/engine/src` returns only `Searchmap.js` itself.
 
-The table GemRB ships for this target (`_blobs_/gemrb-master/gemrb/unhardcoded/bg2ee/terrain.2da`,
+The table GemRB ships for this target (`_refs_/gemrb-master/gemrb/unhardcoded/bg2ee/terrain.2da`,
 vendored into the port as `packages/engine/src/data/unhardcoded/bg2ee.js:2962`) is
 
 ```

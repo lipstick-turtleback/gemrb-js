@@ -1,7 +1,7 @@
 # S4 — effects & opcodes, rules/tables, items/inventory/stores, spells, projectiles
 
 **Tree state:** branch `truthfulness-sweep`, `git rev-parse --short HEAD` = **6c98bad5** (r1763).
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only). Report is the only file written.
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only). Report is the only file written.
 
 **Scope (mine alone).**
 

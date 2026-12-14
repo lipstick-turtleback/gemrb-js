@@ -1,6 +1,6 @@
 # Round 20 — slice 05: exploration, world interaction, travel, persistence
 
-Repo `truthfulness-sweep` @ r2207 (`6fd42a80`), oracle `_blobs_/gemrb-master/gemrb`, real data
+Repo `truthfulness-sweep` @ r2207 (`6fd42a80`), oracle `_refs_/gemrb-master/gemrb`, real data
 `_blobs_/Baldur's Gate II Enhanced Edition` (BG2:EE) and `_blobs_/bg2-demo` (classic BG2).
 Review only: the only files written are this report and `grb-tmp/review20/exploration/`.
 Background `npm test` finished during this slice: **8611 passed, 0 failed, 211 skipped (169.8 s)**

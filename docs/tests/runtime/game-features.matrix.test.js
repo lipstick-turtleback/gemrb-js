@@ -19,7 +19,7 @@ import { parseIni } from "../../../packages/engine/src/plugins/INIImporter/INIIm
 const PAGE = fileURLToPath(
 	new URL("../../engine/mechanics/runtime/game-features.md", import.meta.url),
 );
-const ORACLE = new URL("../../../_blobs_/gemrb-master/gemrb/unhardcoded/", import.meta.url);
+const ORACLE = new URL("../../../_refs_/gemrb-master/gemrb/unhardcoded/", import.meta.url);
 const COLUMNS = ["bg1", "bg2", "iwd", "how", "bgee", "bg2ee", "iwdee"];
 const CLASSIC = ["bg1", "bg2", "iwd", "how", "bgee", "bg2ee"];
 const missing = CLASSIC.filter(

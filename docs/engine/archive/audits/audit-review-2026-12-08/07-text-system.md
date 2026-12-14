@@ -1,7 +1,7 @@
 # Review round 20 — slice 7: the text system
 
 Repo `/Users/ruslan/_GitHub_/grb-js` @ `truthfulness-sweep` / `6fd42a80` (r2207). Oracle
-`_blobs_/gemrb-master/gemrb/` (read-only). Real data `_blobs/Baldur's Gate II Enhanced Edition`
+`_refs_/gemrb-master/gemrb/` (read-only). Real data `_blobs/Baldur's Gate II Enhanced Edition`
 (BG2:EE). Review only: nothing was edited outside this file and `grb-tmp/review20/textsystem/`.
 
 ## Verdict

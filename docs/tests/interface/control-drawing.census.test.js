@@ -31,7 +31,7 @@ import {
 } from "../../../packages/engine/src/core/RGBAColor.js";
 import { CHU_CONTROL } from "../../../packages/engine/src/plugins/CHUImporter/CHUImporter.js";
 
-const ORACLE = new URL("../../../_blobs_/gemrb-master/gemrb/", import.meta.url);
+const ORACLE = new URL("../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const CONTROL_H = new URL("core/GUI/Control.h", ORACLE);
 const CHU_CPP = new URL("plugins/CHUImporter/CHUImporter.cpp", ORACLE);
 const absent = !existsSync(CONTROL_H) && "GemRB checkout absent";

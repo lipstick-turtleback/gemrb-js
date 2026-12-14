@@ -16,12 +16,12 @@ import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
 import { variableTriggerLinks } from "../src/core/GameScript/VariableLinks.js";
 
 const SRC = new URL(
-	"../../../_blobs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp",
+	"../../../_refs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp",
 	import.meta.url,
 ).pathname;
 
 test("trigger flags match GemRB's triggernames table", {
-	skip: existsSync(SRC) ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent",
+	skip: existsSync(SRC) ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
 }, () => {
 	const links = [
 		...triggerLinks,

@@ -148,9 +148,9 @@ See [port status](docs/engine/port-status.md) for the generated report.
 - Behavior specs live in [`docs/engine/`](docs/engine), grounded in verified GemRB
   source; the [engine guide](docs/engine/README.md) points at the current plans.
 - License: GPL-2.0-or-later (behavioral port of GemRB). Reference checkouts are pinned
-  under `_blobs_/` (read-only, never shipped): **GemRB** (behavioral oracle),
+  under `_refs_/` (read-only, never shipped): **GemRB** (behavioral oracle),
   **NearInfinity** (file-format structs + opcode classes), **WeiDU** (format parsers +
-  script grammars), and the **IESDP** mirror (`_blobs_/iesdp-master`). See
+  script grammars), and the **IESDP** mirror (`_refs_/iesdp-master`). See
   [reference-sources](docs/engine/reference-sources.md) for which source governs which
   subsystem and how disagreements are resolved.
 
@@ -178,7 +178,7 @@ npm run test:verbose              # per-test results, diagnostics, and totals
 GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
 npm run check                     # biome + prettier + the repo gates
 npm run build:web                 # web bundle
-npm run inspect -- _blobs_/gemrb-master/demo
+npm run inspect -- _refs_/gemrb-master/demo
 npm run dev                       # browser host → http://127.0.0.1:8080/ (esbuild watch + serve)
 ```
 
@@ -211,7 +211,7 @@ game's **Debug → World → Overlays** panel. Use `?debugGeometry=1` to enable
 it for a page load or `?debugGeometry=0` to turn it off.
 
 `npm run dev` bundles on every change (esbuild watch), serves `apps/game` only — the
-repo and `_blobs_` stay out of reach — and reloads via esbuild's `/esbuild` SSE
+repo, `_blobs_` and `_refs_` stay out of reach — and reloads via esbuild's `/esbuild` SSE
 endpoint. Game data never crosses HTTP: the page reads your picked folder through the
 File System Access API. Open it in Chrome/Edge, click **Open game folder…**, and select
 an extracted game root (e.g. `_blobs_/bg2-demo/game`). To point it at a real
@@ -238,7 +238,7 @@ to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
 
 ## Test data locations
 
-- `_blobs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures are
+- `_refs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures are
   copied from here into `packages/engine/test/fixtures/gemrb-demo/`).
 - `_blobs_/bg2-demo/game` — canonical BG2 demo data root (chitin.key, dialog.tlk,
   `data/*.bif`, `override/`). Build it from the original ISO with
@@ -264,9 +264,9 @@ packages was first read out of GemRB's C++ and re-expressed in JavaScript; when 
 a question about how the engine _actually_ behaves, GemRB's source is the answer.
 
 To keep that oracle durable, the exact upstream checkout we port from is committed at
-[`_blobs_/gemrb-master.zip`](_blobs_/gemrb-master.zip) — GitHub archive of `gemrb/gemrb`
+[`_refs_/gemrb-master.zip`](_refs_/gemrb-master.zip) — GitHub archive of `gemrb/gemrb`
 at commit `cf82209b9b668ffb3ff888dc64080214044cc304` (master, 2026-11-05). Extract it to
-`_blobs_/gemrb-master/` (the path all `File.cpp:NNNN` citations resolve against); the
+`_refs_/gemrb-master/` (the path all `File.cpp:NNNN` citations resolve against); the
 extracted tree stays untracked, the zip is the source of truth. GemRB's own
 GPL-2.0-or-later license (in `COPYING` inside the archive) also covers any vendored
 GemRB asset — e.g. `gemrb/unhardcoded/` engine configuration tables, which are part of
@@ -277,7 +277,7 @@ GemRB's own distribution, not of the game install; those may be vendored into
 We owe this project's existence to the GemRB team and contributors — a couple of
 decades of patient reverse engineering of the Infinity Engine, documented in the open,
 plus the IESDP community behind [the file-format documentation](https://gemrb.org/iesdp/)
-this port leans on every day (mirrored at `_blobs_/iesdp-master`). Thank you — this
+this port leans on every day (mirrored at `_refs_/iesdp-master`). Thank you — this
 port exists because you made the originals free.
 
 GemRB is actively maintained (v0.9.5 shipped on 2026-03-23), and it remains the behaviour

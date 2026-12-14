@@ -7,7 +7,7 @@
 > host's resolution (`sprites.js`).
 
 The law for which BAM cycle a creature animates for a given stance and facing,
-and how BAM cycle indices map to physical frames. Dug from `_blobs_/gemrb-master`
+and how BAM cycle indices map to physical frames. Dug from `_refs_/gemrb-master`
 on 2026-11-07 while fixing "creatures draw sprites of wrong actors / walk-cycle
 while standing". The first port lived in the retired `apps/web/sprites.js` and
 `packages/core` BAM decoder; the engine homes are `core/CharAnimations.js`,

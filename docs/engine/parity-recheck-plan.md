@@ -1,7 +1,7 @@
 # Recursive parity recheck — grb-js code vs the GemRB oracle
 
 Date: 2026-11-12 (docs housekeeping round) · Status: **active plan** ·
-Oracle: `_blobs_/gemrb-master/gemrb/` (pinned zip commit
+Oracle: `_refs_/gemrb-master/gemrb/` (pinned zip commit
 `cf82209b9b668ffb3ff888dc64080214044cc304` — cites are stable against it).
 
 ## 1. Why this plan exists
@@ -256,7 +256,7 @@ No gate reads prose for truth — that stays the auditor's job (§5).
 grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<area>/<page>.md
 
 # dead-limb re-verification (example pattern)
-grep -rn "STATE_EXPLODING" _blobs_/gemrb-master/gemrb/
+grep -rn "STATE_EXPLODING" _refs_/gemrb-master/gemrb/
 
 # ledger tally: read the generated report, never the split JSON by hand
 npm run port:report && sed -n '1,40p' docs/engine/port-status.md

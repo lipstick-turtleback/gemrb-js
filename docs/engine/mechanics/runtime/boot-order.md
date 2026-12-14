@@ -7,7 +7,7 @@ did not start the game correctly and took the debug quickstart by default_): **i
 what order does GemRB go from "process started" to "party standing in an area",
 and how does every port entry — a picked folder, `?save=`, `?debug=1`, headless
 tests, soak probes — map onto that one order?** Cites are relative to
-`_blobs_/gemrb-master/gemrb/`. Area-level order (what happens inside `ChangeMap`)
+`_refs_/gemrb-master/gemrb/`. Area-level order (what happens inside `ChangeMap`)
 lives in [area-activation.md](../world/area-activation.md); this spec stops where
 that one starts.
 

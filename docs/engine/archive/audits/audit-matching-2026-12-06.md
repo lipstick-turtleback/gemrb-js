@@ -2,7 +2,7 @@
 
 Phase 4 §7.2 item 1, the highest-value module of the "never read in full" list. A branch-by-branch read of
 `packages/engine/src/core/GameScript/Matching.js` (528 lines) against
-`_blobs_/gemrb-master/gemrb/core/GameScript/Matching.cpp` (772), plus the helpers it depends on
+`_refs_/gemrb-master/gemrb/core/GameScript/Matching.cpp` (772), plus the helpers it depends on
 (`Targets.cpp:126–138`, `GSUtils.cpp:1690–1704,1920–1929`, `Actor.cpp:4093–4098`, `Actor.h:1081`).
 
 Rule 20 applies: this report is written **before** any fix. Rows are `V-*` (verification); an `open` row

@@ -1,7 +1,7 @@
 # How the Infinity Engine works
 
 A behavioral description of the engine, reverse-anchored to the GemRB source
-(checked out read-only at `_blobs_/gemrb-master`, treated here by paths
+(checked out read-only at `_refs_/gemrb-master`, treated here by paths
 relative to its `gemrb/` directory, e.g. `core/Interface.cpp:995`).
 It is the reference document for our port: every subsystem described here
 has a concrete page in [`mechanics/`](mechanics/index.md) and a slot in the

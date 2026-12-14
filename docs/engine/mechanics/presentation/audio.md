@@ -3,7 +3,7 @@
 [Executable tests](../../../tests/presentation/audio.test.js) · [Cited numbers](../../../tests/presentation/audio.cites.test.js) · [Platform interface](../../platform-interface.md) · [SDL compatibility](../runtime/sdl-compatibility.md) · [Gap: the device](#gap-the-device)
 
 How GemRB plays sound, where each piece lives in this repo, and what is still
-open from the r1625 audio polish round. Oracle: `_blobs_/gemrb-master/gemrb/`.
+open from the r1625 audio polish round. Oracle: `_refs_/gemrb-master/gemrb/`.
 
 ## 1. GemRB's two-layer audio law
 

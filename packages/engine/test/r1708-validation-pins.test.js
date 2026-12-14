@@ -168,7 +168,7 @@ test("V12-6: GameControlDefs.js is the one home of GameControlDefs.h (row 96)", 
 	const gc = await import("../src/core/GUI/GameControl.js");
 	const { readFileSync, existsSync } = await import("node:fs");
 	const header = readFileSync(
-		new URL("../../../_blobs_/gemrb-master/gemrb/core/GUI/GameControlDefs.h", import.meta.url),
+		new URL("../../../_refs_/gemrb-master/gemrb/core/GUI/GameControlDefs.h", import.meta.url),
 		"utf8",
 	);
 	// Every #define DF_* and SK_* constant, value for value.

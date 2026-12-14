@@ -4,7 +4,7 @@
 
 How the original engine composes one world frame — background → entities →
 fog → text — and how actors/enemies/objects/items/spell effects are depth
-sorted. Dug once from `_blobs_/gemrb-master` on 2026-11-07, spans re-checked
+sorted. Dug once from `_refs_/gemrb-master` on 2026-11-07, spans re-checked
 2026-12-14 (cite paths are relative to its `gemrb/` dir; the ones without a
 `core/` prefix — `Scriptable/Actor.cpp`, `GUI/GameControl.cpp` — are relative
 to `gemrb/core/`). Per AGENTS.md rule 10 this replaces re-reading the C++ for
@@ -315,7 +315,7 @@ NearInfinity-style composition.
 ## Viewport, culling and camera (boot host, round 913)
 
 The world is drawn through a **viewport**, never as a whole-map blit. Dug from
-`_blobs_/gemrb-master` (cite paths relative to its `gemrb/` dir):
+`_refs_/gemrb-master` (cite paths relative to its `gemrb/` dir):
 
 - The viewport is a `Region(origin, size)` owned by the GameControl, initialized to the
   control's frame: `viewport(Point{0,0}, frame.size)` (`GUI/GameControl.cpp:101`).

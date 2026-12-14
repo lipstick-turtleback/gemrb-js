@@ -10,7 +10,7 @@ import { mechanics } from "../../chapters.js";
 import { classicRows, compareClassic, present as iesdpPresent, objectNumbers } from "./iesdp.js";
 
 const page = readFileSync(new URL("scripting/registrations/objects.md", mechanics), "utf8");
-const native = new URL("../../../../_blobs_/gemrb-master/gemrb/core/GameScript/", import.meta.url);
+const native = new URL("../../../../_refs_/gemrb-master/gemrb/core/GameScript/", import.meta.url);
 const table = page
 	.split("\n")
 	.filter((line) => /^\|\s*\w+\s*\|\s*\d+\s*\|/.test(line))

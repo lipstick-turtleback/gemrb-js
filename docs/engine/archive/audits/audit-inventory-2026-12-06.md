@@ -1,6 +1,6 @@
 # Audit — `Inventory.cpp` (plan §4 item 1.9)
 
-Round r1779, 2026-12-06. Oracle: `_blobs_/gemrb-master/gemrb/core/Inventory.cpp` (2,237 LOC).
+Round r1779, 2026-12-06. Oracle: `_refs_/gemrb-master/gemrb/core/Inventory.cpp` (2,237 LOC).
 Port: `packages/engine/src/core/Inventory.js`. Tool: `scripts/port-depth.mjs`.
 
 The equip/slot cluster was read in r1769 ([`audit-inventory-equip-2026-12-06.md`](audit-inventory-equip-2026-12-06.md));

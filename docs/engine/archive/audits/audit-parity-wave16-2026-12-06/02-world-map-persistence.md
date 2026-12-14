@@ -1,8 +1,8 @@
 # S2 — Game, Map, world/travel, area formats, pathfinding, spawns, persistence
 
 - Tree state: `6c98bad5` (r1763), branch `truthfulness-sweep`.
-- Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209` (read-only), cited relative to `gemrb/`.
-  Layout cross-checks: NearInfinity (`_blobs_/NearInfinity-devel`) / WeiDU only where the oracle
+- Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209` (read-only), cited relative to `gemrb/`.
+  Layout cross-checks: NearInfinity (`_refs_/NearInfinity-devel`) / WeiDU only where the oracle
   defers to the format.
 - Scope (this slice only): `core/{Game,Map,MapMgr,WorldMap,Calendar,Rest,IniSpawn,Spawn,
 AreaAnimation,FogRenderer,TileMap,Tile,TileOverlay,TileProps,Searchmap,OccupancyBitmap,

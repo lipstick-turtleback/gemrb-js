@@ -686,7 +686,7 @@ Pinned in `packages/engine/test/movable-verify.test.js`.
 
 ## Upstream's own test suite as the oracle (round 1503)
 
-`_blobs_/gemrb-master/gemrb/tests/core/` holds GemRB's C++ test suite — an
+`_refs_/gemrb-master/gemrb/tests/core/` holds GemRB's C++ test suite — an
 **independent oracle** we had never mined. Its searchmap tests draw an area as
 ASCII art (`tests/core/SearchMapBuilder.h`) and therefore need no game data:
 every case is a pure `TileProps` → `PathFinder` query we can replay on the JS

@@ -38,7 +38,15 @@ export const ENGINE = "packages/engine/src";
 const TREES = ["packages", "apps", "scripts"];
 
 /** Directories that are not source (mirrors check-license-headers). */
-const SKIP = new Set(["node_modules", "dist", "coverage", "_blobs_", "grb-tmp", "test-results"]);
+const SKIP = new Set([
+	"node_modules",
+	"dist",
+	"coverage",
+	"_blobs_",
+	"_refs_",
+	"grb-tmp",
+	"test-results",
+]);
 
 /** Floors below which the scan is broken, not the tree (505 / 1 212 / 452 today). */
 export const FLOORS = { modules: 500, tests: 1100, reached: 440 };

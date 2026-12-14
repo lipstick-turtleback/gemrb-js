@@ -1,6 +1,6 @@
 # Audit — the small Scriptable family (plan §4 item 1.13)
 
-Round r1783, 2026-12-06. Oracle: `_blobs_/gemrb-master/gemrb/core/Scriptable/` —
+Round r1783, 2026-12-06. Oracle: `_refs_/gemrb-master/gemrb/core/Scriptable/` —
 `Container.cpp` (…), `Door.cpp`, `Highlightable.cpp`, `InfoPoint.cpp`, `Movable.cpp`,
 `Scriptable.cpp`. Ports: the matching `packages/engine/src/core/Scriptable/*.js`.
 Tool: `scripts/port-depth.mjs`.

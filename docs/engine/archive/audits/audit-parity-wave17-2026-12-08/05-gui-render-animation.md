@@ -9,7 +9,7 @@ committed mid-audit as `6e79864a` ("AddAction's string overload, and the decisio
 from that point the tree was clean at `6e79864a`. The audited content is byte-identical either way (the
 commit contains exactly the WIP — `git diff --stat 44c07ab9..HEAD` = the nine announced files), so every
 line number below is valid for both states. The WIP is audited as-is and its result is in §5.
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, cited relative to
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304`, cited relative to
 `gemrb/`. Method: `grb-tmp/audit17/BRIEF.md` §Method 1–5; project law `AGENTS.md`; error families
 `docs/engine/verification/lessons-learned.md`.
 
@@ -497,5 +497,5 @@ marked rule-12 addition. **No finding in the WIP.**
 | GUIOPTExtra / GUIOPTControls                                                                  | **S6's files**; wave-16 handed them W16-S5-01/02 and this wave did not re-open them                                                                                                                                                                                                                     | verify the two recorded fixes landed there                                                                                                                                                                                                                                                                             |
 
 Nothing in this report is inferred from a JS comment alone: every finding quotes an oracle line I opened in
-`_blobs_/gemrb-master/gemrb/` and a port line I read at `44c07ab9`+WIP ≡ `6e79864a`. Parked, unapplied helper
+`_refs_/gemrb-master/gemrb/` and a port line I read at `44c07ab9`+WIP ≡ `6e79864a`. Parked, unapplied helper
 scripts: `grb-tmp/audit17/{census-s5.mjs,body-cite.mjs,facade-scan.mjs}`.

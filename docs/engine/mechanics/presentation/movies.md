@@ -2,7 +2,7 @@
 
 [Executable tests](../../../tests/presentation/movies.test.js) · [Player & dispatch pins](../../../tests/presentation/movies.player.test.js) · [The codec seam either side](../../../tests/presentation/movies.seams.test.js)
 
-Status: **law, verified r2161** against `_blobs_/gemrb-master/gemrb` (GemRB master) and pinned by
+Status: **law, verified r2161** against `_refs_/gemrb-master/gemrb` (GemRB master) and pinned by
 the engine suites and chapter tests listed in §5. Movies are **not** deferred: `AGENTS.md:432–436`
 records that the movie player and the SDL audio seam are ported, and the boot plays them through
 `playGameMovie` (§5). This file still exists because the codec law had to be written down

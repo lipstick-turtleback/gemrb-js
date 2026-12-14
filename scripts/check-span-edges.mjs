@@ -110,7 +110,7 @@ import { indexPort, JS_CITE } from "./check-spec-cites.mjs";
 const ROOT = join(import.meta.dirname, "..");
 
 /** The vendored GemRB checkout (read-only, local only — never shipped). */
-export const ORACLE = resolve(ROOT, "_blobs_/gemrb-master/gemrb");
+export const ORACLE = resolve(ROOT, "_refs_/gemrb-master/gemrb");
 
 /** The roots read as instructions. `archive/` is history and is skipped by `docs()`. */
 export const SCAN_DIRS = [

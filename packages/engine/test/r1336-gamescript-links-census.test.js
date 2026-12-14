@@ -24,7 +24,7 @@ import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
 import { variableActionLinks, variableTriggerLinks } from "../src/core/GameScript/VariableLinks.js";
 
 const ORACLE = new URL(
-	"../../../_blobs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp",
+	"../../../_refs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp",
 	import.meta.url,
 ).pathname;
 

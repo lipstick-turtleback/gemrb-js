@@ -64,7 +64,7 @@ function derive(rows) {
 }
 
 test("every shipped pack carries one of three gametime.2da configurations", () => {
-	// Measured from _blobs_/gemrb-master/gemrb/unhardcoded/<type>/gametime.2da this pass;
+	// Measured from _refs_/gemrb-master/gemrb/unhardcoded/<type>/gametime.2da this pass;
 	// the port's packs must agree row for row. iwdee is a composition (bg2ee's values).
 	assert.deepEqual(rowsOf(PACKS.bg1), {
 		ROUND_SECONDS: 6,

@@ -286,7 +286,7 @@ AddTarget,FilterObjectRect}` are a faithful translation of the iterator-with-era
   `\n[color=bcefbc]…` feedback markup cut at the first newline, `ONSCREEN_TEXT` vs
   `DisplayMarkupString`, the base string's sound) and the loaded-entry overload match
   `Game.cpp:1009–1127`.
-- **AI - the premise of Q5 does not hold for this oracle.** `_blobs_/gemrb-master/gemrb/core/AI`
+- **AI - the premise of Q5 does not hold for this oracle.** `_refs_/gemrb-master/gemrb/core/AI`
   **does not exist**, and no `ScriptedAI`/`GameAI` class exists anywhere under `gemrb/core`. In
   GemRB an actor's "AI" _is_ (a) the BCS slots evaluated by `TickScripting`/`ExecuteScript`,
   (b) the hard-coded overrides `Actor::OverrideActions` → `CheckCharmOverride`/

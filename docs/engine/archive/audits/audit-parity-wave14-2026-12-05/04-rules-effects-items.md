@@ -1,7 +1,7 @@
 # Slice S4 — effects & opcodes, rules/tables, items/inventory/stores, spellbooks, projectiles, chargen, importers
 
 Wave-14 parity audit · date 2026-12-05 · branch `truthfulness-sweep` @ `12a4416d` (r1747)
-Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only)
+Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only)
 Method: `grb-tmp/audit/wave14/BRIEF.md`, `AGENTS.md`, `docs/engine/parity-recheck-plan.md` §2–§4.
 Finding ids: `S4-nn`. Wave-14 focus per the task: **the opcode surface at handler depth**, then the
 item/inventory/store and spellbook/levelup/dualclass/chargen law, then wave-13 fix verification.

@@ -30,7 +30,7 @@ const opt = (name, fallback) => {
 	const i = args.indexOf(`--${name}`);
 	return i >= 0 ? args[i + 1] : fallback;
 };
-const U = join(opt("gemrb", "_blobs_/gemrb-master/gemrb"), "unhardcoded");
+const U = join(opt("gemrb", "_refs_/gemrb-master/gemrb"), "unhardcoded");
 const BG2EE_TLK = join(
 	opt("bg2ee", "_blobs_/Baldur's Gate II Enhanced Edition"),
 	"lang/en_US/dialog.tlk",

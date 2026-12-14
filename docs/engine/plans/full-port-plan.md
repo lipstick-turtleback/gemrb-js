@@ -14,7 +14,7 @@ the full logic is proven to work. Rationale: basic gameplay works, but details a
 missing/broken in random places because the port was selective; a faithful,
 complete translation gives a realistic picture of all functionality.
 
-This is a multi-round effort. The oracle is `_blobs_/gemrb-master/gemrb/core/`
+This is a multi-round effort. The oracle is `_refs_/gemrb-master/gemrb/core/`
 (read-only). We translate behavior + structure, not code lines (AGENTS.md rule 1),
 but **faithfully** — every branch/quirk that affects behavior is kept and cited.
 

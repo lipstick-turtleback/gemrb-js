@@ -2,7 +2,7 @@
 
 [Executable tests](../../../tests/runtime/sdl-compatibility.test.js) · [Boot order](boot-order.md) · [Platform interface](../../platform-interface.md) · [Specification](../index.md)
 
-Status: **law, verified against `_blobs_/gemrb-master/gemrb`**. What the port implements is
+Status: **law, verified against `_refs_/gemrb-master/gemrb`**. What the port implements is
 not restated here ([port files](../../port-files.md)); § Input names the event branches the
 ported driver does not have, and the senders that are there follow `SDL_mouse.c` /
 `SDL_keyboard.c` (2026-12-12, r2320).
@@ -30,7 +30,7 @@ engine Video (core/Video/Video.js)
 
 `OPENGL_BACKEND` defaults to `None`: `SET(OPENGL_BACKEND "None" CACHE STRING …)` sits in
 the build's top-level `CMakeLists.txt:53`, one level above the `gemrb/` root this page
-cites from (`../CMakeLists.txt:53` = `_blobs_/gemrb-master/CMakeLists.txt:53`; the value
+cites from (`../CMakeLists.txt:53` = `_refs_/gemrb-master/CMakeLists.txt:53`; the value
 is validated by `../cmake/Helpers.cmake:287–299`). Everything under `gemrb/` only _tests_ it
 (`CMakeLists.txt:29–31` for the shader bundle, `plugins/SDLVideo/CMakeLists.txt:15–30`
 for the GL sources). So the default build compiles the `#else` of every

@@ -4,7 +4,7 @@
 // NearInfinity (`NearInfinity: src/org/infinity/…`), WeiDU (`WeiDU: src/cre.ml`)
 // and IESDP (page names such as `cre_v2.2.htm`). `check-spec-cites.mjs` indexes
 // the oracle and the port only, so every one of those cites went unchecked until
-// wave 39, and the same three blobs have been in `_blobs_` all along.
+// wave 39, and the same three blobs have been local all along (now under `_refs_`).
 //
 // Measured in wave 39 (111 references across the live specs): one defect, a span
 // five lines past the end of an IESDP page (`are_v1.htm:2473–2570` in a 2 565-line
@@ -26,7 +26,7 @@
 //
 // The blobs are local-only and gitignored (AGENTS.md rule 2), so an absent root is a
 // **skip with a log line** — never a pass, never a failure: a fresh checkout has no
-// `_blobs_` at all and must still be green. A cite naming an absent root is reported
+// `_refs_` at all and must still be green. A cite naming an absent root is reported
 // as unchecked, never as clean.
 //
 // Bounds (rule 21): one pass per spec file, one basename index and one directory list
@@ -53,9 +53,9 @@ export const SCAN = [
 
 /** The three authorities and the blob each one lives in. */
 export const SOURCES = [
-	{ label: "NearInfinity", root: "_blobs_/NearInfinity-devel" },
-	{ label: "WeiDU", root: "_blobs_/weidu-devel" },
-	{ label: "IESDP", root: "_blobs_/iesdp-master" },
+	{ label: "NearInfinity", root: "_refs_/NearInfinity-devel" },
+	{ label: "WeiDU", root: "_refs_/weidu-devel" },
+	{ label: "IESDP", root: "_refs_/iesdp-master" },
 ];
 
 /**

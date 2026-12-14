@@ -2,7 +2,7 @@
 
 Wave 13 parity audit · 2026-12-05 · scope S5 · auditor report
 
-Oracle: `_blobs_/gemrb-master/gemrb/` (pinned commit `cf82209b9b668ffb3ff888dc64080214044cc304`).
+Oracle: `_refs_/gemrb-master/gemrb/` (pinned commit `cf82209b9b668ffb3ff888dc64080214044cc304`).
 Method: `grb-tmp/audit/BRIEF.md`; project law: `AGENTS.md`; recursion + seven checks:
 `docs/engine/parity-recheck-plan.md` §2–§4.
 

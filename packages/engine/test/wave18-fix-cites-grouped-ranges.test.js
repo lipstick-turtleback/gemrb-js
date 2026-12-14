@@ -20,7 +20,7 @@ import test from "node:test";
 import { AreaMap } from "../src/core/Map.js";
 import { assertCiteOnDeclaration, hasOracle, portText } from "./helpers/oracle-cite.js";
 
-const SKIP = hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent";
+const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 /** Every name/range pair the five repaired cites carry. */
 const CITES = [

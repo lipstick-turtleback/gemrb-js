@@ -10,7 +10,7 @@
 How a creature's CRE `AnimID` selects a body animation file and cycle: the
 `avatars.2da` row, the stance→suffix laws (`AddVHR2Suffix` / `AddLRSuffix` /
 `AddLR3Suffix` / `AddMHRSuffix`), and where the table data comes from. Dug
-from `_blobs_/gemrb-master` on 2026-11-08 while fixing "lesser clay golems
+from `_refs_/gemrb-master` on 2026-11-08 while fixing "lesser clay golems
 render rainbow / Cambion & Shadow Thieves render as dots" (cite paths
 relative to its `gemrb/` dir). Port, under `packages/engine/src/`:
 `core/Avatars.js` (table loading and row lookup), `core/CharAnimations.js`

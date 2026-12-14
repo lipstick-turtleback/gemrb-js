@@ -1,6 +1,6 @@
 # Audit — `Projectile.cpp` (plan §4 item 1.8) + the census class-pairing fix
 
-Round r1778, 2026-12-06. Oracle: `_blobs_/gemrb-master/gemrb/core/Projectile.cpp` (2258 LOC).
+Round r1778, 2026-12-06. Oracle: `_refs_/gemrb-master/gemrb/core/Projectile.cpp` (2258 LOC).
 Port: `packages/engine/src/core/Projectile.js`. Tool: `scripts/port-depth.mjs`.
 
 ## Verdict

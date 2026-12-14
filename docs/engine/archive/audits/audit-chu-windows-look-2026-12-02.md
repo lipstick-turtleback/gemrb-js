@@ -1,7 +1,7 @@
 # BG2:EE CHU window audit — logic, quality, 1:1 parity and look
 
 December 2, 2026 · port baseline `5a61e026` (`truthfulness-sweep`) · GemRB oracle at
-`_blobs_/gemrb-master/gemrb/` · install `_blobs_/Baldur's Gate II Enhanced Edition`.
+`_refs_/gemrb-master/gemrb/` · install `_blobs_/Baldur's Gate II Enhanced Edition`.
 
 ## What was audited and how
 

@@ -4,7 +4,7 @@
 		"project": "gemrb",
 		"commit": "cf82209b9b668ffb3ff888dc64080214044cc304",
 		"upstream": "https://github.com/gemrb/gemrb",
-		"checkout": "_blobs_/gemrb-master",
+		"checkout": "_refs_/gemrb-master",
 		"license": "GPL-2.0-or-later"
 	},
 	"files": {

@@ -19,7 +19,7 @@ import test from "node:test";
 
 import { assertCiteOnDeclaration, hasOracle, oracleLine } from "./helpers/oracle-cite.js";
 
-const SKIP = hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent";
+const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 /** @type {Parameters<typeof assertCiteOnDeclaration>[0][]} */
 const CITES = [

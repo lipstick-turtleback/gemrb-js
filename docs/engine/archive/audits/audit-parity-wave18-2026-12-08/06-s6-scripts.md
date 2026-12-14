@@ -2,7 +2,7 @@
 
 - Tree: branch `truthfulness-sweep`, `git rev-parse --short HEAD` = **`c2a0dbe5`** (r2199), working tree clean
   (`git status --porcelain` empty at start and at write time). Nothing in this wave's read set was dirty.
-- Oracle: `_blobs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only; every cite
+- Oracle: `_refs_/gemrb-master/gemrb/` @ `cf82209b9b668ffb3ff888dc64080214044cc304` (read-only; every cite
   below is relative to `gemrb/`).
 - Wave 18, slice 6. **Verification only** — this file is the only thing written; probes live under
   `grb-tmp/audit18/` and none was applied.

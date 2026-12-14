@@ -398,13 +398,13 @@ test("the GUI/Table half of the oracle method table is covered (oracle-gated)", 
 	try {
 		cpp = readFileSync(
 			new URL(
-				"../../../_blobs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
+				"../../../_refs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
 				import.meta.url,
 			),
 			"utf8",
 		).split("\n");
 	} catch {
-		t.skip("_blobs_/gemrb-master is absent");
+		t.skip("_refs_/gemrb-master is absent");
 		return;
 	}
 	// Wave-14 S5-03: the whole table is asserted, not a filtered family — the filter used to

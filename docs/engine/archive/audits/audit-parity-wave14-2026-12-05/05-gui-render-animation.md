@@ -1,6 +1,6 @@
 # S5 — GUI, render, animation (wave-14 parity audit)
 
-Wave-14 · 2026-12-05 · scope S5 · independent verification · oracle `_blobs_/gemrb-master/gemrb/`
+Wave-14 · 2026-12-05 · scope S5 · independent verification · oracle `_refs_/gemrb-master/gemrb/`
 (pinned `cf82209b`), port at `12a4416d` (r1747, clean tree).
 
 Method: `grb-tmp/audit/wave14/BRIEF.md`; project law `AGENTS.md`; recursion + seven checks

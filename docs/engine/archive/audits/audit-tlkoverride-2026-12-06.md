@@ -2,7 +2,7 @@
 
 Round r1823. Census: `TlkOverride.js` **47.2 %** depth, 13 functions, **0 unresolved** (was 2),
 **3 flagged** (`SHALLOW GetNewStrRef`, `LocateString`, `ResolveAuxString`) and **4 folded**. Oracle:
-`_blobs_/gemrb-master/gemrb/plugins/TLKImporter/TlkOverride.cpp` (339 LOC).
+`_refs_/gemrb-master/gemrb/plugins/TLKImporter/TlkOverride.cpp` (339 LOC).
 
 The plan's question for this row was a decision, not a transcription: _port the segment-allocator
 free list, or record compaction as the deviation?_ The answer is **record it**, with the reasons

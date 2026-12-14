@@ -33,7 +33,7 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
 
 ### Reference sources
 
-All live under `_blobs_/` — read-only, local only, never edited or shipped.
+All live under `_refs_/` (a sibling of the game-data folder `_blobs_/`) — read-only, local only, never edited or shipped.
 Which source governs what: [`reference-sources.md`](docs/engine/reference-sources.md).
 
 | Source                                | Authority on                                                     | Cite as                              |
@@ -66,10 +66,10 @@ Rules are numbered for citation and the numbers never change. By theme:
    dictionaries), the deviation and its reason are stated in the same comment.
 
 2. **License hygiene.** GPL-2.0-or-later everywhere (behavioral port of a GPL
-   engine). Game data never enters git: everything under `_blobs_/**` stays
+   engine). Game data never enters git: everything under `_blobs_/**` and `_refs_/**` stays
    local; fixtures are synthetic or from GemRB's redistributable GPL demo. Two
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
-   oracle backup `_blobs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
+   oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
    tables vendored under `packages/engine/src/data/` (provenance in
    `decisions.md`).
 
@@ -348,8 +348,8 @@ Rules are numbered for citation and the numbers never change. By theme:
     - **Saner sources when GemRB falls short.** GemRB remains the behaviour oracle
       (rule 11), but where it is visibly wrong or incomplete for the data (BG2:EE PVRZ
       water, 32-bit pause grey), the owner allows a better-grounded implementation
-      checked against the other references: IESDP (`_blobs_/iesdp-master`), NearInfinity
-      (`_blobs_/NearInfinity-devel`) and WeiDU. The deviation must be proven (a test, plus
+      checked against the other references: IESDP (`_refs_/iesdp-master`), NearInfinity
+      (`_refs_/NearInfinity-devel`) and WeiDU. The deviation must be proven (a test, plus
       a live check where it is visible). It is marked `Port deviation (owner directive …)`
       in code, has a `found-issues.md` row and a `decisions.md` entry, and is described on
       its mechanics page with the sources that justify it.
@@ -406,7 +406,8 @@ scripts                  permanent tooling: test/memory guards, repo gates, ledg
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
 grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
-_blobs_                  local-only oracle + references + game data — never committed (rule 2)
+_blobs_                  local-only game data — never committed (rule 2)
+_refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```
 
 ## Where things stand

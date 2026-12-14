@@ -1,6 +1,6 @@
 # Wave 20 review — slice 01: combat (attack chain, THAC0/AC/APR, damage, saves/resists, death)
 
-Round 20, 2026-12-08. Repo `6fd42a80` (r2207), oracle `_blobs_/gemrb-master/gemrb/`,
+Round 20, 2026-12-08. Repo `6fd42a80` (r2207), oracle `_refs_/gemrb-master/gemrb/`,
 real data `_blobs_/Baldur's Gate II Enhanced Edition` (BG2:EE).
 
 ## Verdict

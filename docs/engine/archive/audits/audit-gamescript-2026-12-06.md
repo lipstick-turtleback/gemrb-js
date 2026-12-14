@@ -5,7 +5,7 @@ functions (`npm run port:depth -- --all`, report `grb-tmp/port-depth/core__GameS
 The ledger note says "only the debug dumps and `CleanupIEScript` remain" — this read tests that
 claim against the oracle, row by row.
 
-Oracle: `_blobs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp` (2405 LOC, 36 functions).
+Oracle: `_refs_/gemrb-master/gemrb/core/GameScript/GameScript.cpp` (2405 LOC, 36 functions).
 Port: `packages/engine/src/core/GameScript/GameScript.js` plus the module's 18 siblings
 (`ScriptTables.js` owns the symbol-table setup).
 

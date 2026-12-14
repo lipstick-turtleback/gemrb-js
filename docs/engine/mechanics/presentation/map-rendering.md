@@ -2,7 +2,7 @@
 
 [Draw-call harness](../../../tests/presentation/map-rendering.test.js) · [Stencil branch law](../../../tests/presentation/map-rendering.stencil.test.js) · [Draw order](draw-order.md) · [Specification](../index.md)
 
-Dug once from `_blobs_/gemrb-master` on 2026-11-18 (cite paths relative to its
+Dug once from `_refs_/gemrb-master` on 2026-11-18 (cite paths relative to its
 `gemrb/` dir), re-derived against the oracle 2026-11-19. Complements
 [`draw-order.md`](draw-order.md) (layer stack,
 depth keys, actor draw parts) — this spec adds what that one lacks: **how an area is

@@ -2196,7 +2196,7 @@ export function collectLedgerGaps(manifest, censusOf) {
 
 /**
  * `--check`: print the drift/missing report and fail the gate on a real gap.
- * The oracle is required — a checkout without `_blobs_` cannot answer the
+ * The oracle is required — a checkout without `_refs_` cannot answer the
  * question, and a silent skip would let the ledger rot again (rule 12).
  */
 function checkLedger(manifest) {
@@ -2302,7 +2302,7 @@ function main(argv) {
 	const absent = selected.filter(([rel]) => !existsSync(join(ORACLE, rel)));
 	if (absent.length) {
 		for (const [rel] of absent) {
-			process.stderr.write(`port-depth: oracle source missing for ${rel} (no _blobs_ checkout?)\n`);
+			process.stderr.write(`port-depth: oracle source missing for ${rel} (no _refs_ checkout?)\n`);
 		}
 		process.exitCode = 66;
 		return;

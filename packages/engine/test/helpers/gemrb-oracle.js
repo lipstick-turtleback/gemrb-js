@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Loader for the vendored GemRB upstream unit-test fixtures
- * (`_blobs_/gemrb-master/gemrb/tests/resources/`, GPL-2.0-or-later — same
+ * (`_refs_/gemrb-master/gemrb/tests/resources/`, GPL-2.0-or-later — same
  * license as this repo; provenance in fixtures/gemrb-oracle/README.md).
  * These let `node --test` replay GemRB's own C++ oracle suites
  * (tests/2DAImporter, tests/IDSImporter) against our parsers.

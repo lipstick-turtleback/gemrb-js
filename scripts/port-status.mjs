@@ -242,7 +242,7 @@ const WAVE_NAMES = {
 
 // Parse bg2 effects.ids → { opcode: name } + the total count.
 function loadEffectsIds() {
-	const idsPath = join(ROOT, "_blobs_/gemrb-master/gemrb/unhardcoded/bg2/effects.ids");
+	const idsPath = join(ROOT, "_refs_/gemrb-master/gemrb/unhardcoded/bg2/effects.ids");
 	if (!existsSync(idsPath)) return null;
 	const map = new Map();
 	for (const line of readFileSync(idsPath, "utf8").split("\n")) {

@@ -9,7 +9,7 @@
 > its ✅/🟡 marks are historical annotations, not the live status.
 
 Date: 2026-11-12 (updated round 231) · Scope: `packages/sim` + `apps/web` vs the
-GemRB oracle (`_blobs_/gemrb-master`, read-only). Target: **desktop web** until the
+GemRB oracle (`_refs_/gemrb-master`, read-only). Target: **desktop web** until the
 game is playable well; phone support explicitly deferred. Method: read the
 upstream handler/cursor/combat code, compare against the port, and record every
 missing or unfinished mechanic/effect with a cite and a priority. Modern JS

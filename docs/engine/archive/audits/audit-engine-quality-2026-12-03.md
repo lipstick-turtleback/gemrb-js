@@ -1,7 +1,7 @@
 # Engine quality / sanity / compatibility / truthfulness audit — 2026-12-03
 
 > **Method.** Static, read-only line-by-line comparison of `packages/engine` (and the host
-> seams) against the GemRB oracle `_blobs_/gemrb-master/gemrb/` and the Python
+> seams) against the GemRB oracle `_refs_/gemrb-master/gemrb/` and the Python
 > `GUIScripts/`, run by 6 audit subagents over disjoint slices plus a parent cross-check.
 > **No code was modified in this round.** The per-slice working notes (with full per-finding
 > evidence, quoted JS + C++ and suggested directions) live in the git-ignored

@@ -1,6 +1,6 @@
 # Interface.cpp depth audit — plan §4 item 1.2 (r1816)
 
-Oracle: `_blobs_/gemrb-master/gemrb/core/Interface.cpp` (+ `.h` for the getters)
+Oracle: `_refs_/gemrb-master/gemrb/core/Interface.cpp` (+ `.h` for the getters)
 Port: `packages/engine/src/core/Interface.js` (with `boot.js` owning the boot sequence)
 
 Method is the plan's: the depth census ranks, every flagged row is read branch-by-branch against the

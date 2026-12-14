@@ -4,7 +4,7 @@
 
 Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp` (master) —
 `GetActorBG` starts at `CREImporter.cpp:1286` — cross-checked against IESDP
-(`_blobs_/iesdp-master/file_formats/ie_formats/cre_v1.htm`) and re-measured on
+(`_refs_/iesdp-master/file_formats/ie_formats/cre_v1.htm`) and re-measured on
 two installed sets: the classic BG2 demo (**3155** CRE rows: 3154 in
 `data/Creature.bif` plus one in `data/Default.bif`) and stock **BG2:EE**
 (**4735** CRE rows across 14 archives). Every record parses; **3152 of 3155** and
@@ -225,7 +225,7 @@ caster level at 0xc0, first-apply at 0xc4, secondary type at 0xc8, and
 264 B = 8 + 152 + 32 + 4 + 4 + 4 + 60; anything less (the oft-quoted
 192/144) breaks the stride — measured stride 264 holds for all 3154 demo
 CREs. The offsets are IESDP's EFF V2 _body_ table
-(`_blobs_/iesdp-master/file_formats/ie_formats/eff_v2.htm`, `#effv2_Body`)
+(`_refs_/iesdp-master/file_formats/ie_formats/eff_v2.htm`, `#effv2_Body`)
 minus its 8-byte file header: the table's `0x08` echo is the entry's
 `0x00`, so `opcode` sits at `0x08`, `inventorySlot` at `0x9c` and the
 variable name at `0xa0`. A standalone `.EFF` file is that body with the

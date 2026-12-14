@@ -1,6 +1,6 @@
 # BG2:EE CHU window and button audit
 
-December 2, 2026 · GemRB oracle at `_blobs_/gemrb-master/gemrb/` · port baseline `ea42cd49` with pre-existing local changes.
+December 2, 2026 · GemRB oracle at `_refs_/gemrb-master/gemrb/` · port baseline `ea42cd49` with pre-existing local changes.
 
 ## Results
 

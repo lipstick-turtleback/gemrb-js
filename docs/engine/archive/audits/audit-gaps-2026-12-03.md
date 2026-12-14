@@ -20,7 +20,7 @@ overrides is a silently skipped law — rule 12):
 | gamedata  | `core/GameData.cpp` (1115), `core/Game.cpp` (2622)                         | `core/GameData.js`, `core/Game.js`                      |
 | map       | `core/Map.cpp` (3518) + `Map.h`, `Scriptable.cpp`, `Movable.cpp`           | `core/Map.js`, `Scriptable/Scriptable.js`, `Movable.js` |
 
-Cites are relative to `_blobs_/gemrb-master/gemrb/`. Findings that survived a second
+Cites are relative to `_refs_/gemrb-master/gemrb/`. Findings that survived a second
 read are listed below; each slice also ends with a "verified clean" list of the functions
 read branch-by-branch and found faithful, so later rounds do not re-audit them blindly.
 

@@ -12,7 +12,7 @@ Re-checked 2026-12-14 against the emitters: every line in the tables still has i
 string in `packages/**` or in the oracle, and a `npm run chu:live -- --panel inventory`
 boot of this tree reproduced sixteen of them verbatim. The 2026-12-14 sweep is mechanical —
 68 unique lines out of 69 rows, 53 matched a plain three-word phrase of the line as a fixed
-string under `packages/**`, `_blobs_/gemrb-master/gemrb/{core,plugins,GUIScripts}`, and the
+string under `packages/**`, `_refs_/gemrb-master/gemrb/{core,plugins,GUIScripts}`, and the
 other 15 are templated (`<area>`, `<resref>`, `<name>`) and were confirmed by hand against
 their `Log(...)` format string. **A phrase match proves an emitter only when the file it
 matched is not a guard** (wave 34): the table once accepted `UpdateMasterScript: worldmap
@@ -226,7 +226,7 @@ running the gate's own scanner over both packages.
 ## If a NEW log line appears
 
 1. Grep this file and [`decisions.md`](../decisions.md) for the message.
-2. Check the oracle: `grep -rn "<message>" _blobs_/gemrb-master/gemrb/` — if upstream
+2. Check the oracle: `grep -rn "<message>" _refs_/gemrb-master/gemrb/` — if upstream
    logs it too, it's accepted; record it here.
 3. Check the data: `node apps/cli/index.js find|grep|ids|res|2da <game> …` (above) — if the resource is
    genuinely absent from the game, the "couldn't find" is data-true, not a port bug.

@@ -26,7 +26,7 @@ import { LogLevel } from "../src/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { hasOracle, oracleLine, portText } from "./helpers/oracle-cite.js";
 
-const SKIP = hasOracle ? false : "the local GemRB checkout (_blobs_/gemrb-master) is absent";
+const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 // Logging.cpp:28–36 — a main Logger must exist before a writer receives anything.
 toggleLogging(true);

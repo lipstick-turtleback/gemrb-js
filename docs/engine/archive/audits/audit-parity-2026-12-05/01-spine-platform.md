@@ -1,7 +1,7 @@
 # S1 — engine spine, boot, resource/stream/string plumbing, video/audio platform, media+archive plugins
 
 Audit: parity wave 13 (2026-12-05) · branch `truthfulness-sweep` · oracle
-`_blobs_/gemrb-master/gemrb/` (pin `cf82209b9b668ffb3ff888dc64080214044cc304`) ·
+`_refs_/gemrb-master/gemrb/` (pin `cf82209b9b668ffb3ff888dc64080214044cc304`) ·
 method: `grb-tmp/audit/BRIEF.md` (inventory → cite check → deep read → sentence rules → report).
 
 Scope owner: **S1**. Finding ids are `S1-nn`. Severity per BRIEF: P0 boot/unplayable,

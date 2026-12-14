@@ -3,7 +3,7 @@
 Generated from `scripts/port-depth.mjs`'s opcode census (`censusOpcodes`, the `EffectDesc`
 table path — an opcode is resolved by the name the descriptor registers, not by the C++
 function name), joined with BG2:EE's `effects.ids`, a data-usage census and the test pins.
-Oracle: `_blobs_/gemrb-master/gemrb/plugins/FXOpcodes/FXOpcodes.cpp`; port:
+Oracle: `_refs_/gemrb-master/gemrb/plugins/FXOpcodes/FXOpcodes.cpp`; port:
 `packages/engine/src/plugins/FXOpcodes/handlers.js`.
 
 Regenerate with:

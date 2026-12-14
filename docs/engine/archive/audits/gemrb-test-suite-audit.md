@@ -6,7 +6,7 @@ Read this before treating a green upstream test as coverage of our port. Per rul
 dig is done once: cite this page instead of re-reading the CMake wiring and counting
 `TEST(` macros again.
 
-All paths are relative to `_blobs_/gemrb-master` unless stated otherwise.
+All paths are relative to `_refs_/gemrb-master` unless stated otherwise.
 
 ## 1. Credit first
 
@@ -169,7 +169,7 @@ The sources therefore stack into three tiers with very different lifetimes:
 | Tier  | What it is                                                                        | Lifetime                     | Failure mode                                                                                                        |
 | ----- | --------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | **1** | the original binaries on period hardware/OS, plus a player who remembers the feel | expiring, unrecoverable      | once gone, a question about the original's behaviour is **unanswerable**                                            |
-| **2** | GemRB's C++ (`_blobs_/gemrb-master`, pinned)                                      | durable, readable, greppable | it is a _derived_ reading: right where it agrees with tier 1, wrong where it does not — and it cannot tell us which |
+| **2** | GemRB's C++ (`_refs_/gemrb-master`, pinned)                                       | durable, readable, greppable | it is a _derived_ reading: right where it agrees with tier 1, wrong where it does not — and it cannot tell us which |
 | **3** | our specs (`docs/engine/mechanics/`) + headless pins (`packages/engine/test/`)    | durable, machine-checked     | only as good as what was captured from tiers 1 and 2                                                                |
 
 Three obligations follow, and they are the practical core of this page:
@@ -197,7 +197,7 @@ are the artifact: they are the part of the oracle that keeps.
 ## 7. Reproduce
 
 ```sh
-cd _blobs_/gemrb-master
+cd _refs_/gemrb-master
 grep -rhoE '\bTEST(_F|_P)?\(' gemrb/tests --include='*.cpp' | sort | uniq -c   # 164/31/38
 find gemrb/tests -name '*.cpp' -o -name '*.h' | xargs wc -l | tail -1          # 7430
 find gemrb/core gemrb/plugins -name '*.cpp' -o -name '*.h' | xargs wc -l | tail -1  # 172471

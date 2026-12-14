@@ -1,7 +1,7 @@
 # Audit — `core/Game.cpp` (plan §4 item 1.5, first slice)
 
 Round r1775. Census: `Game.js` **51.2 %** depth, 108 functions, 0 unresolved, 26 → 24 flagged after the
-folds below (`npm run port:depth -- core/Game.cpp`). Oracle: `_blobs_/gemrb-master/gemrb/core/Game.cpp`
+folds below (`npm run port:depth -- core/Game.cpp`). Oracle: `_refs_/gemrb-master/gemrb/core/Game.cpp`
 (2622 LOC).
 
 ## 1. Rows that are not in `Game.js` at all (now folded)
