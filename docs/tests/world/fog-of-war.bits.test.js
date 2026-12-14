@@ -14,7 +14,7 @@
  * - `Map.cpp:3017–3030` `ExploreTile`: inside → explored always, visible unless `fogOnly`;
  *   outside → false, no write. `Map.cpp:2711–2719` `IsVisible`/`IsExplored` =
  *   `FogTileUncovered(pos, &mask) || debug flag`, and `FogTileUncovered` returns **true** for a
- *   null mask (`:2718–2724`).
+ *   null mask (`:720–726`).
  * - `AREImporter.cpp:1621–1624` the explored bytes are copied up to the map's own bitmap size.
  *
  * Fixtures: synthetic tile maps only (10×12 cells), so the fog map is 20×24 (SmallFog) or

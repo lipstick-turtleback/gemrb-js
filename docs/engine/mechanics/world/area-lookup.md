@@ -14,7 +14,9 @@ area.
   Numeric lookups use the actor's `InParty` value
   (`Game.cpp:145–151,161–257,510–523,981–987`).
 - Loaded maps are searched newest-to-oldest by case-insensitive resource
-  reference. Master areas insert at the front and advance the current
+  reference (`ResRef` is `FixedSizeString<8, strnicmp>`, so `==` is
+  case-blind — `includes/ie_types.h:104`; the scan is `Game::FindMap`'s
+  `while (index--)`, `Game.cpp:665–675`). Master areas insert at the front and advance the current
   map index. Named `GetMap` may request a load, and only the change form
   updates the current area and last master area. The loader and area-entry
   side effects use injected services. The daylight check treats hours

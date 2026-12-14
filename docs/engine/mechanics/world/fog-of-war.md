@@ -1,10 +1,10 @@
 # Fog and exploration
 
-[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [DrawMap tuple](../../../tests/world/fog-of-war.drawmap.test.js) · [Edge bands](../../../tests/world/fog-of-war.edges.test.js) · [Bit packing and the mask reads](../../../tests/world/fog-of-war.bits.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [DrawMap tuple](../../../tests/world/fog-of-war.drawmap.test.js) · [Edge bands](../../../tests/world/fog-of-war.edges.test.js) · [Bit packing and the mask reads](../../../tests/world/fog-of-war.bits.test.js) · [The import write](../../../tests/world/fog-of-war.import.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
 
 GemRB owns two packed bitmaps per area. The persistent explored mask and
 the transient visible mask use one LSB-first bit per 32×32 world-pixel
-cell. The tilemap gives twice the number of 64×64 background tiles per
+cell (`Bitmap.h:68–72`: bit index `y*size.w + x`, byte `i/8`, mask `1 << (i%8)`). The tilemap gives twice the number of 64×64 background tiles per
 axis, plus one cell in each axis unless `SMALL_FOG` is enabled. Fog
 coordinates divide pixel coordinates by 32 with truncation toward zero.
 A search cell uses its top-left pixel at (16x, 12y). Outside the mask,
@@ -12,13 +12,18 @@ queries return false unless their respective debug flag is set
 (`TileMap.cpp:357–360`, `Map.cpp:188–199,711–725,2711–2719`,
 `FogRenderer.h:44–54`, `Map.h:243–245`, `Bitmap.h:62–90`).
 
-**Which bits are read, and who reads them.** There are exactly four writes to the two
-bitmaps: the constructor zeroes both (`Map.cpp:193–194`), `FillExplored` fills the explored
-mask with 0x00/0xff (`:3012–3015`), `ExploreTile` sets explored always and visible unless
-`fogOnly` (`:3024–3026`), and `UpdateFog` clears the whole visible mask outside cutscenes
-(`:3090–3092`). Everything else reads them, through three call sites:
+**Which bits are read, and who reads them.** There are exactly five writes to the two
+bitmaps: the constructor zeroes both (`Map.cpp:193–194`), the ARE/save import copies the stored
+explored bytes straight into the explored mask, truncated to its own size
+(`AREImporter.cpp:1621–1624` — `std::min(map->ExploredBitmap.Bytes(), ExploredBitmapSize)`, so a
+short section leaves the zeros and a long one is cut), `FillExplored` fills the explored mask with
+0x00/0xff (`:3012–3015`), `ExploreTile` sets explored always and visible unless `fogOnly`
+(`:3024–3026`), and `UpdateFog` clears the whole visible mask outside cutscenes (`:3090–3092`).
+The import is the write that makes a loaded area start explored; it is pinned by
+[fog-of-war.import.test.js](../../../tests/world/fog-of-war.import.test.js). Everything else reads
+them, through three call sites:
 
-- `FogTileUncovered(p, mask)` returns **true** for a missing mask (`:2718–2724`), so a map
+- `FogTileUncovered(p, mask)` returns **true** for a missing mask (`:720–726`), so a map
   without fog has every cell visible and explored.
 - `IsVisible` / `IsExplored` add their own debug bit as an override (`:2711–2719`), and
   `DrawMap` passes `nullptr` for a debug-flagged mask so the renderer draws no shading for it
