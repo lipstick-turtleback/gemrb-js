@@ -113,17 +113,33 @@ test("eight of the ten bits are tested; 0x80 and 0x4000 are defined and never re
 });
 
 test("the port tests the same eight bits and no invented arm", { skip: absent }, () => {
-	const js = readFileSync(
-		new URL("../../../packages/engine/src/core/DialogHandler.js", import.meta.url),
-		"utf8",
-	);
-	const tested = new Set([...js.matchAll(/&\s*DLG_TR_(\w+)/gu)].map(([, name]) => name));
+	const read = (path) =>
+		readFileSync(new URL(`../../../packages/engine/src/${path}`, import.meta.url), "utf8");
+	const arms = (text) => [
+		...new Set([...text.matchAll(/&\s*DLG_TR_(\w+)/gu)].map(([, name]) => name)),
+	];
+	const handler = read("core/DialogHandler.js");
+	const importer = read("plugins/DLGImporter/DLGImporter.js");
+	const tested = new Set([...arms(handler), ...arms(importer)]);
 	for (const name of ["ADDJOURNAL", "QUESTGROUP"]) {
 		assert.equal(tested.has(name), false, `${name} is defined for the record, never tested`);
 	}
 	assert.deepEqual(
-		[...tested].sort(),
+		arms(handler).sort(),
 		["FINAL", "IMMEDIATE", "JOURNAL", "SOLVED", "TRIGGER", "UNSOLVED"],
-		"the handler's six arms; TEXT and ACTION are the importer's two",
+		"the handler's six arms",
+	);
+	// The importer's own arms: TEXT and JOURNAL invalidate a reference the flag does not
+	// present, ACTION and TRIGGER decide whether the text is read at all. Without these the
+	// port would test six of the page's eight and the paragraph would be half true.
+	assert.deepEqual(
+		arms(importer).sort(),
+		["ACTION", "JOURNAL", "TEXT", "TRIGGER"],
+		"the importer's four arms: TEXT, JOURNAL, TRIGGER and ACTION",
+	);
+	assert.deepEqual(
+		[...tested].sort(),
+		["ACTION", "FINAL", "IMMEDIATE", "JOURNAL", "SOLVED", "TEXT", "TRIGGER", "UNSOLVED"],
+		"the eight bits the page names, now counted across both port files",
 	);
 });

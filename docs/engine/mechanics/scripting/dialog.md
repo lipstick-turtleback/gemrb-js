@@ -63,7 +63,7 @@ pointing to **plain text, one BCS-style line per trigger/action**
 `GenerateTrigger`/`GenerateAction` compilers the BCS interpreter uses.
 Zero-length state trigger = no condition (nullptr).
 
-For state conditions only, trigger index 0xffffffff reads trigger zero. The order array still uses the original unsigned index. Initialize one zero entry per state, assign only when the index is below StatesCount, and let later assignments overwrite earlier ones. An out-of-range condition index after remapping yields no condition. A transition index outside TransitionsCount returns null (DLGImporter.cpp:55–103,147–169).
+For state conditions only, trigger index 0xffffffff reads trigger zero. The order array still uses the original unsigned index. Initialize one zero entry per state, assign only when the index is below StatesCount, and let later assignments overwrite earlier ones. An out-of-range condition index after remapping yields no condition. A transition index outside TransitionsCount returns null (DLGImporter.cpp:68–84,95–99,147–152).
 
 | Transition mask | Interpretation in GemRB                                                                                   | Read at                   |
 | --------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
@@ -93,7 +93,7 @@ See core/Dialog.h:17–30, plugins/DLGImporter/DLGImporter.cpp:103–127 and cor
 `Dialog{ resRef, Flags, TopLevelCount, Order[], initialStates[] }`,
 `DialogState{ strRef, condition, transitions[], transitionsCount, weight }`,
 `DialogTransition{ Flags, textStrRef, journalStrRef, condition, actions[],
-Dialog, stateIndex }` — `core/Dialog.h:36-70`. Triggers/actions are the
+Dialog, stateIndex }` — `core/Dialog.h:36–66`. Triggers/actions are the
 **same compiled objects** as in the BCS interpreter: reuse them.
 
 The structural importer reuses the core binary decoder and compiles state
@@ -103,7 +103,7 @@ the same transition index. A zero-length state trigger yields no condition.
 A zero-length transition trigger at a valid index yields an empty condition.
 Out-of-range transition indices give null entries. Version 100 defaults
 to flag 1 unless `FORCE_DIALOGPAUSE` is enabled. Version 104 reads the
-stored flags (`DLGImporter.cpp:20–92,118–219`).
+stored flags (`DLGImporter.cpp:20–49,118–219`).
 
 Statement extraction counts calls before extracting them. Balanced calls
 can be adjacent, and a newline resets the count pass if a quote or comment
@@ -116,7 +116,7 @@ compiled condition or action list (`DLGImporter.cpp:131–144,193–356`).
 
 ### Entry order and random rumours
 
-`FindFirstState` iterates all StatesCount slots of Order, including any repeated indices. Resolve each to a state. Skip a null condition and return the first index whose condition evaluates true against the target. An empty compiled condition succeeds. If the scan runs out, return −1 (Dialog.cpp:17–33, GameScript.cpp:2020–2028).
+`FindFirstState` iterates all StatesCount slots of Order, including any repeated indices. Resolve each to a state. Skip a null condition and return the first index whose condition evaluates true against the target. An empty compiled condition succeeds. If the scan runs out, return −1 (Dialog.cpp:24–33, GameScript.cpp:2020–2028).
 
 For indices [2,0,0,0xffffffff], the order array becomes [2,0,0,0]. State 2 overwrites state 1 at slot zero. Slot 2 explicitly selects state 0. Unwritten slots 1 and 3 also resolve to state 0. A condition with side effects can observe three visits to the same state. Sorting the states by index or removing duplicates changes execution.
 
@@ -141,12 +141,12 @@ A mixed state references at least one visible and one textless reply before trig
 
 ## 3. Starting a dialog (`BeginDialog` action → `InitDialog`, DialogHandler.cpp:51)
 
-The handler starts with initialState = −1, no participants and no original target. The following steps use core/DialogHandler.h:53–56 and core/DialogHandler.cpp:51–128.
+The handler starts with initialState = −1, no participants and no original target. The following steps use core/DialogHandler.h:49–56 and core/DialogHandler.cpp:51–128.
 
 1. Clear the current dialogue pointer. Reject an empty or star reference. Load and parse the requested DLG. On failure log the missing resource and return false.
 2. Stamp the resource name, remember the previous local actor, store speaker and target, and cache the original target ID if still zero. For an actor target, set reciprocal LastTalker IDs and refresh its circle. Refresh the old actor's circle if present. A missing game control fails at this point.
 3. When initialState equals −1, run FindFirstState on the target. Otherwise, when the target ID equals the original target ID, try FindFirstState and fall back to the supplied state if no condition succeeds. For another target use the supplied state directly. Store the result in initialState. A negative result fails before disabling views. Earlier participant writes have already happened.
-4. Disable the NOT_DLG views, save the current viewport origin and move toward the target with centering enabled. GemRB's DIALOG_MOVE_SPEED is 75. Its source explicitly calls this an estimate (DialogHandler.cpp:25–25). This value describes the implementation only.
+4. Disable the NOT_DLG views, save the current viewport origin and move toward the target with centering enabled. GemRB's DIALOG_MOVE_SPEED is 75. Its source calls it an arbitrary guess (DialogHandler.cpp:24–25). This value describes the implementation only.
 5. OR DF_IN_DIALOG into the existing control flags. Include DF_FREEZE_SCRIPTS when the low three header flag bits are clear.
 
 The [pause bit](../runtime/pause.md) has no reference count. A header value of 0 or 8 sets freeze. A value of 1, 2 or 4 leaves a pre-existing freeze intact and permits an unpaused game to continue. The freeze decision is the OR at DialogHandler.cpp:117–126. Ending the dialogue resets the entire control flag word (:172). The game loop samples freeze at entry and an [area update](../world/area-activation.md) checks it again after area actions. These two observations can differ within one frame.
@@ -196,7 +196,7 @@ For a successful initial choice, test the entry condition against the old
 count before incrementing it. Stop clears the queue as well as current work
 and movement under the [cancellation rules](action-queue.md)
 (`core/DialogHandler.cpp:230–257`, `core/Scriptable/Movable.cpp:943–947`).
-Redirected states enter through the transition path (`core/DialogHandler.cpp:349–411`).
+Redirected states enter through the transition path (`core/DialogHandler.cpp:306–367`).
 
 ### Build the reply list
 
@@ -299,7 +299,7 @@ the full flag word to zero. The last queued action still carries
 
 Suppose dialogue A links to state 1 in B. The original actor now advertises B. State 0 in B passes an opening condition while state 1 has no opening condition. Reinitialization selects 0 as initialState. DialogChooseTransition still returns the authored link index 1. The caller displays B[1] and never increments TalkCount a second time (DialogHandler.cpp:95–109,304–366,397–418). The [executable trace](../../../tests/scripting/dialog.test.js) asserts the selected and displayed indices separately.
 
-Resolve an original actor by ID in the current area and check its normal dialogue first. If that fails, use the area's scriptable lookup by dialogue. Next search INTERDIA column 25FILE in ToB or FILE otherwise, using the matching row name as an actor script name. With AREA_OVERRIDE a final lookup can resolve an item. A missing target or failed reinitialization calls EndDialog and returns −1 (DialogHandler.cpp:180–193,311–366). EndDialog clears originalTargetID but leaves initialState untouched. Preserve the distinction when reusing the handler.
+Resolve an original actor by ID in the current area and check its normal dialogue first. If that fails, use the area's scriptable lookup by dialogue. Next search INTERDIA column 25FILE in ToB or FILE otherwise, using the matching row name as an actor script name. With AREA_OVERRIDE a final lookup can resolve an item. A missing target or failed reinitialization calls EndDialog and returns −1 (DialogHandler.cpp:180–193,347–365). EndDialog clears originalTargetID but leaves initialState untouched. Preserve the distinction when reusing the handler.
 
 ## 6. Interlocks with the rest of the engine
 
