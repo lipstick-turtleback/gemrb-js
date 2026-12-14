@@ -108,7 +108,7 @@ a known gap changing shape. Seven call sites are counted but not judged (`Delete
 `KNOWN_OVERFLOWS` is empty, and the run fails if the measurement and that table ever disagree, so
 neither a new overflow nor a silent fix can pass. It is empty because the two seams it used to
 name now honour their second argument — `loadTable: (name, silent = true)` and
-`getSpell: (ref, silent = true)` in `boot.js:6486–6487` — and because the third "overflow" was
+`getSpell: (ref, silent = true)` in `boot.js:6496–6497` — and because the third "overflow" was
 never one: the `svc.loadTable(name, silent)` at `GUIScripts/CommonTables.js:5` sits inside a
 comment, and the scanner now blanks comments before it looks for calls.
 The test pins the split (175 / 39 / 64, 274 with an arity, the four host-overridable names) so a

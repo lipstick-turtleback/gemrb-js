@@ -1,6 +1,6 @@
 # GUI draw chain — View / Window / WindowManager
 
-[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Fade and frame order](../../../tests/interface/window-drawing.fade.test.js) · [Disabled-window overlay](../../../tests/interface/window-drawing.overlay.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [The window frame and its missing edges](../../../tests/interface/window-drawing.frame-edges.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
+[Executable tests](../../../tests/interface/window-drawing.test.js) · [Conversion table](../../../tests/interface/window-drawing.convert.test.js) · [Fade and frame order](../../../tests/interface/window-drawing.fade.test.js) · [TextContainer clip law](../../../tests/interface/window-drawing.textcontainer.test.js) · [Disabled-window overlay](../../../tests/interface/window-drawing.overlay.test.js) · [Stock BG2:EE window packs](../../../tests/interface/window-drawing.bg2ee.test.js) · [The window frame and its missing edges](../../../tests/interface/window-drawing.frame-edges.test.js) · [Control drawing](control-drawing.md) · [Fonts](fonts.md)
 
 Behavioral law for the engine-drawn GUI layer (the CHU/BAM UI path). Ported
 r1017 and extended through r1063; pinned by
@@ -202,7 +202,7 @@ if `clip.x - drawFrame.x < margin.left` push `clip.x` to `drawFrame.x +
 margin.left` and shrink `w` by the push; on the right the gap is
 `(drawFrame.x + drawFrame.w) - (clip.x + clip.w)`, and when it is smaller than
 `margin.right` the code adds the shortfall to `w` (`sc.w += margin.right - diff`,
-`:311–313`) — the clip grows there rather than shrinking; then `clip.y +=
+`:305`) — the clip grows there rather than shrinking; then `clip.y +=
 margin.top`, `clip.h -= margin.top + margin.bottom`; `SetScreenClip(clip)`. `DidDraw` restores the incoming clip.
 `DrawSelf` walks layout lines from `drawFrame.origin + margin` and prints
 **one run per colored segment** (colored spans are separate print calls —
@@ -217,7 +217,7 @@ call (the Font.cpp:654 carry-over law).
   (TextArea.cpp:245–250); `UpdateTextFrame` puts the text container at
   `pic.w + 5` and shrinks its width (292–302).
 - `SetSpeakerPicture` (after the `DIALOGUE_SCROLLS` early return at `:254–258`)
-  stores the nullable holder and calls `UpdateTextFrame` (`:260–264`); the width
+  stores the nullable holder and calls `UpdateTextFrame` (`:261–266`); the width
   comes from canonical `Sprite2D.Frame.w + 5`, not a lowercase `frame` alias
   (TextArea.cpp:298; Sprite2D.h:85).
   `DialogHandler::DialogChoose` invokes it for every actor target, including
@@ -262,7 +262,7 @@ because `fonts.2da` ships no `NUMFONT` row. See the 2026-12-02 decision
 ([`2026-11-30-to-12-03.md` "BG2:EE portrait pane"](../../archive/decisions/2026-11-30-to-12-03.md#2026-12-02--bg2ee-portrait-pane-authored-ai-art-and-the-ee-hp-label)).
 
 The green selection frame is `FRAME_PC_SELECTED` (slot 0), the yellow target frame
-`FRAME_PC_TARGET` (slot 1), both enabled per refresh (`PortraitWindow.py:386–391`):
+`FRAME_PC_TARGET` (slot 1), both enabled per refresh (`PortraitWindow.py:16–17,380–383`):
 `GameIsPCSelected(pcID)` marks every selected PC, and only while a top window's
 `SelectionChangeHandler` owns the selection is it narrowed to
 `GameGetSelectedPCSingle()`. Framing on the single selection alone lights one portrait
