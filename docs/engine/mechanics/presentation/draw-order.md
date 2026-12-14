@@ -1,6 +1,6 @@
 # Rendering order & z-order (GemRB ground truth)
 
-[Executable tests](../../../tests/presentation/draw-order.test.js) · [The composited frame as pixels](../../../tests/presentation/draw-order.composite.test.js) · [Mechanics index](../index.md) · [Rendering](rendering.md)
+[Executable tests](../../../tests/presentation/draw-order.test.js) · [The composited frame as pixels](../../../tests/presentation/draw-order.composite.test.js) · [DrawSelf's own layer is the engine's](../../../tests/presentation/draw-order.engine-seam.test.js) · [Mechanics index](../index.md) · [Rendering](rendering.md)
 
 How the original engine composes one world frame — background → entities →
 fog → text — and how actors/enemies/objects/items/spell effects are depth
@@ -15,9 +15,13 @@ these questions.
 The viewport's per-frame draw is `GameControl::DrawSelf`
 (`GUI/GameControl.cpp:577`), whose world part is a single call
 `area->DrawMap(viewport, fogRenderer, debugFlags)` — "drawmap should be here
-so it updates fog of war" (`GUI/GameControl.cpp:591–592`). Selection rects and
-on-screen display text come after (`GUI/GameControl.cpp:603–620`) — in grb-js
-those are DOM/HUD, which already sits above the canvas.
+so it updates fog of war" (`GUI/GameControl.cpp:591–592`). Selection rects,
+tracking arrows, the hover marker and the on-screen display text come after
+(`GUI/GameControl.cpp:581–620`), and in grb-js they are the engine's too:
+`GameControl.drawSelf` issues them through the video seam
+(`core/GUI/GameControl.js:865–905`) — the host receives them, it does not draw
+them. Pinned by
+[the engine-seam test](../../../tests/presentation/draw-order.engine-seam.test.js).
 
 ## Map::DrawMap — the authoritative layer stack
 
@@ -136,7 +140,7 @@ lighting, global tint — the light model behind the last two is
   slash/backslash/jab per weapon prof (`Actor.cpp:7479`), `IE_ANI_CAST`,
   `IE_ANI_DAMAGE` (`4119`), `IE_ANI_DIE` (`5667–5668`); idle creatures sit
   in `IE_ANI_AWAKE` with a random 1-in-25 `IE_ANI_HEAD_TURN` per tick
-  (`HandleActorStance` `Actor.cpp:8852–8868`); `autoSwitchOnEnd` snaps back
+  (`HandleActorStance` `Actor.cpp:8852–8881`); `autoSwitchOnEnd` snaps back
   to `nextStanceID` after one-shot stances (`Actor.cpp:8856–8859`).
 - **ResRef + cycle per (stance, orientation)** via
   `CharAnimations::GetAnimation` (`CharAnimations.cpp:813`): avatars.2da
@@ -150,17 +154,21 @@ lighting, global tint — the light model behind the last two is
   part follows with `GetSyncedNextFrame(*first)` (`Animation.cpp:126`);
   immobile actors hold the last frame (`Actor.cpp:8445–8451`). Clocks are
   wall-time (`GetMilliseconds`) — animation advances even while scripts are
-  frozen, which is why our host ticks animation clocks on
-  `performance.now()`, not sim ticks.
+  frozen, which is why the port reads the same wall clock through the
+  `getMilliseconds` time seam (`core/Animation.js:48–80`), not sim ticks.
 
 ## Mapping to grb-js (engine-owned since 2026-11-19)
 
 The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
 `Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
-`@grb/platform-web/sdl-video`, GemRB's SDL driver on `@grb/sdl`). `apps/game` calls GameControl's outline passes and
-`map.drawMap(viewport, fogRenderer, debugFlags)` once per frame, into a driver buffer the
-size of the visible world rect, then scales that buffer onto the canvas. Zoom is a host
-feature GemRB doesn't have; it is a view transform only. The "Highlight objects" checkbox is
+`@grb/platform-web/sdl-video`, GemRB's SDL driver on `@grb/sdl`). `apps/game` calls
+`gc.drawSelf(video, screen, clip)` once per frame (`apps/game/main.js:1752`) — the whole
+control layer: the three outline passes, `map.drawMap(viewport, fogRenderer, debugFlags)`,
+the tracking arrows, the hover marker, the selection rect and the display-text countdown —
+into a driver buffer the size of the visible world rect, then scales that buffer onto the
+canvas. Zoom is the engine's `GameControl` scale (`getScalePercent`/`setScalePercent`,
+`GameControl.cpp:2902–2914`); the host's picker only sets it (`apps/game/main.js:1005–1022`),
+it never transforms the world itself. The "Highlight objects" checkbox is
 GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587–592).
 
 | GemRB                                    | grb-js                                                                       |
@@ -171,11 +179,13 @@ GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587
 | sparks)                                  |                                                                              |
 | `Actor::Draw` sprite parts               | engine: `Actor.draw` + `CharAnimations.getAnimation` (draw-move milestone 3) |
 | wall stencils                            | engine: `redrawScreenStencil` / `drawStencil` / `setDrawingStencilFor*`      |
-| fog, overhead text                       | engine `FogRenderer`; overhead text stays DOM (world labels)                 |
+| fog, overhead text                       | engine: `FogRenderer`, then `Map.drawOverheadText` → `OverHeadText.draw`     |
 
 No interim drawing seams remain: actors draw through the engine since milestone 3 and
-terrain since milestone 4 (2026-11-20). The host only scales the world buffer and adds DOM
-text and HUD.
+terrain since milestone 4 (2026-11-20), and the overhead strings by the same `drawMap`
+pass (`apps/game/main.js:1772–1774` records the retired DOM label stand-in). The host
+scales the world buffer and lets `WindowManager.drawWindows` composite the CHU windows
+into the same driver; it draws no world art and no text of its own.
 
 [`docs/tests/presentation/draw-order.test.js`](../../../tests/presentation/draw-order.test.js)
 pins the parts of this page that need no canvas: `selectObject` against literal
@@ -213,8 +223,10 @@ Known deviations:
 - **Area animations are not hidden by WF_COVERANIMS walls.** This is the owner's product call
   (2026-11-18), applied in `setDrawingStencilForAreaAnimation` and switchable with
   `services.honourCoverAnims`.
-- **Name labels are a harness feature.** BG2 shows labels only on hover or Tab; see the
-  overhead-text spec.
+- **Name labels are engine law, not a harness feature.** Tab drives
+  `DisplayHeadHPNames` (`GameControl.cpp:651–683`), which fills each actor's
+  `OverHeadText` (HP ratio for party members, the name for everyone else when the
+  game has `NAME_EVERYONE_ON_TAB`); see the overhead-speech spec below.
 
 ### Ground circles
 
@@ -225,17 +237,19 @@ of 12 × 9 at size 1 and 16 × 12 per step above size 1
 up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zero
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
-The host takes the size from the avatar row and uses that ellipse.
+The size comes from the avatar row through `Actor.setCircleSize`
+(`Scriptable/Actor.js:9508–9571`, `Actor.cpp:475–528`), and the engine's
+`Selectable.drawCircle` (`Scriptable/Selectable.js:90`) blits or strokes it at
+`Pos − viewport.origin` — the host takes no part.
 
-The host uses the requested palette against live allegiance. Red follows
-the attack-cursor verdict, green marks friendly actors, orange marks
-neutrals, and grey marks inanimate or unknown actors. This palette differs
-from GemRB's state- and allegiance-specific colors (`Actor.cpp:475–528`),
-which include cyan for the default case. In the viewer selection increases
-stroke weight, actor/enemy highlights gate nonparty circles, and dead
-actors omit their circle (`Actor.cpp:8481–8490`). GemRB additionally gates
-circles by visibility, cutscene state and feedback mode
-(`Actor.cpp:8493–8548`).
+The palette is GemRB's, not a viewer's: `Actor.setCircleSize` switches on the
+live EA and state — green for party/ally/charmed, red for enemy/`GOODBUTRED`,
+yellow for `EVILCUTOFF`/panic, magenta while unselectable, white for the dialog
+target or a talking actor, and **cyan** for the default case
+(`Actor.js:9538–9575` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
+(`Actor.js:9974–10032` ≡ `Actor.cpp:8481–8548`): `IE_NOCIRCLE`, dead actors,
+invisible enemies, cutscenes (except the speaker) and the ankheg/underground
+case all suppress it.
 
 ### Overhead speech
 
@@ -245,28 +259,30 @@ box whose top edge sits `heightOffset` above the anchor point:
 `rgn = (p − Point(100, heightOffset) − viewport.origin, Size(200, 400))`, with
 `heightOffset = circleSize × 50` for an actor and a flat 100 for every other
 scriptable (`Scriptable/OverHeadText.cpp:94–102, 169–172`).
-In `apps/game`, the top of the displayed BAM cycle anchors a DOM stack above
-each visible actor. The name, HP ratio and bar have separate rows. The camera
-projects the anchor, while label sizes and gaps stay fixed in screen pixels.
-Name labels follow hover or Tab (`GameControl.cpp:651–683`), and the bar also
-appears on selected and recently damaged actors as feedback in the test host.
+The port draws the same pass in the engine: `Map.drawOverheadText`
+(`core/Map.js:2683`) walks info points, containers, doors and actors and calls
+`OverHeadText.draw` — the DOM label stack the browser host used to keep is
+retired (`apps/game/main.js:1772–1774`). Tab's HP-ratio/name fill is
+`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:710–725`, pinned by
+`packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
+`Actor.js:6256`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
+`GameControl.js:1875–1878`).
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
 (`Actions.cpp:1656–1671,1767–1786`). It wraps in a single contrast panel and
 fades near the end of its six-second display (`OverHeadText.cpp:131–166`).
-The web host puts the latest positive damage amount over the target for 1.4
-seconds in its own row. Attack results and roll math remain in the game log
+There is no damage floater: upstream has no such mechanism (the `FLOAT_TXT_*`
+colours only classify overhead text, `DisplayMessage.h:47`) and the port draws
+none. Attack results and roll math remain in the game log
 (`Actor.cpp:7548–7666`).
 
 ## Player body
 
 `Actor::Draw` (`Actor.cpp:8670–8848`) supplies the same body draw path for
-party and NPC actors. The web host now uses one feet-Y sorted pass for
-both, with the same facing, READY/WALK selection and BAM hotspot. The
-previous pass excluded party actors after loading their body art. Green
-markers remain as the party fallback while art loads or is unavailable.
-The enemy debug ring still applies only to non-party actors. The browser
-regression observes a player body bitmap drawn at rest and during movement.
+party and NPC actors, and both reach it through `Map.drawMap`'s one feet-Y
+sorted painter pass (`Map.js:2353–2470`). Facing, READY/WALK stance selection
+and the BAM hotspot come from `Actor.draw`'s own frame choice; the port has no
+separate party-body path, and no host-side sprite pass.
 
 ## TileMap overlay / tile storage (round 663, Batch 286)
 
@@ -285,9 +301,10 @@ Finished round 665 (Batch 288, `batch288-tilemap-finish.test.js`): `AddTile`
 `AdjustNearestTravel` (`TileMap.cpp:337–355`, nearest `ST_TRAVEL` info point by
 squared distance, snaps the out-param point) and `UpdateDoors`
 (`TileMap.cpp:105–110`, points every door at `overlays[0]` via
-`Door.SetNewOverlay`, `Door.cpp:304–308`). `DrawOverlays` is the host rendering
-seam (rule 5) — the host blits the overlay lists; the engine only owns them.
-TileMap is now complete on the engine side.
+`Door.SetNewOverlay`, `Door.cpp:304–308`). `DrawOverlays` is the engine's too:
+`TileMap.drawOverlays` (`core/TileMap.js`) hands each overlay to
+`TileOverlay.draw`, which blits through the video seam — the host supplies the
+driver, not the blit.
 
 ### EE water cells
 
@@ -311,8 +328,9 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
   (`core/Map.cpp:983–985`).
 - **Entity culling / placement**: each actor draws at `Pos - viewport.origin`
   (`Scriptable/Actor.cpp:8761`), so anything outside the viewport lands off-screen and is
-  clipped by the video driver. The host culls actors to the visible rect (with a sprite
-  margin) before drawing.
+  clipped by the video driver. No pass culls first: `setDrawingStencilForScriptable`
+  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2574–2600`), which only
+  skips the stencil — the blit itself is the driver's clip, as upstream's is.
 - **Camera centering**: with `ScreenFlags::AlwaysCenter` the viewport tracks the
   protagonist/selected actor: `vpVector = star->Pos - viewport.origin - Point(frame.w/2,
 frame.h/2)` then `MoveViewportTo(viewport.origin + vpVector)` (`GUI/GameControl.cpp:422–435`).
@@ -327,11 +345,14 @@ frame.h/2)` then `MoveViewportTo(viewport.origin + vpVector)` (`GUI/GameControl.
   viewport: the host sizes it to its canvas (`setFrameSize`) and scales the drawn world
   buffer by 100 / scale onto the canvas.
 
-Host mapping (`apps/game/main.js`): the composed floor (core `composeAreaView`) is an
-offscreen source canvas; the visible canvas is the viewport sized to the window. Each
-frame blits only the source rect `(view.x, view.y, canvas.w/zoom, canvas.h/zoom)` to the
-canvas, then draws culled actors under the `zoom / -view.origin` transform. Initial
-character location for a new campaign comes from `startare` START_XPOS/YPOS.
+Host mapping (`apps/game/main.js`): the host draws nothing of the world. It sets
+`gc.viewport` to the visible world rect (`:1720–1723`), calls `gc.drawSelf` into one
+driver buffer, then blits that buffer onto the presentation target scaled by the engine's
+zoom (`:1752–1767`). The composed floor `composeAreaView` builds is **not** part of this
+path — the host asks it for records, walls and the searchmap only
+(`composeAreaView({ …, floor: false })`, `core/Video/AreaView.js:147–160`), and its
+`surface` is `null`. Initial character location for a new campaign comes from `startare`
+START_XPOS/YPOS.
 On save startup, ChangeMap centers on the first selected party member or
 slot 1 and SetScalePercent applies the saved EE zoom
 (`Interface.cpp:864–876,3573–3594`, `GameControl.cpp:2759–2763,2902–2913`).

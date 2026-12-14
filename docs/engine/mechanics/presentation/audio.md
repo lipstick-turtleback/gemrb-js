@@ -79,17 +79,17 @@ clock seam gets `timeslice = 0`, which disables every ambient — the port logs 
 
 ## 2. Port map (who owns what here)
 
-| GemRB piece                                                                                                                      | This repo                                                                                                                                                                                    |
-| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/Audio/*` (AudioBackend contract, Playback, Ambient(Mgr), SpatialMonitor, MusicLoop, BufferCache, Settings, PlaybackConfig) | `packages/engine/src/core/Audio/*.js` — 1:1 port, platform-free                                                                                                                              |
-| `core/SoundMgr.h`, `core/MusicMgr.h`                                                                                             | `packages/engine/src/core/SoundMgr.js`, `MusicMgr.js`                                                                                                                                        |
-| `plugins/{WAV,ACM,OGG}Reader`                                                                                                    | `packages/engine/src/plugins/*Reader/` (OGG decode = host seam; browser `decodeAudioData`)                                                                                                   |
-| `plugins/SDLAudio/*`                                                                                                             | `packages/engine/src/plugins/SDLAudio/{SDLAudio.js,ChannelManager.js,RingBuffer.js}` — the driver, against the `Mix_*` API                                                                   |
-| `plugins/NullSound/*`                                                                                                            | `packages/engine/src/plugins/NullSound/NullSound.js` — the driver boot installs when no device exists                                                                                        |
-| `plugins/OpenALAudio/*`                                                                                                          | `packages/engine/src/plugins/OpenALAudio/OpenALAudio.js` — a metadata-only stub (8 lines: the header comment, no implementation); no host installs it, and GemRB's OpenAL driver has no port |
-| the SDL_mixer library itself                                                                                                     | `packages/sdl/src/SDL_mixer.js` (`Mix_PlayChannel`/`Mix_Volume`/`Mix_VolumeChunk`/`Mix_FadeOutChannel`/`Mix_SetPosition`/channel reservation)                                                |
-| `Interface::AudioDriver`                                                                                                         | `setAudioDriver(...)` in `packages/engine/src/boot.js` — `initAudioDriver` builds `SDLAudioBackend` from the host audio API, or `NullSound` headless                                         |
-| the browser's audio device                                                                                                       | `packages/platform-web/src/sdl-audio.js` (`createSDLAudio`): a Web Audio `ScriptProcessorNode` as SDL's device, 22050 Hz, one output gain at 25%                                             |
+| GemRB piece                                                                                                                      | This repo                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/Audio/*` (AudioBackend contract, Playback, Ambient(Mgr), SpatialMonitor, MusicLoop, BufferCache, Settings, PlaybackConfig) | `packages/engine/src/core/Audio/*.js` — 1:1 port, platform-free                                                                                                                                                  |
+| `core/SoundMgr.h`, `core/MusicMgr.h`                                                                                             | `packages/engine/src/core/SoundMgr.js`, `MusicMgr.js`                                                                                                                                                            |
+| `plugins/{WAV,ACM,OGG}Reader`                                                                                                    | `packages/engine/src/plugins/*Reader/` — OGG decode is **engine** side: `OGGReader/vorbisfile.js` supplies `ov_open`/`ov_read` over a pure-JS stb_vorbis (`@modplayjs/stb-vorbis`), synchronous as libvorbisfile |
+| `plugins/SDLAudio/*`                                                                                                             | `packages/engine/src/plugins/SDLAudio/{SDLAudio.js,ChannelManager.js,RingBuffer.js}` — the driver, against the `Mix_*` API                                                                                       |
+| `plugins/NullSound/*`                                                                                                            | `packages/engine/src/plugins/NullSound/NullSound.js` — the driver boot installs when no device exists                                                                                                            |
+| `plugins/OpenALAudio/*`                                                                                                          | `packages/engine/src/plugins/OpenALAudio/OpenALAudio.js` — a metadata-only stub (8 lines: the header comment, no implementation); no host installs it, and GemRB's OpenAL driver has no port                     |
+| the SDL_mixer library itself                                                                                                     | `packages/sdl/src/SDL_mixer.js` (`Mix_PlayChannel`/`Mix_Volume`/`Mix_VolumeChunk`/`Mix_FadeOutChannel`/`Mix_SetPosition`/channel reservation)                                                                    |
+| `Interface::AudioDriver`                                                                                                         | `setAudioDriver(...)` in `packages/engine/src/boot.js` — `initAudioDriver` builds `SDLAudioBackend` from the host audio API, or `NullSound` headless                                                             |
+| the browser's audio device                                                                                                       | `packages/platform-web/src/sdl-audio.js` (`createSDLAudio`): a Web Audio `ScriptProcessorNode` as SDL's device, 22050 Hz, one output gain at 25%                                                                 |
 
 This mirrors the video split (SDLVideo plugin ↔ canvas `VideoService`), so the
 web adapter is the browser's "SDL driver" — not a deviation (rule 13/14).
@@ -114,10 +114,17 @@ each reader claims its own bytes (`ACMReader.cpp:18–27`, `OGGReader.cpp:61–6
 sounds are _OGGReader's_, not ACMReader's — a port that tries ACM first must not report
 the miss.
 
-Port: `plugins/OGGReader/OGGReader.js` ports the Import stage only (signature,
+Port: `plugins/OGGReader/OGGReader.js` ports the Import stage (signature,
 identification-header `channels`/`sampleRate`, and `ov_pcm_total` = the granule position
-of the last set page, `samples = frames * channels`, `OGGReader.cpp:86–107`); the
-`ov_read` sample loop is the host decode seam. `soundDurationMs` (`boot.js`, exported and unit-tested) dispatches by these same
+of the last set page, `samples = frames * channels`, `OGGReader.cpp:95–120`) **and** the
+sample loop: `readSamples` drives `ov_read` (`OGGReader.js:179–196`), whose libvorbisfile
+semantics — LE int16, round-half-to-even, clamp — live in the engine-side shim
+`OGGReader/vorbisfile.js` (`ov_read` at `:132–150`) over `@modplayjs/stb-vorbis`. There is
+no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
+boundary is the **device** only. Pinned by
+[the decode test](../../../tests/presentation/audio.decode.test.js).
+`soundDurationMs` (`boot.js:2525`, exported and unit-tested in
+`packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE
 sound before r1630 (voice waits, ambient chaining).
@@ -218,7 +225,9 @@ It is recorded here so nobody re-plans the same items.
   cache predicate must be true = free (OpenAL law) — oracle-internal inconsistency,
   recorded in found-issues.md (ad-hoc 2026-12-01); the port follows the OpenAL law.
 - MusicLoop thread → per-frame `tick(now)` (r1190); weak_ptr → finished-check
-  (r1187); host decode async (platform boundary).
+  (r1187). Decode is synchronous and in-engine, on the thread that asks for samples:
+  upstream decodes on its audio thread, the port on the calling frame. That is the whole
+  difference — there is no async host decode.
 
 ## Records voice picker
 

@@ -153,7 +153,7 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2124–2136`, `CharAnimations.cpp:1784–1798`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2190–2193`, `CharAnimations.cpp:1864–1867`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:9915–9940`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:9915–9944`,
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
@@ -276,9 +276,11 @@ the archive, so no engine (GemRB included) can show these actors in this
 install. `chitin.key` lists 33 archives; disk has 31 — the 2 other
 mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
-not the KEY size). The full-retail install resolves all of these. The host
-logs each affected actor (`sprite-nobody` / `sprite-nobam` WARNINGs carry
-area + position, per actor) instead of failing silently.
+not the KEY size). The full-retail install resolves all of these. The engine logs each affected
+actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
+once per part (`core/CharAnimations.js:837–845` ≡ `CharAnimations.cpp:962`,
+verbatim upstream) — and
+returns no animation for that part instead of failing silently (rule 12).
 
 ### animID with no avatar row (`CharAnimations.cpp:615–641`)
 

@@ -48,7 +48,7 @@ All three lists are compared with the port's in
 the minimap below through a recording video seam: a dropped importer arm, a changed
 `ControlType` value or a lost `drawSelf` fails there rather than in a screenshot.
 
-## GUIAnimation (core/GUI/GUIAnimation.cpp:9–82, GUIAnimation.h:17–126)
+## GUIAnimation (core/GUI/GUIAnimation.cpp:9–82, GUIAnimation.h:17–122)
 
 - **`Next(time)`**: if `HasEnded() === false`, `current = GenerateNext(time)`;
   return `current`. Once ended, the animation is frozen — the class never
@@ -291,12 +291,12 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 
 ## DI seams (no globals, rule 11)
 
-| GemRB global                               | JS seam                                                                                      |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:100)                                        |
-| `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                   |
-| `gamedata->GetTextFont()` label fallback   | host-injected `services.getButtonFont` via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
-| `core->GetGUIFPS()` cycle advance          | host frame loop → `globalColorCycle.advanceTime` (Interface.cpp:1061)                        |
+| GemRB global                               | JS seam                                                                                                                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:100)                                                                                                 |
+| `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
+| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6502`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
+| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:4803` ≡ Interface.cpp:1061)                                      |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 
@@ -314,8 +314,9 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
    `ScreenSize()`), seeded at ctor (cpp:53) and re-synced from the live video
    size at every `drawWindows` top.
 
-Host HUD anchors: OptionsWin `Left|Vmid` (MessageWindow.py:52/54), PortraitWin
-`Right|Vmid` (PortraitWindow.py:255). Event-space counterpart: dispatch `pos`
+HUD window anchors (GUIScript `SetWindowPos` rows, not host layout): OptionsWin
+`Left|Vmid` (MessageWindow.py:52/54), PortraitWin `Right|Vmid`
+(PortraitWindow.py:255). Event-space counterpart: dispatch `pos`
 is screen-absolute; `Window::DispatchEvent`/`hitTest` convert once
 (Window.cpp:515).
 
@@ -365,8 +366,10 @@ shared helpers are `OptSlider`, `OptCheckbox`, `OptButton` and `OptBuddyLabel`
 (`GUIOPTControls.py:69–99`). A press XORs bit 0 and refreshes SELECTED versus
 UNPRESSED; the buddy label carries the same tooltip and help Click action.
 Defaults are `Always Dither=0`, `Gore=0`, `Infravision=1`, `Weather=1`, and
-`Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`), also
-used by the host's configuration persistence.
+`Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`). The
+same dictionary is what `Interface.saveConfig` writes back
+(`Interface.js:1758` ≡ `Interface.cpp:2384–2425`); the host only supplies the
+filesystem.
 
 Button 51 is authored for BG2/EE with strref 816 ("Assign Keys") and a real
 Click action (`GUIOPT.py:326–327`). Upstream's target only prints a TODO and

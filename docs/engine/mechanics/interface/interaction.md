@@ -175,8 +175,8 @@ door outlines. The port combines them with GemRB's Alt and touch draw flags
 outlines even if an authored page has taken keyboard focus.
 Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
 `ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
-`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:976`), which puts the band far outside
-the canvas — the browser window edge is not the screen edge. The engine default is 5
+`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:977`), which puts the band far outside
+the world viewport — the browser window edge is not the screen edge. The engine default is 5
 (`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
 move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`
 upstream, so `-1e7` is a value only the port's number type can carry.) Input is ignored in
@@ -203,10 +203,13 @@ current action cursor (`GameControl.cpp:1256–1282,2652–2658`). The game-wind
 override for item drags and scroll arrows takes precedence over the hover
 cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`;
 the full draw rule, including "no arrow while a text hint is up", is §8).
-The interim host cursor surface uses the sprite hotspot and lets inputs reach the
-underlying control. Doors, containers and discovered traps retain their engine
-outline rules (`GameControl.cpp:466–554`). The host also outlines a hovered
-clickable information or travel region, as requested.
+The canvas keeps `cursor: none` so the browser's arrow cannot double the engine arrow:
+`SDLVideo.js:216` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
+(`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
+`packages/platform-web/src/sdl-video.js:143–144`). Doors, containers and discovered traps keep their engine outline
+rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2267–2287`,
+a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
 `Actor::CommandActor`, which clears previous actions and the path
@@ -320,16 +323,19 @@ The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226�
 `Item.h:123 ieStrRef Tooltip`); worldmap points of interest use `WorldMap.h:66 GetTooltip`. **No
 world-space actor tooltip exists anywhere upstream.**
 
-**Host stand-ins to delete (rule 13):** the browser-native `title=`/`aria-label` hint on CHUI buttons
-(`apps/game/gui-window.js`) still stands in for `DrawTooltip`. The host's DOM cursor canvas is **gone**
-(r1058): `DrawCursor` is the visible path, the canvas keeps `cursor: none` so the browser arrow does not
-double the engine arrow, and `GameControl::SetTargetMode` installs the action cursor on the portrait window
-as upstream does. The remaining host-side cursor resolver (`boot.js getGameCursor`) survives only for the
-interim DOM chrome panes and retires with them; since r1461 it resolves nothing of its own — it reads the
-game window's `View::cursor`, the one channel upstream uses for both the dragged item
-(`Interface.cpp:3155`) and the scroll cursors (`GameControl.cpp:439`), and that `DrawCursor` reads before
-any hovered window (`WindowManager.cpp:503–510`). Together these stand-ins were exactly why a hint read as
-unreadable — the host painted the arrow straight through the hint that upstream would have replaced.
+**Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
+stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window.js` sets no
+`title`/`aria-label` on a control, and the tooltip a player sees is
+`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:631`, reached from `drawWindows`
+`:482` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
+`DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
+`SDLVideo.js:216` disables the browser cursor so it cannot double the engine arrow.
+
+One interim seam survives inside the engine and now has **no caller**:
+`boot.js getGameCursor` (`packages/engine/src/boot.js:8752–8774`) is documented as the
+"interim host seam" for chrome panes that no longer exist — no file under `apps/` calls it
+(only `packages/engine/test/gui-hud.test.js` does). Per rule 13's port order it should be
+deleted with its two tests, or re-pointed at the caller it claims to serve.
 
 ## 6. Door targets (round 73)
 

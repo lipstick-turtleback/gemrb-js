@@ -48,7 +48,9 @@ facade. The values come in three shapes, and the shape decides how the call is m
 | bare reference `Name: someFunction` |      39 | same, through the referenced exported function of the same module |
 | string `Name: "seamName"`           |      64 | `callAlias` resolves `svc["seamName"]` per call (`:4798–4811`)    |
 
-The string form exists because the facade is built by the host, not by this module: the seam is
+The string form exists because the facade is assembled elsewhere, not by this module: `boot.js`
+builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:6977`) and the host
+may add hook keys only inside `guiHooks.windowServices`. The seam is
 looked up when the script calls, and a facade without it logs
 `ERROR … the facade has no '…' seam; the call does nothing` rather than becoming a silent no-op
 (`:4798–4811`, mirroring upstream's `Missing function: {} from {}` at

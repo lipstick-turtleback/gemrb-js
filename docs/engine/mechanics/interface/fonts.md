@@ -149,9 +149,11 @@ glyph, the 1024 px page break, the `STATES` lift and the shared-sprite alias.
 - `getFont` miss logs at DEBUG (upstream silent; rule 12 marked addition);
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully even though only the BAM plugin exists;
-- the host's interim `peekBamFont` seam in `apps/game/gui-window.js` now falls
-  back to the BAM cache **after** the engine map, and retires entirely when the
-  `Font::Print`/`RenderText` draw port lands (engine-drawn text, no DOM labels).
+- the host's `getFont` resolver in `apps/game/gui-window.js:251` asks the engine
+  map first and only then falls back to `cache.peekBamFont` — a **resolver**
+  seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
+  landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the
+  fallback changes nothing about what a glyph looks like.
 
 ## The draw layer: Print → RenderText → RenderLine → drawGlyph (r1016)
 

@@ -70,13 +70,16 @@ resize law below, not the CHU/geometry code.
 ## CHU pack selection (GetWindowPack)
 
 `GUICommon.GetWindowPack` resolves the GUI window name from the **video
-driver dimensions** — in the browser that is the stage canvas's client size —
+driver dimensions** — in the browser that is the SDL window's size, which
+`apps/game` states as a fixed 1024×768 video mode (`apps/game/main.js:405–422`,
+`getStats().screenSize`), not the CSS size of the stage —
 and probes CHU existence (`GUICommon.py:21–71`). EE ladder:
 `h≥1500 && GUIW20 → GUIW20; h≥768 && w≥1920 && GUIW19 → GUIW19;
 h≥768 && w>1200 && GUIW13 → GUIW13; else GUIW10`; classic games use
-`GUIW08`/`GUIW`. The host passes `stage.clientWidth/Height` plus
-`gameData.exists(name, IE_CHU_CLASS_ID)` as the probe seam, so a demo disc
-lacking `GUIW13/19/20` lawfuly falls to `GUIW10`.
+`GUIW08`/`GUIW`. The host passes `canvas.width/height` (the backing store the
+SDL window set, i.e. the video mode) plus `gameData.exists(name, IE_CHU_CLASS_ID)`
+as the probe seam (`apps/game/main.js:842–847`), so a demo disc lacking
+`GUIW13/19/20` lawfully falls to `GUIW10`.
 
 ## Message-window background (MWinBG)
 
@@ -150,7 +153,7 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:540–581`,
+The port keeps the whole state machine (`core/GUI/TextArea.js:540–612`,
 `GUIScripts/MessageWindow.js:193–200`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../../tests/interface/message-window-and-action-bar.queue.test.js).
@@ -319,12 +322,15 @@ control-status bit — there is no per-window visibility API in play.
   aliases survive; `GetViews`-empty gets a DEBUG log (rule 12). `CommonWindow.js`
   owns the keymap rows (`ToggleGUIHidden` ← Hide Interface, `PortraitPanePress`
   ← Right Interface, `MessageWindow.ToggleMenuWindow` ← Left Interface) and
-  `AddScrollbarProxy`. The host no longer guesses: the 100 ms HUD poll just
-  mirrors `View::Invisible` of each pane window onto the DOM layer.
+  `AddScrollbarProxy`. The host no longer guesses: `WindowManager.drawWindows` itself
+  skips a pane whose `View::Invisible` (or invalid frame) is set
+  (`WindowManager.js:388` ≡ `View.cpp:136–143`), and the pane appears on the HUD
+  canvas only through that draw.
 
 ## Host seams (platform)
 
-- SV dimensions = host stage client size (GetWindowPack input).
+- SV dimensions = the video mode the host states (1024×768 here, the
+  `getWindowPack` input); the CSS stage may be any size.
 - `getBackgroundSprite` = `cache.peekMosSprite`, `getAnimationFactory` =
   `cache.peekBamFactory` (MWinBG MOS probe + GetSprite BAM path).
 - `hasResource` = `gameData.exists(name, IE_MOS_CLASS_ID, true)` — MWinBG's
