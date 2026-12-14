@@ -1,6 +1,6 @@
 # Game profiles, detection and expansion checks
 
-[Executable tests](../../../tests/runtime/game-profiles.test.js) · [Installation census](../../../tests/runtime/game-profiles.install.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
+[Executable tests](../../../tests/runtime/game-profiles.test.js) · [Installation census](../../../tests/runtime/game-profiles.install.test.js) · [INI census](../../../tests/runtime/game-profiles.ini.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
 
 **Question.** Given a configuration, an installation and available resources, which behavior should run? Preserve four independent answers. A game can share another game's window layout while loading its own tables and campaign.
 
@@ -111,7 +111,7 @@ The [executable tests](../../../tests/runtime/game-profiles.test.js) pin this ta
 
 GemRB uses the engine_name entry to locate home overrides (`core/Interface.cpp:217–251`). Start at the user profile root. Stop this home branch if the root is empty or the installation lacks engine.lua. Read the first line containing engine_name and extract its double-quoted value using the line scanner. For an empty result or failed open use the folder named `Infinity Engine - Enhanced Edition` and attempt to create it. For a nonempty name append it directly. Require an existing directory before setting GameProfile. An invalid home path does not choose a different GameType.
 
-Look up game-specific GUI modules before generic modules. Never use the GUI alias to select the data overlay. GemRB `GUIScript.cpp:13220–13233`, `Interface.cpp:342–347` and `Interface.cpp:388–402`. The table below describes the JS maps, including missing per-type entries. Shared sources still apply.
+Look up game-specific GUI modules before generic modules. Never use the GUI alias to select the data overlay. GemRB `GUIScript.cpp:13220–13233`, `Interface.cpp:342–347` and `Interface.cpp:393–402`. The table below describes the JS maps, including missing per-type entries. Shared sources still apply.
 
 | Type  | GUI directory | High-priority port override      | Low-priority port tables                          |
 | ----- | ------------- | -------------------------------- | ------------------------------------------------- |
@@ -142,16 +142,19 @@ this page as payload bytes; a directory's `du` figure is block-rounded and is no
 
 The low-priority column carries the behaviour. Classic IWD's pack is 387 files / 430 362 B
 payload (384 of them absent from `shared`, which holds no `gemrb.ini` at all), and
-`unhardcoded/iwd/gemrb.ini` differs from `bg2`'s in **51 of 112 keys** — `INIConfig`
+`unhardcoded/iwd/gemrb.ini` differs from `bg2`'s in **49 of the 112 keys** both files name — `INIConfig`
 `icewind.ini` vs `baldur.ini` (`iwd/gemrb.ini:53`, `bg2/gemrb.ini:53`), `StepTime` 637 vs 566
 (`iwd/gemrb.ini:61`), `MaxFXOpcode` 265 vs 317 (`iwd/gemrb.ini:64`), `TextScreenSpeed` 100 vs 175
 (`iwd/gemrb.ini:67`), `WindowTitle` (`iwd/gemrb.ini:70`), `HasEXPTABLE` 1 vs 0 (`iwd/gemrb.ini:105`),
 `HasSongList` 0 vs 1 (`iwd/gemrb.ini:114`). HoW's own is 390 files / 340 475 B payload: 372 of the
 386 names it shares with `iwd` are byte-identical and 14 differ, its `gemrb.ini` differs from
-`bg2`'s in 49 of 111 keys and from `iwd`'s in 5: `MovieFont` `NORMAL` vs `REALMS2`
+`bg2`'s in 49 of its own 111 keys and from `iwd`'s in 5: `MovieFont` `NORMAL` vs `REALMS2`
 (`how/gemrb.ini:43`), `MaxFXOpcode` 296 vs 265 (`how/gemrb.ini:64`), `WindowTitle` "Icewind
 Dale: Heart of Winter" (`how/gemrb.ini:70`), `HasSpecificDamageBonus` 1 vs 0
-(`how/gemrb.ini:116`) and `SelectiveMagicRes` 1 vs 0 (`how/gemrb.ini:148`). Its clock reads
+(`how/gemrb.ini:116`) and `SelectiveMagicRes` 1 vs 0 (`how/gemrb.ini:148`); iwd also has `DamageInnocentRep = 1`
+(`iwd/gemrb.ini:161`), which how's file omits. The three counts are re-derived by [the INI census](../../../tests/runtime/game-profiles.ini.test.js),
+which reads the files through the engine's own INI reader (`INIImporter.cpp:12–58`) rather than
+diffing text, so a diff's line count cannot stand in for a key count. Its clock reads
 `7/70/100/75` where `bg2` reads `6/60/100/150` ([the clock](clocks.md)). Pinned by
 [the IWD profile test](../../../../packages/engine/test/iwd-profile.test.js) and [the HoW profile
 test](../../../../packages/engine/test/how-profile.test.js), each including the byte-identical

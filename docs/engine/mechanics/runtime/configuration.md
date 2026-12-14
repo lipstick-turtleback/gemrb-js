@@ -15,16 +15,18 @@ After detection, [game features and profile defaults](game-features.md) apply th
 
 ## 1. The settings struct (`core/InterfaceConfig.h:37–117`)
 
-`struct CoreSettings` is a plain aggregate: paths (`path_t`, four of them with a relative default such
+`struct CoreSettings` is a plain aggregate: paths (`path_t`, nine of them with a relative default such
 as `GameDataPath = "data"`), strings (`GameType = "auto"`, `Encoding = "default"`,
 `VideoDriverName = "sdl"`, `AudioDriverName = "openal"`, `ScaleQuality = "best"`), integers
 (`Width = 640`, `Height = 480`, `Bpp = 32`, `MaxPartySize = 6`, `GUIEnhancements = 23`,
-`DoubleClickDelay = 250`, `ActionRepeatDelay = 250`, the five gamepad fields) and booleans
+`DoubleClickDelay = 250`, `ActionRepeatDelay = 250`, the five gamepad fields, `SaveAsOriginal = 1`
+— an `int` with a flag's meaning, `:99`) and booleans
 (`CheatFlag = true`, `Logging = true`, `KeepCache = false`, `MultipleQuickSaves = false`,
-`UseAsLibrary = false`, `SaveAsOriginal = 1`, `CaseSensitive` **true on non-WIN32 and false on WIN32**
+`UseAsLibrary = false`, `CaseSensitive` **true on non-WIN32 and false on WIN32**
 — `:60–62`). Two path lists carry six CD slots (`MAX_CD = 6`, `:24`) and `ModPath`; `vars` is the
 leftover dictionary of every key the loader did not consume (`InterfaceConfig.h:116`, filled at
-`InterfaceConfig.cpp:354–357`).
+`InterfaceConfig.cpp:354–357`). The nine relative defaults and `SaveAsOriginal`'s integer type are
+read back by [the executable tests](../../../tests/runtime/configuration.test.js).
 
 **Law:** the struct's defaults are what holds when the user's `gemrb.cfg` is silent, so they are
 behaviour, not decoration — `MaxPartySize = 6` and `CheatFlag = true` are rules the player sees. The

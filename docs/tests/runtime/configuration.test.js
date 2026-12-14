@@ -112,3 +112,44 @@ test("CDn: given, it is exploded on the separator and resolved; absent, two path
 	);
 	assert.equal(built.CD.length, 6, "MAX_CD = 6 (InterfaceConfig.h:24)");
 });
+
+test("nine `path_t` fields keep relative defaults; SaveAsOriginal is an int (:38–46, :99)", () => {
+	const c = loadFromDictionary(cfgOf({}), quiet);
+	assert.deepEqual(
+		[
+			"GamePath",
+			"GameDataPath",
+			"GameOverridePath",
+			"GameSoundsPath",
+			"GameScriptsPath",
+			"GamePortraitsPath",
+			"GameCharactersPath",
+			"GameLanguagePath",
+			"GameMoviesPath",
+		].map((key) => c[key]),
+		[
+			".",
+			"data",
+			"override",
+			"sounds",
+			"scripts",
+			"portraits",
+			"characters",
+			"lang/en_US",
+			"movies",
+		],
+		"the nine relative path defaults (`InterfaceConfig.h:38–46`)",
+	);
+	assert.equal(
+		c.CachePath,
+		"./Cache2",
+		"the cache path is relative too, but it is not a game path",
+	);
+	assert.equal(
+		typeof c.SaveAsOriginal,
+		"number",
+		"an `int` with a flag's meaning (`:99`), not a bool",
+	);
+	assert.equal(c.SaveAsOriginal, 1);
+	assert.equal(typeof c.CheatFlag, "boolean", "its neighbour in the struct IS a bool (`:91`)");
+});
