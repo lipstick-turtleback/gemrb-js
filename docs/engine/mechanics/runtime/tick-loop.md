@@ -8,12 +8,12 @@ Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between
 
 | Name                      | Value    | Where                    | Meaning                                                      |
 | ------------------------- | -------- | ------------------------ | ------------------------------------------------------------ |
-| script stagger            | 16 ticks | `Scriptable.cpp:187`     | each actor reaches its phase every 16 local updates          |
+| script stagger            | 16 ticks | `Scriptable.cpp:191`     | each actor reaches its phase every 16 local updates          |
 | `TriggerCountdown`        | 5        | `Scriptable.cpp:264–271` | pending events arm before the same pass decrements           |
-| `IdleTicks` threshold     | 15       | `TickScripting`          | request evaluation when IdleTicks exceeds 15                 |
-| `MAX_SCRIPTS`             | 8        | `Scriptable.h`           | script slots                                                 |
+| `IdleTicks` threshold     | 15       | `Scriptable.cpp:211`     | request evaluation when IdleTicks exceeds 15                 |
+| `MAX_SCRIPTS`             | 8        | `Scriptable.h:41`        | script slots                                                 |
 | `MAX_MAPS_LOADED`         | 1        | `Game.cpp:67`            | resident count above which the script pass attempts eviction |
-| `CombatCounter` set value | 150      | `Game.cpp`               | ticks of "recent combat" after an attack                     |
+| `CombatCounter` set value | 150      | `Game.cpp:1619`          | ticks of "recent combat" after an attack                     |
 
 ## 2. Host loop (per frame)
 
@@ -27,7 +27,8 @@ Use the [ruleset time table](clocks.md#ruleset-time) for the distinction between
 2. **Quit-pending drain** — `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags()`
    (`:1041–1043`).
 3. **Events, only when a game control exists** — `if (EventFlag) HandleEvents()`, then
-   `HandleGUIBehaviour(gamectrl)` **unconditionally** (`:1045–1051`).
+   `HandleGUIBehaviour(gamectrl)` on every gamectrl frame regardless of
+   `EventFlag` (`:1045–1051`).
 4. **Clock sample and the tick gate** — `time = GetMilliseconds()`; the tick is due when
    `time - lastGameUpdate >= 1000 / Time.ticksPerSec` (`:1053–1056`), i.e. 66 ms at the
    default 15 ticks per second.
@@ -87,7 +88,7 @@ gets the law wrong — each one is what the retired sim did, and each produced a
 | **Charmed throttle**: `STATE_CHARMED && IdleTicks < 5` vetoes needsUpdate (Scriptable.cpp:254–257)                                                                                                                                                                                                                                                                                                   | missing                         | ported (state bit 0x2000, ie_stats.h:101)                                                                                                                                                         |
 | **SUMMONDISABLE** joins CASTERHOLD in the evaluation pause (Scriptable.cpp:306–307, IE_SUMMONDISABLE 150 ie_stats.h:416)                                                                                                                                                                                                                                                                             | CASTERHOLD only                 | both stats                                                                                                                                                                                        |
 | **ST_TRAVEL regions exempt from TRAP_DEACTIVATED**: `wasActive = !(Flags & TRAP_DEACTIVATED) \|\| Type == ST_TRAVEL` (Map.cpp:595–604; raw ARE type 2 ≡ ST_TRAVEL 3, AREImporter.cpp:2118)                                                                                                                                                                                                           | deactivated travel silenced     | exempt                                                                                                                                                                                            |
-| **Mid-pass area departure**: an actor moved to another area by the area script no longer scripts from this side (Map.cpp:489–490)                                                                                                                                                                                                                                                                    | missing                         | `a.map !== this` skip                                                                                                                                                                             |
+| **Mid-pass area departure**: an actor moved to another area by the area script no longer scripts from this side (Map.cpp:488–489)                                                                                                                                                                                                                                                                    | missing                         | `a.map !== this` skip                                                                                                                                                                             |
 | **Bookkeeping precedes suppression**: the countdown arm, `IdleTicks = 0`, JUSTDIED burn and countdown decrement run on EVERY evaluated pass, BEFORE ExecuteScript's cutscene/IF_NOINT/CASTERHOLD/SUMMONDISABLE/dialog suppressions return early (Scriptable.cpp:264–271 vs :278–340)                                                                                                                 | suppressions skipped it         | restructured to the upstream order (held/cutscene actors drain + finish dying)                                                                                                                    |
 
 The current [Game.updateScripts](../../../../packages/engine/src/core/Game.js) handles combat transitions, music selection and the death window. [GlobalTimer](../../../../packages/engine/src/core/GlobalTimer.js) calls the area comment check only when the party banter check fails. For replay, [record the random requests](random-draws.md) in execution order.
@@ -105,7 +106,7 @@ selected-party map handling (`Interface.cpp:1892–1912`). The pass itself:
    a soft switch. On other ticks, silence accumulates until one round of
    silent ticks has elapsed and requests a soft switch. Music playback and
    combat transitions leave the partial silence count in place
-   (`Game.cpp:1576–1596,1614–1629`).
+   (`Game.cpp:1576–1596,1616–1629`).
 3. Decrements positive state-override and banter timers. Above the resident
    limit it attempts eviction over forward indexes using the initial count.
    When deletion shifts a map into the just-visited slot, that map waits for

@@ -144,7 +144,7 @@ folder handle or browser-storage copy.
   on/off is gated by CUTSCENE.
 - **State.** Party join/leave, area changes, doors, regions and pause are MESSAGE.
   SetVariable is a DEBUG trace gated by VARIABLES. An invalid variable scope is a
-  WARNING (`GSUtils.cpp:1792`).
+  WARNING, gated by the `VARIABLES` debug bit (`GSUtils.cpp:1792–1793`).
 - **Combat.** The upstream `Log(COMBAT, "Actor"/"Attack", …)` lines in
   PerformAttack (`Actor.cpp:7382–7664`) and DisplayCombatFeedback (`:4604`,
   `:4658`, `:4671`) carry roll/damage data. Death is a COMBAT line (port addition).

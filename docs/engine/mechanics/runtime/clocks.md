@@ -69,8 +69,8 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 | Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:765,828`    |
 | Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:633`        |
 | Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:966`        |
-| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1781`       |
-| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1663`       |
+| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1787`       |
+| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1667`       |
 | Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1692–1712`  |
 
 Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
