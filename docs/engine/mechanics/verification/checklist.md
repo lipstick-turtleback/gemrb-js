@@ -42,16 +42,21 @@ are cached by URL, so they execute once.
 2. Keep `_blobs_/gemrb-master` read-only. Use the existing specs for
    rules already traced. Open upstream source when a claim is missing,
    suspect, or tied to a different revision. Cite paths relative to
-   `gemrb/`, with function names and line ranges. Four gates in
-   `npm run check` hold the citation itself: `scripts/check-spec-cites.mjs`
-   rejects a named cite whose file is not in the oracle or whose span
-   leaves it; `scripts/check-spec-bare-cites.mjs` rejects a bare span with
-   no file named where the reader can see it, one past the end, or one
-   whose first or last line is blank; `scripts/check-doc-links.mjs`
+   `gemrb/`, with function names and line ranges. `npm run check` holds the
+   citation itself: `scripts/check-spec-cites.mjs` rejects a named cite
+   whose file is in neither the oracle nor the port, or whose span leaves
+   it; `scripts/check-spec-bare-cites.mjs` rejects a bare span that is one
+   past the end of every candidate file or lands on a blank line in all of
+   them, and prints — without failing on — one with no file named where the
+   reader can see it; `scripts/check-span-edges.mjs` rejects a named span
+   whose first or last line is blank, or whose range ends on a comment that
+   neither leads nor trails the body it bounds; `scripts/check-doc-links.mjs`
    resolves every relative link and heading anchor; and
    `scripts/check-doc-commands.mjs` resolves every `npm run` name and
-   `scripts/*.mjs` path. They prove a cite is _resolvable_, never that the
-   cited line says what the sentence claims — that stays your job.
+   `scripts/*.mjs` path. The port's own comments answer to the same law
+   through `scripts/check-oracle-cites.mjs` and `scripts/check-bare-cites.mjs`.
+   They prove a cite is _resolvable_, never that the cited line says what
+   the sentence claims — that stays your job.
 3. Trace each case from the ordinary entry point to the state it changes.
    For example, exercise the browser Attack command, the BCS action
    queue, and the eventual hit or miss. Direct invocation is useful
@@ -109,8 +114,11 @@ Use [character creation](../characters/character-creation.md),
       and starting equipment by campaign. Record absent demo tables and
       test fallbacks separately.
 - [ ] **NEW-04 Placement.** Trace `START` → `STARTARE` and
-      `STARTPOS`, using slot minus one. Verify normal demo slot 1 is
-      AR0602, (3741, 2801), south. Test a different slot, missing rotation,
+      `STARTPOS`: `START`'s row selects the XPOS/YPOS/AREA _labels_,
+      `STARTPOS` is read by those row labels and column `slot − 1`
+      (`core/Game.cpp:395–396` is `ip = InParty - 1`), and `STARTARE` by the
+      AREA label whose first cell is the area. Verify normal demo slot 1
+      is AR0602, (3741, 2801), south. Test a different slot, missing rotation,
       preview, named entrance, and save restore separately.
 - [ ] **NEW-05 Opening.** Boot without an explicit area. Follow the
       authored cutscene, Dimension Door, Disintegrate, Imoen dialogue,
@@ -329,7 +337,7 @@ there is exactly one place for each kind of record (AGENTS.md rule 7):
   file (`FIXED_CEILING` is 0, since a fixed row moves to the archive verbatim in the
   round that fixes it). It counts through floors
   (1496 rows across live + archive, 1444 in the archive), so a parse that stops seeing
-  rows fails instead of reporting a clean ledger (`scripts/check-found-issues.mjs:37–38,122,136–166`).
+  rows fails instead of reporting a clean ledger (`scripts/check-found-issues.mjs:37–38,95–107,122–166`).
 - **A choice the audit forced** (a deviation, a port decision, a data-layout
   answer) is a dated entry in [decisions](../../decisions.md).
 - **Progress** is never written here: it lives in the generated
