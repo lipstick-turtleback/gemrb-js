@@ -13,6 +13,7 @@ decision log is [decisions.md](../decisions.md).
 
 Each summary sits beside its folder of supporting reports.
 
+- [audit-universal-engine-2026-12-14](audits/audit-universal-engine-2026-12-14.md) · [supporting reports](audits/audit-universal-engine-2026-12-14/)
 - [audit-code-review-wave15-2026-12-06](audits/audit-code-review-wave15-2026-12-06.md) · [supporting reports](audits/audit-code-review-wave15-2026-12-06/)
 - [audit-parity-2026-12-05](audits/audit-parity-2026-12-05.md) · [supporting reports](audits/audit-parity-2026-12-05/)
 - [audit-parity-wave14-2026-12-05](audits/audit-parity-wave14-2026-12-05.md) · [supporting reports](audits/audit-parity-wave14-2026-12-05/)
