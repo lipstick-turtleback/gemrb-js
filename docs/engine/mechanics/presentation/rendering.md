@@ -1,6 +1,6 @@
 # Rendering the game world
 
-[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [The 8-bit palette shade as pixels](../../../tests/presentation/rendering.grey-palette.test.js) · [Entry 0, keyed vs no-key](../../../tests/presentation/rendering.shade-palette.test.js) · [EE water vs upstream as pixels](../../../tests/presentation/rendering.water.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
+[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [The 8-bit palette shade as pixels](../../../tests/presentation/rendering.grey-palette.test.js) · [Entry 0, keyed vs no-key](../../../tests/presentation/rendering.shade-palette.test.js) · [EE water vs upstream as pixels](../../../tests/presentation/rendering.water.test.js) · [Who greys under a pause](../../../tests/presentation/rendering.pause-tint.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
 
 How an area is drawn, layer by layer, and where the port departs from GemRB to
 render the original data correctly. This page is the maintained source for rendering
@@ -41,7 +41,8 @@ by `WEDImporter.cpp:58` into a field its own header marks "currently unused"
 (`WEDImporter.h:20`) and never used.
 
 The port composes a layered cell whose primary is 32-bit the way NearInfinity's
-`TilesetRenderer.drawTileBlended` does per pixel:
+`TilesetRenderer.drawTileBlended` does per pixel — its four branches are
+`TilesetRenderer.java:934–962`, and they are the four rows below:
 
 | primary | secondary | shown                                     |
 | ------- | --------- | ----------------------------------------- |
@@ -71,10 +72,10 @@ secondary-only hole in the next, an empty hole in the third
 | both clear                   | `0, 0, 127`              | `0, 0, 255` (water)   |
 
 The upstream column is the artefact: a 50 % water sheet over the whole square, so even
-opaque terrain reads half blue. Pinned by `r2334-ee-water-grey.test.js` (pixel results
-through the SDL driver), by `rendering.water.test.js` (the contrast above, the branch
-predicate — `format.Bpp > 1`, a slot-1 animation, `LAYERED_WATER_TILES` — and the three
-blits with their flags), and checked live in AR0300. Records: WATER-1,
+opaque terrain reads half blue. Pinned by the pixel results of
+`packages/engine/test/r2334-ee-water-grey.test.js`, by `rendering.water.test.js` (every
+cell of the table above, the branch predicate — `format.Bpp > 1`, a slot-1 animation,
+`LAYERED_WATER_TILES` — and the three blits with their flags), and checked live in AR0300. Records: WATER-1,
 [audit](../../archive/audits/audit-ee-water-grey-2026-12-12.md).
 
 ## Grey and sepia (pause, Time Stop, dreams)
@@ -82,12 +83,18 @@ blits with their flags), and checked live in AR0300. Records: WATER-1,
 `Map::DrawMap` asks for `BlitFlags::GREY` during a Time Stop, and in EE games also
 while paused (`GFFlags::HAS_EE_EFFECTS` plus `DF_FREEZE_SCRIPTS` folds the pause into
 `timestop`, `Map.cpp:929–932`). It asks for `SEPIA` only when no Time Stop is active and the
-area carries `AF_DREAM` (`Map.cpp:966–970`, the `GREY`/`SEPIA` selection itself). The flag goes to the tile overlays, area animations, piles and
-scripted animations.
+area carries `AF_DREAM` (`Map.cpp:966–970`, the `GREY`/`SEPIA` selection itself). That single
+`flags` word goes to the tile overlays (`Map.cpp:977`), the area animations (`:995–997`), the
+piles (`:1082–1084`) and the scripted animations (`:1112–1114`) — the four places the fold
+reaches.
 
 Actors grey only through `Game::TimeStoppedFor` (`:1056–1060`). So in a real Time Stop
 everyone but the caster and the immune turns grey, while a pause leaves the party in
-colour.
+colour: the pause greys those four layers but never an actor, because a pause names no
+actor to `TimeStoppedFor`. That asymmetry is what
+[`rendering.pause-tint.test.js`](../../../tests/presentation/rendering.pause-tint.test.js)
+pins, driving a real `Map.drawMap` and reading the flags each step receives: `GREY` on the
+overlays and on the area animation, `BLENDED` alone on the unpaused actors of the same frame.
 
 The _other_ flag on the same blit is the day/night/dream tint: `TileOverlay::Draw` ORs
 `COLOR_MOD` in and passes `Game::GetGlobalTint()` (`TileOverlay.cpp:29–35`). That law has two
@@ -114,9 +121,9 @@ modifiers have a fixed order (`:169–185`): `COLOR_MOD` first, then `ALPHA_MOD`
 with a 200 tint: 1 versus 0). Entry 0 has its own law (`:166–168`): `buffer[0]` is copied
 verbatim, and then `startIndex = HasColorKey ? 1 : 0` decides whether the loop runs over it.
 A **keyed** palette therefore never re-reads entry 0: its colour is whatever the file says,
-however the blit is shaded. What keeps the key transparent is the blitter's index test, not
-this rule — a keyed sprite drops its key pixels before the palette is consulted, so the two
-facts are independent. A **no-key** palette re-reads and shades entry 0 like any other entry,
+however the blit is shaded. What keeps the key transparent is SDL's colour-key blit
+(`SDL_SetColorKey`, `SDLSurfaceSprite2D.cpp:93–101`), not this rule — a keyed sprite drops its
+key pixels before the palette is consulted, so the two facts are independent. A **no-key** palette re-reads and shades entry 0 like any other entry,
 so an opaque entry 0 does get tinted and greyed there. The shaded palette is a
 _twin_ (`shadedPalette`), and `NeedToReshade` (`:195–198`) re-shades when the flags, the
 tint or the palette version change — so the next plain blit is in colour again.
@@ -130,13 +137,14 @@ entry in its file colour under GREY (200,100,40 — `startIndex` 1 skipped it), 
 is not drawn at all. The key-1 shape is what makes the keyed half observable: with key 0 the
 blitter drops the pixels first, so shaded or not, nothing shows.
 
-**32-bit sprites — port deviation.** GemRB's default build (`OPENGL_BACKEND=None`) does
+**32-bit sprites — port deviation.** GemRB's default build is `OPENGL_BACKEND=None`
+(`CMakeLists.txt:53`), i.e. the SDL surface path with no shader, and that build does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),
 and only the GL build's shader (`u_greyMode`, `SDL20Video.cpp:478–485`) greys them. On
 EE every floor tile is 32-bit, so a paused EE game turned only its 8-bit animations
 grey. The port's `SDLTextureSprite2D` draws a 32-bit sprite from a twin texture shaded
 with the same formula while the effect is on, and drops the twin as soon as the effect
 ends. Alpha is kept, so transparent pixels stay transparent. Pinned by
-`r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
+`packages/engine/test/r2334-ee-water-grey.test.js` and checked live (AR0300 paused: the whole world greys,
 and its colour returns on unpause). Records: GREY-1,
 [audit](../../archive/audits/audit-ee-water-grey-2026-12-12.md).

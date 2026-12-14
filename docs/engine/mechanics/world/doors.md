@@ -487,6 +487,13 @@ cells of the WED tilemap** whose tile gains a second animation run:
   is just `GetTile(indices)`; otherwise `GetTile(indices, &secondary)`
   (`TISImporter.cpp:54–79`) loads a **parallel single-tile index per cell**
   as the second run, so `secondary` is one tile index, not a list.
+- **The WED door record is 26 bytes (`0x1A`), one per door.** `GetDoorIndices` seeks
+  `DoorsOffset + i·0x1A` and reads, in order: short name 8 B, `DoorClosed` 2 B,
+  `DoorTileStart` 2 B, `DoorTileCount` 2 B, `OpenPolyCount` 2 B, `ClosedPolyCount` 2 B,
+  `OpenPolyOffset` 4 B, `ClosedPolyOffset` 4 B (`WEDImporter.cpp:227–244`). The tile cells
+  are a separate table, reached at `DoorTilesOffset + DoorTileStart·2` and `DoorTileCount`
+  entries long (`:247–249`), so a door's art is a **range of 16-bit tile indices**, not an
+  image — which is why §14's painting is an overlay-cell edit.
 - The tile object is `Tile { anim[2] }` and `GetAnimation() = anim[tileIndex]
 ?: anim[0]` (`Tile.h:18–50`). `Door::ToggleTiles` (`Door.cpp:103–124`)
   writes `tileIndex = State ? !closedIndex : closedIndex` (logical not ⇒ 0/1) on the door's

@@ -111,6 +111,9 @@ test("the same tile through the upstream order paints the 64-px water square ove
 	// The washed terrain: red at half, blue at half — the artefact the deviation removes.
 	assert.deepEqual(at(2, 2), [128, 0, 127, 255], "upstream leaves water over the terrain");
 	assert.deepEqual(at(10, 2), GREEN, "the mask wins where it is opaque");
+	// Both tiles clear: the water at HALFTRANS over the cleared black buffer, which is
+	// the third cell of rendering.md's comparison table.
+	assert.deepEqual(at(18, 2), [0, 0, 127, 255], "the water alone, at half over black");
 	clear();
 });
 

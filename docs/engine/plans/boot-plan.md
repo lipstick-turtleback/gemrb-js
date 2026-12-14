@@ -7,11 +7,11 @@ priority (the mechanical copy continues, but **ordered by what boot needs**).
 
 > **Correction, 2026-11-17, superseded r2281.** At the time of writing the active host
 > started a debug sandbox, not the authored campaign. Since r2281 the default entry is
-> the engine's own start flow: `apps/game/main.js:876–880` runs the armed `Start`
+> the engine's own start flow: `apps/game/chargen-screen.js:53–69` runs the armed `Start`
 > (`Interface.cpp:408`) whenever no dev URL parameter is present, and
 > `apps/game/boot-entry.js:21` sets `pregame` only when there is no `?save=`, `?debug=1`,
 > `?hero=random` or `?chargen=0`. The dev parameters still arm the `DevStart` chain in
-> its place (`apps/game/main.js:896–909`). The authoritative implementation checklist
+> its place (`apps/game/main.js:897–911`). The authoritative implementation checklist
 > for the original opening and the separate debug-party mode is
 > [authored-start-plan.md](authored-start-plan.md). The historical round-936
 > summary below describes the sandbox entry and does not establish current campaign
@@ -35,11 +35,11 @@ A new host drives the **ported engine** (`@grb/engine`) against a real game inst
 ## Explicitly skipped for now (owner)
 
 > **Status, 2026-12-14 — the first two bullets have shipped.** Movies play: the host builds
-> `makeMoviePlayer` from `createWebMovieFactory` (`apps/game/main.js:199`, wired at
-> `:499–503`) over the engine's `BIKPlayer`/`MVEPlayer` plugins. Sound and music play through
+> `makeMoviePlayer` from `createWebMovieFactory` (`apps/game/main.js:200`, wired at
+> `:500–505`) over the engine's `BIKPlayer`/`MVEPlayer` plugins. Sound and music play through
 > the ported `SDLAudio` plugin (`packages/engine/src/plugins/SDLAudio`) and the web device
-> (`createSDLAudio`, `apps/game/main.js:187`, `:505`), with the music loop pausing at
-> `:870–871`. [Decisions](../decisions.md) already records the same correction for
+> (`createSDLAudio`, `apps/game/main.js:188`, `:506`), with the music loop pausing at
+> `:871–872`. [Decisions](../decisions.md) already records the same correction for
 > [authored-start-plan](authored-start-plan.md), which carried the identical stale sentence.
 > The directive below stays as the reason the seams were kept — the audio seam is still the
 > only device-agnostic path — not as the current state. The third bullet is still the rule.
@@ -172,7 +172,7 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 > [SDL compatibility](../mechanics/runtime/sdl-compatibility.md)). The host boots that GUI
 > in `apps/game/gui-window.js:166` (`prepareHudWindowManager`, which attaches `GameControl`
 > as a `gameWin` subview) and `:378` (`openHudCanvas`); dialogue
-> (`apps/game/main.js:811`) and container loot (`:1236–1238`) are engine-drawn windows, not DOM
+> (`apps/game/main.js:815`) and container loot (`:1236–1238`, `:1248`) are engine-drawn windows, not DOM
 > panels. What survives of the round-919 DOM UI is host chrome that only projects engine
 > state (toolbar, status line, debug log) plus the harness pages listed above, which are
 > test tools.
@@ -243,7 +243,7 @@ verification and live use over new transcription.
    chain (window-level mousemove tap + the preview overlays' captured press/move
    dispatch; `DrawCursor` draws the mode cursor, `mechanics/characters/thieving.md`). The World
    Map travel pane (`GUIWMAP:0`) now rides the engine chain: the map page's
-   control 1 opens it (`GUIMA.py:65, 174–182`) and travel runs
+   control 1 opens it (`GUIMA.py:69–70, 176–182`) and travel runs
    `GUIMACommon.MoveToNewArea` through the boot `createMovement` port of
    `GemRB.CreateMovement` (`GUIScript.cpp:2773–2789` — the binding, not
    `Map.cpp`; the Thieving button already rides `setupControls`' action row —

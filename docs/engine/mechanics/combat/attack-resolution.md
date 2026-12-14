@@ -1,6 +1,6 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js) · [Large-creature targets](../../../tests/combat/attack-resolution.large.test.js) · [Pre-roll gates](../../../tests/combat/attack-resolution.gates.test.js) · [Hand sequence](../../../tests/combat/attack-resolution.hands.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js) · [Large-creature targets](../../../tests/combat/attack-resolution.large.test.js) · [Pre-roll gates](../../../tests/combat/attack-resolution.gates.test.js) · [Hand sequence](../../../tests/combat/attack-resolution.hands.test.js) · [Die gates](../../../tests/combat/attack-resolution.die-gate.test.js)
 
 ## From attack order to swing
 
@@ -234,15 +234,26 @@ dormant projectiles written into a save) is the one in
 Lethal ordinary damage runs `Actor::Die` in full, and the order is the
 law: the `REALLYDIED` once-only guard (before anything, including the
 runtime's `services.die` override), the deselect and the death-message
-string, five cure effects (poison, hold, casterhold with parameter 100,
+string, the `Verbal::Die` line and its spatial monster-channel sound
+(`:5624–5629`), five cure effects (poison, hold, casterhold with parameter 100,
 stun, portrait icon 37), the search-map clear, `REALLYDIED|JUSTDIED` set
 and `IDLE` cleared, the `DIE` stance unless the killing blow chunked
 with gore enabled, `GENERAL = GEN_DEAD`, the `die` trigger and
-`SendDiedTrigger`, then the killer's `LastKilled` and `killed` trigger
-with +3 additive morale, the party's `partymemberdied`/`PartyMemberDied`
-and death autopause, reputation from class 155/156 and evil alignment,
-`PM_KILLED`, the `EXTRACOUNT` decrement and the IWD2 plot-critical
-window (`core/Scriptable/Actor.js:4851–4980`; `Actor.cpp:5613–5753`).
+`SendDiedTrigger`, the PST `namelessbitthedust` trigger when the corpse is
+`PC(0)` (`:5673–5675`), then the killer's `LastKilled` — the killer is
+recovered from `objects.LastHitter` when the call passed none (`:5677–5681`),
+so a death with no explicit killer still credits `objects.LastHitter` — the `killed`
+trigger and +3 additive morale **only when the killer actor is not already
+`DEAD|PETRIFIED|FROZEN`** (`:5686–5689`), the party's
+`partymemberdied`/`PartyMemberDied` and death autopause, reputation from
+class 155/156 and evil alignment (only when `ProcessKillXP` granted XP, the
+killer is `EA_CONTROLLABLE` and the game is not in a cutscene). Those three
+indices — 0 for class 155, 3 for class 156, 7 for evil — are `reputati.2da`
+_columns_, read at row `Reputation / 10 − 1` clamped to 0…19
+(`GameData.cpp:672–686`), not rows (`:5699–5715`). `ReleaseCurrentAction` +
+`ClearPath(true)` + `SetModal(None)` (`:5717–5719`), `PM_KILLED`, the
+`EXTRACOUNT` decrement, the IWD2 plot-critical window and the trailing
+`ImmediateEvent()` (`core/Scriptable/Actor.js:4851–4980`; `Actor.cpp:5613–5753`).
 [Death side effects](../../../tests/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the
@@ -253,8 +264,13 @@ stance](../../../tests/combat/attack-resolution.stance.test.js) pins the search-
 clear that runs **before** `REALLYDIED|JUSTDIED` (`Actor.cpp:5653–5656`), and the
 `Gore` + `DAMAGE_CHUNKING` branch that calls `ChunkActor` instead of writing the
 `DIE` stance — the stance is written only when the actor is not already in it
-(`:5665–5670`). Chunky deaths, the fallen-party overlay and the game-over path
-follow the same law.
+(`:5665–5670`). The arms this summary adds beyond the die test — the Die sound,
+the `LastHitter` fallback killer, the alive-killer gate, the three reputation
+gates, the PST `namelessbitthedust` trigger and the
+`ReleaseCurrentAction`/`ClearPath`/`SetModal(None)` trio — are
+[the Die gates](../../../tests/combat/attack-resolution.die-gate.test.js), which also
+asserts `ImmediateEvent()` is the last call. Chunky deaths, the fallen-party
+overlay and the game-over path follow the same law.
 Healing, poisons, regeneration, and their timings are covered under
 [effects](../magic/spellcasting.md#effects-stats-and-duration). Inn rest is a separate
 [recovery path](../items/commerce.md#rooms-and-rest).

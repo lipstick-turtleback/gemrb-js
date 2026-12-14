@@ -1,6 +1,6 @@
 # 7. Dialogue, quests, and advancement
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js) · [Backstab seeding](../../../tests/characters/progression.backstab.test.js) · [CR grid fill](../../../tests/characters/progression.crtable.test.js) · [Levels, caps and HLA](../../../tests/characters/progression.levels.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js) · [Backstab seeding](../../../tests/characters/progression.backstab.test.js) · [CR grid fill](../../../tests/characters/progression.crtable.test.js) · [Levels, caps and HLA](../../../tests/characters/progression.levels.test.js) · [Proficiency points](../../../tests/characters/progression.profs.test.js)
 
 ## Dialogue and authored quest state
 
@@ -78,6 +78,30 @@ after the award is added to the base, to the **active** class only
 never capped. BG2:EE ships 8,000,000 for every class — the ToB cap — over a
 2,950,000 default cell, which is SoA's cap and what an unlisted class row (a
 mod's) inherits.
+
+**Proficiency points per level.** `profs.2da` owns the budget, not `weapprof.2da`
+(which only lists what the points may buy). It has exactly two columns:
+`FIRST_LEVEL` is the number of points a character of that class starts with, and
+`RATE` is the level interval of each later point. The level-up award is the
+integer (floor) division of the level difference, not a per-level increment —
+`level2 // RATE − level1 // RATE` (`GUIScripts/LUProfsSelection.py:189–218`, the
+port at `GUIScripts/LUProfsSelection.js:328–357`), so a class reaches the same
+total whether it gains five levels at once or one at a time. Chargen (and a
+dual-class switch, both `sum(level1) == 0`) instead grants `FIRST_LEVEL`
+verbatim, and a multiclass _chargen_ adds
+`sum(level2) // NumClasses // RATE` — a formula upstream itself marks unknown
+(“don't give too many points; exact formula unknown, but this works with f/m
+and f/m/t”, `:196–198`). The multiclass _level-up_ arm picks the class with the
+smallest `RATE` and counts only that class's levels (`:204–215`). BG2:EE ships
+21 rows; measured cells are `FIGHTER` 4/3, `PALADIN` 4/3, `RANGER` 4/3,
+`FIGHTER_MAGE` 4/3, `CLERIC` 2/4, `THIEF` 2/4, `BARD` 2/4, `DRUID` 2/4,
+`MONK` 2/4, `SHAMAN` 2/4, `MAGE` 1/6 and `SORCERER` 1/6 (FIRST_LEVEL/RATE), so a
+fighter spends four points at creation and gains one at levels 3, 6, 9 … while a
+mage starts with one and gains one at 6, 12 … The table's default cell is 0, so
+a missing class row grants nothing rather than a fallback rate.
+[The point ladder](../../../tests/characters/progression.profs.test.js) pins the
+shipped cells and those literal sequences; the engine's own arithmetic is
+`r1908-profs-offset.test.js`'s.
 
 **Dual class and high-level abilities.** A dual-class level-up advances only the
 new class (`NumClasses = 1`, `GUIScripts/LUCommon.py:37–42`; the same branch in
