@@ -215,7 +215,7 @@ path is `Speed`× coarser than a normal one's.
 
 The path carries one node per pixel. Per call:
 
-- `pathcounter` (0x7fff at spawn) counts ticks; at 0 the path is cleared.
+- `pathcounter` (0x7fff at spawn, `Projectile.h:298`) counts ticks; at 0 the path is cleared.
 - No path / `Pos == Destination` → `GetNextTravelState()`.
 - `PEF_LINE` → position never changes (`GetNextTravelState()`, or
   `EndTravel()` when an Extension exists; scorchers apply via `LineTarget`
@@ -231,6 +231,13 @@ The path carries one node per pixel. Per call:
   the same rate. The rate tracks `≈ Speed/2` only under that ceiling (33 → 16,
   20 → 11, 12 → 6). Pinned in
   [`projectiles.motion.test.js`](../../../tests/magic/projectiles.motion.test.js).
+  **The clock is the wall clock, not the game tick**: `GetMilliseconds()` is
+  `steady_clock` in milliseconds (`includes/globals.h:161`, `tick_t` is ms),
+  and `Ticks2Ms(1)` divides by the _hardcoded_ `defaultTicksPerSec = 15`
+  (`Interface.h:116`), not by the game's `ticksPerSec` — so a projectile's speed
+  is a real-time rate, one pixel per `timePerStep` ms, and "px per tick" is only
+  the 15 Hz reading of it. A frame that lasts 100 ms walks 16 nodes at Speed 20,
+  which is the assertion the motion test makes (`nodesPerTick(20, 100) = 16`).
 - `PEF_CONTINUE` → `LineTarget(step)` for every node advanced (hit during
   travel, not at impact).
 - Each step: `SetOrientation(step->orient); Pos = step->point`. The last node
@@ -314,7 +321,9 @@ Ported in the engine as `plugins/PROImporter/PROImporter.js`, `core/Projectile.j
   in `HIT`).
 - Straight-line motion on the same clock as upstream: `timePerStep = 2 *
 max(1, trunc(Ticks2Ms(1) / Speed))` and the leftover-time sub-pixel lerp
-  (§5), i.e. an effective `Speed/2` px/tick once `Speed >= ticksPerSec`. The
+  (§5). The rate is **not** `Speed/2`: below the ceiling the truncation pushes
+  it above that (`Speed` 20 → 11 px per 66 ms, 33 → 16), and from `Speed` 34 up
+  the `max(1, ·)` clamp flattens every projectile to 33 px per 66 ms. The
   port's `doStep` reads the injected millisecond clock, so the step walk and
   the drawn position match upstream rather than advancing one node per tick.
 - Re-planning toward a moving target each tick; target actor gone →

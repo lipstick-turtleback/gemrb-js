@@ -22,7 +22,7 @@ as a chapter test: [`spellcasting.cast.test.js`](../../../tests/magic/spellcasti
 
 ## The law (`Scriptable::SpellCast`, Scriptable.cpp:1346–1414)
 
-The block below is the duration half of the function (`:1360–1382`); the tail (`:1384–1414`)
+The block below is the duration half of the function (`:1360–1383`); the tail (`:1384–1414`)
 adds the casting glow, applies the spell's feature block and clears the one-shot force-surge —
 that half is [spellcasting.md](spellcasting.md)'s pipeline.
 
@@ -30,12 +30,12 @@ that half is [spellcasting.md](spellcasting.md)'s pipeline.
 casting_time = (int) header->CastingTime                      # :1360
 if actor:
     fx  = fxqueue.HasEffectWithParam(CastingSpeedModifier, 2)   # :1365 param2==2
-    max = fx ? (int) fx->Parameter1 : 1000                      # :1366–1368
-    if max < 10 && casting_time > max: casting_time = max       # :1370–1371
-    else: casting_time -= (int) Modified[IE_MENTALSPEED]        # :1373 signed
-    casting_time = Clamp(casting_time, 0, 10)                   # :1375
-duration = uint32(casting_time * round_size) / 10               # :1379
-if instant: duration = 0                                        # :1380–1382
+    max = fx ? (int) fx->Parameter1 : 1000                      # :1366–1369
+    if max < 10 && casting_time > max: casting_time = max       # :1371–1372
+    else: casting_time -= (int) Modified[IE_MENTALSPEED]        # :1374 signed
+    casting_time = Clamp(casting_time, 0, 10)                   # :1376
+duration = uint32(casting_time * round_size) / 10               # :1380
+if instant: duration = 0                                        # :1381–1383
 ```
 
 - **Mental speed** (`IE_MENTALSPEED`, stat 77, `ie_stats.h:301`) is subtracted **signed**: a
@@ -44,7 +44,7 @@ if instant: duration = 0                                        # :1380–1382
   longer.
 - **CastingSpeedModifier cap**: an op-189 effect with `Parameter2 == 2` caps the
   casting time at `Parameter1`; on that branch mental speed is NOT subtracted — the
-  `if`/`else` is in `Scriptable.cpp:1370–1374`, and the handler only points at it
+  `if`/`else` is in `Scriptable.cpp:1371–1375`, and the handler only points at it
   (`FXOpcodes.cpp:5561–5563`). **The cap never fires on shipped data**: a full decode of both
   installed discs — every one of BG2:EE's 1 648 SPL and 2 867 ITM records, and the demo's 965 SPL
   and 1 941 decodable ITM records — finds **fifteen** op-189 effects (eight on BG2:EE, seven on the
@@ -63,7 +63,49 @@ if instant: duration = 0                                        # :1380–1382
   ticks respectively before the integer truncation
   (`Interface.cpp:896–916`, pinned per game by `casting-time.rounds.test.js`).
   The product narrows to 32 unsigned bits before integer division
-  (`Spell.h:69`, `Interface.h:105`, `Scriptable.cpp:1359–1382`).
+  (`Spell.h:69` types `CastingTime` as an `ieDword`; `round_size` is an
+  `unsigned int`, so the `int × unsigned` product at `Scriptable.cpp:1380` is
+  evaluated in 32 unsigned bits before the `/ 10`).
+
+### The base: level → header → `CastingTime`
+
+`header->CastingTime` is not one field read: **the level integer selects the extended header** whose
+`CastingTime` becomes the base, and only then does the mental-speed/cap fold run
+(`Scriptable.cpp:1352–1360`):
+
+```
+if (!level) level = GetCasterLevel(spl.SpellType)   # :1353 — level 0 means "the caster's level"
+SpellHeader = GetHeaderIndexFromLevel(level)         # :1354 (a non-actor gets 0, :1356)
+header = GetExtHeader(SpellHeader)                   # :1359
+casting_time = header->CastingTime                   # :1360
+```
+
+`GetHeaderIndexFromLevel` (`Spell.cpp:62–75`) is a **threshold scan**, not a lookup: it returns the
+first index whose _successor_ has `RequiredLevel > level`, i.e. the last header the level has
+reached — ties included, so two headers at `RequiredLevel 5` make level 5 pick the second. A negative
+level or no headers gives `-1`, and `SF_SIMPLIFIED_DURATION` bypasses the scan entirely and returns
+`level` **as the index**.
+
+That last branch does not survive the next call: `GetExtHeader` (`Spell.h:136–147`) forces
+`which = 0` whenever `Flags & SF_SIMPLIFIED_DURATION`, so a simplified-duration spell keeps the level
+as its `SpellHeader` (the effect block uses it later) but always takes the **base casting time from
+header 0**. Two values, one line apart, and they disagree on purpose.
+
+Worked example — headers `RequiredLevel` 1 / 5 / 9 with `CastingTime` 3 / 5 / 2, `round_size` 90
+(so `duration = 9 × casting_time`), mental speed 0, no op-189 record:
+
+| `level` argument | header | base | ticks |
+| ---------------- | ------ | ---- | ----- |
+| 1                | 0      | 3    | 27    |
+| 4                | 0      | 3    | 27    |
+| 5                | 1      | 5    | 45    |
+| 9                | 2      | 2    | 18    |
+
+A high-level caster therefore casts the _same_ spell faster because the level picked a different
+header, not because of any speed stat. [`casting-time.test.js`](../../../tests/magic/casting-time.test.js)
+drives those four vectors through the real `spellCast` and adds the simplified-duration split (the
+index reports the level while the base stays header 0's); the index function itself, with ties and
+unsorted headers, is pinned by [`spellcasting.test.js`](../../../tests/magic/spellcasting.test.js).
 
 ## CastingSpeedModifier, op 189 (`0xbd`, effects.ids:191)
 

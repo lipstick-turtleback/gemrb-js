@@ -30,7 +30,7 @@ actor.
 ## Sequencer and contingency windows
 
 The original spell raises the sequencer GUI event when its effect reaches the
-caster (`FXOpcodes.cpp:6722,7176`, `Interface.cpp:762–766`, which runs
+caster (`FXOpcodes.cpp:6722,7176`, `Interface.cpp:762–765`, which runs
 `GUIMG.OpenSequencerWindow` for `EF_SEQUENCER`). GUIMG window 6
 loads the caster's memorized spells by level and book, filters the exclusions
 table and subtracts picked copies from the available count
