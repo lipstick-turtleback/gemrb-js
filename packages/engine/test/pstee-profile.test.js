@@ -15,9 +15,10 @@ import {
 	OVERRIDE_BY_TYPE,
 	UNHARDCODED_BY_TYPE,
 } from "../src/core/Resources/game-sources.js";
-import { UNHARDCODED_PST } from "../src/data/unhardcoded/index.js";
+import { UNHARDCODED_BG2EE, UNHARDCODED_PST } from "../src/data/unhardcoded/index.js";
 import { isAnyEE, isPST, isPSTEE } from "../src/GUIScripts/GameCheck.js";
 import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
+import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 function installWith(engineLua) {
 	const bytes = new TextEncoder().encode(engineLua);
@@ -42,6 +43,10 @@ test("PST:EE: engine_mode 3 selects pstee (its engine.lua:2)", () => {
 
 test("PST:EE: pst's tables, pst's GUI scripts, and the pst + EE GameCheck answers", () => {
 	assert.equal(UNHARDCODED_BY_TYPE.pstee["classes.2da"], UNHARDCODED_PST["classes.2da"]);
+	for (const name of Object.keys(UNHARDCODED_PST)) {
+		if (name === "gemrb.ini" || name === "effects.ids") continue; // PSTEE-6 adapts these two
+		assert.equal(UNHARDCODED_BY_TYPE.pstee[name], UNHARDCODED_PST[name], name);
+	}
 	assert.deepEqual(
 		Object.keys(UNHARDCODED_BY_TYPE.pstee).sort(),
 		Object.keys(UNHARDCODED_PST).sort(),
@@ -97,4 +102,81 @@ test("PSTEE-1: a real PST:EE install boots as pstee", {
 	const clastext = eng.gameData.loadTable("clastext", true);
 	assert.equal(clastext.queryField("FIGHTER", "LOWER"), "19748");
 	assert.equal(clastext.queryField("BARD", "CLASSID"), "5");
+	// PSTEE-6: the registry binds PST:EE's own numbers.
+	assert.equal(eng.registry.opcodes[12]?.name, "Damage");
+	assert.equal(eng.registry.opcodes[347]?.name, "MoveView");
+	assert.equal(eng.registry.opcodes[383]?.name, "TransferHP");
+	assert.equal(eng.registry.opcodes[354], null, "PSTEE-10");
+});
+
+/** effects.ids text → Map(opcode → name), the IDS reader's view (IDSImporter.cpp:21–33). */
+function ids(text) {
+	const out = new Map();
+	for (const line of text.split("\n")) {
+		const m = /^(0x[0-9a-f]+|\d+)\s+(\S+)/i.exec(line.trim());
+		if (m) out.set(Number(m[1]), m[2]);
+	}
+	return out;
+}
+
+test("PSTEE-6: gemrb.ini is pst's with the three EE keys (audit-pstee-flags-2026-12-14.md)", () => {
+	const pst = parseIni(UNHARDCODED_PST["gemrb.ini"]);
+	const pstee = parseIni(UNHARDCODED_BY_TYPE.pstee["gemrb.ini"]);
+	const key = (ini, name) => ini.getKeyAsString("resources", name, "");
+	assert.equal(
+		key(pstee, "HasEEEffects"),
+		"1",
+		"PVRZ TIS, GAM V2.0 EE fields (TISImporter.cpp:45)",
+	);
+	assert.equal(key(pstee, "MaxFXOpcode"), "383", "bg2ee/gemrb.ini:64 says 383 in pstee");
+	for (const name of [
+		"HasKaputz",
+		"OneByteAnimationID",
+		"PSTStateFlags",
+		"TextFont",
+		"StepTime",
+		"SoundFolders",
+	]) {
+		assert.equal(key(pstee, name), key(pst, name), `${name} stays pst's`);
+	}
+});
+
+test("PSTEE-6: effects follow BG:EE numbering plus the sixteen PST mirrors", () => {
+	const bg2ee = ids(UNHARDCODED_BG2EE["effects.ids"]);
+	const pstee = ids(UNHARDCODED_BY_TYPE.pstee["effects.ids"]);
+	// The 355 shared opcodes are BG:EE's: e.g. 186 is BG:EE's MoveToArea, not classic PST's
+	// SetStatus, and 192–212 are BG:EE's effects, not the PST ones classic PST numbered there.
+	for (const opcode of [5, 12, 41, 186, 192, 205, 212, 346, 367]) {
+		assert.equal(pstee.get(opcode), bg2ee.get(opcode), `opcode ${opcode}`);
+	}
+	assert.equal(pstee.get(347), "MoveView", "PST:EE 347, not GemRB's Protection:Spell2 extension");
+	assert.deepEqual(
+		[352, 353, 355, 356, 369, 370, 373, 374, 376, 377, 378, 379, 380, 381, 382, 383].map((o) =>
+			pstee.get(o),
+		),
+		[
+			"ChangeBackground",
+			"TintScreen",
+			"HostileImage",
+			"StopAllAction",
+			"PlayBAM1",
+			"PlayBAM2",
+			"PlayBAM5",
+			"SpecialEffect",
+			"DetectEvil",
+			"SpeakWithDead",
+			"Prayer",
+			"Curse",
+			"Embalm",
+			"JumbleCurse",
+			"IronFist",
+			"TransferHP",
+		],
+	);
+	for (const opcode of [348, 349, 350, 351, 354, 357, 358, 368, 375]) {
+		assert.equal(pstee.has(opcode), false, `opcode ${opcode} stays unbound (PSTEE-10)`);
+	}
+	// The Clashing-Opcodes rule (EffectQueue.cpp:106–109): no name binds twice.
+	const names = [...pstee.values()].filter((name) => !name.startsWith("*"));
+	assert.equal(new Set(names).size, names.length);
 });

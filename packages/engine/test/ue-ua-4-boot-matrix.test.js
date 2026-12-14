@@ -35,7 +35,7 @@ const PROFILES = {
 	// why an IWD:EE save writes BG's layout rather than IWD's (UE-RES-1's scope note).
 	iwdee: { flags: [0, 0, 0, 1] },
 	// 2026-12-14 composed profile (port extension): classic pst's tables and ini.
-	pstee: { flags: [0, 1, 0, 0], unique: "abcomm" },
+	pstee: { flags: [0, 1, 0, 1], unique: "abcomm" },
 };
 const FLAGS = [GFFlags.RULES_3ED, GFFlags.HAS_KAPUTZ, GFFlags.SOUNDFOLDERS, GFFlags.HAS_EE_EFFECTS];
 

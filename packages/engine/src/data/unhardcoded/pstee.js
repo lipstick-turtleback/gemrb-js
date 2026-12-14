@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Upstream: unhardcoded/pst/ (vendored GemRB engine tables, not game data)
+// Upstream: unhardcoded/pst/ + unhardcoded/bg2ee/effects.ids (vendored GemRB engine tables, not game data)
 /**
  * The PST:EE `unhardcoded` profile (port extension, decisions.md 2026-12-14). GemRB has no
  * PST:EE game type: `GameCheck.IsPSTEE` (GameCheck.py:48–49) names `pstee`, but no
@@ -8,14 +8,87 @@
  * 91×73 portrait bars, GUIWORLD 1234/5678), so the profile is classic `pst`'s, adapted only
  * where PST:EE's own data proves a classic table wrong, the way r2275 composed `iwdee`.
  *
- * The one adaptation so far lives in the override set (game-sources.js `OVERRIDE_BY_TYPE.pstee`):
- * `pst/clastext.2da` mounted ABOVE PST:EE's own CLASTEXT.2da (see `PSTEE_OVERRIDE` below).
+ * Adapted: `gemrb.ini` and `effects.ids` (PSTEE-6, below), and in the override set
+ * (game-sources.js `OVERRIDE_BY_TYPE.pstee`) `pst/clastext.2da` mounted ABOVE PST:EE's own
+ * CLASTEXT.2da (PSTEE-1, `PSTEE_OVERRIDE` below).
  *
  * @module data/unhardcoded/pstee
  */
+import { UNHARDCODED_BG2EE } from "./bg2ee.js";
 import { UNHARDCODED_PST } from "./pst.js";
 
-export const UNHARDCODED_PSTEE = Object.freeze({ ...UNHARDCODED_PST });
+/**
+ * PSTEE-6: the gemrb.ini keys PST:EE's data decides against classic PST's
+ * (audit-pstee-flags-2026-12-14.md). PST:EE is the EE engine: PVRZ-backed TIS (upstream reads
+ * them only under HasEEEffects, TISImporter.cpp:45), a GAM V2.0 with the EE fields
+ * (GAMImporter.cpp:146) and EE effect parameters, so HasEEEffects is 1. MaxFXOpcode follows
+ * upstream's own note (bg2ee/gemrb.ini:64, "383 in pstee"). Every other key keeps pst's value:
+ * the PST fonts, KAPUTZ variables, RESDATA.INI and 0xF0xx animation INIs are all in the data.
+ */
+const PSTEE_INI_KEYS = [
+	["MaxFXOpcode = 212", "MaxFXOpcode = 383"],
+	["WindowTitle = Planescape: Torment", "WindowTitle = Planescape: Torment: Enhanced Edition"],
+	["HasEEEffects = 0", "HasEEEffects = 1"],
+];
+
+/** pst/gemrb.ini with PSTEE_INI_KEYS applied; each old line must occur exactly once. */
+function psteeGemrbIni(text) {
+	let out = text;
+	for (const [from, to] of PSTEE_INI_KEYS) {
+		if (out.split(from).length !== 2)
+			throw new Error(`pstee gemrb.ini: "${from}" is not unique in pst's`);
+		out = out.replace(from, to);
+	}
+	return out;
+}
+
+/**
+ * PSTEE-6: PST:EE numbers its effects like BG:EE, not like classic PST. IESDP marks 355 of its
+ * 384 opcodes with the BG:EE page itself (`_opcodes/opNNN.html`, `pstee: 1` and `bgee: 1`), so
+ * the base is bg2ee/effects.ids. The other 29 are PST:EE's own pages; 16 of them say they mirror
+ * a classic PST opcode (or carry its exact parameters), so they bind GemRB's pst handler for it.
+ * 0x15B `Protection:Spell2` is a GemRB extension that PST:EE uses for Move View, so it goes.
+ * Still unbound (PSTEE-10): 348–351 Cloak of Warding, Pain Mirror, Guardian Mantle and Armor,
+ * 354 Flash Screen (white, no RGB), 357 Set State (not classic 186's parameters), 358 Incite
+ * Berserk Attack, 368 and 375 the BAM spell states.
+ */
+const PSTEE_OPCODES = [
+	[347, "MoveView"], // op347-pstee = op205-pst
+	[352, "ChangeBackground"], // op352-pstee; GemRB binds it at pst 199
+	[353, "TintScreen"], // op353-pstee = op195-pst
+	[355, "HostileImage"], // Soul Exodus, op355-pstee = op209-pst
+	[356, "StopAllAction"], // op356-pstee = op207-pst
+	[369, "PlayBAM1"], // "mirrors functionality of PST opcode 187"
+	[370, "PlayBAM2"], // op370–373: op188–191's Method bits (0x1000, 0x30000, 0x100000)
+	[371, "PlayBAM3"],
+	[372, "PlayBAM4"],
+	[373, "PlayBAM5"],
+	[374, "SpecialEffect"], // "mirrors … PST opcode 196"
+	[376, "DetectEvil"], // "mirrors … PST opcode 210"
+	[377, "SpeakWithDead"], // GemRB's pst 212
+	[378, "Prayer"], // op378-pstee = op204-pst
+	[379, "Curse"], // op379-pstee = op203-pst
+	[380, "Embalm"], // "mirrors … PST opcode 206"
+	[381, "JumbleCurse"], // Induce Hiccups, "mirrors … PST opcode 211"
+	[382, "IronFist"], // "mirrors … PST opcode 208"
+	[383, "TransferHP"], // op383-pstee = op192-pst
+];
+
+function psteeEffectsIds(bg2ee) {
+	const gemrbExtension = "\n#gemrb-extension\n0x15B Protection:Spell2\n";
+	if (bg2ee.split(gemrbExtension).length !== 2)
+		throw new Error("pstee effects.ids: bg2ee's 0x15B line moved");
+	const lines = PSTEE_OPCODES.map(
+		([opcode, name]) => `0x${opcode.toString(16).toUpperCase()} ${name}`,
+	);
+	return `${bg2ee.replace(gemrbExtension, "\n").trimEnd()}\n\n#pstee (PSTEE-6)\n${lines.join("\n")}\n`;
+}
+
+export const UNHARDCODED_PSTEE = Object.freeze({
+	...UNHARDCODED_PST,
+	"gemrb.ini": psteeGemrbIni(UNHARDCODED_PST["gemrb.ini"]),
+	"effects.ids": psteeEffectsIds(UNHARDCODED_BG2EE["effects.ids"]),
+});
 
 /**
  * PST:EE's override set. Upstream mounts `unhardcoded/<type>` AFTER the game data

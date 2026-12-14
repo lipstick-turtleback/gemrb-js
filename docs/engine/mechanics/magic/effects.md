@@ -616,7 +616,17 @@ numbers from the game's own `effects.ids`, so the dispatchable set is whatever t
 Bound to BG2:EE's `unhardcoded/bg2ee/effects.ids`, the FX table's **375** descriptors fill **354**
 opcode ids (0…367). The other **22** names have no symbol in that file — IWD/PST-only names
 (`State:Sleep`, `UncannyDodge`, `SpellResistance`, …) and the `Unknown` placeholder — so they bind
-only on a game whose ids file names them. One descriptor, `*Crash*`, fills two ids (260 and 312)
+only on a game whose ids file names them.
+
+PST:EE is the case where the ids file is the port's own (PSTEE-6, 2026-12-14): the game ships no
+`EFFECTS.IDS`, and classic PST's file numbers PST's effects, while PST:EE numbers 355 of its 384
+opcodes exactly like BG:EE (IESDP gives them the BG:EE page). The composed `pstee` file
+([`data/unhardcoded/pstee.js`](../../../../packages/engine/src/data/unhardcoded/pstee.js)) is
+bg2ee's without the line GemRB adds as its own extension (PST:EE uses that number for Move View), plus sixteen of PST:EE's own
+opcodes bound to the PST handlers they mirror (347 MoveView … 383 TransferHP). 354, 357, 358 and
+375 are still unbound ([audit](../../archive/audits/audit-pstee-flags-2026-12-14.md), PSTEE-10).
+
+One descriptor, `*Crash*`, fills two ids (260 and 312)
 because the file lists the symbol twice (`unhardcoded/bg2ee/effects.ids:262,314`); that is why 353
 bound names produce 354 ids.
 
