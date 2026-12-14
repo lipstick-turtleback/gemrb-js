@@ -23,8 +23,8 @@ hard-coded fallback: the fist slot holds `GameData::GetFist(cls, level)`
 (stock BG2:EE `FIST` is 1d2, the level-1 monk `MFIST1` is 1d6). A slot
 with no hitting header makes `GetCombatDetails` fail and the attack
 return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1568–1604,1637–1642`,
-`core/Inventory.cpp:1439,1460,1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7673`,
-`core/GameData.cpp:791–818`.
+`core/Inventory.cpp:1439,1460,1515`, `core/Scriptable/Actor.cpp:7125–7132,7670–7673`,
+`core/GameData.cpp:791–817`.
 [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js)
 walks a 4-foot weapon through each of those gates: reach 30 when the
 header says 40, a 70-pixel walk when the target is out of reach, the
@@ -59,14 +59,14 @@ rather than shortening the round.
 pins four speed-factor vectors (0, 7, the 10 clamp, the 0 floor) against
 BG2:EE's own `gametime.2da` numbers, and the `(APR + bit) >> 1` alternation.
 IWD2 dual wielding adds a single off-hand swing, assigned at the end
-of the round (`Actor.cpp:6694–6707,7424–7439,7455–7486`).
+of the round (`Actor.cpp:6694–6707,7428–7438,7455–7486`).
 Monk unarmed APR is
 `GetMonkBonus(0, GetMonkLevel(), actor)` — monk class levels divided by
 the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 (BG2:EE: `MONK` 3, every other row 0), capped at 6
 (`core/GameData.js:1573–1596`; `GameData.cpp:820–858`).
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
-`core/Scriptable/Actor.cpp:2837–2855,6689–6712,6814–6849,7455–7486`.
+`core/Scriptable/Actor.cpp:2840–2855,6689–6712,6814–6849,7455–7486`.
 [APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
 
 ### Before the roll
@@ -171,7 +171,7 @@ Apply only the first matching comparison row, then process every subsequent gate
 4. **Ordinary miss.** On remaining failure, perform the same ranged miss launch if ranged, reset state, log the miss and return. No weapon-break roll.
 5. **Hit.** Pass damage and mutable critical status to ModifyWeaponDamage. Protection can still clear the critical. Under third-edition rules the invulnerable target flag then zeros damage. Continue to [damage resolution](#damage-ranged-attacks-and-recovery).
 
-GemRB `Actor.cpp:7566–7651`, `Actor.cpp:9674–9691`. The [port](../../../../packages/engine/src/core/Scriptable/Actor.js) separates resolveNonCriticalAttack from performAttack. The former accepts an already chosen modifier. Testing that helper alone cannot establish draw order or final damage.
+GemRB `Actor.cpp:7566–7650`, `Actor.cpp:9674–9691`. The [port](../../../../packages/engine/src/core/Scriptable/Actor.js) separates resolveNonCriticalAttack from performAttack. The former accepts an already chosen modifier. Testing that helper alone cannot establish draw order or final damage.
 
 ### Boundary vectors
 

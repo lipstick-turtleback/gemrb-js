@@ -11,14 +11,14 @@ All line cites are to `_blobs_/gemrb-master/gemrb/`.
 ## 1. Ownership and the update loop
 
 A `Projectile` is **not** a `Scriptable`. It lives in `Map::projectiles`
-(`core/Map.h:317`, a `std::list<unique_ptr<Projectile>>`). The [current area timer](../runtime/clocks.md#two-time-checks-per-frame) calls `Map::UpdateProjectiles` (`core/Map.cpp:1610–1622`) from two places: the screen-shake branch (`core/GlobalTimer.cpp:159`, "needed when Lothar is destroying the wall") and the ordinary per-frame update (`core/GlobalTimer.cpp:171`). Iterate forward, call Update and remove entries that fail IsStillIntact. The [port](../../../../packages/engine/src/core/Map.js) uses the same predicate.
+(`core/Map.h:317`, a `std::list<unique_ptr<Projectile>>`). The [current area timer](../runtime/clocks.md#two-time-checks-per-frame) calls `Map::UpdateProjectiles` (`core/Map.cpp:1610–1621`) from two places: the screen-shake branch (`core/GlobalTimer.cpp:159`, "needed when Lothar is destroying the wall") and the ordinary per-frame update (`core/GlobalTimer.cpp:171`). Iterate forward, call Update and remove entries that fail IsStillIntact. The [port](../../../../packages/engine/src/core/Map.js) uses the same predicate.
 
 `Projectile::Update()` (`core/Projectile.cpp:1303–1355`) per tick:
 
 1. `state == EXPIRED` → return.
 2. `state == NEW` → `Setup()`; `state = TRAVELLING`; return (the first tick
    after spawn is consumed by setup — effects cannot land before tick 2).
-3. An engine freeze returns unconditionally. Only the subsequent [Time Stop](time-stop.md#which-updates-run) test permits travelData.flags mask PTF_TIMELESS (0x4000, GemRB extension) to bypass it (`Projectile.cpp:1315–1324`, `Projectile.h:182`).
+3. An engine freeze returns unconditionally. Only the subsequent [Time Stop](time-stop.md#which-updates-run) test permits travelData.flags mask PTF_TIMELESS (0x4000, GemRB extension) to bypass it (`Projectile.cpp:1315–1323`, `Projectile.h:182`).
 
 4. `if (Target) SetTarget(Target, false)` — a moving actor re-plans the path
    every tick (`core/Projectile.cpp:841–888`); if the target actor no longer
@@ -28,7 +28,7 @@ A `Projectile` is **not** a `Scriptable`. It lives in `Map::projectiles`
    `EXPLODING`/`EXPLODING_AGAIN` → `CheckTrigger` then `GetNextExplosionState()`;
    `BURNING_DOWN` → `UpdateChildren()`, children empty → `EXPIRED`.
 
-`ProjectileState` enum (`core/Projectile.h:43–53`): `NEW, TRAVELLING,
+`ProjectileState` enum (`core/Projectile.h:43–52`): `NEW, TRAVELLING,
 AWAITING_TRIGGER, HIT, EXPLODING, EXPLODING_AGAIN, BURNING_DOWN, EXPIRED`.
 
 ## 2. Projectile server: `projectl.ids` + `.pro` registry
@@ -271,7 +271,7 @@ as `HIT`, then expires — unless it is frozen or fading, in which case the
 `extensionDelay`/`tint.a` counters keep it alive. All eight tests are pinned by
 [`projectiles.travel-state.test.js`](../../../tests/magic/projectiles.travel-state.test.js).
 
-`Payload()` (`core/Projectile.cpp:411–493`):
+`Payload()` (`core/Projectile.cpp:411–490`):
 
 - `Shake` → screen shake (display, not modeled).
 - The early return is `if (!(effects || !successSpell.IsEmpty() || (!Target &&
@@ -378,7 +378,7 @@ Two distinct plays on the missile SFX channel (`AudioSettings.h`,
 - **Firing** (`Projectile.cpp:327–332`, inside SetupProjectile): play
   `FiringSound` with the channel preset; `config.loop = true` only when
   `SFlags & PSF_LOOPING` (:328–330). **SOUND2 is not set here.**
-- **Arrival** (`UpdateSound`, Projectile.cpp:535–553, called only from the
+- **Arrival** (`UpdateSound`, Projectile.cpp:535–549, called only from the
   target-arrival paths :566/:592/:636): if `!(SFlags & PSF_SOUND2)` →
   `StopSound()` — kills the still-playing firing sound (:537–538); if the
   handle is gone or stopped → play `ArrivalSound` (loop iff
@@ -395,7 +395,7 @@ unset; `UpdateSound` marks it after the respawn (:547). Pinned in
 ## Explosion/state batch census (round 1219, verified)
 
 - `LineTarget` (:1034–1119): null-effects guard (:1041); orient-group sweep;
-  actor within 1px of the segment (`PersonalLineDistance`, Core.cpp:115–146);
+  actor within 1px of the segment (`PersonalLineDistance`, Core.cpp:115–144);
   prev/next same-orient skips for hits before/after the group (:1075–1083);
   `CheckImmunity <= 0` skips (:1085); the queue is **copied by value**
   (`EffectQueue eff = effects` → JS `Effect.clone()` per effect), owner =

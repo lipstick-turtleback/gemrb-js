@@ -11,8 +11,8 @@ usable flag controls whether it can be cast. Casting with depletion
 spends a usable copy. Sorcerer-style books also spend the shared
 level pool. Rest recharges prepared copies and rebuilds spontaneous
 memory. Arcane spell selection, priest access, and learning from
-scrolls have different eligibility paths. `core/Spellbook.cpp:281–301,459–501,746–763,853–872`,
-`GUIScripts/Spellbook.py:515–675,706–775,860–896`.
+scrolls have different eligibility paths. `core/Spellbook.cpp:281–301,459–500,746–763,853–869`,
+`GUIScripts/Spellbook.py:515–674,706–775,860–896`.
 
 **grb-js.** `core/Spellbook.js` is the ported spellbook: known spells,
 the per-book/level memorization pages and the individual memorized copies
@@ -25,7 +25,7 @@ Casting depletes through the same code (`depleteSpell`, sorcerer level
 pools included), and rest recharges memorized copies and rebuilds
 spontaneous memory (`core/Rest.js`). Scroll learning, priest access and
 the class/kit eligibility paths are the GUIScripts side
-(`GUIScripts/Spellbook.js`, `Spellbook.py:515–675,706–775,860–896`).
+(`GUIScripts/Spellbook.js`, `Spellbook.py:515–674,706–775,860–896`).
 [CRE spell records](../resources/cre-v1.md#4-section-entries) ·
 [Scroll-scribing pin](../../../../packages/engine/test/r2208-scroll-scribing.test.js) ·
 [Casting code](../../../../packages/engine/src/core/Scriptable/Scriptable.js)
@@ -44,7 +44,7 @@ finishes it. The ladder, with the span for each rung (`core/GameScript/GSUtils.c
 2. **Resolve the level** — `SC_SETLEVEL` takes it from the action: `int0Parameter` when the action
    named a resref, `int1Parameter` when it named a spell id (`:2269–2276`). Zero means "use the
    caster's level", and it is resolved lazily at cast end, per spell type (`:954–961`).
-3. **Cheap gates, in order** — an immobile sender releases the action (`GSUtils.cpp:2281–2285`); a target that
+3. **Cheap gates, in order** — an immobile sender releases the action (`GSUtils.cpp:2281–2284`); a target that
    cannot be seen (invisible, not active-and-visible, or `IE_AVATARREMOVAL`) releases with
    `targetunreachable` (`:2304–2320`); range and line of sight walk the caster closer and return
    (`:2321–2340`); the modal is cleared and the caster faces the target (`:2342–2349`).
@@ -125,7 +125,7 @@ definitions, and the bam/aoe scale factor (`core/Projectile.js:1029,
 `GameData.h:59`) at both click-to-cast gates — the hover/target-mode gate
 (`GameControl.cpp:1470`) and the click gate (`:2368`), ported at
 `core/GUI/GameControl.js:2428–2432` and `core/GUI/GameControl.js:2899–2901`.
-`core/Spell.cpp:234–290`, `core/Projectile.cpp:411–517,555–646,1303–1355,1490–2044`.
+`core/Spell.cpp:234–289`, `core/Projectile.cpp:411–516,555–646,1303–1355,1490–2044`.
 [Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../../packages/engine/test/r1340-combat-ee.test.js)
 

@@ -130,7 +130,7 @@ the `0x48` dword (`:143`), the 32-byte window the reader parses **or seeks over*
 names wrongly — first as none, then as five that included `variableRaw` and
 `variableName`, which `cre-decode.test.js` does read.
 
-## 2. Timing modes (`core/Effect.h:33-48`)
+## 2. Timing modes (`core/Effect.h:33–46`)
 
 ```
 0  INSTANT_LIMITED               apply now, expire after `duration` (→11 at expiry)
@@ -195,7 +195,7 @@ depleted spell of the recorded level, clears the recorded level, then
 checks whether the trap still has charges. Recharge uses the original
 exact-level query. A miss can end the lookup because the spellbook query
 is read-only and the level argument never changes
-(`EffectQueue.cpp:862–875,1823–1848`, `FXOpcodes.cpp:7222–7237`,
+(`EffectQueue.cpp:862–875,1823–1848`, `FXOpcodes.cpp:7222–7236`,
 `Actor.cpp:9290–9312`, `Spellbook.cpp:815–837`).
 
 On reflection the target's active bounce overlay marks the bounce-hit
@@ -206,7 +206,7 @@ onto a non-actor caster (`EffectQueue.cpp:2297–2303`,
 
 Spell and item self effects enter through the same whole-block check.
 The three-argument call keeps the effect's own position through the
-`(-1, -1)` sentinel (`Spell.cpp:273–287`, `Item.cpp:79–94`,
+`(-1, -1)` sentinel (`Spell.cpp:273–287`, `Item.cpp:80–93`,
 `Interface.cpp:3691–3719`).
 
 ### Dispel and scripted expiry
@@ -218,7 +218,7 @@ and rolls only on records marked dispellable. The signed level delta
 adds 5 points per higher level or subtracts 10 per lower level from
 the threshold of 50. The roll must be strictly below that threshold,
 except that 1 always fails and 100 always succeeds
-(`FXOpcodes.cpp:2645–2681`, `EffectQueue.cpp:1697–1729`).
+(`FXOpcodes.cpp:2645–2680`, `EffectQueue.cpp:1697–1729`).
 
 Level-based removal uses unsigned power and type limits. School and
 secondary-type variants can lock onto the first matching nonempty
@@ -231,7 +231,7 @@ guaranteed-expiry request expires everything instead of nothing
 (`EffectQueue.cpp:1626–1631`, pinned in
 [`effects.remove.test.js`](../../../tests/magic/effects.remove.test.js)) —
 and expires nonpermanent modes whose duration has elapsed
-(`EffectQueue.cpp:1623–1695`, `Actions.cpp:5574–5594,6766–6775`).
+(`EffectQueue.cpp:1623–1695`, `Actions.cpp:5574–5593,6766–6775`).
 
 `RemoveAllEffects(resref)` (`EffectQueue.cpp:1421–1470`) first expires every
 live record whose `SourceRef` is that resref. It then **reverses** the source
@@ -384,7 +384,7 @@ borrowed spell reference after cloning the cached spell
   absolute Duration).
 - Per-tick driver order: `Map::UpdateScripts` (Map.cpp:424) → per active
   actor `fxqueue.Cleanup()` (:501; dead/display-queue actors too, :570);
-  `Map::UpdateEffects` (Map.cpp:1602–1609) → `Actor::RefreshEffects` →
+  `Map::UpdateEffects` (Map.cpp:1602–1608) → `Actor::RefreshEffects` →
   `fxqueue.ApplyAllEffects` re-applies every live effect. **Therefore every
   persistent handler must be idempotent** (GemRB stat bonuses work off a
   reset baseline for exactly this reason).
@@ -399,7 +399,7 @@ borrowed spell reference after cloning the cached spell
 - `HasEffectWithParamPair` resolves the `EffectRef` in place and yields null
   when its opcode is unresolved. The lookup returns the first live record
   with the resolved opcode and exact `Parameter2`. A zero query `Parameter1`
-  is a wildcard (`EffectQueue.cpp:125–136,1796–1820`).
+  is a wildcard (`EffectQueue.cpp:125–135,1796–1820`).
 - `RemoveAllEffectsWithParam1` resolves the reference and marks every live
   record with the matching opcode and exact `Parameter1` as `JUST_EXPIRED`.
   Zero matches zero. The tombstones stay in the queue until `Cleanup`
@@ -424,7 +424,7 @@ enchantment` skips), a positive value blocks while `enchantment <= magic`,
   weapon-type gate is `(weapontype & Parameter3) == Parameter4`. The JS port
   merges the overloads by arity.
 - `SumDamageReduction` resolves the reference and sums `Parameter1` over live
-  matches (`EffectQueue.cpp:2043–2067`). Both accumulators narrow to signed
+  matches (`EffectQueue.cpp:2043–2066`). Both accumulators narrow to signed
   32-bit integers. `total` accumulates every match;
   `remaining` only those whose `Parameter2` is `0` (ignores enchantment) or
   `> weaponEnchantment`. With no live match the return is `-1`. The upstream
@@ -448,8 +448,8 @@ Ported round 653 (Batch 276), pinned headlessly by
 - `OverrideTarget` is a whole-block check on the first effect: true when its
   opcode carries `EFFECT_PRESET_TARGET` (=16, `EffectQueue.h:151`). The upstream
   comment advertises `1/0/-1` returns, but the body is a plain flag test
-  (`EffectQueue.cpp:2332–2339`); a null effect yields false.
-- `ModifyEffectPoint` (two overloads, `EffectQueue.cpp:340–347,2243–2252`) sets
+  (`EffectQueue.cpp:2332–2338`); a null effect yields false.
+- `ModifyEffectPoint` (two overloads, `EffectQueue.cpp:340–347,2243–2251`) sets
   the **first** effect of the opcode to `Point(x,y)` and zeroes its
   `Parameter3`, then returns. It uses `MATCH_OPCODE` **only** — no live-effect
   filter, so an expired first match is still modified, and later matches are
@@ -670,7 +670,7 @@ of those four has one.
 | 142 | 0x8e   | `Icon:Display`    | `fx_display_portrait_icon` (`FXOpcodes.cpp:4649–4655`)                                            | `Parameter2` = icon                                                              | `AddPortraitIcon(Parameter2)` unless a live `Icon:Disable` carries the same `Parameter2`; `FX_APPLIED` either way                                                                                                                                                                                                                                                             | 1875 / 593 |
 | 169 | 0xa9   | `Icon:Disable`    | `fx_disable_portrait_icon` (`FXOpcodes.cpp:5226–5230`)                                            | `Parameter2` = icon                                                              | `DisablePortraitIcon(Parameter2)`; `FX_APPLIED`                                                                                                                                                                                                                                                                                                                               | 870 / 137  |
 | 328 | 0x148  | `State:Set`       | `fx_set_state` (`FXOpcodes.cpp:8324–8341`)                                                        | `Parameter2` = spell state (or a HoW extstate index), `IsVariable` on the record | `IsVariable \|\| RULES_3ED` → `SetSpellState(Parameter2)`; else `Parameter2 < 11` → `EXTSTATE_SET(0x40000 << Parameter2)`; `Parameter2 == SS_KAI` (64) also writes `Modified[IE_DAMAGELUCK] = 255`; `FX_APPLIED`                                                                                                                                                              | 1182 / 106 |
-| 318 | 0x13e  | `Stat:SetStat`    | `fx_set_stat` (`FXOpcodes.cpp:8128–8153`)                                                         | `Parameter2` low word = stat, high word = `NewStat` type; `Parameter1` = value   | refuses stat 256…386 and > 400 (`FX_NOT_APPLIED`); 400 → `IE_ENCUMBRANCE` (71); 387…399 → `damage_mod_map` and the record is retargeted at `DamageBonusModifier2`; otherwise `NewStat(stat, Parameter1, type)`                                                                                                                                                                | 198 / 63   |
+| 318 | 0x13e  | `Stat:SetStat`    | `fx_set_stat` (`FXOpcodes.cpp:8128–8152`)                                                         | `Parameter2` low word = stat, high word = `NewStat` type; `Parameter1` = value   | refuses stat 256…386 and > 400 (`FX_NOT_APPLIED`); 400 → `IE_ENCUMBRANCE` (71); 387…399 → `damage_mod_map` and the record is retargeted at `DamageBonusModifier2`; otherwise `NewStat(stat, Parameter1, type)`                                                                                                                                                                | 198 / 63   |
 | 61  | 0x3d   | `AlchemyModifier` | `fx_alchemy_modifier` (`FXOpcodes.cpp:2736–2751`)                                                 | `Parameter1` = value, `Parameter2` = mode                                        | mode 0 `STAT_ADD(IE_ALCHEMY)` (115), 1 `STAT_SET`, 2 sets 100 and ignores `Parameter1`, other modes touch nothing; `FX_APPLIED` always                                                                                                                                                                                                                                        | 1548 / 362 |
 | 81  | 0x51   | `Cure:Deafness`   | `fx_cure_deaf_state` (`FXOpcodes.cpp:3299–3303`)                                                  | none                                                                             | `RemoveAllEffects("State:Deafness")` (0x50); `FX_NOT_APPLIED`                                                                                                                                                                                                                                                                                                                 | 81 / 41    |
 | 161 | 0xa1   | `Cure:Panic`      | `fx_cure_panic_state` (`FXOpcodes.cpp:5115–5120`)                                                 | none                                                                             | `BASE_STATE_CURE(STATE_PANIC)` (0x4) and `RemoveAllEffects("State:Panic")` (0x18); `FX_NOT_APPLIED`                                                                                                                                                                                                                                                                           | 137 / 121  |
@@ -714,12 +714,12 @@ marker, from its consumer. Usage is `records / distinct resrefs` from the census
 | id  | BG2:EE | IDS name                  | handler                                                  | fields                                                                                      | observable effect                                                                                                                                                                                                      | use       |
 | --- | ------ | ------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | 197 | 0xc5   | `Bounce:Projectile`       | `fx_bounce_projectile` (`FXOpcodes.cpp:5800–5805`)       | none                                                                                        | `STAT_BIT_OR_PCF(IE_BOUNCE, BNC_PROJECTILE)` — the bit **only**; no portrait icon, unlike its siblings (`FXOpcodes.cpp:5808–5860`)                                                                                     | 186 / 6   |
-| 171 | 0xab   | `Spell:Add`               | `fx_add_innate` (`FXOpcodes.cpp:5245–5256`)              | `Resource` = spell, `Parameter2` = extra `LS_*` flags                                       | `LearnSpell(Resource, Parameter2 \| LS_MEMO, 1 << IE_SPELL_TYPE_INNATE)`, or `(1 << IE_IWD2_SPELL_INNATE) \| (1 << IE_IWD2_SPELL_SHAPE)` on an IWD book; `FX_NOT_APPLIED`                                              | 180 / 41  |
+| 171 | 0xab   | `Spell:Add`               | `fx_add_innate` (`FXOpcodes.cpp:5245–5255`)              | `Resource` = spell, `Parameter2` = extra `LS_*` flags                                       | `LearnSpell(Resource, Parameter2 \| LS_MEMO, 1 << IE_SPELL_TYPE_INNATE)`, or `(1 << IE_IWD2_SPELL_INNATE) \| (1 << IE_IWD2_SPELL_SHAPE)` on an IWD book; `FX_NOT_APPLIED`                                              | 180 / 41  |
 | 23  | 0x17   | `MoraleModifier`          | `fx_morale_modifier` (`FXOpcodes.cpp:1845–1862`)         | `Parameter1` = delta, `Parameter2` = type                                                   | berserk → `FX_NOT_APPLIED`; `FIXED_MORALE_OPCODE` → `BASE_SET(IE_MORALE, 10)` and `FX_NOT_APPLIED`; else `ShouldModifyMorale()` gates `STAT_MOD(IE_MORALE)`; `FX_APPLIED`                                              | 133 / 117 |
-| 319 | 0x13f  | `Usability:ItemUsability` | `fx_item_usability` (`FXOpcodes.cpp:8159–8194`)          | `Parameter1` = value, `Parameter2` = IDS type (10 name, 11 script name), `Power` = polarity | sets the internal marker `Parameter3 = 1` when `Power == 0 && match` or `Power == 1 && !match`; `FX_APPLIED` always — the item check reads the marker later                                                            | 123 / 123 |
+| 319 | 0x13f  | `Usability:ItemUsability` | `fx_item_usability` (`FXOpcodes.cpp:8159–8193`)          | `Parameter1` = value, `Parameter2` = IDS type (10 name, 11 script name), `Power` = polarity | sets the internal marker `Parameter3 = 1` when `Power == 0 && match` or `Power == 1 && !match`; `FX_APPLIED` always — the item check reads the marker later                                                            | 123 / 123 |
 | 326 | 0x146  | `ApplyEffectsList`        | `fx_add_effects_list` (`FXOpcodes.cpp:8273–8284`)        | `Resource` = spell, `Parameter1/2` = IWD targeting                                          | `CheckIWDTargeting` gate, then `ApplySpell(Resource, target, …)`, or `ApplySpellPoint(…, fx.Pos, …)` when `Target == FX_TARGET_SELF`; `FX_NOT_APPLIED`                                                                 | 89 / 20   |
 | 151 | 0x97   | `ReplaceCreature`         | `fx_replace_creature` (`FXOpcodes.cpp:4937–4992`)        | `Resource` = CRE, `Resource2` = summon, `Parameter2` = removal mode                         | 0 destroy silently (emulating the kill variables when the actor is half-dead), 1 chunky death + party removal + `~MC_KEEP_CORPSE`, 2 plain `Die`; then `SummonCreature(…, false)` — never unsummoned; `FX_NOT_APPLIED` | 87 / 87   |
-| 65  | 0x41   | `State:Blur`              | `fx_set_blur_state` (`FXOpcodes.cpp:2808–2836`)          | `SourceType` = 2 is the PST non-cumulative case                                             | dead → `FX_NOT_APPLIED`; PST + already blurred + `SourceType == 2` removes the old `SourceRef` first; `INSTANT_PERMANENT` → base state else state; `ENHANCED_EFFECTS` → `PI::BLUR` icon; **`FX_PERMANENT`**            | 86 / 43   |
+| 65  | 0x41   | `State:Blur`              | `fx_set_blur_state` (`FXOpcodes.cpp:2808–2834`)          | `SourceType` = 2 is the PST non-cumulative case                                             | dead → `FX_NOT_APPLIED`; PST + already blurred + `SourceType == 2` removes the old `SourceRef` first; `INSTANT_PERMANENT` → base state else state; `ENHANCED_EFFECTS` → `PI::BLUR` icon; **`FX_PERMANENT`**            | 86 / 43   |
 | 97  | 0x61   | `StrengthBonusModifier`   | `fx_strength_bonus_modifier` (`FXOpcodes.cpp:3467–3474`) | `Parameter1` = delta                                                                        | `INSTANT_PERMANENT` → `BASE_MOD(IE_STREXTRA)`, else `STAT_MOD(IE_STREXTRA)` (37); `FX_APPLIED`                                                                                                                         | 69 / 7    |
 
 Three laws come out of this batch:
@@ -806,7 +806,7 @@ not as these opcodes):
 | --- | ------ | ------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | 174 | 0xae   | `PlaySound`              | `fx_playsound` (`FXOpcodes.cpp:5299–5315`)                 | `Resource` = WAV                                                                                                     | a dead target is skipped; otherwise `Play(Resource, Spatial, Hits, target->Pos)`, and `ScreenAction` when there is no target; `FX_NOT_APPLIED`                                                                                                       | 3040 / 727 |
 | 7   | 0x07   | `Color:SetPalette`       | `fx_set_color_gradient` (`FXOpcodes.cpp:1295–1301`)        | `Parameter1` = gradient, `Parameter2` = colour location                                                              | `HackColorEffects` first (`EffectQueue.cpp:2173–2182`): a shield-slot effect whose location nibble is `0x10` is rewritten to `0x20` (off-hand); then `SetColor(Parameter2, Parameter1)`; `FX_APPLIED`                                                | 2537 / 780 |
-| 139 | 0x8b   | `DisplayString`          | `fx_display_string` (`FXOpcodes.cpp:4522–4557`)            | `Parameter1` = strref, `Resource` = `.src` or a 2DA                                                                  | dead → `FX_NOT_APPLIED`; a `.src` list yields a random strref (`IsVariable` plays only its sound block), else a 2DA row supplies it; a live `Protection:DisplayString` with that strref suppresses the text; `DisplayStringName(…, SOUND \| SPEECH)` | 1562 / 338 |
+| 139 | 0x8b   | `DisplayString`          | `fx_display_string` (`FXOpcodes.cpp:4522–4556`)            | `Parameter1` = strref, `Resource` = `.src` or a 2DA                                                                  | dead → `FX_NOT_APPLIED`; a `.src` list yields a random strref (`IsVariable` plays only its sound block), else a 2DA row supplies it; a live `Protection:DisplayString` with that strref suppresses the text; `DisplayStringName(…, SOUND \| SPEECH)` | 1562 / 338 |
 | 240 | 0xf0   | `Icon:Remove`            | `fx_remove_portrait_icon` (`FXOpcodes.cpp:6951–6955`)      | `Parameter2` = icon                                                                                                  | removes every `Icon:Display` carrying that `Parameter2`; `FX_NOT_APPLIED`                                                                                                                                                                            | 485 / 102  |
 | 12  | 0x0c   | `Damage`                 | `fx_damage` (`FXOpcodes.cpp:1372–1422`)                    | `Parameter1` = amount, `Parameter2` high word = damage type, low two bits = mod type, `Parameter3` = set last hitter | `IsVariable & FistOnly` with an empty fist slot → `FX_ABORT`; `Parameter3` adds the `hitby` trigger and `LastHitter`; 3ED invulnerable targets are skipped; then `Damage(amount, type, caster, modtype, …)`; `FX_NOT_APPLIED`                        | 687 / 273  |
 | 0   | 0x00   | `ACVsDamageTypeModifier` | `fx_ac_vs_damage_type_modifier` (`FXOpcodes.cpp:980–1035`) | `Parameter1` = bonus, `Parameter2` = type bitmask (0 generic, 16 natural AC), `IsVariable` = "ranged only" guard     | `IsVariable` bails out (returning `FX_APPLIED`) when a shield or a two-handed weapon is held; type 0 → `AC.HandleFxBonus` and `FX_PERMANENT`; type 16 → natural AC, `FX_INSERT`; otherwise one `HandleBonus` per bit and `FX_PERMANENT`              | 724 / 324  |
@@ -830,7 +830,7 @@ Three notes that the rows cannot carry:
 Opcode 124, Dimension Door, uses the effect's position in mode 0.
 Modes 1 and 3 move the caster to the target or exchange their positions.
 Mode 2 reads `IE_SAVEDXPOS`, `IE_SAVEDYPOS` and `IE_SAVEDFACE`
-(`FXOpcodes.cpp:4026–4059`, `Orientation.h:63–66`). Point casting
+(`FXOpcodes.cpp:4026–4058`, `Orientation.h:63–66`). Point casting
 passes the destination through to the delayed effect (`Spell.cpp:273–275`).
 The shared teleport path clears movement and updates the searchmap
 stamp. Searchmap fitting and the action that writes the saved position
@@ -838,7 +838,7 @@ remain pending. The demo's `SPWI402` uses mode 0 with a two-second delay.
 The opening sends Irenicus to (3036, 3443).
 
 Opcode 238, Disintegrate, checks `IE_DISABLECHUNKING` and the IDS filter
-(`FXOpcodes.cpp:6899–6913`, `EffectQueue.cpp:180–238`). The demo's
+(`FXOpcodes.cpp:6899–6912`, `EffectQueue.cpp:180–238`). The demo's
 `SPWI056` uses value 0, which matches any creature. GemRB rewrites the
 effect to Death with type `0x200` (`FXOpcodes.cpp:1474–1476`). The engine's
 `fxDisintegrate` (`plugins/FXOpcodes/handlers.js`) makes the same rewrite, the
@@ -904,7 +904,7 @@ cell offset. The effect returns `FX_NOT_APPLIED` so the effect queue immediately
 marks it for removal and later refreshes cannot spawn another copy
 (`FXOpcodes.cpp:6123–6189`, `EffectQueue.cpp:1258–1265`). Mode 2 uses the
 effect source when present and suppresses a duplicate at that source. Without
-a source it uses the effect point (`Map.cpp:2503–2523`).
+a source it uses the effect point (`Map.cpp:2503–2522`).
 
 Mode 1 attaches a cell to the actor and marks it as effect owned. The actor
 clears its active flag before reapplying effects. Opcode 215 reactivates an
@@ -912,7 +912,7 @@ existing cell, and the drawing-state update moves an inactive cell into its
 release phase (`Actor.cpp:2742–2745,8568–8596`). The VVC hold duration uses
 game ticks, and individual BAM frames advance on the animation clock.
 The area removes the cell when its phases end
-(`ScriptedAnimation.cpp:434–505`, `Map.cpp:1100–1106`). For blended VVCs the
+(`ScriptedAnimation.cpp:435–505`, `Map.cpp:1100–1106`). For blended VVCs the
 canvas uses screen blending, which matches GemRB's source contribution scaled
 by one minus the destination color (`SDL20Video.cpp:48–50`).
 
@@ -994,7 +994,7 @@ port runs it on first use, which is the same table read. Pinned by `fxopcodes.te
 ## Effect ownership: AddEffect copies (round 1505)
 
 `EffectQueue::AddEffect(std::unique_ptr<Effect> fx, bool insert)` takes a **unique_ptr** and
-then copies the pointee into the deque (`EffectQueue.cpp:407–415`):
+then copies the pointee into the deque (`EffectQueue.cpp:407–414`):
 
 ```cpp
 if (insert) effects.push_front(*fx);

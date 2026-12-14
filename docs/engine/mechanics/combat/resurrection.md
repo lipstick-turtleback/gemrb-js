@@ -24,7 +24,7 @@ fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5717–5722`, registered
 registered `:6183`). It grants a _checking_ bonus only: the illusion machinery
 beside it is `IE_DETECTILLUSIONS`, refreshed from the skill columns
 (`Actor.cpp:3130`, `Actor.js:9145`) and read by `IsInvisibleTo`
-(`Actor.cpp:11494–11497`). The see-invisible limb is pinned by the chapter test
+(`Actor.cpp:11496–11497`). The see-invisible limb is pinned by the chapter test
 above.
 
 ## Actor::Resurrect — `Actor.cpp:5455–5508`
@@ -48,7 +48,7 @@ a clean base stat is still a corpse; the revive clears both the base bit and the
 stat. **HP law:** Raise Dead leaves the target at **1 HP**; a Resurrect spell sets max
 HP in a _separate_ effect (the comments at :5471–5472).
 
-## Level drain and the raise — `FXOpcodes.cpp:6197–6237,6351–6360`
+## Level drain and the raise — `FXOpcodes.cpp:6197–6237,6353–6360`
 
 A drain is a stat effect, not a level or XP write. `LevelDrainModifier` (op 216)
 takes `x = min(4 × Parameter1, maxHP − 1)` off `IE_MAXHITPOINTS` and the same

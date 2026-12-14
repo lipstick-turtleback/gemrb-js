@@ -15,7 +15,7 @@ Time Stop changes which actors and projectiles can update while the world clock 
 
 ## Which updates run
 
-GemRB `core/Game.h:229–230`, `core/Game.cpp:2137–2153,2431–2440`, `core/Map.cpp:468–503,928–934,1056–1060,1602–1621`, `core/Scriptable/Actor.cpp:6662–6687`, `core/Projectile.cpp:1303–1326`, and the tick order that runs the three map steps before the clock and the script pass after it, `core/GlobalTimer.cpp:168–184` with `core/Interface.cpp:1892–1911`.
+GemRB `core/Game.h:229–230`, `core/Game.cpp:2137–2153,2431–2440`, `core/Map.cpp:468–501,928–932,1056–1060,1602–1621`, `core/Scriptable/Actor.cpp:6662–6687`, `core/Projectile.cpp:1303–1326`, and the tick order that runs the three map steps before the clock and the script pass after it, `core/GlobalTimer.cpp:168–184` with `core/Interface.cpp:1892–1911`.
 
 | Query or phase        | Decision                                                                                                                                                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

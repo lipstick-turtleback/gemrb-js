@@ -107,7 +107,7 @@ For each live op-120 record: `magic=Parameter1`, `mask=Parameter3`,
 Wired into the melee damage path: `ModifyWeaponDamage` (`Actor.cpp:9620`) calls
 `WeaponImmunity(adjustedEnchantment, wi.itemflags)`; when true it sets `damage=0`,
 clears `critical`, and returns early — a party member also shows
-"WeaponIneffective" and autopauses UNUSABLE (`Actor.cpp:9670–9679`).
+"WeaponIneffective" and autopauses UNUSABLE (`Actor.cpp:9671–9679`).
 The engine's `Actor.modifyWeaponDamage` (`core/Scriptable/Actor.js`) does the same: it adjusts the enchantment, asks `fxqueue.weaponImmunity`, and on a block zeroes the damage and, for party members, shows `WeaponIneffective` (string or verbal constant).
 
 ## Deviations

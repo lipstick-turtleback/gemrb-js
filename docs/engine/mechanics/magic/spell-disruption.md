@@ -1,6 +1,6 @@
 # Spell disruption on damage
 
-[Executable tests](../../../tests/magic/spell-disruption.test.js) · [Spellcraft check](../../../tests/magic/spell-disruption.spellcraft.test.js) · [Miscast chance](../../../tests/magic/spell-disruption.miscast.test.js) · [Specification](../index.md) · [Spell casting](spellcasting.md) · [Casting time](casting-time.md)
+[Executable tests](../../../tests/magic/spell-disruption.test.js) · [Spellcraft check](../../../tests/magic/spell-disruption.spellcraft.test.js) · [Miscast chance](../../../tests/magic/spell-disruption.miscast.test.js) · [Slot spent at cast start](../../../tests/magic/spell-disruption.deplete.test.js) · [Specification](../index.md) · [Spell casting](spellcasting.md) · [Casting time](casting-time.md)
 
 `Actor::Damage` calls `GetHit` for positive damage. The hit handler
 can set `InterruptCasting` while the actor has a stored spell target
@@ -56,6 +56,56 @@ differ from the disruption rule: a `SPECF_DRIVEN` caster passes outright
 while in `CheckSpellDisruption` the Driven flag merely adds ten
 (`Actor.cpp:11586,11590` against `:4189–4191`).
 
+## Does a disrupted cast consume the slot?
+
+Yes — and it was spent before the damage could land, so the interruption cannot
+refund it. The order is what makes this a law rather than an accident.
+
+Depletion happens at **cast start**. `Scriptable::CastSpell` calls
+`Actor::HandleCastingStance` before it asserts the target
+(`Scriptable.cpp:1301–1311`); `HandleCastingStance` (`Actor.cpp:4201–4213`)
+passes `HS_DEPLETE` into `spellbook.HaveSpell(spellResRef, HS_DEPLETE)`, and the
+ResRef overload `Spellbook::HaveSpell(const ResRef&, ieDword)`
+(`Spellbook.cpp:281–301`) **depletes the first matching memorized record as a
+side effect of the lookup** — `DepleteSpell(ms.get())` clears `Flags`
+(`:950–958`), and a sorcerer book also spends a slot through `DepleteLevel`
+(`:294`). The lookup is not a question; it is the charge.
+
+`CastSpellPoint` makes the same call before it invalidates the target
+(`Scriptable.cpp:1264–1272`), so a cast at a position spends the slot exactly
+like a cast at an actor.
+
+The interrupt is decided much later. `SpellCore` calls `CastSpell` (`:2367`) and
+only then asks `InterruptSpellcasting` (`:2380`/`:2386`); the disruption branch
+(`GSUtils.cpp:2197–2205`) prints Spell Disrupted (party) or Spell Failed (others),
+plays the verbal, and returns `true`. The caller zeroes the parameter, calls
+`ReleaseCurrentAction()` (`Scriptable.cpp:494–504`) and returns, so `CastSpellEnd`
+(`GSUtils.cpp:2394`) never runs: the spell is not delivered and nothing touches
+the book. `SpellPointCore` is the same shape one call later — `CastSpellPoint`
+`(:2488)`, the two interrupt checks `(:2500,2505)`, `CastSpellPointEnd`
+`(:2512)` — so a point cast loses its slot identically.
+
+Four consequences follow, and each is pinned:
+
+- a disrupted cast **loses the slot** — the spell is gone, undelivered, and no
+  path restores `Flags`;
+- an uninterrupted cast spends the same slot, so disruption costs the player the
+  spell, not an extra slot on top;
+- a cast with `SC_DEPLETE` clear spends nothing, because `HaveSpell` returns
+  before `DepleteSpell` when `HS_DEPLETE` is not in `flags` (`:291`) — those are
+  the engine's own scripted casts;
+- `HandleCastingStance`'s guard _refuses_ a depleting cast of a spell the book
+  does not have (`CastSpell` returns -1, `Scriptable.cpp:1306–1309`) — unless the
+  rules are third-edition, which is the IWD2 exception the oracle's comment
+  spells out (`Actor.cpp:4203–4204`).
+
+[`spell-disruption.deplete.test.js`](../../../tests/magic/spell-disruption.deplete.test.js)
+pins all of it through the real `Spellbook` and `Actor.handleCastingStance` plus
+`interruptSpellcasting` from `GSUtils`: `HS_DEPLETE == 1`, the flag going 1 → 0
+at stance time with the spell unfindable afterwards, the `deplete=false` control,
+the refused unknown spell and its third-edition exception, and the interrupt
+leaving the book byte-for-byte as the cast left it.
+
 ## Spell action resolution
 
 The action resolver prefers its explicit resource reference, or
@@ -69,7 +119,7 @@ not inside the `:2236–2263` head).
 ## Miscast chance and Spellcraft
 
 The priest and wizard miscast chances are `Actor::GetSpellFailure`
-(`Actor.cpp:2339–2363`) and use unsigned 32-bit addition throughout.
+(`Actor.cpp:2339–2362`) and use unsigned 32-bit addition throughout.
 Domination adds a flat **100** to either base (`:2342`). Deafness adds
 **20**, and a further **30 on every engine that is not IWD2** — 50 there,
 20 on IWD2, which is what the oracle's own comment says and a per-game

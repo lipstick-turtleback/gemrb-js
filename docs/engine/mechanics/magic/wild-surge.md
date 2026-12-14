@@ -1,6 +1,6 @@
 # Wild-magic surge check
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/wild-surge.test.js) · [Forcesurge one-shot](../../../tests/magic/wild-surge.forcesurge.test.js) · [Retail vs override table](../../../tests/magic/wild-surge.bg2ee.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/wild-surge.test.js) · [Forcesurge one-shot](../../../tests/magic/wild-surge.forcesurge.test.js) · [Retail vs override table](../../../tests/magic/wild-surge.bg2ee.test.js) · [Surge odds](../../../tests/magic/wild-surge.odds.test.js) · [Casting time](casting-time.md) · [Effects](effects.md)
 
 Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
 `HandleHardcodedSurge` :1495–1598, `CastSpell` :1301–1340), `core/GameData.cpp`
@@ -50,6 +50,45 @@ A wild-magic caster's spell may "surge" into a different spell from
 
 `CheckWildSurge` returns 0 (continue, possibly with a replaced SpellResRef) or
 1 (abort). The caller (`CastSpell` :1329) aborts on 1.
+
+## How often a surge actually happens
+
+The engine's own comment — "Anyone with some wildness has 5% chance of getting
+a wild surge when casting" (Scriptable.cpp:1416–1421) — is about the **gate**,
+not the surge rate. The roll is uniform on 1..100 (:1437) and the gate only lets
+five of those rolls through (:1438), but the check that decides the outcome
+(:1456–1469) then adds a modifier and the caster level, so the rate for one cast
+at level `L` with `M = IE_SURGEMOD` and `F = IE_FORCESURGE` is the size of
+
+    { r in 1..100 : ((r <= 5 && M != 0) || F != 0) && 0 < r + M + (F == 7 ? 0 : L) < 100 }
+
+Three consequences a reader who builds on "5 %" gets wrong:
+
+- **No modifier, no surge — even on a natural 1** (:1438). A caster with
+  `SURGEMOD == 0` and no forcesurge never surges, whatever their level.
+- **The gate is five rolls wide, and it is the gate that decides.** Roll 6 with
+  `M = 1, L = 0` computes a perfectly legal check (`6 + 1 = 7`, a row lookup) and
+  is still discarded before the arithmetic; conversely a large enough modifier
+  (`M = 100`) passes the gate and then fails the check on every roll.
+- **The caster-level bonus can swallow the whole table.** The check grows with
+  level, so at `M = 5, L = 95` every gated check is at least 101 and that caster
+  surges _never_; at `M = 5, L = 93` only roll 1 survives (`1 + 5 + 93 = 99`). A
+  high-level wild mage therefore surges less often than a low-level one, which
+  is the opposite of the folklore. A negative modifier has the same effect from
+  the other end (`0 < check` fails).
+
+Forcesurge (op 280) is what makes the gate irrelevant: with `F != 0` every roll
+reaches the arithmetic, so `F = 1, M = 0, L = 3` surges on 96 of 100 rolls, and
+`F = 7` skips the level bonus altogether (:1457), so `M = 1, F = 7` surges on 98.
+
+Chaos Shield is not a percentile dodge either: it sets `check = 0` outright
+(:1461–1466), so every cast is averted for as long as its counter lasts.
+
+The formula, and each of the cases above, is pinned by
+[`wild-surge.odds.test.js`](../../../tests/magic/wild-surge.odds.test.js) — it
+sweeps all 100 rolls per vector through the real `checkWildSurge` and compares
+the resulting set of surging rolls with the closed form computed in the test,
+so a one-roll change to the gate or the range fails on the vector that owns it.
 
 ## The one-shot forcesurge (op 280)
 

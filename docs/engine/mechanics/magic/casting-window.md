@@ -34,7 +34,7 @@ caster (`FXOpcodes.cpp:6722,7176`, `Interface.cpp:762–766`, which runs
 `GUIMG.OpenSequencerWindow` for `EF_SEQUENCER`). GUIMG window 6
 loads the caster's memorized spells by level and book, filters the exclusions
 table and subtracts picked copies from the available count
-(`GUIMG.py:442–640`, `Spellbook.py:127–148`). The per-choice record is
+(`GUIMG.py:442–640`, `Spellbook.py:127–147`). The per-choice record is
 `GemRB.GetSpell`'s dictionary, which carries `SpellResRef` = the spell's name
 (`GUIScript.cpp:8365–8382`, the field itself on `:8380`) alongside the icon,
 description and level the editor reads.
@@ -49,7 +49,7 @@ own case happens to be lowercase. The port's `getMemorizedSpells`
 filter matches for either case. That is a deliberate deviation, said so in the
 code; it is recorded here so a later reader does not "restore" the case-sensitive
 test. The port also has an explicit missing-resource branch that logs before
-skipping (rule 12); upstream has none (`Spellbook.py:139–145` indexes the dict
+skipping (rule 12); upstream has none (`Spellbook.py:140–145` indexes the dict
 directly).
 
 Confirmation stores the selected spells and contingency condition in the
