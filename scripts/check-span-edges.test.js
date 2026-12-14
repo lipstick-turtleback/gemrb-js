@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// check-span-edges.test.js — pins the span-edge gate.
+//
+// The gate exists because wave 24 measured that a span ending on the blank line after a body is a
+// defect 25 times out of 25, and no gate in the chain looked at span edges at all
+// (`check-spec-cites` checks bounds, `check-spec-bare-cites` checks which file a bare `:NNN`
+// belongs to). The cases build a two-file oracle and a handful of pages, because the real tree is
+// inside the ceiling today and its numbers move while other passes edit it: the fixture is the law,
+// the summary line is the measurement.
+
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { CEILING, classify, indexOracle, treeSuspects, verdict } from "./check-span-edges.mjs";
+
+/** The fixture oracle: one C++ file and one Python file with every edge shape the gate names. */
+const CPP = [
+	"#include <x>", // 1 code (a preprocessor line is not a comment)
+	"", // 2 blank
+	"// lead comment", // 3 comment, attached to 4
+	"void f() {", // 4
+	"    int a = 1;", // 5
+	"", // 6 blank
+	"    // banner that introduces g", // 7 comment, detached (8 is blank)
+	"", // 8 blank
+	"void g() {", // 9
+	"    int b = 2;", // 10
+	"}", // 11
+	"", // 12 blank
+	"// trailing note about g", // 13 comment, detached (12 is blank)
+	"", // 14 blank
+	"/* block banner", // 15 comment
+	"   second line", // 16 comment
+	"*/", // 17 comment
+	"",
+].join("\n");
+const PY = [
+	"def f():", // 1
+	"    # lead", // 2 comment, attached to 3
+	"    return 1", // 3
+	"", // 4 blank
+	"",
+].join("\n");
+
+/**
+ * A fixture tree: `docs` under the mechanics dir, the oracle under the vendored path shape.
+ * @param {Record<string, string>} [docs] page name → markdown
+ * @returns {{dirs: string[], index: Map<string, string[]>, root: string, cleanup: () => void}}
+ */
+function tree(docs = {}) {
+	const root = mkdtempSync(join(tmpdir(), "span-edges-"));
+	const write = (rel, text) => {
+		const full = join(root, rel);
+		mkdirSync(join(full, ".."), { recursive: true });
+		writeFileSync(full, text);
+	};
+	write("_blobs_/gemrb-master/gemrb/core/A.cpp", CPP);
+	write("_blobs_/gemrb-master/gemrb/GUIScripts/B.py", PY);
+	for (const [name, text] of Object.entries(docs)) write(`docs/engine/mechanics/${name}`, text);
+	return {
+		root,
+		dirs: [join(root, "docs/engine/mechanics")],
+		index: indexOracle(join(root, "_blobs_/gemrb-master/gemrb")),
+		cleanup: () => rmSync(root, { recursive: true, force: true }),
+	};
+}
+
+/** Audit a fixture page and clean up. */
+const page = (markdown) => {
+	const fixture = tree({ "page.md": `${markdown}\n` });
+	try {
+		return treeSuspects({ dirs: fixture.dirs, index: fixture.index, root: fixture.root });
+	} finally {
+		fixture.cleanup();
+	}
+};
+
+test("a span whose two edges sit on the body is clean", () => {
+	const result = page("`A.cpp:4–5` is the body.");
+	assert.deepEqual(result.suspects, []);
+	assert.equal(result.stats.spans, 1);
+	assert.equal(result.stats.ok, 1);
+});
+
+test("a blank end fails, naming the end and quoting the oracle line it found", () => {
+	const result = page("`A.cpp:4–6` runs one line past the closing brace.");
+	assert.equal(result.suspects.length, 1);
+	assert.equal(result.suspects[0].kind, "blank");
+	assert.match(result.suspects[0].detail, /end blank/u);
+	assert.equal(result.suspects[0].span, "4–6");
+	assert.equal(result.suspects[0].got, "");
+});
+
+test("a blank start fails: a span cannot open on a line that holds nothing", () => {
+	const result = page("`A.cpp:6–9` opens on the gap above g.");
+	assert.equal(result.suspects.length, 1);
+	assert.match(result.suspects[0].detail, /start blank/u);
+});
+
+test("a one-line cite to a blank line fails, a one-line cite of a comment does not", () => {
+	const blank = page("see `A.cpp:6` for the gap");
+	assert.equal(blank.suspects.length, 1);
+	assert.equal(blank.suspects[0].kind, "blank");
+	// A comment line carries text: `the comment at A.cpp:3435 says …` is a legal claim, and the
+	// gate cannot judge it, so it is a decision, not an oversight (see the gate's header).
+	const comment = page("`A.cpp:3` says what f does");
+	assert.deepEqual(comment.suspects, []);
+	assert.equal(comment.stats.spans, 1);
+});
+
+test("a comma group is judged span by span, not as one cite", () => {
+	const result = page("`A.cpp:4–5,10–12` and `A.cpp:4–5,9–11`.");
+	assert.equal(result.stats.cites, 2);
+	assert.equal(result.stats.spans, 4);
+	assert.equal(result.suspects.length, 1, "only 10–12 ends on a blank line");
+	assert.equal(result.suspects[0].span, "10–12");
+});
+
+test("a lead comment and a trailing comment are exempt, and counted", () => {
+	const lead = page("`A.cpp:3–5` starts at the block's lead comment.");
+	assert.deepEqual(lead.suspects, []);
+	assert.deepEqual(
+		lead.exemptions.map((entry) => `${entry.kind}:${entry.side}`),
+		["attached:start"],
+	);
+});
+
+test("a whole comment block is exempt: the page is citing the comment itself", () => {
+	const result = page('`A.cpp:15–17` — "block banner, second line".');
+	assert.deepEqual(result.suspects, []);
+	assert.deepEqual(
+		result.exemptions.map((entry) => `${entry.kind}:${entry.side}`),
+		["comment-block:start", "comment-block:end"],
+	);
+});
+
+test("a comment edge that names its object as a comment is exempt within the window", () => {
+	const result = page("the comment at `A.cpp:9–13` explains g");
+	assert.deepEqual(result.suspects, []);
+	assert.deepEqual(
+		result.exemptions.map((entry) => `${entry.kind}:${entry.side}`),
+		["cue:comment:end"],
+	);
+});
+
+test("a detached comment edge fails when the sentence never calls it a comment", () => {
+	const result = page("`A.cpp:9–13` is the pair of functions");
+	assert.equal(result.suspects.length, 1);
+	assert.equal(result.suspects[0].kind, "comment");
+	assert.match(result.suspects[0].detail, /end comment/u);
+	assert.equal(result.suspects[0].got, "// trailing note about g");
+});
+
+test("a Python `#` line is a comment edge; its block form is exempt when attached", () => {
+	const result = page("`B.py:2–3` is the body, `B.py:3–4` is not.");
+	assert.equal(result.suspects.length, 1);
+	assert.equal(result.suspects[0].span, "3–4");
+	assert.equal(result.exemptions.length, 1);
+	assert.equal(result.exemptions[0].kind, "attached");
+});
+
+test("the docs' placeholder is not a cite", () => {
+	const result = page("`File.cpp:1–2` is the shape, not a file.");
+	assert.equal(result.stats.cites, 0);
+	assert.deepEqual(result.suspects, []);
+});
+
+test("classify: block comments, preprocessor lines, dereferences and strings", () => {
+	const text = [
+		"#include <x>", // code, not a Python comment
+		"/* opens", // comment
+		"   *continuation", // comment
+		"*/", // comment
+		"*ptr = 1;", // code: a dereference is not a comment
+		'\tconst char *url = "http://x"; // trailing', // code
+		"", // blank
+	].join("\n");
+	assert.deepEqual(classify(text, "A.cpp"), [
+		"code",
+		"comment",
+		"comment",
+		"comment",
+		"code",
+		"code",
+		"blank",
+	]);
+	assert.deepEqual(classify("# a comment\nx = 1\n", "B.py"), ["comment", "code", "blank"]);
+});
+
+test("a planted bad span turns a clean fixture red (the gate bites)", () => {
+	const fixture = tree({ "page.md": "`A.cpp:4–5` is clean.\n" });
+	try {
+		const before = treeSuspects({ dirs: fixture.dirs, index: fixture.index, root: fixture.root });
+		assert.deepEqual(before.suspects, []);
+		writeFileSync(join(fixture.dirs[0], "page.md"), "`A.cpp:4–5` then `A.cpp:5–14` drifted.\n");
+		const after = treeSuspects({ dirs: fixture.dirs, index: fixture.index, root: fixture.root });
+		assert.equal(after.suspects.length, 1);
+		assert.equal(after.suspects[0].span, "5–14");
+		assert.equal(after.suspects[0].kind, "blank");
+		assert.match(after.suspects[0].detail, /end blank/u);
+	} finally {
+		fixture.cleanup();
+	}
+});
+
+test("the floor guard fires: a scanner that stops seeing spans must not look clean", () => {
+	const result = verdict({ spans: 3, files: 1 }, 0, {
+		check: true,
+		floors: { spans: 10, files: 1 },
+	});
+	assert.equal(result.failed, true);
+	assert.match(result.errors[0], /check-span-edges: only 3 span\(s\) in 1 file\(s\)/u);
+	assert.match(result.errors[0], /floors 10\/1/u);
+});
+
+test("the ceiling is a ratchet: at the ceiling it passes, above it fails", () => {
+	assert.equal(CEILING >= 0, true);
+	const stats = { spans: 100, files: 10 };
+	const floors = { spans: 10, files: 1 };
+	assert.equal(verdict(stats, 2, { check: true, ceiling: 2, floors }).failed, false);
+	const over = verdict(stats, 3, { check: true, ceiling: 2, floors });
+	assert.equal(over.failed, true);
+	assert.match(over.errors[0], /exceed the ceiling 2/u);
+	// Without --check the same tree only reports: the ratchet is the gate's, not the reader's.
+	assert.equal(verdict(stats, 3, { check: false, ceiling: 2, floors }).failed, false);
+});
