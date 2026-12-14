@@ -1579,3 +1579,36 @@ code and the mutant. `docs/tests/index.test.js` now walks every index row's scop
 page it links, through one curated thesaurus (`docs/tests/index-aliases.js`); it floors the
 population (at least 80 subsystem rows and 9 gameplay rows) instead of pinning an exact count, which
 is the first gate that reads a _description_ rather than a link and cannot pass on an empty index.
+
+## Lesson 62 — a sweep that cannot see its own subject reports "stale" for everything it cannot see
+
+**What happened.** The accepted-log-line audit on `known-issues.md` was mechanical: pull every log
+line out of the page's first column, cut it into three-word phrases, and require each line to have its
+format string somewhere in `packages/**` or in the oracle. Thirteen lines came back with no emitter —
+the exact shape of a "stale acceptance", the defect the page itself warns about. All thirteen were
+false. The search roots were `_blobs_/gemrb-master/core` and `…/plugins`, and the oracle keeps its
+sources under `_blobs_/gemrb-master/gemrb/core`; every oracle-side hit was invisible, so the sweep
+could only ever confirm port-side emitters and had no way to notice it was half blind. The same pass
+matched `Unable to fetch refresh rate.` (a `packages/` hit) and missed nothing there, which made the
+output look plausible: a list of misses that is 100% port-side defects is indistinguishable, in
+format, from a list of misses that is 50% blindness.
+
+**Why it is hard to notice.** A miss is silent. `rg` returns exit 1 for "no match" and exit 2 for
+"no such directory", but a sweep that walks a list of roots and takes the first hit throws that
+distinction away, and the summary line — "13 misses of 54" — reads like a measurement. The failure
+also concentrates on one side: everything that lives only in the oracle looks stale, so the sweep
+produces a coherent, wrong story rather than noise.
+
+**Rule.** Every negative-result sweep carries a **positive control**: one known-good specimen that
+must be found by the same walk, in the same root list, in the same invocation. Pick the specimen from
+the side you expect to be populated and assert its hit before trusting any miss (here: one log line
+known to exist only in `gemrb/core`, e.g. `Invalid scripting action`, which is `ParseText.cpp:507`).
+Where a tool distinguishes "not found" from "cannot look", propagate that difference instead of
+collapsing both to `null`. And when a miss list comes back suspiciously one-sided, suspect the
+instrument before the subjects.
+
+**Check.** Re-run with `_blobs_/gemrb-master/gemrb/{core,plugins,GUIScripts}`: 69 unique accepted log
+lines, 54 matched a plain three-word phrase, the other 15 are templated and were confirmed against
+their format string by hand, 0 stale acceptances — the `KEYImporter: Cannot find data/AREA<nn>.bif...`
+row, one of the thirteen "misses", is `KEYImporter.cpp:74` inside `findBIF`'s cited span
+(`:52–77`).

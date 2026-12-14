@@ -10,7 +10,11 @@ was verified against the data. Full session detail: the r1353 entry in
 
 Re-checked 2026-12-14 against the emitters: every line in the tables still has its format
 string in `packages/**` or in the oracle, and a `npm run chu:live -- --panel inventory`
-boot of this tree reproduced sixteen of them verbatim. The rest are boot-path specific
+boot of this tree reproduced sixteen of them verbatim. The 2026-12-14 sweep is mechanical —
+69 unique lines out of 70 rows, 54 matched a plain three-word phrase of the line as a fixed
+string under `packages/**`, `_blobs_/gemrb-master/gemrb/{core,plugins,GUIScripts}`, and the
+other 15 are templated (`<area>`, `<resref>`, `<name>`) and were confirmed by hand against
+their `Log(...)` format string. **0 stale acceptances.** The rest are boot-path specific
 (the opening cutscene, a campaign start, a web host that mounts the install read-only) and
 are checked against their code path instead. A line whose emitter has been deleted is a
 **stale acceptance** and belongs out of this page, not re-accepted.

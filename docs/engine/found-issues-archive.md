@@ -12,6 +12,13 @@ Five bare ids were used twice by two different rounds, so a citation to them was
 the ledger guard used to recognise only three id schemes and a two-to-four-letter prefix, which
 silently ignored **472** archive rows and **7** live ones (wave 4 wrote `INDEX-1`, `ANCHOR-1`,
 `FLAKE-1`, `DONOTJUMP-1`, `CITE-AA-1`, `MAPREND-DOC-1` and `TSTOP-1`, none of them counted).
+Every row here is **verbatim history**, so a repo path inside one may name a file that has since been
+retired — `_archive_/` (deleted after `26dbfabf`), `packages/core`, `apps/web`, and
+`packages/platform-web/src/audio.js` all appear in old rows and none of them exists now. A path that
+cannot be opened in an archived row is not a broken link to repair: fixing it would falsify the record
+(rule 18), and the live pages carry the current names. Seventeen archive rows and one `decisions.md`
+entry still cite retired paths this way, checked on 2026-12-14.
+
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
 ## 2026-12-14T14:10Z · Heart of Winter gets its own profile (UNHARDCODED-HOW-1)

@@ -183,15 +183,17 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
   `gemtrig.ids` shadows the shared overrides. The remaining AR0701 log lines
   are data gaps that GemRB also reports.
 
-## Coverage quality (round 976)
+## Coverage quality
 
-Read the numbers in [port-status.md](../port-status.md). In short: structural
-coverage is high (about 91% of must-port LOC realistically ported, every partial
-file assessed). Proof is the weak spot: about a fifth of the mechanically
-transcribed methods are still unchecked, the GUI seam files have no assessed
-port percentage, and much behavior is pinned only by its own unit tests, not by
-the real game run in a browser. "Has a body" is not "works": prefer verification
-and live use over new transcription.
+Read the numbers in [port-status.md](../port-status.md) — this section carries
+none, because a copy of a generated number is the one number nobody regenerates
+(rule 7). The judgement that has not changed since round 976: structural coverage
+is high and every partial file is assessed, while proof is the weak spot. Every
+mechanical port now carries a verification tier and the unchecked count is zero,
+but "verified" there means _pinned by a headless unit test_ — not observed in a
+running game — and the GUI seam files still have no assessed port percentage.
+"Has a body" is not "works": prefer verification and live use over new
+transcription.
 
 ## Next moves (ordered; ids from the ledger `pending` queue)
 
