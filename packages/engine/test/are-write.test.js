@@ -319,7 +319,7 @@ test("a V1.0 area stores ignoredFields.altName even when empty (AREImporter.cpp:
 	assert.equal(actor.ignoredFields.altName, "");
 });
 
-test("PutTiles writes the area's tiled objects (AREImporter.cpp:2492–2506)", () => {
+test("PutTiles writes the area's tiled objects (AREImporter.cpp:2493–2508)", () => {
 	const { header, entities } = load();
 	const tileMap = new TileMap({});
 	const map = importArea(

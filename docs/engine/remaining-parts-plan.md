@@ -33,6 +33,8 @@ a probe is not in a fresh checkout.
 | Seam-kind partials outside must-port | 16 GUI files (`View`, `Window`, `WindowManager`, `TextArea`, `Font`, `EventMgr`, `GUIScriptInterface`, …) | `port-manifest*.json`, `kind: "seam"`                                 |
 | Deferred game targets                | IWD2:EE, then PST:EE (AGENTS.md "Default target and sequencing")                                          | wave 16 `W16-S4-02` deferral                                          |
 
+Every figure in this table is **r1766's**, kept as the plan's baseline. The live number is the generated [port report](port-status.md) and is deliberately not repeated here: rule 7 keeps progress in one place, and a snapshot that starts tracking the present is no longer a baseline.
+
 ### 1.1 What "missing" means now
 
 Every upstream file, class method and registered name already has a counterpart. What remains

@@ -117,6 +117,16 @@ census test, so a wrong stride fails on thousands of records rather than on one
 fixture. Two records (tile object, trap) appear in no stock BG2:EE area: their
 strides come from the reader alone and are pinned by the synthetic fixture.
 
+The tile object is the one record whose reader and writer disagree upstream:
+`PutTiles` (`AREImporter.cpp:2493–2508`) writes `openCount` and `closedCount` as
+dwords with a zero dword in each tile-index slot, i.e. 108 = `0x6C` bytes, four
+more than `GetTile` consumes (`:1406–1432`). The port mirrors the asymmetry on
+purpose — reader `0x68` (`AREFormat.js:925`), writer `0x6C`
+(`AREFormat.js:1402–1410`) — and the writer half is pinned by
+`packages/engine/test/are-write.test.js:341`. Consequence: a tile record written
+by GemRB reads back four bytes short per record, so only its count survives a
+round-trip.
+
 `ReadRegion(bbox, asPoints=true)` converts max-coords → `x,y,w,h`
 (`w -= x; h -= y`, `core/Streams/DataStream.cpp:99`). All polygons reference
 the shared vertex pool: `VerticesOffset + firstVertex * 4`.
