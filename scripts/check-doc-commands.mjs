@@ -58,6 +58,80 @@ export const GATE_FLOOR = 15;
 /** Trees a `*.test.js` named in the gate table may live in. */
 export const TEST_TREES = ["scripts", "docs/tests", "packages", "apps"];
 
+/**
+ * The other half of a command claim: the *program* a shell fence starts a segment with. The npm and
+ * path rules cannot see it, which is how `known-issues.md` printed `grb find RNDMAGIC` for months
+ * while this gate reported "0 stale" — no `bin` entry, no `grb` on `PATH`, no such file in the tree
+ * (found-issues DOC-BIN-1). Only explicitly-labelled shell fences are read: 933 distinct first
+ * tokens appear in unlabelled fences and all of them are prose, tables or transcripts.
+ */
+export const SHELL_LANGS = new Set(["sh", "bash", "console", "shell", "zsh"]);
+/** Programs a shell fence may start a command with on a plain POSIX developer machine. */
+export const SHELL_PROGRAMS = new Set([
+	"awk",
+	"bash",
+	"basename",
+	"cat",
+	"cd",
+	"chmod",
+	"cp",
+	"cut",
+	"date",
+	"diff",
+	"dirname",
+	"du",
+	"echo",
+	"env",
+	"export",
+	"false",
+	"find",
+	"git",
+	"grep",
+	"head",
+	"kill",
+	"less",
+	"ln",
+	"ls",
+	"mkdir",
+	"more",
+	"mv",
+	"node",
+	"npm",
+	"npx",
+	"open",
+	"printf",
+	"ps",
+	"pwd",
+	"python3",
+	"rm",
+	"sed",
+	"set",
+	"sh",
+	"shasum",
+	"sleep",
+	"sort",
+	"source",
+	"stat",
+	"tail",
+	"tar",
+	"tee",
+	"test",
+	"touch",
+	"tr",
+	"true",
+	"uniq",
+	"wc",
+	"which",
+	"xargs",
+	"zsh",
+]);
+/** Tools a reader may have to install; a fence that uses one must name it in a `# requires:` line. */
+export const SHELL_OPTIONAL = new Set(["curl", "fd", "gh", "jq", "rg", "wget", "yq"]);
+/** A fence may declare the tools it needs: `# requires: rg, jq`. */
+export const REQUIRES = /#\s*requires:\s*(.+)/i;
+/** Below this many checked command words the shell parser broke, not the docs. */
+export const SHELL_FLOOR = 8;
+
 /** Live markdown pages, relative to `root`, forward slashes. */
 export function livePages(root = ROOT) {
 	const out = [];
@@ -109,6 +183,136 @@ export function checkDocCommands(root = ROOT) {
 		});
 	}
 	return { pages: livePages(root).length, commands, missing };
+}
+
+/** Split a shell line on its unquoted separators, keeping quoted text intact. */
+export function shellSegments(line) {
+	const out = [];
+	let current = "";
+	let quote = null;
+	for (let i = 0; i < line.length; i++) {
+		const ch = line[i];
+		if (quote) {
+			current += ch;
+			if (ch === quote) quote = null;
+			continue;
+		}
+		if (ch === '"' || ch === "'") {
+			quote = ch;
+			current += ch;
+			continue;
+		}
+		if (ch === "&" && line[i + 1] === "&") {
+			out.push(current);
+			current = "";
+			i++;
+			continue;
+		}
+		if (ch === "|" && line[i + 1] === "|") {
+			out.push(current);
+			current = "";
+			i++;
+			continue;
+		}
+		if (ch === "|" || ch === ";") {
+			out.push(current);
+			current = "";
+			continue;
+		}
+		current += ch;
+	}
+	out.push(current);
+	return out.map((part) => part.trim()).filter(Boolean);
+}
+
+/** The program word of one shell segment, with prompts, `VAR=value` prefixes and paths stripped. */
+export function shellProgram(segment) {
+	let rest = segment.replace(/^[$>]\s+/, "").trim();
+	for (;;) {
+		const env = /^[A-Za-z_][A-Za-z0-9_]*=("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s;]*)\s+/.exec(
+			rest,
+		);
+		if (!env) break;
+		rest = rest.slice(env[0].length);
+	}
+	const word = rest.split(/\s+/)[0] ?? "";
+	if (!word || word.includes("=") || word.includes("/")) return null;
+	return word;
+}
+
+/**
+ * Every program claim a shell fence makes.
+ * @param {string} [root]
+ * @returns {{fences:number, words:number, problems:Array<{page:string,line:number,word:string}>}}
+ */
+export function checkShellPrograms(root = ROOT) {
+	let fences = 0;
+	let words = 0;
+	const problems = [];
+	for (const page of livePages(root)) {
+		const lines = readFileSync(join(root, page), "utf8").split("\n");
+		let lang = null;
+		let fenceStart = 0;
+		let declared = new Set();
+		let index = 0;
+		while (index < lines.length) {
+			const line = lines[index];
+			if (lang === null) {
+				const open = /^```([A-Za-z0-9]*)/.exec(line);
+				if (open) {
+					lang = open[1].toLowerCase();
+					fenceStart = index + 1;
+					declared = new Set();
+					if (SHELL_LANGS.has(lang)) fences++;
+				}
+				index++;
+				continue;
+			}
+			if (/^```\s*$/.test(line)) {
+				lang = null;
+				index++;
+				continue;
+			}
+			if (!SHELL_LANGS.has(lang)) {
+				index++;
+				continue;
+			}
+			// One logical line: a trailing backslash continues onto the next source line.
+			let logical = line;
+			let lastLine = index + 1;
+			while (/\\\s*$/.test(logical) && index + 1 < lines.length) {
+				logical = logical.replace(/\\\s*$/, " ");
+				index++;
+				logical += lines[index].trim();
+				lastLine = index + 1;
+			}
+			index++;
+			if (/^\s*#/.test(logical)) {
+				const req = REQUIRES.exec(logical);
+				if (req) for (const tool of req[1].split(/[\s,]+/)) if (tool) declared.add(tool);
+				continue;
+			}
+			const body = logical.replace(/(^|[^\\])#.*$/, "$1");
+			for (const segment of shellSegments(body)) {
+				const program = shellProgram(segment);
+				if (!program) continue;
+				words++;
+				if (SHELL_PROGRAMS.has(program)) continue;
+				if (SHELL_OPTIONAL.has(program)) {
+					if (!declared.has(program))
+						problems.push({
+							page,
+							line: lastLine,
+							word: `${program} (no \`# requires: ${program}\`)`,
+						});
+					continue;
+				}
+				problems.push({ page, line: lastLine, word: program });
+			}
+		}
+		if (lang !== null && !SHELL_LANGS.has(lang)) continue;
+	}
+	return { fences, words, problems };
 }
 
 /**
@@ -372,6 +576,7 @@ function main() {
 	const args = process.argv.slice(2);
 	const root = args.includes("--root") ? resolve(args[args.indexOf("--root") + 1]) : ROOT;
 	const report = checkDocCommands(root);
+	const shell = checkShellPrograms(root);
 	const gate = checkGateTable(root);
 	if (gate.absent) {
 		console.error(
@@ -385,6 +590,12 @@ function main() {
 		);
 		return 1;
 	}
+	if (shell.words < SHELL_FLOOR) {
+		console.error(
+			`check-doc-commands: only ${shell.words} program word(s) found in ${shell.fences} shell fence(s) — the fence scan broke`,
+		);
+		return 1;
+	}
 	if (report.commands < FLOOR) {
 		console.error(
 			`check-doc-commands: only ${report.commands} command claim(s) found in ${report.pages} page(s) — the scan broke`,
@@ -393,6 +604,7 @@ function main() {
 	}
 	if (
 		report.missing.length === 0 &&
+		shell.problems.length === 0 &&
 		gate.missing.length === 0 &&
 		gate.dead.length === 0 &&
 		gate.mismatch.length === 0 &&
@@ -400,11 +612,15 @@ function main() {
 		gate.order.length === 0
 	) {
 		console.log(
-			`check-doc-commands: ${report.commands} command claim(s) in ${report.pages} live page(s), 0 stale; gate table: ${gate.gates} gate(s), 0 missing, 0 dead, every row the chain step it names`,
+			`check-doc-commands: ${report.commands} command claim(s) in ${report.pages} live page(s), 0 stale; ${shell.words} program word(s) in ${shell.fences} shell fence(s), 0 unknown; gate table: ${gate.gates} gate(s), 0 missing, 0 dead, every row the chain step it names`,
 		);
 		return 0;
 	}
 	for (const m of report.missing) console.log(`${m.page}:${m.line}: ${m.name}`);
+	for (const p of shell.problems)
+		console.log(
+			`${p.page}:${p.line}: ${p.word} is not a program a reader has — name a system command, a package.json bin, or declare the tool in a "# requires:" line`,
+		);
 	for (const label of gate.missing)
 		console.log(`${GATE_TABLE}: the check chain runs \`${label}\`, but no gate-table row names it`);
 	for (const test of gate.dead)
@@ -424,7 +640,7 @@ function main() {
 			`${GATE_TABLE}: row ${m.row} prints \`${m.table}\`, but the check chain has only ${gate.gates} gate step(s) — delete the row or land the step`,
 		);
 	console.error(
-		`check-doc-commands: ${report.missing.length} stale command claim(s), ${gate.missing.length} gate(s) without a row, ${gate.dead.length} dead test name(s), ${gate.mismatch.length + gate.extra.length + gate.order.length} row(s) that are not the chain step they sit in — repoint each at the command, gate or test that now does the job (rule 7), or mark the line "retired" and say what replaced it`,
+		`check-doc-commands: ${report.missing.length} stale command claim(s), ${shell.problems.length} unknown program(s), ${gate.missing.length} gate(s) without a row, ${gate.dead.length} dead test name(s), ${gate.mismatch.length + gate.extra.length + gate.order.length} row(s) that are not the chain step they sit in — repoint each at the command, gate or test that now does the job (rule 7), or mark the line "retired" and say what replaced it`,
 	);
 	return 1;
 }

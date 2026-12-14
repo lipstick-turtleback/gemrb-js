@@ -18,9 +18,11 @@ import {
 	chainSteps,
 	checkDocCommands,
 	checkGateTable,
+	checkShellPrograms,
 	FLOOR,
 	GATE_FLOOR,
 	ROOT,
+	SHELL_FLOOR,
 	sameStep,
 	stepLabel,
 	stepPath,
@@ -107,3 +109,64 @@ test("a command claim inside a code fence is checked too", () => {
 // here: every gate in the `check` chain has a row, and every test a row names exists.
 
 const TABLE = "docs/engine/README.md";
+
+// ── the program word inside a shell fence (found-issues DOC-BIN-1) ──────────────────────────
+// The npm and path rules cannot see the program a fence starts with, which is how a page
+// printed `grb find RNDMAGIC` for months while this gate said "0 stale". Only explicitly
+// labelled shell fences are read; unlabelled ones are prose, tables and transcripts.
+
+test("the real docs tree starts every shell command with a program a reader has", () => {
+	const report = checkShellPrograms();
+	assert.ok(
+		report.words >= SHELL_FLOOR,
+		`the fence scan sees ${report.words} program word(s) (floor ${SHELL_FLOOR}) — a broken parser must not look clean`,
+	);
+	assert.deepEqual(report.problems, []);
+});
+
+test("a phantom binary in a shell fence is reported with its page and line", () => {
+	const root = tree({
+		"package.json": PACKAGE,
+		"docs/page.md": "```sh\ngrb find RNDMAGIC\n```\n",
+	});
+	try {
+		assert.deepEqual(
+			checkShellPrograms(root).problems.map((p) => `${p.page}:${p.line}:${p.word}`),
+			["docs/page.md:2:grb"],
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("an optional tool needs a requires line, and an unlabelled fence is prose", () => {
+	const root = tree({
+		"package.json": PACKAGE,
+		"docs/a.md": "```sh\nrg -n foo docs/\n```\n",
+		"docs/b.md": "```sh\n# requires: rg\nrg -n foo docs/\n```\n",
+		"docs/c.md": "```\ngrb find x\n```\n",
+	});
+	try {
+		assert.deepEqual(
+			checkShellPrograms(root).problems.map((p) => `${p.page}:${p.line}`),
+			["docs/a.md:2"],
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("continuations, prompts, VAR=value prefixes and separators resolve to the real program", () => {
+	const root = tree({
+		"package.json": PACKAGE,
+		"docs/page.md":
+			'```sh\n$ GRB_DEV_GAME="/a path/game" npm run check \\\n  -- --flag\ngrep -n x f | wc -l\n```\n',
+	});
+	try {
+		const report = checkShellPrograms(root);
+		assert.equal(report.words, 3, "npm, grep and wc are the three programs");
+		assert.deepEqual(report.problems, []);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
