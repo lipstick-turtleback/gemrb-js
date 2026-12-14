@@ -225,7 +225,7 @@ transcription.
    `GUIMACommon.MoveToNewArea` through the boot `createMovement` port of
    `GemRB.CreateMovement` (`GUIScript.cpp:2773–2789` — the binding, not
    `Map.cpp`; the Thieving button already rides `setupControls`' action row —
-   `ActionsWindow.py:1245–1252, 1259–1321`).
+   `ActionsWindow.py:1245–1252, 1260–1320`).
 
 ## Archive
 

@@ -151,7 +151,7 @@ that the active host already satisfies them.
 ### 4. Input, combat and gameplay
 
 - Selection is engine state, not party membership: preserve each `InParty`
-  slot and use `Game::SelectActor` (`Game.cpp:575–640`). Selecting, deselecting
+  slot and use `Game::SelectActor` (`Game.cpp:575–639`). Selecting, deselecting
   and box selection must never recruit an NPC. Route movement, attack and talk
   through engine commands; only eligible party actors receive orders.
 - Revalidate a real encounter end to end: AI trigger and visibility, target

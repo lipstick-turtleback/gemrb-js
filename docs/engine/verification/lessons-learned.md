@@ -67,7 +67,7 @@ absent unless upstream would. Flag math runs on defaults, not on `undefined`.
 _Symptom:_ timers never fire (drag never lifted, r1109).
 _Root cause:_ host clock (`performance.now`) and engine timer dates
 (`Date.now`) disagree, so the MainLoop sweep always lagged the fire dates.
-GemRB has **one** clock (`Timer.h:26–29`, sweep `Interface.cpp:1030–1039`).
+GemRB has **one** clock (`Timer.h:26–29`, sweep `Interface.cpp:1030–1038`).
 _Prevention:_ one injected clock through the DI seam (`Interface.setTimerClock`);
 anything that compares fire dates, tick counters or timeouts reads the same
 clock. Pin it (`gui-dragop.test.js`).
@@ -115,7 +115,7 @@ cutscene) before any live probe.
 _Symptom:_ black strip / oversized cell reported as a rendering bug (r1118).
 _Prevention:_ before touching the renderer, dump the CHU window geometry and the
 background MOS dimensions from the pack and compare with upstream caveats
-(`View.cpp:216–221`). The renderer is innocent until a dump proves it guilty.
+(`View.cpp:216–218`). The renderer is innocent until a dump proves it guilty.
 Look improvements belong at a documented seam later, not in a "fix".
 
 ### 9. Host gates intercepting engine event law
@@ -129,7 +129,7 @@ _Prevention:_ never gate keys the EventMgr hotkey table handles; dialogue
 greying is `ToggleViewsEnabled("NOT_DLG")` (`DialogHandler.cpp:112,166`) — a
 dead menu hotkey during dialogue is upstream law, not a bug. Likewise, do not
 cancel surface presses to imitate a modal: `NextEventWindow` already makes the
-modal the only target (`WindowManager.cpp:362–397`). Host owns camera mouse only.
+modal the only target (`WindowManager.cpp:363–397`). Host owns camera mouse only.
 
 ### 10. Erase/dirty law (ghost trails)
 
@@ -137,7 +137,7 @@ _Symptom:_ scrolled text leaves ghost rows (r1117).
 _Root cause:_ the window background is what erases the previous frame, via
 `BlitFlags::NONE` (`View.cpp:204–235`, `Video.h:150–157`); scrolling never
 `MarkDirty` — animated views propagate dirty regions upward
-(`View.cpp:166–176`).
+(`View.cpp:168–176`).
 _Prevention:_ any leftover-pixels report starts at the background/erase path and
 the redraw condition (`dirty || IsAnimated()`), not at the text drawing.
 
@@ -152,7 +152,7 @@ the missing refusal log first; if none exists, the refusal path itself is the bu
 
 _Symptom:_ a table lookup refuses unexpectedly (alignment hex columns
 `0x11…0x33` vs a 0 byte stat, dual-class gate).
-_Root cause:_ GemRB parses table ints with base-0 `strtoll` (`globals.h:187–193`)
+_Root cause:_ GemRB parses table ints with base-0 `strtoll` (`globals.h:187–192`)
 — hex cells parse as hex; JS `Number()` matches, but empty/garbage cells do not
 match C behavior, and stat bytes may legitimately differ from table cells.
 _Prevention:_ port the parse law with cites; when a table comparison fails, dump
@@ -528,7 +528,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   decremented, then `entry.AmountInStock - 1` computed from the already-decremented
   object) produces 5 !== 4 phantom failures; quoting a price from memory instead of
   `sess.price(...)` mispredicts the markup direction (buying from the store's
-  perspective is the SELL markup, GUISTORE.py:1033–1039; a stack slot sells as its
+  perspective is the SELL markup, GUISTORE.py:1034–1039; a stack slot sells as its
   whole Usages[0] count, GUISTORE.py:1226).
 - **Error class (audit-side):** name-based coverage greps false-positive on this
   port's shapes — GUIScript handlers are inline `setAction` lambdas with
@@ -539,8 +539,8 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   the obvious thing — `GemRB.FindStoreItem` counts the FIRST matching entry and
   returns 0 for infinite supply (GUIScript.cpp:7301–7329); `GetRealStockSize` counts
   stock ENTRIES, not copies (Store.cpp:65–69); ChangeStoreItem checks Capacity before
-  selling (GUIScript.cpp:7563–7567); GetRealPrice shifts the markup ±5 for
-  FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1766).
+  selling (GUIScript.cpp:7563–7566); GetRealPrice shifts the markup ±5 for
+  FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1764).
 - **Prevention:** snapshot gold/stock/slots BEFORE the action and derive quotes from
   the price law; probe in grb-tmp first when an assert fails unexpectedly (the engine
   is usually right); when auditing coverage, grep cite comments and property shapes,
@@ -749,7 +749,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   When a suite hangs or OOMs with no message, suspect the assertion's inspect before the code.
 - **Companion (hotkey slots):** `Button::SetHotKey` (Button.cpp:690–711) begins with
   `UnregisterHotKey()`, so a button holds **one** hotkey: a script that calls `MakeDefault()`
-  then `MakeEscape()` (LevelUp.py:76–79) ends with ESC only, and ESC then runs the button
+  then `MakeEscape()` (LevelUp.py:76–78) ends with ESC only, and ESC then runs the button
   _instead of_ `Window::OnKeyPress`'s `Close()` — grep every `MakeDefault`/`MakeEscape` pair and
   check which key survives, plus `Control::OnKeyPress`'s RETURN path (Control.cpp:326–333) for
   the focused control. Also: a fixture that returns a raw flag mask
@@ -859,7 +859,7 @@ VideoDriver->CreateSprite(...)` (:126), `Sheet->LockSprite()` before the copy (:
 ## An annotation pass merges into the doc block — it never prepends a second `/** */`
 
 The r1609 verification sweep added its "verified, unit-tested" note by _prepending_ a fresh
-`/** TryToDefend (GameControl.cpp:2030–2034) — verified … */` line above the existing one. In JS the
+`/** TryToDefend (GameControl.cpp:2030–2033) — verified … */` line above the existing one. In JS the
 last comment block before a definition is its doc, so the old (correct) block was orphaned and the new
 one — with a span guessed from a nearby body — became the function's documentation. The same pass did
 it to `TryToPick`, `HandleDoor` and (differently) left the class doc stranded above `runGUIFunction`.
@@ -892,7 +892,7 @@ returns a reference**, so a snapshot became an alias and a later write-through h
 object.
 
 `GlobalTimer` stored `gc->Viewport()` and `gc->Viewport().origin` as its pan/shake snapshots
-(`GlobalTimer.cpp:46,88,99,104,266`). In JS those are the camera's own `Region`/`Point`, so
+(`GlobalTimer.cpp:46,88,99,105,266`). In JS those are the camera's own `Region`/`Point`, so
 `goal` _was_ the camera: `DoStep`'s `goal.Invalidate()` wrote `(-1,-1)` into the viewport and
 the world drew black until a portrait click re-centred it (a critical hit's shake reaches that
 limb every time — `Projectile.cpp:413–416`).
@@ -1649,7 +1649,7 @@ spans, 331 counting `,N–M` continuations, on three pages). Semantic errors wer
 **range boundary**: **49 spans (14.8 %) started or ended on a line that is not part of
 the body they name** — a span that stops one line before the `return`, starts on the
 function's doc comment, ends a paragraph early, runs into the next function, or points
-at a blank line (`Map.cpp:296` for `face = -1`, which is `:295`; `AREImporter.cpp:1067`
+at a blank line (`Map.cpp:295` is `face = -1` and the next line, `:296`, is empty; `AREImporter.cpp:1067`
 for the discarded animation `Seek`, which is `:1071`). None of those is a wrong file.
 Every one passes `check-spec-cites` (bounds) and `check-spec-bare-cites` (attribution),
 because both ask _can this cite resolve_, not _does this span end where the code does_.

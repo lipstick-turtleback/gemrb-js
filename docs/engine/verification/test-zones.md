@@ -50,7 +50,7 @@ AR1016, AR2102, AR9105 and AR5302 store `-1` in every song slot; AR1105 stores `
 night but index 40 (`B4.mus`, BATTLE4) in its three battle slots. With continuation active — the
 port's IWD:EE composition sets `HasContinuation = 1`
 ([`iwdee-patch.js:198`](../../../packages/engine/src/data/unhardcoded/iwdee-patch.js)) — the `-1`
-slots fall through `Map.cpp:2255`'s `bc1Idx = 19`, and IWD:EE's `songlist.2da` row 19 is
+slots fall through `Map.cpp:2254`'s `bc1Idx = 19`, and IWD:EE's `songlist.2da` row 19 is
 `MX5000.mus`: that is the MX5000 fallback the boots play, not a per-area song. In a debug boot
 they log `Couldn't find area ''`: no master area has been entered yet (IWE-3, disproven).
 

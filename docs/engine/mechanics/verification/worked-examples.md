@@ -38,7 +38,7 @@ For one ordinary swing, take base THAC0 20, weapon hit bonus +2 and a
 valid Strength bonus +1. Effective THAC0 is 17. With defense 5, a d20
 of 12 misses at equality and 13 hits: the comparison is strict
 (`roll + defense > toHit` under BG2's reverse-to-hit,
-`core/Scriptable/Actor.cpp:7561–7575`). With the target asleep, the
+`core/Scriptable/Actor.cpp:7562–7575`). With the target asleep, the
 provisional check succeeds even on a natural 1, because an immobile
 target is hit before the dice are read. The
 [worked-example test](../../../tests/verification/worked-examples.test.js)
@@ -72,7 +72,7 @@ port agree; 24 ticks is what the same header would cost on a
 4-second round. The spellbook's browser instant path takes
 neither countdown. On the scripted projectile path a self effect
 can land at cast end and the target effect later at impact.
-`core/Scriptable/Scriptable.cpp:1346–1390`, `core/Spell.cpp:234–290`.
+`core/Scriptable/Scriptable.cpp:1346–1390`, `core/Spell.cpp:234–289`.
 The [worked-example test](../../../tests/verification/worked-examples.test.js)
 drives both rounds through the real clock, so a hard-coded round fails there.
 [Casting paths](../magic/spellcasting.md#script-casting-and-impact)
@@ -107,7 +107,7 @@ An opened lock and a disarmed trap are distinct state changes.
 Test the trap's detected flag, the lock, and the open state
 independently. When a trap fires, verify its trigger and script
 execution as well as the visible cue.
-`core/Scriptable/Highlightable.cpp:53–79,171–239,270–316`.
+`core/Scriptable/Highlightable.cpp:53–79,171–238,270–316`.
 [Thieving mechanics](../characters/thieving.md)
 
 For a synthetic pack with 7 units of one resref and a cap of 10,
