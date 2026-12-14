@@ -1147,7 +1147,7 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDLVideo.js",
-			"depthPercent": 59.5,
+			"depthPercent": 60.2,
 			"portPercent": 90
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
@@ -1436,8 +1436,8 @@
 		"oracleFiles": 492,
 		"oracleLoc": 191580,
 		"ledgerGenerated": "2026-12-14",
-		"round": 2334,
-		"updated": "2026-12-11",
+		"round": 2335,
+		"updated": "2026-12-14",
 		"strategy": "docs/engine/remaining-parts-plan.md",
 		"census": {
 			"date": "2026-11-16",

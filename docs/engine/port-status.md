@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **2334** · 2026-12-11 · [plan](./remaining-parts-plan.md) · [decision history](./decisions.md)
+Round **2335** · 2026-12-14 · [plan](./remaining-parts-plan.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -77,8 +77,8 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | **54.4%** | 57% | 1,256 |
 | `core/EffectQueue.cpp` | **58.1%** | 99% | 2,520 |
 | `core/Scriptable/Actor.cpp` | **59.1%** | 99% | 11,904 |
-| `plugins/SDLVideo/SDLVideo.cpp` | **59.5%** | 90% | 498 |
 | `core/Map.cpp` | **59.6%** | 99% | 3,517 |
+| `plugins/SDLVideo/SDLVideo.cpp` | **60.2%** | 90% | 498 |
 | `core/GameData.cpp` | **61.4%** | 99% | 1,114 |
 | `core/Scriptable/Scriptable.cpp` | **61.6%** | 99% | 1,687 |
 | `core/Scriptable/Movable.cpp` | **61.9%** | 99% | 993 |
@@ -402,7 +402,7 @@ Top 20 of 48 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-382 source→target mappings: 257 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2334); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+382 source→target mappings: 257 verified, 78 archived, 37 ported, 9 in-progress, 1 removed. These record the behavioral port milestones (rounds 1–2335); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 78 legacy `@grb/sim` entries are archived hints (`_archive_/sim`, deleted after commit `26dbfabf`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

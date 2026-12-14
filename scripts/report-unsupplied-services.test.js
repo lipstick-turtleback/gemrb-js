@@ -44,10 +44,26 @@ function fixture(engineFiles, supplierFiles = {}) {
 	};
 }
 
-/** The report's first line is the count; every following row is `name sites…`. */
+/**
+ * The report's first line is the count; every following row is `name sites…`.
+ *
+ * A child that never ran used to reach the assertions as `NaN`, which read as a wrong report
+ * rather than as a broken spawn (rule 12): every case now fails with the child's own status and
+ * stderr, so a flake under `npm test` names its cause.
+ */
 function rows(out) {
-	const lines = out.stdout.trimEnd().split("\n");
+	if (out.error)
+		throw new Error(`the report child did not run: ${out.error.code} ${out.error.message}`);
+	// The report writes plain strings (W24-GATE-1), but the parse still strips ANSI so a future
+	// colour escape cannot turn the count into NaN again.
+	const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+	const lines = out.stdout.replaceAll(ansi, "").trimEnd().split("\n");
 	const count = Number(lines[0]);
+	if (Number.isNaN(count)) {
+		throw new Error(
+			`the report printed no count line (status ${out.status}):\nstdout: ${JSON.stringify(out.stdout)}\nstderr:\n${out.stderr}`,
+		);
+	}
 	const names = lines
 		.slice(1)
 		.filter((line) => !line.startsWith("…"))
@@ -167,4 +183,33 @@ test("serviceReads reports 1-based lines and ignores a `.service` that is not th
 	);
 	assert.deepEqual(reads, [{ name: "alpha", line: 2 }]);
 	assert.deepEqual([...definedNames(["const hooks = { alpha: 1 };"])], ["alpha"]);
+});
+
+test("the report stays plain under FORCE_COLOR (W24-GATE-1)", () => {
+	// npm's script environment sets FORCE_COLOR, and Node's `console.log` formatter answers it by
+	// wrapping every number in ANSI escapes: the count line became `\x1b[33m0\x1b[39m`, so this
+	// file's own parse read NaN and `npm test` was red while the same file passed on its own. The
+	// report now writes strings, and a piped report must never carry an escape.
+	const f = fixture({
+		"A.js": ["export function f(services) {", "\treturn services.nope();", "}"].join("\n"),
+	});
+	try {
+		const r = spawnSync(process.execPath, [SCRIPT, "--root", f.root], {
+			encoding: "utf8",
+			env: { ...process.env, FORCE_COLOR: "1" },
+		});
+		assert.equal(r.status, 0, r.stderr);
+		assert.equal(
+			r.stdout.includes(String.fromCharCode(27)),
+			false,
+			"no ANSI escape in a piped report",
+		);
+		assert.equal(
+			Number(r.stdout.split("\n")[0]),
+			1,
+			"the count is still the first line, and plain",
+		);
+	} finally {
+		f.cleanup();
+	}
 });

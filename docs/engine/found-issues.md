@@ -2,6 +2,43 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-14T17:03Z · Six-area audit wave: load pipeline, parsers, mechanics, CHU, input, save/profiles
+
+[Load](archive/audits/audit-load-pipeline-2026-12-14.md) · [parsers](archive/audits/audit-binary-parsers-writers-2026-12-14.md) · [mechanics](archive/audits/audit-gameplay-mechanics-2026-12-14.md) · [CHU](archive/audits/audit-chu-gui-rendering-2026-12-14.md) · [input](archive/audits/audit-event-input-handlers-2026-12-14.md) · [save/profiles](archive/audits/audit-save-load-profiles-2026-12-14.md)
+
+Six readers each took one area over all four installs (BG2:EE, BG:EE, IWD:EE, PST:EE) and compared the port against
+the oracle line by line plus real corpora. Twelve rows were filed and all twelve are fixed in the round that found
+them, so they are in the [verification history](found-issues-archive.md): **W24-LOAD-1** (P0 — PST:EE could build 27
+of its 1,093 creatures and load 96 of its 208 areas; `pstee` now mounts PST:EE's own 39-slot `slottype.2da` layout),
+**W24-LOAD-2** (P1 — PST:EE's own EE-format `ITEMTYPE.2DA` shadowed pst's slot-bit matrix, so only 57 of its 1,470
+real item placements could equip anywhere; `pstee` now composes the matrix),
+**W24-INPT-4** (the gamepad pointer config never reached `gamepadControl`, so the stick could not move the cursor),
+**W24-INPT-3** (a window drag froze over its own controls), **W24-INPT-1** (the pad cursor never followed the mouse),
+**W24-GUI-1** (a CHU button frame past its cycle painted nothing, silently — now one WARNING per control, paint
+unchanged), **W24-SAVE-1** (a refused save name failed silently), **W24-INPT-2** (`KeyboardKey` was not narrowed to
+16 bits, so scancode-masked keys missed text input and hotkeys), **W24-SAVE-2** (a spawn point took an orientation
+`sscanf` rejects), **W24-PARS-1** (`parseIds` bypassed `DataStream::ReadLine`), **W24-PARS-2** (`getFieldInt` was not
+`QueryFieldSigned`), **W24-MECH-1** (a doc naming the wrong stat) and **W24-GATE-1** (found while
+verifying this wave: `npm test` was red on four cases because the unsupplied-services report ansified its own
+count under `FORCE_COLOR`).
+
+Verified clean in the same wave, do not re-audit: every `chitin.key` entry of all four installs resolves once from
+the source GemRB would pick (0 unresolved, 0 bad locators) and all four boot headlessly with 0 FATAL; WED→TIS,
+TIS→PVRZ and MOS V2→PVRZ references miss nothing on the corpus; 1,857 keyed 2DA and 1,653 INI payloads are
+field-identical to a literal transcription of upstream's readers; all 26 `dialog.tlk` hold every header/entry
+invariant; `serializeAre` is record-stable on all 1,326 areas; CHU control decoding, control rectangles and
+`Button.drawSelf` are pixel-exact (4,014/4,014); 14,325 controls instantiate at their authored rectangles; the
+GAM round-trip reproduces `PutGame`; `InterfaceConfig`'s 58 keys/60 defaults and the 9+9 vendored table sets are
+complete; the BG2:EE soaks are clean (423 areas × 200 ticks, 1,648 spells, 2,867 items, 4,735 creatures, 2,884
+dialogs); and the FX/IWD/PST opcode name sets are complete.
+
+Needs an owner decision, not a fix: whether `OverrideMaterialMap`/`smoverri.2da` should be ported (inert on the
+corpus, live only for a mod); the two unported `AREImporter.cpp` catches (`:400`, `:1464`) around `makeTileProps`/
+the `Map` ctor, where an area whose tile-props path throws would kill the boot instead of being logged and skipped;
+the load-time cache sweep (upstream wipes `CachePath`, the port drops saved-extension entries; no observable effect
+found); the soak's `hp > max` / out-of-bounds invariants being artefacts of a paused area and of bad ARE data; and
+whether the shipped CHUs intend global BAM frame indices (GemRB says cycle-relative, so no change).
+
 ## 2026-12-14T15:54Z · CHU window census over the four EE installs
 
 [Audit](archive/audits/audit-ee-chu-census-2026-12-14.md) · `tools/chu-gallery.mjs` and `tools/chu-interact.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.
