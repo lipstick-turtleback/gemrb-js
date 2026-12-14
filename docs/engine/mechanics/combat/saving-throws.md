@@ -1,6 +1,6 @@
 # Saving throws and effect resistance
 
-[Controlled tests](../../../tests/combat/saving-throws.test.js) · [BG2:EE spell scan](../../../tests/combat/saving-throws.bg2ee.test.js) · [Game features](../runtime/game-features.md) · [Random draws](../runtime/random-draws.md) · [Casting and impact](../magic/spellcasting.md#script-casting-and-impact)
+[Controlled tests](../../../tests/combat/saving-throws.test.js) · [BG2:EE spell scan](../../../tests/combat/saving-throws.bg2ee.test.js) · [The 2nd-edition chain](../../../tests/combat/saving-throws.chain.test.js) · [Game features](../runtime/game-features.md) · [Random draws](../runtime/random-draws.md) · [Casting and impact](../magic/spellcasting.md#script-casting-and-impact)
 
 A spell may contain several effects. Decide separately whether each reaches its handler. Preserve the percentile shared by the block, the five dice owned by each actor and the mutation of an individual effect's parameters. Rolling a new percentile or d20 inside each effect changes which combinations of effects can land together.
 
@@ -160,4 +160,10 @@ The [scan procedure and exclusions](../../archive/audits/audit-saving-throws-202
 
 No sampled record had multiple ordinary save bits or a nonzero word at +0x2e. The dice gate can still set a half marker at runtime. In BG2:EE SPWI213 index 0 has opcode 39, mask 4 and bonus +2. SPWI304 index 1 has opcode 12, mask 0x01000001 and bonus zero. Both have resistance 1. The latter selects just the spell die.
 
-The controlled suite checks all 32 masks against all 32 possible success patterns, plus feedback, cache refresh, magic resistance, modifiers and halving. The [engine tests](../../../../packages/engine/test/actor-saves.test.js) additionally exercise school modes and evasion. See effectqueue-resist.test.js for gate order and r1636-scriptable-laws.test.js for local caster resolution.
+The controlled suite checks all 32 masks against all 32 possible success patterns, plus feedback, cache refresh, magic resistance, modifiers and halving.
+[The chain test](../../../tests/combat/saving-throws.chain.test.js) pins the modifier
+build and the school adjustment with literal totals: the replace / multiply / add
+modes (including the `−1 × 100 → 42 949 671` unsigned wrap), the `ieWord(school)`
+guard, the specialist bonus table, the exact-`Parameter2` school sums against the
+unfiltered creature sum (`Parameter3` 0 → 2), and an unresolved effect reference
+contributing zero. The [engine tests](../../../../packages/engine/test/actor-saves.test.js) additionally exercise school modes and evasion. See effectqueue-resist.test.js for gate order and r1636-scriptable-laws.test.js for local caster resolution.

@@ -1,6 +1,6 @@
 # Message-window HUD law (win12 / win3, CHU + GUI scripts)
 
-[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Message queue + action bar](../../../tests/interface/message-window-and-action-bar.queue.test.js) · [Stock window maps](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
+[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Message queue + action bar](../../../tests/interface/message-window-and-action-bar.queue.test.js) · [Stock window maps](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js) · [IWD2 slot shift](../../../tests/interface/message-window-and-action-bar.iwd2.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
 
 The bottom message window (`GUIWxxx` win 12) and its action bar (win 3) are
 authored CHU windows sized and repositioned by the ported GUI scripts. This

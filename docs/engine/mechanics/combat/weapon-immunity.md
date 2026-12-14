@@ -1,6 +1,6 @@
 # Weapon enchantment, item flags, and Protection:Weapons (op 120)
 
-[Executable tests](../../../tests/combat/weapon-immunity.test.js)
+[Executable tests](../../../tests/combat/weapon-immunity.test.js) · [Which table binds 0x78](../../../tests/combat/weapon-immunity.ids.test.js)
 
 Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 `core/EffectQueue.cpp` (WeaponImmunity), `core/Scriptable/Actor.cpp`
@@ -60,6 +60,18 @@ threshold, unsigned wraparound, and the exact value received by `WeaponImmunity`
 
 ## op 120 Protection:Weapons — `FXOpcodes.cpp:3922`
 
+**Which table binds `0x78`?** None of the code: GemRB resolves the effect _by
+name_ (`static EffectRef fx_weapon_immunity_ref = { "Protection:Weapons", -1 }`,
+`EffectQueue.cpp:178`) and `Globals::Init` fills the number from the profile's
+`unhardcoded/<game>/effects.ids`. All eight shipped tables bind it to `0x78` —
+120 — including IWD2's (`iwd2/effects.ids:126`) and PST's. The neighbouring
+numbers are not aliases: `0xbd` is `CastingSpeedModifier` in the BG/IWD family
+(`bg2ee/effects.ids:191`) but `PlayBAM3` in PST, and `0xc0` is `FindFamiliar`
+(`:194`) in the BG family, absent from IWD2's table and `TransferHP` in PST.
+That is why the port registers the handler by name and leaves `opcode: -1` for
+Init to fill — [the table test](../../../tests/combat/weapon-immunity.ids.test.js)
+pins all eight files and that unbound descriptor.
+
 `fx_immune_to_weapon` (EFFECT_NO_ACTOR | EFFECT_REINIT_ON_LOAD): on **FirstApply**
 decode `Parameter2` into `(level, mask, value)` and store them back as
 `Parameter1 / Parameter3 / Parameter4`; `FX_APPLIED` (record stays live). The port
@@ -99,4 +111,8 @@ slot-space twins), all fourteen decode modes plus an unknown one as a literal
 table, the `FirstApply` guard, and the block law: `magic==0` spares every
 enchanted weapon, `magic==-1` guards against all, `magic>0` guards up to its
 value, and the mask must match the stored value exactly. A non-live record
-guards nothing and the scan mutates nothing.
+guards nothing and the scan mutates nothing. The
+[table test](../../../tests/combat/weapon-immunity.ids.test.js) adds the
+per-profile number: `Protection:Weapons` is `0x78` in every shipped
+`effects.ids`, and the two ids a neighbouring review asked about (`0xbd`,
+`0xc0`) belong to other effects in every profile.

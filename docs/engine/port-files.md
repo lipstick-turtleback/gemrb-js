@@ -9,9 +9,17 @@ its .h share one .js module, so both rows link the same file. An alternate
 target identifies implementation already tracked elsewhere. A comment-only
 counterpart carries navigation metadata. The ledger determines coverage.
 
-Partial percentages are reviewed estimates. Unmeasured partials already have
-coverage and await a per-file assessment. Host seams and replacements use
-their ledger disposition.
+`Status` prints the ledger's own value:
+
+- `not-started` (17) — no body yet.
+- `partial` (64) — behavioral coverage exists, no structural 1:1 counterpart.
+- `ported` (110) — faithful counterpart.
+- `verified` (273) — ported, with unit tests pinning the law.
+- `done` (28) — host-side counterpart finished (seam/replaced rows).
+
+`Ported` prints the reviewed `portPercent` — `Unmeasured` for a partial record
+with no assessment (no row reads that way today), `—` on a host-side row, whose
+`Kind` column (`seam` / `replaced`) is its disposition.
 
 [Zero](#zero) · [Partial](#partial) · [Complete](#complete) · [Host seams and replacements](#host-seams-and-replacements)
 

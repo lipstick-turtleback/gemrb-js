@@ -13,8 +13,14 @@
 // one that collapsed too much would pass a stale header (silent). Both directions are pinned.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { firstDifference, verificationCollapsed } from "./port-status.mjs";
+import {
+	firstDifference,
+	STATUS_STAGES,
+	statusVocabulary,
+	verificationCollapsed,
+} from "./port-status.mjs";
 
 const MARK = "<!-- VERIFICATION_STATUS -->";
 const section = (body) =>
@@ -55,4 +61,64 @@ test("a page that ends early is drift at the first missing line", () => {
 	assert.equal(drift.line, 4);
 	assert.equal(drift.committed, "(missing)");
 	assert.equal(drift.expected, "c");
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Wave 15: the vocabulary is data, not prose. The page printed four statuses while 28 ledger records
+// carried `done`, so a reader could see a value on the page that no line explained. `statusVocabulary`
+// renders from the ledger and refuses a value it cannot describe.
+
+const LEDGER = ["port-manifest.json", "port-manifest.done.json", "port-manifest.unverified.json"];
+const PAGE = new URL("../docs/engine/port-status.md", import.meta.url);
+
+/** status → file count, straight from the three ledgers. */
+function ledgerStatuses() {
+	const counts = {};
+	for (const name of LEDGER) {
+		const manifest = JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), "utf8"));
+		for (const record of Object.values(manifest.files ?? {}))
+			counts[record.status] = (counts[record.status] ?? 0) + 1;
+	}
+	return counts;
+}
+
+test("the vocabulary names every status the ledger holds, with its count", () => {
+	const counts = ledgerStatuses();
+	const text = statusVocabulary(counts).join("\n");
+	for (const [status, count] of Object.entries(counts)) {
+		assert.match(text, new RegExp(`\`${status}\` \\(${count}\\)`), `${status} is described`);
+	}
+	// The four stages keep their order in the chain even though the counts arrive unordered.
+	const chain = STATUS_STAGES.map((s) => text.indexOf(`\`${s}\` (${counts[s]})`));
+	assert.deepEqual(
+		[...chain].sort((a, b) => a - b),
+		chain,
+		"the stages appear in order",
+	);
+});
+
+test("a status the vocabulary does not know is refused, not printed without a meaning", () => {
+	assert.throws(
+		() => statusVocabulary({ partial: 1, wip: 2 }),
+		/unknown status wip/,
+		"the unknown value is named in the failure",
+	);
+	assert.throws(() => statusVocabulary({ partial: 1, wip: 2 }), /add it to STATUS_MEANING/);
+	// A status with a zero count is simply absent from the ledger's tally, not an error.
+	assert.doesNotThrow(() => statusVocabulary({ partial: 0, ported: 3 }));
+});
+
+test("the rendered page carries the vocabulary the ledger implies", () => {
+	const page = readFileSync(PAGE, "utf8");
+	const counts = ledgerStatuses();
+	assert.match(page, /<details><summary>Status vocabulary<\/summary>/, "the block exists");
+	for (const [status, count] of Object.entries(counts)) {
+		assert.match(page, new RegExp(`\`${status}\` \\(${count}\\) — `), `${status} on the page`);
+	}
+	// The sentence about unassessed partials must not claim the host-side records are all unassessed:
+	// 16 are partial and only some carry no percentage.
+	const line = page.split("\n").find((l) => l.includes("must-port partial files"));
+	assert.ok(line, "the unassessed sentence exists");
+	const claimed = Number(/\((\d+) of them unassessed\)/.exec(line)?.[1] ?? -1);
+	assert.ok(claimed >= 0, "the sentence names how many host-side partials are unassessed");
 });

@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { mechanics } from "../../chapters.js";
+import { actionNumbers, classicRows, compareClassic, present as iesdpPresent } from "./iesdp.js";
 
 const native = new URL("../../../../_blobs_/gemrb-master/gemrb/core/GameScript/", import.meta.url);
 const page = readFileSync(new URL("scripting/registrations/actions.md", mechanics), "utf8");
@@ -125,4 +126,15 @@ test("the flags column is the static AF bit expression from GameScript.h", {
 			`${row.name}: ${expr}`,
 		);
 	}
+});
+
+test("the classic columns are IESDP's numbers for those names (page intro)", {
+	skip: !iesdpPresent && "IESDP checkout absent",
+}, () => {
+	const rows = classicRows(
+		readFileSync(new URL("scripting/registrations/actions.md", mechanics), "utf8"),
+		4,
+	);
+	const sources = [actionNumbers(), actionNumbers(), actionNumbers()];
+	assert.deepEqual(compareClassic(rows, sources, ["BG1", "BG2", "IWD"]), []);
 });

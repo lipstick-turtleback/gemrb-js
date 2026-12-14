@@ -184,11 +184,13 @@ touches those bits), `packages/engine/test/logging.test.js` (the same laws from
 the engine side plus the `Log()` bridge), `packages/engine/test/log-sites.test.js`
 (engine sites), and `apps/game/log-console.test.js` (`__grbLog` persistence).
 
-What stays unpinned here: the **per-site census** in "What is logged where" is
-unenumerable — the lines are scattered across every module, and
-`packages/engine/test/log-sites.test.js` samples them rather than proving the
-list complete. The browser console's `__grbLog` form and `localStorage` key are
-host code, covered only by the host test named above.
+What stays unpinned here: the **per-site census** in "What is logged where". That list is a
+map of call sites, not a law — any port edit can add or move one — so a test that enumerated
+them would pin the tree's current line layout and go stale without failing;
+`packages/engine/test/log-sites.test.js` samples the sites that carry a rule instead. What
+_is_ a law, the fifteen categories and the owner→category map, is pinned above. The browser
+console's `__grbLog` form and `localStorage` key are host code, covered only by the host test
+named above.
 
 ## What rule 12's two gates actually check
 

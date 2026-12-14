@@ -1,6 +1,6 @@
 # Resurrection — Cure:Death (op 32) / Raise Dead
 
-[Executable tests](../../../tests/combat/resurrection.test.js) · [Shipped BG2:EE effect table](../../../tests/combat/resurrection.bg2ee.test.js)
+[Executable tests](../../../tests/combat/resurrection.test.js) · [Shipped BG2:EE effect table](../../../tests/combat/resurrection.bg2ee.test.js) · [Level drain and the raise](../../../tests/combat/resurrection.drain.test.js)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_cure_dead_state`, `Resurrect` helper),
 `core/Scriptable/Actor.cpp` (`Actor::Resurrect`). Engine: `fxCureDead` and `Actor.resurrect` (see Port below), pinned in `fxopcodes.test.js`. The first port (round 254) lived in the retired sim.
@@ -46,6 +46,27 @@ The liveness test reads the **modified** `IE_STATE_ID`, so a death-flagged actor
 a clean base stat is still a corpse; the revive clears both the base bit and the base
 stat. **HP law:** Raise Dead leaves the target at **1 HP**; a Resurrect spell sets max
 HP in a _separate_ effect (the comments at :5471–5472).
+
+## Level drain and the raise — `FXOpcodes.cpp:6197–6230,6351–6361`
+
+A drain is a stat effect, not a level or XP write. `LevelDrainModifier` (op 216)
+takes `x = min(4 × Parameter1, maxHP − 1)` off `IE_MAXHITPOINTS` and the same
+`x` off current HP on FirstApply, adds `Parameter1` to `IE_LEVELDRAIN`, moves
+each of the five saving-throw stats by `Parameter1` through `HandleBonus` — the
+stats descend and BG2 sets `REVERSE_TOHIT`, so the stored number grows, while a
+profile without that flag subtracts — costs `Parameter1 / 2` of to-hit,
+`20 × Parameter1` of every
+thieving skill and `Parameter1` of lore, and shows the level-drain portrait
+icon. `Cure:LevelDrain` (op 224) only removes those records; the stat
+subtraction undoes itself when the effect leaves the queue, not when the opcode
+runs. None of the three functions reads or writes XP or a class level, and
+`Actor::Resurrect` does not either: the raise restores hit points, state and
+stance, and the comment at `:5505–5509` records that the effect queue is
+deliberately left alone. A drained corpse therefore comes back at 1 HP with its
+drain still live; only a Restoration removes it. There is no XP ordering to
+state — [the level-drain test](../../../tests/combat/resurrection.drain.test.js)
+pins the drained/raised stat table, the `min(4 × mod, max − 1)` cap, the
+FirstApply-only current-HP drop, the opcode-only cure, and the untouched XP.
 
 ## Port
 

@@ -1,6 +1,6 @@
 # Host loop, ticks, clocks, and script scheduling
 
-[Executable tests](../../../tests/runtime/tick-loop.test.js) · [Frame order](../../../tests/runtime/tick-loop.order.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
+[Executable tests](../../../tests/runtime/tick-loop.test.js) · [Frame order](../../../tests/runtime/tick-loop.order.test.js) · [World-tick passes](../../../tests/runtime/tick-loop.passes.test.js) · [Specification](../index.md) · [Clocks and frame scheduling](clocks.md) · [Pause](pause.md) · [Time Stop](../magic/time-stop.md)
 
 ## 1. Constants
 
@@ -62,6 +62,13 @@ gap _does_ multiply the viewport and fade steps: `UpdateViewport` computes
 which is why a frame after a stall can pan and fade several steps at once. See
 [boundary examples](clocks.md#reproducible-timer-traces) for initialization, dialogue, lag, pause
 and fades.
+
+The three passes are pinned by [the world-tick test](../../../tests/runtime/tick-loop.passes.test.js)
+against the real `GlobalTimer.update`: the eligible tick's call order including the
+`checkPartyBanter()` → `checkAreaComment()` short circuit, a `DF_FREEZE_SCRIPTS` dialogue skipping
+every call but `RealTime++`, and the fade/shake branch refreshing only fog (when no fade is
+running) and projectiles. The clock arithmetic around them is
+[the clocks test](../../../tests/runtime/clocks.test.js).
 
 ## 3.5 Parity recheck — the laws this spine must keep (round 233)
 

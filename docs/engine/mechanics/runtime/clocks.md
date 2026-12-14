@@ -1,6 +1,6 @@
 # Clock units, frame scheduling and replay
 
-[Executable tests](../../../tests/runtime/clocks.test.js) · [Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
+[Executable tests](../../../tests/runtime/clocks.test.js) · [Fade alpha](../../../tests/runtime/clocks.fade.test.js) · [Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
 
 A displayed frame, an accepted host update, an advance of GameTime and a script pass are separate events. In particular a late frame can move the camera several steps while advancing the world once. The first call can run scripts with zero elapsed game ticks.
 
@@ -111,9 +111,28 @@ with an injected millisecond sample, a live game and a current map, and asserts 
 table row by row (`GSUpdate`, `GameTime`, `RealTime`, `startTime`, `fadeToCounter`); it
 also pins the `GetHour` boundaries, `Ticks2Ms`'s 32-bit wrap (`Math.imul`), the gametime.2da
 derivation read from GemRB's own vendored `bg2`/`pst` tables, and the outer
-`mainLoopFrame` gate (one `>=` comparison per frame, no catch-up loop). The fade
-_alpha_ values between the sampled rows and the host's own clock source are not pinned:
-the first is a continuous channel, the second is the driver's.
+`mainLoopFrame` gate (one `>=` comparison per frame, no catch-up loop).
+
+[`clocks.fade.test.js`](../../../tests/runtime/clocks.fade.test.js) pins the alpha those
+steps hand to the drawing seam, with the step count passed in instead of sampled: the
+`255 × (max − remaining) / max / factor` ramp truncated at every step (GlobalTimer.cpp:215
+assigns the `double` to an `unsigned char`, RGBAColor.h:15), the divisor read as a
+_target-opacity_ limit rather than a speed — a factor of 2 ends a 20-tick fade-to at 127
+(`fadeToFactor` is a "divisor to limit maximum target opacity by", GlobalTimer.h:24) — the
+`count == remaining` case that keeps the divisor while an overshoot resets it to 1
+(:208–213), the `FADE_RESET` fallback that is incremented back for as long as the ramp runs
+and clears alpha only after it ends (:196–206), and the reverse ramp, whose up-arm clamp
+tests `fadeToCounter` and is therefore dead in the arm that always runs with it at zero
+(:218–232).
+
+What is left unpinned is the mapping above it: how many ticks one millisecond gap buys, and
+hence the alpha at a given wall-clock instant, comes from the driver's sample
+(`GlobalTimer.cpp:116` divides it by the tick interval into the `count` that `DoFadeStep`
+receives). Out of range — a reverse ramp overshot by a multi-tick `count` — the port stores
+the signed value in `fadeColor.a`, while upstream converts the `double` to an `unsigned
+char`, a conversion C++ leaves undefined; the SDL seam's `a & 0xff`
+(`packages/sdl/src/SDL_render.js:411`) is what turns −153 into 103, so there is no portable
+law to pin there, only the port's own.
 
 ### Executable clock model
 

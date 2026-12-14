@@ -87,7 +87,26 @@ const severityLine = severityBuckets.map((s) => `${openDebt.bySeverity[s] ?? 0} 
 // Tallies
 // ---------------------------------------------------------------------------
 
-const DONE = new Set(["ported", "verified"]);
+/**
+ * The statuses that mean "the body is finished". `done` is the host-side spelling the seam and
+ * replaced records use (`core/Audio/*`, `plugins/SDLVideo/*`, `plugins/GUIScript/GUIScript.cpp`);
+ * it counts the same as `ported` so a must-port record marked `done` can never fall through to
+ * "Not started" in the completeness table (wave 15: 28 records carried it and `DONE` did not).
+ */
+const DONE = new Set(["ported", "verified", "done"]);
+/**
+ * The four porting stages, in order, and the one host-side status that is not a stage. Every status
+ * the ledger holds must appear here: `statusVocabulary` refuses an unknown one instead of printing a
+ * page whose legend is silent about a value the tables show (rule 12).
+ */
+export const STATUS_STAGES = ["not-started", "partial", "ported", "verified"];
+export const STATUS_MEANING = {
+	"not-started": "no body yet",
+	partial: "behavioral coverage exists, no structural 1:1 counterpart",
+	ported: "faithful counterpart",
+	verified: "ported + unit tests pinning the law",
+	done: "host-side counterpart finished (seam/replaced records; same weight as ported)",
+};
 const byStatus = {};
 const byKind = {};
 for (const rec of Object.values(files)) {
@@ -166,6 +185,39 @@ for (const rec of Object.values(files)) {
 		w.doneLoc += rec.loc;
 	} else if (rec.status === "partial") w.partial++;
 	else w.notStarted++;
+}
+
+/**
+ * The `<details>` vocabulary, rendered from the statuses the ledger actually holds: every stage with
+ * its file count, then the host-side spelling if any record uses it. An unknown status throws — a
+ * page whose legend is silent about a value its own tables print is the defect this replaces (wave
+ * 15: 28 records said `done` and no line on the page named it).
+ * @param {Record<string, number>} byStatus status → file count, from the ledger
+ * @returns {string[]} markdown lines, `<details>` included
+ */
+export function statusVocabulary(byStatus) {
+	const unknown = Object.keys(byStatus).filter((status) => !(status in STATUS_MEANING));
+	if (unknown.length) {
+		throw new Error(
+			`port-status: unknown status ${unknown.join(", ")} — add it to STATUS_MEANING (and the legend) ` +
+				"before the report can describe the ledger",
+		);
+	}
+	const count = (status) => (byStatus[status] ? ` (${byStatus[status]})` : "");
+	const present = Object.keys(byStatus).sort();
+	const ordered = [...STATUS_STAGES, ...present.filter((s) => !STATUS_STAGES.includes(s))];
+	// The chain first (a reader scans the order), then one line per value, so a meaning never has to
+	// share a line with the arrow that orders it.
+	const chain = STATUS_STAGES.filter((s) => byStatus[s])
+		.map((s) => `\`${s}\`${count(s)}`)
+		.join(" → ");
+	const lines = [`<details><summary>Status vocabulary</summary>`, ``, `${chain}.`, ``];
+	for (const status of ordered) {
+		if (!byStatus[status]) continue;
+		lines.push(`- \`${status}\`${count(status)} — ${STATUS_MEANING[status]}`);
+	}
+	lines.push("", `</details>`);
+	return lines;
 }
 
 const WAVE_NAMES = {
@@ -383,13 +435,7 @@ L.push(
 	`| Deliberately replaced (drivers, Python GUI, movies, profiler) | ${byKind.replaced ?? 0} files — reasons in the ledger |`,
 );
 L.push(``);
-L.push(`<details><summary>Status vocabulary</summary>`);
-L.push(``);
-L.push(
-	`\`not-started\` → \`partial\` (behavioral coverage exists, no structural 1:1 counterpart) → \`ported\` (faithful counterpart) → \`verified\` (+ unit tests pinning the law).`,
-);
-L.push(``);
-L.push(`</details>`);
+L.push(...statusVocabulary(byStatus));
 L.push(``);
 L.push(`### Realistic coverage (LOC-weighted)`);
 L.push(``);
@@ -414,8 +460,21 @@ if (unassessedCount > 0) {
 		`Because ${unassessedCount} partial files (${unassessedLoc.toLocaleString("en-US")} LOC) have no assessed faithful-port percentage, the true figure lies between **${pct(realisticDoneLoc, mustPortLoc)}% (conservative)** and **${pct(optimisticDoneLoc, mustPortLoc)}% (if all were complete)**. Assessing them is the next estimate-tightening task.`,
 	);
 } else {
+	// The sentence is about the must-port denominator. Say so, and say what the host-side partials
+	// are: 16 seam records are also `partial`, and only some of them carry a percentage (wave 15
+	// measured 11 with null), so "they carry no percentage" would have been false for the other five.
+	const hostPartials = Object.entries(files).filter(
+		([, r]) => r.status === "partial" && r.kind !== "port" && r.kind !== "parser",
+	);
+	const hostUnassessed = hostPartials.filter(([, r]) => r.portPercent == null).length;
 	L.push(
-		`All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.`,
+		`All must-port partial files have an assessed faithful-port percentage, so the realistic figure ` +
+			`has no unassessed range.` +
+			(hostPartials.length
+				? ` ${hostPartials.length} host-side records are also \`partial\` ` +
+					`(${hostUnassessed} of them unassessed); they sit outside this denominator, so no ` +
+					"figure above depends on them."
+				: ""),
 	);
 }
 L.push(``);

@@ -32,7 +32,13 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 <details><summary>Status vocabulary</summary>
 
-`not-started` → `partial` (behavioral coverage exists, no structural 1:1 counterpart) → `ported` (faithful counterpart) → `verified` (+ unit tests pinning the law).
+`not-started` (17) → `partial` (64) → `ported` (110) → `verified` (273).
+
+- `not-started` (17) — no body yet
+- `partial` (64) — behavioral coverage exists, no structural 1:1 counterpart
+- `ported` (110) — faithful counterpart
+- `verified` (273) — ported + unit tests pinning the law
+- `done` (28) — host-side counterpart finished (seam/replaced records; same weight as ported)
 
 </details>
 
@@ -46,7 +52,7 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 | Remaining (realistic) | 11,220 | 7.9% |
 | · of which unassessed partials (0 files, counted as 0 above) | 0 | 0.0% |
 
-All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
+All must-port partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range. 16 host-side records are also `partial` (11 of them unassessed); they sit outside this denominator, so no figure above depends on them.
 
 > **Important:** structural coverage means "has a ported body", not "works". The verification section below separates code-review and test-pinned law from unchecked transcription.
 

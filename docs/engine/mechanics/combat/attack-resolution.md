@@ -1,6 +1,6 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Line of sight](../../../tests/combat/attack-resolution.los.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js) · [Death flags and stance](../../../tests/combat/attack-resolution.stance.test.js)
 
 ## From attack order to swing
 
@@ -207,9 +207,14 @@ window (`core/Scriptable/Actor.js:4851–4982`; `Actor.cpp:5613–5753`).
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the
 killer's trigger and morale, and a 100 → 140 reputation for an innocent
-(class 155) with an evil alignment, plus `EXTRACOUNT` 2 → 1. Chunky
-deaths, the fallen-party overlay and the game-over path follow the same
-law.
+(class 155) with an evil alignment, plus `EXTRACOUNT` 2 → 1. The two limbs
+that file leaves unasserted have their own chapter test: [death flags and
+stance](../../../tests/combat/attack-resolution.stance.test.js) pins the search-map
+clear that runs **before** `REALLYDIED|JUSTDIED` (`Actor.cpp:5653–5656`), and the
+`Gore` + `DAMAGE_CHUNKING` branch that calls `ChunkActor` instead of writing the
+`DIE` stance — the stance is written only when the actor is not already in it
+(`:5665–5670`). Chunky deaths, the fallen-party overlay and the game-over path
+follow the same law.
 Healing, poisons, regeneration, and their timings are covered under
 [effects](../magic/spellcasting.md#effects-stats-and-duration). Inn rest is a separate
 [recovery path](../items/commerce.md#rooms-and-rest).

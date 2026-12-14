@@ -1,6 +1,6 @@
 # Party banter, area comments and boredom
 
-[BG2:EE tables](../../../tests/scripting/banter.bg2ee.test.js) · [Executable traces](../../../tests/scripting/banter.test.js) · [Scheduling gates](../../../tests/scripting/banter.laws.test.js) · [Clocks](../runtime/clocks.md) · [Random draws](../runtime/random-draws.md) · [Dialogue](dialog.md) · [Action queue](action-queue.md)
+[BG2:EE tables](../../../tests/scripting/banter.bg2ee.test.js) · [Executable traces](../../../tests/scripting/banter.test.js) · [Scheduling gates](../../../tests/scripting/banter.laws.test.js) · [Signed words and the store](../../../tests/scripting/banter.signs.test.js) · [Clocks](../runtime/clocks.md) · [Random draws](../runtime/random-draws.md) · [Dialogue](dialog.md) · [Action queue](action-queue.md)
 
 A party member can start a scripted conversation, trade one-line comments with another member or speak about the terrain. Separately, an idle party can complain. Keep the scheduling decision, the queued action and audible playback distinct. A selected interaction can produce no audible line and still suppress an area comment.
 

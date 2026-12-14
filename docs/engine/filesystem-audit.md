@@ -3,9 +3,11 @@
 # Engine ↔ GemRB filesystem audit
 
 Compares `packages/engine/src` against `_blobs_/gemrb-master/gemrb` by file name.
-A GemRB `.cpp` is **ported** when the engine has a `.js` at the same relative path or
-the same base name in the same area. **Extra** engine files have no GemRB `.cpp/.h`
-counterpart (port-specific helpers, header-only ports, or module splits).
+A GemRB `.cpp` is **ported** when the engine has a `.js` at the same relative path
+(case-insensitive, `.cpp` → `.js`), or else one with the same base name — anywhere under
+`core/` for a core source, and inside `plugins/<Dir>/` for a plugin source. **Extra**
+engine files have no GemRB `.cpp/.h` of that name in `core/`, `includes/` or `plugins/`
+(port-specific helpers, header-only ports, or module splits).
 
 ## Summary
 
@@ -14,8 +16,8 @@ counterpart (port-specific helpers, header-only ports, or module splits).
 | core    | 132        | 132    | 0      | 224        | 42    |
 | plugins | 70         | 70     | 0      | 86         | 4     |
 
-Deferred by owner: **video** (movies/SDLVideo) skipped; **audio** deferred. These appear
-in the missed lists tagged 🎬/🔊 and are not boot blockers.
+No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both
+missed lists are empty: every GemRB `.cpp` in `core/` and `plugins/` has a JS home.
 
 ## Core — missed GemRB .cpp (no engine counterpart)
 

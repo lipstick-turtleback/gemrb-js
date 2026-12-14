@@ -74,7 +74,7 @@ around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 936) — playable dungeon sandbox + zone loader + mechanical-port verification sweep: combat, AI, dialog, party, spells, equipping, items, scrolls, loot, animation, depth sort, projectile art, fog of war, area animations
+## Status at round 936 (history) — playable dungeon sandbox + zone loader + mechanical-port verification sweep: combat, AI, dialog, party, spells, equipping, items, scrolls, loot, animation, depth sort, projectile art, fog of war, area animations
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
@@ -139,10 +139,27 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 - **Doors** — really open/close: tile-art repaint (`isOpen !== art.closed`) + searchmap
   collision (`DOOR_IMPASSABLE`), so closed doors block and open doors let you walk through.
 - **Containers** — minimal loot panel: view items, take into a party member's inventory.
-- **Test harnesses** — isolated Preact pages under `apps/game/harness/` (sprites, icons,
-  sound, combat, inventory, dialog, charbuilder) for mechanics/asset checks.
+- **Test harnesses** — standalone diagnostic pages under `apps/game/harness/`:
+  `charbuilder`, `chu`, `combat`, `dialog`, `icons`, `inventory`, `shader`, `sound`,
+  `sprites` (Preact for the game-data ones, plain canvas for `chu` and `shader`) for
+  mechanics/asset checks.
 
 ## UI strategy (owner decision, round 919)
+
+> **Status, 2026-12-14 — history.** The "later" half below has happened, so this section
+> records why the interim harness stayed small, not what the UI is. The law today is
+> `decisions.md` § "The engine draws its own GUI": world raster, CHU windows, BAM fonts, the
+> cursor and tooltips come from the ported `WindowManager`
+> (`packages/engine/src/core/GUI/WindowManager.js`) and the authored CHU pack
+> (`packages/engine/src/plugins/CHUImporter/CHUImporter.js`) through the video seam
+> ([platform interface](../platform-interface.md) ·
+> [SDL compatibility](../mechanics/runtime/sdl-compatibility.md)). The host boots that GUI
+> in `apps/game/gui-window.js:166` (`prepareHudWindowManager`, which attaches `GameControl`
+> as a `gameWin` subview) and `:378` (`openHudCanvas`); dialogue
+> (`apps/game/main.js:811`) and container loot (`:1235`) are engine-drawn windows, not DOM
+> panels. What survives of the round-919 DOM UI is host chrome that only projects engine
+> state (toolbar, status line, debug log) plus the harness pages listed above, which are
+> test tools.
 
 **For now: a super-minimal HTML/CSS/Preact temp UI** — just enough to test game
 mechanics/logic (loot panel, status line, selection). It is a _test harness_, not the final

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// SPDX-License-Identifier: GPL-2.0-or-later
 // docs/engine/mechanics/scripting/bcs-interpreter.md §1 — the compiled-record laws the
 // published-bytes test does not reach: trigger-id masking and the 300 discard (which
 // upstream does AFTER indexing the flags table, ParseBCS.cpp:131 vs :136), the

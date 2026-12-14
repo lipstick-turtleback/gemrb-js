@@ -1,6 +1,6 @@
 # BG2 engine mechanics verification checklist
 
-[Case-index check](../../../tests/verification/checklist.test.js) · [Ledger gate](../../../tests/verification/checklist.ledger.test.js) · [Specification](../index.md) · [Worked examples](worked-examples.md)
+[Case-index check](../../../tests/verification/checklist.test.js) · [Ledger gate](../../../tests/verification/checklist.ledger.test.js) · [Guard coverage](../../../tests/verification/checklist.guard.test.js) · [Specification](../index.md) · [Worked examples](worked-examples.md)
 
 Use this checklist to audit classic Baldur’s Gate II: Shadows of Amn
 behavior against the local GemRB oracle. Audit Throne of Bhaal,

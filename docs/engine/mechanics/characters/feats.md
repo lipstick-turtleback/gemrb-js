@@ -1,6 +1,6 @@
 # Feats — the IE_FEATS bitfield (ported round 292)
 
-[Executable tests](../../../tests/characters/feats.test.js) · [Index wrap](../../../tests/characters/feats.wrap.test.js)
+[Executable tests](../../../tests/characters/feats.test.js) · [Index wrap](../../../tests/characters/feats.wrap.test.js) · [The BlindFight Dexterity gate](../../../tests/characters/feats.dexterity.test.js)
 
 GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
 `HasFeat` / `SetFeat` / `SetFeatValue` / `GetFeat`. grb-js: `Actor.hasFeat` /

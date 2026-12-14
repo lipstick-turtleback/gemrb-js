@@ -153,19 +153,19 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Scripts, dialogue and quests
 
-| Chapter                                            | Scope                                                                                                                                                       |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [BCS interpreter](scripting/bcs-interpreter.md)    | BCS format, slots, block/trigger/action evaluation, action queue                                                                                            |
-| [Script registrations](scripting/registrations.md) | [Actions](scripting/registrations/actions.md), [triggers](scripting/registrations/triggers.md) and [objects](scripting/registrations/objects.md) by profile |
-| [Cutscenes](scripting/cutscenes.md)                | Runner selection, conditional dispatch, control restoration, EE skip limits and BG2:EE opening data                                                         |
-| [Action queue](scripting/action-queue.md)          | Response dispatch, overrides, waits, interruption and cancellation                                                                                          |
-| [Script events](scripting/events.md)               | Event records, delivery, matching, LastTrigger, effect visibility and clearing                                                                              |
-| [Script variables](scripting/variables.md)         | Scope resolution, quest flags, arithmetic, bit tests, GAM and ARE records, actor locals                                                                     |
-| [Script timers](scripting/script-timers.md)        | Numeric IDs, deadline variables, random ranges, expiry, wrap and save behavior                                                                              |
-| [Object selectors](scripting/object-selectors.md)  | BCS operands, allegiance and class predicates, visibility, ranked targets and stored targets                                                                |
-| [Dialog](scripting/dialog.md)                      | DLG runtime model + DialogHandler flow                                                                                                                      |
-| [Banter](scripting/banter.md)                      | party selection, area comments, boredom and voice slots                                                                                                     |
-| [Journal](scripting/journal.md)                    | journal entries, sections, quest grouping                                                                                                                   |
+| Chapter                                            | Scope                                                                                                                                                                                                                         |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [BCS interpreter](scripting/bcs-interpreter.md)    | BCS format, slots, block/trigger/action evaluation, action queue                                                                                                                                                              |
+| [Script registrations](scripting/registrations.md) | [Action](scripting/registrations/actions.md) and [trigger](scripting/registrations/triggers.md) declaration tables, the [object-filter](scripting/registrations/objects.md) identifier fields and their IDS slots, by profile |
+| [Cutscenes](scripting/cutscenes.md)                | Runner selection, conditional dispatch, control restoration, EE skip limits and BG2:EE opening data                                                                                                                           |
+| [Action queue](scripting/action-queue.md)          | Response dispatch, overrides, waits, interruption and cancellation                                                                                                                                                            |
+| [Script events](scripting/events.md)               | Event records, delivery, matching, LastTrigger, effect visibility and clearing                                                                                                                                                |
+| [Script variables](scripting/variables.md)         | Scope resolution, quest flags, arithmetic, bit tests, GAM and ARE records, actor locals                                                                                                                                       |
+| [Script timers](scripting/script-timers.md)        | Numeric IDs, deadline variables, random ranges, expiry, wrap and save behavior                                                                                                                                                |
+| [Object selectors](scripting/object-selectors.md)  | BCS operands, allegiance and class predicates, visibility, ranked targets and stored targets                                                                                                                                  |
+| [Dialog](scripting/dialog.md)                      | DLG runtime model + DialogHandler flow                                                                                                                                                                                        |
+| [Banter](scripting/banter.md)                      | party selection, area comments, boredom and voice slots                                                                                                                                                                       |
+| [Journal](scripting/journal.md)                    | journal entries, sections, quest grouping                                                                                                                                                                                     |
 
 ### Saving and loading
 
@@ -203,4 +203,9 @@ covered twice, merge it into one page instead of adding a second.
 | [Worked examples](verification/worked-examples.md) | Worked examples for campaign placement, combat, spells, trade and quests |
 | [Checklist](verification/checklist.md)             | gameplay-rule audit sequence + evidence format                           |
 | [Migration map](verification/migration-map.md)     | Chapters with retired code references and the current modules to verify  |
-| [Proposed rules](proposals.md)                     | The open proposal register: what is not yet a rule, and why              |
+
+### Open proposals
+
+| Chapter                        | Scope                                                       |
+| ------------------------------ | ----------------------------------------------------------- |
+| [Proposed rules](proposals.md) | The open proposal register: what is not yet a rule, and why |

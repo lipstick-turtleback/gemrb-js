@@ -544,10 +544,13 @@ halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
   `docs/tests/world/movement-and-pathfinding.los.test.js` (literal ray vectors
   from PathFinder.h:370–435, the fixup truth table, the half-open start/target
   asymmetry, the pixel-vs-cell tile walk of `Test_PathFinder.cpp:1457`, and the
-  `minDistance` × `PF_SIGHT` gate at PathFinder.cpp:458–465). Still unpinned:
-  the AttackCore consumer on a live wall map (attack → swing vs walk-around)
-  needs a drawn map and a combat round, and the AR0601 SR census needs the demo
-  disc, which is not installed.
+  `minDistance` × `PF_SIGHT` gate at PathFinder.cpp:458–465). The consumer side
+  is pinned too: [attack-resolution.los.test.js](../../../tests/combat/attack-resolution.los.test.js)
+  drives `attackCore` against this same ray on a walled map (speak of "swing vs
+  walk-around" in that page's terms). Still unpinned: the AR0601 SR census, which
+  needs `_blobs_`/Baldur's Gate II demo — the install that ships AR0601 — and that
+  disc is not part of this checkout; the page's "zero SIDEWALL cells" sentence is
+  therefore a quotation from the retired sim, not a measurement.
 - stamp/door interaction: actor in a room with closed door → path fails;
   door opens (DOOR_IMPASSABLE cleared) → path found (re-path path).
 - DoStep golden trace: BG2 rate-15 straight walk (11.32 px/tick folded to

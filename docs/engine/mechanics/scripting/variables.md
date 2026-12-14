@@ -1,6 +1,6 @@
 # Script variables and quest state
 
-[Executable tests](../../../tests/scripting/variables.test.js) · [GAM record fixture](../../../tests/persistence/save-files.variables.test.js)
+[Executable tests](../../../tests/scripting/variables.test.js) · [GAM record fixture](../../../tests/persistence/save-files.variables.test.js) · [Signed min/max](../../../tests/scripting/variables.maxmin.test.js) · [Word examples](../../../tests/scripting/variables.words.test.js)
 
 [Specification](../index.md) · [Script compiler](bcs-interpreter.md) · [Dispatch](action-queue.md) · [Timers](script-timers.md) · [Save files](../persistence/save-files.md)
 

@@ -1,6 +1,6 @@
 # Fog and exploration
 
-[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [DrawMap tuple](../../../tests/world/fog-of-war.drawmap.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [DrawMap tuple](../../../tests/world/fog-of-war.drawmap.test.js) · [Edge bands](../../../tests/world/fog-of-war.edges.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
 
 GemRB owns two packed bitmaps per area. The persistent explored mask and
 the transient visible mask use one LSB-first bit per 32×32 world-pixel
@@ -118,6 +118,14 @@ column, not a constant: `LargeFog = !HasFeature(SMALL_FOG)`
 mask (`Map.h:243–244`) and that `DrawOverheadText` follows the fog call, as the
 oracle's own comment insists (`Map.cpp:1172–1173`).
 
-The drawing half of this page (geometry/BAM selection and the viewport-edge
-paragraph) stays a gap here: it renders through the video seam and is exercised
-as pixels by `packages/engine/test/boot-fog.test.js`, not headlessly.
+The drawing half is pinned as far as it is arithmetic rather than pixels.
+[fog-of-war.edges.test.js](../../../tests/world/fog-of-war.edges.test.js) runs a
+`drawFog` against a recording video driver and asserts the four overscan fills,
+the eight-pixel bands (`FogRenderer.cpp:343–387`), the 32-pixel step from `p0` —
+which carries the `LargeFog` half-cell shift (`FogRenderer.cpp:58–61`) — the S/E
+mirror flags, and that the geometry path swaps the sprite blit for
+`drawRawGeometry` without moving a band (`:334–341`). The per-cell selection and
+the `fogowar` frame table stay in the engine suite (`fog-vertices.test.js`,
+`fog-bam.test.js`, `r1829-fog-borders.test.js`); what no headless test can assert
+is the raster those calls produce — the pixels belong to the host's video driver,
+and `packages/engine/test/boot-fog.test.js` only samples the call pattern.
