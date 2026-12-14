@@ -46,12 +46,17 @@ Quicksave writes a rotating slot, and the rotation is a specific algorithm
 rather than "keep the last N". `PruneQuickSave` (`SaveGameIterator.cpp:342–384`)
 collects every slot whose name matches the row's `QuickSave*` name
 (`IsQuickSaveSlot`, `:197–209`, which parses `%d - %[^\n/]` and compares the
-tail), sorts by index, and takes the **newest** index `n`. The hole is
-`GetHole(n)` (`:183–192`) — a count of trailing one-bits in `n` — so with a
-contiguous run `1…k` the hole is `k`, the **oldest** entry: it is deleted
-(`DelTree` + `rmdir`, `:367–373`) and every surviving index shifts by `+1`
-(`:376–383`), which is what ages them. A gap in the run makes the hole index
-past the end, so nothing is deleted that pass and only the shift happens.
+tail) and sorts those ages ascending. The `+1` rename below is what ages a
+save, so the **largest** age is the **oldest**: `n = myslots[size − 1]` is
+that oldest age. The hole is `GetHole(n)` (`:183–192`) — the count of trailing
+one-bits of `n`, i.e. the position of its first zero bit — and it is used as a
+**position in the sorted array**, not as an age: `myslots[hole]` is deleted
+when `hole < size` (`DelTree` + `rmdir`, `:367–373`), then every survivor is
+renamed `+1` (`:376–383`). The victim is therefore whichever entry sits at
+that position — the run `1…3` (`n` 3, hole 2) loses its oldest, `1…2` (`n` 2,
+hole 0) its newest — while `1…1` (hole 1, size 1) or `1,3` (hole 2, size 2)
+deletes nothing and only shifts, and a gap does not by itself stop the
+deletion (`1,2,4`: `n` 4, hole 0, still prunes age 1).
 The `MultipleQuickSaves` switch (`InterfaceConfig.cpp:181`, host flag
 `multipleQuickSaves=1`) enables all of it; the key itself is a GUI keymap
 binding, not engine state.

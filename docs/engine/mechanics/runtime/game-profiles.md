@@ -153,7 +153,7 @@ payload (384 of them absent from `shared`, which holds no `gemrb.ini` at all), a
 Dale: Heart of Winter" (`how/gemrb.ini:70`), `HasSpecificDamageBonus` 1 vs 0
 (`how/gemrb.ini:116`) and `SelectiveMagicRes` 1 vs 0 (`how/gemrb.ini:148`); iwd also has `DamageInnocentRep = 1`
 (`iwd/gemrb.ini:161`), which how's file omits. The three counts are re-derived by [the INI census](../../../tests/runtime/game-profiles.ini.test.js),
-which reads the files through the engine's own INI reader (`INIImporter.cpp:12–58`) rather than
+which reads the files through the engine's own INI reader (`INIImporter.cpp:12–59`) rather than
 diffing text, so a diff's line count cannot stand in for a key count. Its clock reads
 `7/70/100/75` where `bg2` reads `6/60/100/150` ([the clock](clocks.md)). Pinned by
 [the IWD profile test](../../../../packages/engine/test/iwd-profile.test.js) and [the HoW profile
