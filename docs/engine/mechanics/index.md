@@ -59,18 +59,18 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Runtime and host services
 
-| Chapter                                           | Scope                                                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [Game profiles](runtime/game-profiles.md)         | BG1, BG2, IWD and EE detection, GUI aliases, table overlays and expansion checks                 |
-| [Random draws](runtime/random-draws.md)           | MT19937-64, bounded integers, dice, shared script values and cross-platform replay               |
-| [Simulation clocks](runtime/clocks.md)            | Tick units, frame gates, time conversion, camera movement, fade counters and replay              |
-| [Game features](runtime/game-features.md)         | All 91 feature switches, setup order, scalar defaults and gameplay effects across seven profiles |
-| [Boot order](runtime/boot-order.md)               | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it             |
-| [Configuration](runtime/configuration.md)         | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps                      |
-| [Tick loop](runtime/tick-loop.md)                 | host loop, ticks, clocks, pause/fade, update order, actor scheduling                             |
-| [Pause](runtime/pause.md)                         | soft pause: what freezes, what greys, what keeps running                                         |
-| [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, live dev-console filter, every log site, rule 12's two gates   |
-| [SDL compatibility](runtime/sdl-compatibility.md) | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                      |
+| Chapter                                           | Scope                                                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [Game profiles](runtime/game-profiles.md)         | BG1, BG2, IWD and EE detection, GUI aliases, table overlays and expansion checks                         |
+| [Random draws](runtime/random-draws.md)           | MT19937-64, bounded integers, dice, shared script values and exact seeded replay                         |
+| [Simulation clocks](runtime/clocks.md)            | Tick units, frame gates, time conversion, camera movement, fade counters and replay                      |
+| [Game features](runtime/game-features.md)         | All 91 feature switches, setup order, scalar defaults and gameplay effects across seven profiles         |
+| [Boot order](runtime/boot-order.md)               | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it                     |
+| [Configuration](runtime/configuration.md)         | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps                              |
+| [Tick loop](runtime/tick-loop.md)                 | host loop, ticks, clocks, pause/fade, update order, actor scheduling                                     |
+| [Pause](runtime/pause.md)                         | soft pause: what freezes, what greys, what keeps running                                                 |
+| [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, the live dev-console filter, what is logged where, rule 12's two gates |
+| [SDL compatibility](runtime/sdl-compatibility.md) | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                              |
 
 ### Resource formats and tables
 
@@ -97,7 +97,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Area activation](world/area-activation.md)                   | area activation, script stagger, persistent NPCs at campaign boot                                               |
 | [Area lookup and object identity](world/area-lookup.md)       | runtime IDs, lookup scopes, ownership, starting rosters and area transitions                                    |
 | [Area placement](world/area-placement.md)                     | entrance placement, live area transfer and return trips                                                         |
-| [Area spawns](world/area-spawns.md)                           | spawn points, schedules, creature appearance                                                                    |
+| [Area spawns](world/area-spawns.md)                           | ARE spawn records, the fog-refresh gate, the XP budget, `spawngrp.2da` groups and the `spawn.ini` pipeline      |
 | [Rest encounters](world/rest-encounters.md)                   | ARE rest record, interrupt chances, spawn budgets, IWD timing and EE extension fields                           |
 | [Party rest](world/party-rest.md)                             | Eligibility, roster order, item and spell recharge, automatic healing, repeats and dreams                       |
 | [Movement and pathfinding](world/movement-and-pathfinding.md) | DoStep math, navmap, searchmap flags, pathfinding, LOS                                                          |

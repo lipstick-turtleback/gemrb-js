@@ -116,9 +116,12 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 - **Authored AI** — CRE/ARE BCS scripts load and run: creatures see the party, equip
   their CRE weapons (items + combat stats imported: AC/THAC0/APR/saves/resists/profs),
   and attack uncommanded; the AR0602 area script executes the opening dungeon beats.
-  Script-less creatures fall back to the interim retaliate-AI.
+  Script-less creatures fell back to the interim retaliate-AI, since retired (no such
+  symbol remains in `packages/engine/src`).
 - **Actor animation** — stance BAM cycles play over time (walk loops, attack/death
-  once-plays hold last frame); interim fixed frame rate, faithful cycle/once rules.
+  once-plays hold last frame); the frame rate is the animation's own `animfps.2da` row,
+  `ANI_DEFAULT_FRAMERATE` when the table or row is missing (`Interface.cpp:4244–4257`,
+  `Animation.h:19`), with faithful cycle/once rules.
 - **Depth-sorted painter pass** — actors + projectiles merged by feet Pos.y
   (back-to-front occlusion); projectiles render their real BAM art (SPMAGMIS etc.).
 - **Fog of war** — explored/visible masks (Map.updateFog) render via FogRenderer:
@@ -202,11 +205,12 @@ Read the numbers in [port-status.md](../port-status.md) — this section carries
 none, because a copy of a generated number is the one number nobody regenerates
 (rule 7). The judgement that has not changed since round 976: structural coverage
 is high and every partial file is assessed, while proof is the weak spot. Every
-mechanical port now carries a verification tier and the unchecked count is zero,
-but "verified" there means _pinned by a headless unit test_ — not observed in a
-running game — and the GUI seam files still have no assessed port percentage.
-"Has a body" is not "works": prefer verification and live use over new
-transcription.
+mechanical port carries a verification tier — `unchecked`, `reviewed` or
+`verified` — and [port-status.md](../port-status.md) prints how many sit in each,
+so this page does not restate the tally; "verified" there means _pinned by a
+headless unit test_ — not observed in a running game — and the GUI seam files
+still have no assessed port percentage. "Has a body" is not "works": prefer
+verification and live use over new transcription.
 
 ## Next moves (ordered; the ids were the ledger's `pending` queue at the time)
 

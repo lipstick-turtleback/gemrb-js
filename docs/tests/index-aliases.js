@@ -120,9 +120,6 @@ export const SCOPE_ALIASES = {
 	"runtime/game-profiles.md": {
 		aliases: ["alias"], // "GUI aliases" ↔ "alias"
 	},
-	"runtime/random-draws.md": {
-		cross: ["platform"], // "cross-platform replay" ↔ "platform"
-	},
 	"runtime/game-features.md": {
 		switches: ["feature"], // "feature switches" — the page's noun is "feature"
 		gameplay: ["feature"], // "gameplay effects" ↔ feature effects
@@ -150,9 +147,6 @@ export const SCOPE_ALIASES = {
 	},
 	"verification/worked-examples.md": {
 		trade: ["commerce"], // "trade" ↔ the commerce example
-	},
-	"world/area-spawns.md": {
-		appearance: ["creature"], // "creature appearance" ↔ the page's creature records
 	},
 	"world/fog-of-war.md": {
 		visibility: ["visible"], // "visibility rays" ↔ "visible"
