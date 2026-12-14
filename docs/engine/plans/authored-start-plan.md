@@ -9,7 +9,7 @@ not replacements for the engine port. Movies and sound are no longer no-op seams
 player (`apps/game/main.js:499` → `packages/platform-web/src/video.js:134`, an HTML
 `<video>` fed from the resource bytes), the ported start script schedules the EE logo
 through it (`GUIScripts/Start.js:75–82`), and audio runs through
-`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:506`).
+`packages/engine/src/core/Audio/` on the host's SDL audio (`apps/game/main.js:505`).
 The "deferred" wording survives in `AGENTS.md:431–432` as the original scope line.
 
 ## Goal and current boundary
@@ -174,7 +174,9 @@ that the active host already satisfies them.
   orientation-specific art rather than flipping every right-facing sprite.
 - Connect the existing engine animation timing and stance state; check world
   depth, doors, camera moves, fog and VFX needed to understand the opening.
-  Render text and dialogue even while sound and movies are deferred.
+  Keep text and dialogue independent of the media path: the movie player and
+  the SDL audio seam are ported (above), but a missing movie or muted audio
+  must never stop the opening's text from reaching the player.
 - Ensure the frame/tick loop respects cutscene control, dialogue flags, explicit
   pause and time progression. Verify a live browser session with actual game
   data after the headless behavior tests; do not use the archived E2E suite as
