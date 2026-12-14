@@ -185,7 +185,19 @@ export function detectGameType(filesystem, config = {}, autodetect = null) {
 	// value (or none) keeps the established "bg2ee".
 	const mode = readEngineMode(readInstallText(filesystem, "engine.lua", mainLogger));
 	if (mode === 0) return "bgee";
-	return mode === 2 ? "iwdee" : "bg2ee";
+	if (mode === 2) return "iwdee";
+	if (mode !== 1) {
+		// UE-RES-3 (rule 12): an install whose engine.lua names no mode, or one this heuristic
+		// does not know (an EE game GemRB has no profile for, e.g. PST:EE), used to become bg2ee
+		// silently. It still does — there is no upstream profile to choose instead — but says so.
+		logTo(
+			mainLogger,
+			LOG_LEVEL.WARNING,
+			"Resources",
+			`engine.lua engine_mode ${mode ?? "(none)"} is not a known EE game (0 BGEE, 1 BG2EE, 2 IWDEE); booting as bg2ee — set GameType to override`,
+		);
+	}
+	return "bg2ee";
 }
 
 /**
