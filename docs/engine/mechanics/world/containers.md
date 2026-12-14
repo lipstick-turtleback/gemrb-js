@@ -192,12 +192,12 @@ pick law itself is §2's, pinned by
   default constructor is `(0,0)` (`Region.h:31`), not `(-1,-1)`; the port's
   sentinel default was corrected. The inventory's type is `ieInventoryType.HEAP`
   (`Container.cpp:26`, `Inventory.h:66`; port `Container.js:42`) and the three
-  ground-icon slots start null (`Container.h:46–53`).
+  ground-icon slots start null (`Container.h:47–53`).
 - `DrawingRegion` (`Container.cpp:29–43`) starts as a zero-size region at
   `Pos`. Each icon frame's **frame origin** is subtracted from `Pos`
   (`Pos.x - Frame.x`, `Pos.y - Frame.y`), then all resulting rectangles are
   unioned; it is not a simple sum of frame widths.
-- `Draw` (`Container.cpp:45–62`) translates `Pos - viewport.origin`. An
+- `Draw` (`Container.cpp:45–61`) translates `Pos - viewport.origin`. An
   unhighlighted icon temporarily sets palette index 1 (the outline color) to
   transparent for the blit and restores it afterwards; a highlighted blit does
   not touch the palette.

@@ -11,7 +11,7 @@ Fresh starts use `Game::InitActorPos` and start tables (Game.cpp:393–441). Res
 1. Look up the area by resource name. A cache hit returns its index immediately. Do not initialize actors again.
 2. On a miss optionally start the loading screen, extract the saved ARE if applicable, open the ARE stream and importer, then request the map for the current day/night phase. Extraction failure, missing importer or failed parse each set load progress to 100 and return `GEM_ERROR` before registration.
 3. Register the map. For each party record whose area matches, call `AddActor(pc, false)`. Place matching persistent NPCs, then call `InitActors`. Thus an area creation script can resolve actors supplied by the GAM as well as local ARE actors.
-4. With `SPAWN_INI`, update fog before loading INI spawns so visibility filters see the initial population. Set audio reverb from the area, complete progress and return the index (Game.cpp:665–683,828–904).
+4. With `SPAWN_INI`, update fog before loading INI spawns so visibility filters see the initial population. Set audio reverb from the area, complete progress and return the index (Game.cpp:665–683,828–903).
 
 The view changes when forced or when a supplied PC belongs to another area. Disable input and drawing across the nested load loop, clear mouse state, end dialogue and clear the hovered actor. Request the PC's area as current. Without a PC request the current area and restore the previous `LastMasterArea` afterward. Request centering only outside cutscene mode, re-enable the control and focus its window if present (GUI/GameControl.cpp:2726–2764). Party insertion belongs to loading. The view switch can reuse a populated map.
 
@@ -26,9 +26,9 @@ At entry mark a new traversability cache frame, scan for **any nonzero InParty**
 | No            | Yes         | Empty              | Return                                              |
 | No            | No          | Any                | Return                                              |
 
-Read `DF_FREEZE_SCRIPTS` **after** the area pass. If set, return immediately. A text screen opened by the area can thus prevent an actor from starting a cutscene on this update. [Dialogue](../scripting/dialog.md) starts with `DF_IN_DIALOG` and ORs in freeze when `(dlg.Flags & 7) == 0` (DialogHandler.cpp:114–126,172). For example flags 8 request freeze and flags 9 do not. Check the actual control flags because other operations may already have set them. Cutscene mode separately filters script slot evaluation (Scriptable/Scriptable.cpp:278–288). Existing orders can still drain on an eligible owner.
+Read `DF_FREEZE_SCRIPTS` **after** the area pass. If set, return immediately. A text screen opened by the area can thus prevent an actor from starting a cutscene on this update. [Dialogue](../scripting/dialog.md) starts with `DF_IN_DIALOG` and ORs in freeze when `(dlg.Flags & 7) == 0` (DialogHandler.cpp:114–126,172). For example flags 8 request freeze and flags 9 do not. Check the actual control flags because other operations may already have set them. Cutscene mode separately filters script slot evaluation (Scriptable/Scriptable.cpp:278–286). Existing orders can still drain on an eligible owner.
 
-If execution continues, follow Map.cpp:476–647 in order.
+If execution continues, follow Map.cpp:476–646 in order.
 
 1. Clear the Time Stop owner if the stop has expired. Snapshot game ticks for synchronized movement. Walk the sorted RunScripts queue in reverse. Skip actors that changed maps and actors affected by [Time Stop](../magic/time-stop.md) before cleaning up effects.
 2. Clean up the actor's effects. If both state override fields are zero, a helpless actor clears `IF_JUSTDIED` and skips the remainder, except race 190 under `RULES_3ED`. Sleep alone does not trigger this branch.
@@ -68,7 +68,7 @@ See GameScript/Objects.cpp:265–284,408–421 and IESDP `files/ids/bg2/object.h
 
 ## 6. Evaluate See, Detect, LOS and Range
 
-GemRB GameScript/Triggers.cpp:2377–2404 dispatches to GameScript/GSUtils.cpp:561–642. Compare IESDP `scripting/triggers/bg2triggers.htm:78,90,372`. Preserve the side effects even when a later condition fails.
+GemRB GameScript/Triggers.cpp:2377–2404 dispatches to GameScript/GSUtils.cpp:561–641. Compare IESDP `scripting/triggers/bg2triggers.htm:78,90,372`. Preserve the side effects even when a later condition fails.
 
 | Trigger | Extra flags | With RULES_3ED | After sight succeeds |
 | ------- | ----------: | -------------: | -------------------- |
@@ -155,7 +155,7 @@ The active ARE importer now adds decoded info points to the engine `TileMap`
 before applying door state (`AREImporter.cpp:615–699`, `Door.cpp:91–98`). The
 boot cache prefetches their BCS files and statically named creature/cutscene
 dependencies. `Map::UpdateScripts` checks proximity entries and ticks the
-region scripts (`Map.cpp:586–642`); the temporary host routes clicked trigger
+region scripts (`Map.cpp:586–641`); the temporary host routes clicked trigger
 regions through the `GameControl::HandleActiveRegion` click/last-marked/script
 path (`GameControl.cpp:2068–2135`). The real AR0602 tests exercise `POOL1` on
 click, `ELROOM03` on entry, and the `Door0601`/`Tran0601` link. Travel regions
@@ -216,12 +216,12 @@ regions. The law, now ported end to end:
    `cache.prefetchArea`), then the engine's retry succeeds and the host swaps its
    projected view (floor, interactives, door art, piles, sprites, camera) when
    `game.currentArea` changes. A failed load keeps the source intact
-   (`GSUtils.cpp:1389`), so the party never falls out of the world.
+   (`GSUtils.cpp:1390`), so the party never falls out of the world.
 
    The world-map picker calls CreateMovement once
-   (`GUIMACommon.py:35`, `GUIScript.cpp:2773–2789`). When the destination is
+   (`GUIMACommon.py:34`, `GUIScript.cpp:2773–2789`). When the destination is
    missing, that call awaits the host's shared area preparation and resumes
-   `Map::MoveToNewArea` on the same game and source map (`Map.cpp:260–282`).
+   `Map::MoveToNewArea` on the same game and source map (`Map.cpp:258–282`).
    Explicit area preparation retries a cached missing ARE read once the
    platform makes the file available (`ResourceManager.cpp:166`).
    Journey time and feedback follow successful movement dispatch
@@ -247,7 +247,7 @@ regions. The law, now ported end to end:
    runs, and loading art and entry operands are written at the same point.
 
    `MoveGlobalsTo` moves matching party members first, in reverse roster order,
-   then relocates matching NPCs (`Actions.cpp:698–731`). The first party move
+   then relocates matching NPCs (`Actions.cpp:698–730`). The first party move
    loads the destination synchronously upstream. The asynchronous seam waits
    before either roster changes when that load is pending; an NPC-only batch
    does not request a load, matching upstream's `FindMap` check.
@@ -255,7 +255,7 @@ regions. The law, now ported end to end:
    `RestorePartyLocation` and `ExitPocketPlane` visit PCs in roster order,
    reusing the last saved location for later joiners; only the former clears
    its saved locations. `ExitPocketPlane` then moves familiars to player one's
-   location (`Actions.cpp:663–696,1538–1558`). `TeleportParty` moves PCs and
+   location (`Actions.cpp:663–695,1538–1558`). `TeleportParty` moves PCs and
    then loaded familiars to its destination (`Actions.cpp:646–651`,
    `Game.cpp:2590–2604`). The resource seam prepares each required destination
    before running the batch, including a familiar-only teleport, so a pending

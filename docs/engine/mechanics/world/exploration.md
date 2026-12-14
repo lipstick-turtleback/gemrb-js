@@ -11,8 +11,8 @@ and drag-select on the map. Ground clicks issue movement. The
 right-click menu exposes context verbs such as talk, attack, loot, and
 use a travel region. Party AI is a separate campaign flag. With it
 disabled, recruited actors retain their override slot and execute their
-queued actions. `core/GUI/GameControl.cpp:2274–2340`,
-`core/Scriptable/Scriptable.cpp:335–337`.
+queued actions. `core/GUI/GameControl.cpp:2274–2337`,
+`core/Scriptable/Scriptable.cpp:337–337`.
 [Interaction spec](../interface/interaction.md) ·
 [Party AI and control](../../archive/decisions/through-round-373.md#2026-11-11--round-102-manual-party-control-and-the-opening-bird)
 
@@ -23,7 +23,7 @@ ticks while real time can continue driving the host. Dialogue can
 freeze scripts according to its flags. Day/night tint and developer
 time jumps in the browser expose the clock. GemRB also has area
 light-map and time-driven behavior. `core/GlobalTimer.cpp:122–170`,
-`core/Interface.cpp:895–915`.
+`core/Interface.cpp:896–915`.
 [Tick order and clocks](../runtime/tick-loop.md) ·
 [Day/night port](../../archive/decisions/through-round-373.md#2026-11-12--round-148-daynight-ambient-tint)
 
@@ -79,7 +79,7 @@ top-left pixel and the path-node centre, and the actor's `SMPos` follows its
 Map notes are **Map** state, not item or creature state: `Map::mapnotes`
 (`Map.h:321`) with `GetMapNote`/`GetMapNoteCount` (`Map.h:569–571`). A note is a
 position plus a strref or inline text, a colour index and a `readonly` bit
-(`MapNote`, `Map.h:147–162`). Both constructors clamp the colour to `0..8`
+(`MapNote`, `Map.h:147–161`). Both constructors clamp the colour to `0..8`
 (`Map.cpp:144–157`), and `GetColor` (`Map.cpp:159–174`) maps those nine indices
 through `RGBAColor.h:95–105`: black, gray, violet, green, orange (yellow
 upstream), red, blue, blue-dark, green-dark.
@@ -134,15 +134,15 @@ and the backwards radius search.
   Detection, disarm, and trap firing have separate checks, triggers,
   and feedback. The browser exposes manual detection, including a
   developer control. A full recurring search-mode workflow is pending.
-  `core/Scriptable/Highlightable.cpp:134–239,270–316`.
+  `core/Scriptable/Highlightable.cpp:134–238,270–316`.
   [Thieving rules and XP](../characters/thieving.md)
 - Pickpocketing a creature resolves skill and item eligibility
   separately from shop theft. Stealth is its own modal action upstream
   and checks hiding conditions. The port models invisibility for
   targeting and defense, with the full Hide in Shadows/Move Silently
   workflow still open.
-  `core/GameScript/Actions.cpp:4647–4790`,
-  `core/Scriptable/Actor.cpp:11019–11029,11099–11169`.
+  `core/GameScript/Actions.cpp:4647–4789`,
+  `core/Scriptable/Actor.cpp:11019–11029,11099–11168`.
 
 ## Local exits and overland routes
 
@@ -160,7 +160,7 @@ then moves the same live actors through `AreaMap.moveToNewArea`
 campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–388`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,
-`core/GameScript/Actions.cpp:3216–3235,3263–3275`.
+`core/GameScript/Actions.cpp:3216–3234,3263–3275`.
 [Local travel and portal rules](area-placement.md#live-area-transfer-and-return-trips)
 
 **Overland routes.** GemRB refreshes WMP reachability and visibility,

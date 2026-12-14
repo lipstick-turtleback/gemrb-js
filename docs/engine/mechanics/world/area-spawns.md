@@ -72,7 +72,7 @@ creature groups (`IniSpawn.cpp`, pinned by
 - **Interval gate** (`:787–799`): a group is skipped while
   `lastSpawndate + interval >= gameTime`, and only when both `interval` and
   `gameTime` are nonzero, so the opening spawn (`gameTime == 0`) always fires.
-- **Hour mask** (`:802`, `Core.cpp:255–262` `Schedule`): the critter's
+- **Hour mask** (`:802`, `Core.cpp:259–262` `Schedule`): the critter's
   `TimeOfDay` bits are tested against the **`lastSpawndate`**, not the current
   game time — the mask asks "did the previous spawn fall in an allowed hour?".
   Bit _n_ covers `n:30`–`n+1:29`

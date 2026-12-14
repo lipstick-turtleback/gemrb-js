@@ -1,12 +1,12 @@
 # Party rest, recovery and dreams
 
-[Executable tests](../../../tests/world/party-rest.test.js) · [Roster and dead slots](../../../tests/world/party-rest.roster.test.js) · [Dreams and movies](../../../tests/world/party-rest.dreams.test.js) · [Partial-rest detox](../../../tests/world/party-rest.intox.test.js) · [INTOXCON census](../../../tests/world/party-rest.intoxcon.test.js) · [Specification](../index.md) · [Rest interruptions](rest-encounters.md) · [Time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Inns](../items/commerce.md#rooms-and-rest) · [Game features](../runtime/game-features.md)
+[Executable tests](../../../tests/world/party-rest.test.js) · [Roster and dead slots](../../../tests/world/party-rest.roster.test.js) · [Interruption arms](../../../tests/world/party-rest.interrupt.test.js) · [Area eligibility](../../../tests/world/party-rest.area.test.js) · [Dreams and movies](../../../tests/world/party-rest.dreams.test.js) · [Partial-rest detox](../../../tests/world/party-rest.intox.test.js) · [INTOXCON census](../../../tests/world/party-rest.intoxcon.test.js) · [Specification](../index.md) · [Rest interruptions](rest-encounters.md) · [Time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Inns](../items/commerce.md#rooms-and-rest) · [Game features](../runtime/game-features.md)
 
 Track admission, hours credited, time advanced, recovery, and cutscene selection independently. A GUI response with Error false can include a fully interrupted rest. The return value of Game::RestParty reports the dream branch. False is also a normal result of uninterrupted recovery without a dream.
 
 ## Entry points
 
-GemRB `GUIScripts/MenuWindow.py:307–333`, `GUIScripts/GameCheck.py:39–40`, `GUIScripts/GUISTORE.py:1935–1946`, `plugins/GUIScript/GUIScript.cpp:11536–11574,11597–11632`, `core/GameScript/Actions.cpp:5520–5570`.
+GemRB `GUIScripts/MenuWindow.py:307–333`, `GUIScripts/GameCheck.py:39–40`, `GUIScripts/GUISTORE.py:1935–1945`, `plugins/GUIScript/GUIScript.cpp:11536–11574,11597–11631`, `core/GameScript/Actions.cpp:5520–5570`.
 
 | Caller                 |     Checks | Dream                                                      | HP                                 | Other effects                                                                                                     |
 | ---------------------- | ---------: | ---------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -41,11 +41,44 @@ GemRB `core/Game.h:100–107`, `core/Game.cpp:1282–1327,1533–1539,1743–184
 5. Area (1) rejects AF_NOSAVE (1) with MayNotRest. Under AREA_OVERRIDE, area flags 2 and 4 together require permission, 2 alone rejects this location and 4 alone returns MayNotRest. Otherwise accept area types containing forest (0x10), dungeon (0x20) or indoor rest permission (0x80) for the next test. If none match, outdoor (1) with AREA_VISITED_VAR off returns success immediately. All remaining cases reject with MayNotRest.
 6. Only on the Area path that reached this point, inspect NPCs with base EA_FAMILIAR. A familiar with a map must be outdoors, in a dungeon or in an area allowing indoor rest. Forest alone is insufficient here. This explains why an early outdoor return and the ordinary area success path can differ.
 
+**Where the area's rest permission actually lives.** Not one flag but three different fields:
+
+- `AF_NOSAVE` (1) is the prohibition (`Map.h:56`): set, the Area limb returns MayNotRest before
+  anything else (`Game.cpp:1801–1804`).
+- `AT_CAN_REST_INDOORS` (0x80, `Map.h:76`) is the permission the "can rest other" bit means; the
+  `SetAreaRestFlag` action sets or clears it (`Actions.cpp:55–64`) and `AddAreaFlag` /
+  `RemoveAreaFlag` OR/AND arbitrary flags such as `AF_NOSAVE` at runtime (`:66–76`). Both are
+  ported (`core/GameScript/ActionLinks.js`). So eligibility is mutable after load.
+- The EE **"Resting not allowed"** bit, `AF_NOREST` (32), is declared in a `TODO` block and never
+  read (`Map.h:63`): `CanPartyRest` has no branch for it. A BG2:EE area authored with it is
+  restable whenever its type bits allow it, in this oracle and in the
+  [port](../../../../packages/engine/src/core/Game.js) alike. That is an unimplemented engine
+  feature, not a port regression — do not "fix" it against the oracle.
+
+The port adds one guard upstream does not have: when the leader has no current area it denies
+MayNotRest (`core/Game.js:788–790`) instead of dereferencing the assert at `Game.cpp:1773–1775`.
+[`party-rest.area.test.js`](../../../tests/world/party-rest.area.test.js) pins the three fields,
+both actions, the PST flag reuse and the familiar limb (forest is not a familiar rest type, and
+the outdoor early return skips that scan entirely).
+
 ## One pass of recovery
 
-GemRB `core/Game.cpp:145–151,171–178,222–237,510–523,1849–1911`, `core/Scriptable/Actor.cpp:8162–8170,9290–9349`, `core/Inventory.cpp:2070–2091`, `core/Item.h:61`, `core/Spellbook.cpp:815–835`, `core/Interface.cpp:908`.
+GemRB `core/Game.cpp:145–151,171–177,222–237,510–523,1849–1911`, `core/Scriptable/Actor.cpp:8162–8170,9290–9349`, `core/Inventory.cpp:2070–2091`, `core/Item.h:61`, `core/Spellbook.cpp:815–835`, `core/Interface.cpp:908`.
 
-Begin with eight hours. Use [encounter resolution and HP scaling](rest-encounters.md#caller-interpretation) to obtain the credited duration and HP argument. No credited hours means no recovery. Otherwise process PCs in descending index order from living count minus one. For each, clear the path, set modal state to None with force false, then heal. A positive argument gives min(base current HP + argument, modified maximum HP). A nonpositive argument sets base current HP to the modified maximum.
+Begin with eight hours. Use [encounter resolution and HP scaling](rest-encounters.md#caller-interpretation) to obtain the credited duration and HP argument.
+
+**The two interruption arms are not the same.** If the encounter reader reports that all H hours
+were consumed, the pass bails before touching anyone (`Game.cpp:1869–1871`): a fully interrupted
+rest restores **nothing** — no `ClearPath`, no `Heal`, no `Rest`, no `PartyRested`, no
+`CastOnRest`, and `RestParty` returns before the dream, movie, healing summary, `PartyRested` and
+the HOUR token. The port's private pass returns `{slept: 0}` before its loop
+(`core/Game.js:838–839`) and the wrapper returns false on `slept !== 8` (`:951`). A **partial**
+rest is the opposite arm: it heals `max(1, trunc(hp × slept / H))` (zero HP keeps its full-heal
+meaning), calls `Rest(slept)` so detox and item recharge follow the partial rules, suppresses the
+repeat, emits no `PartyRested`, and also returns without presentation
+(`Game.cpp:1861–1872,1907–1909`). The zero-slept arm is the only one that is a no-op. Both are
+pinned by [`party-rest.interrupt.test.js`](../../../tests/world/party-rest.interrupt.test.js),
+including the floor at one and the absence of a healing summary on the partial limb. Otherwise process PCs in descending index order from living count minus one. For each, clear the path, set modal state to None with force false, then heal. A positive argument gives min(base current HP + argument, modified maximum HP). A nonpositive argument sets base current HP to the modified maximum.
 
 Run CastOnRest once, directly after the first processed index's heal and **before** its Actor::Rest. Later actors have not received base healing yet. Save the returned repeat request. For each actor call Actor::Rest with the credited hours and emit actor PartyRested only for a complete pass. Then process NPCs with base EA_FAMILIAR in NPC order using the same operations except CastOnRest. A partial pass ends without requesting a repeat.
 
@@ -113,7 +146,14 @@ GemRB's unhardcoded splspec tables contain four flags-8 rows for bg1, five each 
 GemRB `core/Game.cpp:86–97,1694–1741,1920–2010,2241–2249`.
 
 1. Read Heal Party on Rest (default zero) and test NoRepeats before the initial pass. A partial pass ends the wrapper. A full pass with HP zero or repetition disabled displays HealingRest. Otherwise repeat only if CastOnRest reported unmet need. When repetition is allowed and the first pass needs no repeat, neither healing summary branch runs.
-2. For repeats set the preference to 99, run unchecked eight-hour passes and add eight to the displayed duration only when an extra pass requests another pass. Restore the preference, subtract eight hours from the game clock and advance those hours again to present the final transition. Display HealingRestFull. Example with repeat results true then false gives 16 elapsed hours and a displayed count of 8. The port uses a private guard during repeats. Lasting unmet need with no progress is a termination risk in this source loop.
+2. For repeats set the preference to 99, run unchecked eight-hour passes and add eight to the displayed duration only when an extra pass requests another pass. Restore the preference, subtract eight hours from the game clock and advance those hours again to present the final transition. Display HealingRestFull. Example with repeat results true then false gives 16 elapsed hours and a displayed count of 8. The port's private guard (`#restHealOnly`) only suppresses the clock and day/night transitions
+   during those extra passes (`core/Game.js:959–964`, `:993–996`); it is **not** a pass bound. Neither
+   the oracle nor the port counts repeats: the loop ends only when `CastOnRest` answers false, so a
+   script that keeps answering true with unmet need never terminates — a termination risk in this
+   source loop, inherited by the port verbatim. The
+   [interrupt test](../../../tests/world/party-rest.interrupt.test.js) runs three extra passes and
+   observes 24 displayed hours, four `advanceTime` calls and no cap, plus the rule that a first pass
+   needing no repeat prints neither healing summary.
 3. For each living index with a creatable effect, enqueue Protection:String for strref 14022, Parameter2 zero, instant limited timing and Duration set to GameTime + round_size. It suppresses delayed healing messages.
 4. Negative dream skips the dream and movie block. Otherwise prefer player1d.bcs. When present, mark cutscene true and update that script once on GetPC(0, true) if available. Otherwise a nonempty drmtxt2.2da stream selects the text branch and marks cutscene true **before** its eligibility test. The C++ expression assumes a stream exists (`GetResourceStream(...)->Size() > 0`, `Game.cpp:1977`). The port tests table loadability instead (**PRST-4**): a file that exists but does not parse answers no branch. The [dreams test](../../../tests/world/party-rest.dreams.test.js) pins the movie selection, the player1d-before-drmtxt2 order, and a canary for that parse-vs-stream difference.
 5. TextDream reads CHAPTER default 0 and DREAM default 1, and sets TextScreen to drmtxt followed by DREAM + 1. Require chapter greater than dream, then 1d100 ≤ 33, then existence of that table. C++ short-circuits in that order. The port draws only after the chapter limb passes, so an ineligible chapter leaves the [random stream](../runtime/random-draws.md) untouched, exactly as the C++ short-circuit does (`core/Game.js` `textDream`; pinned by [the draw-count test](../../../../packages/engine/test/rest-completion.test.js)). If eligible, choose GOOD_POWER at reputation ≥ 100, otherwise BAD_POWER. When that row exists, GetPC(0, false) learns and memorizes the spell in column zero. Even if table loading or row selection fails after the existence check, update local DREAM and signal EF_TEXTSCREEN.
@@ -124,4 +164,7 @@ GemRB `core/Game.cpp:86–97,1694–1741,1920–2010,2241–2249`.
 
 The [menu handler](../../../../packages/engine/src/GUIScripts/MenuWindow.js) implements the timed path. The [host shortcut](../../../../apps/game/main.js) at lines 1391–1394 closes the top view and calls eng.restParty directly. That [boot method](../../../../packages/engine/src/boot.js) defaults to checks 15, dream 0 and HP zero. It omits the pre-rest script and two-unit delay and passes the entire mask again. Its ok result reflects initial eligibility and its reported hours come from the clock delta. Testing that shortcut alone cannot verify field rest.
 
-Compare the [party wrapper](../../../../packages/engine/test/r1594-game-rest-cluster.test.js), [spell selection](../../../../packages/engine/test/r1596-rest-castonrest.test.js), [completion](../../../../packages/engine/test/rest-completion.test.js), [encounters](../../../../packages/engine/test/rest-interrupt.test.js) and [inn confirmation](../../../../packages/engine/test/r1924-store-rent.test.js) tests. The specification-side [party-rest tests](../../../tests/world/party-rest.test.js) add the four things the engine suite leaves out: the item-recharge vector of a 2-hour partial rest (C = 30, U = 3, A = 20 → 23; a full rest → 30, with an ineligible header and a missing ITM skipped), the roster heal order for all four dead-slot placements together with the `CastOnRest`-before-`Rest` ordering, the Enemies boundary (400 px inclusive, EA strictly above 200), and the pre-rest script walk. The [dreams test](../../../tests/world/party-rest.dreams.test.js) pins the movie argument and the player1d/drmtxt2 branch order (PRST-4), and the [detox test](../../../tests/world/party-rest.intox.test.js) pins the partial-rest arithmetic (PRST-6); PRST-1's draw order is the engine test's, because it is a property of one expression and not of the roster. The [roster test](../../../tests/world/party-rest.roster.test.js) adds the REST-1 equivalence: the four dead-slot placements, upstream's null where its bound is undefined, and the shared living set where it is. Use the same initial roster and RNG state when comparing paths. See the [profile and rest audit](../../archive/audits/audit-profiles-and-rest-2026-12-13.md) for reproduction cases.
+Compare the [party wrapper](../../../../packages/engine/test/r1594-game-rest-cluster.test.js), [spell selection](../../../../packages/engine/test/r1596-rest-castonrest.test.js), [completion](../../../../packages/engine/test/rest-completion.test.js), [encounters](../../../../packages/engine/test/rest-interrupt.test.js) and [inn confirmation](../../../../packages/engine/test/r1924-store-rent.test.js) tests. The specification-side [party-rest tests](../../../tests/world/party-rest.test.js) add the four things the engine suite leaves out: the item-recharge vector of a 2-hour partial rest (C = 30, U = 3, A = 20 → 23; a full rest → 30, with an ineligible header and a missing ITM skipped), the roster heal order for all four dead-slot placements together with the `CastOnRest`-before-`Rest` ordering, the Enemies boundary (400 px inclusive, EA strictly above 200), and the pre-rest script walk. The [dreams test](../../../tests/world/party-rest.dreams.test.js) pins the movie argument and the player1d/drmtxt2 branch order (PRST-4), and the [detox test](../../../tests/world/party-rest.intox.test.js) pins the partial-rest arithmetic (PRST-6); PRST-1's draw order is the engine test's, because it is a property of one expression and not of the roster. The [interrupt test](../../../tests/world/party-rest.interrupt.test.js) pins the two interruption
+arms, the heal floor, the repeat accounting and the healing-summary rule; the
+[area test](../../../tests/world/party-rest.area.test.js) pins the Area limb's flags and actions.
+The [roster test](../../../tests/world/party-rest.roster.test.js) adds the REST-1 equivalence: the four dead-slot placements, upstream's null where its bound is undefined, and the shared living set where it is. Use the same initial roster and RNG state when comparing paths. See the [profile and rest audit](../../archive/audits/audit-profiles-and-rest-2026-12-13.md) for reproduction cases.

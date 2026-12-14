@@ -1,6 +1,6 @@
 # Rest interruptions
 
-[Executable tests](../../../tests/world/rest-encounters.test.js) · [Record fixture](../../../tests/world/rest-encounters.records.test.js) · [Weight fixture](../../../tests/world/rest-encounters.weights.test.js) · [Specification](../index.md) · [ARE records](../resources/are-entities.md) · [Party rest and time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Spawn placement](area-spawns.md) · [Game features](../runtime/game-features.md#feature-matrix)
+[Executable tests](../../../tests/world/rest-encounters.test.js) · [Record fixture](../../../tests/world/rest-encounters.records.test.js) · [Weight fixture](../../../tests/world/rest-encounters.weights.test.js) · [Chance law](../../../tests/world/rest-encounters.chance.test.js) · [Specification](../index.md) · [ARE records](../resources/are-entities.md) · [Party rest and time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Spawn placement](area-spawns.md) · [Game features](../runtime/game-features.md#feature-matrix)
 
 A rest encounter consumes time and returns **hours still unslept**. Keep the clock change, that return value, and the number of creatures created as three separate observations. A failed placement can still interrupt rest. A missing resource can advance the clock by one hour and report zero remaining.
 
@@ -63,12 +63,35 @@ For an EE editor that must preserve unknown data, retain the original label and 
 
 ## Encounter decision and state transitions
 
-GemRB `core/Game.cpp:650–662,1849–1911,1920–1935`, `core/GameScript/Triggers.cpp:3965–3978`, `core/Map.cpp:2819–2866,2943–3006`. Assume a positive integer H, normally eight, and a party that passed rest eligibility.
+GemRB `core/Game.cpp:650–662,1849–1911,1920–1935`, `core/GameScript/Triggers.cpp:3965–3978`, `core/Map.cpp:2819–2866,2943–3005`. Assume a positive integer H, normally eight, and a party that passed rest eligibility.
 
 1. With no Area check the party code advances H game hours and bypasses the encounter reader. Otherwise use GetPC(0, true)'s position. Sample the starting hour once. Day is 07:00 through 20:59 inclusive. For this check 06:00 and 21:00 both use NightChance.
 2. If count, enabled or maximum is zero, advance H hours in one call and return zero. Consume no random numbers. Otherwise draw once from 0 through 99 inclusive. A draw **equal to or above** the chosen chance also advances H hours and returns zero. Thus a zero chance still consumes one draw and 100 always passes.
-3. Choose the branch using IWDRestSpawns. This flag is enabled in the iwd and how profiles. It is off in bg1, bg2, bgee, bg2ee and the project's iwdee profile. SpawnIni has a different purpose.
+3. Choose the branch using IWDRestSpawns (`Interface.cpp:1487`). The shipped profiles set it
+   to 1 in `iwd` and `how` (`data/unhardcoded/iwd.js:2191`, `how.js:2207`) and to 0 in bg1, bg2,
+   bgee, bg2ee, iwd2, pst and the project's `iwdee` patch layer (`iwdee-patch.js:197`). `SpawnIni`
+   has a different purpose.
 4. Both branches probe the selected name directly as a CRE before placement. This matters when a name exists only as a spawngrp.2da column. A failed direct probe never reaches group expansion. On success display the paired strref in gold with SOUND before asking for a fresh creature. Use the party position, radius 20 × 20 and the record's RandomWalkDistance.
+
+**What disables an interrupt.** Only three things, and none of them is the party: a zero
+`CreatureNum`, `Enabled` or `Maximum` (`Map.cpp:2946–2949`), a chance the draw does not beat
+(`:2952–2957`), and the caller not asking for the `Area` check at all (`Game.cpp:1853–1875`). The
+function reads no party size, no game type and no `NONE` sentinel; `IWD_REST_SPAWNS` selects the
+branch but never suppresses the roll (`:2961`). A single-PC party interrupts exactly like a full
+one. Outside this function two things suppress it: `AF_NOSAVE` stops the rest before the reader
+is ever called ([party rest](party-rest.md#eligibility-in-evaluation-order)), and a script-written
+chance of 0 leaves the roll in place but never lets it pass, below.
+
+**The chance is mutable at runtime.** Three actions write the header fields the roll reads:
+`SetRestEncounterProbabilityDay` sets `DayChance` from `int0` (`Actions.cpp:4855–4860`),
+`SetRestEncounterProbabilityNight` sets `NightChance` (`:4862–4866`), and the IWD
+`SetRestEncounterChance` sets both from `int0`/`int1` (`:4868–4874`), each through an `(ieWord)`
+cast. The port links all three (`core/GameScript/ActionLinks.js:3431–3438,4347–4361`). A script
+therefore disables the interruption for its area by writing chance 0 — the roll still happens and
+still costs one draw — or forces it with 100. The
+[chance test](../../../tests/world/rest-encounters.chance.test.js) pins the literal boundaries
+(29 < 30 passes, 30 does not, 0 never, 100 always), the zero-chance single draw, the action
+rewrites and the word cast.
 
 ### Budget branch
 

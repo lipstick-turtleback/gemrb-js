@@ -235,7 +235,7 @@ restores area-local persistence, and places it at the effect point or
 the source point if the effect point is zero or invalid. It then expires.
 `EFFECT_REINIT_ON_LOAD` repeats first-apply dispatch, so the stored
 `Parameter6` prevents repeated departure
-(`FXOpcodes.cpp:617,5492–5538`, `EffectQueue.cpp:432–444`,
+(`FXOpcodes.cpp:617,5492–5536`, `EffectQueue.cpp:432–444`,
 `Game.cpp:828–844,882–889,955–978`, `Actor.cpp:5755–5776`).
 
 The direct engine also attaches pending roster actors when selecting a

@@ -30,10 +30,10 @@ absence of an injected worker factory.
   `DOOR_IMPASSABLE`/`ACTOR` clear PASSABLE; `DOOR_OPAQUE` becomes `SIDEWALL`)
   and `RadiusFixupEntry`, composed on top of it.
 - **Actor's own overlay**: `Map::BlockSearchMapFor` (`Map.cpp:701–704`)
-  forwards to `PathFinder::BlockSearchMapFor` (`PathFinder.cpp:640–645`),
+  forwards to `PathFinder::BlockSearchMapFor` (`PathFinder.cpp:640–644`),
   which paints `IsPC() ? PC : NPC` at the actor's `SMPos` with
   `blocksize = circleSize`. The footprint overload of
-  `TileProps::PaintSearchMap` (`TileProps.cpp:143–175`) clamps the block
+  `TileProps::PaintSearchMap` (`TileProps.cpp:135–175`) clamps the block
   size to `[1, MAX_CIRCLESIZE 8]`, walks `PlotCircle(p, blocksize − 1)` and
   writes each row span as `(mapval & NOTACTOR) | value` — but **only** where
   the cell already carries `PASSABLE|TRAVEL` (upstream's comment: "marking a
@@ -76,7 +76,7 @@ outside the requested range, when it abandons inside that range, and when it
 backs off after a failed bump check. Near-goal abandon keeps the current
 action. Wall abandon releases it and reports the floor-position probe, radius
 flags and action ID. The radius sample runs only with the channel enabled
-(`Movable.cpp:447–527`, `PathFinder.h:33–39`).
+(`Movable.cpp:447–527`, `PathFinder.h:33–38`).
 
 Bumping scores nearby free cells in tile space, penalizing moves ahead
 of the bumper or across its path. If no candidate is free, placement
@@ -199,7 +199,7 @@ search-map byte. Its footprint overload is exactly
 1–8, paint radius `blocksize - 1`, touch only cells carrying `PASSABLE|TRAVEL`,
 and replace only the `PC|NPC` bits while preserving terrain and door flags.
 `PlotCircle` is second-order Bresenham, so radius one fills the full 3×3 square,
-not a plus (`TileProps.cpp:124–175`, `Geometry.cpp:132–194`).
+not a plus (`TileProps.cpp:124–175`, `Geometry.cpp:130–194`).
 `OwningTileProps::CopyFrom` deep-copies pixels without the source image or
 palette; `MakeEmpty` creates a zeroed buffer, or an empty instance for an
 invalid size (`TileProps.cpp:177–185`).
@@ -208,14 +208,14 @@ Tile queries add PASSABLE to TRAVEL, clear PASSABLE for actors or impassable
 doors, and replace opaque doors with SIDEWALL. Radius queries sample
 `clamp(size, 2, 8) - 2`, can stop at a zero flag, and clear PASSABLE when
 the accumulated flags contain sidewalls, impassable doors or actor marks
-(`PathFinder.h:164–177`, `PathFinder.cpp:703–762`).
+(`PathFinder.h:164–177`, `PathFinder.cpp:703–761`).
 
 The grid ray skips the source, includes the destination, and advances both
 axes at exact corners. Tile endpoints use cell centers. Pixel endpoints
 retain their subcell coordinates. LOS checks SIDEWALL only. Walkability
 stops on zero flags, rejects geometry, and uses the actor-blocking flag
 when interpreting accumulated actor marks
-(`PathFinder.h:370–437`, `PathFinder.cpp:766–867`).
+(`PathFinder.h:370–434`, `PathFinder.cpp:766–867`).
 
 Arrival adjustment clamps coordinates above the map dimensions to the
 dimensions, then scans the perimeter at the starting radius. Each radius
@@ -283,7 +283,7 @@ Spawn failure uses the configured zero-worker mode when no slot could
 start. If a running slot fails, its live request becomes available again,
 and remaining slots or the next sync process it. Stopping terminates
 slots and clears requests, results and snapshots
-(`PathFinderScheduler.cpp:181–276,362–382,1046–1063`, `RNG.cpp:40–44`).
+(`PathFinderScheduler.cpp:181–275,362–382,1046–1063`, `RNG.cpp:40–44`).
 
 The actor steps along its old route while the new order is live. If the
 order disappears it restores movement from that route or returns to idle.
@@ -296,8 +296,8 @@ Snapshot cells sum one token per bumpable actor and 15 per non-bumpable actor. B
 from the actor's exact pixel ellipse, including the far edge for size two
 and above. The search subtracts the mover's token inside its footprint.
 With bumping enabled, line queries still reject non-bumpable occupants
-(`TraversabilityCache.cpp:36–61,68–84,305–318`,
-`PathFinder.cpp:274–289,324–340,397–409,493–501`).
+(`TraversabilityCache.cpp:36–59,68–84,305–318`,
+`PathFinder.cpp:274–289,327–339,397–409,493–497`).
 
 `LineActorBlockingData` owns the token cache, exact actor footprint, rejection
 threshold, self token and map width. Its defaults are `EMPTY_ACTOR_TOKEN`,
@@ -309,7 +309,7 @@ to every child tile and passes the same data to both center-to-center and
 pixel-to-center line accumulation. With `PF_ACTORS_ARE_BLOCKING`, actor
 terrain marks block and the cache view passed to line accumulation is null;
 sight-only public line APIs never receive actor-blocking context
-(`PathFinder.cpp:324–340,397–409,493–501,766–814`). Reconstruction straightens
+(`PathFinder.cpp:327–339,397–409,493–497,766–814`). Reconstruction straightens
 against the pixel-derived lines, then emits search-map centers
 (`PathFinder.cpp:550–603`).
 
@@ -330,7 +330,7 @@ store has one extra dumpster cell, which incremental updates neither clear nor
 stamp; a map-size mismatch allocates a fresh zeroed store. `ActorFootprint`
 uses upstream's unsigned-wrap range comparison, so an empty clamped range can
 report `covers` true even though the stamping loops skip that range
-(`TraversabilityCache.h:53–78`, `TraversabilityCache.cpp:36–61,86–130,322–332`).
+(`TraversabilityCache.h:53–78`, `TraversabilityCache.cpp:36–59,86–130,322–332`).
 The scheduler's worker snapshot remains a fresh equivalent token grid; it
 carries the same data plus a monotonically increasing version
 (`PathFinderScheduler.cpp:640–689`).
@@ -343,7 +343,7 @@ open queue holds one entry per cell, pops the exact cheapest cost, and
 keeps the upstream four-slot chunk order for ties. The JS implementation
 allocates request-local arrays and uses sparse buckets in place of GemRB's
 thread-local arrays, chunk pool, and occupancy bitmap
-(`PathFinder.cpp:42–50,82–95,293–550`, `BucketPriorityQueue.h:86–145,192–300`).
+(`PathFinder.cpp:42–50,82–95,293–550`, `BucketPriorityQueue.h:86–145,193–298`).
 
 The exact destination tile ends the search. The approach-distance test is
 strict, excludes the source, and checks LOS to the unadjusted goal when
@@ -352,7 +352,7 @@ Reconstruction straightens from the actor's actual pixel, includes the
 source-center stub only when needed, and ends at a tile center.
 `PF_BACKAWAY` reverses a leg's facing when its next leg satisfies the
 relaxed collinearity check. When a clock is supplied, the search checks
-the 15-second limit every 25 iterations (`PathFinder.cpp:308–340,430–470,550–603`).
+the 15-second limit every 25 iterations (`PathFinder.cpp:308–339,430–470,550–603`).
 
 ### Legacy simulation path search
 
@@ -372,7 +372,7 @@ the 15-second limit every 25 iterations (`PathFinder.cpp:308–340,430–470,550
   applies to wall/door/sidewall blocking only, not actor stamps (passable
   under the actor approach gate). The goal test is **pixel-exact**
   (upstream's `minDistance` argument, `PathFinder.h:268`, tested at
-  `PathFinder.cpp:458–466`; squared once at `:387`): any popped cell other than
+  `PathFinder.cpp:458–465`; squared once at `:387`): any popped cell other than
   the start whose navmap **center** lies strictly within `minDistance` px of
   the destination point becomes the path end, and the destination cell itself
   always ends the search (PathFinder.cpp:453) — goal 0 means "enter the dest
@@ -381,7 +381,7 @@ the 15-second limit every 25 iterations (`PathFinder.cpp:308–340,430–470,550
   destination (`IsVisibleLOS(tileProps, cell, smptDest0)`, PathFinder.cpp:461;
   the LOS target is the **unadjusted** destination cell `smptDest0` = the
   pixel destination truncated to searchmap cells (`SearchmapPoint` ctor,
-  `Region.h:92–101`) — upstream's `// FIXME: should probably be smptDest` at
+  `Region.h:92–100`) — upstream's `// FIXME: should probably be smptDest` at
   :461 is kept verbatim); the exact-cell leg is never gated (§7). `PF_SIGHT`
   (PathFinder.h:151) is `FindPath`'s **default** (PathFinder.h:268) and is
   ORed by every `Movable::WalkTo` (Movable.cpp:662), so in-game all
@@ -417,7 +417,7 @@ a new direction and restarts from the origin, up to 16 retries. It then
 backs up until the next cell is passable or actor-occupied and installs
 one route node. Continuous walking queues a `MoveToPoint` followed by a
 fresh continuous action (`Movable.cpp:855–928`, `PathFinder.cpp:170–210`,
-`Actions.cpp:5730–5778,6089–6110`). The JS port returns failure for zero
+`Actions.cpp:5730–5778,6089–6109`). The JS port returns failure for zero
 step time and bounds the final retreat on wholly blocked maps.
 
 `RunAwayFrom` normalizes the away vector, probes at triple the step, and
@@ -427,7 +427,7 @@ as approach distance and optional `PF_BACKAWAY`. Its action countdown
 continues independently of route completion. The leave-area variants can
 reset morale to 20, subject to PST and Heart of Fury policy. GemRB's
 actual travel-region escape branch is still a TODO
-(`PathFinder.cpp:133–166`, `Map.cpp:2686–2699`,
+(`PathFinder.cpp:133–164`, `Map.cpp:2686–2699`,
 `GSUtils.cpp:2617–2679`, `Actor.cpp:11820–11833`).
 
 Line paths retain the source node and stop on the last sampled pixel
@@ -435,13 +435,13 @@ before the destination. They can stop at walls, pass through, or reflect
 the orientation at each wall sample while keeping the original ray.
 Line endpoints clamp to the last tile origin. `RandomFly` turns by one
 orientation or keeps its heading, then uses a single line endpoint for
-20 steps (`PathFinder.cpp:212–272`, `Movable.cpp:117–130`,
+20 steps (`PathFinder.cpp:212–271`, `Movable.cpp:117–130`,
 `Actions.cpp:5781–5796`).
 
 ## 6. Blocking / personal space
 
 Personal space is a pixel subtraction, not a second grid: `PersonalDistance`
-(`Core.cpp:44–113`) is `hypot(Δ)` minus `CircleSize2Radius() * 4` for each
+(`Core.cpp:44–112`) is `hypot(Δ)` minus `CircleSize2Radius() * 4` for each
 actor side — `max((circleSize − 1) * 4, 3)` (`Selectable.cpp:20–27`), so one
 size step is 16 px and even size 1 subtracts 12 — clamped at 0.
 `SquaredPersonalDistance` is the same shape with the squared factor 14. The
@@ -465,7 +465,7 @@ actor never stamps and never bumps.
 "SIDEWALL obstructs LOS, while IMPASSABLE doesn't" (Map.cpp:2313). The law
 is one DDA line (`PathFinder::IsVisibleLOS` PathFinder.cpp:826–834 →
 `IsNoOpaqueBlockerOnTheLine` :816–824): walk the segment with
-`GridRayCast` (PathFinder.h:370–435, branchless Amanatides & Woo) and test
+`GridRayCast` (PathFinder.h:370–434, branchless Amanatides & Woo) and test
 **every yielded cell** — the start is never yielded (`Step` returns false on
 `current === target` **at entry**, PathFinder.h:385) but the target **is**;
 the last `true` lands on it. Each cell is read through `GetBlockedTile`
@@ -475,7 +475,7 @@ DOOR_OPAQUE is **replaced wholesale by SIDEWALL** — opaque doors block LOS
 without the ray ever asking about doors. IMPASSABLE (bit 0),
 DOOR_IMPASSABLE and ACTOR stamps never block. SIDEWALL arrives from the SR
 bitmap's terrain nibble through `PathFinderCosts::Passable[16]`
-(`AREImporter.cpp:206–250` maps each SR pixel, `(smval & 0xf0) == 0`, to
+(`AREImporter.cpp:207–250` maps each SR pixel, `(smval & 0xf0) == 0`, to
 `Passable[smval]`). The built-in array maps **only nibble 10** to SIDEWALL
 (`:59–77`), but the constructor then overwrites every entry from `terrain.2da`
 when that table exists (`:88–111`), and GemRB's own `unhardcoded/bg2/terrain.2da`
@@ -553,7 +553,7 @@ halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
   regardless (exact-cell leg). the retired sim's `pathfinder.test.js` (round 68).
 - LOS: the six §7 laws now have their own chapter test,
   `docs/tests/world/movement-and-pathfinding.los.test.js` (literal ray vectors
-  from PathFinder.h:370–435, the fixup truth table, the half-open start/target
+  from PathFinder.h:370–434, the fixup truth table, the half-open start/target
   asymmetry, the pixel-vs-cell tile walk of `Test_PathFinder.cpp:1457`, and the
   `minDistance` × `PF_SIGHT` gate at PathFinder.cpp:458–465). The consumer side
   is pinned too: [attack-resolution.los.test.js](../../../tests/combat/attack-resolution.los.test.js)

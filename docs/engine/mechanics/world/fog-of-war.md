@@ -40,7 +40,7 @@ forced and the video driver reports raw-geometry support. Edge cells and
 diagonal smoothing construct triangle fans with twelve colors, use alpha 128
 for half-transparent fog, and submit them to that same driver's
 `DrawRawGeometry` with `BLENDED`. Viewport-edge fuzz uses the geometry path
-when available and fog BAMs otherwise (`FogRenderer.cpp:37–44,191–289,334–341`,
+when available and fog BAMs otherwise (`FogRenderer.cpp:38–44,191–289,334–341`,
 `Video.h:146,185–189`).
 
 `Map::DrawMap` passes the tile map's pixel extent to the fog renderer:

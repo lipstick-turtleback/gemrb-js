@@ -12,7 +12,7 @@ area.
   `GetPartySize(true)` counts only living actors. PC and NPC name lookups
   compare script names case-insensitively and return the first match.
   Numeric lookups use the actor's `InParty` value
-  (`Game.cpp:145–151,161–258,510–523,981–987`).
+  (`Game.cpp:145–151,161–257,510–523,981–987`).
 - Loaded maps are searched newest-to-oldest by case-insensitive resource
   reference. Master areas insert at the front and advance the current
   map index. Named `GetMap` may request a load, and only the change form
@@ -43,7 +43,7 @@ An object’s global ID answers “which live instance?” A script name can des
 
 ### Construction and scheduling
 
-GemRB `core/Scriptable/Scriptable.h:63–82,103–114,249–255,388`, `core/Scriptable/Scriptable.cpp:29–71,150–153,161–194`, `core/Game.cpp:70`, `core/Map.cpp:189` and `core/Scriptable/Actor.cpp:262`.
+GemRB `core/Scriptable/Scriptable.h:63–82,103–114,249–255,388`, `core/Scriptable/Scriptable.cpp:29–71,150–153,161–193`, `core/Game.cpp:70`, `core/Map.cpp:189` and `core/Scriptable/Actor.cpp:262`.
 
 1. Initialize the shared unsigned 32-bit counter to 10000 once. On every Scriptable construction increment modulo 2³² and assign the new value. A zero result is fatal. The first value is 10001. This counter spans actors, maps and the Game itself. Freeing an object does not unwind the counter. The [port](../../../../packages/engine/src/core/Scriptable/Scriptable.js) exposes resetGlobalActorCounter for isolated tests. Never call it mid-session to recycle IDs.
 2. Type numbers are actor 0, proximity 1, trigger 2, travel 3, door 4, container 5, area 6 and global 7
@@ -70,7 +70,7 @@ GemRB `core/Map.cpp:1797–1870`, `core/Game.cpp:207–220,2413–2420`. Exercis
 
 ### Ownership transitions
 
-GemRB `core/Scriptable/Actor.cpp:5755–5768,6332–6337`, `core/Map.cpp:201–217,1742–1753,1773–1795,2588–2604`, `core/Game.cpp:239–247,335–370,803–845,879–896,905–978`.
+GemRB `core/Scriptable/Actor.cpp:5755–5768,6332–6337`, `core/Map.cpp:201–217,1742–1753,1773–1795,2588–2603`, `core/Game.cpp:239–247,335–370,803–844,879–896,905–978`.
 
 | Transition               | Required changes                                                                                                                                                                                                                   | Observable result                                                                                                                                    |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,7 +85,7 @@ In PlacePersistents, bound replacement checks to the original NPC population. Wh
 
 ### Starting rosters
 
-Use the [GAM reader](../persistence/save-files.md). GemRB `plugins/GAMImporter/GAMImporter.cpp:29–60,96–106,173–197,336–350,459–498,856–872` reads separate PC and NPC tables. For the surveyed layouts the offset/count dword pairs start at 0x20 and 0x30 respectively. Each row is 0x160 bytes. Check the table bounds before iterating.
+Use the [GAM reader](../persistence/save-files.md). GemRB `plugins/GAMImporter/GAMImporter.cpp:29–60,96–106,173–196,336–349,459–498,856–872` reads separate PC and NPC tables. For the surveyed layouts the offset/count dword pairs start at 0x20 and 0x30 respectively. Each row is 0x160 bytes. Check the table bounds before iterating.
 
 - At row +2 read the unsigned party-order word. At +4 and +8 read CRE offset and size. At +0x0C read the resource reference. At +0x18 read the area. With a nonzero offset, slice the embedded CRE and pass party order plus one for a PC or zero for an NPC. With zero offset, load the named CRE and pass the raw order to the creature reader. The outer loop then invokes JoinParty or AddNPC according to table membership.
 - PutActor writes the low word of InParty minus one. For a stored NPC with InParty = 0 this gives 0xFFFF. IESDP `file_formats/ie_formats/gam_v2.0.htm:326–355` describes this sentinel. NearInfinity `src/org/infinity/resource/gam/PartyNPC.java:56–61,717–725` distinguishes party position, area and referenced CRE. WeiDU `src/tpaction.ml:650–674` treats the indexed and saved BALDUR.GAM files separately. These tools do not establish the running engine’s ID allocation order.
