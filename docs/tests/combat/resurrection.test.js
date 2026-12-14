@@ -92,6 +92,28 @@ test("morale is only raised when ShouldModifyMorale allows it, and a zero point 
 	assert.ok(!calls.some(([name]) => name === "setPosition"));
 });
 
+test("a raise charges no ability score, no XP and no level drain", () => {
+	// Actor.cpp:5455–5508 writes IE_STATE_ID / IE_GENERAL / IE_AVATARREMOVAL /
+	// IE_HITPOINTS / IE_MORALE and the death variable — nothing else. The PnP
+	// constitution cost has no implementation, and no raise path touches XP.
+	// A direct BaseStats write would not show up in the recorded seam calls, so
+	// this asserts the VALUES, not the call list.
+	const { actor, stats } = corpse();
+	stats[IE.IE_CON] = 16;
+	stats[IE.IE_STR] = 18;
+	stats[IE.IE_DEX] = 17;
+	stats[IE.IE_XP] = 89000;
+	stats[IE.IE_LEVELDRAIN] = 2;
+	Actor.prototype.resurrect.call(actor, at(100, 200));
+	assert.equal(stats[IE.IE_CON], 16);
+	assert.equal(stats[IE.IE_STR], 18);
+	assert.equal(stats[IE.IE_DEX], 17);
+	assert.equal(stats[IE.IE_XP], 89000);
+	// The effect queue is deliberately left alone (the comment at :5506–5508),
+	// so a live drain survives the raise.
+	assert.equal(stats[IE.IE_LEVELDRAIN], 2);
+});
+
 test("the Cure:Death descriptor carries the TAMING flag and an unbound opcode", () => {
 	const table = buildFxOpcodes();
 	const desc = table.find((d) => d.name === "Cure:Death");

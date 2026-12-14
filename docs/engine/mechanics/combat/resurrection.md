@@ -48,15 +48,31 @@ a clean base stat is still a corpse; the revive clears both the base bit and the
 stat. **HP law:** Raise Dead leaves the target at **1 HP**; a Resurrect spell sets max
 HP in a _separate_ effect (the comments at :5471–5472).
 
+**What a raise does not charge.** There is no ability-score cost: neither
+`Actor::Resurrect` (`:5455–5508`) nor `fx_cure_dead_state` (`FXOpcodes.cpp:2128–2136`)
+reads or writes `IE_CON`, `IE_STR` or `IE_DEX`, so the pencil-and-paper rule that
+a raise costs a point of Constitution has no implementation here and a revived
+actor keeps all six scores. Nor is there a chapter or quest interaction: the
+raise touches `IE_STATE_ID`, `IE_GENERAL`, `IE_AVATARREMOVAL`, `IE_HITPOINTS`,
+`IE_MORALE` and the death variable, and nothing else — `grep CHAPTER` finds no
+occurrence in `Actor.cpp` at all, and the only area bookkeeping is
+`deadArea.Reset()` (`:5466`) plus the caster-area move in the shared helper
+(`FXOpcodes.cpp:948–952`). No raise path writes XP or a class level either; the level-drain
+consequence has its own section below.
+[The chapter test](../../../tests/combat/resurrection.test.js) pins the absence: a
+revive leaves `IE_CON`/`IE_STR`/`IE_DEX`/`IE_XP`/`IE_LEVELDRAIN` untouched.
+
 ## Level drain and the raise — `FXOpcodes.cpp:6197–6237,6353–6360`
 
 A drain is a stat effect, not a level or XP write. `LevelDrainModifier` (op 216)
 takes `x = min(4 × Parameter1, maxHP − 1)` off `IE_MAXHITPOINTS` and the same
 `x` off current HP on FirstApply, adds `Parameter1` to `IE_LEVELDRAIN`, moves
 each of the five saving-throw stats (`IE_SAVEVSDEATH`, `WANDS`, `POLY`,
-`BREATH`, `SPELL` — in that order) by `Parameter1` through `HandleBonus` — the
-stats descend and BG2 sets `REVERSE_TOHIT`, so the stored number grows, while a
-profile without that flag subtracts — costs `Parameter1 / 2` of to-hit
+`BREATH`, `SPELL` — in that order) through `HandleBonus(stat, −Parameter1,
+timing)` (`:6213–6217`). The negation matters: `HandleBonus` subtracts its
+argument under `REVERSE_TOHIT` and adds it otherwise (`FXOpcodes.cpp:876–891`),
+so BG2's stored threshold grows by `Parameter1` (a drain makes the save harder)
+while a profile without that flag subtracts. It costs `Parameter1 / 2` of to-hit
 (`STAT_SUB(IE_TOHIT, mod / 2)`, so a one-level drain costs nothing),
 `20 × Parameter1` of **exactly six** skills — `IE_STEALTH`, `IE_TRAPS`,
 `IE_PICKPOCKET`, `IE_HIDEINSHADOWS`, `IE_DETECTILLUSIONS`, `IE_SETTRAPS`

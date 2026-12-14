@@ -32,7 +32,7 @@ FT_SELECTION=16 FT_MISC=32 FT_CASTING=64 FT_ANY=0xffff`. Mirrored as
 `Game.feedbackLevel` + `Game.hasFeedback()`; **documented deviation**: the
 web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
 
-## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–137`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–210`)
+## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–138`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–210`)
 
 Select a single thief or bard and press Thieving on their action bar.
 The browser tooltip shows the F-key for that slot and the button stays
@@ -67,8 +67,9 @@ thief keeps the mode available (`GameControl.cpp:1335–1336,2352–2358,2580–
 - `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`Interface.cpp:3955–3970`):
   `strmod[col*26 + clamp(str,0,25)]` + (`str == 18 && !RULES_3ED ?
 strmodex[col*101 + clamp(ex,0,100)] : 0`) — the stride is `MaximumAbility + 1`
-  (25 + 1), not the 19 rows a BG ability score range suggests; a column outside
-  `0..3` → `-9999`. Column 2 = bend bars / lift gates.
+  (25 + 1), not the 19 rows a BG ability score range suggests — `MaximumAbility`
+  defaults to 25 from `resources`/`MaximumAbility` (`Interface.cpp:1581`); a column outside
+  `0..3` → `-9999` (`:3958–3959`). Column 2 = bend bars / lift gates.
   On stock BG2:EE STRMOD row 18 is 20 and STRMODEX adds 0/5/25 at ex 0/50/100,
   so a human's bonus is STR 10→10, 17→18, 18/00→20, 18/50→25, 18/100→**45**
   ([thieving.bg2ee.test.js](../../../tests/characters/thieving.bg2ee.test.js)
@@ -332,7 +333,9 @@ FindStealableItem(victim)`. `FindStealableItem`
   `core->HasFeedback(FT_MISC)` (`:4778`), _not_ by the cached `reportFailure`,
   so `ppbehave.2da`'s `REPORT_FAILURE` cannot suppress it — verbal
   `PickedPocket` ungated `DS_CONSOLE`, XP
-  `GetXPBonus(SX_PICKPOCKET, victim level)` shared. **Demo: XPBONUS.2DA has no
+  `GetXPBonus(XP_PICKPOCKET, victim level)` shared — `XP_PICKPOCKET` is 3
+  (`Scriptable.h:101`), a row index, not one of the `SX_*` share flags
+  (`Game.h:38–40`). **Demo: XPBONUS.2DA has no
   PICKPOCKET row → 0 XP.** When the thief's pack is full the item or gold
   drops at the thief's feet and a party thief receives inventory-full feedback.
 

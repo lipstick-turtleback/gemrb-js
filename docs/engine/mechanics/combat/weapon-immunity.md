@@ -37,8 +37,8 @@ item type and hand filters"), against `Actor.cpp:9552–9615` and the port's
 
 ## Effective enchantment — `Actor.cpp:9552–9615`
 
-`ModifyWeaponDamage` first calls `AdjustEnchantment` and passes its result to
-`WeaponImmunity` (`Actor.cpp:9619–9620`). The adjustment is ordered:
+`ModifyWeaponDamage` first calls `AdjustEnchantment` (`:9620`) and passes its
+result to `WeaponImmunity` (`:9621`). The adjustment is ordered:
 
 1. Start with `wi.enchantment`.
 2. The first live `EnchantmentVsCreatureType` effect overrides it with
@@ -99,12 +99,17 @@ op-120 record's raw field — recorded here, not changed.
 
 ## The block — `EffectQueue::WeaponImmunity` (`EffectQueue.cpp:1988`)
 
+The scan is the **three-argument** overload — it takes the resolved opcode first
+(`EffectQueue.h:381`); `ModifyWeaponDamage` calls the two-argument wrapper
+(`EffectQueue.cpp:2011–2017`), which passes `fx_weapon_immunity_ref.opcode` and
+so fixes the scan to the profile's `Protection:Weapons` number.
+
 For each live op-120 record: `magic=Parameter1`, `mask=Parameter3`,
 `value=Parameter4`. The weapon is blocked when the enchantment passes the threshold
 (`magic==0` blocks only enchantment 0; `magic>0` blocks `enchantment<=magic`;
 `magic==-1` blocks any) **AND** `(itemflags & mask)==value`. Ported as `EffectQueue.weaponImmunity` (`core/EffectQueue.js`).
 
-Wired into the melee damage path: `ModifyWeaponDamage` (`Actor.cpp:9620`) calls
+Wired into the melee damage path: `ModifyWeaponDamage` (`Actor.cpp:9621`) calls
 `WeaponImmunity(adjustedEnchantment, wi.itemflags)`; when true it sets `damage=0`,
 clears `critical`, and returns early — a party member also shows
 "WeaponIneffective" and autopauses UNUSABLE (`Actor.cpp:9671–9679`).
