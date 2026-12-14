@@ -27,7 +27,7 @@ For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/READM
 | Priority | Mechanic                                                                  | Start here                                                                                                                                                   |
 | -------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1        | [Character creation and campaign start](characters/character-creation.md) | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, gear, gold, and the starting area, coordinates and facing. |
-| 2        | [Party, movement, and exploration](world/exploration.md)                  | Selection and orders, clocks and pause, pathfinding, visibility, doors, traps, travel, and encounters.                                                       |
+| 2        | [Party, movement, and exploration](world/exploration.md)                  | Selection and orders, clocks and pause, pathfinding, visibility, doors, traps, travel, and encounters., map notes                                            |
 | 3        | [Combat and survival](combat/attack-resolution.md)                        | Weapon reach, attacks per round, THAC0, AC, damage, ranged attacks, defenses, death, and recovery.                                                           |
 | 4        | [Spells, saving throws, and effects](magic/spellcasting.md)               | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and status changes.                                                    |
 | 5        | [Inventory, equipment, and loot](items/inventory.md)                      | Item records, charges, stacking, wielding, worn effects, containers, random treasure, and consumables.                                                       |
@@ -91,20 +91,20 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Areas and exploration
 
-| Chapter                                                       | Scope                                                                                                  |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [Exploration](world/exploration.md)                           | Selection and orders, clocks and pause, pathfinding, visibility, doors, traps, travel, and encounters. |
-| [Area activation](world/area-activation.md)                   | area activation, script stagger, persistent NPCs at campaign boot                                      |
-| [Area lookup and object identity](world/area-lookup.md)       | runtime IDs, lookup scopes, ownership, starting rosters and area transitions                           |
-| [Area placement](world/area-placement.md)                     | entrance placement, live area transfer and return trips                                                |
-| [Area spawns](world/area-spawns.md)                           | spawn points, schedules, creature appearance                                                           |
-| [Rest encounters](world/rest-encounters.md)                   | ARE rest record, interrupt chances, spawn budgets, IWD timing and EE extension fields                  |
-| [Party rest](world/party-rest.md)                             | Eligibility, roster order, item and spell recharge, automatic healing, repeats and dreams              |
-| [Movement and pathfinding](world/movement-and-pathfinding.md) | DoStep math, navmap, searchmap flags, pathfinding, LOS                                                 |
-| [Fog of war](world/fog-of-war.md)                             | fog of war, exploration, visibility rays                                                               |
-| [Doors](world/doors.md)                                       | door state machine, bash/pick/disarm, art swap                                                         |
-| [Containers](world/containers.md)                             | ground containers, random treasure, TileMap pick law                                                   |
-| [World map](world/worldmap.md)                                | WMP records, area and link tables, reveal bits, distances, and the travel/encounter path               |
+| Chapter                                                       | Scope                                                                                                             |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [Exploration](world/exploration.md)                           | Selection and orders, clocks and pause, pathfinding, visibility, doors, traps, travel, and encounters., map notes |
+| [Area activation](world/area-activation.md)                   | area activation, script stagger, persistent NPCs at campaign boot                                                 |
+| [Area lookup and object identity](world/area-lookup.md)       | runtime IDs, lookup scopes, ownership, starting rosters and area transitions                                      |
+| [Area placement](world/area-placement.md)                     | entrance placement, live area transfer and return trips                                                           |
+| [Area spawns](world/area-spawns.md)                           | spawn points, schedules, creature appearance                                                                      |
+| [Rest encounters](world/rest-encounters.md)                   | ARE rest record, interrupt chances, spawn budgets, IWD timing and EE extension fields                             |
+| [Party rest](world/party-rest.md)                             | Eligibility, roster order, item and spell recharge, automatic healing, repeats and dreams                         |
+| [Movement and pathfinding](world/movement-and-pathfinding.md) | DoStep math, navmap, searchmap flags, pathfinding, LOS                                                            |
+| [Fog of war](world/fog-of-war.md)                             | fog of war, exploration, visibility rays                                                                          |
+| [Doors](world/doors.md)                                       | door state machine, bash/pick/disarm, art swap                                                                    |
+| [Containers](world/containers.md)                             | ground containers, random treasure, TileMap pick law, map notes                                                   |
+| [World map](world/worldmap.md)                                | WMP records, area and link tables, reveal bits, distances, and the travel/encounter path                          |
 
 ### Characters and progression
 
