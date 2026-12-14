@@ -26,7 +26,15 @@ Read a little-endian unsigned dword at file offset 0xC0. For a populated table t
 
 Example with R = 1024 and index 2. Read the message at 1064, the eight-byte name at 1112, the count at 1176 and the day chance at 1192. The record ends just before byte 1252. Keep the full ten slots in both arrays even if the count is one.
 
-GemRB `plugins/AREImporter/AREImporter.cpp:354,522–542,1525–1526,1692–1693,2536–2555`. The loader seeks to R + 32 unconditionally at this call site. With R = 0 that points into the file header. The [port](../../../../packages/engine/src/plugins/AREImporter/AREFormat.js) lines 896–920 and 1431–1450 leaves the object null at offset zero, then emits a zero-filled 228-byte block for an absent object when writing. The [record fixture](../../../tests/world/rest-encounters.records.test.js) builds this block as bytes with the 0xC0 pointer: every field above at its offset, the ten-entry clamp on CreatureNum, the writer's `notes − rest = 228` stride and its zero fill of the label and the EE region. It also pins the zero pointer (**PRST-2**): the reader answers `null` and never decodes the bytes at +32, while the writer still allocates its 228-byte block, so a null block comes back zero-valued instead of null. The port exposes no field for +172..+183, because the engine never reads them. Round-trip equality of modeled fields does not imply equality of original bytes.
+GemRB `plugins/AREImporter/AREImporter.cpp:354,522–542,1525–1526,1692–1693,2536–2555`. The loader seeks to R + 32 unconditionally at this call site. With R = 0 that points
+into the file header: offset 32 is the start of the bg1 area-connection block that the
+header reader jumps over (`AREImporter.cpp:288`), so the ten strrefs upstream decodes are
+that block's bytes and its `CreatureNum`/`Enabled`/`Maximum` come from file offsets
+152/166/164 (`AREImporter.cpp:1525–1541`). Measured 2026-12-14 over the shipped installs
+(KEY type 0x03F2, signature AREAV1.0, dword at 0xC0): BG:EE has 17 zero pointers in 520
+areas, BG2:EE 0 in 423, IWD:EE 0 in 173. All 17 decode `Enabled = 0` and `Maximum = 0`,
+so `Map.cpp:2946` short-circuits before the chance roll and upstream's bogus record only
+advances time — the same trace the port's `null` produces. The [port](../../../../packages/engine/src/plugins/AREImporter/AREFormat.js) lines 896–920 and 1431–1450 leaves the object null at offset zero, then emits a zero-filled 228-byte block for an absent object when writing. The [record fixture](../../../tests/world/rest-encounters.records.test.js) builds this block as bytes with the 0xC0 pointer: every field above at its offset, the ten-entry clamp on CreatureNum, the writer's `notes − rest = 228` stride and its zero fill of the label and the EE region. It also pins the zero pointer (**PRST-2**): the reader answers `null` and never decodes the bytes at +32, while the writer still allocates its 228-byte block, so a null block comes back zero-valued instead of null. The port exposes no field for +172..+183, because the engine never reads them. Round-trip equality of modeled fields does not imply equality of original bytes.
 
 ### Independent format checks
 

@@ -31,6 +31,8 @@ GemRB `IDSImporter.cpp:39–115`. Match names case-insensitively. Prefix length 
 | AddSymbol(text,value) | Append exactly the caller's spelling. Do not lowercase this new entry. | No lookup or replacement                                        |
 | GetHighestValue()     | Start with the last actual value and compare every earlier one         | −1 only as the empty-table fallback. Negative maxima are valid. |
 
+`GetHighestValue()` is the one row of this table the port does not follow: [`IDSImporter.js:96–100`](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js) seeds the maximum at −1, so a nonempty table whose values all sit below −1 reports −1 where GemRB reports its largest value (`IDSImporter.cpp:108` `int max = pairs[i].first;`). Ledger row TBLR-2 records the deviation and `ids-symbols.test.js` pins it as current behaviour.
+
 A dictionary can accelerate both forward lookups if it preserves the first insertion and the ordered pairs remain available. Never infer the next free ID from the last inserted pair. An explicit −1 must be disambiguated by checking membership or a matching row.
 
 ### Executable duplicate and prefix example
@@ -67,18 +69,18 @@ The first three rows can be obtained from "0x10 Fire", "010 FIRE" and "16 Flame"
 
 The [JS parser](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js) exposes pairCount for the ordered list and size for distinct normalized names. valueOf, symbolOf, symbolAt and valueAt use undefined for missing entries. findString and findValue preserve the negative index sentinel. For prototypes, preserve the complete symbol for ordinary lookup. The additional prototype index uses an uppercase bare name before the first opening parenthesis and lowercase argument text with one final closing parenthesis removed. A later prototype for the same bare name replaces the previous prototype. This does not change the first exact symbol lookup.
 
-The scheduler decrypts requested IDS bytes before [boot's loadIds](../../../../packages/engine/src/boot.js) decodes Windows-1252. The current text parser splits on LF or CRLF and trims rows before comment handling. It skips an entire first line beginning with I, splits on literal spaces without first converting tabs and initializes the highest value to −1. The linked [audit](../../archive/audits/audit-table-readers-2026-12-13.md) records TBLR-1 and TBLR-2. The [existing tab test](../../../../packages/engine/test/ids-decode.test.js) documents current JS behavior. Its earlier interpretation of GemRB omitted the caller's line normalization. [Oracle fixture tests](../../../../packages/engine/test/gemrb-oracle-ids.test.js) cover the ordinary accessors.
+The scheduler decrypts requested IDS bytes before [boot's loadIds](../../../../packages/engine/src/boot.js) decodes Windows-1252. The current text parser splits on LF or CRLF and trims rows before comment handling. It skips an entire first line beginning with I, converts tabs to spaces before the split (mirroring `ReadLine`, `core/Streams/DataStream.cpp:140–142`) and initializes the highest value to −1. The linked [audit](../../archive/audits/audit-table-readers-2026-12-13.md) records TBLR-1 and TBLR-2. The [existing tab test](../../../../packages/engine/test/ids-decode.test.js) documents current JS behavior. Its earlier interpretation of GemRB omitted the caller's line normalization. [Oracle fixture tests](../../../../packages/engine/test/gemrb-oracle-ids.test.js) cover the ordinary accessors.
 
 | Physical input, escapes denote bytes | GemRB source trace                                            | Direct JS parse observed  |
 | ------------------------------------ | ------------------------------------------------------------- | ------------------------- |
-| `5\tFIVE`                            | One pair, 5 and five                                          | No pair                   |
+| `5\tFIVE`                            | One pair, 5 and five                                          | One pair                  |
 | `1 One\r` at end of file             | One pair                                                      | One pair                  |
 | `4 Four\r2 Two`                      | Two pairs                                                     | One pair with embedded CR |
 | ` # note`                            | Zero and note                                                 | Skipped                   |
 | `IDS V1.0 5 FIVE\n`                  | Nine-byte probe consumes the header and space, leaving 5 FIVE | Entire first line skipped |
 | `-9 LOW\n-2 HIGH`                    | Maximum −2                                                    | Maximum −1                |
 
-The last row is the one place the two readers agree on a carriage return: a CR that ends the file terminates the final row in both, while a CR _between_ two rows only separates them in GemRB. The highest-value row is TBLR-2 and the tab row is TBLR-1 in the [audit](../../archive/audits/audit-table-readers-2026-12-13.md); neither changes a shipped table's ordinary accessors, and both are pinned as current JS behaviour by [the parser fixtures](../../../tests/resources/ids-symbols.test.js).
+The tab row is now the fourth agreement, not a divergence: wave-17 S4-03 read `Explode(line, ' ', 1)` without its caller and concluded the opposite, and the port bound **no** row of the vendored tab-separated `unhardcoded/{iwd2,pst}/effects.ids` where GemRB binds 370 of iwd2's 375 and 215 of pst's 215 (measured 2026-12-14). `parseIds` converts tabs first, so TBLR-1 is closed; the highest-value row is still TBLR-2, which the page's own table records and the [parser fixtures](../../../tests/resources/ids-symbols.test.js) pin as current JS behaviour. The carriage-return rows stay as they were: a CR that ends the file terminates the final row in both readers, while a CR _between_ two rows only separates them in GemRB.
 
 ## Independent evidence
 

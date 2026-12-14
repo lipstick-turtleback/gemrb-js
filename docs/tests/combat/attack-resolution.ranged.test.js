@@ -31,7 +31,7 @@ const slot = (wflags, r = 3) => ({
  * PerformAttack resolves its target through the area by global ID, so the fixture
  * builds the target first, then an actor whose `objects.LastTarget` is 9.
  */
-function scene({ wflags = WEAPON.RANGED, roll = 3 } = {}) {
+function scene({ wflags = WEAPON.RANGED, roll = 3, gameTime = 1, lastAttack = 0 } = {}) {
 	const used = [];
 	const map = { getScriptRef: () => "AR0602" };
 	const target = {
@@ -62,7 +62,7 @@ function scene({ wflags = WEAPON.RANGED, roll = 3 } = {}) {
 	a.attackcount = 1;
 	a.attacksperround = 1;
 	a.AttackStance = 4;
-	a.Timers = { nextAttack: 0, lastAttack: 0, roundStart: 1 };
+	a.Timers = { nextAttack: 0, lastAttack, roundStart: 1 };
 	a.Pos = pos;
 	a.objects = { LastTarget: 9, LastTargetPersistent: 9 };
 	a.area = { getActorByGlobalID: (id) => (id === 9 ? target : null) };
@@ -109,12 +109,22 @@ function scene({ wflags = WEAPON.RANGED, roll = 3 } = {}) {
 		if (size === 20) return d20++ === 0 ? roll : 0;
 		return 0;
 	};
-	a.performAttack(1);
+	a.performAttack(gameTime);
 	return { a, target, used, launch: used.find((entry) => typeof entry[0] === "number") };
+}
+
+/**
+ * FLAKE-1 (found-issues): one full-suite run once failed here with a bare `undefined !== -2`.
+ * The numeric assertions cannot say *why* no swing launched, so name the calls the fixture saw
+ * before comparing them: the next sighting diagnoses itself instead of needing a rerun.
+ */
+function requireLaunch(launch, used) {
+	assert.ok(launch, `no ranged launch recorded; useItem/reset calls: ${JSON.stringify(used)}`);
 }
 
 test("a ranged miss still launches: header −2, UI_MISS | UI_NOAURA, no HP written", () => {
 	const { target, used, launch } = scene({ wflags: WEAPON.RANGED, roll: 3 });
+	requireLaunch(launch, used);
 	assert.deepEqual(launch?.slice(0, 2), [3, -2]);
 	assert.equal(launch?.[2], target);
 	assert.equal(launch?.[3], UI_MISS | UI_NOAURA);
@@ -132,9 +142,27 @@ test("a melee miss launches nothing at all", () => {
 });
 
 test("a critical miss launches the same miss projectile without effect", () => {
-	const { target, launch } = scene({ wflags: WEAPON.RANGED, roll: 1 });
+	const { target, used, launch } = scene({ wflags: WEAPON.RANGED, roll: 1 });
+	requireLaunch(launch, used);
 	assert.equal(launch?.[1], -2);
 	assert.equal(launch?.[2], target);
 	assert.equal(launch?.[3], UI_MISS | UI_NOAURA);
 	assert.ok(!(launch?.[3] & UI_CRITICAL), "a fumble is not a critical hit");
+});
+
+test("a call in the same gameTime tick returns before the roll (the FLAKE-1 signature)", () => {
+	// Actor.cpp:7388 — `Timers.nextAttack > gameTime || gameTime == Timers.lastAttack`
+	// returns silently: nothing is launched and nothing is reset. This is the one
+	// pre-roll gate whose fixture value yields the bare `undefined !== -2` that
+	// FLAKE-1 recorded for the fumble case above, so its recurrence points at the
+	// tick the fixture passed rather than at the launch path.
+	const { a, used, launch } = scene({ wflags: WEAPON.RANGED, roll: 1, lastAttack: 1 });
+	assert.equal(launch, undefined);
+	assert.deepEqual(used, []);
+	assert.equal(a.Timers.lastAttack, 1, "the gated call still stamps lastAttack");
+	// The gate is the equality, not the weapon: one tick later the same actor launches.
+	a.performAttack(2);
+	const launched = used.filter((entry) => typeof entry[0] === "number");
+	assert.equal(launched.length, 1);
+	assert.equal(launched[0][1], -2);
 });

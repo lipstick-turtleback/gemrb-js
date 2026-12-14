@@ -1,7 +1,7 @@
 # Full GemRB core port — strategy & subsystem map
 
 > **Historical (round 205).** The status column and the grb-js paths below predate the
-> `packages/engine` reorganisation and waves 0–8: `sim/` is retired, and the modules in the
+> `packages/engine` reorganisation: `sim/` is retired, and the modules in the
 > right-hand column now live at their upstream paths under `packages/engine/src/core/`. Current
 > figures: [port status](../port-status.md); per-file counterpart: [GemRB file index](../port-files.md).
 > The translation conventions and the quirk law below are still the house rules.

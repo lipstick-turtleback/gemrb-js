@@ -226,12 +226,12 @@ Other blocks (offset+count, all verified):
   count likewise loads `KAPUTZ` defaults; otherwise stored records populate
   each map (`GAMImporter.cpp:198–230`). The [record fixture](../../../tests/persistence/save-files.variables.test.js)
   pins the layout and the offset arithmetic through the writer and the
-  reader, including the injected space of the PST dictionary key. Two
-  conversions are not yet faithful: GemRB strips whitespace from up to 32
-  source bytes before uppercasing (`MakeVariable`, `includes/ie_types.h:198–213`),
-  while the port only uppercases, and the port applies the PST dictionary-key
-  exception to KAPUTZ, which `PutKillVars` (`:728–739`) does not. See
-  [SVAR-2 and SVAR-3](../../found-issues.md).
+  reader, including the injected space of the PST dictionary key. Both name
+  conversions follow the oracle: globals run `MakeVariable`
+  (`includes/ie_types.h:198–213`) — whitespace dropped, 32 **source** bytes
+  counted — before the uppercase field, while KAPUTZ names take
+  `WriteVariableUC` alone, so they keep no strip and no anomaly
+  (`PutKillVars`, `GAMImporter.cpp:728–739`; [name fixture](../../../tests/persistence/save-files.names.test.js)).
 - After variables load, a missing `CHAPTER` is created with the `ieDword`
   value `0xffffffff`, unless `NO_NEW_VARIABLES` is enabled. Existing saved or
   initial values are retained (`GAMImporter.cpp:234–239`).

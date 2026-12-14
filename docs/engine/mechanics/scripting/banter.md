@@ -41,7 +41,7 @@ BanterBlockTime and BanterBlockFlag assign integer argument 0 directly (GameScri
 | 0    |          0 |      600 | Allow                    | Allow                |
 | 1    |          0 |      600 | Reject                   | Reject               |
 
-The action checks either field for **any nonzero value** (GameScript/GSUtils.cpp:1253–1271). Evaluate again at dispatch because the queue can span ticks. The JS assignment in GameScript/ActionLinks.js stores the signed input directly. For −1 the native scheduler sees 4294967295 while the port sees −1. A negative timer also diverges under decrement. See [open findings](../../found-issues.md).
+The action checks either field for **any nonzero value** (GameScript/GSUtils.cpp:1253–1271). Evaluate again at dispatch because the queue can span ticks. The assignment, the scheduler's compare and the per-pass decrement all treat the field as the unsigned 32-bit word it is, so −1 blocks like the native word ([fixture](../../../tests/scripting/banter.signs.test.js)).
 
 ### What GA_SELECT checks
 
@@ -92,7 +92,7 @@ For example 0x38 chooses city. Adding 0x02 makes the day/night row win. Both pre
 
 Game.cpp:2465–2494 caches the signed Bored Timeout setting on first use, default 3000. Zero disables the check. Cutscene mode suspends it. Combat is absent from the checks here. Increment the signed nextBored counter. At or above integer division of timeout by two, draw k in [1,N]. Test PCs[(k+j) mod N] for j from 0 to N−1. For the first selectable actor request Bored slot 8 with SPECIAL_COUNT choices, reset the counter to zero and stop, regardless of playback success. If no one qualifies subtract one round_size from the counter. This can leave it negative.
 
-With four members and k = 1, boredom begins at member index 1 while the party originator and area speaker would use index 0. At default settings the first attempt occurs on increment 1500. For a 90-tick round and no valid actor it returns to 1410. With timeout 5 native integer division makes the first attempt on increment 2. The port rereads the dictionary each call and uses fractional division, so its first attempt is increment 3. The [ledger](../../found-issues.md) tracks that difference. The even-timeout ladder, the zero-timeout
+With four members and k = 1, boredom begins at member index 1 while the party originator and area speaker would use index 0. At default settings the first attempt occurs on increment 1500. For a 90-tick round and no valid actor it returns to 1410. With timeout 5 integer division makes the first attempt on increment 2, and the setting is read once like the native function-static ([fixture](../../../tests/scripting/banter.signs.test.js)). The even-timeout ladder, the zero-timeout
 early return and the cutscene return are pinned by the [scheduling-gates fixture](../../../tests/scripting/banter.laws.test.js);
 an odd timeout stays unpinned until the port truncates the division.
 

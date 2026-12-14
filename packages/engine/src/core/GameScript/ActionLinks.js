@@ -1816,7 +1816,7 @@ export const actionLinksBatch = [
 		"banterblocktime",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
-			if (game) game.banterBlockTime = action.int0Parameter; // see BanterBlockFlag
+			if (game) game.banterBlockTime = action.int0Parameter >>> 0; // Game.h:242 ieDword
 		},
 		0,
 	],
@@ -2547,8 +2547,9 @@ export const actionLinksBatch = [
 	[
 		"globalmax",
 		(sender, action, runtime) => {
-			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
-			if (v > action.int0Parameter)
+			const v = (runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0) | 0;
+			if (v > (action.int0Parameter | 0))
+				// Actions.cpp:3529, int
 				runtime.variables.setVariable(sender, action.string0Parameter, v);
 		},
 		AF_MERGESTRINGS,
@@ -2569,8 +2570,9 @@ export const actionLinksBatch = [
 	[
 		"globalmin",
 		(sender, action, runtime) => {
-			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
-			if (v < action.int0Parameter)
+			const v = (runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0) | 0;
+			if (v < (action.int0Parameter | 0))
+				// Actions.cpp:3537, int
 				runtime.variables.setVariable(sender, action.string0Parameter, v);
 		},
 		AF_MERGESTRINGS,

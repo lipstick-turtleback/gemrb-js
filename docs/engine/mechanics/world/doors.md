@@ -1,6 +1,6 @@
 # Door open/close law
 
-[Executable tests](../../../tests/world/doors.test.js) · [Overlay swap](../../../tests/world/doors.overlay.test.js) · [Containers](containers.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/doors.test.js) · [Overlay swap and tile index](../../../tests/world/doors.overlay.test.js) · [Containers](containers.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
 
 **Implementation:** `packages/engine/src/core/Scriptable/Door.js`
 (`Door.cpp`: `SetDoorOpen`, `UpdateDoor` with its searchmap repaint,
@@ -102,7 +102,11 @@ modelled **through the flags, not a tile store**: the loop's per-cell
 `tileIndex = state` (state = `State ? !closedIndex : closedIndex`, i.e.
 `open XOR closedIndex`) is exactly what `Tile::GetAnimation()` uses to pick
 `anim[0]` (closed) vs `anim[1]` (open), so a renderer holding both tile
-variants needs nothing beyond the door's live state — see §14.
+variants needs nothing beyond the door's live state — see §14. `!` is the
+**logical** not, so the open index is 0 for any nonzero `closedIndex` and 1
+only for 0, never a bitwise complement. `closedIndex` is a bool in disguise
+anyway: `BaseClosed = DoorClosed != 0` (`WEDImporter.cpp:251`), flipped for
+`REVERSE_DOOR` (`AREImporter.cpp:912–916`), stored as an `int` (`Door.h:65`).
 `DoorTrigger::SetState` (`Door.cpp:27–40`) swaps the open/closed wall groups
 and resets the map stencil viewport (`door-verify.test.js`). The engine plays the open/close sound at `toOpen[0]` through `Door.playDoorSound`.
 
@@ -308,11 +312,11 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
   (`core/Scriptable/Door.js:464–467`, `Door.cpp:304–308`) and
   `DoorTrigger.setState`/`statePolygon` pick the open or closed wall group and
-  polygon (`core/Scriptable/Door.js:67–84`, `Door.cpp:27–55`), pinned by
+  polygon (`core/Scriptable/Door.js:67–84`, `Door.cpp:27–50`), pinned by
   `batch288-tilemap-finish.test.js` and `door-verify.test.js`. What stays
   host-side is the WED _art_: ARE open/closed trigger polygons are the faithful
-  ones and WED walls are `SetDisabled` stencils only (`Door.cpp:47–50`), so the
-  overlay store is carried, not rasterised (§14).
+  ones and WED walls are `SetDisabled` stencils only (`Door.cpp:30–35`, viewport
+  reset `:37–39`), so the overlay store is carried, not rasterised (§14).
 - `TryDetectSecret` landed round 75 (§13, together with `Door::CanDetectTrap`
   and the Ctrl+D cheat path; full law in `mechanics/characters/thieving.md`). The
   `FindTraps` modal (`Actions.cpp:6025–6032` → `Modal::DetectTraps`) is a
@@ -448,9 +452,11 @@ cells of the WED tilemap** whose tile gains a second animation run:
   as the second run, so `secondary` is one tile index, not a list.
 - The tile object is `Tile { anim[2] }` and `GetAnimation() = anim[tileIndex]
 ?: anim[0]` (`Tile.h:18–50`). `Door::ToggleTiles` (`Door.cpp:103–124`)
-  writes `tileIndex = State ? !closedIndex : closedIndex` on the door's
+  writes `tileIndex = State ? !closedIndex : closedIndex` (logical not ⇒ 0/1) on the door's
   cells ⇒ the open variant shows iff `open XOR closedIndex`, where
-  `closedIndex` is the WED door record's `DoorClosed != 0` (`Door.h:47`).
+  `closedIndex` is the WED door record's `DoorClosed != 0`
+  (`WEDImporter.cpp:238,251`; flipped for `REVERSE_DOOR` at
+  `AREImporter.cpp:912–916`; stored as an `int` at `Door.h:65`).
 - `TileOverlay::Draw` (`TileOverlay.cpp:21–59`) blits
   `tile.GetAnimation()->NextFrame()`, and `Map::DrawMap` draws overlays
   **after the floor and before sprites** (`Map.cpp:977`) — door art paints

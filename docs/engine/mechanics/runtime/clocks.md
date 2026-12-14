@@ -21,7 +21,7 @@ GemRB `includes/globals.h:160`, `core/Interface.h:100–117`, `core/Game.h:253�
 
 ### Ruleset time
 
-Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB. The [JS boot path](../../../../packages/engine/src/boot.js) lines 2985–2999 warns and substitutes the vendored BG2 time structure (**CLK-4**: a deliberate deviation, recorded in [`decisions.md`](../../decisions.md) on 2026-12-14 — GemRB throws `Failed to read game time table...`, `Interface.cpp:619–624`). An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
+Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB. The [JS boot path](../../../../packages/engine/src/boot.js) lines 2985–2999 warns and substitutes the vendored BG2 time structure (**CLK-4**: a deliberate deviation, recorded in [`decisions.md`](../../decisions.md) on 2026-12-14 — GemRB throws `Failed to read game time table...`, `Interface.cpp:619–624`. A PST or IWD profile therefore runs BG2's numbers — PST's 5-second round is **75** ticks — and the substitution is logged as a warning; only a mounted `gametime.2da` makes the profile numbers right.). An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
 
 | Profile source   | ROUND_SECONDS | TURN_SECONDS | Round ticks | Rounds per turn | ATTACK_ROUND | FADE_RESET | FADE_DEFAULT |
 | ---------------- | ------------: | -----------: | ----------: | --------------: | -----------: | ---------: | -----------: |

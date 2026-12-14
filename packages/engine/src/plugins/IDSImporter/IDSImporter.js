@@ -193,24 +193,26 @@ export function parseIds(text, name = "<memory>") {
 		if (i === 0 && lines[0][0] === "I") continue;
 		const line = lines[i].trim();
 		if (line === "" || line.startsWith("#")) continue;
-		// IDSImporter.cpp:26–29 — `Explode<std::string, std::string>(line, ' ', 1)`: the split
-		// is a single SPACE, not any whitespace. A tab-separated row (the vendored
-		// `unhardcoded/{iwd2,pst}/effects.ids` are tab-separated) therefore yields one part and
-		// is skipped, exactly as upstream skips it (wave-17 S4-03; this used to bind 370/215
-		// more rows than the C++ does).
-		const sep = line.indexOf(" ");
+		// `ReadLine` turns every TAB into a SPACE as it fills the buffer
+		// (`core/Streams/DataStream.cpp:140–142`), so by the time
+		// `IDSImporter.cpp:26–29` explodes on a single ' ' the tab rows are ordinary rows.
+		// The vendored `unhardcoded/{iwd2,pst}/effects.ids` are tab-separated and upstream
+		// binds them: 370 of iwd2's 375 and 215 of pst's 215 (measured 2026-12-14). The port
+		// split the raw line and bound **none** — wave-17 S4-03 got this backwards.
+		const row = line.replaceAll("\t", " ");
+		const sep = row.indexOf(" ");
 		if (sep === -1) {
 			// GemRB tolerates value-only lines by ignoring them.
 			continue;
 		}
-		const token = line.slice(0, sep);
+		const token = row.slice(0, sep);
 		// IDSImporter.cpp:41 — strtosigned<int>(parts[0], nullptr, 0): base-0
 		// strtol semantics (leading 0 = octal, 0x = hex, sign handled) and
 		// garbage parses as 0 without failing.
 		const value = strtosigned(token, 32, 0).val;
 		// StringToLower (IDSImporter.cpp:32): the *stored* symbol is lower-case, which is
 		// what GetValue(int)/GetStringIndex return; every lookup below is case-insensitive.
-		const symbol = line
+		const symbol = row
 			.slice(sep + 1)
 			.trim()
 			.toLowerCase();

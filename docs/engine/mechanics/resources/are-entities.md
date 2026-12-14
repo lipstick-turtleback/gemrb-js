@@ -1,6 +1,6 @@
 # ARE area files and their entity records
 
-[Record layout fixtures](../../../tests/resources/are-entities.test.js) · [Installed-data census](../../../tests/resources/are-entities.records.test.js) · [Specification](../index.md) · [Doors](../world/doors.md) · [Fog of war](../world/fog-of-war.md)
+[Record layout fixtures](../../../tests/resources/are-entities.test.js) · [Installed-data census](../../../tests/resources/are-entities.records.test.js) · [Shop stock](../../../tests/resources/are-entities.shop.test.js) · [Specification](../index.md) · [Doors](../world/doors.md) · [Fog of war](../world/fog-of-war.md)
 
 Ground truth: `plugins/AREImporter/AREImporter.cpp` (GemRB master). The header
 offsets and every record field below are pinned byte-exactly by
@@ -215,7 +215,10 @@ scriptname), key ResRef(8), skip 4 (break difficulty), openFail strref,
 resref(8) + expired word + charges[3] + flags dword. Vertices like IP.
 **Ground pile = type 4**, zero vertices, invalid bbox → the 16×12 box.
 Flags (docs/en/Engine/Containers.txt): 1=locked, 8=script not removed on
-trigger, 0x20=disabled (polygon active, container inaccessible).
+trigger, 0x20=disabled (polygon active, container inaccessible). The shipped
+witness is BG2:EE `AR0706`: five containers whose `itemCount` runs 2+2+1+1+1
+and whose `itemIndex` values tile its seven-entry table exactly once
+([shop stock test](../../../tests/resources/are-entities.shop.test.js)).
 
 ### 3.4 Spawn point (`GetSpawnPoint` :996, stride 0xC8)
 

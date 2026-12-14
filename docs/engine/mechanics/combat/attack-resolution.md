@@ -1,6 +1,6 @@
 # 3. Combat and survival
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/combat/attack-resolution.test.js) · [Stock BG2:EE dice](../../../tests/combat/attack-resolution.bg2ee.test.js) · [Reach and THAC0 assembly](../../../tests/combat/attack-resolution.reach.test.js) · [Death side effects](../../../tests/combat/attack-resolution.die.test.js) · [Launch arguments](../../../tests/combat/attack-resolution.ranged.test.js) · [Footprint radii](../../../tests/combat/attack-resolution.footprint.test.js)
 
 ## From attack order to swing
 
@@ -9,8 +9,10 @@ and resumes the attack when close enough. The ITM header's range
 contributes `range + 1` feet, capped by the actor's visual range, and
 door and container targets get ten more feet. The swing itself also
 needs the same area, line of sight and sight of the target; otherwise
-the actor walks to `Feet2Pixels(reach)` plus three pixels for each
-actor's footprint. Attacking a new persistent target announces the
+the actor walks to `Feet2Pixels(reach)` plus three times each circle's
+footprint radius — the attacker's always, the target's only when it is an
+actor (`GSUtils.cpp:1637–1642`) — so a stock size-1 circle adds 3 px each
+and a size-5 circle adds 16 × 3 (`Selectable.cpp:18–25`). Attacking a new persistent target announces the
 attack and screams a war cry once; re-issuing on the same target is
 silent. One persistent Attack action serves manual orders and authored
 AI alike. Equipped weapon headers supply speed,
@@ -20,7 +22,7 @@ hard-coded fallback: the fist slot holds `GameData::GetFist(cls, level)`
 `FIST` when the table is absent — so the dice are whatever that ITM says
 (stock BG2:EE `FIST` is 1d2, the level-1 monk `MFIST1` is 1d6). A slot
 with no hitting header makes `GetCombatDetails` fail and the attack
-return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1568–1602,1636–1640`,
+return; nothing substitutes 1d2. `core/GameScript/GSUtils.cpp:1568–1604,1637–1642`,
 `core/Inventory.cpp:1439,1460,1515`, `core/Scriptable/Actor.cpp:7125–7133,7670–7673`,
 `core/GameData.cpp:791–818`.
 [Reach, THAC0 assembly and death](../../../tests/combat/attack-resolution.reach.test.js)
@@ -58,6 +60,32 @@ the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 `plugins/CREImporter/CREImporter.cpp:1302–1305`,
 `core/Scriptable/Actor.cpp:2837–2855,6689–6712,6814–6849,7455–7486`.
 [APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
+
+### Before the roll
+
+`PerformAttack` can return without drawing or swinging. Only two of these gates
+stamp `Timers.lastAttack`; the rest log or return silently
+(`Actor.cpp:7367–7392,7447–7477`):
+
+1. **Round expiry.** A zero `roundStart`, or `gameTime - roundStart` beyond
+   `attack_round_size`, runs `InitRound` first (`:7367–7370`), which resets
+   `attackcount`, `attacksperround` and `nextAttack`.
+2. **No attacks left.** `attackcount == 0` stamps `lastAttack` and returns
+   (`:7373–7377`).
+3. **Zero APR.** Logged as an error and returned, because the division below it
+   would be by zero (`:7381–7384`).
+4. **Too early, or the same tick.** `nextAttack > gameTime` or
+   `gameTime == lastAttack` returns silently after stamping `lastAttack`
+   (`:7388–7392`) — a second attack order processed in the same tick lands here.
+5. **No weapon details.** A false `GetCombatDetails` (an empty slot, for one)
+   returns before the roll and before `RegisterFavourite` (`:7447–7449`).
+6. **Out of reach.** The post-`GetCombatDetails` re-check repeats the area and
+   personal-range test and returns with the log line "Attack action didn't
+   bring us close enough!" (`:7473–7477`).
+
+The same-tick equality is pinned by [the launch file](../../../tests/combat/attack-resolution.ranged.test.js):
+a second call at the tick already stamped on `lastAttack` records no `useItem`,
+and the next tick from the same actor launches again.
 
 ## Hit roll and defense
 

@@ -3,8 +3,10 @@
 // SetNewOverlay a backlog item. Upstream swaps the overlay and re-toggles the tiles for the
 // current door state (Door.cpp:304–308) through ToggleTiles (Door.cpp:103–124), and
 // DoorTrigger::SetState/StatePolygon drive the wall groups and the trigger polygon
-// (Door.cpp:27–55). Both are pinned here through the real classes, so the page's "ported and
-// pinned" claim is answered by a test rather than by a comment.
+// (Door.cpp:27–50). Both are pinned here through the real classes, so the page's "ported and
+// pinned" claim is answered by a test rather than by a comment. The last test pins the open
+// tile index itself, because `state = !closedIndex` (Door.cpp:108) is a *logical* not — the
+// index is 0/1, never a bitwise complement.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Door, DoorTrigger } from "../../../packages/engine/src/core/Scriptable/Door.js";
@@ -69,4 +71,38 @@ test("DoorTrigger.SetState/StatePolygon select the open or closed group and poly
 	assert.equal(trigger.statePolygon(), closedPoly);
 	assert.equal(openWall.disabled, true, "and the reverse when it closes");
 	assert.equal(closedWall.disabled, false);
+});
+
+test("the open tile index is !closedIndex, i.e. 0 or 1 (Door.cpp:108, TileMap.cpp:59)", () => {
+	// ToggleTiles writes `state = !closedIndex` into a byte-sized tile slot. `!` is the
+	// logical not, so any nonzero closedIndex opens on 0 and only 0 opens on 1; a fabricated
+	// index of 2 opens on 0, not on 253 (which `~closedIndex` would produce). The domain is
+	// guaranteed upstream: GetDoorIndices fills a `bool` (WEDImporter.cpp:251), AREImporter
+	// flips it for REVERSE_DOOR (:912–916) and TileMap::AddDoor stores it in an int
+	// (TileMap.cpp:59, Door.h:65).
+	const table = [
+		[0, 1],
+		[1, 0],
+		[2, 0],
+		[255, 0],
+	];
+	for (const [closedIndex, expected] of table) {
+		const { door } = makeDoor();
+		door.closedIndex = closedIndex;
+		door.toggleTiles(1, false);
+		assert.deepEqual(
+			door.overlay.tiles.map((t) => t.tileIndex),
+			[expected, expected],
+			`closedIndex ${closedIndex} opens on ${expected}`,
+		);
+	}
+	// The closed direction keeps the raw index (`state = closedIndex`, Door.cpp:113).
+	const { door } = makeDoor();
+	door.closedIndex = 2;
+	door.toggleTiles(0, false);
+	assert.deepEqual(
+		door.overlay.tiles.map((t) => t.tileIndex),
+		[2, 2],
+		"the closed index is written verbatim, not normalised",
+	);
 });

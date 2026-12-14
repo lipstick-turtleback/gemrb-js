@@ -594,39 +594,36 @@ auto-deselection test during the hold (`Actor.cpp:7886–7890`); the engine's
 `Actor.updateActorState` (`core/Scriptable/Actor.js`) makes the same
 `IE_CASTERHOLD` check.
 
-## 6. Tests
+## 6. What the fixtures pin
 
-- ✔ delayed-effect transitions at onset GameTime, duration expiry and
-  NOT_APPLIED / ABORT tombstoning — `packages/engine/test/effectqueue-apply.test.js`
-  (`EffectQueue.cpp:1196–1283`).
-- fx V2 read/write round-trip on synthetic record; cross-check field
-  offsets against `docs/en/Engine/Effects.txt` table. Every V2 and V1 offset
-  in §1, and all six timing tables of §2 (their values, the out-of-range
-  answers and the `0x1000` byte truncation), are pinned as literal vectors in
-  [`effects.records.test.js`](../../../tests/magic/effects.records.test.js).
-- the persistence law behind the "unsaved" modes — `Effect::Persistent`
-  false for modes 2, 5, 8 and 11 and for the `gameTime + 1` ABSOLUTE
-  instant, the `Variable:StoreLocalVariable` override, `PrepareDuration`'s
-  32-bit multiply wrap, the exact survivor set of each of the three timing
-  sweeps (`removeAllNonPermanentEffects`, `removeEquippingEffects`,
-  `removeExpiredEffects` including a due ABSOLUTE record), and the equipped
-  modes' magic-resistance exemption —
-  [`effects.timing.test.js`](../../../tests/magic/effects.timing.test.js); with
-  opcode 321's four `timing` selectors (mode 2 alone for `+1`, all but 2 and 9
-  for `+2`), the `ieByte` truncation of `Parameter2`, and the
-  `GameTime + futuretime` clamp — [`effects.remove.test.js`](../../../tests/magic/effects.remove.test.js).
-- the `SPECIAL_UNDO` reversal of §"Dispel and scripted expiry" (mode-1 and
-  flagged only, `0xffffffff - Parameter1`, resistance 0, the spell object
-  untouched, one release) — [`effects.undo.test.js`](../../../tests/magic/effects.undo.test.js).
-- save-success transitions (power-based roll with seeded RNG).
-- RefreshEffects golden: synthetic CRE + effect list → `stats[IE_*]`
-  snapshot at tick 0/N (ordering test: swap two same-opcode effects,
-  expect different result only when GemRB would too).
-- dispel removes only `FX_CAN_DISPEL` effects; feedback-immunity pair (
-  opcode-11 self-removal loop) terminates.
-- differential: real BG2 SPLs (e.g. `SPWI218 Magic Missile`, `SPWI112`?) —
-  assert decode-only for now; effect-application differential comes with
-  a GemRB-log fixture in phase 3.
+Each law above has a fixture; this page carries no progress list of its own.
+
+- delayed-effect transitions at onset GameTime, duration expiry and NOT_APPLIED / ABORT
+  tombstoning — `packages/engine/test/effectqueue-apply.test.js` (`EffectQueue.cpp:1196–1283`).
+- every V2 and V1 record offset of §1 and all six timing tables of §2 (their values, the
+  out-of-range answers and the `0x1000` byte truncation) as literal vectors —
+  [`effects.records.test.js`](../../../tests/magic/effects.records.test.js) and
+  [`effects.timing.test.js`](../../../tests/magic/effects.timing.test.js).
+- opcode 321's four `timing` selectors (mode 2 alone for `+1`, all but 2 and 9 for `+2`), the
+  `ieByte` truncation of `Parameter2`, and the `GameTime + futuretime` clamp —
+  [`effects.remove.test.js`](../../../tests/magic/effects.remove.test.js).
+- the `SPECIAL_UNDO` reversal of §"Dispel and scripted expiry" (mode-1 and flagged only,
+  `0xffffffff - Parameter1`, resistance 0, the spell object untouched, one release) —
+  [`effects.undo.test.js`](../../../tests/magic/effects.undo.test.js).
+- target expansion: recipient order, the affiliation fallbacks, the stored ALL copies —
+  [`effects.test.js`](../../../tests/magic/effects.test.js).
+- the save roll and its school rewrite —
+  [`spellcasting.saves.test.js`](../../../tests/magic/spellcasting.saves.test.js); and
+  `DispelEffects` expiring only dispellable effects —
+  `packages/engine/test/effectqueue.test.js` ("DispelEffects expires dispellable effects",
+  `EffectQueue.cpp:1697–1711`).
+
+**Not pinned by any fixture on this page.** The `RefreshEffects` ordering snapshot described in
+§`Actor::RefreshEffects` — a synthetic CRE, `stats[IE_*]` at tick 0/N, two same-opcode effects
+swapped — does not exist: the refresh is exercised incidentally by
+`packages/engine/test/{boot,summon-creature,r1707-gap-audit-pins}.test.js`, which assert end
+state, not order. The opcode-11 feedback-immunity pair is likewise unpinned. Neither is a known
+defect; both are the next pins this page owes.
 
 ### PlayVisualEffect (opcode 215)
 

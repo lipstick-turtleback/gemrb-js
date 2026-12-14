@@ -676,7 +676,7 @@ export class Game extends Scriptable {
 			this.changeSong(false, this.partyAttack); // Game.cpp:1627–1629
 
 		if (this.stateOverrideTime) this.stateOverrideTime--;
-		if (this.banterBlockTime) this.banterBlockTime--;
+		if (this.banterBlockTime) this.banterBlockTime = (this.banterBlockTime - 1) >>> 0; // Game.cpp:1633–1634
 		const mapCount = this.maps.length;
 		if (mapCount > MAX_MAPS_LOADED) {
 			for (let index = 0; index < mapCount; index++) this.delMap(index);
@@ -1684,11 +1684,13 @@ export class Game extends Scriptable {
 	/** CheckBored (Game.cpp:2465–2493) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkBored() {
 		const rand = this.services.rand ?? RAND;
-		const boredTimeout = this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
+		// Game.cpp:2467 — `static int boredTimeout = Get("Bored Timeout", 3000)`: read once.
+		this._boredTimeout ??= this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
+		const boredTimeout = this._boredTimeout;
 		if (!boredTimeout) return;
 		if (this.services.inCutSceneMode?.()) return;
 		this.nextBored++;
-		if (this.nextBored < boredTimeout / 2) return; // stored in original double ticks
+		if (this.nextBored < ((boredTimeout / 2) | 0)) return; // Game.cpp:2473, C++ int division
 		// randomly pick a pc, make sure he's "orderable"
 		let complained = false;
 		const size = this.pcs.length;
@@ -1769,7 +1771,7 @@ export class Game extends Scriptable {
 		const size = this.pcs.length;
 		if (size < 2) return false;
 		// did scripts disable us
-		if (this.banterBlockFlag || this.banterBlockTime > this.gameTime) return false;
+		if (this.banterBlockFlag || this.banterBlockTime >>> 0 > this.gameTime >>> 0) return false; // Game.cpp:2503, unsigned
 		if (this.services.inCutSceneMode?.()) return false;
 		if (this.combatCounter) return false;
 		const bantTiming =

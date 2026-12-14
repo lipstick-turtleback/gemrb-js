@@ -1,6 +1,6 @@
 # BCS script execution
 
-[Executable tests](../../../tests/scripting/bcs-interpreter.test.js) · [Record laws](../../../tests/scripting/bcs-interpreter.records.test.js) · [Evaluation laws](../../../tests/scripting/bcs-interpreter.blocks.test.js)
+[Executable tests](../../../tests/scripting/bcs-interpreter.test.js) · [Record laws](../../../tests/scripting/bcs-interpreter.records.test.js) · [Evaluation laws](../../../tests/scripting/bcs-interpreter.blocks.test.js) · [Target resolution](../../../tests/scripting/bcs-interpreter.targets.test.js)
 
 [Specification](../index.md) · [Registrations](registrations.md) · [Action queue](action-queue.md) · [Events](events.md) · [Timers](script-timers.md) · [Object selectors](object-selectors.md)
 
@@ -244,7 +244,10 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
   the 300 discard, the `NextTriggerObject` carry-over, weight and action-id
   saturation, and the metadata flags. The evaluation laws of section 3 — the OR
   group, the weighted/case response set and the two `Continue()` forms — are in
-  the [blocks test](../../../tests/scripting/bcs-interpreter.blocks.test.js).
+  the [blocks test](../../../tests/scripting/bcs-interpreter.blocks.test.js). The
+  `GetScriptableFromObject` operand law of section 9 (empty → sender,
+  named-unresolvable → null, no handler fallback) is in
+  [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js).
 - Parse the synthetic block in section 1. Assert one condition, one weight-100 response, three null selectors, int0 = 2 and action ID 83. See the [stream tests](../../../../packages/engine/test/parse-bcs.test.js).
 - Trace first-match and Continue across two slots. Compare busy cases with IF_NOINT, the same response block and a different block. Record done separately from changed and inspect [event clearing](events.md#evaluation-and-clearing).
 - Verify the [wait trace](action-queue.md#blocking-waits), then replay a protected queue and check the retained suffix and target state. For weighted response tests record [random draws](../runtime/random-draws.md).
@@ -252,18 +255,24 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 8. Script engine law census (rounds 56–57, landed)
 
-Sections 8–21 began as round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks were checked against the engine on 2026-12-13 and now name engine code; the replaced sim remarks are [archived](../../archive/bcs-interpreter-sim-remarks.md). A passage that still says "the retired sim" is history, kept for context.
+Sections 8–21 began as round notes written against the retired simulation. Their upstream law and `File.cpp:NNNN` cites still hold. Their port remarks were re-pointed at engine code on 2026-12-13 and again in wave 10, which still found five of the sim's module names in them (`movable.js`, `pathfinder.js`, `script-triggers.js`, `script-actions.js`, plus `thieving.js` for the disarm verb); the replaced sim remarks are [archived](../../archive/bcs-interpreter-sim-remarks.md). A passage that still says "the retired sim" is history, kept for context.
 
 - [Wait operands](action-queue.md#blocking-waits) use int0. The earlier simulation read int1.
 - **Same-cell stop law** (`Movable.cpp:783` `Movable::WalkTo`): when the
   destination shares the current searchmap cell with the actor (`:838–843`),
   upstream calls `ClearPath(true)` — clearing **both** the path _and_
-  `Destination` — turns the head to face the point, and returns; `InMove`
-  stays false. Consequences ported verbatim into `movable.js` `walkTo`:
-  a `MoveToPoint` whose target is within the same 16px cell releases the
-  next scheduler tick; `findPath` on the same cell returns the single-node
-  `[destPoint]` (`pathfinder.js:181`), which would otherwise livelock — the
-  limb runs **before** the path search. The structural engine distinguishes [Stop from ClearPath](action-queue.md#cancellation-modes).
+  `Destination`, cancelling the pending search and, from a WALK/RUN stance,
+  resetting to AWAKE (`Movable.cpp:949–975`) — turns the head to face the point
+  and returns; `InMove()` stays false. The limb is
+  `core/Scriptable/Movable.js:359–369` and it runs **before** any search is
+  filed, which is what makes the opcode behave: `FindPath` answers an empty
+  path for a same-pixel or same-tile request (`PathFinder.cpp:321,327`;
+  `PathFinder.js:432`), and an empty path is _no movement_, not a stop with a
+  head-turn (`Movable.js:509,519`). Pins: `r1449-walkto-guards.test.js:78` (the
+  limb) and `find-path.test.js:232` (the empty route). The mover-side law has
+  its home in [movement and pathfinding](../world/movement-and-pathfinding.md);
+  this page only records why a `MoveToPoint` depends on it. The structural
+  engine distinguishes [Stop from ClearPath](action-queue.md#cancellation-modes).
 - [SetInterrupt](action-queue.md#script-facing-controls) changes IF_NOINT. A nonzero operand enables interruptions.
 - **Dialogue family** (0x8 `Dialogue`, 0xC6 `StartDialogueNoSet`,
   `Actions.cpp:2045`/`:2317`): the engine resolves the speaker and target in `beginDialog` (`core/GameScript/GSUtils.js`). `TalkCount` rises in `DialogChooseInitial` under `DF_TALKCOUNT` (`DialogHandler.cpp:230–257`, engine `DialogHandler.js`), after the top-level condition is chosen, so `NumTimesTalkedTo` (trigger 0x39) counts openings, not completions.
@@ -292,9 +301,10 @@ GetWeaponRange(equipped)`, **+10 for doors/containers**, `:1568–1571`,
 ## 9. Timers, state and status batch (round 58, landed)
 
 Full-disc census first (script probe over the demo KEY): **2725 `.bcs`
-files, 0 parse failures**; 187 action opcodes used / 30108 occurrences,
-149 unimplemented / 8538 (28.4 %); 117 trigger opcodes / 27678
-occurrences, 93 unimplemented / 8262 (29.9 %). The batch picked the
+files, 0 parse failures**; 187 action opcodes in 30108 occurrences and 117
+trigger opcodes in 27678 — the shipped usage that sized this batch. How many of
+them the port binds today is a progress number, not a law: [port
+status](../../port-status.md) measures it. The batch picked the
 highest-usage opcodes whose models already exist: `SetGlobalTimer` (213),
 `StartTimer` (20), `StartCombatCounter` (2) and triggers
 `GlobalTimerExpired` (362), `StateCheck` (720), `HPPercentLT/GT/EQ`
@@ -346,9 +356,15 @@ families the host.
   (`if (!scr) return 0` at all call sites). The previous
   `resolveObject(...) ?? owner` shape in `HPEQ/GT/LT` and
   `NumTimesTalkedTo/GT/LT` wrongly fell back to the sender in the second
-  case; `script-triggers.js` now shares one `resolveTarget` helper that
-  encodes the distinction. `See`/`Range`/`Entered` and other
-  `GetTriggerObject` consumers keep their existing behavior for now.
+  case. The engine encodes it in two places: `Matching.getScriptableFromObject`
+  (`Matching.js:348–362`) never substitutes the sender for a name it could not
+  resolve, and each handler answers `0` on the null
+  (`StatTriggerLinks.js:1512–1514` for `HPPercent`). Pinned in
+  [the target-resolution test](../../../tests/scripting/bcs-interpreter.targets.test.js):
+  empty operand → sender, named-unresolvable → `null`, and `HPPercentLT 60` at
+  10 % HP answers 0 for the missing name and 1 for the empty one.
+  `See`/`Range`/`Entered` and other `GetTriggerObject` consumers keep their
+  existing behavior for now.
 
 ## 10. Vision, time, identity and queue housekeeping (rounds 59–63, landed)
 
@@ -639,7 +655,9 @@ RemoveTraps instead): ST_DOOR already-open → **silent release**, door pos via
 under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `mechanics/characters/thieving.md`), same walk branch, then `SetWait(1)` + release.
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
-verb runs the real BCS opcode; disarm is `thieving.js tryDisarm` (a fail springs
+verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
+(`core/Scriptable/Highlightable.js:366`, reached from the door verb at
+`ActionLinks.js:7931`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1013,9 +1031,12 @@ A browser session (AR0602 new game + early combat) logged ten
 `[GameScript] no handler for action` WARNINGs; the disc-boot test then
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
-opening cutscene). All 26 ids are now registered in `script-actions.js`;
-the AR0602 boot test (the retired sim's `script-actions-census.test.js`) asserts **zero**
-`no handler` lines through `IMOEN10`. The laws, in citation order:
+opening cutscene). Every id from that census has a handler in the port's action table
+(`multiplayersync` at `ActionLinks.js:7762`, `forcespellpoint` at `ActionLinks.js:5362`,
+and `screenshake` at `ActionLinks.js:1971` for the three the browser had not reached). The AR0602
+boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:438`) but filters only
+`ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
+today. The laws, in citation order:
 
 - **Operand slot law (EE compiled layout, `ParseBCS.cpp:241`
   `int0 x y int1 int2 str0 str1`)**: `Named: I:*` operands land in
