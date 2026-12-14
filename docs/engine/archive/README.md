@@ -123,3 +123,4 @@ first:
 - [Rounds 2244–2273: core-> service seams, movement, world map, spell and combat arithmetic](decisions/rounds-2244-2273.md)
 - [Rounds 2274–2299: IWD:EE and BG:EE profiles, boot order, area soaks](decisions/rounds-2274-2299.md)
 - [Rounds 2300–2334: IWD:EE/IWD2 UI, dual-class and level-up, the SDL proxy, the specs merge](decisions/rounds-2300-2334.md)
+- [2026-12-13: documentation navigation, resource lookup and the mechanics handover](decisions/2026-12-13.md) — the entries the living log opened with before the 2026-12-14 waves
