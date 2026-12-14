@@ -189,7 +189,7 @@ port is needed for BG2 (the whole armor/shield weight-class feat machinery is
 ### The 3e branch is a different formula, not a different constant
 
 On a 3e game (`this.third`, IWD2) `TryToHide` replaces step 7 outright
-(`Actor.cpp:11149–11156`, port `Actor.js:10119–10127`, pinned by
+(`Actor.cpp:11149–11156`, port `Actor.js:10122–10130`, pinned by
 `packages/engine/test/r1564-actor-trytohide.test.js`):
 
 ```
@@ -205,7 +205,7 @@ cell costs a percentage of the skill rather than a flat slice. The result gains
 **`+ 10`** — the port's `(skill - lightPenalty + 10) >>> 0`. And every term is
 `ieDword`, so `lightness * hideMod * skill` wraps as unsigned before the `/ 10000`
 removes it; the port reproduces the wrap with `Math.imul(...) >>> 0` and cites it
-(`Actor.js:10121`). Nothing here is shared with the BG2 arm — `light_diff` is not
+(`Actor.js:10124`). Nothing here is shared with the BG2 arm — `light_diff` is not
 computed, `ref_lightness` (43) is not used, and the `roll` increment means the
 critical-failure test at step 3 no longer bisects the same window. `crelight` is
 loaded non-silently (`:11149–11150`), so a 3e game without the table asserts

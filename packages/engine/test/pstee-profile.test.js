@@ -126,6 +126,10 @@ test("PSTEE-1: a real PST:EE install boots as pstee", {
 	const orb = getProjectileServer().getProjectileByIndex(23);
 	assert.equal(orb.successSpell?.toString() ?? "", "");
 	assert.equal(String(orb.BAMRes1 ?? orb.bamRes1 ?? "").toUpperCase(), "S006CMBO");
+	// PSTEE-15: PST:EE's own 0x54–0x63 words reach the projectile (copyProjectile carries them).
+	assert.equal(orb.psteeFields?.thac0Bonus, 3);
+	assert.equal(orb.psteeFields?.thac0BonusNonActor, -127);
+	assert.deepEqual([orb.psteeFields?.angleMin, orb.psteeFields?.curveMax], [15, 2]);
 	assert.equal(projectiles[270]?.resname, "spwi001");
 	assert.equal(projectiles[298]?.resname, "spwi010");
 	assert.ok(projectiles.every((p) => p.resname.length <= 8 && !p.resname.includes("/")));

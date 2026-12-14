@@ -199,6 +199,20 @@ export function parsePro(input, name = "<memory>") {
 		idsType2: u16(0x42),
 		failureSpell: ref(0x44),
 		successSpell: ref(0x4c),
+		// PST:EE's own words at 0x54–0x63 (IESDP pro_v1 "[PSTEE]" rows; NearInfinity
+		// ProResource.java:276–284). GemRB stops at 0x4c and reads none of them. Port deviation
+		// (owner directive 2026-12-14, AGENTS.md rule 25; PSTEE-15): read for every file, since no
+		// other game's data sets these bytes (0 of 846 BG:EE/BG2:EE/IWD:EE files, 0 of GemRB's 1,380).
+		psteeFields: Object.freeze({
+			angleMin: (u16(0x54) << 16) >> 16,
+			angleMax: (u16(0x56) << 16) >> 16,
+			curveMin: (u16(0x58) << 16) >> 16,
+			curveMax: (u16(0x5a) << 16) >> 16,
+			thac0Bonus: (u16(0x5c) << 16) >> 16,
+			thac0BonusNonActor: (u16(0x5e) << 16) >> 16,
+			radiusMin: (u16(0x60) << 16) >> 16,
+			radiusMax: (u16(0x62) << 16) >> 16,
+		}),
 		travelFlags: u32(0x100),
 		bamRes1: ref(0x104),
 		bamRes2: ref(0x10c),
@@ -306,6 +320,7 @@ export class PROImporter extends ProjectileMgr {
 		s.IDSType2 = r.idsType2;
 		s.failureSpell = r.failureSpell; // gemrb extension fail effect
 		s.successSpell = r.successSpell; // gemrb extension implicit effect
+		s.psteeFields = r.psteeFields; // PST:EE 0x54–0x63 (PSTEE-15 port deviation), frozen
 		s.travelData.flags = r.travelFlags; // other projectile flags (0x100)
 		s.BAMRes1 = r.bamRes1;
 		s.BAMRes2 = r.bamRes2;

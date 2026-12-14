@@ -10067,7 +10067,10 @@ export class Actor extends Movable {
 		if (pro.form === ITEM_AT.MELEE)
 			attackType = 1; // WEAPON_MELEE
 		else if (pro.form % 2 === 0) attackType = 2; // WEAPON_RANGED
-		const toHit = caster.getToHit(attackType, this);
+		// PST:EE's projectile "THAC0 bonus" (0x5c). Port deviation (owner directive 2026-12-14,
+		// AGENTS.md rule 25; PSTEE-15): set only on PEF_TOUCH files, so it is this roll's bonus.
+		// Its "non-actor" twin is -127 wherever set, which the caster check above already is.
+		const toHit = caster.getToHit(attackType, this) + (pro.psteeFields?.thac0Bonus ?? 0);
 		// damage type, should be generic? ignore the armor bonus
 		const defense = this.getDefense(0, WEAPON_BYPASS, caster);
 		let fail;

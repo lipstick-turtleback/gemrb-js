@@ -3543,6 +3543,7 @@ export async function bootEngine({
 			"SmokeSpeed",
 			"Aim",
 			"SmokeAnimID",
+			"psteeFields", // PST:EE 0x54–0x63 (PSTEE-15), a frozen record shared by reference
 		]) {
 			pro[key] = src[key];
 		}
