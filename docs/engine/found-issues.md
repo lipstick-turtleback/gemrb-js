@@ -8,7 +8,7 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 The owner added a PST:EE install and chose to start a `pstee` profile. Its formats are the EE
 engine's (CRE V1.0, ITM V1, GAM V2.0, PVRZ, `UI.MENU`) and its CHU packs are classic PST's.
-PSTEE-1 (the boot crash), PSTEE-6 (classic PST's effect numbering), PSTEE-10 (three unbound opcodes), PSTEE-11 (two ini keys) , PSTEE-2/3 (commented projectl.ids rows) and PSTEE-14 (GemRB's classic projectiles over PST:EE's own) were fixed in the rounds that found them and are in the
+PSTEE-1 (the boot crash), PSTEE-6 (classic PST's effect numbering), PSTEE-10 (three unbound opcodes), PSTEE-11 (two ini keys), PSTEE-2/3 (commented projectl.ids rows) and PSTEE-14 (GemRB's classic projectiles over PST:EE's own) were fixed in the rounds that found them and are in the
 [verification history](found-issues-archive.md). Verified clean, do not re-audit: **PSTEE-9**,
 the padded `2DA      V1.0` first line of four PST:EE tables, which upstream and the port both
 log as a bad signature and go on parsing (`2DAImporter.cpp:56–73`).
