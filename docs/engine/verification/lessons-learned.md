@@ -1494,3 +1494,76 @@ fails when the count collapses, and add a fixture for an item the instrument has
 rows where it reported 967; `check-doc-links` reports 455 anchor links; `check-spec-bare-cites`
 fails on a blank _edge_. Each of the four has a test that feeds it an item the old rule
 rejected.
+
+## Lesson 60 — a documented fix is not a fix, and a canary that pins the wrong value is the reason
+
+**What happened.** Two clock defects had a ledger row, a paragraph on their mechanics page, the
+one-line patch spelled out, and a test. Both were still in the code:
+
+- `CLK-3`: the page said `Ticks2Ms` must compute `ticks * 1000` as an `unsigned int`
+  (`Interface.h:116`) and that the port "performs the product in Number and yields 286331200
+  (**CLK-3**; the clock test pins both numbers, so the one-line `Math.imul` patch has to flip that
+  assertion)". The test asserted **286331200** — the wrong value — so landing the patch would have
+  turned the suite red, and the patch was never landed. `4294968` ticks answer **46** upstream.
+- `CLK-2`: `game.realTime` is an `ieDword` (`Game.h:254`), incremented at `GlobalTimer.cpp:30,161,186`,
+  so `0xFFFFFFFF + 1` is 0. The test asserted `0x100000000` and its own name said "not narrowed to
+  32 bits", i.e. the test documented the deviation as if it were the law.
+
+**Why it is hard to notice.** Every artifact agreed: the row, the page and the test all described the
+same divergence, so each one looked like evidence for the others. The gate that reads ledger rows
+(`check-found-issues`) checks shape and history, never whether an `open` row's subject still exists
+in the code. A "canary" — a test that asserts today's behaviour with the oracle value in a comment —
+is useful for measuring drift and poisonous as a pin: it converts "we know this is wrong" into "this
+is what the suite requires".
+
+**Rule.** When you write a row that names a fix, either land the fix or say why it cannot land yet —
+and never let the test assert the value you just called wrong. A canary must be labelled in its own
+test name (`… is not narrowed to 32 bits`) so a reader cannot mistake it for a pin, and the day the
+patch lands that name and that assertion change together. Before closing a "documented divergence"
+row, grep for the patch shape in the code (`Math.imul`, `>>> 0`, `Math.fround`).
+
+**Check.** `docs/tests/runtime/clocks.test.js` now pins 46 and 0; both fixes are mutant-proven (the
+Number product fails only the `Ticks2Ms` case, `realTime++` at the freeze site only the `RealTime`
+case). The remaining documented divergences (`PRST-2`, `PRST-4`, `PRST-6`, `CLK-4`) each say in the
+row why they are deliberate, not pending.
+
+## Lesson 61 — status prose is a claim like any other, and it rots in three shapes
+
+**What happened.** A whole wave aimed at the status layer instead of at mechanics, and every page it
+opened had at least one false sentence:
+
+- **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
+  wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
+  `Interface.js:4036–4043` and `:4200` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  that exists **nowhere**, upstream or here.
+- **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
+  backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
+  ported" eight lines above a section saying it is.
+- **It restates progress that belongs to the generated report** (rule 7): twenty pages carried a
+  number — "five engine suites and two chapter tests", `Readiness: 100%`, a dated "grb-js gaps" table
+  with a Cost column, `(round 233, all landed + pinned)`, eleven "Ported round 660" markers, four
+  pages quoting test counts.
+
+Two smaller members of the same family are worth naming because they cost the most per word: a
+**test file named as a pin that has never existed** (`tick-spine.test.js`), and an **invented
+identifier** in prose (`ToHitStats::HandleGenericBonus`, `fxSetPanicState`) — the second is fatal
+because it reads like the API a reader should call.
+
+**Why it is hard to notice.** A status sentence is short, plausible, and located where no reader
+looks twice: the second paragraph. The three gates that exist for prose (`check-spec-cites`,
+`check-spec-bare-cites`, `check-doc-links`) prove a cite resolves, a span has an owner and a link
+points at a file — none of them reads a sentence. And a page contradicting itself passes every
+per-page check by construction.
+
+**Rule.** Write a status sentence as a claim you could test, and prefer the test's name to an
+adjective: "pinned by `fonts.tooltip.test.js`" beats "ported". Never carry a count, a percentage or
+a round number on a mechanics page — that is `port-status.md`'s job, and a copy of a generated number
+is the one number that cannot be regenerated. When a page describes the same mechanism twice, treat
+the two paragraphs as a contradiction until proven otherwise; the cheap instrument is a grep for the
+mechanism's own noun (the `walksnd` case was one search).
+
+**Check.** Wave nine rewrote 25 pages and added eight chapter tests. The four closed rows
+(`FONT-TOOLTIP-1`, `AVATAR-WALKSOND-1`, `INTERACT-EDGE-1`, `TOHIT-DOC-1`) each carry the page, the
+code and the mutant. `docs/tests/index.test.js` now walks every index row's scope words against the
+page it links (97 rows, 643 words, one curated thesaurus in `docs/tests/index-aliases.js`), which is
+the first gate that reads a _description_ rather than a link.
