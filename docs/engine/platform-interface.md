@@ -63,7 +63,9 @@ are dropped and `..` removes the one before it (never above the root), as the OS
 upstream's `access()`-first `ResolveCase` (`VFS.cpp:349–372`). `openSync` on a directory
 throws ENOENT on every host, as `FileStream::Open` refuses it (`FileStream.cpp:50–66`). Implementations:
 `platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
-XHR with 256 KiB range blocks; dev server `/game` mount, `/-/ls?long=1` listings),
+XHR; a file over 4 MiB is read as ranged requests served from the 1 MiB block cache, a smaller
+one is fetched whole under a 256 MiB LRU byte budget — `maxCacheBytes`, `block-cache.js`'s
+`DEFAULT_BUDGET`; dev server `/game` mount, `/-/ls?long=1` listings),
 `platform-web/filesystem.js` (File System Access picker) and `platform-web/cache-filesystem.js`
 (OPFS byte cache) read synchronously **on the page** through `blob-sync.js`: a synchronous XHR of
 a `blob:` URL made from `file.slice(a, b)` (Chromium: ~26 MB of random reads in ~180 ms). Their
