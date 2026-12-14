@@ -2,7 +2,10 @@
 
 [Executable tests](../../../tests/runtime/sdl-compatibility.test.js) · [Boot order](boot-order.md) · [Platform interface](../../platform-interface.md) · [Specification](../index.md)
 
-Status: drawing and input paths ported and pinned (2026-11-28); input senders follow SDL_mouse.c/SDL_keyboard.c (2026-12-12, r2320). The GL branch is pending.
+Status: **law, verified against `_blobs_/gemrb-master/gemrb`**. What the port implements is
+not restated here ([port files](../../port-files.md)); § Input names the event branches the
+ported driver does not have, and the senders that are there follow `SDL_mouse.c` /
+`SDL_keyboard.c` (2026-12-12, r2320).
 
 ## Idea
 

@@ -37,8 +37,9 @@ and `IE_IMMUNITY` (203, `:500`) are written by op 102 so the overlay and the
 `1 << value` into MINORGLOBE and `IMM_LEVEL` (4, `EffectQueue.h:65`) into
 IE_IMMUNITY — have no reader outside the opcodes: `IMM_LEVEL` appears in exactly
 one place in the whole tree, the `STAT_BIT_OR` that sets it (`FXOpcodes.cpp:3579`).
-Other `IE_IMMUNITY` bits are read (`IMM_GUARDIAN` in `Triggers.cpp:4151,4177` and
-`Actor.cpp:7734`), so the stat itself is live — only these two bits are markers.
+Other `IE_IMMUNITY` bits are read (`IMM_GUARDIAN` at `Triggers.cpp:4151` and
+`Actor.cpp:7734`), and `HasImmunityEffects` tests the whole word the level bit lives in
+(`Triggers.cpp:4170–4179`), so the stat itself is live — only these two bits are markers.
 
 ## op 102 Protection:SpellLevel (minor globe) — `FXOpcodes.cpp:3571`
 
@@ -79,7 +80,7 @@ The PCF runs on the stat write, so op 102's `1 << value` write also reaches
 the VVC cells are removed when the bit clears (`:1403–1406`; the shield globe's
 twin is `:1391–1393`). Two numbers must not be confused here: the **stat** is
 `IE_MINORGLOBE` 64 / `IE_SHIELDGLOBE` 65, while the **overlay** is
-`OV_MINORGLOBE` 6 / `OV_SHIELDGLOBE` 3 (`includes/overlays.h:19–21`, port
+`OV_MINORGLOBE` 6 / `OV_SHIELDGLOBE` 3 (`includes/overlays.h:20,23`, port
 `includes/overlays.js`) — the shield globe is overlay 3, not 65 and not 7
 (`OV_GLOBE`). [`spell-protection.overlay.test.js`](../../../tests/magic/spell-protection.overlay.test.js)
 drives both PCFs directly: a level-3 op-102 write (`0b1000`) leaves the globe

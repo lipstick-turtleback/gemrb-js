@@ -117,12 +117,12 @@ none on the base.
 overridden per class — ported in round 75 as a duck-typed virtual
 (`thieving.js canDetectTrap` calls `obj.canDetectTrap?.()` first):
 
-| Class           | Body                                                                                                                                | Cite                                           |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `Highlightable` | `return true`                                                                                                                       | `Highlightable.h:21`                           |
-| `Container`     | `Trapped && (RULES_3ED \|\| TrapDetectionDiff != 0)` — BG2 (no 3ED) reduces to `Trapped && diff != 0`                               | `Container.cpp:174–177`                        |
-| `Door`          | `(Flags & DOOR_DETECTABLE) && Trapped` — the difficulty word is **ignored**; a trapped door flagged detectable is always detectable | `Door.cpp:137–142`                             |
-| `InfoPoint`     | detectable + active; `CanDisarmTrap = CanDetectTrap() && Type == ST_PROXIMITY`                                                      | `InfoPoint.cpp:92–96` (unported, doors.md §10) |
+| Class           | Body                                                                                                                                                                                                                                                                     | Cite                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `Highlightable` | `return true`                                                                                                                                                                                                                                                            | `Highlightable.h:21`                                              |
+| `Container`     | `Trapped && (RULES_3ED \|\| TrapDetectionDiff != 0)` — BG2 (no 3ED) reduces to `Trapped && diff != 0`                                                                                                                                                                    | `Container.cpp:174–177`                                           |
+| `Door`          | `(Flags & DOOR_DETECTABLE) && Trapped` — the difficulty word is **ignored**; a trapped door flagged detectable is always detectable                                                                                                                                      | `Door.cpp:137–142`                                                |
+| `InfoPoint`     | `PossibleToSeeTrap() = CanDetectTrap() && Type == ST_PROXIMITY`, where `CanDetectTrap() = (Flags & TRAP_DETECTABLE) && !(Flags & TRAP_DEACTIVATED)` — the flag test is the whole gate, so a deactivated or non-detectable region is invisible even as a proximity region | `InfoPoint.cpp:90–94`, `:96–101` (ported, `InfoPoint.js:174–182`) |
 
 Earlier docs paraphrased the Container body as "TrapResets() or
 never-detected (`Container.h:44`)" — that is a misquote; corrected here

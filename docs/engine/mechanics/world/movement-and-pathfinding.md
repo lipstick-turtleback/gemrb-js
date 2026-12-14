@@ -621,7 +621,7 @@ matches with `toLowerCase`) (:133–136); `ai` is honored **only** at
 **AddAction(string) (Scriptable.cpp:371–375)** — `GenerateAction(actStr)` then
 the holder overload; JS logs seam failures (rule 12).
 
-Pinned in `packages/engine/test/movable-verify.test.js` (8 tests).
+Pinned in `packages/engine/test/movable-verify.test.js`.
 
 ## Upstream's own test suite as the oracle (round 1503)
 
@@ -633,9 +633,9 @@ port as-is. Glyph law (`SearchMapBuilder.h:104–110`): `#` = `SIDEWALL`,
 `X` = `IMPASSABLE`, `.` = `PASSABLE`, `/` = `PASSABLE|TRAVEL`,
 `D` = `PASSABLE|DOOR_IMPASSABLE`, `O` = `+DOOR_OPAQUE`.
 
-Ported and pinned in `packages/engine/test/upstream-pathfinder-pins.test.js`
-(11 tests, 31 assertions, all green; proved to bite by mutating
-`isVisibleLOS`'s SIDEWALL test and `findPath`'s `getBlockedTile` size argument):
+Ported and pinned in `packages/engine/test/upstream-pathfinder-pins.test.js`;
+the vectors were proved to bite by mutating `isVisibleLOS`'s SIDEWALL test and
+`findPath`'s `getBlockedTile` size argument:
 
 | Upstream case (`tests/core/Test_PathFinder.cpp`)                                                  | Law it pins                                                                                                                                                                                                                         |
 | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

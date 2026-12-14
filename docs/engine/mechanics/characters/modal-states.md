@@ -206,9 +206,13 @@ IE_TURNUNDEADLEVEL (:3688–3695).
   cleric destroys (:5446); at/above level + TURN_PANIC_LVL_MOD(3) → panic (:5449).
 
 The death/panic modifiers are miscrule.2da TURN_DEATH_LVL_MOD=7 /
-TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fxSetPanicState (op 24).
-ControlCreature (op 241, effects.ids 0xf1) maps to the same fxSetCharmedState handler
-as op 5 (FXOpcodes.cpp:476 "same as charm"). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
+TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fx_set_panic_state
+(op 24, `FXOpcodes.cpp:71`, registered as `State:Panic` at `:476`; port
+`fxSetPanic`, `handlers.js:3418`). ControlCreature (op 241, effects.ids 0xf1)
+maps to the same fx_set_charmed_state handler as op 5: `State:Charmed` is
+registered at `FXOpcodes.cpp:720` and `ControlCreature` at `:737` with the
+comment "same as charm" — the port registers both on `fxSetCharmed`
+(`handlers.js:6056–6057`). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
 `actor-verify.test.js` pins its gates.
 
 **Stays unpinned.** Turn undead's resolution (`Actor::Turn`,

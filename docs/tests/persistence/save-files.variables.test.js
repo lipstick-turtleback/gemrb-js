@@ -117,3 +117,42 @@ test("the PST dictionary key carries its injected space in the globals table", (
 	const back = parseGam({ name: "BALDUR.GAM", bytes: out });
 	assert.deepEqual([...back.globals], [["DICTIONARY_GITHZERAI_ HJACKNIR", 1]]);
 });
+
+test("the page's five-key fixture is one 420-byte block with KEY3 at relative 292", () => {
+	// docs/engine/mechanics/scripting/variables.md "Binary fixture": five keys KEY0..KEY4 with the
+	// words 0, 1, 0x7fffffff, 0x80000000, 0xffffffff. 5 × 84 = 420, and the high-bit word must land
+	// little-endian at 4 × 84 - 84 + 0x28 = 292.
+	const words = [0, 1, 0x7fffffff, 0x80000000, 0xffffffff];
+	const out = serializeGam({
+		version: "GAMEV2.0",
+		globals: new Map(words.map((value, index) => [`KEY${index}`, value])),
+	});
+	const head = view(out);
+	const at = head.getUint32(0x38, true);
+	assert.equal(at, HEADER);
+	assert.equal(head.getUint32(0x3c, true), 5);
+	const block = out.subarray(at, at + 5 * RECORD);
+	assert.equal(block.length, 420);
+	assert.deepEqual([...block.subarray(292, 296)], [0x00, 0x00, 0x00, 0x80], "KEY3's word");
+	for (const [index, value] of words.entries()) {
+		const row = index * RECORD;
+		const name = text(block, row, 32).replace(/\0+$/u, "");
+		assert.equal(name, `KEY${index}`);
+		assert.deepEqual(
+			[...block.subarray(row + 4 + name.length, row + 0x20)],
+			[...new Array(0x20 - 4 - name.length).fill(0)],
+		);
+		assert.equal(view(block).getUint32(row + 0x28, true), value);
+		assert.deepEqual(
+			[...block.subarray(row + 0x20, row + 0x28), ...block.subarray(row + 0x2c, row + RECORD)],
+			new Array(8 + 40).fill(0),
+			"skip-8 and the 40-byte tail stay zero",
+		);
+	}
+	const back = parseGam({ name: "BALDUR.GAM", bytes: out });
+	assert.deepEqual(
+		[...back.globals.keys()],
+		words.map((_, index) => `KEY${index}`),
+	);
+	assert.deepEqual([...back.globals.values()], words);
+});

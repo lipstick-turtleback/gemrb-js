@@ -147,8 +147,13 @@ The stock EE highlight toggle and held Tab contribute separate container and
 door outlines. The port combines them with GemRB's Alt and touch draw flags
 (`GameControl.cpp:587–590,1569–1595`). Releasing Tab clears the temporary
 outlines even if an authored page has taken keyboard focus.
-Edge scrolling is ported but off: the browser window
-edge is not the screen edge, so the host passes no `EdgeScrollOffset`. Input is ignored in
+Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
+`ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
+`config.EdgeScrollOffset = -1e7` (`apps/game/main.js:976`), which puts the band far outside
+the canvas — the browser window edge is not the screen edge. The engine default is 5
+(`InterfaceConfig.h:79`, `InterfaceConfig.js:104`), and `GameControl` re-reads it on every
+move, so a host that leaves it alone gets a 5-px band. (`EdgeScrollOffset` is an `int8_t`
+upstream, so `-1e7` is a value only the port's number type can carry.) Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).
 
 Scripted ARE type-1 regions mount as clickable switches

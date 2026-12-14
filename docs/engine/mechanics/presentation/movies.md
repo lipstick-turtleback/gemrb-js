@@ -3,9 +3,10 @@
 [Executable tests](../../../tests/presentation/movies.test.js) · [Player & dispatch pins](../../../tests/presentation/movies.player.test.js)
 
 Status: **law, verified r2161** against `_blobs_/gemrb-master/gemrb` (GemRB master) and pinned by
-five engine suites and two chapter tests (below). This file exists because movies are
-the one subsystem AGENTS.md parks ("Skipped for now: movies, sounds") while the code is fully
-ported: a later round that wants movies on screen needs the law without re-digging three thousand
+the engine suites and chapter tests listed in §5. This file exists because movies are
+deferred in the boot (`AGENTS.md:431–432`: "Movies, sound output and rare high-level spells are
+deferred (no-op seams, implementable later)") while the codec law is written down and pinned: a
+later round that wants movies on screen needs the law without re-digging three thousand
 lines of codec C++ (rule 10).
 
 Scope note: the **bitstream internals** of the two codecs (MVE video nibble prediction, Bink's DCT /
@@ -153,16 +154,19 @@ next one tries; that is exactly how a Bink stream and a native Interplay stream 
 the Bink module before the MVE one (`packages/engine/src/boot.js:1182–1183`), so the Bink decoder is
 the first `.mve` candidate there and the native decoder the fallback.
 
-## 5. Port status and the pins
+## 5. The platform seams, and where each law is pinned
 
-All of it is ported, and the seam is the injected clock/sleep/video/audio rather than SDL:
+Progress is not restated here — the split ledger and the generated report carry it
+([port status](../../port-status.md), [file index](../../port-files.md)). What this page
+records is the seam each port file sits on and the tests that pin its laws; every seam is an
+injected service (clock, sleep, video, audio) rather than SDL:
 
-| Port file                        | Pins                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/MoviePlayer.js`            | `batch47-movieplayer.test.js` (6), incl. the `frameWait == 0` refusal; `docs/tests/presentation/movies.player.test.js` (6) pins the clock law's strict `>` and remainder sleep, the refusal for every non-positive wait, the declaration table, the first-success walk and the byte a refusing codec consumes                                                                                                                |
-| `plugins/MVEPlayer/MVEPlayer.js` | `mve-player.test.js` (12): signature, refusals, segment dispatch, the two-chunk import, `decodeFrame`, both video decoders, the block copy, the audio decoder, audio init/queue, pacing, malformed-input bounds, missing-seam logging; `docs/tests/presentation/movies.test.js` (6) pins the container walk, the type table, the timer arithmetic and `decodeFrame`'s sleep on a synthetic three-block-plus-one-frame buffer |
-| `plugins/BIKPlayer/BIKPlayer.js` | `bik-player.test.js` (21)                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `core/Interface.js` `playMovie`  | `interface-playmovie.test.js`, `gui-movie.test.js`                                                                                                                                                                                                                                                                                                                                                                           |
+| Port file                        | Pins                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/MoviePlayer.js`            | `batch47-movieplayer.test.js`, incl. the `frameWait == 0` refusal; `docs/tests/presentation/movies.player.test.js` pins the clock law's strict `>` and remainder sleep, the refusal for every non-positive wait, the declaration table, the first-success walk and the byte a refusing codec consumes                                                                                                               |
+| `plugins/MVEPlayer/MVEPlayer.js` | `mve-player.test.js`: signature, refusals, segment dispatch, the two-chunk import, `decodeFrame`, both video decoders, the block copy, the audio decoder, audio init/queue, pacing, malformed-input bounds, missing-seam logging; `docs/tests/presentation/movies.test.js` pins the container walk, the type table, the timer arithmetic and `decodeFrame`'s sleep on a synthetic three-block-plus-one-frame buffer |
+| `plugins/BIKPlayer/BIKPlayer.js` | `bik-player.test.js`                                                                                                                                                                                                                                                                                                                                                                                                |
+| `core/Interface.js` `playMovie`  | `interface-playmovie.test.js`, `gui-movie.test.js`                                                                                                                                                                                                                                                                                                                                                                  |
 
 Two platform seams, both marked in code and both forced by the boundary: the clock and the sleep are
 injected services, and the video buffer comes from the video driver's `createBuffer` seam. Neither
@@ -183,6 +187,6 @@ the MVE decoder. The cosmetic half is fixed too: `moviePlayerTypeFor` took the c
 keyed by extension alone, so a second registration for `.mve` could name `MVEPlayer` while `create` was
 the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 
-**Boot policy.** AGENTS.md parks movies for now: the boot does not play them, and the host's movie
+**Boot policy.** `AGENTS.md:431–432` defers movies, so the boot does not play them; the host's movie
 window is the `Interface::PlayMovie` path once a host supplies `playMovie`'s video driver. Turning
-them on is a host adapter, not a port task.
+them on is a host adapter, not an engine task.

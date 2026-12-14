@@ -81,7 +81,7 @@ See [game profiles](game-profiles.md) for the later choice of type, GUI director
 - `SanityCheck` (`:35–40`) compares the caller's version string with `VERSION_GEMRB`
   (`InterfaceConfig.h:17–18`) and logs an `error` on a mismatch — the plugin/core version handshake.
 
-## 5. Port status
+## 5. The code, the injected services, and where the law is pinned
 
 `packages/engine/src/core/InterfaceConfig.js` carries the struct, the CFG reader, the three lambdas,
 the clamps and the `chitin.key` probe; the filesystem helpers (`fileExists`, `pathJoin`,

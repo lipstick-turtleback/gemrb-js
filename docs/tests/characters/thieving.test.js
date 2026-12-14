@@ -12,6 +12,9 @@ import {
 	DOOR_DETECTABLE,
 	HCStrings,
 	Highlightable,
+	InfoPoint,
+	ScriptableType,
+	TRAP,
 	TRIGGER,
 } from "../../../packages/engine/src/index.js";
 
@@ -222,6 +225,25 @@ test("CanDetectTrap is per class: plain highlightables always, containers need a
 	assert.equal(d.canDetectTrap(), true);
 	d.TrapDetectionDiff = 99;
 	assert.equal(d.canDetectTrap(), true, "the door's difficulty word is not consulted");
+});
+
+test("InfoPoint traps: detection is the flag pair, visibility only for a proximity region", () => {
+	const ip = new InfoPoint();
+	ip.Type = ScriptableType.ST_PROXIMITY;
+	ip.Flags = 0;
+	assert.equal(ip.canDetectTrap(), false, "an unflagged region is not detectable");
+	ip.Flags = TRAP.DETECTABLE;
+	assert.equal(ip.canDetectTrap(), true);
+	assert.equal(ip.possibleToSeeTrap(), true);
+	// DEACTIVATED alone still wins over DETECTABLE (InfoPoint.cpp:96–101)
+	ip.Flags = TRAP.DETECTABLE | TRAP.DEACTIVATED;
+	assert.equal(ip.canDetectTrap(), false);
+	assert.equal(ip.possibleToSeeTrap(), false);
+	// a detectable non-proximity region is detectable but never "seen" as a trap
+	ip.Flags = TRAP.DETECTABLE;
+	ip.Type = ScriptableType.ST_TRIGGER;
+	assert.equal(ip.canDetectTrap(), true);
+	assert.equal(ip.possibleToSeeTrap(), false, "ST_TRIGGER is not a trap cursor");
 });
 
 test.after(() => setAudioPlayback(null));

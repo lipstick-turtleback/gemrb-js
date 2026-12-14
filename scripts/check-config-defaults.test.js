@@ -19,6 +19,7 @@ import {
 	normalise,
 	ORACLE_FILE,
 	PORT_FILE,
+	structDeclarations,
 	structDefaults,
 } from "./check-config-defaults.mjs";
 
@@ -56,7 +57,7 @@ test("the parsers read the struct body and the constructor assignments", () => {
 });
 
 test("matching defaults compare clean", () => {
-	assert.deepEqual(parse(), { missing: [], mismatch: [], extra: [] });
+	assert.deepEqual(parse(), { missing: [], mismatch: [], extra: [], unset: [] });
 });
 
 test("a drifted default is a mismatch", () => {
@@ -67,6 +68,29 @@ test("a drifted default is a mismatch", () => {
 test("a field the constructor forgot is missing", () => {
 	const { missing } = parse(undefined, PORT.replace(/\t\tthis\.CheatFlag = true;\n/, ""));
 	assert.deepEqual(missing, ["CheatFlag"]);
+});
+
+test("a member the struct declares without an initialiser is not port-only", () => {
+	// `path_t SavePath;` has no default to compare (GemRB assigns it from gemrb.cfg), so the
+	// parser must see the declaration and stop calling the port's own value an invention.
+	const header = HEADER.replace("\tvariables_t vars;\n", "").replace(
+		"\tint Width = 640;",
+		"\tint Width = 640;\n\tpath_t SavePath;",
+	);
+	const declared = structDeclarations(header);
+	assert.ok(declared.has("SavePath"));
+	assert.ok(!structDefaults(header).has("SavePath"));
+	const port = PORT.replace("\t}\n}", '\t\tthis.SavePath = "";\n\t}\n}');
+	const { extra, unset } = compareDefaults(
+		structDefaults(header),
+		constructorDefaults(port),
+		declared,
+	);
+	assert.deepEqual(extra, []);
+	assert.deepEqual(unset, []);
+	// and a declared member the constructor never sets is reported, not ignored
+	const bare = compareDefaults(structDefaults(header), constructorDefaults(PORT), declared);
+	assert.deepEqual(bare.unset, ["SavePath"]);
 });
 
 test("a port-only field is info, not an error", () => {

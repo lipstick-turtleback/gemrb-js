@@ -1,6 +1,6 @@
 # Avatar tables → body animation files (the avatars.2da law)
 
-[Executable tests](../../../tests/presentation/avatar-selection.test.js) · [Animation stances](animation-stances.md) · [Draw order](draw-order.md) · [Gap: real BAM art](#gap-real-bam-art)
+[Executable tests](../../../tests/presentation/avatar-selection.test.js) · [Walk-sound merge](../../../tests/presentation/avatar-selection.walksnd.test.js) · [Animation stances](animation-stances.md) · [Draw order](draw-order.md) · [Gap: real BAM art](#gap-real-bam-art)
 
 > **2026-11-20:** the engine port of `CharAnimations::GetAnimation` /
 > `SetupColors` and `Actor::Draw` (draw-move milestone 3) replaced the retired
@@ -69,8 +69,11 @@ Post-load merges, in GemRB's order:
 - **bloodclr.2da** (`:101–125`): rows `[value, rmin, rmax, flags]`; applied
   over every avatar row with `rmin ≤ AnimID ≤ rmax`; skip if `rmin > rmax`
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
-- **walksnd.2da**: walk sound resref only — not animation geometry, **not
-  ported** (sounds deferred).
+- **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
+  ported (`mergeWalkSounds`, `Avatars.js:291`, called at `:183`); it fills
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8853–8875`,
+  `Actor.cpp:4682–4716`); [the walk-sound test](../../../tests/presentation/avatar-selection.walksnd.test.js)
+  pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
   = from-stance, col1 = to-stance; stored per-row in `stanceOverride[19]`
   (identity default). Applied by `avatarStance(row, stance)` **before** the
@@ -188,17 +191,19 @@ three extra avatar tables GemRB merges are ported: `walksnd.2da`
 (`CharAnimations.cpp:181–216`, r1601, `r1601-avatars-shadows-wingbuff.test.js`).
 None of the three ships in the retail EE install or the demo disc
 (`grb find "<game>" "^(shadows|walksnd|wingbuff)\.2da$"` → 0 matches), so on
-those targets the merges find nothing to read. Walk sounds reach the no-op
-audio seam.
+those targets the merges find nothing to read: `getWalkSoundCount()` is 0, so
+`playWalkSound` returns at its `if (!chosenWalkSnd) return;` guard before it resolves a
+resref or reaches the audio driver.
 
 ## Full dispatch census — `GetAnimResRef` switch (`CharAnimations.cpp:1248–1366`)
 
 Digged once (round 31). Every `avatars.2da` TYPE (`CharAnimations.h:54–76`)
-and what GemRB does with it; implemented-in-grb-js marked ✅ (suffix law in
-`stanceAnimRef`), others fall to the structural scan. `orient` = 16-point
+and what GemRB does with it; ✅ marks a case whose law lives in
+`getAnimResRef`/`add*Suffix` (the paragraph below walks all of them through it, so
+there is no structural scan left to fall back to). `orient` = 16-point
 compass (`Orientation.h:31–47`: S=0, W=4, N=8, E=12).
 
-| TYPE     | name                   | GemRB law (`CharAnimations.cpp:1245–1350`)                                                                                                        | ported                  |
+| TYPE     | name                   | GemRB law (`CharAnimations.cpp:1245–1350`)                                                                                                        | in `getAnimResRef`      |
 | -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | 0        | `IE_ANI_CODE_MIRROR`   | `AddVHRSuffix` — 16 orient/file (`:1262`)                                                                                                         | ✅                      |
 | 1        | `IE_ANI_ONE_FILE`      | `Cycle = one_file[stance] * 16 + Orient` (`:1281`)                                                                                                | ✅                      |
@@ -408,7 +413,7 @@ usable: already-locked → no-op (:441); `GetAnimType() >= IE_ANI_PST_ANIMATION_
 **force init**: `SetColors(gradients)` + `GetAnimation(stanceID, S)` (:448–450),
 and lock only if `PartPalettes[MAIN]` materialized (:451–452).
 
-Pinned in `packages/engine/test/charanimations-palette-verify.test.js` (4 tests).
+Pinned in `packages/engine/test/charanimations-palette-verify.test.js`.
 
 ## Gap: real BAM art
 

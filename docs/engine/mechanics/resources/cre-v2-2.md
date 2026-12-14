@@ -7,7 +7,7 @@
 (stat block + section tables + `importCreature` wiring), 2c the writer. The layout is settled against
 both GemRB and NearInfinity (§4); what remains for 2b is the code, not a question.
 
-Written 2026-12-07 (r1963) under rule 10: the digging is done once, here, with cites. Later rounds
+Written 2026-12-07 under rule 10: the digging is done once, here, with cites. Later rounds
 read this file and must not re-derive it from the C++.
 
 ## 1. Where the version sits
@@ -99,7 +99,8 @@ are the field widths; `skip` marks bytes GemRB seeks past.
 From **946** — immediately after the 6-byte class/class-mask skip, and the same offset in both
 sources — the eight spell-book arrays are stored as **four runs, not two**: the seven classic books'
 offsets (63 dwords, 946–1197), their counts (63 dwords, 1198–1449), the domain book's 9 offsets
-(1450–1485), then its 9 counts (1486–1521) (`CREImporter.cpp:1627–1643`). NearInfinity prints the
+(1450–1485), then its 9 counts (1486–1521) (`CREImporter.cpp:1627–1643`, the read run inside this
+section's 1626–1681 span). NearInfinity prints the
 same split (`CreResource.java:1399–1401` bard offsets at `946 + i*4` and counts at `1198 + i*4`,
 `:1490–1492` domain at `1450`/`1486`). The arrays are indexed `[type × 9 + level]`, so the domain
 entries occupy slots 63–71 of the same array; a file with 72 offsets and then 72 counts would put

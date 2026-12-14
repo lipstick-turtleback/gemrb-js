@@ -24,17 +24,17 @@ For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/READM
 
 ## Gameplay order
 
-| Priority | Mechanic                                                                  | Start here                                                                                                                                                      |
-| -------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | [Character creation and campaign start](characters/character-creation.md) | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, gear, gold, and exact starting area, coordinates, and facing. |
-| 2        | [Party, movement, and exploration](world/exploration.md)                  | Selection and orders, clocks and pause, pathfinding, visibility, doors, traps, travel, and encounters.                                                          |
-| 3        | [Combat and survival](combat/attack-resolution.md)                        | Weapon reach, attacks per round, THAC0, AC, damage, ranged attacks, defenses, death, and recovery.                                                              |
-| 4        | [Spells, saving throws, and effects](magic/spellcasting.md)               | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and status changes.                                                       |
-| 5        | [Inventory, equipment, and loot](items/inventory.md)                      | Item records, charges, stacking, wielding, worn effects, containers, random treasure, and consumables.                                                          |
-| 6        | [Merchants, inns, and temples](items/commerce.md)                         | Buy/sell prices, stock and restrictions, identification, stealing, drinks, rooms, cures, and donations.                                                         |
-| 7        | [Dialogue, quests, and advancement](characters/progression.md)            | Scripted choices, recruitment, journal entries, XP sharing, level-up, class progression, and reputation.                                                        |
-| 8        | [Saving and restoring a campaign](persistence/campaign-state.md)          | Save eligibility, autosave, quicksave, area state, save slots and files, and the state that survives reload.                                                    |
-| 9        | [Rendering the game world](presentation/rendering.md)                     | Tiles, EE water composition, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB.                                         |
+| Priority | Mechanic                                                                  | Start here                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1        | [Character creation and campaign start](characters/character-creation.md) | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, gear, gold, and the starting area, coordinates and facing. |
+| 2        | [Party, movement, and exploration](world/exploration.md)                  | Selection and orders, clocks and pause, pathfinding, visibility, doors, traps, travel, and encounters.                                                       |
+| 3        | [Combat and survival](combat/attack-resolution.md)                        | Weapon reach, attacks per round, THAC0, AC, damage, ranged attacks, defenses, death, and recovery.                                                           |
+| 4        | [Spells, saving throws, and effects](magic/spellcasting.md)               | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and status changes.                                                    |
+| 5        | [Inventory, equipment, and loot](items/inventory.md)                      | Item records, charges, stacking, wielding, worn effects, containers, random treasure, and consumables.                                                       |
+| 6        | [Merchants, inns, and temples](items/commerce.md)                         | Buy/sell prices, stock and restrictions, identification, stealing, drinks, rooms, cures, and donations.                                                      |
+| 7        | [Dialogue, quests, and advancement](characters/progression.md)            | Scripted choices, recruitment, journal entries, XP sharing, level-up, class progression, and reputation.                                                     |
+| 8        | [Saving and restoring a campaign](persistence/campaign-state.md)          | Save eligibility, autosave, quicksave, area state, save slots and files, and the state that survives reload.                                                 |
+| 9        | [Rendering the game world](presentation/rendering.md)                     | Tiles, EE water composition, grey and sepia (pause, Time Stop, dreams), and the port's rendering deviations from GemRB.                                      |
 
 ## How to verify a rule
 
@@ -74,20 +74,20 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Resource formats and tables
 
-| Chapter                                             | Scope                                                                                                                |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| [Resource search](resources/resource-search.md)     | Mount priority, mod overlays, cached directories and descriptor dispatch                                             |
-| [2DA format](resources/2da-format.md)               | Stream decoding, row and column boundaries, defaults and numeric search                                              |
-| [IDS symbols](resources/ids-symbols.md)             | Header probes, duplicate entries, lookup direction, script prototypes and port differences                           |
-| [Talk tables](resources/talk-tables.md)             | TLK V1, string selection, voice playback, tokens and localization                                                    |
-| [INI files](resources/ini-format.md)                | Section parsing, duplicate precedence, typed values and comment dialects                                             |
-| [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements                                         |
-| [Game data tables](resources/game-data-tables.md)   | `GameData` table cache: `FindTableValue`, resref tables, fists, area aliases, spell protections, item sounds and use |
-| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3152 of 3155 demo, 4733 of 4735 BG2:EE)                           |
-| [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                                           |
-| [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)                                               |
-| [SPL spells](resources/spl-format.md)               | SPL V1/V2 header, ability and casting-effect tables, flag normalization, BG2:EE archive observations                 |
-| [Bitmap resources](resources/bitmap-resources.md)   | MOS and BAM resources backed by PVRZ                                                                                 |
+| Chapter                                             | Scope                                                                                                |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [Resource search](resources/resource-search.md)     | Mount priority, mod overlays, cached directories and descriptor dispatch                             |
+| [2DA format](resources/2da-format.md)               | Stream decoding, row and column boundaries, defaults and numeric search                              |
+| [IDS symbols](resources/ids-symbols.md)             | Header probes, duplicate entries, lookup direction, script prototypes and port differences           |
+| [Talk tables](resources/talk-tables.md)             | TLK V1, string selection, voice playback, tokens and localization                                    |
+| [INI files](resources/ini-format.md)                | Section parsing, duplicate precedence, typed values and comment dialects                             |
+| [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements                         |
+| [Game data tables](resources/game-data-tables.md)   | `GameData` table cache: `FindTableValue`, resref tables, fists, item sounds and use                  |
+| [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3152 of 3155 demo, 4733 of 4735 BG2:EE)           |
+| [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                           |
+| [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)                               |
+| [SPL spells](resources/spl-format.md)               | SPL V1/V2 header, ability and casting-effect tables, flag normalization, BG2:EE archive observations |
+| [Bitmap resources](resources/bitmap-resources.md)   | MOS and BAM resources backed by PVRZ                                                                 |
 
 ### Areas and exploration
 
@@ -107,15 +107,15 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Characters and progression
 
-| Chapter                                                | Scope                                                                                                                                                           |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Character creation](characters/character-creation.md) | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, gear, gold, and exact starting area, coordinates, and facing. |
-| [Progression](characters/progression.md)               | Scripted choices, recruitment, journal entries, XP sharing, level-up, class progression, and reputation.                                                        |
-| [Stat modifiers](characters/stat-modifiers.md)         | combat hit chain: THAC0/APR/GetDefense/LuckyRoll, typed damage, ability rows                                                                                    |
-| [Conditions](characters/conditions.md)                 | STATE_* bitmask, condition application/removal                                                                                                                  |
-| [Modal states](characters/modal-states.md)             | modal actions (bard song, turn undead, stealth), timing                                                                                                         |
-| [Feats](characters/feats.md)                           | IWD2 feat table, feat effects on combat/saves                                                                                                                   |
-| [Thieving](characters/thieving.md)                     | lockpick/bash/trap-detect/disarm/pickpocket laws                                                                                                                |
+| Chapter                                                | Scope                                                                                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Character creation](characters/character-creation.md) | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, gear, gold, and the starting area, coordinates and facing. |
+| [Progression](characters/progression.md)               | Scripted choices, recruitment, journal entries, XP sharing, level-up, class progression, and reputation.                                                     |
+| [Stat modifiers](characters/stat-modifiers.md)         | combat hit chain: THAC0/APR/GetDefense/LuckyRoll, typed damage, ability rows                                                                                 |
+| [Conditions](characters/conditions.md)                 | STATE_* bitmask, condition application/removal                                                                                                               |
+| [Modal states](characters/modal-states.md)             | modal actions (bard song, turn undead, stealth), timing                                                                                                      |
+| [Feats](characters/feats.md)                           | IWD2 feat table, feat effects on combat/saves                                                                                                                |
+| [Thieving](characters/thieving.md)                     | lockpick/bash/trap-detect/disarm/pickpocket laws                                                                                                             |
 
 ### Combat and survival
 
@@ -124,7 +124,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Attack resolution](combat/attack-resolution.md) | Weapon reach, attacks per round, THAC0, AC, damage, ranged attacks, defenses, death, and recovery. |
 | [Saving throws](combat/saving-throws.md)         | Resistance gates, cached dice, conflicting mask interpretations, save modifiers and halving        |
 | [Weapon immunity](combat/weapon-immunity.md)     | weapon immunity, enchantment threshold, damage type                                                |
-| [Resurrection](combat/resurrection.md)           | raise dead / resurrection, constitution loss                                                       |
+| [Resurrection](combat/resurrection.md)           | Cure:Death (op 32), Raise Dead, the 1 HP law, morale and the death variable                        |
 
 ### Magic and effects
 
@@ -136,7 +136,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Time Stop](magic/time-stop.md)                              | Opcode 231, duration preparation, owner immunity, projectile suspension and expiry                        |
 | [Sequencer and contingency windows](magic/casting-window.md) | GUIMG sequencer and contingency editors, stored-spell confirmation, `CountEffects`                        |
 | [Spell disruption](magic/spell-disruption.md)                | hit/damage disruption, concentration checks                                                               |
-| [Spell protection](magic/spell-protection.md)                | spell protections, op 146/147 interactions, spell shield                                                  |
+| [Spell protection](magic/spell-protection.md)                | spell-level absorption (op 102), the decrementing twin (op 201), globe overlay markers (op 155/156)       |
 | [Spell cast opcode](magic/spell-cast-opcode.md)              | Spell:Cast (op 146) forced casts via the action bridge                                                    |
 | [Wild surge](magic/wild-surge.md)                            | wild surge roll, wildmag.2da surge table, EFFECT_TAMING opcodes, HandleHardcodedSurge                     |
 | [Effects](magic/effects.md)                                  | effect record, timing modes, queue lifecycle, opcode dispatch                                             |
@@ -162,7 +162,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Script events](scripting/events.md)               | Event records, delivery, matching, LastTrigger, effect visibility and clearing                                                                              |
 | [Script variables](scripting/variables.md)         | Scope resolution, quest flags, arithmetic, bit tests, GAM and ARE records, actor locals                                                                     |
 | [Script timers](scripting/script-timers.md)        | Numeric IDs, deadline variables, random ranges, expiry, wrap and save behavior                                                                              |
-| [Object selectors](scripting/object-selectors.md)  | BCS operands, allegiance and class predicates, visibility, ranked targets and action caching                                                                |
+| [Object selectors](scripting/object-selectors.md)  | BCS operands, allegiance and class predicates, visibility, ranked targets and stored targets                                                                |
 | [Dialog](scripting/dialog.md)                      | DLG runtime model + DialogHandler flow                                                                                                                      |
 | [Banter](scripting/banter.md)                      | party selection, area comments, boredom and voice slots                                                                                                     |
 | [Journal](scripting/journal.md)                    | journal entries, sections, quest grouping                                                                                                                   |

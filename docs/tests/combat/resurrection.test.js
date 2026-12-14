@@ -103,6 +103,23 @@ test("the Cure:Death descriptor carries the TAMING flag and an unbound opcode", 
 	assert.equal(desc.opcode, -1);
 });
 
+test("see-invisible (op 193) only sets IE_SEEINVISIBLE and stays applied", () => {
+	// FXOpcodes.cpp:5717–5722 — the whole body is STAT_SET(IE_SEEINVISIBLE, P2),
+	// returning FX_APPLIED; there is no illusion-immunity limb to port. The opcode
+	// number is -1 until effects.ids binds it (EffectQueue.cpp:65–123), like Cure:Death.
+	const desc = buildFxOpcodes().find((d) => d.name === "InvisibleDetection");
+	assert.equal(desc.opcode, -1);
+	const calls = [];
+	const target = { setStat: (stat, value, mod) => calls.push([stat, value, mod]) };
+	assert.equal(desc.fn(null, target, { Parameter2: 3 }), FX_RESULT.APPLIED);
+	assert.equal(desc.fn(null, target, { Parameter2: 1 }), FX_RESULT.APPLIED);
+	// STAT_SET, not STAT_ADD: two casts are two literal sets, never a stack
+	assert.deepEqual(calls, [
+		[IE.IE_SEEINVISIBLE, 3, 0],
+		[IE.IE_SEEINVISIBLE, 1, 0],
+	]);
+});
+
 test("Cure:Death acts on a dead target in the same area and never sticks", () => {
 	const cureDead = buildFxOpcodes().find((d) => d.name === "Cure:Death");
 	const area = { name: "AR0602" };

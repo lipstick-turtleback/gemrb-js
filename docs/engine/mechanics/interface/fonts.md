@@ -1,6 +1,6 @@
 # GUI fonts law — fonts.2da, LoadFonts, GetFont
 
-[Executable tests](../../../tests/interface/fonts.test.js) · [Stock BG2:EE table](../../../tests/interface/fonts.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Bitmap resources](../resources/bitmap-resources.md)
+[Executable tests](../../../tests/interface/fonts.test.js) · [Stock BG2:EE table](../../../tests/interface/fonts.bg2ee.test.js) · [TooltipFont call site](../../../tests/interface/fonts.tooltip.test.js) · [Window drawing](window-drawing.md) · [Bitmap resources](../resources/bitmap-resources.md)
 
 Ported slice r1015 (`core/Interface.js` — `loadFonts` / `getFont` /
 `getTextFont` / `getButtonFont` / `setFontConfigResRefs`, wired in
@@ -67,7 +67,11 @@ fallback can differ from FreeType. A host without a face raster driver uses BAM.
   layer (`OverHeadText.cpp:186,194` — actor names and floating damage/heal text);
   `GetButtonFont` (:1679–1682) is the `Button` ctor default (Button.cpp:24) —
   CHU Buttons carry no font field, so their label draw will use this default.
-  TooltipFont (:1519) + MovieFont (:1520) deferred until tooltip/movie draw lands.
+  TooltipFont (:1519) is the hint's own font: `CreateTooltip` builds it with
+  `GetFont(TooltipFontResRef)` instead of the text font (:1973–1980), and MovieFont (:1520)
+  is the subtitle font the movie player is constructed with (:2195). Both are live — the
+  tooltip call site is pinned in
+  [fonts.tooltip.test.js](../../../tests/interface/fonts.tooltip.test.js).
 
 - The vendored unhardcoded tables ship `TextFont = FLOATTXT`,
   `ButtonFont = STONESML` (`data/unhardcoded/bg2.js` :76/:79).

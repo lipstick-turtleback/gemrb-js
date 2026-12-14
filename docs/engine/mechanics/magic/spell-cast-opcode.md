@@ -34,7 +34,7 @@ Inverting the two is silent — the forced cast still happens, at the wrong cast
 drives both cores over a recording sender and pins the level each arm hands to
 `castSpell`/`castSpellPoint`, plus the no-`SC_SETLEVEL` case, which stays 0 ("use the caster's
 own level") rather than falling back to int0. Note also that a numeric spell id is
-`type*1000 + id` with `SPIT, SPPR, SPWI, SPIN, SPCL` in that order (`GSUtils.cpp:146`), so
+`type*1000 + id` with `SPIT, SPPR, SPWI, SPIN, SPCL` in that order (`GSUtils.cpp:147,189`), so
 SPWI304 is 2304, not 1304.
 
 Where the destination comes from: `fx.Pos` is **not** filled by an opcode list. A spell's

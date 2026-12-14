@@ -1,6 +1,6 @@
 # Ground containers (ARE CONTAINER blocks)
 
-[Executable tests](../../../tests/world/containers.test.js) · [Doors](doors.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/containers.test.js) · [Wiring and polygons](../../../tests/world/containers.wiring.test.js) · [Doors](doors.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
 
 Law source: `_blobs_/gemrb-master/gemrb/` — `core/TileMap.cpp`, `core/Map.cpp`,
 `plugins/AREImporter/AREImporter.cpp`, `core/Interface.cpp`, `core/GameScript/Actions.cpp`,
@@ -150,8 +150,14 @@ weight; a failed lookup sets that slot's weight to zero
 need the same live `GameData` lookup and release services as actor inventories.
 The active engine boot imports these fields and item instances and prefetches
 container scripts and item resources. The temporary host's loot panel reads
-the same inventory. Polygon-based interaction, full script services, and the
-remaining door and info-point import are still to be wired and checked.
+the same inventory. The wiring is in place: the ARE importer mounts each
+container with its outline polygon and script
+(`plugins/AREImporter/AREImporter.js:305–330`), the area pass updates
+containers beside doors (`Map.cpp:573–580` → `core/Map.js:868–869`), and the
+cursor hit-tests them through the point form of `TileMap.getContainer`
+(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:2854`). The
+pick law itself is §2's, pinned by
+[`containers.test.js`](../../../tests/world/containers.test.js).
 
 ## 7. Engine verification sweep (2026-11-26)
 

@@ -1,6 +1,6 @@
 # Door open/close law
 
-[Executable tests](../../../tests/world/doors.test.js) · [Containers](containers.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/doors.test.js) · [Overlay swap](../../../tests/world/doors.overlay.test.js) · [Containers](containers.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
 
 **Implementation:** `packages/engine/src/core/Scriptable/Door.js`
 (`Door.cpp`: `SetDoorOpen`, `UpdateDoor` with its searchmap repaint,
@@ -304,9 +304,15 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Pick XP events (`kind:"xp"`) wait for `Game::PartyGiveXP`
   (`Game.cpp:1228–1248`); the engine dispatch drops them too
   (`pickLockMount`/`disarmMount`, rounds 73–74) — as does the host UI path.
-- `SetNewOverlay`, `DoorTrigger::StatePolygon` WED overlay/stencil distinction
-  (`Door.cpp:47–50` — ARE open/closed trigger polygons are the faithful
-  ones; WED walls are `SetDisabled` stencils only): backlog.
+- `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
+  `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
+  (`core/Scriptable/Door.js:464–467`, `Door.cpp:304–308`) and
+  `DoorTrigger.setState`/`statePolygon` pick the open or closed wall group and
+  polygon (`core/Scriptable/Door.js:67–84`, `Door.cpp:27–55`), pinned by
+  `batch288-tilemap-finish.test.js` and `door-verify.test.js`. What stays
+  host-side is the WED _art_: ARE open/closed trigger polygons are the faithful
+  ones and WED walls are `SetDisabled` stencils only (`Door.cpp:47–50`), so the
+  overlay store is carried, not rasterised (§14).
 - `TryDetectSecret` landed round 75 (§13, together with `Door::CanDetectTrap`
   and the Ctrl+D cheat path; full law in `mechanics/characters/thieving.md`). The
   `FindTraps` modal (`Actions.cpp:6025–6032` → `Modal::DetectTraps`) is a
@@ -587,4 +593,4 @@ nothing (rule-12 class).
 (`Region.h:259–262`)/open/locked+difficulty/trapped+diff/permanent+detectable
 (only when trapped)/secret+found/script(NONE)/key+removed/dialog.
 
-Pinned in `packages/engine/test/door-verify.test.js` (10 tests).
+Pinned in `packages/engine/test/door-verify.test.js`.

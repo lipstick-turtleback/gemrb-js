@@ -1,6 +1,6 @@
 # Stat mods, states and Haste/Slow — the stat-modification law
 
-[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shield hand and touch attack](../../../tests/characters/stat-modifiers.wiring.test.js) · [Shipped dexmod/stylbonu/backstab tables](../../../tests/characters/stat-modifiers.bg2ee.test.js)
+[Executable tests](../../../tests/characters/stat-modifiers.test.js) · [Resistance and STR rows](../../../tests/characters/stat-modifiers.resist.test.js) · [Defense and styles](../../../tests/characters/stat-modifiers.defense.test.js) · [Invisibility bits](../../../tests/characters/stat-modifiers.invisible.test.js) · [Shield hand and touch attack](../../../tests/characters/stat-modifiers.wiring.test.js) · [ToHitStats and op 54](../../../tests/characters/stat-modifiers.tohit.test.js) · [Shipped dexmod/stylbonu/backstab tables](../../../tests/characters/stat-modifiers.bg2ee.test.js)
 
 Port of GemRB's per-actor stat tables and the effect handlers that modify them.
 Cites are against `_blobs_/gemrb-master/gemrb/` (the oracle checkout; local
@@ -54,9 +54,12 @@ Consequences (the whole design falls out of this):
    reset guarantees is "base + earlier-pass effects").
 2. Expiry needs no bookkeeping: a JUST_EXPIRED effect simply stops being
    re-applied, and the next tick restores the pre-effect value.
-3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2702–2718`) is the save/load path:
-   ResetStats → AddAllEffects → RefreshEffects. Our save/loads (backlog) just
-   have to serialize the queue, never the modified stats.
+3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2702–2718`) is the load path:
+   ResetStats → AddAllEffects → RefreshEffects. It is ported as
+   `Actor.addEffects` (`Actor.js:5129–5140`). The save _writer_ is not in the
+   port yet — `SaveGame.js` is the slot object only and `SaveGameMgr.js` holds
+   no serializer — so when it lands it must serialize the queue, never the
+   modified stats.
 4. The **only** undo in the engine is for `FX_DURATION_INSTANT_PERMANENT`
    effects, which never enter the queue: `EffectQueue::RemoveAllEffects(resRef)`
    (`EffectQueue.cpp:1421–1470`) re-fetches the spell and, for each feature
@@ -176,38 +179,51 @@ EFFECT_SPECIAL_UNDO, -1)` (`FXOpcodes.cpp:760`). The handler (`:2551–2579`)
 switches on `Parameter2` (= MOD_TYPE) and talks to `ToHitStats`
 (`core/Scriptable/CombatInfo.cpp`): that object keeps a **base** — written
 back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
-`:230–233`) — plus generic/fx/weapon/proficiency/ability bonus lines summed
-in `GetTotal()` (`:317–319`), and the hit check adds the total to the d20
-roll: `roll + rollMod > defense` (`Actor.cpp:7574`) — **bonus form**, bigger
-is better. Our hit check keeps the classic THAC0 form (`d20 + defense >
-thac0` — strict, see "ReverseToHit and the THAC0/APR import" below), so
-every bonus delta arrives **negated** — the same translation law as the
-weapon THAC0Bonus.
+`:228–235`) — plus generic/fx/weapon/proficiency/ability bonus lines summed
+in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
+adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7573`)
+— **bonus form**, bigger is better. The port runs that same expression
+(`isHitRoll`, `Actor.js:1299`; call site `:8356–8363`), which under
+`ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
+bonus in the total arrives **negated** — see "ReverseToHit and the
+THAC0/APR import" below.
 
-Branches (upstream → port, `spells.js fxToHitModifier`):
+Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2551–2579` → port
+`fxToHit`, `handlers.js:1519–1539`):
 
 - `default:` + `case MOD_ADDITIVE` (`FXOpcodes.cpp:2557–2560`):
-  `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–295`) — transient
-  `SetFxBonus(mod, 0)` stacks into the fx line; permanent `SetBase(base +
-mod)` rewrites the base. Port: transient `newStat(STAT.TOHIT, +p1,
-ADDITIVE)`; permanent `target.thac0 = base − p1` (delta negated).
+  `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–294`) — transient
+  `SetFxBonus(±mod, 0)` stacks into the fx line; permanent
+  `SetBase(base ± mod)` rewrites the base, the sign chosen by
+  `Actor::IsReverseToHit` (`:279–286`). The port calls the real
+  `target.ToHit.HandleFxBonus` (`CombatInfo.js:369–378`), same negation
+  (`:372–377`).
 - `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
   `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
   effects probably should not stack, but they do for now" (`:2565`) falls
-  out of the same math. Port: permanent `target.thac0 = p1` (literal);
-  transient slot `base − p1`, so the net threshold lands on p1.
-- `MOD_PERCENT` (`:2569–2576`): `percentage = GetBase()*p1/100` (C++ int
-  division, truncates toward zero) with the same two branches. Port:
-  `Math.trunc` on the THAC0-form field; transient slot `base − percentage`.
+  out of the same math. Port identical (`handlers.js:1526–1529`).
+- `MOD_PERCENT` (`:2569–2576`): `percentage = GetBase()*p1/100`. The product
+  is `int * ieDword`, so it promotes to unsigned 32 bits and **wraps before
+  the divide**; the port reproduces that with `((base * p1) >>> 0) / 100`
+  (`handlers.js:1530–1536`). Then the same permanent/transient pair. The
+  sibling test pins that wrap with a literal vector: base 17 times p1 = 2³¹
+  gives 21 474 836, not the 365 072 220 a float multiply would.
 - Always `return FX_PERMANENT` (`:2578`) — durations live in the queue, the
   handler only reports "stay".
 
-Model split: our to-hit **base** stays the plain `target.thac0` field (the
-`BaseStats[IE_TOHIT]` stand-in combat.js already reads), while `STAT.TOHIT =
-7` (the IE_TOHIT slot) carries the fx/generic bonus stack; the hit line
-subtracts `getSignedStat(STAT.TOHIT)`. `ToHitStats::HandleGenericBonus`
-(`:297+`, the `IE_GENERIC_BONUS` line Actor.cpp:7139–7142 feeds) has no
-writer yet — backlog.
+**One state, not two.** There is no separate THAC0 field: the to-hit base
+_is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
+(`CombatInfo.cpp:228–235`) and `RefreshTotal` mirrors the sum back into
+`Modified[IE_TOHIT]` from (`:207–214`). The port keeps exactly that object —
+`ToHitStats` (`CombatInfo.js:233–250`), `SetBase` (`:283–287`),
+`RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
+`HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
+record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
+`CREImporter.js:491`). `Actor.getToHit` (`Actor.js:2401–2470`) ends with the
+generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
+(`Actor.cpp:7070`, fold at `Actor.cpp:7138–7140`). Neither the oracle nor the port has
+a `HandleGenericBonus`: the generic line goes through the ordinary
+`SetGenericBonus` (`CombatInfo.cpp:262–265`, `CombatInfo.js:309–311`).
 
 ## ReverseToHit and the THAC0/APR import (round 45)
 
@@ -225,16 +241,16 @@ The threshold's bonus signs: `GetCombatDetails` negates the summed weapon
 THAC0 bonus first (`if (ReverseToHit) THAC0Bonus = -THAC0Bonus;` then
 `SetWeaponBonus(THAC0Bonus)`, `:6985–6995`), the BG2 `GetToHit` negates the
 generic line (`ToHit.SetGenericBonus(-generic); return ToHit.GetTotal()`,
-`:7089–7091`), and `ToHitStats::HandleFxBonus` under ReverseToHit stores
-`SetBase(base − mod)` / `SetFxBonus(−mod)` (`CombatInfo.cpp`) — i.e. every
-bonus enters the summed total **negated** over the raw base.
+`Actor.cpp:7138–7140`), and `ToHitStats::HandleFxBonus` under ReverseToHit stores
+`SetBase(base − mod)` / `SetFxBonus(−mod)` (`CombatInfo.cpp:279–293`) — i.e.
+every bonus enters the summed total **negated** over the raw base.
 `ToHitStats::RefreshTotal` sums `base + proficiency + armor + shield +
-ability + weapon + generic + fx` (`:317–319`). The base itself is the CRE
+ability + weapon + generic + fx` (`:207–214`). The base itself is the CRE
 byte verbatim — `ToHit.SetBase(BaseStats[IE_TOHIT])` (`Actor.cpp:6739`),
 imported `ieByteSigned` (`CREImporter.cpp:1299–1301`). Conclusion: **the CRE
-ToHit byte is the THAC0 threshold**; our `thac0` field + negated-bonus
-subtractions reproduce the total exactly, and this is what validates the
-op-54 port direction above.
+ToHit byte is the THAC0 threshold**; the port's `ToHitStats` base plus its
+negated-bonus subtractions reproduce the total exactly, and this is what
+validates the op-54 port direction above.
 
 **APR doubling.** The CRE attacks-per-round byte @0x53 is not APR: the BG2
 importer folds it — `tmpWord = tmpByte * 2; if (tmpWord > 10) tmpWord -= 11;
@@ -474,7 +490,7 @@ hit. An eligible `CriticalMissModifier` contributes its dword to the
 signed threshold, which starts at one
 (`Actor.cpp:7561–7575,7604–7610`).
 
-**`Actor::Immobile()`** (`Actor.cpp:6662–6678`): true when `IE_CASTERHOLD` (slot 70,
+**`Actor::Immobile()`** (`Actor.cpp:6662–6679`): true when `IE_CASTERHOLD` (slot 70,
 `ie_stats.h:294`) or `IE_HELD` (slot 58, `:280`) is nonzero, or
 `IE_STATE_ID & STATE_STILL`, or `game->TimeStoppedFor(this)`. `STATE_STILL`
 is the shorthand `STUNNED|FROZEN|PETRIFIED` (`ie_stats.h:132` =
@@ -713,9 +729,11 @@ the whole body, in file order:
    drained −2 is stored as 4294967294 by `Actor::SetStat` and passes — quirk
    kept. The multiplier is normally seeded by `CreateDerivedStatsBG`
    (`Actor.cpp:10468–10531`): a thief's level indexes row 0 of `backstab.2da`
-   (`QueryFieldUnsigned(0, level)` at `:10511`, then a cap of 5 at `:10517`), a
-   swashbuckler is pinned to 1 (`:10501`) and the result lands in `BaseStats` at
-   `:10531`. BG2:EE ships that table (5 rows; `THIEF` = 1,2,2,2,2,3,…), so a
+   (`QueryFieldUnsigned(0, min(level, GetColumnCount()))` at `:10510–10511`,
+   cap at `:10515`, `(level + 7) / 4` fallback at `:10513`), a swashbuckler is
+   pinned to 1 (`:10501`) and the result lands in `BaseStats` at `:10531`.
+   [progression](progression.md#xp-awards-and-level-up) owns that seeding law
+   and pins it; here only the consumer matters. BG2:EE ships that table (5 rows; `THIEF` = 1,2,2,2,2,3,…), so a
    2nd-level thief already has 2 and the invisible-attacker limb is live rather
    than synthetic. Op 263 BackstabModifier is the dedicated effect
    (`FXOpcodes.cpp:7261–7272`: `STAT_MOD(IE_BACKSTABDAMAGEMULTIPLIER)` →

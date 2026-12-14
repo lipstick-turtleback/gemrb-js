@@ -20,7 +20,7 @@ if actor:
     else: casting_time -= (int) Modified[IE_MENTALSPEED]        # :1373 signed
     casting_time = Clamp(casting_time, 0, 10)                   # :1375
 duration = uint32(casting_time * round_size) / 10               # :1379
-if instant: duration = 0                                        # :1382
+if instant: duration = 0                                        # :1380–1382
 ```
 
 - **Mental speed** (`IE_MENTALSPEED`, stat 77) is subtracted **signed**: a

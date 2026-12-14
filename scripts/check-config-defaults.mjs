@@ -77,6 +77,40 @@ export function structDefaults(text) {
 }
 
 /**
+ * The members the struct *declares*, including the ones it declares **without** an in-class
+ * initialiser (`path_t SavePath;`). Those four have no default to compare — C++ leaves them
+ * indeterminate and GemRB assigns them from `gemrb.cfg` — so `structDefaults` cannot see them
+ * and calling them "port-only" blamed the port for a field the oracle has.
+ * @param {string} text header source
+ * @returns {Set<string>} member names
+ */
+export function structDeclarations(text) {
+	const start = text.indexOf("struct CoreSettings");
+	if (start < 0) return new Set();
+	const open = text.indexOf("{", start);
+	let depth = 0;
+	let end = open;
+	for (; end < text.length; end++) {
+		if (text[end] === "{") depth++;
+		else if (text[end] === "}") {
+			depth--;
+			if (depth === 0) break;
+		}
+	}
+	const body = text
+		.slice(open, end)
+		.replaceAll(/\/\*[\s\S]*?\*\//g, " ")
+		.replaceAll(/\/\/[^\n]*/g, " ");
+	const out = new Set();
+	for (const match of body.matchAll(
+		/^\t[A-Za-z_][\w:<>,\s*&]*?\s+([A-Za-z_]\w*)\s*(?:=[^;]*)?;/gmu,
+	)) {
+		out.add(match[1]);
+	}
+	return out;
+}
+
+/**
  * The `this.NAME = value;` defaults of the port's constructor.
  * @param {string} text JS source
  * @returns {Map<string, string>}
@@ -95,9 +129,16 @@ export function constructorDefaults(text) {
  * @param {Map<string, string>} port
  * @returns {{ missing: string[], mismatch: { field: string, oracle: string, port: string }[], extra: string[] }}
  */
-export function compareDefaults(oracle, port) {
+export function compareDefaults(oracle, port, declared = new Set()) {
 	const missing = [];
 	const mismatch = [];
+	const unset = [];
+	for (const field of declared) {
+		if (oracle.has(field)) continue;
+		// Declared upstream without an initialiser: there is no default to compare, but the
+		// field still exists upstream, so the port must set one.
+		if (!port.has(field)) unset.push(field);
+	}
 	for (const [field, value] of oracle) {
 		if (ALLOWED.has(field)) continue;
 		if (!port.has(field)) {
@@ -108,8 +149,8 @@ export function compareDefaults(oracle, port) {
 			mismatch.push({ field, oracle: value, port: port.get(field) });
 		}
 	}
-	const extra = [...port.keys()].filter((field) => !oracle.has(field));
-	return { missing, mismatch, extra };
+	const extra = [...port.keys()].filter((field) => !oracle.has(field) && !declared.has(field));
+	return { missing, mismatch, extra, unset };
 }
 
 /**
@@ -137,12 +178,18 @@ function main() {
 		console.log(`check-config-defaults: oracle checkout absent (${ORACLE_FILE}) — skipped`);
 		return;
 	}
-	const oracle = structDefaults(readFileSync(oraclePath, "utf8"));
+	const header = readFileSync(oraclePath, "utf8");
+	const oracle = structDefaults(header);
+	const declared = structDeclarations(header);
 	const port = constructorDefaults(readFileSync(join(ROOT, PORT_FILE), "utf8"));
-	const { missing, mismatch, extra } = compareDefaults(oracle, port);
+	const { missing, mismatch, extra, unset } = compareDefaults(oracle, port, declared);
 	console.log(
-		`check-config-defaults: ${oracle.size} oracle field(s), ${port.size} in the port, ${ALLOWED.size} allowlisted, ${missing.length} missing, ${mismatch.length} mismatch, ${extra.length} port-only`,
+		`check-config-defaults: ${oracle.size} oracle field(s), ${declared.size - oracle.size} declared without a default, ${port.size} in the port, ${ALLOWED.size} allowlisted, ${missing.length} missing, ${mismatch.length} mismatch, ${extra.length} port-only`,
 	);
+	for (const field of unset)
+		console.error(
+			`  ${field}: declared upstream without an initialiser, not set in the constructor`,
+		);
 	for (const field of missing) console.error(`  ${field}: in the struct, not in the constructor`);
 	for (const row of mismatch) {
 		console.error(`  ${row.field}: oracle ${row.oracle} vs port ${row.port}`);

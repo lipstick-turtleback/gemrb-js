@@ -2,6 +2,8 @@
 // Filesystem audit: compare the ported engine tree against the GemRB C++ source
 // tree by file name, reporting ported / missed / extra files. Writes
 // docs/engine/filesystem-audit.md. Run: node scripts/port-filesystem-audit.mjs
+// (or `npm run port:audit`); `--check` compares the committed page instead of
+// writing it and fails when they differ.
 //
 // Matching: a GemRB source file (core/<rel>.cpp or plugins/<rel>.cpp, and its .h)
 // is "ported" when the engine has a .js at the same relative path, or a .js with
@@ -10,11 +12,13 @@
 // header-only ports, or splits). Video/audio/movie modules are flagged deferred
 // (owner: videos skipped, sound deferred).
 
-import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { comparable } from "./table-compare.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const check = process.argv.includes("--check");
 const GEMRB = join(root, "_blobs_/gemrb-master/gemrb");
 const ENGINE = join(root, "packages/engine/src");
 
@@ -178,8 +182,20 @@ for (const { cpp, js } of pluginPorted)
 L.push("");
 
 const out = join(root, "docs/engine/filesystem-audit.md");
-writeFileSync(out, L.join("\n"));
-console.log(`wrote ${relative(root, out)}`);
+const output = L.join("\n");
+if (check) {
+	// The committed page was formatted by prettier, the generated one is raw, so the
+	// comparison goes through table-compare: prose must match exactly, a table row is a
+	// sequence of cell texts, and padding is dropped on both sides.
+	if (!existsSync(out) || comparable(readFileSync(out, "utf8")) !== comparable(output))
+		throw new Error(
+			"Filesystem audit is stale: docs/engine/filesystem-audit.md. Run npm run port:audit.",
+		);
+	console.log("filesystem audit: up to date");
+} else {
+	writeFileSync(out, output);
+	console.log(`wrote ${relative(root, out)}`);
+}
 console.log(
 	`core: ${corePorted.length}/${gemrbCoreCpp.length} ported, ${coreMissed.length} missed, ${coreExtra.length} extra`,
 );

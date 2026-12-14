@@ -13,7 +13,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 - **Realistic structural coverage:** **93.7%** (133,771 / 142,756 must-port LOC).
 - **Remaining structural work:** **8,985 LOC** across 47 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
-- **Open verification findings:** **20 rows** (0 P0 · 0 P1 · 2 P2 · 5 P3 · 13 P4) across 7 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Open verification findings:** **20 rows** (0 P0 · 0 P1 · 2 P2 · 6 P3 · 12 P4) across 9 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -402,7 +402,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**20 open rows** (0 P0 · 0 P1 · 2 P2 · 5 P3 · 13 P4) across 7 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**20 open rows** (0 P0 · 0 P1 · 2 P2 · 6 P3 · 12 P4) across 9 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 

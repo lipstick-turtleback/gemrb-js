@@ -1,6 +1,6 @@
 # Script variables and quest state
 
-[Executable tests](../../../tests/scripting/variables.test.js)
+[Executable tests](../../../tests/scripting/variables.test.js) · [GAM record fixture](../../../tests/persistence/save-files.variables.test.js)
 
 [Specification](../index.md) · [Script compiler](bcs-interpreter.md) · [Dispatch](action-queue.md) · [Timers](script-timers.md) · [Save files](../persistence/save-files.md)
 
@@ -166,7 +166,9 @@ A zero count requests initial values for GLOBAL, the map's reference or enabled 
 
 Write using the order list and the current value for each key. The GAM global writer first removes whitespace from up to 32 source bytes via MakeVariable. It restores a space for the special PST dictionary key in GAMImporter.cpp:749–754. ARE and kill-variable output skip that conversion. For example, two distinct global keys `A B` then `AB` with values 3 then 4 serialize as two AB rows. Reading both rows assigns 4 to a single key. This collision is derived from GemRB source. The [port writer](../../../../packages/engine/src/plugins/GAMImporter/GAMImporter.js) preserves the space in A B, and applies the PST dictionary exception to kill variables as well. See [SVAR-2 and SVAR-3](../../found-issues.md).
 
-**Binary fixture.** Take five keys KEY0 through KEY4 with words 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff. Write a GAMEV2.0 with those globals. Read the section pointer at 0x38 and count 5 at 0x3c. Expect 420 bytes at the pointer. Relative bytes 292 through 295 hold 00 00 00 80 for KEY3. The same five ARE variables in order give an identical 420-byte block. Compare the entire block, including zero padding. An advertised fifth row with only 419 available bytes fails the bounds check.
+**Binary fixture.** Take five keys KEY0 through KEY4 with words 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff. Write a GAMEV2.0 with those globals. Read the section pointer at 0x38 and count 5 at 0x3c. Expect 420 bytes at the pointer. Relative bytes 292 through 295 hold 00 00 00 80 for KEY3. The same five ARE variables in order give an identical 420-byte block. Compare the entire block, including zero padding. An advertised fifth row with only 419 available
+bytes fails the bounds check. The [GAM record fixture](../../../tests/persistence/save-files.variables.test.js)
+writes exactly this five-key block and reads it back.
 
 ### Actor locals
 

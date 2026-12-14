@@ -28,17 +28,17 @@ reverb on map change (`Game.cpp:899`). Concrete drivers are plugins: `SDLAudio`
 
 ## 2. Port map (who owns what here)
 
-| GemRB piece                                                                                                                      | This repo                                                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/Audio/*` (AudioBackend contract, Playback, Ambient(Mgr), SpatialMonitor, MusicLoop, BufferCache, Settings, PlaybackConfig) | `packages/engine/src/core/Audio/*.js` — 1:1 port, platform-free                                                                                      |
-| `core/SoundMgr.h`, `core/MusicMgr.h`                                                                                             | `packages/engine/src/core/SoundMgr.js`, `MusicMgr.js`                                                                                                |
-| `plugins/{WAV,ACM,OGG}Reader`                                                                                                    | `packages/engine/src/plugins/*Reader/` (OGG decode = host seam; browser `decodeAudioData`)                                                           |
-| `plugins/SDLAudio/*`                                                                                                             | `packages/engine/src/plugins/SDLAudio/{SDLAudio.js,ChannelManager.js,RingBuffer.js}` — ported (`Readiness: 100%`) against the `Mix_*` API            |
-| `plugins/NullSound/*`                                                                                                            | `packages/engine/src/plugins/NullSound/NullSound.js` — ported (`Readiness: 100%`), the driver boot installs when no device exists                    |
-| `plugins/OpenALAudio/*`                                                                                                          | `packages/engine/src/plugins/OpenALAudio/OpenALAudio.js` — the one audio plugin marked **replaced** (stub)                                           |
-| the SDL_mixer library itself                                                                                                     | `packages/sdl/src/SDL_mixer.js` (`Mix_PlayChannel`/`Mix_Volume`/`Mix_VolumeChunk`/`Mix_FadeOutChannel`/`Mix_SetPosition`/channel reservation)        |
-| `Interface::AudioDriver`                                                                                                         | `setAudioDriver(...)` in `packages/engine/src/boot.js` — `initAudioDriver` builds `SDLAudioBackend` from the host audio API, or `NullSound` headless |
-| the browser's audio device                                                                                                       | `packages/platform-web/src/sdl-audio.js` (`createSDLAudio`): a Web Audio `ScriptProcessorNode` as SDL's device, 22050 Hz, one output gain at 25%     |
+| GemRB piece                                                                                                                      | This repo                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/Audio/*` (AudioBackend contract, Playback, Ambient(Mgr), SpatialMonitor, MusicLoop, BufferCache, Settings, PlaybackConfig) | `packages/engine/src/core/Audio/*.js` — 1:1 port, platform-free                                                                                                                              |
+| `core/SoundMgr.h`, `core/MusicMgr.h`                                                                                             | `packages/engine/src/core/SoundMgr.js`, `MusicMgr.js`                                                                                                                                        |
+| `plugins/{WAV,ACM,OGG}Reader`                                                                                                    | `packages/engine/src/plugins/*Reader/` (OGG decode = host seam; browser `decodeAudioData`)                                                                                                   |
+| `plugins/SDLAudio/*`                                                                                                             | `packages/engine/src/plugins/SDLAudio/{SDLAudio.js,ChannelManager.js,RingBuffer.js}` — the driver, against the `Mix_*` API                                                                   |
+| `plugins/NullSound/*`                                                                                                            | `packages/engine/src/plugins/NullSound/NullSound.js` — the driver boot installs when no device exists                                                                                        |
+| `plugins/OpenALAudio/*`                                                                                                          | `packages/engine/src/plugins/OpenALAudio/OpenALAudio.js` — a metadata-only stub (8 lines: the header comment, no implementation); no host installs it, and GemRB's OpenAL driver has no port |
+| the SDL_mixer library itself                                                                                                     | `packages/sdl/src/SDL_mixer.js` (`Mix_PlayChannel`/`Mix_Volume`/`Mix_VolumeChunk`/`Mix_FadeOutChannel`/`Mix_SetPosition`/channel reservation)                                                |
+| `Interface::AudioDriver`                                                                                                         | `setAudioDriver(...)` in `packages/engine/src/boot.js` — `initAudioDriver` builds `SDLAudioBackend` from the host audio API, or `NullSound` headless                                         |
+| the browser's audio device                                                                                                       | `packages/platform-web/src/sdl-audio.js` (`createSDLAudio`): a Web Audio `ScriptProcessorNode` as SDL's device, 22050 Hz, one output gain at 25%                                             |
 
 This mirrors the video split (SDLVideo plugin ↔ canvas `VideoService`), so the
 web adapter is the browser's "SDL driver" — not a deviation (rule 13/14).
@@ -115,13 +115,13 @@ RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources g
   (SDL sets absolute pan/distance per call), which matters because SDL_mixer
   drops effects when a channel restarts.
 
-## 4. The r1625 work list — what landed and what did not
+## 4. The r1625 work list, and what became of it
 
-Source: wave-5 audit `grb-tmp/audit-audio2.md` + map audit M5. The list was
-written as a plan; the status below is the truth as of this read, so nobody
-re-plans the same items.
+Source: wave-5 audit `grb-tmp/audit-audio2.md` + map audit M5. The list is closed: what it
+added is part of the law above, and what it asked for beyond that the design superseded.
+It is recorded here so nobody re-plans the same items.
 
-**Landed:**
+**What the plan added (law above now):**
 
 - **A9** — `core/Audio/Ambient.js` `getTotalGain`/`getTotalPitch` apply the C++
   unsigned wraps (`return g & 0xffff` for the `ieWord` law, `Ambient.cpp:13–21`;
@@ -135,7 +135,7 @@ re-plans the same items.
   boot factory: `ChannelManager.init(SDL, 24, 1)` + `CreatePlaybackSource`'s
   reserved-channel refusal and housekeeping.
 
-**Not landed, and no longer the plan:**
+**What the plan asked for and the design superseded:**
 
 - Items 6, 8–12 assume a `boot.js` factory (`createHostAudioBackend`) and a
   `packages/platform-web/src/audio.js` host adapter with its own `setPosition` /
@@ -144,8 +144,10 @@ re-plans the same items.
   (`packages/platform-web/src/sdl-audio.js`), with the mixer laws living in
   `@grb/sdl`. Mixer behaviour the plan wanted to add per host is therefore
   already covered once, for both hosts, in `packages/sdl/src/SDL_mixer.js`.
-- The planned `packages/engine/test/r1625-audio-polish.test.js` was never
-  written. The laws that _did_ land are pinned by
+- The plan's `packages/engine/test/r1625-audio-polish.test.js` **was** written: it pins
+  A9 and A8 (the two unsigned wraps, the `fmt` zero-fill), and its driver-seam pins
+  (A2/A3/A5) moved to `r1698-sdl-audio.test.js` when the literal `SDLAudio` port landed.
+  The rest of the landed law is pinned by
   [the executable test](../../../tests/presentation/audio.test.js) (volume
   composition, the position formula, the fade, the reserved channel) and by
   `packages/engine/test/audio-*.test.js` for the abstract contract.

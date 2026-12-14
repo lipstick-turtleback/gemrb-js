@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`, `core/Actor.cpp`
 (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -534,12 +534,17 @@ Reachability therefore has to be measured on the _registered name set_, not on t
   the matching builder, with the same `EFFECT_*` flags;
 - names upstream _comments out_ are correct to omit — currently `Cure:ImprovedInvisible`
   (`FXOpcodes.cpp:496`) and `PreventAISlowDown` (`IWDOpcodes.cpp:260`);
-- the port must not invent names upstream never declares (verified: the port's name set is a
-  strict subset of upstream's for all three plugins).
+- the port must not invent names upstream never declares — the port's name set is the _same_ set
+  upstream declares for each of the three plugins, not a subset, and the `EFFECT_*` flag word
+  agrees name for name. The fixture measures the sets; the generated report carries the counts
+  ([effect-opcode coverage](../../port-status.md)).
 
-`test/r1514-iwdopcodes-registration.test.js` pins the FX/IWD side by binding through
-`OpcodeRegistry.init` — the real path, which `error()`s on an unregistered name — so deleting a
-registration fails the test. The last two PST names landed in r1516/r1517: `TintScreen` (0xc3,
+[`effects.names.test.js`](../../../tests/magic/effects.names.test.js) measures all three arms from
+the vendored files — every live `EffectDesc(...)` row against the builder's name and `flags`, with
+the `EFFECT_*` numbers written as literals from `EffectQueue.h:145–154` so a renumbered port
+constant cannot make it agree with itself. `test/r1514-iwdopcodes-registration.test.js` remains the
+narrower binding pin: four IWD2 names bound through `OpcodeRegistry.init`, the real path, which
+`error()`s on an unregistered name. The last two PST names landed in r1516/r1517: `TintScreen` (0xc3,
 `PSTOpcodes.cpp:447–597`) and `Overlay` (0xc9, `:745–1018`), pinned by
 `test/r1516-pst-tint-screen.test.js` and `test/r1517-pst-overlay.test.js`.
 

@@ -5,7 +5,8 @@
 // alone, a zero-length read that is not an error), MemoryStream.cpp:59–82's Seek END
 // subtraction, the ReadLine law of DataStream.cpp:110–146 (EOF, the final unterminated
 // line, CRLF, a lone CR peeked back, tab→space, a limit of L−1 bytes, the unsigned
-// `maxlen − 1` when the limit is zero), and the two text readers' table boundaries.
+// `maxlen − 1` when the limit is zero). The two readers' table boundaries live in
+// 2da-format.tables.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -165,70 +166,6 @@ test("a bare CR as the last byte is a terminator, not an empty final line", () =
 	// A CR that ends a row inside the data behaves the same way.
 	const inner = stream("a\rb\r");
 	assert.deepEqual([inner.readLine(), inner.readLine(), inner.readLine()], ["a", "b", null]);
-});
-
-test("both text readers drop an empty final row and keep a label-only last row", () => {
-	// 2DAImporter.cpp:41–47,56–75 with ReadLine's Error terminator: a trailing newline is one
-	// terminator, not a second line; an empty line is skipped; a label with no space is a row
-	// with no cells; the header width never pads storage.
-	const table = parse2da("2DA V1.0\n0\nA B\nr1 1 2\nr2\n\n", "T");
-	assert.deepEqual(
-		[table.rowNames, table.rowValues],
-		[
-			["r1", "r2"],
-			[["1", "2"], []],
-		],
-	);
-	assert.deepEqual(table.queryField(1, 0), "0", "a row with no cells reads the default");
-	const crlf = parse2da("2DA V1.0\r\n0\r\nA B\r\nr1 1 2\r\n", "T");
-	assert.deepEqual(
-		[crlf.rowNames, crlf.rowValues],
-		[["r1"], [["1", "2"]]],
-		"CRLF is one terminator",
-	);
-	const loneCr = parse2da("2DA V1.0\r0\rA B\rr1 1 2\r", "T");
-	assert.deepEqual(
-		[loneCr.rowNames, loneCr.rowValues],
-		[["r1"], [["1", "2"]]],
-		"CR-only splits too",
-	);
-
-	// The same three shapes through the IDS reader (its own tab/CR/probe divergences are
-	// pinned in ids-symbols.test.js; this only fixes the end-of-table behaviour).
-	assert.deepEqual(parseIds("1 One\n2 Two\n", "T").pairCount, 2);
-	assert.deepEqual(parseIds("1 One\n2 Two", "T").pairCount, 2);
-	assert.deepEqual(parseIds("1 One\n\n", "T").pairCount, 1);
-	assert.deepEqual(parseIds("", "T").pairCount, 0);
-});
-
-test("a table truncated before its column line: the port has no labels, the oracle reuses the last line", () => {
-	// Divergence (ledger TBLR-4), recorded on the page and never reached by the four installed
-	// trees: 2DAImporter.cpp:23–24 allocates `line` before the first read and ReadLine only
-	// clears it after its `Pos >= size` test (DataStream.cpp:112–116), so at EOF the buffer
-	// keeps the *previous* line. A file truncated after its default line therefore takes its
-	// column names from that default line. The port's readLine returns null and the caller
-	// substitutes "".
-	const truncated = parse2da("2DA V1.0\n0\n", "T");
-	assert.deepEqual(
-		[truncated.version, truncated.defaultValue, truncated.columns, truncated.rowCount],
-		["2DA V1.0", "0", [], 0],
-		"JS: no column labels (the C++ would report ['0'])",
-	);
-	const signatureOnly = parse2da("2DA V1.0\n", "T");
-	assert.deepEqual(
-		[signatureOnly.defaultValue, signatureOnly.columns],
-		["", []],
-		"JS: no default either",
-	);
-	const empty = parse2da("", "T");
-	assert.deepEqual([empty.columns, empty.rowCount], [[], 0]);
-	// A whole table with a star default: DataStream read of the last cell never overruns.
-	const star = parse2da("2DA V1.0\n*\nA\nr *\n", "T");
-	assert.deepEqual(
-		[star.queryField(0, 0), star.columnCountHeader],
-		["*", 1],
-		"a null default line stays empty",
-	);
 });
 
 test("DataStream's abstract surface refuses instead of reading", () => {

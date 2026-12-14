@@ -267,8 +267,8 @@ miss is reported once, `ChangeMap` enters the destination and centers, same-area
 probes `grb-tmp/probe-boot-travel.mjs` and
 `grb-tmp/probe-boot-batch-travel.mjs` revalidated the live EE view swap both
 ways, area-local NPC deferral/resume, and `MoveGlobalsTo`, `ExitPocketPlane`
-and `RestorePartyLocations`, including forced uncached return trips. The 28
-focused travel/escape tests pass. `TeleportParty` remains headless-only because
+and `RestorePartyLocations`, including forced uncached return trips. The focused
+travel/escape tests cover those paths. `TeleportParty` remains headless-only because
 BG2:EE does not expose the action symbol. The forced AR0603 probe completed
 preparation, map load, party transfer and selection, but headless Chromium then
 stopped delivering animation frames while every host suspension gate was clear

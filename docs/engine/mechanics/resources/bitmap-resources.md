@@ -25,7 +25,7 @@ window's background flag is set
   - **decompression** — `MOSCV1` (and `BAMCV1`) go through `DecompressStream`
     (`MOSImporter.cpp:13–21`, `BAMImporter.cpp:24–33`, `Plugin.h:46–57`) → `ZLibManager`; the
     port falls back to the installed zlib codec (`setZLibCodec`, wired at boot) and treats a
-    caller's `compression` option as an override. Before round 1512 `parseMosSync` threw
+    caller's `compression` option as an override. `parseMosSync` used to throw
     "needs a CompressionService" for callers that did not thread one — of the retail
     install's 617 MOS files only 24 are `MOSCV1` containers — 431 are `MOS V1`
     and 162 `MOS V2` — so the zlib fallback covers those 24, and the V1/V2
@@ -62,7 +62,7 @@ window's background flag is set
   `compression`/`inflate` option is only an override. Requiring every caller to
   thread the service left retail EE tilesets decoding to nothing: `AR0600`'s nine
   PVRZ pages failed with "unsupported file format" and the whole floor composed
-  blank until round 1510.
+  blank until the boot wiring above landed.
 
 The JavaScript importer returns RGBA bytes to its caller. It reports a missing
 page or an out-of-bounds rectangle as an import error so the host can log the
