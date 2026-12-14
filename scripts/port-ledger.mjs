@@ -15,6 +15,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { lineCount } from "./line-count.mjs";
 import { loadManifest, saveManifest } from "./manifest-io.mjs";
 import { censusFile } from "./port-depth.mjs";
 
@@ -250,7 +251,7 @@ for (const root of roots) {
 	for (const abs of walk(base)) {
 		const rel = relative(ORACLE, abs).split("\\").join("/");
 		const text = readFileSync(abs, "utf8");
-		const loc = text.split("\n").length;
+		const loc = lineCount(text);
 		totalLoc += loc;
 		const rule = ruleFor(rel);
 		const rec = {

@@ -9,7 +9,7 @@
 	},
 	"files": {
 		"core/EffectQueue.cpp": {
-			"loc": 2521,
+			"loc": 2520,
 			"functions": 85,
 			"kind": "port",
 			"wave": 1,
@@ -40,7 +40,7 @@
 			"portPercent": 99
 		},
 		"core/EffectQueue.h": {
-			"loc": 388,
+			"loc": 387,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -58,7 +58,7 @@
 			"portPercent": 87
 		},
 		"core/Game.cpp": {
-			"loc": 2622,
+			"loc": 2621,
 			"functions": 101,
 			"kind": "port",
 			"wave": 5,
@@ -110,7 +110,7 @@
 			"portPercent": 99
 		},
 		"core/Game.h": {
-			"loc": 508,
+			"loc": 507,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
@@ -132,7 +132,7 @@
 			"portPercent": 88
 		},
 		"core/GameData.cpp": {
-			"loc": 1115,
+			"loc": 1114,
 			"functions": 51,
 			"kind": "port",
 			"wave": 1,
@@ -159,12 +159,12 @@
 			"round": 1949,
 			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups + ReadResRefTable/GetFist/GetAreaAlias/ReadSpellProtTable/GetSpellProt + itemsnd family ReadItemSounds/GetItemSound/GetSwingCount + GetItemUse + color palette PreloadColors/GetColor/ModifyColor ported; shared translateStat helper extracted. Remainder: LoadCreature + animation/sprite/factory (host presentation) + monk table reader. AbilityTables loader (ReadAbilityTable) + GetStrength/Dexterity/Constitution/Intelligence/Charisma/Lore/WisdomBonus ported (Interface.cpp:75-163,3955-4041, r574). ReadResRefTable, GetFist, GetAreaAlias, ReadSpellProtTable/GetSpellProt (GameData.cpp:620,791,689,643,660, r660). ReadItemSounds/GetItemSound/GetSwingCount/GetItemUse (GameData.cpp:412,431,456,962, r661). PreloadColors/GetColor/ModifyColor (GameData.cpp:999,1010,1019, r671). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): getPolymorphStats (polystat.2da). · r936: GetPalette builds Palette(true) + im.GetPalette(256, pal); getImageMgr was never wired, so every named palette was null. · r937: GetVEFObject ported (VEF / 2DA / lone VVC) + Exists/GetResourceStream; the service it asked was never set. · r942: GetStore builds a Store from the STO record (was the raw record: RemoveStoreItem crashed); host barter shares the cached Store. · r947: owns SrcManager (GameData.h:263). · r949: GetItem silent reaches the resource cache; ResolveRandomItem logs bad entries; log service. · r952: ResolveRandomItem reports the existing ten-hop limit (Interface.cpp:3473). · r982: SaveStore/SaveAllStores write the STO into CachePath and evict it; the next GetStore rereads it. Boot wires the BAM factory for authored inventory icons, world ground icons, and paperdolls (GameData.cpp:284–360). · r1265 (verified): GetCreature preserves the ActorMgr PartySlot seam; GetFactoryResource empty/cache/BAM/BMP/unsupported branches, GetFactoryResourceAs delegation, and AddFactoryResource construction/registration are pinned in gamedata.test.js and bam.test.js. r1455: translateStat logs 'Cannot translate symbol: {}' and returns ~0 (0xffffffff) on unknown names exactly like Interface.cpp:4167–4169 (callers' >=MAX_STATS guards then report it); SaveStore failure limbs error() verbatim (:382–399; plugin-holder limb dead — putStore is direct). Pinned in r1949-savestore-forget.test.js. r1949 (LB-1 re-baseline from audit-gamedata-2026-12-06.md plus a fresh flag read): the two flags left are the two documented folds — GetEffect :211-235 (the GetResourceStream + PluginHolder + Open plumbing is the loadEffect seam; the cache keeps the original and every caller gets a clone, exactly upstream's copy-before-cache at :232-234) and GetSpecialSpell :717-747 (the splspec load folded into getSpecialSpells, including upstream's -1-after-failure vs 0-on-first-failure asymmetry and the empty-table re-load quirk; the static ignore latch is per instance, same deviation class as InfoPoint's usePointFlag). SaveStore :378-403 was read line by line and produced the round's one fix, GD-1: the host-side parsed-STO invalidation is the forgetStore seam and its absence was skipped silently — now logged (r1949-savestore-forget.test.js). Its remaining branch ratio (3 vs 5) is honest spelling: the dead plugin-holder limb is documented at the body and the Create/PutStore failures are try/catch, which the census does not count as branches. Depth census core/GameData.cpp: 51 rows, 0 unresolved, depth 61.3 % of the file's 65.0 % body-LOC ceiling (725 body LOC of 1115) = 94.3 % of reachable. portPercent 70 -> 99 (schema ceiling for partial, LB-4).",
 			"purpose": "Cached game resource access and table-driven engine rules.",
-			"depthPercent": 61.3,
+			"depthPercent": 61.4,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"core/GameData.h": {
-			"loc": 272,
+			"loc": 271,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -180,7 +180,7 @@
 			"portPercent": 58
 		},
 		"core/GameScript/GameScript.cpp": {
-			"loc": 2405,
+			"loc": 2404,
 			"functions": 15,
 			"kind": "port",
 			"wave": 4,
@@ -213,7 +213,7 @@
 			"portPercent": 99
 		},
 		"core/GameScript/GameScript.h": {
-			"loc": 1457,
+			"loc": 1456,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -233,7 +233,7 @@
 			"portPercent": 92
 		},
 		"core/GUI/GameControl.cpp": {
-			"loc": 2931,
+			"loc": 2930,
 			"functions": 89,
 			"kind": "port",
 			"wave": 7,
@@ -259,12 +259,12 @@
 				"packages/engine/test/r1821-gamecontrol-pulsate-border.test.js"
 			],
 			"round": 1958,
-			"depthPercent": 65.8,
+			"depthPercent": 65.9,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"core/GUI/GameControl.h": {
-			"loc": 260,
+			"loc": 259,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -279,7 +279,7 @@
 			"portPercent": 60
 		},
 		"core/Interface.cpp": {
-			"loc": 4292,
+			"loc": 4291,
 			"functions": 156,
 			"kind": "port",
 			"wave": 5,
@@ -359,7 +359,7 @@
 			"portPercent": 99
 		},
 		"core/Interface.h": {
-			"loc": 755,
+			"loc": 754,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
@@ -376,7 +376,7 @@
 			"portPercent": 44
 		},
 		"core/Inventory.cpp": {
-			"loc": 2237,
+			"loc": 2236,
 			"functions": 91,
 			"kind": "port",
 			"wave": 1,
@@ -407,7 +407,7 @@
 			"portPercent": 99
 		},
 		"core/Inventory.h": {
-			"loc": 373,
+			"loc": 372,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -423,7 +423,7 @@
 			"portPercent": 57
 		},
 		"core/Map.cpp": {
-			"loc": 3518,
+			"loc": 3517,
 			"functions": 148,
 			"kind": "port",
 			"wave": 5,
@@ -469,7 +469,7 @@
 			"portPercent": 99
 		},
 		"core/Map.h": {
-			"loc": 647,
+			"loc": 646,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
@@ -494,7 +494,7 @@
 			"portPercent": 68
 		},
 		"core/PathFinder.cpp": {
-			"loc": 1035,
+			"loc": 1034,
 			"functions": 27,
 			"kind": "port",
 			"wave": 8,
@@ -516,7 +516,7 @@
 			"portPercent": 99
 		},
 		"core/PathFinder.h": {
-			"loc": 456,
+			"loc": 455,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -534,7 +534,7 @@
 			"portPercent": 80
 		},
 		"core/Projectile.cpp": {
-			"loc": 2258,
+			"loc": 2257,
 			"functions": 67,
 			"kind": "port",
 			"wave": 6,
@@ -548,12 +548,12 @@
 			],
 			"round": 1957,
 			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState. AddTrail/BendPosition/CreateAnimations/CreateCompositeAnimation/CreateIteration/CreateOrientedAnimations/Draw/DrawChildren/DrawExplosion/DrawLine/DrawPopping/DrawTravel/DrawingRegion/GetPaletteCopy/GetSmokeAnim/GetTarget/ProcessEffects/SecondaryTarget/SetEffectsCopy/SetupPalette/SetupWall/SpawnChild/SpawnFragment mechanically translated (unverified, r680); Setup/DoStep/Payload later stages CENSUS r863 genuine gaps: GetCastingOffset, GetEllipseOffset, GetEllipseSize. r865 mechanical-copy (owner directive, unverified): ported GetStartOffset (Projectile.cpp:2193) and its static helpers GetCastingOffset (2109, GA_BIGBAD hardcoded offsets mirrored across N–S), GetEllipseOffset (2171, 2·sqrt(a·b/(a+b)) int math), GetEllipseSize (2180, circle-size ellipse; touch multiplier is a host input seam, headless 1.1). Replaces the former host-seam stub; sanity-checked across orientations + BIGBAD/PST/null. r920 boot-combat (verified): Setup (215–338, raster/audio limbs as seams), DoStep (681–792, pixel-path stepping + 2× slowdown + interpolation), Payload (411–493, effect application via ProcessEffects + AddAllEffects), ApplyDefault (518–526) ported — the travel/damage state machine is live; services ctor seam added; nextTarget attaches path.currentStep. Pinned end-to-end by boot-combat.test.js (attack projectile flies, fx_damage lands, death finalizes). r924: getNextExplosionState now calls SecondaryTarget (Projectile.cpp:1757) — area projectiles apply effects; nextTarget copies the Destination Point by value. · r922 (draw-move milestone 2): Setup calls CreateAnimations (:45–70); Draw(viewport) phase dispatch (:1409–1441) ported as drawView; the Format().Bpp read fixed. · r935: PTF_LIGHT builds its light via CreateLight (:324); the boot hook was a null stub. · r936: PEF_TINT StaticTint from PAL32, PTF_COLOUR SetupPalette/SetupPaperdollColours, GetPaletteCopy copies, AddTrail PALSIZE 32; GetPalette/GetPalette32 wired. · r937: SetupWall builds GemPolygon (was {verts}, PointIn threw); GetSmokeAnim reaches the avatar statics. · r939: dice-count AoE target count rolls through core->Roll (was 0). · r1203: MissileSound/UpdateSound/ExplosionSound canonical audio path pinned; StopSound fixed to upstream (:528-533 stop-only — pointer and SOUND2 stay). r1957 (LB-1 re-baseline from audit-projectile-2026-12-06.md): 71 rows, 0 unresolved, 0 folded, total missing depth 11 points, depth 64.8 % of a 65.3 % ceiling = 99.2 % of reachable — the closest to complete of any LB-1 file. Its one flag is the documented SetTarget overload merge (:835-839 is the two-line free function the class method replaces; recording both spans is the audit's r1778 note). The three rows that carry any gap were re-read: UpdateChildren (:1443-1453, 8 points) is `children.filter(c => { c.update(); return c.isStillIntact(); })`, exactly upstream's update-then-erase loop (the MS-1 scan-body bias scores its 0 branches against upstream's 2); GetEllipseOffset (:2171-2177, 3 points) keeps the integer arithmetic — `2 * trunc(sqrt(trunc(a*b/c)))` is C++'s `a*b/c` int division plus the `static_cast<int>` of the sqrt; and the ctor (:36-43) pairs with the 71-LOC JS constructor because class fields carry the defaults. portPercent 94 -> 99 (schema ceiling for partial, LB-4).",
-			"depthPercent": 64.8,
+			"depthPercent": 64.9,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"core/Projectile.h": {
-			"loc": 459,
+			"loc": 458,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -567,7 +567,7 @@
 			"portPercent": 80
 		},
 		"core/Scriptable/Actor.cpp": {
-			"loc": 11905,
+			"loc": 11904,
 			"functions": 295,
 			"kind": "port",
 			"wave": 2,
@@ -674,7 +674,7 @@
 			"portPercent": 99
 		},
 		"core/Scriptable/Actor.h": {
-			"loc": 1116,
+			"loc": 1115,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -704,7 +704,7 @@
 			"portPercent": 68
 		},
 		"core/Scriptable/Container.h": {
-			"loc": 66,
+			"loc": 65,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -718,7 +718,7 @@
 			"portPercent": 85
 		},
 		"core/Scriptable/Door.cpp": {
-			"loc": 389,
+			"loc": 388,
 			"functions": 25,
 			"kind": "port",
 			"wave": 2,
@@ -737,12 +737,12 @@
 				"packages/engine/test/r1951-door-blocked-open.test.js",
 				"packages/engine/test/are-write.test.js"
 			],
-			"depthPercent": 54.2,
+			"depthPercent": 54.4,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"core/Scriptable/Door.h": {
-			"loc": 121,
+			"loc": 120,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -755,7 +755,7 @@
 			"portPercent": 75
 		},
 		"core/Scriptable/Highlightable.cpp": {
-			"loc": 320,
+			"loc": 319,
 			"functions": 12,
 			"kind": "port",
 			"wave": 2,
@@ -770,12 +770,12 @@
 				"packages/engine/test/r1946-highlightable-traps.test.js"
 			],
 			"round": 2271,
-			"depthPercent": 62.4,
+			"depthPercent": 62.6,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"core/Scriptable/Highlightable.h": {
-			"loc": 64,
+			"loc": 63,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -791,7 +791,7 @@
 			"portPercent": 90
 		},
 		"core/Scriptable/InfoPoint.cpp": {
-			"loc": 261,
+			"loc": 260,
 			"functions": 11,
 			"kind": "port",
 			"wave": 2,
@@ -803,12 +803,12 @@
 				"packages/engine/test/batch63-highlightable.test.js"
 			],
 			"round": 1947,
-			"depthPercent": 52.9,
+			"depthPercent": 53.1,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"core/Scriptable/InfoPoint.h": {
-			"loc": 50,
+			"loc": 49,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -822,7 +822,7 @@
 			"portPercent": 90
 		},
 		"core/Scriptable/Movable.cpp": {
-			"loc": 994,
+			"loc": 993,
 			"functions": 28,
 			"kind": "port",
 			"wave": 2,
@@ -842,12 +842,12 @@
 			"round": 2245,
 			"notes": "full movement state machine: walk/run/randomWalk/doStep/bumpAway + private advancePastReachedStep/trimStaleLeadingSteps/findBumpSpot/isOutOfTheWayOf/bumpBack + path scheduling; all upstream methods ported CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): GetRandomWalkCounter added. · r938: HandleAnkhegStance reads GetAnims()->GetAnimType(). · r1197: DoStep polling (:341-355) and OnPathCalculated RemoveFoundPath (:707) ported faithfully. r1452: rule-12 — restored the upstream resist/bounce/abandon/CR/steal log lines dropped by the mechanical port. · r1595 (verified, unit-tested r1595-movable-movement-cluster.test.js, 8/8 mutants caught): WalkTo/OnPathCalculated/DoStep/RandomWalk movement cluster (Movable.cpp:319–546, 699–779, 783–845, 855–928) audited branch-for-branch — 1:1, no gaps; markers flipped. · r1606 (TrimStaleLeadingSteps pinned via OnPathCalculated: source==Pos no-op, behind-node dot<0 walkable drop, 2-node guard, first-leg reorient; 5 mutants killed) · r1612 (BumpAway/FindBumpSpot/IsOutOfTheWayOf pinned: scoring, side penalty, passable + clearance vetoes, zero-heading fallback; 9 mutants killed) r1958 (LB-1 re-baseline from audit-scriptable-family-2026-12-06.md): 30 rows, 0 unresolved, 0 flags; depth 60.9 % of a 62.5 % ceiling = 97.5 % of reachable. The last flag was the SetOrientation OVERLOAD: upstream has the (value, slow) form (:95-105) and the (from, to, slow) geometry form (:107-110) that delegates with GetOrient; the port cannot overload, so both spans are now cited and the geometry form carries its own name, like StatePolygon and GetWeaponSlot. The audit also found MoveTag (Movable.cpp:21-24) as a missing engine helper, ported then. portPercent -> 99 (schema ceiling for partial, LB-4). r2245: MV-1 closed; DoStep collision traces share the real clamped lookahead, near-goal and wall-probe values.",
 			"purpose": "Actor route requests, movement steps, collision, and orientation.",
-			"depthPercent": 61.8,
+			"depthPercent": 61.9,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"core/Scriptable/Movable.h": {
-			"loc": 203,
+			"loc": 202,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -864,7 +864,7 @@
 			"portPercent": 95
 		},
 		"core/Scriptable/Scriptable.cpp": {
-			"loc": 1688,
+			"loc": 1687,
 			"functions": 64,
 			"kind": "port",
 			"wave": 2,
@@ -897,7 +897,7 @@
 			"portPercent": 99
 		},
 		"core/Scriptable/Scriptable.h": {
-			"loc": 421,
+			"loc": 420,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -921,7 +921,7 @@
 			"portPercent": 98
 		},
 		"core/Spellbook.cpp": {
-			"loc": 1157,
+			"loc": 1156,
 			"functions": 57,
 			"kind": "port",
 			"wave": 1,
@@ -944,12 +944,12 @@
 			],
 			"notes": "r2311 Direct level-up shares spell grants, specialist slots and reactivation with the Level Up window. r2308 IWD2 domain level and wizard scroll book through Actor.LearnSpell. data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + spellinfo + CopyFrom/SetCustomSpellInfo + charging family ChargeSpell/ChargeAllSpells/CreateSorcererMemory/FindUnchargedSpell + SetBookType/RemoveMemorization/ReleaseMemory + DepleteSpell(record) ClearSpellInfo fix + DepleteSpell(type) DrainSpells path; remaining deferred DepleteSpell(type,page,slot) (unused, swapped-index upstream bug) + ORDERED_KNOWN_SPELLS name ordering + dump debug later stages. ChargeSpell both overloads, ChargeAllSpells, CreateSorcererMemory, FindUnchargedSpell (Spellbook.cpp:931,853,840,815, r656). SetBookType, RemoveMemorization, ReleaseMemory, DepleteSpell(record) fix (Spellbook.cpp:446,362,57,950, r657). DepleteSpell(type) merged with record form (Spellbook.cpp:873, r658). r857 verifies case-folded ResRef and native numeric spellbook dispatch from scripts. CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r951: constructor sets the classic/IWD2 innate mask (28–40); resref removal clears the spell-info cache (429–444). BG2 demo paladin abilities are usable at creation and level-up. · r999: the action-bar spell sub-row ports GetUsableMemorizedSpells/SortUsableSpells (Spellbook.py:32–95) and SetupSpellIcons (:192–360) BG2 core into ActionsWindow.js; spellinfo index via FindSpellInfo. · r1061: the two identity overloads the GemRB spellbook bindings call — RemoveSpell(const CREKnownSpell*) Spellbook.cpp:374–387 and UnmemorizeSpell(const CREMemorizedSpell*) :765–780 (removeKnownSpell/unmemorizeKnownSpell) · r1288: dump (Spellbook.cpp:1126–1154) verified, unit-tested. r1457: AddKnownSpell ports the ORDERED_KNOWN_SPELLS descending-name insert (Spellbook.cpp:527–541, a bg2/ees feature — GFFlags 90) via services hasFeature/getSpell/getString; append path kept otherwise. The EE quick-spell test that pinned the append-order accident now expects the first usable memorized spell. Pinned: r1457-spellbook-gtv-pins.test.js. r1956 (LB-1 re-baseline from audit-spellbook-2026-12-06.md): 59 rows, 0 unresolved, 0 folded, depth 64.8 % of a 66.0 % ceiling (764 body LOC of 1157) = 98.2 % of reachable. One flag left, GetSpellInfoSize (:986-1003), read against the span: upstream's lazy `if (!i) GenerateSpellInfo()` then `if (!type)` size-or-mask is the port's `if (spellinfo.length === 0)` then `if (!type) return length` plus the same `1 << type & mask` count — EQUAL branch counts (3/3), the LOC ratio is only lower because C++'s reverse `while (i--)` becomes a for…of. (The audit's one real defect, S-1 RemoveSpell sweeping memorization by the parsed id instead of the matched resref plus a never-cleared spellinfo, was fixed at r1781 with three pins.) portPercent 92 -> 99 (schema ceiling for partial, LB-4).",
 			"target": "packages/engine/src/core/Spellbook.js",
-			"depthPercent": 64.8,
+			"depthPercent": 64.9,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"core/Spellbook.h": {
-			"loc": 250,
+			"loc": 249,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -963,7 +963,7 @@
 			"portPercent": 85
 		},
 		"core/System/VFS.cpp": {
-			"loc": 778,
+			"loc": 777,
 			"functions": 6,
 			"kind": "port",
 			"wave": 0,
@@ -986,7 +986,7 @@
 			"portPercent": 55
 		},
 		"core/System/VFS.h": {
-			"loc": 193,
+			"loc": 192,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1000,7 +1000,7 @@
 			"portPercent": 55
 		},
 		"core/TileMap.h": {
-			"loc": 95,
+			"loc": 94,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -1016,7 +1016,7 @@
 			"portPercent": 70
 		},
 		"core/Video/Video.h": {
-			"loc": 211,
+			"loc": 210,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -1032,7 +1032,7 @@
 			"portPercent": 85
 		},
 		"plugins/CREImporter/CREImporter.cpp": {
-			"loc": 2794,
+			"loc": 2793,
 			"functions": 45,
 			"kind": "parser",
 			"wave": 1,
@@ -1053,7 +1053,7 @@
 			"portPercent": 20
 		},
 		"plugins/FXOpcodes/FXOpcodes.cpp": {
-			"loc": 8678,
+			"loc": 8677,
 			"functions": 666,
 			"kind": "port",
 			"wave": 3,
@@ -1074,7 +1074,7 @@
 			"portPercent": 56
 		},
 		"plugins/IWDOpcodes/IWDOpcodes.cpp": {
-			"loc": 3373,
+			"loc": 3372,
 			"functions": 0,
 			"kind": "port",
 			"wave": 3,
@@ -1093,7 +1093,7 @@
 			"portPercent": 51
 		},
 		"plugins/PSTOpcodes/PSTOpcodes.cpp": {
-			"loc": 1257,
+			"loc": 1256,
 			"functions": 44,
 			"kind": "port",
 			"wave": 3,
@@ -1107,11 +1107,11 @@
 			],
 			"round": 1517,
 			"notes": "stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/special_effect/prayer/hostile_image/jumble_curse/speak_with_dead/detect_evil/play_bam_blended/play_bam_not_blended/change_background/multiple_vvc + SetRGBMod + buildPstOpcodes; remaining PST handlers (overlay/tint_screen) later slices CENSUS r863: missing fx_overlay (Overlay), ColorBoundInfringed, DamageLastHitter, RegisterTormentOpcodes. r1455: fx_hostile_image logs 'fx_hostile_image: not implemented! Source: {}' (:1172). fx_tint_screen (0xc3) still unported — needs the timer fade + audio host seams; stays on the P2 opcodes queue. · r1516: ported fx_tint_screen (PSTOpcodes.cpp:447–597, opcode 0xc3 \"TintScreen\", EFFECT_NO_ACTOR) — the last PST opcode name but Overlay. It touches no actor: it walks WindowManager::FadeColor toward Parameter1 in constant steps (operator+= semantics kept, so the uchar wrap and g/b swap quirks survive) and drives GlobalTimer's two fade counters per Parameter2 mode (0/1, 2/3, 4–7, 8, 9, 10, 100, 101, 200, default ERROR log). Reached entirely through injected seams (getFadeColor/setFadeColor/addFadeColor, setFade*Color, playScreenAction, defaultTicksPerSec, hasFeature), the same shape fx_flash_screen uses; buildPstOpcodes is not boot-wired, so seams come per build. Upstream quirks kept: without HAS_EE_EFFECTS the spell colour is replaced by ColorBlack at alpha 0x80 (:454–460), and ColorBoundInfringed uses r*77 + b*154 + g*25 (b/g swapped, :431–445) with the step applied only while it returns 0. One logged deviation: a zero Parameter4 divisor yields a zero step instead of JS Infinity/NaN. Pinned by r1516-pst-tint-screen.test.js (12 tests); three mutations prove the pins bite (bound check removed, mode-1 To/From order swapped, forced-black block dropped). · r1517: ported fx_overlay (PSTOpcodes.cpp:745–1018, opcode 0xc9). With this the plugin registers upstream's full active EffectDesc set, and so do FXOpcodes and IWDOpcodes — the only upstream rows still unregistered are the two upstream comments out. Overlay is PST's catch-all shield/buff opcode: Parameter2 picks the spell, the first apply runs ConvertTiming (:735–743) and copies the component stack (Shield/Protection-from-Evil's six save+AC pieces, the antimagic shell's dispel/miscast/nine protection levels/magic-damage/status, Flame Walk's pulse plus delayed colour change, the strength variants that clear their siblings by projectile), attaches the spell's VVC cell, and every tick rewrites the per-mode bookkeeping (stone-skin counter + IE_STONESKINS, damage reflection to the last hitter gated by the hitby trigger and one charge per hit or unlimited at 0xffffffff, IMM_GUARDIAN in IE_IMMUNITY, duplication state, the S061GLWB cell). Kept verbatim with notes: mode 2 passes tmp after zeroing fx.Projectile (:782–785), mode 17's ABSOLUTE only exists to bake GameTime before ConvertTiming overwrites the mode, and the trailing switch also runs on first apply. Deviations marked: IMM_GUARDIAN is a module constant (EffectQueue.h:77), and the charge model keeps the port's 'we keep these applied' behaviour upstream documents at the tail. Pinned by r1517-pst-overlay.test.js (13 tests); three mutations bite (drop the ABSOLUTE GameTime term, never spend a charge, ignore the missing VVC cell). · r1754 (wave-14 S4-06): portPercent recalibrated to the whole-file function ratio — every active EffectDesc row is registered (census in the wave-14 report §4.1: FX 375/375, IWD 113/113, PST 25/25, 0 missing), but 25 of the 44 functions this .cpp declares are bound, so 57% (not 80%) is how much of the file the port mirrors. · r1768 re-audit: plan §1.2's 'Overlay listed as missing' claim was already closed before this round (fx_overlay PSTOpcodes.js:653, registered :968); the ledger needed no correction here, only the depth figure: 54.3 % (census r1767).",
-			"depthPercent": 54.3,
+			"depthPercent": 54.4,
 			"portPercent": 57
 		},
 		"plugins/SDLVideo/SDL20Video.cpp": {
-			"loc": 1122,
+			"loc": 1121,
 			"functions": 37,
 			"kind": "port",
 			"wave": 7,
@@ -1131,7 +1131,7 @@
 			"portPercent": 90
 		},
 		"plugins/SDLVideo/SDLVideo.cpp": {
-			"loc": 499,
+			"loc": 498,
 			"functions": 14,
 			"kind": "port",
 			"wave": 7,
@@ -1146,11 +1146,11 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"target": "packages/engine/src/plugins/SDLVideo/SDLVideo.js",
-			"depthPercent": 59.4,
+			"depthPercent": 59.5,
 			"portPercent": 90
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
-			"loc": 339,
+			"loc": 338,
 			"functions": 13,
 			"kind": "parser",
 			"wave": 1,
@@ -1166,7 +1166,7 @@
 			"portPercent": 97
 		},
 		"plugins/TTFImporter/TTFFont.cpp": {
-			"loc": 199,
+			"loc": 198,
 			"functions": 3,
 			"kind": "port",
 			"wave": 0,
@@ -1178,12 +1178,12 @@
 				"packages/engine/test/ttf-font.test.js",
 				"packages/engine/test/r1824-ttf-font-round.test.js"
 			],
-			"depthPercent": 22.4,
+			"depthPercent": 22.5,
 			"methodsCensus": true,
 			"portPercent": 99
 		},
 		"plugins/TTFImporter/TTFFontManager.cpp": {
-			"loc": 166,
+			"loc": 165,
 			"functions": 3,
 			"kind": "port",
 			"wave": 0,
@@ -1195,7 +1195,7 @@
 				"packages/engine/test/ttf-font.test.js",
 				"packages/engine/test/r1824-ttf-font-round.test.js"
 			],
-			"depthPercent": 32.8,
+			"depthPercent": 33,
 			"methodsCensus": true,
 			"portPercent": 99
 		}
@@ -1433,7 +1433,7 @@
 	},
 	"meta": {
 		"oracleFiles": 492,
-		"oracleLoc": 192072,
+		"oracleLoc": 191580,
 		"ledgerGenerated": "2026-12-14",
 		"round": 2334,
 		"updated": "2026-12-11",

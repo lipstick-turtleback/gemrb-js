@@ -40,6 +40,7 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
+import { lineCount } from "./line-count.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -224,8 +225,7 @@ export function resolves(cite, start, end, index) {
 			console.error(`check-spec-cites: cannot read ${path}: ${error?.message ?? error}`);
 			continue;
 		}
-		const lines = text.split("\n").length;
-		if (start >= 1 && end >= start && end <= lines) return true;
+		if (start >= 1 && end >= start && end <= lineCount(text)) return true;
 	}
 	return false;
 }

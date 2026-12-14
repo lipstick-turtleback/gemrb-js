@@ -26,6 +26,7 @@ import {
 	specFiles,
 	specProblems,
 } from "./check-spec-cites.mjs";
+import { lineCount } from "./line-count.mjs";
 
 /** A throwaway oracle: `{ "core/Game.cpp": 20 }` writes a 20-line file. */
 function fixture(files) {
@@ -33,7 +34,10 @@ function fixture(files) {
 	for (const [rel, lines] of Object.entries(files)) {
 		const path = join(root, rel);
 		mkdirSync(dirname(path), { recursive: true });
-		writeFileSync(path, Array.from({ length: lines }, (_, i) => `line ${i + 1}`).join("\n"));
+		// A real file ends with a newline, so the fixture must too: writing without
+		// one hid the +1 in `split("\n").length` that let a cite one line past EOF
+		// resolve (wave 39).
+		writeFileSync(path, `${Array.from({ length: lines }, (_, i) => `line ${i + 1}`).join("\n")}\n`);
 	}
 	return {
 		root,
@@ -83,6 +87,27 @@ test("a span that overruns the file by a few lines does not resolve", () => {
 	try {
 		assert.equal(resolves("core/GUI/GUIAnimation.cpp", 14, 84, index), true);
 		assert.equal(resolves("core/GUI/GUIAnimation.cpp", 14, 95, index), false, "the r2159 shape");
+	} finally {
+		cleanup();
+	}
+});
+
+test("a span that ends one line past EOF does not resolve (the +1 hole, wave 39)", () => {
+	// Every oracle file ends with a newline, so `split("\n").length` reads one
+	// line too many and `Tooltip.cpp:109–129` resolved in a 128-line file. The
+	// fixture writes the trailing newline now, and the count is exact.
+	const { index, cleanup } = fixture({ "core/GUI/Tooltip.cpp": 128 });
+	try {
+		assert.equal(lineCount("a\nb\n"), 2, "a final newline terminates, it does not start a line");
+		assert.equal(lineCount("a\nb"), 2, "an unterminated last line still counts");
+		assert.equal(lineCount(""), 0, "an empty file has no lines");
+		assert.equal(resolves("core/GUI/Tooltip.cpp", 109, 128, index), true);
+		assert.equal(resolves("core/GUI/Tooltip.cpp", 109, 129, index), false, "one line past EOF");
+		assert.equal(
+			resolves("core/GUI/Tooltip.cpp", 129, 129, index),
+			false,
+			"a cite on the past-EOF line",
+		);
 	} finally {
 		cleanup();
 	}

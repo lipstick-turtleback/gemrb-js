@@ -1,7 +1,7 @@
 {
 	"files": {
 		"core/ActorMgr.h": {
-			"loc": 30,
+			"loc": 29,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -15,7 +15,7 @@
 			"portPercent": 100
 		},
 		"core/Animation.cpp": {
-			"loc": 195,
+			"loc": 194,
 			"functions": 10,
 			"kind": "port",
 			"wave": 6,
@@ -29,7 +29,7 @@
 			"portPercent": 100
 		},
 		"core/Animation.h": {
-			"loc": 84,
+			"loc": 83,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -43,7 +43,7 @@
 			"portPercent": 100
 		},
 		"core/AnimationFactory.cpp": {
-			"loc": 74,
+			"loc": 73,
 			"functions": 4,
 			"kind": "port",
 			"wave": 6,
@@ -60,7 +60,7 @@
 			"portPercent": 100
 		},
 		"core/AnimationFactory.h": {
-			"loc": 49,
+			"loc": 48,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -74,7 +74,7 @@
 			"portPercent": 100
 		},
 		"core/AnimationMgr.h": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -88,7 +88,7 @@
 			"portPercent": 100
 		},
 		"core/ArchiveImporter.h": {
-			"loc": 27,
+			"loc": 26,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -102,7 +102,7 @@
 			"portPercent": 100
 		},
 		"core/AreaAnimation.cpp": {
-			"loc": 186,
+			"loc": 185,
 			"functions": 7,
 			"kind": "port",
 			"wave": 6,
@@ -117,7 +117,7 @@
 			"portPercent": 100
 		},
 		"core/AreaAnimation.h": {
-			"loc": 92,
+			"loc": 91,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -131,7 +131,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/Ambient.cpp": {
-			"loc": 43,
+			"loc": 42,
 			"functions": 3,
 			"kind": "seam",
 			"wave": 7,
@@ -145,7 +145,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/Ambient.h": {
-			"loc": 65,
+			"loc": 64,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -158,7 +158,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.cpp": {
-			"loc": 346,
+			"loc": 345,
 			"functions": 20,
 			"kind": "seam",
 			"wave": 7,
@@ -171,7 +171,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.h": {
-			"loc": 98,
+			"loc": 97,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -184,7 +184,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.cpp": {
-			"loc": 12,
+			"loc": 11,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -197,7 +197,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.h": {
-			"loc": 100,
+			"loc": 99,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -210,7 +210,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.cpp": {
-			"loc": 237,
+			"loc": 236,
 			"functions": 19,
 			"kind": "seam",
 			"wave": 7,
@@ -223,7 +223,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.h": {
-			"loc": 86,
+			"loc": 85,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -236,7 +236,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/BufferCache.h": {
-			"loc": 37,
+			"loc": 36,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -250,7 +250,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.cpp": {
-			"loc": 140,
+			"loc": 139,
 			"functions": 7,
 			"kind": "seam",
 			"wave": 7,
@@ -263,7 +263,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.h": {
-			"loc": 51,
+			"loc": 50,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -276,7 +276,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/Playback.cpp": {
-			"loc": 223,
+			"loc": 222,
 			"functions": 16,
 			"kind": "seam",
 			"wave": 7,
@@ -291,7 +291,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/Playback.h": {
-			"loc": 67,
+			"loc": 66,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -304,7 +304,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/PlaybackConfig.h": {
-			"loc": 52,
+			"loc": 51,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -317,7 +317,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.cpp": {
-			"loc": 106,
+			"loc": 105,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
@@ -330,7 +330,7 @@
 			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.h": {
-			"loc": 44,
+			"loc": 43,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -343,7 +343,7 @@
 			"portPercent": 100
 		},
 		"core/Bitmap.h": {
-			"loc": 141,
+			"loc": 140,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -357,7 +357,7 @@
 			"portPercent": 100
 		},
 		"core/BucketPriorityQueue.h": {
-			"loc": 317,
+			"loc": 316,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -372,7 +372,7 @@
 			"portPercent": 100
 		},
 		"core/Cache.h": {
-			"loc": 106,
+			"loc": 105,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -386,7 +386,7 @@
 			"portPercent": 100
 		},
 		"core/Calendar.cpp": {
-			"loc": 60,
+			"loc": 59,
 			"functions": 2,
 			"kind": "port",
 			"wave": 1,
@@ -400,7 +400,7 @@
 			"portPercent": 100
 		},
 		"core/Calendar.h": {
-			"loc": 32,
+			"loc": 31,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -414,7 +414,7 @@
 			"portPercent": 100
 		},
 		"core/Callback.h": {
-			"loc": 31,
+			"loc": 30,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -426,7 +426,7 @@
 			"portPercent": 100
 		},
 		"core/CharAnimations.cpp": {
-			"loc": 3031,
+			"loc": 3030,
 			"functions": 58,
 			"kind": "port",
 			"wave": 6,
@@ -449,7 +449,7 @@
 			"portPercent": 100
 		},
 		"core/CharAnimations.h": {
-			"loc": 305,
+			"loc": 304,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -463,7 +463,7 @@
 			"portPercent": 100
 		},
 		"core/Compressor.h": {
-			"loc": 25,
+			"loc": 24,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -477,7 +477,7 @@
 			"portPercent": 100
 		},
 		"core/Core.cpp": {
-			"loc": 265,
+			"loc": 264,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -491,7 +491,7 @@
 			"portPercent": 100
 		},
 		"core/DataFileMgr.h": {
-			"loc": 171,
+			"loc": 170,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 1,
@@ -503,7 +503,7 @@
 			"portPercent": 100
 		},
 		"core/Debug.cpp": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -518,7 +518,7 @@
 			"portPercent": 100
 		},
 		"core/Debug.h": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -531,7 +531,7 @@
 			"portPercent": 100
 		},
 		"core/Dialog.cpp": {
-			"loc": 56,
+			"loc": 55,
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
@@ -545,7 +545,7 @@
 			"portPercent": 100
 		},
 		"core/Dialog.h": {
-			"loc": 71,
+			"loc": 70,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -559,7 +559,7 @@
 			"portPercent": 100
 		},
 		"core/DialogHandler.cpp": {
-			"loc": 520,
+			"loc": 519,
 			"functions": 13,
 			"kind": "port",
 			"wave": 8,
@@ -575,7 +575,7 @@
 			"portPercent": 100
 		},
 		"core/DialogHandler.h": {
-			"loc": 62,
+			"loc": 61,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -589,7 +589,7 @@
 			"portPercent": 100
 		},
 		"core/DialogMgr.h": {
-			"loc": 23,
+			"loc": 22,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -603,7 +603,7 @@
 			"portPercent": 100
 		},
 		"core/DisplayMessage.cpp": {
-			"loc": 403,
+			"loc": 402,
 			"functions": 31,
 			"kind": "port",
 			"wave": 8,
@@ -621,7 +621,7 @@
 			"portPercent": 100
 		},
 		"core/DisplayMessage.h": {
-			"loc": 142,
+			"loc": 141,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -635,7 +635,7 @@
 			"portPercent": 100
 		},
 		"core/Effect.cpp": {
-			"loc": 187,
+			"loc": 186,
 			"functions": 5,
 			"kind": "port",
 			"wave": 1,
@@ -650,7 +650,7 @@
 			"portPercent": 100
 		},
 		"core/Effect.h": {
-			"loc": 179,
+			"loc": 178,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -664,7 +664,7 @@
 			"portPercent": 100
 		},
 		"core/EffectMgr.h": {
-			"loc": 41,
+			"loc": 40,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -678,7 +678,7 @@
 			"portPercent": 100
 		},
 		"core/EnumFlags.h": {
-			"loc": 96,
+			"loc": 95,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -690,7 +690,7 @@
 			"portPercent": 100
 		},
 		"core/EnumIndex.h": {
-			"loc": 209,
+			"loc": 208,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -704,7 +704,7 @@
 			"portPercent": 100
 		},
 		"core/Factory.cpp": {
-			"loc": 36,
+			"loc": 35,
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
@@ -718,7 +718,7 @@
 			"portPercent": 100
 		},
 		"core/Factory.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -732,7 +732,7 @@
 			"portPercent": 100
 		},
 		"core/FactoryObject.h": {
-			"loc": 28,
+			"loc": 27,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -746,7 +746,7 @@
 			"portPercent": 100
 		},
 		"core/FogRenderer.cpp": {
-			"loc": 430,
+			"loc": 429,
 			"functions": 15,
 			"kind": "port",
 			"wave": 6,
@@ -767,7 +767,7 @@
 			"portPercent": 100
 		},
 		"core/FogRenderer.h": {
-			"loc": 127,
+			"loc": 126,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -788,7 +788,7 @@
 			"portPercent": 100
 		},
 		"core/FontManager.cpp": {
-			"loc": 12,
+			"loc": 11,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -802,7 +802,7 @@
 			"portPercent": 100
 		},
 		"core/FontManager.h": {
-			"loc": 29,
+			"loc": 28,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -816,7 +816,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/GSUtils.h": {
-			"loc": 142,
+			"loc": 141,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -835,7 +835,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Matching.cpp": {
-			"loc": 773,
+			"loc": 772,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -850,7 +850,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Matching.h": {
-			"loc": 59,
+			"loc": 58,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -864,7 +864,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/ParseBCS.cpp": {
-			"loc": 275,
+			"loc": 274,
 			"functions": 3,
 			"kind": "port",
 			"wave": 4,
@@ -878,7 +878,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/ParseText.cpp": {
-			"loc": 547,
+			"loc": 546,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -892,7 +892,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Targets.cpp": {
-			"loc": 141,
+			"loc": 140,
 			"functions": 10,
 			"kind": "port",
 			"wave": 4,
@@ -906,7 +906,7 @@
 			"portPercent": 100
 		},
 		"core/GameScript/Targets.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
@@ -920,7 +920,7 @@
 			"portPercent": 100
 		},
 		"core/Geometry.cpp": {
-			"loc": 253,
+			"loc": 252,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -933,7 +933,7 @@
 			"portPercent": 100
 		},
 		"core/Geometry.h": {
-			"loc": 80,
+			"loc": 79,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -946,7 +946,7 @@
 			"portPercent": 100
 		},
 		"core/GlobalTimer.cpp": {
-			"loc": 281,
+			"loc": 280,
 			"functions": 11,
 			"kind": "port",
 			"wave": 1,
@@ -960,7 +960,7 @@
 			"portPercent": 100
 		},
 		"core/GlobalTimer.h": {
-			"loc": 57,
+			"loc": 56,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -974,7 +974,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Button.cpp": {
-			"loc": 725,
+			"loc": 724,
 			"functions": 36,
 			"kind": "seam",
 			"wave": 7,
@@ -994,7 +994,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Button.h": {
-			"loc": 222,
+			"loc": 221,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1007,7 +1007,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Console.cpp": {
-			"loc": 166,
+			"loc": 165,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
@@ -1020,7 +1020,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Console.h": {
-			"loc": 64,
+			"loc": 63,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1033,7 +1033,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Control.cpp": {
-			"loc": 353,
+			"loc": 352,
 			"functions": 30,
 			"kind": "seam",
 			"wave": 7,
@@ -1054,7 +1054,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Control.h": {
-			"loc": 232,
+			"loc": 231,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1070,7 +1070,7 @@
 			"portPercent": 90
 		},
 		"core/GUI/EventMgr.cpp": {
-			"loc": 536,
+			"loc": 535,
 			"functions": 22,
 			"kind": "seam",
 			"wave": 7,
@@ -1088,7 +1088,7 @@
 			"portPercent": 85
 		},
 		"core/GUI/EventMgr.h": {
-			"loc": 316,
+			"loc": 315,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1101,7 +1101,7 @@
 			"portPercent": 85
 		},
 		"core/GUI/GameControlDefs.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -1116,7 +1116,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/GUIAnimation.cpp": {
-			"loc": 85,
+			"loc": 84,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
@@ -1129,7 +1129,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/GUIAnimation.h": {
-			"loc": 143,
+			"loc": 142,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1142,7 +1142,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/GUIFactory.cpp": {
-			"loc": 26,
+			"loc": 25,
 			"functions": 1,
 			"kind": "seam",
 			"wave": 7,
@@ -1155,7 +1155,7 @@
 			"portPercent": null
 		},
 		"core/GUI/GUIFactory.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1165,7 +1165,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/GUIScriptInterface.cpp": {
-			"loc": 90,
+			"loc": 89,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1180,7 +1180,7 @@
 			"portPercent": null
 		},
 		"core/GUI/GUIScriptInterface.h": {
-			"loc": 149,
+			"loc": 148,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1190,7 +1190,7 @@
 			"portPercent": null
 		},
 		"core/GUI/Label.cpp": {
-			"loc": 73,
+			"loc": 72,
 			"functions": 5,
 			"kind": "port",
 			"wave": 7,
@@ -1204,7 +1204,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Label.h": {
-			"loc": 65,
+			"loc": 64,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1215,7 +1215,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/MapControl.cpp": {
-			"loc": 379,
+			"loc": 378,
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
@@ -1230,7 +1230,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/MapControl.h": {
-			"loc": 92,
+			"loc": 91,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1244,7 +1244,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Progressbar.cpp": {
-			"loc": 96,
+			"loc": 95,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
@@ -1257,7 +1257,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Progressbar.h": {
-			"loc": 69,
+			"loc": 68,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1270,7 +1270,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.cpp": {
-			"loc": 265,
+			"loc": 264,
 			"functions": 15,
 			"kind": "seam",
 			"wave": 7,
@@ -1288,7 +1288,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.h": {
-			"loc": 109,
+			"loc": 108,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1301,7 +1301,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/ScrollView.cpp": {
-			"loc": 403,
+			"loc": 402,
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
@@ -1317,7 +1317,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/ScrollView.h": {
-			"loc": 88,
+			"loc": 87,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1330,7 +1330,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Slider.cpp": {
-			"loc": 159,
+			"loc": 158,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
@@ -1347,7 +1347,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Slider.h": {
-			"loc": 85,
+			"loc": 84,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1357,7 +1357,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextArea.cpp": {
-			"loc": 754,
+			"loc": 753,
 			"functions": 48,
 			"kind": "seam",
 			"wave": 7,
@@ -1379,7 +1379,7 @@
 			"portPercent": 80
 		},
 		"core/GUI/TextArea.h": {
-			"loc": 236,
+			"loc": 235,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1393,7 +1393,7 @@
 			"portPercent": null
 		},
 		"core/GUI/TextEdit.cpp": {
-			"loc": 141,
+			"loc": 140,
 			"functions": 11,
 			"kind": "port",
 			"wave": 7,
@@ -1411,7 +1411,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextEdit.h": {
-			"loc": 95,
+			"loc": 94,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1425,7 +1425,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/Font.cpp": {
-			"loc": 668,
+			"loc": 667,
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
@@ -1440,7 +1440,7 @@
 			"portPercent": 70
 		},
 		"core/GUI/TextSystem/Font.h": {
-			"loc": 202,
+			"loc": 201,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1449,7 +1449,7 @@
 			"portPercent": null
 		},
 		"core/GUI/TextSystem/GemMarkup.cpp": {
-			"loc": 252,
+			"loc": 251,
 			"functions": 3,
 			"kind": "port",
 			"wave": 7,
@@ -1463,7 +1463,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/GemMarkup.h": {
-			"loc": 88,
+			"loc": 87,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1473,7 +1473,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.cpp": {
-			"loc": 1011,
+			"loc": 1010,
 			"functions": 54,
 			"kind": "seam",
 			"wave": 7,
@@ -1493,7 +1493,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.h": {
-			"loc": 299,
+			"loc": 298,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1504,7 +1504,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Tooltip.cpp": {
-			"loc": 129,
+			"loc": 128,
 			"functions": 8,
 			"kind": "port",
 			"wave": 7,
@@ -1518,7 +1518,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Tooltip.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -1532,7 +1532,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/View.cpp": {
-			"loc": 967,
+			"loc": 966,
 			"functions": 79,
 			"kind": "seam",
 			"wave": 7,
@@ -1551,7 +1551,7 @@
 			"portPercent": null
 		},
 		"core/GUI/View.h": {
-			"loc": 269,
+			"loc": 268,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1564,7 +1564,7 @@
 			"portPercent": null
 		},
 		"core/GUI/ViewInterfaces.h": {
-			"loc": 104,
+			"loc": 103,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1574,7 +1574,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/Window.cpp": {
-			"loc": 738,
+			"loc": 737,
 			"functions": 46,
 			"kind": "seam",
 			"wave": 7,
@@ -1599,7 +1599,7 @@
 			"portPercent": null
 		},
 		"core/GUI/Window.h": {
-			"loc": 175,
+			"loc": 174,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1609,7 +1609,7 @@
 			"portPercent": null
 		},
 		"core/GUI/WindowManager.cpp": {
-			"loc": 808,
+			"loc": 807,
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
@@ -1626,7 +1626,7 @@
 			"portPercent": null
 		},
 		"core/GUI/WindowManager.h": {
-			"loc": 155,
+			"loc": 154,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1636,7 +1636,7 @@
 			"portPercent": null
 		},
 		"core/GUI/WorldMapControl.cpp": {
-			"loc": 330,
+			"loc": 329,
 			"functions": 11,
 			"kind": "seam",
 			"wave": 7,
@@ -1651,7 +1651,7 @@
 			"portPercent": 100
 		},
 		"core/GUI/WorldMapControl.h": {
-			"loc": 84,
+			"loc": 83,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
@@ -1665,7 +1665,7 @@
 			"portPercent": 100
 		},
 		"core/Holder.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -1677,7 +1677,7 @@
 			"portPercent": 100
 		},
 		"core/ImageFactory.cpp": {
-			"loc": 17,
+			"loc": 16,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1691,7 +1691,7 @@
 			"portPercent": 100
 		},
 		"core/ImageFactory.h": {
-			"loc": 28,
+			"loc": 27,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1705,7 +1705,7 @@
 			"portPercent": 100
 		},
 		"core/ImageMgr.cpp": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
@@ -1719,7 +1719,7 @@
 			"portPercent": 100
 		},
 		"core/ImageMgr.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1733,7 +1733,7 @@
 			"portPercent": 100
 		},
 		"core/ImageWriter.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1747,7 +1747,7 @@
 			"portPercent": 100
 		},
 		"core/IniSpawn.cpp": {
-			"loc": 852,
+			"loc": 851,
 			"functions": 13,
 			"kind": "port",
 			"wave": 5,
@@ -1762,7 +1762,7 @@
 			"portPercent": 100
 		},
 		"core/IniSpawn.h": {
-			"loc": 154,
+			"loc": 153,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
@@ -1776,7 +1776,7 @@
 			"portPercent": 100
 		},
 		"core/InterfaceConfig.cpp": {
-			"loc": 418,
+			"loc": 417,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1790,7 +1790,7 @@
 			"portPercent": 100
 		},
 		"core/InterfaceConfig.h": {
-			"loc": 129,
+			"loc": 128,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1804,7 +1804,7 @@
 			"portPercent": 100
 		},
 		"core/Item.cpp": {
-			"loc": 294,
+			"loc": 293,
 			"functions": 13,
 			"kind": "port",
 			"wave": 1,
@@ -1818,7 +1818,7 @@
 			"portPercent": 100
 		},
 		"core/Item.h": {
-			"loc": 253,
+			"loc": 252,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -1833,7 +1833,7 @@
 			"portPercent": 100
 		},
 		"core/ItemMgr.cpp": {
-			"loc": 19,
+			"loc": 18,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -1848,7 +1848,7 @@
 			"portPercent": 100
 		},
 		"core/ItemMgr.h": {
-			"loc": 41,
+			"loc": 40,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -1863,7 +1863,7 @@
 			"portPercent": 100
 		},
 		"core/KeyMap.cpp": {
-			"loc": 136,
+			"loc": 135,
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
@@ -1877,7 +1877,7 @@
 			"portPercent": 100
 		},
 		"core/KeyMap.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1891,7 +1891,7 @@
 			"portPercent": 100
 		},
 		"core/Light.cpp": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -1906,7 +1906,7 @@
 			"portPercent": 100
 		},
 		"core/Light.h": {
-			"loc": 17,
+			"loc": 16,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -1920,7 +1920,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Logger.cpp": {
-			"loc": 102,
+			"loc": 101,
 			"functions": 6,
 			"kind": "port",
 			"wave": 8,
@@ -1934,7 +1934,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Logger.h": {
-			"loc": 106,
+			"loc": 105,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1949,7 +1949,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.cpp": {
-			"loc": 173,
+			"loc": 172,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
@@ -1963,7 +1963,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1977,7 +1977,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Logging.cpp": {
-			"loc": 120,
+			"loc": 119,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -1995,7 +1995,7 @@
 			"portPercent": 100
 		},
 		"core/Logging/Logging.h": {
-			"loc": 52,
+			"loc": 51,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2009,7 +2009,7 @@
 			"portPercent": 100
 		},
 		"core/LRUCache.h": {
-			"loc": 191,
+			"loc": 190,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2023,7 +2023,7 @@
 			"portPercent": 100
 		},
 		"core/MapMgr.h": {
-			"loc": 37,
+			"loc": 36,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2037,7 +2037,7 @@
 			"portPercent": 100
 		},
 		"core/MapReverb.cpp": {
-			"loc": 101,
+			"loc": 100,
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
@@ -2051,7 +2051,7 @@
 			"portPercent": 100
 		},
 		"core/MapReverb.h": {
-			"loc": 159,
+			"loc": 158,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2065,7 +2065,7 @@
 			"portPercent": 100
 		},
 		"core/MoviePlayer.h": {
-			"loc": 127,
+			"loc": 126,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2080,7 +2080,7 @@
 			"portPercent": 100
 		},
 		"core/MurmurHash.cpp": {
-			"loc": 53,
+			"loc": 52,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
@@ -2094,7 +2094,7 @@
 			"portPercent": 100
 		},
 		"core/MurmurHash.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2108,7 +2108,7 @@
 			"portPercent": 100
 		},
 		"core/MusicMgr.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2122,7 +2122,7 @@
 			"portPercent": 100
 		},
 		"core/OccupancyBitmap.h": {
-			"loc": 184,
+			"loc": 183,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2136,7 +2136,7 @@
 			"portPercent": 100
 		},
 		"core/Orientation.h": {
-			"loc": 159,
+			"loc": 158,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2150,7 +2150,7 @@
 			"portPercent": 100
 		},
 		"core/Palette.cpp": {
-			"loc": 108,
+			"loc": 107,
 			"functions": 10,
 			"kind": "port",
 			"wave": 0,
@@ -2164,7 +2164,7 @@
 			"portPercent": 100
 		},
 		"core/Palette.h": {
-			"loc": 83,
+			"loc": 82,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -2178,7 +2178,7 @@
 			"portPercent": 100
 		},
 		"core/PalettedImageMgr.cpp": {
-			"loc": 12,
+			"loc": 11,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2192,7 +2192,7 @@
 			"portPercent": 100
 		},
 		"core/PalettedImageMgr.h": {
-			"loc": 36,
+			"loc": 35,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2206,7 +2206,7 @@
 			"portPercent": 100
 		},
 		"core/Particles.cpp": {
-			"loc": 331,
+			"loc": 330,
 			"functions": 6,
 			"kind": "port",
 			"wave": 6,
@@ -2220,7 +2220,7 @@
 			"portPercent": 100
 		},
 		"core/Particles.h": {
-			"loc": 135,
+			"loc": 134,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2234,7 +2234,7 @@
 			"portPercent": 100
 		},
 		"core/PathFinderRequest.h": {
-			"loc": 282,
+			"loc": 281,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2248,7 +2248,7 @@
 			"portPercent": 100
 		},
 		"core/PathFinderScheduler.cpp": {
-			"loc": 1067,
+			"loc": 1066,
 			"functions": 17,
 			"kind": "port",
 			"wave": 8,
@@ -2264,7 +2264,7 @@
 			"portPercent": 100
 		},
 		"core/PathFinderScheduler.h": {
-			"loc": 417,
+			"loc": 416,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2279,7 +2279,7 @@
 			"portPercent": 100
 		},
 		"core/Plugin.h": {
-			"loc": 93,
+			"loc": 92,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2293,7 +2293,7 @@
 			"portPercent": 100
 		},
 		"core/PluginLoader.cpp": {
-			"loc": 192,
+			"loc": 191,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -2305,7 +2305,7 @@
 			"portPercent": 100
 		},
 		"core/PluginLoader.h": {
-			"loc": 32,
+			"loc": 31,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -2317,7 +2317,7 @@
 			"portPercent": 100
 		},
 		"core/PluginMgr.cpp": {
-			"loc": 92,
+			"loc": 91,
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
@@ -2331,7 +2331,7 @@
 			"portPercent": 100
 		},
 		"core/PluginMgr.h": {
-			"loc": 162,
+			"loc": 161,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2345,7 +2345,7 @@
 			"portPercent": 100
 		},
 		"core/Polygon.cpp": {
-			"loc": 370,
+			"loc": 369,
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
@@ -2359,7 +2359,7 @@
 			"portPercent": 100
 		},
 		"core/Polygon.h": {
-			"loc": 85,
+			"loc": 84,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2373,7 +2373,7 @@
 			"portPercent": 100
 		},
 		"core/PolymorphCache.h": {
-			"loc": 20,
+			"loc": 19,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2387,7 +2387,7 @@
 			"portPercent": 100
 		},
 		"core/ProjectileMgr.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2401,7 +2401,7 @@
 			"portPercent": 100
 		},
 		"core/ProjectileServer.cpp": {
-			"loc": 244,
+			"loc": 243,
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
@@ -2415,7 +2415,7 @@
 			"portPercent": 100
 		},
 		"core/ProjectileServer.h": {
-			"loc": 79,
+			"loc": 78,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2429,7 +2429,7 @@
 			"portPercent": 100
 		},
 		"core/Region.cpp": {
-			"loc": 269,
+			"loc": 268,
 			"functions": 12,
 			"kind": "port",
 			"wave": 0,
@@ -2443,7 +2443,7 @@
 			"portPercent": 100
 		},
 		"core/Region.h": {
-			"loc": 268,
+			"loc": 267,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -2456,7 +2456,7 @@
 			"portPercent": 100
 		},
 		"core/Resource.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2470,7 +2470,7 @@
 			"portPercent": 100
 		},
 		"core/ResourceDesc.cpp": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
@@ -2484,7 +2484,7 @@
 			"portPercent": 100
 		},
 		"core/ResourceDesc.h": {
-			"loc": 48,
+			"loc": 47,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2498,7 +2498,7 @@
 			"portPercent": 100
 		},
 		"core/ResourceManager.cpp": {
-			"loc": 230,
+			"loc": 229,
 			"functions": 7,
 			"kind": "port",
 			"wave": 1,
@@ -2513,7 +2513,7 @@
 			"portPercent": 100
 		},
 		"core/ResourceManager.h": {
-			"loc": 63,
+			"loc": 62,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -2528,7 +2528,7 @@
 			"portPercent": 100
 		},
 		"core/ResourceSource.h": {
-			"loc": 39,
+			"loc": 38,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2542,7 +2542,7 @@
 			"portPercent": 100
 		},
 		"core/RNG.cpp": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 1,
 			"kind": "port",
 			"wave": 0,
@@ -2556,7 +2556,7 @@
 			"portPercent": 100
 		},
 		"core/RNG.h": {
-			"loc": 102,
+			"loc": 101,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -2570,7 +2570,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGame.h": {
-			"loc": 77,
+			"loc": 76,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2584,7 +2584,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameAREExtractor.cpp": {
-			"loc": 161,
+			"loc": 160,
 			"functions": 7,
 			"kind": "port",
 			"wave": 8,
@@ -2600,7 +2600,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameAREExtractor.h": {
-			"loc": 44,
+			"loc": 43,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2614,7 +2614,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameIterator.cpp": {
-			"loc": 715,
+			"loc": 714,
 			"functions": 15,
 			"kind": "port",
 			"wave": 1,
@@ -2637,7 +2637,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameIterator.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 1,
@@ -2648,7 +2648,7 @@
 			"portPercent": 100
 		},
 		"core/SaveGameMgr.h": {
-			"loc": 23,
+			"loc": 22,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2662,7 +2662,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/CombatInfo.cpp": {
-			"loc": 326,
+			"loc": 325,
 			"functions": 31,
 			"kind": "port",
 			"wave": 2,
@@ -2676,7 +2676,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/CombatInfo.h": {
-			"loc": 121,
+			"loc": 120,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2690,7 +2690,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/OverHeadText.cpp": {
-			"loc": 200,
+			"loc": 199,
 			"functions": 7,
 			"kind": "port",
 			"wave": 2,
@@ -2704,7 +2704,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/OverHeadText.h": {
-			"loc": 50,
+			"loc": 49,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2718,7 +2718,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/PCStatStruct.cpp": {
-			"loc": 275,
+			"loc": 274,
 			"functions": 10,
 			"kind": "port",
 			"wave": 2,
@@ -2732,7 +2732,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/PCStatStruct.h": {
-			"loc": 168,
+			"loc": 167,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2746,7 +2746,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/Selectable.cpp": {
-			"loc": 119,
+			"loc": 118,
 			"functions": 11,
 			"kind": "port",
 			"wave": 2,
@@ -2761,7 +2761,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/Selectable.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2775,7 +2775,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/TileObject.cpp": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 2,
 			"kind": "port",
 			"wave": 2,
@@ -2789,7 +2789,7 @@
 			"portPercent": 100
 		},
 		"core/Scriptable/TileObject.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
@@ -2803,7 +2803,7 @@
 			"portPercent": 100
 		},
 		"core/ScriptedAnimation.cpp": {
-			"loc": 747,
+			"loc": 746,
 			"functions": 27,
 			"kind": "port",
 			"wave": 6,
@@ -2819,7 +2819,7 @@
 			"portPercent": 100
 		},
 		"core/ScriptedAnimation.h": {
-			"loc": 181,
+			"loc": 180,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -2835,7 +2835,7 @@
 			"portPercent": 100
 		},
 		"core/ScriptEngine.cpp": {
-			"loc": 43,
+			"loc": 42,
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
@@ -2849,7 +2849,7 @@
 			"portPercent": 100
 		},
 		"core/ScriptEngine.h": {
-			"loc": 221,
+			"loc": 220,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2863,7 +2863,7 @@
 			"portPercent": 100
 		},
 		"core/SoundMgr.cpp": {
-			"loc": 12,
+			"loc": 11,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2877,7 +2877,7 @@
 			"portPercent": 100
 		},
 		"core/SoundMgr.h": {
-			"loc": 58,
+			"loc": 57,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2891,7 +2891,7 @@
 			"portPercent": 100
 		},
 		"core/Spell.h": {
-			"loc": 163,
+			"loc": 162,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -2908,7 +2908,7 @@
 			"portPercent": 100
 		},
 		"core/SpellMgr.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -2922,7 +2922,7 @@
 			"portPercent": 100
 		},
 		"core/Sprite2D.cpp": {
-			"loc": 142,
+			"loc": 141,
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
@@ -2936,7 +2936,7 @@
 			"portPercent": 100
 		},
 		"core/Sprite2D.h": {
-			"loc": 121,
+			"loc": 120,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2950,7 +2950,7 @@
 			"portPercent": 100
 		},
 		"core/SpriteSheet.h": {
-			"loc": 69,
+			"loc": 68,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2964,7 +2964,7 @@
 			"portPercent": 100
 		},
 		"core/SrcMgr.cpp": {
-			"loc": 67,
+			"loc": 66,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
@@ -2978,7 +2978,7 @@
 			"portPercent": 100
 		},
 		"core/SrcMgr.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -2992,7 +2992,7 @@
 			"portPercent": 100
 		},
 		"core/Store.cpp": {
-			"loc": 360,
+			"loc": 359,
 			"functions": 18,
 			"kind": "port",
 			"wave": 1,
@@ -3006,7 +3006,7 @@
 			"portPercent": 100
 		},
 		"core/Store.h": {
-			"loc": 202,
+			"loc": 201,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3020,7 +3020,7 @@
 			"portPercent": 100
 		},
 		"core/StoreMgr.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3034,7 +3034,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.cpp": {
-			"loc": 159,
+			"loc": 158,
 			"functions": 15,
 			"kind": "port",
 			"wave": 0,
@@ -3048,7 +3048,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.h": {
-			"loc": 212,
+			"loc": 211,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3062,7 +3062,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/File.h": {
-			"loc": 30,
+			"loc": 29,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -3074,7 +3074,7 @@
 			"portPercent": 0
 		},
 		"core/Streams/FileCache.h": {
-			"loc": 17,
+			"loc": 16,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3089,7 +3089,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/FileStream.cpp": {
-			"loc": 195,
+			"loc": 194,
 			"functions": 12,
 			"kind": "port",
 			"wave": 0,
@@ -3104,7 +3104,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/FileStream.h": {
-			"loc": 72,
+			"loc": 71,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3119,7 +3119,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.cpp": {
-			"loc": 114,
+			"loc": 113,
 			"functions": 5,
 			"kind": "replaced",
 			"wave": 0,
@@ -3130,7 +3130,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.h": {
-			"loc": 34,
+			"loc": 33,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3141,7 +3141,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/MemoryStream.cpp": {
-			"loc": 85,
+			"loc": 84,
 			"functions": 4,
 			"kind": "port",
 			"wave": 0,
@@ -3155,7 +3155,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/MemoryStream.h": {
-			"loc": 31,
+			"loc": 30,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3169,7 +3169,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/PosixFile.cpp": {
-			"loc": 83,
+			"loc": 82,
 			"functions": 9,
 			"kind": "port",
 			"wave": 0,
@@ -3184,7 +3184,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/PosixFile.h": {
-			"loc": 40,
+			"loc": 39,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3198,7 +3198,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/SlicedStream.cpp": {
-			"loc": 102,
+			"loc": 101,
 			"functions": 4,
 			"kind": "port",
 			"wave": 0,
@@ -3212,7 +3212,7 @@
 			"portPercent": 100
 		},
 		"core/Streams/SlicedStream.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3226,7 +3226,7 @@
 			"portPercent": 100
 		},
 		"core/StringMgr.h": {
-			"loc": 71,
+			"loc": 70,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3240,7 +3240,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/CString.h": {
-			"loc": 325,
+			"loc": 324,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3254,7 +3254,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/Iconv.h": {
-			"loc": 57,
+			"loc": 56,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3269,7 +3269,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/String.h": {
-			"loc": 251,
+			"loc": 250,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3283,7 +3283,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringConversion.cpp": {
-			"loc": 157,
+			"loc": 156,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3297,7 +3297,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringConversion.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3311,7 +3311,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringMap.cpp": {
-			"loc": 43,
+			"loc": 42,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3325,7 +3325,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringMap.h": {
-			"loc": 130,
+			"loc": 129,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3339,7 +3339,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/StringView.h": {
-			"loc": 169,
+			"loc": 168,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3353,7 +3353,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/UTF8Comparison.cpp": {
-			"loc": 108,
+			"loc": 107,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3367,7 +3367,7 @@
 			"portPercent": 100
 		},
 		"core/Strings/UTF8Comparison.h": {
-			"loc": 18,
+			"loc": 17,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3381,7 +3381,7 @@
 			"portPercent": 100
 		},
 		"core/SymbolMgr.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3395,7 +3395,7 @@
 			"portPercent": 100
 		},
 		"core/System/FileFilters.h": {
-			"loc": 61,
+			"loc": 60,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3409,7 +3409,7 @@
 			"portPercent": 100
 		},
 		"core/System/swab.cpp": {
-			"loc": 37,
+			"loc": 36,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3423,7 +3423,7 @@
 			"portPercent": 100
 		},
 		"core/System/swab.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3437,7 +3437,7 @@
 			"portPercent": 100
 		},
 		"core/TableMgr.h": {
-			"loc": 95,
+			"loc": 94,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3451,7 +3451,7 @@
 			"portPercent": 100
 		},
 		"core/Tile.h": {
-			"loc": 56,
+			"loc": 55,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3465,7 +3465,7 @@
 			"portPercent": 100
 		},
 		"core/TileOverlay.cpp": {
-			"loc": 96,
+			"loc": 95,
 			"functions": 3,
 			"kind": "port",
 			"wave": 6,
@@ -3479,7 +3479,7 @@
 			"portPercent": 100
 		},
 		"core/TileOverlay.h": {
-			"loc": 41,
+			"loc": 40,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -3493,7 +3493,7 @@
 			"portPercent": 100
 		},
 		"core/TileProps.cpp": {
-			"loc": 246,
+			"loc": 245,
 			"functions": 11,
 			"kind": "port",
 			"wave": 8,
@@ -3515,7 +3515,7 @@
 			"portPercent": 100
 		},
 		"core/TileProps.h": {
-			"loc": 161,
+			"loc": 160,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3537,7 +3537,7 @@
 			"portPercent": 100
 		},
 		"core/Timer.h": {
-			"loc": 81,
+			"loc": 80,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3551,7 +3551,7 @@
 			"portPercent": 100
 		},
 		"core/TraversabilityCache.cpp": {
-			"loc": 334,
+			"loc": 333,
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
@@ -3566,7 +3566,7 @@
 			"portPercent": 100
 		},
 		"core/TraversabilityCache.h": {
-			"loc": 209,
+			"loc": 208,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3581,7 +3581,7 @@
 			"portPercent": 100
 		},
 		"core/TypeID.h": {
-			"loc": 18,
+			"loc": 17,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
@@ -3595,7 +3595,7 @@
 			"portPercent": 100
 		},
 		"core/VEFObject.cpp": {
-			"loc": 291,
+			"loc": 290,
 			"functions": 12,
 			"kind": "port",
 			"wave": 6,
@@ -3609,7 +3609,7 @@
 			"portPercent": 100
 		},
 		"core/VEFObject.h": {
-			"loc": 82,
+			"loc": 81,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -3623,7 +3623,7 @@
 			"portPercent": 100
 		},
 		"core/Video/Pixels.cpp": {
-			"loc": 240,
+			"loc": 239,
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
@@ -3638,7 +3638,7 @@
 			"portPercent": 100
 		},
 		"core/Video/Pixels.h": {
-			"loc": 497,
+			"loc": 496,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -3652,7 +3652,7 @@
 			"portPercent": 100
 		},
 		"core/Video/RLE.h": {
-			"loc": 136,
+			"loc": 135,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
@@ -3666,7 +3666,7 @@
 			"portPercent": 100
 		},
 		"core/WorldMap.cpp": {
-			"loc": 565,
+			"loc": 564,
 			"functions": 29,
 			"kind": "port",
 			"wave": 5,
@@ -3682,7 +3682,7 @@
 			"portPercent": 100
 		},
 		"core/WorldMap.h": {
-			"loc": 203,
+			"loc": 202,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3696,7 +3696,7 @@
 			"portPercent": 100
 		},
 		"core/WorldMapMgr.h": {
-			"loc": 38,
+			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
@@ -3710,7 +3710,7 @@
 			"portPercent": 100
 		},
 		"includes/attributes.h": {
-			"loc": 27,
+			"loc": 26,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3722,7 +3722,7 @@
 			"portPercent": 100
 		},
 		"includes/CircularBuffer.h": {
-			"loc": 72,
+			"loc": 71,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3736,7 +3736,7 @@
 			"portPercent": 100
 		},
 		"includes/CocoaWrapper.h": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3748,7 +3748,7 @@
 			"portPercent": 100
 		},
 		"includes/damages.h": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3761,7 +3761,7 @@
 			"portPercent": 100
 		},
 		"includes/defsounds.h": {
-			"loc": 49,
+			"loc": 48,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3774,7 +3774,7 @@
 			"portPercent": 100
 		},
 		"includes/errors.h": {
-			"loc": 17,
+			"loc": 16,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3787,7 +3787,7 @@
 			"portPercent": 100
 		},
 		"includes/exports.h": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3799,7 +3799,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/args.h": {
-			"loc": 221,
+			"loc": 220,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3811,7 +3811,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/base.h": {
-			"loc": 3011,
+			"loc": 3010,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3823,7 +3823,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/chrono.h": {
-			"loc": 2247,
+			"loc": 2246,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3835,7 +3835,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/color.h": {
-			"loc": 638,
+			"loc": 637,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3847,7 +3847,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/compile.h": {
-			"loc": 589,
+			"loc": 588,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3859,7 +3859,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/core.h": {
-			"loc": 6,
+			"loc": 5,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3871,7 +3871,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/format-inl.h": {
-			"loc": 1949,
+			"loc": 1948,
 			"functions": 2,
 			"kind": "replaced",
 			"wave": 0,
@@ -3883,7 +3883,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/format.h": {
-			"loc": 4396,
+			"loc": 4395,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3895,7 +3895,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/os.h": {
-			"loc": 428,
+			"loc": 427,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3907,7 +3907,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/ostream.h": {
-			"loc": 168,
+			"loc": 167,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3919,7 +3919,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/printf.h": {
-			"loc": 625,
+			"loc": 624,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3931,7 +3931,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/ranges.h": {
-			"loc": 852,
+			"loc": 851,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3943,7 +3943,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/std.h": {
-			"loc": 728,
+			"loc": 727,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3955,7 +3955,7 @@
 			"portPercent": 100
 		},
 		"includes/fmt/xchar.h": {
-			"loc": 357,
+			"loc": 356,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -3967,7 +3967,7 @@
 			"portPercent": 100
 		},
 		"includes/globals.h": {
-			"loc": 324,
+			"loc": 323,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3981,7 +3981,7 @@
 			"portPercent": 100
 		},
 		"includes/ie_cursors.h": {
-			"loc": 48,
+			"loc": 47,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -3994,7 +3994,7 @@
 			"portPercent": 100
 		},
 		"includes/ie_feats.h": {
-			"loc": 95,
+			"loc": 94,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4008,7 +4008,7 @@
 			"portPercent": 100
 		},
 		"includes/ie_stats.h": {
-			"loc": 565,
+			"loc": 564,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4022,7 +4022,7 @@
 			"portPercent": 100
 		},
 		"includes/ie_types.h": {
-			"loc": 257,
+			"loc": 256,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4036,7 +4036,7 @@
 			"portPercent": 100
 		},
 		"includes/opcode_params.h": {
-			"loc": 290,
+			"loc": 289,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4050,7 +4050,7 @@
 			"portPercent": 100
 		},
 		"includes/overlays.h": {
-			"loc": 51,
+			"loc": 50,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4063,7 +4063,7 @@
 			"portPercent": 100
 		},
 		"includes/Platform.h": {
-			"loc": 29,
+			"loc": 28,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -4075,7 +4075,7 @@
 			"portPercent": 100
 		},
 		"includes/plugindef.h": {
-			"loc": 210,
+			"loc": 209,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -4087,7 +4087,7 @@
 			"portPercent": 100
 		},
 		"includes/Plugins/ImporterPlugin.h": {
-			"loc": 41,
+			"loc": 40,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4099,7 +4099,7 @@
 			"portPercent": 0
 		},
 		"includes/Plugins/IndexedArchive.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4111,7 +4111,7 @@
 			"portPercent": 0
 		},
 		"includes/Plugins/TileMapMgr.h": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4123,7 +4123,7 @@
 			"portPercent": 0
 		},
 		"includes/Plugins/TileSetMgr.h": {
-			"loc": 27,
+			"loc": 26,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4135,7 +4135,7 @@
 			"portPercent": 0
 		},
 		"includes/Predicates.h": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -4147,7 +4147,7 @@
 			"portPercent": 100
 		},
 		"includes/RGBAColor.h": {
-			"loc": 112,
+			"loc": 111,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4161,7 +4161,7 @@
 			"portPercent": 100
 		},
 		"includes/SClassID.h": {
-			"loc": 93,
+			"loc": 92,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4175,7 +4175,7 @@
 			"portPercent": 100
 		},
 		"includes/strrefs.h": {
-			"loc": 229,
+			"loc": 228,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4189,7 +4189,7 @@
 			"portPercent": 100
 		},
 		"includes/versions.h": {
-			"loc": 34,
+			"loc": 33,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4202,7 +4202,7 @@
 			"portPercent": 100
 		},
 		"includes/voodooconst.h": {
-			"loc": 53,
+			"loc": 52,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
@@ -4215,7 +4215,7 @@
 			"portPercent": 100
 		},
 		"includes/win32def.h": {
-			"loc": 32,
+			"loc": 31,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 0,
@@ -4227,7 +4227,7 @@
 			"portPercent": 100
 		},
 		"plugins/2DAImporter/2DAImporter.cpp": {
-			"loc": 200,
+			"loc": 199,
 			"functions": 14,
 			"kind": "parser",
 			"wave": 1,
@@ -4241,7 +4241,7 @@
 			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.cpp": {
-			"loc": 133,
+			"loc": 132,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -4252,7 +4252,7 @@
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMImporter.cpp": {
-			"loc": 298,
+			"loc": 297,
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
@@ -4267,7 +4267,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIFImporter/BIFImporter.cpp": {
-			"loc": 195,
+			"loc": 194,
 			"functions": 5,
 			"kind": "parser",
 			"wave": 1,
@@ -4282,7 +4282,7 @@
 			"portPercent": 100
 		},
 		"plugins/BIFImporter/BIFImporter.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -4297,7 +4297,7 @@
 			"portPercent": 100
 		},
 		"plugins/BMPImporter/BMPImporter.cpp": {
-			"loc": 269,
+			"loc": 268,
 			"functions": 5,
 			"kind": "parser",
 			"wave": 1,
@@ -4311,7 +4311,7 @@
 			"portPercent": 100
 		},
 		"plugins/BMPWriter/BMPWriter.cpp": {
-			"loc": 57,
+			"loc": 56,
 			"functions": 1,
 			"kind": "port",
 			"wave": 8,
@@ -4325,7 +4325,7 @@
 			"portPercent": 100
 		},
 		"plugins/BMPWriter/BMPWriter.h": {
-			"loc": 16,
+			"loc": 15,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4336,7 +4336,7 @@
 			"portPercent": 100
 		},
 		"plugins/CHUImporter/CHUImporter.cpp": {
-			"loc": 504,
+			"loc": 503,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -4354,7 +4354,7 @@
 			"portPercent": 100
 		},
 		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
-			"loc": 137,
+			"loc": 136,
 			"functions": 11,
 			"kind": "port",
 			"wave": 1,
@@ -4369,7 +4369,7 @@
 			"portPercent": 100
 		},
 		"plugins/DirectoryImporter/DirectoryImporter.h": {
-			"loc": 55,
+			"loc": 54,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4384,7 +4384,7 @@
 			"portPercent": 100
 		},
 		"plugins/DLGImporter/DLGImporter.cpp": {
-			"loc": 363,
+			"loc": 362,
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
@@ -4398,7 +4398,7 @@
 			"portPercent": 100
 		},
 		"plugins/DLGImporter/DLGImporter.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -4412,7 +4412,7 @@
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.cpp": {
-			"loc": 292,
+			"loc": 291,
 			"functions": 5,
 			"kind": "parser",
 			"wave": 1,
@@ -4426,7 +4426,7 @@
 			"portPercent": 100
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
-			"loc": 1262,
+			"loc": 1261,
 			"functions": 22,
 			"kind": "parser",
 			"wave": 1,
@@ -4445,7 +4445,7 @@
 			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.cpp": {
-			"loc": 13588,
+			"loc": 13587,
 			"functions": 13,
 			"kind": "replaced",
 			"wave": 8,
@@ -4471,7 +4471,7 @@
 			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.h": {
-			"loc": 69,
+			"loc": 68,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4480,7 +4480,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonCallbacks.h": {
-			"loc": 144,
+			"loc": 143,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4489,7 +4489,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonConversions.cpp": {
-			"loc": 212,
+			"loc": 211,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4498,7 +4498,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonConversions.h": {
-			"loc": 272,
+			"loc": 271,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4507,7 +4507,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonErrors.cpp": {
-			"loc": 39,
+			"loc": 38,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4516,7 +4516,7 @@
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonErrors.h": {
-			"loc": 27,
+			"loc": 26,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4525,7 +4525,7 @@
 			"portPercent": 0
 		},
 		"plugins/IDSImporter/IDSImporter.cpp": {
-			"loc": 123,
+			"loc": 122,
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
@@ -4538,7 +4538,7 @@
 			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.cpp": {
-			"loc": 108,
+			"loc": 107,
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
@@ -4552,7 +4552,7 @@
 			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.cpp": {
-			"loc": 365,
+			"loc": 364,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -4570,7 +4570,7 @@
 			"portPercent": 100
 		},
 		"plugins/KEYImporter/KEYImporter.cpp": {
-			"loc": 262,
+			"loc": 261,
 			"functions": 7,
 			"kind": "parser",
 			"wave": 1,
@@ -4586,7 +4586,7 @@
 			"portPercent": 100
 		},
 		"plugins/KEYImporter/KEYImporter.h": {
-			"loc": 88,
+			"loc": 87,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -4602,7 +4602,7 @@
 			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.cpp": {
-			"loc": 179,
+			"loc": 178,
 			"functions": 5,
 			"kind": "parser",
 			"wave": 1,
@@ -4617,7 +4617,7 @@
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.cpp": {
-			"loc": 287,
+			"loc": 286,
 			"functions": 10,
 			"kind": "seam",
 			"wave": 0,
@@ -4631,7 +4631,7 @@
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.h": {
-			"loc": 73,
+			"loc": 72,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -4645,7 +4645,7 @@
 			"portPercent": 100
 		},
 		"plugins/NullSound/NullSound.cpp": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 3,
 			"kind": "port",
 			"wave": 7,
@@ -4659,7 +4659,7 @@
 			"portPercent": 100
 		},
 		"plugins/NullSound/NullSound.h": {
-			"loc": 72,
+			"loc": 71,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4668,7 +4668,7 @@
 			"portPercent": 100
 		},
 		"plugins/NullSource/NullSource.cpp": {
-			"loc": 42,
+			"loc": 41,
 			"functions": 5,
 			"kind": "replaced",
 			"wave": 7,
@@ -4678,7 +4678,7 @@
 			"portPercent": 0
 		},
 		"plugins/NullSource/NullSource.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4687,7 +4687,7 @@
 			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.cpp": {
-			"loc": 696,
+			"loc": 695,
 			"functions": 31,
 			"kind": "replaced",
 			"wave": 7,
@@ -4697,7 +4697,7 @@
 			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.h": {
-			"loc": 123,
+			"loc": 122,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4706,7 +4706,7 @@
 			"portPercent": 0
 		},
 		"plugins/PLTImporter/PLTImporter.cpp": {
-			"loc": 81,
+			"loc": 80,
 			"functions": 2,
 			"kind": "parser",
 			"wave": 1,
@@ -4719,7 +4719,7 @@
 			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.cpp": {
-			"loc": 203,
+			"loc": 202,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -4730,7 +4730,7 @@
 			"portPercent": 100
 		},
 		"plugins/PROImporter/PROImporter.cpp": {
-			"loc": 151,
+			"loc": 150,
 			"functions": 3,
 			"kind": "parser",
 			"wave": 1,
@@ -4744,7 +4744,7 @@
 			"portPercent": 100
 		},
 		"plugins/PROImporter/PROImporter.h": {
-			"loc": 35,
+			"loc": 34,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -4757,7 +4757,7 @@
 			"portPercent": 100
 		},
 		"plugins/PVRZImporter/PVRZImporter.cpp": {
-			"loc": 386,
+			"loc": 385,
 			"functions": 8,
 			"kind": "parser",
 			"wave": 1,
@@ -4774,7 +4774,7 @@
 			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.cpp": {
-			"loc": 129,
+			"loc": 128,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -4790,7 +4790,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.cpp": {
-			"loc": 100,
+			"loc": 99,
 			"functions": 9,
 			"kind": "port",
 			"wave": 7,
@@ -4803,7 +4803,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.h": {
-			"loc": 48,
+			"loc": 47,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4816,7 +4816,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.cpp": {
-			"loc": 54,
+			"loc": 53,
 			"functions": 4,
 			"kind": "port",
 			"wave": 7,
@@ -4829,7 +4829,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.h": {
-			"loc": 47,
+			"loc": 46,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4842,7 +4842,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.cpp": {
-			"loc": 351,
+			"loc": 350,
 			"functions": 17,
 			"kind": "replaced",
 			"wave": 7,
@@ -4853,7 +4853,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.h": {
-			"loc": 49,
+			"loc": 48,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4864,7 +4864,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/OpenGLEnv.h": {
-			"loc": 25,
+			"loc": 24,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4875,7 +4875,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12GamepadMappings.h": {
-			"loc": 46,
+			"loc": 45,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4886,7 +4886,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.cpp": {
-			"loc": 718,
+			"loc": 717,
 			"functions": 33,
 			"kind": "replaced",
 			"wave": 7,
@@ -4897,7 +4897,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.h": {
-			"loc": 238,
+			"loc": 237,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4908,7 +4908,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL20Video.h": {
-			"loc": 300,
+			"loc": 299,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4922,7 +4922,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLPixelIterator.h": {
-			"loc": 125,
+			"loc": 124,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4936,7 +4936,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSpriteRendererRLE.h": {
-			"loc": 388,
+			"loc": 387,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4947,7 +4947,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceDrawing.h": {
-			"loc": 388,
+			"loc": 387,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
@@ -4958,7 +4958,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
-			"loc": 329,
+			"loc": 328,
 			"functions": 20,
 			"kind": "port",
 			"wave": 7,
@@ -4972,7 +4972,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.h": {
-			"loc": 90,
+			"loc": 89,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -4986,7 +4986,7 @@
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLVideo.h": {
-			"loc": 108,
+			"loc": 107,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
@@ -5000,7 +5000,7 @@
 			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.cpp": {
-			"loc": 238,
+			"loc": 237,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -5014,7 +5014,7 @@
 			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.cpp": {
-			"loc": 376,
+			"loc": 375,
 			"functions": 13,
 			"kind": "parser",
 			"wave": 1,
@@ -5030,7 +5030,7 @@
 			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.cpp": {
-			"loc": 217,
+			"loc": 216,
 			"functions": 6,
 			"kind": "parser",
 			"wave": 1,
@@ -5043,7 +5043,7 @@
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.cpp": {
-			"loc": 453,
+			"loc": 452,
 			"functions": 15,
 			"kind": "parser",
 			"wave": 1,
@@ -5057,7 +5057,7 @@
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TlkOverride.h": {
-			"loc": 68,
+			"loc": 67,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
@@ -5070,7 +5070,7 @@
 			"portPercent": 100
 		},
 		"plugins/TTFImporter/Freetype.cpp": {
-			"loc": 45,
+			"loc": 44,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -5081,7 +5081,7 @@
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/Freetype.h": {
-			"loc": 44,
+			"loc": 43,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -5092,7 +5092,7 @@
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFont.h": {
-			"loc": 32,
+			"loc": 31,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -5103,7 +5103,7 @@
 			"portPercent": 100
 		},
 		"plugins/TTFImporter/TTFFontManager.h": {
-			"loc": 33,
+			"loc": 32,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
@@ -5114,7 +5114,7 @@
 			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.cpp": {
-			"loc": 185,
+			"loc": 184,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
@@ -5128,7 +5128,7 @@
 			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.cpp": {
-			"loc": 414,
+			"loc": 413,
 			"functions": 10,
 			"kind": "parser",
 			"wave": 1,
@@ -5141,7 +5141,7 @@
 			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.cpp": {
-			"loc": 399,
+			"loc": 398,
 			"functions": 11,
 			"kind": "parser",
 			"wave": 1,
@@ -5158,7 +5158,7 @@
 			"portPercent": 100
 		},
 		"plugins/ZLibManager/ZLibManager.cpp": {
-			"loc": 133,
+			"loc": 132,
 			"functions": 2,
 			"kind": "port",
 			"wave": 1,
@@ -5173,7 +5173,7 @@
 			"portPercent": 100
 		},
 		"plugins/ZLibManager/ZLibManager.h": {
-			"loc": 24,
+			"loc": 23,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
