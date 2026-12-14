@@ -27,7 +27,7 @@ const INSTALLS = [
 	["BG:EE", "../../../_blobs_/Baldur's Gate Enhanced Edition/"],
 	["IWD:EE", "../../../_blobs_/Icewind Dale Enhanced Edition/"],
 	["BG2 demo", "../../../_blobs_/bg2-demo/game/"],
-];
+].filter(([label]) => label !== "BG2 demo" || process.env.GRB_TEST_DATA === "1"); // the demo runs only under `npm run test:demo`
 const TABLES = [
 	"abracerq",
 	"abclasrq",

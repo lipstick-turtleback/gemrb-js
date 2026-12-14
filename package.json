@@ -50,6 +50,7 @@
 		"port:methods": "node --max-old-space-size=1024 scripts/port-methods.mjs",
 		"port:depth": "node --max-old-space-size=1024 scripts/port-depth.mjs",
 		"test:data": "GRB_TEST_DATA=1 npm test",
+		"test:demo": "GRB_MEM_GUARD_MAX_MS=2700000 node --max-old-space-size=1024 scripts/mem-guard.mjs --label test:demo --limit 4G -- node --max-old-space-size=1024 scripts/test-demo.mjs",
 		"chu:gallery": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:gallery --limit 4G -- node --max-old-space-size=1024 tools/chu-gallery.mjs",
 		"chu:interact": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:interact --limit 4G -- node --max-old-space-size=1024 tools/chu-interact.mjs",
 		"chu:live": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:live --limit 4G -- node --max-old-space-size=1024 tools/chu-live.mjs",

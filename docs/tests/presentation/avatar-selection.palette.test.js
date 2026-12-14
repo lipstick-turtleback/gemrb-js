@@ -75,7 +75,7 @@ function keyNames(path) {
 
 test("randcolr.2da is indexed by both measured installs (type 0x3F4)", (t) => {
 	const installs = [
-		blob("bg2-demo/game/chitin.key"),
+		...(process.env.GRB_TEST_DATA === "1" ? [blob("bg2-demo/game/chitin.key")] : []), // `npm run test:demo`
 		blob("Baldur's Gate II Enhanced Edition/chitin.key"),
 	];
 	for (const path of installs) {

@@ -113,8 +113,10 @@ Rules are numbered for citation and the numbers never change. By theme:
                                        # spec bare cites, doc commands, pins, ledger,
                                        # catch/refusal logs, loops, doc links…)
    npm run build:web                   # web bundle builds
-   npm run test:data                   # + classic BG2 demo checks — only once EE data is
-                                       # confirmed working, before a final commit
+   npm run test:demo                   # classic BG2 demo checks only (GRB_TEST_DATA=1), kept
+                                       # out of npm test; needs _blobs_/bg2-demo/game, else it
+                                       # refuses — run it when the demo is present
+   npm run test:data                   # the full suite plus the demo checks
    ```
 
    - **Every ported piece of GemRB functionality gets a unit test** pinning
@@ -269,7 +271,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     memory, native handles and child test workers escape it — so the ceiling
     is enforced at the process-tree level by
     [`scripts/mem-guard.mjs`](scripts/mem-guard.mjs) (pinned by
-    `scripts/mem-guard.test.js`). `npm test`, `npm run test:data` and
+    `scripts/mem-guard.test.js`). `npm test`, `npm run test:data`, `npm run test:demo` and
     `npm run test:verbose` are already guarded.
     - **Linux:** re-execs through
       `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=kill`.

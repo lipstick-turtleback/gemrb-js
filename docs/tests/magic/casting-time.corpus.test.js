@@ -29,9 +29,13 @@ const INSTALLS = {
 	bg2ee: "Baldur's Gate II Enhanced Edition/",
 	demo: "bg2-demo/game/",
 };
+// The demo counts as missing outside `npm run test:demo` (GRB_TEST_DATA=1).
 const missing = Object.entries(INSTALLS).filter(
-	([, dir]) => !existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
+	([label, dir]) =>
+		(label === "demo" && process.env.GRB_TEST_DATA !== "1") ||
+		!existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
 );
+const absent = (label) => missing.some(([k]) => k === label);
 
 /** The BIF file table, first entry per locator (BIFImporter.cpp:149–157). */
 async function directory(fs, name) {
@@ -124,18 +128,22 @@ async function scan(dir, type, decode) {
 let census;
 async function corpus() {
 	census ??= Promise.all(
-		Object.entries(INSTALLS).map(async ([label, dir]) => [
-			label,
-			{
-				spl: await scan(dir, SClassID.IE_SPL_CLASS_ID, splEffects),
-				itm: await scan(dir, SClassID.IE_ITM_CLASS_ID, itmEffects),
-			},
-		]),
+		Object.entries(INSTALLS)
+			.filter(([label]) => !absent(label))
+			.map(async ([label, dir]) => [
+				label,
+				{
+					spl: await scan(dir, SClassID.IE_SPL_CLASS_ID, splEffects),
+					itm: await scan(dir, SClassID.IE_ITM_CLASS_ID, itmEffects),
+				},
+			]),
 	).then(Object.fromEntries);
 	return census;
 }
 
-test("BG2:EE: every shipped SPL and ITM is decoded, and op 189 appears eight times", async () => {
+test("BG2:EE: every shipped SPL and ITM is decoded, and op 189 appears eight times", {
+	skip: absent("bg2ee") ? "no BG2:EE install" : false,
+}, async () => {
 	const { bg2ee } = await corpus();
 	assert.equal(bg2ee.spl.listed, 1648, "SPL rows in the retail chitin.key");
 	assert.equal(bg2ee.spl.decoded, 1648, "every one of them decodes — no sampling");
@@ -157,7 +165,9 @@ test("BG2:EE: every shipped SPL and ITM is decoded, and op 189 appears eight tim
 	});
 });
 
-test("the demo: the same eight-record picture on the classic discs", async () => {
+test("the demo: the same eight-record picture on the classic discs", {
+	skip: absent("demo") ? "the demo runs only under `npm run test:demo` with its data" : false,
+}, async () => {
 	const { demo } = await corpus();
 	assert.equal(demo.spl.listed, 965);
 	assert.equal(demo.spl.decoded, 965);
@@ -171,7 +181,9 @@ test("the demo: the same eight-record picture on the classic discs", async () =>
 	assert.deepEqual(Object.fromEntries(demo.itm.carriers), { AMUL21: [1, 0], DWCHAN01: [1, 0] });
 });
 
-test("no shipped record anywhere carries Parameter2 == 2 — the cap arm never fires", async () => {
+test("no shipped record anywhere carries Parameter2 == 2 — the cap arm never fires", {
+	skip: missing.length ? `missing ${missing.map(([k]) => k).join(", ")}` : false,
+}, async () => {
 	const data = await corpus();
 	const counts = [];
 	for (const [label, sides] of Object.entries(data)) {

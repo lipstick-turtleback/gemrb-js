@@ -57,9 +57,12 @@ function census(bytes) {
 }
 
 test("every shipped dialog.tlk matches the measured header, flag and hash table", {
-	skip: FILES.some(([, rel]) => !existsSync(fileURLToPath(new URL(rel, import.meta.url))))
-		? "a dialog.tlk is missing"
-		: false,
+	skip:
+		process.env.GRB_TEST_DATA !== "1"
+			? "the demo row runs only under `npm run test:demo` (GRB_TEST_DATA=1)"
+			: FILES.some(([, rel]) => !existsSync(fileURLToPath(new URL(rel, import.meta.url))))
+				? "a dialog.tlk is missing"
+				: false,
 }, () => {
 	const results = FILES.map(([label, rel]) => [
 		label,

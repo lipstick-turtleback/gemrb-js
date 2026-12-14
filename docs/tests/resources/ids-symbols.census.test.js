@@ -22,7 +22,10 @@ const INSTALLS = [
 ];
 const TYPE_IDS = 0x03f0;
 const missing = INSTALLS.filter(
-	([, dir]) => !existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
+	([, dir]) =>
+		// the demo counts as missing outside `npm run test:demo` (GRB_TEST_DATA=1)
+		(dir.startsWith("bg2-demo/") && process.env.GRB_TEST_DATA !== "1") ||
+		!existsSync(fileURLToPath(new URL(`${dir}chitin.key`, BLOBS))),
 );
 
 async function census(dir) {
