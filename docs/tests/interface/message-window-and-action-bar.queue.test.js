@@ -173,10 +173,12 @@ test("102 lines do not trim at once; the 500 ms timer drops exactly one row", ()
 	assert.equal(timerCount(), before + 1, "one timer armed");
 	assert.ok(oversize > 1000, "nothing trimmed synchronously");
 	// The autoscroll law (:503–508): bottom = ContentHeight() - frame.h, then -bottom.
-	assert.ok(scrolls.length > 0, "autoscroll ran");
-	const [lastY, lastDur] = scrolls.at(-1);
-	assert.ok(lastY < 0, "scrollToY got the negated bottom");
-	assert.equal(lastDur, 500, "500 ms scroll animation");
+	// TextArea.cpp:503–508 wants a scroll at the end of *every* append, not just the first:
+	// 102 appends of 10 px in a 100 px frame leave the first ten fitting, so 92 scrolls,
+	// the first to −(110 − 100) = −10 and the last to −(1020 − 100) = −920, each 500 ms.
+	assert.equal(scrolls.length, 92, "one scroll per append once the text overflows");
+	assert.deepEqual(scrolls[0], [-10, 500], "first overflow: 110 − 100, negated");
+	assert.deepEqual(scrolls.at(-1), [-920, 500], "last: 1020 − 100, negated, 500 ms");
 
 	updateTimers(clock.t + 499);
 	assert.equal(area.contentHeight(), oversize, "499 ms: nothing");

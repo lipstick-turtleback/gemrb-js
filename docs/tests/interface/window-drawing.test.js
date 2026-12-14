@@ -150,10 +150,19 @@ test("drawing, clips and control frames are window-local; the screen conversion 
 	// The window's own clip is its buffer-local frame (0,0,40,50), not the screen
 	// rect; the child's clip is that intersected with its authored frame.
 	assert.deepEqual(video.clips[0], new Region(0, 0, 40, 50));
-	assert.ok(
-		video.clips.some((c) => c.x === 4 && c.y === 5 && c.w === 20 && c.h === 20),
-		"the child draws at its authored window-local origin",
+	// View.cpp:242–248 — a view's clip is exactly `clip.Intersect(DrawingFrame())`, so the
+	// child's entry is the parent's buffer-local clip intersected with the authored frame:
+	// one entry, at (4,5,20,20), after the parent's and before the screen restore.
+	const parentClip = new Region(0, 0, 40, 50);
+	const childClip = parentClip.intersect(new Region(4, 5, 20, 20));
+	const hits = video.clips.flatMap((c, i) => (c.x === 4 && c.y === 5 ? [i] : []));
+	assert.deepEqual(
+		hits.map((i) => video.clips[i]),
+		[childClip],
+		"exactly one clip at the child's authored frame",
 	);
+	assert.ok(hits[0] > 0, "it comes after the parent's own clip");
+	assert.ok(hits[0] < video.clips.length - 1, "and before the screen clip is restored");
 	// Window.cpp:170–179 — the screen position rides on the back buffer instead.
 	assert.deepEqual(win.backBuffer.rect, new Region(20, 30, 40, 50));
 	assert.deepEqual(

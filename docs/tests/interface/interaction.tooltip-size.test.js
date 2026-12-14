@@ -77,10 +77,14 @@ test("SetText re-arms the unroll: a new hint starts from the curled width (Toolt
 
 	tooltip.setText("abcde");
 	assert.equal(bg.animationPos, 30, "left curl 15 + right curl 15 (Reset, :26)");
+	// Five 6 px glyphs are exactly the 30 px line, so one line (:89–100).
+	assert.deepEqual(tooltip.TextSize(), new Size(30, 10), "five glyphs: one 30 px line");
 	bg.draw(video, textr);
 	assert.equal(bg.animationPos, 40, "a draw advances the unroll by the speed (:78)");
 
 	tooltip.setText("abcdef");
 	assert.equal(bg.animationPos, 30, "SetText calls background->Reset() (:98–99)");
-	assert.ok(tooltip.TextSize().h > 0, "and the size is re-measured, not kept");
+	// The sixth glyph breaks the line, so the *value* changes with the text — a stale
+	// textSize would still be (30, 10) here.
+	assert.deepEqual(tooltip.TextSize(), new Size(30, 20), "re-measured: now two lines");
 });

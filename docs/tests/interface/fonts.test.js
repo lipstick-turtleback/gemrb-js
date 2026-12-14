@@ -90,10 +90,12 @@ test("Print: MIDDLE/BOTTOM offset y by the measured text height, and NO_CALC sub
 	);
 	assert.equal(video.glyphs[0].y - font.Baseline, 0);
 	// Without NO_CALC the same call measures the text (here clipped to one line by
-	// the tiny width) and the offset differs — the flag is what changes the law.
+	// the tiny width) and the offset differs — the flag is what changes the law:
+	// (12 − 10)/2 = 1, against the 0 above (Font.cpp:493–524).
 	video.glyphs.length = 0;
 	font.print(new Region(0, 0, 6, 12), "ab ab ab", IE_FONT_ALIGN_MIDDLE, null, video);
-	assert.equal(video.glyphs.length > 0, true);
+	assert.equal(video.glyphs.length, 2, "the 6 px box clips the run to its first two glyphs");
+	assert.equal(video.glyphs[0].y - font.Baseline, 1, "mid-aligned on the measured 10 px line");
 	// An invalid region prints nothing at all (Font.cpp:493).
 	video.glyphs.length = 0;
 	assert.equal(font.print(new Region(0, 0, 0, 0), "ab", 0, null, video), 0);

@@ -186,8 +186,14 @@ test("MWinBG: a second consecutive miss aborts — upstream RuntimeError, here a
 	// falls back to a hand-built candidate name.
 	assert.deepEqual(rect(win.frame), before);
 	assert.equal(win.background, null);
-	// Every probe the abort made was a GUIW10 name first, then GUIW08 art.
-	assert.ok(svc.asked.length >= 2);
+	// The probes, in order: the init's SMALL name, its one GUIW08 retry, then this call's
+	// LARGE name — and no second retry, because the counter is exhausted (:108–118). Three
+	// names exactly; a candidate list would show up here as a fourth.
+	assert.deepEqual(svc.asked, [
+		["guwbtp20", RES.RES_MOS],
+		["guwbtp28", RES.RES_MOS],
+		["guwbtp30", RES.RES_MOS],
+	]);
 });
 
 test("SetMWSize: the bottom edge stays fixed and the expand button rides above the contract button (MessageWindow.py:161–172)", () => {
