@@ -18,6 +18,7 @@ import {
 import { setPlatformFilesystem } from "../../../packages/engine/src/core/System/VFS.js";
 import { OVERRIDE_BG1 } from "../../../packages/engine/src/data/override/index.js";
 import { UNHARDCODED_BG2EE } from "../../../packages/engine/src/data/unhardcoded/bg2ee.js";
+import { UNHARDCODED_HOW } from "../../../packages/engine/src/data/unhardcoded/how.js";
 import { UNHARDCODED_IWDEE } from "../../../packages/engine/src/data/unhardcoded/index.js";
 import { UNHARDCODED_IWD } from "../../../packages/engine/src/data/unhardcoded/iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "../../../packages/engine/src/data/unhardcoded/iwdee-patch.js";
@@ -206,36 +207,40 @@ test("the counterexamples: HasTOB ≠ IsTOB, and HOW/TOTL are independent probes
 });
 
 test("the named sets follow the type, and shared sets exist for the types without one (page table)", () => {
-	// The high-priority column: six types have a named override set — bg1 since OVR-BG1-1
-	// (wave 18), the other five from before.
+	// The high-priority column: eight types have a named override set — bg1 since OVR-BG1-1
+	// (wave 18), iwd and how since OVR-HOW-1 (wave 22), the other five from before.
 	assert.deepEqual(Object.keys(OVERRIDE_BY_TYPE).sort(), [
 		"bg1",
 		"bg2",
 		"bg2ee",
 		"bgee",
+		"how",
+		"iwd",
 		"iwd2",
 		"iwdee",
 	]);
-	for (const type of ["iwd", "how", "pst"]) {
+	// Every upstream override directory but pst is keyed (OVR-BG1-1 wave 18, OVR-HOW-1 wave 22).
+	for (const type of ["pst"]) {
 		assert.equal(OVERRIDE_BY_TYPE[type], undefined, `${type} has no named override set`);
 	}
 	// bg1's set is upstream's own two files, and both are byte-identical to bg2's copies — the
 	// key buys presence, not a distinct table (objects/strings, so compare through the JSON form).
 	assert.equal(OVERRIDE_BY_TYPE.bg1, OVERRIDE_BG1);
 	assert.deepEqual(Object.keys(OVERRIDE_BY_TYPE.bg1).sort(), ["efftext.2da", "minorglb.vvc"]);
-	// The low-priority column: eight named sets. `iwd` joined in IWD-PROF-1 (wave 19); `how` is
-	// the only type with neither column.
+	// The low-priority column: nine named sets. `iwd` joined in IWD-PROF-1 (wave 19); `how` in
+	// UNHARDCODED-HOW-1 (wave 22), which is every upstream `unhardcoded/<type>` directory.
 	assert.deepEqual(Object.keys(UNHARDCODED_BY_TYPE).sort(), [
 		"bg1",
 		"bg2",
 		"bg2ee",
 		"bgee",
+		"how",
 		"iwd",
 		"iwd2",
 		"iwdee",
 		"pst",
 	]);
-	assert.equal(UNHARDCODED_BY_TYPE.how, undefined, "how has no named low-priority set");
+	assert.equal(UNHARDCODED_BY_TYPE.how, UNHARDCODED_HOW, "how mounts its own pack");
 	// bgee and iwdee carry the EE itemtype fix; bg2 does not.
 	for (const type of ["bgee", "iwdee"]) {
 		assert.equal(

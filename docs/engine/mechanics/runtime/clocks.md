@@ -41,11 +41,13 @@ for `bg1`, `6/60/100/150` for `bg2`, `bg2ee` and `bgee`, `7/70/100/75` for `how`
 50/5 — so that field never separates the games; only `round_size` (90, 105, 75 ticks) and
 `attack_round_size` (100, 100, 50) do. A reader who divides TURN_SECONDS by the round _size_
 gets no usable number: the oracle divides TURN_SECONDS by ROUND_SECONDS (`Interface.cpp:906`).
-The port vendors seven game packs plus the `iwdee` composition (bg2ee's rows win, so IWD:EE
-answers `6/60/100/150`) and vendored no `how` pack, so a HoW install mounts only
-`unhardcoded/shared` and reaches the BG2 fallback above. [The census
+The port vendors all eight upstream packs plus the `iwdee` composition (bg2ee's rows win, so
+IWD:EE answers `6/60/100/150`); `how` joined them in UNHARDCODED-HOW-1, so a HoW install now reads
+`7/70/100/75` — 105-tick rounds and a 75-tick fade — where it ran on the BG2 fallback above
+before. Every upstream `unhardcoded/<type>` directory is keyed, so the CLK-4 substitution is
+reachable only for a game id upstream does not ship. [The census
 test](../../../tests/runtime/clocks.consumers.test.js) asserts the three configurations, the
-hardcoded hour row, and that `how` is the one upstream type with no key.
+hardcoded hour row, and that all nine maps carry the table — how's own, not iwd's.
 
 GemRB derives round ticks by multiplying ROUND_SECONDS by 15 and rounds per turn by
 unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:896–916`,

@@ -169,16 +169,20 @@ test("hour and day ignore the table, even when it carries HOUR_SECONDS rows", ()
 	assert.equal(time.day_size, 108000);
 });
 
-test("the unkeyed game type: how ships a gametime.2da upstream and none in the port", () => {
-	// GemRB ships unhardcoded/{bg1,bg2,bg2ee,bgee,how,iwd,iwd2,pst}/gametime.2da.
-	// The port keys eight types and has no `how` pack, so a how install mounts only
-	// unhardcoded/shared and boot falls back to BG2's numbers (boot.js:2998–3011).
-	for (const name of ["bg1", "bg2", "bg2ee", "bgee", "iwd", "iwd2", "iwdee", "pst"]) {
+test("every upstream game type is keyed, and how reads 7/70/100/75 rather than bg2's rows", () => {
+	// GemRB ships unhardcoded/{bg1,bg2,bg2ee,bgee,how,iwd,iwd2,pst}/gametime.2da and the mount
+	// map keys all of them (UNHARDCODED-HOW-1 closed the last gap in wave 22), so the CLK-4 bg2
+	// fallback is unreachable for an upstream type.
+	for (const name of ["bg1", "bg2", "bg2ee", "bgee", "how", "iwd", "iwd2", "iwdee", "pst"]) {
 		assert.ok(
 			UNHARDCODED_BY_TYPE[name]?.["gametime.2da"],
 			`${name} is keyed and carries the table`,
 		);
 	}
-	assert.equal(UNHARDCODED_BY_TYPE.how, undefined, "no how pack is vendored");
+	const how = derive(rowsOf(UNHARDCODED_BY_TYPE.how));
+	assert.equal(how.round_size, 105, "how's 7-second round, not bg2's 6");
+	assert.equal(how.fade_reset, 75);
+	assert.equal(how.attack_round_size, 100);
+	assert.notEqual(UNHARDCODED_BY_TYPE.how, UNHARDCODED_BY_TYPE.iwd, "how is not an alias of iwd");
 	assert.equal(UNHARDCODED_BY_TYPE.iwdee["gametime.2da"].includes("FADE_RESET      150"), true);
 });
