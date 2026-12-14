@@ -84,6 +84,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Resource archives](resources/resource-archives.md) | KEY, BIFF and compressed wrappers, locator masks and EE archive measurements                         |
 | [Game data tables](resources/game-data-tables.md)   | `GameData` table cache: `FindTableValue`, resref tables, fists, item sounds and use                  |
 | [CRE V1](resources/cre-v1.md)                       | CRE V1.0/V1.1 layout, quirks, round-trip contract (3152 of 3155 demo, 4733 of 4735 BG2:EE)           |
+| [CRE V1.2](resources/cre-v1-2.md)                   | CRE V1.2 (PST) and PST:EE's V1.1 — header, item table, writer                                        |
 | [CRE V2.2](resources/cre-v2-2.md)                   | CRE V2.2 (IWD2) — the record, as three sources describe it                                           |
 | [ARE entities](resources/are-entities.md)           | ARE layout + every entity record (verified strides from real BG2 data)                               |
 | [SPL spells](resources/spl-format.md)               | SPL V1/V2 header, ability and casting-effect tables, flag normalization, BG2:EE archive observations |

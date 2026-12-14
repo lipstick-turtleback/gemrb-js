@@ -273,7 +273,8 @@ test("CRE section strides and the round-trip contract hold for V1.0 and V1.1", (
 });
 
 test("unsupported CRE signatures are refused instead of half-decoded", () => {
-	for (const sig of ["CRE V2.2", "CRE V1.2", "CRE V9.0", "CHR     "]) {
+	// V1.2 is decoded since EE-RES-1 (docs/tests/resources/cre-v1-2.test.js)
+	for (const sig of ["CRE V2.2", "CRE V9.0", "CHR     "]) {
 		const bytes = new Uint8Array(0x2d4);
 		bytes.set(new TextEncoder().encode(sig));
 		assert.throws(() => parseCre({ name: sig, bytes }), /Unsupported CRE version/, sig);

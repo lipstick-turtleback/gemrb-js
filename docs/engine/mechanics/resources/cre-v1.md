@@ -16,7 +16,8 @@ only where `ReadResRef`'s rtrim law drops a space that padded a fixed-size field
 The classic layout is version-tolerant: BG1 `CRE V1.0` with `TotSCEFF==1`
 (0x33) is read as "V1.1" by GemRB (`CREImporter.cpp:861-866`) — same layout,
 264 B instead of 48 B effect entries. We branch on the flag, not the
-signature. Other signatures (`CRE V1.2` = PST, `CRE V2.2` = IWD2,
+signature. `CRE V1.2` (PST) is read and written by the same codec on its own
+page, [CRE V1.2](cre-v1-2.md). The other signatures (`CRE V2.2` = IWD2,
 `CRE V9.0` = IWD1, `CHR ` = saved character) are not supported by this
 codec and throw `UnsupportedFormatError`.
 
