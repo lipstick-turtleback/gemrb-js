@@ -23,19 +23,30 @@ A new host drives the **ported engine** (`@grb/engine`) against a real game inst
 
 1. Pick/mount a game root (folder) → the resource pipeline indexes `chitin.key` + BIFs +
    override/data (`createGameSources`, already ported at
-   `packages/engine/src/core/Resources/game-sources.js:262`).
+   `packages/engine/src/core/Resources/game-sources.js:299`).
 2. The engine reads resources through **platform proxies** (the strict
    [platform interface](../platform-interface.md)): filesystem, compression, video, input,
-   time, ui — and a **no-op audio proxy** for now.
+   time, ui — and audio, which was a **no-op seam** when this list was written and is a real
+   device now (§"Explicitly skipped" records when that changed).
 3. Load a saved game (GAM) or start a new one, load the starting area, spawn the party.
 4. Render the area floor (ARE→WED→TIS) + actors (BAM) through the video proxy; draw UI.
 5. Run the tick loop (time proxy) and route mouse/keyboard (input proxy) into the engine.
 
 ## Explicitly skipped for now (owner)
 
-- **Movies** — skipped entirely.
-- **Sounds/music** — a no-op proxy seam now; must be implementable later (do not remove
-  the seam).
+> **Status, 2026-12-14 — the first two bullets have shipped.** Movies play: the host builds
+> `makeMoviePlayer` from `createWebMovieFactory` (`apps/game/main.js:199`, wired at
+> `:499–503`) over the engine's `BIKPlayer`/`MVEPlayer` plugins. Sound and music play through
+> the ported `SDLAudio` plugin (`packages/engine/src/plugins/SDLAudio`) and the web device
+> (`createSDLAudio`, `apps/game/main.js:187`, `:505`), with the music loop pausing at
+> `:870–871`. [Decisions](../decisions.md) already records the same correction for
+> [authored-start-plan](authored-start-plan.md), which carried the identical stale sentence.
+> The directive below stays as the reason the seams were kept — the audio seam is still the
+> only device-agnostic path — not as the current state. The third bullet is still the rule.
+
+- **Movies** — _was_ skipped entirely (superseded above).
+- **Sounds/music** — _was_ a no-op proxy seam; it is now `SDLAudio` + the web device (the
+  seam stays, and a device can still be a no-op: `NullSound`).
 - **Rare / high-level spells and non-essential gameplay** — defer; prioritize the boot
   path and common gameplay.
 
@@ -51,7 +62,7 @@ before the engine asks. (Same pattern as the sim's `createTableLoader`.)
 
 ```
 new host (apps/game)            ← swaps per device; owns DOM/canvas/fs
-  └ PlatformServices proxies    ← fs/compression/video/audio(no-op)/input/time/ui
+  └ PlatformServices proxies    ← fs/compression/video/audio/input/time/ui
       └ @grb/engine (ported)    ← GameData/Game/Map/Actor… sync, platform-free
           └ @grb/engine parsers ← KEY/BIF/2DA/CRE/ITM/SPL/ARE/WED/TIS/BAM…
 ```
@@ -69,7 +80,9 @@ around the engine, not the sim walk-demo.
 3. **Render** — video proxy draws area floor + actors + map; UI overlay seam.
 4. **Input** — browser mouse/keyboard → engine game control.
 5. **Boot loop** — time-driven tick + present; verify a headless boot reads a real folder.
-6. **Sound** — fill the audio proxy (later); movies stay skipped.
+6. **Sound** — landed after the phase list was written: `SDLAudio` over the web device,
+   and movies are wired too (`createWebMovieFactory`); the no-op seam survives as
+   `NullSound` for a device without audio.
 
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
@@ -195,7 +208,12 @@ running game — and the GUI seam files still have no assessed port percentage.
 "Has a body" is not "works": prefer verification and live use over new
 transcription.
 
-## Next moves (ordered; ids from the ledger `pending` queue)
+## Next moves (ordered; the ids were the ledger's `pending` queue at the time)
+
+> **Note, 2026-12-14.** None of the five ids below is in the live ledger: today's
+> [found-issues.md](../found-issues.md) carries row ids such as `AUTODET-1` and `DOOR-2`,
+> and no row carries a `pending` status any more. Read the list as the order this page
+> set for the boot work, not as the current queue — the ledger is the queue.
 
 1. **`verify-unchecked-live` (P1)**: review and test the unchecked ports that BG2
    actually runs. StatTriggerLinks, the Actor CLAB path, GetSpellDistance's cache
@@ -214,7 +232,7 @@ transcription.
    what BG2 scripts use.
 6. **Render fidelity** (carried over): faithful frame timing, PRO orientation
    cycles, area-animation flags, VVC layers, fog borders, wall occlusion (see
-   `rendering-order.md`).
+   [draw order](../mechanics/presentation/draw-order.md), once named `rendering-order.md`).
 7. **Make target modes visible**: `GameControl` is View-derived here, so the
    `Interface.cpp:878–882` attach happens (`gui-window.js` adds it as a gameWin
    subview) and pointer hover, press and drag already reach the WindowManager
