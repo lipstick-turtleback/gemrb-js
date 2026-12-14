@@ -95,10 +95,42 @@ function psteeEffectsIds(bg2ee) {
 	return `${bg2ee.replace(gemrbExtension, "\n").trimEnd()}\n\n#pstee (PSTEE-6)\n${lines.join("\n")}\n`;
 }
 
+/**
+ * PSTEE-14 (audit-pstee-projectiles-2026-12-14.md): the projectl rows for which PST:EE ships its
+ * own .PRO. GemRB's pst gemprjtl.ids rebuilds classic PST's hardcoded projectiles and always
+ * overrides projectl (core/ProjectileServer.cpp:50–55); on these rows its files fire implicit
+ * spells written for classic PST (chromorb → ORB, iknife → SPWI207, …) that PST:EE's own SPL files
+ * already carry, so their effects applied twice. Dropping them lets PST:EE's projectl row and .PRO
+ * stand; the other 241 gemprjtl rows stay. Measured on the PST:EE install on hand.
+ */
+const PSTEE_OWN_PROJECTILES = [
+	23, 60, 61, 189, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 220, 221, 222, 226, 227, 230,
+	234, 236, 238, 239, 255, 256, 266, 268, 271, 272, 273, 274, 275, 276, 277, 278, 280, 281, 282,
+	283, 284, 285, 286, 288, 289, 290, 291, 292, 293, 294,
+];
+
+/** pst's gemprjtl.ids without the PSTEE_OWN_PROJECTILES rows; each must occur exactly once. */
+function psteeGemprjtl(text) {
+	const own = new Set(PSTEE_OWN_PROJECTILES);
+	const seen = new Set();
+	const kept = text.split("\n").filter((line) => {
+		const value = Number.parseInt(line, 10);
+		if (!own.has(value) || !/^\d+\s/.test(line)) return true;
+		if (seen.has(value)) throw new Error(`pstee gemprjtl: row ${value} occurs twice`);
+		seen.add(value);
+		return false;
+	});
+	for (const value of own) {
+		if (!seen.has(value)) throw new Error(`pstee gemprjtl: row ${value} not found`);
+	}
+	return kept.join("\n");
+}
+
 export const UNHARDCODED_PSTEE = Object.freeze({
 	...UNHARDCODED_PST,
 	"gemrb.ini": psteeGemrbIni(UNHARDCODED_PST["gemrb.ini"]),
 	"effects.ids": psteeEffectsIds(UNHARDCODED_BG2EE["effects.ids"]),
+	"gemprjtl.ids": psteeGemprjtl(UNHARDCODED_PST["gemprjtl.ids"]),
 });
 
 /**

@@ -45,7 +45,8 @@ test("PST:EE: engine_mode 3 selects pstee (its engine.lua:2)", () => {
 test("PST:EE: pst's tables, pst's GUI scripts, and the pst + EE GameCheck answers", () => {
 	assert.equal(UNHARDCODED_BY_TYPE.pstee["classes.2da"], UNHARDCODED_PST["classes.2da"]);
 	for (const name of Object.keys(UNHARDCODED_PST)) {
-		if (name === "gemrb.ini" || name === "effects.ids") continue; // PSTEE-6 adapts these two
+		// PSTEE-6 adapts gemrb.ini and effects.ids; PSTEE-14 adapts gemprjtl.ids.
+		if (["gemrb.ini", "effects.ids", "gemprjtl.ids"].includes(name)) continue;
 		assert.equal(UNHARDCODED_BY_TYPE.pstee[name], UNHARDCODED_PST[name], name);
 	}
 	assert.deepEqual(
@@ -111,10 +112,19 @@ test("PSTEE-1: a real PST:EE install boots as pstee", {
 	assert.equal(eng.registry.opcodes[375]?.name, "Overlay", "PSTEE-10");
 	assert.equal(eng.registry.opcodes[358], null, "PSTEE-12: no upstream handler");
 	// PSTEE-2/3: projectl.ids rows carry `// comment` tails; the names are the bare ResRefs.
-	// gemprjtl (GemRB's pst set) overrides 74 of its 81 rows (ProjectileServer.cpp:30–45,
-	// PSTEE-14), so 23 is GemRB's chromorb; 270 and 295–298 are PST:EE's own trap projectiles.
+	// PSTEE-14: where PST:EE ships its own .PRO, its projectl row stands (23 spwi101, 220 spwi207);
+	// gemprjtl still wins everywhere else (ProjectileServer.cpp:50–55): 1 arrow, and 223, which
+	// PST:EE names spwi301 but ships no .PRO for.
 	const projectiles = getProjectileServer()?.projectiles ?? [];
-	assert.equal(projectiles[23]?.resname, "chromorb");
+	assert.equal(projectiles[23]?.resname, "spwi101");
+	assert.equal(projectiles[220]?.resname, "spwi207");
+	assert.equal(projectiles[189]?.resname, "ntoken");
+	assert.equal(projectiles[1]?.resname, "arrow");
+	assert.equal(projectiles[223]?.resname, "blight");
+	// The loaded file is PST:EE's: no classic-PST implicit spell (GemRB's chromorb fired ORB).
+	const orb = getProjectileServer().getProjectileByIndex(23);
+	assert.equal(orb.successSpell?.toString() ?? "", "");
+	assert.equal(String(orb.BAMRes1 ?? orb.bamRes1 ?? "").toUpperCase(), "S006CMBO");
 	assert.equal(projectiles[270]?.resname, "spwi001");
 	assert.equal(projectiles[298]?.resname, "spwi010");
 	assert.ok(projectiles.every((p) => p.resname.length <= 8 && !p.resname.includes("/")));
@@ -156,6 +166,23 @@ test("PSTEE-6/11: gemrb.ini is pst's with the four EE keys", () => {
 	]) {
 		assert.equal(key(pstee, name), key(pst, name), `${name} stays pst's`);
 	}
+});
+
+test("PSTEE-14: gemprjtl drops the 50 rows PST:EE ships its own .PRO for, and nothing else", () => {
+	const rows = (text) =>
+		new Map(
+			text
+				.split("\n")
+				.filter((l) => /^\d+\s/.test(l))
+				.map((l) => [Number.parseInt(l, 10), l.trim().split(/\s+/)[1]]),
+		);
+	const pst = rows(UNHARDCODED_PST["gemprjtl.ids"]);
+	const pstee = rows(UNHARDCODED_BY_TYPE.pstee["gemprjtl.ids"]);
+	assert.equal(pst.size - pstee.size, 50);
+	for (const dropped of [23, 60, 61, 189, 220, 278, 286, 294])
+		assert.equal(pstee.has(dropped), false);
+	for (const [value, name] of pstee) assert.equal(name, pst.get(value), `row ${value} unchanged`);
+	assert.equal(pstee.get(223), "BLIGHT", "no PST:EE .PRO for 223: GemRB's stays");
 });
 
 test("PSTEE-6/10: effects follow BG:EE numbering plus the nineteen PST mirrors", () => {

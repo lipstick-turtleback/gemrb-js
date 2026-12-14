@@ -38,8 +38,12 @@ startup from **two IDS-style symbol tables**, `gemprjtl` and `projectl`
 (GemRB replaced the original engine's `PRODIR.2da` with these .ids files). `gemprjtl` is added
 second and always wins (`:50–55`). PST:EE's `projectl.ids` puts `// comment` tails on its rows;
 the port's IDS reader cuts them, a rule-25 deviation backed by NearInfinity and WeiDU
-([audit](../../archive/audits/audit-pstee-projectl-2026-12-14.md), PSTEE-2). On `pstee`, GemRB's pst
-`gemprjtl` still replaces 74 of those 81 rows with GemRB's classic PST projectiles (PSTEE-14). A
+([audit](../../archive/audits/audit-pstee-projectl-2026-12-14.md), PSTEE-2). GemRB's pst
+`gemprjtl` rebuilds classic PST's hardcoded projectiles. On `pstee` it would replace 74 of those 81
+rows, so the profile drops the 50 rows PST:EE ships its own `.PRO` for: GemRB's files there fire
+implicit spells that PST:EE's SPL files already carry, so Chromatic Orb's stun and Ice Knife's damage
+applied twice ([audit](../../archive/audits/audit-pstee-projectiles-2026-12-14.md), PSTEE-14). PST:EE's
+own header fields at 0x54–0x63 are not read (PSTEE-15). A
 `projectl.ids` file is an `IDS V1.0` header followed by `0xNNNN RESREF` lines —
 the numeric first column is the projectile index, the string is the `.pro`
 resref (the BG2 demo disc ships 154 such rows; the retail BG2:EE install ships
