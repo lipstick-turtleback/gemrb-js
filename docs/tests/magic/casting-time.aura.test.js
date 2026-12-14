@@ -12,12 +12,16 @@
 // `checkWildSurge` are stubbed false/true/0 here to reach the assignment without a live game.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spellCore } from "../../../packages/engine/src/core/GameScript/GSUtils.js";
 import { Scriptable } from "../../../packages/engine/src/core/Scriptable/Scriptable.js";
 import {
 	Actor,
 	Effect,
 	EffectQueue,
 	IE,
+	Point,
+	SC,
+	ScriptableType,
 	SPLExtHeader,
 	Spell,
 } from "../../../packages/engine/src/index.js";
@@ -112,4 +116,63 @@ test("the aura is not the casting time: a 6-tick cast still dirties 100 ticks of
 		"6 × 90 / 10 — the spell round",
 	);
 	assert.equal(actor.AuraCooldown, 100, "the two clocks are independent");
+});
+
+/**
+ * The SC_AURA_CHECK gate (`SpellCore`, GSUtils.cpp:2352 / :2473) is about the action's *first*
+ * pass, not "the action has already run": `int2Parameter` is the not-yet-cast marker — set to 1
+ * while the action is fresh (`:2265–2267`) and cleared to 0 once `CastSpell` has returned a
+ * duration (`:2378`) — so a cast already in flight counts down through the same line.
+ */
+function auraWorld({ aura, int2 }) {
+	const calls = { cast: 0, release: 0 };
+	const spl = { Flags: 0, getCastingDistance: () => 0x7fffffff };
+	const sender = {
+		Type: ScriptableType.ST_ACTOR,
+		Pos: new Point(0, 0),
+		SMPos: new Point(0, 0),
+		objects: { LastSpellTarget: 0, LastTargetPos: new Point(-1, -1) },
+		SpellResRef: "",
+		CurrentActionTicks: 1, // a live action, so :2265 does not rewrite the marker
+		CurrentActionState: 5,
+		auraPolluted: () => aura,
+		releaseCurrentAction: () => calls.release++,
+		setSpellResRef(ref) {
+			sender.SpellResRef = ref;
+		},
+		setModal: () => {},
+		immobile: () => false,
+		castSpell: () => {
+			calls.cast++;
+			return 0;
+		},
+	};
+	const runtime = {
+		gameData: { exists: () => true, getSpell: () => spl, freeSpell: () => {} },
+		hasFeature: () => false,
+		matching: { getStoredActorFromObject: () => sender },
+		log: () => {},
+	};
+	const action = {
+		actionID: 1,
+		resref0Parameter: "SPWI112",
+		int0Parameter: 0,
+		int1Parameter: 0,
+		pointParameter: new Point(0, 0),
+		int2Parameter: int2,
+	};
+	spellCore(sender, action, SC.AURA_CHECK | SC.NOINTERRUPT, runtime);
+	return { calls, state: sender.CurrentActionState };
+}
+
+test("SC_AURA_CHECK holds a queued cast and lets a running one count down (GSUtils.cpp:2352)", () => {
+	const held = auraWorld({ aura: true, int2: 1 });
+	assert.equal(held.calls.cast, 0, "dirty aura, cast not started: nothing happens this tick");
+	assert.equal(held.state, 5, "and no countdown — the action is only retried");
+	const running = auraWorld({ aura: true, int2: 0 });
+	assert.equal(running.calls.cast, 0, "the marker is 0: the cast is not re-entered");
+	assert.equal(running.state, 4, "the cast already in flight counts down through the same line");
+	const clean = auraWorld({ aura: false, int2: 1 });
+	assert.equal(clean.calls.cast, 1, "a clean aura lets the first pass cast");
+	assert.equal(clean.calls.release, 1, "the stubbed zero duration then releases the action");
 });

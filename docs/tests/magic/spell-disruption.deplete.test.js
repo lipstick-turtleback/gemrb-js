@@ -18,6 +18,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { interruptSpellcasting } from "../../../packages/engine/src/core/GameScript/GSUtils.js";
+import { Point } from "../../../packages/engine/src/core/Region.js";
 import { Actor } from "../../../packages/engine/src/core/Scriptable/Actor.js";
 import {
 	CREKnownSpell,
@@ -101,4 +102,41 @@ test("the interrupt path prints and releases; it never refunds the slot", () => 
 	assert.equal(seen.length, 2, "one message and one verbal");
 	assert.deepEqual(memorizedFlags(book), afterCast, "the book is exactly as the cast left it");
 	assert.equal(book.haveSpell("SPWI304"), false, "no refund, no re-memorization");
+});
+
+test("a point cast spends the slot after clearing the old target (Scriptable.cpp:1266–1284)", () => {
+	const book = bookWith(["SPWI304"]);
+	const actor = new Actor({
+		game: { time: { round_size: 90, attack_round_size: 100 } },
+		hasFeature: () => false,
+	});
+	actor.spellbook = book;
+	actor.SpellResRef = "SPWI304";
+	actor.objects.LastSpellTarget = 77; // a stale actor target from an earlier cast
+	actor.objects.LastTargetPos = new Point(9, 9);
+	actor.canCast = () => true;
+	actor.checkWildSurge = () => 0;
+	actor.spellCast = () => 0;
+	let atStance = null;
+	const stance = actor.handleCastingStance.bind(actor);
+	actor.handleCastingStance = (ref, deplete, instant) => {
+		atStance = {
+			slotStillThere: book.haveSpell(ref),
+			lastTarget: actor.objects.LastSpellTarget,
+			pointCleared: actor.objects.LastTargetPos.isInvalid(),
+		};
+		return stance(ref, deplete, instant);
+	};
+	assert.equal(actor.castSpellPoint(new Point(3, 4), true, false, false, 0), 0);
+	assert.deepEqual(
+		atStance,
+		{ slotStillThere: true, lastTarget: 0, pointCleared: true },
+		"the depleting lookup runs after :1266–1267 cleared the old target, before :1284 records the new one",
+	);
+	assert.deepEqual(memorizedFlags(book), [["SPWI304", 0]], "the point cast spent the slot");
+	assert.deepEqual(
+		[actor.objects.LastTargetPos.x, actor.objects.LastTargetPos.y],
+		[3, 4],
+		"and only then is the requested point stored",
+	);
 });

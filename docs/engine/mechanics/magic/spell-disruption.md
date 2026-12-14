@@ -71,9 +71,10 @@ side effect of the lookup** — `DepleteSpell(ms.get())` clears `Flags`
 (`:950–958`), and a sorcerer book also spends a slot through `DepleteLevel`
 (`:294`). The lookup is not a question; it is the charge.
 
-`CastSpellPoint` makes the same call before it invalidates the target
-(`Scriptable.cpp:1264–1272`), so a cast at a position spends the slot exactly
-like a cast at an actor.
+`CastSpellPoint` makes the same call too (`Scriptable.cpp:1264–1272`), although
+it has already cleared `objects.LastTargetPos` itself (`:1266–1267`) and only
+records the new point after the stance has run (`:1284`), so a cast at a
+position spends the slot exactly like a cast at an actor.
 
 The interrupt is decided much later. `SpellCore` calls `CastSpell` (`:2367`) and
 only then asks `InterruptSpellcasting` (`:2380`/`:2386`); the disruption branch
@@ -103,7 +104,8 @@ Four consequences follow, and each is pinned:
 pins all of it through the real `Spellbook` and `Actor.handleCastingStance` plus
 `interruptSpellcasting` from `GSUtils`: `HS_DEPLETE == 1`, the flag going 1 → 0
 at stance time with the spell unfindable afterwards, the `deplete=false` control,
-the refused unknown spell and its third-edition exception, and the interrupt
+the refused unknown spell and its third-edition exception, the point cast
+spending the slot while the old target is already cleared, and the interrupt
 leaving the book byte-for-byte as the cast left it.
 
 ## Spell action resolution

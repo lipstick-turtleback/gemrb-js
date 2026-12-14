@@ -6,10 +6,11 @@ Oracle: `core/Scriptable/Scriptable.cpp:1346–1414` (`Scriptable::SpellCast`),
 `core/Scriptable/Scriptable.cpp:1626–1642` (`Scriptable::AuraPolluted`),
 `plugins/FXOpcodes/FXOpcodes.cpp:5557–5564` (`fx_castingspeed_modifier`),
 `core/EffectQueue.h:101` (`STAT_MOD`), `core/Interface.cpp:896–916`
-(`Interface::ReadGameTimeTable`). Status: ported round 238 (pass-3 recheck),
-pinned by `packages/engine/test/batch80-spellcast.test.js` and
-`r1767-nonactor-cast-getspell.test.js`: `round_size` = **90**, `attack_round_size` = **100** on
-BG2:EE. **The retail install ships no `gametime.2da`** — both numbers are GemRB's own, from the
+(`Interface::ReadGameTimeTable`). Status: ported round 238 (pass-3 recheck); the duration
+arithmetic is pinned by `packages/engine/test/batch80-spellcast.test.js` (which takes the
+90-tick round as its fixture) and the non-actor header path by
+`r1767-nonactor-cast-getspell.test.js`. The two clocks are `round_size` =
+**90** and `attack_round_size` = **100** on BG2:EE. **The retail install ships no `gametime.2da`** — both numbers are GemRB's own, from the
 vendored `unhardcoded/bg2/gametime.2da` that boot mounts as a resource source
 (`Interface.cpp:421–422`): the round is derived (`ROUND_SECONDS` 6 × the hardcoded 15 Hz,
 `Interface.h:100–107`) and the attack round is copied straight from `ATTACK_ROUND`
@@ -70,7 +71,7 @@ if instant: duration = 0                                        # :1380–1382
 `NewStat(MENTALSPEED, Parameter1, Parameter2)` (EffectQueue.h:101) and returns
 `FX_APPLIED`. **`Parameter2` is not a bespoke enum here — it is the shared `NewStat` modifier
 type** (`MOD_ADDITIVE` 0, `MOD_ABSOLUTE` 1, `MOD_PERCENT` 2, `Actor.h:62–64`; the switch is
-`Actor.cpp:3404–3425`), which is why the same field both rewrites `IE_MENTALSPEED` and selects the
+`Actor.cpp:3408–3420`), which is why the same field both rewrites `IE_MENTALSPEED` and selects the
 casting-time cap. IESDP documents the three types from the player's side
 (`_opcodes/op189.html`): 0 increments the stat, 1 sets every spell's casting time to the value,
 2 caps a casting time that is above it. Two deviations follow, and neither is on the discs:
@@ -106,8 +107,13 @@ another spell.
   with `IE_AURACLEANSING` (Improved Alacrity) set it **clears the cooldown** and reports `false`;
   otherwise it reports `true`.
 - `SpellCore`'s `SC_AURA_CHECK` arm (`GSUtils.cpp:2352`, and `:2473` for the point variant)
-  returns without starting the cast while the aura is dirty **and** the action has already run —
-  it does not release the action, so the cast is retried next tick until the cooldown expires.
+  returns without starting the cast while the aura is dirty **and the cast has not started
+  yet** — `int2Parameter` is that marker, set to 1 on the action's first pass
+  (`:2265–2267`) and cleared to 0 once `CastSpell` has returned a duration (`:2378`), so a
+  cast already in flight is never cancelled by it; the arm does not release the action, so
+  the cast is retried next tick until the cooldown expires.
+  [`casting-time.aura.test.js`](../../../tests/magic/casting-time.aura.test.js) drives the
+  real `spellCore` with the same aura on both sides of the marker.
 
 Port: `Scriptable.js:1866,1922` (assignment), `:476` (decrement), `:1029–1040`
 (`auraPolluted`), `GSUtils.js:1894,2010` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
