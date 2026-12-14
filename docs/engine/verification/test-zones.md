@@ -2,7 +2,10 @@
 
 Owner directive: pick the zone by the thing under test. The BG2:EE rows
 are **measured from the shipped BG2:EE data** with [`scripts/area-census.mjs`](../../../scripts/area-census.mjs)
-(`npm run areas:census`), so the numbers can be re-derived instead of remembered. Re-run it after a
+(`GRB_DEV_GAME="<game root>" npm run areas:census`), so the numbers can be re-derived instead of
+remembered — the script takes the folder by flag or environment variable and exits 2 with
+nothing else, so the bare `npm run areas:census` in this file's earlier revision could not be run
+at all (the PLANPROBE-1 family). Re-run it after a
 data change or when adding a zone; correct this table, not a chat message.
 
 ## Icewind Dale: Enhanced Edition
@@ -122,7 +125,7 @@ Rule of thumb (unchanged from the old live-test map): if a probe presses page ho
 `m`, `r`) or clicks menu controls and nothing happens, the probe is in a dialogue or cutscene
 area — move it to `AR0601` before suspecting the hotkey chain.
 
-## Measured census (`npm run areas:census`)
+## Measured census (`GRB_DEV_GAME="<game root>" npm run areas:census`)
 
 `doors` / `chests` = authored ARE entries; `secret` = `DOOR_SECRET`; `traps` = door trap bit +
 info-point trap bit; `infopts` = info points (all kinds); `actors` = actor stubs in the ARE;
@@ -162,7 +165,8 @@ info-point trap bit; `infopts` = info points (all kinds); `actors` = actor stubs
 `--actors` adds a `dlg-actors` column (CREs carrying a dialogue resref); it is the slow pass
 because it parses every spawned CRE.
 
-Re-measured 2026-12-14 against the installed sets: all 28 rows above match `npm run areas:census`
+Re-measured 2026-12-14 against the installed sets: all 28 rows above match
+`GRB_DEV_GAME="<game root>" npm run areas:census`
 cell for cell, as do the six BG:EE and the nine IWD:EE zone rows — those two tables print
 actors / doors / containers / regions, which are the census's `actors` / `doors` / `chests` /
 `infopts`, so compare them in that order. AR1105's cell is the cutscene note rather than a

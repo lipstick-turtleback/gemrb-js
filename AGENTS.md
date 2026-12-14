@@ -450,7 +450,7 @@ look for X". The ones to know by heart:
 | [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                                      |
 | [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                  |
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                  |
-| [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`npm run areas:census` regenerates it)                                           |
+| [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                       |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                          |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                    |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                               |
