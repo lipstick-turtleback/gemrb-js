@@ -194,8 +194,9 @@ index 0. With the usual black index-0 palette entry this renders every actor as 
 opaque black silhouette. `Map::GetHeight` and `Map::WhichEdge` perform the same
 conversion. `map-rendering.test.js` pins the query point for an actor at (100, 100):
 the lightmap is asked about cell (6, 8), never about the pixel.
-Applied as a `COLOR_MOD` tint, then `Game::ApplyGlobalTint` (multiplies/replaces with
-the day/night/dream tint, `Game.cpp:2227–2239`):
+Applied as a `COLOR_MOD` tint, then the global tint (folded in by
+[`Game::ApplyGlobalTint`](draw-order.md#global-tint-application-round-674-batch-297), which
+[draw-order.md](draw-order.md) owns):
 
 - Actors: `baseTint = area->GetLighting(actor->Pos)` → `actor->Draw(vp, baseTint, tint,
 flags|BLENDED)` (`Map.cpp:1062–1065`).
@@ -205,10 +206,9 @@ flags|BLENDED)` (`Map.cpp:1062–1065`).
 - Terrain: global tint only (§3.4).
 
 The JS area loader logs an error when `LM`/`LN` is missing or decodes without a
-palette; it does not silently accept unusable actor lighting. The black
-`TileProps::QueryLighting` fallback itself remains upstream-faithful
-(`TileProps.cpp:113–122`). GemRB's area importer rejects a missing lightmap outright
-(`AREImporter.cpp:202–205`).
+palette; it does not silently accept unusable actor lighting. What the light value _means_ —
+the palette lookup, the black `propImage`-less fallback, the missing-`LM` load error and the
+derived brightness — is [lighting.md §1](lighting.md#1-the-lightmap-colour-mapgetlighting)'s law.
 
 ## 6. Animated map parts (`AreaAnimation`, `core/AreaAnimation.cpp`)
 

@@ -1,6 +1,6 @@
 # Fog and exploration
 
-[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [DrawMap tuple](../../../tests/world/fog-of-war.drawmap.test.js) · [Edge bands](../../../tests/world/fog-of-war.edges.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/fog-of-war.test.js) · [PST range](../../../tests/world/fog-of-war.pst.test.js) · [DrawMap tuple](../../../tests/world/fog-of-war.drawmap.test.js) · [Edge bands](../../../tests/world/fog-of-war.edges.test.js) · [Bit packing and the mask reads](../../../tests/world/fog-of-war.bits.test.js) · [Exploration](exploration.md) · [Area activation](area-activation.md) · [Map rendering](../presentation/map-rendering.md) · [Specification](../index.md)
 
 GemRB owns two packed bitmaps per area. The persistent explored mask and
 the transient visible mask use one LSB-first bit per 32×32 world-pixel
@@ -11,6 +11,29 @@ A search cell uses its top-left pixel at (16x, 12y). Outside the mask,
 queries return false unless their respective debug flag is set
 (`TileMap.cpp:357–360`, `Map.cpp:188–195,711–725,2711–2719`,
 `FogRenderer.h:44–54`, `Map.h:243–245`, `Bitmap.h:62–90`).
+
+**Which bits are read, and who reads them.** There are exactly four writes to the two
+bitmaps: the constructor zeroes both (`Map.cpp:193–194`), `FillExplored` fills the explored
+mask with 0x00/0xff (`:3012–3015`), `ExploreTile` sets explored always and visible unless
+`fogOnly` (`:3024–3026`), and `UpdateFog` clears the whole visible mask outside cutscenes
+(`:3090–3092`). Everything else reads them, through three call sites:
+
+- `FogTileUncovered(p, mask)` returns **true** for a missing mask (`:2718–2724`), so a map
+  without fog has every cell visible and explored.
+- `IsVisible` / `IsExplored` add their own debug bit as an override (`:2711–2719`), and
+  `DrawMap` passes `nullptr` for a debug-flagged mask so the renderer draws no shading for it
+  (`:1159–1160`) — the debug flag is a read-time lie, not a mask write.
+- The consumers, with the meaning the code gives them: an actor is _drawn_ only on an explored
+  cell and in full colour only on a visible one, birds and the really-dead excepted
+  (`:1051–1053`); an area animation with `NotInFog` needs `IsVisible`, every other animation
+  `IsExplored`, tested over the bounding box's corners and midpoints (`:834`); `IsVisible` is
+  what `AnyPCSeesEnemy` checks before it calls an enemy "seen" (`:1760`); it also decides whether
+  a scheduled actor runs scripts now or only on the every-3-ticks offscreen path
+  (`:2418–2420`) and gates the autopause-on-sight (`:2411`); a spawn point only re-arms where
+  the party **cannot** see it (`:2925–2930`), and INI spawn placement skips visible points
+  (`IniSpawn.cpp:171,653`); a point trigger reads `IsVisible` (`GameScript/Triggers.cpp:3745`)
+  and overhead speech is dropped when the speaker's cell is invisible
+  (`GameScript/GSUtils.cpp:478`).
 
 For drawing, `FogRenderer` chooses geometry only when BAM rendering was not
 forced and the video driver reports raw-geometry support. Edge cells and
@@ -89,6 +112,14 @@ model is available, the area uses the actor circle or an injected avatar
 circle lookup. The area executes [spawn points](area-spawns.md) directly.
 Spatial sound uses a service hook
 (`GlobalTimer.cpp:151–171`, `Map.h:47`, `Map.cpp:3086–3118,3131–3139`).
+
+**Port deviation, recorded.** Upstream never has a map without the two bitmaps — the
+constructor builds both from `FogMapSize()` (`Map.cpp:193–194`) — so its null-mask rule above is
+only reachable through a `nullptr` argument. The port can hold a map with no fog bitmap at all
+(a harness map), and in that state `isVisible`/`isExplored` delegate to a
+`services.isVisible`/`isExplored` hook and answer false when none is supplied
+(`Map.js:1522–1535`). That is a test seam, not upstream behaviour; the bitmap path is what
+[fog-of-war.bits.test.js](../../../tests/world/fog-of-war.bits.test.js) pins.
 
 `Explore()` and `UndoExplore()` fill or clear the explored mask only.
 `ExploreMapChunk()` reveals both using the second integer parameter for the

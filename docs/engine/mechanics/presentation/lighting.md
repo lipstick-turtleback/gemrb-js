@@ -29,22 +29,21 @@ nowhere (rule 25).
 
 ## 1. The lightmap colour (`Map::GetLighting`)
 
-`Map::GetLighting(p)` (`Map.cpp:2288–2292`, declared `Map.h:437`) converts the point to a
-`SearchmapPoint` and returns `tileProps.QueryLighting(tilePos)`, which is the lightmap `LM`
-palette colour at that cell's lighting index (`TileProps.cpp:113–122`). Two properties matter and
-both are upstream's:
+`Map::GetLighting(p)` (`Map.cpp:2288–2292`, declared `Map.h:437`) is the value every other law on
+this page is built from: the lightmap `LM` palette colour at the point's cell
+(`TileProps.cpp:113–122`). **How a point becomes a cell — and which
+draw call asks for it — is [map-rendering §5](map-rendering.md#5-lighting-tint-per-object-from-the-lightmap)'s
+law**, including the searchmap conversion and the pin that an actor at (100, 100) queries cell
+(6, 8). This page owns what the answer _means_:
 
 - **The palette entry, not a grey level.** The index is looked up in the lightmap image's own
   palette, so an area's light can be coloured (BG2's night lightmaps are blue). A missing
   `propImage` (an `OwningTileProps` copy without its source) returns `Color()`, i.e. black with
-  zero alpha, not white (`TileProps.cpp:115–119`).
-- **The cell is a 16×12-pixel searchmap cell, not a pixel.** The conversion is the one
-  `Map::GetHeight` uses; passing raw pixel coordinates usually lands outside the grid and
-  selects index 0 (black). The exact conversion and its pin live in
-  [map-rendering §5](map-rendering.md#5-lighting-tint-per-object-from-the-lightmap).
+  zero alpha, not white (`TileProps.cpp:117–119`; the comment above it is `:115–116`).
 
-The ARE importer refuses an area whose `LM` is missing (`AREImporter.cpp:202–205`), so "no
-lightmap" is a load error, not a black area.
+The ARE importer refuses a tileset whose lightmap is missing — `LM` for the day load, `LN` for
+the night one (`AREImporter.cpp:196–205`): `MakeTileProps` throws `No lightmap available.` and
+the loader catches it into a null map, so "no lightmap" is a load error, not a black area.
 
 **Port deviation, recorded.** A map with no tile grid _at all_ — a harness map, which upstream
 never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:722–725`), i.e. "no
@@ -53,17 +52,22 @@ The fallback is deliberate (a harness map must not render every actor black) and
 alongside the black case.
 
 **What an area animation does not carry.** The ARE animation block has no light value:
-`AreaAnimation`'s fields are `Pos`, `appearance`, `flags`, `sequence`, `frame`, `transparency`,
-`height`, `startFrameRange`, `skipcycle`, `startchance`, `unknown48`, `Name`, `BAM`,
-`PaletteRef` (`AreaAnimation.h:56–74`), and the importer's animation reader fills exactly those.
-An animation's only interaction with light is the **`NoShadow` flag** (`AreaAnimation.h:26`):
-with it, the animation is tinted from the lightmap like an actor; without it, it draws with a
-white tint (`Map.cpp:999–1002`, see map-rendering §5). A port that invents a per-animation
-"light" field from another engine's ARE layout is inventing data.
+`AreaAnimation`'s fields are `animation`, `Pos`, `appearance`, `flags`, `originalFlags`,
+`sequence`, `frame`, `transparency`, `height`, `startFrameRange`, `skipcycle`, `startchance`,
+`unknown48`, `Name`, `BAM`, `PaletteRef` and `palette` (`AreaAnimation.h:46–74`), and
+`AREImporter::GetAreaAnimation` reads exactly those off the stream — `Name`, `Pos`, `appearance`,
+`BAM`, `sequence`, `frame`, `flags`, `height`, `transparency`, `startFrameRange`, `startchance`,
+`skipcycle`, `PaletteRef`, `unknown48` (`AREImporter.cpp:1188–1213`), copying `flags` into
+`originalFlags` at `:1195`. None of them is a light. An animation's only interaction with light
+is the **`NoShadow` flag** (`AreaAnimation.h:28`): with it, the animation is tinted from the
+lightmap like an actor; without it, it draws with a white tint (`Map.cpp:999–1002`, see
+map-rendering §5). The enum's own comment ("lightmap doesn't affect it") says the opposite of
+what `Map.cpp:1000` does; the code is the law here. A port that invents a per-animation "light"
+field from another engine's ARE layout is inventing data.
 
 ## 2. Brightness (`Map::GetLightLevel`) — the arithmetic
 
-`Map.cpp:3434–3445` (declared `Map.h:601`):
+`Map.cpp:3436–3445` (declared `Map.h:601`; its doc comment is `:3434–3435`):
 
 ```
 Color c = GetLighting(p);
@@ -84,14 +88,12 @@ return           ( c.r        *114 +  c.g        *587 +  c.b        *299) / 2550
   cell. A port must not add interpolation: no shipped lightmap is resampled anywhere in
   `core/`.
 
-**Consumer.** Stealth. `Actor::TryToHide` takes `lightness = GetLightLevel(Pos)` (0–100) and
-computes the penalty against a fixed reference of **43** (`Actor.cpp:53`,
-`:11143–11147`): `light_diff = int((lightness - 43) * 100 / (100 - 43)) / 2`, then
-`chance = (100 - light_diff) * skill / 100`. The third-edition branch instead reads
-`crelight.2da`'s `LIGHTMOD` for the race: `chance = skill - lightness * hideMod * skill / 10000
-
-- 10` (`:11149–11156`). So a lit room makes hiding harder in 2e (a bigger penalty as lightness
-  rises above 43) and, in 3e, scales by the racial modifier.
+**Consumer.** The only reader of the number is stealth: `Actor::TryToHide` takes
+`lightness = GetLightLevel(Pos)` and compares it against a fixed reference of **43**
+(`Actor.cpp:53`, `:11143`). The penalty formula, the unsigned wrap when the cell is darker
+than the reference, and the third-edition `crelight.2da` branch (`:11146–11156`) are the
+stealth law — [modal-states.md](../characters/modal-states.md)'s home; this page supplies
+the input.
 
 ## 3. Day/night phases and the tint constants
 
@@ -108,9 +110,13 @@ The tints are file-scope constants (`Game.cpp:2193–2195`):
 1. **Dream area** (`AreaFlags & AF_DREAM`, `Map.h:60`) → `DreamTint`. (The dream _shading_ —
    sepia — is a separate flag; see [rendering](rendering.md#grey-and-sepia-pause-time-stop-dreams).)
 2. **Outdoor day/night area** → the hour decides. The test is an exact mask:
-   `(AreaType & (OUTDOOR|DAYNIGHT|EXTENDED_NIGHT)) == (OUTDOOR|DAYNIGHT)`, so an **extended-night
-   area is excluded** — it swaps its tileset instead (`Map::ChangeMap`, `Map.cpp:3447–3466`).
-   PST's day/night (`AT_PST_DAYNIGHT` + `PFFlags::PST_STATE_FLAGS`) takes the same branch.
+   `(AreaType & (OUTDOOR|DAYNIGHT|EXTENDED_NIGHT)) == (OUTDOOR|DAYNIGHT)` (the bits are `MapEnv`,
+   `Map.h:67–78`: `AT_OUTDOOR` 1, `AT_DAYNIGHT` 2, `AT_WEATHER` 4, `AT_EXTENDED_NIGHT` 0x40), so an
+   **extended-night
+   area is excluded** — it swaps its tileset instead (`Map::ChangeMap`, `Map.cpp:3449–3466`).
+   PST's day/night (`AT_PST_DAYNIGHT` + `GFFlags::PST_STATE_FLAGS`, `Map.h:77`) takes the same
+   branch.
+   _When_ the swap fires on a clock jump is [clocks.md](../runtime/clocks.md)'s law.
 3. Otherwise no tint.
 
 The phase table, hours 0–23 (`:2207–2213`), in the order the code tests them:
@@ -129,18 +135,21 @@ are "day" for the tint and "not day" for `IsDay`; that gap is upstream's, not a 
 The hour itself comes from `core->Time.GetHour(GameTime)` — the clock arithmetic and its census
 are [clocks.md](../runtime/clocks.md).
 
-Where the tint lands: `Game::ApplyGlobalTint` (`:2227–2239`) either multiplies an existing
-`COLOR_MOD` tint (`ShaderTint`) or sets the tint and the flag, forcing `a = 255`; the tile pass
-takes the tint directly (`TileOverlay.cpp:27`, port `TileOverlay.js:57–60`). The per-object
-call sites are map-rendering §5.
+Where the tint is _folded into a draw_ is
+[draw-order's global-tint section](draw-order.md#global-tint-application-round-674-batch-297)
+(`Game::ApplyGlobalTint`, `Game.cpp:2227–2239`); which object
+kinds read the lightmap is
+[map-rendering §5](map-rendering.md#5-lighting-tint-per-object-from-the-lightmap). This page
+stops at which tint applies, and why.
 
 ## 4. Weather
 
 **The area side.** Four probabilities are words in the ARE header at `0x4A`–`0x50` — _not_
 dwords, and the `AreaType` word before them is at `0x48` (`AREImporter.cpp:288–299`,
 `MapEnv` is an `ieWord`; the fields land on `Map::Rain/Snow/Fog/Lightning`,
-`:1479–1483`; `Map.h:294` holds `Lightning`). The 0x54 word is wind speed, which the EEs
-re-purpose as water alpha and the engine ignores.
+`AREImporter.cpp:1476–1479`; `Map.h:291–294` holds them). The next word, `0x52`, is wind speed,
+which the EEs re-purpose as water alpha and the engine ignores; `0x54` is where the
+version-dependent block after the header begins (`AREImporter.cpp:320`).
 
 **The gate.** `Map::HasWeather` (`Map.cpp:3292–3298`) needs
 `(AreaType & (AT_WEATHER|AT_OUTDOOR)) == both` **and** a true `Weather` dictionary entry. So an
@@ -157,7 +166,8 @@ this order:
 Note the retry order and that a failed rain roll still consumes a roll before snow is tested —
 a scripted random source sees `[rain, (lightning), snow]`.
 
-**The bits** (`Game.h:77–95`): type mask `WB_RAIN 1 | WB_SNOW 2 | WB_FOG 3`; rain intensity
+**The bits** (`Game.h:77–95`): the type values `WB_RAIN 1 | WB_SNOW 2 | WB_FOG 3` — `WB_FOG` is
+not a bit of its own but 3, i.e. rain|snow (`WB_TYPEMASK 3`, `:82`); rain intensity
 `WB_LIGHTRAIN 4 | WB_MEDIUMRAIN 8 | WB_HEAVYRAIN 12`; wind `0x10/0x20/0x30`; lightning
 `WB_RARELIGHTNING 0x40 | WB_MEDLIGHTNING 0x80 | WB_HEAVYLIGHTNING 0xc0`; and `WB_HASWEATHER`
 (`Game.h:97`).
@@ -169,8 +179,9 @@ when `update` is true does it: fade a growing storm out if neither rain nor snow
 (`P_GROW → P_FADE`, phases in `Particles.h:29–31`), run `Particles::Update` (30 fps emulation,
 `Particles.cpp:237–…`), clear `WB_INCREASESTORM` when it drew something, and — when
 `WB_HASWEATHER` is unset — roll the area's weather and start it (`StartRainOrSnow(true, …)`,
-`:2311+`). `StartRainOrSnow` sets `WeatherBits = w | WB_HASWEATHER` and starts the matching
-audio (`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1486–1520`).
+`:2311+`). `StartRainOrSnow` — which returns early when `conditional` and rain or snow is already
+falling (`:2313–2316`) — sets `WeatherBits = w | WB_HASWEATHER` and starts the matching audio
+(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1486–1529`).
 
 **A dead branch, recorded.** `GetGlobalTint`'s weather case (`:2215–2221`) returns `nullptr`
 for rain and falls through to the same `nullptr`; BG1/BG2 rain simply has no tint. There is no
@@ -189,15 +200,17 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 | `AR0300`           | 79 (`…\|CITY\|EXTENDED_NIGHT`)    | 40   | 0    | 0   | 50        | extended night: no dusk tint  |
 | `AR0011`, `AR0028` | 0                                 | 15   | 0    | 0   | 30        | words without the gate: inert |
 
-43 areas carry `OUTDOOR|WEATHER`; the nine that carry weather words without it never roll.
+43 areas carry `OUTDOOR|WEATHER`; the **eight** that carry weather words without it never roll
+(`AR0011`, `AR0028`, `AR0600`, `AR0700`, `AR1500`, `AR2800`, `OH4100`, `OH5300`).
 
 ## 5. The port's mapping
 
 `packages/engine/src/core/Map.js` — `getLighting` (`:722–725`), `getLightLevel` (`:729–739`),
 `getWeather` (`:2958–2968`), `hasWeather` (`:3012–3022`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
-(`:61,92–93`), `isDay` (`:764–770`), `getGlobalTint` (`:1361–1387`), `applyGlobalTint`
-(`:1615–1630`), `startRainOrSnow` (`:1486–1520`), `drawWeather` (`:1840–1855`);
+(`:61–63,92–93`), `isDay` (`:764–767`), `getGlobalTint` (`:1361–1387`), `applyGlobalTint`
+(`:1621–1634`, doc comment from `:1614`), `startRainOrSnow` (`:1486–1529`), `drawWeather`
+(`:1840–1855`);
 `packages/engine/src/core/TileOverlay.js:57–60` for the tile-pass tint;
 `packages/engine/src/plugins/AREImporter/AREFormat.js:225–231` for the word offsets.
 
@@ -208,8 +221,9 @@ branch above is ported 1:1; the tint constants are `Color` values with the alpha
 
 ## 6. Deviations and honest gaps
 
-- **No deviations recorded**: the arithmetic, the phase table, the gate and the roll order match
-  `Game.cpp`/`Map.cpp`. The unsigned wrap in `getLightLevel` is deliberate.
+- **One deviation, recorded in §1**: a harness map with no tile grid falls back to white where
+  upstream would read black. Everything else — the arithmetic, the phase table, the gate and the
+  roll order — matches `Game.cpp`/`Map.cpp`; the unsigned wrap in `getLightLevel` is deliberate.
 - **The weather raster is unpinned**: `Particles::Draw` needs a video surface and a particle
   pool; a chapter test can pin `WeatherBits` transitions (the port's `drawWeather` with a fake
   `weather` object) but not the pixels. A software-seam test would need a `Particles` fixture
@@ -217,6 +231,6 @@ branch above is ported 1:1; the tint constants are `Color` values with the alpha
 - **Lightmap palette values are not pinned**: they are per-area assets (`LM` BMP). The pin here
   uses a synthetic `queryLighting`; measuring a shipped lightmap's colours needs the MOS/BMP
   palette path, which the area loader has but no headless fixture drives yet.
-- **The stealth roll is read, not pinned**: `TryToHide` needs a live actor with thief levels and
-  a `crelight.2da`; the arithmetic above is stated with its spans so the pin can be written
-  against `Actor.js` without re-deriving the constants.
+- **The stealth roll is pinned elsewhere**: its arithmetic (2e reference 43 and the 3e
+  `+ 10`) is stated on [modal-states.md](../characters/modal-states.md) and pinned by
+  `packages/engine/test/r1564-actor-trytohide.test.js:146`; this page only supplies the number.

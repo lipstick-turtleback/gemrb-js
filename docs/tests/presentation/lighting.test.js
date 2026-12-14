@@ -10,7 +10,7 @@
  *   unsigned return), `Map::GetLighting` :2288–2292, `Actor.cpp:53` ref_lightness = 43.
  * - `Map::HasWeather` Map.cpp:3292–3298, `Map::GetWeather` :3300–3313 (rain → lightning →
  *   snow, one roll each), the ARE words at AREImporter.cpp:288–299 / :1479–1483.
- * - `TileOverlay::Draw`'s global-tint read (TileOverlay.cpp:27 → TileOverlay.js:57–60) through
+ * - `TileOverlay::Draw`'s global-tint read (TileOverlay.cpp:29–35 → TileOverlay.js:57–60) through
  *   the real software seam (`createSDL()` + `SDL20VideoDriver`).
  *
  * Fixtures: synthetic maps/actors for the arithmetic; the shipped BG2:EE AREs only for the
@@ -174,7 +174,7 @@ describe("lighting.md §4 — weather words and the roll (Map.cpp:3292–3313)",
 	});
 });
 
-describe("lighting.md §1 — the tile pass takes the global tint (TileOverlay.cpp:27)", () => {
+describe("lighting.md §3 — the tile pass takes the global tint (TileOverlay.cpp:29–35)", () => {
 	const W = 64;
 	const H = 64;
 	const RED = [255, 0, 0, 255];

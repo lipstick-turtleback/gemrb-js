@@ -122,7 +122,8 @@ Inside its depth slot, bottom → top:
    `YOffset ≥ 0` (over the actor) (`Actor.cpp:8818–8850`).
 
 Tints (`Actor.cpp:8687–8703`): translucency, invisibility, blur, per-position
-lighting, global tint.
+lighting, global tint — the light model behind the last two is
+[lighting.md](lighting.md), the fold is §Global tint application below.
 
 ## How the frame for an actor is picked and ticked
 
@@ -339,7 +340,9 @@ slot 1 and SetScalePercent applies the saved EE zoom
 
 `Game::ApplyGlobalTint` (`Game.cpp:2227–2239`, pinned by
 `batch297-game-globaltint.test.js`) folds the area's global tint (from
-`GetGlobalTint`: dream / night / dusk) into a blit tint + flags. If `COLOR_MOD`
-is already set it modulates via `ShaderTint` (`c = tint*c >> 8`, alpha kept);
+`GetGlobalTint`: dream / night / dusk — which and when is
+[lighting.md](lighting.md)'s law) into a blit tint + flags. If `COLOR_MOD`
+is already set it modulates via `ShaderTint` (`Pixels.h:120–125`:
+`c = (tint*c) >> 8`, alpha kept);
 otherwise it sets `COLOR_MOD` and takes the global tint at full alpha (255). The
 upstream `Color&`/`BlitFlags&` out-params become the returned `{ tint, flags }`.

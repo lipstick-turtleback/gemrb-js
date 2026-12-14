@@ -4,7 +4,8 @@
  *
  * Layout: the four probabilities are *words* at 0x4A–0x50, after the `AreaType` word at 0x48
  * (`AREImporter.cpp:288–299`, `MapEnv` is an `ieWord`); they land on `Map::Rain/Snow/Fog/
- * Lightning` (`:1479–1483`). `Map::HasWeather` (`Map.cpp:3292–3298`) then needs the
+ * Lightning` (`AREImporter.cpp:1476–1479`). The wind word follows at `0x52`; `0x54` opens the
+ * version-dependent block after the header (`AREImporter.cpp:320`). `Map::HasWeather` (`Map.cpp:3292–3298`) then needs the
  * `AT_WEATHER|AT_OUTDOOR` bits *and* the `Weather` dictionary entry, which is why the words
  * of a non-outdoor area are inert.
  *
@@ -88,5 +89,26 @@ describe("lighting.md §4 — the shipped weather census (BG2:EE base KEY)", {
 		const ar0300 = rows.find((r) => r.name === "AR0300");
 		assert.equal(ar0300.areaType & AREA_TYPE.EXTENDED_NIGHT, AREA_TYPE.EXTENDED_NIGHT);
 		assert.equal(ar0300.rain, 40);
+	});
+
+	it("43 areas pass the OUTDOOR|WEATHER gate; eight wet areas never roll", async () => {
+		const rows = await census();
+		const gate = (type) =>
+			(type & (AREA_TYPE.OUTDOOR | AREA_TYPE.WEATHER)) === (AREA_TYPE.OUTDOOR | AREA_TYPE.WEATHER);
+		assert.equal(rows.filter((r) => gate(r.areaType)).length, 43);
+		const inert = rows
+			.filter((r) => (r.rain || r.snow || r.fog || r.lightning) && !gate(r.areaType))
+			.map((r) => r.name)
+			.sort();
+		assert.deepEqual(inert, [
+			"AR0011",
+			"AR0028",
+			"AR0600",
+			"AR0700",
+			"AR1500",
+			"AR2800",
+			"OH4100",
+			"OH5300",
+		]);
 	});
 });

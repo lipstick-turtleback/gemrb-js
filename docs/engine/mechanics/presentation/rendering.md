@@ -87,11 +87,13 @@ everyone but the caster and the immune turns grey, while a pause leaves the part
 colour.
 
 The _other_ flag on the same blit is the day/night/dream tint: `TileOverlay::Draw` ORs
-`COLOR_MOD` in and passes `Game::GetGlobalTint()` (`TileOverlay.cpp:29–35`), whose hour
-windows and tint constants are `Game.cpp:2197–2224` and whose stacking is
-`Game::ApplyGlobalTint` (`:2227–2239`). That law has one home —
-[map-rendering.md §3.4 and §5](map-rendering.md#3-terrain-draw-tileoverlaydraw-coretileoverlaycpp2161-drawoverlay-6393) —
-together with the per-object lightmap query `Map::GetLighting` (`Map.cpp:2288–2292`).
+`COLOR_MOD` in and passes `Game::GetGlobalTint()` (`TileOverlay.cpp:29–35`). That law has two
+homes, by question: which tint applies and its hour windows are [lighting.md](lighting.md)'s
+(`Game.cpp:2197–2224`); the fold into a blit — the stacking via `Game::ApplyGlobalTint`
+(`:2227–2239`) — is
+[draw-order.md §Global tint application](draw-order.md#global-tint-application-round-674-batch-297).
+The per-object lightmap query stays in
+[map-rendering.md §5](map-rendering.md#5-lighting-tint-per-object-from-the-lightmap).
 
 The shade is per pixel (`Pixels.h` `ShaderGreyscale` `:127–134`, `ShaderSepia`
 `:136–145`):
