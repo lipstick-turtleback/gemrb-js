@@ -8,7 +8,8 @@
 // classic IWD install mounted `unhardcoded/shared` alone. The shared pack is 110 files and holds
 // **no gemrb.ini at all**, so the ini `loadGemRBINI` fell back to was bg2's.
 //
-// The difference is large, not cosmetic: of the 112 keys in the two files, 51 differ, among them
+// The difference is large, not cosmetic: of the 112 keys in the two files, 49 differ (51 differing
+// *lines* — the extra two are a comment and a blank, which is why a text diff overstates it), among them
 // `INIConfig` (`iwd/gemrb.ini:53` `icewind.ini` vs `bg2/gemrb.ini:53` `baldur.ini`), `StepTime`
 // (`:61` 637 vs 566), `MaxFXOpcode` (`:64` 265 vs 317), `TextScreenSpeed` (`:67` 100 vs 175),
 // `WindowTitle` (`:70`) and `HasEXPTABLE` (`:105` 1 vs 0).

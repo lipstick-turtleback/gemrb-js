@@ -2421,7 +2421,7 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
 	// RandomBanterDialogs = 1 (bg1/gemrb.ini:143) against bg2's 0 (:144).
 	bg1: UNHARDCODED_BG1,
 	bg2: UNHARDCODED_BG2,
-	// IWD-PROF-1: classic IWD's gemrb.ini is not bg2's — 51 of 112 keys differ, among them
+	// IWD-PROF-1: classic IWD's gemrb.ini is not bg2's — 49 of 112 keys differ, among them
 	// INIConfig (icewind.ini vs baldur.ini, iwd/gemrb.ini:53), StepTime 637 vs 566 (:61),
 	// MaxFXOpcode 265 vs 317 (:64) and HasEXPTABLE 1 vs 0 (:105).
 	iwd: UNHARDCODED_IWD,

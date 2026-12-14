@@ -268,7 +268,7 @@ export const UNHARDCODED_BY_TYPE = Object.freeze({
 	// IWD-PROF-1 (wave 19): classic IWD's own 387-file set. It has been vendored since r2275 as
 	// the base layer of the IWD:EE composition, but the type itself had no key, so a classic IWD
 	// install mounted only `unhardcoded/shared` (110 files, and no gemrb.ini at all) and fell back
-	// to bg2's ini. `unhardcoded/iwd/gemrb.ini` differs from bg2's in 51 of 112 keys.
+	// to bg2's ini. `unhardcoded/iwd/gemrb.ini` differs from bg2's in 49 of 112 keys.
 	iwd: UNHARDCODED_IWD,
 	// UNHARDCODED-HOW-1 (wave 22): Heart of Winter's own 390-file set. It is not a copy of `iwd`:
 	// 372 of the 386 shared names are byte-identical, 14 differ (gemrb.ini among them — 5 keys
