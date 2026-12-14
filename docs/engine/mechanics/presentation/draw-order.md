@@ -45,22 +45,22 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
 6. **The interleaved entity loop** (`Map.cpp:1024–1148`): actors, ground
    piles, area animations, scripted animations (spell VVC cells), projectiles
    and particles are merged **by height into a single painter pass** by
-   `SelectObject` (`Map.cpp:87–143`):
+   `SelectObject` (`Map.cpp:87–142`):
    - Actor depth key = **`Pos.y` — the feet row in world pixels**
-     (`Map.cpp:89–95`). _Not_ the searchmap cell row, _not_ the sprite top.
-   - Area animation key = `Pos.y + GetHeight()` (`Map.cpp:97–102`); a positive
+     (`Map.cpp:89–94`). _Not_ the searchmap cell row, _not_ the sprite top.
+   - Area animation key = `Pos.y + GetHeight()` (`Map.cpp:97–101`); a positive
      height (canopy trees, roofs) lets it cover actors standing south of it.
-   - Scripted (spell) animation key = `Pos.y` (`Map.cpp:104–109`); its
+   - Scripted (spell) animation key = `Pos.y` (`Map.cpp:104–108`); its
      `XOffset/YOffset/ZOffset` are orientation/height-relative
      (`ScriptedAnimation.h:110`) — e.g. `ZOffset = -1` puts an effect under
      an actor, `ZOffset = height` over it (`Scriptable/Actor.cpp:1347`,
      `2325`), `circleSize*20` for ground-sized glows
      (`core/GameScript/Actions.cpp:7378`), the PST `±9999` twins force a strict
      under/over pair (`plugins/PSTOpcodes/PSTOpcodes.cpp:267–279`).
-   - Projectile / particle key = `GetHeight()` (`Map.cpp:111–124`);
+   - Projectile / particle key = `GetHeight()` (`Map.cpp:111–123`);
      projectiles are inserted into the list already sorted by height
      (`Map.cpp:2474–2482`).
-   - **Ground piles — CORRECTED 2026-11-18** (re-read of `SelectObject`, `Map.cpp:87–143`): the
+   - **Ground piles — CORRECTED 2026-11-18** (re-read of `SelectObject`, `Map.cpp:87–142`): the
      function first returns `ACTOR` whenever the _candidate_ actor is `STATE_DEAD`, otherwise returns
      `PILE` whenever any pile remains, and only then compares heights. So piles paint **after the
      Display-queue/dead actors and before every living actor, area animation, scripted animation,
@@ -99,7 +99,7 @@ clips raster spans to the authored bounding box, leaves the final scanline
 empty, and tests the first span whose left edge is at or before the queried
 X. That final rule can reject points in a later span of a concave polygon.
 `WallPolygon` orders baseline endpoints by X then Y and suppresses
-occlusion when disabled (`Polygon.cpp:33–171,177–368`).
+occlusion when disabled (`Polygon.cpp:33–171,178–367`).
 
 ## What one actor draw contains (`Actor::Draw`, `Scriptable/Actor.cpp:8670–8848`)
 
@@ -121,7 +121,7 @@ Inside its depth slot, bottom → top:
 6. Blur/mirror copies in front, then attached VVC effects with
    `YOffset ≥ 0` (over the actor) (`Actor.cpp:8818–8850`).
 
-Tints (`Actor.cpp:8687–8703`): translucency, invisibility, blur, per-position
+Tints (`Actor.cpp:8687–8702`): translucency, invisibility, blur, per-position
 lighting, global tint — the light model behind the last two is
 [lighting.md](lighting.md), the fold is §Global tint application below.
 

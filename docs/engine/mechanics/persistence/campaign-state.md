@@ -42,11 +42,29 @@ save. An existing row can be overwritten or deleted after confirmation.
 found in the mounted installation. Browser writes go to the origin-private
 filesystem keyed by the installation's `chitin.key`.
 
-Quicksave writes a rotating slot: `PruneQuickSave` renumbers the `QuickSave*`
-slots around a hole and deletes the oldest (`SaveGameIterator.cpp:342–380`),
-and the `MultipleQuickSaves` switch (`InterfaceConfig.cpp:181`, host flag
-`multipleQuickSaves=1`) decides whether earlier quicksaves survive. The key
-itself is a GUI keymap binding, not engine state.
+Quicksave writes a rotating slot, and the rotation is a specific algorithm
+rather than "keep the last N". `PruneQuickSave` (`SaveGameIterator.cpp:342–384`)
+collects every slot whose name matches the row's `QuickSave*` name
+(`IsQuickSaveSlot`, `:197–209`, which parses `%d - %[^\n/]` and compares the
+tail), sorts by index, and takes the **newest** index `n`. The hole is
+`GetHole(n)` (`:183–192`) — a count of trailing one-bits in `n` — so with a
+contiguous run `1…k` the hole is `k`, the **oldest** entry: it is deleted
+(`DelTree` + `rmdir`, `:367–373`) and every surviving index shifts by `+1`
+(`:376–383`), which is what ages them. A gap in the run makes the hole index
+past the end, so nothing is deleted that pass and only the shift happens.
+The `MultipleQuickSaves` switch (`InterfaceConfig.cpp:181`, host flag
+`multipleQuickSaves=1`) enables all of it; the key itself is a GUI keymap
+binding, not engine state.
+
+Two things about the ordering are easy to get wrong. `PruneQuickSave` runs
+**before** `CanSave` (`:584–590`), so a quicksave that is then refused still
+aged and deleted the previous one — the party can lose a quicksave to a save
+that never happened. And with the switch on, a slot whose `savegame.2da`
+column 1 is `0` trips upstream's `assert(qsave)` (`:585`), which the port turns
+into a logged refusal (`SaveGameIterator.js:281–290`, rule 12). Upstream's shift
+loop also reads `myslots[i]` with `i == size` — an out-of-bounds read on its own
+vector at `:377` — which the port does not reproduce (it shifts the entries it
+has); the deviation is recorded in the method's own comment.
 
 Each slot contains native GAM and SAV files and its preview. Classic BG2
 keeps the world map alongside them. BG2:EE stores it inside the archive.

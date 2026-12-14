@@ -38,7 +38,7 @@ Three lists get confused with each other, and the page only ever treated part of
 | `IE_GUI_LABEL`       |     6 |   yes   | `Label`           | `Label.cpp:25–33`            | this page                                                         |
 | `IE_GUI_SCROLLBAR`   |     7 |   yes   | `ScrollBar`       | `ScrollBar.cpp:114–157`      | this page                                                         |
 | `IE_GUI_WORLDMAP`    |     8 |   no    | `WorldMapControl` | `WorldMapControl.cpp:69–162` | [world map](../world/worldmap.md)                                 |
-| `IE_GUI_MAP`         |     9 |   no    | `MapControl`      | `MapControl.cpp:139–198`     | this page, below                                                  |
+| `IE_GUI_MAP`         |     9 |   no    | `MapControl`      | `MapControl.cpp:139–197`     | this page, below                                                  |
 | `IE_GUI_CONSOLE`     |    10 |   no    | `Console`         | none (`TextEdit` subclass)   | [TextEdit](#the-other-controls-label-progressbar-slider-textedit) |
 | `IE_GUI_VIEW`        |   254 |   no    | `ScrollView`      | none                         | [window drawing](window-drawing.md)                               |
 | `IE_GUI_INVALID`     |   255 |   no    | —                 | —                            | —                                                                 |
@@ -257,7 +257,7 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
   MOS is another `View::SetBackground` hand-off (`:126–138`), so the chrome is
   the view's background blit and the text is the container's own draw.
 
-## MapControl::DrawSelf — the minimap (MapControl.cpp:139–198)
+## MapControl::DrawSelf — the minimap (MapControl.cpp:139–197)
 
 The minimap window's control is a `MapControl` (`IE_GUI_MAP`, created in code, never from a
 CHU — see the census above). `WillDraw` (`:100–120`) refreshes the area and centres the small
@@ -331,7 +331,7 @@ the same ids; do not read a BG2:EE string into a BG1 or IWD pack.
 `OpenGameplayOptionsWindow` authors help control 40 (strref 18042), Done 7 and
 Cancel 20, then binds the controls below (`GUIScripts/GUIOPT.py:292–329`). The
 shared helpers are `OptSlider`, `OptCheckbox`, `OptButton` and `OptBuddyLabel`
-(`GUIScripts/GUIOPTControls.py:27–107`).
+(`GUIScripts/GUIOPTControls.py:31–107`).
 
 | Slider | Buddy label | Tooltip strref | Help strref | Dictionary variable     | Factor |
 | ------ | ----------- | -------------- | ----------- | ----------------------- | ------ |

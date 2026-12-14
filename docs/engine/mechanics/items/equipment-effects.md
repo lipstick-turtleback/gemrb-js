@@ -117,7 +117,7 @@ keyed on. BG2 equipping blocks use timing 2 exclusively (disc-verified
 above). Timing 2 is _not_ INSTANT_PERMANENT (1): its `delayType` is
 "permanent" — no expiry math ever runs on it.
 
-The map-tick pass (`Map::UpdateEffects`, `Map.cpp:1602–1609` →
+The map-tick pass (`Map::UpdateEffects`, `Map.cpp:1602–1608` →
 `Actor::RefreshEffects`) re-applies every live record onto a clean base each
 tick; timing-2 records that ABORT (missing handler, resist, etc.) simply
 stay queued and inert — nothing upstream logs per tick for them.
@@ -157,7 +157,7 @@ Cure:Sleep records modify AC.
 (`ArmorClass::RefreshTotal`, `CombatInfo.cpp:88–94`) is natural + deflection
 
 - armor + shield + dex + wis + generic, all in the **signed** `ArmorClass`
-  struct (`CombatInfo.h:44–45`, `int total`, `int natural`) — see §8 for the
+  struct (`CombatInfo.h:45–45`, `int total`, `int natural`) — see §8 for the
   storage consequence.
 
 * `p2 == 0` (generic): `HandleFxBonus(p1, timing == INSTANT_PERMANENT)`.
@@ -222,7 +222,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
     the same choice (`actor.AC.SetNatural`).
 
 * **The consumer — `Actor::GetDefense(headerDamageType, …)`
-  (`Actor.cpp:7219–7300`):** a hit check does not use one AC number; it sums
+  (`Actor.cpp:7219–7299`):** a hit check does not use one AC number; it sums
   the modifier stat matching `ConvertDamageType(header damageType)`
   (`:4729–4779`) plus the AC total, and the attacker compares
   `roll + rollMod > defense` (`:7574`). BG2 (non-`third`) collapse of the
@@ -287,7 +287,7 @@ engine state and is consumed by the effect pass (`Actor.js:3962–3970`), and
 `addPortraitIcon` is what the FXOpcodes handlers call on
 `ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:591,:613`).
 
-### Constitution regen (`Actor::RefreshPCStats`, `Actor.cpp:3118–3127`)
+### Constitution regen (`Actor::RefreshPCStats`, `Actor.cpp:3118–3126`)
 
 Separate from the opcode: while the rate table has a value, +1 HP every
 `hpconbon.2da` column-3 seconds ("normal, warrior, minimum, **regen hp**,
@@ -373,7 +373,7 @@ record array at `ExtHeaderOffset u32@0x64` × `count u16@0x68`
 (`ITMImporter.cpp:171–188`; the loop at :226–234 reads them
 unconditionally for V1 and V2 — there is no version branch and no "abilities"
 block anywhere in the importer; an early port of ours that decoded 28-byte
-"abilities" was a misport). `GetExtHeader` (`ITMImporter.cpp:267–330`) read
+"abilities" was a misport). `GetExtHeader` (`ITMImporter.cpp:267–329`) read
 order (offsets inside the record): `AttackType u8@0`, `IDReq u8@1`,
 `Location u8@2`, `AltDiceSides u8@3`, `UseIcon resref@4`, `Target u8@12`,
 `TargetNumber u8@13` (`0→1`, :276–279), `Range u16@14`, `ProjectileType u8@16`,
@@ -390,7 +390,7 @@ Which header is swung: `Item::GetWeaponHeaderNumber` (`Item.cpp:119–138`)
 returns the first header with `Location == ITEM_LOC_WEAPON (1)` and
 `AttackType == ITEM_AT_MELEE (1)` — ported as
 `Item.getWeaponHeaderNumber` in `core/Item.js`. No such header ⇒ 0xffff ⇒
-GemRB swings the fist item (`Actor.cpp:7125–7133`).
+GemRB swings the fist item (`Actor.cpp:7125–7132`).
 
 A +2 weapon stores positive `THAC0Bonus=2` on disc (BLUN17). With ReverseToHit,
 GetCombatDetails negates that bonus before SetWeaponBonus (`Actor.cpp:6985–6996`).
@@ -420,7 +420,7 @@ hand-specific accuracy modifier. The off hand uses full base attack
 bonus. A main-hand attack while dual-wielding removes the off-hand strike
 from its attack index before calculating the cascade. The generic
 modifier is signed before the THAC0 sign reversal
-(`Actor.cpp:6363–6387,7070–7084,7134–7158`).
+(`Actor.cpp:6363–6386,7070–7084,7134–7158`).
 
 IWD2's armor skill penalty uses the configured armor slot to check the
 equipped item's magical flag. Magical armor reduces its penalty by one

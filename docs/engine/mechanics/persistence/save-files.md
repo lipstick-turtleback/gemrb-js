@@ -136,7 +136,7 @@ and may override a reference from the original game TLK.
 (`plugins/GUIScript/GUIScript.cpp:5525–5534`, `core/Interface.cpp:1344–1352`).
 An update keeps an existing reference or a requested biography slot. Other
 requests allocate a custom reference starting at 450000 or one past the last
-custom entry (`plugins/TLKImporter/TlkOverride.cpp:111–151,196–248`).
+custom entry (`plugins/TLKImporter/TlkOverride.cpp:111–150,196–248`).
 Classic updates encode in the game codepage and limit the payload to 65535
 bytes. The codepage conversion yields an empty payload on an unrepresentable
 character (`core/Strings/StringConversion.cpp:94–124,144–153`). The classic
@@ -253,11 +253,11 @@ Other blocks (offset+count, all verified):
   (`PutKillVars`, `GAMImporter.cpp:728–739`; [name fixture](../../../tests/persistence/save-files.names.test.js)).
 - After variables load, a missing `CHAPTER` is created with the `ieDword`
   value `0xffffffff`, unless `NO_NEW_VARIABLES` is enabled. Existing saved or
-  initial values are retained (`GAMImporter.cpp:234–239`).
+  initial values are retained (`GAMImporter.cpp:238–239`).
 - **Journal**: 12 B — `strRef d, gameTime d, chapter b, unknown09 b,
 section b, group b`. See [journal record interpretations](../scripting/journal.md#twelve-bytes-at-the-save-boundary) for the +11 source marker conflict and timestamp units.
 - **Familiars**: BG2 allocates 9 resrefs plus 82 dwords in the familiar
-  section (`GAMImporter.cpp:637–646`). When the section offset is zero,
+  section (`GAMImporter.cpp:638–646`). When the section offset is zero,
   `familiar.2da` supplies column zero for each of the nine slots, if the table
   exists (`GAMImporter.cpp:262–279`). The optional bestiary is a separate
   feature in GemRB's writer, and upstream reads and writes it asymmetrically:
@@ -279,7 +279,7 @@ section b, group b`. See [journal record interpretations](../scripting/journal.m
 signatures. They preserve the opaque quick-slot and statistics blocks
 and pass embedded CRE bytes through. The writer lays out each roster
 table before its CREs, then writes globals, journal, familiar data and
-saved locations (`GAMImporter.cpp:568–677/1026–1080/1186–1249`). It
+saved locations (`GAMImporter.cpp:568–677/1027–1080/1186–1249`). It
 regenerates offsets and normalizes unused gaps between sections. The
 demo template has 2,000 zero bytes between its NPC table and journal.
 
@@ -409,7 +409,7 @@ ToB (`GUISAVE.py:153–161`, `GameCheck.py:64–65`). The demo's `keymap.ini:34`
 and GemRB's `unhardcoded/bg2ee/keymap.ini:16` assign Q to this handler through
 `unhardcoded/shared/keymap.2da:31`. Boot reads the installation's INI before
 trying the bundled resource and routes the mapped key through GameControl
-(`Interface.cpp:635–639`, `KeyMap.cpp:11–27,94–120`, `GameControl.cpp:704–809`).
+(`Interface.cpp:635–639`, `KeyMap.cpp:11–27,94–119`, `GameControl.cpp:704–809`).
 The active campaign and GAM expansion supply the start screen's `oldgame`
 choice until that screen is ported (`bg2/Start.py:15–31`; `bg2/Game.py:127–153`).
 
@@ -487,7 +487,7 @@ pause state and enables gameplay input. Cancel closes the save list and
 returns to the caller. The browser's direct Save button also restores the
 game window's previous input state when the list closes. Its save list
 leaves the simulation clock running, with a suspension only during the
-actual browser storage transaction (`GUISAVE.py:172–197,308–319`,
+actual browser storage transaction (`GUISAVE.py:175–197,308–319`,
 `GUICommonWindows.py:130–167`).
 
 Save and Quit captures the same game-window preview as a direct save.

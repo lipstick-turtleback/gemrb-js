@@ -1,6 +1,6 @@
 # 7. Dialogue, quests, and advancement
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js) · [Backstab seeding](../../../tests/characters/progression.backstab.test.js) · [CR grid fill](../../../tests/characters/progression.crtable.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/progression.test.js) · [Backstab seeding](../../../tests/characters/progression.backstab.test.js) · [CR grid fill](../../../tests/characters/progression.crtable.test.js) · [Levels, caps and HLA](../../../tests/characters/progression.levels.test.js)
 
 ## Dialogue and authored quest state
 
@@ -11,7 +11,7 @@ journal entry, run actions, and jump to another state or DLG, or
 end the conversation. The dialogue flags determine how the world
 pauses. Authored BCS actions and scoped globals, actor locals,
 and area locals carry quest progress between conversations and
-areas. `core/DialogHandler.cpp:51–115,259–369`,
+areas. `core/DialogHandler.cpp:51–114,259–369`,
 `core/GameScript/GameScript.cpp:1859–1926,2142–2173`.
 [Dialogue runtime](../scripting/dialog.md) ·
 [Compiled variable scopes](../scripting/variables.md)
@@ -58,13 +58,46 @@ by one and calls each `PCStats.incrementChapter`.
 Once an actor meets a threshold in `XPLEVEL`, level-up can apply
 new levels and recalculate HP, saves, THAC0 and lore, plus
 eligible skill, proficiency, spell slot and spell selections.
-Multiclass progress apportions XP by class. Dual-class level-up
-can reactivate the old class. ToB adds high-level abilities.
-`GUIScripts/LUCommon.py:15–145,192–455`,
-`GUIScripts/LevelUp.py:52–278,458–515,603–667`.
+`GUIScripts/LUCommon.py:15–142,192–455`,
+`GUIScripts/LevelUp.py:52–277,458–515,603–667`.
 
-**grb-js.** `AddExperienceParty` divides authored rewards among
-living members. `AddXPObject` awards to a resolved actor. The
+**The multiclass split.** There is one XP pool (`IE_XP`), not one per class: each
+class's level comes from its own `XPLEVEL` row read at `IE_XP // NumClasses`
+(`GUIScripts/LUCommon.py:56–57`, Python floor division), while character creation
+divides with plain `/` (`GUIScripts/bg2/GUICG2.py:166`). The two agree for every
+integer threshold — `x // n < T` and `x / n < T` decide alike for integer `T` —
+so both paths reach the same level. The level the engine _reports_ is the mean of
+the class levels rounded half up: `stat_t(average / (float) clscount + 0.5)`
+(`core/Scriptable/Actor.cpp:5187`), so a 7/8 fighter/mage reads 8 and a 7/7/8
+reads 7 — a floor would say 7 and 7.
+
+**The XP cap.** `xpcap.2da`'s `VALUE` cell for the class row becomes
+`xpCap[classID]` (`core/Scriptable/Actor.cpp:1895`, `:1936`/`:2004`) and is applied
+after the award is added to the base, to the **active** class only
+(`:8200–8206`); a `0` disables the cap, and a class index past `classcount` is
+never capped. BG2:EE ships 8,000,000 for every class — the ToB cap — over a
+2,950,000 default cell, which is SoA's cap and what an unlisted class row (a
+mod's) inherits.
+
+**Dual class and high-level abilities.** A dual-class level-up advances only the
+new class (`NumClasses = 1`, `GUIScripts/LUCommon.py:37–42`; the same branch in
+`_SetupLevels` at `:172–183` swaps the level stat when the pair is `IsDualSwap`).
+The old class is inactive exactly while its level is at or above the reported
+mean (`Actor::IsDualInactive`, `core/Scriptable/Actor.cpp:10782–10792`), so
+reactivation happens when the new class overtakes it. High-level abilities are
+ToB-only (`GameCheck.HasTOB`, `GUIScripts/LevelUp.py:203`): `lunumab.2da` gives
+each class row and each `MULTI<n><class>` row a `FIRST_LEVEL`, and the count sums,
+per class, the levels at or past it — or only the newly gained ones when the
+class was already there — then floor-divides by the class row's `RATE`
+(`:212–234`). BG2:EE's `RATE` is 1 on every row, so one ability per level from
+FIGHTER 20, MAGE 18, CLERIC 22, THIEF 24, DRUID 15, `MULTI2FIGHTER` 14 and
+`MULTI3FIGHTER` 12; the familiar 3,000,000 XP figure is merely where the fighter
+ladder reaches 20. The table's own `CHANGE_LEVEL`/`NEW_RATE` columns are not read
+by GemRB.
+
+**grb-js.** `Game.shareXP` divides authored rewards among
+living members; the `AddExperienceParty`/`AddXPObject` script actions route into
+it or into a resolved actor's `addExperience`. The
 engine applies the loaded Wisdom bonus and class cap and can
 resolve the class through `CLASS.IDS` when `CLASTEXT` is
 missing. XP survives campaign save and reload, and the web
@@ -77,6 +110,9 @@ dispel/`SetPlayerStat`/reapply lifecycle as character generation, leaving one
 live Proficiency effect per nonzero non-dual allocation; dual-class saves keep
 the back-bit/no-effect branch. Authored classic/EE tests cover the window,
 spell progression, reactivation and high-level abilities.
+The level ladder, the cap table, the class-level mean and the HLA count are
+pinned against the shipped `xplevel`/`xpcap`/`lunumab` cells by
+`progression.levels.test.js`.
 [Level-up tests](../../../../packages/engine/test/gui-levelup.test.js) ·
 [Starting stats](character-creation.md#starting-xp-level-and-derived-stats)
 
@@ -151,7 +187,7 @@ and 200, then synchronizes party actor stats. Reputation affects
 merchant prices and some dialogue. The core also uses event
 modifiers for actions such as attacking or killing innocents.
 `core/Game.cpp:1391–1406`, `core/GameScript/Actions.cpp:4051–4065`,
-`core/GameScript/Triggers.cpp:111–140`,
+`core/GameScript/Triggers.cpp:111–139`,
 `core/Scriptable/Actor.cpp:4485,5705–5710`.
 
 The party reputation is real game state: scripted Set/Inc and comparison

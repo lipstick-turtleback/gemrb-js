@@ -161,7 +161,7 @@ fists and resets the equipped ability header (`Actor.cpp:9391–9399`,
 
 The point-item action carries the inventory slot and ability header to `UseItemPoint`.
 An intermediate shot of a multi-target item sets `UI_NOAURA | UI_NOCHARGE`, so the last
-shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–1905,1909–1976`,
+shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–1905,1909–1975`,
 `Actor.h:169–174`). A successful point use turns the actor toward the target and launches
 the projectile there (`Actions.cpp:6923–6969`, `Actor.cpp:9488–9535`). Creature-targeted
 item use also sets facing before launching its projectile (`Actor.cpp:9917–9919`).
@@ -171,7 +171,7 @@ Holding Tab uses `DisplayHeadHPNames` (`GameControl.cpp:651–683,1153–1161`):
 shows party HP ratios, and EE also names visible actors. Releasing Tab clears the overhead text.
 The stock EE highlight toggle and held Tab contribute separate container and
 door outlines. The port combines them with GemRB's Alt and touch draw flags
-(`GameControl.cpp:587–590,1569–1595`). Releasing Tab clears the temporary
+(`GameControl.cpp:587–590,1569–1594`). Releasing Tab clears the temporary
 outlines even if an authored page has taken keyboard focus.
 Edge scrolling is ported and off in `apps/game`: the scroll test insets the mask by
 `ExpandAllSides(-EdgeScrollOffset)` (`GameControl.cpp:1683`) and the host sets
@@ -183,7 +183,7 @@ upstream, so `-1e7` is a value only the port's number type can carry.) Input is 
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).
 
 Scripted ARE type-1 regions mount as clickable switches
-(`TileMap.cpp:242–264`, `AREImporter.cpp:615–681`). Hit testing skips
+(`TileMap.cpp:242–264`, `AREImporter.cpp:615–701`). Hit testing skips
 deactivated and door-linked regions and uses the polygon or bounding
 box (`TileMap.cpp:272–304`). The click supplies `Clicked` and
 `LastTrigger` to the authored script, which runs immediately
@@ -215,7 +215,7 @@ same since milestone 5 (`GameControl.createMovement`).
 Imoen's `WTASIGHT` default slot starts `AttackReevaluate` on `See`,
 without an `ActionListEmpty` check. GemRB's party AI button can limit
 party members to the override slot (`Scriptable.cpp:336–337`,
-`GUIScripts/MenuWindow.py:286–304`). The demo's `BALDUR.GAM` has the
+`GUIScripts/MenuWindow.py:287–304`). The demo's `BALDUR.GAM` has the
 party AI bit clear in the control flags at offset `0x60`
 (`GAMImporter.cpp:128–135`, `Game.h:68`). The browser initializes Party
 AI from that field and provides a checkbox that changes the same flag

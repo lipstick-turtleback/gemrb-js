@@ -1,12 +1,17 @@
 # 1. Character creation and campaign start
 
-[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/character-creation.test.js) · [XP and derived stats](../../../tests/characters/character-creation.xp.test.js)
+[Gameplay index](../index.md) · [Executable tests](../../../tests/characters/character-creation.test.js) · [XP and derived stats](../../../tests/characters/character-creation.xp.test.js) · [Installed tables](../../../tests/characters/character-creation.install.test.js)
 
 ## Identity, race, class, and alignment
 
 In the BG2 and BG2:EE race window, Back is two control IDs past the last
-visible race button. The stock packs have seven race buttons at controls
-2–8 and Back at control 10 (`GUICG8.py:25–46`).
+visible race button. The list is `racetext.2da` (`CommonTables.py:28`), not
+`races`, and every EE install ships seven _described_ races plus undescribed
+rows — a tiefling on all three and a vampire on BG2:EE and IWD:EE — whose
+description cell is −1. The loop therefore stops at the first missing CHU
+control, not at the table's end (`GUICG8.py:27–33`). The stock packs
+have seven race buttons at controls 2–8 and Back at control 10
+(`GUICG8.py:25–46`).
 
 **GemRB.** The BG2 character creation overview sequences gender and portrait,
 race, class and kit, alignment, abilities, skills, appearance, and name.
@@ -18,7 +23,7 @@ supplies starting reputation in whole points, which `SetReputation` stores as
 tenths of a point (`value × 10`). Imported characters take the early finalize path,
 preserving most of their existing stats while still applying BG2's
 reputation initialization. `GUIScripts/bg2/CharGenCommon.py:27–120`,
-`GUIScripts/bg2/GUICG2.py:61–79,124–172`,
+`GUIScripts/bg2/GUICG2.py:61–78,124–172`,
 `GUIScripts/bg2/GUICG3.py:23–39,71–79`, `GUIScripts/BGCommon.py:11–27`,
 `GUIScripts/bg2/CharGenEnd.py:18–48`.
 
@@ -105,13 +110,15 @@ the whole set while it totals under 75 and the allowed maxima can reach 75. If t
 The display uses it at Strength 18, with 100 displayed as `00`. A roll
 starts with zero available redistribution points: lowering a score above its
 minimum frees one point, and raising a score below its maximum spends one, so
-the six-score total stays fixed. Store preserves the six scores, the available
+the six scores plus the unspent budget stay fixed while the six scores alone do
+not. Accept stays disabled until the budget is exactly zero
+(`GUICG4.py:90–94`). Store preserves the six scores, the available
 point budget and exceptional Strength; recall restores them and displays the
 score total plus the unspent budget. Nothing else recomputes that label: upstream
 keeps no running total, so the recall value is the sum of the seven stored
 variables (`:296–307`) and a spent point does not move it (CHGEN-1). Tables are `ABRACERQ`, `ABCLASRQ`,
 `ABRACEAD`, and optional `ABCLSMOD`.
-`GUIScripts/GUICG4.py:26–67,82–147,155–173,239–307,315–340`;
+`GUIScripts/GUICG4.py:26–67,82–147,155–172,239–307,315–340`;
 an unkitted character uses its class row for the requirement and modifier
 tables (`GUIScripts/GUICommon.py:327–338`).
 
@@ -119,6 +126,16 @@ The chapter tests pin the numbers: the ability limits and both clamps, the
 rejection roll and the 75-point whole-set reroll, the no-roll degenerate branch,
 point redistribution and store/recall, and — in the sibling file — the campaign
 XP branches, the XPLEVEL threshold law, THAC0/lore/gold and the HP rounding.
+`character-creation.install.test.js` reads the shipped tables themselves.
+
+**Measured against the installs (2026-12-14).** BG2:EE, BG:EE and IWD:EE all
+ship `ABRACERQ`, `ABCLASRQ`, `ABRACEAD`, `ABCLSMOD`, `STRTGOLD`, `STARTARE` and
+`STARTPOS` in their KEY, and none ships `CLSKILLS` or `START`, which come from
+GemRB's overlay; `ABCLSMOD` is an all-zero stub on BG2:EE, so the optional class
+modifier never fires there. The 2000 demo is the thin data set — it also lacks
+`RACETEXT`, `CLSRCREQ`, `HPCLASS` and `LUNUMAB`, so only the two overlay tables
+resolve on it. Its `ABRACERQ` is the one place a race maximum is below 18
+(DWARF DEX/CHR and HALFLING WIS are 17), which the raise-only guard discards.
 
 **grb-js.** The engine's `getAbilityLimits`, `rollAbilities`,
 `adjustAbilityPoints`, `storeAbilityRoll`, `recallAbilityRoll`, and
@@ -157,13 +174,13 @@ level; the creation screens and provisional protagonist remain unfinished.
 [Engine law](../../../../packages/engine/src/core/CharGen.js) ·
 [Tests](../../../../packages/engine/test/boot-chargen.test.js)
 
-| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                                | grb-js behavior                                                                                                                                                                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`.        | Follows `hpclass` to each class's HP table, sums gained-level sides × rolls + bonus, divides and rounds for multiclass, and defaults to maximum HP. The difficulty ≥3 branch can roll with the Constitution minimum-roll floor; there is no hard-coded dice fallback. |
-| THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                           | Reads `thac0.2da` at each class's level column, caps to the table, and retains the lowest eligible value. There is no hard-coded progression fallback.                                                                                                                |
-| Saves and lore | Each class supplies a save table, with level-indexed entries for the five categories. Setup selects the best class values and applies applicable racial Constitution and class adjustments. Lore progression reads the class row in `lore`. `GUIScripts/LUCommon.py:192–248,297–327`.                                                                                                            | Initializes saves from each class table at level −1, selects the best values, and applies racial Constitution and summed class bonuses. Lore sums each class's gained levels × `lore.RATE`, with sorcerer→mage and monk→cleric row substitutions.                     |
-| AC and APR     | Finalization only sets `IE_NUMBEROFATTACKS` to 2, which is one attack per round because the stat counts rounds in pairs. AC is not a chargen value: the template, equipped armor and the Dexterity/wisdom AC pass supply it, and a monk's natural AC is `DEFAULT_AC` minus the monk AC bonus. `GUIScripts/bg2/CharGenEnd.py:31–34`, `core/Scriptable/Actor.cpp:2803–2807,7219–7300,10472,10526`. | `finishChargen` sets the doubled APR 2 and leaves AC to the same pipeline; monk natural AC reads the `DEFAULT_AC` misc rule and falls back to 10. [Effective defense and attack cadence](../combat/attack-resolution.md).                                             |
-| Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`. A zero multiplier sends monk to the fighter row and sorcerer to the mage row. `GUIScripts/bg2/CharGenEnd.py:56–71`.                                                                                                                                                                                                                | Reads `strtgold` rolls, sides, modifier and multiplier. A zero multiplier sends monk to the fighter row and sorcerer to the mage row; a missing table yields zero rather than hard-coded demo gold.                                                                   |
+| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                                         | grb-js behavior                                                                                                                                                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`.                 | Follows `hpclass` to each class's HP table, sums gained-level sides × rolls + bonus, divides and rounds for multiclass, and defaults to maximum HP. The difficulty ≥3 branch can roll with the Constitution minimum-roll floor; there is no hard-coded dice fallback. |
+| THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                                    | Reads `thac0.2da` at each class's level column, caps to the table, and retains the lowest eligible value. There is no hard-coded progression fallback.                                                                                                                |
+| Saves and lore | Each class supplies a save table, with level-indexed entries for the five categories. Setup selects the best class values and applies applicable racial Constitution and class adjustments. Lore progression reads the class row in `lore`. `GUIScripts/LUCommon.py:192–248,297–327`.                                                                                                                     | Initializes saves from each class table at level −1, selects the best values, and applies racial Constitution and summed class bonuses. Lore sums each class's gained levels × `lore.RATE`, with sorcerer→mage and monk→cleric row substitutions.                     |
+| AC and APR     | Finalization only sets `IE_NUMBEROFATTACKS` to 2, which is one attack per round because the stat counts rounds in pairs. AC is not a chargen value: the template, equipped armor and the Dexterity/wisdom AC pass supply it, and a monk's natural AC is `DEFAULT_AC` minus the monk AC bonus. `GUIScripts/bg2/CharGenEnd.py:34–36`, `core/Scriptable/Actor.cpp:2803–2806,7219–7299,10472,10526`.          | `finishChargen` sets the doubled APR 2 and leaves AC to the same pipeline; monk natural AC reads the `DEFAULT_AC` misc rule and falls back to 10. [Effective defense and attack cadence](../combat/attack-resolution.md).                                             |
+| Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`; the table's columns are `SIDES`, `ROLLS`, `MODIFIER`, `MULTIPLIER` in that order, so a positional read inverts the die. A zero multiplier sends monk to the fighter row and sorcerer to the mage row — a classic-BG2 gap, since BG2:EE ships both rows (1d4+1 × 10) and the branch never fires there. `GUIScripts/bg2/CharGenEnd.py:56–71`. | Reads `strtgold` rolls, sides, modifier and multiplier. A zero multiplier sends monk to the fighter row and sorcerer to the mage row; a missing table yields zero rather than hard-coded demo gold.                                                                   |
 
 The active `createPartyMember` harness still accepts an explicit level and
 defaults to a provisional level-7 fighter. It assigns the campaign starting XP
@@ -191,7 +208,7 @@ arcane spell selection. The ToB setup adds equipment using class or kit
 columns in `25stweap`. `GUIScripts/bg2/GUICG6.py:26–75`,
 `GUIScripts/LUSkillsSelection.py:199–319`,
 `GUIScripts/LUProfsSelection.py:169–281,409–453`,
-`GUIScripts/bg2/GUICG7.py:16–60`, `GUIScripts/GUICommon.py:137–207`,
+`GUIScripts/bg2/GUICG7.py:16–60`, `GUIScripts/GUICommon.py:137–205`,
 `GUIScripts/bg2/CharGenEnd.py:112–140,149–211`.
 
 **grb-js.** The `CharGen6` entry point clears thief skill stats and
@@ -229,7 +246,7 @@ classic/EE tests cover allocation, refunds, positioning, save, reopen, discard,
 effect replacement and navigation; a live BG2:EE Chromium probe saved twice
 through `GUICG:9` and confirmed one live effect after replacement.
 `GUIScripts/LUProfsSelection.py:429–451`,
-`plugins/GUIScript/GUIScript.cpp:8547–8558,11790–11825`,
+`plugins/GUIScript/GUIScript.cpp:8547–8557,11790–11825`,
 `plugins/FXOpcodes/FXOpcodes.cpp:6706–6717`.
 
 The preceding `GUICG15` racial-enemy step opens only for classes with a
@@ -262,12 +279,14 @@ the scrollbar at 40 in its CHU pack
 
 **GemRB.** Joining with `JP_INITPOS` invokes `Game::InitActorPos`. The
 play mode selects `NORMAL`, `TUTORIAL`, or `EXPANSION` in
-`START.2DA`, and an out-of-range play mode falls back to `NORMAL`. Its `AREA` entry selects the row in `STARTARE.2DA`,
+`START.2DA` — GemRB's own overlay table, which none of the installs ships —
+and an out-of-range play mode falls back to `NORMAL`. Its `AREA` entry selects the row in `STARTARE.2DA`,
 and column 0 gives the area resref. If `STARTARE` is unavailable,
 GemRB uses the current area. The `XPOS`, `YPOS`, and `ROT` entries
 select rows in `STARTPOS.2DA`, each read at column `party slot − 1`.
-These are absolute map pixels and an orientation. The rotation is clamped
-to the orientation enum. `core/Game.cpp:393–441`.
+These are absolute map pixels and an orientation. BG2's `ROT` cell is `*`,
+which is no `STARTPOS` row at all, so the facing comes from the table default 0
+and is then clamped to the orientation enum. `core/Game.cpp:393–441`.
 
 **grb-js.** A fresh campaign uses the `NORMAL` row. On the demo,
 slot 1 starts in **AR0602 at (3741, 2801), facing 0** (south). The

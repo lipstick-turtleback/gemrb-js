@@ -204,9 +204,10 @@ window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portr
 - **Display resize law (the AR0604 bug):** `Video::BlitSprite` intersects the
   destination with `screenClip` (`clippedDrawingRect`, `Video.cpp:54–69`) and
   draws nothing when the result is empty. `SetScreenClip(null)` resets the
-  clip to the full `screenSize` (`Video.cpp:148–158`). Upstream the video
-  screen _is_ the whole window viewport and GUI resizes follow the viewport
-  resize (`Interface.cpp:1094` `ResizeSDLViewport`). Our per-pane host seam
+  clip to the full `screenSize` (`Video.cpp:148–158`). Upstream there is no
+  resize path at all — `Interface::InitVideo` opens the driver once
+  (`Interface.cpp:1083–1093`) and the video screen _is_ the whole window
+  viewport. Our per-pane host seam
   makes each pane canvas its own `Video` display, so **whenever
   `SetMWSize` grows the pane canvas the host must call `video.resize(w, h)`
   on that pane's video** or the clip keeps the pre-growth height and every
@@ -236,7 +237,7 @@ window: their IWD2 bars answer slot `i` at control `i + 6` and carry inert portr
   creates a `IE_GUI_VIEW` spanning `leftctl.x … sbar.x` at the scrollbar's
   y/height, `AddSubview`s it in front of control 99 and `SetEventProxy`s the
   scrollbar onto it. The shop, steal, and temple cure lists use it
-  (`GUISTORE.py:446–455,621–640,740–743`) so wheel events over the list reach
+  (`GUISTORE.py:446–455,621–640,741–743`) so wheel events over the list reach
   its authored scrollbar. The temple redraw reads `TopIndex` from the
   scrollbar's bound variable (`GUISTORE.py:747–759`).
 

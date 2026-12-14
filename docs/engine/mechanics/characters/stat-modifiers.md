@@ -16,7 +16,7 @@ upstream differs from public GemRB in places — e.g. **this checkout has no
 - `GetStat(i)` returns `Modified[i]`; out of range → log error, 0
   (`Actor.cpp:441–448`). `GetSafeStat(i)` returns `PrevStats ? PrevStats[i] :
 Modified[i]` — "always a final stat value, not a partially calculated one"
-  (`Actor.cpp:451–460`).
+  (`Actor.cpp:451–459`).
 - `ClampStat` (`Actor.cpp:2505–2522`): out-of-range index passes through;
   `IE_SANCTUARY` (63) is never clamped ("it's a bit field"); clamp only when
   `maximum_values[i] > 0 && (signed)value > 0 && value > max`. **There is no
@@ -38,7 +38,7 @@ Modified[i]` — "always a final stat value, not a partially calculated one"
 
 Timed stat mods are **never undone** — they are _recomputed_ every map tick:
 
-`Map::UpdateEffects` (`Map.cpp:1602–1609`) → `Actor::RefreshEffects()`
+`Map::UpdateEffects` (`Map.cpp:1602–1608`) → `Actor::RefreshEffects()`
 (`Actor.cpp:2890–2894`) → `ResetStats` (`:2669–2699`): clears per-tick
 accumulators, sets `PrevStats` to a snapshot of the pre-reset values and then
 **`Modified = BaseStats`** — then the inner `RefreshEffects(first, prev)`
@@ -74,7 +74,7 @@ Consequences (the whole design falls out of this):
 marks matching live effects `FX_DURATION_JUST_EXPIRED` — this is the removal
 mechanic Haste/Slow use on each other (via resRef there; we do it by opcode).
 
-## MOD table (`Actor.h:62–73`)
+## MOD table (`Actor.h:62–72`)
 
 `ADDITIVE 0, ABSOLUTE 1, PERCENT 2, MULTIPLICATIVE 3, DIVISIVE 4, MODULUS 5,
 LOGAND 6, LOGOR 7, BITAND 8, BITOR 9, INVERSE 10` — these numeric values, not
@@ -121,7 +121,7 @@ earlier "IWD2-only" note here was wrong).
 `Modified*50/100`; `STATE_SET/CURE/GET` are direct bit ops on
 `Modified[IE_STAT...]` (`IE_STATE_ID = 206` `ie_stats.h:503`,
 `IE_EXTSTATE_ID = 207` `:504`) with no clamping or PCF; `BASE_STATE_SET/CURE`
-are `SetBaseBit(IE_STATE_ID, bit, true/false)` (`EffectQueue.h:118–119`).
+are `SetBaseBit(IE_STATE_ID, bit, true/false)` (`EffectQueue.h:113–114`).
 
 ## Haste (op 16, `//0x10`) / Slow (op 40, `//0x28`)
 
@@ -166,7 +166,7 @@ Slow — a timed Slow survives because a PERMANENT result only tombstones
 next tick onto the now-unhasted target: the deliberate two-pass cancellation.
 (Round 234 correction: this branch used to return `FX_NOT_APPLIED` under a
 keep-alive deviation; upstream `FX_NOT_APPLIED` always tombstones,
-`EffectQueue.cpp:1250–1255` — the survival rides on `FX_PERMANENT`, not on a
+`EffectQueue.cpp:1250–1254` — the survival rides on `FX_PERMANENT`, not on a
 declining result staying queued.) Already SLOWED → `FX_NOT_APPLIED`
 (tombstoned, never queued). Else `STATE_SET(SLOWED)` +
 `STAT_MUL(IE_NUMBEROFATTACKS /*8*/, 50) + STAT_MUL(IE_MOVEMENTRATE, 50) +
@@ -274,7 +274,7 @@ attackcount >>= 1;` (`:6826–6831`) — odd values alternate (S+1)/2 /
 `GetNumberOfAttacks` returns the doubled value as an unsigned dword.
 Classic rules read `IE_NUMBEROFATTACKS` and add a monk bonus when
 fists are equipped. Haste modifies the stat during effect refresh
-(`Actor.cpp:2837–2855,6689–6714`).
+(`Actor.cpp:2840–2855,6689–6714`).
 
 IWD2 starts from base attack progression and compares it with the
 signed modified APR. Dual wielding adds two, which is one swing.
@@ -488,7 +488,7 @@ one fails and other rolls use the strict defense comparison. Later,
 the critical-miss threshold can still stop a successful preliminary
 hit. An eligible `CriticalMissModifier` contributes its dword to the
 signed threshold, which starts at one
-(`Actor.cpp:7561–7575,7604–7610`).
+(`Actor.cpp:7562–7575,7604–7610`).
 
 **`Actor::Immobile()`** (`Actor.cpp:6662–6679`): true when `IE_CASTERHOLD` (slot 70,
 `ie_stats.h:294`) or `IE_HELD` (slot 58, `:280`) is nonzero, or
@@ -647,7 +647,7 @@ MATCH_PARAM2 + **"0 is always accepted as the first parameter"** — so
 `(39, 0, 0)` matches any stored p1 whose p2 is 0 among live records.
 
 The opcode itself, `State:Helpless` 0x27 (`unhardcoded/bg2/effects.ids:41`),
-is `fx_set_unconscious_state` (FXOpcodes.cpp:2203–2243): sets
+is `fx_set_unconscious_state` (FXOpcodes.cpp:2203–2242): sets
 STATE_SLEEP (0x1, `ie_stats.h:86`) | STATE_HELPLESS (0x20, :92) every pass —
 INSTANT_PERMANENT records write it to **Base** (:2225), everything else to
 Modified (:2227) — and returns FX_PERMANENT, so the re-assertion law lifts
@@ -753,7 +753,7 @@ formula's four values.
 
 ## GetDefense, decoded — invisibility, DEX→AC and the deflection bucket (round 56)
 
-`Actor::GetDefense(headerDamageType, wflags, attacker)` (`Actor.cpp:7219–7319`)
+`Actor::GetDefense(headerDamageType, wflags, attacker)` (`Actor.cpp:7219–7318`)
 is the defense term of the hit check (`d20 + defense > thac0`, round-45
 ReverseToHit form). Round 43 ported only the damage-type switch; this round
 the whole body, in file order:
@@ -813,7 +813,7 @@ the whole body, in file order:
    `Item.h:62`); the demo KEY indexes zero ITM files, so no bypass weapon exists
    on disc and the arm is synthetic-record proven. The engine keeps upstream's
    `ArmorClass` buckets (`core/Scriptable/CombatInfo.js`); the deflection bonus
-   is recorded by opcode 0 with `Parameter2 == 16` (`FXOpcodes.cpp:1005–1019`):
+   is recorded by opcode 0 with `Parameter2 == 16` (`FXOpcodes.cpp:1005–1018`):
    a timed record takes `SetDeflectionBonus(p1 − GetNatural())` at `:1014` when
    `GetTotal() > p1` (`:1011`), **replace** semantics (`CombatInfo.cpp:51–53`),
    while the permanent arm caps the natural AC (`:1006–1009`).
@@ -911,7 +911,7 @@ Resetting a used payload leaves an empty reference, which allows the branch
 on the next eligible attack. There is no payload spell to load in that case,
 and Crippling Strike still applies if the attacker has the feat
 (`Actor.cpp:9736–9765`, `ie_types.h:192–196`, `Interface.cpp:3648–3653`,
-`GameData.cpp:181–184`).
+`GameData.cpp:181–183`).
 
 ## RefreshEffects tail limbs
 
@@ -948,5 +948,5 @@ for these limbs are [archived](../../archive/stat-modifiers-sim-notes.md).
 The [chapter review](../../archive/bg2ee/README.md) includes worked examples. These distinctions affect how a fixture should be constructed.
 
 - At Strength 18, add the exceptional adjustment to the ordinary row. Other scores skip the extension (`core/Interface.cpp:3955–3971`).
-- Weapon specialization contributes damage and speed through columns 1 and 2 of WSPECIAL (`core/Scriptable/Actor.cpp:7018–7023`). With both headers available, the second-edition hand index is the parity of attacks per round minus attacks remaining. The last-swing-only offhand branch belongs to third edition (`core/Scriptable/Actor.cpp:7424–7439`).
+- Weapon specialization contributes damage and speed through columns 1 and 2 of WSPECIAL (`core/Scriptable/Actor.cpp:7018–7023`). With both headers available, the second-edition hand index is the parity of attacks per round minus attacks remaining. The last-swing-only offhand branch belongs to third edition (`core/Scriptable/Actor.cpp:7428–7438`).
 - For eligible hostile sources, add the signed difficulty adjustment truncated toward zero (`core/Scriptable/Actor.cpp:4357–4365`). For ordinary percentage resistance, subtract the truncated resisted amount (`core/Scriptable/Actor.cpp:7856–7864`). Starting at 5, a −25% difficulty adjustment alone leaves 4 and 50% resistance alone leaves 3.

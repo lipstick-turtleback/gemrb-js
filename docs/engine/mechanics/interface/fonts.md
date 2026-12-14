@@ -131,7 +131,7 @@ the four facts a reader needs before touching a font, all from
 - **The cell is the BAM frame, placed at `(0, Baseline − Frame.y)`** (`Font.cpp:193–216`), so a
   sprite authored 4 px above its cell top lands `Baseline + 4` pixels below the pen.
 - **A page's height is the highest glyph row, not `LineHeight`**: pages start 1024 ×
-  `LineHeight` and `AddGlyph` grows a page to `glyph.h + |pos.y|` (`Font.cpp:68–98`), so an
+  `LineHeight` and `AddGlyph` grows a page to `glyph.h + |pos.y|` (`Font.cpp:68–96`), so an
   11 px font with a 13 px baseline ends up with a 24-row page. Text metrics (`LineHeight`) and
   atlas geometry are therefore two different numbers.
 
@@ -166,7 +166,7 @@ Ported in `core/GUI/TextSystem/Font.js`; pinned by
   `LineHeight` under `IE_FONT_SINGLE_LINE`), `MIDDLE` → `y += trunc((rgn.h −
 h)/2)`, `BOTTOM` → `y += rgn.h − h`. When `NO_CALC` (`IE_FONT_NO_CALC`)
   measured fewer chars than the string, the height is taken as `rgn.h` — the
-  BG2 GUIINV quirk (Font.cpp:516–523): a too-tall string scrolls _up_ out of
+  BG2 GUIINV quirk (Font.cpp:516–520): a too-tall string scrolls _up_ out of
   the box. A negative result is still applied.
 - `RenderText` — one loop iteration per line band of `LineHeight` pixels; a
   physical line ends at `\n` or when `StringSize` (bounded, `forceBreak` on

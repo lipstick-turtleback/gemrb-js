@@ -283,7 +283,7 @@ the level is read as signed before the comparison or backlash roll
 ## Creature inventories at area boot
 
 `CREImporter::ReadInventory` reads the saved item indices before the two
-equipped-selector words (`CREImporter.cpp:1088–1117`). Each occupied slot
+equipped-selector words (`CREImporter.cpp:1088–1114`). Each occupied slot
 loads its own copy of the item record, including when two slots reference
 the same item index. The importer skips `0xffff` and rejects indices
 outside the item table (`:1118–1135`). `QuerySlot(i + 1)` translates each
@@ -315,7 +315,7 @@ clock and roster are installed (`GAMImporter.cpp:198–200`, `Game.cpp:292–300
 clock when their area loads (`Interface.cpp:3232–3237`). On an hour change,
 `AdvanceTime` checks actor inventories in the active area. An item due at
 the new hour goes through `BreakItemSlot`, including ITM replacement items
-and the magic-slot removal rule (`Game.cpp:1429–1451`,
+and the magic-slot removal rule (`Game.cpp:1429–1449`,
 `Inventory.cpp:1706–1732,2223–2236`).
 
 ## Structural engine slot initialization and CurrentAmmo
@@ -362,7 +362,7 @@ auto-equip, or a ground slot to drop the item at the selected PC's feet.
 Closing tries the backpack and then the ground. The same entry points
 enforce equipment exclusion, class and item-type usability, cursed items,
 item-specific restrictions from `item_use.2da`, and armor changes during
-combat. (`GUIScripts/bg2/GUIINV.py:23–127`,
+combat. (`GUIScripts/bg2/GUIINV.py:24–127`,
 `GUIScripts/InventoryCommon.py:32–171,753–863`,
 `plugins/GUIScript/GUIScript.cpp:9220–9615`.)
 

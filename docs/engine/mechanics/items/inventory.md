@@ -10,7 +10,7 @@ item records carry owned instances: resref, usage counters, flags,
 and expiry. The meaning of a usage counter depends on whether the
 item stacks or has charges. The browser shows the identified or
 unidentified description from the item and TLK data as available.
-`plugins/ITMImporter/ITMImporter.cpp:267–330`,
+`plugins/ITMImporter/ITMImporter.cpp:267–329`,
 `core/Interface.cpp:3229–3354`.
 [ITM fields and icons](item-icons-and-trade.md#itm-v1-header-layout-what-the-parser-reads) ·
 [CRE item records](../resources/cre-v1.md#4-section-entries)
@@ -50,7 +50,7 @@ Equipping enforces the slot mask, two-handed and off-hand
 restrictions, and the class, race, kit and ability usability bits against
 `itemuse.2da` (`core/Scriptable/Actor.cpp:10265–10327`); weapon proficiencies
 are deliberately not part of the equip check (`Actor.cpp:10324–10325`). `core/Interface.cpp:2740–2780`,
-`core/Inventory.cpp:610–652,2002–2062,2108`.
+`core/Inventory.cpp:611–652,2002–2062,2108`.
 [Slot and auto-equip rules](item-icons-and-trade.md#the-equipment-slot-domain--slottype-rows-are-the-slots-round-77)
 
 The held weapon's eligible ITM header sets reach, damage dice,
@@ -59,7 +59,7 @@ associated with the slot. Unequipping expires them and the next
 stat refresh rebuilds effective values. Armor modifiers and
 regeneration use this same pipeline. The browser projects worn
 items on the paperdoll and packed items in the backpack.
-`core/Inventory.cpp:610–652,1483–1534`, `core/Item.cpp:119–138`.
+`core/Inventory.cpp:611–652,1483–1534`, `core/Item.cpp:119–138`.
 [Weapon headers](equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header) ·
 [Equipping and unequipping](equipment-effects.md)
 

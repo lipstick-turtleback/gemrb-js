@@ -46,7 +46,7 @@ Left-clicking queues `PickLock`, `RemoveTraps`, or `PickPockets`
 (`GameControl.cpp:1819–1850`). Search reveals traps before disarming them.
 Escape or a stationary right-click cancels the mode. The port applies the
 existing hover self-filter to Pick clicks as well, so clicking the selected
-thief keeps the mode available (`GameControl.cpp:1334–1336,2352–2358,2580–2586`).
+thief keeps the mode available (`GameControl.cpp:1335–1336,2352–2358,2580–2586`).
 
 - `difficulty == 100` → unpickable, instant fail: `ContNotpickable`
   (or the container's `openFailureText` custom string) `FT_ANY`.
@@ -85,7 +85,7 @@ lockDifficulty == 100`, where `adjLockDiff` starts as the lock difficulty
   `ResetTargetMode()` (`Highlightable.cpp:165–167`). The container caller then
   displays `ContBashDone` (default LIGHTGREY) and clears `CONT_LOCKED`
   (`Container.cpp:142–145`).
-- `Actor::LuckyRoll` (`Actor.cpp:10866–10920`, `Actor.h:45–47`
+- `Actor::LuckyRoll` (`Actor.cpp:10866–10919`, `Actor.h:45–47`
   `LR_CRITICAL=1 LR_DAMAGELUCK=2 LR_NEGATIVE=4`): a non-positive count or size
   short-circuits to `max(1, add+luck)`; otherwise every die gets `luck` added
   and is clamped to `[1, size]` — `LR_DAMAGELUCK` only folds `IE_DAMAGELUCK`
@@ -166,7 +166,7 @@ _is_ the cheat build (deviation, stated in code); a door under the cursor
 gets `tryDetectSecret(256, pc.gid)` then `detectTrap(256, …)` with
 trigger-stamping on the object.
 
-**`FindTraps` BCS action** (`Actions.cpp:6025–6032`): non-Actor bail, else
+**`FindTraps` BCS action** (`Actions.cpp:6025–6031`): non-Actor bail, else
 `actor->SetModal(Modal::DetectTraps)` — a **pure modal-state setter**, no
 detection anywhere in the action, and there is no opcode or other automatic
 detector in the tree (`SetTrapDetected` is called only from
@@ -227,7 +227,7 @@ no per-tick detector behind it.
 - **Feedback identity:** `DisplayMsgAtLocation` takes positional `HCStrings`
   indices, not symbolic names: `LockpickDone=71`, `LockpickFailed=72`,
   `DisarmDone=86`, `DisarmFail=87`, `TrapFound=189`
-  (`includes/strrefs.h`; `DisplayMessage.cpp:112–118`). The live port had passed
+  (`includes/strrefs.h`; `DisplayMessage.cpp:113–118`). The live port had passed
   names for five Highlightable messages, which resolved to nothing through the
   canonical `DisplayMessage`; those calls now pass the numeric constants.
 - **Ordering:** detection runs sound/autopause inside `SetTrapDetected` before
@@ -281,7 +281,7 @@ to unsigned −1 (`Actor.cpp:11574–11578`).
 (0x9d)` (`Scriptable.h:173–174`), then `TriggerTrap(0, globalID)`, then
   `SetCurrentContainer` (trade window).
 
-## Pickpocket — `Actions.cpp:4647–4790` (Pickpockets action)
+## Pickpocket — `Actions.cpp:4647–4789` (Pickpockets action)
 
 - The action approaches until the actor-to-actor personal distance is at most
   10 (`Actions.cpp:4661–4671`). `Core.cpp:84–97` subtracts both feet circles.
@@ -369,7 +369,7 @@ CSS/browser cursor — upstream draws the cursor sprite itself:
    responds with `BlitGameSprite(cur, pos, GREY | BLENDED, ColorGray)`.
 
 `SetTargetMode` installs the _same_ sprite on the portrait window too
-(`GameControl.cpp:2650–2658` → `GetTargetActionCursor` → `IE_CURSOR_PICK`), so the mode is
+(`GameControl.cpp:2652–2658` → `GetTargetActionCursor` → `IE_CURSOR_PICK`), so the mode is
 legible while the pointer sits over the party sheet; the two paths are independent and both
 are required. The mode can also be entered without a button press: with no target mode
 active and an actor under the pointer, the click arms the mode the hover cursor
@@ -422,7 +422,7 @@ XP_LEARNSPELL=2 XP_PICKPOCKET=3` (`XP_PICKPOCKET` is a GemRB extension).
   the dead are skipped when the share is handed out (`:1266–1268`).
 - Demo XPBONUS.2DA: 3 rows; PICK_LOCK L1=250 (L6–10=400, L11–15=950,
   L16–30=1550); DISARM_TRAP L1=**1000**; LEARN_SPELL unused here.
-- `STRINGS.2DA` is POSITIONAL by `HCStrings` index (`DisplayMessage.cpp:45–75,
+- `STRINGS.2DA` is POSITIONAL by `HCStrings` index (`DisplayMessage.cpp:45–74,
 113–121`; enum `includes/strrefs.h:21–215`, values counted from `Scattered = 0`):
   `DoorLocked` 2, `ContLocked` 4, `DoorNotPickable` 67, `ContNotpickable` 68 (the
   enum's own spelling: capital N, lowercase p), `LockpickDone` 71,

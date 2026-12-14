@@ -72,7 +72,7 @@ Post-load merges, in GemRB's order:
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
   ported (`mergeWalkSounds`, `Avatars.js:291`, called at `:183`); it fills
   `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:8853–8875`,
-  `Actor.cpp:4682–4716`); [the walk-sound test](../../../tests/presentation/avatar-selection.walksnd.test.js)
+  `Actor.cpp:4682–4715`); [the walk-sound test](../../../tests/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
   = from-stance, col1 = to-stance; stored per-row in `stanceOverride[19]`
@@ -158,8 +158,8 @@ by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:9915–9940`,
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
 (`services.randomFlip`, supplied at `boot.js:3645`; `:2168–2177`,
-`CharAnimations.cpp:1838–1848`). `HIDE` appends nothing in either tree
-(`:2178–2179`, `CharAnimations.cpp:1850–1852`) — the engine fades the sprite
+`CharAnimations.cpp:1838–1847`). `HIDE` appends nothing in either tree
+(`:2178–2179`, `CharAnimations.cpp:1850–1851`) — the engine fades the sprite
 during hiding anyway. Pinned by
 [`avatar-selection.vhr.test.js`](../../../tests/presentation/avatar-selection.vhr.test.js).
 
@@ -208,7 +208,7 @@ Digged once (round 31). Every `avatars.2da` TYPE (`CharAnimations.h:54–76`)
 and what GemRB does with it; ✅ marks a case whose law lives in
 `getAnimResRef`/`add*Suffix` (the paragraph below walks all of them through it, so
 there is no structural scan left to fall back to). `orient` = 16-point
-compass (`Orientation.h:31–47`: S=0, W=4, N=8, E=12).
+compass (`Orientation.h:31–45`: S=0, W=4, N=8, E=12).
 
 | TYPE     | name                   | GemRB law (`CharAnimations.cpp:1245–1350`)                                                                                                        | in `getAnimResRef`      |
 | -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |

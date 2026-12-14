@@ -58,7 +58,7 @@ before applying any quantity multiplier a second time.
   The browser merchant's Steal service opens the authored stock and
   backpack window. Select the thief's portrait, choose a stock item,
   and press Steal. Creature
-  pickpocketing is [covered separately](../characters/thieving.md#pickpocket--actionscpp46474790-pickpockets-action).
+  pickpocketing is [covered separately](../characters/thieving.md#pickpocket--actionscpp46474789-pickpockets-action).
   `GUIScripts/GUISTORE.py:1584–1600`.
 - **Drinks.** GemRB refuses when intoxication is already over 80,
   charges the listed price, adds the drink strength to intoxication,
@@ -69,7 +69,7 @@ before applying any quantity multiplier a second time.
 
 ## Rooms and rest
 
-Inn confirmation reads column zero of restheal.2da at RentIndex. It requests [party rest](../world/party-rest.md#entry-points) with checks 18, dream 1 and the selected HP allowance. That enables the gathering check and prevents repeats. The area interruption check is omitted (`GUIScripts/GUISTORE.py:1935–1946`).
+Inn confirmation reads column zero of restheal.2da at RentIndex. It requests [party rest](../world/party-rest.md#entry-points) with checks 18, dream 1 and the selected HP allowance. That enables the gathering check and prevents repeats. The area interruption check is omitted (`GUIScripts/GUISTORE.py:1935–1945`).
 
 For room selection and affordability see the [room controls](../../../../packages/engine/test/gui-store-rent.test.js).
 Confirmation debits gold before RestParty. A refused rest can leave the stay

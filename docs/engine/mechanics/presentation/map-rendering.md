@@ -18,7 +18,7 @@ recording driver can prove and which need a device.
   `Game::UpdateScripts` calls `DelMap(i, false)` for every map when more than one is
   loaded (`Game.cpp:1636–1641`). `DelMap` refuses the current map (`Game.cpp:755`),
   keeps a master area, and refuses if `!map->CanFree()` (live actors/combat)
-  (`Game.cpp:764–768` for the `MAX_MAPS_LOADED` early-out, `:779–783` for `CanFree`);
+  (`Game.cpp:764–767` for the `MAX_MAPS_LOADED` early-out, `:779–783` for `CanFree`);
   otherwise `PurgeArea`, `core->SwapoutArea` (serializes the
   area back to the save cache via `PutArea`, `Interface.cpp:3739–3778`; `AF_NOSAVE`
   areas are dropped) and `delete`.
@@ -40,7 +40,7 @@ MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
   facade delegates to that same factory after GameData is installed, so GUI,
   animation and direct resource callers share the actual sprites and clock.
 - **Day/night**: `GetMap(resRef, IsDay())` is forced to **day** unless the area has
-  `AT_EXTENDED_NIGHT` (`AREImporter.cpp:1435–1437`). The night variant is not a
+  `AT_EXTENDED_NIGHT` (`AREImporter.cpp:1435–1436`). The night variant is not a
   different ARE: `MakeTileProps` (`AREImporter.cpp:192–268`) opens the night lightmap
   `LN` instead of `LM` (`:197–204`, and throws "No lightmap available." when neither
   exists) and the minimap gets a `WEDResRef + "N"` name (`:1453–1459`); the night
@@ -228,7 +228,7 @@ derived brightness — is [lighting.md §1](lighting.md#1-the-lightmap-colour-ma
   explored/visible, "to avoid sudden appearances".
 - **Height / order**: `GetHeight()` = `ANI_PRI_BACKGROUND (-9999)` when `Background`
   flag, else `height` (`:124–127`; the constant is `AreaAnimation.h:18`). Background
-  animations draw first, before outlines and actors (`Map.cpp:1013–1019`); the rest
+  animations draw first, before outlines and actors (`Map.cpp:1014–1019`); the rest
   sort into the entity pass with key `Pos.y + height` (`draw-order.md`).
 - **Draw** (`:144–162`): `transparency ≠ 0` → `tint.a = 255 − transparency` +
   `ALPHA_MOD` (`:146–148`), else `tint.a = 255` (`:149–151`); `BlendBlack` flag →
