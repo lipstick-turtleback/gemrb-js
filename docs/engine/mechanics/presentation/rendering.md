@@ -1,6 +1,6 @@
 # Rendering the game world
 
-[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [The 8-bit palette shade as pixels](../../../tests/presentation/rendering.grey-palette.test.js) · [EE water vs upstream as pixels](../../../tests/presentation/rendering.water.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
+[Shade-formula fixtures](../../../tests/presentation/rendering.test.js) · [The 8-bit palette shade as pixels](../../../tests/presentation/rendering.grey-palette.test.js) · [Entry 0, keyed vs no-key](../../../tests/presentation/rendering.shade-palette.test.js) · [EE water vs upstream as pixels](../../../tests/presentation/rendering.water.test.js) · [Draw order](draw-order.md) · [Map loading and the world draw](map-rendering.md) · [Specification](../index.md)
 
 How an area is drawn, layer by layer, and where the port departs from GemRB to
 render the original data correctly. This page is the maintained source for rendering
@@ -30,10 +30,13 @@ opaque only inside those holes, and the classic secondary equals the EE primary 
 modding threads).
 
 GemRB draws EE cells in the classic order, which leaves half-transparent water over the
-terrain of every shoreline cell, as 64-pixel squares. AR0300 has 374 such cells: in
-cell 400 the primary is transparent on 1054 pixels and the secondary is opaque on
-exactly those pixels. The WED overlay field that selects the rendering mode,
-`MovementType` ("Alternate rendering" in NearInfinity `wed/Overlay.java:27`), is read
+terrain of every shoreline cell, as 64-pixel squares. A one-off count over AR0300 — not
+reproduced by any committed test — found 374 such cells; in cell 400 the primary is
+transparent on 1054 pixels and the secondary is opaque on exactly those pixels. Pinning
+that needs a TIS/PVRZ decode of AR0300 plus the WED overlay (the port has the decoders,
+`TISImporter` and `PNGImporter`; no test drives them for this census). The WED overlay field
+that selects the rendering mode, `MovementType` (the value "Alternate rendering" in
+NearInfinity `wed/Overlay.java:32`, `MOVEMENT_ARRAY[2]`), is read
 by `WEDImporter.cpp:58` into a field its own header marks "currently unused"
 (`WEDImporter.h:20`) and never used.
 
@@ -95,7 +98,7 @@ homes, by question: which tint applies and its hour windows are [lighting.md](li
 The per-object lightmap query stays in
 [map-rendering.md §5](map-rendering.md#5-lighting-tint-per-object-from-the-lightmap).
 
-The shade is per pixel (`Pixels.h` `ShaderGreyscale` `:127–134`, `ShaderSepia`
+The shade is per pixel (`core/Video/Pixels.h` `ShaderGreyscale` `:127–134`, `ShaderSepia`
 `:136–145`):
 
 - grey: `avg = (r>>2)+(g>>2)+(b>>2)`, then `r = g = b = avg`;
@@ -108,14 +111,19 @@ The shade is per pixel (`Pixels.h` `ShaderGreyscale` `:127–134`, `ShaderSepia`
 modifiers have a fixed order (`:169–185`): `COLOR_MOD` first, then `ALPHA_MOD`
 (`buffer[i].a = tint.a`), then `GREY` else `SEPIA`. So a greyed, tinted sprite is
 `grey((tint·c)>>8)`, not `tint·grey(c)` — the two differ where the shifts truncate (entry 7
-with a 200 tint: 1 versus 0). Index 0 is copied verbatim (`buffer[0]`, `:166`), which is
-what keeps the colour key transparent; a palette with no colour key still gets that
-verbatim entry 0, a quirk only a palette read (not a blit) can see. The shaded palette is a
+with a 200 tint: 1 versus 0). Entry 0 has its own law (`:166–168`): `buffer[0]` is copied
+verbatim, and then `startIndex = HasColorKey ? 1 : 0` decides whether the loop runs over it.
+A **keyed** palette therefore keeps entry 0 unshaded — that is what keeps the colour key
+transparent — while a **no-key** palette re-reads and shades entry 0 like any other entry, so
+an opaque entry 0 does get tinted and greyed there. The shaded palette is a
 _twin_ (`shadedPalette`), and `NeedToReshade` (`:195–198`) re-shades when the flags, the
 tint or the palette version change — so the next plain blit is in colour again.
 [`rendering.grey-palette.test.js`](../../../tests/presentation/rendering.grey-palette.test.js)
 pins all of that as pixels: 85/70 for GREY, (106,85,53)/(91,70,38) for SEPIA, the (1)
 versus (0) order probe, the key, and the colours returning.
+[`rendering.shade-palette.test.js`](../../../tests/presentation/rendering.shade-palette.test.js)
+pins the entry-0 law: the same opaque entry 0 reads 85 under GREY with no colour key (it was
+shaded) and is not drawn at all with one.
 
 **32-bit sprites — port deviation.** GemRB's default build (`OPENGL_BACKEND=None`) does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),

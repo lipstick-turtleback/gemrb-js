@@ -2,7 +2,7 @@
 // Pins docs/engine/mechanics/presentation/audio.md §3: the SDLAudio law as it crosses
 // the SDL_mixer seam — chunk/channel volume composition (SDLAudio.cpp:108,156),
 // SetChannelPosition's angle+distance (SDLAudio.cpp:23–34), the 1000 ms fade
-// (:167–175) and the reserved speech channel (:348–352). A fake SDL records the calls;
+// (:170–178) and the reserved speech channel (:348–352). A fake SDL records the calls;
 // what only a device can prove is listed in the page's Gap section.
 
 import assert from "node:assert/strict";

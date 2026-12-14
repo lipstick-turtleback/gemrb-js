@@ -1,6 +1,6 @@
 # Audio system — architecture law, port map, and polish plan (r1625)
 
-[Executable tests](../../../tests/presentation/audio.test.js) · [Platform interface](../../platform-interface.md) · [SDL compatibility](../runtime/sdl-compatibility.md) · [Gap: the device](#gap-the-device)
+[Executable tests](../../../tests/presentation/audio.test.js) · [Cited numbers](../../../tests/presentation/audio.cites.test.js) · [Platform interface](../../platform-interface.md) · [SDL compatibility](../runtime/sdl-compatibility.md) · [Gap: the device](#gap-the-device)
 
 How GemRB plays sound, where each piece lives in this repo, and what is still
 open from the r1625 audio polish round. Oracle: `_blobs_/gemrb-master/gemrb/`.
@@ -8,7 +8,7 @@ open from the r1625 audio polish round. Oracle: `_blobs_/gemrb-master/gemrb/`.
 ## 1. GemRB's two-layer audio law
 
 **Decode layer (platform-free).** `SoundMgr` is a `Resource` plugin base
-(`core/SoundMgr.h:14`): `WAVReader`, `ACMReader`, `OGGReader` decode into caller
+(`core/SoundMgr.h:15`): `WAVReader`, `ACMReader`, `OGGReader` decode into caller
 buffers in bounded chunks via `read_samples(short* memory, size_t cnt)` — core
 never holds a whole file. `SoundMgr::GetLengthMs` is the integer-truncation law
 (`SoundMgr.h:29–35`). Music streams through `MusicMgr` plugins (`MUSImporter`)
@@ -17,7 +17,7 @@ into `core/Audio/MusicLoop.*`, chunked at `CHUNK_BUFFER_SIZE_MS = 125`
 
 **Output layer (the platform seam).** Core holds
 `PluginHolder<AudioBackend> AudioDriver` (`core/Interface.h:285`), selected by
-config `AudioDriverName` (`core/Interface.cpp:1099`), read via `GetAudioDrv()`
+config `AudioDriverName` (`core/Interface.cpp:1099–1100`), read via `GetAudioDrv()`
 (`Interface.cpp:1319`). Core code only calls the abstract `AudioBackend`
 (`core/Audio/AudioBackend.h:83–97`): `CreatePlaybackSource` / `CreateStreamable` /
 `LoadSound` / listener / reverb. Callers: `AudioPlayback::Play/PlayDefaultSound/
@@ -28,7 +28,7 @@ reverb on map change (`Game.cpp:899`). Concrete drivers are plugins: `SDLAudio`
 
 ## 1b. The music and ambient state machines
 
-**Music** is a playlist, not a clip. `MusicMgr` (`core/MusicMgr.h:18–33`) exposes
+**Music** is a playlist, not a clip. `MusicMgr` (`core/MusicMgr.h:17–33`) exposes
 `OpenPlaylist(name)`, `Start()`, `End()` (finish the current entry), `HardEnd()` (stop now),
 `SwitchPlayList(name, hard)`, `PlayNext()` and the two predicates `IsPlaying()` /
 `IsCurrentPlayList(name)`. The whole transition law is `MUSImporter::SwitchPlayList`
@@ -99,8 +99,8 @@ web adapter is the browser's "SDL driver" — not a deviation (rule 13/14).
 The resource class does **not** decide the format: `gamedata->GetResourceHolder<SoundMgr>`
 walks every resource descriptor registered for the SoundMgr `TypeID` and takes the
 first plugin whose `Import` accepts the stream (`core/ResourceManager.cpp:207–220`);
-each reader claims its own bytes (`ACMReader.cpp:18–27`, `OGGReader.cpp:63–67`,
-`WAVReader.cpp:120`). The registration table matters on EE data:
+each reader claims its own bytes (`ACMReader.cpp:18–27`, `OGGReader.cpp:61–69`,
+`WAVReader.cpp:118–121`). The registration table matters on EE data:
 
 | plugin      | registered for                                                                      | cite                              |
 | ----------- | ----------------------------------------------------------------------------------- | --------------------------------- |
@@ -125,7 +125,7 @@ sound before r1630 (voice waits, ambient chaining).
 ## 3. Behavioral bounds that must hold (and where they are pinned)
 
 - **Decoded-buffer LRU:** `AudioBufferCache = LRUCache<BufferCacheEntry,
-BufferInUse>` (`core/Audio/BufferCache.h:29`), fixed entry count — **40** in
+BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
   `AudioPlayback` (`Playback.h:54`), **60** in `AmbientMgr` (`AmbientMgr.h:87`).
   Evict-once-before-insert; scan from LRU front for the first _disposable_ entry
   (`handle->Disposable()`, `BufferCache.h:23–27`; OpenAL deletes and returns
@@ -136,7 +136,7 @@ BufferInUse>` (`core/Audio/BufferCache.h:29`), fixed entry count — **40** in
 - **Stream queue:** `STREAM_QUEUE_MIN_SIZE = 16384` bytes per stream queue,
   "don't increase too much since it will make the volume slider delay"
   (`AudioBackend.h:17`); SDL ring capacity = `audioChannels * minQueueSize`
-  (`SDLAudio.cpp:363–364`), `Feed` blocks with `SDL_Delay(5)` until there is room
+  (`SDLAudio.cpp:366–368`), `Feed` blocks with `SDL_Delay(5)` until there is room
   (`:247–252`, backpressure). Port: `SDLSoundStreamSourceHandle` allocates the
   same `audioChannels * minQueueSize` ring (`@grb/sdl`'s `Mix_*` feeds it), and
   `createStreamable(config, minQueueSize)` passes the size through. The web
@@ -147,7 +147,7 @@ RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources g
   reserved channel 0 and fail with an ERROR log when it is taken (`:347–352`);
   non-priority requests play on any free channel, else SDL_mixer steals the
   oldest (`Mix_PlayChannel`, tracked in `channelMap` with `finishedCallback`
-  cleanup, `ChannelManager.cpp:39–52`). Port: the same 24+1 allocator in
+  cleanup, `ChannelManager.cpp:31,39–52,61`). Port: the same 24+1 allocator in
   `plugins/SDLAudio/ChannelManager.js`, driven from `SDLAudioBackend.init()`
   (`Mix_AllocateChannels(24)` + `Mix_ReserveChannels(1)`).
 - **Fade law:** `StopLooping` = `Mix_FadeOutChannel(channel, 1000)` and releases
@@ -160,7 +160,7 @@ RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources g
 - **Spatial law:** `SetChannelPosition` angle = `int16(AngleFromPoints*180/π +
 90)` (+180 on ≤2-channel hardware), distance = `min(255*dist/muteDistance, 255)`
   (`SDLAudio.cpp:23–34`), re-applied on config/position/listener changes
-  (`:152–158, :396–405`). Port: the same formula in `SDLAudio.js`
+  (`:153–158, :396–405`). Port: the same formula in `SDLAudio.js`
   (`setChannelPosition`), with the int16 store and the 2-channel `+180` shift;
   `@grb/sdl`'s `Mix_SetPosition` applies it per sample. It is **idempotent**
   (SDL sets absolute pan/distance per call), which matters because SDL_mixer
@@ -179,7 +179,7 @@ It is recorded here so nobody re-plans the same items.
   `return p >>> 0` for the `ieDword` law, `:33–40`), inside a bounded interval.
 - **A8** — `plugins/WAVReader/WAVReader.js` zero-fills the `fmt` struct and
   reads at most `fmtLen` bytes into it, then seeks past any extra fmt bytes —
-  the oracle's `memset` + short read (`WAVReader.cpp:139–143`).
+  the oracle's `memset` + length-bounded read (`WAVReader.cpp:147–148`).
 - `createStreamable(config, minQueueSize)` passes the queue size through to the
   ring (`SDLAudio.js`), so the backpressure cap is a parameter, not a constant.
 - The channel allocator (item 5) exists — but in `plugins/SDLAudio/`, not in a
@@ -233,7 +233,7 @@ case-insensitively and the current set is matched the same way, since
 installed filenames and stored names can use different case.
 
 Play sends an existing resource to speech playback on the character's audio
-channel (`GUIScript.cpp:3738–3751`). The port advances the preview index
+channel (`GUIScript.cpp:3738–3753`). The port advances the preview index
 after picking a valid sample, since advancing before play
 (`GUIRECCommon.py:194–201`) could select a missing file on sparse sets.
 It scans at most one pass and logs the absence of a playable sample. The

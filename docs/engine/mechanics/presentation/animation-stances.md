@@ -52,7 +52,7 @@ its race row in `avatars.2da` (`CharAnimations::GetAnimType` reads
 (`CharAnimations.cpp:1365`). The loaded animation table is always
 `Anims[stance][16 orientations]`; the type decides which orientation slots get
 filled and whether the south half is mirrored via `ReduceToHalf` +
-`NextOrientation` (`CharAnimations.cpp:1080–1140`).
+`NextOrientation` (`CharAnimations.cpp:1080–1146`).
 
 The demo bundle ships **no avatars.2da**. GemRB's own `unhardcoded/` tables are
 vendored under `packages/engine/src/data/unhardcoded/` (rule 2), and
@@ -205,7 +205,7 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15`
 
 - Every facing writer goes through `getOrient(dx, dy)`: the movement law sets
   facing from the old→new displacement of every committed step
-  (`Movable.cpp:540`; `Movable.js` keeps upstream's slow turn through
+  (`Movable.cpp:540,614`; `Movable.js` keeps upstream's slow turn through
   `NewOrientation`), script `Attack`/`FaceObject` face the target via
   `actor->SetOrientation(actor->Pos, target->Pos, false)` (`Actions.cpp:1833`), spell facing, ARE spawn placement (ARE /
   CRE / BCS orientation values **pass through raw** — they already store the
@@ -226,8 +226,9 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15`
 `apps/game/harness/sprites.html?game=/game` loads any BAM, shows its cycles and
 frames and animates a selected cycle (type a resref such as `MIMPG1`).
 `Actor::GetNextAnimation`/`GetPrevAnimation`/`GetNextStance` (`Actor.cpp:6343–6361`,
-`:6396–6403`) are the developer cycling keys (`GameControl.cpp:926`) — they walk the
-avatars.2da rows, they do not select a cycle for the renderer. The
+`:6396–6403`) are the developer cycling keys (`GameControl.cpp:925–927`): the first two walk the
+avatars.2da rows and `GetNextStance` cycles a static stance counter; none of them selects a cycle
+for the renderer. The
 retired `apps/web/anim-harness.html` and its e2e suite, which swept whole
 creature bundles, were archived with the old host.
 

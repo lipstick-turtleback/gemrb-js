@@ -177,11 +177,11 @@ not a bit of its own but 3, i.e. rain|snow (`WB_TYPEMASK 3`, `:82`); rain intens
 `area->HasWeather()`. It sets the particle region to the viewport, draws at the origin, and only
 when `update` is true does it: fade a growing storm out if neither rain nor snow is active
 (`P_GROW → P_FADE`, phases in `Particles.h:29–31`), run `Particles::Update` (30 fps emulation,
-`Particles.cpp:237–…`), clear `WB_INCREASESTORM` when it drew something, and — when
+`Particles.cpp:237–328`), clear `WB_INCREASESTORM` when it drew something, and — when
 `WB_HASWEATHER` is unset — roll the area's weather and start it (`StartRainOrSnow(true, …)`,
 `:2311+`). `StartRainOrSnow` — which returns early when `conditional` and rain or snow is already
 falling (`:2313–2316`) — sets `WeatherBits = w | WB_HASWEATHER` and starts the matching audio
-(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1486–1529`).
+(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1492–1535`).
 
 **A dead branch, recorded.** `GetGlobalTint`'s weather case (`:2215–2221`) returns `nullptr`
 for rain and falls through to the same `nullptr`; BG1/BG2 rain simply has no tint. There is no
@@ -208,9 +208,9 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 `packages/engine/src/core/Map.js` — `getLighting` (`:722–725`), `getLightLevel` (`:729–739`),
 `getWeather` (`:2958–2968`), `hasWeather` (`:3012–3022`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
-(`:61–63,92–93`), `isDay` (`:764–767`), `getGlobalTint` (`:1361–1387`), `applyGlobalTint`
-(`:1621–1634`, doc comment from `:1614`), `startRainOrSnow` (`:1486–1529`), `drawWeather`
-(`:1840–1855`);
+(`:61–63,92–93`), `isDay` (`:764–767`), `getGlobalTint` (`:1367–1393`), `applyGlobalTint`
+(`:1627–1640`, doc comment `:1620–1626`), `startRainOrSnow` (`:1492–1535`), `drawWeather`
+(`:1846–1861`);
 `packages/engine/src/core/TileOverlay.js:57–60` for the tile-pass tint;
 `packages/engine/src/plugins/AREImporter/AREFormat.js:225–231` for the word offsets.
 
