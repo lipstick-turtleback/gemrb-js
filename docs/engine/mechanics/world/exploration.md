@@ -1,6 +1,6 @@
 # 2. Party, movement, and exploration
 
-[Executable tests](../../../tests/world/exploration.test.js) · [Gameplay index](../index.md) · [Movement and pathfinding](movement-and-pathfinding.md) · [Fog of war](fog-of-war.md)
+[Executable tests](../../../tests/world/exploration.test.js) · [Map notes](../../../tests/world/exploration.notes.test.js) · [Gameplay index](../index.md) · [Movement and pathfinding](movement-and-pathfinding.md) · [Fog of war](fog-of-war.md)
 
 ## Party selection, orders, and time
 
@@ -55,17 +55,16 @@ between script `See` and `Detect` for invisible actors.
 [Pathfinding and line of sight](movement-and-pathfinding.md) ·
 [Script vision and selectors](../scripting/bcs-interpreter.md#10-vision-time-identity-and-queue-housekeeping-rounds-5963-landed)
 
-Exploration remembers cells the party has seen. Current visibility is
-recomputed from party positions and obstruction; the grid those cells live on
-is the 16×12-px navmap of [movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps)
-— `SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
-arithmetic by the chapter test below. The browser fog
-option hides unexplored terrain, shades explored terrain outside sight,
-and culls actors and overhead text outside sight. Fog is **on** by
-default — the host's `?nofog` URL flag is the debug opt-out, and it works by
-adding the engine's own `SHOW_FOG_UNEXPLORED|SHOW_FOG_INVISIBLE` debug flags
-rather than skipping the renderer.
-`core/Map.cpp:3032–3084`, `core/FogRenderer.cpp:60–80`.
+Exploration remembers cells the party has seen. The bit grid, the visibility rays and the
+shading rule are [fog of war](fog-of-war.md)'s and are not restated here; what this page fixes is
+the grid they share with movement — the 16×12-px navmap of
+[movement and pathfinding](movement-and-pathfinding.md#1-coordinates--maps), whose
+`SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL` are 16/12/20 (`core/Region.h:88–90`), rendered as
+arithmetic by the chapter test below. Fog is **on** by default; the host's `?nofog` URL flag
+(`apps/game/main.js:1745–1753`) is a debug opt-out that ORs the engine's own
+`DEBUG_SHOW_FOG_UNEXPLORED|DEBUG_SHOW_FOG_INVISIBLE` bits (`core/Map.h:243–245`, read at
+`core/Map.cpp:1159–1160`) into `mapDebugFlags` for one `drawSelf` call and restores them
+afterwards — it never skips the renderer.
 [Fog and map behavior](../../archive/decisions/through-round-373.md#2026-11-11--round-124-terrain-fog-of-war-rendering-fogrenderer-parity)
 
 The chapter test `docs/tests/world/exploration.test.js` pins the grid the rest
@@ -74,6 +73,53 @@ world point becomes a cell by C `int` division (`(15,11)` is still cell 0,
 `(-1,-13)` is cell `(0,-1)`), `toNavmapOrigin`/`toNavmapCenter` give the
 top-left pixel and the path-node centre, and the actor's `SMPos` follows its
 `Pos` by those divisors.
+
+## Map notes and the area map
+
+Map notes are **Map** state, not item or creature state: `Map::mapnotes`
+(`Map.h:321`) with `GetMapNote`/`GetMapNoteCount` (`Map.h:569–571`). A note is a
+position plus a strref or inline text, a colour index and a `readonly` bit
+(`MapNote`, `Map.h:147–162`). Both constructors clamp the colour to `0..8`
+(`Map.cpp:144–157`), and `GetColor` (`Map.cpp:159–174`) maps those nine indices
+through `RGBAColor.h:95–105`: black, gray, violet, green, orange (yellow
+upstream), red, blue, blue-dark, green-dark.
+
+The three operations are law:
+
+- `AddMapNote(point, note)` (`Map.cpp:2780–2785`) calls `RemoveMapNote(point)`
+  first, then appends the note and copies `point` into `note.Pos`. The removal
+  runs whatever the incoming note's own `readonly` bit is, so adding at a point
+  that holds an **editable** note replaces it (even when the new note is
+  readonly), while adding at a point that holds only a `readonly` note appends a
+  second note — the removal skips readonly entries.
+- `RemoveMapNote(point)` (`Map.cpp:2787–2795`) removes the **first** note that is
+  not readonly and whose `Pos` equals the point exactly, then stops.
+- `MapNoteAtPoint(point, radius)` (`Map.cpp:2797–2806`) scans **backwards**, so
+  the newest note wins, and tests `Distance(point, Pos) < radius` strictly.
+
+The ARE supplies the notes. The BG2 record is 52 B — point, strref, a location
+word, a colour word, then 40 bytes skipped (`AREImporter.cpp:1262–1281`;
+`AREFormat.js:799–820`) — and every built-in note is added `readonly=false`
+because BG2 lets the player edit them (`AREImporter.cpp:1276–1278`). The game
+dispatch matters here: on an `AUTOMAP_INI` game the same table is a 532-byte
+record — two point dwords, 500 bytes of text, a readonly dword and five unknown
+dwords, all in small-map space (`AREImporter.cpp:1294–1316`) — and
+`autonote.ini` entries are added as **readonly** notes after an exact-point
+`MapNoteAtPoint(point, 1)` duplicate check (`:1318–1347`). The port imports only
+the 52-byte form and logs a skip for the PST one (`AREFormat.js:804–813`), so PST
+map notes are a named gap, not a silently empty map.
+
+There is **no GAM "seen" table for areas**. The only `visited` field in `Game.h`
+is `maze_entry.visited` (`Game.h:145,187`, read at `GAMImporter.cpp:1113`), a maze
+cell flag. Per-area explored state is the ARE explored bitmap owned by
+[fog of war](fog-of-war.md); the "have I been here" bit the player sees on the
+world map is the WMP visited bit ([world map](worldmap.md) §4, whose test pins the
+save walk: the save writes that live structure, not a separate table).
+
+[`exploration.notes.test.js`](../../../tests/world/exploration.notes.test.js)
+pins the note law with the real classes: the clamp at both ends, the nine-colour
+table as literal RGB, replace-an-editable / keep-a-readonly, first-match removal,
+and the backwards radius search.
 
 ## Doors, locks, traps, and stealth
 

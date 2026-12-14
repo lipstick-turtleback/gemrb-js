@@ -1,6 +1,6 @@
 # GameData table-driven lookups
 
-[Table fixtures](../../../tests/resources/game-data-tables.test.js) · [BG2:EE tables](../../../tests/resources/game-data-tables.bg2ee.test.js) · [2DA files and table queries](2da-format.md) · [Resource selection](resource-search.md) · [Specification](../index.md)
+[Table fixtures](../../../tests/resources/game-data-tables.test.js) · [BG2:EE tables](../../../tests/resources/game-data-tables.bg2ee.test.js) · [Install and pack census](../../../tests/resources/game-data-tables.census.test.js) · [2DA files and table queries](2da-format.md) · [Resource selection](resource-search.md) · [Specification](../index.md)
 
 For byte decoding and the query contract, see [2DA files and table queries](2da-format.md).
 
@@ -51,6 +51,16 @@ at all. Two measured facts on stock BG2:EE (a game KEY read plus the vendored
 A test that pins one of these laws must therefore say which source it stubs, and
 a "the table is missing" result on a real install is not a port bug.
 
+The split is a property of the shipped data, not of one install: BG:EE and IWD:EE key the same
+seven tables the same way (the game holds `splprot`, `monkfist`, its differently-named
+`ITEM_USE`, `clastext`, `kitlist` and `racetext`; `fistweap`, `itemsnd`, `colors`, `itemuse` and
+`wmaplay` are absent), and the overlays differ among themselves — `fistweap` is vendored for bg2,
+bg2ee, bgee, iwd2 and iwdee but not bg1, iwd or how; `colors` is missing from the iwd and how
+packs. `wmaplay` is in no install and no pack at all, so `GetAreaAlias` answers −1 and latches on
+every shipped game. All of that is measured, not asserted: the
+[install and pack census](../../../tests/resources/game-data-tables.census.test.js) parses each
+installed `chitin.key` and each vendored pack and compares the presence maps.
+
 ## ReadResRefTable — `GameData.cpp:620–641`
 
 Fills the caller's array with column 0 of a 2DA, one resref per row, clearing it
@@ -71,6 +81,10 @@ Two fallbacks sit behind that, in this order:
    `monkfist.2da` keyed by level row / `RESREF` column, and only for class 20
    (monk); every other class gets `"FIST"`. A level with no row here reads the
    table default too, so `monkfist`'s `MFIST8` answers every level past 40.
+   Upstream does not null-check that second `LoadTable` (`GameData.cpp:801–805`): an install
+   with neither `fistweap` nor `monkfist` dereferences null. The port logs and answers `FIST`
+   instead (`packages/engine/src/core/GameData.js:1472–1476`), which is the only place
+   the two disagree on this path.
 2. `fistweap` missing and no EE flag → set `_ignoreFist` and return `"FIST"`
    for the rest of the boot.
 
@@ -83,7 +97,7 @@ without the unhardcoded overlay reads it. Both branches are pinned
 ([fixture](../../../tests/resources/game-data-tables.test.js),
 [BG2:EE tables](../../../tests/resources/game-data-tables.bg2ee.test.js)).
 
-## GetAreaAlias — `GameData.cpp:689–714`
+## GetAreaAlias — `GameData.cpp:689–715`
 
 PST worldmap area-name mapping from `wmaplay.2da` (row name → column-0 unsigned
 value), cached into `AreaAliasTable`; returns the mapped value or −1. A missing
@@ -95,7 +109,7 @@ table sets `_ignoreAreaAlias` and returns −1.
 conditions consumed by `EffectQueue.checkIWDTargeting`). Column 0 is a stat NAME
 resolved by `TranslateStat` (`Interface.cpp:4154`); column 1 the unsigned value;
 column 2 the `DiffMode` relation. `GetSpellProt` lazily loads the table and
-returns `badEntry` for an out-of-range index (`GameData.cpp:660–668`); the index
+returns `badEntry` for an out-of-range index (`GameData.cpp:660–670`); the index
 is unsigned upstream, so negatives miss too. `badEntry` is **not zeroed**: the
 `IWDIDSEntry` default member initialiser sets `stat = 0xffff`
 (`GameData.h:41–45`), which is the value `checkIWDTargeting`'s
@@ -139,7 +153,7 @@ avoid crashes". A missing table returns `[]` and sets the `_ignoreItemUse` latch
 
 Pinned by `batch294-gamedata-colors.test.js`:
 
-- `PreloadColors` (`GameData.cpp:554–561`) reads `colors.2da` into the
+- `PreloadColors` (`GameData.cpp:554–562`) reads `colors.2da` into the
   name → `Color` map; column 0 is the packed RGBA value (`r<<24 | g<<16 | b<<8 | a`,
   decoded by the single-arg `Color` constructor). Upstream only `assert`s the
   table exists and then dereferences it; the port logs an ERROR and keeps the

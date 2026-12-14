@@ -69,13 +69,13 @@ export class ResourceManager {
 		return true;
 	}
 
-	/** AddPathToSource (ResourceManager.cpp:104–112). */
+	/** AddPathToSource (ResourceManager.cpp:102–112). */
 	addPathToSource(path, description) {
 		this.searchPath.find((s) => s.getDescription() === description)?.mergeBifsFromPath(path);
 	}
 
 	/**
-	 * Exists (ResourceManager.cpp:128–163). Upstream has two overloads and they report
+	 * Exists (ResourceManager.cpp:120–164). Upstream has two overloads and they report
 	 * differently, so the port keeps both arms apart: the SClass_ID one names the single
 	 * extension (`'x.bcs' not found...`, :138–142) while the TypeID* one lists every file it
 	 * would have tried through PrintPossibleFiles (`Couldn't find 'x'... Tried x.bcs x.bs `,

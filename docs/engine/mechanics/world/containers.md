@@ -1,6 +1,6 @@
 # Ground containers (ARE CONTAINER blocks)
 
-[Executable tests](../../../tests/world/containers.test.js) · [Wiring and polygons](../../../tests/world/containers.wiring.test.js) · [AR0602 census](../../../tests/world/containers.are0602.test.js) · [Doors](doors.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/containers.test.js) · [Wiring and polygons](../../../tests/world/containers.wiring.test.js) · [AR0602 census](../../../tests/world/containers.are0602.test.js) · [Locks, flags and traps](../../../tests/world/containers.locks.test.js) · [Doors](doors.md) · [ARE entities](../resources/are-entities.md) · [Thieving](../characters/thieving.md) · [Specification](../index.md)
 
 Law source: `_blobs_/gemrb-master/gemrb/` — `core/TileMap.cpp`, `core/Map.cpp`,
 `plugins/AREImporter/AREImporter.cpp`, `core/Interface.cpp`, `core/GameScript/Actions.cpp`,
@@ -15,13 +15,15 @@ ARE **ITEM blocks** (20 B each) are never "items on the ground" on their own —
 `itemIndex..+itemCount` slice of every CONTAINER block. Ground items are CONTAINER blocks of
 type `IE_CONTAINER_PILE` (`TileMap.h:16`, value 4). A pile's ARE block normally carries no
 outline: `vertCount == 0` takes the outline-less branch, and **when the authored bbox has a
-non-positive side** (`Size::IsInvalid`, `Region.h:135`) the loader synthesizes one around the
+non-positive side** (`Size::IsInvalid`, `Region.h:137`) the loader synthesizes one around the
 position — `AREImporter.cpp:760–764` uses `pos-7,-5, 16×12` (the engine's
 `plugins/AREImporter/AREFormat.js` applies the same fallback). The test is the _bbox_, not the
 container type: a `vertCount == 0` record with a valid authored box keeps it, which is exactly
 the question upstream's own comment leaves open at `:757–759`.
 
-`Map::AddContainer` (`Map.cpp:3262–3275`) just appends; ownership/`globalId` bookkeeping is
+`Map::AddContainer` (`Map.cpp:3262–3275`) builds the `Container`, sets its script name,
+`containerType` and outline, points it at the map (`SetMap(this)`), copies `outline->BBox` when an
+outline exists, and only then appends it to the tile map; ownership/`globalId` bookkeeping is
 GemRB-internal.
 
 ## 2. Picking a container — `TileMap::GetContainer` (`core/TileMap.cpp:175–197`)
@@ -48,7 +50,7 @@ overlapping piles, and the raster's never-covered last row.
 query-time raycast: `Gem_Polygon::PointIn` (`Polygon.cpp:119–134`) looks the row up in a raster
 built from the polygon's trapezoids (`Polygon.cpp:33–89`) and answers whether `x` falls in the
 first span that begins at or before it. Two consequences are law, not accidents: the raster holds
-`BBox.h - 1` rows (`Polygon.cpp:35`), so the bbox's last row is never inside a polygon, and the
+`BBox.h - 1` rows (`Polygon.cpp:33`), so the bbox's last row is never inside a polygon, and the
 test is relative to `BBox.origin` (`:121`), so the authored box must be right.
 
 ## 3. Flags (`core/Scriptable/Container.h:19–24`, held in `Container.Flags`)
@@ -61,25 +63,35 @@ test is relative to `BBox.origin` (`:121`), so the authored box must be right.
 
 The engine's `Container` (`core/Scriptable/Container.js`, a `Highlightable`) holds these flags and the ARE fields in upstream's names (`LockDifficulty`, `Flags`, `BBox`, …), set by `AREImporter.js`.
 
+**Trap ownership.** Detection, the trap cursor and disarming are the shared `Highlightable` law,
+owned by [doors.md](doors.md) §12–13. A container contributes only its own predicate:
+`Container::CanDetectTrap` (`Container.cpp:175–178`) is `Trapped && (RULES_3ED ||
+TrapDetectionDiff != 0)`, where the door variant is `(Flags & DOOR_DETECTABLE) && Trapped`
+(`Door.cpp:137–142`) — a container needs no extra flag, a door does.
+
+[`containers.locks.test.js`](../../../tests/world/containers.locks.test.js) pins that table's
+values, `SetContainerLocked`'s idempotent bit-0 ownership, the predicate's truth table and the key
+law (`TryUnlock` never consumes the key, and opening an already-unlocked container needs none).
+
 ## 4. Random treasure at mount time
 
 Container contents may name **random treasure tables** (ITM resrefs like `RNDTRE01`). GemRB
 resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :3407`) at load — the engine does the same in `core/Interface.js` `readItem` and `GameData.resolveRandomItem`. A null resolution is dropped.
 
-- `ReadRandomItems` (`Interface.cpp:3186–3220`) reads `difflev = vars.Get("Nightmare Mode", 0)`
+- `ReadRandomItems` (`Interface.cpp:3186–3219`) reads `difflev = vars.Get("Nightmare Mode", 0)`
   (0 outside dreams) **first** (`:3189`), clears the row map (`:3190`) and only then loads
   `randitem` **once** (`:3192–3195`); a `difflev` at or past the column count is replaced by
-  `GetColumnCount() - 1` (`:3197–3199`); `GoldResRef = QueryField(0, 0)`, and a `*` there fails
-  the whole load (`:3201–3205`); `i = atoi(QueryField(1, difflev))` picks the shape:
+  `GetColumnCount() - 1` (`:3196–3198`); `GoldResRef = QueryField(0, 0)`, and a `*` there fails
+  the whole load (`:3201–3204`); `i = atoi(QueryField(1, difflev))` picks the shape:
   `i < 1` → that cell **is** a table name, `ReadItemTable(cell, "")` (`:3206–3210`);
   `i > 5` → `i = 5` (`:3211–3213`); then `i` families from `QueryField(2 + i, difflev)`, with the
   **row name** `GetRowName(2 + i)` as the prefix (`:3214–3217`). BG2's second column holds `5`,
   so five `RNDTRExx`-style tables load.
-- `ReadItemTable` (`Interface.cpp:3158–3183`): one `ItemList` per row, keyed by
+- `ReadItemTable` (`Interface.cpp:3158–3184`): one `ItemList` per row, keyed by
   `prefix + pad2((j + 1) % 100)` — a `ResRef`, so at most 8 characters and case-insensitive when
   looked up — or by the row name when the prefix is empty; the value is the **whole row**, and
-  `label = atoi(ColumnName(0))` (`Interface.cpp:3174`).
-- `ItemList` ctor (`Interface.h:126–141`): `WeightOdds = (refs.size() & 1) && label == 2`.
+  `label = atoi(ColumnName(0))` (`Interface.cpp:3176`).
+- `ItemList` ctor (`Interface.h:132–140`): `WeightOdds = (refs.size() & 1) && label == 2`.
 - `ResolveRandomItem` (`Interface.cpp:3407`), 10 attempts:
   - non-key entry → `GetItem(resref, true)` (must exist);
   - pick from row: `WeightOdds ? Roll(2,(N+1)/2,-2) : Roll(1,N,-1)`;
@@ -89,7 +101,8 @@ resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :34
     `Usages[0] = 1+Roll(die)-1` (`:3469`);
   - all-digit single part → **gold** into `GoldResRef` (`QueryField(0,0)` of the row, i.e.
     `MISC07`) `Usages[0] = amount`; `no_drop` row → fail (BG2 has no `UP` rows).
-- `ReadItem` (`Interface.cpp:3229`): resref8, expired byte, 3×word usages, flags dword — matches
+- `ReadItem` (`Interface.cpp:3229–3252`): resref8, **expired word**, 3×word usages, flags dword
+  (20 B) — matches
   the ARE ITEM block decode in `AREFormat.js`.
 
 `randitem.2da` is **GemRB's**, not a game table: neither the BG2:EE nor the demo `chitin.key`
@@ -119,14 +132,15 @@ deviation and deferred lists are [archived](../../archive/containers-sim-notes.m
 
 ## 6. Lock bashing — `TryBashLock` (round 69, landed)
 
-`Container.tryBashLock(actor)` (`core/Scriptable/Container.js`) = `Container::TryBashLock` (`Container.cpp:140–145`) over
-`Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch):
+`Container.tryBashLock(actor)` (`core/Scriptable/Container.js`) = `Container::TryBashLock` (`Container.cpp:140–146`) over
+`Highlightable::TryBashLock` (`Highlightable.cpp:134–169`, BG2 branch):
 STR bonus via `GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`mechanics/characters/stat-modifiers.md`),
 `LuckyRoll(1, 10, bonus, 0)`, fail iff `roll < LockDifficulty ||
-LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, XPCHANGE),
+LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, `GUIColors::XPCHANGE`, `Highlightable.cpp:160`),
 nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:185`) queued **on the container**
 (unqualified `AddTrigger` lands on `this`, `:160`), `CONT_LOCKED` cleared
-(`SetContainerLocked(false)`, `Container.cpp:83–88`), `ContBashDone` display,
+(`SetContainerLocked(false)`, `Container.cpp:83–90`), the `ContBashDone` display (`FT_ANY`, no
+colour, `Container.cpp:144`),
 `ResetTargetMode()` through the `resetTargetMode` service. The body shared with the door variant (`Door.tryBashLock`) is `Highlightable.tryBashLock` (`core/Scriptable/Highlightable.js`), pinned by `batch63-highlightable.test.js`.
 
 ### Engine boot container registry
@@ -191,6 +205,6 @@ pick law itself is §2's, pinned by
   so the position line is `Position: (x, y)` (`Region.h:259–262`), never
   JavaScript's `[object Object]`.
 - `GetCursor` (`Container.cpp:64–81`) checks a visible trap before the locked
-  state in Pick mode. `TryUnlock` (`Container.cpp:168`) returns true when
+  state in Pick mode. `TryUnlock` (`Container.cpp:168–173`) returns true when
   already unlocked and otherwise delegates with `removeKey=false`; opening a
   container never consumes its key.
