@@ -2,6 +2,21 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-14T15:16Z · Resource-parser census over the four EE installs
+
+[Audit](archive/audits/audit-ee-resource-census-2026-12-14.md) · `scripts/ee-census.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.
+
+EE-RES-2 (a short standalone `.EFF`) was fixed in the round that found it and is in the
+[verification history](found-issues-archive.md). Verified clean, do not re-audit: the 33 CRE
+"round-trip mismatches" (stale bytes after a resref's NUL and trailing spaces, which GemRB's
+`ReadRTrimString` drops too, `DataStream.h:36`, `:142–147`), and the two broken SPL signatures, BG:EE's
+`CDDETECT` (an ITM record) and IWD:EE's `#BONECIR`, which upstream refuses as the port does
+(`SPLImporter.cpp:78–84`) and nothing references.
+
+| id       | severity | subsystem · port location                                            | oracle cite                                                                                         | finding                                                                                                                                                                                                                                                                                                                                         | status |
+| -------- | -------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| EE-RES-1 | P2       | resources · `packages/engine/src/plugins/CREImporter/CREImporter.js` | `plugins/CREImporter/CREImporter.cpp:452–474`; NearInfinity `CreResource.java:568`, `:759`, `:1643` | PST:EE's `3PLANEA`, `ARMOIRE`, `SPLINT` and `THORNCO` are signed `CRE V1.1`; three are placed in areas (AR0605, AR0601, AR0603) and named by scripts and dialogs, so they never appear. Upstream refuses `V1.1` too; NearInfinity reads it as PST's `V1.2` layout. The port decodes only `V1.0`, so GemRB's `V1.2` reader must be ported first. | open   |
+
 ## 2026-12-14T10:46Z · PST:EE first boot — the classic pst profile meets EE-format data
 
 [Game profiles](mechanics/runtime/game-profiles.md) · [audit](archive/audits/audit-pstee-boot-2026-12-14.md).

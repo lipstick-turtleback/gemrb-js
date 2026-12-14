@@ -38,7 +38,14 @@ test("embedded V1, embedded V2 and standalone V2 have independent byte origins",
 	}
 	assert.deepEqual([parseEff(file).casterLevel, parseEff(file).secondaryType], [12, 5]);
 	assert.throws(() => decodeCreEffect(new Uint8Array(88)));
-	assert.throws(() => parseEff(file.slice(0, 271)), /truncated/);
+	// GetEffectV20 reads through SecondaryType (file offset 212) and seeks over the padding
+	// without a size check (EFFImporter.cpp:182–183): a file short only in padding is whole
+	// (BG:EE's 271-byte SPANDEAD), one short of a field is refused (EE-RES-2).
+	assert.deepEqual(
+		[parseEff(file.slice(0, 271)).casterLevel, parseEff(file.slice(0, 271)).secondaryType],
+		[12, 5],
+	);
+	assert.throws(() => parseEff(file.slice(0, 211)), /truncated/);
 });
 
 test("target expansion keeps recipient order, affiliation fallbacks and stored ALL copies", () => {

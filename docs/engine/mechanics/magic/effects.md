@@ -34,7 +34,13 @@ body is embedded in ITM feature blocks, SPL effect blocks, CRE effect lists
 and projectile impact effects, and a standalone `.eff` file holds one behind
 its own 8-byte `EFF V2.0` signature — 8 + 264 = **272** bytes, the port's
 `EFF_V2_FILE_SIZE`; the body itself opens with another 8-byte signature, so
-add `0x08` to every offset below to get a file offset. The in-memory struct is
+add `0x08` to every offset below to get a file offset. Upstream never checks a
+file's size: `GetEffectV20` reads through `SecondaryType` and seeks over 60
+bytes of padding (`EFFImporter.cpp:182–183`), so a file short only in that
+padding (BG:EE's 271-byte `SPANDEAD`) is whole. The port decodes any file of at
+least `EFF_V2_FIELDS_END` (212) bytes the same way, zero-filling and logging the
+missing padding, and refuses a shorter one
+([census audit](../../archive/audits/audit-ee-resource-census-2026-12-14.md), EE-RES-2). The in-memory struct is
 `Effect` (`core/Effect.h:87`); the reader order is
 `EFFImporter::GetEffectV1`/`GetEffectV20` (`plugins/EFFImporter/EFFImporter.cpp:77–115,117–195`,
 full V1→V2 diff in `docs/en/Engine/Effects.txt`). Area _variables_ are not

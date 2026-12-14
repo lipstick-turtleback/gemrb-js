@@ -28,6 +28,14 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-14T15:16Z · Resource-parser census over the four EE installs — the rows fixed in the round that found them
+
+[Audit](archive/audits/audit-ee-resource-census-2026-12-14.md) · open rows: [found-issues](found-issues.md).
+
+| id       | severity | subsystem · port location                                            | oracle cite                                   | finding                                                                                                                                                                                                                                                                               | status                                                                                                                                                                                                                                                                                                                         |
+| -------- | -------- | -------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| EE-RES-2 | P2       | resources · `packages/engine/src/plugins/EFFImporter/EFFImporter.js` | `plugins/EFFImporter/EFFImporter.cpp:182–183` | BG:EE's `SPANDEAD.EFF` (Animate Dead, opcode 67) is 271 bytes, one short of the 272-byte V2 file. The port refused it ("truncated body"), so it could never be applied; upstream never checks the size, reads every field through `SecondaryType` and seeks over 60 bytes of padding. | fixed 2026-12-14 — a V2 file holding every field (≥ 212 bytes, `EFF_V2_FIELDS_END`) decodes whole, its missing padding zero-filled with a warning naming the file; a file short of a real field is still refused, and logged. Pinned by `packages/engine/test/eff-decode.test.js`; the BG:EE census decodes all 573 EFF files. |
+
 ## 2026-12-14T10:46Z · PST:EE first boot — the rows fixed in the rounds that found them
 
 [Audit](archive/audits/audit-pstee-boot-2026-12-14.md) · open rows: [found-issues](found-issues.md).

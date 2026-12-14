@@ -5,7 +5,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { EFF_V2_FILE_SIZE, parseEff } from "../src/plugins/EFFImporter/EFFImporter.js";
+import {
+	EFF_V2_FIELDS_END,
+	EFF_V2_FILE_SIZE,
+	parseEff,
+} from "../src/plugins/EFFImporter/EFFImporter.js";
 
 function buildEff() {
 	const buf = new Uint8Array(EFF_V2_FILE_SIZE);
@@ -77,4 +81,23 @@ test("EFF: a bad signature is version 1; only real truncation throws", () => {
 	assert.throws(() => parseEff(new Uint8Array(4)), /truncated header/);
 	// 8..47 bytes: past the prefix, short of the 48-byte V1 record
 	assert.throws(() => parseEff(new Uint8Array(16)), /truncated version-1 body/);
+});
+
+test("EFF V2: a file short only in its padding decodes whole, as GetEffectV20 does", () => {
+	// GetEffectV20 reads through SecondaryType (EFFImporter.cpp:182), then seeks over 60 bytes
+	// of padding (:183) without checking the size. BG:EE's SPANDEAD.EFF (Animate Dead) is 271.
+	assert.equal(EFF_V2_FIELDS_END, 212);
+	const whole = parseEff(buildEff(), "TEST");
+	const short = parseEff(buildEff().subarray(0, EFF_V2_FILE_SIZE - 1), "SPANDEAD");
+	assert.equal(short.opcode, 12);
+	assert.equal(short.casterLevel, whole.casterLevel);
+	assert.equal(short.resource, "SPWI112");
+	assert.equal(short.trailingRaw.length, 60, "the missing padding is zero-filled");
+	assert.ok(short.trailingRaw.every((b) => b === 0));
+	// Exactly the fields: still whole. One byte short of SecondaryType: refused.
+	assert.equal(parseEff(buildEff().subarray(0, EFF_V2_FIELDS_END), "EDGE").opcode, 12);
+	assert.throws(
+		() => parseEff(buildEff().subarray(0, EFF_V2_FIELDS_END - 1), "CUT"),
+		/truncated body \(211, need 212\)/,
+	);
 });
