@@ -44,7 +44,7 @@ Record flags use a separate namespace. ACF_OVERRIDE = 0x1 marks a forwarded copy
 
 ## From response to queue
 
-GemRB `core/GameScript/GameScript.cpp:2095–2173`, `core/Scriptable/Scriptable.cpp:377–436` and `core/GameScript/ParseBCS.cpp:241–263`.
+GemRB `core/GameScript/GameScript.cpp:2095–2173`, `core/Scriptable/Scriptable.cpp:377–436` and `core/GameScript/ParseBCS.cpp:241–262`.
 
 1. Select the [weighted or case response](bcs-interpreter.md#responses-and-cutscenes). Begin with continue result zero. If EFFICIENT_OR is enabled and the last action has CONTINUE, set the special script-instant path for this response.
 2. Visit actions in order. When (flags AND 3) equals 1, or the special path applies to a SCR_INSTANT action, activate the sender, clear IF_IDLE if START_ACTIVE, execute directly and set result zero. This bypasses normal insertion and does not first install a current holder.
@@ -115,7 +115,7 @@ BreakInstants is blocking but releases on the first dispatch. Inserting it befor
 
 ## Cancellation modes
 
-GemRB `core/Scriptable/Scriptable.cpp:439–504,592–600`, `core/Scriptable/Scriptable.h:362–363`, `core/Scriptable/Movable.cpp:943–977`. Skip modes are equality tests. Combining values as independent bits changes behavior.
+GemRB `core/Scriptable/Scriptable.cpp:439–504,592–600`, `core/Scriptable/Scriptable.h:362–363`, `core/Scriptable/Movable.cpp:943–976`. Skip modes are equality tests. Combining values as independent bits changes behavior.
 
 | Mode       | Preserve current state when                            | Keep queue suffix starting at                                |
 | ---------- | ------------------------------------------------------ | ------------------------------------------------------------ |
@@ -134,7 +134,7 @@ GemRB `core/Scriptable/Scriptable.cpp:439–504,592–600`, `core/Scriptable/Scr
 
 - SetInterrupt(0) sets IF_NOINT. Any nonzero value clears it. Neither call directly releases a running cast. The next [script gate](../runtime/tick-loop.md#5-scriptable-update-and-scheduling) considers both the flag and pending work.
 - ClearActions defaults to the sender unless object slot one is present. A failed explicit lookup warns and returns. On success call Stop(3) and clear actor modal state. ClearAllActions walks the sender area’s full actor array backwards, skipping the sender and requiring ValidTarget(GA_NO_DEAD). Stop(3) and clear modal state on each eligible actor. If the area is a master and the sender is not global, also Stop the Game with default mode. No equivalent call clears the area scriptable. The port returns early on a missing area. GemRB expects an area for the initial count.
-- IWD2 dialogue initiation applies mode 2 to the party. This is separate from ActionOverride policy. Sources are `core/GameScript/Actions.cpp:3618–3659,6777–6784`, `core/Map.cpp:1987–1999,2084–2096` and `core/GameScript/GSUtils.cpp:1302–1311`. IESDP `_data/actions/86.yml`, `123.yml`, `133.yml` and `133-bg1.yml` describe the author-facing operations. The sender exclusion and master-area branch refine the general ClearAllActions description.
+- IWD2 dialogue initiation applies mode 2 to the party. This is separate from ActionOverride policy. Sources are `core/GameScript/Actions.cpp:3618–3659,6777–6784`, `core/Map.cpp:1987–1999,2084–2096` and `core/GameScript/GSUtils.cpp:1302–1310`. IESDP `_data/actions/86.yml`, `123.yml`, `133.yml` and `133-bg1.yml` describe the author-facing operations. The sender exclusion and master-area branch refine the general ClearAllActions description.
 
 ### Executable cancellation checks
 

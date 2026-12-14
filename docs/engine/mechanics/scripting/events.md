@@ -27,7 +27,7 @@ Append a **copy** to the recipient, set IF_FORCEUPDATE, then call SetLastTrigger
 
 SendTrigger resolves one target using GA_NO_DEAD. A miss returns without delivery. The sender ID is absent from the message. Trigger(0) accepts any pending message of kind 0x24. The saved table in the installations below does not include that kind. This agrees with IESDP `scripting/triggers/bgeetriggers.htm:248–251` on LastTrigger. See GemRB `core/GameScript/Actions.cpp:5131–5138`, `core/GameScript/Triggers.cpp:854–857,1694–1697,3395–3413,4216–4219` and `core/Scriptable/Scriptable.cpp:1000–1007,1077–1084`. For [numeric timers](script-timers.md) the script handler queries a map directly despite the low trigger number.
 
-**Payload boundaries.** In `core/Scriptable/Actor.cpp:6633–6642`, Actor::AttackedBy supplies no style argument. A nonzero style filter cannot match that record. LastAttacker updates separately only when neither participant has EA_PC. At `core/Scriptable/Actor.cpp:4488–4502`, positive damage writes LastDamage and enqueues TookDamage with the amount before HitBy with LastHitter and the damage type. The latter uses exact parameter equality for a nonzero filter. A scalar damage amount is not an actor ID. Do not infer the caster from a missing LastHitter.
+**Payload boundaries.** In `core/Scriptable/Actor.cpp:6633–6642`, Actor::AttackedBy supplies no style argument. A nonzero style filter cannot match that record. LastAttacker updates separately only when neither participant has EA_PC. At `core/Scriptable/Actor.cpp:4488–4501`, positive damage writes LastDamage and enqueues TookDamage with the amount before HitBy with LastHitter and the damage type. The latter uses exact parameter equality for a nonzero filter. A scalar damage amount is not an actor ID. Do not infer the caster from a missing LastHitter.
 
 ### Broadcast geometry
 
@@ -66,7 +66,7 @@ GemRB `core/GameScript/GameScript.h:80,254,337`, `core/GameScript/GameScript.cpp
 
 ## Evaluation and clearing
 
-Follow `core/Scriptable/Scriptable.cpp:187–274,276–369`, `core/GameScript/GameScript.cpp:1859–1928,2067–2093` and `core/GameScript/Actions.cpp:6553–6575`.
+Follow `core/Scriptable/Scriptable.cpp:187–274,276–369`, `core/GameScript/GameScript.cpp:1859–1927,2067–2093` and `core/GameScript/Actions.cpp:6553–6575`.
 
 | Boundary                                                          | Effect on pending events                                                                                                                               |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -40,12 +40,12 @@ Area enumeration uses floor(sqrt(dx² + dy²)), while the IDS scan uses dx² + d
   precede info points for AR1512. When evaluation returns no target list for
   a name, look for the tile-map object again, then a global PC and global NPC
   by script name. A resolved list later emptied by a rectangle skips the
-  name fallback (`Matching.cpp:143–162, 227–259, 281–302, 348–391`).
+  name fallback (`Matching.cpp:143–161, 227–259, 281–302, 348–391`).
 - An internal first IDS field of `-1` uses the second field as an unsigned
   global ID. A local actor must pass the target flags. With no such actor,
   query the current map's scriptables by ID and exclude the map itself.
   An empty resolved list can still fall back to a global actor by ID
-  (`Matching.cpp:164–180, 348–369`).
+  (`Matching.cpp:164–180, 348–368`).
 - A missing operand without the missing-object flag enumerates the sender's
   area, putting the sender first at distance zero before scanning the actor
   array backwards. `[ANYONE]` shares the empty operand but carries
@@ -99,14 +99,14 @@ A non-actor sender supplies distance and skips these checks. Protection checks
 the sender's EA, GENERAL, RACE, active CLASS, SPECIFIC, SEX and ALIGNMENT against
 parameter pairs whose second field runs from 2 to 8. Zero in the lookup's
 first parameter matches any first parameter on the effect
-(`Matching.cpp:96–140`, `Actor.h:1081`, `EffectQueue.cpp:1795–1819`).
+(`Matching.cpp:96–140`, `Actor.h:1081`, `EffectQueue.cpp:1796–1819`).
 
 Filter-only selectors can build a list from scratch. Unnamed actor candidates
 are checked for death before filters run. Filters run in order, stop at zero,
 skip negative IDs and warn on unimplemented IDs. An empty result after an
 implemented filter ends resolution. IWD2 clears `GA_NO_HIDDEN` while dispatching
 filters. The final rectangle pass runs after all filters and requires positive
-width and height (`Matching.cpp:54–93, 241–259`, `Targets.cpp:126–138`).
+width and height (`Matching.cpp:54–92, 241–259`, `Targets.cpp:126–138`).
 
 `IsInObjectRect` accepts every position when additional rectangles are disabled,
 either origin coordinate is negative, or width is nonpositive. IWD2 then
@@ -133,9 +133,9 @@ target and does not select a replacement (`Matching.cpp:305–331, 393–462`).
 | No list, named operand    | Retry tile objects, then search PCs and NPCs in forward roster order |
 | No list, other operand    | Return no target                                                     |
 
-The local name scan runs backwards (Map.cpp:1969–1986). A local actor failing the internal-ID validation ends that seed lookup without a tile retry. A failed name lookup stops before filters. Other failed seeds create a working list. A known filter returning zero entries destroys the list, whereas clipping the last entry after filtering leaves an allocated list. These paths explain why a failed filter can expose a global named actor that clipping hides (Game.cpp:179–220, Matching.cpp:143–180,227–259,348–391).
+The local name scan runs backwards (Map.cpp:1969–1985). A local actor failing the internal-ID validation ends that seed lookup without a tile retry. A failed name lookup stops before filters. Other failed seeds create a working list. A known filter returning zero entries destroys the list, whereas clipping the last entry after filtering leaves an allocated list. These paths explain why a failed filter can expose a global named actor that clipping hides (Game.cpp:179–220, Matching.cpp:143–180,227–259,348–391).
 
-Direct MatchActor needs a sender and local actor ID. A missing operand succeeds once that actor exists. A present operand checks the rectangle before identifiers and omits the visibility scan. Supply no target flags to its filters. A first filter of −1 violates a native assertion. In the stored-target path, subsequent ticks use the game actor lookup and ValidTarget(flags, sender). Reset CurrentActionTarget on action release (Scriptable.cpp:493–505). See [action queue](action-queue.md).
+Direct MatchActor needs a sender and local actor ID. A missing operand succeeds once that actor exists. A present operand checks the rectangle before identifiers and omits the visibility scan. Supply no target flags to its filters. A first filter of −1 violates a native assertion. In the stored-target path, subsequent ticks use the game actor lookup and ValidTarget(flags, sender). Reset CurrentActionTarget on action release (Scriptable.cpp:494–504). See [action queue](action-queue.md).
 
 Myself clears the list, resolves the sender by ID locally or through the game when between maps, and drops GA_NO_UNSCHEDULED on insertion. LastSeenBy and LastTalkedToBy use the first actor, falling back to an actor sender. Resolve LastSeen or LastTalker in that subject’s area. LastSeenBy can also use an input proximity region if no actor supplied the memory. Clear the input before returning the remembered actor at distance zero (Objects.cpp:27–42,204–228,424–440).
 
