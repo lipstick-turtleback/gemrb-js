@@ -35,6 +35,11 @@ const PSTEE_INI_KEYS = [
 	// (Interface.cpp:1115–1121). PSTStateFlags stays 1: no shipped script tests a state bit whose
 	// PST and BG meanings differ.
 	["HasSongList = 0", "HasSongList = 1"],
+	// PSTEE-7 (audit-pstee-beasts-quests-2026-12-14.md): PST:EE has no beast.ini/quests.ini (its
+	// bestiary and journal live in the EE Lua UI), and its GAM V2.0 saves cannot hold GemRB's
+	// bestiary block, which a loaded beast.ini would switch on (GAMImporter.cpp:282–287, :646–648).
+	// The feature's only other use marks seen creatures no file could show (Map.cpp:1685–1698).
+	["HasBeastsINI = 1", "HasBeastsINI = 0"],
 ];
 
 /** pst/gemrb.ini with PSTEE_INI_KEYS applied; each old line must occur exactly once. */

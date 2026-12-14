@@ -10,7 +10,13 @@ import test from "node:test";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { bootEngine, GUI_SCRIPT_GAME_DIR, resolveGuiScriptModule } from "../src/boot.js";
-import { getMusicPlaylist, getProjectileServer } from "../src/core/Interface.js";
+import {
+	getBeastsIni,
+	getMusicPlaylist,
+	getProjectileServer,
+	getQuestsIni,
+	hasFeature,
+} from "../src/core/Interface.js";
 import {
 	detectGameType,
 	OVERRIDE_BY_TYPE,
@@ -18,7 +24,7 @@ import {
 } from "../src/core/Resources/game-sources.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_PST } from "../src/data/unhardcoded/index.js";
 import { isAnyEE, isPST, isPSTEE } from "../src/GUIScripts/GameCheck.js";
-import { MemoryStream, ParseBCS } from "../src/index.js";
+import { GFFlags, MemoryStream, ParseBCS } from "../src/index.js";
 import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
@@ -136,6 +142,10 @@ test("PSTEE-1: a real PST:EE install boots as pstee", {
 	// PSTEE-11: the music list is the game's SONGLIST.2DA column 1 (Interface.cpp:1115–1116).
 	assert.equal(getMusicPlaylist(1).toUpperCase(), "MAIN.MUS");
 	assert.equal(getMusicPlaylist(35).toUpperCase(), "END_02.MUS");
+	// PSTEE-7: the beast/quest INI feature is off, so neither file is looked for (Interface.cpp:588).
+	assert.equal(hasFeature(GFFlags.HAS_BEASTS_INI), false);
+	assert.equal(getBeastsIni(), null);
+	assert.equal(getQuestsIni(), null);
 });
 
 /** effects.ids text → Map(opcode → name), the IDS reader's view (IDSImporter.cpp:21–33). */
@@ -148,7 +158,7 @@ function ids(text) {
 	return out;
 }
 
-test("PSTEE-6/11: gemrb.ini is pst's with the four EE keys", () => {
+test("PSTEE-6/7/11: gemrb.ini is pst's with five keys changed", () => {
 	const pst = parseIni(UNHARDCODED_PST["gemrb.ini"]);
 	const pstee = parseIni(UNHARDCODED_BY_TYPE.pstee["gemrb.ini"]);
 	const key = (ini, name) => ini.getKeyAsString("resources", name, "");
@@ -161,6 +171,9 @@ test("PSTEE-6/11: gemrb.ini is pst's with the four EE keys", () => {
 	// PSTEE-11: PST:EE ships SONGLIST.2DA (Interface.cpp:1115–1121); PSTStateFlags stays below.
 	assert.equal(key(pst, "HasSongList"), "0");
 	assert.equal(key(pstee, "HasSongList"), "1", "the game's own SONGLIST.2DA");
+	// PSTEE-7: no beast.ini/quests.ini in PST:EE, and its V2.0 saves have no room for GemRB's bestiary.
+	assert.equal(key(pst, "HasBeastsINI"), "1");
+	assert.equal(key(pstee, "HasBeastsINI"), "0");
 	for (const name of [
 		"HasKaputz",
 		"OneByteAnimationID",
