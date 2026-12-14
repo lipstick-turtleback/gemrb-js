@@ -1,7 +1,8 @@
 // GemRB.js boot host (docs/engine/plans/boot-plan.md). Mounts a real game folder, boots the
 // ported engine through the platform proxies, loads the starting area, and draws it.
-// Movies skipped; audio is a no-op proxy for now. Actor BAM sprites are a later render
-// step — for now actors are marked at their ARE positions over the area floor.
+// Movies play through the web movie factory (`createWebMovieFactory`, :199) and audio through
+// `createSDLAudio` (:352); the silent device is `NullSound`, not this host. Actors draw through
+// the engine's own `CharAnimations`, loaded on the first draw (:1320) — no host-drawn markers.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {

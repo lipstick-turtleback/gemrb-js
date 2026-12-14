@@ -49,22 +49,19 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 [Engine doc guide](README.md) · [GUIScript bindings](mechanics/interface/guiscript-bindings.md).
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-14T10:30Z · Plan pages name probes that cannot be run (PLANPROBE-1)
 
 [Remaining parts plan](remaining-parts-plan.md) · [Specification plan](plans/specification-plan.md).
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-14T08:40Z · Two gaps a gate sweep left open
 
 [BCS interpreter](mechanics/scripting/bcs-interpreter.md) · [Banter](mechanics/scripting/banter.md) · [Spec citations](../engine/README.md).
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-14T00:55Z · Wave nine — a door index, and a manifest claim wider than the code
 
@@ -86,29 +83,25 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 [Specification](mechanics/scripting/bcs-interpreter.md).
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-14T03:20Z · Spawns and the SDL proxy
 
 [Specification](mechanics/world/area-spawns.md) · [SDL compatibility](mechanics/runtime/sdl-compatibility.md).
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-14T02:40Z · Chargen
 
 [Specification](mechanics/characters/character-creation.md). The feats finding from this pass is fixed and archived.
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-14T01:10Z · Inventory, commerce, configuration and boot order
 
 [Specification](mechanics/items/inventory.md) · [Commerce](mechanics/items/commerce.md) · [Configuration](mechanics/runtime/configuration.md) · [Boot order](mechanics/runtime/boot-order.md).
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-13T22:40Z · Party rest and door state
 
@@ -122,15 +115,13 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 [Specification](mechanics/characters/modal-states.md).
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-13T16:05Z · Ranked object selection
 
 [Audit](archive/audits/audit-object-selection-2026-12-13.md) · [Reproduction vectors](mechanics/scripting/object-selectors.md#ranked-selectors)
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-13T15:50Z · Party banter and boredom
 
@@ -144,8 +135,7 @@ Each section retains the original evidence and disposition. See the [verificatio
 
 [Audit and reproduction cases](archive/audits/audit-script-variables-2026-12-13.md).
 
-| id  | severity | subsystem · port location | oracle cite | finding | status |
-| --- | -------- | ------------------------- | ----------- | ------- | ------ |
+_Every row from this round is fixed and archived — see the [verification history](found-issues-archive.md)._
 
 ## 2026-12-13T04:29Z · Clock boundaries
 
