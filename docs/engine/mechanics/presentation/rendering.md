@@ -113,17 +113,22 @@ modifiers have a fixed order (`:169–185`): `COLOR_MOD` first, then `ALPHA_MOD`
 `grey((tint·c)>>8)`, not `tint·grey(c)` — the two differ where the shifts truncate (entry 7
 with a 200 tint: 1 versus 0). Entry 0 has its own law (`:166–168`): `buffer[0]` is copied
 verbatim, and then `startIndex = HasColorKey ? 1 : 0` decides whether the loop runs over it.
-A **keyed** palette therefore keeps entry 0 unshaded — that is what keeps the colour key
-transparent — while a **no-key** palette re-reads and shades entry 0 like any other entry, so
-an opaque entry 0 does get tinted and greyed there. The shaded palette is a
+A **keyed** palette therefore never re-reads entry 0: its colour is whatever the file says,
+however the blit is shaded. What keeps the key transparent is the blitter's index test, not
+this rule — a keyed sprite drops its key pixels before the palette is consulted, so the two
+facts are independent. A **no-key** palette re-reads and shades entry 0 like any other entry,
+so an opaque entry 0 does get tinted and greyed there. The shaded palette is a
 _twin_ (`shadedPalette`), and `NeedToReshade` (`:195–198`) re-shades when the flags, the
 tint or the palette version change — so the next plain blit is in colour again.
 [`rendering.grey-palette.test.js`](../../../tests/presentation/rendering.grey-palette.test.js)
 pins all of that as pixels: 85/70 for GREY, (106,85,53)/(91,70,38) for SEPIA, the (1)
 versus (0) order probe, the key, and the colours returning.
 [`rendering.shade-palette.test.js`](../../../tests/presentation/rendering.shade-palette.test.js)
-pins the entry-0 law: the same opaque entry 0 reads 85 under GREY with no colour key (it was
-shaded) and is not drawn at all with one.
+pins the entry-0 law in both directions: the same opaque entry 0 reads 85 under GREY with no
+colour key (it was shaded), while a keyed palette whose key is a _different_ index draws that
+entry in its file colour under GREY (200,100,40 — `startIndex` 1 skipped it), and with key 0 it
+is not drawn at all. The key-1 shape is what makes the keyed half observable: with key 0 the
+blitter drops the pixels first, so shaded or not, nothing shows.
 
 **32-bit sprites — port deviation.** GemRB's default build (`OPENGL_BACKEND=None`) does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),

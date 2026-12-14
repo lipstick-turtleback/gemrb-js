@@ -324,9 +324,11 @@ Full spec incl. flags, repathing, and the actor-vs-actor blocking:
 ## 9. Projectiles, spells, animations
 
 Casting resolves ITM/SPL → EFF array → per-effect `Projectile` creation
-(`areapro.2da` maps a projectile id to `RESOURCE1/2/3` plus one flags column,
-`core/ProjectileServer.cpp:59–74`; the PRO itself carries the firing and arrival
-sounds and, at offset 0x2c, the extension flags — bounce, travel, curve, explode, line AoE…).
+(`areapro.2da` maps a projectile id to five resrefs — `RESOURCE1/2/3` and `SOUND1/2` —
+and then a flags column, which is why `AP_RESCNT` is 5 and the flags are read at that
+index (`core/ProjectileServer.h:18–19`, `core/ProjectileServer.cpp:59–74`); the PRO carries
+its own firing and arrival sounds and, at offset 0x2c, the extension flags — bounce,
+travel, curve, explode, line AoE…).
 `Projectile::Update()` advances along the path and handles explode-on-hit; on
 impact `Projectile::ProcessEffects` splits the payload — `FX_TARGET_PRESET` and
 `FX_TARGET_ORIGINAL` effects stay in the projectile's own queue, the rest go to

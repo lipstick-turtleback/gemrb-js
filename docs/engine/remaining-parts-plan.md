@@ -1255,7 +1255,8 @@ not host work.
    from 15 to 0; `--cite-outside` still lists 16 cross-function cites inside `DispatchEvent`'s and
    `onMouseLeave`'s doc blocks (the same documented instrument limit). `ScrollView.cpp` and
    `Control.cpp` census clean, so the seam set's remaining work is the cite sweeps of the files not
-   yet read plus the GUI-6 autoresize law and the tooltip/cursor stand-in retirements.
+   yet read plus the tooltip/cursor stand-in retirements. The autoresize flag law this paragraph used to
+   list as remaining is pinned (`r1935-view-resize.test.js`, finding GUI-6, archived).
    **View.cpp's frame law corrected r2048** (**VIEW-1**, `found-issues.md`): r1931/r1935 had accepted the
    port's one-method `setFrame` fold as faithful, but upstream runs `SetFrame` as two steps with their own
    early returns (`View.cpp:604–632`) — the fold never called `OriginChanged` (`:618`, a virtual with no
@@ -1445,7 +1446,7 @@ The order follows AGENTS.md "Default target and sequencing".
    Until 2b, the reader refuses `CRE V2.2` with a logged, named error rather than half-decoding it.
 
 3. **IWDOpcodes depth** (1,687 LOC left) — **coverage verified complete r1963b; depth only.**
-   Measured line-aware against `IWDOpcodes.cpp:307–322`: 113 registered = 113 active upstream rows (the
+   Measured line-aware against `IWDOpcodes.cpp:162–311`: 113 registered = 113 active upstream rows (the
    114th, `PreventAISlowDown`, is commented out upstream), no duplicates, and **all 370 names in IWD2's
    `effects.ids` resolve** across the FX/IWD/PST tables the boot installs. `IWD-1` in
    [`found-issues.md`](found-issues.md) records the wrong first measurement (a single-line regex) and how
@@ -1474,7 +1475,7 @@ The order follows AGENTS.md "Default target and sequencing".
 5. **GUIScripts:** port `GUIScripts/iwd2/*` window by window — **42 authored files, 0 ported before
    r1965**. The seam they need is now in place instead of being improvised per file: GemRB puts the
    generic `GUIScripts/` dir on `sys.path` and inserts the game's own dir _before_ it, aliasing
-   `how`→`iwd` and `bg2ee`/`bgee`→`bg2` (`GUIScript.cpp:13232–13245`); the port mirrors that as
+   `how`→`iwd` and `bg2ee`/`bgee`→`bg2` (`GUIScript.cpp:13231–13237`); the port mirrors that as
    `GUI_SCRIPT_GAME_DIR` + `GAME_SCRIPT_MODULES` + `resolveGuiScriptModule` in `boot.js`, with the
    engine's own dispatch (`runGUIScript`, the keymap probe, `guiScriptEngine.loadScript/runFunction`)
    passing the mount's `gameType`. `iwd2/QuitGame` is the first window on it (12 lines upstream: a
@@ -1701,14 +1702,14 @@ The order follows AGENTS.md "Default target and sequencing".
    (`Init`/`New`/`Update`, the cycle, `SelectedNewPlayer`, the info and remove pages, and the three
    memorisation transactions), registered in `GAME_SCRIPT_MODULES.iwd2` so the
    `Spellbook GUISPL ToggleSpellBookWindow` keymap row (`unhardcoded/shared.js:754`) resolves. Pinning
-   the update found FA-17: `Control_SetVarAssoc`'s range is unsigned (`GUIScript.cpp:1858–1861`), so
+   the update found FA-17: `Control_SetVarAssoc`'s range is unsigned (`GUIScript.cpp:1858–1860`), so
    `GUISPL.py:241`'s `known_cnt - 8` wraps to `0xfffffffb` and keeps the scroll position instead of
    collapsing it to 0. **r2019 wired `MessageWindow`** — the last unwired IWD2 script. Its body
    (`OnLoad`'s three loads and every alias, the two-text-area swap, the inventory `MsgSys` overlay and
    the portrait tail) had landed in r2007–r2008, but `iwd2/Game.js` imported the _shared_ module and
    the registry left `GAME_SCRIPT_MODULES.iwd2.MessageWindow` unset, so an IWD2 boot asked for GUIW
    window 12 (bg2's host-mounted pane) and never built its own HUD. `iwd2/Game.py`'s
-   `import MessageWindow` resolves inside the game's dir first (`GUIScript.cpp:13232–13245`), so
+   `import MessageWindow` resolves inside the game's dir first (`GUIScript.cpp:13231–13237`), so
    `iwd2/Game.js` now calls the sibling module and the registry names it — which is also what
    `Interface.cpp:752`'s `UpdateControlStatus` resolves (FA-18, `found-issues.md`).
    **42 of 42 iwd2 scripts ported and wired.** The `openItemInfoWindow` coverage read above is
@@ -1737,14 +1738,14 @@ The order follows AGENTS.md "Default target and sequencing".
    same per-game-type lookup IWD2 got (GFF-1).
 2. **BESTIARY — verified r2021, no work left.** The block is in the port and pinned:
    `BESTIARY_SIZE` 260 (`Game.js:75`, `Game.h:35,236`), the gate (`Interface.js` `getBeastsIni`,
-   Interface.h:465–468), the read (`GAMImporter.js:986–993`, GAMImporter.cpp:281–288) and the write
+   Interface.h:465–468), the read (`GAMImporter.js:986–993`, GAMImporter.cpp:281–287) and the write
    with the PST early-return shape (`GAMImporter.js:1332–1339`, PutFamiliars :1163–1186). `gam.test.js`
    already pins the round trip and — importantly — the fact that upstream's own reader starts four
    bytes early (`gam.test.js:341–367`), so a "fix" there would be a divergence. Only _native-save byte
    fidelity against a real PST save_ still needs the install; the reader/writer law is settled.
 3. **All four present — verified r2021.** `REVERSE_DOOR` inverts the WED's `baseClosed`
    (`AREImporter.cpp:911–915`) at `boot.js:4546`; the PST maze is the full stack — `Game.h:138–193`'s
-   layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:84–120`, 26-byte file records vs the
+   layouts (`Game.js:117–120`), the GAM packer (`GAMImporter.js:84–119`, 26-byte file records vs the
    28-byte in-memory stride), the bindings (`GUIScript.js:3598–3712`: GetMazeEntry/GetMazeHeader/
    SetMazeData/SetMazeEntry/SetupMaze) with `r1720`'s pin for the ME_* law and the wall mirroring,
    and `r1518`'s for the GAM packing; INI spawns are `Map.js:2998` behind `GFFlags::SPAWN_INI`; and
@@ -1932,9 +1933,12 @@ the BG1 chargen packs. The `unhardcoded` sets this phase used to carry are vendo
 | 7     | IWD2:EE (§10)           | after BG2:EE exits | IWD2:EE boots, runs chargen, saves and loads              | milestone    |
 | 8     | PST:EE (§11)            | after IWD2:EE      | PST:EE boots, plays, saves and loads                      | milestone    |
 
-Phases 0–6 are **closed** — each heading above names its closing round — so the "gate to leave the
-phase" column records how a phase was closed, not work in front of a reader. The IWD2:EE and PST:EE
-milestones (§10–§11) are the phases still open.
+Phases 0–4 and 6 are **closed**, phase 5 (§8) is not — its tail still lists work. Where each
+closure is recorded: in the heading for phases 1–3 (§4 r1821, §5 r1810, §6 r1826), in §7.1 and §7.3 for
+phase 4 (r1851, r1960), in §9.1/§9.2 for phase 6 (r1926, r1927), and in §3.4's exit criteria for phase 0
+(met at r1929, which is why that heading carries no marker). For those six the "gate to leave the phase"
+column records how a phase was closed, not work in front of a reader. The IWD2:EE and PST:EE milestones
+(§10–§11) are the phases still open.
 
 Round sizes are guesses from recent rounds (r1595–r1766 averaged one cluster or one batch of
 audit rows per round). Phase 0 replaces them with measured figures.
@@ -2006,7 +2010,7 @@ next wave what to skip.
        pstee**, so bgee/pstee read `false` everywhere; every site now asks the ported module.
        - **r2057 — GFF-4.** The last literal family test (`auxOptions.combined = gameType ===
 "bg2ee"`) turned out to be a port-side reading of the **EE save** format — the oracle has no
-         combined aux table at all (`TlkOverride.cpp:23–31`, `TLKImporter.cpp:359–372`) — so it now
+         combined aux table at all (`TlkOverride.cpp:23–30`, `TLKImporter.cpp:359–372`) — so it now
          reads the same `hf(GFFlags.HAS_EE_EFFECTS)` the GAM/SAV writer uses, and a scan test keeps
          `boot.js` free of `gameType === "…"`.
          The pattern is the one to keep hunting: **a law with two homes**. `port-depth`'s FEATURE-DROP
@@ -2143,7 +2147,7 @@ next wave what to skip.
     name is the _effect_ seam's, a different bag), so every `svc.getGameTime?.() ?? 0` read answered
     **0** — the BG2 and PST dials' hour were stuck at 0 and the journal title always printed
     `0 days, hour 0`. Four call sites (`Clock.js` ×2, `GUIJRNL.js`, `pst/Clock.js`) now call the
-    upstream `GetGameTime` binding (`GUIScript.cpp:4775–4782`), and the ten test fakes that stand in for
+    upstream `GetGameTime` binding (`GUIScript.cpp:4775–4781`), and the ten test fakes that stand in for
     the facade author the same upstream key — which is what makes the fix visible in `gui-hud` and
     `gui-journal` (their assertions changed from "hour 0" to the real hour/day). Two laws behind it:
     the binding divides with `??` where the port's seam used `|| 15` (upstream has no guard, so the
@@ -2258,7 +2262,7 @@ next wave what to skip.
     about a value's _shape_, the law is probably missing altogether — the divergence is the symptom.
     Pin: `r2074-svc-canlevelup.test.js` (bool not object, XP threshold decides, missing actor is false).
 23. **r2075 — `FA-23` slice 9: `GetCombatDetails` under three names, and the two callers that read the
-    camel one.** The binding is installed (`GUIScript.cpp:12089–12179`) and the port spelled it
+    camel one.** The binding is installed (`GUIScript.cpp:12089–12178`) and the port spelled it
     `svc.GetCombatDetails`, `svc.getCombatDetails` (removed r2070) and `svc.combatDetails`. The three
     surviving sites are upstream's three uses — the records sheet (`GUIREC.py:257` → `GUIREC.js:758`),
     the dual-wield offhand row (`GUIREC.py:429` → `GUIREC.js:555`) and `GetACStyleBonus`
@@ -2452,7 +2456,7 @@ next wave what to skip.
     The second finding is the same shape in the binding table: `GemRB.GetString (Strref[, Flags])`
     parses `"O|i"` with `flags = 0` and calls `core->GetString(strref, STRING_FLAGS(flags))`; that flag
     word is what lets `Interface::GetString` apply the dictionary's "Strref On" and the
-    ALL_STRINGS_TAGGED feature, and `STRREFOFF` is what suppresses the first (Interface.cpp:1353–1372).
+    ALL_STRINGS_TAGGED feature, and `STRREFOFF` is what suppresses the first (Interface.cpp:1354–1374).
     The facade's seam took only the strref, so `options` arrived `undefined` and a game without
     ALL_STRINGS_TAGGED computed `flags | undefined` — NaN, i.e. "Strref On" silently lost. It now
     takes upstream's optional flags with `STRING_FLAGS.NONE` as the default.
@@ -2475,7 +2479,7 @@ next wave what to skip.
     unconditionally on every redraw; the pre-check disappears with it (the binding logs its own
     missing-BAM error).
     The fifth site cannot be a static import: `GUICommonWindows.py:288–291`'s `import GUIINV` resolves
-    through `sys.path`, where the game's own directory wins (`GUIScript.cpp:13245`) — a shared module
+    through `sys.path`, where the game's own directory wins (`GUIScript.cpp:13231–13237`) — a shared module
     importing `./GUIINV.js` would pin PST and IWD2 to BG2's window. The click therefore dispatches
     `RunFunction("GUIINV", "OpenInventoryWindow")` (`Interface.cpp:1959–1967`), the port's own
     resolution of the same order, and the host's `hudServices.openInventoryWindow` seam is deleted
@@ -2505,7 +2509,7 @@ next wave what to skip.
     alias lookup, which is what a boot does.
     `storeExists` is the interesting one: upstream's container test is `Item['Function'] &
 ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB.GetItem` — a
-    SLOT_BAG item type _and_ an existing `.sto` (`GUIScript.cpp:9197–9206`). No facade defines
+    SLOT_BAG item type _and_ an existing `.sto` (`GUIScript.cpp:9193–9202`). No facade defines
     `storeExists`, so `canOpenBag` was always false: no bag could be opened from the shop pane.
     Wiring the port's canonical `itemFunction` (`InventoryCommon.js`) exposed a second defect — the law
     asked `gamedata->Exists` with `item.ItemResRef`, but an engine Item carries its own resref as
@@ -2621,7 +2625,7 @@ ITM_F_CONTAINER` (`:1148`, `:1694`), and that word is computed **inside** `GemRB
     whose stand-in member called `eng.createMovement` — so the authored click worked and the defect hid —
     but boot's `RunFunction("GUIMA", "OpenTravelWindow", d)` hands the module the plain facade, so that
     pane refused every destination. The binding behind the real name was itself broken: it read
-    `gs.game?.currentArea`, the area-name **string** (`Game.js:216`), instead of `Game::GetCurrentArea()`,
+    `gs.game?.currentArea`, the area-name **string** (`Game.js:225`), instead of `Game::GetCurrentArea()`,
     so it always answered `scriptError(…, "no map")`. The law is one module-level function in
     `plugins/GUIScript` now (feature-selected travel mode, the asynchronous `prepareArea` platform seam
     with every refusal logged), bound as `CreateMovement`; boot's helper delegates and the host member is
@@ -2924,7 +2928,7 @@ res = ASI_SUCCESS` (`GUIScript.cpp:7541–7552`) — **no gold**. The money is `
     to 0 instead of `!(Flags & SF_HOSTILE) && !ContainsDamageOpcode()` (`GUIScript.cpp:8379`); the index was the raw
     `spellinfo` position instead of the `+ 1000 * (1 << BookType)` encoding `SpellPressed` decodes
     (`Spellbook.py:310`, `ActionsWindow.py:1142–1144`); and its lookup matched `(type, level, resref)` while
-    `GetSpelldataIndex` uses `FindSpellInfo`'s per-type offset (`Spellbook.cpp:1004–1023`). With a gap in the vector
+    `GetSpelldataIndex` uses `FindSpellInfo`'s per-type offset (`Spellbook.cpp:1006–1023`). With a gap in the vector
     the three agreed by accident only while every row sat at its level's first slot — so a memorized spell could cast
     the wrong index.
     The private copy and its `spellDataIndex` scan are gone; the painter reads the canonical list and maps the Python

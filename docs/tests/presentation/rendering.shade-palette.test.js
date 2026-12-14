@@ -11,9 +11,13 @@
  * (`packages/engine/src/plugins/SDLVideo/SDLSurfaceSprite2D.js:208–234`).
  *
  * Fixture: an 8×4 paletted sprite whose entry 0 is opaque (200,100,40) and whose pixel index 0
- * occurs, blitted twice — once with `hasColorKey: false` (entry 0 is drawn, so its shading is
- * observable) and once with `hasColorKey: true` (index 0 is the key, so nothing is drawn
- * there). Both halves go through the real seam: SDL20VideoDriver over `createSDL()`.
+ * occurs, blitted three times: with `hasColorKey: false` (entry 0 is drawn, so its shading is
+ * observable); with `hasColorKey: true` and key index 0 (nothing is drawn there); and with
+ * `hasColorKey: true` and the key on index **1** — the shape that makes the keyed half
+ * observable, because index 0 is then drawn while `startIndex` still skips it. With key 0 the
+ * blitter drops the pixels before the palette is consulted, so shaded or not, nothing shows:
+ * that third case is the only one that can fail when `startIndex` ignores `HasColorKey`.
+ * All of them go through the real seam: SDL20VideoDriver over `createSDL()`.
  *
  * Independent arithmetic: ShaderGreyscale (core/Video/Pixels.h:127–134) is
  * `(r>>2)+(g>>2)+(b>>2)` = 50 + 25 + 10 = 85, computed here from the palette literal, not
@@ -52,8 +56,8 @@ function composer() {
 	return { video, at };
 }
 
-/** A 4×4 indexed sprite: index 0 in the third column, entries 0 and 1 both (200,100,40). */
-function sprite(hasColorKey) {
+/** A 4×4 indexed sprite: index 0 in the second column, entries 0 and 1 both (200,100,40). */
+function sprite(hasColorKey, key = 0) {
 	const palette = new Palette();
 	palette.setColor(0, new Color(...ENTRY0));
 	palette.setColor(1, new Color(...ENTRY0));
@@ -62,7 +66,7 @@ function sprite(hasColorKey) {
 	return new Sprite2D(
 		new Region(0, 0, 4, 4),
 		pixels,
-		PixelFormat.paletted8Bit(palette, hasColorKey, 0),
+		PixelFormat.paletted8Bit(palette, hasColorKey, key),
 		4,
 	);
 }
@@ -95,4 +99,20 @@ test("with a colour key, index 0 is the key and nothing is drawn there", () => {
 	video.blitGameSprite(spr, new Point(0, 0), BlitFlags.GREY);
 	assert.deepEqual(at(0, 0), GREY0, "index 1 greyed");
 	assert.deepEqual(at(1, 0), BLACK, "the key stays the key under GREY");
+});
+
+test("a keyed palette skips entry 0 even when the key sits on another index", () => {
+	const { video, at } = composer();
+	// Key on index 1, so index 0 is drawn — and `startIndex` (HasColorKey ⇒ 1) never re-read
+	// entry 0, so it keeps its file colour through a GREY blit. `startIndex` 0 would grey it to
+	// 85, which is the mutant this case exists to catch.
+	const spr = sprite(true, 1);
+	video.blitGameSprite(spr, new Point(0, 0), BlitFlags.NONE);
+	assert.deepEqual(at(1, 0), ENTRY0, "index 0 drawn in colour, unshaded");
+	assert.deepEqual(at(0, 0), BLACK, "index 1 is the key: the background shows");
+
+	video.drawRect(new Region(0, 0, W, H), new Color(0, 0, 0, 255), true);
+	video.blitGameSprite(spr, new Point(0, 0), BlitFlags.GREY);
+	assert.deepEqual(at(1, 0), ENTRY0, "entry 0 was skipped by the shading loop: still 200,100,40");
+	assert.deepEqual(at(0, 0), BLACK, "the key stays the key under GREY");
 });
