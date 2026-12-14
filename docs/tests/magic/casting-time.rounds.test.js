@@ -16,7 +16,11 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { timeStructFrom2da } from "../../../packages/engine/src/core/Core.js";
+import { UNHARDCODED_BG1 } from "../../../packages/engine/src/data/unhardcoded/bg1.js";
 import { UNHARDCODED_BG2 } from "../../../packages/engine/src/data/unhardcoded/bg2.js";
+import { UNHARDCODED_IWD } from "../../../packages/engine/src/data/unhardcoded/iwd.js";
+import { UNHARDCODED_IWD2 } from "../../../packages/engine/src/data/unhardcoded/iwd2.js";
+import { UNHARDCODED_PST } from "../../../packages/engine/src/data/unhardcoded/pst.js";
 import { Actor, EffectQueue, IE, SPLExtHeader, Spell } from "../../../packages/engine/src/index.js";
 import { parseChitinKey } from "../../../packages/engine/src/plugins/KEYImporter/KEYImporter.js";
 
@@ -98,4 +102,21 @@ test("Scriptable::SpellCast divides by ten: one casting-time unit is nine ticks 
 	}
 	// instant casts are zero whatever the table says (:1380–1382)
 	assert.equal(caster(4).spellCast(true, null, 0), 0, "instant");
+});
+
+test("the round is per-game table data, not a 6-second constant", () => {
+	// Interface.cpp:896–916 fills the TimeStruct per game; `round_size = ROUND_SECONDS × 15`.
+	// IWD/IWD2 run 7-second rounds and PS:T 5-second ones, so a cast of `N` units is
+	// N × round_size / 10 ticks — 9 on BG, 10.5 on IWD, 7.5 on PS:T before the integer cast.
+	for (const [label, mod, sec] of [
+		["bg1", UNHARDCODED_BG1, 6],
+		["bg2", UNHARDCODED_BG2, 6],
+		["iwd", UNHARDCODED_IWD, 7],
+		["iwd2", UNHARDCODED_IWD2, 7],
+		["pst", UNHARDCODED_PST, 5],
+	]) {
+		const table = timeStructFrom2da(mod[GAMETIME], "gametime");
+		assert.equal(table.round_sec, sec, `${label} round_sec`);
+		assert.equal(table.round_size, sec * 15, `${label} round_size`);
+	}
 });

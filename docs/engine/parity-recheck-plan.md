@@ -142,7 +142,7 @@ Actor.cpp:2740–2888 (resetStats→ApplyAllEffects→endPass→DEX-AC→Refresh
 haste-APR), and CON regen corrected to PC-only (round 235). The remaining pass-2
 items are **subsystem-dependent** and scoped in the gap review, not half-ported:
 AddBonusSpells needs the SlotCount/SlotCountWithBonus slot model (the port uses
-copy-based memorization; mxsplwis.2da, Spellbook.cpp:660–688); the PCF
+copy-based memorization; mxsplwis.2da, Spellbook.cpp:660–687); the PCF
 post-change loop, charm snap-out (needs op 5), EFFECT_REINIT_ON_LOAD (needs those
 opcodes), checkHP hack and FirstApply/SetPosition are latent on unported handlers.
 Next: pass 3 (combat) — **started round 237** with BG2 spell disruption

@@ -55,6 +55,13 @@ export const SCAN_DIRS = [
 	join(ROOT, "docs/engine/mechanics"),
 	join(ROOT, "docs/engine/verification"),
 	join(ROOT, "docs/engine/plans"),
+	// The engine primer and the two root guides are read as law and sit outside the three
+	// subdirectories, so their spans went unchecked until wave 28 (17 of the primer's 117 were
+	// wrong). A single file is allowed here. `remaining-parts-plan.md` stays out: it quotes its
+	// own history, and a quoted cite needs a rule this gate does not have yet.
+	join(ROOT, "docs/engine/overview.md"),
+	join(ROOT, "docs/engine/parity-recheck-plan.md"),
+	join(ROOT, "docs/engine/platform-interface.md"),
 ];
 
 /**
@@ -216,11 +223,13 @@ export function specProblems(text, roots, file = "<inline>") {
 /** Every spec file, in a deterministic order. */
 export function specFiles(roots = SCAN_DIRS) {
 	return roots
-		.flatMap((root) =>
-			readdirSync(root, { recursive: true, withFileTypes: true })
+		.flatMap((root) => {
+			// A scan root may be one page rather than a directory.
+			if (statSync(root).isFile()) return root.endsWith(".md") ? [root] : [];
+			return readdirSync(root, { recursive: true, withFileTypes: true })
 				.filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-				.map((entry) => join(entry.parentPath, entry.name)),
-		)
+				.map((entry) => join(entry.parentPath, entry.name));
+		})
 		.sort();
 }
 

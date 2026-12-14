@@ -51,7 +51,7 @@ Optional `modificationTimeSync(path) → Date | epoch milliseconds | null` suppl
 metadata for save-slot dates (`VFS.cpp:231–283`).
 Optional **write seam** (save games, round 977): `makeDirectorySync`, `writeFileSync(path, bytes)`,
 `unlinkSync`, `removeDirectorySync`, each returning success like mkdir/fopen/unlink/rmdir
-(`VFS.cpp:439–497`, `:637–655`), plus `renameDirectorySync` for quicksave aging. The engine reaches it
+(`VFS.cpp:439–496`, `:637–655`), plus `renameDirectorySync` for quicksave aging. The engine reaches it
 only through VFS `makeDirectory`/`delTree`/`unlinkFile`/`removeDirectory`/`renameDirectory` and
 `PosixFile`, which buffers an `OpenNew`/`OpenRW` file and flushes it on close.
 `MemoryFilesystem` and `platform-node/filesystem.js` implement it directly;

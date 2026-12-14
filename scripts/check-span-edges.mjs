@@ -90,6 +90,11 @@ export const SCAN_DIRS = [
 	join(ROOT, "docs/engine/mechanics"),
 	join(ROOT, "docs/engine/verification"),
 	join(ROOT, "docs/engine/plans"),
+	// The root guides are read as law and sat outside every scan root (wave 28); their spans
+	// are checked now. `remaining-parts-plan.md` stays out until a quoted cite has a rule.
+	join(ROOT, "docs/engine/overview.md"),
+	join(ROOT, "docs/engine/parity-recheck-plan.md"),
+	join(ROOT, "docs/engine/platform-interface.md"),
 ];
 
 /** Never walked: an archived entry quotes spans as they stood. */
@@ -369,6 +374,11 @@ export function pageSuspects(text, index, label = "<inline>", read = oracleFile)
 export function docFiles(dirs = SCAN_DIRS) {
 	const files = [];
 	const walk = (dir) => {
+		// A scan root may be one page rather than a directory.
+		if (statSync(dir).isFile()) {
+			if (dir.endsWith(".md")) files.push(dir);
+			return;
+		}
 		let entries;
 		try {
 			entries = readdirSync(dir, { withFileTypes: true });
@@ -471,10 +481,9 @@ function main() {
 		);
 		return;
 	}
-	// `--root` has already changed the working directory, so the roots are re-derived from it.
-	const dirs = ["docs/engine/mechanics", "docs/engine/verification", "docs/engine/plans"].map(
-		(dir) => resolve(dir),
-	);
+	// `--root` has already changed the working directory, so the roots are re-derived from it —
+	// from one list, so a root added to `SCAN_DIRS` cannot be silently dropped from the run.
+	const dirs = SCAN_DIRS.map((dir) => join(resolve(), relative(ROOT, dir)));
 	const { stats, suspects, exemptions, byFile } = treeSuspects({
 		dirs,
 		index: indexOracle(oraclePath),

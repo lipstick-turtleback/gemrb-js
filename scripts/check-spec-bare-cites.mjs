@@ -210,7 +210,15 @@ export const FILE_FLOOR = 80;
  * `verification/` and `plans/` are read as instructions too, and their bare spans were never
  * judged — the wave-14 sweep found 176 cites with no problem, but nothing kept it that way.
  */
-export const SCAN_DIRS = ["docs/engine/mechanics", "docs/engine/verification", "docs/engine/plans"];
+export const SCAN_DIRS = [
+	"docs/engine/mechanics",
+	"docs/engine/verification",
+	"docs/engine/plans",
+	// The root guides are read as law and sat outside every scan root (wave 28).
+	"docs/engine/overview.md",
+	"docs/engine/parity-recheck-plan.md",
+	"docs/engine/platform-interface.md",
+];
 export const EXTENSIONS = [".md"];
 const SKIP_DIRS = new Set(["archive", "dist", "node_modules", "grb-tmp"]);
 /** How much of a page counts as "its own named source": the lead, before the first `## ` heading. */
@@ -224,6 +232,11 @@ export const ANNOTATION = /`[A-Za-z0-9_.-]{1,24}`:\d{1,5}/g;
 
 /** Every spec page under the scan dirs, in a deterministic order. */
 export function walk(dir, files = []) {
+	// A scan root may be one page rather than a directory.
+	if (statSync(dir).isFile()) {
+		if (EXTENSIONS.some((ext) => dir.endsWith(ext))) files.push(dir);
+		return files;
+	}
 	for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
 		a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
 	)) {

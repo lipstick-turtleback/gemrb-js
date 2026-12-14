@@ -57,6 +57,10 @@ if instant: duration = 0                                        # :1380–1382
 - The clamp is `[0, 10]`; `round_size` comes from `gametime.2da` (the vendored
   `unhardcoded/bg2` copy) — **90** ticks on BG2:EE (6 s × 15 Hz), so casting time
   N → `N × 9` ticks. Non-actors use the signed header time directly, unclamped.
+  **90 is BG's data, not an engine constant**: the same table gives IWD and IWD2
+  7 s (105 ticks) and PS:T 5 s (75), so one casting-time unit costs 10.5 and 7.5
+  ticks respectively before the integer truncation
+  (`Interface.cpp:896–916`, pinned per game by `casting-time.rounds.test.js`).
   The product narrows to 32 unsigned bits before integer division
   (`Spell.h:69`, `Interface.h:105`, `Scriptable.cpp:1359–1382`).
 
