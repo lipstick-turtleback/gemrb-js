@@ -185,3 +185,46 @@ test("the five pre-0.9.5 opcode numbers are rewritten on the V2 record only", ()
 	assert.equal(fx.Parameter1, 0x0badf00d);
 	assert.equal(fx.Duration, 60);
 });
+
+// The five decoded keys no other fixture in docs/tests/magic spells — the page used to call the
+// whole key set "pinned transitively", which is true for 39 of the 44 keys and false for these:
+//   unknown2        0x1e, the high half of the timing-mode dword (EFFImporter.cpp:128–129)
+//   jeremyIsAnIdiot 0x48, the dword GemRB names after its own author (:143) — real IWD1 data
+//                   uses it, and Effect::operator== compares it (Effect.h:122, Effect.cpp:106)
+//   variableRaw     0xa0, the 32-byte window the reader either parses or seeks over (:169–172)
+//   variableName    0xa0, decoded only when isVariable is set or the opcode is 187 (:169–173)
+//   trailingRaw     0xcc, the 60 uninterpreted bytes (:183)
+// Offsets are the importer's read order, summed independently of the decoder.
+const V2_EXTRA = { unknown2: 0x1e, jeremy: 0x48, variable: 0xa0, trailing: 0xcc };
+
+test("the five keys no other fixture reads: 0x1e, 0x48, 0xa0 (view + name), 0xcc", () => {
+	const body = v2Body();
+	const view = new DataView(body.buffer);
+	view.setUint16(V2_EXTRA.unknown2, 0x1234, true);
+	view.setUint32(V2_EXTRA.jeremy, 0xcafebabe, true);
+	body.fill(0xab, V2_EXTRA.trailing, V2_EXTRA.trailing + 60);
+	writeResRef(body, V2_EXTRA.variable, "VARIABLE");
+
+	// isVariable is 0 in the fixture, so the name is gated off ...
+	assert.equal(view.getUint16(0x40, true), 0, "the fixture leaves isVariable clear");
+	const gated = decodeCreEffect(body);
+	assert.equal(gated.unknown2, 0x1234, "the high half of the timing dword survives the word read");
+	assert.equal(gated.timingMode, 3, "…without disturbing the low half");
+	assert.equal(gated.jeremyIsAnIdiot, 0xcafebabe);
+	assert.equal(gated.variableRaw.length, 32, "variableRaw is the raw 32-byte window");
+	assert.equal(gated.variableName, "", "no flag, no name");
+	assert.equal(gated.trailingRaw.length, 60);
+	assert.equal(gated.trailingRaw[0], 0xab);
+	assert.equal(gated.trailingRaw[59], 0xab, "all sixty bytes, not the first few");
+
+	// … and comes back when the flag is set (EFFImporter.cpp:169–170)
+	view.setUint16(0x40, 1, true);
+	assert.equal(decodeCreEffect(body).variableName, "VARIABLE");
+
+	// FAKE_VARIABLE_OPCODE 187 forces it even with the flag clear (:169–172)
+	view.setUint16(0x40, 0, true);
+	view.setUint32(V2.opcode, 187, true);
+	assert.equal(decodeCreEffect(body).variableName, "VARIABLE");
+	view.setUint32(V2.opcode, 0x2a, true);
+	assert.equal(decodeCreEffect(body).variableName, "");
+});

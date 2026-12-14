@@ -329,7 +329,8 @@
 				"packages/engine/test/terrain-tilemap.test.js",
 				"packages/engine/test/are-write.test.js",
 				"packages/engine/test/are-write-real.test.js",
-				"packages/engine/test/r1752-are-writer.test.js"
+				"packages/engine/test/r1752-are-writer.test.js",
+				"packages/engine/test/r1458-rng-law-pins.test.js"
 			],
 			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
 			"portPercent": 100

@@ -1,6 +1,6 @@
 # Movement, searchmap, pathfinding
 
-[Executable tests](../../../tests/world/movement-and-pathfinding.test.js) · [LOS ray tests](../../../tests/world/movement-and-pathfinding.los.test.js) · [Player movement](exploration.md) · [Fog and visibility](fog-of-war.md) · [Specification](../index.md)
+[Executable tests](../../../tests/world/movement-and-pathfinding.test.js) · [LOS ray tests](../../../tests/world/movement-and-pathfinding.los.test.js) · [Searchmap census](../../../tests/world/movement-and-pathfinding.searchmap.test.js) · [Player movement](exploration.md) · [Fog and visibility](fog-of-war.md) · [Specification](../index.md)
 
 Ground truth: `core/Scriptable/Movable.cpp`, `core/PathFinder.cpp`,
 `core/Map.cpp`, `core/Scriptable/Actor.cpp` (GemRB master; lines verified
@@ -473,10 +473,21 @@ the last `true` lands on it. Each cell is read through `GetBlockedTile`
 164–177): TRAVEL gains PASSABLE, DOOR_IMPASSABLE/ACTOR clear PASSABLE,
 DOOR_OPAQUE is **replaced wholesale by SIDEWALL** — opaque doors block LOS
 without the ray ever asking about doors. IMPASSABLE (bit 0),
-DOOR_IMPASSABLE and ACTOR stamps never block. SIDEWALL arrives from SR.bmp
-terrain nibble 10 (`AREImporter.cpp:59–77`, `terrain.2da`-overridable); the
-demo's AR0601 ships none (a demo-disc census; that disc is not installed here, so
-it stays unverified).
+DOOR_IMPASSABLE and ACTOR stamps never block. SIDEWALL arrives from the SR
+bitmap's terrain nibble through `PathFinderCosts::Passable[16]`
+(`AREImporter.cpp:206–250` maps each SR pixel, `(smval & 0xf0) == 0`, to
+`Passable[smval]`). The built-in array maps **only nibble 10** to SIDEWALL
+(`:59–77`), but the constructor then overwrites every entry from `terrain.2da`
+when that table exists (`:88–111`), and GemRB's own `unhardcoded/bg2/terrain.2da`
+— identical in `bg2ee`, and no install ships its own, so it governs — sets
+nibbles **0, 10 and 13** to 8 (`PASSABLE 8 1 1 1 1 1 1 1 0 1 8 1 0 8 3 1`).
+A real run therefore walls off far more than the fallback table suggests: the
+demo's AR0601SR is 160 × 160 nibbles — 8,669 of nibble 0, 14,049 of nibble 8 and
+2,882 of nibble 9, **zero of nibble 10** — so **8,669 SIDEWALL cells, not none**.
+Both halves are pinned by
+[`movement-and-pathfinding.searchmap.test.js`](../../../tests/world/movement-and-pathfinding.searchmap.test.js):
+the array and both vendored tables, then the census read out of
+`_blobs_/bg2-demo/game` (skipped unless `GRB_TEST_DATA=1`).
 
 Both consumers of this predicate are now ported: AttackCore's LOS redirect
 (GSUtils.cpp:1585, round 67) and the `PF_SIGHT` goal filter (PathFinder.cpp:
@@ -547,10 +558,12 @@ halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
   `minDistance` × `PF_SIGHT` gate at PathFinder.cpp:458–465). The consumer side
   is pinned too: [attack-resolution.los.test.js](../../../tests/combat/attack-resolution.los.test.js)
   drives `attackCore` against this same ray on a walled map (speak of "swing vs
-  walk-around" in that page's terms). Still unpinned: the AR0601 SR census, which
-  needs `_blobs_`/Baldur's Gate II demo — the install that ships AR0601 — and that
-  disc is not part of this checkout; the page's "zero SIDEWALL cells" sentence is
-  therefore a quotation from the retired sim, not a measurement.
+  walk-around" in that page's terms). The SIDEWALL census that used to sit here as
+  unpinned is now
+  [`movement-and-pathfinding.searchmap.test.js`](../../../tests/world/movement-and-pathfinding.searchmap.test.js):
+  the demo install is `_blobs_/bg2-demo/game` (README "Test data locations"),
+  its AR0601SR is 8,669 SIDEWALL cells under the shipped table, and the file
+  skips unless `GRB_TEST_DATA=1`. §7 carries the numbers.
 - stamp/door interaction: actor in a room with closed door → path fails;
   door opens (DOOR_IMPASSABLE cleared) → path found (re-path path).
 - DoStep golden trace: BG2 rate-15 straight walk (11.32 px/tick folded to

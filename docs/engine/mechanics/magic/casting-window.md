@@ -1,6 +1,6 @@
 # Sequencer and contingency windows, and GUI effect counts
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/casting-window.test.js) · [GUI-side tests](../../../tests/magic/casting-window.guimg.test.js) · [Spellcasting](spellcasting.md) · [Casting time](casting-time.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/casting-window.test.js) · [GUI-side tests](../../../tests/magic/casting-window.guimg.test.js) · [Mage window](../../../tests/magic/casting-window.magewindow.test.js) · [Spellcasting](spellcasting.md) · [Casting time](casting-time.md)
 
 The GUI side of stored spells: how the sequencer and contingency editors are
 raised and filled, and how GUI scripts count an actor's effects. The cast
@@ -73,9 +73,35 @@ sequencer row's hand button dispels `CastSpellOnCondition` with that row's own
 debits one copy per match, a sorcerer book debits _every_ entry by the number of
 picks — and the case deviation described above.
 
-Two spans on this page stay line-claims: `InitMageWindow`'s contingencies button
-(`GUIMG.py:61–78`, control 55 classic / 59 on the EE, hidden when
-`CountEffects(CastSpellOnCondition) + CountEffects(Sequencer:Store)` is 0) and the
-Cancel arm's `SetPlayerStat(pc, IE_IDENTIFYMODE, 0)` (`:671–676`). Both need a full
-mage-book scene (sprites, animations and the level-button grid) that no test builds; the
-press target itself is a one-line wiring claim, so it is left to the code read.
+`InitMageWindow`'s contingencies button (`GUIMG.py:61–78`) is control **55** on a
+classic engine and **59** on the EEs, and the `CountEffects` sum decides its state:
+zero _hides_ it on the EEs and _disables and blanks_ it on a classic engine
+(`SetState(IE_GUI_BUTTON_DISABLED)`, `SetText(None)`), while a non-zero sum enables it
+with string 34586 and shows it again. Note that the two ids are not interchangeable
+across packs: on a classic window 59 is `56 + 3`, the level radio for spell level 3, so
+a classic window that also carries a 59 is not a real BG2 window.
+[`casting-window.magewindow.test.js`](../../../tests/magic/casting-window.magewindow.test.js)
+drives that arm through the real `initMageWindow` on a real `Window` with real `Button`s
+at 55 and 59 and a real `EffectQueue` supplying the count: the EE zero arm hides 59 and
+leaves 55 alone, the EE non-zero arm shows 59 with 34586, and the classic arms disable
+and blank 55 (`ButtonState.DISABLED` = 3) or enable it.
+
+The Cancel arm — `GemRB.SetPlayerStat(pc, IE_IDENTIFYMODE, 0)` then `OtherWindow.Close()`
+(`GUIMG.py:671–676`, `IE_IDENTIFYMODE` = 61) — is pinned in the same window-6 scene as
+the pick tests: [the GUI-side tests](../../../tests/magic/casting-window.guimg.test.js)
+open the editor, cancel, and check that the stat write lands on the window's own pc
+(`findPC(P0)`), that the window closes, and that nothing is dispelled, stored or learned —
+cancel preserves the available copies.
+
+What no test pins is the **layout** of the book: the nine level radios at 56 (BG2) or
+61 (EE), the twelve slot buttons 3–14 and the `27+` known-spell grid, the BG2:EE
+re-layout (`:106–124`), and `updateMageWindow`'s caption and pages. The engine harness
+`packages/engine/test/r1627-guimg-sequencer.test.js` stubs window 6 and 7 rather than
+building them, so it checks window 6's spell-list buttons 11–21 and that the NUMBER font
+resolves (`:220–223`), not where the book's slots sit. Making the layout checkable means feeding a
+synthetic MG1/MG2 CHU through `createWindowFromChu`
+(`packages/engine/src/plugins/CHUImporter/CHUImporter.js:537`) with a real font service —
+the route `packages/engine/test/chu-createwindow.test.js` already takes for other
+windows — and then asserting `control.frame` and `isVisible()` per authored id. The docs
+pins above build the two buttons only and let the rest of the window be empty, which is
+exactly why they can assert a button state but not a position.

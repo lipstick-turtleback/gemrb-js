@@ -1,6 +1,6 @@
 # Party rest, recovery and dreams
 
-[Executable tests](../../../tests/world/party-rest.test.js) · [Roster and dead slots](../../../tests/world/party-rest.roster.test.js) · [Dreams and movies](../../../tests/world/party-rest.dreams.test.js) · [Partial-rest detox](../../../tests/world/party-rest.intox.test.js) · [Specification](../index.md) · [Rest interruptions](rest-encounters.md) · [Time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Inns](../items/commerce.md#rooms-and-rest) · [Game features](../runtime/game-features.md)
+[Executable tests](../../../tests/world/party-rest.test.js) · [Roster and dead slots](../../../tests/world/party-rest.roster.test.js) · [Dreams and movies](../../../tests/world/party-rest.dreams.test.js) · [Partial-rest detox](../../../tests/world/party-rest.intox.test.js) · [INTOXCON census](../../../tests/world/party-rest.intoxcon.test.js) · [Specification](../index.md) · [Rest interruptions](rest-encounters.md) · [Time](../runtime/tick-loop.md#6-spawn-points-and-rest-interruptions) · [Inns](../items/commerce.md#rooms-and-rest) · [Game features](../runtime/game-features.md)
 
 Track admission, hours credited, time advanced, recovery, and cutscene selection independently. A GUI response with Error false can include a fully interrupted rest. The return value of Game::RestParty reports the dream branch. False is also a normal result of uninterrupted recovery without a dream.
 
@@ -88,8 +88,10 @@ For item use slots with a valid extended header and RechargeFlags mask 0x800, le
 Partial spell recovery attempts to spend 10 × hours levels starting at level 1 and advancing on zero through level 15. RestoreSpellLevel(level, −1) chooses mask ~0. FindUnchargedSpell skips a book when its bit is set. Consequently every book is skipped, each call returns zero and no memorized spell is charged in this path. This surprising result follows the exclusion mask.
 
 IESDP `files/2da/2da_tob/intoxcon.htm:7–23` distinguishes the intake and recovery columns. In the three retail KEY inventories (BG:EE, BG2:EE, IWD:EE — measured 2026-12-14) the
-INTOXCON table has 25 data rows with RECOVERY_RATE 12 throughout; the fourth, the BG2
-demo, is a demo-only quotation that cannot be re-measured here. The corresponding hourly reduction is 300 / 12 = 25. NearInfinity's StringUseChecker lists INTOXCON, but that does not verify the arithmetic. No matching recovery implementation was established in WeiDU.
+INTOXCON table has 25 data rows with RECOVERY_RATE 12 throughout, and the classic BG2
+demo's copy (`_blobs_/bg2-demo/game`, re-measured 2026-12-14) is the same: 25 rows, 12 on
+every one. All four are read back by
+[`party-rest.intoxcon.test.js`](../../../tests/world/party-rest.intoxcon.test.js). The corresponding hourly reduction is 300 / 12 = 25. NearInfinity's StringUseChecker lists INTOXCON, but that does not verify the arithmetic. No matching recovery implementation was established in WeiDU.
 
 ## Automatic spell selection
 

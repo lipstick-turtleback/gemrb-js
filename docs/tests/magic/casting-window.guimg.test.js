@@ -23,6 +23,7 @@ import {
 	resetCommonTables,
 } from "../../../packages/engine/src/GUIScripts/CommonTables.js";
 import {
+	contingencyCancel,
 	openContingenciesWindow,
 	openSequencerWindow,
 } from "../../../packages/engine/src/GUIScripts/GUIMG.js";
@@ -112,11 +113,16 @@ function scene({ target = 0, count = 2, maxLevel = 2, memorized = {}, bookType =
 	const controls = new Map();
 	const windows = new Map();
 	const dispelled = [];
+	const closed = [];
 	const memRefs = (level) => memorized[level] ?? [];
+	const baseStats = [];
 	const pc = {
 		getGlobalID: () => 10001,
 		getStat: () => 10, // the clastext row below
 		learnSpell: () => 0,
+		// SetPlayerStat writes through SetCreatureStat: setBase, then createDerivedStats (:320–321)
+		setBase: (stat, value) => baseStats.push([stat, value]),
+		createDerivedStats: () => 0,
 		spellbook: {
 			getMemorizedSpellsCount: (type, level) => (type === 1 ? memRefs(level).length : 0),
 			getMemorizedSpell: (type, level, i) =>
@@ -139,7 +145,9 @@ function scene({ target = 0, count = 2, maxLevel = 2, memorized = {}, bookType =
 					return controls.get(key);
 				},
 				displayModal() {},
-				close() {},
+				close() {
+					closed.push(id);
+				},
 			});
 		}
 		return windows.get(id);
@@ -199,7 +207,7 @@ function scene({ target = 0, count = 2, maxLevel = 2, memorized = {}, bookType =
 	};
 	resetCommonTables();
 	loadCommonTables(svc);
-	return { svc, vars, controls, dispelled, pc };
+	return { svc, vars, controls, dispelled, closed, baseStats, pc };
 }
 
 /** Pick the list entry on button `id`; the description it shows names the resref it stood for. */
@@ -306,4 +314,24 @@ test("window 7's sequencer rows dispel through CastSpellOnCondition with their o
 		["CastSpellOnCondition", 5],
 		["CastSpellOnCondition", 7],
 	]);
+});
+
+// ContingencyCancel (GUIMG.py:671–676) — the Cancel arm the page used to leave as a line-claim:
+//   GemRB.SetPlayerStat (pc, IE_IDENTIFYMODE, 0)   (:674, IE_IDENTIFYMODE = 61, ie_stats.h:283)
+//   OtherWindow.Close ()                            (:675)
+// It is reachable only with `seqPc` set, which OpenSequencerWindow does from `findPC(P0)`, so the
+// test opens the editor first — the same scene the pick/delete tests use.
+test("Cancel resets IE_IDENTIFYMODE on the window's own pc and closes without writing an effect", () => {
+	const { svc, vars, closed, baseStats, dispelled } = scene({ target: 2, count: 2 });
+	openSequencerWindow(svc);
+	assert.equal(baseStats.length, 0, "opening the editor writes no stat");
+	contingencyCancel(svc);
+	assert.deepEqual(baseStats, [[61, 0]], "SetPlayerStat(pc, IE_IDENTIFYMODE, 0)");
+	assert.deepEqual(closed, [6], "OtherWindow.Close()");
+	assert.deepEqual(dispelled, [], "Cancel preserves the picked copies: no dispel, no store");
+	assert.deepEqual(
+		vars.get("ContTarg"),
+		undefined,
+		"and it never applies CastSpellOnCondition/Sequencer:Store",
+	);
 });

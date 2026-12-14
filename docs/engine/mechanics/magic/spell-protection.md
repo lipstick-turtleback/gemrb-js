@@ -1,6 +1,6 @@
 # Spell-level absorption (minor globe) and the globe overlays
 
-[Specification](../index.md) · [Executable tests](../../../tests/magic/spell-protection.test.js) · [Globe overlays](../../../tests/magic/spell-protection.overlay.test.js) · [Effects](effects.md) · [Casting time](casting-time.md)
+[Specification](../index.md) · [Executable tests](../../../tests/magic/spell-protection.test.js) · [Globe overlays](../../../tests/magic/spell-protection.overlay.test.js) · [PCF table](../../../tests/magic/spell-protection.pcf.test.js) · [Effects](effects.md) · [Casting time](casting-time.md)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_protection_spelllevel`,
 `fx_set_minorglobe_state`, `fx_set_shieldglobe_state`), `core/EffectQueue.cpp`
@@ -76,10 +76,20 @@ drives the overlay PCF, since absorption reads the live record. Both handlers te
 
 `pcf_minorglobe` / `pcf_shieldglobe` (`Actor.cpp:1397/1385`, engine
 `core/Scriptable/Actor.js`) toggle the globe overlays when the marker stats change.
-The PCF runs on the stat write, so op 102's `1 << value` write also reaches
-`pcf_minorglobe` — only its bit-0 test (`newValue & 1`) decides the overlay, and
-the VVC cells are removed when the bit clears (`:1403–1406`; the shield globe's
-twin is `:1391–1393`). Two numbers must not be confused here: the **stat** is
+The dispatch is a **stat-indexed table**, not a name lookup:
+`post_change_functions[MAX_STATS]` (`Actor.cpp:1525–1558`) holds 256 slots of which
+51 are named, and slots **64 / 65 / 66 / 67** are `pcf_minorglobe` /
+`pcf_shieldglobe` / `pcf_grease` / `pcf_web` (`:1534`), with `pcf_bounce` at 253
+(`:1557`). Slot 64 _is_ `IE_MINORGLOBE` and 65 _is_ `IE_SHIELDGLOBE`; a slot that
+moves by one silently attaches an overlay to a different stat. Two sites run the
+table: `Actor::SetStat` (`:2524–2543`) runs the slot **only when the clamped value
+differs** and the caller asked for it, and the `RefreshEffects` tail
+(`:2858–2865`) runs every changed slot — every slot at all on the first pass. So
+op 102's `1 << value` write reaches `pcf_minorglobe`, and only its bit-0 test
+(`newValue & 1`) decides the overlay; the VVC cells are removed when the bit
+clears (`:1403–1405`; the shield globe's twin is `:1391–1393`). Because of the
+change test a repeated write of the same word raises nothing a second time. Two
+numbers must not be confused here: the **stat** is
 `IE_MINORGLOBE` 64 / `IE_SHIELDGLOBE` 65, while the **overlay** is
 `OV_MINORGLOBE` 6 / `OV_SHIELDGLOBE` 3 (`includes/overlays.h:20,23`, port
 `includes/overlays.js`) — the shield globe is overlay 3, not 65 and not 7
@@ -87,6 +97,10 @@ twin is `:1391–1393`). Two numbers must not be confused here: the **stat** is
 drives both PCFs directly: a level-3 op-102 write (`0b1000`) leaves the globe
 down, bit 0 raises it, clearing bit 0 removes the cells, and a second raise does
 not stack a second VVC.
+[`spell-protection.pcf.test.js`](../../../tests/magic/spell-protection.pcf.test.js)
+pins the table itself — the 51 named slots at their exact indices, slot 64/65
+reached through a real stat write, the four overlay indices, the bounce slot's
+whole-word test, and both dispatch sites' change laws.
 
 No deviations are known for this page; the retired sim's notes on its "family
 approach" are [archived](../../archive/spell-protection-sim-notes.md).

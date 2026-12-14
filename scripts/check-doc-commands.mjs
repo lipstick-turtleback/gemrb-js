@@ -112,10 +112,34 @@ export function checkDocCommands(root = ROOT) {
 }
 
 /**
- * The `check` chain as executable steps, in order: `scripts/<name>.mjs` basenames and the two
- * tools, each with the flags the chain actually passes (`--check`, `--strict`, the markdown glob).
+ * A chain step's path split into the two things the table must reproduce: the file the reader can
+ * find (`dir` + `file`) and the flags that make it fail. `scripts/x.mjs` is the common shape, so a
+ * bare `<name>.mjs` is read as `scripts/`; any other tree (`docs/tests/coverage.js`) has to be
+ * spelled out in both the chain and the row, which is what stops a table row from pointing at a
+ * same-named file in a different directory.
+ * @param {string} path the step's executable path as the chain writes it
+ * @returns {{dir: string, file: string, name: string}}
+ */
+export function stepFile(path) {
+	const clean = path.replace(/^\.\//u, "");
+	const cut = clean.lastIndexOf("/");
+	if (cut < 0) {
+		const dir = clean.endsWith(".mjs") ? "scripts" : "";
+		return { dir, file: clean, name: clean };
+	}
+	return { dir: clean.slice(0, cut), file: clean.slice(cut + 1), name: clean.slice(cut + 1) };
+}
+
+/**
+ * The `check` chain as executable steps, in order. Every step is one of four shapes:
+ *
+ *   - `<name>.mjs` (a gate in `scripts/`, the common case — `--check` and friends are its flags);
+ *   - `<dir>/<name>.js` (a script outside `scripts/`, e.g. `docs/tests/coverage.js`);
+ *   - a test file or a test glob (`scripts/*.test.js`), named as written;
+ *   - a tool (`biome check .`, `prettier --check …`).
+ *
  * @param {string} [root]
- * @returns {{name: string, flags: string}[]}
+ * @returns {{name: string, file: string, dir: string, flags: string, kind: string}[]}
  */
 export function chainSteps(root = ROOT) {
 	let scripts = {};
@@ -127,13 +151,30 @@ export function chainSteps(root = ROOT) {
 	return (
 		String(scripts.check ?? "")
 			.split("&&")
-			// `node [--max-old-space-size=N] scripts/x.mjs …` is the shape of every script step.
-			.map((step) => step.trim().replace(/^node (?:--max-old-space-size=\d+\s+)?/u, ""))
+			// `node [--max-old-space-size=N] scripts/x.mjs …` is the shape of every script step, and
+			// `node --test [--flag] <file|glob>` the runner invocation a test step may use: node's own
+			// flags belong to the runner, not to the gate, so the row names the file and not the runner.
+			.map((step) =>
+				step
+					.trim()
+					.replace(/^node (?:--max-old-space-size=\d+\s+)?/u, "")
+					.replace(/^(?:--?[\w-]+(?:=\S+)?\s+)*(?=[\w./*-]+\.(?:mjs|js)\b)/u, ""),
+			)
 			.map((step) => {
-				const script = step.match(/^(?:scripts\/)?([a-z0-9-]+\.mjs)(.*)$/u);
-				if (script) return { name: script[1], flags: script[2].trim() };
+				const test = step.match(/^([\w./*-]+\.test\.js)(.*)$/u);
+				if (test) {
+					const part = stepFile(test[1]);
+					return { ...part, flags: test[2].trim(), kind: "test" };
+				}
+				const script = step.match(/^([\w./-]+\.(?:mjs|js))(.*)$/u);
+				if (script) {
+					const part = stepFile(script[1]);
+					return { ...part, flags: script[2].trim(), kind: "script" };
+				}
 				const tool = step.match(/^([a-z]+)\s+(.*)$/u);
-				return tool ? { name: tool[1], flags: tool[2].trim() } : { name: step, flags: "" };
+				return tool
+					? { name: tool[1], file: tool[1], dir: "", flags: tool[2].trim(), kind: "tool" }
+					: { name: step, file: step, dir: "", flags: "", kind: "?" };
 			})
 			.filter((step) => step.name)
 	);
@@ -176,11 +217,14 @@ export function testBasenames(root = ROOT) {
 }
 
 /**
- * One gate table row's first cell as an executable: `port-depth.mjs --check` → `{port-depth.mjs,
- * "--check"}`, `biome check .` → `{biome, "check ."}`. A row whose gate cell is not a code span is
- * returned with the whole cell as its name, so it mismatches loudly instead of passing.
+ * One gate table row's first cell as an executable, in the shape `chainSteps` uses: `port-depth.mjs
+ * --check` → `{file: "port-depth.mjs", dir: "scripts", flags: "--check"}`, `biome check .` →
+ * `{file: "biome", dir: "", flags: "check ."}`, `docs/tests/coverage.js` → that path's two halves.
+ * A row whose gate cell is not a code span keeps the whole cell as its file, so it mismatches loudly
+ * instead of passing.
  * @param {string} line markdown table row
- * @returns {{row: number, name: string, flags: string}|null} null for a non-row line
+ * @returns {{row: number, name: string, file: string, dir: string, flags: string}|null} null for a
+ *   non-row line
  */
 export function tableStep(line) {
 	if (!/^\|\s*\d+\s*\|/u.test(line)) return null;
@@ -190,11 +234,55 @@ export function tableStep(line) {
 		.map((cell) => cell.trim());
 	const code = cells[1].match(/^`([^`]+)`/u);
 	const gate = code ? code[1] : cells[1];
-	const script = gate.match(/^(?:scripts\/)?([a-z0-9-]+\.mjs)\s*(.*)$/u);
-	if (script) return { row: Number(cells[0]), name: script[1], flags: script[2].trim() };
+	const row = Number(cells[0]);
+	const test = gate.match(/^([\w./*-]+\.test\.js)\s*(.*)$/u);
+	if (test) {
+		const part = stepFile(test[1]);
+		return { row, ...part, flags: test[2].trim() };
+	}
+	const script = gate.match(/^([\w./-]+\.(?:mjs|js))\s*(.*)$/u);
+	if (script) {
+		const part = stepFile(script[1]);
+		return { row, ...part, flags: script[2].trim() };
+	}
 	const tool = gate.match(/^([a-z]+)\s+(.*)$/u);
-	if (tool) return { row: Number(cells[0]), name: tool[1], flags: tool[2].trim() };
-	return { row: Number(cells[0]), name: gate, flags: "" };
+	if (tool) return { row, name: tool[1], file: tool[1], dir: "", flags: tool[2].trim() };
+	return { row, name: gate, file: gate, dir: "", flags: "" };
+}
+
+/**
+ * Do a chain step and a table row name the same executable? The file name and the flags must match
+ * exactly, and so must the directory — except that a `scripts/` step may be printed as its bare
+ * basename, which is the table's long-standing style (`engine-purity.mjs`). A step outside
+ * `scripts/` has to be spelled with its tree, so `coverage.js` can never stand in for
+ * `docs/tests/coverage.js`.
+ * @param {{file: string, dir: string, flags: string}} step
+ * @param {{file: string, dir: string, flags: string}} row
+ * @returns {boolean}
+ */
+export function sameStep(step, row) {
+	if (!step || !row) return false;
+	if (step.file !== row.file || step.flags !== row.flags) return false;
+	if (step.dir === row.dir) return true;
+	return step.dir === "scripts" && row.dir === "";
+}
+
+/**
+ * A step's path as a reader should see it: with its directory unless the directory is `scripts/`,
+ * which the table has always printed as a bare basename. `docs/tests/coverage.js` therefore keeps
+ * its tree and can never be confused with a `scripts/` file of the same name.
+ * @param {{file: string, dir: string}} step
+ * @returns {string}
+ */
+export function stepPath(step) {
+	if (!step) return "(nothing)";
+	return step.dir && step.dir !== "scripts" ? `${step.dir}/${step.file}` : step.file;
+}
+
+/** How a step reads in a message: its path, then the flags. */
+export function stepLabel(step) {
+	if (!step) return "(nothing)";
+	return `${stepPath(step)}${step.flags ? ` ${step.flags}` : ""}`;
 }
 
 /**
@@ -206,27 +294,62 @@ export function tableStep(line) {
  */
 export function checkGateTable(root = ROOT) {
 	const steps = chainSteps(root);
-	const gates = chainGates(root);
 	const path = join(root, GATE_TABLE);
 	if (!statSync(path, { throwIfNoEntry: false }))
-		return { gates: gates.length, missing: gates, dead: [], mismatch: [], absent: true };
+		return {
+			gates: steps.filter((step) => step.kind !== "tool").length,
+			missing: steps.map((step) => step.file),
+			dead: [],
+			mismatch: [],
+			extra: [],
+			order: [],
+			absent: true,
+		};
 	const text = readFileSync(path, "utf8");
-	// A row may name the gate with its flags inside the same code span (`port-depth.mjs --check`).
-	const missing = gates.filter(
-		(gate) => !new RegExp(`\`${gate}\\.mjs(?: [^\`]*)?\``, "u").test(text),
-	);
+	// A row may name the gate with its flags inside the same code span (`port-depth.mjs --check`), so
+	// the name test is "this file appears in a code span somewhere on the page".
+	const missing = steps
+		.filter((step) => step.kind === "script" || step.kind === "test" || step.kind === "?")
+		.map((step) => stepPath(step))
+		.filter(
+			(file) =>
+				!new RegExp(
+					`\`[^\`]*${file.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?: [^\`]*)?\``,
+					"u",
+				).test(text),
+		);
 	// Row by row and in order: a row that names a real file the chain does not run, or the right
 	// file without the flag that makes it fail, still reads as a map of `npm run check`.
-	const rows = text.split("\n").map(tableStep).filter(Boolean);
+	const rows = text
+		.split("\n")
+		.map((line, index) => {
+			const row = tableStep(line);
+			return row ? { ...row, line: index + 1 } : null;
+		})
+		.filter(Boolean);
+	// The table is numbered by position, so the law is "row N names chain step N" — pair by the
+	// printed number, not by array index, or one dropped row silently renames every row below it.
+	const byNumber = new Map(rows.map((row) => [row.row, row]));
 	const mismatch = [];
-	for (let i = 0; i < Math.max(rows.length, steps.length); i++) {
-		const row = rows[i];
-		const step = steps[i];
-		const want = step ? `${step.name}${step.flags ? ` ${step.flags}` : ""}` : "(nothing)";
-		const have = row ? `${row.name}${row.flags ? ` ${row.flags}` : ""}` : "(no row)";
-		if (!row || !step || row.name !== step.name || row.flags !== step.flags)
-			mismatch.push({ row: row ? row.row : i + 1, chain: want, table: have });
+	const extra = [];
+	for (let n = 1; n <= steps.length; n++) {
+		const row = byNumber.get(n);
+		const step = steps[n - 1];
+		if (!sameStep(step, row))
+			mismatch.push({
+				row: n,
+				chain: stepLabel(step),
+				table: row ? stepLabel(row) : "(no row)",
+			});
 	}
+	for (const row of rows)
+		if (row.row > steps.length) extra.push({ row: row.row, table: stepLabel(row) });
+	// Numbering is only a chain map if the numbers ascend with the lines: two rows swapped in place
+	// keep their own numbers and still read as an ordered table.
+	const order = [];
+	for (let i = 1; i < rows.length; i++)
+		if (rows[i].row <= rows[i - 1].row)
+			order.push({ row: rows[i].row, line: rows[i].line, previous: rows[i - 1].row });
 	const known = testBasenames(root);
 	const dead = [];
 	text.split("\n").forEach((line, index) => {
@@ -234,7 +357,15 @@ export function checkGateTable(root = ROOT) {
 			if (!known.has(match[1])) dead.push({ name: match[1], line: index + 1 });
 		}
 	});
-	return { gates: gates.length, missing, dead, mismatch, absent: false };
+	return {
+		gates: steps.filter((step) => step.kind !== "tool").length,
+		missing,
+		dead,
+		mismatch,
+		extra,
+		order,
+		absent: false,
+	};
 }
 
 function main() {
@@ -264,7 +395,9 @@ function main() {
 		report.missing.length === 0 &&
 		gate.missing.length === 0 &&
 		gate.dead.length === 0 &&
-		gate.mismatch.length === 0
+		gate.mismatch.length === 0 &&
+		gate.extra.length === 0 &&
+		gate.order.length === 0
 	) {
 		console.log(
 			`check-doc-commands: ${report.commands} command claim(s) in ${report.pages} live page(s), 0 stale; gate table: ${gate.gates} gate(s), 0 missing, 0 dead, every row the chain step it names`,
@@ -272,10 +405,8 @@ function main() {
 		return 0;
 	}
 	for (const m of report.missing) console.log(`${m.page}:${m.line}: ${m.name}`);
-	for (const name of gate.missing)
-		console.log(
-			`${GATE_TABLE}: the check chain runs scripts/${name}.mjs, but no gate-table row names it`,
-		);
+	for (const label of gate.missing)
+		console.log(`${GATE_TABLE}: the check chain runs \`${label}\`, but no gate-table row names it`);
 	for (const test of gate.dead)
 		console.log(
 			`${GATE_TABLE}:${test.line}: \`${test.name}\` does not exist in ${TEST_TREES.join("/, ")}/`,
@@ -284,8 +415,16 @@ function main() {
 		console.log(
 			`${GATE_TABLE}: row ${m.row} prints \`${m.table}\`, but the check chain's step ${m.row} runs \`${m.chain}\``,
 		);
+	for (const o of gate.order)
+		console.log(
+			`${GATE_TABLE}:${o.line}: row ${o.row} comes after row ${o.previous} — the table is numbered in chain order, one row per step`,
+		);
+	for (const m of gate.extra)
+		console.log(
+			`${GATE_TABLE}: row ${m.row} prints \`${m.table}\`, but the check chain has only ${gate.gates} gate step(s) — delete the row or land the step`,
+		);
 	console.error(
-		`check-doc-commands: ${report.missing.length} stale command claim(s), ${gate.missing.length} gate(s) without a row, ${gate.dead.length} dead test name(s), ${gate.mismatch.length} row(s) that are not the chain step they sit in — repoint each at the command, gate or test that now does the job (rule 7), or mark the line "retired" and say what replaced it`,
+		`check-doc-commands: ${report.missing.length} stale command claim(s), ${gate.missing.length} gate(s) without a row, ${gate.dead.length} dead test name(s), ${gate.mismatch.length + gate.extra.length + gate.order.length} row(s) that are not the chain step they sit in — repoint each at the command, gate or test that now does the job (rule 7), or mark the line "retired" and say what replaced it`,
 	);
 	return 1;
 }

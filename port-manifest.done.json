@@ -441,7 +441,9 @@
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/r1593-charanimations-pulse-rgb.test.js",
 				"packages/engine/test/r1601-avatars-shadows-wingbuff.test.js",
-				"packages/engine/test/r1617-charanim-armour-weapon.test.js"
+				"packages/engine/test/r1617-charanim-armour-weapon.test.js",
+				"packages/engine/test/r1455-parity-log-gaps.test.js",
+				"packages/engine/test/r1674-wave10-lowbatch2.test.js"
 			],
 			"round": 1617,
 			"portPercent": 100
@@ -565,7 +567,8 @@
 			"target": "packages/engine/src/core/DialogHandler.js",
 			"tests": [
 				"packages/engine/test/dialog-handler.test.js",
-				"packages/engine/test/dialog-display.test.js"
+				"packages/engine/test/dialog-display.test.js",
+				"packages/engine/test/boot-dialog.test.js"
 			],
 			"round": 346,
 			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected. CENSUS r863 genuine gaps: GetLocalActorByGlobalID, SetVar. CENSUS CORRECTION r869: SetVar (DialogHandler.cpp:487) is already inlined in setSpeaker/setTarget (dictionary DLG_SPEAKER/DLG_TARGET = InParty, id = getGlobalID). Not a gap. r922 (verified end-to-end): wired at boot (loadDialog→importDialog, emit→host DOM panel, dictionary, gameControl flags); driven by the Interface.cpp:1924–1955 pump port (eng.updateDialogBehaviour). Pinned by boot-dialog.test.js: Imoen tree opens (trigger-filtered options), reply/journal/state advance, textless-FINAL end window, PLAYER1 story gates. BG2 parity: ForceDialogPause=0 → no DF_FREEZE_SCRIPTS (time flows during dialog). r1233: actor targets always call SetSpeakerPicture, including null CopyPortrait results, so an ongoing dialog clears stale portraits (DialogHandler.cpp:422–429).",
@@ -1397,7 +1400,7 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/GUI/TextEdit.js",
 			"round": 1041,
-			"notes": "r985: constructor, length clamp, QueryText, Change and Return/Done dispatch in the model. · r1024: full port — ctor law (TextContainer MIDDLE|LEFT|SINGLE_LINE, white/black, callback, SetMargin(p.y,p.x), Alpha|Numeric flags, container SetEventProxy), silent SetText (clamp + CursorEnd), SetBufferLength, three background MOS refs, SetAlignment, SetFont, DidFocus/DidUnFocus forwarding; OnKeyPress RETURN→Action::Done else container→Action::Change; OnTextInput per-class filter with remaining-buffer slice (space passes: none of alpha/punct/digit). Header comment about container IgnoreEvents does not match the code — port follows the code. Caret sprite comes from CHUImporter GetFrame(curCycle,curFrame). Host verification pending (web fields still on the DOM input mock). · r1029: max wrap — the unsigned-short ctor parameter makes -1 read 65535 (Console.cpp:98 uses it), pinned in gui-console.test.js. · r1041: SetBackground(type) overload ported (stored MOS re-resolved through the loader seam; missing ref is a logged no-op like upstream `if (mos)`). · r1417 (verified): TextEdit.cpp:52–131 re-read against TextEdit.js — OnKeyPress Return→Done/Change interpose, OnTextInput Alpha/Numeric filter (upstream size_t underflow when len>max clamps to full input; the port clamps to 0, unreachable under the SetText/SetBufferLength len≤max invariant — noted), SetText truncation, SetBufferLength shrink-retext, QueryText all match.",
+			"notes": "r985: constructor, length clamp, QueryText, Change and Return/Done dispatch in the model. · r1024: full port — ctor law (TextContainer MIDDLE|LEFT|SINGLE_LINE, white/black, callback, SetMargin(p.y,p.x), Alpha|Numeric flags, container SetEventProxy), silent SetText (clamp + CursorEnd), SetBufferLength, three background MOS refs, SetAlignment, SetFont, DidFocus/DidUnFocus forwarding; OnKeyPress RETURN→Action::Done else container→Action::Change; OnTextInput per-class filter with remaining-buffer slice (space passes: none of alpha/punct/digit). Header comment about container IgnoreEvents does not match the code — port follows the code. Caret sprite comes from CHUImporter GetFrame(curCycle,curFrame). Host verification pending (web fields still on the DOM input mock). · r1029: max wrap — the unsigned-short ctor parameter makes -1 read 65535 (Console.cpp:98 uses it), pinned for Console (Console.cpp:98's 65535) on the Console record; TextEdit's own limbs are in gui-textedit.test.js. · r1041: SetBackground(type) overload ported (stored MOS re-resolved through the loader seam; missing ref is a logged no-op like upstream `if (mos)`). · r1417 (verified): TextEdit.cpp:52–131 re-read against TextEdit.js — OnKeyPress Return→Done/Change interpose, OnTextInput Alpha/Numeric filter (upstream size_t underflow when len>max clamps to full input; the port clamps to 0, unreachable under the SetText/SetBufferLength len≤max invariant — noted), SetText truncation, SetBufferLength shrink-retext, QueryText all match.",
 			"tests": [
 				"packages/engine/test/gui-textedit.test.js",
 				"packages/engine/test/gui-controls.test.js",
@@ -1588,7 +1591,9 @@
 				"packages/engine/test/gui-dictvar.test.js",
 				"packages/engine/test/gui-container-interaction.test.js",
 				"packages/engine/test/gui-dragop.test.js",
-				"packages/engine/test/gui-actionbar-reset.test.js"
+				"packages/engine/test/gui-actionbar-reset.test.js",
+				"packages/engine/test/window-scale-buffer.test.js",
+				"packages/engine/test/gui-window-buffers.test.js"
 			],
 			"target": "packages/engine/src/core/GUI/Window.js",
 			"portPercent": null
@@ -2305,7 +2310,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"notes": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr (batch13-pluginmgr.test.js)",
+			"notes": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr, whose own record and test cover it",
 			"purpose": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr (batch13-pluginmgr.test.js)",
 			"round": 421,
 			"target": "packages/engine/src/core/PluginLoader.js",
@@ -2502,7 +2507,8 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource; search path built by initializeSearchPath (Interface.cpp:328–401) · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js. · r1629 (w7 V6): removed the non-oracle parseWfx/WFX_SIZE/WFX_FLAGS decoder — the oracle only maps IE_WFX_CLASS_ID → \"wfx\" (ResourceManager.cpp:59) and has no WFX reader; WFX files are never opened, as upstream",
 			"target": "packages/engine/src/core/ResourceManager.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1415-resourcemanager-logs.test.js"
 			],
 			"portPercent": 100
 		},
@@ -2516,7 +2522,8 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): RM_* flags + ResourceManager class · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js.",
 			"target": "packages/engine/src/core/ResourceManager.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1415-resourcemanager-logs.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3091,7 +3098,8 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Open/Read/Seek/Clone/OpenFile over PosixFile; Create/Modify fail (no platform write seam yet) · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
 			"target": "packages/engine/src/core/Streams/FileStream.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1385-dropped-error-logs.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3105,7 +3113,8 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): FileStream class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
 			"target": "packages/engine/src/core/Streams/FileStream.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1385-dropped-error-logs.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3180,7 +3189,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): PosixFile class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): PosixFile class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned on the FileStream record (FileStream.cpp:178). PosixFile is the platform read seam (PosixFile.js), exercised only transitively through FileStream, Create/Modify write overloads documented as seam-false.",
 			"round": 924,
 			"target": "packages/engine/src/core/Streams/PosixFile.js",
 			"tests": [
@@ -3254,6 +3263,9 @@
 			"purpose": "platform iconv const-correctness glue (NetBSD/Sun) — replaced by TextDecoder/TextEncoder in Strings/StringConversion.js; boundary contract exercised by batch29-stringconversion.test.js",
 			"round": 421,
 			"target": "packages/engine/src/core/Strings/Iconv.js",
+			"tests": [
+				"packages/engine/test/batch29-stringconversion.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/Strings/String.h": {
@@ -4351,7 +4363,8 @@
 			"round": 924,
 			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1418-dirimporter-dup-log.test.js"
 			],
 			"portPercent": 100
 		},
@@ -4363,7 +4376,8 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1418-dirimporter-dup-log.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): class declarations · r1418 (verified): Open/FindIn/SearchIn/Refresh/HasResource/GetResource re-read against DirectoryImporter.cpp:15–122 — faithful; the Duplicate-files ERROR (:76) was a comment-only guard and is now a real Log, pinned in r1418-dirimporter-dup-log.test.js. Case-insensitive cache (CstrLessCI) emulated by lower-cased Map keys; first-seen display name wins like std::set::emplace.",
@@ -4449,7 +4463,8 @@
 				"packages/engine/test/gui-spellbook-window.test.js",
 				"packages/engine/test/gui-options.test.js",
 				"packages/engine/test/r1523-executestring-sender.test.js",
-				"packages/engine/test/r1599-guicg19-voiceset.test.js"
+				"packages/engine/test/r1599-guicg19-voiceset.test.js",
+				"packages/engine/test/r1720-python-bindings-gui.test.js"
 			],
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
 			"round": 2250,
@@ -4563,7 +4578,8 @@
 			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/key.test.js"
+				"packages/engine/test/key.test.js",
+				"packages/engine/test/r1419-keyimporter-open-logs.test.js"
 			],
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
 			"round": 924,
@@ -4578,7 +4594,8 @@
 			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/key.test.js"
+				"packages/engine/test/key.test.js",
+				"packages/engine/test/r1419-keyimporter-open-logs.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
@@ -4733,6 +4750,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/PROImporter/PROImporter.js",
+			"tests": [
+				"packages/engine/test/boot-combat.test.js"
+			],
 			"notes": " r920: the engine ProjectileMgr contract now exists (packages/engine/src/plugins/PROImporter/PROImporter.js) delegating to the core parsePro decode; boot wires it into ProjectileServer.makeProjectileMgr. Pinned by boot-combat.test.js (synthetic offsets + real ARROW/ARROWEX).",
 			"portPercent": 100
 		},
@@ -5146,7 +5166,8 @@
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Decompress/Compress over the platform inflateSync/deflateSync codec (one window, same bytes) · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
 			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1380-zlib-rule12-logs.test.js"
 			],
 			"round": 924,
 			"portPercent": 100
@@ -5159,7 +5180,8 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
 			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/r1380-zlib-rule12-logs.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): ZLibManager class · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",

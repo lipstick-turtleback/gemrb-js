@@ -59,42 +59,42 @@ five-entry table is applied in the record→`Effect` import
 V2 writes the 8-byte signature (blank in non-3E records), so its fields start
 at `0x08`; V1 has no signature and packs the small fields:
 
-| V1 off | V2 off | Size  | Field                                                                                                                                                     |
-| ------ | ------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0x00   | 0x08   | 2 / 4 | opcode — `fx.ids`/hard-coded id → dispatch (`2` bytes in V1, 4 in V2)                                                                                     |
-| 0x02   | 0x0c   | 1 / 4 | target: **1 self, 2 preset, 3 party, 4–9 the area families** (`FX_TARGET_*`, `Effect.h:20–30`); 0 is `FX_TARGET_UNKNOWN`, normalized to preset            |
-| 0x03   | 0x10   | 1 / 4 | power — spell power for saving throws                                                                                                                     |
-| 0x04   | 0x14   | 4     | parameter1                                                                                                                                                |
-| 0x08   | 0x18   | 4     | parameter2                                                                                                                                                |
-| 0x0c   | 0x1c   | 1 / 2 | timing mode (§2 below); V2 has a second spare word at `0x1e`                                                                                              |
-| 0x0d   | 0x54   | 1 / 4 | resistance flags (`FX_NO_RESIST_NO_DISPEL 0`, `FX_CAN_DISPEL 1`, `FX_NO_RESIST_BYPASS_BOUNCE 4`, `Effect.h:49–55`)                                        |
-| 0x0e   | 0x20   | 4     | duration — **seconds** unless the mode's `0x1000` bit makes it an absolute GameTime, or mode 10 counts ticks                                              |
-| 0x12   | 0x24   | 1 / 2 | probability **max** (the maximum is read first)                                                                                                           |
-| 0x13   | 0x26   | 1 / 2 | probability **min**                                                                                                                                       |
-| 0x14   | 0x28   | 8     | resource (resref); V2 also carries `resource2` at `0x68` and `resource3` at `0x70`                                                                        |
-| 0x1c   | 0x30   | 4     | dice thrown                                                                                                                                               |
-| 0x20   | 0x34   | 4     | dice sides                                                                                                                                                |
-| 0x24   | 0x38   | 4     | saving throw type (bitmask, §"Saving throws")                                                                                                             |
-| 0x28   | 0x3c   | 4     | saving throw modifier (unsigned here, signed at the comparison)                                                                                           |
-| 0x2c   | 0x40   | 2     | IsVariable — the EEs' "Special" field; PST also uses it as an onset override                                                                              |
-| 0x2e   | 0x42   | 2     | save-for-half damage                                                                                                                                      |
-| —      | 0x44   | 4     | primary type — the spell school                                                                                                                           |
-| —      | 0x48   | 4     | unused (GemRB calls it `JeremyIsAnIdiot`)                                                                                                                 |
-| —      | 0x4c   | 4     | minimum affected level                                                                                                                                    |
-| —      | 0x50   | 4     | maximum affected level                                                                                                                                    |
-| —      | 0x58   | 4 × 4 | parameter3…parameter6 (`parameter6` is the apply-time GameTime in ticks)                                                                                  |
-| —      | 0x78   | 4 × 2 | source position (x, y) — the caster's                                                                                                                     |
-| —      | 0x80   | 4 × 2 | effect position (x, y)                                                                                                                                    |
-| —      | 0x88   | 4     | source type: 1 item, 2 spell                                                                                                                              |
-| —      | 0x8c   | 8     | source ref — the item/spell resref                                                                                                                        |
-| —      | 0x94   | 4     | source flags — the spell's own `SF_*` bits; a damage effect from a hostile caster also gets `SF_HOSTILE` 0x400 (`Spell.h:27`, set at `Spell.cpp:233–238`) |
-| —      | 0x98   | 4     | projectile                                                                                                                                                |
-| —      | 0x9c   | 4     | inventory slot (signed; `0xffff` when not an item effect)                                                                                                 |
-| —      | 0xa0   | 32    | variable name (a union with `resource4` in memory)                                                                                                        |
-| —      | 0xc0   | 4     | caster level — dispel-check strength                                                                                                                      |
-| —      | 0xc4   | 4     | first apply (GameTime; re-read as `parameter5` in library mode)                                                                                           |
-| —      | 0xc8   | 4     | secondary type                                                                                                                                            |
-| —      | 0xcc   | 60    | padding, uninterpreted                                                                                                                                    |
+| V1 off | V2 off | Size  | Field                                                                                                                                                                                                                                       |
+| ------ | ------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0x00   | 0x08   | 2 / 4 | opcode — `fx.ids`/hard-coded id → dispatch (`2` bytes in V1, 4 in V2)                                                                                                                                                                       |
+| 0x02   | 0x0c   | 1 / 4 | target: **1 self, 2 preset, 3 party, 4–9 the area families** (`FX_TARGET_*`, `Effect.h:20–30`); 0 is `FX_TARGET_UNKNOWN`, normalized to preset                                                                                              |
+| 0x03   | 0x10   | 1 / 4 | power — spell power for saving throws                                                                                                                                                                                                       |
+| 0x04   | 0x14   | 4     | parameter1                                                                                                                                                                                                                                  |
+| 0x08   | 0x18   | 4     | parameter2                                                                                                                                                                                                                                  |
+| 0x0c   | 0x1c   | 1 / 2 | timing mode (§2 below); V2 has a second spare word at `0x1e`                                                                                                                                                                                |
+| 0x0d   | 0x54   | 1 / 4 | resistance flags (`FX_NO_RESIST_NO_DISPEL 0`, `FX_CAN_DISPEL 1`, `FX_NO_RESIST_BYPASS_BOUNCE 4`, `Effect.h:49–55`)                                                                                                                          |
+| 0x0e   | 0x20   | 4     | duration — **seconds** unless the mode's `0x1000` bit makes it an absolute GameTime, or mode 10 counts ticks                                                                                                                                |
+| 0x12   | 0x24   | 1 / 2 | probability **max** (the maximum is read first)                                                                                                                                                                                             |
+| 0x13   | 0x26   | 1 / 2 | probability **min**                                                                                                                                                                                                                         |
+| 0x14   | 0x28   | 8     | resource (resref); V2 also carries `resource2` at `0x68` and `resource3` at `0x70`                                                                                                                                                          |
+| 0x1c   | 0x30   | 4     | dice thrown                                                                                                                                                                                                                                 |
+| 0x20   | 0x34   | 4     | dice sides                                                                                                                                                                                                                                  |
+| 0x24   | 0x38   | 4     | saving throw type (bitmask, §"Saving throws")                                                                                                                                                                                               |
+| 0x28   | 0x3c   | 4     | saving throw modifier (unsigned here, signed at the comparison)                                                                                                                                                                             |
+| 0x2c   | 0x40   | 2     | IsVariable — the EEs' "Special" field; PST also uses it as an onset override                                                                                                                                                                |
+| 0x2e   | 0x42   | 2     | save-for-half damage                                                                                                                                                                                                                        |
+| —      | 0x44   | 4     | primary type — the spell school                                                                                                                                                                                                             |
+| —      | 0x48   | 4     | `JeremyIsAnIdiot` — no consumer of its own: it is copied and compared as part of an effect's identity (`Effect.cpp:52,106`), and `Effect.h:122` notes real IWD1 data uses it                                                                |
+| —      | 0x4c   | 4     | minimum affected level                                                                                                                                                                                                                      |
+| —      | 0x50   | 4     | maximum affected level                                                                                                                                                                                                                      |
+| —      | 0x58   | 4 × 4 | parameter3…parameter6 (`parameter6` is the apply-time GameTime in ticks)                                                                                                                                                                    |
+| —      | 0x78   | 4 × 2 | source position (x, y) — the caster's                                                                                                                                                                                                       |
+| —      | 0x80   | 4 × 2 | effect position (x, y)                                                                                                                                                                                                                      |
+| —      | 0x88   | 4     | source type: 1 item, 2 spell                                                                                                                                                                                                                |
+| —      | 0x8c   | 8     | source ref — the item/spell resref                                                                                                                                                                                                          |
+| —      | 0x94   | 4     | source flags — the spell's own `SF_*` bits; a damage effect from a hostile caster also gets `SF_HOSTILE` 0x400 (`Spell.h:27`, set at `Spell.cpp:233–238`)                                                                                   |
+| —      | 0x98   | 4     | projectile                                                                                                                                                                                                                                  |
+| —      | 0x9c   | 4     | inventory slot (signed; `0xffff` when not an item effect)                                                                                                                                                                                   |
+| —      | 0xa0   | 32    | variable name — read only when `isVariable` is set **or** the opcode is 187, the `FAKE_VARIABLE_OPCODE` (`EFFImporter.cpp:169–173`); otherwise the reader seeks over the 32 bytes and the name is empty. A union with `resource4` in memory |
+| —      | 0xc0   | 4     | caster level — dispel-check strength                                                                                                                                                                                                        |
+| —      | 0xc4   | 4     | first apply (GameTime; re-read as `parameter5` in library mode)                                                                                                                                                                             |
+| —      | 0xc8   | 4     | secondary type                                                                                                                                                                                                                              |
+| —      | 0xcc   | 60    | padding, uninterpreted                                                                                                                                                                                                                      |
 
 Note the trap the old table fell into: the **in-memory** `Effect` is an
 `ieDword`-aligned struct with four resrefs, but the **record** keeps 8-bit
@@ -109,9 +109,16 @@ plain object per effect (`decodeCreEffect`,
 `packages/engine/src/plugins/EFFImporter/EFFImporter.js`), so the table above is
 the only place the offsets exist; the names it produces (`parameter1`,
 `timingMode`, `isVariable`, …) are the ones quoted throughout this page. Those
-key names are not asserted one by one anywhere: they are pinned transitively,
-because every fixture that reads a field spells the key this page spells, so a
-renamed key fails the fixture that drives it rather than a list test.
+key names are not asserted as a list anywhere. Most of them are pinned
+**transitively**: a fixture that reads a field spells the key this page spells, so
+a renamed key fails the fixture that drives it. Five are not, because no other
+fixture reads them — `unknown2`, `jeremyIsAnIdiot`, `variableRaw`,
+`variableName` and `trailingRaw` — and those five carry their own assertions in
+[`effects.records-standalone.test.js`](../../../tests/magic/effects.records-standalone.test.js):
+the high half of the timing-mode dword at `0x1e` (`EFFImporter.cpp:128–129`), the
+`0x48` dword (`:143`), the 32-byte window the reader parses **or seeks over**
+(`:169–172`), the name it decodes there, and the sixty uninterpreted bytes at
+`0xcc` (`:183`).
 
 ## 2. Timing modes (`core/Effect.h:33-48`)
 

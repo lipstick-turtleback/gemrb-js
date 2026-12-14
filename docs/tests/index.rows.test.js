@@ -11,8 +11,14 @@
  *      name the row's page — unless it is a listed cross-page filing, whose entry says why
  *      and what fix retires it. A stale entry (the mismatch is gone) fails, so an allowance
  *      cannot outlive its defect.
- *   3. **A link text must describe the test**, not repeat "Tests". The four placeholders are
- *      listed with the sentence each row needs; fixing a row means deleting its entry.
+ *   3. **A link text must describe the test**, not repeat "Tests". A placeholder must be listed
+ *      with the sentence the row needs; fixing the row means deleting its entry, so the list
+ *      can only shrink. It is empty today — the four wave-15 placeholders were fixed.
+ *   4. **A symbol a check names must be in the test it links.** Wave 15 found the reach row
+ *      naming `MoveNearer`, which exists nowhere (the helper is `MoveNearerTo`,
+ *      `GSUtils.cpp:1587`); the row read plausibly and the test passed, because nothing
+ *      compared the two. Backticked identifiers and CamelCase words are literal, so they are
+ *      checked literally — no synonym, no substring.
  *
  * Chapter pairing: this pins `docs/tests/README.md`, which is not a mechanics page, so it is
  * filed as `index.*` and pairs with `docs/engine/mechanics/index.md` the way
@@ -170,4 +176,22 @@ test("a link text describes the test, and no placeholder outlives its row", () =
 			`${file}: the placeholder is gone — delete its entry (it should now say: ${sentence})`,
 		);
 	}
+});
+
+test("every symbol a check names appears in the test it links", () => {
+	const misses = [];
+	for (const row of table) {
+		const files = links(row.checks).filter((check) => check.href.endsWith(".test.js"));
+		if (!files.length) continue;
+		const sources = files.map((file) => readFileSync(new URL(file.href, TESTS), "utf8")).join("\n");
+		const tokens = [
+			...[...row.checks.matchAll(/`([^`]+)`/gu)].map((match) => match[1]),
+			...[...row.checks.matchAll(/\b([a-z]+[A-Z][A-Za-z0-9]+)\b/gu)].map((match) => match[1]),
+		].filter((token) => /^[A-Za-z_][\w.:]*$/u.test(token));
+		for (const token of new Set(tokens)) {
+			if (sources.includes(token)) continue;
+			misses.push(`L${row.line}: ${token} (${files.map((file) => file.href).join(", ")})`);
+		}
+	}
+	assert.deepEqual(misses, [], "symbols a check cell names that its tests never mention");
 });
