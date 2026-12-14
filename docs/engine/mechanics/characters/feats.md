@@ -1,6 +1,6 @@
 # Feats — the IE_FEATS bitfield (ported round 292)
 
-[Executable tests](../../../tests/characters/feats.test.js) · [Index wrap](../../../tests/characters/feats.wrap.test.js) · [The BlindFight Dexterity gate](../../../tests/characters/feats.dexterity.test.js) · [The Python spellings](../../../tests/characters/feats.python.test.js)
+[Executable tests](../../../tests/characters/feats.test.js) · [Index wrap](../../../tests/characters/feats.wrap.test.js) · [The BlindFight Dexterity gate](../../../tests/characters/feats.dexterity.test.js) · [The Python spellings](../../../tests/characters/feats.python.test.js) · [The IWD2 save bonuses](../../../tests/characters/feats.saves.test.js)
 
 GemRB: `includes/ie_feats.h` (the `Feat` enum), `core/Scriptable/Actor.cpp`
 `HasFeat` / `SetFeat` / `SetFeatValue` / `GetFeat`. grb-js: `Actor.hasFeat` /
@@ -31,7 +31,7 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
 - **The index is a `uint8_t`.** `Feat` is `enum class Feat : uint8_t` (ie_feats.h:12), and the
   BCS action passes `static_cast<Feat>(parameters->int0Parameter)`
   (`Actions.cpp:6988`) and the Python binding parses straight into a `Feat`
-  variable (`plugins/GUIScript/GUIScript.cpp:10312–10315`), so a value outside 0–255 wraps to its low byte
+  variable (`plugins/GUIScript/GUIScript.cpp:10312–10317`), so a value outside 0–255 wraps to its low byte
   **before** the range check: `-1` is feat 255 and out of range, while `-200` is feat 56 and a real
   feat (word 1, bit 24). A clamp would turn `-200` into a silent no-op. The
   [index-wrap test](../../../tests/characters/feats.wrap.test.js) pins that
@@ -68,7 +68,7 @@ irregular pair and `count = 96`.
   before `:2334`). The feat also gates the concealment reroll in the attack roll
   (`:7516`) and the blindness opcode (`FXOpcodes.cpp:3093`).
 - **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save
-  (`Actor.cpp:3326–3330`, the dwarf's +2 sits at `:3327`), on the
+  (`Actor.cpp:3327–3330`, the dwarf's +2 sits at `:3328`), on the
   `IE_SAVEFORTITUDE` path that classic BG2 does not use.
 
 ## Tests
@@ -81,8 +81,8 @@ The chapter test builds a bare `BaseStats` array and calls the real
 `setFeatValue`'s `featMax` clamp and its `featStats` write, and `getFeat`'s
 "MULTIPLE feat answers its stat, not 1". The engine tests pin the same methods in situ:
 `packages/engine/test/r1543-actor-skill-feat-cluster.test.js` pins `HasFeat`
-(`Actor.cpp:10441–10451`), and `r1856-actor-unmentioned.test.js` pins `SetFeat`
-(`Actor.cpp:9998–10008`) together with the `uint8_t` wrap of the index (found-issues FEAT-1).
+(`Actor.cpp:10442–10450`), and `r1856-actor-unmentioned.test.js` pins `SetFeat`
+(`Actor.cpp:10001–10011`) together with the `uint8_t` wrap of the index (found-issues FEAT-1).
 [The Dexterity-AC sibling](../../../tests/characters/feats.dexterity.test.js) pins
 the BlindFight gate itself: 2e ignores the feat, and 3e restores the Dexterity
 bonus only when the bit is set.

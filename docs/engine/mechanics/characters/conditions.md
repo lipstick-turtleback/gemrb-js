@@ -1,6 +1,6 @@
 # Condition states — stun, hold, panic, feeblemind, web and charm
 
-[Executable tests](../../../tests/characters/conditions.test.js) · [State→script test](../../../tests/characters/conditions.scripts.test.js) · [Charm limb](../../../tests/characters/conditions.charm.test.js) · [Modal states](modal-states.md) · [Stat modifiers](stat-modifiers.md)
+[Executable tests](../../../tests/characters/conditions.test.js) · [State→script test](../../../tests/characters/conditions.scripts.test.js) · [Charm limb](../../../tests/characters/conditions.charm.test.js) · [Immobile gates and sleep](../../../tests/characters/conditions.immobile.test.js) · [Modal states](modal-states.md) · [Stat modifiers](stat-modifiers.md)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_set_stun_state`,
 `fx_cure_stun_state`, `fx_hold_creature`, `fx_cure_hold_state`),
@@ -13,13 +13,13 @@ included: `fxSetStun` / `fxCureStun`, `fxHoldCreature` / `fxHoldCreatureNoIcon` 
 `fxCureHold`, `fxSetPanic` (the flight is `panicFleeCore` in `boot.js`),
 `fxSetFeeblemind` / `fxCureFeeblemind`, `fxSetWeb` and `fxSetCharmed`. The
 IDS gate is `matchIds` in `core/EffectQueue.js`. Charm (op 5,
-`FXOpcodes.cpp:1145–1259`) is refused outright by `SS_BLOODRAGE` or
-`SS_PROTFROMEVIL` (`:1149–1159`) and by a nonzero `Parameter1` that does not
-equal the target's `IE_GENERAL` (`:1161`); it keeps only the newest charm on the
-queue (`countEffects` / `getEffectOrder`, `:1172–1175`) and clears actions on
-first apply only (`:1181`). The EA it writes is not simply "the caster's side":
+`FXOpcodes.cpp:1141–1261`) is refused outright by `SS_BLOODRAGE` or
+`SS_PROTFROMEVIL` (`:1145–1153`) and by a nonzero `Parameter1` that does not
+equal the target's `IE_GENERAL` (`:1155`); it keeps only the newest charm on the
+queue (`countEffects` / `getEffectOrder`, `:1166–1170`) and clears actions on
+first apply only (`:1176`). The EA it writes is not simply "the caster's side":
 two booleans decide it — whether the caster's `IE_EA` is strictly above
-`EA_GOODCUTOFF` (`:1186`, a non-actor caster counts as an enemy) and whether the
+`EA_GOODCUTOFF` (`:1182`, a non-actor caster counts as an enemy at `:1184`) and whether the
 target is `InParty` — giving `EA_CHARMEDPC` / `EA_CHARMED` / `EA_ENEMY` at
 `:1253–1258`. `Parameter2` 1/3 (and 1001/1003) additionally write `EA_ENEMY`
 into the _base_ stat unless the target is in the party (`:1204–1230`), 4/1004
@@ -52,11 +52,16 @@ return FX_APPLIED
 ```
 
 `STATE_STUNNED` (0x8, ie_stats.h:89) is a member of `STATE_STILL`
-(0xc8 = STUNNED|FROZEN|PETRIFIED), which is `Actor::Immobile`'s third limb
-(`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1817–1824`): the
-stunned actor cannot move. It is also auto-hit — inside `PerformAttack` the hit
-check sets `success = true` for an immobile defender before the d20 comparison
-(`Actor.cpp:7565–7573`). Stun does **not** set `STATE_HELPLESS`, so its scripts
+(0xc8 = STUNNED|FROZEN|PETRIFIED), which is `Actor::Immobile`'s third of **four**
+gates (`Actor.cpp:6662–6679`; the port's `immobile()`, `Actor.js:1817–1825`):
+`IE_CASTERHOLD` (`:6664`), `IE_HELD` (`:6667`), `STATE_STILL` (`:6670`) and
+`game->TimeStoppedFor(this)` (`:6674`). `STATE_HELPLESS` is **not** among them,
+which is why the attack roll tests sleep on its own line. The stunned actor
+cannot move. It is also auto-hit — inside `PerformAttack` the hit check sets
+`success = true` for `target->Immobile() || (STATE_ID & STATE_SLEEP)` before the
+d20 comparison (`Actor.cpp:7565–7574`, the sleep disjunct at `:7568`); all four
+`Immobile` gates are pinned by `docs/tests/magic/time-stop.map.test.js` and the
+sleep gap by [the immobile file](../../../tests/characters/conditions.immobile.test.js). Stun does **not** set `STATE_HELPLESS`, so its scripts
 still tick (movement actions fail because it is immobile) — matching upstream,
 where the `Map::UpdateScripts` HELPLESS skip (`Map.cpp:505–512`) does not fire
 for a mere stun.
@@ -77,6 +82,21 @@ The engine's `fxCureStun` does exactly this, plus the upstream `Icon:Display` sw
 
 - The IWD2/EE limbs (bloodrage, eye of fortitude, power-word stun
   `Parameter2 == 2`, `SS_AWAKE`) are ported but dead on BG2 data.
+- **Coverage census (measured 2026-12-14).** `ie_stats.h` declares 49 `STATE_*`
+  names: 42 single-bit names over 32 distinct bits (ten pairs share a bit —
+  `INVISIBLE`/`PST_CURSE` at 0x10, `EXPLODING`/`PST_MIRROR` at 0x100, `HASTED`/`CRIT_PROT` at 0x8000,
+  `SLOWED`/`CRIT_ENH` at 0x10000, `DISEASED`/`DEACTIVATED` at 0x80000,
+  `INVIS2`/`EE_DUPL` at 0x400000, `CHANT`/`DETECT_EVIL` at 0x1000000,
+  `HOLY`/`PST_INVIS` at 0x2000000, `CHANTBAD`/`ANTIMAGIC` at 0x10000000,
+  `MIRROR`/`EMBALM` at 0x40000000) and seven masks (`STILL`, `MINDLESS`,
+  `CANTMOVE`, `CANTSTEAL`, `CANTSEE`, `CANTLISTEN`, `NOSAVE`). Of the 32 bits,
+  **30 are written somewhere in the port** (`stateSet`/`baseStateSet`/
+  `stateCure`/`baseStateCure`/`setBaseBit`) and **two are not**: `STATE_ACID`
+  (0x400) and `STATE_DISEASED`/`STATE_DEACTIVATED` (0x80000, which the port defines
+  but never uses). `STATE_EXPLODING` and `STATE_DETECT_EVIL` are written only under
+  their aliases (`PST_MIRROR`, `CHANT`). The two unwritten bits are PST/IWD
+  death and disease markers with no BG2 producer — do not expect a writer, and
+  do not read a mask as evidence that each of its bits is live.
 
 ## State:Hold, op 175 / State:Hold2, op 185 (`0xaf`/`0xb9`; FXOpcodes.cpp:5346)
 
@@ -95,7 +115,7 @@ held actor cannot move, and the same hit-check bypass (`:7565–7573`) makes it
 auto-hit. Like Stun, Hold does **not** set `STATE_HELPLESS`, so its scripts
 still tick. Both op 175 and op 185 run `fx_hold_creature`.
 
-### `match_ids` (EffectQueue.cpp:180–241) — the IDS-targeting gate
+### `match_ids` (EffectQueue.cpp:180–240) — the IDS-targeting gate
 
 `value == 0` → no restriction (true). Otherwise `table` selects the stat:
 0 faction, 1 team, 2 EA (`ID_Allegiance`), 3 general, 4 race, 5 class, 6 specific,
