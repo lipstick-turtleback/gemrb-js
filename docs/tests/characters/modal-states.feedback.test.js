@@ -14,6 +14,7 @@ import {
 	EffectQueue,
 	FT,
 	GUIColors,
+	IE,
 	Modal,
 	STRING_FLAGS,
 } from "../../../packages/engine/src/index.js";
@@ -24,7 +25,7 @@ const MODAL_STATES = [
 	{ spell: "findtraps", leaving_str: 1011, entering_str: 1012, failed_str: 1013 },
 ];
 
-function actor({ feedback = true, selected = true } = {}) {
+function actor({ feedback = true, selected = true, ...extra } = {}) {
 	const shown = [];
 	const flags = [];
 	const a = new Actor({
@@ -32,6 +33,7 @@ function actor({ feedback = true, selected = true } = {}) {
 		hasFeedback: (type) => feedback && type === FT.MISC,
 		modalStates: MODAL_STATES,
 		resolveEffect: (ref) => (typeof ref === "number" ? ref : -1),
+		...extra,
 	});
 	a.fxqueue = new EffectQueue({ resolveEffect: (ref) => (typeof ref === "number" ? ref : 144) });
 	a.fxqueue.setOwner(a);
@@ -94,4 +96,48 @@ test("EF_ACTION follows State != newstate || newstate != None, not 'the state ch
 	assert.equal(idle.a.Modal.State, Modal.DetectTraps, "an unselected actor still enters");
 	assert.deepEqual(idle.flags, []);
 	assert.equal(idle.shown.length, 0);
+});
+
+test("the entering and failed messages need an extended party and FT_MISC (:8044, :8049)", () => {
+	const mk = (extra = {}) => {
+		const made = actor({ attackRoundSize: 100, ...extra });
+		made.a.applyModal = () => {};
+		made.a.getBardLevel = () => 1;
+		made.a.checkSilenced = () => false;
+		made.a.Modal.State = Modal.BattleSong;
+		made.a.Modal.Spell = "bardsong";
+		made.a.Modal.LastApplyTime = 0;
+		return made;
+	};
+
+	// FirstApply speaks once; BattleSong's fixture row has no repeat_msg, so the next
+	// round is silent even though the modal applies again.
+	const live = mk();
+	live.a.updateModalState(100);
+	assert.equal(live.shown.length, 1, "the entering message is printed on FirstApply");
+	assert.equal(live.shown[0][0], 1002, "ModalStates[BattleSong].entering_str, not the leaving one");
+	assert.equal(live.shown[0][3], STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH);
+	live.a.updateModalState(200);
+	assert.equal(live.shown.length, 1, "FirstApply is spent and repeat_msg is unset");
+
+	// FT_MISC off silences it without stopping the modal.
+	const quiet = mk({ feedback: false });
+	quiet.a.updateModalState(100);
+	assert.equal(quiet.shown.length, 0, "HasFeedback(FT_MISC) gates the entering string");
+
+	// An actor outside the extended party (EA past the familiar cutoff, no party slot)
+	// prints nothing either — the second gate of the same conjunction.
+	const npc = mk();
+	npc.a.Modified[IE.IE_EA] = IE.EA_GOODCUTOFF;
+	npc.a.InParty = 0;
+	npc.a.updateModalState(100);
+	assert.equal(npc.shown.length, 0, "IsInExtendedParty() gates it too");
+
+	// The failed branch: the skill check says no, the state drops, failed_str speaks.
+	const failed = mk();
+	failed.a.getBardLevel = () => 0;
+	failed.a.updateModalState(100);
+	assert.equal(failed.a.Modal.State, Modal.None, "a failed check drops the modal");
+	assert.equal(failed.shown.length, 1, "one failed message");
+	assert.equal(failed.shown[0][0], 1003, "ModalStates[BattleSong].failed_str");
 });

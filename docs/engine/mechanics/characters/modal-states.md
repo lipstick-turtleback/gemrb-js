@@ -78,8 +78,11 @@ the state check, and the TryToHide fumble, the seen-button disable and the
 light-scaled chance — including the wrap above. The
 [enter/leave sibling](../../../tests/characters/modal-states.feedback.test.js)
 pins the part a bare actor cannot show: the `FT_MISC` gate on the leaving
-string (a personalized strref with `SOUND|SPEECH`), and `EF_ACTION`'s exact
-condition — a same-state forced call refreshes the bar, `None → None` does not.
+string (a personalized strref with `SOUND|SPEECH`), `EF_ACTION`'s exact
+condition — a same-state forced call refreshes the bar, `None → None` does not
+— and `UpdateModalState`'s two messages: `FirstApply` speaks once, and
+`IsInExtendedParty()` plus `FT_MISC` gate both the entering and the failed
+string (:8044, :8049).
 
 ## Modal processing law (dug round 280 — UpdateModalState + ApplyModal ported round 282)
 
@@ -107,7 +110,10 @@ Called each tick with gameTime. Order:
    - Modal.Spell empty → warn + set "*"; else if not star →
      ModalSpellSkillCheck() ? ApplyModal(Modal.Spell) + entering feedback
      (repeat_msg || FirstApply, then FirstApply=false) : failed feedback +
-     State=None (:8034–8054).
+     State=None (:8034–8054). Both messages sit behind the same two gates as the
+     leaving one — `IsInExtendedParty()` and `HasFeedback(FT_MISC)` (:8044
+     entering, :8049 failed) — so an NPC modal and a player who turned the
+     message channel off print neither.
    - ResetPartyCommentTimes() (:8058) — the r278 resetCommentTime per PC.
 
 ### ApplyModal (Actor.cpp:8062+)
@@ -156,7 +162,7 @@ BG2 (non-3ed) path:
 4. `seen = SeeAnyOne(true, true)` (:11126) — an enemy sees the hider.
 5. `skill = GetStat(IE_STEALTH)` (BG2; the HAS_HIDE_IN_SHADOWS average of
    IE_HIDEINSHADOWS+IE_STEALTH is EE-only, :11129–11133).
-6. shadowdancer hide-in-plain-sight: `GetThiefLevel() && (IE_KIT & 0xFFFFBFFF)==0x21`
+6. shadowdancer hide-in-plain-sight: `GetThiefLevel() && (BaseStats[IE_KIT] & 0xFFFFBFFF)==0x21`
    (:11136); if seen && !shadow → HideFailed(reason 1) (:11137).
 7. lightness = `GetCurrentArea()->GetLightLevel(Pos)` (0–100, :11143);
    `light_diff = (lightness - ref_lightness)*100/(100-ref_lightness)/2`;
@@ -227,7 +233,7 @@ IE_TURNUNDEADLEVEL (:3688–3695).
 - non-undead (GENERAL ≠ GEN_UNDEAD=4): only a **target** with a paladin level
   can be turned, and only by an evil cleric — `level = GetPaladinLevel()` runs on
   the target (:5413) and `if (!(evilcleric && level)) return;` follows (:5414);
-  at/above that level + TURN_DEATH_LVL_MOD → panic (:5412–5427) — the **death**
+  at/above that level + TURN_DEATH_LVL_MOD → panic (:5412–5426) — the **death**
   margin is this branch's panic threshold; TURN_PANIC_LVL_MOD is never read for a
   non-undead. The turn test pins both halves: a non-undead with no paladin level
   is never touched, and a paladin only panics under an evil cleric.

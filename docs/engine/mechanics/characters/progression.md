@@ -59,7 +59,7 @@ Once an actor meets a threshold in `XPLEVEL`, level-up can apply
 new levels and recalculate HP, saves, THAC0 and lore, plus
 eligible skill, proficiency, spell slot and spell selections.
 `GUIScripts/LUCommon.py:15–142,192–455`,
-`GUIScripts/LevelUp.py:52–277,458–515,603–667`.
+`GUIScripts/LevelUp.py:52–277,458–513,603–665`.
 
 **The multiclass split.** There is one XP pool (`IE_XP`), not one per class: each
 class's level comes from its own `XPLEVEL` row read at `IE_XP // NumClasses`
@@ -81,7 +81,7 @@ mod's) inherits.
 
 **Dual class and high-level abilities.** A dual-class level-up advances only the
 new class (`NumClasses = 1`, `GUIScripts/LUCommon.py:37–42`; the same branch in
-`_SetupLevels` at `:172–183` swaps the level stat when the pair is `IsDualSwap`).
+`_SetupLevels` at `:172–186` swaps the level stat when the pair is `IsDualSwap`).
 The old class is inactive exactly while its level is at or above the reported
 mean (`Actor::IsDualInactive`, `core/Scriptable/Actor.cpp:10782–10792`), so
 reactivation happens when the new class overtakes it. High-level abilities are
@@ -186,7 +186,7 @@ script triggers. `SetReputation` clamps to the requested minimum
 and 200, then synchronizes party actor stats. Reputation affects
 merchant prices and some dialogue. The core also uses event
 modifiers for actions such as attacking or killing innocents.
-`core/Game.cpp:1391–1406`, `core/GameScript/Actions.cpp:4051–4065`,
+`core/Game.cpp:1391–1403`, `core/GameScript/Actions.cpp:4049–4058`,
 `core/GameScript/Triggers.cpp:111–139`,
 `core/Scriptable/Actor.cpp:4485,5705–5710`.
 
@@ -195,7 +195,7 @@ triggers write it, merchant buys and donations read it, `GetReaction`
 (`core/GameScript/GSUtils.js:301`, pinned by `batch71-reaction.test.js`)
 applies the charisma/reputation reaction with upstream's own clamped
 `rmodchr` quirk, and the value rides the GAM in both directions
-(`plugins/GAMImporter/GAMImporter.js:142,:351`) — a save round-trips it and
+(`plugins/GAMImporter/GAMImporter.js:152,:361`) — a save round-trips it and
 the paladin-fall check reacts to it. What stays outside the engine is
 data/script territory: automatic crime consequences and companion barks,
 which the game's own scripts drive. [Store reputation and donations](../items/commerce.md) ·
