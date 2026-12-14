@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Chapter: docs/engine/mechanics/magic/opcode-census.md §3 "Undescribed and unused"
 //
-// §3 states a split of the effects page's **107** undescribed ids against this install's data:
-// 32 never occur, 75 do and carry **882** effect records, and the census's `—` column is therefore
-// 267 rows = 75 + 192 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
+// §3 states a split of the effects page's **106** undescribed ids against this install's data:
+// 31 never occur, 75 do and carry **882** effect records, and the census's `—` column is therefore
+// 262 rows = 75 + 187 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
 // used set and its per-id counts by `opcode-census.test.js`, the 107 by `effects.coverage.test.js`
 // (which greps the mechanics tree for each handler) — but the intersection *was* asserted by
 // nothing, so a count could move and all three pages would still read fine. This file closes that:
-// it reads the 107 literal from the coverage test, intersects it with the census table, and sums.
+// it reads the 106 literal from the coverage test, intersects it with the census table, and sums.
 //
 // Deliberately no install read: the census test already re-derives every `records` cell from
 // `chitin.key`, so this one only has to add the two sets together. The one hard-coded dependency is
@@ -57,10 +57,10 @@ export function undocumented(source = readFileSync(COVERAGE, "utf8")) {
 		.map(Number);
 }
 
-test("the undescribed list is 107 ids, and the 32 never occur in the shipped data", () => {
+test("the undescribed list is 106 ids, and the 31 never occur in the shipped data", () => {
 	const ids = undocumented();
-	assert.equal(ids.length, 107);
-	assert.equal(new Set(ids).size, 107, "no duplicates");
+	assert.equal(ids.length, 106);
+	assert.equal(new Set(ids).size, 106, "no duplicates");
 	const table = rows();
 	const unused = ids.filter((id) => !table.has(id));
 	assert.deepEqual(
@@ -68,10 +68,10 @@ test("the undescribed list is 107 ids, and the 32 never occur in the shipped dat
 		tail(),
 		"the §3 tail is exactly the undescribed ids this install never uses",
 	);
-	assert.equal(unused.length, 32);
+	assert.equal(unused.length, 31);
 });
 
-test("75 of the 107 are used, and they carry 882 effect records", () => {
+test("75 of the 106 are used, and they carry 882 effect records", () => {
 	const table = rows();
 	const used = undocumented().filter((id) => table.has(id));
 	assert.equal(used.length, 75);
@@ -83,13 +83,13 @@ test("75 of the 107 are used, and they carry 882 effect records", () => {
 	assert.match(page, /other 75 are the used half/u);
 });
 
-test("the dash column is 267 rows, which is 75 undescribed plus 192 mentioned", () => {
+test("the dash column is 262 rows, which is 75 undescribed plus 187 mentioned", () => {
 	const table = rows();
 	const derived = [...table.values()].filter((row) => row.derived).length;
-	assert.equal(derived, 26, "the curated `derived in` rows");
+	assert.equal(derived, 31, "the curated `derived in` rows");
 	const dash = table.size - derived;
 	assert.equal(table.size, 293);
-	assert.equal(dash, 267);
-	assert.equal(dash - 76, 191);
-	assert.match(readFileSync(PAGE, "utf8"), /column is therefore 267 rows/u);
+	assert.equal(dash, 262);
+	assert.equal(dash - 75, 187, "75 used-and-undescribed leaves the mentioned-but-not-derived rest");
+	assert.match(readFileSync(PAGE, "utf8"), /column is therefore 262 rows/u);
 });

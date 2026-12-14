@@ -11,7 +11,7 @@ distinct opcodes**; the table below is that set, one row per id, and each id's u
 
 The census of _documentation_ is a different measurement and lives on
 [Effects](effects.md#measured-dispatch-and-documentation-coverage): of the 354 ids the FX table binds
-on this game, 107 have no describing sentence in this tree, and that count is pinned there as a
+on this game, 106 have no describing sentence in this tree, and that count is pinned there as a
 literal. That grep deliberately skips this page: listing an id is not describing it.
 
 Three things this page is **not**:
@@ -125,7 +125,7 @@ Three things this page is **not**:
 | 98  | 0x62  | `State:Regenerating`            | 61      | 45      | —                                                                                                    |
 | 99  | 0x63  | `SpellDurationModifier`         | 1       | 1       | —                                                                                                    |
 | 100 | 0x64  | `Protection:Creature`           | 92      | 15      | —                                                                                                    |
-| 101 | 0x65  | `Protection:Opcode`             | 2329    | 247     | —                                                                                                    |
+| 101 | 0x65  | `Protection:Opcode`             | 2329    | 247     | [effects.md](effects.md#the-protection-setters--opcode-101-206-267-and-324)                          |
 | 102 | 0x66  | `Protection:SpellLevel`         | 287     | 24      | [spell-protection.md](spell-protection.md#op-102-protectionspelllevel-minor-globe--fxopcodescpp3571) |
 | 103 | 0x67  | `ChangeName`                    | 1       | 1       | —                                                                                                    |
 | 104 | 0x68  | `ExperienceModifier`            | 4       | 4       | —                                                                                                    |
@@ -189,7 +189,7 @@ Three things this page is **not**:
 | 169 | 0xa9  | `Icon:Disable`                  | 870     | 137     | [effects.md](effects.md#eight-opcodes-derived-from-the-shipped-data)                                 |
 | 170 | 0xaa  | `DamageAnimation`               | 4       | 4       | —                                                                                                    |
 | 171 | 0xab  | `Spell:Add`                     | 180     | 41      | [effects.md](effects.md#the-next-eight-the-tail-of-the-actionable-list)                              |
-| 172 | 0xac  | `Spell:Remove`                  | 1011    | 66      | —                                                                                                    |
+| 172 | 0xac  | `Spell:Remove`                  | 1011    | 66      | [effects.md](effects.md#spellremove--opcode-172)                                                     |
 | 173 | 0xad  | `PoisonResistanceModifier`      | 104     | 104     | —                                                                                                    |
 | 174 | 0xae  | `PlaySound`                     | 3040    | 727     | [effects.md](effects.md#the-next-six-by-use)                                                         |
 | 175 | 0xaf  | `State:Hold`                    | 42      | 16      | —                                                                                                    |
@@ -211,7 +211,7 @@ Three things this page is **not**:
 | 201 | 0xc9  | `Protection:SpellLevelDec`      | 404     | 8       | —                                                                                                    |
 | 204 | 0xcc  | `Protection:School`             | 111     | 11      | —                                                                                                    |
 | 205 | 0xcd  | `Protection:SecondaryType`      | 23      | 3       | —                                                                                                    |
-| 206 | 0xce  | `Protection:Spell`              | 2346    | 207     | —                                                                                                    |
+| 206 | 0xce  | `Protection:Spell`              | 2346    | 207     | [effects.md](effects.md#the-protection-setters--opcode-101-206-267-and-324)                          |
 | 207 | 0xcf  | `Bounce:Spell`                  | 7       | 2       | —                                                                                                    |
 | 208 | 0xd0  | `MinimumHPModifier`             | 34      | 34      | —                                                                                                    |
 | 209 | 0xd1  | `PowerWordKill`                 | 5       | 5       | —                                                                                                    |
@@ -262,7 +262,7 @@ Three things this page is **not**:
 | 263 | 0x107 | `BackstabModifier`              | 2       | 2       | —                                                                                                    |
 | 264 | 0x108 | `DropWeapon`                    | 1       | 1       | —                                                                                                    |
 | 265 | 0x109 | `ModifyGlobalVariable`          | 33      | 18      | —                                                                                                    |
-| 267 | 0x10b | `Protection:String`             | 2275    | 225     | —                                                                                                    |
+| 267 | 0x10b | `Protection:String`             | 2275    | 225     | [effects.md](effects.md#the-protection-setters--opcode-101-206-267-and-324)                          |
 | 268 | 0x10c | `ExploreModifier`               | 3       | 3       | —                                                                                                    |
 | 269 | 0x10d | `ScreenShake`                   | 14      | 14      | —                                                                                                    |
 | 270 | 0x10e | `Cure:CasterHold`               | 1       | 1       | —                                                                                                    |
@@ -306,7 +306,7 @@ Three things this page is **not**:
 | 318 | 0x13e | `Stat:SetStat`                  | 198     | 63      | [effects.md](effects.md#eight-opcodes-derived-from-the-shipped-data)                                 |
 | 319 | 0x13f | `Usability:ItemUsability`       | 123     | 123     | [effects.md](effects.md#the-next-eight-the-tail-of-the-actionable-list)                              |
 | 321 | 0x141 | `RemoveEffectsByResource`       | 1896    | 151     | [effects.md](effects.md#removealleffectsresref-timing--opcode-321s-selector)                         |
-| 324 | 0x144 | `Protection:Spell3`             | 436     | 70      | —                                                                                                    |
+| 324 | 0x144 | `Protection:Spell3`             | 436     | 70      | [effects.md](effects.md#the-protection-setters--opcode-101-206-267-and-324)                          |
 | 325 | 0x145 | `SaveBonus`                     | 1       | 1       | —                                                                                                    |
 | 326 | 0x146 | `ApplyEffectsList`              | 89      | 20      | [effects.md](effects.md#the-four-that-were-table-only)                                               |
 | 328 | 0x148 | `State:Set`                     | 1182    | 106     | [effects.md](effects.md#eight-opcodes-derived-from-the-shipped-data)                                 |
@@ -325,25 +325,25 @@ Three things this page is **not**:
 
 ## 3. Undescribed and unused
 
-Thirty-two of the 107 undescribed ids never occur in a shipped `SPL `/`ITM ` record on this install
+Thirty-one of the 106 undescribed ids never occur in a shipped `SPL `/`ITM ` record on this install
 — they are reachable only through scripts or other content. They are the tail of the to-do list:
 
 ```
 113, 179, 182, 194, 202, 203, 223, 227,
 229, 237, 245, 246, 262, 266, 274, 279,
 306, 311, 312, 314, 315, 327, 329, 330,
-333, 335, 336, 339, 340, 343, 347, 366
+333, 335, 336, 339, 340, 343, 366
 ```
 
 The other 75 are the used half of the documentation gap and carry 882 effect records between them;
-they appear above with `—`, next to 192 more used ids that the grep counts as mentioned but that no
-section derives. The `—` column is therefore 267 rows — "not derived", not "not described". The
+they appear above with `—`, next to 187 more used ids that the grep counts as mentioned but that no
+section derives. The `—` column is therefore 262 rows — "not derived", not "not described". The
 split is measured, not asserted: the census test re-derives the used set and proves the 32 never
-occur, so the 267-row column and the 192 mentioned-but-not-derived ids follow from the table and the
-26 derived links; the 107 undescribed ids are the literal in
+occur, so the 262-row column and the 187 mentioned-but-not-derived ids follow from the table and the
+31 derived links; the 106 undescribed ids are the literal in
 [`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js), and
 [`opcode-census.split.test.js`](../../../tests/magic/opcode-census.split.test.js) pins the
-intersection — 76 ids, 887 records — so the three numbers cannot drift apart.
+intersection — 75 ids, 882 records — so the three numbers cannot drift apart.
 
 ## 4. Method and what is pinned
 

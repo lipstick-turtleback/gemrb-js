@@ -2826,8 +2826,8 @@ function fxModifyLocalVariable(_o, target, fx) {
 /** Rule-21 guard: no spellbook holds this many memorized copies of one resref. */
 const MAX_DEPLETE_ATTEMPTS = 1024;
 
-// fx_remove_spell (op 0x93 "Spell:Remove", FXOpcodes.cpp:5259) — the poor IE
-// design: an 8-char resource removes only known spells; mode 1/2 deplete.
+// fx_remove_spell (op 0xac/172 "Spell:Remove" on BG2:EE, not the 0x93 Spell:Learn;
+// FXOpcodes.cpp:5259) — the poor IE design: an 8-char resource removes known spells.
 function fxRemoveSpell(_o, target, fx) {
 	const book = target.spellbook ?? target.services.spellbook;
 	switch (fx.Parameter2) {
@@ -3686,8 +3686,8 @@ function fxTurnUndead(owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_resist_spell2 (op 0xce "Protection:Spell2", FXOpcodes.cpp:5901) — IWD
-// targeting; stops the spell on first apply when the resource matches.
+// fx_resist_spell2 (op 0xce/206: "Protection:Spell2" on IWD, "Protection:Spell" on
+// BG2:EE; FXOpcodes.cpp:5901) — IWD targeting; stops the spell when the ref matches.
 function fxResistSpell2(owner, target, fx, ctx) {
 	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
 		return FX_RESULT.NOT_APPLIED;

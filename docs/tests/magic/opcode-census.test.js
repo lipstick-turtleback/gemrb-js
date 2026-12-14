@@ -6,11 +6,11 @@
 //    row for row, so a transposed digit or a dropped row fails here.
 //  - The IDS column must equal `unhardcoded/bg2ee/effects.ids` (the file the FX table binds through,
 //    EffectQueue.cpp:65–119), and the hex column must equal the id.
-//  - The `derived in` column is curated, not grepped: the test pins the exact 26 ids that carry
+//  - The `derived in` column is curated, not grepped: the test pins the exact 31 ids that carry
 //    a link, and checks that every link's target page exists and really contains the heading it
 //    anchors — a link to a section that no longer says it is the failure mode this guards.
-//  - The 32-id tail ("undescribed and unused") is pinned as the set of ids that are both in the
-//    effects page's 108 and absent from this install's data, so the two pages cannot drift apart.
+//  - The 31-id tail ("undescribed and unused") is pinned as the set of ids that are both in the
+//    effects page's 107 and absent from this install's data, so the two pages cannot drift apart.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
@@ -180,6 +180,11 @@ const DERIVED = new Map([
 	[215, "effects.md#playvisualeffect-opcode-215"],
 	[321, "effects.md#removealleffectsresref-timing--opcode-321s-selector"],
 	[177, "effects.md#applyeffect--the-state-machine-effectqueuecpp1127"],
+	[101, "effects.md#the-protection-setters--opcode-101-206-267-and-324"],
+	[206, "effects.md#the-protection-setters--opcode-101-206-267-and-324"],
+	[267, "effects.md#the-protection-setters--opcode-101-206-267-and-324"],
+	[324, "effects.md#the-protection-setters--opcode-101-206-267-and-324"],
+	[172, "effects.md#spellremove--opcode-172"],
 ]);
 
 /** GitHub's anchor rule: lowercase, delete punctuation, hyphens/spaces collapse to one space. */
@@ -213,7 +218,7 @@ test("the IDS-name column is the vendored effects.ids, not a paraphrase", { skip
 	for (const [id, row] of pageRows()) assert.equal(row.name, names.get(id), `${id}: name`);
 });
 
-test("the derived column is curated: 26 ids, each anchored in a section that exists", {
+test("the derived column is curated: 31 ids, each anchored in a section that exists", {
 	skip,
 }, () => {
 	const rows = pageRows();
@@ -240,7 +245,7 @@ test("the derived column is curated: 26 ids, each anchored in a section that exi
 	}
 });
 
-test("the 32-id tail is undescribed *and* unused", { skip }, () => {
+test("the 31-id tail is undescribed *and* unused", { skip }, () => {
 	const page = readFileSync(fileURLToPath(PAGE), "utf8");
 	const block = /## 3\. Undescribed and unused[\s\S]*?```\n([\s\S]*?)```/.exec(page);
 	assert.ok(block, "the tail block exists");
@@ -248,11 +253,11 @@ test("the 32-id tail is undescribed *and* unused", { skip }, () => {
 		.split(/[,\s]+/)
 		.filter(Boolean)
 		.map(Number);
-	assert.equal(tail.length, 32);
-	assert.equal(new Set(tail).size, 32, "no duplicates");
+	assert.equal(tail.length, 31);
+	assert.equal(new Set(tail).size, 31, "no duplicates");
 	for (const id of tail) assert.ok(!measured.counts.has(id), `${id} must not occur in the data`);
-	// 293 rows, 26 derived, so the `—` column is 267 rows — of which the 76 used-and-undescribed
-	// ids are the ones the effects page's 108 counts (108 − 32 unused).
+	// 293 rows, 31 derived, so the `—` column is 262 rows — of which the 75 used-and-undescribed
+	// ids are the ones the effects page's 107 counts (107 − 32 unused).
 	const unDerived = [...pageRows()].filter(([, row]) => row.doc === "—").length;
 	assert.equal(unDerived, 293 - DERIVED.size);
 });

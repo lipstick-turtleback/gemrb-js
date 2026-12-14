@@ -129,20 +129,20 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Magic and effects
 
-| Chapter                                                      | Scope                                                                                                      |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| [Spellcasting](magic/spellcasting.md)                        | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and duration.        |
-| [Spellbook and learning](magic/spellbook-and-learning.md)    | known/memorized books, the learn roll and scribable scrolls                                                |
-| [Casting time](magic/casting-time.md)                        | mental speed and the CastingSpeedModifier cap in how SpellCast computes casting time                       |
-| [Time Stop](magic/time-stop.md)                              | Opcode 231, duration preparation, the actor's immune stat, projectile freeze and expiry                    |
-| [Sequencer and contingency windows](magic/casting-window.md) | GUIMG sequencer and contingency editors, stored-spell confirmation, `CountEffects`                         |
-| [Spell disruption](magic/spell-disruption.md)                | hit/damage disruption, concentration checks                                                                |
-| [Spell protection](magic/spell-protection.md)                | spell-level absorption (op 102), the decrementing twin (op 201), globe overlay markers (op 155/156)        |
-| [Spell cast opcode](magic/spell-cast-opcode.md)              | Spell:Cast (op 146) forced casts via the action bridge                                                     |
-| [Wild surge](magic/wild-surge.md)                            | wild surge roll, wildmag.2da surge table, EFFECT_TAMING opcodes, HandleHardcodedSurge                      |
-| [Effects](magic/effects.md)                                  | effect record, timing modes, queue add and remove, opcode dispatch, the stored-spell and sequencer opcodes |
-| [Projectiles](magic/projectiles.md)                          | PRO decode, travel, impact, cast-through-projectile                                                        |
-| [Opcode census](magic/opcode-census.md)                      | per-opcode usage measured from the shipped SPL/ITM data, with the section that derives each one            |
+| Chapter                                                      | Scope                                                                                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Spellcasting](magic/spellcasting.md)                        | Learning and memorization, cast time, targeting, projectiles, saves, effect stacking, and duration.                                               |
+| [Spellbook and learning](magic/spellbook-and-learning.md)    | known/memorized books, the learn roll and scribable scrolls                                                                                       |
+| [Casting time](magic/casting-time.md)                        | mental speed and the CastingSpeedModifier cap in how SpellCast computes casting time                                                              |
+| [Time Stop](magic/time-stop.md)                              | Opcode 231, duration preparation, the actor's immune stat, projectile freeze and expiry                                                           |
+| [Sequencer and contingency windows](magic/casting-window.md) | GUIMG sequencer and contingency editors, stored-spell confirmation, `CountEffects`                                                                |
+| [Spell disruption](magic/spell-disruption.md)                | hit/damage disruption, concentration checks                                                                                                       |
+| [Spell protection](magic/spell-protection.md)                | spell-level absorption (op 102), the decrementing twin (op 201), globe overlay markers (op 155/156)                                               |
+| [Spell cast opcode](magic/spell-cast-opcode.md)              | Spell:Cast (op 146) forced casts via the action bridge                                                                                            |
+| [Wild surge](magic/wild-surge.md)                            | wild surge roll, wildmag.2da surge table, EFFECT_TAMING opcodes, HandleHardcodedSurge                                                             |
+| [Effects](magic/effects.md)                                  | effect record, timing modes, queue add and remove, opcode dispatch, the protection setters, spell removal, the stored-spell and sequencer opcodes |
+| [Projectiles](magic/projectiles.md)                          | PRO decode, travel, impact, cast-through-projectile                                                                                               |
+| [Opcode census](magic/opcode-census.md)                      | per-opcode usage measured from the shipped SPL/ITM data, with the section that derives each one                                                   |
 
 ### Items and trade
 

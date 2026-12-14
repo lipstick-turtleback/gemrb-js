@@ -1,6 +1,6 @@
 # Effects, stats pipeline, magic item / spell application
 
-[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Item usability](../../../tests/magic/effects.item-usability.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Per-id census page](opcode-census.md) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Contingency effects](../../../tests/magic/effects.contingency.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/effects.test.js) · [Record layout](../../../tests/magic/effects.records.test.js) · [Decode key set](../../../tests/magic/effects.keys.test.js) · [Standalone .eff](../../../tests/magic/effects.records-standalone.test.js) · [Timing tables](../../../tests/magic/effects.timing.test.js) · [SPECIAL_UNDO reversal](../../../tests/magic/effects.undo.test.js) · [Remove-by-resource](../../../tests/magic/effects.remove.test.js) · [Opcode-name parity](../../../tests/magic/effects.names.test.js) · [Opcode coverage](../../../tests/magic/effects.coverage.test.js) · [Documented opcodes](../../../tests/magic/effects.opcodes.test.js) · [Item usability](../../../tests/magic/effects.item-usability.test.js) · [Opcode usage census](../../../tests/magic/effects.usage.bg2ee.test.js) · [Per-id census page](opcode-census.md) · [Spell pipeline](../../../tests/magic/effects.spell-pipeline.test.js) · [Contingency effects](../../../tests/magic/effects.contingency.test.js) · [Protection setters](../../../tests/magic/effects.immune.test.js) · [Protection setters on retail data](../../../tests/magic/effects.immune.bg2ee.test.js) · [Specification](../index.md) · [Spellcasting](spellcasting.md)
 
 Ground truth: `core/Effect.h`, `core/EffectQueue.cpp`,
 `core/Scriptable/Actor.cpp` (`RefreshEffects`), `core/Spellbook.cpp`, `docs/en/Engine/Effects.txt`
@@ -623,11 +623,12 @@ bound names produce 354 ids.
 - **Tests**: **350** of the 354 ids have a fixture that names the handler (345) or the id (298).
   The four that do not: `296 Protection:Animation`, `312 *Crash*`, `317 State:Haste2`,
   `361 CastSpellOnCriticalMiss`.
-- **Docs**: **248** are named on a mechanics page — 119 through their descriptor name, 220 through
-  their id. The other **107** are implemented, dispatched and never described. The per-id census with
+- **Docs**: **248** are named on a mechanics page — 124 through their descriptor name, 221 through
+  their id. The other **106** are implemented, dispatched and never described. The per-id census with
   usage counts is [Opcode census](opcode-census.md), whose own walker splits the undescribed half by
-  shipped-data usage (76 used ids, 887 effect records, 32 never used); the two walks read the same
-  pages with slightly different patterns, which is why their underscribed counts differ by one.
+  shipped-data usage (75 used ids, 882 effect records, 31 never used); that walk reads the same 106
+  ids this paragraph quotes, and [`opcode-census.split.test.js`](../../../tests/magic/opcode-census.split.test.js)
+  re-derives the intersection, so a count that moves on either page fails there rather than ageing.
 
 - **Documented but unimplemented: none.** Only two ids are named numerically on a mechanics page
   without a bound handler — 322 and 446 — and neither is an effect opcode the port owes: 322 is
@@ -802,14 +803,14 @@ op 215 and op 321 on this page's own sections). The six below had no section of 
 (`PlaySound` and `DisplayString` do appear elsewhere, but as the BCS action and as display helpers —
 not as these opcodes):
 
-| id  | BG2:EE | IDS name                 | handler                                                    | fields                                                                                                               | observable effect                                                                                                                                                                                                                                    | use        |
-| --- | ------ | ------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 174 | 0xae   | `PlaySound`              | `fx_playsound` (`FXOpcodes.cpp:5299–5315`)                 | `Resource` = WAV                                                                                                     | a dead target is skipped; otherwise `Play(Resource, Spatial, Hits, target->Pos)`, and `ScreenAction` when there is no target; `FX_NOT_APPLIED`                                                                                                       | 3040 / 727 |
-| 7   | 0x07   | `Color:SetPalette`       | `fx_set_color_gradient` (`FXOpcodes.cpp:1295–1301`)        | `Parameter1` = gradient, `Parameter2` = colour location                                                              | `HackColorEffects` first (`EffectQueue.cpp:2173–2182`): a shield-slot effect whose location nibble is `0x10` is rewritten to `0x20` (off-hand); then `SetColor(Parameter2, Parameter1)`; `FX_APPLIED`                                                | 2537 / 780 |
-| 139 | 0x8b   | `DisplayString`          | `fx_display_string` (`FXOpcodes.cpp:4522–4556`)            | `Parameter1` = strref, `Resource` = `.src` or a 2DA                                                                  | dead → `FX_NOT_APPLIED`; a `.src` list yields a random strref (`IsVariable` plays only its sound block), else a 2DA row supplies it; a live `Protection:DisplayString` with that strref suppresses the text; `DisplayStringName(…, SOUND \| SPEECH)` | 1562 / 338 |
-| 240 | 0xf0   | `Icon:Remove`            | `fx_remove_portrait_icon` (`FXOpcodes.cpp:6951–6955`)      | `Parameter2` = icon                                                                                                  | removes every `Icon:Display` carrying that `Parameter2`; `FX_NOT_APPLIED`                                                                                                                                                                            | 485 / 102  |
-| 12  | 0x0c   | `Damage`                 | `fx_damage` (`FXOpcodes.cpp:1372–1512`)                    | `Parameter1` = amount, `Parameter2` high word = damage type, low two bits = mod type, `Parameter3` = set last hitter | `IsVariable & FistOnly` with an empty fist slot → `FX_ABORT`; `Parameter3` adds the `hitby` trigger and `LastHitter`; 3ED invulnerable targets are skipped; then `Damage(amount, type, caster, modtype, …)`; `FX_NOT_APPLIED`                        | 687 / 273  |
-| 0   | 0x00   | `ACVsDamageTypeModifier` | `fx_ac_vs_damage_type_modifier` (`FXOpcodes.cpp:980–1035`) | `Parameter1` = bonus, `Parameter2` = type bitmask (0 generic, 16 natural AC), `IsVariable` = "ranged only" guard     | `IsVariable` bails out (returning `FX_APPLIED`) when a shield or a two-handed weapon is held; type 0 → `AC.HandleFxBonus` and `FX_PERMANENT`; type 16 → natural AC, `FX_INSERT`; otherwise one `HandleBonus` per bit and `FX_PERMANENT`              | 724 / 324  |
+| id  | BG2:EE | IDS name                 | handler                                                    | fields                                                                                                               | observable effect                                                                                                                                                                                                                                                                                                                                                    | use        |
+| --- | ------ | ------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 174 | 0xae   | `PlaySound`              | `fx_playsound` (`FXOpcodes.cpp:5299–5315`)                 | `Resource` = WAV                                                                                                     | a dead target is skipped; otherwise `Play(Resource, Spatial, Hits, target->Pos)`, and `ScreenAction` when there is no target; `FX_NOT_APPLIED`                                                                                                                                                                                                                       | 3040 / 727 |
+| 7   | 0x07   | `Color:SetPalette`       | `fx_set_color_gradient` (`FXOpcodes.cpp:1295–1301`)        | `Parameter1` = gradient, `Parameter2` = colour location                                                              | `HackColorEffects` first (`EffectQueue.cpp:2173–2182`): a shield-slot effect whose location nibble is `0x10` is rewritten to `0x20` (off-hand); then `SetColor(Parameter2, Parameter1)`; `FX_APPLIED`                                                                                                                                                                | 2537 / 780 |
+| 139 | 0x8b   | `DisplayString`          | `fx_display_string` (`FXOpcodes.cpp:4522–4556`)            | `Parameter1` = strref, `Resource` = `.src` or a 2DA                                                                  | dead → `FX_NOT_APPLIED`; a `.src` list yields a random strref (`IsVariable` plays only its sound block), else a 2DA row supplies it; a live `Protection:String` (267, `FXOpcodes.cpp:830`) holding that strref in `Parameter1` and 0 in `Parameter2` suppresses the text (`:4552`, the same gate as `EffectQueue.cpp:1242`); `DisplayStringName(…, SOUND \| SPEECH)` | 1562 / 338 |
+| 240 | 0xf0   | `Icon:Remove`            | `fx_remove_portrait_icon` (`FXOpcodes.cpp:6951–6955`)      | `Parameter2` = icon                                                                                                  | removes every `Icon:Display` carrying that `Parameter2`; `FX_NOT_APPLIED`                                                                                                                                                                                                                                                                                            | 485 / 102  |
+| 12  | 0x0c   | `Damage`                 | `fx_damage` (`FXOpcodes.cpp:1372–1512`)                    | `Parameter1` = amount, `Parameter2` high word = damage type, low two bits = mod type, `Parameter3` = set last hitter | `IsVariable & FistOnly` with an empty fist slot → `FX_ABORT`; `Parameter3` adds the `hitby` trigger and `LastHitter`; 3ED invulnerable targets are skipped; then `Damage(amount, type, caster, modtype, …)`; `FX_NOT_APPLIED`                                                                                                                                        | 687 / 273  |
+| 0   | 0x00   | `ACVsDamageTypeModifier` | `fx_ac_vs_damage_type_modifier` (`FXOpcodes.cpp:980–1035`) | `Parameter1` = bonus, `Parameter2` = type bitmask (0 generic, 16 natural AC), `IsVariable` = "ranged only" guard     | `IsVariable` bails out (returning `FX_APPLIED`) when a shield or a two-handed weapon is held; type 0 → `AC.HandleFxBonus` and `FX_PERMANENT`; type 16 → natural AC, `FX_INSERT`; otherwise one `HandleBonus` per bit and `FX_PERMANENT`                                                                                                                              | 724 / 324  |
 
 Three notes that the rows cannot carry:
 
@@ -1124,3 +1125,128 @@ duplicate and dictionary arms, and the three dead rows above (a queued `Die()` o
 `SPL ` with a projectile distance — so those rows are pinned by name and number only until a
 `Map`-bearing fixture exists (the missing scene: a `Map` with two actors whose personal-space
 distance is known, and one `SPL ` whose extended header carries a projectile distance).
+
+## The protection setters — opcode 101, 206, 267 and 324
+
+The next four undescribed ids by shipped records are one shape, and a table of their _fields_ would
+mislead: each is a marker whose meaning lives in a consumer, not in its handler. The four handler
+bodies are one-liners (`FXOpcodes.cpp:3565–3569`, `:5890–5898`, `:7332–7336`, `:8216–8262`); the
+behaviour is in the queue scans that read the records (`EffectQueue.cpp:746–761`, `:786–804`,
+`:1241–1246`) and, for op 324, in the IWD ids gate in front of them.
+
+| id  | IDS name            | handler                       | what the handler does                                                            | what reads the record                                               | records / resrefs |
+| --- | ------------------- | ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------- |
+| 101 | `Protection:Opcode` | `fx_protection_opcode`        | `IE_IMMUNITY \|= IMM_OPCODE` (2, `EffectQueue.h:64`); no field is read           | `CheckOpcodeImmunity`, `EffectQueue.cpp:751`                        | 2329 / 247        |
+| 206 | `Protection:Spell`  | `fx_resist_spell`             | resref test; unequal → `IE_IMMUNITY \|= IMM_RESOURCE`, equal → `FX_ABORT`        | the source-resref scan, `EffectQueue.cpp:794`                       | 2346 / 207        |
+| 267 | `Protection:String` | `fx_protection_from_string`   | `fx->Parameter2 = 0`, `FX_APPLIED` — nothing else                                | the display gate, `EffectQueue.cpp:1242` and `FXOpcodes.cpp:4552`   | 2275 / 225        |
+| 324 | `Protection:Spell3` | `fx_resist_spell_and_message` | IWD ids gate → rewrite own opcode to `Protection:Spell2` → resref test → message | the source-resref scan at `EffectQueue.cpp:798`, after that rewrite | 436 / 70          |
+
+**The `IMM_*` bits are a summary, not the mechanism.** Upstream says so itself: "normal immunities;
+usually checked against the opcode directly, ignoring IE_IMMUNITY" (`EffectQueue.h:62`). Nothing in
+`core/` blocks an effect by testing `IE_IMMUNITY`; the only readers are the guardian bit
+(`Triggers.cpp:4151`, `Actor.cpp:7734`) and the any-immunity trigger `HasImmunityEffects`
+(`Triggers.cpp:4169–4177`). Every refusal below is a scan of the target's queue, which is why a
+handler that only sets a bit still has teeth.
+
+**101 — the blocked opcode sits in `Parameter2`.** The gate is
+`HasEffectWithParam(101-ref, fx->Opcode)` (`EffectQueue.cpp:751`), which is `HasOpcodeWithParam`
+(`:1771–1781`) — it matches the record's `Parameter2` (`MATCH_PARAM2`, `:1314`), and only on a live
+timing mode (`IsLive`, `:1300–1304`). `Parameter1` is never read. The shipped data agrees: all
+**2329** BG2:EE records carry `Parameter1 == 0` and **58 distinct `Parameter2`** values (1, 3, 5, 6,
+10, 12, 13, 15, 16, 19, 20, 23, 24, 25, 38, 39, 40, 43, 44, 45, 49, 55, 74, 76, 78, 80, 93, 94, 106,
+109, 115, 116, 126, 128, 134, 135, 137, 151, 154, 157, 158, 165, 168, 175, 185, 209, 210, 211, 213,
+216, 217, 222, 224, 235, 238, 241, 246, 299) — the blocked opcodes. Three consequences worth
+knowing: a hit refuses **that effect** (`FX_NOT_APPLIED` plus a MESSAGE-level log, `:751–753`) and not
+the rest of the spell; there is no self and no `MagicAttack` exemption here (the TODO at `:749` asks
+for one), unlike the level and school scans which both test `!self` and the school scan `!pierce`
+(`:786`, `:813`); and `Protection:Opcode2` is the same handler (`FXOpcodes.cpp:647`) behind a
+**fatal** scan — `FX_ABORT` (`EffectQueue.cpp:755–760`, kept for the totlm `spin166` case) kills the
+whole incoming block rather than one effect, which is the IWD half of the family.
+
+**206 — immunity by source resref, not by parameter.** The scan is
+`HasEffectWithResource(206-ref, fx->SourceRef)` (`:794`), skipped entirely when `SourceRef` is empty
+(`:792`), and it compares the record's `Resource` field with the incoming effect's source,
+case-insensitively over `ResRef`'s 8 characters (`includes/ie_types.h:104`; length first, then
+`strnicmp` — `core/Strings/CString.h:184–190`, `HasOpcodeWithResource` at `EffectQueue.cpp:2069–2079`).
+No parameter participates, and the data shows it: across 2346 records `Parameter1` is `0xFFFFFFFF` in
+1413 of them (an arbitrary actor id in the rest) and `Parameter2` is 0 in 1587. The handler's own `Resource != SourceRef`
+test decides something else — whether _this_ record is the effect of the very spell being protected
+against. Unequal (the normal case) sets the mirror bit and stays applied; equal returns `FX_ABORT`,
+which is how a protection spell stops itself from being resisted (`FXOpcodes.cpp:5896–5897`: "this has effect only
+on first apply, it will stop applying the spell").
+
+**267 — a strref mute, not an effect veto.** The handler's whole body is `fx->Parameter2 = 0`
+(`:7332–7336`), and that assignment is the law: the display gate looks for the pair
+(`Parameter1` = the strref, `Parameter2` = 0) at `EffectQueue.cpp:1242`, and the shipped records carry
+a second value there (216, 45, 23, 5, 78, …) that the handler discards. What it suppresses is the
+effect's **own descriptor string** on first apply (`ed.Strref`, `:1231–1243`), so it silences any
+effect's message, not only `DisplayString` (139) — which reaches the same gate from its own body
+(`FXOpcodes.cpp:4552`) and is where the mass-cure spam guard lives.
+
+**324 — 206 plus a message, and a permanent rewrite.** In order: the IWD ids gate
+`CheckIWDTargeting(Owner, target, Parameter1, Parameter2, fx)` (`:8218–8220`); the record's own
+`Opcode` is replaced by `Protection:Spell2`'s id (`:8224`) so that a record which lingers degrades
+into the plain resref check at `EffectQueue.cpp:798`; the 206 resref test follows, with `FX_APPLIED` on
+the unequal arm (it is that rewrite, not this handler's return, that keeps the protection alive); and
+on the equal arm the resource is resolved to a name — ITM `ItemName`, else SPL `SpellName`, else the
+EE-only 7-character truncation of the resref tried as a spell (`:8233–8254`) — the `RESOURCE` token is
+set and `HCStrings::ResResisted` is shown at the target, and only then `FX_ABORT`. The gate's grammar
+is a 2DA lookup: `Parameter2` indexes the game's `spellprot` table (`gamedata->GetSpellProt(type)`,
+`EffectQueue.cpp:2381`), and a row whose value is `0xffffffff` means "anything", taking the value from
+`Parameter1` (`:2391–2393`). The shipped data uses both halves: 324's `Parameter2` is the row index —
+0, 2, 15, 19, 22, 25, 43, 55, 76, 77, 104, 105, 106, 113 and 144, with row 104 the busiest at 133
+records — and `Parameter1` is the operand (120, 132, 175, 250 …).
+
+The per-game numbering is why these four have to be named rather than numbered:
+`0xce` (206) is `Protection:Spell` in BG2 and BG2:EE (`unhardcoded/bg2ee/effects.ids:208`) but
+`Protection:Spell2` in IWD/HOW/IWD2 (`unhardcoded/iwd/effects.ids:208`); the EEs carry a second,
+differently numbered `Protection:Spell2` record and number `Protection:Spell3` themselves (`:350`,
+`:325`), while IWD gives its own number to `Protection:Spell3` (`unhardcoded/iwd/effects.ids:294`).
+GemRB binds names to numbers through each game's `effects.ids` (`EffectQueue.cpp:65–119`), so one
+handler serves different ids per game and the same id means different handlers — the port mirrors that
+with per-game tables (`packages/engine/src/data/unhardcoded/{bg2,bg2ee,iwd}.js`), which is also why its
+`handlers.js:3689` comment "_op 0xce_ `Protection:Spell2`" is right for IWD and wrong for BG2.
+
+What the display half still cannot show headlessly: the text itself. `DisplayStringName` and
+`DisplayConstantStringName` go through the host's message service, so the pin asserts the _decision_
+(the gate's boolean and the token write) and not the rendered line.
+
+## `Spell:Remove` — opcode 172
+
+`fx_remove_spell` (`FXOpcodes.cpp:5259–5281`) is a spellbook edit, not an effect: it never touches the
+queue and always returns `FX_NOT_APPLIED`, so nothing is left to expire. `Parameter2` picks the arm.
+
+| `Parameter2` | code                                                                          | what it removes                                                                                                                                  | `Parameter1` |
+| ------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| 0 (default)  | `onlyknown = Resource.length() == 8`, then `RemoveSpell(Resource, onlyknown)` | every `knownSpells` entry of that resref, in every book type; the flag decides whether the memorised copies go too (`Spellbook.cpp:429–443`)     | unused       |
+| 1            | `do {} while (HaveSpell(Resource, HS_DEPLETE))`                               | memorised copies, one per iteration, until none is left (`Spellbook.cpp:281–301`); the known list is untouched; at least one attempt always runs | unused       |
+| 2            | `while (fx->Parameter1--) HaveSpell(Resource, HS_DEPLETE)`                    | `Parameter1` memorised copies, or fewer if the book runs out                                                                                     | copies       |
+
+Two traps hide in that table. First, the 8-character test does **not** buy a prefix match: `ResRef`
+compares length before content (`core/Strings/CString.h:184–190`), so a truncated `Resource` (say
+`SPWI30` for `SPWI304`) equals no `SpellResRef` and arm 0 removes nothing at all — the flag only
+chooses whether memorisation follows the known entry. The shipped names are 7 or 8 characters, so both
+policies occur: **950** of the 1011 records carry a 7-character resref (`onlyknown` false — known entry
+and memorisation go) and **61** an 8-character one (the known entry only). Second, arm 2 writes to the persisted effect: the terminating test is
+`fx->Parameter1--`, so the field ends at `0xFFFFFFFF`, and a `Parameter1` of 0 decrements once to
+`0xFFFFFFFF` while removing nothing. `HaveSpell(…, HS_DEPLETE)` spends the first memorised copy whose
+`Flags` is still set (`DepleteSpell`, `Spellbook.cpp:950–957`) — the slot is used up, not deleted.
+
+The shipped data uses arm 0 (977 records), arm 1 (17) and the value 3 (17 records), which is not a
+`case` and therefore falls into `default` — the C++ switch has arms 1 and 2 only, so 3 behaves as 0.
+Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2831–2884`) with one
+deliberate difference: arm 1 is bounded by `countSpells + 1` and a 1024-attempt ceiling (rule 21),
+because upstream's `do {} while` trusts `HaveSpell` to go false; arm 2 keeps the `0xFFFFFFFF`
+residue. Its comment on that function says "_op 0x93_", which is `Spell:Learn` (147);
+`Spell:Remove` is `0xac` (172) — the neighbour's number, not a behavioural defect.
+
+[`effects.immune.test.js`](../../../tests/magic/effects.immune.test.js) drives all five handlers
+through the real FX table and pins the laws above: 101 refuses the effect whose opcode equals the
+record's `Parameter2` and keeps the one that only matches `Parameter1`; the `Protection:Opcode2` scan
+aborts instead; 206's two arms; 267's `Parameter2 = 0` and the display gate it feeds; 324's rewrite,
+its gate and its message decision; 172's three arms, the truncated-resref trap and the `0xFFFFFFFF` residue.
+[`effects.immune.bg2ee.test.js`](../../../tests/magic/effects.immune.bg2ee.test.js) pins the shipped
+shapes — 101's all-zero `Parameter1` with 57 distinct blocked opcodes, 206's unused parameters, 267's
+discarded second value, 324's type/value split and 172's `{0: 977, 1: 17, 3: 17}` histogram over the
+7/8-character split — by
+walking the install's own `chitin.key`, so the prose cannot drift from the data.
