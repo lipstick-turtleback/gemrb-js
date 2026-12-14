@@ -152,25 +152,44 @@ const pageRows = () => {
 	return rows;
 };
 
-/** The sixteen ids the page links, and the section each one belongs to. */
+/** The 26 ids the page links, and the page#anchor each one belongs to (curated, not grepped). */
 const DERIVED = new Map([
-	[142, "eight-opcodes-derived-from-the-shipped-data"],
-	[169, "eight-opcodes-derived-from-the-shipped-data"],
-	[328, "eight-opcodes-derived-from-the-shipped-data"],
-	[318, "eight-opcodes-derived-from-the-shipped-data"],
-	[61, "eight-opcodes-derived-from-the-shipped-data"],
-	[81, "eight-opcodes-derived-from-the-shipped-data"],
-	[161, "eight-opcodes-derived-from-the-shipped-data"],
-	[119, "eight-opcodes-derived-from-the-shipped-data"],
-	[197, "the-next-eight-the-tail-of-the-actionable-list"],
-	[171, "the-next-eight-the-tail-of-the-actionable-list"],
-	[23, "the-next-eight-the-tail-of-the-actionable-list"],
-	[319, "the-next-eight-the-tail-of-the-actionable-list"],
-	[326, "the-next-eight-the-tail-of-the-actionable-list"],
-	[151, "the-next-eight-the-tail-of-the-actionable-list"],
-	[65, "the-next-eight-the-tail-of-the-actionable-list"],
-	[97, "the-next-eight-the-tail-of-the-actionable-list"],
+	[142, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
+	[169, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
+	[328, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
+	[318, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
+	[61, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
+	[81, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
+	[161, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
+	[119, "effects.md#eight-opcodes-derived-from-the-shipped-data"],
+	[171, "effects.md#the-next-eight-the-tail-of-the-actionable-list"],
+	[23, "effects.md#the-next-eight-the-tail-of-the-actionable-list"],
+	[319, "effects.md#the-next-eight-the-tail-of-the-actionable-list"],
+	[197, "effects.md#the-next-eight-the-tail-of-the-actionable-list"],
+	[326, "effects.md#the-four-that-were-table-only"],
+	[151, "effects.md#the-four-that-were-table-only"],
+	[65, "effects.md#the-four-that-were-table-only"],
+	[97, "effects.md#the-four-that-were-table-only"],
+	[174, "effects.md#the-next-six-by-use"],
+	[7, "effects.md#the-next-six-by-use"],
+	[139, "effects.md#the-next-six-by-use"],
+	[240, "effects.md#the-next-six-by-use"],
+	[12, "effects.md#the-next-six-by-use"],
+	[0, "effects.md#the-next-six-by-use"],
+	[102, "spell-protection.md#op-102-protectionspelllevel-minor-globe--fxopcodescpp3571"],
+	[215, "effects.md#playvisualeffect-opcode-215"],
+	[321, "effects.md#removealleffectsresref-timing--opcode-321s-selector"],
+	[177, "effects.md#applyeffect--the-state-machine-effectqueuecpp1127"],
 ]);
+
+/** GitHub's anchor rule: lowercase, delete punctuation, hyphens/spaces collapse to one space. */
+const flatten = (text) =>
+	text
+		.toLowerCase()
+		.replace(/[^a-z0-9 -]/g, "")
+		.replace(/-/g, " ")
+		.trim()
+		.replace(/ +/g, " ");
 
 const measured = skip ? null : await census();
 
@@ -194,7 +213,7 @@ test("the IDS-name column is the vendored effects.ids, not a paraphrase", { skip
 	for (const [id, row] of pageRows()) assert.equal(row.name, names.get(id), `${id}: name`);
 });
 
-test("the derived column is curated: sixteen ids, each anchored in a section that exists", {
+test("the derived column is curated: 26 ids, each anchored in a section that exists", {
 	skip,
 }, () => {
 	const rows = pageRows();
@@ -203,26 +222,21 @@ test("the derived column is curated: sixteen ids, each anchored in a section tha
 		linked.sort((a, b) => a - b),
 		[...DERIVED.keys()].sort((a, b) => a - b),
 	);
-	const effects = readFileSync(
-		fileURLToPath(new URL("../../engine/mechanics/magic/effects.md", import.meta.url)),
-		"utf8",
-	);
-	for (const [id, anchor] of DERIVED) {
+	const MECHANICS = new URL("../../engine/mechanics/magic/", import.meta.url);
+	const cache = new Map();
+	for (const [id, link] of DERIVED) {
 		const cell = rows.get(id).doc;
-		assert.ok(cell.includes(`(effects.md#${anchor})`), `${id}: ${cell}`);
-		const heading = anchor.replace(/-/g, " ");
-		const present = effects
+		assert.ok(cell.includes(`(${link})`), `${id}: ${cell}`);
+		const [file, anchor] = link.split("#");
+		if (!cache.has(file))
+			cache.set(file, readFileSync(fileURLToPath(new URL(file, MECHANICS)), "utf8"));
+		const want = flatten(anchor);
+		const present = cache
+			.get(file)
 			.split("\n")
 			.filter((line) => line.startsWith("#"))
-			.some(
-				(line) =>
-					line
-						.toLowerCase()
-						.replace(/[^a-z0-9 ]/g, "")
-						.trim()
-						.replace(/ +/g, " ") === heading,
-			);
-		assert.ok(present, `${id}: effects.md still has the "${heading}" heading`);
+			.some((line) => flatten(line.replace(/^#+ +/, "")) === want);
+		assert.ok(present, `${id}: ${file} still has the "${want}" heading`);
 	}
 });
 

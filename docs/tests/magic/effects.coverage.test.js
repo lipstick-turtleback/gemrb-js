@@ -161,8 +161,8 @@ test("246 of the 354 ids are named on a mechanics page; 108 are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
-	assert.equal(byName, 118, "a page spells the descriptor name (weak: prose words collide)");
-	assert.equal(byId, 217, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	assert.equal(byName, 119, "a page spells the descriptor name (weak: prose words collide)");
+	assert.equal(byId, 218, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
 	assert.equal(undocumented.length, 108);
 	assert.deepEqual(

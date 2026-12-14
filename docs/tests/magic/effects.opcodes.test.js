@@ -117,6 +117,17 @@ test("Icon:Display is suppressed by a matching Icon:Disable; the Disable does no
 	assert.deepEqual(target.calls.icon, [41], "and never adds an icon of its own");
 });
 
+test("Icon:Remove deletes every Icon:Display with the same Parameter2", () => {
+	const h = table();
+	const removed = [];
+	const target = actor();
+	target.fxqueue.removeAllEffectsWithParam = (opcode, param) => removed.push([opcode, param]);
+	// FXOpcodes.cpp:6951–6955 — the third member of the icon family: 142 adds, 169 disables,
+	// 240 removes the display record outright.
+	assert.equal(h.get("Icon:Remove")(null, target, fx(0, 41)), NOT_APPLIED);
+	assert.deepEqual(removed, [[IDS["Icon:Display"], 41]]);
+});
+
 test("State:Set selects spell state, HoW extstate or nothing, then applies the KAI tail", () => {
 	const target = actor();
 	// fx->IsVariable || RULES_3ED → SetSpellState(P2).
