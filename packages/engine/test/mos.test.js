@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	removeLogWriter,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
 import { parseMos, parseMosSync } from "../src/plugins/MOSImporter/MOSImporter.js";
 
@@ -153,6 +161,46 @@ test("MOS V2 reports truncated tables, missing pages, and rectangles outside the
 	assert.throws(
 		() => invalid.decode(),
 		/PVRZ block exceeds bitmap bounds in mosaic at offset 0x20/,
+	);
+});
+
+test("MOS V2 skips a block that reads outside its PVRZ page, logs it, and keeps the rest", async () => {
+	// PVRZImporter.cpp:107–110 logs "Out-of-bounds access" and returns no sprite; MOSImporter::Blit
+	// then skips that block (MOSImporter.cpp:57–60). IWD:EE's GOPSNDSB reads 0..995 wide from its
+	// 512-wide page 28; the port used to throw and lose the whole background.
+	const page7 = pvrPage([
+		{ color: 0xf800, alpha: 255 },
+		{ color: 0x001f, alpha: 255 },
+	]); // 8 x 4
+	const scheduler = { getBytesSync: () => page7 };
+	const resource = mosV2(4, 2, [
+		[7, 6, 0, 4, 2, 0, 0], // x 6..10 on an 8-wide page: out of bounds
+		[7, 0, 0, 2, 2, 2, 0],
+	]);
+	const lines = [];
+	const writer = {
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	};
+	toggleLogging(true);
+	addLogWriter(writer);
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	let rgba;
+	try {
+		({ rgba } = (await parseMos(resource, { scheduler })).decode());
+	} finally {
+		setMainLogLevel(previous);
+		removeLogWriter(writer);
+	}
+	const gap = [0, 0, 0, 0];
+	const red = [248, 0, 0, 255];
+	assert.deepEqual([...rgba], [gap, gap, red, red, gap, gap, red, red].flat());
+	assert.ok(
+		lines.some((l) => l.includes("Out-of-bounds access") && l.includes("block skipped")),
+		`the skipped block is logged (rule 12) — ${lines.join(" | ")}`,
 	);
 });
 

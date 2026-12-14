@@ -24,6 +24,7 @@ import {
 } from "../src/core/Resources/game-sources.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_PST } from "../src/data/unhardcoded/index.js";
 import { isAnyEE, isPST, isPSTEE } from "../src/GUIScripts/GameCheck.js";
+import { createScrollbarArgs } from "../src/GUIScripts/GUIClasses.js";
 import { GFFlags, MemoryStream, ParseBCS } from "../src/index.js";
 import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
@@ -73,6 +74,9 @@ test("PST:EE: pst's tables, pst's GUI scripts, and the pst + EE GameCheck answer
 	assert.equal(isPSTEE(svc), true);
 	assert.equal(isAnyEE(svc), true, "GameCheck.py:51–52");
 	assert.equal(isPSTEE({ gameType: "pst" }), false);
+	// GUIClasses.py:14–24 has no pstee row; PST:EE ships pst's CGSCRL1 (6 frames), so the port's
+	// own row keeps pst's BAM and default order instead of the demo's absent scrlbar1.
+	assert.deepEqual(createScrollbarArgs(svc), { bam: "CGSCRL1", frames: [0, 1, 2, 3, 4, 5] });
 });
 
 test("PSTEE-1: the override set is only pst/clastext.2da, whose rows cover every pst class", () => {

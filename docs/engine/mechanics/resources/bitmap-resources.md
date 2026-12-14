@@ -19,7 +19,12 @@ window's background flag is set
   source rectangle, then copies whole rows into a zero-filled bitmap. Later
   blocks replace earlier pixels, including their alpha. Uncovered pixels
   stay transparent
-  (`plugins/MOSImporter/MOSImporter.cpp:38–41,47–75,86–110`).
+  (`plugins/MOSImporter/MOSImporter.cpp:38–41,47–75,86–110`). A block whose source rectangle
+  leaves its page gets no sprite: `PVRZImporter::GetSprite2D` logs "Out-of-bounds access"
+  (`PVRZImporter.cpp:107–110`), and the MOS and BAM V2 blits skip only that block
+  (`MOSImporter.cpp:57–60`, `BAMImporter.cpp:213–216`). IWD:EE's `GOPSNDSB` reads up to x = 995
+  from its 512-wide page 28. The port's `PvrzBlockReader` used to throw and lose the whole image;
+  it now logs the block and skips it (EE-CHU-2).
 - The same plugin rule covers the importers' two resource-side dependencies, and neither is a
   per-call service in GemRB:
   - **decompression** — `MOSCV1` (and `BAMCV1`) go through `DecompressStream`
@@ -459,7 +464,9 @@ Callbacks that need `Window.GetControl` must resolve through this owning-window
 contract.
 
 The BG2 and BG2:EE `SBGLOB` template uses `GUISCRCW` cycle zero in frame
-order `0, 1, 2, 3, 5, 4`. ScrollViews copy the template, sharing sprites and
+order `0, 1, 2, 3, 5, 4`. The port's two EE game types have their own rows in that table: `iwdee`
+uses BG2:EE's, and `pstee` uses pst's `CGSCRL1`, which PST:EE ships, in frame order 0–5. Without a
+row, the lookup falls back to the demo's `scrlbar1`, and PST:EE got no template at all (EE-CHU-1). ScrollViews copy the template, sharing sprites and
 keeping their own values and state. The default bar aligns to the right
 edge and resizes with its viewport. Authored bars replace it, and TextArea
 uses the normal font's line height as its step

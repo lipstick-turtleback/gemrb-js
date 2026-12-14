@@ -2,6 +2,17 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-14T15:54Z · CHU window census over the four EE installs
+
+[Audit](archive/audits/audit-ee-chu-census-2026-12-14.md) · `tools/chu-gallery.mjs` and `tools/chu-interact.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.
+
+EE-CHU-1 (PST:EE's default scrollbar) and EE-CHU-2 (an out-of-page MOS V2 block) are fixed and in
+the [verification history](found-issues-archive.md). Verified clean, do not re-audit: every window
+renders and every control is created and takes input in all four games. The "missing BAM" and
+"Couldn't find MOS" lines name art absent from those installs, and upstream keeps the image-less
+button too (`CHUImporter.cpp:88–93`). The "missing text strref" lines are empty TLK entries. No
+row is open.
+
 ## 2026-12-14T15:16Z · Resource-parser census over the four EE installs
 
 [Audit](archive/audits/audit-ee-resource-census-2026-12-14.md) · `scripts/ee-census.mjs` over BG2:EE, BG:EE, IWD:EE and PST:EE.

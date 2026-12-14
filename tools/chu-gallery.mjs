@@ -42,7 +42,9 @@ import {
 const args = parseArgs(process.argv.slice(2), {
 	out: "grb-tmp/chu-gallery",
 	size: "1024x768",
-	"no-sheets": false,
+	// parseArgs camel-cases flag names, so `--no-sheets` arrives as `noSheets`; reading
+	// args["no-sheets"] meant the flag never took effect.
+	noSheets: false,
 });
 const outDir = resolve(String(args.out));
 const [screenW, screenH] = String(args.size).split("x").map(Number);
@@ -108,7 +110,7 @@ for (const pack of packs) {
 			await writeOut(resolve(outDir, pack, file), encodePng(rgba, w, h));
 			row.png = `${pack}/${file}`;
 			row.rendered = { w, h };
-			if (!args["no-sheets"]) tiles.push({ rgba, w, h });
+			if (!args.noSheets) tiles.push({ rgba, w, h });
 			rendered++;
 			console.log(`${pack} window ${record.windowId} (${w}x${h}) -> ${row.png}`);
 			win.close();
