@@ -70,15 +70,15 @@ GemRB `core/GameScript/GameScript.h:80,254,337`, `core/GameScript/GameScript.cpp
 
 Follow `core/Scriptable/Scriptable.cpp:187–274,276–369`, `core/GameScript/GameScript.cpp:1859–1927,2067–2093` and `core/GameScript/Actions.cpp:6553–6575`.
 
-| Boundary                                                          | Effect on pending events                                                                                                                               |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Waiting for the stagger phase or rejected by the early death gate | No scan and no force-bit consumption here.                                                                                                             |
-| Eligible phase                                                    | A force request sets needsUpdate and clears the force bit. Offscreen inhibition or charm can still prevent evaluation.                                 |
-| Entering ExecuteScript                                            | A nonempty list sets TriggerCountdown to 5. Reset IdleTicks, clear JUSTDIED and decrement a positive countdown. The slot loop sees 4 when newly armed. |
-| Script gate rejects the pass                                      | Keep the entries unless a specific path clears them. The countdown can already have changed.                                                           |
-| Actor OverrideActions succeeds                                    | Clear all entries and return before the slot loop.                                                                                                     |
-| Ordinary slot loop                                                | Accumulate changed by OR over script Update return values. Stop on done. Clear the entire list only when changed is true.                              |
-| SetNoOneOnTrigger                                                 | Explicitly empty the named or sending region’s list and reset nearby actors’ trap state under that action’s filters.                                   |
+| Boundary                                                              | Effect on pending events                                                                                                                                                                     |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Waiting for the stagger phase or rejected by the early death gate     | No scan and no force-bit consumption here.                                                                                                                                                   |
+| Eligible phase                                                        | A force request sets needsUpdate and clears the force bit. Offscreen inhibition or charm can still prevent evaluation.                                                                       |
+| Entering the script pass (`TickScripting` arms, `ExecuteScript` runs) | A nonempty list sets TriggerCountdown to 5. Reset IdleTicks, clear JUSTDIED and decrement a positive countdown. The slot loop sees 4 when newly armed (`:264–271`, then the call at `:273`). |
+| Script gate rejects the pass                                          | Keep the entries unless a specific path clears them. The countdown can already have changed.                                                                                                 |
+| Actor OverrideActions succeeds                                        | Clear all entries and return before the slot loop.                                                                                                                                           |
+| Ordinary slot loop                                                    | Accumulate changed by OR over script Update return values. Stop on done. Clear the entire list only when changed is true.                                                                    |
+| SetNoOneOnTrigger                                                     | Explicitly empty the named or sending region’s list and reset nearby actors’ trap state under that action’s filters.                                                                         |
 
 Done and changed are separate. A noninterruptible busy sender or a busy sender matching its running block can set done while returning false. If no previous slot reported change, events survive. A normal completed response returns true. Continue can carry execution into later blocks and slots. A clear at loop exit also discards events appended to this same list by immediate actions before the clear. A queued action that generates an event afterwards leaves it for a later pass.
 
@@ -101,7 +101,11 @@ NearInfinity `src/org/infinity/resource/bcs/BcsTrigger.java:21–28,121,365` and
 
 Read indexed ACTION, OBJECT, TRIGGER and SVTRIOBJ resources through [KEY and BIFF](../resources/resource-archives.md) and [IDS line parsing](../resources/ids-symbols.md). Use physical line boundaries when recognizing a number followed by a symbol. A whitespace pattern allowed to span lines can pair the standalone 50 with the first opcode, losing AttackedBy. Count distinct masked IDs before discarding unlinked handlers.
 
-The BG2 demo, BG:EE, BG2:EE and IWD:EE each gave **60 distinct masked saved IDs**, with the same decoded SHA-256 prefix `1bd0a4c327`. The leading 50 is not a row limit. All four bind SendTrigger at decimal 62 and LastTrigger at decimal 17. All four have the following raw trigger numbers.
+The BG2 demo, BG:EE, BG2:EE and IWD:EE each gave **60 distinct masked saved IDs**, with the same decoded SHA-256 prefix `1bd0a4c327`. The leading 50 is not a row limit. `SendTrigger` and `LastTrigger` bind in other
+tables: `SendTrigger` is **ACTION.IDS 62** and `LastTrigger` is **OBJECT.IDS 17** in
+all four installs, and **neither name occurs in `svtriobj.ids` at all** — its row 62
+is `ReactionLT` and its row 17 is `HPGT`, which is why the two tables must not be
+conflated. All four have the following raw trigger numbers.
 
 | Present in SVTRIOBJ                             | Absent from SVTRIOBJ                                            |
 | ----------------------------------------------- | --------------------------------------------------------------- |

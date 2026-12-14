@@ -29,10 +29,11 @@ function build({
 	object = "IDS",
 	instant = "IDS",
 	gemact = null,
+	gemtrig = null,
 	links = {},
 	layout = LAYOUT,
 } = {}) {
-	const source = { trigger, action, object, instant, gemact };
+	const source = { trigger, action, object, instant, gemact, gemtrig };
 	const symbols = new Map();
 	for (const [name, text] of Object.entries(source)) {
 		if (text !== null) symbols.set(name, parseIds(text, name));
@@ -185,4 +186,62 @@ test("identifier fields need full equality, unlike opcode names", () => {
 	const prefix = build({ layout: layout("gen") });
 	assert.equal(prefix.layout.idTargets[0], undefined);
 	assert.ok(prefix.logs.some(([, message]) => message.includes("Couldn't assign ids target: gen")));
+});
+
+test("a null registration blocks nothing, warns nothing, and frees the slot", () => {
+	// GameScript.cpp:1409–1418 — FindLink returns the *entry* for a table row whose
+	// function is NULL (`{ "nexttriggerobject", NULL, 0 }`, :305). Upstream stores the
+	// null and does not push the row into the missing list, so `triggers[i]` stays
+	// falsy and the next row with the same id binds; no "couldn't assign" line is due.
+	const late = () => 1;
+	// Alone, the row binds the null and is silent: upstream never pushes it into the
+	// missing list, so no "couldn't assign" line is due (the mutant that drops the null
+	// bind reports one).
+	const solo = build({ action: "IDS\n12 Marker()", links: { actions: [["marker", null]] } });
+	assert.equal(solo.runtime.actions[12], null);
+	assert.ok(
+		!solo.logs.some(([, message]) => message.toLowerCase().includes("marker")),
+		JSON.stringify(solo.logs),
+	);
+	// With a second spelling at the same id, the null leaves the slot free and the next
+	// row binds it — and still nothing is logged for the first row.
+	const bound = build({
+		action: "IDS\n12 Marker()\n12 Real()",
+		links: {
+			actions: [
+				["marker", null],
+				["real", late],
+			],
+		},
+	});
+	assert.equal(bound.runtime.actions[12], late);
+	assert.ok(
+		!bound.logs.some(([, message]) => message.toLowerCase().includes("marker")),
+		JSON.stringify(bound.logs),
+	);
+	// Positive control: a name with no registration at all reaches the missing list and
+	// does warn, so the silence above is the null-entry rule and not a dropped message.
+	const lonely = build({ action: "IDS\n13 Ghost()", links: { actions: [["real", late]] } });
+	assert.equal(lonely.runtime.actions[13], undefined);
+	assert.ok(
+		lonely.logs.some(
+			([level, message]) =>
+				level === "warning" && message.includes("Couldn't assign function to action: 13 ghost()"),
+		),
+		JSON.stringify(lonely.logs),
+	);
+});
+
+test("NextTriggerObject records the masked GEMTRIG id before the function check", () => {
+	// GameScript.cpp:1592,1601–1606 — SetupOverrideTriggers resets the marker, masks the
+	// row, and compares the whole prototype string with stricmp *before* FindLink, so a
+	// null registration (:305) still records its id.
+	const marker = build({ gemtrig: "IDS\n16512 NextTriggerObject(O:Object*)" });
+	assert.equal(marker.nextTriggerObjectID, 16512 & 0x3fff);
+	assert.equal(marker.runtime.triggers[16512 & 0x3fff], null);
+	// The compare is the whole prototype: another argument list is not the marker.
+	const spelling = build({ gemtrig: "IDS\n225 NextTriggerObject(O:Object)" });
+	assert.equal(spelling.nextTriggerObjectID, 0);
+	// A fresh run starts from zero, so the marker cannot leak between profiles.
+	assert.equal(build({ gemtrig: "IDS\n226 Nothing()" }).nextTriggerObjectID, 0);
 });
