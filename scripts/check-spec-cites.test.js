@@ -19,6 +19,7 @@ import {
 	indexOracle,
 	indexPort,
 	JS_CITE,
+	quoteCued,
 	RATCHET,
 	ratchetErrors,
 	resolves,
@@ -343,4 +344,21 @@ test("the history ratchet allows the log's measured count and fails above it", (
 	assert.equal(over.length, 1);
 	assert.match(over[0], /has 4 unresolvable cite\(s\), above its ratchet of 3/u);
 	assert.deepEqual(ratchetErrors([{ file: "docs/engine/mechanics/x.md" }], ratchet), []);
+});
+
+test("a ratchet allowance is only for a cite that says what it quotes", () => {
+	// The difference between a budget for history and slack for typos: `decisions.md` records past
+	// defects on purpose, so its three allowances must each name the fault.
+	assert.equal(
+		quoteCued("a right number with a wrong file, three times"),
+		true,
+		"a line that names the fault spends an allowance",
+	);
+	assert.equal(quoteCued("a planted out-of-range line"), true);
+	assert.equal(quoteCued("the row cited it as `GameScript.cpp:3703–3708`"), false);
+	assert.equal(
+		quoteCued("the constructor is at Game.cpp:12"),
+		false,
+		"a plain sloppy cite is a defect, never history",
+	);
 });

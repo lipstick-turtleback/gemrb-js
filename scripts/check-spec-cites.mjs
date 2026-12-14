@@ -78,6 +78,21 @@ export const SCAN_DIRS = [
 export const RATCHET = new Map([["docs/engine/decisions.md", 3]]);
 
 /**
+ * The words that make a cite a **quotation of a defect** rather than a defect. A ratcheted line
+ * spends one of its file's allowances only when it says what the cited number is doing there — the
+ * three in `decisions.md` all name the fault ("a wrong file", "planted", "a right number with a wrong
+ * file"). A sloppy cite that says nothing of the kind fails even inside the allowance, which is the
+ * difference between a budget for history and slack for typos.
+ */
+export const QUOTE_CUE =
+	/\b(?:wrong|planted|mutant|quoted?|refuted?|unresolvable|does not resolve)\b/iu;
+
+/** Does this line name the defect its cite is quoting? */
+export function quoteCued(line) {
+	return QUOTE_CUE.test(line);
+}
+
+/**
  * The ratchet's own law: a history file may sit at its allowance or below it, never above.
  * @param {{file: string}[]} problems the measured unresolvable cites
  * @param {Map<string, number>} [ratchet] allowance per file
@@ -286,14 +301,28 @@ function main() {
 		problems.push(...specProblems(text, roots, relative(ROOT, path)));
 	}
 	const ratcheted = problems.filter((problem) => RATCHET.has(problem.file));
-	const hard = problems.filter((problem) => !RATCHET.has(problem.file));
+	// A ratcheted line must say what the cite is doing there (see `QUOTE_CUE`); one that does not is
+	// a plain defect and never spends an allowance.
+	const quiet = [];
+	for (const problem of ratcheted) {
+		let line = "";
+		try {
+			line = readFileSync(join(ROOT, problem.file), "utf8").split("\n")[problem.line - 1] ?? "";
+		} catch {
+			line = "";
+		}
+		if (!quoteCued(line)) quiet.push({ ...problem, reason: "no quotation cue on the line" });
+	}
+	const cued = ratcheted.filter((problem) => !quiet.includes(problem));
+	const hard = [...problems.filter((problem) => !RATCHET.has(problem.file)), ...quiet];
 	console.log(
 		`check-spec-cites: ${cites} cite(s) (${portCites} JavaScript) in ${files.length} spec files, ${hard.length} unresolvable` +
 			(ratcheted.length ? `, ${ratcheted.length} on a ratchet` : ""),
 	);
 	for (const problem of problems) {
+		const why = problem.reason ? ` — ${problem.reason}` : "";
 		console.error(
-			`  ${problem.file}:${problem.line}: ${problem.cite} does not resolve against ${searched}`,
+			`  ${problem.file}:${problem.line}: ${problem.cite} does not resolve against ${searched}${why}`,
 		);
 	}
 	let failed = false;
@@ -301,7 +330,7 @@ function main() {
 		console.error("A spec cite must be resolvable: the specs are read as the law, not as history.");
 		failed = true;
 	}
-	for (const error of ratchetErrors(ratcheted)) {
+	for (const error of ratchetErrors(cued)) {
 		console.error(`check-spec-cites: ${error}`);
 		failed = true;
 	}
