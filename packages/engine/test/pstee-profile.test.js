@@ -18,6 +18,7 @@ import {
 } from "../src/core/Resources/game-sources.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_PST } from "../src/data/unhardcoded/index.js";
 import { isAnyEE, isPST, isPSTEE } from "../src/GUIScripts/GameCheck.js";
+import { MemoryStream, ParseBCS } from "../src/index.js";
 import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
@@ -45,8 +46,8 @@ test("PST:EE: engine_mode 3 selects pstee (its engine.lua:2)", () => {
 test("PST:EE: pst's tables, pst's GUI scripts, and the pst + EE GameCheck answers", () => {
 	assert.equal(UNHARDCODED_BY_TYPE.pstee["classes.2da"], UNHARDCODED_PST["classes.2da"]);
 	for (const name of Object.keys(UNHARDCODED_PST)) {
-		// PSTEE-6 adapts gemrb.ini and effects.ids; PSTEE-14 adapts gemprjtl.ids.
-		if (["gemrb.ini", "effects.ids", "gemprjtl.ids"].includes(name)) continue;
+		// PSTEE-6 adapts gemrb.ini and effects.ids; PSTEE-14 gemprjtl.ids, PSTEE-4 script.2da.
+		if (["gemrb.ini", "effects.ids", "gemprjtl.ids", "script.2da"].includes(name)) continue;
 		assert.equal(UNHARDCODED_BY_TYPE.pstee[name], UNHARDCODED_PST[name], name);
 	}
 	assert.deepEqual(
@@ -166,6 +167,56 @@ test("PSTEE-6/11: gemrb.ini is pst's with the four EE keys", () => {
 	]) {
 		assert.equal(key(pstee, name), key(pst, name), `${name} stays pst's`);
 	}
+});
+
+// The ParseBCS layout a script.2da selects (GameScript.cpp:1666–1696).
+function bcsLayout(text) {
+	const t = parse2da(text);
+	const at = (row) => Number(t.rowValues[t.rowNames.indexOf(row)][0]);
+	return {
+		objectIDSCount: at("OBJECT_IDS_COUNT"),
+		maxObjectNesting: at("MAX_OBJECT_NESTING"),
+		extraParametersCount: at("EXTRA_PARAMETERS_COUNT"),
+		hasAdditionalRect: at("ADDITIONAL_RECT") !== 0,
+		hasTriggerPoint: at("TRIGGER_POINT") !== 0,
+	};
+}
+
+test("PSTEE-4: pstee reads PST:EE's BG2-layout compiled scripts (audit-pstee-script-objects)", () => {
+	assert.equal(UNHARDCODED_BY_TYPE.pstee["script.2da"], UNHARDCODED_BG2EE["script.2da"]);
+	// The shapes every PST:EE BCS uses: 7 IDS fields (ea general race class specific gender
+	// alignmen) + 5 filters, no rect; triggers without classic PST's [x,y] point.
+	const object = '2 9 59 0 107 0 0 0 0 0 0 0 "Dhall"OB';
+	const trigger = [
+		"TR",
+		'16399 0 0 0 0 "LOCALSsome_var" "" OB',
+		'0 0 0 0 0 0 0 0 0 0 0 0 ""OB',
+		"TR",
+	];
+	const read = (layout) => {
+		const messages = [];
+		const parser = new ParseBCS({ ...layout, log: (level, m) => messages.push(m) });
+		const o = parser.decodeObject(object);
+		const t = parser.readTrigger(
+			new MemoryStream("t.bcs", new TextEncoder().encode(trigger.join("\r\n"))),
+		);
+		return { o, t, messages };
+	};
+	const ee = read(bcsLayout(UNHARDCODED_BY_TYPE.pstee["script.2da"]));
+	assert.deepEqual(
+		ee.o.objectFields.slice(0, 7),
+		[2, 9, 59, 0, 107, 0, 0],
+		"ea general race class specific",
+	);
+	assert.equal(ee.o.objectName, "Dhall");
+	assert.equal(ee.t.string0Parameter, "localssome_var");
+	assert.deepEqual(ee.messages, []);
+	// Classic pst's table on the same lines: fields shift and the trigger strings are lost.
+	const classic = read(bcsLayout(UNHARDCODED_PST["script.2da"]));
+	// 9 fields are read where 7 are present: the first two filters are swallowed as gender/align.
+	assert.deepEqual(classic.o.objectFields.slice(0, 9), [2, 9, 59, 0, 107, 0, 0, 0, 0]);
+	assert.equal(classic.t.string0Parameter, "", "the [x,y] scan stops at the quote");
+	assert.ok(classic.messages.some((m) => m.includes("confused parsing object")));
 });
 
 test("PSTEE-14: gemprjtl drops the 50 rows PST:EE ships its own .PRO for, and nothing else", () => {

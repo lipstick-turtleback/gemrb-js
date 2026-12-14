@@ -131,6 +131,12 @@ export const UNHARDCODED_PSTEE = Object.freeze({
 	"gemrb.ini": psteeGemrbIni(UNHARDCODED_PST["gemrb.ini"]),
 	"effects.ids": psteeEffectsIds(UNHARDCODED_BG2EE["effects.ids"]),
 	"gemprjtl.ids": psteeGemprjtl(UNHARDCODED_PST["gemprjtl.ids"]),
+	// PSTEE-4 (audit-pstee-script-objects-2026-12-14.md): PST:EE's compiled scripts use the BG2/EE
+	// layout. All 133 236 object lines hold 7 IDS fields in BG2's order (ea general race class
+	// specific gender alignmen) plus 5 filters and no rectangle, and no trigger line carries
+	// classic PST's [x,y] point. pst's table (9 fields, ADDITIONAL_RECT, TRIGGER_POINT) shifted every
+	// field and dropped every trigger string (GameScript.cpp:1666–1696, ParseBCS.cpp:48–124).
+	"script.2da": UNHARDCODED_BG2EE["script.2da"],
 });
 
 /**
