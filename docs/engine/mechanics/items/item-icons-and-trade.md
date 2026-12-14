@@ -1,6 +1,6 @@
 # Inventory, item icons & the trade view
 
-[Executable tests](../../../tests/items/item-icons-and-trade.test.js) · [Inventory](inventory.md) · [Containers](../world/containers.md)
+[Executable tests](../../../tests/items/item-icons-and-trade.test.js) · [The fixed-width string trim](../../../tests/items/item-icons-and-trade.trim.test.js) · [Inventory](inventory.md) · [Containers](../world/containers.md)
 
 Canonical implementation: `packages/engine/src/plugins/ITMImporter/ITMImporter.js`,
 `packages/engine/src/core/Item.js` and `packages/engine/src/core/Inventory.js`;
@@ -13,7 +13,7 @@ and the view. The retired sim and Preact host notes are
 
 ## ITM V1 header layout (what the parser reads)
 
-`plugins/ITMImporter/ITMImporter.cpp:130–182` (verified against IESDP):
+`plugins/ITMImporter/ITMImporter.cpp:130–186` (verified against IESDP):
 
 | offset  | field                    | note                                  |
 | ------- | ------------------------ | ------------------------------------- |
@@ -38,8 +38,9 @@ flags/weight/price from the `ReplacementItem` region (the offsets the
 summary of the V2 layout lists first); the corrected V1 offsets above are
 locked by `itm-real-disc.test.js` (SW1H20: icon `ISW1H20`, weight 4, price
 55, stackAmount 1 — real BG2 disc). Fixed-width strings stop at the first NUL,
-then right-trim space, tab, carriage return and newline (`DataStream.h:36,
-142–146`; `CString.h:211–214`). Case is preserved.
+then right-trim space, tab, carriage return and newline: `ReadResRef` (`DataStream.h:36`) calls
+`ReadRTrimString` (`:142–146`), whose `RTrim` (`String.h:89–98`) drops the `WHITESPACE_STRING`
+set `"\n\t\r "` (`String.h:21–22`). Case is preserved.
 
 ### Table-backed item fields
 
@@ -63,13 +64,16 @@ in `packages/engine/test/itm-real-disc.test.js`.
 
 ## Item icons: BAM V1 carries its own palette
 
-`Item::GetIconBitmap` (`GameScript/Item.cpp`) renders frame 0 of the BAM
-named by the ITM `inventoryIcon` field. Palette law, as dug:
+The engine has no `Item::GetIconBitmap`: `ItemDragOp` builds the drag cursor from
+`gamedata->GetAnySprite(item->ItemIcon, -1, 1)` with a `GetBAMSprite(..., -1, 0)` fallback for the
+frame-0 BAM (`Interface.cpp:183–189`), and `GemRB_Button_SetItemIcon` serves the same field
+(`GUIScript.cpp:6471`); the ITM member is `Item::ItemIcon` (`Item.h:192`). Palette law, as dug:
 
-- `BamV1` embeds a 256×4-byte palette in the BAM file itself
-  (`core/BAMImporter/BAMResource.cpp`; the engine decodes it in
-  `plugins/BAMImporter/BAMImporter.js` — `Palette.fromBGRA` of 1024 bytes
-  at `paletteOffset`); V2 points at the global palette instead.
+- A V1 BAM embeds a 256×4-byte palette in the file itself: `BAMImporter::Import`
+  (`plugins/BAMImporter/BAMImporter.cpp:20`) reads the V1 `PaletteOffset` dword at `:62–66` and seeks
+  it at `:105–121` (`MakeHolder<Palette>`, `Palette::Colors`, `CopyColors`); the engine decodes it in
+  `plugins/BAMImporter/BAMImporter.js` — `Palette.fromBGRA` of 1024 bytes at `paletteOffset`. V2
+  points at the global palette instead (`:100–102`).
 - The BG2 demo disc ships **zero `.pal` files** (find-verified), and the
   `extensions` map of `ResourceManager.cpp:19–62` has no "pal" entry — there is
   no engine path that could load a separate palette here. So `Bam.decodeFrame(0)`
@@ -86,8 +90,8 @@ passes (the slot matrix landed with the first equip port, decisions.md
 2026-11-08; round 77 fixed the row domain and killed "equipping any items
 seems to not work at all"):
 
-- **Row NAME = slot index.** `InitSlotTypes` does `i = strtounsigned(rowname);
-slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
+- **Row NAME = slot index.** `Interface::InitItemTypes` does `i = strtounsigned(rowname);
+slotTypes[row].slot = i` (`Interface.cpp:2740–2744`) — the 2DA row name, not
   its file position, addresses `slotTypes[]`. BG2 demo truth (first dump-pinned by the
   retired sim's `equip-real-disc.test.js`): 0 amulet (mask 32), 1 armor (2), 2 belt (64),
   3 boots (128), 4 cloak (1024), 5 gauntlets (8), 6 helmet (1), 7/8 rings
@@ -103,7 +107,7 @@ slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
 - **col4 EFFECT drives band dispatch** (`Interface.cpp:2761–2780`,
   `SLOT_EFFECT_*` in `Interface.h:220–227`: NONE 0, ITEM 1, FIST 2, MAGIC 3,
   MELEE 4, MISSILE 5, LEFT 6).
-- **AUTOEQUIP walk** (`Inventory.cpp:610–652`): scans slot types in file
+- **AUTOEQUIP walk** (`Inventory.cpp:632–654`, the tail of `AddSlotItem`): scans slot types in file
   order, skips MAGIC-effect rows (:636) **and inventory-band rows** — the
   mask −1 trap: BG2 rows 18–33 match every item, so without the skip an
   auto-equip lands in the backpack — the port's own exclusion is the band test
@@ -113,7 +117,7 @@ slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
   disc-pinned: a 1H sword autoequips **slot 9** (off-hand) before the 35–38
   quick-weapon band; `POTN54` lands **row 15** because BG2's POTIONS ITEMTYPE
   row carries the Item bit — GemRB's own result, not our invention.
-- **WhyCantEquip subset** (`Inventory.cpp:2017–2062`): two-handed items
+- **WhyCantEquip subset** (`Inventory.cpp:2017–2065`): two-handed items
   refuse the LEFT slot; `CanUseShieldSlot` (`:2002–2015`) blocks an occupied
   off-hand and an off-hand holding a two-handed item. The two-handed /
   not-offhand flags are read from the slot's `CREItem` flags
@@ -130,7 +134,7 @@ the engine ports `IsSlotBlocked`, `MagicSlotEquipped` and
 ## Item-type slot rules and equipment queries (round 1241, verified)
 
 `ItemTypeTable` owns the item-type half of `Interface::InitItemTypes`
-(`core/Interface.cpp:2676–2727`). Each `itemtype.2da` column sets one slot bit;
+(`core/Interface.cpp:2676–2728`). Each `itemtype.2da` column sets one slot bit;
 the matrix is capped at 32 columns and every row also gets `SLOT_INVENTORY`.
 Weapon rows default to critical range 20 and multiplier 2; other rows default
 to zero. Optional `itemdata.2da` rows override failure, range, multiplier and
@@ -140,7 +144,7 @@ ignored.
 - `GetArmorFailure`, `GetShieldFailure`, `GetArmorPenalty` and
   `GetShieldPenalty` return the requested field only when the row carries the
   matching armor/shield bit; otherwise they return 0
-  (`Interface.cpp:2869–2903`).
+  (`Interface.cpp:2870–2904`).
 - `GetCriticalMultiplier` and `GetCriticalRange` likewise require `SLOT_WEAPON`,
   falling back to 2 and 20 for non-weapons and out-of-range types
   (`Interface.cpp:2906–2922`). `CheckItemType` is the direct matrix intersection
@@ -167,7 +171,7 @@ unchanged.
 `GetItemPointer` is private (`Inventory.h:364`). It sets the slot-item out
 parameter from the runtime slot, then returns the loaded item or null when
 the slot is empty, the resref is empty or the item load fails
-(`Inventory.cpp:64–72`). The lookup callers use the slot item when a load
+(`Inventory.cpp:66–72`). The lookup callers use the slot item when a load
 succeeds. The faithful JS helper returns a `{ creItem, item }` pair on success
 and `null` for misses. Successful callers return the acquired cache
 reference after inspecting the header.
@@ -176,28 +180,28 @@ reference after inspecting the header.
   including both ends. It inspects item header zero and takes the first
   `ProjectileQualifier` that intersects the requested mask. The return value
   is the relative equipped code `slot - SLOT_MELEE`, or `IW_NO_EQUIPPED`
-  on a miss (`Inventory.cpp:1090–1113`).
+  on a miss (`Inventory.cpp:1095–1113`).
 - `FindTypedRangedWeapon` returns `SLOT_FIST` for type zero or a miss. It
   scans the melee slot interval in ascending order and picks the first ranged
   weapon header with an intersecting qualifier and either a bow attack type
   or a projectile attack type with zero charges. Its result is the absolute
-  slot (`Inventory.cpp:1141–1164`).
+  slot (`Inventory.cpp:1142–1164`).
 - `FindSlotRangedWeapon` casts its slot to a signed integer for the comparison
   against `SLOT_MELEE`. A slot at or above that bound or an unavailable item
   returns `SLOT_FIST`. Otherwise it passes the ranged header's qualifier
   (zero for a missing header) to `FindTypedRangedWeapon`. `FindRangedWeapon`
   returns `SLOT_FIST` when `Equipped` is nonnegative and otherwise feeds
-  `GetEquippedSlot()` to `FindSlotRangedWeapon` (`Inventory.cpp:1115–1138`).
+  `GetEquippedSlot()` to `FindSlotRangedWeapon` (`Inventory.cpp:1117–1138`).
 
 Ammo quick-slot validation releases the item lookup after checking
 the matching launcher and before resetting the slot to fists. Off-hand
 classification releases its item after checking whether it fits a
 weapon slot. Fist and magic slots skip classification
-(`Actor.cpp:6102–6135,6363–6394`).
+(`Actor.cpp:6102–6134,6363–6386`).
 
 **Why ammo equipped codes are negative (BG2 slot numbering).** The slot
 indices come from `slottype.2da`'s row names, dispatched by the EFFECT column
-(`Interface.cpp:2771–2800`; `SLOT_EFFECT_FIST=2 / MAGIC=3 / MELEE=4 /
+(`Interface.cpp:2769–2800`; `SLOT_EFFECT_FIST=2 / MAGIC=3 / MELEE=4 /
 MISSILE=5`, `Interface.h:222–225`). In BG2 (`unhardcoded/bg2/slottype.2da`)
 the quiver slots are rows **11–14** (EFFECT 5) while the melee weapon slots are
 rows **35–38** (EFFECT 4); fist is row 10, magic row 34. Because the quivers
@@ -260,7 +264,7 @@ inventory slot. The quiver picker uses the mapped slot-table row when
 calling the shared drag and drop actions. It uses the native slot to
 read the item, tooltip and stack count. A slot table may map its rows to
 different native slots (`ActionsWindow.py:130–204`,
-`GUIScript.cpp:8993–9050,9220–9615`, `Interface.cpp:2803–2820`).
+`GUIScript.cpp:8993–9033,9220–9615`, `Interface.cpp:2803–2819`).
 
 ## Activating and charging an item
 
@@ -347,8 +351,8 @@ on close. Portrait presses pick the single inventory owner. With an item on
 the cursor, pressing the portrait instead tries to place it into that party
 member's backpack. The owner stays selected so the distance check compares the
 giver and recipient. Different areas and distances beyond
-`MAX_DRAGGING_DISTANCE` refuse the exchange. (`GUIScripts/GUICommonWindows.py:120–243,295–326`,
-`GUIScripts/InventoryCommon.py:161–171`, `plugins/GUIScript/GUIScript.cpp:9443–9502`.)
+`MAX_DRAGGING_DISTANCE` refuse the exchange. (`GUIScripts/GUICommonWindows.py:112–242,295–326`,
+`GUIScripts/InventoryCommon.py:161–171`, `plugins/GUIScript/GUIScript.cpp:9443–9613`.)
 
 Click an item and then a destination, or drag between slots. Inventory buttons
 map through `slottype.2da` and keep the dragged `CREItem` in the engine until
@@ -377,7 +381,7 @@ For a stack, Shift-click opens the quantity
 editor in window 4, with a default of half the stack. Confirming lifts the
 specified count. Multi-ability items use window 6 and refresh the weapon
 cache after changing the quick-slot header. The details window can
-use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–214,376–553,571–603,671–750,872–877,953–959,1032–1071`,
+use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–214,369–552,571–603,671–750,872–877,953–958,1032–1071`,
 `plugins/GUIScript/GUIScript.cpp:10899–10919`.)
 
 Dropping onto an eligible bag deposits into its STO, subject to capacity,
@@ -386,9 +390,9 @@ item category, and self-containment checks. Open Container loads the authored
 items in without changing gold, then use Done or Escape to return to
 Inventory. Right-click opens item details and double-click edits how many
 stock entries to take. Finite stock keeps the exact remainder after a partial
-transfer. (`GUIScripts/InventoryCommon.py:117–137`,
-`GUIScripts/GUISTORE.py:111–165,282–433,1050–1063,1097–1108,1300–1385`,
-`plugins/GUIScript/GUIScript.cpp:7206–7289,7496–7594`,
+transfer. (`GUIScripts/InventoryCommon.py:118–137`,
+`GUIScripts/GUISTORE.py:111–164,282–433,1050–1063,1097–1108,1300–1385`,
+`plugins/GUIScript/GUIScript.cpp:7206–7289,7493–7603`,
 `core/Store.cpp:270–313`.)
 
 ## Sanitization and KillSlot law (round 1220, verified)
@@ -513,7 +517,7 @@ law it reads (stock, quote, eligibility, steal) is pinned in
 the row projection itself is host-shaped and stays an honest gap.
 
 The merchant's Identify service pages through occupied backpack slots
-(`GUISTORE.py:520–531`, `GUIScript.cpp:8993–9050`). Selecting a row
+(`GUISTORE.py:520–531`, `GUIScript.cpp:8993–9033`). Selecting a row
 and opening its details both use the visible row plus the scroll offset.
 Applying the offset to details corrects the missing offset in
 `GUISTORE.py:1488–1496`. Identify checks the total fee before charging.

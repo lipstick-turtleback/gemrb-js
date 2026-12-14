@@ -1,6 +1,6 @@
 # Message-window HUD law (win12 / win3, CHU + GUI scripts)
 
-[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Message queue + action bar](../../../tests/interface/message-window-and-action-bar.queue.test.js) · [Stock window maps](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js) · [IWD2 slot shift](../../../tests/interface/message-window-and-action-bar.iwd2.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
+[Executable tests](../../../tests/interface/message-window-and-action-bar.test.js) · [Message queue + action bar](../../../tests/interface/message-window-and-action-bar.queue.test.js) · [Stock window maps](../../../tests/interface/message-window-and-action-bar.bg2ee.test.js) · [IWD2 slot shift](../../../tests/interface/message-window-and-action-bar.iwd2.test.js) · [What a missing seam logs](../../../tests/interface/message-window-and-action-bar.seams.test.js) · [Window drawing](window-drawing.md) · [Control drawing](control-drawing.md) · [Gap: a live dialogue resize](#gap-a-live-dialogue-resize)
 
 The bottom message window (`GUIWxxx` win 12) and its action bar (win 3) are
 authored CHU windows sized and repositioned by the ported GUI scripts. This
@@ -160,7 +160,7 @@ trim are pinned by [the queue test](../../../tests/interface/message-window-and-
 Win 3 is a twelve-slot action row: `GUIBT_COUNT = 12` (`GUIScripts/ActionsWindow.py:26`) and
 the buttons are controls **0–11** (`EmptyControls` hides `range(GUIBT_COUNT)`, `:41–43`;
 `SetupFormation` re-labels the same twelve, `:62–68`). IWD2 merges the portrait and action
-windows, so every loop there starts at `ActionBarControlOffset = 6` (`:21–23`) and the slots
+windows, so every loop there starts at `ActionBarControlOffset = 6` (`ActionsWindow.py:22–24`) and the slots
 are controls 6–17.
 
 Around the row: control **62** is the clock (`OpenActionsWindowControls`,
@@ -330,6 +330,24 @@ control-status bit — there is no per-window visibility API in play.
   `HasResource(bg, RES_MOS)`; `isAnyEE` = `eng.isEE` (`GameCheck.IsAnyEE`).
 - Pane canvas = per-pane `Video` display; the host's `video.resize()` on
   canvas growth is our seam for `ResizeSDLViewport` (see display resize law).
+
+Every seam above is optional on the facade, and an absent one is a **log line with a named
+cause**, never a silent `undefined`:
+
+| missing or failing         | the port's line (owner, level)                                                      | upstream behaviour it replaces                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `hasResource` absent       | `GUI` ERROR `MWinBG: the facade has no GemRB.HasResource; <name> is unprovable`     | `MessageWindow.py:108` calls `GemRB.HasResource`; a `None` return is not caught |
+| both probes miss           | `GUI` ERROR `MWinBG: cannot find message window background for <pack>`              | `RuntimeError` (`:112–113`)                                                     |
+| `getSprite` absent or null | `GUI` ERROR `MWinBG: <name> was found but did not decode`                           | `GetSprite(bg, -1, 0, 0, 1)["h"]` raises (:119–121)                             |
+| pack outside the ladder    | `GUI` ERROR `MWinBG: unexpected window pack <pack>`                                 | `ValueError("Unexpected window pack")` (`:108–110`)                             |
+| no sprite at `SetMWSize`   | `GUI` WARNING `SetMWSize <size>: no message-window background for <pack>`           | `SetBackground(None)`: the pane draws no art                                    |
+| no window at load          | `MessageWindow` ERROR `OnLoad: no mounted MSGWIN and no way to load GUIW window 12` | `LoadWindow(25, 12)` returning nothing leaves the HUD without a pane            |
+
+The `hasResource` line is the rule-13 one: a facade that forgets the seam cannot fall back to a
+BAM of the same stem, because the probe is for `RES_MOS` (`MessageWindow.py:108`); the lookup
+fails, the single retry fails, and the pane keeps its authored height instead of showing the
+wrong art. All six lines, with their order and levels, are pinned verbatim in
+[the seam test](../../../tests/interface/message-window-and-action-bar.seams.test.js).
 
 ## Gap: a live dialogue resize
 

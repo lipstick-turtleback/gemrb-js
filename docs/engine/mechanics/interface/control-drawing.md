@@ -1,11 +1,52 @@
 # GUI control draw laws — Button, ScrollBar, GUIAnimation
 
-[Executable tests](../../../tests/interface/control-drawing.test.js) · [Picture clipping](../../../tests/interface/control-drawing.clipping.test.js) · [Button art through the real video seam](../../../tests/interface/control-drawing.btnpic.test.js) · [Stock BG2:EE options windows](../../../tests/interface/control-drawing.bg2ee.test.js) · [Window drawing](window-drawing.md) · [Fonts](fonts.md)
+[Executable tests](../../../tests/interface/control-drawing.test.js) · [Picture clipping](../../../tests/interface/control-drawing.clipping.test.js) · [Button art through the real video seam](../../../tests/interface/control-drawing.btnpic.test.js) · [Stock BG2:EE options windows](../../../tests/interface/control-drawing.bg2ee.test.js) · [The control census](../../../tests/interface/control-drawing.census.test.js) · [The minimap draw](../../../tests/interface/control-drawing.minimap.test.js) · [Window drawing](window-drawing.md) · [Fonts](fonts.md)
 
 Behavioral law for the engine-drawn CHU controls that paint themselves via
 `Video` (the r1018 slice of the pivot; see
 [window-drawing.md](window-drawing.md) for the `View::Draw` chain they plug
 into). Ported r1018; pinned by `packages/engine/test/gui-button-draw.test.js`.
+
+## The control census — twelve constants, seven CHU arms, nine self-drawing classes
+
+Three lists get confused with each other, and the page only ever treated part of one:
+
+- The engine names **twelve** `ControlType` constants (`core/GUI/Control.h:13–24`, mirrored
+  name-for-name in `core/GUI/Control.js`). Eleven are real; `IE_GUI_INVALID` (255) is the
+  not-a-control value.
+- The CHU importer builds **seven** of them — `CHUImporter.cpp:439–462`: `IE_GUI_BUTTON`,
+  `IE_GUI_PROGRESSBAR`, `IE_GUI_SLIDER`, `IE_GUI_EDIT`, `IE_GUI_TEXTAREA`, `IE_GUI_LABEL`,
+  `IE_GUI_SCROLLBAR`. Anything else in a CHU reaches the `default:` arm and is reported as
+  `Log(ERROR, "CHUImporter", "Control Not Supported")` (`:461`); `IE_GUI_WORLDMAP` (8),
+  `IE_GUI_MAP` (9), `IE_GUI_CONSOLE` (10) and `IE_GUI_VIEW` (254) are never authored in a CHU,
+  they are created in code (the world map window, the minimap window, the console, the
+  scrollbar proxies). The port's importer keeps the same seven arms in the same order
+  (`packages/engine/src/plugins/CHUImporter/CHUImporter.js:131–224`, the type table at
+  `:55–63`, `IE_GUI_EDIT` spelled `CHU_CONTROL.TEXTEDIT`).
+- **Nine** classes override `DrawSelf`: Button, Label, Progressbar, ScrollBar, Slider, TextArea,
+  MapControl, WorldMapControl and GameControl. `TextEdit` has none at all — its text is a
+  `TextContainer` subview (`TextEdit.cpp:16–33`) — and `Console` is a `TextEdit` subclass
+  (`Console.h:32`), so it has none either.
+
+| `ControlType`        | value | CHU arm | class             | `DrawSelf`                   | law on                                                            |
+| -------------------- | ----: | :-----: | ----------------- | ---------------------------- | ----------------------------------------------------------------- |
+| `IE_GUI_BUTTON`      |     0 |   yes   | `Button`          | `Button.cpp:107–241`         | this page                                                         |
+| `IE_GUI_PROGRESSBAR` |     1 |   yes   | `Progressbar`     | `Progressbar.cpp:33–65`      | this page                                                         |
+| `IE_GUI_SLIDER`      |     2 |   yes   | `Slider`          | `Slider.cpp:22–36`           | this page                                                         |
+| `IE_GUI_EDIT`        |     3 |   yes   | `TextEdit`        | none                         | this page                                                         |
+| `IE_GUI_TEXTAREA`    |     5 |   yes   | `TextArea`        | `TextArea.cpp:245–250`       | [window drawing](window-drawing.md#textarea--scrollview)          |
+| `IE_GUI_LABEL`       |     6 |   yes   | `Label`           | `Label.cpp:25–33`            | this page                                                         |
+| `IE_GUI_SCROLLBAR`   |     7 |   yes   | `ScrollBar`       | `ScrollBar.cpp:114–157`      | this page                                                         |
+| `IE_GUI_WORLDMAP`    |     8 |   no    | `WorldMapControl` | `WorldMapControl.cpp:69–162` | [world map](../world/worldmap.md)                                 |
+| `IE_GUI_MAP`         |     9 |   no    | `MapControl`      | `MapControl.cpp:139–198`     | this page, below                                                  |
+| `IE_GUI_CONSOLE`     |    10 |   no    | `Console`         | none (`TextEdit` subclass)   | [TextEdit](#the-other-controls-label-progressbar-slider-textedit) |
+| `IE_GUI_VIEW`        |   254 |   no    | `ScrollView`      | none                         | [window drawing](window-drawing.md)                               |
+| `IE_GUI_INVALID`     |   255 |   no    | —                 | —                            | —                                                                 |
+
+All three lists are compared with the port's in
+[the census test](../../../tests/interface/control-drawing.census.test.js), which also draws
+the minimap below through a recording video seam: a dropped importer arm, a changed
+`ControlType` value or a lost `drawSelf` fails there rather than in a screenshot.
 
 ## GUIAnimation (core/GUI/GUIAnimation.cpp:9–82, GUIAnimation.h:17–126)
 
@@ -215,6 +256,38 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
   (`SetMargin(top = p.y, right = p.x)`, mirrored to bottom/left). Its background
   MOS is another `View::SetBackground` hand-off (`:126–138`), so the chrome is
   the view's background blit and the text is the container's own draw.
+
+## MapControl::DrawSelf — the minimap (MapControl.cpp:139–198)
+
+The minimap window's control is a `MapControl` (`IE_GUI_MAP`, created in code, never from a
+CHU — see the census above). `WillDraw` (`:100–120`) refreshes the area and centres the small
+map: `mosRgn = origin + (frame.w/2 − mos.w/2, frame.h/2 − mos.h/2)`, or the control's own
+rectangle when the area has no `SmallMap`. `DrawSelf` then paints, in this order:
+
+1. `DrawRect(rgn, ColorBlack, filled)` over the whole draw frame, then nothing more without an
+   area (`:141–145`);
+2. the `SmallMap` MOS at `mosRgn.origin` (`:147–149`);
+3. `DrawFog(mosRgn)` unless `GameControl::DebugFlags & DEBUG_SHOW_FOG_UNEXPLORED`
+   (`:151–152`). The fog law is `DrawFog` (`:45–68`): a mos cell maps to
+   `trunc(px * map.w / mosRgn.w), trunc(py * map.h / mosRgn.h)` and an unexplored cell
+   contributes one black point. The port accumulates those points into one `drawPoints` call
+   instead of a `std::vector<BasePoint>` — a documented perf deviation, same pixels;
+4. the game viewport as a `ColorGreen` outline, scaled into `mosRgn` and offset by its origin
+   (`GetViewport`, `:122–136`);
+5. one **6×4** ellipse per party member the map has, centred on
+   `convertPointFromGame(actor.Pos)` — `ColorGreen` when `actor.Selected`, else
+   `ColorGreenDark` — and the loop is `while (i--)` (`:157–168`), so the party is painted
+   back to front;
+6. when `GetValue() != NO_NOTES` (`:172–196`), one marker per visible note: a `GetFrame(0,
+note.color)` BAM centred on the point (`pos − (Frame.w/2, Frame.h/2)`), else a **12×10**
+   ellipse in the note's own colour. A note is skipped when its cell is unexplored, unless the
+   game has `PST_STATE_FLAGS` and the note is player-authored (`:177–182`).
+
+The party ellipse is the one a reader is most likely to get wrong: it is a `DrawEllipse`, not a
+blit, so a BG2 minimap with no `MAPFLAGS` art still shows the party; and the order is reverse
+because of `while (i--)`. Both, the two ellipse sizes and the whole call order, are pinned in
+[the minimap test](../../../tests/interface/control-drawing.minimap.test.js) against a recording
+video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 
 ## DI seams (no globals, rule 11)
 
