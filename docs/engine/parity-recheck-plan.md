@@ -237,6 +237,7 @@ npm run check:arity        # GUI `svc.*` calls pass no more arguments than the b
 npm run check:doc-commands # every `npm run` name and scripts/*.mjs path a page prints exists
 node scripts/check-doc-links.mjs     # links and #anchors resolve (no npm alias; runs inside check)
 node scripts/port-status.mjs --check # the generated report matches its inputs (header included)
+```
 
 Which gate proves which artifact: a code cite → `check:cites`; a code bare span →
 `check:bare`; a spec cite → `check:specs`; a spec bare span → `check:spec-bare`; a
@@ -245,6 +246,7 @@ ledger row → `check:ledger`; a command or script path printed in prose →
 `svc.*` call site → `check:arity`; the generated report → `port-status --check`.
 No gate reads prose for truth — that stays the auditor's job (§5).
 
+```sh
 # stale-claim sweep in the subsystem's docs
 grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<area>/<page>.md
 
@@ -252,7 +254,7 @@ grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/mechanics/<
 grep -rn "STATE_EXPLODING" _blobs_/gemrb-master/gemrb/
 
 # ledger tally: read the generated report, never the split JSON by hand
-npm run port:report && less docs/engine/port-status.md
+npm run port:report && sed -n '1,40p' docs/engine/port-status.md
 
 # evidence chain (AGENTS.md rule 8) after each round
 npm test && npm run check:fix && npm run check && npm run build:web

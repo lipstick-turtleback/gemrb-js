@@ -68,3 +68,24 @@ test("the three structural cites name the declaration the page says they do", {
 	// Positive control for the last pair: the chunk header really is read earlier, at :141–143.
 	assert.match(at("plugins/WAVReader/WAVReader.cpp", 141), /str->Read\(&fmt_hdr\.fourcc, 4\);/u);
 });
+
+test("the listener re-apply cite is SetListenerPosition, not the chunk-load tail", {
+	skip: absent,
+}, () => {
+	// Wave 31: the page cited `:396–405` for "re-applied on config/position/listener changes".
+	// That range is the chunk-load error path plus GetListenerPosition; the re-apply loop is
+	// SDLAudioBackend::SetListenerPosition, which re-runs every issued channel's ConfigChannel.
+	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 409), /SDLAudioBackend::SetListenerPosition/u);
+	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 415), /channel->ConfigChannel\(\);/u);
+	// ConfigChannel is the half that sets both products (:153–158 in the page's first span).
+	assert.match(
+		at("plugins/SDLAudio/SDLAudio.cpp", 156),
+		/MIX_MAX_VOLUME \* config\.masterVolume \/ 100/u,
+	);
+	// Positive control: the old end line really is the chunk-load failure branch.
+	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 396), /if \(!chunk\) \{/u);
+	assert.doesNotMatch(
+		at("plugins/SDLAudio/SDLAudio.cpp", 405),
+		/ConfigChannel|SetChannelPosition/u,
+	);
+});

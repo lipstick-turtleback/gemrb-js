@@ -172,7 +172,7 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 > [SDL compatibility](../mechanics/runtime/sdl-compatibility.md)). The host boots that GUI
 > in `apps/game/gui-window.js:166` (`prepareHudWindowManager`, which attaches `GameControl`
 > as a `gameWin` subview) and `:378` (`openHudCanvas`); dialogue
-> (`apps/game/main.js:811`) and container loot (`:1235`) are engine-drawn windows, not DOM
+> (`apps/game/main.js:811`) and container loot (`:1236–1238`) are engine-drawn windows, not DOM
 > panels. What survives of the round-919 DOM UI is host chrome that only projects engine
 > state (toolbar, status line, debug log) plus the harness pages listed above, which are
 > test tools.
@@ -247,7 +247,7 @@ verification and live use over new transcription.
    `GUIMACommon.MoveToNewArea` through the boot `createMovement` port of
    `GemRB.CreateMovement` (`GUIScript.cpp:2773–2789` — the binding, not
    `Map.cpp`; the Thieving button already rides `setupControls`' action row —
-   `ActionsWindow.py:1245–1252, 1260–1320`).
+   `ActionsWindow.py:1245–1250, 1260–1320`).
 
 ## Archive
 
