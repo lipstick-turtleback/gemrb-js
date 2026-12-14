@@ -331,11 +331,14 @@ stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window
 `DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
 `SDLVideo.js:216` disables the browser cursor so it cannot double the engine arrow.
 
-One interim seam survives inside the engine and now has **no caller**:
-`boot.js getGameCursor` (`packages/engine/src/boot.js:8752–8774`) is documented as the
-"interim host seam" for chrome panes that no longer exist — no file under `apps/` calls it
-(only `packages/engine/test/gui-hud.test.js` does). Per rule 13's port order it should be
-deleted with its two tests, or re-pointed at the caller it claims to serve.
+The last interim seam on the cursor path is **gone too** (wave 34, SEAM-CURSOR-1):
+`boot.js getGameCursor` — the "interim host seam" for chrome panes that no longer exist —
+was deleted, because nothing under `apps/` called it and every fact it computed had a ported
+home: the target-action sprite (`GameControl::GetTargetActionCursor`, `GameControl.cpp:1256–1282`,
+installed by `SetTargetMode`, `:2650–2658`), the world cursor (`GameControl::Cursor`, the
+`MouseDown` index) and the hidden-in-cutscene rule (`Interface::Cursor`). The test that used it
+now pins the engine's own answer (`getTargetActionCursor(Talk)` is CURSORS frame `(0, 18)`), so
+the seam is not survived by a copy of itself.
 
 ## 6. Door targets (round 73)
 

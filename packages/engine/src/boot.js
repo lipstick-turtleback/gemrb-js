@@ -8749,29 +8749,6 @@ export async function bootEngine({
 		},
 		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
 		control: coreGameControl,
-		/**
-		 * Interim host seam (rule 13, decisions.md 2026-11-24 r1058): the game surface's
-		 * cursor is no longer the host's to resolve — WindowManager::DrawCursor draws it
-		 * (WindowManager.cpp:499–527), and GameControl::SetTargetMode now installs the
-		 * action cursor on the portrait window the way upstream does
-		 * (GameControl.cpp:2650–2658). This entry survives only for the host's own chrome
-		 * panes and retires with them. It reads the upstream source it stands in for: the
-		 * game window's `View::Cursor` (WindowManager.cpp:510), which now carries both the
-		 * dragged item (Interface.cpp:3155) and the scroll cursors (GameControl.cpp:439).
-		 */
-		getGameCursor(surface, mouseDown = false) {
-			if (gameControl.inCutscene()) return { sprite: null, hidden: true, grey: false };
-			const gameWin = guiHooks.windowManager?.getGameWindow?.() ?? null;
-			const override = gameWin ? (View.prototype.cursor.call(gameWin) ?? null) : null;
-			const world = surface === "world";
-			const hovered = world
-				? coreGameControl.cursor() // live EventMgr::MouseDown (:1289, GameControl.cpp)
-				: surface === "portrait"
-					? coreGameControl.getTargetActionCursor(coreGameControl.getTargetMode())
-					: null;
-			const sprite = override ?? hovered ?? cursorAt(Number(mouseDown));
-			return { sprite, hidden: false, grey: world && coreGameControl.isDisabledCursor() };
-		},
 		getQuickWeapon,
 		/** GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11347–11426) for the host action bar. */
 		spellCast: (actor, type, spell, resRef) =>
