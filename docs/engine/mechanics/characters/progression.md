@@ -93,10 +93,13 @@ long one; the reader queries only clamped pairs, which
 [the grid test](../../../tests/characters/progression.crtable.test.js) proves by
 recording every `(row, column)` a 3-row fake table receives. Pinned by
 `batch292-game-crtable.test.js`.
-One arithmetic difference worth knowing: upstream's `crtable[level-1][cr-1] / 2`
-is C++ integer division, which truncates toward zero, while the port halves with
-`Math.floor` — identical for every non-negative cell a shipped `moncrate.2da`
-holds, one apart for a negative one (−7 halves to −3 upstream, −4 in the port).
+The halving is C++ **integer** division: `crtable[level-1][cr-1]` is an `int`
+(`CRRow = int[MAX_CRLEVEL]`, `Game.h:200`), so `-7` halves to `-3` and `-1` to
+`0` — truncation toward zero, never `Math.floor`'s `-4`/`-1`. The port did floor
+until CRTABLE-1; it now truncates and normalises the `-0` JS produces for
+`Math.trunc(-1 / 2)`, so the two agree for every cell including a synthetic
+negative one. [The grid test](../../../tests/characters/progression.crtable.test.js)
+pins the vector `-7 → -3`, `-1 → +0`, `7 → 3`, `-9 → -4`.
 
 **Chapter advancement (round 673).** `Game::IncrementChapter`
 (`Game.cpp:1378–1388`) bumps the `CHAPTER` global via

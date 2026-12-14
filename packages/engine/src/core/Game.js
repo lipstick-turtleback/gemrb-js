@@ -1130,7 +1130,13 @@ export class Game extends Scriptable {
 			);
 		}
 		const col = Math.min(Math.max(c - 1, 0), Math.max(columns - 1, 0));
-		return Math.floor((this.crtable[row]?.[col] ?? 0) / 2);
+		// C++ `crtable[level-1][cr-1] / 2` is int division: it truncates toward zero,
+		// so a negative cell halves to a smaller magnitude (-7 → -3), not down (-4).
+		// The shipped moncrate tables are non-negative, so this only matters for a
+		// synthetic cell; Math.trunc is the exact C++ result for every int32 (CRTABLE-1).
+		const half = Math.trunc((this.crtable[row]?.[col] ?? 0) / 2);
+		// Math.trunc(-1 / 2) is -0; C++ int division has no negative zero.
+		return half === 0 ? 0 : half;
 	}
 
 	/** ShareXP (Game.cpp:1228–1270) — divide/CR xp among the living party, with the

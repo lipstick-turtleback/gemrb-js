@@ -103,3 +103,22 @@ test("the grid is read level-first: a transposed table would answer the same num
 	assert.equal(Game.prototype.getXPFromCR.call(game, 3), 300); // 600 / 2
 	assert.equal(Game.prototype.getXPFromCR.call(game, 1), 200); // 400 / 2
 });
+
+test("the halving is C++ int division: a negative cell truncates toward zero (CRTABLE-1)", () => {
+	// `crtable[level-1][cr-1] / 2` on an int (Game.cpp:1225, CRRow is int[MAX_CRLEVEL],
+	// Game.h:200) truncates toward zero, so -7 halves to -3 and -1 to 0 — not to -4
+	// and -1 as Math.floor would. The shipped tables are non-negative, so this is a
+	// synthetic cell, and the pin is the literal vector.
+	const game = {
+		crtable: [[-7, -1, 7, -9]],
+		getPartySize: () => 1,
+		getTotalPartyLevel: () => 1,
+	};
+	const xp = (cr) => Game.prototype.getXPFromCR.call(game, cr);
+	// -7 → -3 (Math.floor would say -4), -1 → 0 (-1), 7 → 3, -9 → -4 (-5)
+	assert.deepEqual([xp(1), xp(2), xp(3), xp(4)], [-3, 0, 3, -4]);
+	// the -1 cell must not leave a negative zero behind: C++ int division has none,
+	// and Object.is is what would notice
+	assert.ok(Object.is(xp(2), 0), "-1 / 2 is +0, not -0");
+	assert.equal(xp(5), -4, "a rating past the row re-reads the last column (-9)");
+});
