@@ -1,6 +1,6 @@
 # Opcode census — what the shipped data uses, and what this tree derives
 
-[Executable tests](../../../tests/magic/opcode-census.test.js) · [Effects pipeline](effects.md) · [Specification](../index.md)
+[Executable tests](../../../tests/magic/opcode-census.test.js) · [Split and record sum](../../../tests/magic/opcode-census.split.test.js) · [Effects pipeline](effects.md) · [Specification](../index.md)
 
 ## 1. What this table is
 
@@ -337,7 +337,12 @@ Thirty-two of the 108 undescribed ids never occur in a shipped `SPL `/`ITM ` rec
 The other 76 are the used half of the documentation gap and carry 887 effect records between them;
 they appear above with `—`, next to 191 more used ids that the grep counts as mentioned but that no
 section derives. The `—` column is therefore 267 rows — "not derived", not "not described". The
-split is measured, not asserted: the census test recomputes both sets.
+split is measured, not asserted: the census test re-derives the used set and proves the 32 never
+occur, so the 267-row column and the 191 mentioned-but-not-derived ids follow from the table and the
+26 derived links; the 108 undescribed ids are the literal in
+[`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js), and
+[`opcode-census.split.test.js`](../../../tests/magic/opcode-census.split.test.js) pins the
+intersection — 76 ids, 887 records — so the three numbers cannot drift apart.
 
 ## 4. Method and what is pinned
 

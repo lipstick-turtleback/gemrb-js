@@ -4,7 +4,8 @@
 //  - the LS_* flag values and LSR_* result codes are the page's numbers (Spellbook.h:33–43);
 //  - op 147 calls `LearnSpell(fx.Resource, fx.Parameter1 ^ LS_STATS)` (FXOpcodes.cpp:4794), so the
 //    chance-to-learn roll is **on** by default and Parameter1 toggles it;
-//  - the actor side: known-spell no-op, innate auto-memo, invalid resref, the difficulty gate,
+//  - the actor side: a memorized-only copy is refused (`HaveSpell(resref, 0)` walks
+//    `memorizedSpells`, Spellbook.cpp:281–301), innate auto-memo, invalid resref, the difficulty gate,
 //    the Intelligence threshold, the specialist ±15 (BG2 only), the book-mask lookup, the
 //    message choice and the XP guard (Actor.cpp:6405–6477).
 import assert from "node:assert/strict";

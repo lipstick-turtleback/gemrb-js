@@ -16,11 +16,21 @@ if owner is an actor and !ValidTarget(GA_NO_DEAD): return FX_NOT_APPLIED  # :474
 Parameter2 == 0 (or a non-actor at fx.Pos, probed only when there is no actor
 target — allowsNATarget = !target && map, :4753):             # :4761
     queue ForceSpellRES("<Resource>",[-1],<Parameter1>)   # no deplete, no interrupt
-Parameter2 == 1: DirectlyCastSpell(target, Resource, fx.CasterLevel, instant)
+Parameter2 == 1: DirectlyCastSpell(target, Resource, fx.CasterLevel,
+                                   /*keepStance*/true, /*deplete*/false)   # :4774
 otherwise (the EEs' mode 2, and anything larger):
-    DirectlyCastSpell(target, Resource, Parameter1, instant)
+    DirectlyCastSpell(target, Resource, Parameter1,
+                      /*keepStance*/true, /*deplete*/false)             # :4779
 return FX_NOT_APPLIED                                     # :4783 (instant)
 ```
+
+The fourth argument is `keepStance`, not an "instant" flag — `DirectlyCastSpell` hardcodes
+`instant = true` and `noInterrupt = true` itself (`Scriptable.cpp:1231`, `:1253`) and forwards
+`keepStance` to the End call (`:1232`, `:1254`), where it is the switch that skips the conjure
+stance and the completion sound (`:951`, `:987–990`, `:1031`, `:1064–1066`). Passing `true` here is
+what makes a nested op-146 cast silent, and the contrast sits one opcode later: the sequencer
+activation passes `false` (`FXOpcodes.cpp:7211–7214`) and is audible. Both arms are pinned by
+[`casting-time.keepstance.test.js`](../../../tests/magic/casting-time.keepstance.test.js).
 
 Related: **Spell:Learn = 0x93 = 147** (`fx_learn_spell`) — ported as `fxLearnSpell`, see [spell learning](spellbook-and-learning.md).
 **Spell:CastPoint = 0x94 = 148** (`fx_cast_spell_point`, FXOpcodes.cpp:4798) — the point-target twin: `fxCastSpellPoint` queues `ForceSpellPointRES` at `fx.Pos` (Parameter2==0, through `GenerateAction`, so there is no target argument at all), or casts instantly through `directlyCastSpellPoint` at `fx.CasterLevel` (==1) or Parameter1 (everything else) — that second arm is marked `// gemrb extension to mirror fx_cast_spell` upstream (`:4811`), while op 146's `>= 2` arm carries the EEs' own comment (`:4776`), so the two look symmetric but only one is a port extension. One upstream asymmetry
@@ -51,8 +61,9 @@ infopoint under `fx.Pos` when there is no actor target (`FXOpcodes.cpp:4755–47
 then the refetch and the null refusal at `:4765–4767`),
 generates `ForceSpellRES("<Resource>",[-1],<Parameter1>)` on the target with
 `generateActionDirect` and adds it in front of the caster's queue. Any other `Parameter2`
-calls `directlyCastSpell` instantly at `fx.CasterLevel` (1) or `Parameter1`, restoring the
-caster's `SpellResRef` afterwards. The [executable test](../../../tests/magic/spell-cast-opcode.test.js)
+calls `directlyCastSpell` instantly at `fx.CasterLevel` (mode 1) or `Parameter1` (everything
+else), with `keepStance = true` and `deplete = false`, restoring the caster's `SpellResRef`
+afterwards. The [executable test](../../../tests/magic/spell-cast-opcode.test.js)
 pins the three opcode numbers from the vendored `effects.ids`, `EFFECT_NO_ACTOR` on op 146
 only, the dead-caster veto over all three modes, the exact action text with its
 `AddActionInFront` + `ImmediateEvent` order, the `GetScriptable(fx.Pos, 0)` refetch and the

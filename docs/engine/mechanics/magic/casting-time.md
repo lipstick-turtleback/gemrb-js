@@ -1,6 +1,6 @@
 # Casting time (mental speed + CastingSpeedModifier) — BG2
 
-[Executable tests](../../../tests/magic/casting-time.test.js) · [Round-size pin](../../../tests/magic/casting-time.rounds.test.js) · [Aura cooldown](../../../tests/magic/casting-time.aura.test.js) · [Shipped op-189 census](../../../tests/magic/casting-time.corpus.test.js) · [Corpus counts](../../../tests/magic/casting-time.corpus.test.js) · [Spellcasting](spellcasting.md) · [Specification](../index.md)
+[Executable tests](../../../tests/magic/casting-time.test.js) · [Round-size pin](../../../tests/magic/casting-time.rounds.test.js) · [Aura cooldown](../../../tests/magic/casting-time.aura.test.js) · [Shipped op-189 census](../../../tests/magic/casting-time.corpus.test.js) · [keepStance is the silence switch](../../../tests/magic/casting-time.keepstance.test.js) · [Corpus counts](../../../tests/magic/casting-time.corpus.test.js) · [Spellcasting](spellcasting.md) · [Specification](../index.md)
 
 Oracle: `core/Scriptable/Scriptable.cpp:1346–1414` (`Scriptable::SpellCast`),
 `core/Scriptable/Scriptable.cpp:1626–1642` (`Scriptable::AuraPolluted`),
@@ -12,7 +12,7 @@ pinned by `packages/engine/test/batch80-spellcast.test.js` and
 BG2:EE. **The retail install ships no `gametime.2da`** — both numbers are GemRB's own, from the
 vendored `unhardcoded/bg2/gametime.2da` that boot mounts as a resource source
 (`Interface.cpp:421–422`): the round is derived (`ROUND_SECONDS` 6 × the hardcoded 15 Hz,
-`Interface.h:98–106`) and the attack round is copied straight from `ATTACK_ROUND`
+`Interface.h:100–107`) and the attack round is copied straight from `ATTACK_ROUND`
 (`Interface.cpp:905,907`). Earlier revisions of this page called them "re-measured on the retail
 install"; [`casting-time.rounds.test.js`](../../../tests/magic/casting-time.rounds.test.js) shows
 the retail `chitin.key` indexes no such table and pins the derivation. The branch this page
@@ -42,7 +42,8 @@ if instant: duration = 0                                        # :1380–1382
   `MENTALSPEED −2` (`fx_set_slowed_state`, `FXOpcodes.cpp:2247,2268`), so a slowed caster takes
   longer.
 - **CastingSpeedModifier cap**: an op-189 effect with `Parameter2 == 2` caps the
-  casting time at `Parameter1`; on that branch mental speed is NOT subtracted
+  casting time at `Parameter1`; on that branch mental speed is NOT subtracted — the
+  `if`/`else` is in `Scriptable.cpp:1370–1374`, and the handler only points at it
   (`FXOpcodes.cpp:5561–5563`). **The cap never fires on shipped data**: a full decode of both
   installed discs — every one of BG2:EE's 1 648 SPL and 2 867 ITM records, and the demo's 965 SPL
   and 1 941 decodable ITM records — finds **fifteen** op-189 effects (eight on BG2:EE, seven on the
@@ -104,15 +105,15 @@ another spell.
   returns without starting the cast while the aura is dirty **and** the action has already run —
   it does not release the action, so the cast is retried next tick until the cooldown expires.
 
-Port: `Scriptable.js:1866,1922` (assignment), `:476` (decrement), `:1029–1042`
+Port: `Scriptable.js:1866,1922` (assignment), `:476` (decrement), `:1029–1040`
 (`auraPolluted`), `GSUtils.js:1894,2010` (`SC.AURA_CHECK`). `casting-time.aura.test.js` pins the
 chain, including that the assignment reads `attack_round_size` and not `round_size`.
 
 ## Port mapping
 
-`Scriptable.spellCast` (`Scriptable.js:1250–1336`) computes the delay for both actor- and
+`Scriptable.spellCast` (`Scriptable.js:1250–1345`) computes the delay for both actor- and
 point-targeted casts. It resolves the cap from the caster's effect queue and reads mental speed as
-signed. `Spell.addCastingGlow` (`Spell.js`, called at `Scriptable.js:1301`) uses the resulting
+signed. `Spell.addCastingGlow` (`Spell.js`, called at `Scriptable.js:1311`) uses the resulting
 delay as the glow's duration (`Scriptable.cpp:1384–1391`).
 
 ### Spell lookup during scripted casts
@@ -127,15 +128,18 @@ gamedata->GetSpell(SpellResRef);` then `Spell spl(*splBase)` (`:1348–1349`), b
   end of the function (`:1411`), so the next cast of the same spell starts from the pristine
   cached record rather than from one an earlier cast already rewrote.
 - **Cast completion** re-reads the record only for its `SpellType` and its completion sound, and
-  drops its reference immediately (`:947–948` point, `:1027–1028` actor). The drop is a refcount
+  drops its reference immediately (`:943–948` point, `:1023–1028` actor). The drop is a refcount
   decrement on the cache, not a destruction (`GameData.cpp:206–209`), and it happens _before_ the
   validity gates (`:963–979` point, `:1043–1059` actor): a cast that fails a gate fires no
   `spellcast*` trigger and plays no completion sound. The sound itself is played later and only
   when the second argument is false (`:989`, `:1065`).
 - The second argument is named `keepStance` but `SpellCore` feeds it the `SC_INSTANT` flag
-  (`GSUtils.cpp:2399,2401`), so an instant cast keeps the caster's stance and stays silent;
-  `DirectlyCastSpell(Point)` passes `true` literally (`:1232`, `:1254`), which is why op 146's
-  nested casts are silent too.
+  (`GSUtils.cpp:2394,2397`), so an instant cast keeps the caster's stance and stays silent;
+  `DirectlyCastSpell(Point)` forwards its own `keepStance` argument (`:1232`, `:1254`), so the
+  silence is decided by the caller: op 146's handler passes `true` literally
+  (`FXOpcodes.cpp:4774,4779`), while the sequencer activation passes `false`
+  (`:7211–7214`) and is therefore audible. That split is pinned by
+  [`casting-time.keepstance.test.js`](../../../tests/magic/casting-time.keepstance.test.js).
 - **The resource checks are existence probes**, not lookups: `DirectlyCastSpell(Point)` refuses a
   resref that `gamedata->Exists(..., IE_SPL_CLASS_ID)` does not know (`:1221`, `:1243`), and the
   surge handler probes the replacement spell the same way before substituting it (`:1477`).

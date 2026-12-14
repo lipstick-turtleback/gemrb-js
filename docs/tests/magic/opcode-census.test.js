@@ -6,11 +6,11 @@
 //    row for row, so a transposed digit or a dropped row fails here.
 //  - The IDS column must equal `unhardcoded/bg2ee/effects.ids` (the file the FX table binds through,
 //    EffectQueue.cpp:65–119), and the hex column must equal the id.
-//  - The `derived in` column is curated, not grepped: the test pins the exact sixteen ids that carry
+//  - The `derived in` column is curated, not grepped: the test pins the exact 26 ids that carry
 //    a link, and checks that every link's target page exists and really contains the heading it
 //    anchors — a link to a section that no longer says it is the failure mode this guards.
 //  - The 32-id tail ("undescribed and unused") is pinned as the set of ids that are both in the
-//    effects page's 116 and absent from this install's data, so the two pages cannot drift apart.
+//    effects page's 108 and absent from this install's data, so the two pages cannot drift apart.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
@@ -251,8 +251,8 @@ test("the 32-id tail is undescribed *and* unused", { skip }, () => {
 	assert.equal(tail.length, 32);
 	assert.equal(new Set(tail).size, 32, "no duplicates");
 	for (const id of tail) assert.ok(!measured.counts.has(id), `${id} must not occur in the data`);
-	// 293 rows, sixteen derived, so the `—` column is 277 rows — of which the 84 used-and-undescribed
-	// ids are the ones the effects page's 116 counts (116 − 32 unused).
+	// 293 rows, 26 derived, so the `—` column is 267 rows — of which the 76 used-and-undescribed
+	// ids are the ones the effects page's 108 counts (108 − 32 unused).
 	const unDerived = [...pageRows()].filter(([, row]) => row.doc === "—").length;
 	assert.equal(unDerived, 293 - DERIVED.size);
 });

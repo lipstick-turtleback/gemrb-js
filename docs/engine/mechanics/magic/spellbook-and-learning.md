@@ -1,10 +1,10 @@
 # Spell learning — Spell:Learn (op 147) / Actor::LearnSpell
 
-[Executable tests](../../../tests/magic/spellbook-and-learning.test.js) · [Chargen/slot tests](../../../tests/magic/spellbook-and-learning.chargen.test.js) · [The memorization cap](../../../tests/magic/spellbook-and-learning.overcap.test.js) · [Specification](../index.md) · [Spell:Cast](spell-cast-opcode.md) · [Spellcasting](spellcasting.md)
+[Executable tests](../../../tests/magic/spellbook-and-learning.test.js) · [Chargen/slot tests](../../../tests/magic/spellbook-and-learning.chargen.test.js) · [The memorization cap](../../../tests/magic/spellbook-and-learning.overcap.test.js) · [Known vs memorized](../../../tests/magic/spellbook-and-learning.memorized.test.js) · [Specification](../index.md) · [Spell:Cast](spell-cast-opcode.md) · [Spellcasting](spellcasting.md)
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_learn_spell`), `core/Scriptable/
 Actor.cpp` (`Actor::LearnSpell`), `core/Spellbook.h` (LS_* flags), `core/Spellbook.cpp`
-(`Spellbook::LearnSpell`). Status: ported in the engine as `Actor.learnSpell` (`core/Scriptable/Actor.js`) over `core/Spellbook.js`: already-known and invalid no-ops, innates always memorized, the LS_STATS learn-chance roll (only above Normal difficulty, `Actor.cpp:6425`, with the specialist ±15 and the `intmod` bonus), the actor's own `getBookMask`, and the LS_LEARN feedback strings.
+(`Spellbook::LearnSpell`). Status: ported in the engine as `Actor.learnSpell` (`core/Scriptable/Actor.js`) over `core/Spellbook.js`: the already-memorized no-op and the invalid spell, innates always memorized, the LS_STATS learn-chance roll (only above Normal difficulty, `Actor.cpp:6425`, with the specialist ±15 and the `intmod` bonus), the actor's own `getBookMask`, and the LS_LEARN feedback strings.
 
 ## Character creation spell slots
 
@@ -57,21 +57,21 @@ spell type on BG1/PST; BG2/IWD2 infer it from the resource.)
 The whole decision, in order. Nothing loops: each step either returns or
 falls through to the next.
 
-| Step | Condition                                                             | Outcome                                                                | Cite       |
-| ---- | --------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------- |
-| 1    | `!(flags & LS_MEMO)` and `HaveSpell(name, 0)`                         | `LSR_KNOWN` (1) — only a _known_ copy counts, a memorized one does not | :6407–6411 |
-| 2    | `GetSpell(name)` is null                                              | `LSR_INVALID` (2)                                                      | :6412–6416 |
-| 3    | `spell->SpellType == IE_SPL_INNATE`                                   | `flags` ORed with `LS_MEMO`: innates are always memorized              | :6418–6421 |
-| 4    | `LS_STATS` set **and** `CFGCache.gameDifficulty > Difficulty::Normal` | draw `LuckyRoll(1, 100, 0)`                                            | :6425–6427 |
-| 5    | …and `!third`, `GetKitIndex(kit)`, `spell->PrimaryType`               | `kit == 1 << (PrimaryType + 5)` → `roll += 15`, else `roll -= 15`      | :6430–6436 |
-| 6    | adjusted `roll > GetIntelligenceBonus(0, GetStat(IE_INT))`            | `LSR_FAILED` (3)                                                       | :6438–6440 |
-| 7    | `bookmask == -1`                                                      | `bookmask = GetBookMask()`                                             | :6444–6446 |
-| 8    | always                                                                | `explev = LearnSpell(spell, flags & LS_MEMO, bookmask, kit, level)`    | :6447      |
-| 9    | `LS_LEARN` set                                                        | message = `GotAbility` / `GotSong` / `GotSpell` by `SpellType`         | :6449–6462 |
-| 10   | always                                                                | release the spell; `!explev` → `LSR_INVALID` (2)                       | :6463–6466 |
-| 11   | a message was chosen                                                  | `DisplayConstantStringName(message, XPCHANGE, this)`                   | :6467–6469 |
-| 12   | `LS_ADDXP` and not `LS_NOXP`                                          | `ShareXP(GetXPBonus(XP_LEARNSPELL, explev), SX_DIVIDE)`                | :6470–6474 |
-| 13   | fall-through                                                          | `LSR_OK` (0)                                                           | :6475      |
+| Step | Condition                                                             | Outcome                                                                                               | Cite       |
+| ---- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------- |
+| 1    | `!(flags & LS_MEMO)` and `HaveSpell(name, 0)`                         | `LSR_KNOWN` (1) — the test is _memorized_; a merely known copy does not count (Spellbook.cpp:281–301) | :6407–6411 |
+| 2    | `GetSpell(name)` is null                                              | `LSR_INVALID` (2)                                                                                     | :6412–6416 |
+| 3    | `spell->SpellType == IE_SPL_INNATE`                                   | `flags` ORed with `LS_MEMO`: innates are always memorized                                             | :6418–6421 |
+| 4    | `LS_STATS` set **and** `CFGCache.gameDifficulty > Difficulty::Normal` | draw `LuckyRoll(1, 100, 0)`                                                                           | :6425–6427 |
+| 5    | …and `!third`, `GetKitIndex(kit)`, `spell->PrimaryType`               | `kit == 1 << (PrimaryType + 5)` → `roll += 15`, else `roll -= 15`                                     | :6430–6436 |
+| 6    | adjusted `roll > GetIntelligenceBonus(0, GetStat(IE_INT))`            | `LSR_FAILED` (3)                                                                                      | :6438–6440 |
+| 7    | `bookmask == -1`                                                      | `bookmask = GetBookMask()`                                                                            | :6444–6446 |
+| 8    | always                                                                | `explev = LearnSpell(spell, flags & LS_MEMO, bookmask, kit, level)`                                   | :6447      |
+| 9    | `LS_LEARN` set                                                        | message = `GotAbility` / `GotSong` / `GotSpell` by `SpellType`                                        | :6449–6462 |
+| 10   | always                                                                | release the spell; `!explev` → `LSR_INVALID` (2)                                                      | :6463–6466 |
+| 11   | a message was chosen                                                  | `DisplayConstantStringName(message, XPCHANGE, this)`                                                  | :6467–6469 |
+| 12   | `LS_ADDXP` and not `LS_NOXP`                                          | `ShareXP(GetXPBonus(XP_LEARNSPELL, explev), SX_DIVIDE)`                                               | :6470–6474 |
+| 13   | fall-through                                                          | `LSR_OK` (0)                                                                                          | :6475      |
 
 Three of those rows are narrower than they look. The roll (step 4) runs
 **only** above Normal difficulty, so an Easy/Default install learns every
@@ -113,7 +113,7 @@ spell by resource name invalidates the cast list after updating the page
 
 GemRB's BG2 character generation reads the base class or kit CLAB through
 `ResolveClassAbilities`, then grants `GA_` and bare `SPIN` abilities through the
-GUI's learn-or-memorize wrapper (`CharGenEnd.py:48`, `GUICommon.py:137–199`,
+GUI's learn-or-memorize wrapper (`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–199`,
 `Spellbook.py:858–878`). Level-up writes the level stats (`LevelUp.py:471–478`) and relies on
 the core post-change functions to apply the kit: the old GUI grant is commented out with
 `# this is handled by core` (`LevelUp.py:163–172`), so the kit arrives through the callbacks
@@ -248,7 +248,7 @@ The op 147 handler in `plugins/FXOpcodes/handlers.js` is the thin wrapper over
 chance-to-learn roll is **on** unless the caller sets the `LS_STATS` bit itself,
 and it always returns `FX_NOT_APPLIED`. The
 [executable test](../../../tests/magic/spellbook-and-learning.test.js) pins the
-flag and result-code numbers, that XOR as a literal vector, the known-spell
+flag and result-code numbers, that XOR as a literal vector, the memorized-spell
 no-op with its `LS_MEMO` escape, innate auto-memo, the four difficulty/`intmod`
 thresholds including the specialist ±15 with its BG2-only guard, the
 `bookmask == -1 → GetBookMask()` substitution, the `freeSpell` release on both
@@ -335,7 +335,7 @@ The `SetupSpellLevels` slot arithmetic is now derived as well: read against
 [`spellbook-and-learning.chargen.test.js`](../../../tests/magic/spellbook-and-learning.chargen.test.js)
 through the port's `getPriestSpellTable`/`setupSpellLevels`. The rest of the
 GUI-script half — the `CharGen`/`LevelUp`/`DualClass` call chains above
-(`CharGenEnd.py:48`, `GUICommon.py:137–199`, `Spellbook.py:858–878`,
+(`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–199`, `Spellbook.py:858–878`,
 `LevelUp.py:163–172` (the disabled GUI path), `:471–478`), `GUIMG.py`/`GUIPR.py` beyond what
 [casting-window](casting-window.md) pins, and the `GUIScript.cpp` quick-button
 and Records paths — is **not** re-derived: those paragraphs are line claims
