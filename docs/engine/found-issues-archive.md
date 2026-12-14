@@ -8,7 +8,14 @@ stays with the `currentareais` row, which `remaining-parts-plan.md` and `decisio
 
 Five bare ids were used twice by two different rounds, so a citation to them was ambiguous: `P-1`,
 `S2-04`, `S3-10`, `S4-07` and `S6-06`. The row written first keeps the id and the later one became
-`<id>-2`, each saying so in its own finding cell. The rule that let this happen is fixed as well:
+`<id>-2`, each saying so in its own finding cell.
+
+**Re-measured 2026-12-15: 106 ids are used more than once (109 extra rows), and nothing guards it.**
+Four are paste errors in this file's own tables — `GUI-12` three times (`:2428–2430`), `GUI-13` twice
+(`:2413–2414`), plus `GUI-8` and `LB-1` — and the `GAM-1`–`GAM-3` section is printed twice
+(`:321–330`); the other 99 are one id in two sections, 46 of them with differing severities. The rows
+stand as written (rule 18, never silently edited); `check-found-issues.mjs` has no duplicate-id rule,
+and adding one needs a baseline of these rows or it fails on the history it exists to protect. The rule that let this happen is fixed as well:
 the ledger guard used to recognise only three id schemes and a two-to-four-letter prefix, which
 silently ignored **472** archive rows and **7** live ones (wave 4 wrote `INDEX-1`, `ANCHOR-1`,
 `FLAKE-1`, `DONOTJUMP-1`, `CITE-AA-1`, `MAPREND-DOC-1` and `TSTOP-1`, none of them counted).
