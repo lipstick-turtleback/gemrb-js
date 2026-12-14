@@ -163,7 +163,7 @@ Blind spots the script states rather than hides: a call spelled `svc["Name"](…
 A page that writes "pinned by `foo.test.js`" is making a claim about this repository: the file
 exists and it pins this law. Lesson 61 recorded the loudest failure — `tick-spine.test.js` was named
 as a pin for rounds and the file has never existed — and the pages still name a test on almost every
-section, so `check-doc-test-names` (chain step 24) resolves every `*.test.js` name a live page
+section, so `check-doc-test-names` (chain step 25) resolves every `*.test.js` name a live page
 mentions against the tree and fails a name with no file behind it. The run prints both counts, so
 they are never restated here (rule 7).
 

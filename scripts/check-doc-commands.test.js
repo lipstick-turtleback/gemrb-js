@@ -19,10 +19,12 @@ import {
 	checkDocCommands,
 	checkGateTable,
 	checkShellPrograms,
+	checkStepClaims,
 	FLOOR,
 	GATE_FLOOR,
 	ROOT,
 	SHELL_FLOOR,
+	STEP_FLOOR,
 	sameStep,
 	stepLabel,
 	stepPath,
@@ -166,6 +168,57 @@ test("continuations, prompts, VAR=value prefixes and separators resolve to the r
 		const report = checkShellPrograms(root);
 		assert.equal(report.words, 3, "npm, grep and wc are the three programs");
 		assert.deepEqual(report.problems, []);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+/** The chain a step-claim fixture resolves against: two gates, in order. */
+const STEP_PACKAGE = JSON.stringify({
+	scripts: {
+		check:
+			"node --max-old-space-size=1024 scripts/check-alpha.mjs && node --max-old-space-size=1024 scripts/check-beta.mjs",
+	},
+});
+
+test("a prose `chain step N` is judged against the chain, and the nearest gate owns the claim", () => {
+	// world-law's hole 2: 5 claims, 3 of them one off, because the gate table's order is checked but
+	// a prose number was not. The claim belongs to the gate named nearest *before* it — a sentence may
+	// name three gates and then say "`check-span-edges` (chain step 17)".
+	const root = tree({
+		"package.json": STEP_PACKAGE,
+		"docs/guide.md": [
+			"A correctly numbered claim: `check-beta` (chain step 2).",
+			"A wrong one: `check-alpha` (chain step 9).",
+			"Two gates on one line, and the claim is the second: `check-alpha` and `check-beta` (chain step 2).",
+			"A bare algorithm step 3 names no gate and is left alone.",
+		].join("\n"),
+	});
+	try {
+		const result = checkStepClaims(root);
+		assert.equal(result.claims, 3, "three claims name a gate");
+		assert.deepEqual(
+			result.problems.map(
+				(problem) => `${problem.gate}: said ${problem.said}, is ${problem.actual}`,
+			),
+			["check-alpha: said 9, is 1"],
+		);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("the step scan has a floor, so a broken walk cannot report a clean tree", () => {
+	// Measured on the real tree: 2 claims resolve. A page set that names no gate must trip the floor
+	// rather than pass silently.
+	const root = tree({
+		"package.json": STEP_PACKAGE,
+		"docs/guide.md": "A bare algorithm step 3, and a plan's step 7.",
+	});
+	try {
+		const result = checkStepClaims(root);
+		assert.equal(result.claims, 0);
+		assert.ok(result.claims < STEP_FLOOR, "the floor is what turns an empty scan red");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

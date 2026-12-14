@@ -384,6 +384,54 @@ export function chainSteps(root = ROOT) {
 	);
 }
 
+/** `chain step 24` — a prose claim about a gate's position in the root `check` chain. */
+export const STEP_CLAIM = /\bchain\s+step\s+(\d+)\b/giu;
+/** A gate named on the same line: a backticked script or an `npm run check:x` alias. */
+export const STEP_NAME = /`((?:check-[\w-]+|[\w./-]+\.(?:mjs|js)))`|\b(check:[\w-]+)\b/u;
+/** A scanner that stops finding claims must not report a clean tree. */
+export const STEP_FLOOR = 2;
+
+/**
+ * Check every prose `chain step N` claim against the chain it names. The claim is resolvable only
+ * when the same line also names a gate — a bare "step 3" is an algorithm step in these pages, not a
+ * chain step (measured: 27 candidates, 25 of them algorithm or plan steps). A claim that names no
+ * gate is skipped, never guessed.
+ * @param {string} [root]
+ * @returns {{claims: number, problems: {file: string, said: number, actual: number, gate: string}[]}}
+ */
+export function checkStepClaims(root = ROOT) {
+	const byFile = new Map();
+	for (const [index, step] of chainSteps(root).entries()) byFile.set(step.file, index + 1);
+	const problems = [];
+	let claims = 0;
+	for (const page of livePages(root)) {
+		const text = readFileSync(join(root, page), "utf8");
+		for (const line of text.split("\n")) {
+			const marks = [...line.matchAll(STEP_CLAIM)];
+			if (!marks.length) continue;
+			// The claim belongs to the gate named **nearest to it**, preferring the name before it: a
+			// sentence may name three gates and then say "check-span-edges (chain step 17)".
+			const gates = [...line.matchAll(new RegExp(STEP_NAME.source, "gu"))].map((match) => ({
+				at: match.index,
+				name: match[1] ?? match[2],
+			}));
+			if (!gates.length) continue;
+			for (const mark of marks) {
+				const before = gates.filter((gate) => gate.at < mark.index);
+				const named = (before.length ? before.at(-1) : gates[0]).name;
+				const bare = named.replace(/^check:/u, "").replace(/^.*\//u, "");
+				const actual =
+					byFile.get(bare) ?? byFile.get(`${bare}.mjs`) ?? byFile.get(`check-${bare}.mjs`);
+				if (!actual) continue;
+				claims++;
+				const said = Number(mark[1]);
+				if (said !== actual) problems.push({ file: page, said, actual, gate: bare });
+			}
+		}
+	}
+	return { claims, problems };
+}
+
 /**
  * The gate scripts in the root `check` chain, in order (`scripts/<name>.mjs` entries only).
  * @param {string} [root]
@@ -578,6 +626,7 @@ function main() {
 	const report = checkDocCommands(root);
 	const shell = checkShellPrograms(root);
 	const gate = checkGateTable(root);
+	const steps = checkStepClaims(root);
 	if (gate.absent) {
 		console.error(
 			`check-doc-commands: ${GATE_TABLE} is missing — the gate table cannot be checked`,
@@ -593,6 +642,23 @@ function main() {
 	if (shell.words < SHELL_FLOOR) {
 		console.error(
 			`check-doc-commands: only ${shell.words} program word(s) found in ${shell.fences} shell fence(s) — the fence scan broke`,
+		);
+		return 1;
+	}
+	if (steps.claims < STEP_FLOOR) {
+		console.error(
+			`check-doc-commands: only ${steps.claims} claim(s) of the form "chain step N" resolved — the prose scan broke (floor ${STEP_FLOOR})`,
+		);
+		return 1;
+	}
+	if (steps.problems.length) {
+		for (const problem of steps.problems) {
+			console.error(
+				`  ${problem.file}: "chain step ${problem.said}" names ${problem.gate}, which is step ${problem.actual} of the check chain`,
+			);
+		}
+		console.error(
+			"check-doc-commands: a prose step number must match the chain it names (the gate table owns the order).",
 		);
 		return 1;
 	}
@@ -612,7 +678,7 @@ function main() {
 		gate.order.length === 0
 	) {
 		console.log(
-			`check-doc-commands: ${report.commands} command claim(s) in ${report.pages} live page(s), 0 stale; ${shell.words} program word(s) in ${shell.fences} shell fence(s), 0 unknown; gate table: ${gate.gates} gate(s), 0 missing, 0 dead, every row the chain step it names`,
+			`check-doc-commands: ${report.commands} command claim(s) in ${report.pages} live page(s), 0 stale; ${shell.words} program word(s) in ${shell.fences} shell fence(s), 0 unknown; gate table: ${gate.gates} gate(s), 0 missing, 0 dead, every row the chain step it names; ${steps.claims} prose step claim(s), ${steps.problems.length} wrong`,
 		);
 		return 0;
 	}
