@@ -13,6 +13,29 @@ All line cites are to `_refs_/gemrb-master/gemrb/`.
 A `Projectile` is **not** a `Scriptable`. It lives in `Map::projectiles`
 (`core/Map.h:317`, a `std::list<unique_ptr<Projectile>>`). The [current area timer](../runtime/clocks.md#two-time-checks-per-frame) calls `Map::UpdateProjectiles` (`core/Map.cpp:1610–1621`) from two places: the screen-shake branch (`core/GlobalTimer.cpp:159`, "needed when Lothar is destroying the wall") and the ordinary per-frame update (`core/GlobalTimer.cpp:171`). Iterate forward, call Update and remove entries that fail IsStillIntact. The [port](../../../../packages/engine/src/core/Map.js) uses the same predicate.
 
+**The iterator is bound to the node, and that is load-bearing** (PROJ-1, round 8).
+`it` steps one `std::list` node at a time, so a projectile may insert into the same
+list while it updates — `Map::AddProjectile` inserts _before_ the
+first entry whose `GetHeight()` is `>=` the new one (`core/Map.cpp:2480`), i.e. an equal-or-taller child lands
+ahead of its spawner, a shorter one behind it. Because `it` still names the node that was
+updated, `++it` moves past it wherever it now sits (`core/Map.cpp:1615`), the children
+inserted ahead are **not** visited this tick, the ones inserted behind **are**, and
+`erase(it)` (`core/Map.cpp:1618`) removes that projectile and never whatever slid into its
+array index. A numeric index over a JS array breaks all three: the port used to update the
+spawner twice, walk a fresh child in the same tick (its `Setup()` ran a tick early) and
+`splice(i, 1)` the child when the spawner expired. The port now re-anchors on the object
+after every update, which is the array's stand-in for the node-bound iterator; pinned by
+`r2095-projectiles.test.js` (an expiring spawner that inserts an equal-height child, and a
+surviving one that inserts ahead of itself).
+
+**Opcode 0x111 inspects only `projectiles.front()`** (PROJ-2, round 8). `fx_remove_projectile`'s
+`HandleProjectile` lambda declares `proIterator piter` and then runs `while (cnt--) { auto pro =
+piter->get(); … }` without ever advancing it (`_refs_/gemrb-master/gemrb/plugins/FXOpcodes/FXOpcodes.cpp:7477`),
+so every pass re-reads the head: only the head can be cleaned, and a matching projectile behind
+it keeps flying. `cleanup()` itself is idempotent (`Projectile.cpp:2090`), so the repeated
+pass is harmless. The port walked the whole list until r2095; it now mirrors the oracle — a
+quirk ported on purpose (rule 11), pinned by `r2095-projectiles.test.js`.
+
 `Projectile::Update()` (`core/Projectile.cpp:1303–1355`) per tick:
 
 1. `state == EXPIRED` → return.

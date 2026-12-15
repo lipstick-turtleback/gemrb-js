@@ -3972,12 +3972,15 @@ function fxActivateSpellSequencer(owner, target, fx) {
 function fxRemoveProjectile(owner, target, fx, ctx) {
 	const area = target ? target.getCurrentArea() : owner.getCurrentArea();
 	if (!area) return FX_RESULT.NOT_APPLIED;
-	// HandleProjectile (FXOpcodes.cpp:7472–7485): clean up the area's flying projectiles of
-	// that type whose radius holds the effect point, and the target's matching effects
+	// HandleProjectile (FXOpcodes.cpp:7472–7485): clean up the area's flying projectile of that
+	// type when the effect point is inside its radius, and the target's matching effects.
+	// `piter` is declared but never advanced in the oracle's `while (cnt--)`, so every pass
+	// re-reads `projectiles.front()`: only the head can ever be cleaned, and a match behind it
+	// keeps flying. Ported verbatim (rule 11, quirks included) and recorded as PROJ-2; the port
+	// used to walk the whole list, which upstream never does.
 	const handle = (projectile) => {
-		for (const pro of [...(area.projectiles ?? [])]) {
-			if (pro.getType() === projectile && pro.pointInRadius(fx.Pos)) pro.cleanup();
-		}
+		const pro = area.projectiles?.[0];
+		if (pro?.getType() === projectile && pro.pointInRadius(fx.Pos)) pro.cleanup();
 		if (target) target.fxqueue.removeAllEffectsWithProjectile(projectile);
 	};
 	let listref;

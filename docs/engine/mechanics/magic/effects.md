@@ -641,10 +641,10 @@ bound names produce 354 ids.
 - **Tests**: **351** of the 354 ids have a fixture that names the handler (346) or the id (302).
   The three that do not: `312 *Crash*`, `317 State:Haste2`, `361 CastSpellOnCriticalMiss`
   (pinned by [`effects.coverage.test.js`](../../../tests/magic/effects.coverage.test.js)).
-- **Docs**: **248** are named on a mechanics page — 126 through their descriptor name, 224 through
-  their id. The other **106** are implemented, dispatched and never described. The per-id census with
+- **Docs**: **249** are named on a mechanics page — 126 through their descriptor name, 226 through
+  their id. The other **105** are implemented, dispatched and never described. The per-id census with
   usage counts is [Opcode census](opcode-census.md), whose own walker splits the undescribed half by
-  shipped-data usage (75 used ids, 882 effect records, 31 never used); that walk reads the same 106
+  shipped-data usage (74 used ids, 875 effect records, 31 never used); that walk reads the same 105
   ids this paragraph quotes, and [`opcode-census.split.test.js`](../../../tests/magic/opcode-census.split.test.js)
   re-derives the intersection, so a count that moves on either page fails there rather than ageing.
 

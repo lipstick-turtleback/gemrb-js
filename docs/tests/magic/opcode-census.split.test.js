@@ -2,7 +2,7 @@
 // Chapter: docs/engine/mechanics/magic/opcode-census.md §3 "Undescribed and unused"
 //
 // §3 states a split of the effects page's **106** undescribed ids against this install's data:
-// 31 never occur, 75 do and carry **882** effect records, and the census's `—` column is therefore
+// 31 never occur, 74 do and carry **875** effect records, and the census's `—` column is therefore
 // 257 rows = 75 + 182 mentioned-but-not-derived. Three of those numbers are pinned elsewhere — the
 // used set and its per-id counts by `opcode-census.test.js`, the 107 by `effects.coverage.test.js`
 // (which greps the mechanics tree for each handler) — but the intersection *was* asserted by
@@ -57,10 +57,10 @@ export function undocumented(source = readFileSync(COVERAGE, "utf8")) {
 		.map(Number);
 }
 
-test("the undescribed list is 106 ids, and the 31 never occur in the shipped data", () => {
+test("the undescribed list is 105 ids, and the 31 never occur in the shipped data", () => {
 	const ids = undocumented();
-	assert.equal(ids.length, 106);
-	assert.equal(new Set(ids).size, 106, "no duplicates");
+	assert.equal(ids.length, 105);
+	assert.equal(new Set(ids).size, 105, "no duplicates");
 	const table = rows();
 	const unused = ids.filter((id) => !table.has(id));
 	assert.deepEqual(
@@ -71,25 +71,25 @@ test("the undescribed list is 106 ids, and the 31 never occur in the shipped dat
 	assert.equal(unused.length, 31);
 });
 
-test("75 of the 106 are used, and they carry 882 effect records", () => {
+test("74 of the 105 are used, and they carry 875 effect records", () => {
 	const table = rows();
 	const used = undocumented().filter((id) => table.has(id));
-	assert.equal(used.length, 75);
+	assert.equal(used.length, 74);
 	const records = used.reduce((sum, id) => sum + table.get(id).records, 0);
-	assert.equal(records, 882, "the used half's record sum");
+	assert.equal(records, 875, "the used half's record sum");
 	// §3 states both, so a wrong sum on either side fails here.
 	const page = readFileSync(PAGE, "utf8");
-	assert.match(page, /carry 882 effect records between them/u);
-	assert.match(page, /other 75 are the used half/u);
+	assert.match(page, /carry 875 effect records between them/u);
+	assert.match(page, /other 74 are the used half/u);
 });
 
-test("the dash column is 257 rows, which is 75 undescribed plus 182 mentioned", () => {
+test("the dash column is 257 rows, which is 74 undescribed plus 183 mentioned", () => {
 	const table = rows();
 	const derived = [...table.values()].filter((row) => row.derived).length;
 	assert.equal(derived, 36, "the curated `derived in` rows");
 	const dash = table.size - derived;
 	assert.equal(table.size, 293);
 	assert.equal(dash, 257);
-	assert.equal(dash - 75, 182, "75 used-and-undescribed leaves the mentioned-but-not-derived rest");
+	assert.equal(dash - 74, 183, "74 used-and-undescribed leaves the mentioned-but-not-derived rest");
 	assert.match(readFileSync(PAGE, "utf8"), /column is therefore 257 rows/u);
 });

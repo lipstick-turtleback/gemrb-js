@@ -3485,15 +3485,32 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** UpdateProjectiles (Map.cpp:1610–1621) — verified, unit-tested (r1592-map-projectiles-clickcore.test.js). */
+	/**
+	 * UpdateProjectiles (Map.cpp:1610–1621) — verified, unit-tested
+	 * (r1592-map-projectiles-clickcore.test.js, r2095-projectiles.test.js).
+	 *
+	 * The oracle walks a `std::list` with an iterator bound to the *node* it updated
+	 * (`it = projectiles.begin(); (*it)->Update(); … erase(it)`), so a projectile may insert
+	 * children into the same list mid-update (`Map.cpp:2475–2483` sorts the insert by height)
+	 * without disturbing the walk. A numeric index over the JS array is not that iterator: an
+	 * insert at or before `i` shifts the projectile down, so the old loop updated the spawner a
+	 * second time and walked the fresh child in the same tick, and the `splice(i, 1)` of an
+	 * expired one removed the *child* instead of the spawner (PROJ-1). Re-anchoring on the
+	 * object after every update restores the list semantics: children that sorted ahead of it
+	 * stay unvisited this tick (the `begin()…it` prefix is never revisited), the ones that
+	 * sorted behind it are reached, and the erase names the projectile that expired.
+	 */
 	updateProjectiles() {
-		for (let i = 0; i < this.projectiles.length; ) {
+		let i = 0;
+		while (i < this.projectiles.length) {
 			const pro = this.projectiles[i];
 			pro.update?.();
+			const at = this.projectiles.indexOf(pro);
 			if (pro.isStillIntact?.()) {
-				i++;
+				i = at < 0 ? i + 1 : at + 1;
 			} else {
-				this.projectiles.splice(i, 1);
+				if (at >= 0) this.projectiles.splice(at, 1);
+				i = at >= 0 ? at : i + 1;
 			}
 		}
 	}

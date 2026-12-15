@@ -346,3 +346,42 @@ checkable: a CharGen scene that owns a real `Spellbook` and walks
 quick-button/Records fixture; neither exists yet, and the `.py` itself is never
 executed by this tree. Treat their cites as unverified until such a pass reads
 them against the oracle the way the `Actor::LearnSpell` table above now is.
+
+## The picker's chargen limbs — five open defects (round 8, SPB-1…5)
+
+The spell-selection UI (`GUIScripts/LUSpellSelection.py` ↔
+`GUIScripts/LUSpellSelection.js`) was audited with the shipped `GUICG.chu` in hand
+(read-only boot of BG2:EE, window 7 parsed, 13 ids resolved). `core/Spellbook.js`
+came back clean — 44 probe assertions over 10 function groups, 0 mismatches, and
+every cast-slot/casting-stance path read line by line — and so did
+`Actor::LearnSpell` and the scribing helpers. **Five UI defects are open**, all
+measured against real data and all P3/P4, none caught by the 24 existing pins:
+
+- **SPB-1 (P3).** `UpdateScrollBar` (:228) compares the spell count against
+  `ButtonCount` (24) **+ `ExtraSpellButtons()`** (:686 — one outside chargen, zero
+  inside it), while the port compared against the _drawn_ count. A 25-spell
+  chargen page therefore never scrolled and its 25th spell was unreachable;
+  `extraCount` is measured from `ButtonCount`, and the level-up step is the
+  five-wide row even on IWD2's six-wide grid (:238–241).
+- **SPB-2 (P3).** The memorisation page must offer **only** what the learn pass put
+  in `SpellBook` — `ShowKnownSpells` disables every other button, imageless and
+  unpressable (:343–349). The port wired a handler to every refetched entry, so a
+  never-learned spell spent the single memorisation point and then memorised
+  nothing (`HasSpell(...) == -1`, :412).
+- **SPB-3 (P4).** The memorisation page's hint is `17253` (:373); the port showed
+  the learn page's `17250` (:473) on both.
+- **SPB-4 (P3).** `NewScrollBarID` is 1000 everywhere except BG2:EE's _level-up_
+  limb, which reassigns 40 (:136). On a BG2:EE chargen upstream's `GetControl(1000)`
+  is null and `UpdateScrollBar` returns (:226–227); the port read control 40 — a
+  real authored ScrollBar, range `[0,279]` — and scrolled a grid upstream cannot.
+- **SPB-5 (P3).** Classic Cancel is **29** with no game branch (:116–121). BG2:EE
+  authors no 29, so upstream enables no cancel button and no Escape on that page;
+  the port's `ee ? 42` was an invention presented as upstream's, and control 42 is a
+  real button that wiped every known spell and jumped to `CharGen6`.
+
+They are recorded here and in `found-issues.md` as **open**: the fix needs a chargen
+test scene that registers a `GUICG` window with the ScriptEngine (so `getWindow(0,
+"GUICG")` resolves and `positionCharGenWin` runs) — the audit's probes drive the real
+CHU, but the suite still has no headless scene for `openSpellsWindow(…, { chargen:
+true })`, and rule 8 wants the pin before the change. Do not "fix" one of the five
+without it.

@@ -31,7 +31,7 @@ refresh at `:3139` (port `Actor.js:9149`). The stat's only behavioural reader is
 `diSkill < neighbour->LuckyRoll(1,100,0,LR_NEGATIVE)` skips the target and otherwise
 `CureInvisibility()` plus `RemoveLevelEffects(level, RL_MATCHSCHOOL, 5, …)` strip
 every illusion school-5 effect (`:4890–4912`; port `fxFindTraps`,
-`handlers.js:5102–5163`, `diSkill` at `:5115`, the test at `:5153`). Op 150
+`handlers.js:5105–5176`, `diSkill` at `:5111`, the test at `:5158`). Op 150
 `FindTraps` with Parameter2 = 1 is therefore the "see through illusions" mechanic,
 and the see-invisible limb is pinned by the chapter test above.
 

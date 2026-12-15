@@ -5348,10 +5348,9 @@ test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXO
 		.find((d) => d.name === "RemoveProjectile")
 		.fn(c, c, fx({ Parameter2: 0 }));
 	assert.deepEqual(lists, ["clearair"]);
-	assert.deepEqual(cleaned, [
-		["pro", 8, true],
-		["fx", 8],
-	]);
+	// ...but `piter` is never advanced (FXOpcodes.cpp:7477), so only the head is inspected:
+	// the type-8 projectile sits behind a type-7 head and keeps flying (PROJ-2).
+	assert.deepEqual(cleaned, [["fx", 8]]);
 	// MonsterSummoning: no owner → NOT_APPLIED
 	assert.equal(D("MonsterSummoning").fn(null, null, fx({})), FX_RESULT.NOT_APPLIED);
 	// MonsterSummoning: no area → APPLIED
