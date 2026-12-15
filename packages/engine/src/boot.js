@@ -279,7 +279,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
-import { ieStrRef, isStar, resRefEquals } from "./core/ie_types.js";
+import { ieStrRef, isStar, resRefEquals, statArray } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, dualClassInfo, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
@@ -7585,7 +7585,7 @@ export async function bootEngine({
 			if (stat) b[stat] = level;
 		}
 		b[IE.IE_ANIMATION_ID] = animId;
-		actor.Modified = [...b];
+		actor.Modified = statArray(MAX_STATS, b);
 		actor.scriptName = name;
 		// CharGenEnd.py:95–97 and GUIScript.cpp:5497–5509 set both display names
 		// when naming the PC. WriteChrHeader exports the short name (CREImporter.cpp:545–547).

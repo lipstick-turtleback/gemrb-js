@@ -180,7 +180,7 @@ See [test data locations](../../README.md#test-data-locations).
   inventory, a per-creature `Scriptable` script-slot array, stance/speed/path,
   and a `GlobalID` used for script staggering. A stat id at or above 256 is out
   of the array; the port guards it explicitly in the accessors
-  (`packages/engine/src/core/Scriptable/Actor.js:1843`, `getStat`, logging the
+  (`packages/engine/src/core/Scriptable/Actor.js:1853`, `getStat`, logging the
   id as `Actor.cpp:444` does; `getSafeStat` at `Actor.js:1847` does the same).
 - ARE areas reference CRE files **or embed them**: an ARE actor record with
   `creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)` carries a full CRE blob

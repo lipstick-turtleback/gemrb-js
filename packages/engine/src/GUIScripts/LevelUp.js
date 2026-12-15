@@ -276,7 +276,7 @@ export function openLevelUpWindow(pc, services) {
 		ac?.setText(String(getPlayerStat(pc, IE.IE_ARMORCLASS)));
 		ac?.setTooltip?.(getString(17183)); // :189 SetTooltip (17183) — a strref (CHU-58)
 		const hpNow = window.getControl(0x10000058);
-		hpNow?.setText(String(pc.getStat(IE.IE_HITPOINTS)));
+		hpNow?.setText(String(getPlayerStat(pc, IE.IE_HITPOINTS)));
 		hpNow?.setTooltip?.(getString(17184)); // :194 (CHU-58)
 		const hpMax = window.getControl(0x10000059);
 		hpMax?.setText(String(pc.getStat(IE.IE_MAXHITPOINTS)));

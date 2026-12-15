@@ -18,6 +18,7 @@ import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { ModalShadow } from "../../core/GUI/Window.js";
 import { BitOp } from "../../core/globals.js";
+import { signedStat } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Color } from "../../core/RGBAColor.js";
@@ -188,9 +189,12 @@ function gsOf(svc) {
 	return svc?.gs ?? svc;
 }
 
-/** `GemRB.GetPlayerStat` for the port's actors. */
+/** `GemRB.GetPlayerStat` for the port's actors (GUIScript.cpp:6132–6136): a value
+ * above INT32_MAX is reported in its signed form, so a stat an effect pushed below
+ * zero prints "-2" and not "4294967294". */
 function stat(pc, which, base = 0) {
-	return (base ? pc?.getBase?.(which) : pc?.getStat?.(which)) ?? 0;
+	const value = (base ? pc?.getBase?.(which) : pc?.getStat?.(which)) ?? 0;
+	return value > 0x80000000 ? signedStat(value) : Number(value);
 }
 
 /** A table cell as the string a label should show (numbers are TLK refs). */
@@ -769,7 +773,7 @@ export function openLevelUpWindow(svc) {
 
 		// :1015–1019 — THAC0, and whether it improved
 		thac0 = getThac0(svc, classRow, nextLevel);
-		if (thac0 < pc.getStat(IE.IE_TOHIT, 1)) thac0Updated = true;
+		if (thac0 < pc.getBase(IE.IE_TOHIT)) thac0Updated = true; // GetPlayerStat(pc, IE_TOHIT, 1)
 
 		// :1021–1036 — saving throws
 		if (tno) {
@@ -917,7 +921,7 @@ export function openLevelUpWindow(svc) {
 	// :1170–1173 — Dak'kon's lore: the specialist bonus the effect feedback never showed
 	if (pc.getStat(IE.IE_SPECIFIC) === 6) {
 		overview += `+${5 * numOfPrimLevUp} ${svc.getString(39439)}\n`;
-		svc.setPlayerStat?.(pc, IE.IE_LORE, pc.getStat(IE.IE_LORE, 1) + 5 * numOfPrimLevUp);
+		svc.setPlayerStat?.(pc, IE.IE_LORE, pc.getBase(IE.IE_LORE) + 5 * numOfPrimLevUp);
 	}
 	// :1175–1177 — Dak'kon's blade changes at its thresholds
 	if (checkKarachUpgrade(svc, pc, 0, numOfPrimLevUp) === true) {

@@ -60,7 +60,14 @@ import {
 } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
-import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "../ie_types.js";
+import {
+	ieStrRef,
+	isStar,
+	RESREF_SIZE,
+	resRefEquals,
+	statArray,
+	variableEquals,
+} from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log, logData } from "../Logging/Logging.js";
 import {
@@ -1381,8 +1388,11 @@ export class Actor extends Movable {
 		CFGCache.stateInvisible = this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE;
 		CFGCache.checkAbilities = Boolean(services.hasFeature?.(GFFlags.CHECK_ABILITIES));
 
-		this.BaseStats = new Array(MAX_STATS).fill(0);
-		this.Modified = new Array(MAX_STATS).fill(0);
+		// stats_t is ieDword[] (Actor.h:451–452): the storage *is* the wrap. See
+		// ie_types.js `statArray` — a plain array here carried negatives that C++
+		// never has (found-issues SIGN-5 and the four sites it hid).
+		this.BaseStats = statArray(MAX_STATS);
+		this.Modified = statArray(MAX_STATS);
 		this.PrevStats = null;
 		this.pcfRegistry = new Map(); // stat index → fn(actor, old, new)
 		this.maximumValues = MAXIMUM_VALUES;
@@ -3469,7 +3479,7 @@ export class Actor extends Movable {
 			prev = [...this.Modified];
 		}
 		this.PrevStats = prev;
-		this.Modified = [...this.BaseStats];
+		this.Modified = statArray(MAX_STATS, this.BaseStats);
 		return prev;
 	}
 
@@ -5943,7 +5953,7 @@ export class Actor extends Movable {
 		newActor.setName(this.getName?.() ?? "", 1);
 		newActor.setScriptName?.("COPY");
 		newActor.creVersion = this.creVersion;
-		newActor.BaseStats = [...this.BaseStats];
+		newActor.BaseStats = statArray(MAX_STATS, this.BaseStats);
 		// illusions aren't worth any xp and don't explore
 		newActor.BaseStats[IE.IE_XPVALUE] = 0;
 		newActor.BaseStats[IE.IE_EXPLORE] = 0;
@@ -5955,7 +5965,7 @@ export class Actor extends Movable {
 			newActor.BaseStats[IE.IE_EA] = IE.EA_ENEMY;
 		else newActor.BaseStats[IE.IE_EA] = IE.EA_NEUTRAL;
 		// the creature importer does this too
-		newActor.Modified = [...newActor.BaseStats];
+		newActor.Modified = statArray(MAX_STATS, newActor.BaseStats);
 		// copy the inventory, but only if it is not the Mislead illusion
 		if (mislead) {
 			// these need to be called too to have a valid inventory
@@ -7841,7 +7851,7 @@ export class Actor extends Movable {
 		this.setBaseHP(hp);
 		this.setupFist();
 		// initial setup of modified stats
-		this.Modified = [...this.BaseStats];
+		this.Modified = statArray(MAX_STATS, this.BaseStats);
 		// add wisdom/casting_ability bonus spells (typically done by RefreshEffects)
 		this.svc().addBonusSpells?.(this); // AddBonusSpells (Actor.cpp:2721–2738)
 	}
@@ -9420,7 +9430,9 @@ export class Actor extends Movable {
 		if ((anims.getCircleSize?.() ?? 0) !== 0) this.BaseStats[IE.IE_DONOTJUMP] = 0;
 		else this.BaseStats[IE.IE_DONOTJUMP] = DNJ.BIRD;
 		this.setCircleSize();
-		anims.setColors?.(this.BaseStats.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
+		// stats_t is a Uint32Array now; the animation seam takes plain numbers
+		// (C++ passes `&Modified[IE_COLORS]`, an ieDword*).
+		anims.setColors?.(Array.from(this.BaseStats.slice(IE.IE_COLORS, IE.IE_COLORS + 7)));
 		// PST and EE 2.0+ use an ini to define animation data, including walk and run speed
 		this.setBase(IE.IE_MOVEMENTRATE, 9); // just a fallback
 		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
@@ -10332,7 +10344,7 @@ export class Actor extends Movable {
 		const anims = this.getAnims?.();
 		if (!anims) return;
 		anims.paletteLocked = false;
-		anims.setColors?.(this.Modified.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
+		anims.setColors?.(Array.from(this.Modified.slice(IE.IE_COLORS, IE.IE_COLORS + 7)));
 	}
 
 	/** Untargetable (Actor.cpp:11242–11253) — SF_TARGETS_INVISIBLE spells ignore invisibility;

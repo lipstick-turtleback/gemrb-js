@@ -211,7 +211,7 @@ const MAIN_STAT_REF_NAMES = [
 function handleMainStatBonus(target, stat, fx, ctx) {
 	if (!ctx.hasFeature(GFFlags.RULES_3ED) || fx.Parameter2 !== MOD_TYPE.ADDITIVE) return;
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) return; // potion of holy transference
-	let bonus = fx.Parameter1;
+	let bonus = fx.Parameter1 | 0; // FXOpcodes.cpp:900 — `int bonus = fx->Parameter1`
 	if (!bonus && fx.Parameter3 !== 0) {
 		bonus = fx.Parameter3;
 		fx.Parameter3 = 0;
@@ -2150,7 +2150,9 @@ function fxGold(_o, target, fx, ctx) {
 	let gold;
 	switch (fx.Parameter2) {
 		case MOD_TYPE.ADDITIVE:
-			gold = ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE) ? -(fx.Parameter1 | 0) : fx.Parameter1;
+			// FXOpcodes.cpp:3617 — `gold = fx->Parameter1;` into an `int gold`, so a
+			// negative parameter stays negative on the classic-bg1 path too.
+			gold = ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE) ? -(fx.Parameter1 | 0) : fx.Parameter1 | 0;
 			break;
 		case MOD_TYPE.ABSOLUTE:
 			gold = ((fx.Parameter1 - partyGold) >>> 0) | 0;
@@ -5642,7 +5644,7 @@ function fxCurrentHpModifier(owner, target, fx, ctx) {
 		case MOD_TYPE.PERCENT:
 			target.newBase(
 				IE.IE_HITPOINTS,
-				Math.trunc((target.getSafeStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) / 100),
+				Math.trunc((Math.imul(target.getSafeStat(IE.IE_MAXHITPOINTS), fx.Parameter1) >>> 0) / 100),
 				MOD_TYPE.ABSOLUTE,
 			);
 			break;
@@ -5706,7 +5708,7 @@ function fxMaximumHpModifier(_o, target, fx) {
 			} else {
 				target.newStat(
 					IE.IE_MAXHITPOINTS,
-					Math.trunc((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) / 100),
+					Math.trunc((Math.imul(target.getStat(IE.IE_MAXHITPOINTS), fx.Parameter1) >>> 0) / 100),
 					MOD_TYPE.ABSOLUTE,
 				);
 				if (fx.FirstApply && !(fx.IsVariable & 1)) {

@@ -43,6 +43,7 @@ import {
 	dropDraggedItem,
 	getContainer,
 	getContainerItem,
+	getPlayerStat,
 	getSlotItem,
 	getSlotType,
 	isDraggingItem,
@@ -310,7 +311,7 @@ export function refreshInventoryWindow(window, svc) {
 
 	// :172–185 — armour class and the hp pair, straight from the stats.
 	set(0x1000003a, pc.getStat(IE.IE_ARMORCLASS));
-	set(0x1000003b, pc.getStat(IE.IE_HITPOINTS));
+	set(0x1000003b, getPlayerStat(pc, IE.IE_HITPOINTS));
 	set(0x1000003c, pc.getStat(IE.IE_MAXHITPOINTS));
 
 	// :187–189 — party gold.

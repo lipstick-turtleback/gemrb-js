@@ -326,7 +326,7 @@ export function updateRecordsWindow(window, svc) {
 
 	const hpNow = window.getControl(0x10000029);
 	if (hpNow) {
-		hpNow.setText(String(pc.getStat(IE.IE_HITPOINTS)));
+		hpNow.setText(String(getPlayerStat(pc, IE.IE_HITPOINTS)));
 		hpNow.setTooltip(svc.getString(17184));
 	}
 	const hpMax = window.getControl(0x1000002a);

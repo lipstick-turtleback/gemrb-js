@@ -77,6 +77,41 @@ export const ieStrRef = Object.freeze({
 	ROLL23: 40975,
 });
 
+/**
+ * `ieDword` conversion — the value as an unsigned 32-bit bit pattern
+ * (ie_types.h:30; `Actor::stat_t`/`stats_t` are it, Actor.h:448–452). Every write
+ * into a stat array and every C++ `ieDword` comparison goes through this, so a
+ * value that C++ would wrap (`-5` → `0xFFFFFFFB`) is never carried as a negative
+ * JS number: JS numbers do not wrap, C++'s do.
+ */
+export const toStat = (value) => Number(value) >>> 0;
+
+/**
+ * `(int)` / `(signed)` cast of a stored `ieDword` — the *only* way a stored value
+ * becomes negative, and only where the oracle literally writes `(int)`, `(signed)`
+ * or `int x = GetStat(…)`. Everything else keeps the unsigned pattern.
+ */
+export const signedStat = (value) => Number(value) | 0;
+
+/**
+ * A stat array (`Actor::BaseStats` / `Modified`: `stats_t` = `ieDword[]`,
+ * Actor.h:451–452). `Uint32Array` is the storage law the C++ struct has: a write
+ * of `-5` lands as `0xFFFFFFFB` and every reader sees the bit pattern, so a
+ * consumer's `<= 0` turns into C++'s `== 0` for free. A plain JS array here is
+ * what let a downed actor's HP reach four comparisons as a negative number
+ * (found-issues SIGN-5).
+ * @param {number} size
+ * @param {ArrayLike<number>|null} [source] values to copy (already-wrapped or not)
+ */
+export function statArray(size, source = null) {
+	const stats = new Uint32Array(size);
+	if (source) {
+		const n = Math.min(size, source.length ?? 0);
+		for (let i = 0; i < n; i++) stats[i] = Number(source[i]) >>> 0;
+	}
+	return stats;
+}
+
 /** ieVariable width (ie_types.h:102, FixedSizeString<32>). */
 export const IE_VARIABLE_SIZE = 32;
 /** ResRef width (ie_types.h:103, FixedSizeString<8>). */

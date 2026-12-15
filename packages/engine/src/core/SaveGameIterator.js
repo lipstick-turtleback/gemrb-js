@@ -88,7 +88,9 @@ export function parseGameDate(stream, { time, tokens, getString, getStringRefere
 	} finally {
 		stream.close?.();
 	}
-	const elapsedHours = Math.trunc(seconds / time.hour_sec);
+	// SaveGameIterator.cpp:74 — `hour_sec` is `unsigned int` (Interface.h:108), so
+	// `(int) GameTime / hour_sec` is an UNSIGNED division.
+	const elapsedHours = Math.trunc((seconds >>> 0) / time.hour_sec);
 	const days = Math.trunc(elapsedHours / 24);
 	const hours = elapsedHours % 24;
 	tokens.set("GAMEDAYS", String(days));

@@ -1252,7 +1252,7 @@ and memorisation go) and **61** an 8-character one (the known entry only). Secon
 
 The shipped data uses arm 0 (977 records), arm 1 (17) and the value 3 (17 records), which is not a
 `case` and therefore falls into `default` — the C++ switch has arms 1 and 2 only, so 3 behaves as 0.
-Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2831–2884`) with one
+Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2833–2886`) with one
 deliberate difference: arm 1 is bounded by `countSpells + 1` and a 1024-attempt ceiling (rule 21),
 because upstream's `do {} while` trusts `HaveSpell` to go false; arm 2 keeps the `0xFFFFFFFF`
 residue. Its comment on that function says "_op 0x93_", which is `Spell:Learn` (147);

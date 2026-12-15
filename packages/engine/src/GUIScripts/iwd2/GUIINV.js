@@ -28,6 +28,7 @@ import {
 	getContainer,
 	getContainerItem,
 	getPlayerPortrait,
+	getPlayerStat,
 	getSlotType,
 	isDraggingItem,
 	setAnimation,
@@ -315,7 +316,7 @@ export function refreshInventoryWindow(svc) {
 		setColor: (control, color) => control?.setColor?.(color),
 	});
 	window.getControl(0x10000038)?.setText(String(pc.getStat(IE.IE_ARMORCLASS))); // :197–199
-	window.getControl(0x10000039)?.setText(String(pc.getStat(IE.IE_HITPOINTS))); // :201–203
+	window.getControl(0x10000039)?.setText(String(getPlayerStat(pc, IE.IE_HITPOINTS))); // :201–203
 	window.getControl(0x1000003a)?.setText(String(pc.getStat(IE.IE_MAXHITPOINTS))); // :205–207
 	window.getControl(0x10000040)?.setText(String(svc.gs.getGame()?.partyGold ?? 0)); // :209–211
 	// :213–230 — the four swatches read the BASE stat and keep the low byte.

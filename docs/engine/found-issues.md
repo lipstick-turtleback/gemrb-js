@@ -2,6 +2,16 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T18:20Z · The integer law — six sweeps, and one rule instead of per-site casts
+
+[Audit](archive/audits/audit-integer-law-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1820z--the-integer-law--six-sweeps-and-one-rule).
+
+After the first signedness round the owner asked for a _comprehensive_ answer rather than another patch list, so six read-only readers swept disjoint areas (importers + writers, stat storage, scripting, combat maths, GUI formatting, persistence). Eight further defects were filed and fixed — **ATTR-1 is P1**: opcode 54 and opcode 0's generic arm fed an `ieDword` effect parameter into C++'s `HandleFxBonus(int mod, …)`, so the shipped "THAC0 −4" / "AC −4" penalties (`0xFFFFFFFC` in `BLUN20.ITM` and 36 other files) became ±4.29e9: a weapon that could never miss, an armour nothing could hit. The rest: an unsigned `int bonus` in `HandleMainStatBonus`, the classic-BG1 gold arm, two maximum-HP percent products, two party-rank selectors (`WeakestOf`/`MostDamagedOf`), the PST record sheet's non-narrowing stat helper (`AC vs. Slashing` printed `-4294967294`), two dropped base-stat arguments in the same file, and an unsigned division in `ParseGameDate`.
+
+The rule that replaces them is [the integer law](mechanics/runtime/integer-law.md): stats are stored as `ieDword` bit patterns (`Uint32Array`), so consumer comparisons are C++'s for free; importers name the C++ type and never hand-roll a `Point`/`Size`; a ported function with a signed C++ parameter casts at entry with `signedStat`; and a label prints through `GemRB.GetPlayerStat`'s narrowing rule. `npm run check:ie-numbers` fails when a new raw stat write or hand-rolled point pair appears, with both lists ratcheted down.
+
+The reported "strength 18 + 4 = 67" does **not** reproduce through the effect path (opcode 6 gives 22, capped at 25; `IE_STREXTRA` is never folded into `IE_STR`) — what is reachable is the 18/xx percentile display (18/63 + a `StrengthBonus` reads 18/67, which is correct), or one of the ATTR rows above, now fixed. No row is open.
+
 ## 2026-12-15T15:58Z · Signed/unsigned reads and comparisons (a reported "reversed armor class")
 
 [Audit](archive/audits/audit-signed-unsigned-2026-12-15.md) · [Equipment effects](mechanics/items/equipment-effects.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1558z--signedunsigned-reads-and-comparisons-a-reported-reversed-armor-class).

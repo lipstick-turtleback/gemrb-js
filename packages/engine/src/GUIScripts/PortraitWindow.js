@@ -24,6 +24,7 @@ import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import {
 	buttonSetPicture,
+	getPlayerStat,
 	setBAM,
 	setSprites,
 	setViewTooltip,
@@ -587,7 +588,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			}
 			if (!visible) continue;
 			const portrait = actor.SmallPortrait;
-			const hp = actor.getStat(IE.IE_HITPOINTS);
+			const hp = getPlayerStat(actor, IE.IE_HITPOINTS);
 			const maxHP = actor.getStat(IE.IE_MAXHITPOINTS);
 			const states = actor.PCStats?.getStateString() ?? "";
 			const name = actor.getName();

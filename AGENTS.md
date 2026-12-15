@@ -51,14 +51,14 @@ Record the contest and the winner in [`decisions.md`](docs/engine/decisions.md)
 
 Rules are numbered for citation and the numbers never change. By theme:
 
-| Theme                    | Rules                                  |
-| ------------------------ | -------------------------------------- |
-| Porting law              | 1, 3, 4, 5, 10, 11, 12, 13, 14, 15, 23 |
-| Licensing and data       | 2                                      |
-| Docs and records         | 7, 17, 18, 20, 25                      |
-| Verification and commits | 8, 9, 16, 24                           |
-| Memory safety            | 19, 21, 22                             |
-| Host                     | 6                                      |
+| Theme                    | Rules                                      |
+| ------------------------ | ------------------------------------------ |
+| Porting law              | 1, 3, 4, 5, 10, 11, 12, 13, 14, 15, 23, 26 |
+| Licensing and data       | 2                                          |
+| Docs and records         | 7, 17, 18, 20, 25                          |
+| Verification and commits | 8, 9, 16, 24                               |
+| Memory safety            | 19, 21, 22                                 |
+| Host                     | 6                                          |
 
 1. **GemRB parity is design law.** Every ported behavior cites the upstream
    source (`// DisplayMessage.cpp:151` style comments in code). Where we
@@ -457,3 +457,30 @@ look for X". The ones to know by heart:
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                                                           |
+
+26. **Numbers take the oracle's type — never a blanket sign.** (owner directive,
+    2026-12-15, after two signed/unsigned sweeps) Every signedness and overflow
+    defect this port has had came from the same three places; each now has one
+    home, stated once in
+    [`mechanics/runtime/integer-law.md`](docs/engine/mechanics/runtime/integer-law.md):
+    - **Storage holds the bit pattern.** `BaseStats`/`Modified` are `Uint32Array`
+      (`statArray`, mirroring `stats_t = ieDword[]`, Actor.h:448–452), so a write
+      of `-4` lands as `0xFFFFFFFC` and a consumer's `<= 0` is C++'s unsigned test
+      for free. Never keep a stat as a negative JS number.
+    - **The cast is written where C++ writes it.** A stored value becomes negative
+      only where the oracle says `(int)`/`(signed)` — `signedStat(...)` at that
+      line, with the cite. Do **not** convert the whole import to signed: three of
+      the five first-round defects were the opposite direction, and `ieStrRef`
+      INVALID, bitmask flags and offsets/counts are load-bearing unsigned. A ported
+      function whose C++ parameter is signed (`HandleFxBonus(int mod)`) casts at
+      entry.
+    - **Compound fields go through the shared reader.** `readPoint`/`readSize`/
+      `readRegion` carry the DataStream contract; never hand-roll
+      `{ x: readWord(), y: readWord() }` and pick the two signs per site.
+    - **Overflow is arithmetic, not a guess.** Where C++ computes in `ieDword`
+      (products before a `/100`, sums that wrap), use `Math.imul(...) >>> 0` and
+      say so. Labels print through `GemRB.GetPlayerStat`'s narrowing rule
+      (GUIScript.cpp:6132).
+      `npm run check:ie-numbers` (row 31 of the gate table, just before
+      `verify-status`) holds the two mechanically visible shapes at ratchets that only
+      fall.

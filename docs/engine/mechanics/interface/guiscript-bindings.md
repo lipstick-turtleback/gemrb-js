@@ -38,7 +38,7 @@ and 218 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:2942–4766`) is one frozen
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:2944–4768`) is one frozen
 object with 278 keys, and `installPythonBindings` (`:4776–4784`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 

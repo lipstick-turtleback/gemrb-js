@@ -213,7 +213,7 @@ proof that nothing is swallowed:
   `packages/engine/src`: the innermost block holding the return must log, or the function
   must carry `rule 12: exempt`. `false` and `-1` are deliberately out of scope — a `false`
   is a refusal in one function and an ordinary answer in the next. Two functions carry the
-  marker today: `SaveGameIterator.js:475` (`#saveFailed` is the user-facing tail of a
+  marker today: `SaveGameIterator.js:477` (`#saveFailed` is the user-facing tail of a
   failure every caller has already logged) and `SaveGameAREExtractor.js:123` (a second
   line would report `extractByEntry`'s refusal twice).
 

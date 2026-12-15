@@ -266,7 +266,9 @@ export function getCreatureStat(actor, statID, mod, hasFeature = null) {
 export function getPlayerStat(actor, statID, base = 0, hasFeature = null) {
 	const value = getCreatureStat(actor, statID, !base, hasFeature);
 	if (value > 0x80000000) return value | 0;
-	if (statID === IE.IE_HITPOINTS && !actor?.hasVisibleHP?.()) return "?";
+	// Actor::HasVisibleHP (GUIScript.cpp:6145–6147) — only an actor that *reports*
+	// hidden HP gets "?"; a bare object without the method is not a claim of hiding.
+	if (statID === IE.IE_HITPOINTS && actor?.hasVisibleHP?.() === false) return "?";
 	return value;
 }
 

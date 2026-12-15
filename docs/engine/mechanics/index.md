@@ -71,6 +71,7 @@ covered twice, merge it into one page instead of adding a second.
 | [Pause](runtime/pause.md)                         | soft pause: what freezes, what greys, what keeps running                                                 |
 | [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, the live dev-console filter, what is logged where, rule 12's two gates |
 | [SDL compatibility](runtime/sdl-compatibility.md) | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                              |
+| [Integer law](runtime/integer-law.md)             | The signedness rule: `ieDword` storage, the `signedStat` cast, a typed reader, and the gate              |
 
 ### Resource formats and tables
 

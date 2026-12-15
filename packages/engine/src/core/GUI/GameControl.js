@@ -2604,7 +2604,7 @@ export class GameControl extends View {
 		let tip = this.services.hasFeature?.(GFFlags.PST_STATE_FLAGS)
 			? actor.getName?.()
 			: actor.getDefaultName?.();
-		const hp = actor.getStat(IE.IE_HITPOINTS);
+		const hp = actor.getStat(IE.IE_HITPOINTS) | 0; // GameControl.cpp:1214 — `int hp`
 		const maxhp = actor.getStat(IE.IE_MAXHITPOINTS);
 		if (actor.InParty) {
 			tip += this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT) ? ": " : "\n";

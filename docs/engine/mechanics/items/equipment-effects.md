@@ -232,7 +232,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4714–4717`, the 6/7/8 cases at `:4724–4736`), so the flip
+  (`Actor.js:4724–4727`, the 6/7/8 cases at `:4724–4736`), so the flip
   is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
   `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
   (`:7272–7299`) are **ported** in `Scriptable/Actor.js`'s `getDefense`

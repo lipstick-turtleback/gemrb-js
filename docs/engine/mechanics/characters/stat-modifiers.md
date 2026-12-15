@@ -56,7 +56,7 @@ Consequences (the whole design falls out of this):
    re-applied, and the next tick restores the pre-effect value.
 3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2702–2718`) is the load path:
    ResetStats → AddAllEffects → RefreshEffects. It is ported as
-   `Actor.addEffects` (`Actor.js:5137–5147`). The save _writer_ is not in the
+   `Actor.addEffects` (`Actor.js:5147–5157`). The save _writer_ is not in the
    port yet — `SaveGame.js` is the slot object only and `SaveGameMgr.js` holds
    no serializer — so when it lands it must serialize the queue, never the
    modified stats.
@@ -183,7 +183,7 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7573`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1289–1300`; called at `Actor.js:8365`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1296–1307`; called at `Actor.js:8375`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
@@ -196,7 +196,7 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2551–2579` → port
   `SetFxBonus(±mod, 0)` stacks into the fx line; permanent
   `SetBase(base ± mod)` rewrites the base, the sign chosen by
   `Actor::IsReverseToHit` (`:279–286`). The port calls the real
-  `target.ToHit.HandleFxBonus` (`CombatInfo.js:369–378`), same negation
+  `target.ToHit.HandleFxBonus` (`CombatInfo.js:375–388`), same negation
   (`:372–377`).
 - `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
   `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
@@ -215,11 +215,11 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2551–2579` → port
 _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 (`CombatInfo.cpp:228–235`) and `RefreshTotal` mirrors the sum back into
 `Modified[IE_TOHIT]` from (`:207–213`). The port keeps exactly that object —
-`ToHitStats` (`CombatInfo.js:233–250`), `SetBase` (`:283–287`),
+`ToHitStats` (`CombatInfo.js:239–256`), `SetBase` (`:283–287`),
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
 record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
-`CREImporter.js:491`). `Actor.getToHit` (`Actor.js:2409–2478`) ends with the
+`CREImporter.js:491`). `Actor.getToHit` (`Actor.js:2419–2488`) ends with the
 generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
 (`Actor.cpp:7070`, fold at `Actor.cpp:7138–7140`). Neither the oracle nor the port has
 a `HandleGenericBonus`: the generic line goes through the ordinary

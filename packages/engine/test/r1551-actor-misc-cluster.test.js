@@ -35,7 +35,7 @@ test("r1551: CheckPuppet — type 1 simulacrum, type 2 projimage + dispel, unkno
 		destroySelf() {
 			this.destroyed++;
 		},
-		getGlobalID: () => "PUP1",
+		getGlobalID: () => 7, // ieDword (Actor.cpp:2667)
 	};
 
 	// null / dead puppet → nothing
@@ -57,7 +57,7 @@ test("r1551: CheckPuppet — type 1 simulacrum, type 2 projimage + dispel, unkno
 		"|= STATE_INVIS2 when !pstflags (:2648–2650)",
 	);
 	assert.equal(a.Modified[IE.IE_PUPPETTYPE], 1);
-	assert.equal(a.Modified[IE.IE_PUPPETID], "PUP1", "tail: PUPPETTYPE/PUPPETID (:2666–2667)");
+	assert.equal(a.Modified[IE.IE_PUPPETID], 7, "tail: PUPPETTYPE/PUPPETID (:2666–2667)");
 
 	// type 1 pst → no INVIS2
 	a = mk(true);

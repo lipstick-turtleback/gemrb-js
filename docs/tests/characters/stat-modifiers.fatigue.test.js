@@ -10,6 +10,7 @@
 // base stat), `Game.cpp:1487–1494` (a fatigue-free clock jump shifts both timers).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { signedStat } from "../../../packages/engine/src/core/ie_types.js";
 import { Verbal } from "../../../packages/engine/src/core/Scriptable/Actor.js";
 import { PI } from "../../../packages/engine/src/includes/opcode_params.js";
 import { Actor, IE } from "../../../packages/engine/src/index.js";
@@ -124,7 +125,10 @@ test("the Constitution term subtracts and floors at zero, it is not a clamp to t
 test("a negative fatigmod result adds luck, the FATIGUE icon and a staggered Roll(3, round)·5 complaint (:3209–3223)", () => {
 	const tired = scene({ fatigue: 2, conBonus: 1, luckMod: -3, rollResult: 3 });
 	tired.a.updateFatigue();
-	assert.equal(tired.a.Modified[IE.IE_LUCK], -3, "the luck penalty is signed");
+	// the stat is an ieDword (Actor.h:448–452), so the penalty is C++'s wrap and
+	// reads back as −3 only where the oracle casts
+	assert.equal(tired.a.Modified[IE.IE_LUCK], 0xfffffffd, "the luck penalty wraps like ieDword");
+	assert.equal(signedStat(tired.a.Modified[IE.IE_LUCK]), -3, "(int) reads −3");
 	assert.ok(hasIcon(tired.a), "PI::FATIGUE is added");
 	assert.deepEqual(tired.log.rolls, [[3, ROUND]], "Roll(3, round_size, 0)");
 	// 3 × 5 = 15, minus the countdown the same pass runs

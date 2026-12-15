@@ -12,6 +12,7 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType } from "../Core.js";
 import { GFFlags, setBits } from "../globals.js";
+import { signedStat } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log } from "../Logging/Logging.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
@@ -390,9 +391,12 @@ const partyRankSelector =
 		targets.AddTarget(scr, 0, flags);
 		return targets;
 	};
-const hpOf = (a) => a.getStat(IE.IE_HITPOINTS);
+const hpOf = (a) => signedStat(a.getStat(IE.IE_HITPOINTS)); // Objects.cpp:644 — `int hp`
 const acOf = (a) => a.AC.GetTotal();
-const damageOf = (a) => a.getStat(IE.IE_MAXHITPOINTS) - a.getBase(IE.IE_HITPOINTS);
+// Objects.cpp:759 — `int hp = GetStat(IE_MAXHITPOINTS) - GetBase(IE_HITPOINTS)`: the
+// subtraction is ieDword (wraps), then the result is read as an int.
+const damageOf = (a) =>
+	signedStat((a.getStat(IE.IE_MAXHITPOINTS) - a.getBase(IE.IE_HITPOINTS)) >>> 0);
 selectorLinks.push(
 	["strongestofmale", partyRankSelector(hpOf, (v, b) => b < v, true)], // Objects.cpp:633–655
 	["strongestof", partyRankSelector(hpOf, (v, b) => b < v)], // :657–678

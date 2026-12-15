@@ -19,6 +19,7 @@ import { GA, IE } from "../includes/ie_stats.js";
 import {
 	getContainer,
 	getContainerItem,
+	getPlayerStat,
 	getSlotType,
 	isDraggingItem,
 	setBAM,
@@ -228,7 +229,7 @@ export function refreshInventoryWindow(window, svc) {
 	if (portrait) updatePaperDoll(svc, pc, portrait);
 	setEncumbranceLabels(window, 0x10000043, 0x10000044, pc, svc.getFont);
 	displayAC(pc, window, 0x10000038, svc); // bg2/GUIINV.py:164–165
-	set(0x10000039, pc.getStat(IE.IE_HITPOINTS));
+	set(0x10000039, getPlayerStat(pc, IE.IE_HITPOINTS));
 	set(0x1000003a, pc.getStat(IE.IE_MAXHITPOINTS));
 	// :170/:176 — the refresh re-sets both hp tooltips, not just InitInventoryWindow
 	// (:77/:81); a pack whose refresh path runs before the init hook still gets them.

@@ -28,6 +28,23 @@ entry still cite retired paths this way, checked on 2026-12-14.
 
 [Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
 
+## 2026-12-15T18:20Z · The integer law — six sweeps and one rule
+
+[Audit](archive/audits/audit-integer-law-2026-12-15.md) · [The law](mechanics/runtime/integer-law.md) · [decisions](decisions.md) 2026-12-15.
+
+| id     | severity | subsystem · port location                  | oracle cite                                       | finding                                                                                                                                                          | status                                         |
+| ------ | -------- | ------------------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| ATTR-1 | P1       | `core/Scriptable/CombatInfo.js:199, 370`   | `CombatInfo.h:42, 95` `HandleFxBonus(int mod, …)` | An `ieDword` effect parameter reached a C++ `int` parameter: a −4 THAC0/AC penalty (`0xFFFFFFFC`, 37/146 opcode-54 and 41/182 opcode-0 effects) became ±4.29 e9. | fixed 2026-12-15 (`r2086-integer-law.test.js`) |
+| ATTR-2 | P3       | `plugins/FXOpcodes/handlers.js:214`        | `FXOpcodes.cpp:900` `int bonus`                   | IWD2 ability drains compared unsigned, so stacked maluses added instead of the strongest winning.                                                                | fixed 2026-12-15                               |
+| ATTR-3 | P4       | `plugins/FXOpcodes/handlers.js:2153`       | `FXOpcodes.cpp:3617` `int gold`                   | Classic-BG1 gold arm turned a cost into +4.29 e9 gold.                                                                                                           | fixed 2026-12-15                               |
+| ATTR-4 | P4       | `plugins/FXOpcodes/handlers.js:5643, 5709` | `FXOpcodes.cpp:1632, 1700`                        | Max-HP percent products computed in doubles instead of `ieDword` wrap (then both clamp at 32767).                                                                | fixed 2026-12-15                               |
+| ATTR-5 | P4       | `core/GameScript/ScriptLinks.js:393, 395`  | `Objects.cpp:644, 759` `int hp`                   | `WeakestOf`/`MostDamagedOf` ranked a downed member as the healthiest.                                                                                            | fixed 2026-12-15                               |
+| ATTR-6 | P3       | `GUIScripts/pst/GUIREC.js:191`             | `GUIREC.py:442` → `GUIScript.cpp:6132`            | PST record sheet printed a wrapped stat (`-4294967294` for a `+2` AC bonus).                                                                                     | fixed 2026-12-15                               |
+| ATTR-7 | P3       | `GUIScripts/pst/GUIREC.js:776, 920`        | `GUIREC.py:1018, 1173`                            | `getStat(x, 1)` dropped the base flag: level-up compared/added against the modified stat.                                                                        | fixed 2026-12-15                               |
+| ATTR-8 | P4       | `core/SaveGameIterator.js:91`              | `SaveGameIterator.cpp:74` + `Interface.h:108`     | `hour_sec` is `unsigned int`: the save-date division is unsigned, the port divided signed.                                                                       | fixed 2026-12-15                               |
+
+The mechanism that makes this a class close-out rather than eight patches: `Uint32Array` stat storage (`ie_types.js` `statArray`), `signedStat` at every C++-signed boundary, `readPoint`/`readSize`/`readRegion` instead of hand-rolled pairs, and the `check-ie-numbers` gate with ratchets over the remaining sites.
+
 ## 2026-12-15T15:58Z · Signed/unsigned reads and comparisons (a reported "reversed armor class")
 
 [Audit](archive/audits/audit-signed-unsigned-2026-12-15.md) · [Equipment effects](mechanics/items/equipment-effects.md) · [decisions](decisions.md) 2026-12-15.
