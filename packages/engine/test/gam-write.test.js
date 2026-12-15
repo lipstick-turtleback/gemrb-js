@@ -273,3 +273,16 @@ test("WriteGame embeds each actor through CREImporter::PutActor by default", asy
 	for (const [i, record] of [...written.party, ...written.npcs].entries())
 		sameBytes(record.embeddedCre, putActor(actors[i]));
 });
+
+test("PST-SAVE-4: exportGame carries the PST bestiary into the familiar block", () => {
+	// GAMImporter.cpp:1161–1172 — the bestiary is written inside the familiar block when the
+	// install has beasts.ini. `exportGame` used to drop `game.beasts`, so every PST save wrote
+	// 260 zero bytes and the journal's Beasts page emptied on reload (found-issues PST-SAVE-4).
+	const game = new Game();
+	game.beasts[7] = 1;
+	game.beasts[259] = 1;
+	const record = exportGame(game, {});
+	assert.equal(record.beasts.length, 260);
+	assert.equal(record.beasts[7], 1);
+	assert.equal(record.beasts[259], 1);
+});

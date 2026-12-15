@@ -294,6 +294,23 @@ saved locations (`GAMImporter.cpp:568–677/1027–1080/1186–1249`). It
 regenerates offsets and normalizes unused gaps between sections. The
 demo template has 2,000 zero bytes between its NPC table and journal.
 
+### The base name, and what PST puts inside the familiar block
+
+`Interface::GameNameResRef` is **INIConfig with its extension chopped**
+(`Interface.cpp:485–489`): `baldur.ini` → `BALDUR`, `torment.ini` → `TORMENT`,
+`icewind2.ini` → `ICEWIND2`. It names the base GAM the engine loads
+(`Interface.cpp:2541`), the GAM/SAV/BMP a save writes (`:3834`) and the slot prefixes
+`SaveGameIterator` builds (`SaveGameIterator.cpp:234–238,339,446`). A game type whose
+`INIConfig` is not baldur.ini therefore has a different save base name; hard-coding
+`BALDUR` finds nothing (found-issues PST-SAVE-3, fixed r2090 with one
+`saveBaseName(iniConfig, override)` helper in `boot.js`).
+
+When the install ships `beasts.ini` (`HAS_BEASTS_INI`, PST), the bestiary rides **inside
+the familiar block**: 260 flag bytes after the nine familiar resrefs
+(`GAMImporter.cpp:1161–1172`, read back at `:281–288` into `Game.beasts`). A writer that
+drops them writes 260 zero bytes and the journal's Beasts page empties on reload
+(PST-SAVE-4, fixed r2090 in `exportGame`).
+
 ## 5. Area swap-out details (what makes ARE-save nontrivial)
 
 `Interface::SwapoutArea` writes the area back as a **full ARE** while

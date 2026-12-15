@@ -548,6 +548,9 @@ export function bindStoreStealWindow(win, footer, svc) {
 
 	function redraw() {
 		const pc = storePC(svc).pc;
+		// Store::GetRealStockSize/GetItem(idx, true) (Store.cpp:65–77, :162–180) — the same
+		// trigger-aware view the pane list uses (found-issues TRADE-STORES-3).
+		const stock = session.stockView();
 		win.getControl(0x10000002).setText(storeTitleText(svc, getString, store.StoreName) ?? "");
 		win.getControl(0x10000027).setText(pc.getName());
 		win.getControl(0x10000023).setText(String(session.game.partyGold));
@@ -556,7 +559,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 			for (let i = 0; i < rows; i++) {
 				const button = win.getControl((side ? 11 + offset : 4) + i);
 				const label = win.getControl((side ? 0x10000019 : 0x1000000f) + i);
-				const entry = (side ? slots : store.items)[bars[side].value + i];
+				const entry = (side ? slots : stock)[bars[side].value + i];
 				// SetupItems(…, steal=True) (GUISTORE.py:1644–1707): overlays off, then
 				// unusable (border 1) and unidentified (border 0); no not-sellable border
 				button.enableBorder(0, false);
@@ -615,11 +618,12 @@ export function bindStoreStealWindow(win, footer, svc) {
 			pc.inventory.getSlotItem(id),
 		);
 		hasRoom = svc.GetSlots(pc, SLOT.INVENTORY, -1).length > 0;
-		if (!store.items.includes(selected)) {
+		const stock = session.stockView();
+		if (!stock.includes(selected)) {
 			selected = null;
 			selectedRow = null;
 		}
-		setupScrollBar(bars[0], store.items.length - rows, "LeftTopIndex", svc);
+		setupScrollBar(bars[0], stock.length - rows, "LeftTopIndex", svc);
 		setupScrollBar(bars[1], slots.length - rows, "RightTopIndex", svc);
 		backpack.setState(hasRoom ? ButtonState.LOCKED : ButtonState.PRESSED);
 		storeEncumbranceLabels(win, svc, pc, 22); // :1637–1640
@@ -1008,16 +1012,21 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			id,
 			pc.inventory.getSlotItem(id),
 		]);
-		lists[0] = session.store.items.map((entry, index) => ({
+		// Store::GetRealStockSize/GetItem(idx, true) (Store.cpp:65–77, :162–180): the pane
+		// lists only the entries whose Condition holds, and its row index is that view's
+		// index — the same index `buy`/`steal` resolve (found-issues TRADE-STORES-3).
+		lists[0] = session.stockView().map((entry, index) => ({
 			entry,
 			index,
 			allowed: rhstore
 				? Boolean(session.isValidStoreItem(pc, entry, ITEM_STORE, rhstore) & F.Buy)
 				: stockAvailable(entry),
-			// GUISTORE.py:1664–1671 — `Price = max(1, GetRealPrice(pc, "buy", …))`, then
-			// `if not Inventory: Price = max(1, GetRealPrice(pc, "sell", …))`: with no
-			// inventory window the single left column quotes the party's sell side.
-			price: Math.max(1, inventory ? session.purchasePrice(entry) : session.salePrice(entry)),
+			// GUISTORE.py:1671–1683 — `Price = max(1, GetRealPrice(pc, "buy", …))` (the
+			// party's payout: the store buys), then `if not Inventory: Price = max(1,
+			// GetRealPrice(pc, "sell", …))` (the charge: the store sells). The port had
+			// both arms swapped, so a merchant quoted its payout while charging the
+			// markup price (found-issues TRADE-STORES-2).
+			price: Math.max(1, inventory ? session.salePrice(entry) : session.purchasePrice(entry)),
 		}));
 		lists[1] = rhstore
 			? rhstore.items.map((entry, index) => {

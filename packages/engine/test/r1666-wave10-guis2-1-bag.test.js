@@ -69,6 +69,11 @@ function mkStore({ bag = false, type = StoreType.Store } = {}) {
 function mkSession(store, { containerItem = null } = {}) {
 	return {
 		store,
+		// no conditional stock in these fixtures: Store::GetRealStockSize/GetItem(idx, true)
+		// answer the whole list (Store.cpp:65–77, :162–180), so the view is the store itself.
+		stockView() {
+			return this.store.items;
+		},
 		game: { partyGold: 100 },
 		sv: {
 			// Every real ITM carries its extended headers — the Function word reads them.

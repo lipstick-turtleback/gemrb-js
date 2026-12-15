@@ -194,6 +194,25 @@ export class StoreSession {
 		return this.sv.getStore?.(this.initialStore.Name) ?? this.initialStore;
 	}
 
+	/**
+	 * GetRealStockSize + GetItem(idx, true) (Store.cpp:65–77, :162–180): the stock rows the
+	 * player can actually see, in the order every index in this session means. A
+	 * trigger-gated entry whose Condition is false is not in this view, exactly as it is
+	 * not in GemRB's, so the pane, the scrollbar and `buy`/`steal` must all read it —
+	 * indexing `store.items` directly shifted every row past a hidden one
+	 * (found-issues TRADE-STORES-3).
+	 */
+	stockView() {
+		const store = this.store;
+		const out = [];
+		const size = store.getRealStockSize(this.stockServices);
+		for (let i = 0; i < size; i++) {
+			const entry = store.getItem(i, true, this.stockServices);
+			if (entry) out.push(entry);
+		}
+		return out;
+	}
+
 	/** GemRB.FindStoreItem (GUIScript.cpp:7301–7329): first FindItem match's stock via
 	 * GetItem(slot, true); infinite supply counts 0 (depreciation-free), not the sum
 	 * over duplicate entries. */
@@ -300,9 +319,14 @@ export class StoreSession {
 		return this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags, pc);
 	}
 
+	/** Store::GetItem(index, true) (Store.cpp:162–180) — the entry an index names. */
+	stockItem(index) {
+		return this.store.getItem(index, true, this.stockServices);
+	}
+
 	/** Party buys `qty` of store entry `index`. */
 	buy(pc, index, amount = 1) {
-		const si = this.store.items[index];
+		const si = this.stockItem(index);
 		if (!si) return { ok: false, reason: "missing" };
 		if (!Number.isSafeInteger(amount) || amount < 1) return { ok: false, reason: "stock" };
 		const infinite = si.InfiniteSupply === -1;
@@ -538,7 +562,7 @@ export class StoreSession {
 	 * hit, the owner's StealFailed trigger, optionally an attack).
 	 */
 	steal(pc, index) {
-		const si = this.store.items[index];
+		const si = this.stockItem(index);
 		if (!si) return { ok: false, reason: "missing" };
 		if (!this.canSteal(si, pc)) return { ok: false, reason: "no-steal" };
 		const skill = this.sv.pickpocket(pc);

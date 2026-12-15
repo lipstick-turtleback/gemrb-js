@@ -72,6 +72,11 @@ function mkSession(store) {
 	const calls = [];
 	return {
 		store,
+		// no conditional stock in these fixtures: Store::GetRealStockSize/GetItem(idx, true)
+		// answer the whole list (Store.cpp:65–77, :162–180), so the view is the store itself.
+		stockView() {
+			return this.store.items;
+		},
 		calls,
 		game: { partyGold: 100 },
 		sv: {

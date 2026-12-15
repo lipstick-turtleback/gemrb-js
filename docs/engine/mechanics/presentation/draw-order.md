@@ -329,7 +329,7 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
 - **Entity culling / placement**: each actor draws at `Pos - viewport.origin`
   (`Scriptable/Actor.cpp:8761`), so anything outside the viewport lands off-screen and is
   clipped by the video driver. No pass culls first: `setDrawingStencilForScriptable`
-  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2585–2611`), which only
+  returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2590`), which only
   skips the stencil — the blit itself is the driver's clip, as upstream's is.
 - **Camera centering**: with `ScreenFlags::AlwaysCenter` the viewport tracks the
   protagonist/selected actor: `vpVector = star->Pos - viewport.origin - Point(frame.w/2,

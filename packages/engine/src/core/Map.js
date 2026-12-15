@@ -690,7 +690,12 @@ export class AreaMap extends Scriptable {
 		const smPos = new SearchmapPoint(position);
 		const pileName = `heap_${smPos.x}.${smPos.y}`;
 		const center = smPos.toNavmapCenter();
-		let container = this.tileMap?.getContainerByPosition(center, IE_CONTAINER_PILE);
+		// Map.cpp:3245 — `TMap->GetContainer(center, IE_CONTAINER_PILE)`, the *bounding-box*
+		// lookup (TileMap.cpp:175–197). `GetContainerByPosition` (TileMap.cpp:199–222) is the
+		// exact-`Pos` form, so a cell that already held a shipped ARE pile answered "none" and
+		// every item dropped there became a second `heap_x.y` the loot window never showed
+		// (found-issues INFOPOINTS-DOORS-1).
+		let container = this.tileMap?.getContainer(center, IE_CONTAINER_PILE);
 		if (!container) {
 			// upstream calls the map's own AddContainer (Map.cpp:3262–3275), not a seam
 			container = this.addContainer(pileName, IE_CONTAINER_PILE, null);

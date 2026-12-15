@@ -1786,7 +1786,13 @@ export class GameControl extends View {
 		const game = this.services.game;
 		const keycode = key.keycode;
 		const hotKey = () => {
-			game?.sendHotKey?.(String(key.character ?? "").toUpperCase());
+			// GameControl.cpp:716 — `game->SendHotKey(towupper(Key.character))`: the trigger
+			// carries the uppercased *character code*, not a string (Game.cpp:526–533). The
+			// port passed `String(character).toUpperCase()` ("97"), so every `HotKey(O:x)`
+			// trigger compared a string against an unsigned int and was permanently false
+			// (found-issues KEYS-FOCUS-1).
+			const code = Number(key.character ?? 0) | 0;
+			game?.sendHotKey?.(code >= 97 && code <= 122 ? code - 32 : code);
 			return false; // View::OnKeyPress
 		};
 		if (mod) {

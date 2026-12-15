@@ -430,6 +430,10 @@ export function exportGame(game, services) {
 		familiar: {
 			resRefs: Array.from({ length: FAMILIAR_COUNT }, (_, i) => game.getFamiliar(i) ?? ""),
 		},
+		// GAMImporter.cpp:1161–1172 — the PST bestiary rides inside the familiar block.
+		// `exportGame` used to drop it, so every save wrote 260 zero bytes and the journal's
+		// Beasts page emptied on reload (found-issues PST-SAVE-4).
+		beasts: game.beasts ? Array.from(game.beasts) : null,
 		savedLocations: locations(game.savedpositions),
 		planeLocations: locations(game.planepositions),
 		// PST-only blocks (GAMImporter.cpp:218–231, 813–822, 1146–1161). `currentArea` is what PST

@@ -2246,14 +2246,23 @@ export function createGameDataServices(cache, opts = {}) {
 		// StoreMgr::GetStore(new Store()) (STOImporter): a Store built from the parsed STO
 		loadStore: (ref) => {
 			const rec = cache.peekStore(ref);
-			return rec
-				? storeFromRecord(
-						rec,
-						String(ref).toUpperCase(),
-						readItemServices(opts.actorServices ?? {}),
-						{ saveAsOriginal: opts.config?.SaveAsOriginal },
-					)
-				: null;
+			if (!rec) return null;
+			return storeFromRecord(
+				rec,
+				String(ref).toUpperCase(),
+				readItemServices(opts.actorServices ?? {}),
+				{
+					saveAsOriginal: opts.config?.SaveAsOriginal,
+					// STOImporter.cpp:125–134 — conditional stock (PST `InfiniteSupply > 0`):
+					// the strref holds trigger text, DialogMgr::GetCondition compiles it and
+					// the runtime evaluates it against the shopper (Store.cpp:44–56). Without
+					// these three the STO's gated rows were "treated as available" forever
+					// (found-issues TRADE-STORES-1): the shop's Store comes from here, not from
+					// openStoreSession's own `?? storeFromRecord(...)` arm. `bootEngine` supplies
+					// the thunk because this factory has no script runtime of its own.
+					...(typeof opts.storeTriggerServices === "function" ? opts.storeTriggerServices() : {}),
+				},
+			);
 		},
 		// GameData::GetEffect (GameData.cpp:211–235) gets an Effect from the EFF importer.
 		loadEffect: (ref) => {
@@ -2448,6 +2457,24 @@ const GEMRB_INI_BY_TYPE = Object.freeze({
  * LoadGemRBINI (Interface.cpp:1497–1604) feature half: for a GameType, parse the vendored
  * `unhardcoded/<gameType>/gemrb.ini` for feature and cursor resource names.
  */
+/**
+ * Interface::GameNameResRef (Interface.cpp:485–489) — INIConfig with its extension chopped
+ * (`torment.ini` → `torment`, `icewind2.ini` → `icewind2`), which is the base name of every
+ * GAM/SAV/BMP the save layer reads and writes (Interface.cpp:2541, :3834) and what
+ * SaveGameIterator names its slots after (SaveGameIterator.cpp:233–238,339,446). A host may
+ * override the base with `config.gameName`; a game without an INIConfig falls back to baldur.ini.
+ * @param {string} iniConfig Interface::INIConfig
+ * @param {string} [override] config.gameName
+ */
+export function saveBaseName(iniConfig, override) {
+	if (override) return String(override);
+	const name = String(iniConfig || "baldur.ini");
+	const dot = name.indexOf(".");
+	// ResRefs are upper case everywhere else in the port (the VFS folds case), and the
+	// previous default was "BALDUR"; keep that convention so file names stay stable.
+	return (dot > 0 ? name.slice(0, dot) : name).toUpperCase();
+}
+
 export function loadGemRBINI(gameType, logger = mainLogger) {
 	const set = GEMRB_INI_BY_TYPE[gameType];
 	if (!set) {
@@ -3907,6 +3934,14 @@ export async function bootEngine({
 	const gameData = new GameData(
 		createGameDataServices(cache, {
 			hasFeature: hf,
+			// Store trigger text needs the TLK and the script runtime; both belong to this
+			// function, so the factory gets a thunk (GameData services have no runtime).
+			storeTriggerServices: () => ({
+				getString: (strref, flags) => getString(strref, flags),
+				getCondition: (text) => getCondition(text, script.runtime),
+				evaluateCondition: (condition, shopper) =>
+					script.runtime.evaluateCondition(condition, shopper),
+			}),
 			actorServices,
 			logger,
 			getMilliseconds,
@@ -7773,8 +7808,15 @@ export async function bootEngine({
 		enhancedEdition, // the same One EE flag the aux options above use
 		hasFeature: hf,
 	};
+	// Interface.cpp:485–489 — `GameNameResRef` is INIConfig *with its extension chopped*
+	// ("torment.ini" → "torment"), i.e. the base name of every GAM/SAV/BMP the save layer
+	// writes (Interface.cpp:2541, :3834) and what SaveGameIterator names its slots after
+	// (SaveGameIterator.cpp:233–238,339,446). The port hard-coded "BALDUR"/"baldur" in a
+	// shared path, so IWD2 lost its base GAM and PST wrote baldur.gam (found-issues
+	// PST-SAVE-3).
+	const gameNameResRef = saveBaseName(getINIConfig(), config.gameName);
 	const saveGames = new SaveGameIterator({
-		prefix: "baldur",
+		prefix: gameNameResRef.toLowerCase(),
 		get worldMapName() {
 			return getWorldMapNames();
 		},
@@ -7793,7 +7835,6 @@ export async function bootEngine({
 	setSaveGameIterator(saveGames);
 	// the archive of the running save; CompressSave copies its entries the cache doesn't replace
 	let runningSave = null;
-	const gameNameResRef = config.gameName ?? "BALDUR";
 	const logAs = (level, owner, message) =>
 		logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, message);
 	/** Game.cpp:812–816 and SaveGameIterator.cpp:390–396 share Interface::SwapoutArea. */
