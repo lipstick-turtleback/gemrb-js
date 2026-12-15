@@ -163,7 +163,7 @@ chain, including that the assignment reads `attack_round_size` and not `round_si
 
 ## Port mapping
 
-`Scriptable.spellCast` (`Scriptable.js:1250–1345`) computes the delay for both actor- and
+`Scriptable.spellCast` (`Scriptable.js:1254–1358`) computes the delay for both actor- and
 point-targeted casts. It resolves the cap from the caster's effect queue and reads mental speed as
 signed. `Spell.addCastingGlow` (`Spell.js`, called at `Scriptable.js:1311`) uses the resulting
 delay as the glow's duration (`Scriptable.cpp:1384–1391`).

@@ -56,7 +56,7 @@ GemRB `core/Game.h:100–107`, `core/Game.cpp:1282–1327,1533–1539,1743–184
   feature, not a port regression — do not "fix" it against the oracle.
 
 The port adds one guard upstream does not have: when the leader has no current area it denies
-MayNotRest (`core/Game.js:788–790`) instead of dereferencing the assert at `Game.cpp:1773–1775`.
+MayNotRest (`core/Game.js:815–817`) instead of dereferencing the assert at `Game.cpp:1773–1775`.
 [`party-rest.area.test.js`](../../../tests/world/party-rest.area.test.js) pins the three fields,
 both actions, the PST flag reuse and the familiar limb (forest is not a familiar rest type, and
 the outdoor early return skips that scan entirely).
@@ -147,7 +147,7 @@ GemRB `core/Game.cpp:86–97,1694–1741,1920–2010,2241–2249`.
 
 1. Read Heal Party on Rest (default zero) and test NoRepeats before the initial pass. A partial pass ends the wrapper. A full pass with HP zero or repetition disabled displays HealingRest. Otherwise repeat only if CastOnRest reported unmet need. When repetition is allowed and the first pass needs no repeat, neither healing summary branch runs.
 2. For repeats set the preference to 99, run unchecked eight-hour passes and add eight to the displayed duration only when an extra pass requests another pass. Restore the preference, subtract eight hours from the game clock and advance those hours again to present the final transition. Display HealingRestFull. Example with repeat results true then false gives 16 elapsed hours and a displayed count of 8. The port's private guard (`#restHealOnly`) only suppresses the clock and day/night transitions
-   during those extra passes (`core/Game.js:959–964`, `:993–996`); it is **not** a pass bound. Neither
+   during those extra passes (`core/Game.js:986–991`, `:993–996`); it is **not** a pass bound. Neither
    the oracle nor the port counts repeats: the loop ends only when `CastOnRest` answers false, so a
    script that keeps answering true with unmet need never terminates — a termination risk in this
    source loop, inherited by the port verbatim. The
