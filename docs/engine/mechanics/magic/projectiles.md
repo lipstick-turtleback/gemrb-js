@@ -394,12 +394,12 @@ Retail data depends on the mapping. A census over each install's `chitin.key`
 plus its `.pro` records finds only the records below with a travel blender on
 one of those two shapes — and no others in any of the four games:
 
-| install | `.pro` files | affected | which                                                                                                 |
-| ------- | ------------ | -------- | ----------------------------------------------------------------------------------------------------- |
-| BG2:EE  | 243          | 9        | `SCORCHER` (`LINE`, 640 → `SRC`) + the eight `CG*` glows (`POP`, 128 → `ONE_MINUS_DST`)               |
-| BG:EE   | 228          | 9        | the same nine records                                                                                 |
-| IWD:EE  | 375          | 10       | `IDPRO109` (`LINE`, its scorcher) + the eight `CG*` glows (all 640 → `SRC`) + `SUNRAYX` (`POP`, 128)   |
-| PST:EE  | 54           | 0        | —                                                                                                     |
+| install | `.pro` files | affected | which                                                                                                |
+| ------- | ------------ | -------- | ---------------------------------------------------------------------------------------------------- |
+| BG2:EE  | 243          | 9        | `SCORCHER` (`LINE`, 640 → `SRC`) + the eight `CG*` glows (`POP`, 128 → `ONE_MINUS_DST`)              |
+| BG:EE   | 228          | 9        | the same nine records                                                                                |
+| IWD:EE  | 375          | 10       | `IDPRO109` (`LINE`, its scorcher) + the eight `CG*` glows (all 640 → `SRC`) + `SUNRAYX` (`POP`, 128) |
+| PST:EE  | 54           | 0        | —                                                                                                    |
 
 `SCORCHER` is Agannazar's Scorcher (`projectl.ids` 0x006C, `bam1` = `SPSCORCH`);
 the eight `CG*` records (`CGABJURA`, `CGALTERA`, `CGCONJUR`, `CGDIVINA`,

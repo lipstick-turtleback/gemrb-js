@@ -201,6 +201,7 @@ import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
 import { runCharGenScreen } from "./chargen-screen.js";
+import { createDebugSaveTransfer } from "./debug-save-transfer.js";
 import { devEntryRecipe } from "./dev-entry.js";
 import {
 	createCharacterExportServices,
@@ -1475,7 +1476,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	saveButton.disabled = !saves;
 	saveButton.title = saves ? "Save into browser storage" : saveUnavailable;
 	let manualSavePending = false;
-	const saveOperation = async (write, success, failure) => {
+	// One save entry point at a time. Interface::SaveGame is not re-entrant: a second writer
+	// would swap the save draft out from under the running one, so the HUD save, the
+	// quicksave and the Debug drawer's export all pass through this gate.
+	const withSaveGate = async (task) => {
 		if (manualSavePending || saveButton.onclick !== openSaveScreen) {
 			mainLogger.event(
 				LOG_LEVEL.WARNING,
@@ -1484,13 +1488,25 @@ async function boot(gameFilesystem, label, source = {}) {
 				"Save request ignored: {}",
 				manualSavePending ? "another save is in progress" : "this game is no longer active",
 			);
-			return false;
+			return null;
 		}
 		saveButton.disabled = true;
 		loadButton.disabled = true;
 		manualSavePending = true;
 		try {
-			const result = await saves.commitNow(write);
+			return await task();
+		} finally {
+			manualSavePending = false;
+			if (saveButton.onclick === openSaveScreen) {
+				saveButton.disabled = false;
+				loadButton.disabled = false;
+			}
+		}
+	};
+	const saveOperation = async (write, success, failure) => {
+		try {
+			const result = await withSaveGate(() => saves.commitNow(write));
+			if (result === null) return false;
 			mainLogger.event(
 				result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
 				"SaveGame",
@@ -1511,12 +1527,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			if (saveButton.onclick === openSaveScreen) setStatus(`${failure} (${error.message})`);
 			return false;
-		} finally {
-			manualSavePending = false;
-			if (saveButton.onclick === openSaveScreen) {
-				saveButton.disabled = false;
-				loadButton.disabled = false;
-			}
 		}
 	};
 	// The HUD mount reuses the pack and panes MessageWindow.OnLoad loaded before
@@ -1650,6 +1660,34 @@ async function boot(gameFilesystem, label, source = {}) {
 		location.assign(url.toString());
 	}
 	loadButton.onclick = () => hudCanvas?.openLoadWindow() ?? warnNoHud("LoadWindow");
+	// Debug drawer › Save file: get the running game's state off the machine, and bring one
+	// back (port addition — host tooling, no GemRB counterpart; decisions.md 2026-12-15).
+	// The export runs the engine's own save writer (SaveGameIterator.cpp:387–450) at whatever
+	// moment the game is in and writes the slot it produced to one ZIP instead of browser
+	// storage; the import installs a picked ZIP into save storage and loads it through
+	// loadFromSlot, so nothing bypasses Interface::LoadGame.
+	const debugTransfer = createDebugSaveTransfer({
+		eng,
+		saves,
+		runSave: withSaveGate,
+		screenshotPreview,
+		loadFromSlot,
+		setStatus,
+		log: mainLogger,
+	});
+	const exportSaveButton = document.getElementById("debug-export-save");
+	const importSaveButton = document.getElementById("debug-import-save");
+	if (exportSaveButton && importSaveButton) {
+		exportSaveButton.disabled = false;
+		importSaveButton.disabled = false;
+		exportSaveButton.onclick = () => void debugTransfer.exportSave();
+		importSaveButton.onclick = () => void debugTransfer.importSave();
+		if (!saves) {
+			for (const button of [exportSaveButton, importSaveButton]) button.title = saveUnavailable;
+		}
+	} else {
+		mainLogger.warning("SaveGame", "Debug drawer has no save-file buttons to bind");
+	}
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// --- World drawing: the engine's GameControl::DrawSelf → Map::DrawMap (decisions.md
 	// 2026-11-19, draw-move milestone 2). The engine draws the world 1:1 into a driver buffer

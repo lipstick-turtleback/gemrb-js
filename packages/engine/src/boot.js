@@ -8452,9 +8452,16 @@ export async function bootEngine({
 		/** GemRB.RestParty (GUIScript.cpp:11597–11635) in the sync binding shape
 		 * the inn RentConfirm path consumes ({Error, ErrorMsg, Cutscene}). */
 		syncRestParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
-		/** CreateSaveGame (SaveGameIterator.cpp:633–704): a new or replaced named slot. */
-		saveGame: (slotname, save = null, preview = null, { displaySuccess = true } = {}) =>
-			saveGames.createSaveGame(save, slotname, preview, false, displaySuccess),
+		/** CreateSaveGame (SaveGameIterator.cpp:633–704): a new or replaced named slot.
+		 * `force` is upstream's own parameter (SaveGameIterator.h:28) and skips the
+		 * `CanSave()` gate at `:405–406`; only the Debug drawer's export passes it, so a
+		 * diagnostic capture of a combat or dialog state names itself in the log. */
+		saveGame: (
+			slotname,
+			save = null,
+			preview = null,
+			{ displaySuccess = true, force = false } = {},
+		) => saveGames.createSaveGame(save, slotname, preview, force, displaySuccess),
 		saveGameSlot,
 		quickSaveKey,
 		/** core->GetKeyMap (Interface.h:490) — the GUIScripts resolve SetHotKey

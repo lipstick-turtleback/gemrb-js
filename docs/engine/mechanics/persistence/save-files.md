@@ -622,6 +622,24 @@ import calls it for an empty local table using the area's resref
 (`AREImporter.cpp:1581–1593`).
 KAPUTZ table import and its own default-value call remain pending.
 
+## Debug save transfer (host tooling, port addition)
+
+The browser host can also take a save **out of the browser**: Debug drawer → World → **Export**
+captures the running game with the same `DoSaveGame` (§2) and writes the slot it produced to one
+`.zip` on disk, and **Load file…** installs such a `.zip` back into browser save storage and loads
+it through the ordinary `?save=<slot>` path. Nothing about the format changes — the archive holds
+`save/<index>-<name>/` exactly as §1 describes, so NearInfinity and `unzip` read it directly — but
+two host-side rules are worth knowing:
+
+- a capture runs inside a throwaway draft, so the exported slot is never published to OPFS and
+  never appears in the load window;
+- if `CanSave` (§9) refuses — mid-combat, in dialog, in a cutscene — the export retries once
+  through upstream's own `force` parameter (`SaveGameIterator.h:28`) and logs both the refusal and
+  the retry, because a diagnostic capture is most useful exactly there. Any other failure is
+  final.
+
+Details, the bundle layout and its tests: [`verification/debug-save-transfer.md`](../../verification/debug-save-transfer.md).
+
 ## Records character export
 
 Records opens GUIREC window 13 with the CHR list and the filename field

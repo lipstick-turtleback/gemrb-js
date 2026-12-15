@@ -73,6 +73,13 @@
 						</div>
 					</div>
 					<div class="dd-card">
+						<h3>Save file <small>current game state, to disk</small></h3>
+						<div class="dd-row">
+							<button id="debug-export-save" type="button" disabled title="Capture the game right now (party, area, globals) with the engine's save writer and download it as a ZIP of real save files — unzip it for NearInfinity or the engine's own slot layout">Export</button>
+							<button id="debug-import-save" type="button" disabled title="Load a save ZIP from disk: install it into browser save storage as a new slot and load it">Load file…</button>
+						</div>
+					</div>
+					<div class="dd-card">
 						<h3>Overlays</h3>
 						<label class="dd-check" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight"> Highlight objects</label>
 						<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><input type="checkbox" id="highlight-creatures"> Highlight creatures</label>
