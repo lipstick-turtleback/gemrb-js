@@ -323,12 +323,16 @@ export class Window extends ScrollView {
 		if (buf) this.video?.destroyBuffer(buf);
 	}
 
-	/** ~Window (Window.h: the backBuffer/scaleBuffer members die with it): release both. */
+	/** ~Window (Window.h: the backBuffer/scaleBuffer members die with it): release both,
+	 * then run the ~View pass (View.cpp:35–47) so every control's own destructor fires — for
+	 * a Button that is its global hotkey leaving the EventMgr table (found-issues
+	 * KEYS-FOCUS-2). */
 	dispose() {
 		this.releaseBuffer(this.scaleBuffer);
 		this.releaseBuffer(this.backBuffer);
 		this.scaleBuffer = null;
 		this.backBuffer = null;
+		super.dispose();
 	}
 
 	/** UseScaleBuffer(percent, force) (Window.cpp:718–735): recreate a scaled

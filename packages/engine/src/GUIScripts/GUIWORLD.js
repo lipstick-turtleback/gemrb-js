@@ -35,7 +35,10 @@ export function GetContinueWindow() {
  * push the focus back to the side panes so the button never steals it. */
 export function OpenDialogButton(id, svc) {
 	const pack = svc.windowPack?.() ?? "";
-	const win = svc.windowManager?.loadWindow?.(id, pack, 0);
+	// GUIScript.cpp:523–525 — `LoadWindow(id, ref, pos = Window::PosCentered)`: the third
+	// argument defaults to 15, not 0. `SetPos` follows (GUIWORLD.py:32), so the value is
+	// overridden in practice; it is the argument that was wrong (found-issues DLG-1).
+	const win = svc.windowManager?.loadWindow?.(id, pack, WindowPosition.Centered);
 	if (!win) {
 		Log(
 			LogLevel.ERROR,

@@ -1494,6 +1494,10 @@ export class Inventory {
 			}
 		}
 		const hittingHeader = item.getExtHeader(headerIdx);
+		// Inventory.cpp:1467 — the reference `getItem` handed us is released on this path too
+		// (the moonblade case); without it the item's cache count climbs and the entry can never
+		// be evicted (rule 21, found-issues INV-1…4).
+		this.svc().freeItem?.(item, weapon.ItemResRef, false);
 		if (!hittingHeader) return; // e.g. moonblade with no headers
 		if (hittingHeader.AttackType === ITEM_AT.PROJECTILE) ranged = true; // throwing weapon
 		if (ranged) {
@@ -1773,6 +1777,10 @@ export class Inventory {
 					this.setEquippedSlot(IW_NO_EQUIPPED, 0);
 					effect = 0; // SetEquippedSlot already calls AddSlotEffects
 				} else {
+					// Inventory.cpp:956 — the reference `getItem` handed us is released on this path too
+					// (the fist path's refusal); without it the item's cache count climbs and the entry can never
+					// be evicted (rule 21, found-issues INV-1…4).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
 					return false;
 				}
 				break;
@@ -1793,7 +1801,13 @@ export class Inventory {
 					if (eheader >= 0) newHeader = eheader;
 				}
 				const header = itm.getExtHeader(newHeader);
-				if (!header) return false; // broken saves
+				if (!header) {
+					// Inventory.cpp:981 — the broken-save refusal releases the reference `getItem`
+					// handed us; without it the item's cache count climbs and the entry can never be
+					// evicted (rule 21, found-issues INV-2).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
+					return false;
+				}
 				if (
 					header.AttackType === ITEM_AT.BOW ||
 					(header.AttackType === ITEM_AT.PROJECTILE && !header.Charges)
@@ -1807,6 +1821,10 @@ export class Inventory {
 				}
 				if (equip === this.Equipped && newHeader === this.EquippedHeader) {
 					if (!this.Owner.weaponInfo[0].extHeader) this.cacheAllWeaponInfo();
+					// Inventory.cpp:995 — the reference `getItem` handed us is released on this path too
+					// (the already-equipped refusal); without it the item's cache count climbs and the entry can never
+					// be evicted (rule 21, found-issues INV-1…4).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
 					return false;
 				}
 				if (equip !== IW_NO_EQUIPPED) {
@@ -1820,12 +1838,21 @@ export class Inventory {
 				// ranged header of the projectile (allows throwing daggers)
 				newHeader = itm.getWeaponHeaderNumber(true);
 				const header = itm.getExtHeader(newHeader);
-				if (!header) return false;
+				if (!header) {
+					// Inventory.cpp:1012 — the broken-save refusal releases the reference `getItem`
+					// handed us (rule 21, found-issues INV-3).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
+					return false;
+				}
 				weaponslot = this.findTypedRangedWeapon(header.ProjectileQualifier);
 				if (
 					weaponslot === SLOT_FIST ||
 					(this.Equipped === s - SLOT_MELEE && this.EquippedHeader === newHeader)
 				) {
+					// Inventory.cpp:1017 — the reference `getItem` handed us is released on this path too
+					// (the no-launcher refusal); without it the item's cache count climbs and the entry can never
+					// be evicted (rule 21, found-issues INV-1…4).
+					this.svc().freeItem?.(itm, item.ItemResRef, false);
 					return false;
 				}
 				if (IWD2) {

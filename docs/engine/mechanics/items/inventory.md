@@ -83,3 +83,26 @@ Resolve the chosen ITM ability and its target before consuming the item.
 The selected header controls charges, projectile and effect dispatch. A self-use
 shortcut cannot describe all headers. Follow `core/Scriptable/Actor.cpp:9827–10031`
 and [item casting tests](../../../../packages/engine/test/boot-items-cast.test.js).
+
+## The item-cache reference law
+
+`GameData::GetItem` hands out a **reference-counted** `Item*` (`core/Cache.h:38`,
+`core/GameData.cpp`) and every holder must release it with `FreeItem(itm, resref, false)`;
+that release is what lets the cache evict the entry. The law is therefore _every path_,
+not just the successful one: `Interface::EquipItem` runs `FreeItem` before each of its five
+refusals (`core/Inventory.cpp:956` fist, `:981` melee broken save, `:995` already equipped,
+`:1012` missile broken save, `:1017` no launcher) and on its normal exit (`:1062`), and
+`CacheWeaponInfo` does the same on the headerless-weapon path (`:1467`, the `ar2808`
+moonblade). An early `return` between `GetItem` and `FreeItem` pins the resource for the whole
+session — reachable in normal play by equipping ammo whose projectile type has no equipped
+launcher. The port now mirrors all six sites (`found-issues` INV-1…4, fixed r2093, pinned by
+`r2093-inventory-refs.test.js`).
+
+Two slot-index notes. `Inventory::Init` leaves every slot static at `-1`
+(`core/Inventory.cpp:76–81`), so an engine without a slot table reads sentinels such as
+`SLOT_FIST`; upstream's `GetSlotItem(ieDword)` then aborts through `InvalidSlot` (`:46–49`),
+which is why the port cannot make its own negative-index guard fatal before the slot table is
+guaranteed (`found-issues` INV-6, open). And a ground pile is _looked up_, never created, by
+`GemRB.ChangeContainerItem` — `map->TMap->GetContainer(actor->Pos, IE_CONTAINER_PILE)`
+(`plugins/GUIScript/GUIScript.cpp:6929`, refusal at `:6937–6939`); `Map::GetPile` is the
+creating form and belongs only where a pile is _meant_ to appear (`core/Map.cpp:3237–3254`).

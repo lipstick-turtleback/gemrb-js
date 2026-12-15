@@ -97,6 +97,7 @@ import {
 	UI_SILENT,
 	Verbal,
 } from "../../core/Scriptable/Actor.js";
+import { IE_CONTAINER_PILE } from "../../core/Scriptable/Container.js";
 import { ACT, GUIBT_COUNT, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import {
 	CT,
@@ -1267,7 +1268,12 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		if (!actor) return scriptError("ChangeContainerItem", "Actor not found!");
 		const map = actor.getCurrentArea();
 		if (!map) return scriptError("ChangeContainerItem", "No current area!", actor.getScriptName());
-		container = map.getPile(actor.Pos);
+		// GUIScript.cpp:6929 — `map->TMap->GetContainer(actor->Pos, IE_CONTAINER_PILE)` is a
+		// *lookup*, not `Map::GetPile` (:3237–3254), which creates the pile on a miss: through
+		// getPile the "No current container!" refusal below (:6937–6939) was unreachable and a
+		// miss silently materialised an empty `heap_x.y` and moved the PC's item into it
+		// (found-issues INV-5).
+		container = map.tileMap?.getContainer(actor.Pos, IE_CONTAINER_PILE) ?? null;
 	} else {
 		actor = game.getFirstSelectedPC(false);
 		container = gs.getCurrentContainer() ?? null;

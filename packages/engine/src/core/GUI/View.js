@@ -547,6 +547,29 @@ export class View {
 		}
 	}
 
+	/**
+	 * ~View (View.cpp:35–47) — the destructor law: clear the scripting refs, unlink from the
+	 * parent, and `delete` every subview so each child's own destructor runs. JavaScript has no
+	 * destructors, so `dispose()` is that pass; the scripting half is already done at close time
+	 * by `WindowManager.closeWindow` (a recorded deviation — several engines may share one
+	 * process-wide alias registry), so this owns the unlink + cascade. A Button's half of the
+	 * cascade is what unregisters its process-wide hotkey (`~Button`, Button.cpp:28–37).
+	 */
+	dispose() {
+		if (this.superView) {
+			const parent = this.superView;
+			this.superView = null;
+			const index = parent.subViews?.indexOf(this) ?? -1;
+			if (index >= 0) parent.subViews.splice(index, 1);
+		}
+		const children = [...this.subViews];
+		this.subViews.length = 0;
+		for (const child of children) {
+			child.superView = null;
+			child.dispose?.();
+		}
+	}
+
 	addSubview(v) {
 		this.addSubviewInFrontOfView(v, null);
 	}

@@ -287,6 +287,20 @@ export class Button extends Control {
 		}
 	}
 
+	/**
+	 * ~Button (Button.cpp:28–37) — the picture list is dropped and a **global** hotkey leaves
+	 * the process-wide EventMgr table (a local binding lives on its window's key map, which dies
+	 * with the window; `unregisterHotKey` covers both). Without this pass every window ever
+	 * opened kept one `EventMgr.hotKeys` closure that retained Button → Window → the whole
+	 * control tree — 40 windows left 40 callbacks (found-issues KEYS-FOCUS-2, re-measured
+	 * r2092, fixed r2093 by the `View#dispose` cascade below).
+	 */
+	dispose() {
+		this.clearPictureList();
+		this.unregisterHotKey();
+		super.dispose();
+	}
+
 	/** SetHotKey (Button.cpp:690–711). A global binding rides the EventMgr hotkey
 	 * table (WindowManager.h:76 owns the EventMgr); a local one lives on the
 	 * window's key map (Window::RegisterHotKeyCallback). Key 0 clears. */
