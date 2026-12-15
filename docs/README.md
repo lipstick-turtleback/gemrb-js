@@ -1,6 +1,13 @@
 # GemRB.js documentation
 
-Start with the [engine specification](engine/mechanics/index.md) to implement a rule or the [engineering guide](engine/README.md) to work on the JavaScript port.
+[Project home](../README.md) · [Play locally](playing.md) · [Contributing](../CONTRIBUTING.md) · [Engine reference](engine/mechanics/index.md)
+
+## Start here
+
+- **Run a game.** [Open an installation](playing.md#open-an-installation), [back up a save](playing.md#keep-a-save) or [troubleshoot startup](playing.md#troubleshooting).
+- **Explore the formats.** [Inspect the bundled fixture](../README.md#try-it-without-a-game), then follow a resource through [KEY and BIF archives](engine/mechanics/resources/resource-archives.md).
+- **Understand the runtime.** Start with the [engine overview](engine/overview.md) and [platform boundaries](engine/platform-interface.md). Use the [engineering guide](engine/README.md) for implementation and verification.
+- **Test a change.** Follow the [contributor setup](../CONTRIBUTING.md#verify-a-fresh-checkout) and the [executable examples](tests/README.md).
 
 ## Find an answer
 

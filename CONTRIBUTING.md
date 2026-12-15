@@ -1,0 +1,68 @@
+# Contributing to GemRB.js
+
+You can check the browser host, inspect a resource or improve the reference without owning a game. Start with the [local setup](README.md#usage) and [documentation guide](docs/README.md).
+
+## Report a problem
+
+Check [known diagnostics](docs/engine/verification/known-issues.md) and the [open findings](docs/engine/found-issues.md). If you can reproduce a new issue, include the following details in your report.
+
+- Game, edition, language and relevant mods or expansions.
+- Operating system, browser version, and whether you used a folder, browser copy or local mount.
+- Git revision from `git rev-parse --short HEAD`, the starting area or menu, and the shortest steps that reproduce the problem.
+- The expected and actual results, plus the first relevant error.
+
+Remove personal paths, account details and private URLs from logs. Do not attach installations, saves, copied game resources or full console dumps. A small synthetic fixture is particularly useful for parser and scripting bugs.
+
+## Verify a fresh checkout
+
+Use Node.js 26 and npm in a POSIX shell. Run commands at the repository root. The lockfile pins the dependencies.
+
+```sh
+npm ci
+npm run test:public
+npm run build:web
+npm run inspect -- packages/engine/test/fixtures/gemrb-demo
+```
+
+The public suite runs selected tests under the same memory guard as the full suite. It explicitly disables installed-game tests. The final command should print `Resource pipeline OK.` You can also run [the browser host](docs/playing.md) without a game to check the launcher.
+
+## Test data and verification
+
+The full development setup uses the bundled [GemRB source archive](_refs_/gemrb-master.zip). Extract it once with a Unicode-aware ZIP tool. With Python 3 installed, run the following command.
+
+```sh
+python3 -m zipfile -e _refs_/gemrb-master.zip _refs_
+```
+
+Check that `_refs_/gemrb-master/gemrb/core` exists. The extracted tree stays untracked. See [reference sources](docs/engine/reference-sources.md) for additional checkouts used in format research and citation checks.
+
+| Local directory                               | Purpose                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `_refs_/gemrb-master/demo`                    | Upstream demo. Inspect it with `npm run inspect -- _refs_/gemrb-master/demo`.                                |
+| `_blobs_/Baldur's Gate II Enhanced Edition`   | Primary installation for the engine and executable specification tests.                                      |
+| `_blobs_/Baldur's Gate Enhanced Edition`      | BG:EE profile and expansion checks.                                                                          |
+| `_blobs_/Icewind Dale Enhanced Edition`       | IWD:EE profile and resource checks.                                                                          |
+| `_blobs_/Planescape Torment Enhanced Edition` | PST:EE profile and startup checks.                                                                           |
+| `_blobs_/bg2-demo/game`                       | Optional classic demo. See the [extraction script](scripts/extract-bg2-demo.sh) for prerequisites and usage. |
+
+Each commercial installation directory should contain its own `chitin.key`. The upstream GemRB demo and the classic BG2 demo are separate datasets.
+
+| Command               | Scope                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `npm run test:public` | Selected checks with tracked fixtures only.                                                                             |
+| `npm test`            | Full standard suite, including installed-game and reference checks. Use `npm run test:verbose` for individual results.  |
+| `npm run test:docs`   | Executable specification checks, including original game tables.                                                        |
+| `npm run check`       | Formatting, source references, coverage records, documentation and repository rules. Requires local reference material. |
+| `npm run test:demo`   | Classic BG2 demo checks when that installation is present.                                                              |
+| `npm run test:data`   | Standard suite plus classic demo checks.                                                                                |
+
+Setting `GRB_TEST_EE=0` alone does not remove every local file dependency from the full suite. Use the public command for a checkout without installs. Keep test runs under the repository memory guard. See [working rules](AGENTS.md) for the full maintainer workflow.
+
+## Prepare a change
+
+1. Find the owning module in the [engine guide](docs/engine/README.md). Keep browser and operating system APIs in the hosts or platform adapters.
+2. For engine behavior, identify the upstream source and add a focused regression test. Use synthetic data or redistributable fixtures. Record intentional deviations and link the relevant [mechanics chapter](docs/engine/mechanics/index.md).
+3. Update the documentation alongside the change. Regenerate port reports with `npm run port:report` when the ledger changes. Leave generated reports alone otherwise.
+4. Review `git diff --stat` and `git diff --check`. Describe the change, how to reproduce it, the checks you ran and any unavailable datasets. For UI work, include the viewport size and a cropped image if useful.
+
+Keep temporary files under `grb-tmp/`. Never stage local game data or credentials. See the [project license](LICENSE) and [upstream credits](README.md#upstream-gemrb--our-oracle-and-our-thanks).

@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { packZip } from "../../packages/platform-web/src/zip.js";
@@ -19,6 +19,8 @@ import {
 	readSaveBundle,
 	sanitizeSlotName,
 } from "./save-bundle.js";
+
+mkdirSync("grb-tmp", { recursive: true });
 
 const bytesOf = (text) => new TextEncoder().encode(text);
 const textOf = (bytes) => new TextDecoder().decode(bytes);

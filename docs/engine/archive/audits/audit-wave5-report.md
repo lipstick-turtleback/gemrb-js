@@ -333,7 +333,7 @@ revision; the equivalents are `core/Audio/Playback.{h,cpp}` + `AudioBackend.h` +
 # Audit: missing/unported functionality — core/Map.js + core/FogRenderer.js vs GemRB oracle
 
 - Date: 2026-11-30T17:05:52Z (UTC)
-- Repo: /Users/ruslan/_GitHub_/grb-js, branch `truthfulness-sweep`
+- Repo: GemRB.js, branch `truthfulness-sweep`
 - Port under audit: `packages/engine/src/core/Map.js` (3276 lines), `packages/engine/src/core/FogRenderer.js` (575 lines), `packages/engine/src/core/MapReverb.js`
 - Oracle: `_refs_/gemrb-master/gemrb/core/Map.cpp` (3517), `Map.h` (646), `FogRenderer.cpp` (429), `FogRenderer.h`, `MapReverb.cpp`, `PathFinder.h/.cpp`
 - Method: enumerated every `Map::`/`FogRenderer::`/`Map::MapReverb::` definition in the oracle .cpp files plus all Map.h public/inline methods, then mechanically diffed against the JS port (camelCase def-or-call match). Every hit was then read against the oracle body. All `NOT-PORTED`/`TODO`/`FIXME`/stub markers in both files were individually verified.

@@ -219,10 +219,13 @@ const server = http.createServer((req, res) => {
 });
 
 await new Promise((done) => server.listen(port, "127.0.0.1", done));
-console.log(`GemRB.js boot host: http://127.0.0.1:${port}/  (apps/game, watch)`);
-console.log(`  auto-load demo:  http://127.0.0.1:${port}/?game=/game`);
-if (GAME) console.log(`  game mount:      /game/** <- ${GAME}`);
-else console.log("  game mount:      disabled (set GRB_DEV_GAME to enable ?game=/game)");
+console.log(`GemRB.js — http://127.0.0.1:${port}/`);
+if (GAME) {
+	console.log(`Open the mounted game at http://127.0.0.1:${port}/?game=/game`);
+} else {
+	console.log("Choose the folder containing chitin.key in the browser.");
+}
+console.log("Press Ctrl+C to stop the local server.");
 
 process.on("SIGINT", () => {
 	server.close();
