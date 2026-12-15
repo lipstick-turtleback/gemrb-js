@@ -63,7 +63,7 @@ waves 1–3 are summarised in the [archive](../found-issues-archive.md).
 
 - [BG2 new-game setup audit](audits/bg2-new-game-audit.md) (2026-11-17)
 - [GemRB's own test suite: coverage and its limits](audits/gemrb-test-suite-audit.md) (2026-12-08, r2175)
-- [Area load and draw referee, grb-js vs GemRB](audits/map-load-referee.md) (2026-11-18, §A/§E refreshed r1717)
+- [Area load and draw referee, GemRB.js vs GemRB](audits/map-load-referee.md) (2026-11-18, §A/§E refreshed r1717)
 - [r1625 audio parity re-audit](audits/audit-r1625-audio-report.md) (2026-12-01; fixed in r1626)
 - [`svc.*` census: GUI scripts call names the facade does not define](audits/audit-svc-names-r2066.md) (r2066)
 - [Wave-4 audit: game-logic truthfulness sweep](audits/audit-wave4-report.md) (2026-11-30)

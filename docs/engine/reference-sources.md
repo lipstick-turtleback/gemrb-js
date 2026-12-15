@@ -1,6 +1,6 @@
 # Reference sources — the authorities we port against
 
-grb-js ports **behavior and structure, not code lines**. Four read-only references
+GemRB.js ports **behavior and structure, not code lines**. Four read-only references
 live under `_refs_/` (never edited, never shipped; game bytes stay out of git —
 AGENTS.md rule 2). Each is the authority for a different layer; when they disagree,
 **GemRB wins for runtime behavior**, the structure references inform file layouts,

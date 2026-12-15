@@ -75,7 +75,7 @@ MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
   workaround (`ckTest`). Missing tiles (PST AR0609/AR0612) get one shared `badTile`.
 - **Net memory**: ≈ 5 KB per distinct tile, _shared_ by identical tile indices —
   a 100×75-tile area ≈ 7500 cells but only the distinct tile set is stored. The
-  engine never holds the 6400×4800 RGBA image that grb-js bakes (≈ 120 MB, one
+  engine never holds the 6400×4800 RGBA image that GemRB.js bakes (≈ 120 MB, one
   `RgbaSurface` per composed view — `AreaView.js:334`; there is no second floor
   canvas, see gap 5 in §8).
 

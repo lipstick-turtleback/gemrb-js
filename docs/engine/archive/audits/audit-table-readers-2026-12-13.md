@@ -1,6 +1,6 @@
 # Table reader audit, 2026-12-13
 
-Scope: GemRB stream-to-importer path against grb-js at e12c7993. No runtime change. [Open findings](../../found-issues.md) · [IDS contract](../../mechanics/resources/ids-symbols.md) · [2DA contract](../../mechanics/resources/2da-format.md)
+Scope: GemRB stream-to-importer path against GemRB.js at e12c7993. No runtime change. [Open findings](../../found-issues.md) · [IDS contract](../../mechanics/resources/ids-symbols.md) · [2DA contract](../../mechanics/resources/2da-format.md)
 
 ## Reproduction evidence
 

@@ -341,7 +341,7 @@ the repository fixture, so that row is checked in every run. Model + BashDoor
 law: `mechanics/scripting/bcs-interpreter.md` §13; open/close state machine:
 `mechanics/world/doors.md`.
 
-## 4. Port mapping (grb-js)
+## 4. Port mapping (GemRB.js)
 
 [AREFormat.js](../../../../packages/engine/src/plugins/AREImporter/AREFormat.js) exposes parseAre for the header, parseAreEntities for section records, actorCreBytes for embedded creatures and serializeAre for writing. The [area importer](../../../../packages/engine/src/plugins/AREImporter/AREImporter.js) connects entity data to [Map](../../../../packages/engine/src/core/Map.js). Offsets are recomputed on write. The serializer preserves selected raw fields, with explicit exceptions including the rest label and extension. Compare [writer tests](../../../../packages/engine/test/are-write.test.js) and [real-data checks](../../../../packages/engine/test/are-write-real.test.js).
 

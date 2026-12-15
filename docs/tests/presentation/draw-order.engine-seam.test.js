@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Executable checks for docs/engine/mechanics/presentation/draw-order.md, §"Entry point"
-// and §"Mapping to grb-js".
+// and §"Mapping to GemRB.js".
 //
 // The page's rule-5/13 claim is that everything `GameControl::DrawSelf` draws *after*
 // `Map::DrawMap` is the ENGINE's — the tracking arrows, the hover marker, the selection

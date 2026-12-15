@@ -60,7 +60,7 @@ GemRB `KEYImporter.cpp:207–244` (GetStream) and `KEYImporter.cpp:246–250` (G
 
 **Proposed defensive policy for malformed files, all profiles.** Reject a malformed directory atomically before making any entry visible. For a table or payload at offset O, count C, positive stride S in N bytes require O ≤ N and C ≤ floor((N − O) / S). Check spans before narrowing, multiplying or allocating. Use the same rule for names and tile products. Reject an inconsistent decoded length or a non-progressing chunk. Log the failing archive and span. Discard partial state so a failed lazy load cannot expose different entries from an eager load.
 
-Some checks already exist. Atomic rejection of the entire directory when an unrelated payload is bad is an authored choice. GemRB's matching loop alone does not establish that behavior. Counterexample: a valid first item followed by a truncated second item. Compare eager and lazy reads of both items in GemRB and grb-js and decide whether compatibility requires isolating only the second failure. [Track the decision](../proposals.md).
+Some checks already exist. Atomic rejection of the entire directory when an unrelated payload is bad is an authored choice. GemRB's matching loop alone does not establish that behavior. Counterexample: a valid first item followed by a truncated second item. Compare eager and lazy reads of both items in GemRB and GemRB.js and decide whether compatibility requires isolating only the second failure. [Track the decision](../proposals.md).
 
 ## Evidence and disagreement
 

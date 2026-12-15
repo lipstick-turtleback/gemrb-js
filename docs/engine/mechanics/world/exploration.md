@@ -166,7 +166,7 @@ through `LeaveAreaLUA`. `core/Map.cpp:258–397`,
 **Overland routes.** GemRB refreshes WMP reachability and visibility,
 finds routes across walkable nodes, and adds `DistanceScale × 4` per
 link. It traces the route in travel order and checks encounter chance
-on each link until an encounter occurs. grb-js reads WMP nodes, links,
+on each link until an encounter occurs. GemRB.js reads WMP nodes, links,
 flags and encounter data and can show the map MOS with a destination
 picker. The picker calls the host area loader directly. Travel time is
 GemRB's own `WorldMap::GetDistance` (`core/WorldMap.js:522–527`, feeding the

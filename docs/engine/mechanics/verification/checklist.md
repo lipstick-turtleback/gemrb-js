@@ -35,7 +35,7 @@ are cached by URL, so they execute once.
 
 ## Setup and evidence
 
-1. Record the grb-js revision, working-tree changes, and GemRB checkout
+1. Record the GemRB.js revision, working-tree changes, and GemRB checkout
    revision or archive identity. Record game variant, difficulty, relevant
    feature flags and preferences, and whether the data is demo, retail, or
    synthetic.

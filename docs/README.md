@@ -1,4 +1,4 @@
-# grb-js documentation
+# GemRB.js documentation
 
 Start with the [engine specification](engine/mechanics/index.md) to implement a rule or the [engineering guide](engine/README.md) to work on the JavaScript port.
 

@@ -569,7 +569,7 @@ through the `ApplyEffectQueue` seam, without mutating the payload.
 
 ## 5. Port mapping
 
-| GemRB                                        | grb-js (status)                                                                                                     |
+| GemRB                                        | GemRB.js (status)                                                                                                   |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `fx V2` record                               | `core/Effect.js`; decoded by `plugins/SPLImporter` (SPL), `plugins/ITMImporter` (ITM), `plugins/CREImporter` (CRE)  |
 | opcode table (`Opcodes[]` + `effectnames[]`) | `core/OpcodeRegistry.js`; handlers from `plugins/FXOpcodes/handlers.js`, `plugins/IWDOpcodes`, `plugins/PSTOpcodes` |

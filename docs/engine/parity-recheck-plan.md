@@ -1,4 +1,4 @@
-# Recursive parity recheck — grb-js code vs the GemRB oracle
+# Recursive parity recheck — GemRB.js code vs the GemRB oracle
 
 Date: 2026-11-12 (docs housekeeping round) · Status: **active plan** ·
 Oracle: `_refs_/gemrb-master/gemrb/` (pinned zip commit

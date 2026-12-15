@@ -4,7 +4,7 @@
 
 ## 14. Weapon proficiencies
 
-> **grb-js review — Conflict.** Keep mastery and style separate. The claim that SPEED is ignored cannot guide this port. GemRB reads WSPECIAL column 2 into speed (Actor.cpp:7018–7023). Compare equal hit and damage rows with different speed values in [getCombatDetails](../../../../packages/engine/src/core/Scriptable/Actor.js). The printed rank values require matching installation data.
+> **GemRB.js review — Conflict.** Keep mastery and style separate. The claim that SPEED is ignored cannot guide this port. GemRB reads WSPECIAL column 2 into speed (Actor.cpp:7018–7023). Compare equal hit and damage rows with different speed values in [getCombatDetails](../../../../packages/engine/src/core/Scriptable/Actor.js). The printed rank values require matching installation data.
 
 **Source draft**
 
@@ -54,7 +54,7 @@ Single-weapon style grants AC −1/−2 at ranks 1/2 and extends critical range 
 
 ## 15. Dual wielding
 
-> **grb-js review — Conflict.** In the second-edition branch GemRB alternates equipped hands by attack index (Actor.cpp:7424–7439). Four usable swings give **main, off, main, off**. The single final offhand rule is the third-edition branch. Test a missing left header too, which falls back to main. See [performAttack](../../../../packages/engine/src/core/Scriptable/Actor.js).
+> **GemRB.js review — Conflict.** In the second-edition branch GemRB alternates equipped hands by attack index (Actor.cpp:7424–7439). Four usable swings give **main, off, main, off**. The single final offhand rule is the third-edition branch. Test a missing left header too, which falls back to main. See [performAttack](../../../../packages/engine/src/core/Scriptable/Actor.js).
 
 **Source draft**
 
@@ -91,7 +91,7 @@ Passive equipped effects from an offhand can benefit the whole actor, but on-hit
 
 ## 16. Luck mechanics
 
-> **grb-js review — Partial.** The draft’s 1 and 6 with +2 produce 9 for ordinary damage dice. [LuckyRoll](../../../../packages/engine/src/core/Scriptable/Actor.js) also considers opponent Luck, damage Luck and flags. In critical mode 18 with +2 caps at 19 on a d20, while a natural 20 stays 20 (Actor.cpp:10866–10920). The simple clamp alone returns 20 for both.
+> **GemRB.js review — Partial.** The draft’s 1 and 6 with +2 produce 9 for ordinary damage dice. [LuckyRoll](../../../../packages/engine/src/core/Scriptable/Actor.js) also considers opponent Luck, damage Luck and flags. In critical mode 18 with +2 caps at 19 on a d20, while a natural 20 stays 20 (Actor.cpp:10866–10920). The simple clamp alone returns 20 for both.
 
 **Source draft**
 
@@ -126,7 +126,7 @@ Common documented behavior: ordinary weapon damage uses attacker Luck, spell dam
 
 ## 17. Thief skills and backstab
 
-> **grb-js review — Partial.** The 22 and 44 totals assume a valid backstab, an eligible subtotal and a normal double critical. [Backstab tests](../../../../packages/engine/test/r1552-actor-backstab-cluster.test.js) cover the multiplier path. Check immunity or wrong facing with the same damage inputs. Neither example settles lock, trap or pickpocket thresholds.
+> **GemRB.js review — Partial.** The 22 and 44 totals assume a valid backstab, an eligible subtotal and a normal double critical. [Backstab tests](../../../../packages/engine/test/r1552-actor-backstab-cluster.test.js) cover the multiplier path. Check immunity or wrong facing with the same damage inputs. Neither example settles lock, trap or pickpocket thresholds.
 
 **Source draft**
 

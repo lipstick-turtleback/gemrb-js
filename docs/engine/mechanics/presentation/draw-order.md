@@ -17,7 +17,7 @@ The viewport's per-frame draw is `GameControl::DrawSelf`
 `area->DrawMap(viewport, fogRenderer, debugFlags)` — "drawmap should be here
 so it updates fog of war" (`GUI/GameControl.cpp:591–592`). Selection rects,
 tracking arrows, the hover marker and the on-screen display text come after
-(`GUI/GameControl.cpp:581–620`), and in grb-js they are the engine's too:
+(`GUI/GameControl.cpp:581–620`), and in GemRB.js they are the engine's too:
 `GameControl.drawSelf` issues them through the video seam
 (`core/GUI/GameControl.js:865–905`) — the host receives them, it does not draw
 them. Pinned by
@@ -157,7 +157,7 @@ lighting, global tint — the light model behind the last two is
   frozen, which is why the port reads the same wall clock through the
   `getMilliseconds` time seam (`core/Animation.js:48–80`), not sim ticks.
 
-## Mapping to grb-js (engine-owned since 2026-11-19)
+## Mapping to GemRB.js (engine-owned since 2026-11-19)
 
 The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
 `Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
@@ -171,7 +171,7 @@ canvas. Zoom is the engine's `GameControl` scale (`getScalePercent`/`setScalePer
 it never transforms the world itself. The "Highlight objects" checkbox is
 GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587–592).
 
-| GemRB                                    | grb-js                                                                       |
+| GemRB                                    | GemRB.js                                                                     |
 | ---------------------------------------- | ---------------------------------------------------------------------------- |
 | `TMap->DrawOverlays`                     | engine: `TileMap.drawOverlays` → `TileOverlay.draw` over the WED/TIS tiles   |
 | background area animations, the painter  | engine: `selectObject`, `AreaAnimation.draw`, `Container.draw` (piles),      |

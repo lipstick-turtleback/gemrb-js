@@ -206,7 +206,7 @@ GemRB's `AnimationFactory` directly indexes the physical sprite array
 sprite for an index outside that array and retains the slot in the cycle so
 its duration stays the same.
 
-Deviation: if the FLT offset is 0 or the table runs past EOF, grb-js treats it
+Deviation: if the FLT offset is 0 or the table runs past EOF, GemRB.js treats it
 as identity instead of reading garbage.
 
 ## Orientation: facing is **clockwise from south through the west**

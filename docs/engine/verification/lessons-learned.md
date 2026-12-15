@@ -1561,7 +1561,7 @@ opened had at least one false sentence:
   backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
   ported" eight lines above a section saying it is.
 - **It restates progress that belongs to the generated report** (rule 7): twenty pages carried a
-  number — "five engine suites and two chapter tests", `Readiness: 100%`, a dated "grb-js gaps" table
+  number — "five engine suites and two chapter tests", `Readiness: 100%`, a dated "GemRB.js gaps" table
   with a Cost column, `(round 233, all landed + pinned)`, eleven "Ported round 660" markers, four
   pages quoting test counts.
 

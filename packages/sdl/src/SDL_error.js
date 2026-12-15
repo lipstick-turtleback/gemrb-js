@@ -1,6 +1,6 @@
 // SDL_error — SDL_SetError / SDL_GetError / SDL_ClearError. SDL keeps one error
 // string per thread; JS has one thread, so one module-level string.
-// Port addition (grb-js no-silent-failures rule): every SDL_SetError also reaches an
+// Port addition (GemRB.js no-silent-failures rule): every SDL_SetError also reaches an
 // injectable log hook, so a failed call is visible even when the caller ignores it.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

@@ -8,7 +8,7 @@ them (`AGENTS.md rule 22`), so never renumber; append new rules at the end.
 
 ## What this project is
 
-**grb-js** is a pure-JavaScript behavioral reimplementation of the
+**GemRB.js** is a pure-JavaScript behavioral reimplementation of the
 [GemRB](https://gemrb.org) Infinity Engine runtime. It loads **original,
 unconverted** game data on Node.js and the web with one shared engine core.
 GemRB (C++) is the **behavioral oracle**: we port behavior and structure, not

@@ -1,6 +1,6 @@
 # Constant-table correctness audit
 
-Date: 2026-11-12 (round 230) · Method: compare each grb-js engine constant table
+Date: 2026-11-12 (round 230) · Method: compare each GemRB.js engine constant table
 against the GemRB oracle headers (rule 1: GemRB wins for behavior) and IESDP. The
 faithful full port surfaced one real inversion; the rest verified clean. This doc
 records what was checked so later work cites it instead of re-reading upstream
@@ -10,7 +10,7 @@ records what was checked so later work cites it instead of re-reading upstream
 
 ### FX_RESISTANCE was inverted (round 227) — REAL BUG
 
-- grb-js had `NOT_RESISTABLE=1`, `CAN_RESIST_CAN_DISPEL=3`.
+- GemRB.js had `NOT_RESISTABLE=1`, `CAN_RESIST_CAN_DISPEL=3`.
 - GemRB `core/Effect.h:49–54` + IESDP `eff_v1` "Dispel/Resistance":
   `0=no resist/no dispel`, `1=CAN resist+dispel (rolls MR)`, `2=no resist/no dispel`,
   `3=no resist CAN dispel`, `4=EE bypass bounce`.
@@ -23,7 +23,7 @@ records what was checked so later work cites it instead of re-reading upstream
 
 ## Verified correct (no change)
 
-| Table                                    | grb-js       | Oracle                    | Result                          |
+| Table                                    | GemRB.js     | Oracle                    | Result                          |
 | ---------------------------------------- | ------------ | ------------------------- | ------------------------------- |
 | `FX_TARGET` (0–9)                        | `spells.js`  | `Effect.h:21–30`          | ✅ exact match                  |
 | `MOD_TYPE` (0–10)                        | `stats.js`   | `Actor.h:62–72`           | ✅ exact match (OR=9=MOD_BITOR) |

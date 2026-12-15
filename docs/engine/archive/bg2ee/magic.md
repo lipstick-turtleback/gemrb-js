@@ -4,7 +4,7 @@
 
 ## 18. Spellcasting
 
-> **grb-js review — Aligned.** [Casting](../../mechanics/magic/spellcasting.md) selects a header and accounts for mental speed. With zero adjustment, casting time 5 takes 45 ticks on the 90-tick round. Compare an instant cast, then check depletion and projectile impact independently. A scheduled cast alone proves neither.
+> **GemRB.js review — Aligned.** [Casting](../../mechanics/magic/spellcasting.md) selects a header and accounts for mental speed. With zero adjustment, casting time 5 takes 45 ticks on the 90-tick round. Compare an instant cast, then check depletion and projectile impact independently. A scheduled cast alone proves neither.
 
 **Source draft**
 
@@ -48,7 +48,7 @@ Validate silence, incapacitation, target type/range, line of sight, available sp
 
 ## 19. Spell protection resolution
 
-> **grb-js review — Partial.** [EffectQueue.checkType](../../../../packages/engine/src/core/EffectQueue.js) checks immunities and spell trap before bounce (EffectQueue.cpp:774–949). Test a matching immunity plus reflection and record which charge changed. The table names useful defenses but does not determine the winner or the later per-effect saves.
+> **GemRB.js review — Partial.** [EffectQueue.checkType](../../../../packages/engine/src/core/EffectQueue.js) checks immunities and spell trap before bounce (EffectQueue.cpp:774–949). Test a matching immunity plus reflection and record which charge changed. The table names useful defenses but does not determine the winner or the later per-effect saves.
 
 **Source draft**
 
@@ -88,7 +88,7 @@ Construct a small caster/target pair with each defense alone, then pairs of defe
 
 ## 20. Effect processing
 
-> **grb-js review — Partial.** The draft’s single-effect sketch hides shared state. [AddAllEffects](../../mechanics/combat/saving-throws.md) draws once on 0–99 for the application. With a fixed draw of 49, ordinary inclusive ranges (EffectQueue.cpp:737–744) 0–49 and 49–99 both admit it. Compare with 50. Refreshing an already admitted effect must not repeat initial damage.
+> **GemRB.js review — Partial.** The draft’s single-effect sketch hides shared state. [AddAllEffects](../../mechanics/combat/saving-throws.md) draws once on 0–99 for the application. With a fixed draw of 49, ordinary inclusive ranges (EffectQueue.cpp:737–744) 0–49 and 49–99 both admit it. Compare with 50. Refreshing an already admitted effect must not repeat initial damage.
 
 **Source draft**
 
@@ -129,7 +129,7 @@ Use explicit recursion and event budgets with diagnostics; hitting a budget is u
 
 ## 21. Effect stacking
 
-> **grb-js review — Partial.** The warning about source and opcode is sound. [Effect handling](../../mechanics/magic/spellcasting.md) depends on the handler. Compare two additive +2 effects with a setter and an addition in both orders, then reload. Neither the proposed key nor the listed equipment order establishes a general GemRB stacking rule.
+> **GemRB.js review — Partial.** The warning about source and opcode is sound. [Effect handling](../../mechanics/magic/spellcasting.md) depends on the handler. Compare two additive +2 effects with a setter and an addition in both orders, then reload. Neither the proposed key nor the listed equipment order establishes a general GemRB stacking rule.
 
 **Source draft**
 
@@ -163,7 +163,7 @@ This key is applicable only to effects using an explicitly supported stacking-ID
 
 ## 22. Effect timing
 
-> **grb-js review — Partial.** [EffectQueue.applyEffect](../../../../packages/engine/src/core/EffectQueue.js) marks a duration expired when its deadline is at or before game time. A delayed effect can instead activate at equality (EffectQueue.cpp:1127–1280). Compare ticks 19 and 20 for both cases and inspect the handler result. A single due predicate cannot specify cleanup.
+> **GemRB.js review — Partial.** [EffectQueue.applyEffect](../../../../packages/engine/src/core/EffectQueue.js) marks a duration expired when its deadline is at or before game time. A delayed effect can instead activate at equality (EffectQueue.cpp:1127–1280). Compare ticks 19 and 20 for both cases and inspect the handler result. A single due predicate cannot specify cleanup.
 
 **Source draft**
 

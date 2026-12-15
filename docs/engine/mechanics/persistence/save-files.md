@@ -350,7 +350,7 @@ dropped on its own; a trap table outside the file rejects the ARE.
 
 ## 6. Port mapping
 
-| GemRB              | grb-js, under `packages/engine/src/`                                           |
+| GemRB              | GemRB.js, under `packages/engine/src/`                                         |
 | ------------------ | ------------------------------------------------------------------------------ |
 | SaveGameIterator   | `core/SaveGameIterator.js` enumerates and writes native slots through the VFS  |
 | SAVImporter        | `plugins/SAVImporter/SAVImporter.js` indexes and packs SAV records             |

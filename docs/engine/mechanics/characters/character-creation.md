@@ -78,7 +78,7 @@ The SoA compatibility upgrade adds the areas and links from
 `plugins/GUIScript/GUIScript.cpp:2642–2751,9713–9751`,
 `core/Interface.cpp:778–781,857`.
 
-**grb-js.** `GUIScripts/CharGenCommon.js` ports the whole overview hub
+**GemRB.js.** `GUIScripts/CharGenCommon.js` ports the whole overview hub
 (`displayOverview`, the step-button law and the Back/Next/Import/Cancel/
 Biography handlers), and `GUIScripts/CharGen.js` and `CharGen2.js`–`CharGen9.js` port the step entries.
 `CharGen.onLoad` creates the `charbase` actor through the ported
@@ -137,7 +137,7 @@ modifier never fires there. The 2000 demo is the thin data set — it also lacks
 resolve on it. Its `ABRACERQ` is the one place a race maximum is below 18
 (DWARF DEX/CHR and HALFLING WIS are 17), which the raise-only guard discards.
 
-**grb-js.** The engine's `getAbilityLimits`, `rollAbilities`,
+**GemRB.js.** The engine's `getAbilityLimits`, `rollAbilities`,
 `adjustAbilityPoints`, `storeAbilityRoll`, `recallAbilityRoll`, and
 `applyAbilityRoll` implement `CalcLimits`, `RollPress`,
 `PlusPress`/`MinusPress`, `StorePress`/`RecallPress`, and `NextPress`: race and class/kit
@@ -162,7 +162,7 @@ their classes. For each class, the first higher threshold in the
 the next level. Starting level is therefore data-driven.
 `GUIScripts/bg2/GUICG2.py:140–172`, `GUIScripts/LUCommon.py:250–260`.
 
-**grb-js.** `getStartingXP` and `setupStartingXP` implement `SetClass`: ToB
+**GemRB.js.** `getStartingXP` and `setupStartingXP` implement `SetClass`: ToB
 uses `STARTXP2`, BGT's BG1 mode uses zero, Classic Adventures uses 100, and
 normal SoA uses `STARTXP`; barbarians read the fighter row. `getLevelFromExp`
 ports `GetNextLevelFromExp`, including threshold equality and the table cap.
@@ -174,7 +174,7 @@ level; the creation screens and provisional protagonist remain unfinished.
 [Engine law](../../../../packages/engine/src/core/CharGen.js) ·
 [Tests](../../../../packages/engine/test/boot-chargen.test.js)
 
-| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                                         | grb-js behavior                                                                                                                                                                                                                                                       |
+| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                                         | GemRB.js behavior                                                                                                                                                                                                                                                     |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`.                 | Follows `hpclass` to each class's HP table, sums gained-level sides × rolls + bonus, divides and rounds for multiclass, and defaults to maximum HP. The difficulty ≥3 branch can roll with the Constitution minimum-roll floor; there is no hard-coded dice fallback. |
 | THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                                    | Reads `thac0.2da` at each class's level column, caps to the table, and retains the lowest eligible value. There is no hard-coded progression fallback.                                                                                                                |
@@ -211,7 +211,7 @@ columns in `25stweap`. `GUIScripts/bg2/GUICG6.py:26–75`,
 `GUIScripts/bg2/GUICG7.py:16–60`, `GUIScripts/GUICommon.py:137–205`,
 `GUIScripts/bg2/CharGenEnd.py:112–140,149–211`.
 
-**grb-js.** The `CharGen6` entry point clears thief skill stats and
+**GemRB.js.** The `CharGen6` entry point clears thief skill stats and
 temporary skill, proficiency, and racial-enemy choices. It clears known
 priest and wizard spells and their base slots, then uses the first
 applicable multiclass component's level to rebuild each book. A
@@ -288,7 +288,7 @@ These are absolute map pixels and an orientation. BG2's `ROT` cell is `*`,
 which is no `STARTPOS` row at all, so the facing comes from the table default 0
 and is then clamped to the orientation enum. `core/Game.cpp:393–508`.
 
-**grb-js.** A fresh campaign uses the `NORMAL` row. On the demo,
+**GemRB.js.** A fresh campaign uses the `NORMAL` row. On the demo,
 slot 1 starts in **AR0602 at (3741, 2801), facing 0** (south). The
 browser reads the campaign NPC roster and control flags from
 `BALDUR.GAM`; the opening cutscene and recruitment run from the original

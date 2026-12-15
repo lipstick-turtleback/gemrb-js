@@ -119,7 +119,7 @@ FIGHTER 20, MAGE 18, CLERIC 22, THIEF 24, DRUID 15, `MULTI2FIGHTER` 14 and
 ladder reaches 20. The table's own `CHANGE_LEVEL`/`NEW_RATE` columns are not read
 by GemRB.
 
-**grb-js.** `Game.shareXP` divides authored rewards among
+**GemRB.js.** `Game.shareXP` divides authored rewards among
 living members; the `AddExperienceParty`/`AddXPObject` script actions route into
 it or into a resolved actor's `addExperience`. The
 engine applies the loaded Wisdom bonus and class cap and can

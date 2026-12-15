@@ -23,14 +23,14 @@ GemRB `includes/globals.h:160`, `core/Interface.h:100–117`, `core/Game.h:253�
 
 Read gametime.2da column DURATION using the named rows in the table. Failure to load the table causes startup failure in GemRB: `ReadGameTimeTable` returns false (`Interface.cpp:899–901`) and `Interface::Init` throws on that false (`:619–623`). The [JS boot path](../../../../packages/engine/src/boot.js) lines 2998–3012 warns and substitutes the vendored BG2 time structure (**CLK-4**: a deliberate deviation, recorded in [`decisions.md`](../../decisions.md) on 2026-12-14 — upstream's message is `Failed to read game time table...`. A PST or IWD profile therefore runs BG2's numbers — PST's 5-second round is **75** ticks — and the substitution is logged as a warning; only a mounted `gametime.2da` makes the profile numbers right.). An existing malformed table with zero ROUND_SECONDS would reach division by zero in C++. The fallback for absence does not define malformed-table behavior.
 
-| Profile source   | ROUND_SECONDS | TURN_SECONDS | Round ticks | Rounds per turn | ATTACK_ROUND | FADE_RESET | FADE_DEFAULT |
-| ---------------- | ------------: | -----------: | ----------: | --------------: | -----------: | ---------: | -----------: |
-| bg1              |             6 |           60 |          90 |              10 |          100 |         75 |           20 |
-| bg2, bgee, bg2ee |             6 |           60 |          90 |              10 |          100 |        150 |           20 |
-| iwd, how         |             7 |           70 |         105 |              10 |          100 |         75 |           20 |
-| iwdee in grb-js  |             6 |           60 |          90 |              10 |          100 |        150 |           20 |
-| iwd2             |             7 |           70 |         105 |              10 |          100 |         75 |           20 |
-| pst              |             5 |           50 |          75 |              10 |           50 |         75 |           20 |
+| Profile source    | ROUND_SECONDS | TURN_SECONDS | Round ticks | Rounds per turn | ATTACK_ROUND | FADE_RESET | FADE_DEFAULT |
+| ----------------- | ------------: | -----------: | ----------: | --------------: | -----------: | ---------: | -----------: |
+| bg1               |             6 |           60 |          90 |              10 |          100 |         75 |           20 |
+| bg2, bgee, bg2ee  |             6 |           60 |          90 |              10 |          100 |        150 |           20 |
+| iwd, how          |             7 |           70 |         105 |              10 |          100 |         75 |           20 |
+| iwdee in GemRB.js |             6 |           60 |          90 |              10 |          100 |        150 |           20 |
+| iwd2              |             7 |           70 |         105 |              10 |          100 |         75 |           20 |
+| pst               |             5 |           50 |          75 |              10 |           50 |         75 |           20 |
 
 The sources are GemRB `unhardcoded/<type>/gametime.2da` and the [port's iwdee composition](../../../../packages/engine/src/data/unhardcoded/iwdee.js), where bg2ee replaces the overlapping file. These are inputs to the loader, subject to [mount priority](../resources/resource-search.md). No raw KEY in the four sampled installations listed a GAMETIME.2DA. ATTACK_ROUND is copied directly. Never derive it from round ticks. For instance an IWD combat calculation can use an attack-round value of 100 alongside a spell round of 105.
 

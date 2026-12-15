@@ -4,7 +4,7 @@
 
 ## 01. Dice and probability
 
-> **grb-js review — Partial.** Fair independent dice give the stated mean and variance. The 45% example assumes 12 is already the first successful face. At THAC0 10 against AC −2, GemRB needs 13, giving 8/20 or 40% under ordinary conditions. The sample function never checks the returned face, so a scripted 7 on a d6 slips through. See [hit rolls](../../mechanics/combat/attack-resolution.md) and [shared probability](../../mechanics/combat/saving-throws.md).
+> **GemRB.js review — Partial.** Fair independent dice give the stated mean and variance. The 45% example assumes 12 is already the first successful face. At THAC0 10 against AC −2, GemRB needs 13, giving 8/20 or 40% under ordinary conditions. The sample function never checks the returned face, so a scripted 7 on a d6 slips through. See [hit rolls](../../mechanics/combat/attack-resolution.md) and [shared probability](../../mechanics/combat/saving-throws.md).
 
 **Source draft**
 
@@ -54,7 +54,7 @@ Run a custom item with two distinct probabilistic effects (e.g. detectable local
 
 ## 02. Game time and rounds
 
-> **grb-js review — Aligned.** The calendar arithmetic holds. Eight hours cost 36,000 ticks. The apparent round conflict has two answers for GemRB with BG2:EE data. [Casting](../../mechanics/magic/spellcasting.md) uses 90 ticks and [attacks](../../mechanics/combat/attack-resolution.md) use 100. Compare a casting time of 10 with a full attack round at 15 Hz. The proposed event queue is a design sketch.
+> **GemRB.js review — Aligned.** The calendar arithmetic holds. Eight hours cost 36,000 ticks. The apparent round conflict has two answers for GemRB with BG2:EE data. [Casting](../../mechanics/magic/spellcasting.md) uses 90 ticks and [attacks](../../mechanics/combat/attack-resolution.md) use 100. Compare a casting time of 10 with a full attack round at 15 Hz. The proposed event queue is a design sketch.
 
 **Source draft**
 
@@ -100,7 +100,7 @@ function update(tick) {
 
 ## 03. Ability scores
 
-> **grb-js review — Conflict.** At STR 18 the second-edition lookup **adds** STRMODEX to STRMOD. Selecting only the exceptional row would lose the base adjustment unless the helper already combines them. Compare 18 with extension 0, 18 with extension 100, and 19 with extension 100. Only the first two consult the extension. [GameData.getStrengthBonus](../../../../packages/engine/src/core/GameData.js) follows Interface.cpp:3955–3971.
+> **GemRB.js review — Conflict.** At STR 18 the second-edition lookup **adds** STRMODEX to STRMOD. Selecting only the exceptional row would lose the base adjustment unless the helper already combines them. Compare 18 with extension 0, 18 with extension 100, and 19 with extension 100. Only the first two consult the extension. [GameData.getStrengthBonus](../../../../packages/engine/src/core/GameData.js) follows Interface.cpp:3955–3971.
 
 **Source draft**
 
@@ -151,7 +151,7 @@ function strengthAdjustments(actor, tables) {
 
 ## 04. Derived character statistics
 
-> **grb-js review — Aligned.** [Actor refresh](../../mechanics/magic/spellcasting.md) rebuilds modified stats and applies live effects. A timed +2 to base 12 should read 14 after every refresh and 12 on expiry. Test a permanent base write separately. Cloning the base alone cannot model a consumed effect or the spellbook.
+> **GemRB.js review — Aligned.** [Actor refresh](../../mechanics/magic/spellcasting.md) rebuilds modified stats and applies live effects. A timed +2 to base 12 should read 14 after every refresh and 12 on expiry. Test a permanent base write separately. Cloning the base alone cannot model a consumed effect or the spellbook.
 
 **Source draft**
 
@@ -189,7 +189,7 @@ Base strength 12 + timed 3 gives derived 15, then returns to 12 on expiry. HP 10
 
 ## 05. Classes, races and kits
 
-> **grb-js review — Partial.** [Character creation](../../mechanics/characters/character-creation.md) filters choices by race and class. [Level-up](../../mechanics/characters/progression.md) handles multiple tracks. Splitting 6,000 evenly tests arithmetic only. For the proposed 7→7 and 7→8 cases, check actual ability access and count grants after reload. The loop alone cannot establish reactivation or prevent duplicate grants.
+> **GemRB.js review — Partial.** [Character creation](../../mechanics/characters/character-creation.md) filters choices by race and class. [Level-up](../../mechanics/characters/progression.md) handles multiple tracks. Splitting 6,000 evenly tests arithmetic only. For the proposed 7→7 and 7→8 cases, check actual ability access and count grants after reload. The loop alone cannot establish reactivation or prevent duplicate grants.
 
 **Source draft**
 
@@ -236,7 +236,7 @@ Multiclass progresses multiple tracks concurrently, with XP split among tracks a
 
 ## 06. Experience and leveling
 
-> **grb-js review — Partial.** [Party XP](../../mechanics/characters/progression.md) divides shared awards among living members before personal adjustments and caps. For 101 divided three ways each gets 33 before adjustments. Try a dead fourth member and an undivided award. The synthetic thresholds assume ordered rows. Use XPLEVEL and the active cap for a real class.
+> **GemRB.js review — Partial.** [Party XP](../../mechanics/characters/progression.md) divides shared awards among living members before personal adjustments and caps. For 101 divided three ways each gets 33 before adjustments. Try a dead fourth member and an undivided award. The synthetic thresholds assume ordered rows. Use XPLEVEL and the active cap for a real class.
 
 **Source draft**
 

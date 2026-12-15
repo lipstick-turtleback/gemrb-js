@@ -4,7 +4,7 @@
 //   • IESDP         docs/refs/iesdp (EFF / ITM / SPL field tables)
 //   • GemRB         plugins/ITMImporter/ITMImporter.cpp, EFFImporter.cpp
 // Each field is written with a distinctive sentinel at its documented offset and
-// read back through the grb-js parser, so a layout drift in either direction fails.
+// read back through the GemRB.js parser, so a layout drift in either direction fails.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

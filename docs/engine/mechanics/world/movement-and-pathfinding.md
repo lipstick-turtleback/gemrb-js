@@ -551,7 +551,7 @@ and the `minDistance` × `PF_SIGHT` gate.
 
 ## 8. Port mapping
 
-| GemRB                             | grb-js                                                                                                           |
+| GemRB                             | GemRB.js                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | searchmap (TileMap)               | `core/TileProps.js` (searchmap bits, circle spans) and `core/Map.js`                                             |
 | `Map::BlockSearchMapFor` etc.     | `core/Map.js`, called from `core/Scriptable/Actor.js` and `Movable.js`                                           |

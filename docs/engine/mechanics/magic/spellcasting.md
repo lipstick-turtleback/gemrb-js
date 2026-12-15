@@ -14,7 +14,7 @@ memory. Arcane spell selection, priest access, and learning from
 scrolls have different eligibility paths. `core/Spellbook.cpp:281–301,459–500,746–763,853–869`,
 `GUIScripts/Spellbook.py:515–674,706–775,860–896`.
 
-**grb-js.** `core/Spellbook.js` is the ported spellbook: known spells,
+**GemRB.js.** `core/Spellbook.js` is the ported spellbook: known spells,
 the per-book/level memorization pages and the individual memorized copies
 are separate state, `memorizeSpell` respects the slot limit, and
 `haveSpell(resref, flags)` walks the memorized copies — a copy whose usable

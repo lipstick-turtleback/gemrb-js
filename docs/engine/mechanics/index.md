@@ -18,7 +18,7 @@ This reference follows a game from character creation through the opening
 dungeon, combat, magic, equipment, commerce, progression, and persistence.
 It covers classic BG2: Shadows of Amn as implemented by GemRB, with Throne of
 Bhaal called out where it changes the rules. Within each page, **GemRB**
-describes the upstream rule and **grb-js** describes the JavaScript port observed when the page was written. Data checks use separate installations. Distinguish the classic BG2 demo from BG2:EE and IWD:EE. The [archive survey](resources/resource-archives.md#reproducible-installation-observations) records the exact EE index fingerprints.
+describes the upstream rule and **GemRB.js** describes the JavaScript port observed when the page was written. Data checks use separate installations. Distinguish the classic BG2 demo from BG2:EE and IWD:EE. The [archive survey](resources/resource-archives.md#reproducible-installation-observations) records the exact EE index fingerprints.
 
 For historical comparisons, see the [BG2:EE rules review](../archive/bg2ee/README.md). It compares 30 chapters of the supplied research draft with GemRB, flags conflicting examples and links to the relevant rules and tests.
 

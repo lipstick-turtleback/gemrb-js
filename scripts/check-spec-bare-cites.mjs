@@ -129,7 +129,7 @@ import { BARE, indexOracle, MENTION } from "./check-bare-cites.mjs";
 export { BARE, indexOracle, MENTION };
 
 /**
- * The sibling's mention law plus the port's own two extensions (`js`, `mjs`): a page cites grb-js as
+ * The sibling's mention law plus the port's own two extensions (`js`, `mjs`): a page cites GemRB.js as
  * readily as the oracle, and the extension list must be a superset of `MENTION`'s or a port cite
  * stops being visible to this gate (a test asserts the superset relation, not the spelling).
  */

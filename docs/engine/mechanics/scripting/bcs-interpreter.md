@@ -229,7 +229,7 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 
 ## 6. Port mapping
 
-| Responsibility                     | grb-js source                                                                                                                                                                                                                         |
+| Responsibility                     | GemRB.js source                                                                                                                                                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Stream and text decoding           | [ParseBCS](../../../../packages/engine/src/core/GameScript/ParseBCS.js), [ParseText](../../../../packages/engine/src/core/GameScript/ParseText.js)                                                                                    |
 | Table construction                 | [ScriptTables](../../../../packages/engine/src/core/GameScript/ScriptTables.js), [IDS reader](../../../../packages/engine/src/plugins/IDSImporter/IDSImporter.js)                                                                     |

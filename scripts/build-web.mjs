@@ -47,7 +47,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
 	if (watch) {
 		const ctx = await esbuild.context(gameOptions({ dev }));
 		await ctx.watch();
-		console.log("grb web build: watching apps/game");
+		console.log("GemRB.js web build: watching apps/game");
 	} else {
 		await esbuild.build(gameOptions({ dev }));
 	}

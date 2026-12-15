@@ -92,7 +92,7 @@ are the only Actor.cpp pieces on the load path.
 
 ## audit-saveload.md
 
-# Save/Load round-trip audit — grb-js engine port vs GemRB oracle
+# Save/Load round-trip audit — GemRB.js engine port vs GemRB oracle
 
 Date: 2026-12 (truthfulness-sweep). Auditor: save/load audit session.
 Scope: `packages/engine/src/plugins/GAMImporter/GAMImporter.js`, `plugins/SAVImporter/SAVImporter.js`, `core/SaveGameAREExtractor.js`, `core/SaveGame.js`, `core/SaveGameMgr.js`, `core/SaveGameIterator.js` (doSaveGame/canSave), `core/Interface.js` (writeGame/compressSave/writeWorldMap/swapoutArea/handleFlags), `core/Game.js` (save/load-relevant methods), `core/Streams/*` (read/write laws), `boot.js` save/load seams.
@@ -475,7 +475,7 @@ All 14 methods: `init`, `addEntry`, `createCell`, `createObject`, `createObjectF
 
 # Audit: missing/unported functionality in GUIScripts port vs GemRB oracle
 
-- Repo: grb-js, branch `truthfulness-sweep` (read-only audit; no repo files modified)
+- Repo: GemRB.js, branch `truthfulness-sweep` (read-only audit; no repo files modified)
 - Scope: `packages/engine/src/GUIScripts/*.js` (except GUISTORE, audited separately) + `packages/engine/src/core/GUI/GUIScriptInterface.js` (+ `plugins/GUIScript/GUIScript.js` seam usage)
 - Oracle: `_refs_/gemrb-master/gemrb/GUIScripts/*.py` (shared) and `GUIScripts/bg2/*.py` (bg2ee shares bg2's pack in GemRB master), `plugins/GUIScript/GUIScript.cpp`, `core/GUI/GUIScriptInterface.{h,cpp}`
 - Method: per-module Python `def` list diffed against JS identifiers (case-insensitive), then every hit manually verified by reading both sides; stub scan for empty/log-only JS function bodies; numeric-law spot checks (XP thresholds, memorizable counts, stack amounts, slot rules, ability bonuses).

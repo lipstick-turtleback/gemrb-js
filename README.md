@@ -1,4 +1,4 @@
-# GemRB.js (grb-js)
+# GemRB.js
 
 A pure-JavaScript reimplementation of the [GemRB](https://gemrb.org) Infinity Engine
 runtime, capable of loading and playing original Baldur's Gate II data files
@@ -8,7 +8,7 @@ runtime, capable of loading and playing original Baldur's Gate II data files
 
 ## The real game, running
 
-Not a mock-up, and not a re-drawn UI: each frame below is grb-js loading an
+Not a mock-up, and not a re-drawn UI: each frame below is GemRB.js loading an
 **unmodified BG2:EE installation** and drawing the game itself — the stock CHU windows,
 the game's BAM fonts, the engine's own combat and its own message log, composited
 through the video seam. The host only presents the frame; nothing in it is host chrome.
@@ -36,7 +36,7 @@ for Icewind Dale: Enhanced Edition or Planescape: Torment: Enhanced Edition**
 (`GemRB.cfg.sample.in:20–31` in the pinned checkout). `IsPSTEE()` is a name check with no
 profile behind it.
 
-grb-js aims to run **all of the modern Enhanced Editions** alongside the classics, from the
+GemRB.js aims to run **all of the modern Enhanced Editions** alongside the classics, from the
 data the stores sell today: BG:EE, BG2:EE, IWD:EE and PST:EE. Where GemRB has no profile for
 an edition, the port adds one as a recorded extension built on GemRB's own mechanisms
 (AGENTS.md rule 11) and verified against real game data. IWD:EE was the first (r2275). PST:EE
