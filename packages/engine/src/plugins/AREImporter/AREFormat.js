@@ -394,8 +394,11 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const name = rd.readRTrimString(32);
 		const type = rd.readWord();
 		const bboxOrigin = { x: rd.readWordSigned(), y: rd.readWordSigned() };
-		// ReadRegion(asPoints): size holds the max corner, not extent
-		const bboxMax = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		// ReadRegion(asPoints) — DataStream.cpp:99–108: the origin is a ReadPoint
+		// (signed word pair), the second corner is a ReadSize, whose two words are
+		// UNSIGNED (ReadScalar<int, ieWord>). Reading it signed turned a stored
+		// 0xFFFF corner into -1 here but 65535 upstream (r2085 SIGN-1).
+		const bboxMax = { x: rd.readWord(), y: rd.readWord() };
 		const vertexCount = rd.readWord();
 		const firstVertex = rd.readDword();
 		const triggerValue = rd.readDword(); // "named triggerValue in the IE source"
@@ -502,7 +505,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const trapDetected = rd.readWord();
 		const launchPos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		const bboxOrigin = { x: rd.readWordSigned(), y: rd.readWordSigned() };
-		const bboxMax = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		// ReadRegion(asPoints): ReadPoint origin + UNSIGNED ReadSize corner
+		// (DataStream.cpp:99–108; AREImporter.cpp:736) — see SIGN-2.
+		const bboxMax = { x: rd.readWord(), y: rd.readWord() };
 		const itemIndex = rd.readDword();
 		const itemCount = rd.readDword();
 		const script = rd.readResRef();
@@ -574,13 +579,16 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const openVerticesCount = rd.readWord();
 		const closedVerticesCount = rd.readWord();
 		const closedFirstVertex = rd.readDword();
-		// ReadRegion(asPoints): the second corner is absolute (cf. info points).
+		// ReadRegion(asPoints): the second corner is absolute (cf. info points), and
+		// it comes from ReadSize — two UNSIGNED words (DataStream.cpp:99–108,
+		// AREImporter.cpp:851–852). Only the `w -= x` / `h -= y` fold is signed
+		// (Region::w is an int), which the subtraction below already gives — SIGN-3.
 		const openedBBox = { x: rd.readWordSigned(), y: rd.readWordSigned() };
-		openedBBox.w = rd.readWordSigned() - openedBBox.x;
-		openedBBox.h = rd.readWordSigned() - openedBBox.y;
+		openedBBox.w = rd.readWord() - openedBBox.x;
+		openedBBox.h = rd.readWord() - openedBBox.y;
 		const closedBBox = { x: rd.readWordSigned(), y: rd.readWordSigned() };
-		closedBBox.w = rd.readWordSigned() - closedBBox.x;
-		closedBBox.h = rd.readWordSigned() - closedBBox.y;
+		closedBBox.w = rd.readWord() - closedBBox.x;
+		closedBBox.h = rd.readWord() - closedBBox.y;
 		const openFirstImpeded = rd.readDword();
 		const openImpededCount = rd.readWord();
 		const closedImpededCount = rd.readWord();

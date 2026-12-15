@@ -1585,7 +1585,12 @@ export class Actor extends Movable {
 	/** Heal (Actor.cpp:8162–8171). Nonpositive amounts restore full health. */
 	heal(hp) {
 		const max = this.getStat(IE.IE_MAXHITPOINTS);
-		this.setBase(IE.IE_HITPOINTS, hp > 0 ? Math.min(max, this.getBase(IE.IE_HITPOINTS) + hp) : max);
+		// Actor.cpp:8165 — `stat_t newHp = BaseStats[IE_HITPOINTS] + hp;` is an
+		// UNSIGNED sum, so a downed member's -10 wraps and std::min picks the
+		// maximum: healing a corpse restores it to full. `>>> 0` is that sum
+		// (r2085 SIGN-5).
+		const newHp = (this.getBase(IE.IE_HITPOINTS) + hp) >>> 0;
+		this.setBase(IE.IE_HITPOINTS, hp > 0 ? Math.min(newHp, max) : max);
 	}
 
 	/** Rest (Actor.cpp:9315–9349). Spellbook charging uses the actor's book interface. */
@@ -6895,7 +6900,10 @@ export class Actor extends Movable {
 				this.services.getConstitutionBonus?.(this.services.statConHpNormal, stats[IE.IE_CON]) ?? 0;
 		}
 		// ensure the change does not kill the actor; leave them with 1hp/level worth of hp
-		if (this.BaseStats[IE.IE_HITPOINTS] + val * multiplier <= 0) {
+		// Actor.cpp:6168 — the sum is BaseStats (stat_t, ieDword) + int, so it is
+		// unsigned and `<= 0` is reachable only at exactly 0. The signed test made
+		// every sub-zero (downed) actor take the 1hp/level branch instead (SIGN-5).
+		if ((this.BaseStats[IE.IE_HITPOINTS] + val * multiplier) >>> 0 <= 0) {
 			return multiplier - this.BaseStats[IE.IE_HITPOINTS];
 		}
 		return val * multiplier;

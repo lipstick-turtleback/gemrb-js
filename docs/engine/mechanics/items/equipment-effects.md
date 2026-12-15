@@ -232,7 +232,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4709–4712`, the 6/7/8 cases at `:4724–4736`), so the flip
+  (`Actor.js:4714–4717`, the 6/7/8 cases at `:4724–4736`), so the flip
   is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
   `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
   (`:7272–7299`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
@@ -240,6 +240,21 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   +1 AC at one single-weapon star, measured). Bare fists are piercing
   (`FIST.damageType = 1`), matching claws.
 * `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield or a two-handed weapon is equipped) — ported in `fxAcVsDamageTypePerType`; no disc equipping record uses it.
+
+### The item window's "Armor Class" is the game's stored text, not a computation
+
+A report that _Leather Armor_ "Armor Class: 8" must be wrong beside _Mail of the Dead +2_
+"Armor Class: 3" is a reading of AD&D's **descending** armor class: lower is better, so the mail
+(3) beats the leather (8). The window prints the ITM's `ItemDescIdentified` strref verbatim
+(`InventoryCommon.py:244` → `InventoryCommon.js:917`), and BG2:EE's `dialog.tlk` carries those
+two strings exactly (`LEAT01`/`VISLEAT1`: "Armor Class: 8 (10 vs. piercing and missile) … Weight:
+15"; `CHAN03`: "Armor Class: 3 (1 vs. slashing, 5 vs. crushing) … Weight: 10"). The numbers agree
+with the effect records — `LEAT01` equips `p2=16 p1=8` plus `p1=-2` on missile/piercing (⇒ 10 vs
+both), `CHAN03` equips `p2=16 p1=3` plus `p1=2` on slashing (⇒ 1) and `p1=-2` on crushing (⇒ 5) —
+because `ReverseToHit=1` for BG2 makes a positive per-type payload an improvement. Real-data totals
+through the ported handler chain: plate **3**, chain **5**, leather **8**, ring of protection +1
+**9**, `SPWI114` shield **4** (**2** vs missile). Audit:
+[`audit-signed-unsigned-2026-12-15.md`](../../archive/audits/audit-signed-unsigned-2026-12-15.md).
 
 ## 6. Opcode 98 — regeneration (fx_set_regenerating_state)
 
@@ -356,6 +371,18 @@ Port answers:
   grow unbounded, so `setStat`/`setBase` pass `value >>> 0` into the clamp
   first: wrap to ieDword width before clamping (measured without it: equipping
   −3 AC onto AC 0 clamped to 32767 instead of reading back −3).
+
+- **Hit points below zero (SIGN-5, r2085).** `pcf_hitpoint` writes the signed JS number it clamped
+  (`hp | 0`) into `BaseStats[IE_HITPOINTS]`/`Modified[IE_HITPOINTS]`, where C++'s
+  `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
+  stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
+  `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
+  (`Actor.js:1588, 6898`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5670`)
+  and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2031`) each take `>>> 0` first.
+  The HP paths that already folded (`Actor.js:4409–4511`, `Rest.js:39`, `ScriptLinks.js:393–395`)
+  were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
+  retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
+  [`audit-signed-unsigned-2026-12-15.md`](../../archive/audits/audit-signed-unsigned-2026-12-15.md).
 
 ## 9. Host-side presentation (deviations)
 

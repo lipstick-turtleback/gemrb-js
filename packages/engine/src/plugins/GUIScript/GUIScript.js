@@ -2028,7 +2028,10 @@ export function leaveParty(gs, globalId, initDialog = 0) {
 	if (!actor) return scriptError("LeaveParty", "actor not found", globalId);
 	if (initDialog) {
 		if (initDialog === 2) setLeavePartyDialogFile(gs, actor);
-		if (actor.getBase(IE.IE_HITPOINTS) > 0) {
+		// GUIScript.cpp:10447 — GetBase returns ieDword, so a dead member (stored
+		// below zero here) still counts as > 0 upstream and gets Stop() + the leave
+		// dialogue; without the fold the farewell never ran (SIGN-5).
+		if (actor.getBase(IE.IE_HITPOINTS) >>> 0 > 0) {
 			actor.stop();
 			const action = gs.generateAction?.("Dialogue([PC])");
 			if (action) actor.addAction(action);

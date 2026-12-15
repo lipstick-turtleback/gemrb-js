@@ -2,6 +2,14 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-15T15:58Z · Signed/unsigned reads and comparisons (a reported "reversed armor class")
+
+[Audit](archive/audits/audit-signed-unsigned-2026-12-15.md) · [Equipment effects](mechanics/items/equipment-effects.md) · fixed in the round that found it, so the rows are in the [verification history](found-issues-archive.md#2026-12-15t1558z--signedunsigned-reads-and-comparisons-a-reported-reversed-armor-class).
+
+**The report is disproven**: the item window prints the ITM's stored description, and BG2:EE's own `dialog.tlk` carries "Armor Class: 8 …" for _Leather Armor_ and "Armor Class: 3 …" for _Mail of the Dead +2_. AD&D armor class descends, so the mail (3) is the better armor and nothing is reversed — the whole effect-driven AC pipeline was re-verified against the oracle and real data (plate 3, chain 5, leather 8, ring +1 → 9).
+
+The signedness sweep the report asked for found five real defects, all fixed and pinned in `r2085-signed-reads.test.js`: **SIGN-1…3** (ARE info point, container and door bounding boxes read their `ReadSize` corner signed, turning a stored `0xFFFF` into −1), **SIGN-4** (a projectile's `tileCoord` read unsigned where `ReadPoint` is signed) and **SIGN-5** (a downed actor's HP compared as a JS signed number where C++ compares an `ieDword` — healing a corpse, `GetHpAdjustment`, `MaximumHpModifier` and `GemRB.LeaveParty`). No row is open. One deviation is recorded rather than changed: stats live in a plain JS array, so a value written below zero stays negative until a consumer folds it; making the storage itself unsigned would need an oracle pass over ~45 HP readers and is a slice of its own.
+
 ## 2026-12-15T11:58Z · Green edges on ordinary Battle Axe icons
 
 [ICON-SCALE-1](found-issues-archive.md#2026-12-15t1158z--green-edges-on-ordinary-battle-axe-icons) was fixed in the [shared sprite scaler](mechanics/interface/control-drawing.md#green-edges-on-scaled-icons).

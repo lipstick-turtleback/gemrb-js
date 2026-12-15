@@ -244,8 +244,10 @@ function readExtension(s, base, u16, u32, u8, ref) {
 	if (explProjIdx) explProjIdx -= 1; // :114–116 "off by one in the .pro files"
 	let coneWidth = u16(base + 0x24);
 	if (coneWidth > 359) coneWidth = 359; // :120–121
-	const tileX = u16(base + 0x48);
-	const tileY = u16(base + 0x4a);
+	// str->ReadPoint(e->tileCoord) — PROImporter.cpp:132: a Point is two SIGNED
+	// words (DataStream.cpp:76–82), so a stored 0xFFFF is -1, not 65535 (SIGN-4).
+	const tileX = (u16(base + 0x48) << 16) >> 16;
+	const tileY = (u16(base + 0x4a) << 16) >> 16;
 	return {
 		aflags, // AFlags @0x200
 		triggerRadius: u16(base + 0x4),

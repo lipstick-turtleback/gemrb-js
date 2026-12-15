@@ -5667,7 +5667,10 @@ function fxMaximumHpModifier(_o, target, fx) {
 	) {
 		return FX_RESULT.NOT_APPLIED;
 	}
-	if (target.getBase(IE.IE_HITPOINTS) <= 0) return FX_RESULT.NOT_APPLIED;
+	// FXOpcodes.cpp:1654 — BASE_GET is `target->BaseStats[IE_HITPOINTS]`, an
+	// ieDword, so `<= 0` only matches exactly 0: a member lying below zero still
+	// receives the maximum-HP change upstream (SIGN-5).
+	if (target.getBase(IE.IE_HITPOINTS) >>> 0 <= 0) return FX_RESULT.NOT_APPLIED;
 	const base = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
 	switch (fx.Parameter2) {
 		case 0:
